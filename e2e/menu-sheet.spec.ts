@@ -63,4 +63,43 @@ test.describe('the menu as a sheet that names everything', () => {
     await page.locator('context-menu').getByText('広げる（名前つきのメニュー）').click();
     await expect(page.getByTestId('menu-sheet')).toBeVisible({ timeout: 10000 });
   });
+
+  test('is searched from its own search, gets the keys back when the search is put away, and lights the row looked for', async ({
+    page,
+  }) => {
+    await neverHadTheMenuOut(page);
+    await waitAppReady(page);
+    const button = page.getByTestId('fab-toggle');
+    const sheet = page.getByTestId('menu-sheet');
+    await button.click();
+
+    await sheet.getByTestId('menu-sheet-search').click();
+    await expect(page.getByTestId('feature-search-box')).toBeFocused();
+    await expect(sheet).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('feature-search')).toHaveCount(0);
+    await expect(button).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await sheet.getByTestId('menu-sheet-search').click();
+    await page.keyboard.type('接続');
+    await page.locator('[data-feature="rooms"]').getByTestId('feature-search-place').click();
+
+    const row = sheet.locator('[data-spot="fab:peerMenu"]');
+    await expect(row).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId('place-spotlight-words')).toHaveText('ここにあります');
+    await expect
+      .poll(async () => {
+        const ring = await page.getByTestId('place-spotlight').boundingBox();
+        const lit = await row.boundingBox();
+        if (!ring || !lit) return 'not drawn';
+        const holds =
+          ring.x <= lit.x &&
+          ring.y <= lit.y &&
+          ring.x + ring.width >= lit.x + lit.width &&
+          ring.y + ring.height >= lit.y + lit.height;
+        return holds ? 'round the row' : `ring ${JSON.stringify(ring)} row ${JSON.stringify(lit)}`;
+      })
+      .toBe('round the row');
+  });
 });
