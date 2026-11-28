@@ -35,3 +35,18 @@ export function resourceSliderRange(lowest: string, highest: string): ResourceSl
   if (!Number.isFinite(max) || !Number.isFinite(min) || max <= min) return null;
   return { min, max };
 }
+
+/**
+ * What is left of a resource after one step up or down from a button beside it.
+ *
+ * A step never carries it past the span its slider runs over: at the top it stays, and at the
+ * bottom. What already stands outside the span, typed there on purpose, is stepped as it is and
+ * comes back toward the span, never further out. With no span to keep to, it is stepped freely.
+ */
+export function steppedResourceValue(current: number, by: 1 | -1, span: ResourceSliderRange | null): number {
+  const held = Number.isFinite(current) ? current : 0;
+  if (!span) return held + by;
+  if (by > 0 && held >= span.max) return held;
+  if (by < 0 && held <= span.min) return held;
+  return held + by;
+}

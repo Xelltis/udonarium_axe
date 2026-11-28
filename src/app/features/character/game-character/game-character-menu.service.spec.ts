@@ -9,6 +9,8 @@ import { DisclosureService } from '@axe/application/permission/disclosure.servic
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ModelActsService } from '@axe/application/tabletop/model-acts.service';
 import { ModelNamesService } from '@axe/application/tabletop/model-names.service';
+import { PIECE_QUICK_ACTIONS } from '@axe/application/tabletop/piece-quick-actions.service';
+import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
@@ -93,6 +95,71 @@ describe('GameCharacterMenuService', () => {
     expect(position).toBe(at);
     expect(title).toBe('勇者');
     expect(actions.length).toBeGreaterThan(5);
+  });
+
+  describe('what a piece’s detail may offer of its menu', () => {
+    afterEach(() => {
+      PeerCursor.myCursor = null!;
+    });
+
+    it('is the first things the menu lists, and the menu itself once the piece is drawn for it to open round', () => {
+      expect(service.offered(character)).toEqual(['detail', 'palette', 'remote', 'buff', 'target']);
+
+      const takeBack = service.attach(character.identifier, host());
+      expect(service.offered(character)).toEqual(PIECE_QUICK_ACTIONS);
+
+      takeBack();
+      expect(service.offered(character)).not.toContain('menu');
+    });
+
+    it('is nothing for a guest, for whom the menu does not open', () => {
+      PeerCursor.myCursor = { role: PeerRole.Guest, identifier: 'guest' } as PeerCursor;
+
+      expect(service.offered(character)).toEqual([]);
+      service.run(character, 'target', at);
+      expect(character.targeted).toBe(false);
+    });
+
+    it('is only the aiming for a piece the reader may not view', () => {
+      vi.spyOn(TestBed.inject(DisclosureService), 'canView').mockReturnValue(false);
+      service.attach(character.identifier, host());
+
+      expect(service.offered(character)).toEqual(['target']);
+    });
+
+    it('opens the panels the entries of the menu open, and aims as the entry does', () => {
+      const panels = TestBed.inject(ObjectPanelService);
+      const sheet = vi.spyOn(panels, 'openSheet').mockImplementation(() => undefined as never);
+      const palette = vi.spyOn(panels, 'openChatPalette').mockImplementation(() => undefined as never);
+      const remote = vi.spyOn(panels, 'openRemoteController').mockImplementation(() => undefined as never);
+
+      service.run(character, 'detail', at);
+      service.run(character, 'palette', at);
+      service.run(character, 'remote', at);
+      service.run(character, 'target', at);
+
+      expect(sheet).toHaveBeenCalledWith(character, expect.any(String), expect.anything());
+      expect(palette).toHaveBeenCalledWith(character);
+      expect(remote).toHaveBeenCalledWith(character);
+      expect(character.targeted).toBe(true);
+      TestBed.inject(PieceTargetService).clear();
+    });
+
+    it('opens the menu itself where it was asked for, round what draws the piece', () => {
+      seeTable(false, 'standard');
+      service.attach(character.identifier, host());
+
+      service.run(character, 'menu', at);
+
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(open.mock.calls[0][0]).toBe(at);
+    });
+
+    it('opens no menu for a piece nothing draws', () => {
+      service.run(character, 'menu', at);
+
+      expect(open).not.toHaveBeenCalled();
+    });
   });
 
   it('casts an effect chosen from the menu from the piece, through the choosing of targets', () => {

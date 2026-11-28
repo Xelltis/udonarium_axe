@@ -364,6 +364,8 @@ export class MenuCommandService {
           return this.overlay.buffs() ? 'app.fab.buffsShown' : 'app.fab.buffsHidden';
         case 'speechBubbles':
           return this.overlay.speech() ? 'app.fab.speechShown' : 'app.fab.speechHidden';
+        case 'pieceActions':
+          return this.overlay.actions() ? 'app.fab.pieceActionsShown' : 'app.fab.pieceActionsHidden';
         default:
           return command.labelKey;
       }
@@ -411,6 +413,8 @@ export class MenuCommandService {
         return this.overlay.buffs();
       case 'speechBubbles':
         return this.overlay.speech();
+      case 'pieceActions':
+        return this.overlay.actions();
       case 'npcBar':
         return this.npcBar.isOpen();
       case 'widgetPlToolbar':
@@ -546,6 +550,9 @@ export class MenuCommandService {
         return;
       case 'speechBubbles':
         this.overlay.toggleSpeech();
+        return;
+      case 'pieceActions':
+        this.overlay.toggleActions();
         return;
       case 'npcBar':
         this.npcBar.toggle();

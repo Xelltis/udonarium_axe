@@ -923,6 +923,13 @@ export class GameCharacterComponent {
     clearanceRadius: (bounds) => this.contextMenuClearanceRadius(bounds),
   };
 
+  /** Says to the menu what draws this piece, for as long as it does, so its detail can open the menu too. */
+  private readonly menuAttached = effect((onCleanup) => {
+    const identifier = this.gameCharacter()?.identifier;
+    if (!identifier) return;
+    onCleanup(this.menu.attach(identifier, this.menuHost));
+  });
+
   private readonly rightDrag = new PieceRightDrag({
     flat: () => this.mode2dEnabled(),
     cancelTableGesture: () => this.selectionSignalService.cancelTableGesture(),

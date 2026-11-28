@@ -39,6 +39,7 @@ export const MENU_TOGGLES = [
   'resourceBars',
   'buffs',
   'speechBubbles',
+  'pieceActions',
   'npcBar',
   'widgetPlToolbar',
   'widgetGmToolbar',
@@ -292,6 +293,11 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   }),
   toggle('buffs', 'auto_fix_high', 'app.fab.buffsShown', { testId: 'toolbar-buffs', dims: true }),
   toggle('speechBubbles', 'chat_bubble', 'app.fab.speechShown', { testId: 'toolbar-speech', dims: true }),
+  toggle('pieceActions', 'touch_app', 'app.fab.pieceActionsShown', {
+    audience: 'playing',
+    testId: 'seat-piece-actions',
+    dims: true,
+  }),
   toggle('npcBar', 'groups', 'app.fab.npcBar', { audience: 'gameMaster' }),
   widget('widgetPlToolbar', 'person', 'app.fab.plTools', { audience: 'player', testId: 'seat-widget-plToolbar' }),
   widget('widgetGmToolbar', 'shield', 'app.fab.gmTools', {

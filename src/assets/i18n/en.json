@@ -1978,7 +1978,15 @@
         "urlEdit": "Edit URL:",
         "enlarge": "View larger",
         "showMemo": "Memo",
-        "showStatus": "Status"
+        "showStatus": "Status",
+        "stepDown": "Take 1 off {{name}}",
+        "stepUp": "Add 1 to {{name}}",
+        "actionDetail": "Sheet",
+        "actionPalette": "Palette",
+        "actionRemote": "Remote",
+        "actionBuff": "Buffs",
+        "actionTarget": "Target",
+        "actionMenu": "More"
       },
       "sheet": {
         "toggleEdit": "Toggle edit",
@@ -7595,6 +7603,8 @@
       "buffsHidden": "Buffs: hidden (click to show)",
       "speechShown": "Speech bubbles: shown (click to hide)",
       "speechHidden": "Speech bubbles: hidden (click to show)",
+      "pieceActionsShown": "Buttons on a piece's detail: shown (click to hide)",
+      "pieceActionsHidden": "Buttons on a piece's detail: hidden (click to show)",
       "viewFlat": "Flat view (click for depth)",
       "viewPerspective": "Table in depth (click to flatten)",
       "viewAutoFlat": "View: auto (2D)",

@@ -85,6 +85,17 @@ describe('PieceOverlayPreferenceService', () => {
     expect(overlay.buffs()).toBe(true);
   });
 
+  it('shows the row of things to do on a piece’s detail until it is hidden, and to a seat saved before there was one', () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ names: true, resourceBars: false, buffs: true, speech: true }));
+    const overlay = service();
+    expect(overlay.actions()).toBe(true);
+
+    overlay.toggleActions();
+
+    expect(overlay.actions()).toBe(false);
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ actions: false, resourceBars: false });
+  });
+
   it('still switches for this session in a browser that will not keep it', () => {
     const overlay = service();
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {

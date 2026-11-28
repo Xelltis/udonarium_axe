@@ -140,7 +140,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   entry('basics', 'rendering', 'speed', { commands: ['renderLite', 'tableQuality'], manual: 'screen' }),
   entry('basics', 'language', 'translate', { commands: ['language'], manual: 'screen' }),
   entry('basics', 'pieceOverlays', 'label', {
-    commands: ['nameLabels', 'resourceBars', 'buffs', 'speechBubbles', 'buffView', 'buffIconSize'],
+    commands: ['nameLabels', 'resourceBars', 'buffs', 'speechBubbles', 'pieceActions', 'buffView', 'buffIconSize'],
     manual: 'pl-tools#リソースバーとバフを隠す',
   }),
   entry('basics', 'tabletopDisplay', 'tablet', {

@@ -80,7 +80,7 @@ describe('FeatureGuideViewService', () => {
   it('names a place once where several commands of an entry sit together, and each menu that holds one', () => {
     const view = seatedAs(PeerRole.Player);
 
-    expect(placeTextsOf(entryOf(view, 'pieceOverlays'))).toEqual(['PLツール']);
+    expect(placeTextsOf(entryOf(view, 'pieceOverlays'))).toEqual(['メニューの「表示」', 'PLツール']);
     expect(placeTextsOf(entryOf(view, 'ruler'))).toEqual(['メニューの「テーブル関連」', 'PLツール']);
   });
 

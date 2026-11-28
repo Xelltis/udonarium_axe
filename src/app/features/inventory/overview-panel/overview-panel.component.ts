@@ -21,7 +21,9 @@ import { GameObjectInventoryService } from '@axe/application/inventory/game-obje
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { PieceQuickAction, PieceQuickActionsService } from '@axe/application/tabletop/piece-quick-actions.service';
 import { OverviewMemoPreferenceService } from '@axe/application/ui/overview-memo-preference.service';
+import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clampOr } from '@axe/core/util/clamp';
@@ -30,7 +32,7 @@ import { Card } from '@axe/domain/card/card'; //
 import { CardStack } from '@axe/domain/card/card-stack'; //
 import { writeElementField } from '@axe/domain/character/alias-mate-follow';
 import { GameCharacter } from '@axe/domain/character/game-character'; //
-import { ResourceSliderRange, resourceSliderRange } from '@axe/domain/character/resource-slider';
+import { ResourceSliderRange, resourceSliderRange, steppedResourceValue } from '@axe/domain/character/resource-slider';
 import {
   DataElement,
   DataElementAttribute,
@@ -117,6 +119,60 @@ export class OverviewPanelComponent {
   /** Whether this seat may edit the table, which moving a resource with its slider needs. */
   protected get canEdit(): boolean {
     return this.rolePermission.canEditTabletop();
+  }
+
+  private readonly quickActions = inject(PieceQuickActionsService);
+  private readonly overlay = inject(PieceOverlayPreferenceService);
+
+  /** The mark each thing to do with a piece goes by, in the row at the foot of its detail. */
+  protected readonly quickActionIcons: Readonly<Record<PieceQuickAction, string>> = {
+    detail: 'assignment_ind',
+    palette: 'chat',
+    remote: 'settings_remote',
+    buff: 'auto_fix_high',
+    target: 'my_location',
+    menu: 'more_horiz',
+  };
+
+  /** What each of them is called there. */
+  protected readonly quickActionLabels: Readonly<Record<PieceQuickAction, string>> = {
+    detail: 'feature.inventory.overview.actionDetail',
+    palette: 'feature.inventory.overview.actionPalette',
+    remote: 'feature.inventory.overview.actionRemote',
+    buff: 'feature.inventory.overview.actionBuff',
+    target: 'feature.inventory.overview.actionTarget',
+    menu: 'feature.inventory.overview.actionMenu',
+  };
+
+  /**
+   * What the row at the foot of a piece's detail offers: what the piece's own menu would offer this
+   * seat, while this seat has the row shown. A detail pinned to an edge of the screen is for reading
+   * from across the table and offers nothing.
+   */
+  protected quickActionsOf(character: GameCharacter): readonly PieceQuickAction[] {
+    if (this.edgeSeat !== null || !this.overlay.actions()) return [];
+    return this.quickActions.offered(character);
+  }
+
+  /** Does one of them, as picking it from the piece's menu would; the menu itself opens where it was pressed. */
+  protected runQuickAction(character: GameCharacter, action: PieceQuickAction, event: MouseEvent): void {
+    event.stopPropagation();
+    this.quickActions.run(character, action, { x: event.clientX, y: event.clientY, z: 0 });
+  }
+
+  /** Whether what is left of a resource has a step down and a step up beside it: for a seat that may write it, beside the piece. */
+  protected get stepsResources(): boolean {
+    return this.canEdit && this.edgeSeat === null;
+  }
+
+  /**
+   * Moves what is left of a resource one step, written the way typing into its box writes it. A
+   * step stops at the ends of the span its slider runs over.
+   */
+  protected stepResource(element: DataElement, by: 1 | -1): void {
+    if (!this.canEdit) return;
+    const next = steppedResourceValue(Number(element.currentValue), by, this.resourceSliderSpan(element));
+    if (next !== Number(element.currentValue)) writeElementField(element, 'currentValue', next);
   }
 
   /** Where a resource's slider is being dragged to, by element, shown in its box before anything is written. */

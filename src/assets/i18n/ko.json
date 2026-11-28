@@ -1978,7 +1978,15 @@
         "urlEdit": "URL 편집:",
         "enlarge": "크게 보기",
         "showMemo": "메모",
-        "showStatus": "스테이터스"
+        "showStatus": "스테이터스",
+        "stepDown": "{{name}}을(를) 1 줄이기",
+        "stepUp": "{{name}}을(를) 1 늘리기",
+        "actionDetail": "상세",
+        "actionPalette": "팔레트",
+        "actionRemote": "리모컨",
+        "actionBuff": "버프",
+        "actionTarget": "타깃",
+        "actionMenu": "기타"
       },
       "sheet": {
         "toggleEdit": "편집 전환",
@@ -8000,6 +8008,8 @@
       "buffsHidden": "버프: 숨김 (클릭하면 표시)",
       "speechShown": "말풍선: 표시 중 (클릭하면 숨김)",
       "speechHidden": "말풍선: 숨김 (클릭하면 표시)",
+      "pieceActionsShown": "말 상세의 조작 버튼: 표시 중(클릭하여 숨김)",
+      "pieceActionsHidden": "말 상세의 조작 버튼: 숨김(클릭하여 표시)",
       "viewFlat": "2D 표시(클릭하면 3D)",
       "viewPerspective": "3D 표시(클릭하면 2D)",
       "viewAutoFlat": "시점: 자동 (2D)",

@@ -1,6 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
+import {
+  PIECE_QUICK_ACTIONS,
+  PieceQuickAction,
+  PieceQuickActionsPort,
+  PieceQuickActionsService,
+} from '@axe/application/tabletop/piece-quick-actions.service';
+import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
@@ -918,6 +926,42 @@ describe('OverviewPanelComponent', () => {
         fixture.detectChanges();
       }
 
+      const step = (way: 'up' | 'down') =>
+        fixture.nativeElement.querySelector(`[data-testid="overview-resource-${way}"]`) as HTMLButtonElement | null;
+
+      it('moves what is left one step from the buttons beside it, written at once, and stops at the ends', () => {
+        fixture.detectChanges();
+
+        step('down')!.click();
+        expect(resource.currentValue).toBe(11);
+        step('up')!.click();
+        step('up')!.click();
+        expect(resource.currentValue).toBe(13);
+
+        resource.currentValue = 20;
+        step('up')!.click();
+        expect(resource.currentValue).toBe(20);
+        resource.currentValue = 0;
+        step('down')!.click();
+        expect(resource.currentValue).toBe(0);
+      });
+
+      it('names each step after the resource it moves, and lets a touch press it', () => {
+        fixture.detectChanges();
+
+        expect(step('down')!.getAttribute('aria-label')).toBe('HPを1減らす');
+        expect(step('up')!.getAttribute('aria-label')).toBe('HPを1増やす');
+        expect(step('up')!.hasAttribute('data-tooltip-control')).toBe(true);
+      });
+
+      it('offers no steps on a detail pinned to an edge of the screen, which is only read', () => {
+        component.edgeSeat = { side: 'bottom', index: 0, count: 1 } as never;
+        fixture.detectChanges();
+
+        expect(step('up')).toBeNull();
+        component.edgeSeat = null;
+      });
+
       it('draws a slider under it, from 0 up to its maximum', () => {
         fixture.detectChanges();
 
@@ -1235,6 +1279,102 @@ describe('OverviewPanelComponent', () => {
       detail.appendChild(calc);
 
       expect(component.getTableCellDisplayText(calc)).toBe('10');
+    });
+  });
+  describe('the things to do with a piece, at the foot of its detail', () => {
+    let character: GameCharacter;
+    let run: ReturnType<typeof vi.fn<PieceQuickActionsPort['run']>>;
+    let offered: PieceQuickAction[];
+    let takeBack: () => void;
+
+    const buttons = () => [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '[data-testid^="overview-action-"]'
+      ),
+    ];
+    const button = (action: PieceQuickAction) =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        `[data-testid="overview-action-${action}"]`
+      );
+
+    beforeEach(() => {
+      localStorage.removeItem(STORAGE_KEYS.pieceOverlay);
+      offered = [...PIECE_QUICK_ACTIONS];
+      run = vi.fn<PieceQuickActionsPort['run']>();
+      takeBack = TestBed.inject(PieceQuickActionsService).provide({ offered: () => offered, run });
+      character = GameCharacter.create('盗賊', 1, '');
+      component.tabletopObject = character;
+    });
+
+    afterEach(() => {
+      takeBack();
+      character.destroy();
+      localStorage.removeItem(STORAGE_KEYS.pieceOverlay);
+    });
+
+    it('are what the piece’s own menu offers this seat, each named, in the menu’s order', () => {
+      fixture.detectChanges();
+
+      expect(buttons().map((held) => held.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+        'assignment_ind 詳細',
+        'chat パレット',
+        'settings_remote リモコン',
+        'auto_fix_high バフ',
+        'my_location ターゲット',
+        'more_horiz その他',
+      ]);
+    });
+
+    it('are done as picking them from the menu would, the menu itself opening where it was pressed', () => {
+      fixture.detectChanges();
+
+      button('buff')!.click();
+      button('menu')!.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 320, clientY: 240 }));
+
+      expect(run).toHaveBeenNthCalledWith(1, character, 'buff', expect.anything());
+      expect(run).toHaveBeenNthCalledWith(2, character, 'menu', { x: 320, y: 240, z: 0 });
+    });
+
+    it('are only the aiming for a piece the reader may not view', () => {
+      offered = ['target'];
+      fixture.detectChanges();
+
+      expect(buttons().map((held) => held.dataset['testid'])).toEqual(['overview-action-target']);
+    });
+
+    it('are left off whole where nothing is offered, as to a guest', () => {
+      offered = [];
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="overview-actions"]')).toBeNull();
+    });
+
+    it('show a piece that is aimed at as pressed', () => {
+      character.targeted = true;
+      fixture.detectChanges();
+
+      expect(button('target')!.getAttribute('aria-pressed')).toBe('true');
+      expect(button('detail')!.hasAttribute('aria-pressed')).toBe(false);
+      character.targeted = false;
+    });
+
+    it('take a press on a touch screen, where the detail lets only what is marked for it be pressed', () => {
+      fixture.detectChanges();
+
+      expect(buttons().every((held) => held.hasAttribute('data-tooltip-control'))).toBe(true);
+    });
+
+    it('are left off a detail pinned to an edge of the screen, and off every detail once the seat hides them', () => {
+      component.edgeSeat = { side: 'bottom', index: 0, count: 1 } as never;
+      fixture.detectChanges();
+      expect(buttons()).toEqual([]);
+
+      component.edgeSeat = null;
+      TestBed.inject(PieceOverlayPreferenceService).toggleActions();
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+      expect(buttons()).toEqual([]);
+      TestBed.inject(PieceOverlayPreferenceService).toggleActions();
     });
   });
 });

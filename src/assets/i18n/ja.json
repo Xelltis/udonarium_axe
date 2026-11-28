@@ -1978,7 +1978,15 @@
         "urlEdit": "URL編集:",
         "enlarge": "拡大して見る",
         "showMemo": "メモ",
-        "showStatus": "ステータス"
+        "showStatus": "ステータス",
+        "stepDown": "{{name}}を1減らす",
+        "stepUp": "{{name}}を1増やす",
+        "actionDetail": "詳細",
+        "actionPalette": "パレット",
+        "actionRemote": "リモコン",
+        "actionBuff": "バフ",
+        "actionTarget": "ターゲット",
+        "actionMenu": "その他"
       },
       "sheet": {
         "toggleEdit": "編集切り替え",
@@ -7595,6 +7603,8 @@
       "buffsHidden": "バフ: 非表示（クリックで表示）",
       "speechShown": "吹き出し: 表示中（クリックで隠す）",
       "speechHidden": "吹き出し: 非表示（クリックで表示）",
+      "pieceActionsShown": "コマの詳細の操作ボタン: 表示中（クリックで隠す）",
+      "pieceActionsHidden": "コマの詳細の操作ボタン: 非表示（クリックで表示）",
       "viewFlat": "2D 表示（クリックで 3D）",
       "viewPerspective": "3D 表示（クリックで 2D）",
       "viewAutoFlat": "視点: 自動（2D）",
