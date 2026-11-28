@@ -22,7 +22,6 @@ import { GameObjectListPanelComponent } from '@axe/features/gm-object-list/game-
 import { GmToolbarComponent } from '@axe/features/gm-tools/gm-toolbar/gm-toolbar.component';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
-import { TOOLBAR_WIDEST_MARK } from '@axe/ui/toolbar-names';
 
 describe('GmToolbarComponent', () => {
   let component: GmToolbarComponent;
@@ -55,7 +54,7 @@ describe('GmToolbarComponent', () => {
     fixture.detectChanges();
   }
 
-  it('marks whose turn it is as a part that changes in width, for the bar that fits its names beside it', async () => {
+  it('writes whose turn it is in a room of its own, with the whole name for the pointer held over it', async () => {
     PeerCursor.myCursor = Object.assign(new PeerCursor('me'), { role: PeerRole.GameMaster });
     const piece = GameCharacter.create('アルト', 1, '');
     const turn = TurnState.instance;
@@ -67,8 +66,9 @@ describe('GmToolbarComponent', () => {
       fixture.detectChanges();
       await fixture.whenStable();
 
-      const part = (fixture.nativeElement as HTMLElement).querySelector(`[${TOOLBAR_WIDEST_MARK}]`);
-      expect(part?.textContent).toContain('アルト');
+      const name = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="gm-turn-name"]');
+      expect(name?.textContent).toBe('アルト');
+      expect(name?.title).toBe('アルト');
     } finally {
       turn.round = 0;
       turn.phase = 'idle';

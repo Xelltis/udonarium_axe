@@ -236,10 +236,13 @@ export class GmToolbarComponent {
     if (el) this.home.hold(el);
   }
 
-  /** Takes the bar back from the hand, put where the hand moved it to. */
-  protected releaseBar(): void {
+  /**
+   * Takes the bar back from the hand, put where the hand moved it to. A drag that was given up
+   * hands it back the same way, with nothing to say what let go of it.
+   */
+  protected releaseBar(event?: MouseEvent | TouchEvent): void {
     const el = this.barRef()?.nativeElement;
-    if (el) this.home.release(el);
+    if (el) this.home.release(el, event !== undefined && 'changedTouches' in event);
   }
 
   /** Whether the bar writes the name of each tool beside its mark, as it does turned to a scene. */

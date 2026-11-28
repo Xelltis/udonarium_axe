@@ -7,7 +7,8 @@
     [class.flex-wrap]="isCompact() || named()"
     [style.max-width]="named() ? mostWidth : null"
     (draggable.start)="holdBar()"
-    (draggable.end)="releaseBar()"
+    (draggable.end)="releaseBar($event)"
+    (draggable.cancelled)="releaseBar()"
     [class.ring-2]="drag.character() || currentPersona()"
     [class.ring-ui-accent]="drag.character()"
     [class.ring-amber-400]="!drag.character() && currentPersona()"
@@ -37,7 +38,6 @@
             @if (turnIndicator(); as turn) {
               <span
                 class="border-ui-border-panel text-ui-muted flex h-8 max-w-64 items-center gap-1 border-l border-solid pl-2 text-[12px]"
-                data-toolbar-widest
                 [attr.data-spot]="spotOf(entry)"
                 [title]="'feature.turnOrder.title' | transloco"
               >
@@ -63,9 +63,16 @@
                   >
                 }
                 @if (turn.statusKey) {
-                  <span class="truncate">{{ turn.statusKey | transloco }}</span>
+                  <span class="w-24 shrink-0 truncate" [title]="turn.statusKey | transloco">{{
+                    turn.statusKey | transloco
+                  }}</span>
                 } @else {
-                  <span class="text-ui-text truncate font-semibold">{{ turn.name }}</span>
+                  <span
+                    class="text-ui-text w-24 shrink-0 truncate font-semibold"
+                    data-testid="gm-turn-name"
+                    [title]="turn.name"
+                    >{{ turn.name }}</span
+                  >
                 }
 
                 <button

@@ -149,19 +149,25 @@ describe('ToolbarHome', () => {
     expect(element.style.left).toBe('132px');
   });
 
-  it('takes a hold that was never let go as still going on, so where the hand left the toolbar is kept', () => {
-    const { home, element } = put(206, 1000);
-    home.hold(element);
-    element.style.left = '600px';
+  it.each([
+    [10, '132px', '206px'],
+    [20, '152px', '152px'],
+  ])(
+    'gives a finger more room than a mouse before a press of a toolbar counts as moving it: %ipx',
+    (slip, drawn, afterNarrowing) => {
+      const { home, element } = put(206, 1300);
+      expect(element.style.left).toBe('132px');
 
-    home.hold(element);
-    home.release(element);
+      home.hold(element);
+      element.style.left = `${132 + slip}px`;
+      home.release(element, true);
+      expect(element.style.left).toBe(drawn === '152px' ? '132px' : drawn);
+      widen(element, 1000);
+      home.settle(element);
 
-    expect(element.style.left).toBe('432px');
-    widen(element, 600);
-    home.settle(element);
-    expect(element.style.left).toBe('600px');
-  });
+      expect(element.style.left).toBe(afterNarrowing);
+    }
+  );
 
   it('writes the names that fit before it places a toolbar, and places it by the width that leaves it', () => {
     const { home, element } = put(206, 1000);
@@ -271,7 +277,7 @@ describe('ToolbarHome', () => {
 
     describe('while the font of its icons is on the way', () => {
       let arrived: boolean;
-      let fonts: EventTarget & { check: () => boolean };
+      let fonts: EventTarget & { check: (font: string) => boolean };
 
       /** A bar holding one icon, measured `early` px wide until the font arrives and `late` px after. */
       function withIcon(early: number, late: number): HTMLElement {
@@ -288,10 +294,41 @@ describe('ToolbarHome', () => {
         fonts.dispatchEvent(new Event('loadingdone'));
       }
 
+      let asked: string[];
+
       beforeEach(() => {
         arrived = false;
-        fonts = Object.assign(new EventTarget(), { check: () => arrived });
+        asked = [];
+        fonts = Object.assign(new EventTarget(), {
+          check: (font: string) => {
+            asked.push(font);
+            return arrived;
+          },
+        });
         Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
+      });
+
+      it('asks after the font its icons are drawn in, by its size and its family', () => {
+        const element = withIcon(1400, 1000);
+        const icon = element.querySelector<HTMLElement>('.material-icons')!;
+        icon.style.fontSize = '20px';
+        icon.style.fontFamily = "'Material Icons'";
+
+        follow(new ToolbarHome(), element);
+
+        expect(asked.at(-1)).toMatch(/^20px ['"]Material Icons['"]$/);
+      });
+
+      it('fits and places a toolbar a hand has moved again as the font arrives, where the hand put it', () => {
+        const home = new ToolbarHome();
+        const element = withIcon(1400, 1000);
+        follow(home, element);
+        drag(home, element, 300);
+        expect(element.style.left).toBe('32px');
+
+        arrive();
+
+        expect(element.style.left).toBe('300px');
       });
 
       it('puts a toolbar nobody has moved in the middle again once the font has arrived', () => {

@@ -1,5 +1,5 @@
 import { BUTTON_NAME_MARK } from '@axe/ui/components/icon-button/icon-button.component';
-import { fitToolbarNames, namesToHide, TOOLBAR_WIDEST_MARK } from '@axe/ui/toolbar-names';
+import { fitToolbarNames, namesToHide } from '@axe/ui/toolbar-names';
 
 describe('namesToHide', () => {
   it('hides none of the names of a row that is within its room', () => {
@@ -29,8 +29,6 @@ describe('fitToolbarNames', () => {
   interface Drawn {
     /** Width the bar as drawn has beyond what its parts add up to when measured. */
     readonly unmeasured?: number;
-    /** A part whose width changes with what it says: how wide it is now, and the widest it may be. */
-    readonly changing?: { now: number; most: number };
   }
 
   /**
@@ -51,18 +49,7 @@ describe('fitToolbarNames', () => {
       element.appendChild(button);
       return name;
     });
-    const part = document.createElement('span');
-    if (drawn.changing) {
-      part.setAttribute(TOOLBAR_WIDEST_MARK, '');
-      part.style.maxWidth = `${drawn.changing.most}px`;
-      element.appendChild(part);
-    }
-    const partWidth = () => Number.parseFloat(part.style.minWidth) || (drawn.changing?.now ?? 0);
-    const held = () =>
-      whole +
-      partWidth() -
-      (drawn.changing?.now ?? 0) -
-      names.reduce((sum, name, at) => sum + (name.hidden ? nameWidths[at] + GAP : 0), 0);
+    const held = () => whole - names.reduce((sum, name, at) => sum + (name.hidden ? nameWidths[at] + GAP : 0), 0);
     element.getBoundingClientRect = () => ({ width: held() }) as DOMRect;
     Object.defineProperty(element, 'offsetHeight', {
       configurable: true,
@@ -143,18 +130,6 @@ describe('fitToolbarNames', () => {
 
     expect(written(names)).toEqual([true, true, false, false]);
     expect(element.style.left).toBe('500px');
-  });
-
-  it('counts a part whose width changes with what it says at its widest, whatever it says now', () => {
-    const short = bar([60, 80, 40], 1000, { changing: { now: 90, most: 256 } });
-    const long = bar([60, 80, 40], 1150, { changing: { now: 240, most: 256 } });
-
-    fitToolbarNames(short.element, 1100);
-    fitToolbarNames(long.element, 1100);
-
-    expect(written(short.names)).toEqual([true, false, false]);
-    expect(written(long.names)).toEqual(written(short.names));
-    expect(short.element.querySelector<HTMLElement>(`[${TOOLBAR_WIDEST_MARK}]`)!.style.minWidth).toBe('');
   });
 
   it('starts from every name each time, so names hidden for a narrow room come back in a wide one', () => {

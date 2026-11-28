@@ -84,4 +84,43 @@ test.describe('the scenes of the toolbar', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect.poll(() => names.filter({ visible: true }).count()).toBe(written);
   });
+
+  test('keeps the game master’s bar as wide, where it stands and named the same while turns pass to pieces of other names', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('ui-toolbar-scene', JSON.stringify({ scene: 'battle', follows: false }));
+    });
+    await waitAppReady(page);
+    await becomeGm(page);
+    const bar = page.locator('gm-toolbar');
+    const box = bar.locator('> div');
+    const turnName = bar.getByTestId('gm-turn-name');
+    const drawn = async () => ({
+      box: await box.boundingBox(),
+      written: await bar.getByTestId('icon-button-text').filter({ visible: true }).count(),
+    });
+
+    await openPanel(page, 'インベントリ');
+    const panel = page.locator('ui-panel').filter({ has: page.locator('game-object-inventory') });
+    await panel.locator('button[title="リッチ表示"]').dispatchEvent('click');
+    await panel.locator('button[title="簡略表示（表）"]').dispatchEvent('click');
+    const next = page.locator('inventory-round-view').getByRole('button', { name: '次へ', exact: true });
+    await next.dispatchEvent('click');
+    await expect(box.locator('[data-spot="gmToolbar:turnIndicator"]')).toBeVisible({ timeout: 10000 });
+    const first = await drawn();
+    await next.dispatchEvent('click');
+    await expect(turnName).toBeVisible();
+    expect(await drawn(), 'from the head of the round to the first turn').toEqual(first);
+
+    const lengths = new Set([(await turnName.textContent())!.length]);
+    for (let turn = 0; turn < 8 && lengths.size < 2; turn++) {
+      const before = await turnName.textContent();
+      await next.dispatchEvent('click');
+      await expect(turnName).not.toHaveText(before!);
+      lengths.add((await turnName.textContent())!.length);
+      expect(await drawn()).toEqual(first);
+    }
+    expect(lengths.size, 'names of two lengths took a turn').toBeGreaterThan(1);
+  });
 });

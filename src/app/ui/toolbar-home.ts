@@ -1,3 +1,4 @@
+import { DRAG_CLICK_SLACK_PX } from '@axe/ui/directives/draggable.directive';
 import { fitToolbarNames } from '@axe/ui/toolbar-names';
 
 /** How far a toolbar keeps from the side edges of the window, in px. */
@@ -15,8 +16,9 @@ const MOST_WIDTH_PX = 1100;
 export const TOOLBAR_MOST_WIDTH = `min(100vw - ${EDGE_GAP_PX * 2}px, ${MOST_WIDTH_PX}px)`;
 
 /**
- * How far across a hand may shift a toolbar between pressing it and letting it go and still have
- * only pressed it, in px: a press is seldom perfectly still.
+ * How far across a mouse may shift a toolbar between pressing it and letting it go and still have
+ * only pressed it, in px: a press is seldom perfectly still. A finger drifts further, and is given
+ * what a drag gives any press before it stops being a click.
  */
 const PRESS_SLACK_PX = 3;
 
@@ -61,8 +63,8 @@ function leftOf(element: HTMLElement): number | null {
  * it fits there again, so turning it there and back leaves it where it was. One that names its
  * tools writes as many of the names as fit on one row, and is placed by the width that leaves it.
  *
- * A toolbar nobody has moved stands in the middle of the window. Where it was put is otherwise
- * what a hand last moved it to, and nothing else changes it.
+ * A toolbar is first put in the middle of the window by the width it has then, and grows and
+ * shrinks from there. After that only a hand moving it changes where it was put.
  */
 export class ToolbarHome {
   private home: number | null = null;
@@ -70,25 +72,23 @@ export class ToolbarHome {
   private heldAt: number | null = null;
   private held = false;
 
-  /**
-   * Leaves the toolbar where the hand that has taken hold of it has it, until it is let go. A hand
-   * that takes hold again before the last hold was let go is the same hold going on, begun where
-   * the first one began.
-   */
+  /** Leaves the toolbar where the hand that has taken hold of it has it, until it is let go. */
   hold(element: HTMLElement): void {
-    if (!this.held) this.heldAt = leftOf(element);
     this.held = true;
+    this.heldAt = leftOf(element);
   }
 
   /**
-   * Takes the toolbar back from the hand. Where the hand moved it to across the window is where it
-   * was put from now on; let go within a few pixels of where it was pressed, it was only pressed
-   * and was put nowhere new. Either way it is settled again, since what it holds may have changed
-   * while it was held.
+   * Takes the toolbar back from the hand, whether it let go or the drag was given up. Where the
+   * hand moved it to across the window is where it was put from now on; let go within a few pixels
+   * of where it was pressed, more for a finger than for a mouse, it was only pressed and was put
+   * nowhere new. Either way it is settled again, since what it holds may have changed while it was
+   * held.
    */
-  release(element: HTMLElement): void {
+  release(element: HTMLElement, byTouch = false): void {
     const left = leftOf(element);
-    const moved = left !== null && (this.heldAt === null || Math.abs(left - this.heldAt) > PRESS_SLACK_PX);
+    const slack = byTouch ? DRAG_CLICK_SLACK_PX : PRESS_SLACK_PX;
+    const moved = left !== null && (this.heldAt === null || Math.abs(left - this.heldAt) > slack);
     if (this.held && moved) {
       this.home = left;
       this.guessed = false;

@@ -7,7 +7,8 @@
     [class.flex-wrap]="isCompact() || named()"
     [style.max-width]="named() ? mostWidth : null"
     (draggable.start)="holdBar()"
-    (draggable.end)="releaseBar()"
+    (draggable.end)="releaseBar($event)"
+    (draggable.cancelled)="releaseBar()"
     appDraggable
     [draggable.unhandle]="'button,.pl-range-dropdown,.pl-first-person-dropdown'"
   >
@@ -101,7 +102,6 @@
             @if (turnIndicator(); as turn) {
               <span
                 class="border-ui-border-panel text-ui-muted flex h-8 max-w-52 items-center gap-1.5 border-l border-solid pl-2 text-[12px]"
-                data-toolbar-widest
                 [attr.data-spot]="spotOf(entry)"
                 [title]="'feature.turnOrder.title' | transloco"
                 [attr.data-guide-label]="'feature.turnOrder.title' | transloco"
@@ -116,7 +116,9 @@
                   >
                 }
                 @if (turn.statusKey) {
-                  <span class="truncate">{{ turn.statusKey | transloco }}</span>
+                  <span class="w-24 shrink-0 truncate" [title]="turn.statusKey | transloco">{{
+                    turn.statusKey | transloco
+                  }}</span>
                 } @else if (turnPieceOnTable()) {
                   <button
                     type="button"
