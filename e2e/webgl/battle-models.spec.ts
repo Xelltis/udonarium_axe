@@ -10,7 +10,7 @@ test.describe('the battle cut-in with pieces drawn as models', () => {
   async function becomeGameMaster(page: Page) {
     await page
       .locator('ui-panel')
-      .filter({ hasText: '接続情報' })
+      .filter({ has: page.locator('peer-menu') })
       .getByRole('button', { name: /^\s*GM\s*$/ })
       .click();
     await expect(page.locator('gm-toolbar [title^="暗闇"]')).toBeVisible({ timeout: 10000 });

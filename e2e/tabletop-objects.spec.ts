@@ -28,7 +28,7 @@ test.describe('terrain', () => {
   test('lets the GM grab terrain made see-through by its top and move it', async ({ page }) => {
     await page
       .locator('ui-panel')
-      .filter({ hasText: '接続情報' })
+      .filter({ has: page.locator('peer-menu') })
       .getByRole('button', { name: /^\s*GM\s*$/ })
       .click();
     const terrain = page.locator('terrain').first();

@@ -9,7 +9,7 @@ const PICTURES = [
 ];
 
 async function becomeGameMaster(page: Page) {
-  const connection = page.locator('ui-panel').filter({ hasText: '接続情報' });
+  const connection = page.locator('ui-panel').filter({ has: page.locator('peer-menu') });
   await connection.getByRole('button', { name: /^\s*GM\s*$/ }).click();
   await expect(page.locator('gm-toolbar [title^="暗闇"]')).toBeVisible({ timeout: 10000 });
 }

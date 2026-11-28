@@ -723,7 +723,7 @@
         "diceDeploy": "Lays out the dice the character is holding. Press it again while they are on the table to put them away.",
         "diceRoll": "Rolls again, as one throw, the character's dice that are laid out on the table. Dice put away on the sheet are not rolled. A die with an owner shows its result to its owner alone.",
         "panel": "Opens one of that character's panels. Press it again to close it.",
-        "menu": "Pick an entry of the floating menu or a toolbar. Pressing the slot does what pressing that entry does. An entry your current role may not use does nothing.",
+        "menu": "Pick an entry of the menu or a toolbar. Pressing the slot does what pressing that entry does. An entry your current role may not use does nothing.",
         "focus": "Moves the camera to that character's piece.",
         "firstPerson": "Puts you behind that character's eyes. Press it again while you are looking to come back to the table.",
         "sound": "Chosen from the sounds the table holds.",
@@ -6430,9 +6430,9 @@
       "reset": "Put it back the way it came",
       "resetConfirm": "This puts the menu back the way it came. Go ahead?",
       "resetAll": "Put every menu back the way it came",
-      "resetAllConfirm": "This puts the drawer, both toolbars and the chat tools back the way they came. Go ahead?",
+      "resetAllConfirm": "This puts the menu, both toolbars and the chat tools back the way they came. Go ahead?",
       "surface": {
-        "fab": "Fav menu",
+        "fab": "Menu",
         "gmToolbar": "GM tools",
         "plToolbar": "PL tools",
         "chatTools": "Chat tools"
@@ -7009,18 +7009,18 @@
         "featureGuide": {
           "name": "Feature guide",
           "summary": "This list: everything Axe can do, gathered by the scene of play it belongs to.",
-          "way": "Press Ctrl+K anywhere to search for a feature by name. Right-clicking the round Fav menu button opens the guide too. On the phone layout it leads the menu.",
+          "way": "Press Ctrl+K anywhere to search for a feature by name. Right-clicking the round menu button opens the guide too. On the phone layout it leads the menu.",
           "keywords": "help how to features list find search command palette"
         },
         "fabMenu": {
-          "name": "Fav menu",
+          "name": "Menu",
           "summary": "The round button in the corner and the menu it opens: the connection, the chat, the room settings and the small menus the tools are gathered in.",
           "way": "Press the round button to open and close it, and drag it wherever you like. Right-click it to arrange the menus or put them back.",
-          "keywords": "FAB menu drawer small menu button"
+          "keywords": "FAB Fav menu drawer small menu button"
         },
         "buttonGuide": {
           "name": "Show every button name",
-          "summary": "Writes out the name of every button on the Fav menu and the toolbars at once.",
+          "summary": "Writes out the name of every button on the menu and the toolbars at once.",
           "keywords": "help names icons buttons tooltips labels"
         },
         "shortcuts": {
@@ -7060,7 +7060,7 @@
         "hotbar": {
           "name": "Hotbar",
           "summary": "Keeps the lines, rolls and menu entries you use most in slots, each called up with one number key.",
-          "way": "Press an empty slot of the bar to set it up. Right-clicking an entry of the Fav menu puts it in a slot too.",
+          "way": "Press an empty slot of the bar to set it up. Right-clicking an entry of the menu puts it in a slot too.",
           "keywords": "shortcut number keys macro quick slots"
         },
         "widgets": {
@@ -7070,8 +7070,8 @@
         },
         "menuEditor": {
           "name": "Arrange the menus",
-          "summary": "Rearranges the Fav menu, the toolbars and the chat tools, on this device alone.",
-          "way": "Right-clicking the round Fav menu button opens it too.",
+          "summary": "Rearranges the menu, the toolbars and the chat tools, on this device alone.",
+          "way": "Right-clicking the round menu button opens it too.",
           "keywords": "customise customize reorder layout small menu reset"
         },
         "theme": {

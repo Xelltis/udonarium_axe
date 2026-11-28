@@ -7,7 +7,7 @@ test.describe('clearing a buff off the whole table', () => {
   async function setRole(page: Page, role: 'GM' | 'PL') {
     await page
       .locator('ui-panel')
-      .filter({ hasText: '接続情報' })
+      .filter({ has: page.locator('peer-menu') })
       .getByRole('button', { name: new RegExp(`^\\s*${role}\\s*$`) })
       .click();
   }

@@ -219,7 +219,7 @@ export default defineConfig({
             { text: 'オブジェクトの基本操作', link: '/manual/objects' },
             { text: '視点とテーブル操作', link: '/manual/tabletop' },
             { text: 'キー操作の一覧', link: '/manual/shortcuts' },
-            { text: 'PLツールバー', link: '/manual/pl-tools' },
+            { text: 'PLツール', link: '/manual/pl-tools' },
             { text: 'ホットバー', link: '/manual/hotbar' },
             { text: 'スマートフォンで使う', link: '/manual/mobile' },
             { text: 'テーマ（配色と動き）', link: '/manual/theme' },

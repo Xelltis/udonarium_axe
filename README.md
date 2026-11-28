@@ -67,7 +67,7 @@ Axe本体は静的なファイルなので、ビルドしなくても置けま�
 3. [Axeを置く](https://xelltis.github.io/udonarium_axe/guide/quickstart)。[Releases](https://github.com/Xelltis/udonarium_axe/releases)の`axe_x.y.z.zip`を展開し、静的ホスティングに置きます
 4. [つないで確かめる](https://xelltis.github.io/udonarium_axe/guide/configuration)。`assets/config.json`にサーバーのURLを書き、部屋を作ります
 
-接続情報パネルで「オフライン」を選ぶと、サーバーを使わずに1つのブラウザの中で動きます。ほかの人とはつながりません。
+接続パネルで「オフライン」を選ぶと、サーバーを使わずに1つのブラウザの中で動きます。ほかの人とはつながりません。
 
 ## 開発
 
@@ -83,7 +83,7 @@ npm run build:mcp  # AI連携のブリッジ（tools/axe-mcp）を1ファイル�
 ```
 
 開発サーバーはサーバーのURLを`assets/config.json`から読みます（手元のバックエンドなら`http://localhost:3000`）。
-盤面や画面だけを見るときは、接続情報パネルで「オフライン」を選べば、サーバーを立てずに操作できます。
+盤面や画面だけを見るときは、接続パネルで「オフライン」を選べば、サーバーを立てずに操作できます。
 
 開発の決まりは次の文書にあります。
 

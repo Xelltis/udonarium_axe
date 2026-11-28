@@ -18,7 +18,7 @@ test.describe('the links of a room on the room server', () => {
     await createRoom(gm.page, room);
     await joinRoom(pl.page, room);
 
-    if (!(await gm.page.locator('peer-menu').isVisible())) await openPanel(gm.page, '接続情報');
+    if (!(await gm.page.locator('peer-menu').isVisible())) await openPanel(gm.page, '接続');
     await expect(gm.page.locator('peer-menu').getByTestId('peer-menu-last-answer')).toHaveText(CLOCK, {
       timeout: 20_000,
     });

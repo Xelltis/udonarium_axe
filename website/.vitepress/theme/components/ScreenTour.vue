@@ -7,7 +7,7 @@ import { withBase } from 'vitepress';
  * `startup.webp` is captured with a different layout.
  */
 const spots = [
-  { x: 2.8, y: 3.9, name: 'FABメニュー', body: '各種パネルを開くメインメニュー。', link: '/manual/screen#fabメニュー' },
+  { x: 2.8, y: 3.9, name: 'メニュー', body: '各種パネルを開くメインメニュー。', link: '/manual/screen#メニュー' },
   {
     x: 33.8,
     y: 3.4,
@@ -19,7 +19,7 @@ const spots = [
     x: 87,
     y: 7.2,
     name: 'ミニプレイヤー',
-    body: 'BGMの再生状況。FABメニューのウィジェットで出し入れします。',
+    body: 'BGMの再生状況。メニューのウィジェットで出し入れします。',
     link: '/manual/jukebox',
   },
   { x: 16, y: 21, name: '接続パネル', body: 'ニックネーム・アイコン・ロール・ロビー。', link: '/manual/roles' },

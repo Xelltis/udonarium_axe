@@ -32,7 +32,7 @@ const TRACKS = [
 async function becomeRole(page: Page, role: 'GM' | 'PL' | '見学'): Promise<void> {
   await page
     .locator('ui-panel')
-    .filter({ hasText: '接続情報' })
+    .filter({ has: page.locator('peer-menu') })
     .getByRole('button', { name: new RegExp(`^\\s*${role}\\s*$`) })
     .click();
 }

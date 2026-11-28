@@ -44,7 +44,7 @@
 
 ## 同行（パーティ）
 
-- **同行（パーティ）** — キャラクター単位のパーティ編成で視界とコマの可視性を共有。GMツールバーの専用パネル（「同行」、`features/gm-tools/party-list`）から編成し、`Party`（`domain/party/party`）はルームの保存データに含まれる。PL側は所有キャラクター一覧で所属と同行者を確認できる（編集はGMのみ）。パーティ同士の同盟は[移動範囲](#移動範囲)にある
+- **同行（パーティ）** — キャラクター単位のパーティ編成で視界とコマの可視性を共有。GMツールの専用パネル（「同行」、`features/gm-tools/party-list`）から編成し、`Party`（`domain/party/party`）はルームの保存データに含まれる。PL側は所有キャラクター一覧で所属と同行者を確認できる（編集はGMのみ）。パーティ同士の同盟は[移動範囲](#移動範囲)にある
 - **パーティのプレイヤー** — `Party.players`（ユーザーの識別子をスペース区切り、編成パネルの「プレイヤー:」）。チェックしたプレイヤーは、持ち主と同じくそのパーティのコマの視界を共有し、一人称でもそのコマから見られる。GMが一人称の視点を共有している間は、そのコマを歩かせられる。1つのコマをみんなで動かす卓のための欄。ユーザーの入っているパーティは、コマを持っているパーティと`players`に名前のあるパーティを合わせて`partyIdsOwnedBy()`（`domain/party/party-membership`）が出す
 - **この地点に集める** — 卓の右クリックの「この地点を中心にパーティを配置」から、そのパーティのコマを指した地点の周りへ寄せる（GMのみ）。メニューは純関数`buildGatherPartyMenu()`（`features/tabletop/create-menu/create-object-context-menu`）が組み、`CreateObjectMenuService.gatherPartyMenuAt()`が`TabletopActionService.gatherParty()`へつなぐ。並べ方は純関数`domain/tabletop/move/gather-cells`の`gatherSpotsAround`に切り出してあり、押した升目から`forEachMoveNeighbour`で近い順に広げ、ほかのコマが立つ升目（`occupiedCells`）とコマの大きさ分の広さを見て決めるので正方・ヘクスの別なく働く。卓に出ていないメンバーが居るパーティはサブメニューが2行に分かれ（卓上のみ／卓外も出す・どちらも体数付き）、確認ダイアログを挟まずに押す前に選べる。動かしたコマは`update()`で部屋へ、`notifyChanged()`で自分の画面へ告げる
 - **パーティを置く処理** — 「この地点に集める」と、ダンジョン生成の「入口に集めるパーティ」（`DungeonBuildService`）は、どちらも`PartySetOutService`（`application/tabletop/party-set-out.service`）で置く。メンバーは、乗っている乗り物か、部位として付いている本体ごと置く（パーティの外の乗り物も置き去りにしない）。置いたコマの部位・乗っているコマ・つかんでいるコマも一緒に来る。一緒に来るコマを残るコマがつかんでいれば放す（残ったコマが次に動いたときに引き戻さないため）

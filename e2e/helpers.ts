@@ -383,7 +383,7 @@ export async function whenScrollStops(page: Page): Promise<void> {
 export async function becomeGm(page: Page): Promise<void> {
   await page
     .locator('ui-panel')
-    .filter({ hasText: '接続情報' })
+    .filter({ has: page.locator('peer-menu') })
     .getByRole('button', { name: /^\s*GM\s*$/ })
     .click();
   await expect(page.locator('gm-toolbar button').first()).toBeVisible({ timeout: 10000 });
