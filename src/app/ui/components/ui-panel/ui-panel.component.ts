@@ -246,6 +246,11 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     if (at) this.panelDrag.move(at.x, at.y);
   }
 
+  /** Forgets a drag of this frame that was given up, which lands the panel nowhere. */
+  protected onFrameDragCancel(): void {
+    if (this.panelDrag.held()?.frameKey === this.frameKey) this.panelDrag.cancel();
+  }
+
   protected onFrameDragEnd(): void {
     const target = this.panelDrag.end();
     if (!target || target === (this as PanelDropFrame)) return;

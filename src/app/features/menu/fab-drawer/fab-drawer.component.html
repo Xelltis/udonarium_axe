@@ -8,6 +8,7 @@
   [widgetFallback]="fabFallback"
   [draggable.unhandle]="'input,textarea,select,option,span,.panel-no-drag'"
   (draggable.end)="measureFabSides()"
+  (draggable.cancelled)="measureFabSides()"
   (draggable.settled)="measureFabSides()"
 >
   <nav

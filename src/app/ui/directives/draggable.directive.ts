@@ -11,6 +11,12 @@ const RESIZE_SETTLE_MS = 400;
 /** Marks an element whose place in the stack was chosen for it. */
 const Z_LAYER_ATTRIBUTE = 'data-z-layer';
 
+/**
+ * How far the pointer may travel between pressing and letting go and still have only pressed, in
+ * px: a release nearer than this to where the press began still clicks what is under it.
+ */
+export const DRAG_CLICK_SLACK_PX = 15;
+
 @Directive({ selector: '[appDraggable]' })
 export class DraggableDirective {
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -45,6 +51,16 @@ export class DraggableDirective {
    * drag: a window resized around a widget moves it just as surely as a hand does.
    */
   readonly onsettle = output<void>({ alias: 'draggable.settled' });
+  /**
+   * A drag the host was told of at `draggable.start` was given up without the pointer letting go:
+   * another button was pressed in the middle of it, another finger came down, or the directive was
+   * told to cancel. The element stays where the drag had it.
+   *
+   * Every `draggable.start` is followed by exactly one of `draggable.end` and this, so a host that
+   * sets something up at the start always hears when to take it down, and can tell a drop from a
+   * drag that was dropped.
+   */
+  readonly oncancel = output<void>({ alias: 'draggable.cancelled' });
 
   private callbackOnResize = () => {
     this.adjustPosition();
@@ -59,6 +75,7 @@ export class DraggableDirective {
   private readonly settleLater = debounce(() => this.onsettle.emit(), RESIZE_SETTLE_MS);
 
   private input: InputHandler | null = null;
+  private begun = false;
   private startPosition: PointerCoordinate = { x: 0, y: 0, z: 0 };
   private startPointer: PointerCoordinate = { x: 0, y: 0, z: 0 };
   private prevTrans: PointerCoordinate = { x: 0, y: 0, z: 0 };
@@ -70,6 +87,7 @@ export class DraggableDirective {
       this.bringForward();
     });
     this.destroyRef.onDestroy(() => {
+      this.begun = false;
       this.cancel();
       this.destroy();
     });
@@ -85,9 +103,22 @@ export class DraggableDirective {
     this.input.onContextMenu = (e) => this.onContextMenu(e);
   }
 
-  /** Lets go of a drag in progress, if any, without moving the element any further. */
+  /**
+   * Lets go of a drag in progress, if any, without moving the element any further, and tells the
+   * host of it where the host was told the drag had begun.
+   */
   cancel() {
     if (this.input) this.input.cancel();
+    this.giveUp();
+  }
+
+  /** Ends a drag the host was told of as given up; nothing where no such drag is on. */
+  private giveUp(): void {
+    if (!this.begun) return;
+    this.begun = false;
+    this.elementRef.nativeElement.style.opacity = '';
+    this.elementRef.nativeElement.style.willChange = '';
+    this.oncancel.emit();
   }
 
   /**
@@ -122,6 +153,8 @@ export class DraggableDirective {
       return;
     }
     e.stopPropagation();
+    this.giveUp();
+    this.begun = true;
     this.onstart.emit(e);
   }
 
@@ -173,6 +206,7 @@ export class DraggableDirective {
       e.preventDefault();
     }
     e.stopPropagation();
+    this.begun = false;
     this.onend.emit(e);
   }
 
@@ -189,7 +223,7 @@ export class DraggableDirective {
     const diffZ = this.input.pointer.z - this.startPointer.z;
     const distance = diffX ** 2 + diffY ** 2 + diffZ ** 2;
 
-    if (15 ** 2 > distance) return;
+    if (DRAG_CLICK_SLACK_PX ** 2 > distance) return;
 
     const callback = (e: Event) => {
       if (e.cancelable) e.preventDefault();
