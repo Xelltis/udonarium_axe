@@ -264,14 +264,16 @@ export class MenuCommandService {
    * Whether the command is worth drawing now.
    *
    * The switch to the small-screen layout answers no on a screen wide enough for the desktop one,
-   * or on a screen already using it. A chat tool is pressed on a line said in chat and does nothing
-   * on a menu, so one carried into a menu's arrangement is not drawn there.
+   * or on a screen already using it. The guide to the buttons answers no on the small-screen layout,
+   * which has neither the drawer nor the toolbars it writes on. A chat tool is pressed on a line said
+   * in chat and does nothing on a menu, so one carried into a menu's arrangement is not drawn there.
    */
   isAvailable(command: MenuCommand): boolean {
     if (command.action.kind === 'chatTool') return false;
     if (command.action.kind === 'act' && command.action.act === 'useMobileLayout') {
       return this.viewport.isCompact() && this.mobile.prefersDesktop();
     }
+    if (command.action.kind === 'act' && command.action.act === 'buttonGuide') return !this.mobile.isActive();
     return true;
   }
 

@@ -4,6 +4,7 @@ import { StartRoomService } from '@axe/application/file/start-room.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -358,6 +359,17 @@ describe('MenuCommandService', () => {
 
       expect(commands.isAvailable(commandOf('useMobileLayout'))).toBe(false);
       expect(commands.isAvailable(commandOf('chat'))).toBe(true);
+    });
+
+    it('offers the guide to the buttons only where there are a drawer and toolbars for it to write on', () => {
+      seatAs(PeerRole.Player);
+      const mobile = TestBed.inject(MobileLayoutService);
+
+      expect(commands.isAvailable(commandOf('buttonGuide'))).toBe(true);
+
+      vi.spyOn(mobile, 'isActive').mockReturnValue(true);
+      expect(commands.isAvailable(commandOf('buttonGuide'))).toBe(false);
+      expect(commands.run(commandOf('buttonGuide'))).toBe('unavailable');
     });
   });
 
