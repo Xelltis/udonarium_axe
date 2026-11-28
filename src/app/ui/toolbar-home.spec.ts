@@ -48,7 +48,7 @@ describe('ToolbarHome', () => {
 
   /** Moves a bar the way a hand does: taken hold of, moved, and let go. */
   function drag(home: ToolbarHome, element: HTMLElement, left: number): void {
-    home.hold(element);
+    home.hold(element, new Event('mousedown'));
     element.style.left = `${left}px`;
     home.release(element);
   }
@@ -140,7 +140,7 @@ describe('ToolbarHome', () => {
   it('leaves a toolbar where the hand has it, and places it by what it holds as soon as it is let go', () => {
     const { home, element } = put(206, 1000);
 
-    home.hold(element);
+    home.hold(element, new Event('mousedown'));
     widen(element, 1300);
     home.settle(element);
     expect(element.style.left).toBe('206px');
@@ -158,7 +158,7 @@ describe('ToolbarHome', () => {
       const { home, element } = put(206, 1300);
       expect(element.style.left).toBe('132px');
 
-      home.hold(element, true);
+      home.hold(element, new Event('touchstart'));
       element.style.left = `${132 + slip}px`;
       home.release(element);
       expect(element.style.left).toBe('132px');
@@ -171,10 +171,10 @@ describe('ToolbarHome', () => {
 
   it('goes back to a mouse’s room for the hold after a finger’s', () => {
     const { home, element } = put(206, 1300);
-    home.hold(element, true);
+    home.hold(element, new Event('touchstart'));
     home.release(element);
 
-    home.hold(element);
+    home.hold(element, new Event('mousedown'));
     element.style.left = '142px';
     home.release(element);
     widen(element, 1000);
@@ -281,7 +281,7 @@ describe('ToolbarHome', () => {
     it('takes a toolbar that left the screen in a hand as in no hand when it is brought back', () => {
       const { home, element } = followed();
       follow(home, element)();
-      home.hold(element);
+      home.hold(element, new Event('mousedown'));
 
       const again = bar(1300);
       follow(home, again);

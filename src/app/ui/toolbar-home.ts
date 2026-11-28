@@ -1,4 +1,5 @@
 import { DRAG_CLICK_SLACK_PX } from '@axe/ui/directives/draggable.directive';
+import { isTouchPress } from '@axe/ui/directives/input-handler';
 import { fitToolbarNames } from '@axe/ui/toolbar-names';
 
 /** How far a toolbar keeps from the side edges of the window, in px. */
@@ -78,12 +79,13 @@ export class ToolbarHome {
 
   /**
    * Leaves the toolbar where the hand that has taken hold of it has it, until it is let go. Whether
-   * a finger or a mouse took hold is kept for the letting go, which may come with nothing to say.
+   * a finger or a mouse took hold is read from the press and kept for the letting go, which may
+   * come with nothing to say.
    */
-  hold(element: HTMLElement, byTouch = false): void {
+  hold(element: HTMLElement, press: Event): void {
     this.held = true;
     this.heldAt = leftOf(element);
-    this.slack = byTouch ? TAP_SLACK_PX : PRESS_SLACK_PX;
+    this.slack = isTouchPress(press) ? TAP_SLACK_PX : PRESS_SLACK_PX;
   }
 
   /**

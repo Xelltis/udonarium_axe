@@ -41,7 +41,6 @@ import { UiButtonGuideComponent } from '@axe/ui/components/button-guide/button-g
 import { UiIconButtonComponent } from '@axe/ui/components/icon-button/icon-button.component';
 import { UiToolbarScenesComponent } from '@axe/ui/components/toolbar-scenes/toolbar-scenes.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
-import { isTouchPress } from '@axe/ui/directives/input-handler';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TOOLBAR_MOST_WIDTH, ToolbarHome } from '@axe/ui/toolbar-home';
@@ -93,7 +92,7 @@ export class PlToolbarComponent {
   /** Leaves the bar to the hand that has taken hold of it, a finger's or a mouse's. */
   protected holdBar(event: MouseEvent | TouchEvent): void {
     const el = this.barRef()?.nativeElement;
-    if (el) this.home.hold(el, isTouchPress(event));
+    if (el) this.home.hold(el, event);
   }
 
   /** Takes the bar back from the hand, let go or given up, put where the hand moved it to. */
