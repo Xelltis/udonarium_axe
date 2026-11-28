@@ -99,16 +99,77 @@ describe('UiPlaceSpotlightComponent', () => {
     expect(ring()?.style.width).toBe('268px');
   });
 
-  it('brings what it lights into the part of a list that shows, once for as long as it stays lit', async () => {
-    const row = mark('fab:turnFocus', { left: 90, top: 700, width: 260, height: 32 });
-    const brought = vi.spyOn(row, 'scrollIntoView').mockImplementation(() => undefined);
+  it('tells what is seen without the newer check some of the browsers it runs on do not have', () => {
+    vi.spyOn(HTMLElement.prototype, 'checkVisibility').mockImplementation(() => {
+      throw new TypeError('element.checkVisibility is not a function');
+    });
+    mark('fab:jukebox', { left: 100, top: 200, width: 32, height: 32 });
 
-    spotlight.show({ surface: 'fab', item: 'turnFocus', group: 'widgets' });
+    spotlight.show({ surface: 'fab', item: 'jukebox', group: null });
     fixture.detectChanges();
-    await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
 
-    expect(brought).toHaveBeenCalledTimes(1);
-    expect(brought).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+    expect(ring()?.style.left).toBe('96px');
+    vi.restoreAllMocks();
+  });
+
+  describe('what it lights in a list that scrolls', () => {
+    /** A box drawn where the numbers say, holding a row marked for the light drawn where its own say. */
+    function listed(flow: string, shown: { top: number; bottom: number }, row: { top: number; height: number }) {
+      const list = document.createElement('div');
+      list.style.overflowY = flow;
+      list.getBoundingClientRect = () => ({ ...shown, left: 80, right: 360, width: 280 }) as DOMRect;
+      document.body.appendChild(list);
+      marked.push(list);
+      const element = mark('fab:turnFocus', { left: 90, top: row.top, width: 260, height: row.height });
+      list.appendChild(element);
+      return list;
+    }
+
+    const frames = () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+
+    it('is brought down into the part that shows by as little as shows it whole', () => {
+      const list = listed('auto', { top: 12, bottom: 500 }, { top: 700, height: 32 });
+
+      spotlight.show({ surface: 'fab', item: 'turnFocus', group: 'widgets' });
+      fixture.detectChanges();
+
+      expect(list.scrollTop).toBe(232);
+    });
+
+    it('is brought up into the part that shows where it is cut off above', () => {
+      const list = listed('scroll', { top: 100, bottom: 500 }, { top: 40, height: 32 });
+      list.scrollTop = 300;
+
+      spotlight.show({ surface: 'fab', item: 'turnFocus', group: 'widgets' });
+      fixture.detectChanges();
+
+      expect(list.scrollTop).toBe(240);
+    });
+
+    it('is left alone where it already shows whole, and where the box only cuts off what runs past it', () => {
+      const whole = listed('auto', { top: 12, bottom: 500 }, { top: 200, height: 32 });
+      spotlight.show({ surface: 'fab', item: 'turnFocus', group: 'widgets' });
+      fixture.detectChanges();
+      expect(whole.scrollTop).toBe(0);
+      spotlight.clear();
+      whole.remove();
+
+      const cut = listed('hidden', { top: 12, bottom: 500 }, { top: 700, height: 32 });
+      spotlight.show({ surface: 'fab', item: 'turnFocus', group: 'widgets' });
+      fixture.detectChanges();
+      expect(cut.scrollTop).toBe(0);
+    });
+
+    it('is brought there once, and not again while somebody scrolls the list under the light', async () => {
+      const list = listed('auto', { top: 12, bottom: 500 }, { top: 700, height: 32 });
+      spotlight.show({ surface: 'fab', item: 'turnFocus', group: 'widgets' });
+      fixture.detectChanges();
+
+      list.scrollTop = 0;
+      await frames();
+
+      expect(list.scrollTop).toBe(0);
+    });
   });
 
   it('goes out as soon as anything is pressed', () => {

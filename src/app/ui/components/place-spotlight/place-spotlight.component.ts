@@ -88,7 +88,7 @@ export class UiPlaceSpotlightComponent {
       const follow = () => {
         const element = markedElementOf(place);
         if (element && element !== brought) {
-          element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          bringIntoList(element);
           brought = element;
         }
         this.lit.set(element ? litElementOf(element) : null);
@@ -110,13 +110,38 @@ function markedElementOf(place: SpotlitPlace): HTMLElement | null {
   const marks = [spotKeyOf(place.surface, place.item), spotKeyOf(place.surface)];
   for (const mark of marks) {
     for (const element of document.querySelectorAll<HTMLElement>(`[data-spot="${CSS.escape(mark)}"]`)) {
-      const box = element.getBoundingClientRect();
-      if (box.width < 1 || box.height < 1) continue;
-      if (!element.checkVisibility({ visibilityProperty: true })) continue;
-      return element;
+      if (isSeen(element)) return element;
     }
   }
   return null;
+}
+
+/**
+ * Whether an element takes room on the page and is not hidden in it. Hiding is inherited, so what
+ * the element itself comes out as says whether anything above it hides it.
+ */
+function isSeen(element: HTMLElement): boolean {
+  const box = element.getBoundingClientRect();
+  if (box.width < 1 || box.height < 1) return false;
+  const visibility = getComputedStyle(element).visibility;
+  return visibility !== 'hidden' && visibility !== 'collapse';
+}
+
+/**
+ * Scrolls the list an element is in, where it is in one, by as little as shows the element whole.
+ * Only a box that scrolls up and down by itself is moved: the nearest one above the element. A box
+ * that merely cuts off what runs past it has no way to be scrolled back, and is left as it is.
+ */
+function bringIntoList(element: HTMLElement): void {
+  for (let list = element.parentElement; list; list = list.parentElement) {
+    const flow = getComputedStyle(list).overflowY;
+    if (flow !== 'auto' && flow !== 'scroll') continue;
+    const shown = list.getBoundingClientRect();
+    const box = element.getBoundingClientRect();
+    if (box.top < shown.top) list.scrollTop -= shown.top - box.top;
+    else if (box.bottom > shown.bottom) list.scrollTop += box.bottom - shown.bottom;
+    return;
+  }
 }
 
 /** Where a marked element stands on the screen, and which side of it the word is written on. */
