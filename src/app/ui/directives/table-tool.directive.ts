@@ -17,23 +17,24 @@ function labelledBy(target: EventTarget | null): HTMLElement | null {
  * arrows with the focus on nothing, so they answer as soon as the tool has been used, and Enter and
  * Space, which a focused button takes for itself, do not press the tool a second time.
  *
- * A press is followed from the pointer going down on the tool to the last thing it does, and only
- * the focus that press put where it is is given back: one on what was pressed, or on what a label
- * names where the words of the label were pressed. A focus the keyboard moves meanwhile is not the
- * press's and stays.
+ * A press is followed from the pointer going down on the tool to the last thing it does, and the
+ * focus is given back only from where that press puts it: from what was pressed, or from what a
+ * label names where the words of the label were pressed. A focus the keyboard has moved elsewhere
+ * along the tool meanwhile is not the press's and stays.
  *
  * The focus is given back as the pointer lets go, as the press is taken away, as it asks for the
  * browser's own menu, and at the click it makes: a mouse has moved the focus by the time it lets
  * go, a finger moves it only after, and a press on the words of a label moves it later still,
  * before the click the label may pass on to what it names. A press that makes no click is over as
  * it ends: one taken away, one that brings up the menu, and one with a button other than the main
- * one. While the pointer is down, a click or a key that is not the press's own does not end it, and
- * neither does a key held since before, repeating. A mouse whose letting go was never heard is the
- * same pointer the next time it presses, and that press is followed afresh.
+ * one. While the pointer is down no click and no key ends the press. A mouse whose letting go was
+ * never heard is the same pointer the next time it presses, and that press is followed afresh.
  *
- * Should the click of a main press never come, as after a finger moves past a tap or drags the
- * tool, or where a label does not pass its click on, the press is taken as over at the next key or
- * press. Until then a click no pointer made, on the very thing that was pressed, is taken for it.
+ * Once the pointer of a main press has let go, its click is waited for, and the press is taken as
+ * over at a key newly pressed or at the next press should the click never come, as after a finger
+ * moves past a tap or drags the tool, or where a label does not pass its click on. A key held since
+ * before and repeating is not newly pressed, and ends nothing. Until the press is over a click no
+ * pointer made, on the very thing that was pressed, is taken for its own.
  *
  * A field of the tool that text is typed in keeps the focus. A press from the keyboard moves no
  * focus, the reader being on the way along the tool, and neither does a click a pointer never
