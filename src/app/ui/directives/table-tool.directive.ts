@@ -1,14 +1,11 @@
 import { DestroyRef, Directive, ElementRef, inject } from '@angular/core';
 import { takesTypedText } from '@axe/core/input/typing-target';
 
-/**
- * Whether a click on a label is still to be passed on to what the label names: a press on the words
- * of a label is followed by a second click, on its control, made once the control has the focus.
- */
-function passesClickOn(target: EventTarget | null): boolean {
+/** What a label names, where the target of a press is among the words of one; null anywhere else. */
+function labelledBy(target: EventTarget | null): HTMLElement | null {
   const label = target instanceof Element ? target.closest('label') : null;
   const control = label?.control;
-  return !!control && target instanceof Node && !control.contains(target);
+  return control && target instanceof Node && !control.contains(target) ? control : null;
 }
 
 /**
@@ -20,14 +17,23 @@ function passesClickOn(target: EventTarget | null): boolean {
  * arrows with the focus on nothing, so they answer as soon as the tool has been used, and Enter and
  * Space, which a focused button takes for itself, do not press the tool a second time.
  *
- * A press is followed from the pointer going down on the tool to the last thing it does. While the
- * pointer is down nothing else ends it, neither a key held with it nor another finger. The focus is
- * given back as the pointer lets go, and again at the click the press makes: a mouse has moved the
- * focus by the time it lets go, a finger moves it only after, and a press on the words of a label
- * moves it later still, before the click the label passes on. A press that makes no click is over
- * as it ends: one taken away, one that brings up the browser's own menu, and one with a button
- * other than the main one. Should the click of a main press never come, as after a finger drags
- * the tool, the press is taken as over at the next key or press.
+ * A press is followed from the pointer going down on the tool to the last thing it does, and only
+ * the focus that press put where it is is given back: one on what was pressed, or on what a label
+ * names where the words of the label were pressed. A focus the keyboard moves meanwhile is not the
+ * press's and stays.
+ *
+ * The focus is given back as the pointer lets go, as the press is taken away, as it asks for the
+ * browser's own menu, and at the click it makes: a mouse has moved the focus by the time it lets
+ * go, a finger moves it only after, and a press on the words of a label moves it later still,
+ * before the click the label may pass on to what it names. A press that makes no click is over as
+ * it ends: one taken away, one that brings up the menu, and one with a button other than the main
+ * one. While the pointer is down, a click or a key that is not the press's own does not end it, and
+ * neither does a key held since before, repeating. A mouse whose letting go was never heard is the
+ * same pointer the next time it presses, and that press is followed afresh.
+ *
+ * Should the click of a main press never come, as after a finger moves past a tap or drags the
+ * tool, or where a label does not pass its click on, the press is taken as over at the next key or
+ * press. Until then a click no pointer made, on the very thing that was pressed, is taken for it.
  *
  * A field of the tool that text is typed in keeps the focus. A press from the keyboard moves no
  * focus, the reader being on the way along the tool, and neither does a click a pointer never
@@ -51,53 +57,67 @@ export class TableToolDirective {
     });
   }
 
-  /** Follows a press that has just begun on the tool, unless one is being followed whose pointer is still down. */
+  /**
+   * Follows a press that has just begun on the tool, unless one is being followed whose pointer is
+   * still down. The same pointer going down again has ended that one on its way here.
+   */
   private followPress(press: PointerEvent): void {
     if (this.pointerIsDown) return;
     this.forget?.();
     this.pointerIsDown = true;
     const page = this.element.ownerDocument;
+    const pressed = press.target;
     const over = () => this.forget?.();
 
     const letGo = (event: PointerEvent) => {
       if (event.pointerId !== press.pointerId) return;
       this.pointerIsDown = false;
-      this.giveFocusBack();
+      this.giveFocusBack(pressed);
       if (event.type === 'pointercancel' || event.button !== 0) over();
     };
     const menuAsked = () => {
-      this.giveFocusBack();
+      this.giveFocusBack(pressed);
       over();
     };
     const clicked = (event: MouseEvent) => {
-      this.giveFocusBack();
-      if (!passesClickOn(event.target)) over();
+      if (this.pointerIsDown) return;
+      this.giveFocusBack(pressed);
+      if (!labelledBy(event.target)) over();
     };
-    const somethingElse = () => {
-      if (!this.pointerIsDown) over();
+    const keyed = (event: KeyboardEvent) => {
+      if (!this.pointerIsDown && !event.repeat) over();
+    };
+    const pressedAgain = (event: PointerEvent) => {
+      if (!this.pointerIsDown || event.pointerId === press.pointerId) over();
     };
 
     page.addEventListener('pointerup', letGo, true);
     page.addEventListener('pointercancel', letGo, true);
     page.addEventListener('contextmenu', menuAsked, true);
     page.addEventListener('click', clicked, true);
-    page.addEventListener('keydown', somethingElse, true);
-    page.addEventListener('pointerdown', somethingElse, true);
+    page.addEventListener('keydown', keyed, true);
+    page.addEventListener('pointerdown', pressedAgain, true);
     this.forget = () => {
       page.removeEventListener('pointerup', letGo, true);
       page.removeEventListener('pointercancel', letGo, true);
       page.removeEventListener('contextmenu', menuAsked, true);
       page.removeEventListener('click', clicked, true);
-      page.removeEventListener('keydown', somethingElse, true);
-      page.removeEventListener('pointerdown', somethingElse, true);
+      page.removeEventListener('keydown', keyed, true);
+      page.removeEventListener('pointerdown', pressedAgain, true);
       this.pointerIsDown = false;
       this.forget = null;
     };
   }
 
-  private giveFocusBack(): void {
+  /**
+   * Takes the focus off what a press put it on: the thing pressed, or what holds it, or what the
+   * label pressed names. A focus that is anywhere else is somebody else's, and one on a field text
+   * is typed in is left for the typing.
+   */
+  private giveFocusBack(pressed: EventTarget | null): void {
     const held = this.element.ownerDocument.activeElement;
     if (!(held instanceof HTMLElement) || !this.element.contains(held) || takesTypedText(held)) return;
-    held.blur();
+    if (!(pressed instanceof Node)) return;
+    if (held.contains(pressed) || labelledBy(pressed) === held) held.blur();
   }
 }

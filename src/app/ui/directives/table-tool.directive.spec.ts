@@ -103,6 +103,32 @@ describe('TableToolDirective', () => {
       expect(document.activeElement).toBe(document.body);
     });
 
+    it('is not ended by a click that is not its own, another pointer’s or a key’s', () => {
+      pointer(part('inside'), 'pointerdown');
+      part('inside').focus();
+      click(part('outside'));
+      click(part('outside'), 0);
+      expect(document.activeElement).toBe(part('inside'));
+
+      pointer(part('inside'), 'pointerup');
+
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('leaves a focus the keyboard moved along the tool meanwhile, and the press the keyboard made there', () => {
+      pointer(part('inside'), 'pointerdown');
+      part('inside').focus();
+      key();
+      part('entry').focus();
+      click(part('entry'), 0);
+      expect(document.activeElement).toBe(part('entry'));
+
+      pointer(part('inside'), 'pointerup');
+      click(part('inside'));
+
+      expect(document.activeElement).toBe(part('entry'));
+    });
+
     it('is not ended by another finger coming down or letting go, on the tool or off it', () => {
       pointer(part('inside'), 'pointerdown');
       part('inside').focus();
@@ -115,6 +141,16 @@ describe('TableToolDirective', () => {
 
       expect(document.activeElement).toBe(document.body);
     });
+  });
+
+  it('gives the focus back at the next press of a mouse whose letting go was never heard', () => {
+    pointer(part('inside'), 'pointerdown');
+
+    pointer(part('entry'), 'pointerdown');
+    part('entry').focus();
+    pointer(part('entry'), 'pointerup');
+
+    expect(document.activeElement).toBe(document.body);
   });
 
   describe('a press that moves the focus late', () => {
@@ -146,6 +182,18 @@ describe('TableToolDirective', () => {
       return clicks;
     }
 
+    it('is not ended by a key held since before that repeats between a finger letting go and its click', () => {
+      const tapped = part('inside');
+      pointer(tapped, 'pointerdown');
+      pointer(tapped, 'pointerup');
+      document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, repeat: true }));
+      tapped.focus();
+
+      click(tapped);
+
+      expect(document.activeElement).toBe(document.body);
+    });
+
     it('gives it back at the click a label passes on to a box that is ticked, pressed by its words', () => {
       expect(pressWordsOf('said', 'saying', 'told')).toEqual(['told']);
 
@@ -171,10 +219,19 @@ describe('TableToolDirective', () => {
       expect(document.activeElement).toBe(part('entry'));
     }
 
+    /** The tool is ready for the next press, of a finger as of a mouse, and gives the focus back after it. */
+    function expectTheNextPressFollowed(): void {
+      pointer(part('slider'), 'pointerdown', { pointerId: 9 });
+      part('slider').focus();
+      pointer(part('slider'), 'pointerup', { pointerId: 9 });
+      expect(document.activeElement).toBe(document.body);
+    }
+
     it('follows nothing after the click of the press', () => {
       mousePress(part('inside'));
 
       expectNoneOfItFollowed();
+      expectTheNextPressFollowed();
     });
 
     it('follows nothing after the click a label passed on', () => {
@@ -183,6 +240,7 @@ describe('TableToolDirective', () => {
       click(part('saying'));
 
       expectNoneOfItFollowed();
+      expectTheNextPressFollowed();
     });
 
     it('is over with no click to wait for when the press is taken away', () => {
@@ -192,6 +250,7 @@ describe('TableToolDirective', () => {
       expect(document.activeElement).toBe(document.body);
 
       expectNoneOfItFollowed();
+      expectTheNextPressFollowed();
     });
 
     it('is over when the press asks for the browser’s own menu, which takes the letting go to itself', () => {
@@ -201,6 +260,7 @@ describe('TableToolDirective', () => {
       expect(document.activeElement).toBe(document.body);
 
       expectNoneOfItFollowed();
+      expectTheNextPressFollowed();
     });
 
     it('is over as a button other than the main one lets go, which makes no click', () => {
@@ -210,6 +270,7 @@ describe('TableToolDirective', () => {
       expect(document.activeElement).toBe(document.body);
 
       expectNoneOfItFollowed();
+      expectTheNextPressFollowed();
     });
 
     it.each(['a key', 'the next press'])('is taken as over at %s where the click of a main press never came', (end) => {
@@ -219,6 +280,7 @@ describe('TableToolDirective', () => {
       else pointer(part('outside'), 'pointerdown');
 
       expectNoneOfItFollowed();
+      expectTheNextPressFollowed();
     });
   });
 
