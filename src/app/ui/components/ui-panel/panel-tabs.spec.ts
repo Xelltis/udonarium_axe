@@ -265,6 +265,42 @@ describe('a frame holding more than one panel', () => {
     expect(first.frame.instance.activeIndex()).toBe(0);
   });
 
+  it('has a panel behind another tab seen when the panel asks to be brought forward', () => {
+    const first = openFrame('Chat');
+    const second = openFrame('Sheet');
+    fold(first.frame, second);
+    expect(first.frame.instance.activeIndex()).toBe(1);
+
+    first.panel.bringForward();
+    host.detectChanges();
+
+    expect(first.frame.instance.activeIndex()).toBe(0);
+  });
+
+  it('unfolds a frame folded to its bar when a panel in it asks to be brought forward', () => {
+    const only = openFrame('Chat');
+    only.frame.instance.toggleMinimize();
+    host.detectChanges();
+    expect(only.frame.instance.isMinimized()).toBe(true);
+
+    only.panel.bringForward();
+    host.detectChanges();
+
+    expect(only.frame.instance.isMinimized()).toBe(false);
+  });
+
+  it('stands over the frames opened after it once a panel in it asks to be brought forward', () => {
+    const first = openFrame('Chat');
+    const second = openFrame('Sheet');
+    const zOf = (frame: ComponentRef<UIPanelComponent>) =>
+      Number((frame.location.nativeElement.querySelector('[data-testid="ui-panel"]') as HTMLElement).style.zIndex);
+    expect(zOf(second.frame)).toBeGreaterThan(zOf(first.frame));
+
+    first.panel.bringForward();
+
+    expect(zOf(first.frame)).toBeGreaterThan(zOf(second.frame));
+  });
+
   it('puts away the panel whose name was cleared', () => {
     const first = openFrame('Chat');
     const second = openFrame('Sheet');

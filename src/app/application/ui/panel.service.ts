@@ -153,6 +153,11 @@ export interface PanelFrame {
   frameDocument: () => Document;
   /** The frame goes, whatever it is holding. */
   dismissFrame: () => void;
+  /**
+   * Has a panel it holds seen: its tab brought to the front of the frame, the frame unfolded where
+   * it was folded to its bar, and the frame brought in front of the other panels.
+   */
+  bringForward: (panel: PanelService) => void;
 }
 
 type PanelServiceAssignableKey =
@@ -664,6 +669,14 @@ export class PanelService {
   /** The frame this panel stands in, for whoever moves panels about as a whole. */
   get standingFrame(): PanelFrame | null {
     return this.frame;
+  }
+
+  /**
+   * Has this panel seen, wherever it has been left: behind other panels, behind another tab of its
+   * frame, or folded to its bar. For a panel asked to show something while it already stands.
+   */
+  bringForward(): void {
+    this.frame?.bringForward(this);
   }
 
   /** Told when the panel changes frames, which is what folding it into another one does. */

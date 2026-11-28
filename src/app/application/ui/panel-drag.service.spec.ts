@@ -16,6 +16,7 @@ function frameAt(key: string, zone: PanelDropZone | null): PanelDropFrame {
     framePlace: () => ({ left: 0, top: 0 }),
     frameDocument: () => document,
     dismissFrame: () => undefined,
+    bringForward: () => undefined,
   };
 }
 

@@ -142,6 +142,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   }
 
   readonly draggablePanel = viewChild.required<ElementRef<HTMLElement>>('draggablePanel');
+  private readonly draggable = viewChild.required(DraggableDirective);
   readonly titleBar = viewChild.required<ElementRef<HTMLDivElement>>('titleBar');
   private readonly slots = viewChild.required('slots', { read: ViewContainerRef });
 
@@ -213,6 +214,18 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   /** How many panels this frame holds as tabs. */
   panelCount(): number {
     return this.tabCount();
+  }
+
+  /**
+   * Has a panel this frame holds seen: its tab in front, the frame unfolded and over the other panels.
+   * A panel the frame does not hold changes nothing but where the frame stands among the panels.
+   */
+  bringForward(panel: PanelService): void {
+    const tab = this.tabOf(panel);
+    const index = tab ? this.tabs().indexOf(tab) : -1;
+    if (index >= 0 && index !== this.activeIndex()) this.selectTab(index);
+    if (this.isMinimized()) this.toggleMinimize();
+    this.draggable().bringForward();
   }
 
   /** Takes the frame down, along with whatever panels it still holds. */

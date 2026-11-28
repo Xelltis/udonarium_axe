@@ -67,7 +67,7 @@ export class DraggableDirective {
     afterNextRender(() => {
       this.initialize();
       this.adjustPosition();
-      this.setForeground();
+      this.bringForward();
     });
     this.destroyRef.onDestroy(() => {
       this.cancel();
@@ -107,7 +107,7 @@ export class DraggableDirective {
     if (this.isDisable()) return this.cancel();
     if (!this.input) return this.cancel();
 
-    this.setForeground();
+    this.bringForward();
     this.startPosition = this.calcElementPosition(this.elementRef.nativeElement);
 
     this.startPointer = this.input.pointer;
@@ -288,13 +288,14 @@ export class DraggableDirective {
   }
 
   /**
-   * Brings what was taken hold of to the front of its own stack.
+   * Brings what was taken hold of to the front of its own stack, as it is also brought by whoever
+   * asks for it to be shown.
    *
    * Anything put on a layer of its own is left out of this on both sides: it was opened above
    * or below the ordinary stack on purpose, so it is neither shuffled down into that stack nor
    * counted as the top of it, which would carry every other panel up over the modal veil.
    */
-  private setForeground() {
+  bringForward(): void {
     if (this.stackSelector().length < 1) return;
     if (this.elementRef.nativeElement.hasAttribute(Z_LAYER_ATTRIBUTE)) return;
     const stacks = [
