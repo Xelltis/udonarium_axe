@@ -26,6 +26,7 @@ import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
+import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { MotionService } from '@axe/application/ui/motion.service';
 import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
@@ -64,6 +65,8 @@ import { DiceChatEventHandlerService } from '@axe/features/dice/dice-chat-event-
 import { DiceThrowEventHandlerService } from '@axe/features/dice/dice-throw-event-handler.service';
 import { SealedDiceEventHandlerService } from '@axe/features/dice/sealed-dice-event-handler.service';
 import { EffectChatEventHandlerService } from '@axe/features/effect/effect-chat-event-handler.service';
+import { FeatureGuideEventHandlerService } from '@axe/features/feature-guide/feature-guide-event-handler.service';
+import { FeatureSearchComponent } from '@axe/features/feature-guide/feature-search/feature-search.component';
 import { AssetRemovalEventHandlerService } from '@axe/features/file/asset-removal-event-handler.service';
 import { FilesTooLargeEventHandlerService } from '@axe/features/file/files-too-large/files-too-large-event-handler.service';
 import { FirstPersonViewComponent } from '@axe/features/first-person/first-person-view/first-person-view.component';
@@ -91,6 +94,7 @@ import {
   START_CHAT_SIZE,
   START_PANEL_LEFT,
   START_PANEL_TOP,
+  startGuidePlace,
 } from '@axe/features/panels/room-panel.service';
 import { PlToolbarComponent } from '@axe/features/pl-tools/pl-toolbar/pl-toolbar.component';
 import { ReplayBoardBannerComponent } from '@axe/features/replay/replay-board-banner/replay-board-banner.component';
@@ -168,6 +172,7 @@ import { version as APP_VERSION } from '@pkg';
     SnackbarComponent,
     ChatTickerComponent,
     FabDrawerComponent,
+    FeatureSearchComponent,
     VisualNovelOverlayComponent,
     BattleCutInOverlayComponent,
     ReloadNoticeDirective,
@@ -206,6 +211,8 @@ export class AppComponent {
   protected readonly viewport = inject(ViewportService);
   protected readonly mobile = inject(MobileLayoutService);
   protected readonly overlayMode = inject(OverlayModeService);
+  /** The search for a feature, fetched the first time its key brings it out. */
+  protected readonly featureGuide = inject(FeatureGuideService);
   protected readonly firstPerson = inject(FirstPersonService);
   protected readonly thirdPerson = inject(ThirdPersonService);
 
@@ -238,6 +245,7 @@ export class AppComponent {
     // so there is nothing to hold onto here — the injection is the point.
     inject(AlarmEventHandlerService);
     inject(ButtonGuideEventHandlerService);
+    inject(FeatureGuideEventHandlerService);
     inject(TabletopShortcutEventHandlerService);
     inject(DiceChatEventHandlerService);
     inject(DiceThrowEventHandlerService);
@@ -293,7 +301,14 @@ export class AppComponent {
         const top = Math.max(START_PANEL_TOP, window.innerHeight - height - START_CHAT_BOTTOM_GAP);
         startPanels.push(['chatWindow', { width, height, left: START_PANEL_LEFT, top }]);
       }
-      // The chat window overlaps the connection panel, and stands over it.
+      // A browser that has never had the guide to the features up is shown it once, with its first room.
+      if (!this.overlayMode.active() && this.featureGuide.takeFirstShowing()) {
+        const place = this.viewport.isCompact()
+          ? {}
+          : startGuidePlace({ width: window.innerWidth, height: window.innerHeight });
+        startPanels.push(['featureGuide', place]);
+      }
+      // The chat window overlaps the connection panel, and stands over it; the guide stands over both.
       this.roomPanels.openInTurn(startPanels);
     });
   }

@@ -1,6 +1,7 @@
 import { MenuAudience } from '@axe/domain/ui/menu-command';
 
 export type MobileMenuAction =
+  | 'featureGuide'
   | 'peerMenu'
   | 'tableSetting'
   | 'roomSettings'
@@ -39,6 +40,7 @@ export interface MobileMenuItem {
 }
 
 export const MOBILE_MENU_ITEMS: readonly MobileMenuItem[] = [
+  { action: 'featureGuide', icon: 'manage_search', labelKey: 'feature.featureGuide.title' },
   { action: 'peerMenu', icon: 'people', labelKey: 'app.fab.peerMenu' },
   { action: 'tableSetting', icon: 'layers', labelKey: 'app.fab.tableSetting' },
   { action: 'roomSettings', icon: 'tune', labelKey: 'app.fab.roomSettings', gameMasterOnly: true },

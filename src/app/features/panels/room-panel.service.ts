@@ -34,6 +34,36 @@ export const START_CHAT_BOTTOM_GAP = 20;
 /** How wide the connection panel opens, the panel the room opens with in the top left corner. */
 export const PEER_MENU_WIDTH = 420;
 
+/** How large the guide to the features opens, on a screen with room for it. */
+export const FEATURE_GUIDE_SIZE = { width: 560, height: 640 } as const;
+
+/** The least the guide to the features can be made, which still shows one entry whole. */
+export const FEATURE_GUIDE_LEAST_SIZE = { width: 300, height: 320 } as const;
+
+/** How much is left free to the right of and below the guide to the features where it opens with the room. */
+export const START_GUIDE_GAP = 20;
+
+/**
+ * How far down the guide to the features opens with the room: below the widgets that stand in a
+ * column down the top right corner, the clock in the story the lowest of those shown from the start.
+ * Widgets stand over panels, so a panel opened behind them has its title bar and search box hidden.
+ */
+export const START_GUIDE_TOP = 248;
+
+/**
+ * Where the guide to the features stands when it opens with the room, the first time a browser
+ * opens one: against the right of the screen, clear of the panels that open down its left and of the
+ * widgets in the top right corner. A screen too short for it below the widgets has it start higher,
+ * down to the toolbars along the top, rather than run off the foot of the screen.
+ */
+export function startGuidePlace(view: { readonly width: number; readonly height: number }): PanelOption {
+  const width = Math.min(FEATURE_GUIDE_SIZE.width, Math.max(0, view.width - START_GUIDE_GAP * 2));
+  const lowest = view.height - START_GUIDE_GAP - FEATURE_GUIDE_LEAST_SIZE.height;
+  const top = Math.max(FIRST_PANEL_TOP, Math.min(START_GUIDE_TOP, lowest));
+  const height = Math.min(FEATURE_GUIDE_SIZE.height, Math.max(0, view.height - top - START_GUIDE_GAP));
+  return { width, height, left: Math.max(0, view.width - width - START_GUIDE_GAP), top };
+}
+
 interface RoomPanel {
   load: () => Promise<Type<unknown>>;
   option: PanelOption;
@@ -216,6 +246,19 @@ export class RoomPanelService {
               (m) => m.MenuEditorPanelComponent
             ),
           option: { width: 620, height: 560 },
+        };
+      case 'featureGuide':
+        return {
+          load: () =>
+            import('@axe/features/feature-guide/feature-guide-panel/feature-guide-panel.component').then(
+              (m) => m.FeatureGuidePanelComponent
+            ),
+          option: {
+            ...FEATURE_GUIDE_SIZE,
+            minWidth: FEATURE_GUIDE_LEAST_SIZE.width,
+            minHeight: FEATURE_GUIDE_LEAST_SIZE.height,
+            single: 'feature-guide',
+          },
         };
       case 'objectList':
         return {

@@ -1,0 +1,145 @@
+import { TestBed } from '@angular/core/testing';
+import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
+import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { PeerRole } from '@axe/domain/peer/peer-role';
+import { FEATURE_CATALOG } from '@axe/domain/ui/feature-catalog';
+import { MENU_SURFACES } from '@axe/domain/ui/menu-command';
+import { FeatureEntryView, FeatureGuideViewService } from '@axe/features/feature-guide/feature-guide-view.service';
+import { MenuCommandService } from '@axe/features/menu/menu-command.service';
+import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+
+describe('FeatureGuideViewService', () => {
+  function seatedAs(role: PeerRole): FeatureGuideViewService {
+    PeerCursor.createMyCursor().role = role;
+    return TestBed.inject(FeatureGuideViewService);
+  }
+
+  function entryOf(view: FeatureGuideViewService, id: string): FeatureEntryView {
+    return view.entries().find((held) => held.entry.id === id)!;
+  }
+
+  function commandsOf(entry: FeatureEntryView): string[] {
+    return entry.actions.map((action) => action.command.key);
+  }
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
+  });
+
+  afterEach(() => {
+    for (const surface of MENU_SURFACES) TestBed.inject(MenuLayoutService).reset(surface);
+    for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+    PeerCursor.myCursor = null!;
+    vi.restoreAllMocks();
+  });
+
+  it('lists the whole catalog to a guest, with what belongs to the master marked as theirs and nothing to press', () => {
+    const view = seatedAs(PeerRole.Guest);
+    const mapEditor = entryOf(view, 'mapEditor');
+
+    expect(view.entries()).toHaveLength(FEATURE_CATALOG.length);
+    expect(mapEditor.offered).toBe(false);
+    expect(mapEditor.audienceKey).toBe('feature.featureGuide.audience.gameMaster');
+    expect(mapEditor.actions).toEqual([]);
+  });
+
+  it('offers the master the commands of an entry, named as the menus name them', () => {
+    const mapEditor = entryOf(seatedAs(PeerRole.GameMaster), 'mapEditor');
+
+    expect(mapEditor.offered).toBe(true);
+    expect(mapEditor.actions.map((action) => action.label)).toEqual(['マップエディター']);
+  });
+
+  it('leaves out of what can be pressed the things that draw themselves on a toolbar', () => {
+    const turnOrder = entryOf(seatedAs(PeerRole.GameMaster), 'turnOrder');
+
+    expect(commandsOf(turnOrder)).toEqual(['turnNext', 'turnPrev', 'turnFocus']);
+  });
+
+  it('offers a player only what a player is offered of an entry', () => {
+    const turnOrder = entryOf(seatedAs(PeerRole.Player), 'turnOrder');
+
+    expect(commandsOf(turnOrder)).toEqual(['turnFocus']);
+  });
+
+  it('says which menu of this screen keeps an entry, and inside which small menu', () => {
+    const view = seatedAs(PeerRole.GameMaster);
+
+    expect(entryOf(view, 'mapEditor').places).toEqual(['Fav メニューの「テーブル関連」']);
+    expect(entryOf(view, 'objectList').places).toEqual(['GM ツール']);
+  });
+
+  it('names a place once where several commands of an entry sit together, and each menu that holds one', () => {
+    const view = seatedAs(PeerRole.Player);
+
+    expect(entryOf(view, 'pieceOverlays').places).toEqual(['PL ツール']);
+    expect(entryOf(view, 'ruler').places).toEqual(['Fav メニューの「テーブル関連」', 'PL ツール']);
+  });
+
+  it('follows the way this screen has arranged its menus', () => {
+    const view = seatedAs(PeerRole.GameMaster);
+    TestBed.inject(MenuLayoutService).save('fab', { nodes: [{ id: 'mapEditor', command: 'mapEditor' }] });
+
+    expect(entryOf(view, 'mapEditor').places).toEqual(['Fav メニュー']);
+  });
+
+  it('says so where an entry can be opened from here though no menu of this screen holds it', () => {
+    const view = seatedAs(PeerRole.GameMaster);
+
+    expect(entryOf(view, 'roomSnapshot').places).toEqual([]);
+    expect(entryOf(view, 'roomSnapshot').unplaced).toBe(true);
+    expect(entryOf(view, 'mapEditor').unplaced).toBe(false);
+    expect(entryOf(view, 'notes').unplaced).toBe(false);
+  });
+
+  it('writes the key that brings an entry out, as the list of keys writes it', () => {
+    const view = seatedAs(PeerRole.Player);
+
+    expect(entryOf(view, 'ruler').keys).toBe('M');
+    expect(entryOf(view, 'featureGuide').keys).toBe('Ctrl+K');
+    expect(entryOf(view, 'inventory').keys).toBe('');
+  });
+
+  it('writes the way to an entry that no menu shows, and none for one a menu opens', () => {
+    const view = seatedAs(PeerRole.Player);
+
+    expect(entryOf(view, 'notes').way).toContain('「共有メモを作成」');
+    expect(entryOf(view, 'inventory').way).toBe('');
+  });
+
+  it('finds an entry by another word it is known by, and gathers what it found under its sections', () => {
+    const view = seatedAs(PeerRole.Player);
+    const found = view.search('bgm');
+
+    expect(found[0].entry.id).toBe('jukebox');
+    expect(view.sectionsOf([found[0]]).map((held) => held.section)).toEqual(['media']);
+  });
+
+  it('presses a command as a menu would', () => {
+    const view = seatedAs(PeerRole.GameMaster);
+    const run = vi.spyOn(TestBed.inject(MenuCommandService), 'run').mockReturnValue('done');
+
+    view.run(entryOf(view, 'mapEditor').actions[0]);
+
+    expect(run.mock.calls[0][0].key).toBe('mapEditor');
+  });
+
+  it('opens the guide turned to an entry, and only turns it where it already stands', () => {
+    const view = seatedAs(PeerRole.Player);
+    const panels = TestBed.inject(RoomPanelService);
+    const open = vi.spyOn(panels, 'open').mockImplementation(() => undefined);
+    const standing = vi.spyOn(panels, 'isOpen').mockReturnValue(false);
+
+    view.openGuide('range');
+    expect(open).toHaveBeenCalledWith('featureGuide');
+    expect(TestBed.inject(FeatureGuideService).asked()?.id).toBe('range');
+
+    standing.mockReturnValue(true);
+    view.openGuide('notes');
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(TestBed.inject(FeatureGuideService).asked()?.id).toBe('notes');
+  });
+});

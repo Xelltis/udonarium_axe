@@ -26,6 +26,10 @@ describe('mobileMenuItems', () => {
     expect(sharedMobileMenuItems().map((item) => item.action)).toContain('targetList');
   });
 
+  it('leads with the guide to the features, where somebody new to the menu looks first', () => {
+    expect(MOBILE_MENU_ITEMS[0].action).toBe('featureGuide');
+  });
+
   it('puts the room settings straight after the table they belong with', () => {
     const actions = MOBILE_MENU_ITEMS.map((item) => item.action);
     expect(actions.indexOf('roomSettings')).toBe(actions.indexOf('tableSetting') + 1);

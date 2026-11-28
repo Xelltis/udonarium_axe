@@ -22,6 +22,7 @@ describe('the keys the app keeps settings under in the browser', () => {
       djDeckOpen: 'mini-jukebox-dj-deck',
       effectAutoPlay: 'axe.effect.autoPlay',
       effectLibrarySize: 'axe.effect.librarySize',
+      featureGuideSeen: 'ui-feature-guide-seen',
       firstPersonPiece: 'ui-first-person-piece',
       foregroundSeeThrough: 'axe.foreground.seeThrough',
       generatedLightMotion: 'axe.generator.lightMotion',

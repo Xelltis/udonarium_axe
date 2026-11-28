@@ -21,7 +21,7 @@ function group(
  * Who is here and what is being said come first, then the room, the table's own tools gathered
  * under one entry, what the game is played with, and what is put in front of the table. Saving and
  * loading, the widgets and this seat's display follow, each a small menu of its own, and last of all
- * the way to have every button say what it is.
+ * the guide to everything the app can do and the way to have every button say what it is.
  */
 const FAB: MenuLayout = {
   nodes: [
@@ -101,6 +101,7 @@ const FAB: MenuLayout = {
       { testId: 'fab-display', menuTestId: 'seat-display' }
     ),
     item('aiLink'),
+    item('featureGuide'),
     item('buttonGuide'),
   ],
 };

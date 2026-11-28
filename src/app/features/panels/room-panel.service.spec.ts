@@ -8,7 +8,13 @@ import { DiceTableSettingComponent } from '@axe/features/dice/dice-table-setting
 import { DungeonGeneratorComponent } from '@axe/features/dungeon-generator/dungeon-generator.component';
 import { MapEditorPanelComponent } from '@axe/features/map-editor/editor/map-editor-panel.component';
 import { PanelWindowRequest, PanelWindowService } from '@axe/features/panels/panel-window.service';
-import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import {
+  FEATURE_GUIDE_LEAST_SIZE,
+  FEATURE_GUIDE_SIZE,
+  RoomPanelService,
+  START_GUIDE_TOP,
+  startGuidePlace,
+} from '@axe/features/panels/room-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('RoomPanelService', () => {
@@ -247,5 +253,41 @@ describe('RoomPanelService', () => {
 
       await vi.waitFor(() => expect(opened).toEqual(['second']));
     });
+  });
+});
+
+describe('where the guide to the features opens with the room', () => {
+  it('stands against the right of a wide screen at its full size, below the widgets in the corner', () => {
+    const place = startGuidePlace({ width: 1920, height: 1080 });
+
+    expect(place).toEqual({
+      width: FEATURE_GUIDE_SIZE.width,
+      height: FEATURE_GUIDE_SIZE.height,
+      left: 1920 - FEATURE_GUIDE_SIZE.width - 20,
+      top: START_GUIDE_TOP,
+    });
+  });
+
+  it('gives up height on a shorter screen rather than running off its foot', () => {
+    const place = startGuidePlace({ width: 1366, height: 768 });
+
+    expect(place.top).toBe(START_GUIDE_TOP);
+    expect(place.top! + place.height!).toBe(768 - 20);
+  });
+
+  it('starts higher on a screen too short for it below the widgets, and no higher than the toolbars', () => {
+    const short = startGuidePlace({ width: 1366, height: 520 });
+    const shorter = startGuidePlace({ width: 1366, height: 300 });
+
+    expect(short.top).toBe(520 - 20 - FEATURE_GUIDE_LEAST_SIZE.height);
+    expect(short.height).toBe(FEATURE_GUIDE_LEAST_SIZE.height);
+    expect(shorter.top).toBe(64);
+  });
+
+  it('gives up width on a narrow screen rather than running off either side', () => {
+    const place = startGuidePlace({ width: 420, height: 800 });
+
+    expect(place.left).toBeGreaterThanOrEqual(0);
+    expect(place.left! + place.width!).toBeLessThanOrEqual(420);
   });
 });

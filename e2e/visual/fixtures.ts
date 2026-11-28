@@ -44,6 +44,7 @@ export async function prepare(page: Page) {
     localStorage.setItem('ui-theme', 'light');
     localStorage.setItem('ui-motion', 'on');
     localStorage.setItem('ui-widgets', JSON.stringify({ gameClock: false, review: 1 }));
+    localStorage.setItem('ui-feature-guide-seen', 'seen');
     localStorage.removeItem('ui-widget-layout');
   });
   await waitAppReady(page);

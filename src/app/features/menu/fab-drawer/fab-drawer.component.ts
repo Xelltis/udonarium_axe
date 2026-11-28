@@ -172,6 +172,7 @@ export class FabDrawerComponent {
       [
         { name: this.t('feature.menuEditor.title'), action: () => this.roomPanels.open('menuEditor') },
         { name: this.t('feature.menuEditor.resetAll'), action: () => void this.resetEveryMenu() },
+        { name: this.t('feature.featureGuide.title'), action: () => this.roomPanels.open('featureGuide') },
         { name: this.t('app.fab.buttonGuide'), action: () => this.guide.show() },
       ],
       this.t('app.fab.menuOpen')

@@ -1,10 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { AppComponent } from '@axe/app.component';
+import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { refuseLocalStorage } from '@axe/testing/refused-storage';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { version } from '@pkg';
 
@@ -13,6 +15,7 @@ describe('AppComponent', () => {
   // the table selecter — which the next spec file in this worker would otherwise inherit.
   afterEach(() => {
     vi.restoreAllMocks();
+    localStorage.removeItem(STORAGE_KEYS.featureGuideSeen);
     localStorage.removeItem(STORAGE_KEYS.widgets);
     for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
     PeerCursor.myCursor = null!;
@@ -50,6 +53,24 @@ describe('AppComponent', () => {
   });
 
   it('opens the connection panel at start, and the chat window over it on a wide screen', async () => {
+    localStorage.setItem(STORAGE_KEYS.featureGuideSeen, 'seen');
+
+    const { openInTurn } = await boot();
+
+    expect(openInTurn.mock.calls.map(([panels]) => panels.map(([name]) => name))).toEqual([['peerMenu', 'chatWindow']]);
+  });
+
+  it('opens the guide to the features over both, in a browser that has never had it up', async () => {
+    const { openInTurn } = await boot();
+
+    expect(openInTurn.mock.calls.map(([panels]) => panels.map(([name]) => name))).toEqual([
+      ['peerMenu', 'chatWindow', 'featureGuide'],
+    ]);
+  });
+
+  it('does not open the guide unasked in a browser that keeps nothing, which would see it at every start', async () => {
+    refuseLocalStorage();
+
     const { openInTurn } = await boot();
 
     expect(openInTurn.mock.calls.map(([panels]) => panels.map(([name]) => name))).toEqual([['peerMenu', 'chatWindow']]);
@@ -63,5 +84,14 @@ describe('AppComponent', () => {
     await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelector('hotbar')).toBeTruthy();
+  });
+
+  it('brings the search for a feature out over the screen once it is asked for', async () => {
+    const { fixture } = await boot();
+
+    TestBed.inject(FeatureGuideService).openSearch();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="feature-search"]')).toBeTruthy();
   });
 });

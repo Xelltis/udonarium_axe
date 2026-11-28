@@ -79,8 +79,29 @@ describe('FabDrawerComponent', () => {
       expect(offered).toEqual([
         'メニューの編集',
         'すべてのメニューを初期配置に戻す',
+        '機能ガイド',
         'ボタンの名前をすべて表示（? キー）',
       ]);
+    });
+
+    it('opens the guide to the features from there, whatever the arrangement says', () => {
+      emptyEveryMenu();
+      fixture.detectChanges();
+      const opened: string[] = [];
+      vi.spyOn(TestBed.inject(RoomPanelService), 'open').mockImplementation(((name: string) => {
+        opened.push(name);
+      }) as never);
+      vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(((
+        _point: unknown,
+        actions: { name: string; action?: () => void }[]
+      ) => {
+        actions.find((action) => action.name === '機能ガイド')?.action?.();
+      }) as never);
+
+      const button: HTMLElement = fixture.nativeElement.querySelector('[data-testid="fab-toggle"]');
+      button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+
+      expect(opened).toEqual(['featureGuide']);
     });
 
     it('opens the editor from there, whatever the arrangement says', () => {

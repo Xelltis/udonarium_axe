@@ -7,6 +7,7 @@ import {
   MenuGroup,
   MenuItem,
   menuItemsOf,
+  menuPlaceOf,
   parseMenuLayout,
 } from '@axe/domain/ui/menu-layout';
 
@@ -74,6 +75,20 @@ describe('how a menu is arranged', () => {
     });
   });
 
+  describe('menuPlaceOf', () => {
+    it('finds an entry straight on the menu', () => {
+      expect(menuPlaceOf(DEFAULT_MENU_LAYOUTS.fab, 'chat')).toEqual({ group: null });
+    });
+
+    it('finds an entry inside a small menu, and names the small menu', () => {
+      expect(menuPlaceOf(DEFAULT_MENU_LAYOUTS.fab, 'mapEditor')?.group?.id).toBe('table');
+    });
+
+    it('answers nothing for a menu that does not hold the command', () => {
+      expect(menuPlaceOf(DEFAULT_MENU_LAYOUTS.plToolbar, 'mapEditor')).toBeNull();
+    });
+  });
+
   describe('isMenuSurface', () => {
     it('knows the three menus and nothing else', () => {
       expect(isMenuSurface('fab')).toBe(true);
@@ -106,7 +121,7 @@ describe('how a menu is arranged', () => {
       }
     });
 
-    it('draws the drawer as it has always been drawn, the AI link before the guide to its buttons last', () => {
+    it('draws the drawer as it has always been drawn, then the AI link, the guide to the features and the guide to its buttons last', () => {
       expect(DEFAULT_MENU_LAYOUTS.fab.nodes.map((node) => node.id)).toEqual([
         'peerMenu',
         'chat',
@@ -118,6 +133,7 @@ describe('how a menu is arranged', () => {
         'widgets',
         'display',
         'aiLink',
+        'featureGuide',
         'buttonGuide',
       ]);
     });

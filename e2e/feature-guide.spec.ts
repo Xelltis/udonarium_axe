@@ -1,0 +1,61 @@
+import { expect, Page, test } from '@playwright/test';
+
+import { chatInput, panelAtRest, waitAppReady } from './helpers';
+
+/**
+ * Has the browser open the app as one that has never had the guide to the features up, the first
+ * time the page loads and not when it loads again. Call before the page is opened.
+ */
+async function neverSawTheGuide(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('e2e-guide-forgotten')) return;
+    localStorage.removeItem('ui-feature-guide-seen');
+    sessionStorage.setItem('e2e-guide-forgotten', '1');
+  });
+}
+
+test.describe('the guide to the features', () => {
+  test('opens with the first room of a browser new to it, finds a feature and opens it, and stays away after', async ({
+    page,
+  }) => {
+    await neverSawTheGuide(page);
+    await waitAppReady(page);
+    const guide = page.locator('feature-guide-panel');
+    await expect(guide).toBeVisible({ timeout: 10000 });
+    await panelAtRest(guide);
+
+    await guide.getByTestId('feature-guide-search').fill('いんべんとり');
+    await expect(guide.locator('[data-feature="notes"]')).toHaveCount(0);
+    await guide.getByTestId('feature-guide-run-inventory').click();
+    await expect(page.locator('game-object-inventory')).toBeVisible({ timeout: 10000 });
+
+    await waitAppReady(page);
+    await expect(chatInput(page)).toBeVisible();
+    await expect(page.locator('feature-guide-panel')).toHaveCount(0);
+  });
+
+  test('is searched from the middle of typing in chat, opens what has a menu and shows the way to what has none', async ({
+    page,
+  }) => {
+    await waitAppReady(page);
+    await chatInput(page).click();
+
+    await page.keyboard.press('Control+k');
+    const box = page.getByTestId('feature-search-box');
+    await expect(box).toBeFocused();
+    await box.fill('ジュークボックス');
+    await expect(page.getByTestId('feature-search-enter')).toContainText('ジュークボックス');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('feature-search')).toHaveCount(0);
+    await expect(page.locator('jukebox')).toBeVisible({ timeout: 10000 });
+
+    await page.keyboard.press('Control+k');
+    await page.getByTestId('feature-search-box').fill('共有メモ');
+    await expect(page.getByTestId('feature-search-enter')).toContainText('機能ガイドで見る');
+    await page.keyboard.press('Enter');
+
+    const notes = page.locator('feature-guide-panel [data-feature="notes"]');
+    await expect(notes).toBeInViewport({ timeout: 10000 });
+    await expect(notes.getByTestId('feature-guide-way')).toContainText('共有メモを作成');
+  });
+});

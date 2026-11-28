@@ -87,6 +87,7 @@ function novel(
  */
 export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcut[] = [
   line('global', 'guide', [['?']], { probe: { key: '?', command: 'toggle' } }),
+  line('global', 'featureSearch', [['Ctrl', 'K']], { probe: { key: 'k', ctrl: true, command: 'toggle' } }),
 
   line('tabletop', 'pan', ARROWS),
   line('tabletop', 'turn', [

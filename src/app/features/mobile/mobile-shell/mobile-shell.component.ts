@@ -252,6 +252,8 @@ export class MobileShellComponent {
 
   private resolvePanel(action: MobileMenuAction): RoomPanelName | null {
     switch (action) {
+      case 'featureGuide':
+        return 'featureGuide';
       case 'peerMenu':
         return 'peerMenu';
       case 'tableSetting':

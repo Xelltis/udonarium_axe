@@ -1,0 +1,169 @@
+<div class="bg-ui-panel text-ui-text flex h-full flex-col overflow-hidden text-[12px]" data-testid="feature-guide">
+  <div class="border-ui-border-separator flex shrink-0 flex-col gap-2 border-b border-solid p-2">
+    <p class="text-ui-dim m-0 text-[11px]/4">{{ 'feature.featureGuide.intro' | transloco }}</p>
+    <label
+      class="rounded-ui border-ui-border-panel bg-ui-input focus-within:border-ui-accent flex items-center gap-1.5 border border-solid px-2 py-1"
+    >
+      <i class="material-icons text-ui-dim text-[18px]!" aria-hidden="true">search</i>
+      <input
+        class="text-ui-text min-w-0 grow border-none bg-transparent text-[13px] outline-none"
+        type="search"
+        name="feature-guide-search"
+        autocomplete="off"
+        [ngModel]="query()"
+        [placeholder]="'feature.featureGuide.searchPlaceholder' | transloco"
+        [attr.aria-label]="'feature.featureGuide.searchPlaceholder' | transloco"
+        data-testid="feature-guide-search"
+        (ngModelChange)="query.set($event)"
+      />
+      <span class="text-ui-dim shrink-0 text-[11px]" data-testid="feature-guide-count">{{
+        'feature.featureGuide.count' | transloco: { count: total() }
+      }}</span>
+    </label>
+    <div class="flex flex-wrap gap-1" role="tablist" [attr.aria-label]="'feature.featureGuide.sections' | transloco">
+      <button
+        type="button"
+        role="tab"
+        class="rounded-ui-sm border-ui-border-panel hover:bg-ui-menu-hover cursor-pointer border border-solid bg-transparent px-2 py-0.5 text-[11px] transition-colors"
+        [class.bg-ui-accent-bg]="section() === null"
+        [class.text-ui-accent]="section() === null"
+        [class.border-ui-accent]="section() === null"
+        [attr.aria-selected]="section() === null"
+        data-testid="feature-guide-section-all"
+        (click)="choose(null)"
+      >
+        {{ 'feature.featureGuide.allSections' | transloco }}
+      </button>
+      @for (chip of chips(); track chip.section) {
+        <button
+          type="button"
+          role="tab"
+          class="rounded-ui-sm border-ui-border-panel hover:bg-ui-menu-hover cursor-pointer border border-solid bg-transparent px-2 py-0.5 text-[11px] transition-colors disabled:cursor-default disabled:opacity-45"
+          [class.bg-ui-accent-bg]="section() === chip.section"
+          [class.text-ui-accent]="section() === chip.section"
+          [class.border-ui-accent]="section() === chip.section"
+          [attr.aria-selected]="section() === chip.section"
+          [disabled]="chip.count < 1"
+          [attr.data-testid]="'feature-guide-section-' + chip.section"
+          (click)="choose(chip.section)"
+        >
+          {{ chip.labelKey | transloco }}
+          <span class="text-ui-dim">{{ chip.count }}</span>
+        </button>
+      }
+    </div>
+  </div>
+
+  <div #list class="min-h-0 flex-1 overflow-y-auto px-2 pb-2" data-testid="feature-guide-list">
+    @for (held of sections(); track held.section) {
+      <section [attr.data-testid]="'feature-guide-group-' + held.section">
+        <h3
+          class="bg-ui-panel text-ui-muted sticky top-0 z-1 m-0 flex items-baseline gap-1.5 py-1.5 text-[11px] font-semibold tracking-wide"
+        >
+          {{ held.name }}
+          <span class="text-ui-dim font-normal">{{ held.entries.length }}</span>
+        </h3>
+        <ul class="m-0 grid list-none gap-2 p-0" [style.grid-template-columns]="cardColumns">
+          @for (item of held.entries; track item.entry.id) {
+            <li
+              class="rounded-ui border-ui-border-panel bg-ui-elevated flex flex-col gap-1.5 border border-solid p-2"
+              [class.border-ui-accent]="turnedTo() === item.entry.id"
+              [class.ring-2]="turnedTo() === item.entry.id"
+              [class.ring-ui-accent]="turnedTo() === item.entry.id"
+              [attr.data-turned-to]="turnedTo() === item.entry.id ? '' : null"
+              [attr.data-feature]="item.entry.id"
+              [attr.data-offered]="item.offered"
+            >
+              <div class="flex items-start gap-1.5">
+                <i
+                  class="material-icons shrink-0 text-[20px]!"
+                  [class.text-ui-accent]="item.offered"
+                  [class.text-ui-dim]="!item.offered"
+                  aria-hidden="true"
+                  >{{ item.entry.icon }}</i
+                >
+                <h4 class="m-0 min-w-0 grow text-[13px] font-semibold" [class.text-ui-muted]="!item.offered">
+                  {{ item.name }}
+                </h4>
+                @if (item.keys) {
+                  <kbd
+                    class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-muted shrink-0 border border-solid px-1 font-sans text-[10px]"
+                    >{{ item.keys }}</kbd
+                  >
+                }
+                @if (item.audienceKey; as audienceKey) {
+                  <span
+                    class="rounded-ui-sm shrink-0 border border-solid px-1 text-[10px]"
+                    [class.border-ui-accent]="item.offered"
+                    [class.text-ui-accent]="item.offered"
+                    [class.border-ui-border-panel]="!item.offered"
+                    [class.text-ui-dim]="!item.offered"
+                    data-testid="feature-guide-audience"
+                    >{{ audienceKey | transloco }}</span
+                  >
+                }
+              </div>
+              <p class="text-ui-muted m-0 text-[11px]/4">{{ item.summary }}</p>
+              <ul class="text-ui-dim m-0 flex list-none flex-col gap-0.5 p-0 text-[11px]/4">
+                @for (place of item.places; track place) {
+                  <li class="flex gap-1" data-testid="feature-guide-place">
+                    <i class="material-icons shrink-0 text-[14px]!" aria-hidden="true">menu</i>
+                    <span>{{ place }}</span>
+                  </li>
+                }
+                @if (item.unplaced) {
+                  <li class="flex gap-1" data-testid="feature-guide-unplaced">
+                    <i class="material-icons shrink-0 text-[14px]!" aria-hidden="true">menu</i>
+                    <span>{{ 'feature.featureGuide.unplaced' | transloco }}</span>
+                  </li>
+                }
+                @if (item.way) {
+                  <li class="flex gap-1" data-testid="feature-guide-way">
+                    <i class="material-icons shrink-0 text-[14px]!" aria-hidden="true">near_me</i>
+                    <span>{{ item.way }}</span>
+                  </li>
+                }
+              </ul>
+              <div class="mt-auto flex flex-wrap items-center gap-1 pt-0.5">
+                @for (action of item.actions; track action.command.key) {
+                  <button
+                    type="button"
+                    class="rounded-ui-sm border-ui-accent bg-ui-accent-bg text-ui-accent hover:bg-ui-accent-glow flex max-w-full cursor-pointer items-center gap-1 border border-solid px-1.5 py-0.5 text-left text-[11px]/4 transition-colors disabled:cursor-default disabled:opacity-45 [&_i]:text-[14px]!"
+                    [disabled]="action.disabled"
+                    [attr.aria-pressed]="action.lit"
+                    [attr.data-testid]="'feature-guide-run-' + action.command.key"
+                    (click)="run(action)"
+                  >
+                    @if (action.text) {
+                      <span class="shrink-0 font-semibold">{{ action.text }}</span>
+                    } @else {
+                      <i class="material-icons shrink-0" aria-hidden="true">{{ action.icon }}</i>
+                    }
+                    <span class="min-w-0">{{ action.label }}</span>
+                  </button>
+                }
+                @if (item.manualUrl; as manualUrl) {
+                  <a
+                    class="text-ui-muted hover:text-ui-accent ml-auto flex shrink-0 items-center gap-0.5 text-[11px]/4 [&_i]:text-[14px]!"
+                    [href]="manualUrl"
+                    [style.text-decoration]="'none'"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    data-testid="feature-guide-manual"
+                  >
+                    {{ 'feature.featureGuide.manual' | transloco }}
+                    <i class="material-icons" aria-hidden="true">open_in_new</i>
+                  </a>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+    } @empty {
+      <p class="text-ui-dim m-0 p-6 text-center" data-testid="feature-guide-empty">
+        {{ 'feature.featureGuide.notFound' | transloco }}
+      </p>
+    }
+  </div>
+</div>

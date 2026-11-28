@@ -33,16 +33,22 @@ const playsAlone = { name: 'ui-local-mode', value: '1' };
  */
 const hidesGameClock = { name: 'ui-widgets', value: '{"gameClock":false,"review":1}' };
 
+/**
+ * A browser that has had the guide to the features up before. One that never has is shown it with
+ * its first room, over the panels the specs press on; the spec about the guide takes this off again.
+ */
+const hasSeenFeatureGuide = { name: 'ui-feature-guide-seen', value: 'seen' };
+
 /** A browser set to play alone and nothing else. */
 const alone = {
   cookies: [],
-  origins: [{ origin: 'http://localhost:4300', localStorage: [playsAlone, hidesGameClock] }],
+  origins: [{ origin: 'http://localhost:4300', localStorage: [playsAlone, hidesGameClock, hasSeenFeatureGuide] }],
 };
 
 /** A browser that draws the table on a canvas as a seat does by default, with the sample room's pieces drawn as their pictures. */
 const drawsOnCanvasPictures = {
   cookies: [withoutSampleModels],
-  origins: [{ origin: 'http://localhost:4300', localStorage: [playsAlone, hidesGameClock] }],
+  origins: [{ origin: 'http://localhost:4300', localStorage: [playsAlone, hidesGameClock, hasSeenFeatureGuide] }],
 };
 
 /**
@@ -54,7 +60,7 @@ const drawsNothing = {
   origins: [
     {
       origin: 'http://localhost:4300',
-      localStorage: [playsAlone, hidesGameClock, { name: 'axe.table.renderer', value: 'none' }],
+      localStorage: [playsAlone, hidesGameClock, hasSeenFeatureGuide, { name: 'axe.table.renderer', value: 'none' }],
     },
   ],
 };
@@ -65,7 +71,7 @@ const drawsOnCanvas = {
   origins: [
     {
       origin: 'http://localhost:4300',
-      localStorage: [playsAlone, hidesGameClock, { name: 'axe.table.renderer', value: 'three' }],
+      localStorage: [playsAlone, hidesGameClock, hasSeenFeatureGuide, { name: 'axe.table.renderer', value: 'three' }],
     },
   ],
 };
@@ -79,7 +85,12 @@ const drawsThroughWebGl2 = {
   origins: [
     {
       origin: 'http://localhost:4300',
-      localStorage: [playsAlone, hidesGameClock, { name: 'axe.table.renderer', value: 'three-webgl2' }],
+      localStorage: [
+        playsAlone,
+        hidesGameClock,
+        hasSeenFeatureGuide,
+        { name: 'axe.table.renderer', value: 'three-webgl2' },
+      ],
     },
   ],
 };

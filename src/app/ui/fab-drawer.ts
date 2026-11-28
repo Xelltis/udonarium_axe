@@ -78,7 +78,7 @@ export const FAB_COLUMN_CLASSES =
 export const FAB_GUIDE_DRAWER_CLASSES = '[@media(max-height:760px)]:w-14!';
 
 /** One item of the drawer while every name in it is written out; see {@link FAB_GUIDE_DRAWER_CLASSES}. */
-export const FAB_GUIDE_ROW_CLASSES = '[@media(max-height:760px)]:h-8!';
+export const FAB_GUIDE_ROW_CLASSES = '[@media(max-height:760px)]:h-7!';
 
 /**
  * Where something opened from an item in the drawer is hung: beside the drawer, on the same side

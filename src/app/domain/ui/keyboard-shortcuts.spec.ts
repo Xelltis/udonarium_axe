@@ -84,6 +84,10 @@ describe('the list of keys', () => {
       'ruler',
     ]);
   });
+
+  it('holds each key answered anywhere to the one feature that answers it', () => {
+    expect(shortcutProbesOf('global').map((shortcut) => shortcut.id)).toEqual(['guide', 'featureSearch']);
+  });
 });
 
 describe('the sections of the cheat sheet', () => {
