@@ -44,6 +44,7 @@ import {
   MenuCustomName,
   MenuCycleName,
   MenuToggleName,
+  SMALL_SCREEN_ABSENT,
 } from '@axe/domain/ui/menu-command';
 import { isMenuGroup, MenuLayout, MenuNode } from '@axe/domain/ui/menu-layout';
 import { nextViewMode, viewModeIcon, viewModeLabelKey } from '@axe/domain/ui/view-mode';
@@ -250,6 +251,8 @@ export class MenuCommandService {
     const action = command.action;
     if (action.kind === 'cycle' && action.cycle === 'buffView') return 'feature.plTools.buffView';
     if (action.kind === 'cycle' && action.cycle === 'buffIconSize') return 'feature.plTools.buffIconSize';
+    if (action.kind === 'act' && (action.act === 'turnNext' || action.act === 'turnPrev'))
+      return 'feature.turnOrder.title';
     return null;
   }
 
@@ -278,6 +281,7 @@ export class MenuCommandService {
       return this.viewport.isCompact() && this.mobile.prefersDesktop();
     }
     if (command.action.kind === 'act' && command.action.act === 'buttonGuide') return !this.mobile.isActive();
+    if (SMALL_SCREEN_ABSENT.has(command.key)) return !this.mobile.isActive();
     return true;
   }
 

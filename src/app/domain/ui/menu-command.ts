@@ -502,3 +502,31 @@ export function menuLabelHead(label: string): string {
   const head = label.split(/[:：(（]/)[0].trim();
   return head.length > 0 ? head : label;
 }
+
+/**
+ * A menu entry's label without the aside it ends on: `Darkness: on` out of
+ * `Darkness: on (click to turn off)`. A tile that is pressed rather than pointed at writes this, the
+ * aside being about the pointer.
+ */
+export function menuLabelWithoutAside(label: string): string {
+  const head = label.split(/[(（]/)[0].trim();
+  return head.length > 0 ? head : label;
+}
+
+/**
+ * The commands for things the small-screen layout does not draw: the widgets that stand over the
+ * table of a wide screen, the toolbars, the shelf in the master's toolbar, and the settings of
+ * those. There they would switch something that is not there, so the menus do not offer them.
+ */
+export const SMALL_SCREEN_ABSENT: ReadonlySet<string> = new Set([
+  'widgetPlToolbar',
+  'widgetGmToolbar',
+  'widgetClock',
+  'widgetGameClock',
+  'widgetCompass',
+  'widgetConnectionQuality',
+  'widgetMiniPlayer',
+  'widgetPlaceDock',
+  'npcBar',
+  'toolbarFollowsTurn',
+]);
