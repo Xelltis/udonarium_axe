@@ -24,6 +24,7 @@ import {
 } from '@axe/domain/game-clock/game-clock';
 import { clockSky, SKY_ARC, SKY_HEIGHT, SKY_STARS, SKY_WIDTH } from '@axe/features/widgets/game-clock/clock-sky';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { topRightFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -45,7 +46,7 @@ export const GAME_CLOCK_TOP_PX = 136;
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'game-clock-widget',
   templateUrl: './game-clock-widget.component.html',
-  imports: [DraggableDirective, WidgetPlaceDirective, FormsModule, TranslocoModule],
+  imports: [DraggableDirective, TableToolDirective, WidgetPlaceDirective, FormsModule, TranslocoModule],
 })
 export class GameClockWidgetComponent {
   protected readonly widgets = inject(WidgetVisibilityService);

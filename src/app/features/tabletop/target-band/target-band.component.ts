@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { Z_TABLE_BANDS } from '@axe/ui/z-layers';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -22,7 +23,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   templateUrl: './target-band.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'contents' },
-  imports: [TranslocoModule],
+  imports: [TableToolDirective, TranslocoModule],
 })
 export class TargetBandComponent {
   private readonly pieceTarget = inject(PieceTargetService);

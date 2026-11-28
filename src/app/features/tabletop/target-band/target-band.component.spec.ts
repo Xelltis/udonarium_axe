@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { EffectCastService } from '@axe/application/effect/effect-cast.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
@@ -8,6 +9,7 @@ import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { TargetBandComponent } from '@axe/features/tabletop/target-band/target-band.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { Z_TABLE_BANDS } from '@axe/ui/z-layers';
 
 describe('TargetBandComponent', () => {
@@ -49,6 +51,14 @@ describe('TargetBandComponent', () => {
     expect(classes).toContain('fixed');
     expect(classes).toContain('bottom-40');
     expect(shown.style.zIndex).toBe(`${Z_TABLE_BANDS}`);
+  });
+
+  it('is a tool of the table, which gives the focus back to the page once the pointer has pressed it', async () => {
+    TestBed.inject(PieceTargetService).toggle(pieceOnTable());
+    const { fixture, host } = await band();
+
+    const tool = fixture.debugElement.query(By.directive(TableToolDirective));
+    expect(tool.nativeElement).toBe(host.querySelector('[data-testid="target-band"]'));
   });
 
   it('leaves a piece aimed at off the table uncounted', async () => {

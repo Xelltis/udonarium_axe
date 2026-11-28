@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -13,6 +14,7 @@ import {
   GameClockWidgetComponent,
 } from '@axe/features/widgets/game-clock/game-clock-widget.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 
 describe('GameClockWidgetComponent', () => {
   let fixture: ComponentFixture<GameClockWidgetComponent>;
@@ -49,6 +51,13 @@ describe('GameClockWidgetComponent', () => {
     const widget = root.querySelector<HTMLElement>('[data-testid="game-clock"]')!;
     expect(widget.style.top).toBe(`${GAME_CLOCK_TOP_PX}px`);
     expect(widget.style.left).toBe(`${Math.max(8, window.innerWidth - widget.offsetWidth - 8)}px`);
+  });
+
+  it('is a tool of the table, which gives the focus back to the page once the pointer has pressed it', () => {
+    const root = open(PeerRole.GameMaster);
+
+    const tool = fixture.debugElement.query(By.directive(TableToolDirective));
+    expect(tool.nativeElement).toBe(root.querySelector('[data-testid="game-clock"]'));
   });
 
   it('shows the day and the part of it to everyone, and the means to move it to the master alone', () => {

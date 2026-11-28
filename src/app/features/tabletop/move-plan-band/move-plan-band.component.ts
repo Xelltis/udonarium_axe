@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
+import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { Z_TABLE_BANDS } from '@axe/ui/z-layers';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -15,7 +16,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   templateUrl: './move-plan-band.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'contents' },
-  imports: [TranslocoModule],
+  imports: [TableToolDirective, TranslocoModule],
 })
 export class MovePlanBandComponent {
   private readonly movePlan = inject(MovePlannerService);
