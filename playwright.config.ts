@@ -31,7 +31,7 @@ const playsAlone = { name: 'ui-local-mode', value: '1' };
  * A browser whose seat hid the game clock widget, shown from the start, which stands over the table
  * and the panels the specs press on and is the subject of none of them.
  */
-const hidesGameClock = { name: 'ui-widgets', value: '{"gameClock":false,"review":1}' };
+const hidesGameClock = { name: 'ui-widgets', value: '{"gameClock":false,"placeDock":false,"review":1}' };
 
 /**
  * A browser that has had the guide to the features up before. One that never has is shown it with

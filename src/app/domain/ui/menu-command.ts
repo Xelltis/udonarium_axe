@@ -49,6 +49,7 @@ export const MENU_TOGGLES = [
   'widgetConnectionQuality',
   'widgetMiniPlayer',
   'widgetHotbar',
+  'widgetPlaceDock',
 ] as const;
 
 export type MenuToggleName = (typeof MENU_TOGGLES)[number];
@@ -308,6 +309,10 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   }),
   widget('widgetMiniPlayer', 'play_circle', 'app.fab.miniPlayer', { testId: 'seat-widget-miniPlayer' }),
   widget('widgetHotbar', 'apps', 'feature.hotbar.toggle', { audience: 'playing', testId: 'seat-widget-hotbar' }),
+  widget('widgetPlaceDock', 'add_circle', 'feature.placeDock.toggle', {
+    audience: 'playing',
+    testId: 'seat-widget-placeDock',
+  }),
 
   cycle('viewMode', 'view_in_ar', 'app.fab.viewPerspective', { testId: 'seat-view' }),
   cycle('theme', 'brightness_auto', 'common.theme.auto', { testId: 'seat-theme' }),

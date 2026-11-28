@@ -1,5 +1,6 @@
 import { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
@@ -13,6 +14,7 @@ import { RangeArea } from '@axe/domain/tabletop/range';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import {
   CreateObjectMenuService,
+  DECK_BUILDER_DIALOG_LOADER,
   DICE_CREATE_DIALOG_LOADER,
 } from '@axe/features/tabletop/create-menu/create-object-menu.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -127,6 +129,61 @@ describe('CreateObjectMenuService', () => {
 
       await vi.waitFor(() => expect(told).toHaveBeenCalledOnce());
       expect(open).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('everything the table can have made on it', () => {
+    it('is what the table’s own menu lists, with a deck from the pictures under a tag last', () => {
+      const names = menu.entries().map((entry) => entry.name);
+      const tableMenu = menu
+        .tableMenuGroupsAt({ x: 0, y: 0, z: 0 })
+        .flat()
+        .map((entry) => entry.name);
+
+      expect(names).toEqual(tableMenu);
+      expect(names.at(-1)).toBe('画像タグから山札を作成');
+      expect(names.slice(0, -1)).toEqual(menu.menuAt({ x: 0, y: 0, z: 0 }).map((entry) => entry.name));
+    });
+
+    it('asks which pictures to make a deck of, and makes it at the point once it is told', async () => {
+      class Dialog {}
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          ...TEST_PROVIDERS,
+          { provide: DECK_BUILDER_DIALOG_LOADER, useValue: () => Promise.resolve(Dialog) },
+        ],
+      });
+      const made = TestBed.inject(CreateObjectMenuService);
+      const open = vi
+        .spyOn(TestBed.inject(ModalService), 'open')
+        .mockResolvedValue({ tag: 'monsters', useImageName: true });
+      const createDeck = vi.spyOn(TestBed.inject(TabletopActionService), 'createDeckFromTag').mockReturnValue(null!);
+      const at = { x: 30, y: 40, z: 0 };
+
+      made.entries().find((entry) => entry.id === 'deck')!.make!(at);
+
+      await vi.waitFor(() => expect(createDeck).toHaveBeenCalledWith(at, 'monsters', true));
+      expect(open).toHaveBeenCalledWith(Dialog, undefined, undefined);
+    });
+
+    it('makes no deck where the asking is dropped', async () => {
+      class Dialog {}
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [
+          ...TEST_PROVIDERS,
+          { provide: DECK_BUILDER_DIALOG_LOADER, useValue: () => Promise.resolve(Dialog) },
+        ],
+      });
+      const made = TestBed.inject(CreateObjectMenuService);
+      const open = vi.spyOn(TestBed.inject(ModalService), 'open').mockResolvedValue(null);
+      const createDeck = vi.spyOn(TestBed.inject(TabletopActionService), 'createDeckFromTag');
+
+      made.entries().find((entry) => entry.id === 'deck')!.make!({ x: 0, y: 0, z: 0 });
+
+      await vi.waitFor(() => expect(open).toHaveBeenCalled());
+      expect(createDeck).not.toHaveBeenCalled();
     });
   });
 

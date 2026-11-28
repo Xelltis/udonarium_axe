@@ -58,6 +58,8 @@ export interface FeatureEntry {
   readonly hasWay: boolean;
   /** The key that brings it out, as the list of keys writes it. */
   readonly shortcut: FeatureShortcut | null;
+  /** The tile of the dock of things to place that makes it, by the name the table's create menu gives it. */
+  readonly dock: string | null;
 }
 
 type EntryOptions = {
@@ -66,10 +68,11 @@ type EntryOptions = {
   manual?: string | null;
   way?: boolean;
   shortcut?: readonly [ShortcutScope, string];
+  dock?: string;
 };
 
 function entry(section: FeatureSection, id: string, icon: string, options: EntryOptions = {}): FeatureEntry {
-  const { audience = 'anyone', commands = [], manual = null, way = false, shortcut } = options;
+  const { audience = 'anyone', commands = [], manual = null, way = false, shortcut, dock = null } = options;
   return {
     id,
     section,
@@ -79,6 +82,7 @@ function entry(section: FeatureSection, id: string, icon: string, options: Entry
     manual,
     hasWay: way,
     shortcut: shortcut ? { scope: shortcut[0], id: shortcut[1] } : null,
+    dock,
   };
 }
 
@@ -196,24 +200,33 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     shortcut: ['tabletop', 'target'],
   }),
 
+  entry('tableObjects', 'placeDock', 'add_circle', {
+    audience: 'playing',
+    commands: ['widgetPlaceDock'],
+    manual: 'tabletop#place-dock',
+    way: true,
+  }),
   entry('tableObjects', 'cards', 'style', {
     audience: 'playing',
     commands: ['handRail'],
     manual: 'cards',
     way: true,
+    dock: 'trump',
   }),
   entry('tableObjects', 'dice', 'casino', {
     audience: 'playing',
     commands: ['myDice'],
     manual: 'dice',
     way: true,
+    dock: 'dice',
   }),
-  entry('tableObjects', 'notes', 'sticky_note_2', { audience: 'playing', manual: 'notes', way: true }),
+  entry('tableObjects', 'notes', 'sticky_note_2', { audience: 'playing', manual: 'notes', way: true, dock: 'note' }),
   entry('tableObjects', 'range', 'radar', {
     audience: 'playing',
     commands: ['rangeShortcut'],
     manual: 'range',
     way: true,
+    dock: 'range',
   }),
   entry('tableObjects', 'ruler', 'straighten', {
     audience: 'playing',
@@ -221,10 +234,15 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     manual: 'ruler',
     shortcut: ['tabletop', 'ruler'],
   }),
-  entry('tableObjects', 'terrain', 'terrain', { audience: 'playing', manual: 'terrain', way: true }),
+  entry('tableObjects', 'terrain', 'terrain', { audience: 'playing', manual: 'terrain', way: true, dock: 'terrain' }),
   entry('tableObjects', 'models', 'view_in_ar', { commands: ['models'], manual: 'models' }),
-  entry('tableObjects', 'mapMask', 'texture', { audience: 'playing', manual: 'map-mask', way: true }),
-  entry('tableObjects', 'whiteBoard', 'draw', { audience: 'playing', manual: 'white-board', way: true }),
+  entry('tableObjects', 'mapMask', 'texture', { audience: 'playing', manual: 'map-mask', way: true, dock: 'mask' }),
+  entry('tableObjects', 'whiteBoard', 'draw', {
+    audience: 'playing',
+    manual: 'white-board',
+    way: true,
+    dock: 'whiteBoard',
+  }),
 
   entry('environment', 'tableSetting', 'layers', { commands: ['tableSetting'], manual: 'table-setting' }),
   entry('environment', 'vision', 'bedtime', {

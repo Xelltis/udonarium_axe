@@ -44,6 +44,12 @@ export const FEATURE_GUIDE_LEAST_SIZE = { width: 300, height: 320 } as const;
 export const START_GUIDE_GAP = 20;
 
 /**
+ * How much is left free to the right of the guide on a screen with room for it: the width of the
+ * dock of things to place, which stands down the right edge and over panels, and a gap beside it.
+ */
+export const START_GUIDE_DOCK_GAP = 160;
+
+/**
  * How far down the guide to the features opens with the room: below the widgets that stand in a
  * column down the top right corner, the clock in the story the lowest of those shown from the start.
  * Widgets stand over panels, so a panel opened behind them has its title bar and search box hidden.
@@ -52,16 +58,18 @@ export const START_GUIDE_TOP = 248;
 
 /**
  * Where the guide to the features stands when it opens with the room, the first time a browser
- * opens one: against the right of the screen, clear of the panels that open down its left and of the
- * widgets in the top right corner. A screen too short for it below the widgets has it start higher,
+ * opens one: toward the right of the screen, clear of the panels that open down its left, of the
+ * widgets in the top right corner and of the dock of things to place down the right edge. A screen too short for it below the widgets has it start higher,
  * down to the toolbars along the top, rather than run off the foot of the screen.
  */
 export function startGuidePlace(view: { readonly width: number; readonly height: number }): PanelOption {
-  const width = Math.min(FEATURE_GUIDE_SIZE.width, Math.max(0, view.width - START_GUIDE_GAP * 2));
+  const roomForDock = view.width >= FEATURE_GUIDE_SIZE.width + START_GUIDE_DOCK_GAP + START_GUIDE_GAP;
+  const right = roomForDock ? START_GUIDE_DOCK_GAP : START_GUIDE_GAP;
+  const width = Math.min(FEATURE_GUIDE_SIZE.width, Math.max(0, view.width - START_GUIDE_GAP - right));
   const lowest = view.height - START_GUIDE_GAP - FEATURE_GUIDE_LEAST_SIZE.height;
   const top = Math.max(FIRST_PANEL_TOP, Math.min(START_GUIDE_TOP, lowest));
   const height = Math.min(FEATURE_GUIDE_SIZE.height, Math.max(0, view.height - top - START_GUIDE_GAP));
-  return { width, height, left: Math.max(0, view.width - width - START_GUIDE_GAP), top };
+  return { width, height, left: Math.max(0, view.width - width - right), top };
 }
 
 interface RoomPanel {

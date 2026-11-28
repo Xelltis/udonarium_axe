@@ -78,6 +78,7 @@ const FAB: MenuLayout = {
         'widgetConnectionQuality',
         'widgetMiniPlayer',
         'widgetHotbar',
+        'widgetPlaceDock',
       ],
       { testId: 'fab-widgets', menuTestId: 'seat-widgets' }
     ),

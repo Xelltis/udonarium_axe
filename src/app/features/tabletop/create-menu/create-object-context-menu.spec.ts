@@ -8,6 +8,9 @@ import {
   buildCreateObjectMenu,
   buildCreateObjectMenuGroups,
   buildGatherPartyMenu,
+  buildTableCreateMenuGroups,
+  CreateEntry,
+  createEntryGroups,
   CreateMenuHands,
   GatherPartyHands,
 } from '@axe/features/tabletop/create-menu/create-object-context-menu';
@@ -49,6 +52,7 @@ describe('buildCreateObjectMenuGroups', () => {
       t,
       select: vi.fn(),
       makeManyDice: vi.fn(),
+      makeDeck: vi.fn(),
     };
   });
 
@@ -140,6 +144,105 @@ describe('buildCreateObjectMenuGroups', () => {
 
     ambience[0].action?.();
     expect(actions['createTableAmbience']).toHaveBeenCalledWith(position, expect.any(String));
+  });
+});
+
+describe('what the table can have made on it', () => {
+  let hands: CreateMenuHands;
+
+  beforeEach(() => {
+    vi.spyOn(SoundEffect, 'play').mockImplementation(() => undefined);
+    hands = {
+      actions: {
+        createTextNote: vi.fn(),
+        createRangeArea: vi.fn(),
+        createSolidRangeArea: vi.fn(),
+      } as unknown as TabletopActionService,
+      t,
+      select: vi.fn(),
+      makeManyDice: vi.fn(),
+      makeDeck: vi.fn(),
+    };
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Every entry with the ones it holds, however deep. */
+  function everyEntry(entries: readonly CreateEntry[]): CreateEntry[] {
+    return entries.flatMap((entry) => [entry, ...everyEntry(entry.children ?? [])]);
+  }
+
+  it('is listed once, each thing under a name of its own and with a mark to go by', () => {
+    const all = everyEntry(createEntryGroups(hands).flat());
+
+    expect(new Set(all.map((entry) => entry.id)).size).toBe(all.length);
+    expect(all.every((entry) => entry.icon.length > 0 && entry.name.length > 0)).toBe(true);
+    expect(
+      createEntryGroups(hands)
+        .flat()
+        .map((entry) => entry.id)
+    ).toEqual([
+      'character',
+      'mask',
+      'terrain',
+      'note',
+      'blankCard',
+      'trump',
+      'dice',
+      'coin',
+      'range',
+      'solidRange',
+      'light',
+      'whiteBoard',
+      'ambience',
+      'deck',
+    ]);
+  });
+
+  it('is either made at a point or holds what is, never both and never neither', () => {
+    for (const entry of everyEntry(createEntryGroups(hands).flat())) {
+      expect(Boolean(entry.make) !== Boolean(entry.children?.length), entry.id).toBe(true);
+    }
+  });
+
+  it('says of the whiteboard alone that it stands where the table puts it', () => {
+    const byItself = everyEntry(createEntryGroups(hands).flat()).filter((entry) => entry.standsByItself);
+
+    expect(byItself.map((entry) => entry.id)).toEqual(['whiteBoard']);
+  });
+
+  it('gives the table’s own menu everything, a deck from the pictures under a tag last, asked for at the point', () => {
+    const [first, second] = buildTableCreateMenuGroups(position, hands);
+    const [, entries] = createEntryGroups(hands);
+
+    expect([...first, ...second].map(nameOf)).toEqual(
+      createEntryGroups(hands)
+        .flat()
+        .map((entry) => entry.name)
+    );
+    expect(second.at(-1)?.name).toBe('feature.tabletop.action.createDeck');
+    second.at(-1)?.action?.();
+    expect(hands.makeDeck).toHaveBeenCalledWith(position);
+    expect(entries.at(-1)?.tableOnly).toBe(true);
+  });
+
+  it('gives the menus of the objects on the table the same without what is the table’s alone', () => {
+    const table = buildTableCreateMenuGroups(position, hands).flat().map(nameOf);
+    const objects = buildCreateObjectMenu(position, hands).map(nameOf);
+
+    expect(objects).toEqual(table.filter((name) => name !== 'feature.tabletop.action.createDeck'));
+  });
+
+  it('makes a thing the same way from an entry as from the menu drawn from it', () => {
+    const note = createEntryGroups(hands)
+      .flat()
+      .find((entry) => entry.id === 'note')!;
+    const at = { x: 7, y: 8, z: 9 };
+
+    note.make?.(at);
+
+    expect(hands.actions.createTextNote).toHaveBeenCalledWith(at);
+    expect(SoundEffect.play).toHaveBeenCalledWith(PresetSound.cardPut);
   });
 });
 

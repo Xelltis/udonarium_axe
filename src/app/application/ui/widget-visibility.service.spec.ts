@@ -16,6 +16,7 @@ describe('parseWidgetVisibility', () => {
       hotbar: false,
       plToolbar: true,
       gmToolbar: true,
+      placeDock: true,
     });
   });
 
@@ -35,6 +36,7 @@ describe('parseWidgetVisibility', () => {
       hotbar: false,
       plToolbar: true,
       gmToolbar: true,
+      placeDock: true,
     });
   });
 
@@ -50,6 +52,7 @@ describe('parseWidgetVisibility', () => {
       hotbar: false,
       plToolbar: true,
       gmToolbar: true,
+      placeDock: true,
     });
     expect(parseWidgetVisibility('null')).toEqual({
       clock: false,
@@ -62,6 +65,7 @@ describe('parseWidgetVisibility', () => {
       hotbar: false,
       plToolbar: true,
       gmToolbar: true,
+      placeDock: true,
     });
   });
 
@@ -71,7 +75,15 @@ describe('parseWidgetVisibility', () => {
     expect(parseWidgetVisibility('{"plToolbar":false,"gmToolbar":"false"}')).toMatchObject({
       plToolbar: false,
       gmToolbar: true,
+      placeDock: true,
     });
+  });
+
+  it('shows the dock of things to place to a seat saved before there was one, and keeps it hidden once hidden', () => {
+    const saved = '{"clock":true,"plToolbar":false,"review":1}';
+    expect(parseWidgetVisibility(saved)).toMatchObject({ placeDock: true });
+    expect(parseWidgetVisibility('{"placeDock":false,"review":1}')).toMatchObject({ placeDock: false });
+    expect(parseWidgetVisibility('{"placeDock":"no","review":1}')).toMatchObject({ placeDock: true });
   });
 
   it('shows the game clock once to a seat saved before it was shown from the start, which may hide it again', () => {
@@ -91,6 +103,7 @@ describe('parseWidgetVisibility', () => {
       hotbar: false,
       plToolbar: true,
       gmToolbar: true,
+      placeDock: true,
     });
   });
 });

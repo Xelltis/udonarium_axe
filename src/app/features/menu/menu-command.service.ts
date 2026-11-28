@@ -431,6 +431,8 @@ export class MenuCommandService {
         return this.widgets.miniPlayer();
       case 'widgetHotbar':
         return this.widgets.hotbar();
+      case 'widgetPlaceDock':
+        return this.widgets.placeDock();
     }
   }
 
@@ -574,6 +576,9 @@ export class MenuCommandService {
         return;
       case 'widgetHotbar':
         this.widgets.toggleHotbar();
+        return;
+      case 'widgetPlaceDock':
+        this.widgets.togglePlaceDock();
         return;
     }
   }

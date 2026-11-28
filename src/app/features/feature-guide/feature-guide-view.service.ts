@@ -122,7 +122,7 @@ export class FeatureGuideViewService {
     const role = this.menuCommands.role();
     return this.texts().map(({ entry, text, folded, sectionName }) => {
       const actions = this.actionsOf(entry);
-      const places = this.placesOf(entry, role);
+      const places = [...this.placesOf(entry, role), ...this.dockPlaceOf(entry, role)];
       return {
         entry,
         name: text.name,
@@ -210,6 +210,15 @@ export class FeatureGuideViewService {
       }
     }
     return [...places.values()];
+  }
+
+  /**
+   * The tile of the dock of things to place that makes an entry, as a place of its own, for a seat
+   * that may place things. The small-screen layout keeps the tiles in a sheet, so nothing is said.
+   */
+  private dockPlaceOf(entry: FeatureEntry, role: PeerRole): FeaturePlaceView[] {
+    if (!entry.dock || this.mobile.isActive() || !isAudienceOffered('playing', role)) return [];
+    return [{ text: this.t('feature.placeDock.toggle'), spot: { surface: 'dock', item: entry.dock, group: null } }];
   }
 
   /** The menus a seat has: the drawer for everyone, and the toolbar of its own role. */

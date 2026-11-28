@@ -17,6 +17,7 @@ export type MobileMenuAction =
   | 'party'
   | 'mapEditor'
   | 'dungeonGenerator'
+  | 'place'
   | 'createObject'
   | 'importCharacter'
   | 'roomSnapshot'
@@ -64,7 +65,8 @@ export const MOBILE_MENU_ITEMS: readonly MobileMenuItem[] = [
     labelKey: 'feature.tabletop.dungeonGenerator.title',
     gameMasterOnly: true,
   },
-  { action: 'createObject', icon: 'add_circle', labelKey: 'app.fab.createObject', audience: 'playing' },
+  { action: 'place', icon: 'add_circle', labelKey: 'feature.placeDock.title', audience: 'playing' },
+  { action: 'createObject', icon: 'person_add_alt', labelKey: 'app.fab.createObject', audience: 'playing' },
   { action: 'importCharacter', icon: 'person_add', labelKey: 'app.fab.importCharacter', audience: 'playing' },
   { action: 'roomSnapshot', icon: 'history', labelKey: 'app.fab.roomSnapshot' },
   { action: 'replay', icon: 'receipt_long', labelKey: 'app.fab.replay' },

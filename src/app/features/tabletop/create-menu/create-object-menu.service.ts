@@ -16,10 +16,13 @@ import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
+import type { DeckBuilderResult } from '@axe/features/card/deck-builder-dialog/deck-builder-dialog.component';
 import {
   buildCreateObjectMenu,
-  buildCreateObjectMenuGroups,
   buildGatherPartyMenu,
+  buildTableCreateMenuGroups,
+  CreateEntry,
+  createEntryGroups,
   CreateMenuHands,
   CreateObjectMenu,
 } from '@axe/features/tabletop/create-menu/create-object-context-menu';
@@ -36,7 +39,25 @@ export const DICE_CREATE_DIALOG_LOADER = new InjectionToken<() => Promise<Type<u
     ),
 });
 
-/** The table's create menu and its gather-a-party menu, with what they need from the room. */
+/**
+ * Fetches the dialogue for making a deck out of the pictures under a tag, the first time it is asked
+ * for. The specs hand in one of their own.
+ */
+export const DECK_BUILDER_DIALOG_LOADER = new InjectionToken<() => Promise<Type<unknown>>>(
+  'DECK_BUILDER_DIALOG_LOADER',
+  {
+    providedIn: 'root',
+    factory: () => () =>
+      import('@axe/features/card/deck-builder-dialog/deck-builder-dialog.component').then(
+        (m) => m.DeckBuilderDialogComponent
+      ),
+  }
+);
+
+/**
+ * What the table can have made on it, as its right-click menu and the dock of things to place offer
+ * it, and its gather-a-party menu, with what they need from the room.
+ */
 @Injectable({ providedIn: 'root' })
 export class CreateObjectMenuService implements CreateObjectMenu {
   private readonly actions = inject(TabletopActionService);
@@ -49,22 +70,32 @@ export class CreateObjectMenuService implements CreateObjectMenu {
   private readonly partyService = inject(PartyService);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly loadDiceCreateDialog = inject(DICE_CREATE_DIALOG_LOADER);
+  private readonly loadDeckBuilderDialog = inject(DECK_BUILDER_DIALOG_LOADER);
 
   private readonly hands: CreateMenuHands = {
     actions: this.actions,
     t: this.t,
     select: (made) => this.selection.selectObject(made.identifier, made.aliasName),
     makeManyDice: (position) => void this.openDiceCreateDialog(position),
+    makeDeck: (position) => void this.openDeckBuilder(position),
   };
 
-  /** Everything the create menu offers at a point, as one list. */
+  /** Everything the table can have made on it, in the order its menu lists it. */
+  entries(): CreateEntry[] {
+    return createEntryGroups(this.hands).flat();
+  }
+
+  /** Everything the menus of the objects standing on the table offer to make at a point, as one list. */
   menuAt(position: PointerCoordinate): ContextMenuAction[] {
     return buildCreateObjectMenu(position, this.hands);
   }
 
-  /** The create menu at a point, in the two halves the table's rotating menu spreads over two spokes. */
-  menuGroupsAt(position: PointerCoordinate): [ContextMenuAction[], ContextMenuAction[]] {
-    return buildCreateObjectMenuGroups(position, this.hands);
+  /**
+   * Everything the table's own menu offers to make at a point, in the two halves its rotating menu
+   * spreads over two spokes.
+   */
+  tableMenuGroupsAt(position: PointerCoordinate): [ContextMenuAction[], ContextMenuAction[]] {
+    return buildTableCreateMenuGroups(position, this.hands);
   }
 
   /** Gathering a party on the spot, which only the master is offered. */
@@ -76,6 +107,15 @@ export class CreateObjectMenuService implements CreateObjectMenu {
       gather: (party, bringInAway) => this.actions.gatherParty(position, party, bringInAway),
       t: this.t,
     });
+  }
+
+  /** Asks which pictures to make a deck of, then makes it. Nothing is made where the asking is dropped. */
+  private async openDeckBuilder(position: PointerCoordinate): Promise<void> {
+    const result = await this.modalService.openLazy<DeckBuilderResult | null>(this.loadDeckBuilderDialog);
+    if (!result) return;
+    if (this.actions.createDeckFromTag(position, result.tag, result.useImageName)) {
+      SoundEffect.play(PresetSound.cardPut);
+    }
   }
 
   /** Asks which die and how many, then makes them. Nothing is made where the asking is dropped. */

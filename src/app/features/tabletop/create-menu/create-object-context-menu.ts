@@ -25,102 +25,221 @@ export interface CreateMenuHands {
   readonly select: (made: { identifier: string; aliasName: string }) => void;
   /** Asks which die and how many, then makes them. */
   readonly makeManyDice: (position: PointerCoordinate) => void;
+  /** Asks which pictures to make a deck of, then makes it. */
+  readonly makeDeck: (position: PointerCoordinate) => void;
 }
 
 /**
- * The table's create menu at a point, in two halves.
+ * One thing the table can have made on it: what it is called, the mark it goes by, and how it is
+ * made at a point; or a kind that holds several of them.
+ *
+ * The table's right-click menu and the dock of things to place are both drawn from these, so that
+ * what one offers the other offers, made the same way.
+ */
+export interface CreateEntry {
+  /** Tells it apart from the others, and is what the tests and the light on a place find it by. */
+  readonly id: string;
+  readonly icon: string;
+  readonly name: string;
+  /** Makes it at a point of the table; absent for a kind that only holds others. */
+  readonly make?: (position: PointerCoordinate) => void;
+  readonly children?: readonly CreateEntry[];
+  /** Whether it stands where the table puts it rather than at the point it is made at. */
+  readonly standsByItself?: boolean;
+  /** Whether only the table's own menu offers it, and not the menus of the objects standing on it. */
+  readonly tableOnly?: boolean;
+}
+
+/**
+ * Everything the table can have made on it, in two halves.
  *
  * The halves let the table's rotating menu spread the create items over two spokes instead of
- * piling them all onto one group; the menus of objects on the table take them as one list.
+ * piling them all onto one group; everything else takes them as one list.
  */
-export function buildCreateObjectMenuGroups(
-  position: PointerCoordinate,
-  hands: CreateMenuHands
-): [ContextMenuAction[], ContextMenuAction[]] {
+export function createEntryGroups(hands: CreateMenuHands): [CreateEntry[], CreateEntry[]] {
   const { actions, t, select } = hands;
-  const made = (name: string, sound: string, make: () => unknown): ContextMenuAction => ({
+  const made = (
+    id: string,
+    icon: string,
+    name: string,
+    sound: string,
+    make: (position: PointerCoordinate) => unknown
+  ): CreateEntry => ({
+    id,
+    icon,
     name: t(name),
-    action: () => {
-      make();
+    make: (position) => {
+      make(position);
       SoundEffect.play(sound);
     },
   });
-  const madeAndPicked = (name: string, sound: string, make: () => { identifier: string; aliasName: string }) =>
-    made(name, sound, () => select(make()));
+  const madeAndPicked = (
+    id: string,
+    icon: string,
+    name: string,
+    sound: string,
+    make: (position: PointerCoordinate) => { identifier: string; aliasName: string }
+  ) => made(id, icon, name, sound, (position) => select(make(position)));
   return [
     [
-      madeAndPicked('feature.tabletop.action.createCharacter', PresetSound.piecePut, () =>
-        actions.createGameCharacter(position)
+      madeAndPicked('character', 'person_add', 'feature.tabletop.action.createCharacter', PresetSound.piecePut, (at) =>
+        actions.createGameCharacter(at)
       ),
-      made('feature.tabletop.action.createMask', PresetSound.cardPut, () => actions.createGameTableMask(position)),
-      made('feature.tabletop.action.createTerrain', PresetSound.blockPut, () => actions.createTerrain(position)),
-      made('feature.tabletop.action.createNote', PresetSound.cardPut, () => actions.createTextNote(position)),
-      made('feature.tabletop.action.createBlankCard', PresetSound.cardPut, () => actions.createBlankCard(position)),
-      made('feature.tabletop.action.createTrump', PresetSound.cardPut, () => actions.createTrump(position)),
-      diceMenu(position, hands),
+      made('mask', 'texture', 'feature.tabletop.action.createMask', PresetSound.cardPut, (at) =>
+        actions.createGameTableMask(at)
+      ),
+      made('terrain', 'terrain', 'feature.tabletop.action.createTerrain', PresetSound.blockPut, (at) =>
+        actions.createTerrain(at)
+      ),
+      made('note', 'sticky_note_2', 'feature.tabletop.action.createNote', PresetSound.cardPut, (at) =>
+        actions.createTextNote(at)
+      ),
+      made('blankCard', 'crop_portrait', 'feature.tabletop.action.createBlankCard', PresetSound.cardPut, (at) =>
+        actions.createBlankCard(at)
+      ),
+      made('trump', 'style', 'feature.tabletop.action.createTrump', PresetSound.cardPut, (at) =>
+        actions.createTrump(at)
+      ),
+      diceEntry(hands),
     ],
     [
-      madeAndPicked('feature.tabletop.action.createCoin', PresetSound.dicePut, () => actions.createCoin(position)),
-      rangeMenu(position, hands),
-      solidRangeMenu(position, hands),
-      madeAndPicked('feature.tabletop.action.createLight', PresetSound.cardPut, () =>
-        actions.createLightSource(position)
+      madeAndPicked('coin', 'paid', 'feature.tabletop.action.createCoin', PresetSound.dicePut, (at) =>
+        actions.createCoin(at)
       ),
-      madeAndPicked('feature.whiteBoard.action.create', PresetSound.cardPut, () => actions.createWhiteBoard(position)),
+      rangeEntry(hands),
+      solidRangeEntry(hands),
+      madeAndPicked('light', 'lightbulb', 'feature.tabletop.action.createLight', PresetSound.cardPut, (at) =>
+        actions.createLightSource(at)
+      ),
       {
-        name: t('feature.tabletop.action.createAmbience'),
-        action: undefined,
-        subActions: GROUND_AMBIENCE_KINDS.map((kind) =>
-          made(`feature.ambience.kind.${kind}`, PresetSound.cardPut, () => actions.createTableAmbience(position, kind))
+        ...madeAndPicked('whiteBoard', 'draw', 'feature.whiteBoard.action.create', PresetSound.cardPut, (at) =>
+          actions.createWhiteBoard(at)
         ),
+        standsByItself: true,
+      },
+      {
+        id: 'ambience',
+        icon: 'water_drop',
+        name: t('feature.tabletop.action.createAmbience'),
+        children: GROUND_AMBIENCE_KINDS.map((kind) =>
+          made(`ambience-${kind}`, 'water_drop', `feature.ambience.kind.${kind}`, PresetSound.cardPut, (at) =>
+            actions.createTableAmbience(at, kind)
+          )
+        ),
+      },
+      {
+        id: 'deck',
+        icon: 'collections_bookmark',
+        name: t('feature.tabletop.action.createDeck'),
+        make: (position) => hands.makeDeck(position),
+        tableOnly: true,
       },
     ],
   ];
 }
 
-/** Everything the table's create menu offers at a point, as one list. */
+/** An entry as the right-click menu offers it at a point: made there when picked, or opening what it holds. */
+export function createMenuActionOf(entry: CreateEntry, position: PointerCoordinate): ContextMenuAction {
+  if (entry.children) {
+    return {
+      name: entry.name,
+      action: undefined,
+      subActions: entry.children.map((child) => createMenuActionOf(child, position)),
+    };
+  }
+  return { name: entry.name, action: () => entry.make?.(position) };
+}
+
+/**
+ * The create menu at a point as the table's own menu offers it, in its two halves: everything the
+ * table can have made on it.
+ */
+export function buildTableCreateMenuGroups(
+  position: PointerCoordinate,
+  hands: CreateMenuHands
+): [ContextMenuAction[], ContextMenuAction[]] {
+  const [first, second] = createEntryGroups(hands);
+  return [
+    first.map((entry) => createMenuActionOf(entry, position)),
+    second.map((entry) => createMenuActionOf(entry, position)),
+  ];
+}
+
+/**
+ * The create menu at a point as the menus of the objects standing on the table offer it, in its two
+ * halves: what the table's own menu offers, without what is the table's alone.
+ */
+export function buildCreateObjectMenuGroups(
+  position: PointerCoordinate,
+  hands: CreateMenuHands
+): [ContextMenuAction[], ContextMenuAction[]] {
+  const [first, second] = createEntryGroups(hands);
+  const offered = (entries: CreateEntry[]) =>
+    entries.filter((entry) => !entry.tableOnly).map((entry) => createMenuActionOf(entry, position));
+  return [offered(first), offered(second)];
+}
+
+/** Everything the menus of the objects standing on the table offer to make at a point, as one list. */
 export function buildCreateObjectMenu(position: PointerCoordinate, hands: CreateMenuHands): ContextMenuAction[] {
   return buildCreateObjectMenuGroups(position, hands).flat();
 }
 
-function diceMenu(position: PointerCoordinate, { actions, t, makeManyDice }: CreateMenuHands): ContextMenuAction {
-  const subActions: ContextMenuAction[] = getDiceMenuItems().map((item) => ({
+function diceEntry({ actions, t, makeManyDice }: CreateMenuHands): CreateEntry {
+  const children: CreateEntry[] = getDiceMenuItems().map((item, index) => ({
+    id: `dice-${index}`,
+    icon: 'casino',
     name: item.menuName,
-    action: () => {
+    make: (position) => {
       actions.createDiceSymbol(position, item.diceName, item.type, item.imagePathPrefix);
       SoundEffect.play(PresetSound.dicePut);
     },
   }));
-  subActions.push({ name: t('feature.tabletop.action.createDiceMany'), action: () => makeManyDice(position) });
-  return { name: t('feature.tabletop.action.createDice'), action: undefined, subActions };
+  children.push({
+    id: 'dice-many',
+    icon: 'casino',
+    name: t('feature.tabletop.action.createDiceMany'),
+    make: (position) => makeManyDice(position),
+  });
+  return { id: 'dice', icon: 'casino', name: t('feature.tabletop.action.createDice'), children };
 }
 
-function rangeMenu(position: PointerCoordinate, { actions, t }: CreateMenuHands): ContextMenuAction {
-  const make = (item: RangeMenuItem): ContextMenuAction => ({
+function rangeEntry({ actions, t }: CreateMenuHands): CreateEntry {
+  const make = (item: RangeMenuItem): CreateEntry => ({
+    id: `range-${item.typeName}`,
+    icon: 'radar',
     name: t(item.menuName),
-    action: () => {
+    make: (position) => {
       actions.createRangeArea(position, item.typeName);
       SoundEffect.play(PresetSound.dicePut);
     },
   });
   return {
+    id: 'range',
+    icon: 'radar',
     name: t('feature.tabletop.action.createRange'),
-    action: undefined,
-    subActions: getRangeMenuEntries().map((entry) =>
+    children: getRangeMenuEntries().map((entry) =>
       entry.variants
-        ? { name: t(entry.menuName), action: undefined, subActions: entry.variants.map(make) }
+        ? {
+            id: `range-family-${entry.variants[0].typeName}`,
+            icon: 'radar',
+            name: t(entry.menuName),
+            children: entry.variants.map(make),
+          }
         : make(entry)
     ),
   };
 }
 
-function solidRangeMenu(position: PointerCoordinate, { actions, t }: CreateMenuHands): ContextMenuAction {
+function solidRangeEntry({ actions, t }: CreateMenuHands): CreateEntry {
   return {
+    id: 'solidRange',
+    icon: 'blur_circular',
     name: t('feature.tabletop.action.createSolidRange'),
-    action: undefined,
-    subActions: getSolidRangeMenuItems().map((item) => ({
+    children: getSolidRangeMenuItems().map((item) => ({
+      id: `solidRange-${item.typeName}-${item.kind}`,
+      icon: 'blur_circular',
       name: t(item.menuName),
-      action: () => {
+      make: (position) => {
         actions.createSolidRangeArea(position, item.typeName, item.kind);
         SoundEffect.play(PresetSound.dicePut);
       },

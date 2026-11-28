@@ -6977,6 +6977,35 @@
       "leaveHint": "Leave this ruler lying on the table for everyone",
       "letGoOfPieces": "Let go of the pieces"
     },
+    "placeDock": {
+      "title": "Place",
+      "sheetHint": "Choose what to place, then press the spot on the table",
+      "toggle": "Place dock",
+      "hint": "Carry a tile to the table, or press it and then press the table",
+      "armed": "Press where “{{name}}” goes",
+      "center": "Put it in the middle of the screen",
+      "cancel": "Cancel",
+      "standsByItself": "It stands at the far edge of the table, wherever it is dropped",
+      "fold": "Fold",
+      "unfold": "Open",
+      "back": "Back to the tiles",
+      "thing": {
+        "character": "Character",
+        "mask": "Map mask",
+        "terrain": "Terrain",
+        "note": "Shared note",
+        "blankCard": "Blank card",
+        "trump": "Trump deck",
+        "dice": "Dice",
+        "coin": "Coin",
+        "range": "Range",
+        "solidRange": "Solid range",
+        "light": "Light source",
+        "whiteBoard": "Whiteboard",
+        "ambience": "Ambient effect",
+        "deck": "Deck from images"
+      }
+    },
     "featureGuide": {
       "title": "Feature guide",
       "intro": "Everything Axe can do, gathered by the scene of play. An entry with a button opens from here. Press Ctrl+K anywhere to search by name.",
@@ -7014,6 +7043,12 @@
         "records": "Saving and records"
       },
       "entry": {
+        "placeDock": {
+          "name": "Place dock",
+          "summary": "Lists what can be put on the table by mark and name; carry a tile to the table, or press it and then press the table.",
+          "way": "Right-clicking an empty spot on the table makes the same things. On the phone layout, choose from “Place” in the menu and then press the table.",
+          "keywords": "place dock create make object put drag drop"
+        },
         "featureGuide": {
           "name": "Feature guide",
           "summary": "This list: everything Axe can do, gathered by the scene of play it belongs to.",

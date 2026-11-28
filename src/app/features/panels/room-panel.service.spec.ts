@@ -12,6 +12,7 @@ import {
   FEATURE_GUIDE_LEAST_SIZE,
   FEATURE_GUIDE_SIZE,
   RoomPanelService,
+  START_GUIDE_DOCK_GAP,
   START_GUIDE_TOP,
   startGuidePlace,
 } from '@axe/features/panels/room-panel.service';
@@ -257,13 +258,13 @@ describe('RoomPanelService', () => {
 });
 
 describe('where the guide to the features opens with the room', () => {
-  it('stands against the right of a wide screen at its full size, below the widgets in the corner', () => {
+  it('stands toward the right of a wide screen at its full size, below the widgets in the corner and clear of the dock', () => {
     const place = startGuidePlace({ width: 1920, height: 1080 });
 
     expect(place).toEqual({
       width: FEATURE_GUIDE_SIZE.width,
       height: FEATURE_GUIDE_SIZE.height,
-      left: 1920 - FEATURE_GUIDE_SIZE.width - 20,
+      left: 1920 - FEATURE_GUIDE_SIZE.width - START_GUIDE_DOCK_GAP,
       top: START_GUIDE_TOP,
     });
   });

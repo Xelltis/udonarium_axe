@@ -2,9 +2,9 @@ import { TestBed } from '@angular/core/testing';
 import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { ToolbarFoldService } from '@axe/application/ui/toolbar-fold.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
-import { ToolbarSpotlightEventHandlerService } from '@axe/features/menu/toolbar-spotlight-event-handler.service';
+import { SurfaceSpotlightEventHandlerService } from '@axe/features/menu/surface-spotlight-event-handler.service';
 
-describe('ToolbarSpotlightEventHandlerService', () => {
+describe('SurfaceSpotlightEventHandlerService', () => {
   let spotlight: PlaceSpotlightService;
   let widgets: WidgetVisibilityService;
   let folds: ToolbarFoldService;
@@ -14,7 +14,7 @@ describe('ToolbarSpotlightEventHandlerService', () => {
     spotlight = TestBed.inject(PlaceSpotlightService);
     widgets = TestBed.inject(WidgetVisibilityService);
     folds = TestBed.inject(ToolbarFoldService);
-    TestBed.inject(ToolbarSpotlightEventHandlerService);
+    TestBed.inject(SurfaceSpotlightEventHandlerService);
   });
 
   afterEach(() => {
@@ -40,6 +40,17 @@ describe('ToolbarSpotlightEventHandlerService', () => {
 
     expect(widgets.plToolbar()).toBe(true);
     expect(folds.isFolded('pl')).toBe(false);
+  });
+
+  it('puts the dock of things to place back out and unfolds it when one of its tiles is shown', () => {
+    widgets.togglePlaceDock();
+    folds.toggle('dock');
+
+    spotlight.show({ surface: 'dock', item: 'note', group: null });
+    TestBed.tick();
+
+    expect(widgets.placeDock()).toBe(true);
+    expect(folds.isFolded('dock')).toBe(false);
   });
 
   it('leaves the toolbars alone for a place on the menu', () => {

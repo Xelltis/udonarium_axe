@@ -23,7 +23,6 @@ function state(more: Partial<GameTableMenuState> = {}): GameTableMenuState {
 
 function hands() {
   return {
-    openDeckBuilder: vi.fn<() => void>(),
     openCharacterGenerator: vi.fn<() => void>(),
     openTableSetting: vi.fn<() => void>(),
     setViewLocked: vi.fn<(locked: boolean) => void>(),
@@ -37,27 +36,18 @@ const names = (actions: readonly ContextMenuAction[]) =>
 const named = (actions: readonly ContextMenuAction[], name: string) => actions.find((action) => action.name === name)!;
 
 describe('the table’s right-click menu', () => {
-  it('offers making things there, a deck, and the table’s settings, set apart', () => {
+  it('offers making things there, in the two halves it is handed, and the table’s settings, set apart', () => {
     const menu = buildGameTableContextMenu(state(), hands(), t);
 
-    expect(names(menu.actions)).toEqual([
-      'make A',
-      '---',
-      'make B',
-      'feature.tabletop.action.createDeck',
-      '---',
-      'feature.tabletop.tableSetting.title',
-    ]);
+    expect(names(menu.actions)).toEqual(['make A', '---', 'make B', '---', 'feature.tabletop.tableSetting.title']);
   });
 
   it('opens what each entry is for', () => {
     const doing = hands();
     const menu = buildGameTableContextMenu(state(), doing, t);
 
-    named(menu.actions, 'feature.tabletop.action.createDeck').action!();
     named(menu.actions, 'feature.tabletop.tableSetting.title').action!();
 
-    expect(doing.openDeckBuilder).toHaveBeenCalledOnce();
     expect(doing.openTableSetting).toHaveBeenCalledOnce();
   });
 
@@ -82,7 +72,7 @@ describe('the table’s right-click menu', () => {
       t
     );
 
-    expect(names(menu.actions).slice(5)).toEqual([
+    expect(names(menu.actions).slice(4)).toEqual([
       'gather',
       '---',
       'feature.boardSwitch.menu.concealed',

@@ -22,6 +22,7 @@ import { FirstPersonService } from '@axe/application/tabletop/first-person.servi
 import { GravityService } from '@axe/application/tabletop/gravity.service';
 import { GroundBrushService } from '@axe/application/tabletop/ground-brush.service';
 import { LegacyScratchMaskMigrationService } from '@axe/application/tabletop/legacy-scratch-mask-migration.service';
+import { PlacingService } from '@axe/application/tabletop/placing.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
@@ -88,7 +89,7 @@ import { MixEventHandlerService } from '@axe/features/media/mix-event-handler.se
 import { ModelDropEventHandlerService } from '@axe/features/media/model-library/model-drop-event-handler.service';
 import { TurnSoundEventHandlerService } from '@axe/features/media/turn-sound/turn-sound-event-handler.service';
 import { FabDrawerComponent } from '@axe/features/menu/fab-drawer/fab-drawer.component';
-import { ToolbarSpotlightEventHandlerService } from '@axe/features/menu/toolbar-spotlight-event-handler.service';
+import { SurfaceSpotlightEventHandlerService } from '@axe/features/menu/surface-spotlight-event-handler.service';
 import { MobileShellComponent } from '@axe/features/mobile/mobile-shell/mobile-shell.component';
 import {
   RoomPanelService,
@@ -115,6 +116,9 @@ import { ImageDropEventHandlerService } from '@axe/features/tabletop/image-drop/
 import { InterruptPromptComponent } from '@axe/features/tabletop/interrupt-prompt/interrupt-prompt.component';
 import { ModelMotionEventHandlerService } from '@axe/features/tabletop/model-motion/model-motion-event-handler.service';
 import { MovePlanBandComponent } from '@axe/features/tabletop/move-plan-band/move-plan-band.component';
+import { PlaceBandComponent } from '@axe/features/tabletop/place-dock/place-band.component';
+import { PlaceDockComponent } from '@axe/features/tabletop/place-dock/place-dock.component';
+import { PlaceSheetEventHandlerService } from '@axe/features/tabletop/place-dock/place-sheet-event-handler.service';
 import { RulerBandComponent } from '@axe/features/tabletop/ruler/ruler-band.component';
 import { MovePlanEventHandlerService } from '@axe/features/tabletop/table-move-range-overlay/move-plan-event-handler.service';
 import { TargetBandComponent } from '@axe/features/tabletop/target-band/target-band.component';
@@ -177,6 +181,8 @@ import { version as APP_VERSION } from '@pkg';
     FabDrawerComponent,
     FeatureSearchComponent,
     UiPlaceSpotlightComponent,
+    PlaceDockComponent,
+    PlaceBandComponent,
     VisualNovelOverlayComponent,
     BattleCutInOverlayComponent,
     ReloadNoticeDirective,
@@ -207,6 +213,16 @@ export class AppComponent {
    * hidden; its code is fetched the first time it is wanted.
    */
   protected readonly gmToolbarWanted = computed(() => this.rolePermission.isGameMaster() && this.widgets.gmToolbar());
+  /** The putting of a thing on the table from the dock, whose band is fetched the first time a thing is taken up. */
+  protected readonly placing = inject(PlacingService);
+  /**
+   * Whether this seat draws the dock of things to place: a seat that may place things, while it has
+   * not hidden it; its code is fetched the first time it is wanted.
+   */
+  protected readonly placeDockWanted = computed(() => {
+    this.objectChange.trackMyCursor();
+    return this.rolePermission.canEditTabletop() && this.widgets.placeDock();
+  });
   /** The same for a player's bar. */
   protected readonly plToolbarWanted = computed(() => {
     this.objectChange.trackMyCursor();
@@ -252,7 +268,8 @@ export class AppComponent {
     inject(AlarmEventHandlerService);
     inject(ButtonGuideEventHandlerService);
     inject(FeatureGuideEventHandlerService);
-    inject(ToolbarSpotlightEventHandlerService);
+    inject(SurfaceSpotlightEventHandlerService);
+    inject(PlaceSheetEventHandlerService);
     inject(TabletopShortcutEventHandlerService);
     inject(DiceChatEventHandlerService);
     inject(DiceThrowEventHandlerService);

@@ -15,6 +15,7 @@ import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { PlacingService } from '@axe/application/tabletop/placing.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { KeyboardInsetService } from '@axe/application/ui/keyboard-inset.service';
@@ -55,6 +56,7 @@ import { TranslocoModule } from '@jsverse/transloco';
 export class MobileShellComponent {
   private readonly panelService = inject(PanelService);
   private readonly roomPanels = inject(RoomPanelService);
+  private readonly placing = inject(PlacingService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly visualNovel = inject(VisualNovelModeService);
   private readonly handRail = inject(HandRailService);
@@ -182,6 +184,10 @@ export class MobileShellComponent {
     }
     if (action === 'activePalette') {
       this.openActivePalette();
+      return;
+    }
+    if (action === 'place') {
+      this.placing.askForSheet();
       return;
     }
     const opened = this.resolvePanel(action);

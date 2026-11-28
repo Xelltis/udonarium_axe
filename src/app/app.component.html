@@ -67,6 +67,13 @@
       <ng-container appReloadNotice />
     }
     <connection-quality></connection-quality>
+    @defer (when placeDockWanted()) {
+      @if (placeDockWanted()) {
+        <place-dock />
+      }
+    } @error {
+      <ng-container appReloadNotice />
+    }
     @defer (when gmToolbarWanted()) {
       <gm-toolbar></gm-toolbar>
     } @error {
@@ -90,6 +97,11 @@
   }
   @defer (when voteCalled()) {
     <vote-widget />
+  } @error {
+    <ng-container appReloadNotice />
+  }
+  @defer (when placing.armed()) {
+    <place-band />
   } @error {
     <ng-container appReloadNotice />
   }

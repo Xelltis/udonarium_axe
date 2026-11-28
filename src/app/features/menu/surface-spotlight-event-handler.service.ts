@@ -4,13 +4,14 @@ import { FoldableToolbar, ToolbarFoldService } from '@axe/application/ui/toolbar
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 
 /**
- * Brings a toolbar into sight when somebody is shown where one of its entries is.
+ * Brings a toolbar or the dock of things to place into sight when somebody is shown where one of
+ * its entries is.
  *
- * A toolbar hidden from the widget menu is not drawn at all, so it cannot answer for itself: this
- * puts it back out and unfolds it, and the toolbar then marks the entry the light is looking for.
+ * One hidden from the widget menu is not drawn at all, so it cannot answer for itself: this puts it
+ * back out and unfolds it, and it then marks the entry the light is looking for.
  */
 @Injectable({ providedIn: 'root' })
-export class ToolbarSpotlightEventHandlerService {
+export class SurfaceSpotlightEventHandlerService {
   private readonly spotlight = inject(PlaceSpotlightService);
   private readonly widgets = inject(WidgetVisibilityService);
   private readonly folds = inject(ToolbarFoldService);
@@ -25,6 +26,9 @@ export class ToolbarSpotlightEventHandlerService {
         } else if (surface === 'plToolbar') {
           if (!this.widgets.plToolbar()) this.widgets.togglePlToolbar();
           this.unfold('pl');
+        } else if (surface === 'dock') {
+          if (!this.widgets.placeDock()) this.widgets.togglePlaceDock();
+          this.unfold('dock');
         }
       });
     });
