@@ -9,7 +9,7 @@ import { openPanel, waitAppReady } from './helpers';
 test.describe('keeping unseen pieces out of the lists', () => {
   async function setRole(page: Page, role: 'GM' | 'PL') {
     const connection = page.locator('ui-panel').filter({ has: page.locator('peer-menu') });
-    await connection.getByTestId('panel-titlebar').click({ position: { x: 8, y: 6 } });
+    await connection.getByTestId('panel-titlebar').click({ position: { x: 40, y: 12 } });
     await connection.getByRole('button', { name: new RegExp(`^\\s*${role}\\s*$`) }).click();
   }
 
