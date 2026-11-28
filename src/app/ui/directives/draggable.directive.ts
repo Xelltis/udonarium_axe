@@ -53,8 +53,10 @@ export class DraggableDirective {
   readonly onsettle = output<void>({ alias: 'draggable.settled' });
   /**
    * A drag the host was told of at `draggable.start` was given up without the pointer letting go:
-   * another button was pressed in the middle of it, another finger came down, or the directive was
-   * told to cancel. The element stays where the drag had it.
+   * another button was pressed in the middle of it, another finger came down, the system took the
+   * touch away, a press arrived while the drag was still on because its release was never heard,
+   * or the directive was told to cancel. The element stays where the drag had it. A drag is given
+   * up before anything of the press that follows it is read.
    *
    * Every `draggable.start` is followed by exactly one of `draggable.end` and this for as long as
    * the directive lives, so a host that sets something up at the start hears when to take it down,
@@ -196,8 +198,8 @@ export class DraggableDirective {
 
   /**
    * Letting go is what the host waits for: it is where a moved thing writes down where it
-   * came to rest. The three outputs are told each time, or a host listening for the end of a
-   * drag would hear nothing until the page went away.
+   * came to rest. The end is told each time, or a host listening for it would hear nothing until
+   * the page went away. A touch the system took away did not let go, and is told as given up.
    */
   private onInputEnd(e: MouseEvent | TouchEvent) {
     if (e.type === 'touchcancel') {

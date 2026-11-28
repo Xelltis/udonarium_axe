@@ -56,8 +56,8 @@ export class WidgetPlaceDirective {
   /**
    * Writes where the widget now sits into the saved layout, so it opens there next time.
    *
-   * Called when a drag ends, when the window settles, and when the widget goes away; does
-   * nothing while placing is turned off.
+   * Called when a drag ends or is given up, when the window settles, and when the widget goes
+   * away; does nothing while placing is turned off.
    */
   remember(): void {
     if (this.enabled()) rememberWidget(this.layout, this.name(), this.element);
