@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ToolbarFoldService } from '@axe/application/ui/toolbar-fold.service';
+import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { PlaceDockComponent } from '@axe/features/tabletop/place-dock/place-dock.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -12,6 +13,7 @@ describe('PlaceDockComponent', () => {
 
   beforeEach(async () => {
     localStorage.removeItem(STORAGE_KEYS.toolbars);
+    localStorage.removeItem(STORAGE_KEYS.widgets);
     await TestBed.configureTestingModule({
       imports: [PlaceDockComponent],
       providers: [...TEST_PROVIDERS],
@@ -24,6 +26,7 @@ describe('PlaceDockComponent', () => {
   afterEach(() => {
     fixture.destroy();
     localStorage.removeItem(STORAGE_KEYS.toolbars);
+    localStorage.removeItem(STORAGE_KEYS.widgets);
   });
 
   it('shows its tiles under its title, and marks itself for the light on a place', () => {
@@ -54,5 +57,22 @@ describe('PlaceDockComponent', () => {
     fixture.detectChanges();
 
     expect(root.querySelector('place-tiles')).not.toBeNull();
+  });
+
+  it('is put away by the button on its title, which says where it is brought out again, folded or not', () => {
+    const widgets = TestBed.inject(WidgetVisibilityService);
+    const hide = () => root.querySelector<HTMLButtonElement>('[data-testid="place-dock-hide"]')!;
+
+    for (const folded of [false, true]) {
+      widgets.placeDock.set(true);
+      if (TestBed.inject(ToolbarFoldService).isFolded('dock') !== folded)
+        root.querySelector<HTMLButtonElement>('[data-testid="place-dock-fold"]')!.click();
+      fixture.detectChanges();
+
+      expect(hide().title).toContain('ウィジェット');
+      hide().click();
+
+      expect(widgets.placeDock(), `folded: ${folded}`).toBe(false);
+    }
   });
 });

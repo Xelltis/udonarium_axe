@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { ToolbarFoldService } from '@axe/application/ui/toolbar-fold.service';
 import { WIDGET_PLACE_DOCK } from '@axe/application/ui/widget-place';
+import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { spotKeyOf } from '@axe/domain/ui/place-spotlight';
 import { PlaceTilesComponent } from '@axe/features/tabletop/place-dock/place-tiles.component';
 import { UiIconButtonComponent } from '@axe/ui/components/icon-button/icon-button.component';
@@ -17,8 +18,9 @@ const PLACE_DOCK_TOP_PX = 280;
  * at the edge of the screen.
  *
  * It is a widget like the others: dragged by its title to wherever it is wanted and found there
- * again, folded down to its title, and hidden from the widget menu. The table's right-click menu
- * goes on offering the same things whether the dock is out or not.
+ * again, folded down to its title, and hidden by the button on its title or from the widget menu,
+ * which is where it is brought out again. The table's right-click menu goes on offering the same
+ * things whether the dock is out or not.
  */
 @Component({
   selector: 'place-dock',
@@ -35,6 +37,7 @@ const PLACE_DOCK_TOP_PX = 280;
 })
 export class PlaceDockComponent {
   private readonly folds = inject(ToolbarFoldService);
+  private readonly widgets = inject(WidgetVisibilityService);
 
   protected readonly widgetName = WIDGET_PLACE_DOCK;
   protected readonly fallback = topRightFallback(PLACE_DOCK_TOP_PX);
@@ -47,5 +50,10 @@ export class PlaceDockComponent {
 
   protected toggleFold(): void {
     this.folds.toggle('dock');
+  }
+
+  /** Puts the dock away, as the widget menu does. Folded or not, it comes back as it was left. */
+  protected hide(): void {
+    this.widgets.placeDock.set(false);
   }
 }

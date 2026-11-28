@@ -7000,6 +7000,7 @@
       "standsByItself": "It stands at the far edge of the table, wherever it is dropped",
       "fold": "Fold",
       "unfold": "Open",
+      "hide": "Hide (Widgets in the menu brings it back)",
       "back": "Back to the tiles",
       "thing": {
         "character": "Character",
