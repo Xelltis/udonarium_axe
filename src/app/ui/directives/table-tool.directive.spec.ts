@@ -4,18 +4,21 @@ import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 
 @Component({
   selector: 'test-tool',
-  template: `<div appTableTool class="tool">
-      <button class="inside">press</button>
-      <span class="entry" tabindex="0" role="button">entry</span>
-      <input class="words" type="text" />
-      <input class="slider" type="range" />
-      <textarea class="lines"></textarea>
-      <select class="choice">
-        <option>one</option>
-      </select>
-      <div class="written" contenteditable="true">words</div>
-      <label class="said"><span class="saying">tell everyone</span><input class="told" type="checkbox" /></label>
-      <label class="named"><span class="naming">its name</span><input class="name" type="text" /></label>
+  template: `<div class="around" tabindex="0">
+      <div appTableTool class="tool">
+        <span class="heading">a tool</span>
+        <button class="inside">press</button>
+        <span class="entry" tabindex="0" role="button">entry</span>
+        <input class="words" type="text" />
+        <input class="slider" type="range" />
+        <textarea class="lines"></textarea>
+        <select class="choice">
+          <option>one</option>
+        </select>
+        <div class="written" contenteditable="true">words</div>
+        <label class="said"><span class="saying">tell everyone</span><input class="told" type="checkbox" /></label>
+        <label class="named"><span class="naming">its name</span><input class="name" type="text" /></label>
+      </div>
     </div>
     <button class="outside">elsewhere</button>`,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -81,13 +84,13 @@ describe('TableToolDirective', () => {
       }
     );
 
-    it('leaves alone a focus put elsewhere while the pointer was down', () => {
-      pointer(part('inside'), 'pointerdown');
-      part('outside').focus();
-      pointer(document, 'pointerup');
-      click(document);
+    it('leaves alone a focus the press put on what holds the tool, which is not the tool’s to give back', () => {
+      pointer(part('heading'), 'pointerdown');
+      part('around').focus();
+      pointer(part('heading'), 'pointerup');
+      click(part('heading'));
 
-      expect(document.activeElement).toBe(part('outside'));
+      expect(document.activeElement).toBe(part('around'));
     });
   });
 
@@ -209,14 +212,15 @@ describe('TableToolDirective', () => {
 
   describe('once a press is over', () => {
     /**
-     * A focus that comes to the tool by other means, then a click no pointer made, as an aid for
-     * reading the screen makes one, is left where it is: nothing of the press is still followed.
+     * Nothing of the press is still followed: a focus that comes back by other means to the very
+     * thing the press would take it from, and a click no pointer made there, as an aid for reading
+     * the screen makes one, are left as they are, and so is the letting go of the pointer after.
      */
-    function expectNoneOfItFollowed(): void {
-      part('entry').focus();
-      click(part('entry'));
+    function expectNoneOfItFollowed(focused = 'inside'): void {
+      part(focused).focus();
+      click(part(focused));
       pointer(document, 'pointerup');
-      expect(document.activeElement).toBe(part('entry'));
+      expect(document.activeElement).toBe(part(focused));
     }
 
     /** The tool is ready for the next press, of a finger as of a mouse, and gives the focus back after it. */
@@ -239,7 +243,7 @@ describe('TableToolDirective', () => {
       pointer(part('saying'), 'pointerup');
       click(part('saying'));
 
-      expectNoneOfItFollowed();
+      expectNoneOfItFollowed('told');
       expectTheNextPressFollowed();
     });
 
@@ -277,7 +281,7 @@ describe('TableToolDirective', () => {
       pointer(part('inside'), 'pointerdown');
       pointer(part('inside'), 'pointerup');
       if (end === 'a key') key();
-      else pointer(part('outside'), 'pointerdown');
+      else pointer(part('outside'), 'pointerdown', { pointerId: 7 });
 
       expectNoneOfItFollowed();
       expectTheNextPressFollowed();
