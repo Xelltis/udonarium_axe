@@ -564,6 +564,21 @@ describe('FabDrawerComponent', () => {
       guide.closeSearch();
     });
 
+    it('reads where the button stands after a change of the window has pushed it back in', async () => {
+      await drawn({ open: true, narrow: false, pinned: true });
+      const menu = root.querySelector<HTMLElement>('[data-testid="fab-menu"]')!;
+      menu.getBoundingClientRect = () => ({ top: 20, left: 16, width: 56, height: 48 }) as DOMRect;
+      window.dispatchEvent(new Event('resize'));
+      await settle();
+
+      menu.getBoundingClientRect = () => ({ top: 900, left: 16, width: 56, height: 48 }) as DOMRect;
+      window.dispatchEvent(new Event('resize'));
+      menu.getBoundingClientRect = () => ({ top: 200, left: 16, width: 56, height: 48 }) as DOMRect;
+      await settle();
+
+      expect(sheet()!.style.maxHeight).toBe(`${window.innerHeight - 200 - 12}px`);
+    });
+
     it.each([
       ['the button of the menu', () => toggle()],
       ['a row of the sheet that stays out', () => sheet()!.querySelector<HTMLElement>('[data-spot="fab:peerMenu"]')],

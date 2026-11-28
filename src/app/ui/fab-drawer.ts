@@ -38,7 +38,7 @@ const SHEET_EDGE_GAP_PX = 12;
  * How tall the sheet that names everything may be, in px: the room the window has left on the side
  * of the button the sheet hangs on. It hangs from the top of the button downward, or from the
  * bottom of it upward, so a button put in the middle of the window leaves it about half the window
- * and it scrolls within that, in place of running off the edge where its rows cannot be reached.
+ * and it scrolls within that.
  */
 export function fabSheetRoom(button: FabButtonBox, view: FabWindowSize, side: FabDrawerSide): number {
   const room = side.up ? button.top + button.height : view.height - button.top;
