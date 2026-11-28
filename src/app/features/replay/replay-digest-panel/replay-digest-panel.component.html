@@ -53,7 +53,9 @@
         ];
         track cell.key
       ) {
-        <div class="border-ui-border bg-ui-elevated rounded-ui flex flex-col gap-0.5 border border-solid px-2 py-1.5">
+        <div
+          class="border-ui-border-panel bg-ui-elevated rounded-ui flex flex-col gap-0.5 border border-solid px-2 py-1.5"
+        >
           <span class="text-ui-muted text-[0.66rem]">{{
             'feature.replay.digest.numbers.' + cell.key | transloco
           }}</span>
@@ -70,7 +72,7 @@
         <ul class="m-0 flex list-none flex-wrap gap-1.5 p-0">
           @for (award of digest().awards; track award.key) {
             <li
-              class="border-ui-border bg-ui-elevated rounded-ui flex items-baseline gap-1.5 border border-solid px-2 py-1 text-[0.74rem]"
+              class="border-ui-border-panel bg-ui-elevated rounded-ui flex items-baseline gap-1.5 border border-solid px-2 py-1 text-[0.74rem]"
             >
               <span class="text-ui-accent">{{ 'feature.replay.digest.award.' + award.key | transloco }}</span>
               <span class="font-medium">{{ award.name || ('feature.replay.digest.unnamed' | transloco) }}</span>
@@ -100,7 +102,9 @@
             <thead class="text-ui-muted text-[0.68rem]">
               <tr>
                 @for (column of fortuneColumns; track column) {
-                  <th class="border-ui-border border-b border-solid px-1.5 py-1 text-left font-normal last:text-right">
+                  <th
+                    class="border-ui-border-panel border-b border-solid px-1.5 py-1 text-left font-normal last:text-right"
+                  >
                     {{ 'feature.replay.digest.fortune.' + column | transloco }}
                   </th>
                 }
@@ -109,15 +113,19 @@
             <tbody>
               @for (row of digest().fortunes; track row.userId) {
                 <tr>
-                  <td class="border-ui-border border-b border-solid px-1.5 py-1">
+                  <td class="border-ui-border-panel border-b border-solid px-1.5 py-1">
                     {{ row.name || ('feature.replay.digest.unnamed' | transloco) }}
                   </td>
-                  <td class="border-ui-border border-b border-solid px-1.5 py-1 tabular-nums">{{ row.rolls }}</td>
-                  <td class="border-ui-border border-b border-solid px-1.5 py-1 tabular-nums">{{ row.average }}</td>
-                  <td class="border-ui-border border-b border-solid px-1.5 py-1 tabular-nums">{{ row.best }}</td>
-                  <td class="border-ui-border border-b border-solid px-1.5 py-1 tabular-nums">{{ row.worst }}</td>
-                  <td class="border-ui-border border-b border-solid px-1.5 py-1 tabular-nums">{{ row.criticals }}</td>
-                  <td class="border-ui-border border-b border-solid px-1.5 py-1 text-right tabular-nums">
+                  <td class="border-ui-border-panel border-b border-solid px-1.5 py-1 tabular-nums">{{ row.rolls }}</td>
+                  <td class="border-ui-border-panel border-b border-solid px-1.5 py-1 tabular-nums">
+                    {{ row.average }}
+                  </td>
+                  <td class="border-ui-border-panel border-b border-solid px-1.5 py-1 tabular-nums">{{ row.best }}</td>
+                  <td class="border-ui-border-panel border-b border-solid px-1.5 py-1 tabular-nums">{{ row.worst }}</td>
+                  <td class="border-ui-border-panel border-b border-solid px-1.5 py-1 tabular-nums">
+                    {{ row.criticals }}
+                  </td>
+                  <td class="border-ui-border-panel border-b border-solid px-1.5 py-1 text-right tabular-nums">
                     {{ row.fumbles }}
                   </td>
                 </tr>
@@ -142,7 +150,9 @@
             <thead class="text-ui-muted text-[0.68rem]">
               <tr>
                 @for (column of ledgerColumns; track column) {
-                  <th class="border-ui-border border-b border-solid px-1.5 py-1 text-left font-normal last:text-right">
+                  <th
+                    class="border-ui-border-panel border-b border-solid px-1.5 py-1 text-left font-normal last:text-right"
+                  >
                     {{ 'feature.replay.digest.ledger.' + column | transloco }}
                   </th>
                 }
@@ -151,12 +161,14 @@
             <tbody>
               @for (row of digest().ledger; track row.targetId) {
                 <tr>
-                  <td class="border-ui-border border-b border-solid px-1.5 py-1">
+                  <td class="border-ui-border-panel border-b border-solid px-1.5 py-1">
                     {{ row.name || ('feature.replay.digest.unnamed' | transloco) }}
                   </td>
-                  <td class="border-ui-border border-b border-solid px-1.5 py-1 tabular-nums">{{ row.damage }}</td>
-                  <td class="border-ui-border border-b border-solid px-1.5 py-1 tabular-nums">{{ row.heal }}</td>
-                  <td class="border-ui-border border-b border-solid px-1.5 py-1 text-right tabular-nums">
+                  <td class="border-ui-border-panel border-b border-solid px-1.5 py-1 tabular-nums">
+                    {{ row.damage }}
+                  </td>
+                  <td class="border-ui-border-panel border-b border-solid px-1.5 py-1 tabular-nums">{{ row.heal }}</td>
+                  <td class="border-ui-border-panel border-b border-solid px-1.5 py-1 text-right tabular-nums">
                     {{ row.biggestHit }}{{ row.biggestHitLabel ? ' / ' + row.biggestHitLabel : '' }}
                   </td>
                 </tr>

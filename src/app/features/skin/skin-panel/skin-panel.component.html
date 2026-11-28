@@ -64,11 +64,13 @@
             <span class="text-ui-accent underline">{{ 'feature.skin.preview.link' | transloco }}</span>
           </p>
 
-          <div class="bg-ui-quote-bg border-ui-accent rounded-r-ui-sm border-l-[3px] border-solid px-2 py-1">
-            <span class="text-ui-quote-name block text-[10px] font-semibold">{{
+          <div
+            class="rounded-r-ui-sm border-l-[3px] border-solid border-(--ui-quote-border) bg-(--ui-quote-bg) px-2 py-1"
+          >
+            <span class="block text-[10px] font-semibold text-(--ui-quote-name)">{{
               'feature.skin.preview.speaker' | transloco
             }}</span>
-            <span class="text-ui-quote-text text-[11px]">{{ 'feature.skin.preview.said' | transloco }}</span>
+            <span class="text-[11px] text-(--ui-quote-text)">{{ 'feature.skin.preview.said' | transloco }}</span>
           </div>
 
           <div class="bg-ui-surface rounded-ui-sm text-ui-text flex items-baseline gap-2 px-2 py-1 text-[11px]">

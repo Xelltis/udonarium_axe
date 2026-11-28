@@ -4,7 +4,7 @@
   <ul class="m-0 flex min-h-0 flex-1 list-none flex-col gap-1 overflow-y-auto p-0">
     @for (meta of recordings(); track meta.id) {
       <li
-        class="border-ui-border rounded-ui hover:bg-ui-accent-bg flex cursor-pointer flex-col gap-0.5 border border-solid px-2 py-1.5"
+        class="border-ui-border-panel rounded-ui hover:bg-ui-accent-bg flex cursor-pointer flex-col gap-0.5 border border-solid px-2 py-1.5"
         [class.border-ui-accent]="meta.id === openedId()"
         [class.bg-ui-accent-bg]="meta.id === openedId()"
         (click)="open(meta)"
@@ -41,13 +41,13 @@
     }
   </ul>
 
-  <div class="border-ui-border flex flex-col gap-1 border-t border-solid pt-1.5">
+  <div class="border-ui-border-panel flex flex-col gap-1 border-t border-solid pt-1.5">
     <label class="text-ui-muted flex cursor-pointer items-center gap-1 text-[0.68rem]">
       <input type="checkbox" [checked]="withAssets()" (change)="toggleAssets()" />
       {{ 'feature.replay.panel.withAssets' | transloco }}
     </label>
     <label
-      class="rounded-ui-sm border-ui-border cursor-pointer border border-solid px-[0.6em] py-[0.2em] text-center text-[0.7rem]"
+      class="rounded-ui-sm border-ui-border-panel cursor-pointer border border-solid px-[0.6em] py-[0.2em] text-center text-[0.7rem]"
     >
       {{ 'feature.replay.panel.import' | transloco }}
       <input type="file" class="hidden" accept=".zip,application/zip" (change)="importRecording($event)" />

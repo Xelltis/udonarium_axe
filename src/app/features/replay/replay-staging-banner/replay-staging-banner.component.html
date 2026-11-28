@@ -8,7 +8,7 @@
         {{ 'feature.replay.staging.title' | transloco: { count: captured().length } }}
       </span>
       <select
-        class="border-ui-border bg-ui-panel rounded-ui-sm ml-auto border border-solid px-1.5 py-0.5 text-[0.72rem]"
+        class="border-ui-border-panel bg-ui-panel rounded-ui-sm ml-auto border border-solid px-1.5 py-0.5 text-[0.72rem]"
         name="stagingActor"
         [ngModel]="actorId()"
         (ngModelChange)="setActorId($event)"
@@ -22,7 +22,7 @@
     <p class="text-ui-muted m-0 text-[0.7rem] leading-normal">{{ 'feature.replay.staging.hint' | transloco }}</p>
 
     @if (lines().length > 0) {
-      <ul class="border-ui-border m-0 flex list-none flex-col gap-0.5 border-t border-solid p-0 pt-1.5">
+      <ul class="border-ui-border-panel m-0 flex list-none flex-col gap-0.5 border-t border-solid p-0 pt-1.5">
         @for (row of lines(); track row.seq) {
           <li class="text-ui-muted flex items-start gap-1 text-[0.7rem]">
             <i class="material-icons shrink-0 text-[12px] leading-[1.4]">{{ row.line.icon }}</i>

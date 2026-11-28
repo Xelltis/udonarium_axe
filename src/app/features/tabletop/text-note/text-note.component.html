@@ -1,7 +1,7 @@
 <ng-template #panelContent>
   @if (title().length) {
     <div
-      class="bg-ui-titlebar border-b-ui-border-titlebar border-l-ui-accent transform-style-flat pointer-events-none flex min-h-7 items-center gap-1.25 border-b border-l-[3px] border-solid py-1.25 pr-2 pl-2.5 antialiased backface-hidden"
+      class="bg-ui-titlebar border-b-ui-border-titlebar border-l-ui-accent pointer-events-none flex min-h-7 items-center gap-1.25 border-b border-l-[3px] border-solid py-1.25 pr-2 pl-2.5 antialiased backface-hidden transform-flat"
     >
       <i class="material-icons text-ui-accent shrink-0 text-[14px]! opacity-75">subject</i>
       <span
@@ -17,7 +17,7 @@
   }
   @if (isEditing()) {
     <textarea
-      class="text-ui-text transform-style-flat m-0 box-border min-h-0 w-full flex-1 resize-none overflow-x-hidden overflow-y-auto rounded-none border-none bg-transparent px-2.5 py-2 font-sans text-base leading-[1.65] wrap-anywhere [word-break:break-word] whitespace-pre-wrap antialiased outline-none backface-hidden focus:bg-white/3 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:rounded-xs [&::-webkit-scrollbar-thumb]:bg-(--ui-panel-border) [&::-webkit-scrollbar-track]:bg-transparent"
+      class="text-ui-text m-0 box-border min-h-0 w-full flex-1 resize-none overflow-x-hidden overflow-y-auto rounded-none border-none bg-transparent px-2.5 py-2 font-sans text-base leading-[1.65] wrap-anywhere [word-break:break-word] whitespace-pre-wrap antialiased outline-none backface-hidden transform-flat focus:bg-white/3 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:rounded-xs [&::-webkit-scrollbar-thumb]:bg-(--ui-panel-border) [&::-webkit-scrollbar-track]:bg-transparent"
       (input)="calcFitHeight()"
       (blur)="onTextAreaBlur()"
       #textArea
@@ -29,7 +29,7 @@
     ></textarea>
   } @else {
     <div
-      class="text-ui-text transform-style-flat [&_a]:text-ui-accent m-0 box-border min-h-0 w-full flex-1 overflow-x-hidden overflow-y-auto px-2.5 py-2 font-sans text-base leading-[1.65] wrap-anywhere [word-break:break-word] antialiased backface-hidden [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:rounded-xs [&::-webkit-scrollbar-thumb]:bg-(--ui-panel-border) [&::-webkit-scrollbar-track]:bg-transparent"
+      class="text-ui-text [&_a]:text-ui-accent m-0 box-border min-h-0 w-full flex-1 overflow-x-hidden overflow-y-auto px-2.5 py-2 font-sans text-base leading-[1.65] wrap-anywhere [word-break:break-word] antialiased backface-hidden transform-flat [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:rounded-xs [&::-webkit-scrollbar-thumb]:bg-(--ui-panel-border) [&::-webkit-scrollbar-track]:bg-transparent"
       [class.pointer-events-none]="!canView()"
       [class.select-none]="!canView()"
       [class.whitespace-pre-line]="!formatted() || !canView()"

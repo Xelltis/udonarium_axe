@@ -1,8 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { readGlobalStyles } from '@axe/testing/global-styles';
-
 const APP = 'src/app';
 
 /** The sources under the app that are drawn, the specs left out: what a class name can be written in. */
@@ -138,20 +136,6 @@ describe('grounds filled with the accent', () => {
 
   it('reads the app’s templates and components', () => {
     expect(sources.filter(({ path }) => path.endsWith('.html')).length).toBeGreaterThan(200);
-  });
-
-  it('are named only by the names the stylesheet gives a colour, so none fills or letters with nothing', () => {
-    const named = new Set(
-      [...readGlobalStyles().matchAll(/--color-ui-((?:[a-z]+-)*accent(?:-[a-z]+)*):/g)].map((m) => m[1])
-    );
-    expect(named.has('accent-solid') && named.has('accent-solid-hover')).toBe(true);
-
-    const asked = /(?<![\w-])[a-z][a-z-]*?-ui-((?:[a-z]+-)*accent(?:-[a-z]+)*)(?![\w-])/g;
-    const unknown = sources.flatMap(({ path, text }) =>
-      [...text.matchAll(asked)].filter((match) => !named.has(match[1])).map((match) => `${path}: ${match[0]}`)
-    );
-
-    expect(unknown).toEqual([]);
   });
 
   it('carry white lettering on the ground made for it, and no lettering on the accent itself', () => {

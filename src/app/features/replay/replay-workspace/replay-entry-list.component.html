@@ -11,7 +11,7 @@
       </button>
     }
     <select
-      class="border-ui-border bg-ui-panel rounded-ui-sm border border-solid px-1 py-0.5 text-[0.7rem]"
+      class="border-ui-border-panel bg-ui-panel rounded-ui-sm border border-solid px-1 py-0.5 text-[0.7rem]"
       (change)="setActor($any($event.target).value)"
     >
       <option value="" [selected]="shownFilter().actorId === ''">
@@ -37,7 +37,7 @@
 
   @if (items().length > 0) {
     <ui-virtual-list
-      class="border-ui-border rounded-ui focus-visible:outline-ui-accent flex-1 border border-solid -outline-offset-2 focus-visible:outline-2"
+      class="border-ui-border-panel rounded-ui focus-visible:outline-ui-accent flex-1 border border-solid -outline-offset-2 focus-visible:outline-2"
       tabindex="0"
       [attr.aria-label]="'feature.replay.editor.keysHint' | transloco"
       [items]="items()"
@@ -149,10 +149,10 @@
   }
 
   @if (editing()) {
-    <div class="border-ui-border flex flex-col gap-1 border-t border-solid pt-1.5">
+    <div class="border-ui-border-panel flex flex-col gap-1 border-t border-solid pt-1.5">
       <div class="flex flex-wrap items-center gap-1 text-[0.7rem]">
         <select
-          class="border-ui-border bg-ui-panel rounded-ui-sm border border-solid px-1 py-0.5"
+          class="border-ui-border-panel bg-ui-panel rounded-ui-sm border border-solid px-1 py-0.5"
           (change)="setInsertKind($any($event.target).value)"
         >
           @for (kind of insertKinds; track kind) {
@@ -163,7 +163,7 @@
         </select>
         @if (!isMarkerDraft()) {
           <select
-            class="border-ui-border bg-ui-panel rounded-ui-sm border border-solid px-1 py-0.5"
+            class="border-ui-border-panel bg-ui-panel rounded-ui-sm border border-solid px-1 py-0.5"
             (change)="setCastId($any($event.target).value)"
           >
             @for (member of cast(); track member.identifier) {
@@ -177,7 +177,7 @@
           </select>
           @if (isFreeSpeaker()) {
             <input
-              class="border-ui-border bg-ui-panel rounded-ui-sm w-24 border border-solid px-1 py-0.5"
+              class="border-ui-border-panel bg-ui-panel rounded-ui-sm w-24 border border-solid px-1 py-0.5"
               type="text"
               [value]="insertSpeaker()"
               [placeholder]="'feature.replay.editor.speaker' | transloco"
@@ -185,7 +185,7 @@
             />
           }
           <select
-            class="border-ui-border bg-ui-panel rounded-ui-sm border border-solid px-1 py-0.5"
+            class="border-ui-border-panel bg-ui-panel rounded-ui-sm border border-solid px-1 py-0.5"
             (change)="insertActorId.set($any($event.target).value)"
           >
             @for (actor of actors(); track actor.userId) {
@@ -198,7 +198,7 @@
       <div class="flex items-center gap-1">
         <input
           #writing
-          class="border-ui-border bg-ui-panel rounded-ui-sm min-w-0 flex-1 border border-solid px-1.5 py-1 text-[0.8rem]"
+          class="border-ui-border-panel bg-ui-panel rounded-ui-sm min-w-0 flex-1 border border-solid px-1.5 py-1 text-[0.8rem]"
           type="text"
           [value]="insertText()"
           [placeholder]="'feature.replay.editor.textPlaceholder' | transloco"

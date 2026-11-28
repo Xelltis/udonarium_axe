@@ -96,7 +96,7 @@ export class ChatToolbarComponent {
   protected readonly monoChipClass =
     'border-ui-border-panel text-ui-text hover:border-ui-accent rounded-ui-sm m-0 cursor-pointer border border-solid bg-transparent px-1.5 py-0.5 font-mono text-[11px]';
   protected readonly inputClass =
-    'border-ui-input-border bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-[12px] focus:outline-none';
+    'border-ui-border-input bg-ui-input text-ui-text focus:border-ui-accent rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-[12px] focus:outline-none';
 
   protected readonly sizes = CHAT_SIZE_KEYS;
   protected readonly fontClasses: Record<ChatFontKey, string> = {

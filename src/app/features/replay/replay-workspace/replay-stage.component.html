@@ -1,5 +1,5 @@
 <div class="flex flex-col gap-2">
-  <div class="border-ui-border bg-ui-elevated rounded-ui flex min-h-24 flex-col gap-1 border border-solid p-3">
+  <div class="border-ui-border-panel bg-ui-elevated rounded-ui flex min-h-24 flex-col gap-1 border border-solid p-3">
     @if (line(); as row) {
       <span class="text-ui-dim flex items-center gap-1.5 text-[0.7rem] tabular-nums">
         {{ elapsed() }}
@@ -41,7 +41,7 @@
       }
     </div>
 
-    <div class="bg-ui-border absolute inset-x-0 bottom-1.5 h-px"></div>
+    <div class="bg-ui-border-panel absolute inset-x-0 bottom-1.5 h-px"></div>
 
     @for (mark of timeline().chapters; track mark.index) {
       <button

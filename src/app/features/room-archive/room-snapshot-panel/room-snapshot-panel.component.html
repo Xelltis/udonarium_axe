@@ -33,7 +33,7 @@
       <ul class="m-0 flex list-none flex-col gap-1.5 overflow-y-auto p-0">
         @for (meta of snapshots(); track meta.id) {
           <li
-            class="border-ui-border bg-ui-elevated rounded-ui flex items-center gap-2 border border-solid px-2.5 py-2"
+            class="border-ui-border-panel bg-ui-elevated rounded-ui flex items-center gap-2 border border-solid px-2.5 py-2"
           >
             <div class="flex min-w-0 flex-1 flex-col">
               <span class="truncate text-[0.82rem]">{{ savedAtLabel(meta) }}</span>
