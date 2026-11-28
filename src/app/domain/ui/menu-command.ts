@@ -504,13 +504,14 @@ export function menuLabelHead(label: string): string {
 }
 
 /**
- * A menu entry's label without the aside it ends on: `Darkness: on` out of
+ * A menu entry's label without the aside a state ends on: `Darkness: on` out of
  * `Darkness: on (click to turn off)`. A tile that is pressed rather than pointed at writes this, the
- * aside being about the pointer.
+ * aside being about the pointer. A label that names no state keeps what it has in brackets, which
+ * is then part of the name: `Buff display (whole)`.
  */
 export function menuLabelWithoutAside(label: string): string {
-  const head = label.split(/[(（]/)[0].trim();
-  return head.length > 0 ? head : label;
+  const stated = /^(.*[:：].*?)\s*[(（][^()（）]*[)）]\s*$/.exec(label);
+  return stated ? stated[1].trim() : label;
 }
 
 /**

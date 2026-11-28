@@ -8,6 +8,7 @@ import {
   menuCommandOf,
   menuCommandsFor,
   menuLabelHead,
+  menuLabelWithoutAside,
   menuSurfaceTakesGroups,
   sceneOfSurface,
   sceneSurfaceOf,
@@ -108,5 +109,18 @@ describe('menuLabelHead', () => {
 
   it('keeps a label that would be left with nothing', () => {
     expect(menuLabelHead('（仮）')).toBe('（仮）');
+  });
+});
+
+describe('menuLabelWithoutAside', () => {
+  it('drops the aside a state ends on, which is about the pointer', () => {
+    expect(menuLabelWithoutAside('暗闇: オン（クリックでオフ）')).toBe('暗闇: オン');
+    expect(menuLabelWithoutAside('Darkness: on (click to turn off)')).toBe('Darkness: on');
+  });
+
+  it('keeps what a label that names no state has in brackets, and a state with no aside', () => {
+    expect(menuLabelWithoutAside('バフ表示（全体）')).toBe('バフ表示（全体）');
+    expect(menuLabelWithoutAside('卓の画質: 自動')).toBe('卓の画質: 自動');
+    expect(menuLabelWithoutAside('物差し')).toBe('物差し');
   });
 });

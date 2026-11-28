@@ -93,7 +93,7 @@
           }
           <ul class="m-0 grid list-none grid-cols-3 gap-1 p-0 min-[520px]:grid-cols-5">
             @for (tile of section.tiles; track tile.id) {
-              <li>
+              <li class="min-w-0">
                 <button
                   class="text-ui-text active:bg-ui-accent-bg active:text-ui-accent rounded-ui flex min-h-15 w-full flex-col items-center justify-center gap-1 border-none bg-transparent px-1 py-1.5 text-[0.68rem] leading-tight shadow-none transition-colors disabled:opacity-45"
                   [class.text-ui-accent]="tile.kind === 'command' && tile.entry.lit === true"
@@ -112,7 +112,7 @@
                       >{{ tile.kind === 'command' ? tile.entry.icon : tile.icon }}</i
                     >
                   }
-                  <span class="text-center">{{ tileLabel(tile) }}</span>
+                  <span class="w-full text-center wrap-anywhere">{{ tileLabel(tile) }}</span>
                 </button>
               </li>
             }
