@@ -1,11 +1,15 @@
 import { DestroyRef, Directive, ElementRef, inject } from '@angular/core';
 import { takesTypedText } from '@axe/core/input/typing-target';
 
-/** What ends a press on the way, with the click that closes it still to come. */
-const ENDS_OF_A_PRESS = ['pointerup', 'pointercancel', 'contextmenu'] as const;
-
-/** What says the press is over and done with: its own click, a key, or the next press anywhere. */
-const AFTER_A_PRESS = ['keydown', 'pointerdown'] as const;
+/**
+ * Whether a click on a label is still to be passed on to what the label names: a press on the words
+ * of a label is followed by a second click, on its control, made once the control has the focus.
+ */
+function passesClickOn(target: EventTarget | null): boolean {
+  const label = target instanceof Element ? target.closest('label') : null;
+  const control = label?.control;
+  return !!control && target instanceof Node && !control.contains(target);
+}
 
 /**
  * Marks a part of the screen as a tool of the table: something that stands over the table outside
@@ -16,10 +20,14 @@ const AFTER_A_PRESS = ['keydown', 'pointerdown'] as const;
  * arrows with the focus on nothing, so they answer as soon as the tool has been used, and Enter and
  * Space, which a focused button takes for itself, do not press the tool a second time.
  *
- * The focus is given back as the pointer lets go, and again at the click that closes the press: a
- * mouse has moved the focus by the time it lets go, a finger moves it only after. A press that
- * brings up the browser's own menu never lets go on the page, and is taken as over when the menu
- * is asked for.
+ * A press is followed from the pointer going down on the tool to the last thing it does. While the
+ * pointer is down nothing else ends it, neither a key held with it nor another finger. The focus is
+ * given back as the pointer lets go, and again at the click the press makes: a mouse has moved the
+ * focus by the time it lets go, a finger moves it only after, and a press on the words of a label
+ * moves it later still, before the click the label passes on. A press that makes no click is over
+ * as it ends: one taken away, one that brings up the browser's own menu, and one with a button
+ * other than the main one. Should the click of a main press never come, as after a finger drags
+ * the tool, the press is taken as over at the next key or press.
  *
  * A field of the tool that text is typed in keeps the focus. A press from the keyboard moves no
  * focus, the reader being on the way along the tool, and neither does a click a pointer never
@@ -32,9 +40,10 @@ const AFTER_A_PRESS = ['keydown', 'pointerdown'] as const;
 export class TableToolDirective {
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private forget: (() => void) | null = null;
+  private pointerIsDown = false;
 
   constructor() {
-    const pressed = () => this.followPress();
+    const pressed = (event: PointerEvent) => this.followPress(event);
     this.element.addEventListener('pointerdown', pressed, { passive: true });
     inject(DestroyRef).onDestroy(() => {
       this.element.removeEventListener('pointerdown', pressed);
@@ -42,29 +51,48 @@ export class TableToolDirective {
     });
   }
 
-  /**
-   * Follows the press that has just begun on the tool to its end, anywhere on the page: the focus
-   * is given back at each thing that ends it on the way and at its click, and the following stops
-   * at the click, at a key, or at the next press, so that nothing later is taken for part of it.
-   */
-  private followPress(): void {
+  /** Follows a press that has just begun on the tool, unless one is being followed whose pointer is still down. */
+  private followPress(press: PointerEvent): void {
+    if (this.pointerIsDown) return;
     this.forget?.();
+    this.pointerIsDown = true;
     const page = this.element.ownerDocument;
-    const giveBack = () => this.giveFocusBack();
-    const done = () => this.forget?.();
-    const closed = () => {
-      done();
-      giveBack();
+    const over = () => this.forget?.();
+
+    const letGo = (event: PointerEvent) => {
+      if (event.pointerId !== press.pointerId) return;
+      this.pointerIsDown = false;
+      this.giveFocusBack();
+      if (event.type === 'pointercancel' || event.button !== 0) over();
     };
-    for (const type of ENDS_OF_A_PRESS) page.addEventListener(type, giveBack, true);
-    page.addEventListener('click', closed, true);
+    const menuAsked = () => {
+      this.giveFocusBack();
+      over();
+    };
+    const clicked = (event: MouseEvent) => {
+      this.giveFocusBack();
+      if (!passesClickOn(event.target)) over();
+    };
+    const somethingElse = () => {
+      if (!this.pointerIsDown) over();
+    };
+
+    page.addEventListener('pointerup', letGo, true);
+    page.addEventListener('pointercancel', letGo, true);
+    page.addEventListener('contextmenu', menuAsked, true);
+    page.addEventListener('click', clicked, true);
+    page.addEventListener('keydown', somethingElse, true);
+    page.addEventListener('pointerdown', somethingElse, true);
     this.forget = () => {
-      for (const type of ENDS_OF_A_PRESS) page.removeEventListener(type, giveBack, true);
-      for (const type of AFTER_A_PRESS) page.removeEventListener(type, done, true);
-      page.removeEventListener('click', closed, true);
+      page.removeEventListener('pointerup', letGo, true);
+      page.removeEventListener('pointercancel', letGo, true);
+      page.removeEventListener('contextmenu', menuAsked, true);
+      page.removeEventListener('click', clicked, true);
+      page.removeEventListener('keydown', somethingElse, true);
+      page.removeEventListener('pointerdown', somethingElse, true);
+      this.pointerIsDown = false;
       this.forget = null;
     };
-    for (const type of AFTER_A_PRESS) page.addEventListener(type, done, true);
   }
 
   private giveFocusBack(): void {

@@ -14,6 +14,8 @@ import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
         <option>one</option>
       </select>
       <div class="written" contenteditable="true">words</div>
+      <label class="said"><span class="saying">tell everyone</span><input class="told" type="checkbox" /></label>
+      <label class="named"><span class="naming">its name</span><input class="name" type="text" /></label>
     </div>
     <button class="outside">elsewhere</button>`,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -25,16 +27,20 @@ describe('TableToolDirective', () => {
   let fixture: ComponentFixture<TestToolComponent>;
   let root: HTMLElement;
 
+  const MOUSE = 1;
   const part = (name: string) => root.querySelector<HTMLElement>(`.${name}`)!;
-  const send = (to: Element | Document, type: string, init: object = {}) =>
-    to.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), init));
-  const press = (element: HTMLElement) => send(element, 'pointerdown');
+  const pointer = (to: Element | Document, type: string, init: PointerEventInit = {}) =>
+    to.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: MOUSE, button: 0, ...init }));
+  const click = (to: Element | Document, detail = 1) =>
+    to.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+  const key = (to: Element | Document = document) => to.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true }));
 
-  /** Presses a part of the page the way a mouse does: down, the focus moving to it, and up where said. */
-  function pressAndLetGo(element: HTMLElement, letGoAt: Element | Document = element, type = 'pointerup'): void {
-    press(element);
+  /** Presses a part of the page the way a mouse does: down, the focus moving to it, up where said, and the click. */
+  function mousePress(element: HTMLElement, letGoAt: Element | Document = element): void {
+    pointer(element, 'pointerdown');
     element.focus();
-    send(letGoAt, type);
+    pointer(letGoAt, 'pointerup');
+    click(letGoAt);
   }
 
   beforeEach(() => {
@@ -47,92 +53,202 @@ describe('TableToolDirective', () => {
 
   afterEach(() => root.remove());
 
-  it.each(['inside', 'entry', 'slider'])(
-    'gives the focus back to the page once the pointer lets go of the tool’s %s',
-    (name) => {
-      pressAndLetGo(part(name));
+  describe('a press with a mouse', () => {
+    it.each(['inside', 'entry', 'slider'])('gives the focus back as the pointer lets go of the tool’s %s', (name) => {
+      pointer(part(name), 'pointerdown');
+      part(name).focus();
+
+      pointer(part(name), 'pointerup');
 
       expect(document.activeElement).toBe(document.body);
+    });
+
+    it('gives it back wherever the pointer lets go, off the tool as on it', () => {
+      pointer(part('inside'), 'pointerdown');
+      part('inside').focus();
+
+      pointer(document, 'pointerup');
+
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it.each(['words', 'lines', 'choice', 'written'])(
+      'leaves the focus on the tool’s %s, where text is typed',
+      (name) => {
+        mousePress(part(name));
+
+        expect(document.activeElement).toBe(part(name));
+      }
+    );
+
+    it('leaves alone a focus put elsewhere while the pointer was down', () => {
+      pointer(part('inside'), 'pointerdown');
+      part('outside').focus();
+      pointer(document, 'pointerup');
+      click(document);
+
+      expect(document.activeElement).toBe(part('outside'));
+    });
+  });
+
+  describe('while the pointer is down', () => {
+    it('is not ended by a key held with it, so the focus is still given back', () => {
+      pointer(part('inside'), 'pointerdown');
+      part('inside').focus();
+      key();
+      key();
+
+      pointer(part('inside'), 'pointerup');
+
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('is not ended by another finger coming down or letting go, on the tool or off it', () => {
+      pointer(part('inside'), 'pointerdown');
+      part('inside').focus();
+      pointer(part('outside'), 'pointerdown', { pointerId: 7 });
+      pointer(part('entry'), 'pointerdown', { pointerId: 8 });
+      pointer(part('outside'), 'pointerup', { pointerId: 7 });
+      expect(document.activeElement).toBe(part('inside'));
+
+      pointer(part('inside'), 'pointerup');
+
+      expect(document.activeElement).toBe(document.body);
+    });
+  });
+
+  describe('a press that moves the focus late', () => {
+    it('gives the focus back at the click of a finger’s tap, which moves it only after it has let go', () => {
+      const tapped = part('inside');
+      pointer(tapped, 'pointerdown');
+      pointer(tapped, 'pointerup');
+      tapped.focus();
+      expect(document.activeElement).toBe(tapped);
+
+      click(tapped);
+
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    /**
+     * Presses the words of a label the way a page answers it: the label's control takes the focus
+     * once the click on the words has been heard, and is then clicked in its turn.
+     */
+    function pressWordsOf(label: string, words: string, control: string): string[] {
+      const clicks: string[] = [];
+      part(control).addEventListener('click', () => clicks.push(control));
+      part(label).addEventListener('click', (event) => {
+        if (event.target === part(words)) part(control).focus();
+      });
+      pointer(part(words), 'pointerdown');
+      pointer(part(words), 'pointerup');
+      click(part(words));
+      return clicks;
     }
-  );
 
-  it('gives it back wherever the pointer lets go, off the tool as on it, and when the press is taken away', () => {
-    pressAndLetGo(part('inside'), document);
-    expect(document.activeElement).toBe(document.body);
+    it('gives it back at the click a label passes on to a box that is ticked, pressed by its words', () => {
+      expect(pressWordsOf('said', 'saying', 'told')).toEqual(['told']);
 
-    pressAndLetGo(part('inside'), part('outside'), 'pointercancel');
-    expect(document.activeElement).toBe(document.body);
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it('leaves the focus on a field that is typed in, pressed by the words of its label', () => {
+      expect(pressWordsOf('named', 'naming', 'name')).toEqual(['name']);
+
+      expect(document.activeElement).toBe(part('name'));
+    });
   });
 
-  it.each(['words', 'lines', 'choice', 'written'])('leaves the focus on the tool’s %s, where text is typed', (name) => {
-    pressAndLetGo(part(name));
+  describe('once a press is over', () => {
+    /**
+     * A focus that comes to the tool by other means, then a click no pointer made, as an aid for
+     * reading the screen makes one, is left where it is: nothing of the press is still followed.
+     */
+    function expectNoneOfItFollowed(): void {
+      part('entry').focus();
+      click(part('entry'));
+      pointer(document, 'pointerup');
+      expect(document.activeElement).toBe(part('entry'));
+    }
 
-    expect(document.activeElement).toBe(part(name));
-  });
+    it('follows nothing after the click of the press', () => {
+      mousePress(part('inside'));
 
-  it('gives the focus back at the click that closes a finger’s tap, which moves the focus only after it has let go', () => {
-    const tapped = part('inside');
-    press(tapped);
-    send(tapped, 'pointerup');
-    tapped.focus();
-    expect(document.activeElement).toBe(tapped);
+      expectNoneOfItFollowed();
+    });
 
-    send(tapped, 'click', { detail: 1 });
+    it('follows nothing after the click a label passed on', () => {
+      pointer(part('saying'), 'pointerdown');
+      pointer(part('saying'), 'pointerup');
+      click(part('saying'));
 
-    expect(document.activeElement).toBe(document.body);
-  });
+      expectNoneOfItFollowed();
+    });
 
-  it('gives it back when the press asks for the browser’s own menu, which takes the letting go to itself', () => {
-    const pressed = part('inside');
-    press(pressed);
-    pressed.focus();
+    it('is over with no click to wait for when the press is taken away', () => {
+      pointer(part('inside'), 'pointerdown');
+      part('inside').focus();
+      pointer(document, 'pointercancel');
+      expect(document.activeElement).toBe(document.body);
 
-    send(pressed, 'contextmenu');
+      expectNoneOfItFollowed();
+    });
 
-    expect(document.activeElement).toBe(document.body);
+    it('is over when the press asks for the browser’s own menu, which takes the letting go to itself', () => {
+      pointer(part('inside'), 'pointerdown', { button: 2 });
+      part('inside').focus();
+      part('inside').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true }));
+      expect(document.activeElement).toBe(document.body);
+
+      expectNoneOfItFollowed();
+    });
+
+    it('is over as a button other than the main one lets go, which makes no click', () => {
+      pointer(part('inside'), 'pointerdown', { button: 2 });
+      part('inside').focus();
+      pointer(part('inside'), 'pointerup', { button: 2 });
+      expect(document.activeElement).toBe(document.body);
+
+      expectNoneOfItFollowed();
+    });
+
+    it.each(['a key', 'the next press'])('is taken as over at %s where the click of a main press never came', (end) => {
+      pointer(part('inside'), 'pointerdown');
+      pointer(part('inside'), 'pointerup');
+      if (end === 'a key') key();
+      else pointer(part('outside'), 'pointerdown');
+
+      expectNoneOfItFollowed();
+    });
   });
 
   it('leaves the focus where a key or an aid for reading the screen pressed, no pointer having gone down', () => {
     part('inside').focus();
-    send(part('inside'), 'click', { detail: 1 });
-    send(document, 'pointerup');
+    click(part('inside'));
+    click(part('inside'), 0);
 
     expect(document.activeElement).toBe(part('inside'));
   });
 
-  it('leaves alone a focus that is not in the tool, as one put elsewhere while the pointer was down', () => {
-    press(part('inside'));
-    part('outside').focus();
-    send(document, 'pointerup');
-    send(document, 'click');
+  it('follows a press on the tool again after one is over', () => {
+    mousePress(part('inside'));
 
-    expect(document.activeElement).toBe(part('outside'));
+    pointer(part('entry'), 'pointerdown');
+    part('entry').focus();
+    pointer(part('entry'), 'pointerup');
+
+    expect(document.activeElement).toBe(document.body);
   });
 
-  it.each(['click', 'keydown', 'pointerdown'])(
-    'takes a press as over at its %s, and gives back no focus that comes to the tool after',
-    (end) => {
-      pressAndLetGo(part('inside'));
-      send(part('outside'), end);
-      part('inside').focus();
-
-      send(document, 'pointerup');
-      send(part('inside'), 'click', { detail: 0 });
-
-      expect(document.activeElement).toBe(part('inside'));
-    }
-  );
-
   it('follows no press once the tool is gone, neither one begun before nor one made after', () => {
-    press(part('inside'));
+    pointer(part('inside'), 'pointerdown');
     fixture.destroy();
     document.body.appendChild(root);
     part('inside').focus();
-    send(document, 'pointerup');
+    pointer(document, 'pointerup');
     expect(document.activeElement).toBe(part('inside'));
 
-    pressAndLetGo(part('inside'));
-    send(part('inside'), 'click', { detail: 1 });
+    mousePress(part('inside'));
     expect(document.activeElement).toBe(part('inside'));
   });
 });
