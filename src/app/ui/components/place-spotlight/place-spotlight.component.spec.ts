@@ -35,6 +35,7 @@ describe('UiPlaceSpotlightComponent', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     spotlight.clear();
     fixture.destroy();
     for (const element of marked.splice(0)) element.remove();
@@ -109,15 +110,25 @@ describe('UiPlaceSpotlightComponent', () => {
     fixture.detectChanges();
 
     expect(ring()?.style.left).toBe('96px');
-    vi.restoreAllMocks();
   });
 
   describe('what it lights in a list that scrolls', () => {
-    /** A box drawn where the numbers say, holding a row marked for the light drawn where its own say. */
-    function listed(flow: string, shown: { top: number; bottom: number }, row: { top: number; height: number }) {
+    /**
+     * A box drawn where the numbers say, with a border a pixel wide and `holds` px of rows inside
+     * it, holding a row marked for the light drawn where its own numbers say.
+     */
+    function listed(
+      flow: string,
+      shown: { top: number; bottom: number },
+      row: { top: number; height: number },
+      holds = 2000
+    ): HTMLElement {
       const list = document.createElement('div');
       list.style.overflowY = flow;
       list.getBoundingClientRect = () => ({ ...shown, left: 80, right: 360, width: 280 }) as DOMRect;
+      Object.defineProperty(list, 'clientTop', { get: () => 1 });
+      Object.defineProperty(list, 'clientHeight', { get: () => shown.bottom - shown.top - 2 });
+      Object.defineProperty(list, 'scrollHeight', { get: () => holds });
       document.body.appendChild(list);
       marked.push(list);
       const element = mark('fab:turnFocus', { left: 90, top: row.top, width: 260, height: row.height });
@@ -133,7 +144,7 @@ describe('UiPlaceSpotlightComponent', () => {
       spotlight.show({ surface: 'fab', item: 'turnFocus', group: 'widgets' });
       fixture.detectChanges();
 
-      expect(list.scrollTop).toBe(232);
+      expect(list.scrollTop).toBe(233);
     });
 
     it('is brought up into the part that shows where it is cut off above', () => {
@@ -143,7 +154,33 @@ describe('UiPlaceSpotlightComponent', () => {
       spotlight.show({ surface: 'fab', item: 'turnFocus', group: 'widgets' });
       fixture.detectChanges();
 
-      expect(list.scrollTop).toBe(240);
+      expect(list.scrollTop).toBe(239);
+    });
+
+    it('is brought in by whole pixels, enough to show a row that stands a fraction past the edge', () => {
+      const list = listed('auto', { top: 12, bottom: 500 }, { top: 467.4, height: 32 });
+
+      spotlight.show({ surface: 'fab', item: 'turnFocus', group: 'widgets' });
+      fixture.detectChanges();
+
+      expect(list.scrollTop).toBe(1);
+    });
+
+    it('passes over a box cut to scroll that holds no more than it shows, for the list above it that does', () => {
+      const outer = listed('auto', { top: 12, bottom: 500 }, { top: 700, height: 32 });
+      const row = outer.firstElementChild as HTMLElement;
+      const shelf = document.createElement('div');
+      shelf.style.overflowY = 'auto';
+      Object.defineProperty(shelf, 'clientHeight', { get: () => 40 });
+      Object.defineProperty(shelf, 'scrollHeight', { get: () => 40 });
+      outer.appendChild(shelf);
+      shelf.appendChild(row);
+
+      spotlight.show({ surface: 'fab', item: 'turnFocus', group: 'widgets' });
+      fixture.detectChanges();
+
+      expect(shelf.scrollTop).toBe(0);
+      expect(outer.scrollTop).toBe(233);
     });
 
     it('is left alone where it already shows whole, and where the box only cuts off what runs past it', () => {

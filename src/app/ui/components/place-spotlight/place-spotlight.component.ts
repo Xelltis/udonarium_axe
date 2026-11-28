@@ -35,9 +35,9 @@ const WORDS_BEFORE_MEASURED = { width: 96, height: 24 };
  * The part of the screen that holds the place marks its element with `data-spot`; this finds the
  * element by that mark, among those that are seen, and follows it for as long as the light is on,
  * since a menu that is opening moves under it. An element found in a list that scrolls is brought
- * into the part of the list that shows, once, so the ring is never drawn round what the list has
- * cut off. Neither the ring nor the word takes a press, so what is lit is pressed through them, and
- * a press anywhere puts the light out.
+ * into the part of the list that shows, once, as it is found; scrolled on by hand after that, the
+ * ring goes with it. Neither the ring nor the word takes a press, so what is lit is pressed through
+ * them, and a press anywhere puts the light out.
  */
 @Component({
   selector: 'ui-place-spotlight',
@@ -128,18 +128,20 @@ function isSeen(element: HTMLElement): boolean {
 }
 
 /**
- * Scrolls the list an element is in, where it is in one, by as little as shows the element whole.
- * Only a box that scrolls up and down by itself is moved: the nearest one above the element. A box
- * that merely cuts off what runs past it has no way to be scrolled back, and is left as it is.
+ * Scrolls the list an element is in, where it is in one, by as little as shows the element whole
+ * inside the list's own edge. Only a box that does scroll up and down is moved: the nearest one
+ * above the element that is cut to scroll that way and holds more than it shows. A box that merely
+ * cuts off what runs past it has no way to be scrolled back, and is left as it is.
  */
 function bringIntoList(element: HTMLElement): void {
   for (let list = element.parentElement; list; list = list.parentElement) {
     const flow = getComputedStyle(list).overflowY;
-    if (flow !== 'auto' && flow !== 'scroll') continue;
-    const shown = list.getBoundingClientRect();
+    if ((flow !== 'auto' && flow !== 'scroll') || list.scrollHeight <= list.clientHeight) continue;
+    const top = list.getBoundingClientRect().top + list.clientTop;
+    const bottom = top + list.clientHeight;
     const box = element.getBoundingClientRect();
-    if (box.top < shown.top) list.scrollTop -= shown.top - box.top;
-    else if (box.bottom > shown.bottom) list.scrollTop += box.bottom - shown.bottom;
+    if (box.top < top) list.scrollTop -= Math.ceil(top - box.top);
+    else if (box.bottom > bottom) list.scrollTop += Math.ceil(box.bottom - bottom);
     return;
   }
 }
