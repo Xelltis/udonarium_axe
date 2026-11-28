@@ -111,11 +111,29 @@
         }
       </div>
     } @empty {
-      <p class="text-ui-dim col-span-full m-0 py-6 text-center text-xs">
-        {{ 'feature.chat.stampPack.emptyPack' | transloco }}
-      </p>
+      <ui-empty-state class="col-span-full" [message]="'feature.chat.stampPack.emptyPack' | transloco">
+        @if (canManage()) {
+          <ui-empty-action
+            icon="collections"
+            [label]="'feature.chat.stampPack.addFromRoom' | transloco"
+            [primary]="true"
+            testId="stamp-pack-empty-add-from-room"
+            (press)="addFromRoom()"
+          />
+        }
+      </ui-empty-state>
     }
   </div>
 } @else {
-  <p class="text-ui-dim m-0 py-6 text-center text-xs">{{ 'feature.chat.stampPack.noPacks' | transloco }}</p>
+  <ui-empty-state [message]="'feature.chat.stampPack.noPacks' | transloco">
+    @if (canManage()) {
+      <ui-empty-action
+        icon="add"
+        [label]="'feature.chat.stampPack.create' | transloco"
+        [primary]="true"
+        testId="stamp-pack-empty-create"
+        (press)="createPack()"
+      />
+    }
+  </ui-empty-state>
 }

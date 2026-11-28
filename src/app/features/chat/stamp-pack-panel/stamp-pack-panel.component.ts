@@ -6,6 +6,8 @@ import { ModalService } from '@axe/application/ui/modal.service';
 import { FileArchiver } from '@axe/core/storage/file-archiver';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { StampPack } from '@axe/domain/chat/stamp-pack';
+import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { StampComponent } from '@axe/ui/components/stamp/stamp.component';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
@@ -22,7 +24,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'stamp-pack-panel',
   templateUrl: './stamp-pack-panel.component.html',
   host: { class: 'text-ui-text flex h-full flex-col gap-2 p-3 text-[13px]' },
-  imports: [TextTooltipDirective, StampComponent, TranslocoModule],
+  imports: [TextTooltipDirective, StampComponent, UiEmptyStateComponent, UiEmptyActionComponent, TranslocoModule],
 })
 export class StampPackPanelComponent {
   private readonly packService = inject(StampPackService);

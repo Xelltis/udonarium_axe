@@ -288,7 +288,7 @@ describe('DiceTableSettingComponent', () => {
     /** The button of the panel whose words are exactly the label. */
     function buttonNamed(host: HTMLElement, label: string): HTMLButtonElement | undefined {
       return [...host.querySelectorAll('button')].find(
-        (button) => button.textContent?.replace(/^\s*(edit|check)/, '').trim() === label
+        (button) => button.textContent?.replace(/^\s*(edit|check|add)/, '').trim() === label
       );
     }
 

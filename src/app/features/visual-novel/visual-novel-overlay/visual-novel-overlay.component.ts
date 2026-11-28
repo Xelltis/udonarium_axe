@@ -91,6 +91,7 @@ import {
   VisualNovelSoundBoardComponent,
 } from '@axe/features/visual-novel/visual-novel-sound-board/visual-novel-sound-board.component';
 import { DiceRollStageComponent } from '@axe/ui/components/dice-roll-stage/dice-roll-stage.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { ModelPreviewComponent } from '@axe/ui/components/piece-model-fields/model-preview.component';
 import { RubyTextComponent } from '@axe/ui/components/ruby-text/ruby-text.component';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
@@ -129,6 +130,7 @@ type VisualNovelPopover = 'soundBoard' | 'slotGuide' | 'palette' | 'shortcutHelp
     VisualNovelSoundBoardComponent,
     ModelPreviewComponent,
     DiceRollStageComponent,
+    UiEmptyStateComponent,
   ],
 })
 export class VisualNovelOverlayComponent {

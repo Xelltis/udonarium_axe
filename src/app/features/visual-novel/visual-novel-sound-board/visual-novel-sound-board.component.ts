@@ -14,6 +14,7 @@ import { Jukebox } from '@axe/domain/media/jukebox';
 import { presetSoundLabelKey } from '@axe/domain/media/preset-sound-labels';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { canRoleEdit } from '@axe/domain/peer/peer-role';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -26,7 +27,7 @@ export interface AttachedSound {
   selector: 'visual-novel-sound-board',
   templateUrl: './visual-novel-sound-board.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TextTooltipDirective, FormsModule, TranslocoModule],
+  imports: [TextTooltipDirective, FormsModule, TranslocoModule, UiEmptyStateComponent],
   host: { class: 'contents' },
 })
 export class VisualNovelSoundBoardComponent {

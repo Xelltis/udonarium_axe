@@ -37,7 +37,7 @@
       </span>
     </button>
   } @empty {
-    <p class="text-ui-dim m-0 text-xs">{{ 'feature.card.drawPanel.noPlayers' | transloco }}</p>
+    <ui-empty-state [dense]="true" [message]="'feature.card.drawPanel.noPlayers' | transloco" />
   }
 
   @if (absentHands().length > 0) {

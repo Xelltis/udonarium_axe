@@ -145,7 +145,7 @@
       </ng-template>
     </ui-virtual-list>
   } @else {
-    <p class="text-ui-muted m-0 flex-1 px-1.5 py-2 text-[0.76rem]">{{ 'feature.replay.panel.empty' | transloco }}</p>
+    <ui-empty-state class="flex-1" [dense]="true" [message]="'feature.replay.panel.empty' | transloco" />
   }
 
   @if (editing()) {

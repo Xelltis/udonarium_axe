@@ -6,9 +6,7 @@
           <div game-data-element-buff [gameDataElement]="childElement" [isEdit]="isEdit()" [isPieceMode]="false"></div>
         }
         @if (buffChildren().length === 0) {
-          <p class="text-ui-dim m-0 py-3 text-center text-[0.85em]">
-            {{ 'feature.character.buff.empty' | transloco }}
-          </p>
+          <ui-empty-state [message]="'feature.character.buff.empty' | transloco" />
         }
       </div>
     }

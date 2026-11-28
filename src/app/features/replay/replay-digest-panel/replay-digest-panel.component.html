@@ -1,5 +1,5 @@
 @if (isEmpty()) {
-  <p class="text-ui-muted text-[0.8rem] leading-[1.7]">{{ 'feature.replay.digest.empty' | transloco }}</p>
+  <ui-empty-state [message]="'feature.replay.digest.empty' | transloco" />
 } @else {
   <div class="flex flex-col gap-3 pr-1">
     <div class="flex flex-wrap items-center gap-2">

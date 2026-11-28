@@ -130,7 +130,7 @@
             }
           </div>
         } @empty {
-          <p class="text-ui-dim m-0 text-[12px]">{{ 'feature.aiLink.history.empty' | transloco }}</p>
+          <ui-empty-state [dense]="true" [message]="'feature.aiLink.history.empty' | transloco" />
         }
       </section>
 

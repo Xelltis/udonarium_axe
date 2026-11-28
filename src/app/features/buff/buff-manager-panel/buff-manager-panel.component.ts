@@ -47,6 +47,7 @@ import type { ResetCount } from '@axe/domain/character/piece-reset';
 import { DataElement, DataElementAttribute } from '@axe/domain/data/data-element';
 import { STATUS_AILMENT_PANEL } from '@axe/domain/ui/room-panel';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -72,7 +73,7 @@ const CHART_LABEL_WIDTH_PX = 176;
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'buff-manager-panel',
   templateUrl: './buff-manager-panel.component.html',
-  imports: [TextTooltipDirective, FormsModule, SafePipe, TranslocoModule],
+  imports: [TextTooltipDirective, FormsModule, SafePipe, TranslocoModule, UiEmptyStateComponent],
 })
 export class BuffManagerPanelComponent {
   private readonly objectStore = inject(ObjectStore);

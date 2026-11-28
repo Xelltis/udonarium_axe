@@ -77,6 +77,7 @@ import {
   getTargetCharacters,
   shownChangeDetail,
 } from '@axe/features/controller/remote-controller/remote-controller-helpers';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -107,6 +108,7 @@ const PALETTE_DOUBLE_CLICK_MS = 400;
     NgClass,
     NgTemplateOutlet,
     SafePipe,
+    UiEmptyStateComponent,
     TranslocoModule,
   ],
 })

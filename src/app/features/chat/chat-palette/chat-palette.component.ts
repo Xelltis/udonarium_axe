@@ -59,6 +59,7 @@ import { PaletteEditorMount } from '@axe/features/chat/chat-palette/palette-edit
 import { ChatTabStripComponent } from '@axe/features/chat/chat-tab-strip/chat-tab-strip.component';
 import { ChatTickerSelectionService } from '@axe/features/chat/chat-ticker-selection.service';
 import { GameDataElementComponent } from '@axe/features/data-element/game-data-element/game-data-element.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { ComposingMarkDirective } from '@axe/ui/directives/composing-mark.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -86,6 +87,7 @@ const PALETTE_TEXT_ATTR = 'data-chat-palette-text';
     ChatInputComponent,
     ChatTabStripComponent,
     GameDataElementComponent,
+    UiEmptyStateComponent,
     TranslocoModule,
   ],
   // One of these to a palette, so its input answers what was asked of it and nobody else's.

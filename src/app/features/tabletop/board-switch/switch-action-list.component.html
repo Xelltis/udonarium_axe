@@ -261,7 +261,7 @@
       }
     </div>
   } @empty {
-    <p class="text-ui-dim m-0 text-[12px]">{{ 'feature.boardSwitch.noActions' | transloco }}</p>
+    <ui-empty-state [dense]="true" [message]="'feature.boardSwitch.noActions' | transloco" />
   }
 
   <div class="flex flex-wrap gap-1">

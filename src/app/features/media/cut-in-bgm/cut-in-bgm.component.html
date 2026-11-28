@@ -67,11 +67,6 @@
       }
     </ul>
   } @else {
-    <div
-      class="text-ui-dim flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center [&_.material-icons]:text-[36px]! [&_.material-icons]:opacity-40"
-    >
-      <i class="material-icons">music_off</i>
-      <p class="m-0 text-[13px]">{{ 'feature.media.cutIn.bgmEmpty' | transloco }}</p>
-    </div>
+    <ui-empty-state class="flex-1" icon="music_off" [message]="'feature.media.cutIn.bgmEmpty' | transloco" />
   }
 </div>

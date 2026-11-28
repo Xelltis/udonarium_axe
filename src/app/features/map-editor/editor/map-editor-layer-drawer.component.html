@@ -37,9 +37,11 @@
   </div>
 
   @if (layers().length === 0) {
-    <p class="text-ui-muted m-0 leading-relaxed" data-testid="map-layers-empty">
-      {{ 'feature.mapEditor.layers.empty' | transloco }}
-    </p>
+    <ui-empty-state
+      [dense]="true"
+      data-testid="map-layers-empty"
+      [message]="'feature.mapEditor.layers.empty' | transloco"
+    />
   }
   @for (layer of layers(); track layer.id) {
     <div

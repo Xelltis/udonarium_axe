@@ -79,9 +79,7 @@
           }
         </ol>
       } @else {
-        <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
-          {{ 'feature.roomSettings.elementAliases.noCandidates' | transloco }}
-        </p>
+        <ui-empty-state [dense]="true" [message]="'feature.roomSettings.elementAliases.noCandidates' | transloco" />
       }
 
       <div class="flex min-w-0 items-center gap-1.5">
@@ -112,9 +110,7 @@
       </p>
     </div>
   } @empty {
-    <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
-      {{ 'feature.roomSettings.elementAliases.empty' | transloco }}
-    </p>
+    <ui-empty-state [dense]="true" [message]="'feature.roomSettings.elementAliases.empty' | transloco" />
   }
 
   <div class="flex min-w-0 items-center gap-1.5">

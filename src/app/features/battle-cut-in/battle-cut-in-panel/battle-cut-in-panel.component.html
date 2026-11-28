@@ -238,7 +238,7 @@
       </label>
       <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.battleCutIn.facingHint' | transloco }}</p>
     } @else {
-      <p class="text-ui-dim m-0 text-[12px]">{{ 'feature.battleCutIn.noPieces' | transloco }}</p>
+      <ui-empty-state [dense]="true" [message]="'feature.battleCutIn.noPieces' | transloco" />
     }
   </section>
 

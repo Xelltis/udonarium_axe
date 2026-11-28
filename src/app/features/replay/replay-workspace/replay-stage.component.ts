@@ -21,13 +21,14 @@ import {
   replayTimelineIndexAt,
   replayTimelinePosition,
 } from '@axe/features/replay/replay-timeline';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'replay-stage',
   templateUrl: './replay-stage.component.html',
-  imports: [TranslocoModule],
+  imports: [TranslocoModule, UiEmptyStateComponent],
 })
 export class ReplayStageComponent {
   private readonly playback = inject(ReplayPlaybackService);

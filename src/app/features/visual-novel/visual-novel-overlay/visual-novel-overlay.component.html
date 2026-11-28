@@ -739,9 +739,7 @@
                   {{ line }}
                 </button>
               } @empty {
-                <div class="text-ui-dim p-2 text-center text-[11px]">
-                  {{ 'feature.visualNovel.paletteEmpty' | transloco }}
-                </div>
+                <ui-empty-state [dense]="true" [message]="'feature.visualNovel.paletteEmpty' | transloco" />
               }
             </div>
           }

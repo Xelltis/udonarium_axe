@@ -41,28 +41,23 @@
     [ngClass]="isCompact() ? '' : 'row-[1/2]'"
   >
     @if (getGameTables().length === 0) {
-      <div
-        class="text-ui-dim flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-[12px] [&_.material-icons]:text-[36px]! [&_.material-icons]:opacity-40"
-      >
-        <i class="material-icons">table_view</i>
-        <p>{{ 'feature.tabletop.tableSetting.noTable' | transloco }}</p>
-        <button
-          type="button"
-          class="rounded-ui-sm bg-ui-accent-solid hover:bg-ui-accent-solid m-0 inline-flex cursor-pointer items-center gap-1.25 border border-solid border-transparent px-3 py-1.25 text-[12px] font-semibold text-white transition-opacity hover:border-transparent hover:text-white hover:opacity-85 hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40 [&_.material-icons]:text-[15px]!"
-          (click)="createGameTable()"
-        >
-          <i class="material-icons">add</i>{{ 'feature.tabletop.tableSetting.createNew' | transloco }}
-        </button>
-      </div>
+      <ui-empty-state class="flex-1" icon="table_view" [message]="'feature.tabletop.tableSetting.noTable' | transloco">
+        <ui-empty-action
+          icon="add"
+          [label]="'feature.tabletop.tableSetting.createNew' | transloco"
+          [primary]="true"
+          testId="table-setting-empty-create"
+          (press)="createGameTable()"
+        />
+      </ui-empty-state>
     }
 
     @if (getGameTables().length > 0 && !selectedTable) {
-      <div
-        class="text-ui-dim flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-[12px] [&_.material-icons]:text-[36px]! [&_.material-icons]:opacity-40"
-      >
-        <i class="material-icons">touch_app</i>
-        <p>{{ 'feature.tabletop.tableSetting.selectFromList' | transloco }}</p>
-      </div>
+      <ui-empty-state
+        class="flex-1"
+        icon="touch_app"
+        [message]="'feature.tabletop.tableSetting.selectFromList' | transloco"
+      />
     }
 
     @if (selectedTable) {

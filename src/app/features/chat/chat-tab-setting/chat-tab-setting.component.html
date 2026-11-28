@@ -44,20 +44,15 @@
 
   <main class="bg-ui-elevated flex flex-col gap-0 overflow-y-auto px-3.5 py-3">
     @if (isEmpty) {
-      <div
-        class="text-ui-dim flex h-full flex-col items-center justify-center gap-2 text-center [&_.material-icons]:text-[36px]! [&_.material-icons]:opacity-40 [&_p]:m-0 [&_p]:text-[13px]!"
-      >
-        <i class="material-icons">tab</i>
-        <p>{{ 'feature.chat.tabSetting.emptyMessage' | transloco }}</p>
-        <button
-          type="button"
-          class="rounded-ui-sm bg-ui-accent-solid hover:bg-ui-accent-solid m-0 inline-flex shrink-0 cursor-pointer items-center gap-1.25 border-none px-3 py-1.25 text-[13px] font-medium text-white transition-[opacity,background] hover:border-transparent hover:text-white hover:opacity-85 hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40 [&_.material-icons]:text-[15px]!"
+      <ui-empty-state class="h-full" icon="tab" [message]="'feature.chat.tabSetting.emptyMessage' | transloco">
+        <ui-empty-action
+          icon="add"
+          [label]="'feature.chat.tabSetting.createTab' | transloco"
+          [primary]="true"
           [disabled]="!canEditTabs"
-          (click)="create()"
-        >
-          {{ 'feature.chat.tabSetting.createTab' | transloco }}
-        </button>
-      </div>
+          (press)="create()"
+        />
+      </ui-empty-state>
     }
 
     @if (!isEmpty && selectedTab()) {

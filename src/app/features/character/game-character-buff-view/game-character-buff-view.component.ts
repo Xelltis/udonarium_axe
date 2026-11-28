@@ -7,6 +7,7 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
 import { GameDataElementBuffComponent } from '@axe/features/character/game-data-element-buff/game-data-element-buff.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 @Component({
@@ -14,7 +15,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'game-character-buff-view',
   templateUrl: './game-character-buff-view.component.html',
   host: { class: 'block h-full' },
-  imports: [GameDataElementBuffComponent, TranslocoModule],
+  imports: [GameDataElementBuffComponent, UiEmptyStateComponent, TranslocoModule],
 })
 export class GameCharacterBuffViewComponent {
   private readonly panelService = inject(PanelService);

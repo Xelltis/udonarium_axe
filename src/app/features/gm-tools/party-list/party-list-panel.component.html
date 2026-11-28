@@ -122,7 +122,7 @@
             </button>
           </div>
         } @empty {
-          <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.gmTools.party.emptyMembers' | transloco }}</p>
+          <ui-empty-state [dense]="true" [message]="'feature.gmTools.party.emptyMembers' | transloco" />
         }
       </div>
     </div>

@@ -291,7 +291,7 @@
         <span class="min-w-0 flex-1 wrap-break-word whitespace-pre-wrap">{{ aside.text }}</span>
       </div>
     } @empty {
-      <p class="text-ui-dim m-0 text-[12px]">{{ 'feature.aiGm.asides.empty' | transloco }}</p>
+      <ui-empty-state [dense]="true" [message]="'feature.aiGm.asides.empty' | transloco" />
     }
   </section>
 

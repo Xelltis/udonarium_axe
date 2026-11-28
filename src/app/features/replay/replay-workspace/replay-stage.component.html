@@ -12,7 +12,7 @@
       </span>
       <span class="text-[0.95rem] leading-[1.7]">{{ row.key | transloco: lineParams(row) }}</span>
     } @else {
-      <span class="text-ui-muted text-[0.8rem]">{{ 'feature.replay.player.empty' | transloco }}</span>
+      <ui-empty-state class="flex-1" [dense]="true" [message]="'feature.replay.player.empty' | transloco" />
     }
   </div>
 

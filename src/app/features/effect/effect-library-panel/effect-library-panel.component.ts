@@ -73,6 +73,8 @@ import {
 import { pushRecentEffect, readRecentEffects } from '@axe/features/effect/effect-library-panel/recent-effects';
 import { EffectPresetEditorComponent } from '@axe/features/effect/effect-preset-editor/effect-preset-editor.component';
 import { EffectPreviewComponent } from '@axe/features/effect/effect-preview/effect-preview.component';
+import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -147,7 +149,15 @@ const EDITOR_GAP = 8;
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'effect-library-panel',
   templateUrl: './effect-library-panel.component.html',
-  imports: [EffectPreviewComponent, FormsModule, NgTemplateOutlet, SafePipe, TranslocoModule],
+  imports: [
+    EffectPreviewComponent,
+    FormsModule,
+    NgTemplateOutlet,
+    SafePipe,
+    TranslocoModule,
+    UiEmptyActionComponent,
+    UiEmptyStateComponent,
+  ],
   host: { '(document:pointerdown)': 'closeMenuFrom($event)' },
 })
 export class EffectLibraryPanelComponent {

@@ -8,6 +8,7 @@ import { canRoleEdit } from '@axe/domain/peer/peer-role';
 import { AiLinkService } from '@axe/features/ai-link/ai-link.service';
 import { AI_LINK_RELEASES_URL } from '@axe/features/ai-link/ai-link-releases';
 import { AiGmPanelComponent } from '@axe/features/ai-link/gm/ai-gm-panel/ai-gm-panel.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** What the panel says of where the link stands, by the i18n key under feature.aiLink.state. */
@@ -22,7 +23,7 @@ export type AiLinkStateKey = 'idle' | 'connecting' | 'connected' | 'unreachable'
   selector: 'ai-link-panel',
   templateUrl: './ai-link-panel.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoModule, AiGmPanelComponent],
+  imports: [TranslocoModule, AiGmPanelComponent, UiEmptyStateComponent],
   host: { class: 'block h-full' },
 })
 export class AiLinkPanelComponent {

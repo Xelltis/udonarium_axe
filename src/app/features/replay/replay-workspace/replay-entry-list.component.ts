@@ -56,6 +56,7 @@ import {
   replayRowStyle,
   replayStepStops,
 } from '@axe/features/replay/replay-workspace/replay-entry-items';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { VirtualListComponent } from '@axe/ui/components/virtual-list/virtual-list.component';
 import { landingIndex, RowReorder } from '@axe/ui/dragging/row-reorder';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -78,7 +79,7 @@ interface ReplayEntryView {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'replay-entry-list',
   templateUrl: './replay-entry-list.component.html',
-  imports: [TranslocoModule, VirtualListComponent],
+  imports: [TranslocoModule, UiEmptyStateComponent, VirtualListComponent],
 })
 export class ReplayEntryListComponent {
   private readonly playback = inject(ReplayPlaybackService);

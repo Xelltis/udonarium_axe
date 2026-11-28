@@ -17,6 +17,7 @@ import {
   silenceQualityOf,
   worstLinkQuality,
 } from '@axe/domain/peer/peer-link-quality';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { topRightFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -40,7 +41,7 @@ export interface PeerLinkView {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'connection-quality',
   templateUrl: './connection-quality.component.html',
-  imports: [DatePipe, DraggableDirective, WidgetPlaceDirective, TranslocoModule],
+  imports: [DatePipe, DraggableDirective, WidgetPlaceDirective, TranslocoModule, UiEmptyStateComponent],
 })
 export class ConnectionQualityComponent {
   protected readonly widgets = inject(WidgetVisibilityService);

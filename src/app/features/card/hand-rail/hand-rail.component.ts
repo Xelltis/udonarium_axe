@@ -48,6 +48,7 @@ import {
   layoutHandFan,
 } from '@axe/features/card/hand-rail/hand-fan';
 import { CardFacePreviewComponent } from '@axe/ui/components/card-face-preview/card-face-preview.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -55,7 +56,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'hand-rail',
   templateUrl: './hand-rail.component.html',
-  imports: [DraggableDirective, NgClass, TranslocoModule, CardFacePreviewComponent],
+  imports: [DraggableDirective, NgClass, TranslocoModule, CardFacePreviewComponent, UiEmptyStateComponent],
 })
 export class HandRailComponent {
   private readonly destroyRef = inject(DestroyRef);
