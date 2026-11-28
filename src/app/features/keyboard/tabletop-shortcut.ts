@@ -9,7 +9,7 @@ export type TabletopShortcutCommand =
 export type TabletopKeyFocus = 'none' | 'pressed' | 'keyboard';
 
 export interface TabletopKeyContext {
-  /** Where the focus is; a key on the table is read unless the keyboard moved it there (see {@link tabletopKeyDown}). */
+  /** Where the focus is; a key on the table is read where it is on nothing (see {@link tabletopKeyDown}). */
   focus: TabletopKeyFocus;
   /** A dialog stands over the table, which takes the keys. */
   modal: boolean;
@@ -29,16 +29,18 @@ export interface TabletopKeyContext {
  * G switches who they are disclosed to, and M takes the ruler up or puts it away. The letters are read
  * without regard to case and in their full-width forms too, for a board left in Japanese input.
  *
- * Nothing is read while text is typed, under a dialog, or with Ctrl, meta or alt down. Every key
- * is read with the focus on nothing, and with it left on a control the pointer pressed, wherever
- * that control is: the reader pressed a button and went back to the table, and the button takes no
- * letter. With the focus moved from the keyboard the keys are left to where it stands, and Tab
- * moves it on, as it does everywhere else.
+ * Nothing is read while text is typed, under a dialog, or with Ctrl, meta or alt down. The letters
+ * are read with the focus on nothing alone. Tab is read too with the focus left on a control the
+ * pointer pressed, as the reader went back to the table; with the focus moved from the keyboard, it
+ * moves the focus on, as it does everywhere else.
  */
 export function tabletopKeyDown(key: string, context: TabletopKeyContext): TabletopShortcutCommand | null {
   if (context.typing || context.composing || context.chord || context.modal) return null;
-  if (context.focus === 'keyboard') return null;
-  if (key === 'Tab') return context.shift ? 'previousTarget' : 'nextTarget';
+  if (key === 'Tab') {
+    if (context.focus === 'keyboard') return null;
+    return context.shift ? 'previousTarget' : 'nextTarget';
+  }
+  if (context.focus !== 'none') return null;
   const letter = key.normalize('NFKC').toLowerCase();
   if (letter === 't') return context.shift ? 'clearTargets' : 'target';
   if (letter === 'g' && !context.shift) return 'toggleDisclosure';

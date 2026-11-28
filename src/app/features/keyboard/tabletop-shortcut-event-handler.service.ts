@@ -145,7 +145,7 @@ export class TabletopShortcutEventHandlerService {
     const command = tabletopKeyDown(event.key, {
       focus: this.focusOf(document.activeElement),
       modal: this.modal.isShow || document.querySelector('[aria-modal="true"]') !== null,
-      typing: isTypingTarget(event.target) || isTypingTarget(document.activeElement),
+      typing: isTypingTarget(event.target),
       composing: event.isComposing,
       chord: event.ctrlKey || event.metaKey || event.altKey,
       shift: event.shiftKey,

@@ -44,23 +44,9 @@ describe('tabletopKeyDown', () => {
     expect(tabletopKeyDown('Tab', { ...idle, focus: 'keyboard', shift: true })).toBeNull();
   });
 
-  it.each([
-    ['t', false, 'target'],
-    ['T', true, 'clearTargets'],
-    ['g', false, 'toggleDisclosure'],
-    ['m', false, 'toggleRuler'],
-  ] as const)(
-    'reads %s with the focus left on a control the pointer pressed, as with it on nothing',
-    (key, shift, command) => {
-      expect(tabletopKeyDown(key, { ...idle, shift, focus: 'none' })).toBe(command);
-      expect(tabletopKeyDown(key, { ...idle, shift, focus: 'pressed' })).toBe(command);
-    }
-  );
-
-  it('leaves the letters to where the keyboard moved the focus, and to a field that is typed in though the pointer pressed it', () => {
+  it('reads the letters with the focus on nothing alone', () => {
+    expect(tabletopKeyDown('t', { ...idle, focus: 'pressed' })).toBeNull();
     expect(tabletopKeyDown('t', { ...idle, focus: 'keyboard' })).toBeNull();
-    expect(tabletopKeyDown('m', { ...idle, focus: 'keyboard' })).toBeNull();
-    expect(tabletopKeyDown('t', { ...idle, focus: 'pressed', typing: true })).toBeNull();
   });
 
   it('reads no key under a dialog', () => {
