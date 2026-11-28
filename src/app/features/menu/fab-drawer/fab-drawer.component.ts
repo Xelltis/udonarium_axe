@@ -27,6 +27,7 @@ import { MenuRecentService } from '@axe/application/ui/menu-recent.service';
 import { MenuStateService } from '@axe/application/ui/menu-state.service';
 import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { WIDGET_FAB } from '@axe/application/ui/widget-place';
+import { isTypingTarget } from '@axe/core/input/typing-target';
 import { emptyHotbarSlotDraft } from '@axe/domain/hotbar/hotbar-draft';
 import { FeatureSection } from '@axe/domain/ui/feature-catalog';
 import { MENU_SURFACES, MenuCommand } from '@axe/domain/ui/menu-command';
@@ -216,6 +217,31 @@ export class FabDrawerComponent {
       if (place?.surface !== 'fab') return;
       untracked(() => this.bringIntoSight(place.group));
     });
+
+    effect((onCleanup) => {
+      const root = this.fabMenuRef()?.nativeElement;
+      if (!root) return;
+      const giveBack = (event: MouseEvent) => this.giveFocusBack(root, event);
+      root.addEventListener('click', giveBack, true);
+      onCleanup(() => root.removeEventListener('click', giveBack, true));
+    });
+  }
+
+  /**
+   * Gives the focus back to the page after the pointer presses anything of the menu: its button, an
+   * entry of the column or of a small menu, a row of the sheet.
+   *
+   * The table's own keys are read with the focus on nothing, so they answer as soon as the menu has
+   * done its work, whichever of its looks was pressed. A press from the keyboard leaves the focus
+   * where it is, and so does a field that is typed in. It is heard on the way down to what was
+   * pressed, from the menu as a whole, so nothing in the menu has to do it for itself and nothing
+   * that keeps a press to itself is left out.
+   */
+  private giveFocusBack(root: HTMLElement, event: MouseEvent): void {
+    const held = document.activeElement;
+    if (event.detail < 1 || !(held instanceof HTMLElement)) return;
+    if (!root.contains(held) || isTypingTarget(held)) return;
+    held.blur();
   }
 
   /** What the light finds the drawer's own button by, lit in place of an entry that is not drawn. */
@@ -263,9 +289,8 @@ export class FabDrawerComponent {
   /**
    * Brings out the search for a feature, the sheet put away behind it unless it stays out.
    *
-   * A sheet put away takes the button that was pressed with it, so the focus goes back to the page
-   * and stays there once the search is put away too, as it does after any other entry of the menu
-   * is pressed: the table's own keys answer again at once.
+   * The search gives the focus back to what had it when it is put away, which after a press with the
+   * pointer is the page, as after anything else of the menu.
    */
   protected searchFromSheet(): void {
     if (!this.menuState.pinned()) this.fabOpen.set(false);
@@ -382,17 +407,6 @@ export class FabDrawerComponent {
       this.guide.hide();
       this.toggleFabSubmenu(node.id, event);
     } else this.chooseFromFabSubmenu(node);
-  }
-
-  /**
-   * Presses an entry of the drawer from a click.
-   *
-   * A click with the pointer hands the focus back to the page, as it did before an entry could take
-   * it, so the table's own keys still answer once the menu has done its work.
-   */
-  protected clickFab(node: MenuNodeView, event: MouseEvent): void {
-    if (event.detail > 0 && event.currentTarget instanceof HTMLElement) event.currentTarget.blur();
-    this.chooseFab(node, event);
   }
 
   /**

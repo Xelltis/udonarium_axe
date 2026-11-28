@@ -34,7 +34,7 @@
           data-spot-side="beside"
           [attr.data-fab-submenu-toggle]="isGroup(node) ? '' : null"
           [attr.aria-expanded]="isGroup(node) ? fabSubmenu() === node.id : null"
-          (click)="clickFab(node, $event)"
+          (click)="chooseFab(node, $event)"
           (keydown.enter)="pressFabFromKey(node, $event)"
           (keydown.space)="pressFabFromKey(node, $event)"
           (contextmenu)="isGroup(node) || onFabEntryContextMenu($event, $any(node))"

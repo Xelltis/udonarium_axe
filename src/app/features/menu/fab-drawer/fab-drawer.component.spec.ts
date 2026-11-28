@@ -564,6 +564,35 @@ describe('FabDrawerComponent', () => {
       guide.closeSearch();
     });
 
+    it.each([
+      ['the button of the menu', () => toggle()],
+      ['a row of the sheet that stays out', () => sheet()!.querySelector<HTMLElement>('[data-spot="fab:peerMenu"]')],
+      ['a small menu of the sheet', () => within('fab-entry-media')],
+      ['the pin of the sheet', () => within('menu-sheet-pin')],
+      ['the search of the sheet that stays out', () => within('menu-sheet-search')],
+    ])('gives the focus back to the page after the pointer presses %s', async (_what, find) => {
+      await drawn({ open: true, narrow: false, pinned: true });
+      vi.spyOn(commands, 'run').mockReturnValue('done');
+      const pressed = find()!;
+      pressed.focus();
+      expect(document.activeElement).toBe(pressed);
+
+      pressed.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
+
+      expect(root.contains(document.activeElement)).toBe(false);
+      TestBed.inject(FeatureGuideService).closeSearch();
+    });
+
+    it('leaves the focus on a row of the sheet pressed from the keyboard', async () => {
+      await drawn({ open: true, narrow: false, pinned: true });
+      const pin = within('menu-sheet-pin')!;
+      pin.focus();
+
+      pin.dispatchEvent(new MouseEvent('click', { detail: 0, bubbles: true }));
+
+      expect(document.activeElement).toBe(pin);
+    });
+
     it('is no taller than the window has room for on the side of the button it hangs on', async () => {
       await drawn({ open: true, narrow: false, pinned: false });
       const menu = root.querySelector<HTMLElement>('[data-testid="fab-menu"]')!;
@@ -680,6 +709,49 @@ describe('FabDrawerComponent', () => {
 
       expect(submenu()).toBeTruthy();
       expect(document.activeElement).toBe(document.body);
+    });
+
+    it('hands the focus back to the page after the pointer presses an entry of a small menu', () => {
+      vi.spyOn(TestBed.inject(MenuCommandService), 'run').mockReturnValue('done');
+      fixture.componentInstance.fabOpen.set(true);
+      fixture.detectChanges();
+      pressKey(gameResources(), 'Enter');
+      fixture.detectChanges();
+      const entry = submenu()!.querySelector('button') as HTMLButtonElement;
+      entry.focus();
+      expect(document.activeElement).toBe(entry);
+
+      entry.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
+
+      expect(fixture.nativeElement.contains(document.activeElement)).toBe(false);
+    });
+
+    it('hands it back too after a button written beside an entry, which keeps the press to itself', () => {
+      vi.spyOn(TestBed.inject(MenuCommandService), 'run').mockReturnValue('done');
+      TestBed.inject(ButtonGuideService).show();
+      fixture.detectChanges();
+      const inside = gameResources().querySelector('[data-testid="button-guide-entry"]') as HTMLElement;
+      inside.focus();
+      expect(document.activeElement).toBe(inside);
+
+      inside.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
+
+      expect(fixture.nativeElement.contains(document.activeElement)).toBe(false);
+    });
+
+    it('leaves the focus where the keyboard pressed, and on a field that is typed in', () => {
+      fixture.componentInstance.fabOpen.set(true);
+      fixture.detectChanges();
+      gameResources().focus();
+      gameResources().dispatchEvent(new MouseEvent('click', { detail: 0, bubbles: true }));
+      expect(document.activeElement).toBe(gameResources());
+
+      const field = document.createElement('input');
+      gameResources().appendChild(field);
+      field.focus();
+      field.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
+      expect(document.activeElement).toBe(field);
+      field.remove();
     });
 
     it('leaves a key pressed on a button written inside an entry to that button', () => {
