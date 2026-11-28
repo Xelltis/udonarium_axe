@@ -123,14 +123,28 @@ describe('MenuCommandService', () => {
     it("asks for files through the screen's picker once it offers one, and not after it takes it back", () => {
       seatAs(PeerRole.Player);
       const open = vi.fn();
-      commands.registerFilePicker(open);
+      const takeBack = commands.registerFilePicker(open);
 
       expect(commands.run(commandOf('zipLoad'))).toBe('done');
       expect(open).toHaveBeenCalledOnce();
 
-      commands.registerFilePicker(null);
+      takeBack();
 
       expect(commands.run(commandOf('zipLoad'))).toBe('noHost');
+    });
+
+    it('keeps the picker of the screen that arrived when the screen that left takes its own back late', () => {
+      seatAs(PeerRole.Player);
+      const leaving = vi.fn();
+      const arriving = vi.fn();
+      const takeBackLeaving = commands.registerFilePicker(leaving);
+      commands.registerFilePicker(arriving);
+
+      takeBackLeaving();
+
+      expect(commands.run(commandOf('zipLoad'))).toBe('done');
+      expect(arriving).toHaveBeenCalledOnce();
+      expect(leaving).not.toHaveBeenCalled();
     });
 
     it('brings out the guide to the buttons for anybody, watchers among them', () => {

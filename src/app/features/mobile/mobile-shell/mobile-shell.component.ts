@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { HandRailService } from '@axe/application/card/hand-rail.service';
 import { ActiveCharacterService } from '@axe/application/character/active-character.service';
 import { RoomFilesService } from '@axe/application/file/room-files.service';
@@ -25,6 +34,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { isAudienceOffered } from '@axe/domain/ui/menu-command';
 import { RoomPanelName } from '@axe/domain/ui/room-panel';
 import { nextViewMode, viewModeIcon, viewModeLabelKey } from '@axe/domain/ui/view-mode';
+import { MenuCommandService } from '@axe/features/menu/menu-command.service';
 import { MobileChatPaneComponent } from '@axe/features/mobile/mobile-chat-pane/mobile-chat-pane.component';
 import {
   gameMasterMobileMenuItems,
@@ -68,6 +78,18 @@ export class MobileShellComponent {
   protected readonly t = inject(TRANSLATE_FN);
 
   protected readonly isMenuOpen = signal(false);
+
+  /**
+   * The picker a room's file is chosen with from anywhere but this screen's own menu: the menus hand
+   * loading a room to whichever screen is drawn, and the entry in the menu here has a picker only
+   * while the menu is open.
+   */
+  private readonly roomFilePicker = viewChild<ElementRef<HTMLInputElement>>('roomFilePicker');
+
+  constructor() {
+    const takeBack = inject(MenuCommandService).registerFilePicker(() => this.roomFilePicker()?.nativeElement.click());
+    this.destroyRef.onDestroy(takeBack);
+  }
 
   protected readonly isGameMaster = computed(() => this.rolePermission.isGameMaster());
 

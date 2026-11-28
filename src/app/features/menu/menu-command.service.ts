@@ -165,11 +165,16 @@ export class MenuCommandService {
   private filePicker: (() => void) | null = null;
 
   /**
-   * The screen hands over its file picker, an element of the page, while it draws one; null once it
-   * no longer does.
+   * The screen hands over its file picker, an element of the page, while it draws one, and is handed
+   * back the way to take it away again. Taking one away leaves in place a picker handed over since:
+   * the desktop screen and the small-screen one each have their own, and as one gives way to the
+   * other, the one leaving may take its picker back after the one arriving has handed its own over.
    */
-  registerFilePicker(open: (() => void) | null): void {
+  registerFilePicker(open: () => void): () => void {
     this.filePicker = open;
+    return () => {
+      if (this.filePicker === open) this.filePicker = null;
+    };
   }
 
   /**

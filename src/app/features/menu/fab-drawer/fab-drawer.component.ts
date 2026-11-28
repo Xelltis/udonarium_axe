@@ -147,11 +147,11 @@ export class FabDrawerComponent {
   constructor() {
     // Asking for files to load is this drawer's to do, the picker being an element of it; it closes
     // its small menu as the picker opens.
-    this.menuCommands.registerFilePicker(() => {
+    const takeBack = this.menuCommands.registerFilePicker(() => {
       this.closeFabSubmenu();
       this.zipInput()?.nativeElement.click();
     });
-    inject(DestroyRef).onDestroy(() => this.menuCommands.registerFilePicker(null));
+    inject(DestroyRef).onDestroy(takeBack);
 
     afterNextRender(() => this.measureFabSides());
   }
