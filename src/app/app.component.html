@@ -83,7 +83,11 @@
       <ng-container appReloadNotice />
     }
   }
-  <hotbar />
+  @defer (when widgets.hotbar()) {
+    <hotbar />
+  } @error {
+    <ng-container appReloadNotice />
+  }
   @defer (when voteCalled()) {
     <vote-widget />
   } @error {
