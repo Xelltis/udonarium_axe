@@ -1,4 +1,18 @@
-import { MAX_LIFT, MAX_SPREAD, MIN_SPREAD, panelTone, skinContrast, skinTokens } from '@axe/domain/ui/skin-palette';
+import {
+  ACCENT_SOLID_CONTRAST,
+  accentSolidTokens,
+  MAX_LIFT,
+  MAX_SPREAD,
+  MIN_SPREAD,
+  panelTone,
+  skinContrast,
+  skinTokens,
+} from '@axe/domain/ui/skin-palette';
+
+/** How well white reads on one of a skin's colours. */
+function whiteOn(tokens: Readonly<Record<string, string>>, ground: string): number {
+  return skinContrast({ ...tokens, white: '#ffffff' }, 'white', ground);
+}
 
 const PLAIN = { hue: 82, chroma: 14, accentHue: 160, accentChroma: 30 };
 
@@ -170,5 +184,61 @@ describe('what a skin has to be readable enough for', () => {
 
   it('answers nothing for a colour it was never given', () => {
     expect(skinContrast(skinTokens(PLAIN, 'light'), '--ui-text', '--ui-nothing')).toBe(0);
+  });
+});
+
+describe('the accent a button is filled with', () => {
+  it('carries white lettering, at rest and under the pointer, for every accent the knobs can reach', () => {
+    const unread: string[] = [];
+    for (const mode of ['light', 'dark'] as const) {
+      for (const contrast of ['normal', 'high'] as const) {
+        for (let accentHue = 0; accentHue < 360; accentHue += 15) {
+          for (const accentChroma of [0, 15, 30, 45, 60]) {
+            const tokens = skinTokens({ hue: 82, chroma: 14, accentHue, accentChroma, contrast }, mode);
+            for (const ground of ['--ui-accent-solid', '--ui-accent-solid-hover']) {
+              if (whiteOn(tokens, ground) < ACCENT_SOLID_CONTRAST) {
+                unread.push(`${mode} ${contrast} h${accentHue} c${accentChroma} ${ground} ${tokens[ground]}`);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    expect(unread).toEqual([]);
+  });
+
+  it('is the accent itself where white reads on it already, as on a light skin', () => {
+    const tokens = skinTokens(PLAIN, 'light');
+
+    expect(tokens['--ui-accent-solid']).toBe(tokens['--ui-accent']);
+  });
+
+  it('is deeper than the accent on a dark skin, where the accent is light enough to be read as text', () => {
+    const tokens = skinTokens(PLAIN, 'dark');
+
+    expect(whiteOn(tokens, '--ui-accent')).toBeLessThan(ACCENT_SOLID_CONTRAST);
+    expect(whiteOn(tokens, '--ui-accent-solid')).toBeGreaterThanOrEqual(ACCENT_SOLID_CONTRAST);
+  });
+
+  it('goes deeper under the pointer, never lighter, on either ladder', () => {
+    for (const mode of ['light', 'dark'] as const) {
+      const tokens = skinTokens(PLAIN, mode);
+
+      expect(whiteOn(tokens, '--ui-accent-solid-hover')).toBeGreaterThan(whiteOn(tokens, '--ui-accent-solid'));
+    }
+  });
+
+  it('keeps the hue of the accent it is made from', () => {
+    const fromGreen = accentSolidTokens('#e8f0a0');
+    const [red, green, blue] = [1, 3, 5].map((at) => parseInt(fromGreen['--ui-accent-solid'].slice(at, at + 2), 16));
+
+    expect(green).toBeGreaterThan(red);
+    expect(red).toBeGreaterThan(blue);
+  });
+
+  it('makes nothing of an accent that is not a plain colour', () => {
+    expect(accentSolidTokens('rgba(0, 0, 0, 0.5)')).toEqual({});
+    expect(accentSolidTokens('')).toEqual({});
   });
 });

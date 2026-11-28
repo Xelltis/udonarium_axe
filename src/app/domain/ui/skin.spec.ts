@@ -7,8 +7,10 @@ import {
   SKINS,
   skinsFor,
   STANDARD_SKIN,
+  tokensOfSkin,
 } from '@axe/domain/ui/skin';
-import { skinContrast, skinTokens } from '@axe/domain/ui/skin-palette';
+import { ACCENT_SOLID_CONTRAST, skinContrast, skinTokens } from '@axe/domain/ui/skin-palette';
+import { STANDARD_TOKENS } from '@axe/domain/ui/skin-standard';
 
 describe('the skins that ship with the app', () => {
   it('offers the standard one on both ladders', () => {
@@ -40,8 +42,8 @@ describe('the skins that ship with the app', () => {
 
   it('keeps every one of them readable', () => {
     for (const entry of SKINS) {
-      if (!entry.recipe) continue;
-      const tokens = { ...skinTokens(entry.recipe, entry.mode), ...(entry.pinned ?? {}) };
+      const tokens = tokensOfSkin(entry);
+      if (!tokens) continue;
       const pairs: [string, string][] = [
         ['--ui-text', '--ui-elevated'],
         ['--ui-text-muted', '--ui-elevated'],
@@ -63,6 +65,36 @@ describe('the skins that ship with the app', () => {
         );
       }
     }
+  });
+});
+
+describe('the accent every skin fills a button with', () => {
+  it('carries white lettering on every skin, the standard two among them, at rest and under the pointer', () => {
+    const unread: string[] = [];
+    for (const entry of SKINS) {
+      const tokens = { ...(tokensOfSkin(entry) ?? STANDARD_TOKENS[entry.mode]), white: '#ffffff' };
+      for (const ground of ['--ui-accent-solid', '--ui-accent-solid-hover']) {
+        const ratio = skinContrast(tokens, 'white', ground);
+        if (ratio < ACCENT_SOLID_CONTRAST) unread.push(`${entry.id}/${entry.mode} ${ground}: ${ratio.toFixed(2)}`);
+      }
+    }
+
+    expect(unread).toEqual([]);
+  });
+
+  it('is made from the accent a skin sets by hand, not from the one its recipe would have worked out', () => {
+    const byHand = SKINS.filter((entry) => entry.recipe && entry.pinned?.['--ui-accent']);
+    expect(byHand.length).toBeGreaterThan(0);
+
+    for (const entry of byHand) {
+      const fromRecipe = skinTokens(entry.recipe!, entry.mode);
+      if (fromRecipe['--ui-accent'] === entry.pinned!['--ui-accent']) continue;
+      expect(tokensOfSkin(entry)!['--ui-accent-solid'], entry.id).not.toBe(fromRecipe['--ui-accent-solid']);
+    }
+  });
+
+  it('paints nothing for the standard skin, which the stylesheet dresses', () => {
+    expect(tokensOfSkin(skinById(STANDARD_SKIN, 'dark')!)).toBeNull();
   });
 });
 

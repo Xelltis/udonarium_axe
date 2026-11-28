@@ -40,14 +40,16 @@
   --ui-text-meta: color-mix(in srgb, var(--ui-text) 50%, var(--ui-text-muted));
   /* A word picked out among such text, such as a reach that takes in an area */
   --ui-text-notable: var(--ui-warning);
-  /* What is written on the accent colour */
-  --ui-accent-ink: var(--ui-bg);
 
   /* Accent (electric blue) */
   --ui-accent: #58a6ff;
   --ui-accent-hover: #79c0ff;
   --ui-accent-glow: rgba(88, 166, 255, 0.3);
   --ui-accent-bg: rgba(88, 166, 255, 0.1);
+  /* The accent as a ground for white lettering, and that ground under the pointer: the accent itself is
+     light here, to read as text on the panels, so both are deepened until white reads on them at 4.5:1 */
+  --ui-accent-solid: #3f78b8;
+  --ui-accent-solid-hover: #2163a1;
 
   --ui-quote-bg: #1c222d;
   --ui-quote-hover-bg: #242c39;
@@ -125,12 +127,12 @@
   --ui-text-dim: #7f7494;
   --ui-text-meta: color-mix(in srgb, var(--ui-text) 75%, var(--ui-text-muted));
   --ui-text-notable: color-mix(in srgb, var(--ui-warning) 80%, black);
-  --ui-accent-ink: #ffffff;
-  --color-ui-accent-solid: var(--color-ui-accent);
 
   --ui-accent: #1e66f5;
   --ui-accent-hover: #0a4dd9;
   --ui-accent-glow: rgba(30, 102, 245, 0.3);
+  --ui-accent-solid: #1e66f5;
+  --ui-accent-solid-hover: #0a4dd9;
   --ui-accent-bg: rgba(30, 102, 245, 0.14);
 
   --ui-quote-bg: #eaedf4;

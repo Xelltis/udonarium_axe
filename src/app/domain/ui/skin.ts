@@ -1,5 +1,14 @@
 import { clampOr } from '@axe/core/util/clamp';
-import { MAX_LIFT, MAX_SPREAD, MIN_SPREAD, SkinMode, SkinRecipe } from '@axe/domain/ui/skin-palette';
+import {
+  accentSolidTokens,
+  MAX_LIFT,
+  MAX_SPREAD,
+  MIN_SPREAD,
+  SkinMode,
+  SkinRecipe,
+  SkinTokens,
+  skinTokens,
+} from '@axe/domain/ui/skin-palette';
 
 /**
  * How the picker files the skins.
@@ -390,6 +399,18 @@ export const CUSTOM_SEED: Readonly<Record<SkinMode, SkinRecipe>> = {
 /** The built-in skins for light or dark mode, in the order they are offered. */
 export function skinsFor(mode: SkinMode): Skin[] {
   return SKINS.filter((entry) => entry.mode === mode);
+}
+
+/**
+ * The colours a built-in skin paints: what its recipe works out, the colours it sets by hand laid
+ * over them, and the grounds for white lettering worked out again from the accent it ends up with,
+ * since a skin that sets its accent by hand has changed what those grounds are made from. Null for
+ * the standard skin, which paints nothing.
+ */
+export function tokensOfSkin(skin: Skin): SkinTokens | null {
+  if (!skin.recipe) return null;
+  const tokens = { ...skinTokens(skin.recipe, skin.mode), ...(skin.pinned ?? {}) };
+  return { ...tokens, ...accentSolidTokens(tokens['--ui-accent'] ?? '') };
 }
 
 /** The built-in skin with this id in the given mode, or null when there is none, as for a custom skin. */
