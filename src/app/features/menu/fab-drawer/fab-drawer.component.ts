@@ -84,7 +84,7 @@ const FAB_MARGIN_PX = 12;
   ],
   // The drawer opens toward whichever side of the screen has room for it, and a window that
   // changes shape can leave the button on the other side without anybody touching it.
-  host: { '(window:resize)': 'measureOnceSettled()' },
+  host: { '(window:resize)': 'measureAfterRender()' },
 })
 export class FabDrawerComponent {
   private readonly t = inject(TRANSLATE_FN);
@@ -388,7 +388,7 @@ export class FabDrawerComponent {
    * Reads where the button stands once everything that hears the window change has had its turn:
    * the button is pushed back into a window made smaller by the same change, and is read after.
    */
-  protected measureOnceSettled(): void {
+  protected measureAfterRender(): void {
     afterNextRender(() => this.measureFabSides(), { injector: this.injector });
   }
 
