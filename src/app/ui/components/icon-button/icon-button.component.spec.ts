@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { UiIconButtonComponent } from '@axe/ui/components/icon-button/icon-button.component';
+import { BUTTON_NAME_MARK, UiIconButtonComponent } from '@axe/ui/components/icon-button/icon-button.component';
 
 describe('UiIconButtonComponent', () => {
   let fixture: ComponentFixture<UiIconButtonComponent>;
@@ -30,7 +30,7 @@ describe('UiIconButtonComponent', () => {
     fixture.detectChanges();
 
     expect(button().querySelector('[data-testid="icon-button-text"]')?.textContent).toBe('Clock');
-    expect(button().querySelector('[data-button-name]')?.textContent).toBe('Clock');
+    expect(button().querySelector(`[${BUTTON_NAME_MARK}]`)?.textContent).toBe('Clock');
     expect(button().classList).not.toContain('w-8');
     expect(button().querySelector('i')!.textContent?.trim()).toBe('schedule');
   });

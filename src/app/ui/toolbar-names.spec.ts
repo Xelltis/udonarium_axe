@@ -1,4 +1,5 @@
-import { BUTTON_NAME_MARK, fitToolbarNames, namesToHide } from '@axe/ui/toolbar-names';
+import { BUTTON_NAME_MARK } from '@axe/ui/components/icon-button/icon-button.component';
+import { fitToolbarNames, namesToHide } from '@axe/ui/toolbar-names';
 
 describe('namesToHide', () => {
   it('hides none of the names of a row that is within its room', () => {
@@ -7,9 +8,9 @@ describe('namesToHide', () => {
   });
 
   it('hides names from the end, stopping at the first that brings the row in', () => {
-    expect(namesToHide([60, 80, 40], 1)).toBe(1);
+    expect(namesToHide([60, 80, 40], 0.4)).toBe(1);
     expect(namesToHide([60, 80, 40], 40)).toBe(1);
-    expect(namesToHide([60, 80, 40], 41)).toBe(2);
+    expect(namesToHide([60, 80, 40], 40.5)).toBe(2);
     expect(namesToHide([60, 80, 40], 120)).toBe(2);
   });
 
@@ -20,22 +21,36 @@ describe('namesToHide', () => {
 });
 
 describe('fitToolbarNames', () => {
+  const ONE_ROW = 46;
   const made: HTMLElement[] = [];
 
-  /** A bar of buttons each `icon` px wide with a name of the width given, drawn `whole` px wide on one row. */
-  function bar(nameWidths: number[], whole: number): { element: HTMLElement; names: HTMLElement[] } {
+  /**
+   * A bar of buttons with names of the widths given, `whole` px wide laid out on one line. As it
+   * is drawn it stands one row tall once `wrapsUntil` of its names are hidden, and two before; and
+   * two whatever is hidden while it stands in from the left edge, where it has less room.
+   */
+  function bar(nameWidths: number[], whole: number, wrapsUntil = 0): { element: HTMLElement; names: HTMLElement[] } {
     const element = document.createElement('div');
     const names = nameWidths.map((width) => {
       const button = document.createElement('button');
       button.style.columnGap = '4px';
       const name = document.createElement('span');
       name.setAttribute(BUTTON_NAME_MARK, '');
-      Object.defineProperty(name, 'offsetWidth', { configurable: true, get: () => width });
+      name.getBoundingClientRect = () => ({ width }) as DOMRect;
       button.appendChild(name);
       element.appendChild(button);
       return name;
     });
-    Object.defineProperty(element, 'offsetWidth', { configurable: true, get: () => whole });
+    element.getBoundingClientRect = () => ({ width: whole }) as DOMRect;
+    Object.defineProperty(element, 'offsetHeight', {
+      configurable: true,
+      get: () => {
+        const onOneLine = element.style.flexWrap === 'nowrap';
+        const squeezed = Number.parseFloat(element.style.left) > 0;
+        const fits = !squeezed && names.filter((name) => name.hidden).length >= wrapsUntil;
+        return onOneLine || fits ? ONE_ROW : ONE_ROW * 2 - 10;
+      },
+    });
     document.body.appendChild(element);
     made.push(element);
     return { element, names };
@@ -71,6 +86,30 @@ describe('fitToolbarNames', () => {
     expect(written(names)).toEqual([true, true, true, false]);
   });
 
+  it('hides a name for a row that runs a fraction of a pixel past its room', () => {
+    const { element, names } = bar([60, 80, 40], 1100.4);
+
+    fitToolbarNames(element, 1100);
+
+    expect(written(names)).toEqual([true, true, false]);
+  });
+
+  it('gives up one more name for as long as the bar as drawn still stands taller than one row', () => {
+    const { element, names } = bar([60, 80, 40, 70], 1150, 3);
+
+    fitToolbarNames(element, 1100);
+
+    expect(written(names)).toEqual([true, false, false, false]);
+  });
+
+  it('stops at no name left for a bar that is two rows tall without any', () => {
+    const { element, names } = bar([60, 80], 1500, 9);
+
+    fitToolbarNames(element, 1100);
+
+    expect(written(names)).toEqual([false, false]);
+  });
+
   it('starts from every name each time, so names hidden for a narrow room come back in a wide one', () => {
     const { element, names } = bar([60, 80, 40, 70], 1200);
     fitToolbarNames(element, 1000);
@@ -79,6 +118,16 @@ describe('fitToolbarNames', () => {
     fitToolbarNames(element, 1300);
 
     expect(written(names)).toEqual([true, true, true, true]);
+  });
+
+  it('reads the bar from the left edge of the window, where standing further in does not make it wrap', () => {
+    const { element, names } = bar([60, 80, 40, 70], 1200);
+    element.style.left = '290px';
+
+    fitToolbarNames(element, 1100);
+
+    expect(written(names)).toEqual([true, true, false, false]);
+    expect(element.style.left).toBe('290px');
   });
 
   it('leaves the bar laid out as it was once it has been measured', () => {

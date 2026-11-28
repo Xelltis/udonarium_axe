@@ -323,6 +323,15 @@ describe('PlToolbarComponent', () => {
     });
   });
 
+  /** Moves the bar the way a hand does: taken hold of, moved, and let go. */
+  function drag(el: HTMLElement, left: string, top = el.style.top): void {
+    const held = fixture.debugElement.query((found) => found.nativeElement === el);
+    held.triggerEventHandler('draggable.start', new MouseEvent('mousedown'));
+    el.style.left = left;
+    el.style.top = top;
+    held.triggerEventHandler('draggable.end', new MouseEvent('mouseup'));
+  }
+
   it('stays where it was dragged across a change of role', async () => {
     setRole(PeerRole.Player);
     fixture.detectChanges();
@@ -330,8 +339,7 @@ describe('PlToolbarComponent', () => {
 
     const el = bar();
     expect(el).not.toBeNull();
-    el!.style.left = '360px';
-    el!.style.top = '240px';
+    drag(el!, '360px', '240px');
 
     setRole(PeerRole.GameMaster);
     fixture.detectChanges();
@@ -353,7 +361,7 @@ describe('PlToolbarComponent', () => {
     setRole(PeerRole.Player);
     fixture.detectChanges();
     await fixture.whenStable();
-    bar()!.style.left = '360px';
+    drag(bar()!, '360px');
 
     widgets.togglePlToolbar();
     fixture.detectChanges();

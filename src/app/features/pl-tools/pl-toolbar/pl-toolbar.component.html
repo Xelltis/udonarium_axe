@@ -7,7 +7,7 @@
     [class.flex-wrap]="isCompact() || named()"
     [style.max-width]="named() ? mostWidth : null"
     (draggable.start)="holdBar()"
-    (draggable.end)="noteHome()"
+    (draggable.end)="releaseBar()"
     appDraggable
     [draggable.unhandle]="'button,.pl-range-dropdown,.pl-first-person-dropdown'"
   >

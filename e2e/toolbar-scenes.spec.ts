@@ -63,14 +63,16 @@ test.describe('the scenes of the toolbar', () => {
     await bar.getByTestId('toolbar-scene-battle').click();
     const names = bar.getByTestId('icon-button-text');
     await expect(names.filter({ hasText: 'ターゲット一覧' })).toBeVisible();
-    await expect(names.filter({ hasText: 'バフアイコンの大きさ' })).toBeHidden();
+    const last = bar.locator('[title^="バフアイコンの大きさ"]');
+    await expect(last).toBeVisible();
+    await expect(last.getByTestId('icon-button-text')).toBeHidden();
     expect((await box.boundingBox())!.height).toBe(oneRow);
     const written = await names.filter({ visible: true }).count();
 
-    const bubble = bar.locator('[title^="吹き出し"]');
-    const before = await bubble.getAttribute('title');
-    await bubble.click();
-    await expect(bubble).not.toHaveAttribute('title', before!);
+    const before = await last.getAttribute('title');
+    await last.click();
+    await expect(last).not.toHaveAttribute('title', before!);
+    await expect(last.getByTestId('icon-button-text')).toBeHidden();
 
     await page.setViewportSize({ width: 960, height: 800 });
     await expect.poll(() => names.filter({ visible: true }).count()).toBeLessThan(written);

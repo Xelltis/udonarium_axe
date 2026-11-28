@@ -89,13 +89,14 @@ export class PlToolbarComponent {
 
   /** Leaves the bar to the hand that has taken hold of it. */
   protected holdBar(): void {
-    this.home.hold();
+    const el = this.barRef()?.nativeElement;
+    if (el) this.home.hold(el);
   }
 
-  /** Takes where the bar was dragged to as where it was put. */
-  protected noteHome(): void {
+  /** Takes the bar back from the hand, put where the hand moved it to. */
+  protected releaseBar(): void {
     const el = this.barRef()?.nativeElement;
-    if (el) this.home.note(el);
+    if (el) this.home.release(el);
   }
 
   /** Whether the bar writes the name of each tool beside its mark, as it does turned to a scene. */
@@ -188,7 +189,6 @@ export class PlToolbarComponent {
   }
 
   private readonly barRef = viewChild<ElementRef<HTMLElement>>('bar');
-  private savedLeft: string | null = null;
   private savedTop: string | null = null;
 
   readonly isPlayer = computed(() => {
@@ -303,18 +303,10 @@ export class PlToolbarComponent {
     effect((onCleanup) => {
       const el = this.barRef()?.nativeElement;
       if (!el) return;
-      if (this.savedLeft !== null && this.savedTop !== null) {
-        el.style.left = this.savedLeft;
-        el.style.top = this.savedTop;
-      } else {
-        el.style.left = `${Math.max(8, (window.innerWidth - el.offsetWidth) / 2)}px`;
-        el.style.top = '8px';
-      }
-      this.home.note(el);
+      el.style.top = this.savedTop ?? '8px';
       const unfollow = this.home.follow(el);
       onCleanup(() => {
         unfollow();
-        this.savedLeft = el.style.left;
         this.savedTop = el.style.top;
       });
     });

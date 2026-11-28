@@ -390,14 +390,22 @@ describe('GmToolbarComponent', () => {
       expect(await seenAs(PeerRole.Player)).toBe(false);
     });
 
+    /** Moves the bar the way a hand does: taken hold of, moved, and let go. */
+    function drag(el: HTMLElement, left: string, top = el.style.top): void {
+      const held = fixture.debugElement.query((found) => found.nativeElement === el);
+      held.triggerEventHandler('draggable.start', new MouseEvent('mousedown'));
+      el.style.left = left;
+      el.style.top = top;
+      held.triggerEventHandler('draggable.end', new MouseEvent('mouseup'));
+    }
+
     it('stays where it was dragged through a round trip of roles', async () => {
       fixture.detectChanges();
       await fixture.whenStable();
       const el = bar();
       expect(el).not.toBeNull();
 
-      el!.style.left = '480px';
-      el!.style.top = '320px';
+      drag(el!, '480px', '320px');
 
       setRole(PeerRole.Player);
       fixture.detectChanges();
@@ -418,7 +426,7 @@ describe('GmToolbarComponent', () => {
       const widgets = TestBed.inject(WidgetVisibilityService);
       fixture.detectChanges();
       await fixture.whenStable();
-      bar()!.style.left = '480px';
+      drag(bar()!, '480px');
 
       widgets.toggleGmToolbar();
       fixture.detectChanges();
