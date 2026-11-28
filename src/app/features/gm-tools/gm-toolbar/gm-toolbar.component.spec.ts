@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { GUEST_PERSONA, VisionService } from '@axe/application/tabletop/vision.service';
+import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
 import { NpcBarService } from '@axe/application/ui/npc-bar.service';
@@ -56,7 +57,7 @@ describe('GmToolbarComponent', () => {
     fixture.detectChanges();
   }
 
-  it('writes whose turn it is in a room of its own, with the whole name for the pointer held over it', async () => {
+  it('writes whose turn it is in a room of one width for the whole round, wider where the round is taken side by side', async () => {
     PeerCursor.myCursor = Object.assign(new PeerCursor('me'), { role: PeerRole.GameMaster });
     const piece = GameCharacter.create('アルト', 1, '');
     const turn = TurnState.instance;
@@ -68,10 +69,27 @@ describe('GmToolbarComponent', () => {
       fixture.detectChanges();
       await fixture.whenStable();
 
-      const name = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="gm-turn-name"]');
-      expect(name?.textContent).toBe('アルト');
-      expect(name?.title).toBe('アルト');
+      const root = fixture.nativeElement as HTMLElement;
+      const name = root.querySelector<HTMLElement>('[data-testid="gm-turn-name"]')!;
+      expect(name.textContent).toBe('アルト');
+      expect(name.title).toBe('アルト');
+      expect([...name.classList]).toEqual(expect.arrayContaining(['min-w-0', 'flex-1', 'truncate']));
+      const room = () => root.querySelector<HTMLElement>('[data-testid="gm-turn"]')!;
+      expect([...room().classList]).toEqual(expect.arrayContaining(['w-48', 'shrink-0']));
+
+      const turnOrder = TestBed.inject(TurnOrderService);
+      vi.spyOn(turnOrder, 'turnOrderMode', 'get').mockReturnValue('faction');
+      vi.spyOn(turnOrder, 'currentSide', 'get').mockReturnValue('a-side');
+      TestBed.inject(ObjectChangeService).notifyChanged(turn.identifier);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(room().classList).toContain('w-64');
+      const side = root.querySelector<HTMLElement>('[data-testid="gm-turn-side"]')!;
+      expect(side.title).toBe(side.textContent!.trim());
+      expect([...side.classList]).toEqual(expect.arrayContaining(['max-w-24', 'min-w-0', 'shrink', 'truncate']));
     } finally {
+      vi.restoreAllMocks();
       turn.round = 0;
       turn.phase = 'idle';
       turn.currentIdentifier = '';

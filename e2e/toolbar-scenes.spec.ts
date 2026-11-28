@@ -103,7 +103,8 @@ test.describe('the scenes of the toolbar', () => {
         await openPanelFrom(page, bar.locator('[title^="同行"]'));
         const sides = page.locator('input[name="party-name"]');
         await expect(sides.first()).toBeVisible();
-        for (const side of await sides.all()) await side.fill(`${await side.inputValue()}・長い名前の陣営`);
+        for (const side of await sides.all())
+          await side.fill(`${await side.inputValue()}・とても長い名前をつけた陣営のなまえです`);
         await bar.getByTestId('toolbar-scene-battle').click();
       }
       const box = bar.locator('> div');
@@ -142,6 +143,17 @@ test.describe('the scenes of the toolbar', () => {
         expect(await drawn(), await said()).toEqual(first);
       }
       expect(lengths.size, 'what the turn said came in several lengths').toBeGreaterThan(2);
+      if (mode === 'faction') {
+        const side = turn.getByTestId('gm-turn-side');
+        await expect(side).toBeVisible();
+        expect(
+          await side.evaluate((badge) => badge.scrollWidth > badge.clientWidth),
+          'the side’s name is cut short'
+        ).toBe(true);
+        expect((await turn.getByTestId('gm-turn-name').boundingBox())!.width, 'room left for the name').toBeGreaterThan(
+          40
+        );
+      }
     });
   }
 });

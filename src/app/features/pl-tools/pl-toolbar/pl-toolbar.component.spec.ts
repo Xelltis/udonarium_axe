@@ -267,6 +267,25 @@ describe('PlToolbarComponent', () => {
       return fixture.nativeElement as HTMLElement;
     }
 
+    it('gives whose turn it is a room of one width for the whole round, wider where the round is taken side by side', async () => {
+      const room = async () => (await draw()).querySelector<HTMLElement>('[data-testid="pl-turn"]')!;
+      expect((await room()).classList).toContain('w-36');
+      expect((await room()).classList).toContain('shrink-0');
+
+      const turnOrder = TestBed.inject(TurnOrderService);
+      vi.spyOn(turnOrder, 'turnOrderMode', 'get').mockReturnValue('faction');
+      vi.spyOn(turnOrder, 'currentSide', 'get').mockReturnValue('a-side');
+      objectChange.notifyChanged(TurnState.instance.identifier);
+
+      expect((await room()).classList).toContain('w-52');
+      const side = (await room()).querySelector<HTMLElement>('[data-testid="pl-turn-side"]')!;
+      expect(side.title).toBe(side.textContent!.trim());
+      expect([...side.classList]).toEqual(expect.arrayContaining(['max-w-20', 'min-w-0', 'shrink', 'truncate']));
+      const name = (await room()).querySelector<HTMLElement>('[data-testid="pl-turn-focus"]')!;
+      expect([...name.classList]).toEqual(expect.arrayContaining(['min-w-0', 'flex-1', 'truncate']));
+      vi.restoreAllMocks();
+    });
+
     it('moves the view to the piece whose turn it is when its name is pressed', async () => {
       const focus = vi.spyOn(TestBed.inject(TableFocusService), 'focusOn').mockImplementation(() => undefined);
 

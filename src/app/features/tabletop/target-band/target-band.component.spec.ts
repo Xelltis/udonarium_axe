@@ -121,6 +121,17 @@ describe('TargetBandComponent', () => {
       return host.querySelector<HTMLButtonElement>(`[data-testid="target-band-${name}"]`)!;
     }
 
+    it('is a tool of the table in this standing too, which gives the focus back once the pointer has pressed it', async () => {
+      pieceOnTable();
+      const { fixture, host } = await band();
+      targeting.begin(preset);
+      await fixture.whenStable();
+
+      const tool = fixture.debugElement.query(By.directive(TableToolDirective));
+      expect(tool.nativeElement).toBe(shown(host));
+      expect(shown(host)!.getAttribute('data-aiming')).not.toBeNull();
+    });
+
     it('is shown from the moment the effect is, with nothing aimed at, and goes when it is called off', async () => {
       pieceOnTable();
       const { fixture, host } = await band();
