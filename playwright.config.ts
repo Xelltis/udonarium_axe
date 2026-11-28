@@ -46,13 +46,20 @@ const hasSeenFeatureGuide = { name: 'ui-feature-guide-seen', value: 'seen' };
  */
 const keepsToolbarAsTurned = { name: 'ui-toolbar-scene', value: '{"scene":"all","follows":false}' };
 
+/**
+ * A browser that left the menu out as the narrow column of marks, which is how every spec written
+ * before the sheet that names everything reaches a panel; the spec about the sheet starts from a
+ * browser that has kept nothing.
+ */
+const leftMenuNarrow = { name: 'ui-menu-state', value: '{"open":true,"narrow":true,"pinned":false}' };
+
 /** A browser set to play alone and nothing else. */
 const alone = {
   cookies: [],
   origins: [
     {
       origin: 'http://localhost:4300',
-      localStorage: [playsAlone, hidesGameClock, hasSeenFeatureGuide, keepsToolbarAsTurned],
+      localStorage: [playsAlone, hidesGameClock, hasSeenFeatureGuide, keepsToolbarAsTurned, leftMenuNarrow],
     },
   ],
 };
@@ -63,7 +70,7 @@ const drawsOnCanvasPictures = {
   origins: [
     {
       origin: 'http://localhost:4300',
-      localStorage: [playsAlone, hidesGameClock, hasSeenFeatureGuide, keepsToolbarAsTurned],
+      localStorage: [playsAlone, hidesGameClock, hasSeenFeatureGuide, keepsToolbarAsTurned, leftMenuNarrow],
     },
   ],
 };
@@ -82,6 +89,7 @@ const drawsNothing = {
         hidesGameClock,
         hasSeenFeatureGuide,
         keepsToolbarAsTurned,
+        leftMenuNarrow,
         { name: 'axe.table.renderer', value: 'none' },
       ],
     },
@@ -99,6 +107,7 @@ const drawsOnCanvas = {
         hidesGameClock,
         hasSeenFeatureGuide,
         keepsToolbarAsTurned,
+        leftMenuNarrow,
         { name: 'axe.table.renderer', value: 'three' },
       ],
     },
@@ -119,6 +128,7 @@ const drawsThroughWebGl2 = {
         hidesGameClock,
         hasSeenFeatureGuide,
         keepsToolbarAsTurned,
+        leftMenuNarrow,
         { name: 'axe.table.renderer', value: 'three-webgl2' },
       ],
     },

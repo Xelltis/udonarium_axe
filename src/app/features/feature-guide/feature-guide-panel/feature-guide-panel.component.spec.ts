@@ -161,6 +161,28 @@ describe('FeatureGuidePanelComponent', () => {
     expect(TestBed.inject(FeatureGuideService).asked()).toBeNull();
   });
 
+  it('narrows to a section it is asked for, with whatever was typed into its search cleared', async () => {
+    await openAs(PeerRole.GameMaster);
+    const guide = TestBed.inject(FeatureGuideService);
+    search('zzz');
+    expect(listed()).toEqual([]);
+
+    guide.showSection('chat');
+    fixture.detectChanges();
+
+    expect(listed()).toEqual(featureEntriesIn('chat').map((entry) => entry.id));
+    expect(guide.section()).toBeNull();
+  });
+
+  it('lists everything still for a section it has never heard of', async () => {
+    await openAs(PeerRole.GameMaster);
+
+    TestBed.inject(FeatureGuideService).showSection('intermission');
+    fixture.detectChanges();
+
+    expect(listed()).toHaveLength(FEATURE_CATALOG.length);
+  });
+
   it('writes down that this browser has had the guide up', async () => {
     await openAs(PeerRole.Player);
 

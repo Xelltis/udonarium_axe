@@ -43,6 +43,8 @@ export const STORAGE_KEYS = {
   inventoryView: 'ui-inventory-view',
   language: 'ui-lang',
   localMode: 'ui-local-mode',
+  menuRecent: 'ui-menu-recent',
+  menuState: 'ui-menu-state',
   mobileLayout: 'ui-mobile-layout',
   motion: 'ui-motion',
   myDice: 'my-dice',

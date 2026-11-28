@@ -8,6 +8,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   linkedSignal,
   signal,
   untracked,
@@ -20,10 +21,14 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
+import { MenuRecentService } from '@axe/application/ui/menu-recent.service';
+import { MenuStateService } from '@axe/application/ui/menu-state.service';
 import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { WIDGET_FAB } from '@axe/application/ui/widget-place';
 import { emptyHotbarSlotDraft } from '@axe/domain/hotbar/hotbar-draft';
+import { FeatureSection } from '@axe/domain/ui/feature-catalog';
 import { MENU_SURFACES, MenuCommand } from '@axe/domain/ui/menu-command';
 import { spotKeyOf } from '@axe/domain/ui/place-spotlight';
 import {
@@ -33,6 +38,7 @@ import {
   MenuGroupView,
   MenuNodeView,
 } from '@axe/features/menu/menu-command.service';
+import { MenuSheetComponent } from '@axe/features/menu/menu-sheet/menu-sheet.component';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiFabSubmenuComponent } from '@axe/ui/components/fab-submenu/fab-submenu.component';
 import { UiFabSubmenuButtonComponent } from '@axe/ui/components/fab-submenu/fab-submenu-button.component';
@@ -72,6 +78,7 @@ const FAB_MARGIN_PX = 12;
     UiFabSubmenuComponent,
     UiFabSubmenuButtonComponent,
     TranslocoModule,
+    MenuSheetComponent,
   ],
   // The drawer opens toward whichever side of the screen has room for it, and a window that
   // changes shape can leave the button on the other side without anybody touching it.
@@ -89,8 +96,45 @@ export class FabDrawerComponent {
   private readonly hotbarFill = inject(HotbarFillService);
   protected readonly roomFiles = inject(RoomFilesService);
   private readonly spotlight = inject(PlaceSpotlightService);
+  private readonly injector = inject(Injector);
 
-  readonly fabOpen = signal(true);
+  private readonly menuState = inject(MenuStateService);
+  private readonly recent = inject(MenuRecentService);
+  private readonly featureGuide = inject(FeatureGuideService);
+
+  /** Whether the menu is out. It starts the way this seat last left it. */
+  readonly fabOpen = signal(this.menuState.open());
+
+  /**
+   * Whether the menu is out as the narrow column of marks: the way this seat has it, and whenever
+   * every name is written out, which is written beside that column.
+   */
+  protected readonly navOut = computed(() => this.guide.shown() || (this.fabOpen() && this.menuState.narrow()));
+
+  /**
+   * Whether the menu is the sheet, out or put away, rather than the column: the column is then kept
+   * out of sight whatever the button says, since the button opens the sheet.
+   */
+  protected readonly sheetStands = computed(() => !this.menuState.narrow() && !this.guide.shown());
+
+  /** Whether the sheet hangs up from the button, which it does from a button in the lower half of the window. */
+  protected readonly sheetHangsUp = computed(() => this.fabSide().up);
+
+  /** Whether the menu is out as the sheet that names everything on it. */
+  protected readonly sheetOut = computed(() => this.fabOpen() && !this.menuState.narrow() && !this.guide.shown());
+
+  /** Whether the sheet stays out after an entry is pressed. */
+  protected readonly pinned = computed(() => this.menuState.pinned());
+
+  /** What this seat used last that it is still offered, as the sheet lists it at its top. */
+  protected readonly recentEntries = computed<MenuEntryView[]>(() =>
+    this.menuCommands
+      .entriesOf({ nodes: this.recent.keys().map((key) => ({ id: key, command: key })) })
+      .filter((entry) => entry.custom === null)
+  );
+
+  /** What the sheet calls an entry or a small menu: what the bubble beside it in the column says. */
+  protected readonly sheetLabel = (node: MenuNodeView): string => this.fabNodeLabel(node);
 
   protected readonly fabWidget = WIDGET_FAB;
   protected readonly fabFallback = () => ({ left: FAB_MARGIN_PX, top: FAB_MARGIN_PX });
@@ -160,6 +204,9 @@ export class FabDrawerComponent {
 
     afterNextRender(() => this.measureFabSides());
 
+    // The menu is found the next time the way it was left.
+    effect(() => this.menuState.setOpen(this.fabOpen()));
+
     // Asked where one of its entries is, the drawer opens, and opens the small menu the entry is in.
     effect(() => {
       const place = this.spotlight.shown();
@@ -176,16 +223,68 @@ export class FabDrawerComponent {
     return isMenuGroupView(node) ? null : spotKeyOf('fab', node.command.key);
   }
 
-  /** Opens the drawer, with one of its small menus open beside it or with none. */
+  /**
+   * Opens the menu, with one of its small menus open or with none: beside the column where the menu
+   * is narrow, and opened out in place in the sheet.
+   */
   private bringIntoSight(group: string | null): void {
     this.guide.hide();
     this.measureFabSides();
     this.fabOpen.set(true);
+    if (!this.menuState.narrow()) {
+      this.fabSubmenu.set(group);
+      return;
+    }
     const opener = group
       ? this.fabMenuRef()?.nativeElement.querySelector<HTMLElement>(`[data-fab-node="${CSS.escape(group)}"]`)
       : null;
     if (opener) this.anchorFabSubmenu(opener);
     this.fabSubmenu.set(opener && group ? group : null);
+  }
+
+  /** Opens a small menu out in the sheet, or folds it back where it is the one open. */
+  protected toggleSheetGroup(id: string): void {
+    this.fabSubmenu.update((open) => (open === id ? null : id));
+  }
+
+  /**
+   * Does what an entry pressed in the sheet is for. The sheet then puts itself away, unless this
+   * seat has it stay out or the entry is a switch pressed in turn to see each choice.
+   */
+  protected chooseFromSheet(entry: MenuEntryView): void {
+    if (entry.disabled) return;
+    this.menuCommands.run(entry.command);
+    if (!this.menuState.pinned() && !entry.command.stays) this.fabOpen.set(false);
+  }
+
+  /** Brings out the search for a feature, the sheet put away behind it unless it stays out. */
+  protected searchFromSheet(): void {
+    if (!this.menuState.pinned()) this.fabOpen.set(false);
+    this.featureGuide.openSearch();
+  }
+
+  /** Opens the guide to the features, narrowed to one of the scenes they are used in. */
+  protected openGuideSection(section: FeatureSection): void {
+    if (!this.menuState.pinned()) this.fabOpen.set(false);
+    this.featureGuide.showSection(section);
+    if (!this.roomPanels.isOpen('featureGuide')) this.roomPanels.open('featureGuide');
+  }
+
+  /** Opens the editor of the menus from the sheet. */
+  protected editFromSheet(): void {
+    if (!this.menuState.pinned()) this.fabOpen.set(false);
+    this.roomPanels.open('menuEditor');
+  }
+
+  /** Draws the menu as the narrow column of marks, or as the sheet that names everything. */
+  protected setNarrow(narrow: boolean): void {
+    this.fabSubmenu.set(null);
+    this.menuState.setNarrow(narrow);
+    afterNextRender(() => this.measureFabSides(), { injector: this.injector });
+  }
+
+  protected togglePinned(): void {
+    this.menuState.setPinned(!this.menuState.pinned());
   }
 
   /**
@@ -206,6 +305,9 @@ export class FabDrawerComponent {
         { name: this.t('feature.menuEditor.resetAll'), action: () => void this.resetEveryMenu() },
         { name: this.t('feature.featureGuide.title'), action: () => this.roomPanels.open('featureGuide') },
         { name: this.t('app.fab.buttonGuide'), action: () => this.guide.show() },
+        this.menuState.narrow()
+          ? { name: this.t('app.fab.sheetWide'), action: () => this.setNarrow(false) }
+          : { name: this.t('app.fab.sheetNarrow'), action: () => this.setNarrow(true) },
       ],
       this.t('app.fab.menuOpen')
     );

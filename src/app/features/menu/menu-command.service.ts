@@ -17,6 +17,7 @@ import { BuffViewPreferenceService } from '@axe/application/ui/buff-view-prefere
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { MenuRecentService } from '@axe/application/ui/menu-recent.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { MotionService, MotionSetting } from '@axe/application/ui/motion.service';
 import { NpcBarService } from '@axe/application/ui/npc-bar.service';
@@ -143,6 +144,7 @@ export class MenuCommandService {
   private readonly npcBar = inject(NpcBarService);
   private readonly overlay = inject(PieceOverlayPreferenceService);
   private readonly toolbarScenes = inject(ToolbarSceneService);
+  private readonly recent = inject(MenuRecentService);
   private readonly widgets = inject(WidgetVisibilityService);
   private readonly buttonGuide = inject(ButtonGuideService);
   private readonly firstPerson = inject(FirstPersonService);
@@ -506,6 +508,15 @@ export class MenuCommandService {
 
     const action = command.action;
     if (action.kind !== 'act' || action.act !== 'buttonGuide') this.buttonGuide.hide();
+    const result = this.carryOut(command);
+    // What was used last is offered again at the top of the menu: what opens or does something,
+    // not a setting of this seat's that is pressed in turn through its choices.
+    if (result === 'done' && !command.stays) this.recent.note(command.key);
+    return result;
+  }
+
+  private carryOut(command: MenuCommand): MenuRunResult {
+    const action = command.action;
     switch (action.kind) {
       case 'panel':
         this.roomPanels.open(action.panel);

@@ -21,6 +21,7 @@ const SEEN = 'seen';
 export class FeatureGuideService {
   private readonly held = signal(false);
   private readonly askedFor = signal<FeatureGuideAsking | null>(null);
+  private readonly askedSection = signal<FeatureGuideAsking | null>(null);
   private opened = readLocal(STORAGE_KEYS.featureGuideSeen) === SEEN;
 
   /** Whether the search for a feature is out over the screen. */
@@ -49,6 +50,19 @@ export class FeatureGuideService {
   /** Takes the asking away once the guide has answered it, so a guide opened later starts at its top. */
   answered(): void {
     this.askedFor.set(null);
+  }
+
+  /** The section the guide was last asked to narrow to, named by its id, or null where it has been asked for none. */
+  readonly section = this.askedSection.asReadonly();
+
+  /** Asks the guide to list one section alone; asking for the same one again counts as a new asking. */
+  showSection(id: string): void {
+    this.askedSection.update((asked) => ({ id, turn: (asked?.turn ?? 0) + 1 }));
+  }
+
+  /** Takes that asking away once the guide has answered it. */
+  sectionAnswered(): void {
+    this.askedSection.set(null);
   }
 
   /**

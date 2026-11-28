@@ -4,9 +4,11 @@ import { StartRoomService } from '@axe/application/file/start-room.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { MenuRecentService } from '@axe/application/ui/menu-recent.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
+import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { FirstPersonSeat } from '@axe/domain/tabletop/first-person/first-person-seats';
@@ -92,6 +94,35 @@ describe('MenuCommandService', () => {
       expect(commands.run(commandOf('widgetClock'))).toBe('done');
 
       expect(widgets.clock()).toBe(!before);
+    });
+
+    it('notes what it did as used last, whoever asked, and not a setting pressed through its choices', () => {
+      seatAs(PeerRole.GameMaster);
+      localStorage.removeItem(STORAGE_KEYS.menuRecent);
+      const recent = TestBed.inject(MenuRecentService);
+      const before = recent.keys().length;
+      vi.spyOn(TestBed.inject(RoomPanelService), 'open').mockImplementation(() => {});
+
+      commands.run(commandOf('chat'));
+      commands.run(commandOf('darkness'));
+      commands.run(commandOf('widgetClock'));
+      commands.run(commandOf('theme'));
+      commands.run(commandOf('persona'));
+
+      expect(recent.keys().slice(0, recent.keys().length - before)).toEqual(['darkness', 'chat']);
+      commands.run(commandOf('darkness'));
+      commands.run(commandOf('widgetClock'));
+      localStorage.removeItem(STORAGE_KEYS.menuRecent);
+    });
+
+    it('notes nothing for what it would not do', () => {
+      seatAs(PeerRole.Player);
+      const recent = TestBed.inject(MenuRecentService);
+      const before = [...recent.keys()];
+
+      expect(commands.run(commandOf('mapEditor'))).toBe('notOffered');
+
+      expect(recent.keys()).toEqual(before);
     });
 
     it('leaves what draws itself to whoever draws it', () => {

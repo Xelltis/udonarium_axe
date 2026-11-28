@@ -100,6 +100,10 @@ export class FeatureGuidePanelComponent {
       const asked = this.guide.asked();
       if (asked) untracked(() => this.turnTo(asked.id));
     });
+    effect(() => {
+      const asked = this.guide.section();
+      if (asked) untracked(() => this.narrowTo(asked.id));
+    });
     inject(DestroyRef).onDestroy(() => this.dropMark());
   }
 
@@ -117,6 +121,19 @@ export class FeatureGuidePanelComponent {
     this.guide.answered();
     afterNextRender(() => this.bringIntoView(id), { injector: this.injector });
     this.markTimer = setTimeout(() => this.turnedTo.set(null), TURNED_TO_MS);
+  }
+
+  /**
+   * Narrows the guide to a section it was asked for, with whatever was typed into its search
+   * cleared so the whole section is listed, and brings the guide in front.
+   */
+  private narrowTo(id: string): void {
+    this.guide.sectionAnswered();
+    const section = FEATURE_SECTIONS.find((held) => held === id);
+    if (!section) return;
+    this.panel.bringForward();
+    this.query.set('');
+    this.choose(section);
   }
 
   private dropMark(): void {

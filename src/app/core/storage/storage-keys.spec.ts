@@ -40,6 +40,8 @@ describe('the keys the app keeps settings under in the browser', () => {
       inventoryView: 'ui-inventory-view',
       language: 'ui-lang',
       localMode: 'ui-local-mode',
+      menuRecent: 'ui-menu-recent',
+      menuState: 'ui-menu-state',
       mobileLayout: 'ui-mobile-layout',
       motion: 'ui-motion',
       myDice: 'my-dice',

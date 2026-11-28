@@ -286,6 +286,7 @@ export async function openSeat(
   await context.addInitScript(() => {
     localStorage.setItem('ui-feature-guide-seen', 'seen');
     localStorage.setItem('ui-toolbar-scene', JSON.stringify({ scene: 'all', follows: false }));
+    localStorage.setItem('ui-menu-state', JSON.stringify({ open: true, narrow: true, pinned: false }));
   });
   if (login) {
     await context.addInitScript(
