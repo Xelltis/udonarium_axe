@@ -6,6 +6,7 @@
     [class.max-w-screen]="isCompact()"
     [class.flex-wrap]="isCompact() || named()"
     [style.max-width]="named() ? mostWidth : null"
+    (draggable.start)="holdBar()"
     (draggable.end)="noteHome()"
     appDraggable
     [draggable.unhandle]="'button,.pl-range-dropdown,.pl-first-person-dropdown'"

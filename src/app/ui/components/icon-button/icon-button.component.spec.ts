@@ -30,6 +30,7 @@ describe('UiIconButtonComponent', () => {
     fixture.detectChanges();
 
     expect(button().querySelector('[data-testid="icon-button-text"]')?.textContent).toBe('Clock');
+    expect(button().querySelector('[data-button-name]')?.textContent).toBe('Clock');
     expect(button().classList).not.toContain('w-8');
     expect(button().querySelector('i')!.textContent?.trim()).toBe('schedule');
   });

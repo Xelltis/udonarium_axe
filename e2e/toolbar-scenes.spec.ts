@@ -51,4 +51,35 @@ test.describe('the scenes of the toolbar', () => {
     await round.locator('button[title="ラウンドをリセット"]').dispatchEvent('click');
     await expect(bar.getByTestId('toolbar-scene-play')).toHaveAttribute('aria-pressed', 'true', { timeout: 10000 });
   });
+
+  test('keeps a scene with more tools than fit to one row: the names that fit are written, the rest stay as icons that are pressed the same', async ({
+    page,
+  }) => {
+    await waitAppReady(page);
+    const bar = page.locator('pl-toolbar');
+    const box = bar.locator('> div');
+    const oneRow = (await box.boundingBox())!.height;
+
+    await bar.getByTestId('toolbar-scene-battle').click();
+    const names = bar.getByTestId('icon-button-text');
+    await expect(names.filter({ hasText: 'ターゲット一覧' })).toBeVisible();
+    await expect(names.filter({ hasText: 'バフアイコンの大きさ' })).toBeHidden();
+    expect((await box.boundingBox())!.height).toBe(oneRow);
+    const written = await names.filter({ visible: true }).count();
+
+    const bubble = bar.locator('[title^="吹き出し"]');
+    const before = await bubble.getAttribute('title');
+    await bubble.click();
+    await expect(bubble).not.toHaveAttribute('title', before!);
+
+    await page.setViewportSize({ width: 960, height: 800 });
+    await expect.poll(() => names.filter({ visible: true }).count()).toBeLessThan(written);
+    expect((await box.boundingBox())!.height).toBe(oneRow);
+    const inWindow = (await box.boundingBox())!;
+    expect(inWindow.x).toBeGreaterThanOrEqual(0);
+    expect(inWindow.x + inWindow.width).toBeLessThanOrEqual(960);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect.poll(() => names.filter({ visible: true }).count()).toBe(written);
+  });
 });

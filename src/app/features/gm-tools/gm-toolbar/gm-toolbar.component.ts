@@ -1,12 +1,10 @@
 import {
-  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
   ElementRef,
   inject,
-  Injector,
   signal,
   viewChild,
 } from '@angular/core';
@@ -218,7 +216,9 @@ export class GmToolbarComponent {
         el.style.top = '8px';
       }
       this.home.note(el);
+      const unfollow = this.home.follow(el);
       onCleanup(() => {
+        unfollow();
         this.savedLeft = el.style.left;
         this.savedTop = el.style.top;
       });
@@ -238,26 +238,17 @@ export class GmToolbarComponent {
   /** Where the bar was put, kept apart from where a wider lineup has it drawn. */
   private readonly home = new ToolbarHome();
   protected readonly mostWidth = TOOLBAR_MOST_WIDTH;
-  private readonly injector = inject(Injector);
+
+  /** Leaves the bar to the hand that has taken hold of it. */
+  protected holdBar(): void {
+    this.home.hold();
+  }
 
   /** Takes where the bar was dragged to as where it was put. */
   protected noteHome(): void {
     const el = this.barRef()?.nativeElement;
     if (el) this.home.note(el);
   }
-
-  /**
-   * Keeps the bar in the window as its lineup changes: a lineup too wide for where the bar was put
-   * is drawn moved in, and the bar goes back once what it holds fits there again.
-   */
-  private readonly keptInView = effect(() => {
-    this.scenes.scene();
-    this.folded();
-    this.entries();
-    const el = this.barRef()?.nativeElement;
-    if (!el) return;
-    afterNextRender(() => this.home.settle(el), { injector: this.injector });
-  });
 
   /** Whether the bar writes the name of each tool beside its mark, as it does turned to a scene. */
   protected readonly named = computed(() => this.scenes.scene() !== 'all');
