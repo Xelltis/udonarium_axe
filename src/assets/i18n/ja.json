@@ -6450,6 +6450,14 @@
         "fab": "メニュー",
         "gmToolbar": "GMツール",
         "plToolbar": "PLツール",
+        "gmPrepare": "GMツール：準備",
+        "gmPlay": "GMツール：進行",
+        "gmBattle": "GMツール：戦闘",
+        "gmStage": "GMツール：演出",
+        "plPrepare": "PLツール：準備",
+        "plPlay": "PLツール：進行",
+        "plBattle": "PLツール：戦闘",
+        "plStage": "PLツール：演出",
         "chatTools": "チャットツール"
       },
       "writeOut": "書き出す",
@@ -7051,6 +7059,12 @@
         "records": "保存と記録"
       },
       "entry": {
+        "toolbarScenes": {
+          "name": "場面ごとのツール",
+          "summary": "GMツールとPLツールを、準備・進行・戦闘・演出の場面ごとの並びに切り替えます。場面の並びは名前つきで出ます。",
+          "way": "ツールバーの左の「すべて・準備・進行・戦闘・演出」を押して切り替えます。「すべて」は今までどおりの並びです。行動順が始まると「戦闘」に切り替わり、終わると元に戻ります。場面ごとの並びは「メニューの編集」で変えられます。",
+          "keywords": "ばめん シーン 切り替え きりかえ じゅんび しんこう せんとう えんしゅつ ツールバー"
+        },
         "placeDock": {
           "name": "「置く」ドック",
           "summary": "卓に置ける物を絵と名前で並べ、つかんで卓へ運ぶか、押してから卓を押して置きます。",
@@ -7615,6 +7629,14 @@
       "widgets": "ウィジェット",
       "foldToolbar": "ツールバーを畳む",
       "unfoldToolbar": "ツールバーを開く",
+      "sceneAll": "すべて",
+      "scenePrepare": "準備",
+      "scenePlay": "進行",
+      "sceneBattle": "戦闘",
+      "sceneStage": "演出",
+      "sceneHint": "場面に合わせて、ツールバーの道具を切り替えます",
+      "sceneFollowsOn": "場面の切り替え: 行動順に合わせる（クリックで手動だけにする）",
+      "sceneFollowsOff": "場面の切り替え: 手動だけ（クリックで行動順に合わせる）",
       "buttonGuide": "ボタンの名前をすべて表示（? キー）",
       "soundSettings": "音の設定"
     },

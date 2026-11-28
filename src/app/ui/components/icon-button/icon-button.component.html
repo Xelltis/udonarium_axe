@@ -1,6 +1,9 @@
 <button
   type="button"
-  class="rounded-ui-sm text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent flex size-8 cursor-pointer items-center justify-center border-none bg-transparent transition-colors [&_i]:text-[20px]!"
+  class="rounded-ui-sm text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent flex h-8 cursor-pointer items-center justify-center border-none bg-transparent transition-colors [&_i]:text-[20px]!"
+  [class.w-8]="!text()"
+  [class.gap-1]="text()"
+  [class.px-1.5]="text()"
   [class.text-ui-accent]="active()"
   [class.bg-ui-accent-bg]="active()"
   [class.text-ui-dim]="dim()"
@@ -15,4 +18,7 @@
   (click)="onPress($event)"
 >
   <i class="material-icons" aria-hidden="true">{{ icon() }}</i>
+  @if (text(); as text) {
+    <span class="text-[11px] whitespace-nowrap" data-testid="icon-button-text">{{ text }}</span>
+  }
 </button>

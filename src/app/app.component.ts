@@ -90,6 +90,7 @@ import { ModelDropEventHandlerService } from '@axe/features/media/model-library/
 import { TurnSoundEventHandlerService } from '@axe/features/media/turn-sound/turn-sound-event-handler.service';
 import { FabDrawerComponent } from '@axe/features/menu/fab-drawer/fab-drawer.component';
 import { SurfaceSpotlightEventHandlerService } from '@axe/features/menu/surface-spotlight-event-handler.service';
+import { ToolbarSceneEventHandlerService } from '@axe/features/menu/toolbar-scene-event-handler.service';
 import { MobileShellComponent } from '@axe/features/mobile/mobile-shell/mobile-shell.component';
 import {
   RoomPanelService,
@@ -269,6 +270,7 @@ export class AppComponent {
     inject(ButtonGuideEventHandlerService);
     inject(FeatureGuideEventHandlerService);
     inject(SurfaceSpotlightEventHandlerService);
+    inject(ToolbarSceneEventHandlerService);
     inject(PlaceSheetEventHandlerService);
     inject(TabletopShortcutEventHandlerService);
     inject(DiceChatEventHandlerService);

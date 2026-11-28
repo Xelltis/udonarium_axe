@@ -78,12 +78,10 @@ const AUDIENCE_KEYS: Readonly<Record<MenuAudience, string | null>> = {
   gameMaster: 'feature.featureGuide.audience.gameMaster',
 };
 
-const SURFACE_KEYS: Readonly<Record<MenuSurface, string>> = {
-  fab: 'feature.menuEditor.surface.fab',
-  gmToolbar: 'feature.menuEditor.surface.gmToolbar',
-  plToolbar: 'feature.menuEditor.surface.plToolbar',
-  chatTools: 'feature.menuEditor.surface.chatTools',
-};
+/** The translation key of what a menu is called, which is what the editor of the menus calls it. */
+function surfaceKeyOf(surface: MenuSurface): string {
+  return `feature.menuEditor.surface.${surface}`;
+}
 
 /**
  * The catalog of features as this seat is to read it: named in the language in use, each entry with
@@ -202,7 +200,7 @@ export class FeatureGuideViewService {
       for (const command of entry.commands) {
         const place = menuPlaceOf(layout, command);
         if (!place) continue;
-        const menu = this.t(SURFACE_KEYS[surface]);
+        const menu = this.t(surfaceKeyOf(surface));
         const group = place.group;
         const inside = group ? (group.label ?? (group.labelKey ? this.t(group.labelKey) : '')) : '';
         const text = inside ? this.t('feature.featureGuide.placeInside', { menu, group: inside }) : menu;

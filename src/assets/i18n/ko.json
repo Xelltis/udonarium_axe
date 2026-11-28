@@ -6855,6 +6855,14 @@
         "fab": "메뉴",
         "gmToolbar": "GM 도구",
         "plToolbar": "PL 도구",
+        "gmPrepare": "GM 도구: 준비",
+        "gmPlay": "GM 도구: 진행",
+        "gmBattle": "GM 도구: 전투",
+        "gmStage": "GM 도구: 연출",
+        "plPrepare": "PL 도구: 준비",
+        "plPlay": "PL 도구: 진행",
+        "plBattle": "PL 도구: 전투",
+        "plStage": "PL 도구: 연출",
         "chatTools": "채팅 도구"
       },
       "writeOut": "내보내기",
@@ -7456,6 +7464,12 @@
         "records": "저장과 기록"
       },
       "entry": {
+        "toolbarScenes": {
+          "name": "장면별 도구",
+          "summary": "GM 도구와 PL 도구를 준비·진행·전투·연출 장면별 배열로 바꿉니다. 장면의 배열은 이름과 함께 표시됩니다.",
+          "way": "툴바 왼쪽의 “전체·준비·진행·전투·연출”을 눌러 바꿉니다. “전체”는 지금까지의 배열입니다. 행동 순서가 시작되면 “전투”로 바뀌고, 끝나면 원래대로 돌아갑니다. 장면별 배열은 “메뉴 편집”에서 바꿀 수 있습니다.",
+          "keywords": "장면 전환 준비 진행 전투 연출 툴바"
+        },
         "placeDock": {
           "name": "놓기 독",
           "summary": "테이블에 놓을 수 있는 것을 그림과 이름으로 늘어놓고, 끌어서 테이블에 놓거나 누른 뒤 테이블을 눌러 놓습니다.",
@@ -8020,6 +8034,14 @@
       "widgets": "위젯",
       "foldToolbar": "도구 모음 접기",
       "unfoldToolbar": "도구 모음 펼치기",
+      "sceneAll": "전체",
+      "scenePrepare": "준비",
+      "scenePlay": "진행",
+      "sceneBattle": "전투",
+      "sceneStage": "연출",
+      "sceneHint": "장면에 맞춰 툴바의 도구를 바꿉니다",
+      "sceneFollowsOn": "장면 전환: 행동 순서에 맞춤(클릭하여 수동만)",
+      "sceneFollowsOff": "장면 전환: 수동만(클릭하여 행동 순서에 맞춤)",
       "buttonGuide": "모든 버튼 이름 표시 (? 키)",
       "soundSettings": "소리 설정"
     },

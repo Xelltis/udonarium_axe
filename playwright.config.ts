@@ -39,16 +39,33 @@ const hidesGameClock = { name: 'ui-widgets', value: '{"gameClock":false,"placeDo
  */
 const hasSeenFeatureGuide = { name: 'ui-feature-guide-seen', value: 'seen' };
 
+/**
+ * A browser whose toolbar does not turn to the fight by itself as a turn order begins. The specs
+ * that start a turn order go on to press tools the lineup for a fight does not hold; the spec about
+ * the scenes of the toolbar has it follow again.
+ */
+const keepsToolbarAsTurned = { name: 'ui-toolbar-scene', value: '{"scene":"all","follows":false}' };
+
 /** A browser set to play alone and nothing else. */
 const alone = {
   cookies: [],
-  origins: [{ origin: 'http://localhost:4300', localStorage: [playsAlone, hidesGameClock, hasSeenFeatureGuide] }],
+  origins: [
+    {
+      origin: 'http://localhost:4300',
+      localStorage: [playsAlone, hidesGameClock, hasSeenFeatureGuide, keepsToolbarAsTurned],
+    },
+  ],
 };
 
 /** A browser that draws the table on a canvas as a seat does by default, with the sample room's pieces drawn as their pictures. */
 const drawsOnCanvasPictures = {
   cookies: [withoutSampleModels],
-  origins: [{ origin: 'http://localhost:4300', localStorage: [playsAlone, hidesGameClock, hasSeenFeatureGuide] }],
+  origins: [
+    {
+      origin: 'http://localhost:4300',
+      localStorage: [playsAlone, hidesGameClock, hasSeenFeatureGuide, keepsToolbarAsTurned],
+    },
+  ],
 };
 
 /**
@@ -60,7 +77,13 @@ const drawsNothing = {
   origins: [
     {
       origin: 'http://localhost:4300',
-      localStorage: [playsAlone, hidesGameClock, hasSeenFeatureGuide, { name: 'axe.table.renderer', value: 'none' }],
+      localStorage: [
+        playsAlone,
+        hidesGameClock,
+        hasSeenFeatureGuide,
+        keepsToolbarAsTurned,
+        { name: 'axe.table.renderer', value: 'none' },
+      ],
     },
   ],
 };
@@ -71,7 +94,13 @@ const drawsOnCanvas = {
   origins: [
     {
       origin: 'http://localhost:4300',
-      localStorage: [playsAlone, hidesGameClock, hasSeenFeatureGuide, { name: 'axe.table.renderer', value: 'three' }],
+      localStorage: [
+        playsAlone,
+        hidesGameClock,
+        hasSeenFeatureGuide,
+        keepsToolbarAsTurned,
+        { name: 'axe.table.renderer', value: 'three' },
+      ],
     },
   ],
 };
@@ -89,6 +118,7 @@ const drawsThroughWebGl2 = {
         playsAlone,
         hidesGameClock,
         hasSeenFeatureGuide,
+        keepsToolbarAsTurned,
         { name: 'axe.table.renderer', value: 'three-webgl2' },
       ],
     },

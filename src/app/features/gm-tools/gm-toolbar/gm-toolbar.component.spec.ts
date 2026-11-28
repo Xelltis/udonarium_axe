@@ -7,7 +7,9 @@ import { NpcBarService } from '@axe/application/ui/npc-bar.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { ToolbarFoldService } from '@axe/application/ui/toolbar-fold.service';
+import { ToolbarSceneService } from '@axe/application/ui/toolbar-scene.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
+import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card } from '@axe/domain/card/card';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -77,6 +79,96 @@ describe('GmToolbarComponent', () => {
       localStorage.removeItem('axe.menu.gmToolbar');
       TestBed.inject(MenuLayoutService).reset('gmToolbar');
     }
+  });
+
+  describe('turned to a scene of play', () => {
+    let scenes: ToolbarSceneService;
+
+    const marks = () =>
+      Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('ui-icon-button button'))
+        .filter((button) => !button.dataset['testid']?.endsWith('-fold'))
+        .map((button) => button.querySelector('i')?.textContent?.trim());
+    const names = () =>
+      Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('[data-testid="icon-button-text"]')).map((text) =>
+        text.textContent?.trim()
+      );
+
+    beforeEach(() => {
+      localStorage.removeItem(STORAGE_KEYS.toolbarScene);
+      for (const key of ['axe.menu.gmToolbar', 'axe.menu.gmStage']) localStorage.removeItem(key);
+      scenes = TestBed.inject(ToolbarSceneService);
+      scenes.choose('all');
+      PeerCursor.myCursor ??= Object.assign(new PeerCursor('me'), { role: PeerRole.GameMaster });
+      fixture.detectChanges();
+    });
+
+    afterEach(() => {
+      scenes.choose('all');
+      TestBed.inject(MenuLayoutService).reset('gmStage');
+      localStorage.removeItem(STORAGE_KEYS.toolbarScene);
+    });
+
+    it('carries the switch between the scenes, and draws the whole bar by its marks alone until one is chosen', () => {
+      expect(fixture.nativeElement.querySelector('[data-testid="toolbar-scenes"]')).not.toBeNull();
+      expect(names()).toEqual([]);
+      expect(marks().length).toBeGreaterThan(12);
+    });
+
+    it('draws only the lineup of the scene it is turned to, each tool named by what it is', () => {
+      fixture.nativeElement.querySelector('[data-testid="toolbar-scene-stage"]').click();
+      fixture.detectChanges();
+
+      expect(names()).toEqual([
+        'シーン',
+        'ジュークボックス',
+        'カットイン',
+        'エフェクト',
+        '戦闘カットイン',
+        'ノベルモード',
+      ]);
+
+      scenes.choose('play');
+      fixture.detectChanges();
+      expect(names()).toContain('暗闇');
+      expect(names()).not.toContain('ジュークボックス');
+    });
+
+    it('does what a tool of the lineup is for, as the whole bar does', () => {
+      const open = vi.spyOn(TestBed.inject(RoomPanelService), 'open').mockImplementation(() => undefined as never);
+      scenes.choose('stage');
+      fixture.detectChanges();
+
+      press('queue_music');
+
+      expect(open).toHaveBeenCalledWith('jukebox');
+    });
+
+    it('follows the way this screen has arranged the lineup of a scene', () => {
+      TestBed.inject(MenuLayoutService).save('gmStage', { nodes: [{ id: 'jukebox', command: 'jukebox' }] });
+      scenes.choose('stage');
+      fixture.detectChanges();
+
+      expect(names()).toEqual(['ジュークボックス']);
+    });
+
+    it('goes back to the whole bar, as it was arranged, when it is turned back', () => {
+      const whole = marks();
+      scenes.choose('battle');
+      fixture.detectChanges();
+      scenes.choose('all');
+      fixture.detectChanges();
+
+      expect(marks()).toEqual(whole);
+      expect(names()).toEqual([]);
+    });
+
+    it('hides the switch with the tools while it is folded', () => {
+      fixture.nativeElement.querySelector('[data-testid="gm-toolbar-fold"]').click();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-testid="toolbar-scenes"]')).toBeNull();
+      fixture.nativeElement.querySelector('[data-testid="gm-toolbar-fold"]').click();
+    });
   });
 
   it('switches the resource bars and the buffs over the pieces off and on again', async () => {

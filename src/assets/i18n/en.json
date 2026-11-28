@@ -6450,6 +6450,14 @@
         "fab": "Menu",
         "gmToolbar": "GM tools",
         "plToolbar": "PL tools",
+        "gmPrepare": "GM tools: Prepare",
+        "gmPlay": "GM tools: Play",
+        "gmBattle": "GM tools: Battle",
+        "gmStage": "GM tools: Staging",
+        "plPrepare": "PL tools: Prepare",
+        "plPlay": "PL tools: Play",
+        "plBattle": "PL tools: Battle",
+        "plStage": "PL tools: Staging",
         "chatTools": "Chat tools"
       },
       "writeOut": "Write out",
@@ -7051,6 +7059,12 @@
         "records": "Saving and records"
       },
       "entry": {
+        "toolbarScenes": {
+          "name": "Tools by scene",
+          "summary": "Turns the GM tools and the PL tools to a lineup for each scene of play: prepare, play, battle and staging. A lineup names its tools.",
+          "way": "Press All, Prepare, Play, Battle or Staging at the left of the toolbar. All is the toolbar as it has always been. The toolbar turns to Battle as a turn order begins and back as it ends. Each lineup is arranged in the menu editor.",
+          "keywords": "scene toolbar lineup prepare play battle staging switch"
+        },
         "placeDock": {
           "name": "Place dock",
           "summary": "Lists what can be put on the table by mark and name; carry a tile to the table, or press it and then press the table.",
@@ -7615,6 +7629,14 @@
       "widgets": "Widgets",
       "foldToolbar": "Fold the toolbar",
       "unfoldToolbar": "Open the toolbar",
+      "sceneAll": "All",
+      "scenePrepare": "Prepare",
+      "scenePlay": "Play",
+      "sceneBattle": "Battle",
+      "sceneStage": "Staging",
+      "sceneHint": "Turns the toolbar to the tools of a scene of play",
+      "sceneFollowsOn": "Toolbar scene: follows the turn order (click to turn by hand only)",
+      "sceneFollowsOff": "Toolbar scene: by hand only (click to follow the turn order)",
       "buttonGuide": "Show every button's name (? key)",
       "soundSettings": "Sound settings"
     },

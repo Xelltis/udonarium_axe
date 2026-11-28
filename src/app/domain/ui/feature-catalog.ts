@@ -121,6 +121,12 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     commands: ['widgetGmToolbar', 'npcBar', 'npcBarShelf', 'persona', 'releaseOwnership'],
     manual: 'roles',
   }),
+  entry('basics', 'toolbarScenes', 'swap_horiz', {
+    audience: 'playing',
+    commands: ['toolbarFollowsTurn'],
+    manual: 'screen#toolbar-scenes',
+    way: true,
+  }),
   entry('basics', 'hotbar', 'apps', {
     audience: 'playing',
     commands: ['widgetHotbar'],

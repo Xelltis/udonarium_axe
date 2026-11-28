@@ -23,6 +23,7 @@ import { NpcBarService } from '@axe/application/ui/npc-bar.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { RenderLiteService, RenderLiteSetting } from '@axe/application/ui/render-lite.service';
 import { Theme, ThemeService } from '@axe/application/ui/theme.service';
+import { ToolbarSceneService } from '@axe/application/ui/toolbar-scene.service';
 import { TurnFocusPreferenceService, TurnFocusSetting } from '@axe/application/ui/turn-focus-preference.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
@@ -141,6 +142,7 @@ export class MenuCommandService {
   private readonly handRail = inject(HandRailService);
   private readonly npcBar = inject(NpcBarService);
   private readonly overlay = inject(PieceOverlayPreferenceService);
+  private readonly toolbarScenes = inject(ToolbarSceneService);
   private readonly widgets = inject(WidgetVisibilityService);
   private readonly buttonGuide = inject(ButtonGuideService);
   private readonly firstPerson = inject(FirstPersonService);
@@ -366,6 +368,8 @@ export class MenuCommandService {
           return this.overlay.speech() ? 'app.fab.speechShown' : 'app.fab.speechHidden';
         case 'pieceActions':
           return this.overlay.actions() ? 'app.fab.pieceActionsShown' : 'app.fab.pieceActionsHidden';
+        case 'toolbarFollowsTurn':
+          return this.toolbarScenes.follows() ? 'app.fab.sceneFollowsOn' : 'app.fab.sceneFollowsOff';
         default:
           return command.labelKey;
       }
@@ -415,6 +419,8 @@ export class MenuCommandService {
         return this.overlay.speech();
       case 'pieceActions':
         return this.overlay.actions();
+      case 'toolbarFollowsTurn':
+        return this.toolbarScenes.follows();
       case 'npcBar':
         return this.npcBar.isOpen();
       case 'widgetPlToolbar':
@@ -553,6 +559,9 @@ export class MenuCommandService {
         return;
       case 'pieceActions':
         this.overlay.toggleActions();
+        return;
+      case 'toolbarFollowsTurn':
+        this.toolbarScenes.setFollows(!this.toolbarScenes.follows());
         return;
       case 'npcBar':
         this.npcBar.toggle();

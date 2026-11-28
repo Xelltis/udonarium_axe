@@ -22,6 +22,18 @@ describe('UiIconButtonComponent', () => {
     expect(button().getAttribute('data-testid')).toBeNull();
   });
 
+  it('is its mark alone until it is given words, which it then writes beside the mark', () => {
+    expect(button().querySelector('[data-testid="icon-button-text"]')).toBeNull();
+    expect(button().classList).toContain('w-8');
+
+    fixture.componentRef.setInput('text', 'Clock');
+    fixture.detectChanges();
+
+    expect(button().querySelector('[data-testid="icon-button-text"]')?.textContent).toBe('Clock');
+    expect(button().classList).not.toContain('w-8');
+    expect(button().querySelector('i')!.textContent?.trim()).toBe('schedule');
+  });
+
   it('says it was pressed', () => {
     const pressed: MouseEvent[] = [];
     fixture.componentInstance.press.subscribe((event) => pressed.push(event));

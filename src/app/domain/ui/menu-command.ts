@@ -2,12 +2,69 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { RoomPanelName } from '@axe/domain/ui/room-panel';
 
 /**
- * The menus somebody can arrange: the drawer, the two toolbars, and the chat tools, the row of
- * buttons over a line said in chat that the pointer resting on the line brings out.
+ * The scenes of play a toolbar can be turned to, each with a lineup of its own: getting the table
+ * ready, running the session, a fight, and staging.
  */
-export const MENU_SURFACES = ['fab', 'gmToolbar', 'plToolbar', 'chatTools'] as const;
+export const TOOLBAR_SCENES = ['prepare', 'play', 'battle', 'stage'] as const;
+
+export type ToolbarScene = (typeof TOOLBAR_SCENES)[number];
+
+/**
+ * The menus somebody can arrange: the drawer, the two toolbars, the chat tools, the row of buttons
+ * over a line said in chat that the pointer resting on the line brings out, and each toolbar's
+ * lineup for each scene of play.
+ */
+export const MENU_SURFACES = [
+  'fab',
+  'gmToolbar',
+  'plToolbar',
+  'chatTools',
+  'gmPrepare',
+  'gmPlay',
+  'gmBattle',
+  'gmStage',
+  'plPrepare',
+  'plPlay',
+  'plBattle',
+  'plStage',
+] as const;
 
 export type MenuSurface = (typeof MENU_SURFACES)[number];
+
+/** The menus that are not a lineup of another: the drawer, the two toolbars and the chat tools. */
+export type BaseMenuSurface = 'fab' | 'gmToolbar' | 'plToolbar' | 'chatTools';
+
+/** A toolbar, of which each scene of play has a lineup. */
+export type ToolbarSurface = 'gmToolbar' | 'plToolbar';
+
+const SCENE_SURFACES: Readonly<Record<ToolbarSurface, Readonly<Record<ToolbarScene, MenuSurface>>>> = {
+  gmToolbar: { prepare: 'gmPrepare', play: 'gmPlay', battle: 'gmBattle', stage: 'gmStage' },
+  plToolbar: { prepare: 'plPrepare', play: 'plPlay', battle: 'plBattle', stage: 'plStage' },
+};
+
+/** The lineup a toolbar draws for a scene of play. */
+export function sceneSurfaceOf(toolbar: ToolbarSurface, scene: ToolbarScene): MenuSurface {
+  return SCENE_SURFACES[toolbar][scene];
+}
+
+/** The scene of play a menu is the lineup for, or null for a menu that is not a lineup of a scene. */
+export function sceneOfSurface(surface: MenuSurface): ToolbarScene | null {
+  for (const scenes of Object.values(SCENE_SURFACES)) {
+    for (const scene of TOOLBAR_SCENES) if (scenes[scene] === surface) return scene;
+  }
+  return null;
+}
+
+/**
+ * The menu a menu is a lineup of: a toolbar for one of its scenes, and itself for any other. A
+ * lineup holds what its toolbar may hold, and is arranged by whoever has that toolbar.
+ */
+export function baseMenuSurfaceOf(surface: MenuSurface): BaseMenuSurface {
+  if (surface === 'fab' || surface === 'gmToolbar' || surface === 'plToolbar' || surface === 'chatTools') {
+    return surface;
+  }
+  return surface.startsWith('gm') ? 'gmToolbar' : 'plToolbar';
+}
 
 /**
  * Whether a menu on this surface can hold small menus of its own.
@@ -16,7 +73,7 @@ export type MenuSurface = (typeof MENU_SURFACES)[number];
  * holds in the bar instead, so putting one there gains nothing and loses the grouping.
  */
 export function menuSurfaceTakesGroups(surface: MenuSurface): boolean {
-  return surface === 'fab';
+  return baseMenuSurfaceOf(surface) === 'fab';
 }
 
 /**
@@ -40,6 +97,7 @@ export const MENU_TOGGLES = [
   'buffs',
   'speechBubbles',
   'pieceActions',
+  'toolbarFollowsTurn',
   'npcBar',
   'widgetPlToolbar',
   'widgetGmToolbar',
@@ -144,7 +202,7 @@ export interface MenuCommand {
   action: MenuAction;
   audience: MenuAudience;
   /** The menus it may be put on. */
-  surfaces: readonly MenuSurface[];
+  surfaces: readonly BaseMenuSurface[];
   /** What the tests reach for it by, where it is older than the table and already had a name there. */
   testId?: string;
   /** Whether it is drawn faintly while it stands off, which only the switches over the table do. */
@@ -158,13 +216,13 @@ export interface MenuCommand {
 }
 
 /** The menus away from the chat, which every command but the chat tools may be put on. */
-const EVERYWHERE: readonly MenuSurface[] = ['fab', 'gmToolbar', 'plToolbar'];
-const TOOLBARS: readonly MenuSurface[] = ['gmToolbar', 'plToolbar'];
-const CHAT: readonly MenuSurface[] = ['chatTools'];
+const EVERYWHERE: readonly BaseMenuSurface[] = ['fab', 'gmToolbar', 'plToolbar'];
+const TOOLBARS: readonly BaseMenuSurface[] = ['gmToolbar', 'plToolbar'];
+const CHAT: readonly BaseMenuSurface[] = ['chatTools'];
 
 type CommandOptions = {
   audience?: MenuAudience;
-  surfaces?: readonly MenuSurface[];
+  surfaces?: readonly BaseMenuSurface[];
   testId?: string;
   dims?: boolean;
   stays?: boolean;
@@ -298,6 +356,11 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     testId: 'seat-piece-actions',
     dims: true,
   }),
+  toggle('toolbarFollowsTurn', 'swap_horiz', 'app.fab.sceneFollowsOn', {
+    audience: 'playing',
+    testId: 'seat-toolbar-follows',
+    dims: true,
+  }),
   toggle('npcBar', 'groups', 'app.fab.npcBar', { audience: 'gameMaster' }),
   widget('widgetPlToolbar', 'person', 'app.fab.plTools', { audience: 'player', testId: 'seat-widget-plToolbar' }),
   widget('widgetGmToolbar', 'shield', 'app.fab.gmTools', {
@@ -419,12 +482,23 @@ export function isAudienceOffered(audience: MenuAudience, role: PeerRole): boole
   }
 }
 
-/** Whether a command may be put on this menu. */
+/** Whether a command may be put on this menu. A lineup for a scene takes what its toolbar takes. */
 export function menuCommandFits(command: MenuCommand, surface: MenuSurface): boolean {
-  return command.surfaces.includes(surface);
+  return command.surfaces.includes(baseMenuSurfaceOf(surface));
 }
 
 /** The commands a role may put on a menu, in the order the table lists them. */
 export function menuCommandsFor(surface: MenuSurface, role: PeerRole): MenuCommand[] {
   return MENU_COMMANDS.filter((command) => menuCommandFits(command, surface) && isMenuCommandOffered(command, role));
+}
+
+/**
+ * What a menu entry's label names, without the state or the aside it goes on to say: `Darkness` out
+ * of `Darkness: off (click to turn on)`, `Object list` out of `Object list (GM)`. A bar that writes
+ * names beside its buttons writes this, and leaves the rest to the button's own look and to the
+ * whole label in its tooltip.
+ */
+export function menuLabelHead(label: string): string {
+  const head = label.split(/[:：(（]/)[0].trim();
+  return head.length > 0 ? head : label;
 }

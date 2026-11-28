@@ -1,4 +1,4 @@
-import { MenuSurface } from '@axe/domain/ui/menu-command';
+import { MenuSurface, ToolbarScene } from '@axe/domain/ui/menu-command';
 import { MenuGroup, MenuItem, MenuLayout, MenuLayouts } from '@axe/domain/ui/menu-layout';
 
 function item(command: string): MenuItem {
@@ -94,6 +94,7 @@ const FAB: MenuLayout = {
         'motion',
         'turnFocus',
         'pieceActions',
+        'toolbarFollowsTurn',
         'renderLite',
         'tableQuality',
         'language',
@@ -168,6 +169,91 @@ const CHAT_TOOLS_ROW: MenuLayout = {
   ],
 };
 
+/** The lineup of a scene: the tools named, in order. */
+function lineup(...commands: string[]): MenuLayout {
+  return { nodes: commands.map((command) => item(command)) };
+}
+
+/**
+ * The master's bar turned to each scene of play. Between them they hold everything the bar itself
+ * holds, so a master who works by scene loses nothing the bar offered; whose turn it is stands in
+ * every one, drawn while the turn order runs.
+ */
+const GM_SCENES: Readonly<Record<ToolbarScene, MenuLayout>> = {
+  prepare: lineup(
+    'objectList',
+    'scene',
+    'tableSetting',
+    'mapEditor',
+    'dungeonGenerator',
+    'groundBrush',
+    'images',
+    'models',
+    'importCharacter',
+    'turnIndicator'
+  ),
+  play: lineup(
+    'npcBar',
+    'partyList',
+    'inventory',
+    'targetList',
+    'ruler',
+    'darkness',
+    'fog',
+    'scenarioText',
+    'releaseOwnership',
+    'turnIndicator',
+    'persona',
+    'npcBarShelf'
+  ),
+  battle: lineup(
+    'targetList',
+    'ruler',
+    'effectLibrary',
+    'battleCutIn',
+    'buffManager',
+    'statusAilment',
+    'inventory',
+    'nameLabels',
+    'resourceBars',
+    'buffs',
+    'speechBubbles',
+    'turnIndicator'
+  ),
+  stage: lineup(
+    'scene',
+    'jukebox',
+    'cutIn',
+    'effectLibrary',
+    'battleCutIn',
+    'visualNovel',
+    'firstPersonShare',
+    'turnIndicator'
+  ),
+};
+
+/** A player's bar turned to each scene of play, holding between them everything the bar itself holds. */
+const PL_SCENES: Readonly<Record<ToolbarScene, MenuLayout>> = {
+  prepare: lineup('ownedCharacters', 'characterGenerator', 'importCharacter', 'myDice', 'images', 'turnIndicator'),
+  play: lineup('ownedCharacters', 'inventory', 'ruler', 'handRail', 'firstPerson', 'turnIndicator', 'activeCharacter'),
+  battle: lineup(
+    'rangeShortcut',
+    'targetList',
+    'ruler',
+    'effectLibrary',
+    'buffManager',
+    'nameLabels',
+    'resourceBars',
+    'buffs',
+    'speechBubbles',
+    'buffView',
+    'buffIconSize',
+    'turnIndicator',
+    'activeCharacter'
+  ),
+  stage: lineup('effectLibrary', 'battleCutIn', 'visualNovel', 'jukebox', 'turnIndicator'),
+};
+
 /**
  * How each menu is arranged before anybody has arranged it.
  *
@@ -181,6 +267,14 @@ export const DEFAULT_MENU_LAYOUTS: MenuLayouts = {
   gmToolbar: GM_TOOLBAR,
   plToolbar: PL_TOOLBAR,
   chatTools: CHAT_TOOLS_ROW,
+  gmPrepare: GM_SCENES.prepare,
+  gmPlay: GM_SCENES.play,
+  gmBattle: GM_SCENES.battle,
+  gmStage: GM_SCENES.stage,
+  plPrepare: PL_SCENES.prepare,
+  plPlay: PL_SCENES.play,
+  plBattle: PL_SCENES.battle,
+  plStage: PL_SCENES.stage,
 };
 
 /** A fresh copy of the way a menu came, for a screen about to change it. */

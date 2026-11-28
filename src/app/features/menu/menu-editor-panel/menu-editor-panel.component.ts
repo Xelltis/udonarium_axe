@@ -20,6 +20,7 @@ import { downloadBlob } from '@axe/core/util/download-blob';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { defaultMenuLayout } from '@axe/domain/ui/builtin-menu-layouts';
 import {
+  baseMenuSurfaceOf,
   MENU_COMMANDS,
   MENU_SURFACES,
   MenuCommand,
@@ -108,8 +109,9 @@ export class MenuEditorPanelComponent {
   protected readonly surfaces = computed<MenuSurface[]>(() => {
     const role = this.commands.role();
     return MENU_SURFACES.filter((held) => {
-      if (held === 'gmToolbar') return role === PeerRole.GameMaster;
-      if (held === 'plToolbar') return role === PeerRole.Player;
+      const base = baseMenuSurfaceOf(held);
+      if (base === 'gmToolbar') return role === PeerRole.GameMaster;
+      if (base === 'plToolbar') return role === PeerRole.Player;
       return true;
     });
   });

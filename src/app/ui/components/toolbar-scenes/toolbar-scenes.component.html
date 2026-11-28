@@ -1,0 +1,22 @@
+<div
+  class="border-ui-border-panel rounded-ui-sm flex shrink-0 items-center border border-solid p-px"
+  role="group"
+  data-testid="toolbar-scenes"
+  [attr.aria-label]="'app.fab.sceneHint' | transloco"
+  [title]="'app.fab.sceneHint' | transloco"
+>
+  @for (choice of choices; track choice) {
+    <button
+      type="button"
+      class="rounded-ui-sm text-ui-muted hover:text-ui-accent h-6 cursor-pointer border-none bg-transparent px-1.5 text-[11px] whitespace-nowrap transition-colors"
+      [class.bg-ui-accent-bg]="scenes.scene() === choice"
+      [class.text-ui-accent]="scenes.scene() === choice"
+      [class.font-semibold]="scenes.scene() === choice"
+      [attr.aria-pressed]="scenes.scene() === choice"
+      [attr.data-testid]="'toolbar-scene-' + choice"
+      (click)="scenes.choose(choice)"
+    >
+      {{ labelKeys[choice] | transloco }}
+    </button>
+  }
+</div>

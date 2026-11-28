@@ -12,6 +12,7 @@ import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { ToolbarFoldService } from '@axe/application/ui/toolbar-fold.service';
+import { ToolbarSceneService } from '@axe/application/ui/toolbar-scene.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -79,6 +80,26 @@ describe('PlToolbarComponent', () => {
     expect(preference.mode()).toBe('detail');
     expect(button.querySelector('i')!.textContent).toBe('format_list_bulleted');
     expect(button.title).toContain('詳細');
+  });
+
+  it('turns to the lineup of a scene of play, naming its tools, and back to the whole bar', () => {
+    const scenes = TestBed.inject(ToolbarSceneService);
+    const names = () =>
+      Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('[data-testid="icon-button-text"]')).map((text) =>
+        text.textContent?.trim()
+      );
+    setRole(PeerRole.Player);
+    scenes.choose('all');
+    fixture.detectChanges();
+    expect(names()).toEqual([]);
+
+    fixture.nativeElement.querySelector('[data-testid="toolbar-scene-prepare"]').click();
+    fixture.detectChanges();
+    expect(names()).toEqual(['所有キャラクター一覧', 'コマを作る', 'キャラ取り込み', 'マイダイス', '画像']);
+
+    scenes.choose('all');
+    fixture.detectChanges();
+    expect(names()).toEqual([]);
   });
 
   it('opens the list of the characters you own', async () => {

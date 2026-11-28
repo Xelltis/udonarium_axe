@@ -71,6 +71,7 @@ describe('the keys the app keeps settings under in the browser', () => {
       tabletopDisplay: 'ui-tabletop-display',
       theme: 'ui-theme',
       toolbars: 'ui-toolbars',
+      toolbarScene: 'ui-toolbar-scene',
       viewMode: 'ui-view-mode',
       visualNovelSettings: 'vn-settings',
       widgetLayout: 'ui-widget-layout',

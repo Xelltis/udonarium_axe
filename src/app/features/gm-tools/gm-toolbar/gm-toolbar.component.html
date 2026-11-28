@@ -4,7 +4,9 @@
     class="npc-bar-dropzone rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md fixed top-0 left-0 z-150 flex cursor-grab items-center gap-1 border border-solid px-2 py-1.5 [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing"
     [attr.data-spot]="barSpot"
     [class.max-w-screen]="isCompact()"
-    [class.flex-wrap]="isCompact()"
+    [class.flex-wrap]="isCompact() || named()"
+    [style.max-width]="named() ? mostWidth : null"
+    (draggable.end)="noteHome()"
     [class.ring-2]="drag.character() || currentPersona()"
     [class.ring-ui-accent]="drag.character()"
     [class.ring-amber-400]="!drag.character() && currentPersona()"
@@ -22,6 +24,10 @@
       testId="gm-toolbar-fold"
       (press)="toggleFold()"
     />
+
+    @if (!folded()) {
+      <ui-toolbar-scenes />
+    }
 
     @if (!folded()) {
       @for (entry of entries(); track entry.id) {
@@ -197,6 +203,7 @@
               [dim]="entry.dim"
               [testId]="entry.testId"
               [spot]="spotOf(entry)"
+              [text]="nameOf(entry)"
               (press)="press(entry)"
             />
           }

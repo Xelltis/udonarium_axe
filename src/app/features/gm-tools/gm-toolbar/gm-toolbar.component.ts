@@ -1,10 +1,12 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   effect,
   ElementRef,
   inject,
+  Injector,
   signal,
   viewChild,
 } from '@angular/core';
@@ -23,11 +25,13 @@ import { NpcBarService } from '@axe/application/ui/npc-bar.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { ToolbarFoldService } from '@axe/application/ui/toolbar-fold.service';
+import { ToolbarSceneService } from '@axe/application/ui/toolbar-scene.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { menuLabelHead, sceneSurfaceOf } from '@axe/domain/ui/menu-command';
 import { spotKeyOf } from '@axe/domain/ui/place-spotlight';
 import {
   FirstPersonShareChoice,
@@ -38,7 +42,9 @@ import { MenuCommandService, MenuEntryView } from '@axe/features/menu/menu-comma
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiButtonGuideComponent } from '@axe/ui/components/button-guide/button-guide.component';
 import { UiIconButtonComponent } from '@axe/ui/components/icon-button/icon-button.component';
+import { UiToolbarScenesComponent } from '@axe/ui/components/toolbar-scenes/toolbar-scenes.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { TOOLBAR_MOST_WIDTH, ToolbarHome } from '@axe/ui/toolbar-home';
 import { turnIndicatorSignal } from '@axe/ui/turn/turn-indicator.signal';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -46,7 +52,14 @@ import { TranslocoModule } from '@jsverse/transloco';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'gm-toolbar',
   templateUrl: './gm-toolbar.component.html',
-  imports: [DraggableDirective, NpcBarComponent, TranslocoModule, UiButtonGuideComponent, UiIconButtonComponent],
+  imports: [
+    DraggableDirective,
+    NpcBarComponent,
+    TranslocoModule,
+    UiButtonGuideComponent,
+    UiIconButtonComponent,
+    UiToolbarScenesComponent,
+  ],
 })
 export class GmToolbarComponent {
   protected readonly isCompact = inject(ViewportService).isCompact;
@@ -204,6 +217,7 @@ export class GmToolbarComponent {
         el.style.left = `${Math.max(8, (window.innerWidth - el.offsetWidth) / 2)}px`;
         el.style.top = '8px';
       }
+      this.home.note(el);
       onCleanup(() => {
         this.savedLeft = el.style.left;
         this.savedTop = el.style.top;
@@ -212,7 +226,46 @@ export class GmToolbarComponent {
   }
 
   private readonly menuCommands = inject(MenuCommandService);
-  private readonly barLayout = inject(MenuLayoutService).layoutOf('gmToolbar');
+  private readonly menuLayouts = inject(MenuLayoutService);
+  private readonly scenes = inject(ToolbarSceneService);
+
+  /** The bar's lineup: the whole of it, or the lineup for the scene of play it is turned to. */
+  private readonly barLayout = computed(() => {
+    const scene = this.scenes.scene();
+    return this.menuLayouts.layoutOf(scene === 'all' ? 'gmToolbar' : sceneSurfaceOf('gmToolbar', scene))();
+  });
+
+  /** Where the bar was put, kept apart from where a wider lineup has it drawn. */
+  private readonly home = new ToolbarHome();
+  protected readonly mostWidth = TOOLBAR_MOST_WIDTH;
+  private readonly injector = inject(Injector);
+
+  /** Takes where the bar was dragged to as where it was put. */
+  protected noteHome(): void {
+    const el = this.barRef()?.nativeElement;
+    if (el) this.home.note(el);
+  }
+
+  /**
+   * Keeps the bar in the window as its lineup changes: a lineup too wide for where the bar was put
+   * is drawn moved in, and the bar goes back once what it holds fits there again.
+   */
+  private readonly keptInView = effect(() => {
+    this.scenes.scene();
+    this.folded();
+    this.entries();
+    const el = this.barRef()?.nativeElement;
+    if (!el) return;
+    afterNextRender(() => this.home.settle(el), { injector: this.injector });
+  });
+
+  /** Whether the bar writes the name of each tool beside its mark, as it does turned to a scene. */
+  protected readonly named = computed(() => this.scenes.scene() !== 'all');
+
+  /** What is written beside an entry's mark while the bar names its tools: what it is, without its state. */
+  protected nameOf(entry: MenuEntryView): string | null {
+    return this.named() ? menuLabelHead(this.entryLabel(entry)) : null;
+  }
 
   /** The bar as this seat has it arranged, with what it is not offered left out. */
   protected readonly entries = computed<MenuEntryView[]>(() => this.menuCommands.entriesOf(this.barLayout()));
