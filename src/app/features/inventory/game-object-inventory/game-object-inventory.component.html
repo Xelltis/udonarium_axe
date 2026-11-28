@@ -305,18 +305,32 @@
       <div class="flex flex-1 flex-col gap-0.5 overflow-y-auto px-1.5 py-1">
         @let nothingListed = filteredRows().length < 1;
         @if (nothingListed && (hasQuery() || !folders.showTree())) {
-          <div
-            class="text-ui-dim flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center [&_.material-icons]:text-[36px]! [&_.material-icons]:opacity-40"
+          <ui-empty-state
+            class="flex-1"
+            [icon]="hasQuery() ? 'search_off' : 'inbox'"
+            [message]="
+              hasQuery()
+                ? ('feature.inventory.panel.noMatch' | transloco)
+                : ('feature.inventory.panel.emptyMessage' | transloco: { name: getTabTitle(selectTab()) })
+            "
+            [hint]="offersFirstPiece() ? ('feature.inventory.panel.emptyHint' | transloco) : ''"
           >
-            <i class="material-icons">{{ hasQuery() ? 'search_off' : 'inbox' }}</i>
-            <p class="m-0 text-[12px]">
-              @if (hasQuery()) {
-                {{ 'feature.inventory.panel.noMatch' | transloco }}
-              } @else {
-                {{ 'feature.inventory.panel.emptyMessage' | transloco: { name: getTabTitle(selectTab()) } }}
-              }
-            </p>
-          </div>
+            @if (offersFirstPiece()) {
+              <ui-empty-action
+                icon="person_add_alt"
+                [label]="'common.panel.characterGenerator' | transloco"
+                [primary]="true"
+                testId="inventory-empty-create"
+                (press)="openFirstPiece('characterGenerator')"
+              />
+              <ui-empty-action
+                icon="download"
+                [label]="'common.panel.characterImport' | transloco"
+                testId="inventory-empty-import"
+                (press)="openFirstPiece('characterImport')"
+              />
+            }
+          </ui-empty-state>
         } @else if (folders.showTree()) {
           @for (node of folders.folderTree().roots; track node.path) {
             <ng-container *ngTemplateOutlet="folderNode; context: { $implicit: node }"></ng-container>

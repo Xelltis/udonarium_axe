@@ -28,7 +28,18 @@
     </div>
 
     @if (snapshots().length === 0) {
-      <p class="text-ui-muted text-[0.8rem]">{{ 'feature.roomArchive.panel.empty' | transloco }}</p>
+      <ui-empty-state [dense]="true" [message]="'feature.roomArchive.panel.empty' | transloco">
+        @if (canEdit) {
+          <ui-empty-action
+            icon="save"
+            [label]="'feature.roomArchive.panel.captureNow' | transloco"
+            [primary]="true"
+            [disabled]="isCapturing()"
+            testId="room-snapshot-empty-capture"
+            (press)="captureNow()"
+          />
+        }
+      </ui-empty-state>
     } @else {
       <ul class="m-0 flex list-none flex-col gap-1.5 overflow-y-auto p-0">
         @for (meta of snapshots(); track meta.id) {

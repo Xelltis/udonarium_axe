@@ -11,6 +11,8 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { Party, PARTY_COLORS } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -20,7 +22,14 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'party-list-panel',
   templateUrl: './party-list-panel.component.html',
   host: { class: 'block h-full' },
-  imports: [TextTooltipDirective, FormsModule, SafePipe, TranslocoModule],
+  imports: [
+    TextTooltipDirective,
+    FormsModule,
+    SafePipe,
+    TranslocoModule,
+    UiEmptyStateComponent,
+    UiEmptyActionComponent,
+  ],
 })
 export class PartyListPanelComponent {
   private readonly partyService = inject(PartyService);

@@ -33,6 +33,11 @@
       </button>
     }
   } @empty {
-    <p class="text-ui-dim m-auto text-center text-[12px]">{{ 'feature.tabletop.targetList.empty' | transloco }}</p>
+    <ui-empty-state
+      class="m-auto"
+      [dense]="true"
+      [message]="'feature.tabletop.targetList.empty' | transloco"
+      [hint]="'feature.tabletop.targetList.emptyHint' | transloco"
+    />
   }
 </div>

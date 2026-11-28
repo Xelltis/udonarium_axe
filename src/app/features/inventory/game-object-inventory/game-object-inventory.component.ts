@@ -77,6 +77,9 @@ import { InventoryRoundStripComponent } from '@axe/features/inventory/inventory-
 import { InventoryRoundViewComponent } from '@axe/features/inventory/inventory-round-view/inventory-round-view.component';
 import { InventoryViewPreferenceService } from '@axe/features/inventory/inventory-view-preference.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
+import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { AutoFocusDirective } from '@axe/ui/directives/auto-focus.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
@@ -130,6 +133,8 @@ const MULTI_MOVE_TABS: readonly { tab: string; labelKey: string }[] = [
     TranslocoModule,
     InventoryRoundStripComponent,
     InventoryRoundViewComponent,
+    UiEmptyStateComponent,
+    UiEmptyActionComponent,
   ],
   // A window apiece, so a second inventory can be narrowed and read its own way. What the room
   // decided - the order, the display items - still comes from the one place it is written down.
@@ -672,6 +677,21 @@ export class GameObjectInventoryComponent {
   readonly filteredRows = this.rows.filtered;
 
   readonly canEdit = computed<boolean>(() => this.rolePermission.canEditTabletop());
+
+  private readonly roomPanels = inject(RoomPanelService);
+
+  /**
+   * Whether the empty list offers to make the first piece: on the table's own tab, with nothing
+   * typed to narrow it, to a seat that may put a piece on the table.
+   */
+  protected readonly offersFirstPiece = computed(
+    () => !this.hasQuery() && this.selectTab() === 'table' && this.canEdit()
+  );
+
+  /** Opens the panel a first piece is made in, or brought in from a character sheet. */
+  protected openFirstPiece(panel: 'characterGenerator' | 'characterImport'): void {
+    this.roomPanels.open(panel);
+  }
 
   /** Files every picked piece into a folder and leaves multi-select. */
   multiSetFolder(folderPath: string): void {

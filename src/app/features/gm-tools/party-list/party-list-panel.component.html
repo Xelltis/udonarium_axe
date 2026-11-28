@@ -127,9 +127,15 @@
       </div>
     </div>
   } @empty {
-    <p class="text-ui-dim m-0 px-3 py-2 text-center text-[12px]">
-      {{ 'feature.gmTools.party.emptyParties' | transloco }}
-    </p>
+    <ui-empty-state [dense]="true" [message]="'feature.gmTools.party.emptyParties' | transloco">
+      <ui-empty-action
+        icon="group_add"
+        [label]="'feature.gmTools.party.add' | transloco"
+        [primary]="true"
+        testId="party-empty-add"
+        (press)="addParty()"
+      />
+    </ui-empty-state>
   }
 
   @if (unassigned().length) {

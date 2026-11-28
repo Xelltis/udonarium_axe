@@ -96,9 +96,15 @@
         [class.flex-1]="pickedScene() === null"
       >
         @if (isEmpty()) {
-          <p class="text-ui-dim m-0 px-2 py-4 text-center text-[12px]" data-testid="scene-empty">
-            {{ 'feature.scene.empty' | transloco }}
-          </p>
+          <ui-empty-state [dense]="true" data-testid="scene-empty" [message]="'feature.scene.empty' | transloco">
+            <ui-empty-action
+              icon="add_photo_alternate"
+              [label]="'feature.scene.create' | transloco"
+              [primary]="true"
+              testId="scene-empty-create"
+              (press)="create()"
+            />
+          </ui-empty-state>
         }
         <folder-tree
           [tree]="tree()"

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { AssetOwnershipService } from '@axe/application/file/asset-ownership.service';
 import { AssetRemovalService } from '@axe/application/file/asset-removal.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -14,6 +14,8 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { MODEL_TAG_ALIAS, ModelTag } from '@axe/domain/media/model-tag';
 import { attachModel, MODEL_DRAG_TYPE, takesModel } from '@axe/features/media/model-library/attach-model';
 import { ModelStageComponent } from '@axe/features/media/model-library/model-stage.component';
+import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -30,10 +32,17 @@ const EVERY_TAG = '';
   selector: 'model-library',
   templateUrl: './model-library.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ModelStageComponent, TextTooltipDirective, TranslocoModule],
+  imports: [ModelStageComponent, TextTooltipDirective, TranslocoModule, UiEmptyStateComponent, UiEmptyActionComponent],
   host: { class: 'block' },
 })
 export class ModelLibraryComponent {
+  private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
+
+  /** Opens the same file picker the drop zone over the list opens. */
+  protected chooseFiles(): void {
+    this.fileInput()?.nativeElement.click();
+  }
+
   private readonly modelStorage = inject(ModelStorage);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly objectStore = inject(ObjectStore);

@@ -6,6 +6,7 @@ import { PieceTargetService } from '@axe/application/tabletop/piece-target.servi
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { selectPieceGauges, shownGauge } from '@axe/domain/character/piece-gauge';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** A piece the list offers to aim at: its name as this seat is shown it, the first of its bars, and whether it is aimed at. */
@@ -39,7 +40,7 @@ export interface TargetSection {
   selector: 'target-list-panel',
   templateUrl: './target-list-panel.component.html',
   host: { class: 'block h-full' },
-  imports: [TranslocoModule],
+  imports: [TranslocoModule, UiEmptyStateComponent],
 })
 export class TargetListPanelComponent {
   private readonly pieceTarget = inject(PieceTargetService);

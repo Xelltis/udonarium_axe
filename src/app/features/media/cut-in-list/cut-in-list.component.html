@@ -69,21 +69,17 @@
     class="bg-ui-elevated flex flex-col overflow-hidden [&_cut-in-editor]:flex [&_cut-in-editor]:min-h-0 [&_cut-in-editor]:flex-1 [&_cut-in-editor]:flex-col [&_cut-in-editor]:overflow-hidden"
   >
     @if (isEmpty) {
-      <div
-        class="text-ui-dim flex flex-1 flex-col items-center justify-center gap-2.5 p-6 text-center [&_.material-icons]:text-[40px]! [&_.material-icons]:opacity-40"
-      >
-        <i class="material-icons">slideshow</i>
-        <p class="m-0 text-[13px]">{{ 'feature.media.cutIn.empty' | transloco }}</p>
+      <ui-empty-state class="flex-1" icon="slideshow" [message]="'feature.media.cutIn.empty' | transloco">
         @if (canEditCutIns) {
-          <button
-            class="bg-ui-accent-solid rounded-ui-sm inline-flex cursor-pointer items-center gap-1 border-none px-3 py-1.25 text-[13px] font-semibold text-white transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-50 [&_.material-icons]:text-[15px]!"
-            type="button"
-            (click)="createCutIn()"
-          >
-            {{ 'feature.media.cutIn.createButton' | transloco }}
-          </button>
+          <ui-empty-action
+            icon="add"
+            [label]="'feature.media.cutIn.createButton' | transloco"
+            [primary]="true"
+            testId="cut-in-empty-create"
+            (press)="createCutIn()"
+          />
         }
-      </div>
+      </ui-empty-state>
     }
 
     @if (!isEmpty && !selectedCutIn()) {

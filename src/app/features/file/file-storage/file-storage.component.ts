@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AssetOwnershipService } from '@axe/application/file/asset-ownership.service';
 import { AssetRemovalService } from '@axe/application/file/asset-removal.service';
@@ -21,6 +21,8 @@ import * as MimeType from '@axe/core/storage/mime-type';
 import { browsableImageTags, canBrowseImage, ImageTag, SYSTEM_RESERVED_TAG } from '@axe/domain/media/image-tag';
 import { isAccountAvatar } from '@axe/domain/peer/account-avatar';
 import { ReportDialogComponent } from '@axe/features/moderation/report-dialog/report-dialog.component';
+import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { ImageEditQueue } from '@axe/ui/components/image-editor/image-edit-queue.service';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
@@ -33,9 +35,23 @@ const ALL_TAG = '__all__';
   templateUrl: './file-storage.component.html',
   host: { class: 'block outline-none', tabindex: '-1', '(paste)': 'onPaste($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TextTooltipDirective, FormsModule, SafePipe, TranslocoModule],
+  imports: [
+    TextTooltipDirective,
+    FormsModule,
+    SafePipe,
+    TranslocoModule,
+    UiEmptyStateComponent,
+    UiEmptyActionComponent,
+  ],
 })
 export class FileStorageComponent {
+  private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
+
+  /** Opens the same file picker the drop zone over the list opens. */
+  protected chooseFiles(): void {
+    this.fileInput()?.nativeElement.click();
+  }
+
   protected readonly isCompact = inject(ViewportService).isCompact;
   private readonly panelService = inject(PanelService);
   private readonly imageStorage = inject(ImageStorage);

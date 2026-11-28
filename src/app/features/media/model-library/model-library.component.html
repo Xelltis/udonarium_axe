@@ -82,6 +82,7 @@
         multiple
         accept=".glb,.vrm,.vrma,model/gltf-binary"
         data-testid="model-library-file"
+        #fileInput
         (change)="read($event)"
       />
     </label>
@@ -182,10 +183,17 @@
       </div>
     }
     @if (models().length === 0) {
-      <div class="text-ui-dim col-span-full flex flex-col items-center justify-center gap-2 px-5 py-8 text-center">
-        <i class="material-icons text-[36px]! opacity-40" aria-hidden="true">view_in_ar</i>
-        <p class="m-0 text-[13px] opacity-70">{{ 'feature.media.modelLibrary.none' | transloco }}</p>
-      </div>
+      <ui-empty-state class="col-span-full" icon="view_in_ar" [message]="'feature.media.modelLibrary.none' | transloco">
+        @if (canEdit()) {
+          <ui-empty-action
+            icon="upload_file"
+            [label]="'feature.media.modelLibrary.chooseFiles' | transloco"
+            [primary]="true"
+            testId="model-library-empty-choose"
+            (press)="chooseFiles()"
+          />
+        }
+      </ui-empty-state>
     }
   </div>
   @if (canEdit() && models().length > 0) {

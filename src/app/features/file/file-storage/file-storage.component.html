@@ -70,7 +70,7 @@
         (isCompact() ? 'feature.file.fileStorage.clickToSelectTouch' : 'feature.file.fileStorage.clickToSelect')
           | transloco
       }}</span>
-      <input type="file" class="hidden" (change)="handleFileSelect($event)" multiple accept="image/*" />
+      <input #fileInput type="file" class="hidden" (change)="handleFileSelect($event)" multiple accept="image/*" />
       <span class="mt-0.5 text-[11px] opacity-50">{{ 'feature.file.fileStorage.maxSize' | transloco }}</span>
     </label>
 
@@ -217,12 +217,21 @@
       </div>
     }
     @if (images().length === 0) {
-      <div
-        class="text-ui-dim col-span-full flex flex-col items-center justify-center gap-2 px-5 py-10 [&_.material-icons]:text-[40px]! [&_.material-icons]:opacity-40"
+      <ui-empty-state
+        class="col-span-full"
+        icon="collections"
+        [message]="'feature.file.fileStorage.noImages' | transloco"
       >
-        <i class="material-icons">collections</i>
-        <p class="m-0 text-[13px] opacity-70">{{ 'feature.file.fileStorage.noImages' | transloco }}</p>
-      </div>
+        @if (canEdit()) {
+          <ui-empty-action
+            icon="add_photo_alternate"
+            [label]="'feature.file.fileStorage.chooseFiles' | transloco"
+            [primary]="true"
+            testId="file-storage-empty-choose"
+            (press)="chooseFiles()"
+          />
+        }
+      </ui-empty-state>
     }
   </div>
 </div>

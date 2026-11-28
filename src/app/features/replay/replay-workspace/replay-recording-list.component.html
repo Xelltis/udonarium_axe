@@ -37,7 +37,13 @@
         </span>
       </li>
     } @empty {
-      <li class="text-ui-muted text-[0.72rem]">{{ 'feature.replay.panel.noRecordings' | transloco }}</li>
+      <li>
+        <ui-empty-state
+          [dense]="true"
+          [message]="'feature.replay.panel.noRecordings' | transloco"
+          [hint]="canEdit ? ('feature.replay.panel.noRecordingsHint' | transloco) : ''"
+        />
+      </li>
     }
   </ul>
 

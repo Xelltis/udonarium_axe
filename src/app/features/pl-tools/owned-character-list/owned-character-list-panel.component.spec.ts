@@ -6,6 +6,7 @@ import { SelectionSignalService } from '@axe/application/ui/selection-signal.ser
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { OwnedCharacterListPanelComponent } from '@axe/features/pl-tools/owned-character-list/owned-character-list-panel.component';
 import { expectClosesForAGuest } from '@axe/testing/closes-for-a-guest';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -206,6 +207,23 @@ describe('OwnedCharacterListPanelComponent', () => {
       fixture.detectChanges();
 
       expect(fixture.nativeElement.textContent).toContain('一致するキャラクターがいません');
+    });
+
+    it('offers a player who owns none to make a piece or bring one in, and not one whose search found none', () => {
+      const open = vi.spyOn(TestBed.inject(RoomPanelService), 'open').mockImplementation(() => undefined as never);
+      const offered = (testId: string) =>
+        (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).toContain('所有しているキャラクターがありません');
+      offered('owned-empty-create')!.click();
+      offered('owned-empty-import')!.click();
+      expect(open.mock.calls.map(([panel]) => panel)).toEqual(['characterGenerator', 'characterImport']);
+
+      makeCharacter('ゴブリン', 'me', 'table');
+      component.search.set('zzz');
+      fixture.detectChanges();
+      expect(offered('owned-empty-create')).toBeNull();
     });
 
     it('folds width so a full-width search still finds a half-width name', () => {
