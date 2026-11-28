@@ -89,19 +89,16 @@ export class PlToolbarComponent {
   private readonly home = new ToolbarHome();
   protected readonly mostWidth = TOOLBAR_MOST_WIDTH;
 
-  /** Leaves the bar to the hand that has taken hold of it. */
-  protected holdBar(): void {
+  /** Leaves the bar to the hand that has taken hold of it, a finger's or a mouse's. */
+  protected holdBar(event: MouseEvent | TouchEvent): void {
     const el = this.barRef()?.nativeElement;
-    if (el) this.home.hold(el);
+    if (el) this.home.hold(el, 'changedTouches' in event);
   }
 
-  /**
-   * Takes the bar back from the hand, put where the hand moved it to. A drag that was given up
-   * hands it back the same way, with nothing to say what let go of it.
-   */
-  protected releaseBar(event?: MouseEvent | TouchEvent): void {
+  /** Takes the bar back from the hand, let go or given up, put where the hand moved it to. */
+  protected releaseBar(): void {
     const el = this.barRef()?.nativeElement;
-    if (el) this.home.release(el, event !== undefined && 'changedTouches' in event);
+    if (el) this.home.release(el);
   }
 
   /** Whether the bar writes the name of each tool beside its mark, as it does turned to a scene. */

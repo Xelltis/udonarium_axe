@@ -416,21 +416,22 @@ describe('GmToolbarComponent', () => {
       expect(await seenAs(PeerRole.Player)).toBe(false);
     });
 
+    /** Moves the bar the way a hand does: taken hold of, moved, and let go, or the drag given up. */
+    function drag(el: HTMLElement, left: string, top = el.style.top, givenUp = false): void {
+      const held = fixture.debugElement.query((found) => found.nativeElement === el);
+      held.triggerEventHandler('draggable.start', new MouseEvent('mousedown'));
+      el.style.left = left;
+      el.style.top = top;
+      if (givenUp) held.triggerEventHandler('draggable.cancelled');
+      else held.triggerEventHandler('draggable.end', new MouseEvent('mouseup'));
+    }
+
     it('is a tool of the table, which gives the focus back to the page once the pointer has pressed it', async () => {
       fixture.detectChanges();
       await fixture.whenStable();
 
       expect(fixture.debugElement.query(By.directive(TableToolDirective)).nativeElement).toBe(bar());
     });
-
-    /** Moves the bar the way a hand does: taken hold of, moved, and let go. */
-    function drag(el: HTMLElement, left: string, top = el.style.top): void {
-      const held = fixture.debugElement.query((found) => found.nativeElement === el);
-      held.triggerEventHandler('draggable.start', new MouseEvent('mousedown'));
-      el.style.left = left;
-      el.style.top = top;
-      held.triggerEventHandler('draggable.end', new MouseEvent('mouseup'));
-    }
 
     it('stays where it was dragged through a round trip of roles', async () => {
       fixture.detectChanges();
@@ -453,6 +454,23 @@ describe('GmToolbarComponent', () => {
       expect(restored).not.toBeNull();
       expect(restored!.style.left).toBe('480px');
       expect(restored!.style.top).toBe('320px');
+    });
+
+    it('comes back where a drag that was given up left it', async () => {
+      const widgets = TestBed.inject(WidgetVisibilityService);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      drag(bar()!, '480px', '8px', true);
+
+      widgets.toggleGmToolbar();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      widgets.toggleGmToolbar();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(bar()!.style.left).toBe('480px');
+      localStorage.removeItem('ui-widgets');
     });
 
     it('hides from the game master who turns it off in the widget menu, and comes back where it was', async () => {

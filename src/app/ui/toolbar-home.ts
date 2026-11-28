@@ -17,10 +17,12 @@ export const TOOLBAR_MOST_WIDTH = `min(100vw - ${EDGE_GAP_PX * 2}px, ${MOST_WIDT
 
 /**
  * How far across a mouse may shift a toolbar between pressing it and letting it go and still have
- * only pressed it, in px: a press is seldom perfectly still. A finger drifts further, and is given
- * what a drag gives any press before it stops being a click.
+ * only pressed it, in px: a press is seldom perfectly still.
  */
 const PRESS_SLACK_PX = 3;
+
+/** The same for a finger, which drifts further over a tap: as far as a mouse may go and still click. */
+const TAP_SLACK_PX = DRAG_CLICK_SLACK_PX;
 
 /** The same width in px, on a window `windowWidth` wide. */
 export function toolbarRoom(windowWidth: number): number {
@@ -64,18 +66,24 @@ function leftOf(element: HTMLElement): number | null {
  * tools writes as many of the names as fit on one row, and is placed by the width that leaves it.
  *
  * A toolbar is first put in the middle of the window by the width it has then, and grows and
- * shrinks from there. After that only a hand moving it changes where it was put.
+ * shrinks from there. After that only a hand moving it changes where it was put, but for the once
+ * the middle is taken again because it was first taken before the icons' font had arrived.
  */
 export class ToolbarHome {
   private home: number | null = null;
   private guessed = false;
   private heldAt: number | null = null;
   private held = false;
+  private slack = PRESS_SLACK_PX;
 
-  /** Leaves the toolbar where the hand that has taken hold of it has it, until it is let go. */
-  hold(element: HTMLElement): void {
+  /**
+   * Leaves the toolbar where the hand that has taken hold of it has it, until it is let go. Whether
+   * a finger or a mouse took hold is kept for the letting go, which may come with nothing to say.
+   */
+  hold(element: HTMLElement, byTouch = false): void {
     this.held = true;
     this.heldAt = leftOf(element);
+    this.slack = byTouch ? TAP_SLACK_PX : PRESS_SLACK_PX;
   }
 
   /**
@@ -85,10 +93,9 @@ export class ToolbarHome {
    * nowhere new. Either way it is settled again, since what it holds may have changed while it was
    * held.
    */
-  release(element: HTMLElement, byTouch = false): void {
+  release(element: HTMLElement): void {
     const left = leftOf(element);
-    const slack = byTouch ? DRAG_CLICK_SLACK_PX : PRESS_SLACK_PX;
-    const moved = left !== null && (this.heldAt === null || Math.abs(left - this.heldAt) > slack);
+    const moved = left !== null && (this.heldAt === null || Math.abs(left - this.heldAt) > this.slack);
     if (this.held && moved) {
       this.home = left;
       this.guessed = false;

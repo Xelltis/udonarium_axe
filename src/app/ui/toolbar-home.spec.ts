@@ -150,24 +150,38 @@ describe('ToolbarHome', () => {
   });
 
   it.each([
-    [10, '132px', '206px'],
-    [20, '152px', '152px'],
+    [10, 206],
+    [20, 152],
   ])(
-    'gives a finger more room than a mouse before a press of a toolbar counts as moving it: %ipx',
-    (slip, drawn, afterNarrowing) => {
+    'gives a finger more room than a mouse before a press of a toolbar counts as moving it: let go %ipx off, it was put at %i',
+    (slip, putAt) => {
       const { home, element } = put(206, 1300);
       expect(element.style.left).toBe('132px');
 
-      home.hold(element);
+      home.hold(element, true);
       element.style.left = `${132 + slip}px`;
-      home.release(element, true);
-      expect(element.style.left).toBe(drawn === '152px' ? '132px' : drawn);
+      home.release(element);
+      expect(element.style.left).toBe('132px');
       widen(element, 1000);
       home.settle(element);
 
-      expect(element.style.left).toBe(afterNarrowing);
+      expect(element.style.left).toBe(`${putAt}px`);
     }
   );
+
+  it('goes back to a mouse’s room for the hold after a finger’s', () => {
+    const { home, element } = put(206, 1300);
+    home.hold(element, true);
+    home.release(element);
+
+    home.hold(element);
+    element.style.left = '142px';
+    home.release(element);
+    widen(element, 1000);
+    home.settle(element);
+
+    expect(element.style.left).toBe('142px');
+  });
 
   it('writes the names that fit before it places a toolbar, and places it by the width that leaves it', () => {
     const { home, element } = put(206, 1000);

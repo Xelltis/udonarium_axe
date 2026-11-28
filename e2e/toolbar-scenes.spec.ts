@@ -85,42 +85,57 @@ test.describe('the scenes of the toolbar', () => {
     await expect.poll(() => names.filter({ visible: true }).count()).toBe(written);
   });
 
-  test('keeps the game master’s bar as wide, where it stands and named the same while turns pass to pieces of other names', async ({
-    page,
-  }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem('ui-toolbar-scene', JSON.stringify({ scene: 'battle', follows: false }));
-    });
-    await waitAppReady(page);
-    await becomeGm(page);
-    const bar = page.locator('gm-toolbar');
-    const box = bar.locator('> div');
-    const turnName = bar.getByTestId('gm-turn-name');
-    const drawn = async () => ({
-      box: await box.boundingBox(),
-      written: await bar.getByTestId('icon-button-text').filter({ visible: true }).count(),
-    });
+  for (const mode of ['initiative', 'faction'] as const) {
+    test(`keeps the game master’s bar as wide, where it stands and named the same while turns pass, the round taken by ${mode}`, async ({
+      page,
+    }) => {
+      await page.addInitScript(() => {
+        localStorage.setItem('ui-toolbar-scene', JSON.stringify({ scene: 'battle', follows: false }));
+      });
+      await waitAppReady(page);
+      await becomeGm(page);
+      if (mode === 'faction') {
+        await openPanel(page, '部屋設定');
+        await page.getByTestId('room-settings-tab-battle').click();
+        await page.locator('select[name="turnOrderMode"]').selectOption('faction');
+      }
+      const bar = page.locator('gm-toolbar');
+      const box = bar.locator('> div');
+      const turn = bar.getByTestId('gm-turn');
+      const said = async () =>
+        (await turn.textContent())!
+          .replace(/chevron_(left|right)/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+      const drawn = async () => {
+        const next = (await turn.locator('button').last().boundingBox())!;
+        const room = (await turn.boundingBox())!;
+        return {
+          box: await box.boundingBox(),
+          written: await bar.getByTestId('icon-button-text').filter({ visible: true }).count(),
+          nextIsInItsRoom: next.x + next.width <= room.x + room.width + 0.5,
+        };
+      };
 
-    await openPanel(page, 'インベントリ');
-    const panel = page.locator('ui-panel').filter({ has: page.locator('game-object-inventory') });
-    await panel.locator('button[title="リッチ表示"]').dispatchEvent('click');
-    await panel.locator('button[title="簡略表示（表）"]').dispatchEvent('click');
-    const next = page.locator('inventory-round-view').getByRole('button', { name: '次へ', exact: true });
-    await next.dispatchEvent('click');
-    await expect(box.locator('[data-spot="gmToolbar:turnIndicator"]')).toBeVisible({ timeout: 10000 });
-    const first = await drawn();
-    await next.dispatchEvent('click');
-    await expect(turnName).toBeVisible();
-    expect(await drawn(), 'from the head of the round to the first turn').toEqual(first);
-
-    const lengths = new Set([(await turnName.textContent())!.length]);
-    for (let turn = 0; turn < 8 && lengths.size < 2; turn++) {
-      const before = await turnName.textContent();
+      await openPanel(page, 'インベントリ');
+      const panel = page.locator('ui-panel').filter({ has: page.locator('game-object-inventory') });
+      await panel.locator('button[title="リッチ表示"]').dispatchEvent('click');
+      await panel.locator('button[title="簡略表示（表）"]').dispatchEvent('click');
+      const next = page.locator('inventory-round-view').getByRole('button', { name: '次へ', exact: true });
       await next.dispatchEvent('click');
-      await expect(turnName).not.toHaveText(before!);
-      lengths.add((await turnName.textContent())!.length);
-      expect(await drawn()).toEqual(first);
-    }
-    expect(lengths.size, 'names of two lengths took a turn').toBeGreaterThan(1);
-  });
+      await expect(turn).toBeVisible({ timeout: 10000 });
+
+      const first = await drawn();
+      expect(first.nextIsInItsRoom).toBe(true);
+      const lengths = new Set([(await said()).length]);
+      for (let step = 0; step < 8 && lengths.size < 3; step++) {
+        const before = await said();
+        await next.dispatchEvent('click');
+        await expect.poll(said).not.toBe(before);
+        lengths.add((await said()).length);
+        expect(await drawn(), await said()).toEqual(first);
+      }
+      expect(lengths.size, 'what the turn said came in several lengths').toBeGreaterThan(2);
+    });
+  }
 });

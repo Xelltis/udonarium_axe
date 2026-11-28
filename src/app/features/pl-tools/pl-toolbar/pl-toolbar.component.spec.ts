@@ -325,6 +325,16 @@ describe('PlToolbarComponent', () => {
     });
   });
 
+  /** Moves the bar the way a hand does: taken hold of, moved, and let go, or the drag given up. */
+  function drag(el: HTMLElement, left: string, top = el.style.top, givenUp = false): void {
+    const held = fixture.debugElement.query((found) => found.nativeElement === el);
+    held.triggerEventHandler('draggable.start', new MouseEvent('mousedown'));
+    el.style.left = left;
+    el.style.top = top;
+    if (givenUp) held.triggerEventHandler('draggable.cancelled');
+    else held.triggerEventHandler('draggable.end', new MouseEvent('mouseup'));
+  }
+
   it('is a tool of the table, which gives the focus back to the page once the pointer has pressed it', async () => {
     setRole(PeerRole.Player);
     fixture.detectChanges();
@@ -332,15 +342,6 @@ describe('PlToolbarComponent', () => {
 
     expect(fixture.debugElement.query(By.directive(TableToolDirective)).nativeElement).toBe(bar());
   });
-
-  /** Moves the bar the way a hand does: taken hold of, moved, and let go. */
-  function drag(el: HTMLElement, left: string, top = el.style.top): void {
-    const held = fixture.debugElement.query((found) => found.nativeElement === el);
-    held.triggerEventHandler('draggable.start', new MouseEvent('mousedown'));
-    el.style.left = left;
-    el.style.top = top;
-    held.triggerEventHandler('draggable.end', new MouseEvent('mouseup'));
-  }
 
   it('stays where it was dragged across a change of role', async () => {
     setRole(PeerRole.Player);
@@ -364,6 +365,24 @@ describe('PlToolbarComponent', () => {
     expect(restored).not.toBeNull();
     expect(restored!.style.left).toBe('360px');
     expect(restored!.style.top).toBe('240px');
+  });
+
+  it('comes back where a drag that was given up left it', async () => {
+    const widgets = TestBed.inject(WidgetVisibilityService);
+    setRole(PeerRole.Player);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    drag(bar()!, '360px', '8px', true);
+
+    widgets.togglePlToolbar();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    widgets.togglePlToolbar();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(bar()!.style.left).toBe('360px');
+    localStorage.removeItem('ui-widgets');
   });
 
   it('hides from a player who turns it off in the widget menu, and comes back where it was', async () => {

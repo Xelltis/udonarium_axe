@@ -12,12 +12,14 @@ describe('buildTurnIndicator', () => {
       statusKey: 'feature.turnOrder.beforeRound',
       name: '',
       sideName: '',
+      bySide: false,
     });
     expect(buildTurnIndicator('roundEnd', 3, '')).toEqual({
       round: 3,
       statusKey: 'feature.turnOrder.afterRound',
       name: '',
       sideName: '',
+      bySide: false,
     });
   });
 
@@ -27,6 +29,7 @@ describe('buildTurnIndicator', () => {
       statusKey: null,
       name: 'エクィテス',
       sideName: '',
+      bySide: false,
     });
   });
 
@@ -36,6 +39,7 @@ describe('buildTurnIndicator', () => {
       statusKey: 'feature.turnOrder.noTurn',
       name: '',
       sideName: '',
+      bySide: false,
     });
   });
 
@@ -45,6 +49,7 @@ describe('buildTurnIndicator', () => {
       statusKey: null,
       name: 'エクィテス',
       sideName: '味方',
+      bySide: true,
     });
   });
 
@@ -54,6 +59,7 @@ describe('buildTurnIndicator', () => {
       statusKey: null,
       name: '',
       sideName: '味方',
+      bySide: true,
     });
   });
 
@@ -67,12 +73,20 @@ describe('buildTurnIndicator', () => {
       statusKey: 'feature.turnOrder.unseenTurn',
       name: '',
       sideName: '',
+      bySide: false,
     });
     expect(buildTurnIndicator('acting', 2, '闇の魔物', '敵', true)).toEqual({
       round: 2,
       statusKey: null,
       name: '',
       sideName: '敵',
+      bySide: true,
     });
+  });
+
+  it('says the round is taken side by side through the phases that name no side, where it is told so', () => {
+    expect(buildTurnIndicator('roundStart', 1, '', '', false, true)?.bySide).toBe(true);
+    expect(buildTurnIndicator('roundEnd', 1, '', '', false, true)?.bySide).toBe(true);
+    expect(buildTurnIndicator('acting', 1, 'エクィテス', '', false, false)?.bySide).toBe(false);
   });
 });
