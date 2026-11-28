@@ -139,7 +139,6 @@ export class FabDrawerComponent {
   protected readonly fabWidget = WIDGET_FAB;
   protected readonly fabFallback = () => ({ left: FAB_MARGIN_PX, top: FAB_MARGIN_PX });
   private readonly fabMenuRef = viewChild<ElementRef<HTMLElement>>('fabMenu');
-  private readonly menuButtonRef = viewChild<ElementRef<HTMLButtonElement>>('menuButton');
   private readonly fabSide = signal<FabDrawerSide>({ up: false, left: false });
 
   /**
@@ -259,15 +258,14 @@ export class FabDrawerComponent {
   }
 
   /**
-   * Brings out the search for a feature, the sheet put away behind it unless it stays out. The keys
-   * are handed to the button of the menu before the sheet goes, the button in the sheet that had
-   * them going with it, so the search has somewhere to give them back to when it is put away.
+   * Brings out the search for a feature, the sheet put away behind it unless it stays out.
+   *
+   * A sheet put away takes the button that was pressed with it, so the focus goes back to the page
+   * and stays there once the search is put away too, as it does after any other entry of the menu
+   * is pressed: the table's own keys answer again at once.
    */
   protected searchFromSheet(): void {
-    if (!this.menuState.pinned()) {
-      this.menuButtonRef()?.nativeElement.focus();
-      this.fabOpen.set(false);
-    }
+    if (!this.menuState.pinned()) this.fabOpen.set(false);
     this.featureGuide.openSearch();
   }
 

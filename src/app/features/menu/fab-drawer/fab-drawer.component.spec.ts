@@ -549,27 +549,18 @@ describe('FabDrawerComponent', () => {
       expect(open).toHaveBeenCalledWith('featureGuide');
     });
 
-    it('hands the keys to the button of the menu before the search takes the sheet away', async () => {
+    it('leaves the focus to go back to the page when the search takes the sheet away, so the table’s keys still answer', async () => {
       await drawn({ open: true, narrow: false, pinned: false });
       const guide = TestBed.inject(FeatureGuideService);
       within('menu-sheet-search')!.focus();
 
       within('menu-sheet-search')!.click();
+      await settle();
 
       expect(guide.searching()).toBe(true);
-      expect(document.activeElement).toBe(toggle());
-      guide.closeSearch();
-    });
-
-    it('leaves the keys on the button that brought out the search while the sheet stays out', async () => {
-      await drawn({ open: true, narrow: false, pinned: true });
-      const guide = TestBed.inject(FeatureGuideService);
-      const search = within('menu-sheet-search')!;
-      search.focus();
-
-      search.click();
-
-      expect(document.activeElement).toBe(search);
+      expect(sheet()).toBeNull();
+      expect(document.activeElement).not.toBe(toggle());
+      expect(root.contains(document.activeElement)).toBe(false);
       guide.closeSearch();
     });
 
