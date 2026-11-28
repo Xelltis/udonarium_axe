@@ -52,6 +52,7 @@ import { HotbarFailure, HotbarRunnerService } from '@axe/features/hotbar/hotbar-
 import { hotbarKeyDown, isApplePlatform, isTypingTarget, pressEmptiesSlot } from '@axe/features/hotbar/hotbar-shortcut';
 import { MenuCommandService } from '@axe/features/menu/menu-command.service';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { spotBeside } from '@axe/ui/panel-spot';
 import { hotbarPanelLayer, Z_CONTEXT_MENU_PINNED, Z_HOTBAR, Z_HOTBAR_MOBILE, Z_HOTBAR_PINNED } from '@axe/ui/z-layers';
@@ -69,7 +70,7 @@ const EDITOR = { width: EDITOR_WIDTH, height: EDITOR_HEIGHT };
   selector: 'hotbar',
   templateUrl: './hotbar-bar.component.html',
   host: { '(document:keydown)': 'onKeydown($event)' },
-  imports: [DraggableDirective, WidgetPlaceDirective, TranslocoModule],
+  imports: [DraggableDirective, TableToolDirective, WidgetPlaceDirective, TranslocoModule],
 })
 export class HotbarBarComponent {
   private readonly objectStore = inject(ObjectStore);

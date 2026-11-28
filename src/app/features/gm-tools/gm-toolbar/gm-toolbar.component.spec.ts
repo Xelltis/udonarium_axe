@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { GUEST_PERSONA, VisionService } from '@axe/application/tabletop/vision.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
@@ -22,6 +23,7 @@ import { GameObjectListPanelComponent } from '@axe/features/gm-object-list/game-
 import { GmToolbarComponent } from '@axe/features/gm-tools/gm-toolbar/gm-toolbar.component';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 
 describe('GmToolbarComponent', () => {
   let component: GmToolbarComponent;
@@ -412,6 +414,13 @@ describe('GmToolbarComponent', () => {
       expect(await seenAs(PeerRole.GameMaster)).toBe(true);
       expect(await seenAs(PeerRole.Guest)).toBe(false);
       expect(await seenAs(PeerRole.Player)).toBe(false);
+    });
+
+    it('is a tool of the table, which gives the focus back to the page once the pointer has pressed it', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(fixture.debugElement.query(By.directive(TableToolDirective)).nativeElement).toBe(bar());
     });
 
     /** Moves the bar the way a hand does: taken hold of, moved, and let go. */

@@ -1,5 +1,6 @@
 import { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { RoomFilesService } from '@axe/application/file/room-files.service';
 import { HotbarFillService } from '@axe/application/hotbar/hotbar-fill.service';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
@@ -20,6 +21,7 @@ import { FabDrawerComponent } from '@axe/features/menu/fab-drawer/fab-drawer.com
 import { MenuCommandService } from '@axe/features/menu/menu-command.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import type { MockInstance } from 'vitest';
 
 describe('FabDrawerComponent', () => {
@@ -564,6 +566,18 @@ describe('FabDrawerComponent', () => {
       guide.closeSearch();
     });
 
+    it('reads where the button stands again when a drag of it is given up', async () => {
+      await drawn({ open: true, narrow: false, pinned: true });
+      const menu = fixture.debugElement.query(By.css('[data-testid="fab-menu"]'));
+      (menu.nativeElement as HTMLElement).getBoundingClientRect = () =>
+        ({ top: 240, left: 16, width: 56, height: 48 }) as DOMRect;
+
+      menu.triggerEventHandler('draggable.cancelled');
+      await settle();
+
+      expect(sheet()!.style.maxHeight).toBe(`${window.innerHeight - 240 - 12}px`);
+    });
+
     it('reads where the button stands after a change of the window has pushed it back in', async () => {
       await drawn({ open: true, narrow: false, pinned: true });
       const menu = root.querySelector<HTMLElement>('[data-testid="fab-menu"]')!;
@@ -682,6 +696,12 @@ describe('FabDrawerComponent', () => {
 
       pressKey(gameResources(), ' ');
       expect(submenu()).toBeNull();
+    });
+
+    it('is a tool of the table, which gives the focus back to the page once the pointer has pressed it', () => {
+      const tool = fixture.debugElement.query(By.directive(TableToolDirective));
+
+      expect((tool.nativeElement as HTMLElement).dataset['testid']).toBe('fab-menu');
     });
 
     it('leaves a key pressed on a button written inside an entry to that button', () => {

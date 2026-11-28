@@ -43,6 +43,7 @@ import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiFabSubmenuComponent } from '@axe/ui/components/fab-submenu/fab-submenu.component';
 import { UiFabSubmenuButtonComponent } from '@axe/ui/components/fab-submenu/fab-submenu-button.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import {
   FAB_COLUMN_CLASSES,
@@ -75,6 +76,7 @@ const FAB_MARGIN_PX = 12;
   imports: [
     NgClass,
     DraggableDirective,
+    TableToolDirective,
     WidgetPlaceDirective,
     UiFabSubmenuComponent,
     UiFabSubmenuButtonComponent,

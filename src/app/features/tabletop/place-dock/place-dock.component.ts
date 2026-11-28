@@ -5,6 +5,7 @@ import { spotKeyOf } from '@axe/domain/ui/place-spotlight';
 import { PlaceTilesComponent } from '@axe/features/tabletop/place-dock/place-tiles.component';
 import { UiIconButtonComponent } from '@axe/ui/components/icon-button/icon-button.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { topRightFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -23,7 +24,14 @@ const PLACE_DOCK_TOP_PX = 280;
   selector: 'place-dock',
   templateUrl: './place-dock.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DraggableDirective, WidgetPlaceDirective, PlaceTilesComponent, UiIconButtonComponent, TranslocoModule],
+  imports: [
+    DraggableDirective,
+    TableToolDirective,
+    WidgetPlaceDirective,
+    PlaceTilesComponent,
+    UiIconButtonComponent,
+    TranslocoModule,
+  ],
 })
 export class PlaceDockComponent {
   private readonly folds = inject(ToolbarFoldService);

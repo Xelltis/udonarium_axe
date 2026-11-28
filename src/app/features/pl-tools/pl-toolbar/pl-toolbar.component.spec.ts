@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
@@ -28,6 +29,7 @@ import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { OwnedCharacterListPanelComponent } from '@axe/features/pl-tools/owned-character-list/owned-character-list-panel.component';
 import { PlToolbarComponent } from '@axe/features/pl-tools/pl-toolbar/pl-toolbar.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('PlToolbarComponent', () => {
@@ -321,6 +323,14 @@ describe('PlToolbarComponent', () => {
       expect(root.querySelector('[data-testid="pl-turn-focus"]')).toBeNull();
       expect(root.textContent).not.toContain('アルト');
     });
+  });
+
+  it('is a tool of the table, which gives the focus back to the page once the pointer has pressed it', async () => {
+    setRole(PeerRole.Player);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.debugElement.query(By.directive(TableToolDirective)).nativeElement).toBe(bar());
   });
 
   /** Moves the bar the way a hand does: taken hold of, moved, and let go. */

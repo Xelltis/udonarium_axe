@@ -42,6 +42,7 @@ import { UiButtonGuideComponent } from '@axe/ui/components/button-guide/button-g
 import { UiIconButtonComponent } from '@axe/ui/components/icon-button/icon-button.component';
 import { UiToolbarScenesComponent } from '@axe/ui/components/toolbar-scenes/toolbar-scenes.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { TOOLBAR_MOST_WIDTH, ToolbarHome } from '@axe/ui/toolbar-home';
 import { turnIndicatorSignal } from '@axe/ui/turn/turn-indicator.signal';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -52,6 +53,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   templateUrl: './gm-toolbar.component.html',
   imports: [
     DraggableDirective,
+    TableToolDirective,
     NpcBarComponent,
     TranslocoModule,
     UiButtonGuideComponent,

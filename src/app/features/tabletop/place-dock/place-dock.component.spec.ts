@@ -1,8 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ToolbarFoldService } from '@axe/application/ui/toolbar-fold.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { PlaceDockComponent } from '@axe/features/tabletop/place-dock/place-dock.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 
 describe('PlaceDockComponent', () => {
   let fixture: ComponentFixture<PlaceDockComponent>;
@@ -30,6 +32,12 @@ describe('PlaceDockComponent', () => {
     expect(dock.textContent).toContain('置く');
     expect(dock.querySelector('place-tiles')).not.toBeNull();
     expect(dock.getAttribute('data-spot')).toBe('dock');
+  });
+
+  it('is a tool of the table, which gives the focus back to the page once the pointer has pressed it', () => {
+    const tool = fixture.debugElement.query(By.directive(TableToolDirective));
+
+    expect((tool.nativeElement as HTMLElement).dataset['testid']).toBe('place-dock');
   });
 
   it('folds down to its title and opens again, remembered with the toolbars', () => {

@@ -8,6 +8,7 @@ import { ViewportService } from '@axe/application/ui/viewport.service';
 import { GroundBrushKind } from '@axe/domain/tabletop/ground/ground-brush';
 import { GROUND_PAINT_LAYERS, GroundPaintLayer } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { ADOPT_TOUCH_EVENT, type AdoptedTouch } from '@axe/features/tabletop/game-table/table-touch-gesture';
+import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { Z_TABLE_BANDS } from '@axe/ui/z-layers';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -54,7 +55,7 @@ const GROUND_REFINEMENTS = 4;
   selector: 'ground-brush-band',
   templateUrl: './ground-brush-band.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoModule],
+  imports: [TableToolDirective, TranslocoModule],
 })
 export class GroundBrushBandComponent {
   private readonly brush = inject(GroundBrushService);
@@ -122,16 +123,6 @@ export class GroundBrushBandComponent {
   protected chooseNumber(key: 'radius' | 'strength', event: Event): void {
     const value = Number((event.target as HTMLInputElement).value);
     if (Number.isFinite(value) && value > 0) this.choose({ [key]: value });
-  }
-
-  /**
-   * Gives the keys back to the view once a slider has been set or a press pressed with the pointer: it
-   * took them as it was pressed, and the arrow keys the band says move the view would move it instead,
-   * or Enter press it again. A press from the keys keeps them, as the reader is going along the band.
-   */
-  protected handBackKeys(event: Event): void {
-    if (event.type === 'click' && (event as MouseEvent).detail === 0) return;
-    (event.currentTarget as HTMLElement | null)?.blur();
   }
 
   protected chooseLayer(layer: GroundPaintLayer): void {
