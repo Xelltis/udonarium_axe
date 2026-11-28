@@ -241,15 +241,15 @@ describe('DraggableDirective', () => {
       expect(element.style.willChange).toBe('');
     });
 
-    it('tells nobody when it goes away in the middle of a drag, and warns of telling nobody either', () => {
+    it('tells nobody when it goes away in the middle of a drag, and tries to tell nobody', () => {
       const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      onTestFinished(() => warned.mockRestore());
       pressAt(10);
 
       fixture.destroy();
 
       expect(heard).toEqual(['start']);
       expect(warned).not.toHaveBeenCalled();
-      warned.mockRestore();
     });
 
     it('is given up, not ended, when the system takes the touch away', () => {
