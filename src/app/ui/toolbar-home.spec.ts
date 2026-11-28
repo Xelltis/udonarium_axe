@@ -11,7 +11,7 @@ describe('toolbarLeft', () => {
     expect(toolbarLeft(1141, 300, 1440)).toBe(1132);
   });
 
-  it('draws one let go against the very edge in from it by the same gap', () => {
+  it('keeps the same gap for one put against the very edge', () => {
     expect(toolbarLeft(0, 300, 1440)).toBe(8);
     expect(toolbarLeft(1140, 300, 1440)).toBe(1132);
   });
@@ -33,9 +33,9 @@ describe('ToolbarHome', () => {
   const made: HTMLElement[] = [];
   const stops: (() => void)[] = [];
 
-  function bar(left: number | null, width: number): HTMLElement {
+  /** A bar drawn `width` wide, standing nowhere yet. */
+  function bar(width: number): HTMLElement {
     const element = document.createElement('div');
-    if (left !== null) element.style.left = `${left}px`;
     widen(element, width);
     document.body.appendChild(element);
     made.push(element);
@@ -53,6 +53,15 @@ describe('ToolbarHome', () => {
     home.release(element);
   }
 
+  /** A bar `width` wide that a hand has put at `left`. */
+  function put(left: number, width: number): { home: ToolbarHome; element: HTMLElement } {
+    const home = new ToolbarHome();
+    const element = bar(width);
+    home.settle(element);
+    drag(home, element, left);
+    return { home, element };
+  }
+
   beforeEach(() => vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1440));
   afterEach(() => {
     for (const stop of stops.splice(0)) stop();
@@ -61,31 +70,20 @@ describe('ToolbarHome', () => {
     vi.restoreAllMocks();
   });
 
-  it('takes where a toolbar stands as where it was put the first time it is settled', () => {
+  it('puts a toolbar nobody has moved in the middle of the window, and keeps it where that was as it grows', () => {
     const home = new ToolbarHome();
-    const element = bar(300, 1300);
+    const element = bar(1000);
 
     home.settle(element);
-    expect(element.style.left).toBe('132px');
+    expect(element.style.left).toBe('220px');
 
-    widen(element, 1000);
+    widen(element, 1100);
     home.settle(element);
-    expect(element.style.left).toBe('300px');
-  });
-
-  it('puts a toolbar that stands nowhere yet in the middle of the window', () => {
-    const home = new ToolbarHome();
-    const element = bar(null, 1000);
-
-    home.settle(element);
-
     expect(element.style.left).toBe('220px');
   });
 
   it('moves a toolbar in while it is too wide for where it was put, and back once it fits there again', () => {
-    const home = new ToolbarHome();
-    const element = bar(206, 1000);
-    home.settle(element);
+    const { home, element } = put(206, 1000);
 
     widen(element, 1300);
     home.settle(element);
@@ -97,9 +95,7 @@ describe('ToolbarHome', () => {
   });
 
   it('takes where a hand moves a toolbar to as where it was put from then on', () => {
-    const home = new ToolbarHome();
-    const element = bar(206, 1000);
-    home.settle(element);
+    const { home, element } = put(206, 1000);
 
     drag(home, element, 40);
     widen(element, 1300);
@@ -110,34 +106,39 @@ describe('ToolbarHome', () => {
     expect(element.style.left).toBe('40px');
   });
 
-  it('draws a toolbar let go against the edge in from it at once, not when something else next has it settled', () => {
-    const home = new ToolbarHome();
-    const element = bar(206, 1000);
-    home.settle(element);
+  it('draws a toolbar let go against the edge in from it as it is let go', () => {
+    const { home, element } = put(206, 1000);
 
     drag(home, element, 0);
 
     expect(element.style.left).toBe('8px');
   });
 
-  it('keeps where a toolbar was put when it is pressed and let go where it stands, drawn moved in', () => {
-    const home = new ToolbarHome();
-    const element = bar(206, 1300);
-    home.settle(element);
-    expect(element.style.left).toBe('132px');
+  it.each([0, 1, -3])(
+    'keeps where a toolbar was put when it is pressed and let go %ipx from where it stands, drawn moved in',
+    (slip) => {
+      const { home, element } = put(206, 1300);
+      expect(element.style.left).toBe('132px');
 
-    home.hold(element);
-    home.release(element);
-    widen(element, 1000);
-    home.settle(element);
+      drag(home, element, 132 + slip);
+      expect(element.style.left).toBe('132px');
+      widen(element, 1000);
+      home.settle(element);
 
-    expect(element.style.left).toBe('206px');
+      expect(element.style.left).toBe('206px');
+    }
+  );
+
+  it('takes a toolbar moved a little further than a press slips as put there', () => {
+    const { home, element } = put(206, 1000);
+
+    drag(home, element, 210);
+
+    expect(element.style.left).toBe('210px');
   });
 
   it('leaves a toolbar where the hand has it, and places it by what it holds as soon as it is let go', () => {
-    const home = new ToolbarHome();
-    const element = bar(206, 1000);
-    home.settle(element);
+    const { home, element } = put(206, 1000);
 
     home.hold(element);
     widen(element, 1300);
@@ -148,9 +149,22 @@ describe('ToolbarHome', () => {
     expect(element.style.left).toBe('132px');
   });
 
+  it('takes a hold that was never let go as still going on, so where the hand left the toolbar is kept', () => {
+    const { home, element } = put(206, 1000);
+    home.hold(element);
+    element.style.left = '600px';
+
+    home.hold(element);
+    home.release(element);
+
+    expect(element.style.left).toBe('432px');
+    widen(element, 600);
+    home.settle(element);
+    expect(element.style.left).toBe('600px');
+  });
+
   it('writes the names that fit before it places a toolbar, and places it by the width that leaves it', () => {
-    const home = new ToolbarHome();
-    const element = bar(206, 1300);
+    const { home, element } = put(206, 1000);
     const names = [90, 120].map((width) => {
       const name = document.createElement('span');
       name.setAttribute(BUTTON_NAME_MARK, '');
@@ -173,8 +187,7 @@ describe('ToolbarHome', () => {
     const changed = () => new Promise<void>((done) => setTimeout(done));
 
     function followed(): { home: ToolbarHome; element: HTMLElement; settled: ReturnType<typeof vi.spyOn> } {
-      const home = new ToolbarHome();
-      const element = bar(206, 1000);
+      const { home, element } = put(206, 1000);
       const label = document.createElement('span');
       label.textContent = 'ruler';
       element.appendChild(label);
@@ -210,16 +223,6 @@ describe('ToolbarHome', () => {
       expect(settled).toHaveBeenCalledTimes(2);
     });
 
-    it('settles it again once the fonts have arrived, where the browser says when that is', async () => {
-      Object.defineProperty(document, 'fonts', { configurable: true, value: { ready: Promise.resolve() } });
-      const { home, element, settled } = followed();
-      follow(home, element);
-
-      await changed();
-
-      expect(settled).toHaveBeenCalledTimes(2);
-    });
-
     it('is not set off by its own hiding of a name or moving of the bar', async () => {
       const { home, element, settled } = followed();
       follow(home, element);
@@ -249,7 +252,7 @@ describe('ToolbarHome', () => {
       home.settle(element);
       expect(element.style.left).toBe('132px');
 
-      const again = bar(null, 1000);
+      const again = bar(1000);
       follow(home, again);
 
       expect(again.style.left).toBe('206px');
@@ -260,10 +263,80 @@ describe('ToolbarHome', () => {
       follow(home, element)();
       home.hold(element);
 
-      const again = bar(null, 1300);
+      const again = bar(1300);
       follow(home, again);
 
       expect(again.style.left).toBe('132px');
+    });
+
+    describe('while the font of its icons is on the way', () => {
+      let arrived: boolean;
+      let fonts: EventTarget & { check: () => boolean };
+
+      /** A bar holding one icon, measured `early` px wide until the font arrives and `late` px after. */
+      function withIcon(early: number, late: number): HTMLElement {
+        const element = bar(early);
+        Object.defineProperty(element, 'offsetWidth', { configurable: true, get: () => (arrived ? late : early) });
+        const icon = document.createElement('i');
+        icon.className = 'material-icons';
+        element.appendChild(icon);
+        return element;
+      }
+
+      function arrive(): void {
+        arrived = true;
+        fonts.dispatchEvent(new Event('loadingdone'));
+      }
+
+      beforeEach(() => {
+        arrived = false;
+        fonts = Object.assign(new EventTarget(), { check: () => arrived });
+        Object.defineProperty(document, 'fonts', { configurable: true, value: fonts });
+      });
+
+      it('puts a toolbar nobody has moved in the middle again once the font has arrived', () => {
+        const home = new ToolbarHome();
+        const element = withIcon(1400, 1000);
+        follow(home, element);
+        expect(element.style.left).toBe('20px');
+
+        arrive();
+
+        expect(element.style.left).toBe('220px');
+      });
+
+      it('leaves a toolbar a hand has moved since where the hand put it', () => {
+        const home = new ToolbarHome();
+        const element = withIcon(1400, 1000);
+        follow(home, element);
+        drag(home, element, 12);
+
+        arrive();
+
+        expect(element.style.left).toBe('12px');
+      });
+
+      it('leaves a toolbar first measured with the font there where it is, when some other font arrives', () => {
+        arrived = true;
+        const home = new ToolbarHome();
+        const element = withIcon(1000, 1000);
+        follow(home, element);
+        widen(element, 1100);
+
+        fonts.dispatchEvent(new Event('loadingdone'));
+
+        expect(element.style.left).toBe('220px');
+      });
+
+      it('no longer listens for fonts once it is told to stop', () => {
+        const home = new ToolbarHome();
+        const element = withIcon(1400, 1000);
+        follow(home, element)();
+
+        arrive();
+
+        expect(element.style.left).toBe('20px');
+      });
     });
   });
 });

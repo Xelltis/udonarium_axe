@@ -28,6 +28,7 @@ import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { OwnedCharacterListPanelComponent } from '@axe/features/pl-tools/owned-character-list/owned-character-list-panel.component';
 import { PlToolbarComponent } from '@axe/features/pl-tools/pl-toolbar/pl-toolbar.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TOOLBAR_WIDEST_MARK } from '@axe/ui/toolbar-names';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('PlToolbarComponent', () => {
@@ -264,6 +265,12 @@ describe('PlToolbarComponent', () => {
       await fixture.whenStable();
       return fixture.nativeElement as HTMLElement;
     }
+
+    it('marks whose turn it is as a part that changes in width, for the bar that fits its names beside it', async () => {
+      const part = (await draw()).querySelector(`[${TOOLBAR_WIDEST_MARK}]`);
+
+      expect(part?.querySelector('[data-testid="pl-turn-focus"]')).toBeTruthy();
+    });
 
     it('moves the view to the piece whose turn it is when its name is pressed', async () => {
       const focus = vi.spyOn(TestBed.inject(TableFocusService), 'focusOn').mockImplementation(() => undefined);

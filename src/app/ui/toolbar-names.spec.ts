@@ -1,5 +1,5 @@
 import { BUTTON_NAME_MARK } from '@axe/ui/components/icon-button/icon-button.component';
-import { fitToolbarNames, namesToHide } from '@axe/ui/toolbar-names';
+import { fitToolbarNames, namesToHide, TOOLBAR_WIDEST_MARK } from '@axe/ui/toolbar-names';
 
 describe('namesToHide', () => {
   it('hides none of the names of a row that is within its room', () => {
@@ -22,18 +22,28 @@ describe('namesToHide', () => {
 
 describe('fitToolbarNames', () => {
   const ONE_ROW = 46;
+  const WINDOW = 1440;
+  const GAP = 4;
   const made: HTMLElement[] = [];
 
+  interface Drawn {
+    /** Width the bar as drawn has beyond what its parts add up to when measured. */
+    readonly unmeasured?: number;
+    /** A part whose width changes with what it says: how wide it is now, and the widest it may be. */
+    readonly changing?: { now: number; most: number };
+  }
+
   /**
-   * A bar of buttons with names of the widths given, `whole` px wide laid out on one line. As it
-   * is drawn it stands one row tall once `wrapsUntil` of its names are hidden, and two before; and
-   * two whatever is hidden while it stands in from the left edge, where it has less room.
+   * A bar `whole` px wide on one line with every name written, its names of the widths given, laid
+   * out the way a page lays one out: it stands a second row tall when what it holds is wider than
+   * the room it has, which is its own cap or what the window has left to the right of where it
+   * stands, whichever is less.
    */
-  function bar(nameWidths: number[], whole: number, wrapsUntil = 0): { element: HTMLElement; names: HTMLElement[] } {
+  function bar(nameWidths: number[], whole: number, drawn: Drawn = {}): { element: HTMLElement; names: HTMLElement[] } {
     const element = document.createElement('div');
     const names = nameWidths.map((width) => {
       const button = document.createElement('button');
-      button.style.columnGap = '4px';
+      button.style.columnGap = `${GAP}px`;
       const name = document.createElement('span');
       name.setAttribute(BUTTON_NAME_MARK, '');
       name.getBoundingClientRect = () => ({ width }) as DOMRect;
@@ -41,14 +51,26 @@ describe('fitToolbarNames', () => {
       element.appendChild(button);
       return name;
     });
-    element.getBoundingClientRect = () => ({ width: whole }) as DOMRect;
+    const part = document.createElement('span');
+    if (drawn.changing) {
+      part.setAttribute(TOOLBAR_WIDEST_MARK, '');
+      part.style.maxWidth = `${drawn.changing.most}px`;
+      element.appendChild(part);
+    }
+    const partWidth = () => Number.parseFloat(part.style.minWidth) || (drawn.changing?.now ?? 0);
+    const held = () =>
+      whole +
+      partWidth() -
+      (drawn.changing?.now ?? 0) -
+      names.reduce((sum, name, at) => sum + (name.hidden ? nameWidths[at] + GAP : 0), 0);
+    element.getBoundingClientRect = () => ({ width: held() }) as DOMRect;
     Object.defineProperty(element, 'offsetHeight', {
       configurable: true,
       get: () => {
-        const onOneLine = element.style.flexWrap === 'nowrap';
-        const squeezed = Number.parseFloat(element.style.left) > 0;
-        const fits = !squeezed && names.filter((name) => name.hidden).length >= wrapsUntil;
-        return onOneLine || fits ? ONE_ROW : ONE_ROW * 2 - 10;
+        if (element.style.flexWrap === 'nowrap') return ONE_ROW;
+        const cap = Number.parseFloat(element.style.maxWidth) || Infinity;
+        const room = Math.min(cap, WINDOW - (Number.parseFloat(element.style.left) || 0));
+        return held() + (drawn.unmeasured ?? 0) > room ? ONE_ROW * 2 - 10 : ONE_ROW;
       },
     });
     document.body.appendChild(element);
@@ -95,19 +117,44 @@ describe('fitToolbarNames', () => {
   });
 
   it('gives up one more name for as long as the bar as drawn still stands taller than one row', () => {
-    const { element, names } = bar([60, 80, 40, 70], 1150, 3);
+    const { element, names } = bar([60, 80, 40, 70], 1150, { unmeasured: 60 });
+    element.style.maxWidth = '1100px';
 
     fitToolbarNames(element, 1100);
 
-    expect(written(names)).toEqual([true, false, false, false]);
+    expect(written(names)).toEqual([true, true, false, false]);
   });
 
   it('stops at no name left for a bar that is two rows tall without any', () => {
-    const { element, names } = bar([60, 80], 1500, 9);
+    const { element, names } = bar([60, 80], 1500);
+    element.style.maxWidth = '1100px';
 
     fitToolbarNames(element, 1100);
 
     expect(written(names)).toEqual([false, false]);
+  });
+
+  it('hides no more names for a bar that stands far in from the left edge, where the window leaves it less room', () => {
+    const { element, names } = bar([60, 80, 40, 70], 1200);
+    element.style.maxWidth = '1100px';
+    element.style.left = '500px';
+
+    fitToolbarNames(element, 1100);
+
+    expect(written(names)).toEqual([true, true, false, false]);
+    expect(element.style.left).toBe('500px');
+  });
+
+  it('counts a part whose width changes with what it says at its widest, whatever it says now', () => {
+    const short = bar([60, 80, 40], 1000, { changing: { now: 90, most: 256 } });
+    const long = bar([60, 80, 40], 1150, { changing: { now: 240, most: 256 } });
+
+    fitToolbarNames(short.element, 1100);
+    fitToolbarNames(long.element, 1100);
+
+    expect(written(short.names)).toEqual([true, false, false]);
+    expect(written(long.names)).toEqual(written(short.names));
+    expect(short.element.querySelector<HTMLElement>(`[${TOOLBAR_WIDEST_MARK}]`)!.style.minWidth).toBe('');
   });
 
   it('starts from every name each time, so names hidden for a narrow room come back in a wide one', () => {
@@ -120,16 +167,6 @@ describe('fitToolbarNames', () => {
     expect(written(names)).toEqual([true, true, true, true]);
   });
 
-  it('reads the bar from the left edge of the window, where standing further in does not make it wrap', () => {
-    const { element, names } = bar([60, 80, 40, 70], 1200);
-    element.style.left = '290px';
-
-    fitToolbarNames(element, 1100);
-
-    expect(written(names)).toEqual([true, true, false, false]);
-    expect(element.style.left).toBe('290px');
-  });
-
   it('leaves the bar laid out as it was once it has been measured', () => {
     const { element } = bar([60, 80], 1200);
     element.style.maxWidth = '1100px';
@@ -139,6 +176,7 @@ describe('fitToolbarNames', () => {
     expect(element.style.maxWidth).toBe('1100px');
     expect(element.style.flexWrap).toBe('');
     expect(element.style.width).toBe('');
+    expect(element.style.left).toBe('');
   });
 
   it('has nothing to do for a bar that names none of its tools', () => {

@@ -16,11 +16,13 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { TurnState } from '@axe/domain/tabletop/turn-state';
 import { parseMenuLayout } from '@axe/domain/ui/menu-layout';
 import { GameObjectListPanelComponent } from '@axe/features/gm-object-list/game-object-list-panel.component';
 import { GmToolbarComponent } from '@axe/features/gm-tools/gm-toolbar/gm-toolbar.component';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TOOLBAR_WIDEST_MARK } from '@axe/ui/toolbar-names';
 
 describe('GmToolbarComponent', () => {
   let component: GmToolbarComponent;
@@ -52,6 +54,28 @@ describe('GmToolbarComponent', () => {
     button!.click();
     fixture.detectChanges();
   }
+
+  it('marks whose turn it is as a part that changes in width, for the bar that fits its names beside it', async () => {
+    PeerCursor.myCursor = Object.assign(new PeerCursor('me'), { role: PeerRole.GameMaster });
+    const piece = GameCharacter.create('アルト', 1, '');
+    const turn = TurnState.instance;
+    turn.round = 2;
+    turn.phase = 'acting';
+    turn.currentIdentifier = piece.identifier;
+    try {
+      TestBed.inject(ObjectChangeService).notifyChanged(turn.identifier);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const part = (fixture.nativeElement as HTMLElement).querySelector(`[${TOOLBAR_WIDEST_MARK}]`);
+      expect(part?.textContent).toContain('アルト');
+    } finally {
+      turn.round = 0;
+      turn.phase = 'idle';
+      turn.currentIdentifier = '';
+      piece.destroy();
+    }
+  });
 
   it('draws what a small menu holds rather than falling over it', async () => {
     // A bar has nowhere to open a small menu, but one can still reach its arrangement from a
