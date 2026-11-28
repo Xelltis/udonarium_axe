@@ -26,9 +26,9 @@ export function buildTurnIndicator(
   phase: TurnPhase,
   round: number,
   currentName: string,
-  sideName = '',
-  currentUnseen = false,
-  bySide = sideName.length > 0
+  sideName: string,
+  currentUnseen: boolean,
+  bySide: boolean
 ): TurnIndicator | null {
   if (phase === 'idle') return null;
 

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { becomeGm, openPanel, waitAppReady } from './helpers';
+import { becomeGm, openPanel, openPanelFrom, waitAppReady } from './helpers';
 
 test.describe('the scenes of the toolbar', () => {
   test('turns the game master’s tools to the lineup of a scene, named, opens one from there, and keeps the scene over a reload', async ({
@@ -94,12 +94,18 @@ test.describe('the scenes of the toolbar', () => {
       });
       await waitAppReady(page);
       await becomeGm(page);
+      const bar = page.locator('gm-toolbar');
       if (mode === 'faction') {
         await openPanel(page, '部屋設定');
         await page.getByTestId('room-settings-tab-battle').click();
         await page.locator('select[name="turnOrderMode"]').selectOption('faction');
+        await bar.getByTestId('toolbar-scene-all').click();
+        await openPanelFrom(page, bar.locator('[title^="同行"]'));
+        const sides = page.locator('input[name="party-name"]');
+        await expect(sides.first()).toBeVisible();
+        for (const side of await sides.all()) await side.fill(`${await side.inputValue()}・長い名前の陣営`);
+        await bar.getByTestId('toolbar-scene-battle').click();
       }
-      const bar = page.locator('gm-toolbar');
       const box = bar.locator('> div');
       const turn = bar.getByTestId('gm-turn');
       const said = async () =>

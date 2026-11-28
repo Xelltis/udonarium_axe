@@ -325,10 +325,10 @@ describe('PlToolbarComponent', () => {
     });
   });
 
-  /** Moves the bar the way a hand does: taken hold of, moved, and let go, or the drag given up. */
-  function drag(el: HTMLElement, left: string, top = el.style.top, givenUp = false): void {
+  /** Moves the bar the way a hand does: taken hold of, by a mouse or a finger, moved, and let go or given up. */
+  function drag(el: HTMLElement, left: string, top = el.style.top, givenUp = false, byTouch = false): void {
     const held = fixture.debugElement.query((found) => found.nativeElement === el);
-    held.triggerEventHandler('draggable.start', new MouseEvent('mousedown'));
+    held.triggerEventHandler('draggable.start', byTouch ? new Event('touchstart') : new MouseEvent('mousedown'));
     el.style.left = left;
     el.style.top = top;
     if (givenUp) held.triggerEventHandler('draggable.cancelled');
@@ -365,6 +365,30 @@ describe('PlToolbarComponent', () => {
     expect(restored).not.toBeNull();
     expect(restored!.style.left).toBe('360px');
     expect(restored!.style.top).toBe('240px');
+  });
+
+  it('takes a finger that drifts a little over a tap as having pressed, where a mouse moved as far has moved it', async () => {
+    const widgets = TestBed.inject(WidgetVisibilityService);
+    const comesBackAt = async () => {
+      widgets.togglePlToolbar();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      widgets.togglePlToolbar();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return bar()!.style.left;
+    };
+    setRole(PeerRole.Player);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    drag(bar()!, '360px', '8px');
+
+    drag(bar()!, '368px', '8px', true, true);
+    expect(await comesBackAt()).toBe('360px');
+
+    drag(bar()!, '368px', '8px', true);
+    expect(await comesBackAt()).toBe('368px');
+    localStorage.removeItem('ui-widgets');
   });
 
   it('comes back where a drag that was given up left it', async () => {
