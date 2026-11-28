@@ -1,42 +1,10 @@
+import { foldForSearch, foldLetters, searchTerms } from '@axe/core/util/search-fold';
 import { readingOf } from '@axe/features/effect/effect-library-panel/effect-readings';
 
 /** A run of a text, and whether it is what the search asked for. */
 export interface HighlightPart {
   readonly text: string;
   readonly hit: boolean;
-}
-
-const KATAKANA_FIRST = 0x30a1;
-const KATAKANA_LAST = 0x30f6;
-const KANA_SHIFT = 0x60;
-
-/**
- * A text as the search compares it, character for character: letters in lower case and katakana as
- * hiragana, so that neither the case nor the kind of kana typed matters.
- */
-function foldEach(text: string): string {
-  let folded = '';
-  for (const unit of text) {
-    const code = unit.codePointAt(0) ?? 0;
-    folded +=
-      code >= KATAKANA_FIRST && code <= KATAKANA_LAST ? String.fromCodePoint(code - KANA_SHIFT) : unit.toLowerCase();
-  }
-  return folded;
-}
-
-/**
- * A text as the search compares it: full-width letters and half-width kana brought to their plain
- * forms, letters in lower case and katakana as hiragana.
- */
-export function foldForSearch(text: string): string {
-  return foldEach(text.normalize('NFKC'));
-}
-
-/** The words a search asks for, as the search compares them; none for a blank search. */
-export function searchTerms(query: string): string[] {
-  return foldForSearch(query)
-    .split(/\s+/)
-    .filter((term) => term.length > 0);
 }
 
 /**
@@ -65,7 +33,7 @@ export function matchesSearch(searchText: string, query: string): boolean {
  */
 export function highlightParts(text: string, query: string): HighlightPart[] {
   const terms = searchTerms(query);
-  const folded = foldEach(text);
+  const folded = foldLetters(text);
   if (terms.length < 1 || text.length < 1 || folded.length !== text.length) return [{ text, hit: false }];
 
   const marked = new Array<boolean>(text.length).fill(false);
