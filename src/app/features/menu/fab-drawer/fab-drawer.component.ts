@@ -5,10 +5,12 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { RoomFilesService } from '@axe/application/file/room-files.service';
@@ -19,9 +21,11 @@ import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
+import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { WIDGET_FAB } from '@axe/application/ui/widget-place';
 import { emptyHotbarSlotDraft } from '@axe/domain/hotbar/hotbar-draft';
 import { MENU_SURFACES, MenuCommand } from '@axe/domain/ui/menu-command';
+import { spotKeyOf } from '@axe/domain/ui/place-spotlight';
 import {
   isMenuGroupView,
   MenuCommandService,
@@ -84,6 +88,7 @@ export class FabDrawerComponent {
   private readonly confirm = inject(ConfirmService);
   private readonly hotbarFill = inject(HotbarFillService);
   protected readonly roomFiles = inject(RoomFilesService);
+  private readonly spotlight = inject(PlaceSpotlightService);
 
   readonly fabOpen = signal(true);
 
@@ -154,6 +159,33 @@ export class FabDrawerComponent {
     inject(DestroyRef).onDestroy(takeBack);
 
     afterNextRender(() => this.measureFabSides());
+
+    // Asked where one of its entries is, the drawer opens, and opens the small menu the entry is in.
+    effect(() => {
+      const place = this.spotlight.shown();
+      if (place?.surface !== 'fab') return;
+      untracked(() => this.bringIntoSight(place.group));
+    });
+  }
+
+  /** What the light finds the drawer's own button by, lit in place of an entry that is not drawn. */
+  protected readonly fabSpot = spotKeyOf('fab');
+
+  /** What the light finds an entry by; a small menu is not lit itself, only what is in it. */
+  protected spotOf(node: MenuNodeView): string | null {
+    return isMenuGroupView(node) ? null : spotKeyOf('fab', node.command.key);
+  }
+
+  /** Opens the drawer, with one of its small menus open beside it or with none. */
+  private bringIntoSight(group: string | null): void {
+    this.guide.hide();
+    this.measureFabSides();
+    this.fabOpen.set(true);
+    const opener = group
+      ? this.fabMenuRef()?.nativeElement.querySelector<HTMLElement>(`[data-fab-node="${CSS.escape(group)}"]`)
+      : null;
+    if (opener) this.anchorFabSubmenu(opener);
+    this.fabSubmenu.set(opener && group ? group : null);
   }
 
   /**
@@ -193,20 +225,23 @@ export class FabDrawerComponent {
 
   protected toggleFabSubmenu(kind: string, event: Event): void {
     this.measureFabSides();
-    const opener = event.currentTarget;
-    if (opener instanceof HTMLElement && opener.offsetParent instanceof HTMLElement) {
-      const box = opener.getBoundingClientRect();
-      this.fabSubmenuPlace.set(
-        fabSubmenuAnchor({
-          offsetTop: opener.offsetTop,
-          height: opener.offsetHeight,
-          drawerHeight: opener.offsetParent.clientHeight,
-          centerInWindow: box.top + box.height / 2,
-          windowHeight: window.innerHeight,
-        })
-      );
-    }
+    if (event.currentTarget instanceof HTMLElement) this.anchorFabSubmenu(event.currentTarget);
     this.fabSubmenu.update((open) => (open === kind ? null : kind));
+  }
+
+  /** Pins the small menu level with the item it is opened from. */
+  private anchorFabSubmenu(opener: HTMLElement): void {
+    if (!(opener.offsetParent instanceof HTMLElement)) return;
+    const box = opener.getBoundingClientRect();
+    this.fabSubmenuPlace.set(
+      fabSubmenuAnchor({
+        offsetTop: opener.offsetTop,
+        height: opener.offsetHeight,
+        drawerHeight: opener.offsetParent.clientHeight,
+        centerInWindow: box.top + box.height / 2,
+        windowHeight: window.innerHeight,
+      })
+    );
   }
 
   protected closeFabSubmenu(): void {

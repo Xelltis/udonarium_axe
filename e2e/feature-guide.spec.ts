@@ -58,4 +58,29 @@ test.describe('the guide to the features', () => {
     await expect(notes).toBeInViewport({ timeout: 10000 });
     await expect(notes.getByTestId('feature-guide-way')).toContainText('共有メモを作成');
   });
+
+  test('shows where a feature is kept: the shut menu opens on the small menu it is in, and the entry lit opens it', async ({
+    page,
+  }) => {
+    await waitAppReady(page);
+    await page.getByTestId('fab-toggle').click();
+    await expect(page.getByTestId('fab-toggle')).toHaveAttribute('aria-expanded', 'false');
+
+    await page.keyboard.press('Control+k');
+    await page.getByTestId('feature-search-box').fill('ジュークボックス');
+    await page.getByTestId('feature-search-place').first().click();
+    await expect(page.getByTestId('feature-search')).toHaveCount(0);
+
+    const lit = page.locator('[data-spot="fab:jukebox"]');
+    await expect(lit).toBeVisible();
+    await expect(page.getByTestId('place-spotlight-words')).toHaveText('ここにあります');
+    const ring = await page.getByTestId('place-spotlight').boundingBox();
+    const entry = await lit.boundingBox();
+    expect(ring!.x).toBeLessThan(entry!.x);
+    expect(ring!.x + ring!.width).toBeGreaterThan(entry!.x + entry!.width);
+
+    await lit.click();
+    await expect(page.getByTestId('place-spotlight')).toHaveCount(0);
+    await expect(page.locator('jukebox')).toBeVisible({ timeout: 10000 });
+  });
 });

@@ -6981,6 +6981,7 @@
       "manual": "Manual",
       "unplaced": "The button below is on no menu of this device. It opens from here",
       "placeInside": "{{menu}}, under “{{group}}”",
+      "showPlace": "Show where it is",
       "audience": {
         "playing": "GM & PL",
         "player": "PL only",
@@ -7973,6 +7974,9 @@
     }
   },
   "ui": {
+    "placeSpotlight": {
+      "here": "It is here"
+    },
     "pieceModel": {
       "model": "3D model",
       "none": "None (draw the picture)",

@@ -6981,6 +6981,7 @@
       "manual": "マニュアル",
       "unplaced": "下のボタンは、この端末のメニューには置いてありません。ここから開けます",
       "placeInside": "{{menu}}の「{{group}}」",
+      "showPlace": "場所を見せる",
       "audience": {
         "playing": "GM・PL",
         "player": "PLだけ",
@@ -7973,6 +7974,9 @@
     }
   },
   "ui": {
+    "placeSpotlight": {
+      "here": "ここにあります"
+    },
     "pieceModel": {
       "model": "3Dモデル",
       "none": "なし（絵で描く）",

@@ -4,7 +4,7 @@
  * The table itself is sealed in its own stacking context, so anything here floats over it.
  * The rest of the ladder, for reference: panels and cut-in windows 1-10 (201 full screen),
  * widgets 100, hand rail 140, cheat sheet 145, toolbars 150, mobile shell 160, the bands that
- * speak for a move 170, menu FAB 200, the search for a feature 300, bottom sheets 1000, their notices 1010, context menu 9900,
+ * speak for a move 170, menu FAB 200, the search for a feature 300, the light on a place 310, bottom sheets 1000, their notices 1010, context menu 9900,
  * drag ghosts 10000, modal 1899999, dropdowns and text tooltips 2000000.
  *
  * Panels are numbered as they are brought forward rather than given a shelf of their own, so
@@ -33,6 +33,12 @@ export const Z_SHORTCUT_SHEET = 145;
  * once. Under the battle stage and the bottom sheets, which it never opens over.
  */
 export const Z_FEATURE_SEARCH = 300;
+
+/**
+ * The light that shows where something is kept. Over the menu and the toolbars it is drawn round,
+ * and over the search for a feature, which asks for it as it closes.
+ */
+export const Z_PLACE_SPOTLIGHT = 310;
 
 /**
  * Above the modal, and only when the reader pins it there.

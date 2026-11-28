@@ -118,6 +118,14 @@ export class FeatureSearchComponent {
     this.view.openGuide(item.entry.id);
   }
 
+  /** Puts the search away and lights the first place this screen keeps the entry. */
+  protected showPlace(item: FeatureEntryView): void {
+    const place = item.places[0];
+    if (!place) return;
+    this.guide.closeSearch();
+    this.view.showPlace(place);
+  }
+
   /** Puts the search away for a press that lands outside its box. */
   protected onBackdrop(event: Event): void {
     if (event.target === event.currentTarget) this.guide.closeSearch();

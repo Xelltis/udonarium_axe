@@ -33,6 +33,7 @@ import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import type { PanelOption } from '@axe/application/ui/panel.service';
+import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { RenderLiteService } from '@axe/application/ui/render-lite.service';
 import { SkinService } from '@axe/application/ui/skin.service';
 import { StartupLoadingService } from '@axe/application/ui/startup-loading.service';
@@ -87,6 +88,7 @@ import { MixEventHandlerService } from '@axe/features/media/mix-event-handler.se
 import { ModelDropEventHandlerService } from '@axe/features/media/model-library/model-drop-event-handler.service';
 import { TurnSoundEventHandlerService } from '@axe/features/media/turn-sound/turn-sound-event-handler.service';
 import { FabDrawerComponent } from '@axe/features/menu/fab-drawer/fab-drawer.component';
+import { ToolbarSpotlightEventHandlerService } from '@axe/features/menu/toolbar-spotlight-event-handler.service';
 import { MobileShellComponent } from '@axe/features/mobile/mobile-shell/mobile-shell.component';
 import {
   RoomPanelService,
@@ -128,6 +130,7 @@ import { DigitalClockComponent } from '@axe/features/widgets/digital-clock/digit
 import { GameClockWidgetComponent } from '@axe/features/widgets/game-clock/game-clock-widget.component';
 import { RenderStatsComponent } from '@axe/features/widgets/render-stats/render-stats.component';
 import { PieceDragGhostComponent } from '@axe/ui/components/piece-drag-ghost/piece-drag-ghost.component';
+import { UiPlaceSpotlightComponent } from '@axe/ui/components/place-spotlight/place-spotlight.component';
 import { SnackbarComponent } from '@axe/ui/components/snackbar/snackbar.component';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { version as APP_VERSION } from '@pkg';
@@ -173,6 +176,7 @@ import { version as APP_VERSION } from '@pkg';
     ChatTickerComponent,
     FabDrawerComponent,
     FeatureSearchComponent,
+    UiPlaceSpotlightComponent,
     VisualNovelOverlayComponent,
     BattleCutInOverlayComponent,
     ReloadNoticeDirective,
@@ -213,6 +217,8 @@ export class AppComponent {
   protected readonly overlayMode = inject(OverlayModeService);
   /** The search for a feature, fetched the first time its key brings it out. */
   protected readonly featureGuide = inject(FeatureGuideService);
+  /** The light on a place, fetched the first time somebody is shown where something is. */
+  protected readonly spotlight = inject(PlaceSpotlightService);
   protected readonly firstPerson = inject(FirstPersonService);
   protected readonly thirdPerson = inject(ThirdPersonService);
 
@@ -246,6 +252,7 @@ export class AppComponent {
     inject(AlarmEventHandlerService);
     inject(ButtonGuideEventHandlerService);
     inject(FeatureGuideEventHandlerService);
+    inject(ToolbarSpotlightEventHandlerService);
     inject(TabletopShortcutEventHandlerService);
     inject(DiceChatEventHandlerService);
     inject(DiceThrowEventHandlerService);

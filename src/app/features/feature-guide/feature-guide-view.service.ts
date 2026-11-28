@@ -4,6 +4,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
+import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import {
   FEATURE_CATALOG,
@@ -18,6 +19,7 @@ import { FoldedFeatureText, foldFeatureText, searchFeatures } from '@axe/domain/
 import { KEYBOARD_SHORTCUTS, shortcutKeysText } from '@axe/domain/ui/keyboard-shortcuts';
 import { isAudienceOffered, MenuAudience, MenuCommand, MenuSurface } from '@axe/domain/ui/menu-command';
 import { menuPlaceOf } from '@axe/domain/ui/menu-layout';
+import { SpotlitPlace } from '@axe/domain/ui/place-spotlight';
 import { MenuCommandService, MenuRunResult } from '@axe/features/menu/menu-command.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 
@@ -31,6 +33,12 @@ export interface FeatureActionView {
   readonly label: string;
   readonly lit: boolean | null;
   readonly disabled: boolean;
+}
+
+/** One place this screen keeps an entry: how the way to it is written, and what is lit to show it. */
+export interface FeaturePlaceView {
+  readonly text: string;
+  readonly spot: SpotlitPlace;
 }
 
 /** An entry of the guide as it is to be drawn just now, for this seat and in this language. */
@@ -48,7 +56,7 @@ export interface FeatureEntryView {
   readonly audienceKey: string | null;
   readonly actions: readonly FeatureActionView[];
   /** The menus of this screen it sits on, each written out as the way to it. */
-  readonly places: readonly string[];
+  readonly places: readonly FeaturePlaceView[];
   /** Whether it can be opened from here though this screen has it on none of its menus. */
   readonly unplaced: boolean;
   /** The key that brings it out, as the list of keys writes it; empty where it has none. */
@@ -93,6 +101,7 @@ export class FeatureGuideViewService {
   private readonly mobile = inject(MobileLayoutService);
   private readonly roomPanels = inject(RoomPanelService);
   private readonly guide = inject(FeatureGuideService);
+  private readonly spotlight = inject(PlaceSpotlightService);
 
   /** What each entry is found by, which changes with the language alone. */
   private readonly texts = computed(() => {
@@ -151,6 +160,11 @@ export class FeatureGuideViewService {
     return this.menuCommands.run(action.command);
   }
 
+  /** Lights a place on this screen, the part of the screen that holds it opening itself to show it. */
+  showPlace(place: FeaturePlaceView): void {
+    this.spotlight.show(place.spot);
+  }
+
   /** Brings the guide up, turned to an entry where one is named, opening it where it is not standing. */
   openGuide(entryId?: string): void {
     if (entryId) this.guide.show(entryId);
@@ -180,9 +194,9 @@ export class FeatureGuideViewService {
    * Where this screen keeps an entry: each menu this seat has that holds one of its commands, with
    * the small menu it is inside. The small-screen layout has none of these menus, so nothing is said.
    */
-  private placesOf(entry: FeatureEntry, role: PeerRole): string[] {
+  private placesOf(entry: FeatureEntry, role: PeerRole): FeaturePlaceView[] {
     if (this.mobile.isActive()) return [];
-    const places = new Set<string>();
+    const places = new Map<string, FeaturePlaceView>();
     for (const surface of this.surfacesOf(role)) {
       const layout = this.menuLayouts.layoutOf(surface)();
       for (const command of entry.commands) {
@@ -191,10 +205,11 @@ export class FeatureGuideViewService {
         const menu = this.t(SURFACE_KEYS[surface]);
         const group = place.group;
         const inside = group ? (group.label ?? (group.labelKey ? this.t(group.labelKey) : '')) : '';
-        places.add(inside ? this.t('feature.featureGuide.placeInside', { menu, group: inside }) : menu);
+        const text = inside ? this.t('feature.featureGuide.placeInside', { menu, group: inside }) : menu;
+        if (!places.has(text)) places.set(text, { text, spot: { surface, item: command, group: group?.id ?? null } });
       }
     }
-    return [...places];
+    return [...places.values()];
   }
 
   /** The menus a seat has: the drawer for everyone, and the toolbar of its own role. */

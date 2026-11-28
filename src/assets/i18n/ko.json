@@ -7386,6 +7386,7 @@
       "manual": "매뉴얼",
       "unplaced": "아래 버튼은 이 기기의 메뉴에는 놓여 있지 않습니다. 여기서 열 수 있습니다",
       "placeInside": "{{menu}}의 「{{group}}」",
+      "showPlace": "위치 보기",
       "audience": {
         "playing": "GM·PL",
         "player": "PL만",
@@ -7975,6 +7976,9 @@
     "roomDataDefault": "룸 데이터"
   },
   "ui": {
+    "placeSpotlight": {
+      "here": "여기에 있습니다"
+    },
     "pieceModel": {
       "model": "3D 모델",
       "none": "없음 (그림으로 그리기)",

@@ -105,10 +105,20 @@
               </div>
               <p class="text-ui-muted m-0 text-[11px]/4">{{ item.summary }}</p>
               <ul class="text-ui-dim m-0 flex list-none flex-col gap-0.5 p-0 text-[11px]/4">
-                @for (place of item.places; track place) {
-                  <li class="flex gap-1" data-testid="feature-guide-place">
-                    <i class="material-icons shrink-0 text-[14px]!" aria-hidden="true">menu</i>
-                    <span>{{ place }}</span>
+                @for (place of item.places; track place.text) {
+                  <li class="flex">
+                    <button
+                      type="button"
+                      class="rounded-ui-sm hover:text-ui-accent flex cursor-pointer gap-1 border-none bg-transparent p-0 text-left text-inherit"
+                      data-testid="feature-guide-place"
+                      [title]="'feature.featureGuide.showPlace' | transloco"
+                      (click)="showPlace(place)"
+                    >
+                      <i class="material-icons shrink-0 text-[14px]!" aria-hidden="true">menu</i>
+                      <span>{{ place.text }}</span>
+                      <i class="material-icons text-ui-accent shrink-0 text-[14px]!" aria-hidden="true">my_location</i>
+                      <span class="sr-only">{{ 'feature.featureGuide.showPlace' | transloco }}</span>
+                    </button>
                   </li>
                 }
                 @if (item.unplaced) {

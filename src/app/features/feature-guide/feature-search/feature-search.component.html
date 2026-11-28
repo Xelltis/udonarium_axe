@@ -90,6 +90,18 @@
                 }}</span>
               </span>
             }
+            @if (item.places.length > 0) {
+              <button
+                type="button"
+                class="rounded-ui-sm text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg flex size-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent [&_i]:text-[16px]!"
+                [title]="'feature.featureGuide.showPlace' | transloco"
+                [attr.aria-label]="'feature.featureGuide.showPlace' | transloco"
+                data-testid="feature-search-place"
+                (click)="$event.stopPropagation(); showPlace(item)"
+              >
+                <i class="material-icons" aria-hidden="true">my_location</i>
+              </button>
+            }
             <button
               type="button"
               class="rounded-ui-sm text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg flex size-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent [&_i]:text-[16px]!"

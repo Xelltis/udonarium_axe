@@ -128,6 +128,11 @@
 } @error {
   <ng-container appReloadNotice />
 }
+@defer (when spotlight.shown()) {
+  <ui-place-spotlight />
+} @error {
+  <ng-container appReloadNotice />
+}
 @defer (when battleCutIn.active()) {
   @if (battleCutIn.active()) {
     <battle-cut-in-overlay />

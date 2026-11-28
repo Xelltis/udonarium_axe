@@ -1,0 +1,36 @@
+import { effect, inject, Injectable, untracked } from '@angular/core';
+import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
+import { FoldableToolbar, ToolbarFoldService } from '@axe/application/ui/toolbar-fold.service';
+import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
+
+/**
+ * Brings a toolbar into sight when somebody is shown where one of its entries is.
+ *
+ * A toolbar hidden from the widget menu is not drawn at all, so it cannot answer for itself: this
+ * puts it back out and unfolds it, and the toolbar then marks the entry the light is looking for.
+ */
+@Injectable({ providedIn: 'root' })
+export class ToolbarSpotlightEventHandlerService {
+  private readonly spotlight = inject(PlaceSpotlightService);
+  private readonly widgets = inject(WidgetVisibilityService);
+  private readonly folds = inject(ToolbarFoldService);
+
+  constructor() {
+    effect(() => {
+      const surface = this.spotlight.shown()?.surface;
+      untracked(() => {
+        if (surface === 'gmToolbar') {
+          if (!this.widgets.gmToolbar()) this.widgets.toggleGmToolbar();
+          this.unfold('gm');
+        } else if (surface === 'plToolbar') {
+          if (!this.widgets.plToolbar()) this.widgets.togglePlToolbar();
+          this.unfold('pl');
+        }
+      });
+    });
+  }
+
+  private unfold(toolbar: FoldableToolbar): void {
+    if (this.folds.isFolded(toolbar)) this.folds.toggle(toolbar);
+  }
+}

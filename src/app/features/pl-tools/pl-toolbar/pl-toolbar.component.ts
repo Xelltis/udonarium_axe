@@ -31,6 +31,7 @@ import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import type { SolidKind } from '@axe/domain/tabletop/solid/solid-kind';
+import { spotKeyOf } from '@axe/domain/ui/place-spotlight';
 import { MenuCommandService, MenuEntryView } from '@axe/features/menu/menu-command.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
@@ -247,6 +248,14 @@ export class PlToolbarComponent {
     range.followingCharacterIdentifier = character.identifier;
     this.piecePlace.follow(range);
     SoundEffect.play(PresetSound.dicePut);
+  }
+
+  /** What the light finds the bar itself by, lit in place of an entry that is not drawn just now. */
+  protected readonly barSpot = spotKeyOf('plToolbar');
+
+  /** What the light finds an entry of the bar by. */
+  protected spotOf(entry: MenuEntryView): string {
+    return spotKeyOf('plToolbar', entry.command.key);
   }
 
   constructor() {

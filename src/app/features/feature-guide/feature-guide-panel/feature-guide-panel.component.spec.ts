@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -107,6 +108,16 @@ describe('FeatureGuidePanelComponent', () => {
       'テーブル関連'
     );
     expect(cardOf('roomSnapshot').querySelector('[data-testid="feature-guide-unplaced"]')).toBeTruthy();
+  });
+
+  it('lights the place this screen keeps an entry, when the way to it is pressed', async () => {
+    await openAs(PeerRole.GameMaster);
+    const spotlight = TestBed.inject(PlaceSpotlightService);
+
+    (cardOf('mapEditor').querySelector('[data-testid="feature-guide-place"]') as HTMLElement).click();
+
+    expect(spotlight.shown()).toEqual({ surface: 'fab', item: 'mapEditor', group: 'table' });
+    spotlight.clear();
   });
 
   it('opens what an entry offers, as its menu would', async () => {

@@ -2,6 +2,7 @@
   <div
     #bar
     class="npc-bar-dropzone rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md fixed top-0 left-0 z-150 flex cursor-grab items-center gap-1 border border-solid px-2 py-1.5 [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing"
+    [attr.data-spot]="barSpot"
     [class.max-w-screen]="isCompact()"
     [class.flex-wrap]="isCompact()"
     [class.ring-2]="drag.character() || currentPersona()"
@@ -29,6 +30,7 @@
             @if (turnIndicator(); as turn) {
               <span
                 class="border-ui-border-panel text-ui-muted flex h-8 max-w-64 items-center gap-1 border-l border-solid pl-2 text-[12px]"
+                [attr.data-spot]="spotOf(entry)"
                 [title]="'feature.turnOrder.title' | transloco"
               >
                 <button
@@ -73,7 +75,7 @@
             }
           }
           @case ('persona') {
-            <div class="relative flex">
+            <div class="relative flex" [attr.data-spot]="spotOf(entry)">
               <button
                 type="button"
                 class="rounded-ui-sm text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent flex h-8 cursor-pointer items-center gap-1 border-none bg-transparent px-1.5 transition-colors [&_i]:text-[20px]!"
@@ -137,7 +139,7 @@
             </div>
           }
           @case ('firstPersonShare') {
-            <div class="relative flex">
+            <div class="relative flex" [attr.data-spot]="spotOf(entry)">
               <ui-icon-button
                 [icon]="entry.icon"
                 [label]="shareLabelKey() | transloco"
@@ -194,6 +196,7 @@
               [active]="entry.lit === true"
               [dim]="entry.dim"
               [testId]="entry.testId"
+              [spot]="spotOf(entry)"
               (press)="press(entry)"
             />
           }

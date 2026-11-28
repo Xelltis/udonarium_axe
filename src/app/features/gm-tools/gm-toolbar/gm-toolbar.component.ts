@@ -28,6 +28,7 @@ import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.s
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { spotKeyOf } from '@axe/domain/ui/place-spotlight';
 import {
   FirstPersonShareChoice,
   firstPersonShareChoices,
@@ -183,6 +184,14 @@ export class GmToolbarComponent {
     this.objectChange.versionOf(table.identifier)();
     return table.fogEnabled;
   });
+
+  /** What the light finds the bar itself by, lit in place of an entry that is not drawn just now. */
+  protected readonly barSpot = spotKeyOf('gmToolbar');
+
+  /** What the light finds an entry of the bar by. */
+  protected spotOf(entry: MenuEntryView): string {
+    return spotKeyOf('gmToolbar', entry.command.key);
+  }
 
   constructor() {
     effect((onCleanup) => {

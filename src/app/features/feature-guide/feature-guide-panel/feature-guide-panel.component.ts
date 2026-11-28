@@ -20,6 +20,7 @@ import {
   FeatureActionView,
   FeatureEntryView,
   FeatureGuideViewService,
+  FeaturePlaceView,
   FeatureSectionView,
 } from '@axe/features/feature-guide/feature-guide-view.service';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -130,6 +131,10 @@ export class FeatureGuidePanelComponent {
 
   protected run(action: FeatureActionView): void {
     this.view.run(action);
+  }
+
+  protected showPlace(place: FeaturePlaceView): void {
+    this.view.showPlace(place);
   }
 
   private bringIntoView(id: string): void {

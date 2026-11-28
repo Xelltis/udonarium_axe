@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
+import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -152,6 +153,19 @@ describe('FeatureSearchComponent', () => {
     type('インベントリ');
     fixture.nativeElement.querySelector('[data-testid="feature-search-guide"]').click();
     expect(openGuide).toHaveBeenLastCalledWith('inventory');
+  });
+
+  it('puts itself away and lights the place this screen keeps an entry, from the button beside it', () => {
+    const spotlight = TestBed.inject(PlaceSpotlightService);
+    bringOut();
+    type('マップエディター');
+
+    fixture.nativeElement.querySelector('[data-testid="feature-search-place"]').click();
+
+    expect(guide.searching()).toBe(false);
+    expect(spotlight.shown()?.item).toBe('mapEditor');
+    expect(run).not.toHaveBeenCalled();
+    spotlight.clear();
   });
 
   it('stays out after a switch is pressed, to be pressed again through its choices', () => {

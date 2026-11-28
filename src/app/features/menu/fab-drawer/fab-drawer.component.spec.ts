@@ -7,6 +7,7 @@ import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
+import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -314,6 +315,77 @@ describe('FabDrawerComponent', () => {
       expect(nav.querySelector('[data-testid="fab-entry-media"]')).toBeTruthy();
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
       expect(toggle.getAttribute('aria-label')).toBe('メニューを開く');
+    });
+  });
+
+  describe('the drawer asked where one of its entries is', () => {
+    let fixture: ComponentFixture<FabDrawerComponent>;
+    let spotlight: PlaceSpotlightService;
+    let root: HTMLElement;
+
+    beforeEach(async () => {
+      await TestBed.configureTestingModule({
+        imports: [FabDrawerComponent],
+        providers: [...TEST_PROVIDERS],
+      }).compileComponents();
+      PeerCursor.createMyCursor().role = PeerRole.Player;
+      spotlight = TestBed.inject(PlaceSpotlightService);
+      fixture = TestBed.createComponent(FabDrawerComponent);
+      root = fixture.nativeElement as HTMLElement;
+      fixture.componentInstance.fabOpen.set(false);
+      fixture.detectChanges();
+    });
+
+    afterEach(() => {
+      spotlight.clear();
+      vi.restoreAllMocks();
+    });
+
+    it('opens, with the small menu the entry is in open beside it, and marks the entry for the light', () => {
+      spotlight.show({ surface: 'fab', item: 'jukebox', group: 'media' });
+      fixture.detectChanges();
+
+      expect(root.querySelector('[data-testid="fab-menu"]')!.classList).toContain('open');
+      const lit = root.querySelector('[data-spot="fab:jukebox"]');
+      expect(lit?.closest('[data-testid="fab-submenu-media"]')).toBeTruthy();
+      expect(lit?.getAttribute('data-spot-side')).toBe('beside');
+    });
+
+    it('opens with no small menu for an entry that stands in the drawer itself', () => {
+      fixture.componentInstance.fabOpen.set(true);
+      fixture.detectChanges();
+      (root.querySelector('[data-testid="fab-entry-media"]') as HTMLElement).click();
+      fixture.detectChanges();
+      expect(root.querySelector('[data-testid="fab-submenu-media"]')).toBeTruthy();
+
+      spotlight.show({ surface: 'fab', item: 'peerMenu', group: null });
+      fixture.detectChanges();
+
+      expect(root.querySelector('[data-testid="fab-submenu-media"]')).toBeNull();
+      expect(root.querySelector('[data-spot="fab:peerMenu"]')).toBeTruthy();
+    });
+
+    it('puts the names written out for every button away first, as they hide the small menus', () => {
+      const guide = TestBed.inject(ButtonGuideService);
+      guide.show();
+      fixture.detectChanges();
+
+      spotlight.show({ surface: 'fab', item: 'jukebox', group: 'media' });
+      fixture.detectChanges();
+
+      expect(guide.shown()).toBe(false);
+      expect(root.querySelector('[data-spot="fab:jukebox"]')).toBeTruthy();
+    });
+
+    it('stays as it is for a place on another part of the screen', () => {
+      spotlight.show({ surface: 'plToolbar', item: 'ruler', group: null });
+      fixture.detectChanges();
+
+      expect(root.querySelector('[data-testid="fab-menu"]')!.classList).not.toContain('open');
+    });
+
+    it('marks its own button, lit in place of an entry it does not hold', () => {
+      expect(root.querySelector('[data-testid="fab-toggle"]')!.getAttribute('data-spot')).toBe('fab');
     });
   });
 

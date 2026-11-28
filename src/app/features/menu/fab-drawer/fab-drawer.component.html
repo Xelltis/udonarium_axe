@@ -28,6 +28,9 @@
           [attr.data-label]="fabNodeLabel(node)"
           [attr.aria-label]="fabNodeLabel(node)"
           [attr.data-testid]="node.testId"
+          [attr.data-fab-node]="node.id"
+          [attr.data-spot]="spotOf(node)"
+          data-spot-side="beside"
           [attr.data-fab-submenu-toggle]="isGroup(node) ? '' : null"
           [attr.aria-expanded]="isGroup(node) ? fabSubmenu() === node.id : null"
           (click)="clickFab(node, $event)"
@@ -100,6 +103,7 @@
               [lit]="entry.lit"
               [disabled]="entry.disabled"
               [testId]="entry.testId"
+              [spot]="spotOf(entry)"
               (press)="chooseFromFabSubmenu(entry)"
               (contextMenuRequest)="onFabEntryContextMenu($event, entry)"
             />
@@ -116,6 +120,8 @@
     [attr.aria-expanded]="fabOpen()"
     [title]="'app.fab.menuHint' | transloco"
     data-testid="fab-toggle"
+    [attr.data-spot]="fabSpot"
+    data-spot-side="beside"
   >
     <i class="material-icons">{{ fabOpen() ? 'close' : 'menu' }}</i>
   </button>
