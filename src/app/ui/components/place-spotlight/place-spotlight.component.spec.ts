@@ -84,6 +84,33 @@ describe('UiPlaceSpotlightComponent', () => {
     expect(ring()?.style.left).toBe('8px');
   });
 
+  it('passes over a marked element kept in its place but hidden, for the one that is seen under the same mark', () => {
+    const column = document.createElement('nav');
+    column.style.visibility = 'hidden';
+    document.body.appendChild(column);
+    marked.push(column);
+    column.appendChild(mark('fab:peerMenu', { left: 16, top: 76, width: 44, height: 44 }, 'beside'));
+    mark('fab:peerMenu', { left: 90, top: 80, width: 260, height: 32 }, 'beside');
+
+    spotlight.show({ surface: 'fab', item: 'peerMenu', group: null });
+    fixture.detectChanges();
+
+    expect(ring()?.style.left).toBe('86px');
+    expect(ring()?.style.width).toBe('268px');
+  });
+
+  it('brings what it lights into the part of a list that shows, once for as long as it stays lit', async () => {
+    const row = mark('fab:turnFocus', { left: 90, top: 700, width: 260, height: 32 });
+    const brought = vi.spyOn(row, 'scrollIntoView').mockImplementation(() => undefined);
+
+    spotlight.show({ surface: 'fab', item: 'turnFocus', group: 'widgets' });
+    fixture.detectChanges();
+    await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+
+    expect(brought).toHaveBeenCalledTimes(1);
+    expect(brought).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+  });
+
   it('goes out as soon as anything is pressed', () => {
     mark('fab:jukebox', { left: 100, top: 200, width: 32, height: 32 });
     spotlight.show({ surface: 'fab', item: 'jukebox', group: null });

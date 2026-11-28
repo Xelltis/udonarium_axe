@@ -33,9 +33,11 @@ const WORDS_BEFORE_MEASURED = { width: 96, height: 24 };
  * it, and a word beside it.
  *
  * The part of the screen that holds the place marks its element with `data-spot`; this finds the
- * element by that mark and follows it for as long as the light is on, since a menu that is opening
- * moves under it. Neither the ring nor the word takes a press, so what is lit is pressed through
- * them, and a press anywhere puts the light out.
+ * element by that mark, among those that are seen, and follows it for as long as the light is on,
+ * since a menu that is opening moves under it. An element found in a list that scrolls is brought
+ * into the part of the list that shows, once, so the ring is never drawn round what the list has
+ * cut off. Neither the ring nor the word takes a press, so what is lit is pressed through them, and
+ * a press anywhere puts the light out.
  */
 @Component({
   selector: 'ui-place-spotlight',
@@ -82,8 +84,14 @@ export class UiPlaceSpotlightComponent {
         return;
       }
       let frame = 0;
+      let brought: HTMLElement | null = null;
       const follow = () => {
-        this.lit.set(litElementOf(place));
+        const element = markedElementOf(place);
+        if (element && element !== brought) {
+          element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          brought = element;
+        }
+        this.lit.set(element ? litElementOf(element) : null);
         frame = requestAnimationFrame(follow);
       };
       follow();
@@ -92,18 +100,30 @@ export class UiPlaceSpotlightComponent {
   }
 }
 
-/** The element a place is marked on, or the part of the screen that holds it where it is not drawn itself. */
-function litElementOf(place: SpotlitPlace): LitElement | null {
+/**
+ * The element a place is marked on, or the part of the screen that holds it where it is not drawn
+ * itself. An element that is marked but not seen is passed over: one with no size, inside a menu
+ * still shut, and one kept in its place but hidden, as the column of the menu is while the wide
+ * menu stands over it with a row of its own under the same mark.
+ */
+function markedElementOf(place: SpotlitPlace): HTMLElement | null {
   const marks = [spotKeyOf(place.surface, place.item), spotKeyOf(place.surface)];
   for (const mark of marks) {
     for (const element of document.querySelectorAll<HTMLElement>(`[data-spot="${CSS.escape(mark)}"]`)) {
       const box = element.getBoundingClientRect();
       if (box.width < 1 || box.height < 1) continue;
-      return {
-        box: { left: box.left, top: box.top, width: box.width, height: box.height },
-        side: element.dataset['spotSide'] === 'beside' ? 'beside' : 'below',
-      };
+      if (!element.checkVisibility({ visibilityProperty: true })) continue;
+      return element;
     }
   }
   return null;
+}
+
+/** Where a marked element stands on the screen, and which side of it the word is written on. */
+function litElementOf(element: HTMLElement): LitElement {
+  const box = element.getBoundingClientRect();
+  return {
+    box: { left: box.left, top: box.top, width: box.width, height: box.height },
+    side: element.dataset['spotSide'] === 'beside' ? 'beside' : 'below',
+  };
 }
