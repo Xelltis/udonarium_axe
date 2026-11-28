@@ -34,6 +34,31 @@ test.describe('the guide to the features', () => {
     await expect(page.locator('feature-guide-panel')).toHaveCount(0);
   });
 
+  test('heads the guide with the first steps of the seat: a step is marked by hand, its place is lit, and the list is put away and brought back', async ({
+    page,
+  }) => {
+    await neverSawTheGuide(page);
+    await waitAppReady(page);
+    const guide = page.locator('feature-guide-panel');
+    await expect(guide).toBeVisible({ timeout: 10000 });
+    await panelAtRest(guide);
+    const steps = guide.getByTestId('first-steps');
+    await expect(steps.getByTestId('first-steps-heading')).toHaveText('PLのはじめの手順');
+    await expect(steps.getByTestId('first-steps-progress')).toHaveText('0／5');
+
+    await steps.getByTestId('first-step-dice').getByRole('checkbox').check();
+    await expect(steps.getByTestId('first-steps-progress')).toHaveText('1／5');
+
+    await steps.getByTestId('first-step-name').getByTestId('first-step-place').click();
+    await expect(page.getByTestId('place-spotlight-words')).toHaveText('ここにあります');
+    await expect(page.locator('[data-spot="fab:peerMenu"]')).toBeVisible();
+
+    await steps.getByTestId('first-steps-hide').click();
+    await expect(steps).toHaveCount(0);
+    await guide.getByTestId('first-steps-show').click();
+    await expect(steps.getByTestId('first-steps-progress')).toHaveText('1／5');
+  });
+
   test('is searched from the middle of typing in chat, opens what has a menu and shows the way to what has none', async ({
     page,
   }) => {

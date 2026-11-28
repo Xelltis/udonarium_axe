@@ -161,6 +161,22 @@ describe('FeatureGuidePanelComponent', () => {
     expect(TestBed.inject(FeatureGuideService).asked()).toBeNull();
   });
 
+  it('heads the whole list with the first steps of the seat, and leaves them out of a search or a section', async () => {
+    await openAs(PeerRole.GameMaster);
+    const steps = () => fixture.nativeElement.querySelector('first-steps');
+    expect(steps()).not.toBeNull();
+
+    search('ジュークボックス');
+    expect(steps()).toBeNull();
+
+    search('');
+    press('feature-guide-section-chat');
+    expect(steps()).toBeNull();
+
+    press('feature-guide-section-all');
+    expect(steps()).not.toBeNull();
+  });
+
   it('narrows to a section it is asked for, with whatever was typed into its search cleared', async () => {
     await openAs(PeerRole.GameMaster);
     const guide = TestBed.inject(FeatureGuideService);

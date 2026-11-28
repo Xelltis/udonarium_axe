@@ -26,6 +26,7 @@ export const STORAGE_KEYS = {
   effectAutoPlay: 'axe.effect.autoPlay',
   effectLibrarySize: 'axe.effect.librarySize',
   featureGuideSeen: 'ui-feature-guide-seen',
+  firstSteps: 'ui-first-steps',
   firstPersonPiece: 'ui-first-person-piece',
   foregroundSeeThrough: 'axe.foreground.seeThrough',
   generatedLightMotion: 'axe.generator.lightMotion',

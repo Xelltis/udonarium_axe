@@ -55,6 +55,9 @@
   </div>
 
   <div #list class="min-h-0 flex-1 overflow-y-auto px-2 pb-2" data-testid="feature-guide-list">
+    @if (atTheTop()) {
+      <first-steps class="pt-2" />
+    }
     @for (held of sections(); track held.section) {
       <section [attr.data-testid]="'feature-guide-group-' + held.section">
         <h3

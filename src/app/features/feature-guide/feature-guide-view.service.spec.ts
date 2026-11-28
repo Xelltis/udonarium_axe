@@ -109,6 +109,29 @@ describe('FeatureGuideViewService', () => {
     spotlight.clear();
   });
 
+  describe('the first steps of the seat', () => {
+    it('follow the way this screen has arranged its menus, and have nowhere to light for a command taken off them', () => {
+      const view = seatedAs(PeerRole.GameMaster);
+      const music = () => view.firstSteps().find((step) => step.id === 'music')!;
+      expect(music().spot).toEqual({ surface: 'fab', item: 'jukebox', group: 'media' });
+
+      TestBed.inject(MenuLayoutService).save('fab', { nodes: [{ id: 'jukebox', command: 'jukebox' }] });
+      expect(music().spot).toEqual({ surface: 'fab', item: 'jukebox', group: null });
+
+      TestBed.inject(MenuLayoutService).save('fab', { nodes: [] });
+      expect(music().spot).toBeNull();
+    });
+
+    it('send a seat that has the dock to its tile before any menu, and tell two seats’ steps apart', () => {
+      const view = seatedAs(PeerRole.Player);
+      const piece = view.firstSteps().find((step) => step.id === 'piece')!;
+
+      expect(piece.spot).toEqual({ surface: 'dock', item: 'character', group: null });
+      expect(piece.key).toBe('player:piece');
+      expect(view.firstStepSeat()).toBe('player');
+    });
+  });
+
   it('follows the way this screen has arranged its menus', () => {
     const view = seatedAs(PeerRole.GameMaster);
     TestBed.inject(MenuLayoutService).save('fab', { nodes: [{ id: 'mapEditor', command: 'mapEditor' }] });

@@ -23,6 +23,7 @@ import {
   FeaturePlaceView,
   FeatureSectionView,
 } from '@axe/features/feature-guide/feature-guide-view.service';
+import { FirstStepsComponent } from '@axe/features/feature-guide/first-steps/first-steps.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** The menu command that opens this panel. */
@@ -42,7 +43,7 @@ const TURNED_TO_MS = 1800;
   selector: 'feature-guide-panel',
   templateUrl: './feature-guide-panel.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, TranslocoModule],
+  imports: [FormsModule, TranslocoModule, FirstStepsComponent],
   host: { class: 'block h-full' },
 })
 export class FeatureGuidePanelComponent {
@@ -84,6 +85,9 @@ export class FeatureGuidePanelComponent {
   });
 
   protected readonly total = computed(() => this.found().length);
+
+  /** Whether the guide lists everything, with nothing searched for and no section chosen: where the first steps head it. */
+  protected readonly atTheTop = computed(() => this.query().trim() === '' && this.section() === null);
 
   /** What is listed: what the search found, under its sections, narrowed to one where one is chosen. */
   protected readonly sections = computed<FeatureSectionView[]>(() => {

@@ -7034,6 +7034,81 @@
       "unplaced": "The button below is on no menu of this device. It opens from here",
       "placeInside": "{{menu}}, under “{{group}}”",
       "showPlace": "Show where it is",
+      "firstSteps": {
+        "heading": {
+          "gameMaster": "First steps for the GM",
+          "player": "First steps for a player",
+          "guest": "First steps for a spectator"
+        },
+        "intro": "Try them from the top to get a table going. Mark a step yourself once it is done.",
+        "done": "Mark as done",
+        "showPlace": "Show where it is",
+        "hide": "Do not show again",
+        "show": "Show the first steps",
+        "fold": "Fold",
+        "unfold": "Open",
+        "progress": "{{done}} / {{total}}"
+      },
+      "steps": {
+        "gameMaster": {
+          "room": {
+            "title": "Make a room and invite the others",
+            "body": "Open the connection panel from “Connection” in the menu, and make a room from “Show lobby (room list)”. Once you are in, the connection panel shows an invitation link to send the others."
+          },
+          "table": {
+            "title": "Put a background on the table",
+            "body": "“Table”, under “Table” in the menu, sets the background image and the size of the board."
+          },
+          "pieces": {
+            "title": "Put pieces on the table",
+            "body": "Carry “Character” from the Place dock to the table. Pressing the tile and then the table puts one down too."
+          },
+          "music": {
+            "title": "Play some music",
+            "body": "Add music files to the “Jukebox”, under “Media” in the menu, and play them. Everyone in the room hears it."
+          },
+          "turns": {
+            "title": "Set out the turn order",
+            "body": "In the “Inventory”, under “Game resources” in the menu, press “Next” on the turn order to begin a round. The toolbar turns to its Battle lineup."
+          }
+        },
+        "player": {
+          "name": {
+            "title": "Choose your name",
+            "body": "Type the name you go by at the table into “Nickname” on the connection panel, which “Connection” in the menu opens."
+          },
+          "piece": {
+            "title": "Make or bring in your piece",
+            "body": "Carry “Character” from the Place dock to the table to make a piece. To bring one in from a character sheet site, paste its URL into “Import Character”, under “Save & load” in the menu."
+          },
+          "dice": {
+            "title": "Roll dice in chat",
+            "body": "Type “2d6” into the chat box and send it to see the roll."
+          },
+          "move": {
+            "title": "Move your piece",
+            "body": "Drag the piece. The handle that shows when the pointer is over it turns it."
+          },
+          "resource": {
+            "title": "Change your HP",
+            "body": "On the card that comes up when the pointer is over the piece, press − or + beside HP. Typing a number changes it too."
+          }
+        },
+        "guest": {
+          "name": {
+            "title": "Choose your name",
+            "body": "Type the name you go by at the table into “Nickname” on the connection panel, which “Connection” in the menu opens."
+          },
+          "view": {
+            "title": "Move the view",
+            "body": "Drag with the left button to move across, and with the right button to turn and tilt. The wheel moves in and out."
+          },
+          "talk": {
+            "title": "Talk in chat",
+            "body": "Type into the chat box and send. A spectator can speak only in the tabs that allow spectators to."
+          }
+        }
+      },
       "audience": {
         "playing": "GM & PL",
         "player": "PL only",

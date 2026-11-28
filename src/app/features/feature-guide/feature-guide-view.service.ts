@@ -16,6 +16,14 @@ import {
   manualUrlOf,
 } from '@axe/domain/ui/feature-catalog';
 import { FoldedFeatureText, foldFeatureText, searchFeatures } from '@axe/domain/ui/feature-search';
+import {
+  FIRST_STEPS,
+  FirstStep,
+  firstStepKey,
+  FirstStepSeat,
+  firstStepSeatOf,
+  firstStepTextKey,
+} from '@axe/domain/ui/first-steps';
 import { KEYBOARD_SHORTCUTS, shortcutKeysText } from '@axe/domain/ui/keyboard-shortcuts';
 import { isAudienceOffered, MenuAudience, MenuCommand, MenuSurface } from '@axe/domain/ui/menu-command';
 import { menuPlaceOf } from '@axe/domain/ui/menu-layout';
@@ -62,6 +70,17 @@ export interface FeatureEntryView {
   /** The key that brings it out, as the list of keys writes it; empty where it has none. */
   readonly keys: string;
   readonly manualUrl: string | null;
+}
+
+/** One of this seat's first steps, as it is to be drawn just now. */
+export interface FirstStepView {
+  readonly id: string;
+  /** What it is noted as done under, which tells the same id of two seats apart. */
+  readonly key: string;
+  readonly title: string;
+  readonly body: string;
+  /** The place on this screen it is done from, to be lit; null for a step done on the table itself. */
+  readonly spot: SpotlitPlace | null;
 }
 
 /** One section of the guide, with what a search left of it. */
@@ -137,6 +156,23 @@ export class FeatureGuideViewService {
         manualUrl: manualUrlOf(entry),
       };
     });
+  });
+
+  /** The seat whose first steps this seat is shown, which follows its role. */
+  readonly firstStepSeat = computed<FirstStepSeat>(() => firstStepSeatOf(this.menuCommands.role()));
+
+  /** The first steps of this seat, in the order they are taken, each with where it is done from. */
+  readonly firstSteps = computed<FirstStepView[]>(() => {
+    this.language.currentLang();
+    const role = this.menuCommands.role();
+    const seat = this.firstStepSeat();
+    return FIRST_STEPS[seat].map((step) => ({
+      id: step.id,
+      key: firstStepKey(seat, step.id),
+      title: this.t(firstStepTextKey(seat, step.id, 'title')),
+      body: this.t(firstStepTextKey(seat, step.id, 'body')),
+      spot: this.spotOfStep(step, role),
+    }));
   });
 
   /** The entries a search finds, the nearest first; all of them for a blank search. */
@@ -217,6 +253,23 @@ export class FeatureGuideViewService {
   private dockPlaceOf(entry: FeatureEntry, role: PeerRole): FeaturePlaceView[] {
     if (!entry.dock || this.mobile.isActive() || !isAudienceOffered('playing', role)) return [];
     return [{ text: this.t('feature.placeDock.toggle'), spot: { surface: 'dock', item: entry.dock, group: null } }];
+  }
+
+  /**
+   * Where on this screen a first step is done from: its tile of the dock of things to place for a
+   * seat that has the dock, and otherwise the first of the seat's menus that holds its command, as
+   * the seat has them arranged. A step done on the table itself, one whose command the seat has
+   * taken off its menus, and any step on the small-screen layout have nowhere to light.
+   */
+  private spotOfStep(step: FirstStep, role: PeerRole): SpotlitPlace | null {
+    if (this.mobile.isActive()) return null;
+    if (step.dock && isAudienceOffered('playing', role)) return { surface: 'dock', item: step.dock, group: null };
+    if (!step.command) return null;
+    for (const surface of this.surfacesOf(role)) {
+      const place = menuPlaceOf(this.menuLayouts.layoutOf(surface)(), step.command);
+      if (place) return { surface, item: step.command, group: place.group?.id ?? null };
+    }
+    return null;
   }
 
   /** The menus a seat has: the drawer for everyone, and the toolbar of its own role. */

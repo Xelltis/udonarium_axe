@@ -1,0 +1,78 @@
+@if (steps.hidden()) {
+  <button
+    type="button"
+    class="text-ui-dim hover:text-ui-accent flex cursor-pointer items-center gap-1 border-none bg-transparent p-0 text-[11px] underline [&_i]:text-[14px]!"
+    data-testid="first-steps-show"
+    (click)="steps.show()"
+  >
+    <i class="material-icons" aria-hidden="true">flag</i>
+    {{ 'feature.featureGuide.firstSteps.show' | transloco }}
+  </button>
+} @else {
+  <section
+    class="rounded-ui border-ui-accent bg-ui-elevated flex flex-col gap-1.5 border border-solid p-2"
+    data-testid="first-steps"
+  >
+    <div class="flex items-center gap-1.5">
+      <i class="material-icons text-ui-accent text-[18px]!" aria-hidden="true">flag</i>
+      <h3 class="m-0 min-w-0 flex-1 truncate text-[13px] font-semibold" data-testid="first-steps-heading">
+        {{ headingKey() | transloco }}
+      </h3>
+      <span class="text-ui-dim shrink-0 text-[11px]" data-testid="first-steps-progress">{{
+        'feature.featureGuide.firstSteps.progress' | transloco: { done: doneCount(), total: view.firstSteps().length }
+      }}</span>
+      <button
+        type="button"
+        class="rounded-ui-sm text-ui-muted hover:bg-ui-menu-hover hover:text-ui-accent flex size-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent [&_i]:text-[18px]!"
+        data-testid="first-steps-fold"
+        [attr.aria-expanded]="!steps.folded()"
+        [title]="'feature.featureGuide.firstSteps.' + (steps.folded() ? 'unfold' : 'fold') | transloco"
+        [attr.aria-label]="'feature.featureGuide.firstSteps.' + (steps.folded() ? 'unfold' : 'fold') | transloco"
+        (click)="steps.toggleFolded()"
+      >
+        <i class="material-icons" aria-hidden="true">{{ steps.folded() ? 'expand_more' : 'expand_less' }}</i>
+      </button>
+    </div>
+    @if (!steps.folded()) {
+      <p class="text-ui-dim m-0 text-[11px]/4">{{ 'feature.featureGuide.firstSteps.intro' | transloco }}</p>
+      <ol class="m-0 flex list-none flex-col gap-1.5 p-0">
+        @for (step of view.firstSteps(); track step.key; let index = $index) {
+          <li class="flex items-start gap-2" [attr.data-testid]="'first-step-' + step.id">
+            <input
+              type="checkbox"
+              class="mt-0.5 shrink-0 cursor-pointer [accent-color:var(--ui-accent)]"
+              [checked]="steps.isDone(step.key)"
+              [attr.aria-label]="('feature.featureGuide.firstSteps.done' | transloco) + ': ' + step.title"
+              (change)="steps.toggleDone(step.key)"
+            />
+            <div class="min-w-0 flex-1">
+              <div class="text-[12px] font-semibold" [class.text-ui-dim]="steps.isDone(step.key)">
+                {{ index + 1 }}. {{ step.title }}
+              </div>
+              <div class="text-ui-muted text-[11px]/4">{{ step.body }}</div>
+            </div>
+            @if (step.spot) {
+              <button
+                type="button"
+                class="rounded-ui-sm border-ui-border-panel text-ui-accent hover:border-ui-accent flex shrink-0 cursor-pointer items-center gap-0.5 border border-solid bg-transparent px-1.5 py-0.5 text-[11px] [&_i]:text-[14px]!"
+                data-testid="first-step-place"
+                (click)="showPlace(step)"
+              >
+                <i class="material-icons" aria-hidden="true">my_location</i>
+                {{ 'feature.featureGuide.firstSteps.showPlace' | transloco }}
+              </button>
+            }
+          </li>
+        }
+      </ol>
+      <button
+        type="button"
+        class="text-ui-dim hover:text-ui-accent cursor-pointer self-end border-none bg-transparent p-0 text-[11px] underline"
+        data-testid="first-steps-hide"
+        (click)="steps.hide()"
+      >
+        {{ 'feature.featureGuide.firstSteps.hide' | transloco }}
+      </button>
+    }
+  </section>
+}
