@@ -53,6 +53,7 @@ import {
   fabDrawerSide,
   fabLabelSideClasses,
   fabPopoverSideClasses,
+  fabSheetRoom,
   FabSubmenuAnchor,
   fabSubmenuAnchor,
 } from '@axe/ui/fab-drawer';
@@ -140,6 +141,8 @@ export class FabDrawerComponent {
   protected readonly fabFallback = () => ({ left: FAB_MARGIN_PX, top: FAB_MARGIN_PX });
   private readonly fabMenuRef = viewChild<ElementRef<HTMLElement>>('fabMenu');
   private readonly fabSide = signal<FabDrawerSide>({ up: false, left: false });
+  /** How tall the sheet may be where the button now stands, in px; null until the button has been measured. */
+  protected readonly sheetRoom = signal<number | null>(null);
 
   /**
    * Where the drawer hangs from the button, which is wherever there is room for it.
@@ -362,7 +365,10 @@ export class FabDrawerComponent {
     if (!element) return;
     const box = element.getBoundingClientRect();
     if (box.width < 1 && box.height < 1) return;
-    this.fabSide.set(fabDrawerSide(box, { width: window.innerWidth, height: window.innerHeight }));
+    const view = { width: window.innerWidth, height: window.innerHeight };
+    const side = fabDrawerSide(box, view);
+    this.fabSide.set(side);
+    this.sheetRoom.set(fabSheetRoom(box, view, side));
   }
 
   /**

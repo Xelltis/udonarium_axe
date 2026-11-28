@@ -35,6 +35,8 @@ export class MenuSheetComponent {
   readonly openGroup = input<string | null>(null);
   /** Whether the sheet stays out after an entry is pressed. */
   readonly pinned = input(false);
+  /** How tall the sheet may be where it hangs, in px, past which it scrolls; null before that is known. */
+  readonly room = input<number | null>(null);
   /** What an entry or a small menu is called just now. */
   readonly labelOf = input.required<(node: MenuNodeView) => string>();
 

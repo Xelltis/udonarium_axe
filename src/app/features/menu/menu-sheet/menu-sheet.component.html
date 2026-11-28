@@ -2,6 +2,7 @@
   class="border-ui-border-panel bg-ui-panel text-ui-text rounded-ui-lg shadow-ui-md panel-no-drag flex max-h-[calc(100vh-24px)] w-72 max-w-[calc(100vw-88px)] cursor-default flex-col gap-2 overflow-y-auto border border-solid p-2 text-[12px] [backdrop-filter:blur(24px)_saturate(1.5)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
   role="dialog"
   data-testid="menu-sheet"
+  [style.max-height.px]="room()"
   [attr.aria-label]="'ui.panel.menuTitle' | transloco"
 >
   <div class="flex items-center gap-1">

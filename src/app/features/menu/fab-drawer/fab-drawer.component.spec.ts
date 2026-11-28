@@ -564,6 +564,23 @@ describe('FabDrawerComponent', () => {
       guide.closeSearch();
     });
 
+    it('is no taller than the window has room for on the side of the button it hangs on', async () => {
+      await drawn({ open: true, narrow: false, pinned: false });
+      const menu = root.querySelector<HTMLElement>('[data-testid="fab-menu"]')!;
+      const standsAt = (top: number) => {
+        menu.getBoundingClientRect = () => ({ top, left: 16, width: 56, height: 48 }) as DOMRect;
+        window.dispatchEvent(new Event('resize'));
+      };
+
+      standsAt(300);
+      await settle();
+      expect(sheet()!.style.maxHeight).toBe(`${window.innerHeight - 300 - 12}px`);
+
+      standsAt(window.innerHeight - 60);
+      await settle();
+      expect(sheet()!.style.maxHeight).toBe(`${window.innerHeight - 60 + 48 - 12}px`);
+    });
+
     it('is made the narrow column of marks and back, kept for the next time', async () => {
       await drawn({ open: true, narrow: false, pinned: false });
 
