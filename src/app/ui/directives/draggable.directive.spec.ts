@@ -241,11 +241,39 @@ describe('DraggableDirective', () => {
       expect(element.style.willChange).toBe('');
     });
 
-    it('tells nobody when it goes away in the middle of a drag', () => {
+    it('tells nobody when it goes away in the middle of a drag, and warns of telling nobody either', () => {
+      const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       pressAt(10);
 
-      expect(() => fixture.destroy()).not.toThrow();
+      fixture.destroy();
+
       expect(heard).toEqual(['start']);
+      expect(warned).not.toHaveBeenCalled();
+      warned.mockRestore();
+    });
+
+    it('is given up, not ended, when the system takes the touch away', () => {
+      const finger = { pageX: 10, pageY: 10, identifier: 7 };
+      const touch = (type: string, touches: object[]) =>
+        Object.assign(new Event(type, { bubbles: true, cancelable: true }), { changedTouches: [finger], touches });
+
+      element.dispatchEvent(touch('touchstart', [finger]));
+      document.dispatchEvent(touch('touchcancel', []));
+
+      expect(heard).toEqual(['start', 'cancelled']);
+    });
+
+    it('gives a drag up before it reads where the element stands for the press that follows', () => {
+      const read = vi.spyOn(directive as unknown as { calcElementPosition: () => unknown }, 'calcElementPosition');
+      pressAt(10);
+      const readForTheFirst = read.mock.calls.length;
+      let readWhenGivenUp = -1;
+      directive.oncancel.subscribe(() => (readWhenGivenUp = read.mock.calls.length));
+
+      pressAt(400);
+
+      expect(readWhenGivenUp).toBe(readForTheFirst);
+      expect(read.mock.calls.length).toBeGreaterThan(readForTheFirst);
     });
   });
 

@@ -12,8 +12,8 @@ const RESIZE_SETTLE_MS = 400;
 const Z_LAYER_ATTRIBUTE = 'data-z-layer';
 
 /**
- * How far the pointer may travel between pressing and letting go and still have only pressed, in
- * px: a release nearer than this to where the press began still clicks what is under it.
+ * How far a mouse may travel between pressing and letting go and still have only pressed, in px: a
+ * release nearer than this to where the press began still clicks what is under it.
  */
 export const DRAG_CLICK_SLACK_PX = 15;
 
@@ -56,9 +56,10 @@ export class DraggableDirective {
    * another button was pressed in the middle of it, another finger came down, or the directive was
    * told to cancel. The element stays where the drag had it.
    *
-   * Every `draggable.start` is followed by exactly one of `draggable.end` and this, so a host that
-   * sets something up at the start always hears when to take it down, and can tell a drop from a
-   * drag that was dropped.
+   * Every `draggable.start` is followed by exactly one of `draggable.end` and this for as long as
+   * the directive lives, so a host that sets something up at the start hears when to take it down,
+   * and can tell a drop from a drag that was dropped. A touch the system takes away counts as given
+   * up. A directive that goes away in the middle of a drag says nothing, its host going with it.
    */
   readonly oncancel = output<void>({ alias: 'draggable.cancelled' });
 
@@ -134,6 +135,7 @@ export class DraggableDirective {
   }
 
   private onInputStart(e: MouseEvent | TouchEvent) {
+    this.giveUp();
     if ((e as MouseEvent).button === 1 || (e as MouseEvent).button === 2) return this.cancel();
     if (this.isDisable()) return this.cancel();
     if (!this.input) return this.cancel();
@@ -153,7 +155,6 @@ export class DraggableDirective {
       return;
     }
     e.stopPropagation();
-    this.giveUp();
     this.begun = true;
     this.onstart.emit(e);
   }
@@ -199,6 +200,11 @@ export class DraggableDirective {
    * drag would hear nothing until the page went away.
    */
   private onInputEnd(e: MouseEvent | TouchEvent) {
+    if (e.type === 'touchcancel') {
+      e.stopPropagation();
+      this.giveUp();
+      return;
+    }
     this.elementRef.nativeElement.style.opacity = '';
     this.elementRef.nativeElement.style.willChange = '';
     if (this.input?.isDragging && e.cancelable) {

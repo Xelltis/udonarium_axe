@@ -80,6 +80,16 @@ describe('WidgetPlaceDirective', () => {
     expect(layout.spotOf('probe')).toEqual({ left: 55, top: 66 });
   });
 
+  it('writes the spot down when a drag is given up, the widget staying where the drag had it', async () => {
+    await render();
+    box()!.style.left = '140px';
+    box()!.style.top = '20px';
+
+    draggable().oncancel.emit();
+
+    expect(layout.spotOf('probe')).toEqual({ left: 140, top: 20 });
+  });
+
   it('writes the spot down when the widget goes away', async () => {
     await render();
     box()!.style.left = '210px';

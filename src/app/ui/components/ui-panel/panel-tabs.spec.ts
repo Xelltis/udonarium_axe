@@ -2,20 +2,25 @@ import {
   ChangeDetectionStrategy,
   Component,
   ComponentRef,
+  DebugElement,
   DestroyRef,
+  getDebugNode,
   inject,
   viewChild,
   ViewContainerRef,
   WritableSignal,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { PANEL_FRAME_COMPONENT } from '@axe/application/ui/overlay-components';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { PanelDragService } from '@axe/application/ui/panel-drag.service';
 import { PanelTransparencyService } from '@axe/application/ui/panel-transparency.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { UIPanelComponent } from '@axe/ui/components/ui-panel/ui-panel.component';
+import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 
 @Component({
   standalone: true,
@@ -126,6 +131,30 @@ describe('a frame holding more than one panel', () => {
     expect(first.frame.instance.tabCount()).toBe(2);
     expect(second.body.instance.gone).toBe(false);
     expect(first.frame.location.nativeElement.textContent).toContain('Sheet');
+  });
+
+  it('lands a panel nowhere when the drag of its bar is given up over another, and forgets the drag', () => {
+    const first = openFrame('Chat');
+    const second = openFrame('Sheet');
+    place(first.frame, 0, 0);
+    place(second.frame, 400, 0);
+    const drag = second.frame.instance as unknown as {
+      onFrameDragStart(event: MouseEvent): void;
+      onFrameDragMove(event: MouseEvent): void;
+      onFrameDragEnd(): void;
+    };
+    drag.onFrameDragStart({ target: barOf(second.frame) } as unknown as MouseEvent);
+    drag.onFrameDragMove({ clientX: 20, clientY: 14 } as MouseEvent);
+
+    (getDebugNode(second.frame.location.nativeElement) as DebugElement)
+      .query(By.directive(DraggableDirective))
+      .triggerEventHandler('draggable.cancelled');
+    drag.onFrameDragEnd();
+    host.detectChanges();
+
+    expect(TestBed.inject(PanelDragService).held()).toBeNull();
+    expect(first.frame.instance.tabCount()).toBe(1);
+    expect(second.frame.instance.tabCount()).toBe(1);
   });
 
   it('leaves a panel where it was let go of away from any bar', () => {

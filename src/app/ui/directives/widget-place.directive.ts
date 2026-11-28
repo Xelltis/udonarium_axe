@@ -50,6 +50,7 @@ export class WidgetPlaceDirective {
     });
     this.draggable?.onend.subscribe(() => this.remember());
     this.draggable?.onsettle.subscribe(() => this.remember());
+    this.draggable?.oncancel.subscribe(() => this.remember());
   }
 
   /**
