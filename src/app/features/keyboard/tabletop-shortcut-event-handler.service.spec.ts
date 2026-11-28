@@ -158,6 +158,24 @@ describe('TabletopShortcutEventHandlerService', () => {
         expect([press('Tab').defaultPrevented, foe.targeted]).toEqual([true, true]);
       });
 
+      it('reads a letter where the pointer pressed the control, as it reads Tab there', () => {
+        pressOn(button);
+        button.focus();
+        foe.targeted = true;
+
+        expect([press('T', { shiftKey: true }).defaultPrevented, foe.targeted]).toEqual([true, false]);
+      });
+
+      it('leaves a letter to where the keyboard moved the focus', () => {
+        pressOn(button);
+        button.focus();
+        key('ArrowRight');
+        other.focus();
+        foe.targeted = true;
+
+        expect([press('T', { shiftKey: true }).defaultPrevented, foe.targeted]).toEqual([false, true]);
+      });
+
       it('aims where a dialog gave the focus back to the control that opened it, after its button was pressed', () => {
         pressOn(button);
         button.focus();
@@ -418,7 +436,7 @@ describe('TabletopShortcutEventHandlerService', () => {
       expect(event.defaultPrevented).toBe(false);
     });
 
-    it('leaves them to a field or panel that has the focus', () => {
+    it('leaves them to a field that has the focus, whatever the key was sent to', () => {
       const field = document.createElement('input');
       document.body.appendChild(field);
       field.focus();
