@@ -142,7 +142,9 @@ describe('FeatureGuidePanelComponent', () => {
 
     expect(link.getAttribute('href')).toBe('https://xelltis.github.io/udonarium_axe/manual/range');
     expect(link.target).toBe('_blank');
-    expect(cardOf('groundBrush').querySelector('[data-testid="feature-guide-manual"]')).toBeNull();
+    expect(
+      cardOf('startRoom').querySelector<HTMLAnchorElement>('[data-testid="feature-guide-manual"]')!.getAttribute('href')
+    ).toBe('https://xelltis.github.io/udonarium_axe/manual/save-load#start-room');
   });
 
   it('turns to an entry it is asked for, past whatever search, section or panel was hiding it', async () => {

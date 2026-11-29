@@ -258,7 +258,11 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   }),
   entry('environment', 'ambience', 'thunderstorm', { manual: 'map-effects#環境エフェクト', way: true }),
   entry('environment', 'water', 'water', { audience: 'playing', manual: 'water', way: true }),
-  entry('environment', 'groundBrush', 'landscape', { audience: 'gameMaster', commands: ['groundBrush'] }),
+  entry('environment', 'groundBrush', 'landscape', {
+    audience: 'gameMaster',
+    commands: ['groundBrush'],
+    manual: 'ground',
+  }),
   entry('environment', 'gameClock', 'wb_twilight', {
     commands: ['widgetGameClock'],
     manual: 'screen#ゲーム内時間',
@@ -340,7 +344,10 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   entry('gmTools', 'aiLinkReference', 'terminal', { manual: 'ai-link-reference', way: true }),
 
   entry('records', 'saveLoad', 'save', { commands: ['save', 'zipLoad'], manual: 'save-load' }),
-  entry('records', 'startRoom', 'home', { commands: ['startRoomKeep', 'startRoomForget'] }),
+  entry('records', 'startRoom', 'home', {
+    commands: ['startRoomKeep', 'startRoomForget'],
+    manual: 'save-load#start-room',
+  }),
   entry('records', 'roomSnapshot', 'history', { commands: ['roomSnapshot'], manual: 'save-load#自動保存' }),
   entry('records', 'replay', 'movie_filter', { commands: ['replay', 'widgetRecording'], manual: 'replay' }),
   entry('records', 'roomImport', 'move_to_inbox', { audience: 'playing', manual: 'room-import', way: true }),

@@ -163,7 +163,11 @@ describe('the catalog of features', () => {
     it('writes the address of a page, with its heading where it names one', () => {
       expect(manualUrlOf(featureEntryOf('range')!)).toBe(`${MANUAL_URL}range`);
       expect(manualUrlOf(featureEntryOf('bookmarks')!)).toBe(`${MANUAL_URL}chat#${encodeURIComponent('しおり')}`);
-      expect(manualUrlOf(featureEntryOf('groundBrush')!)).toBeNull();
+      expect(manualUrlOf({ ...featureEntryOf('range')!, manual: null })).toBeNull();
+    });
+
+    it('links every entry to the page that explains it, so no feature is left without one', () => {
+      expect(FEATURE_CATALOG.filter((entry) => entry.manual === null).map((entry) => entry.id)).toEqual([]);
     });
   });
 
