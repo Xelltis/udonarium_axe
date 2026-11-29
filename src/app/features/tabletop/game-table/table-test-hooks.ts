@@ -108,8 +108,11 @@ export interface TableTestHooks {
   surfacePageOf(surface: string, localX: number, localY: number, height?: number): { x: number; y: number } | null;
   /** How wide and how tall a face is, in its own pixels, or null for a face the table does not have. */
   surfaceSizeOf(surface: string): { width: number; height: number } | null;
-  /** The sprites a piece is drawn with, each named as its part and as large as it is drawn, in table pixels. */
-  spritesOf(identifier: string): { part: string; widthPx: number; heightPx: number }[];
+  /**
+   * The sprites a piece is drawn with, each named as its part and as large as it is drawn, in table
+   * pixels, with the address of the picture it shows, or null for one drawn in a colour or a frame.
+   */
+  spritesOf(identifier: string): { part: string; widthPx: number; heightPx: number; picture: string | null }[];
   /** Keeps the dice at rest on the table on show until let go, however slowly frames are drawn. */
   keepDiceResting(on: boolean): void;
   /** Whether the table holds dice and every one of them has come to rest. */
@@ -269,7 +272,12 @@ export function installTableTestHooks(win: Window, sources: TableTestHookSources
       scene
         .world()
         .sprites.filter((sprite) => sprite.owner === identifier)
-        .map((sprite) => ({ part: partOf(sprite), widthPx: sprite.widthPx, heightPx: sprite.heightPx })),
+        .map((sprite) => ({
+          part: partOf(sprite),
+          widthPx: sprite.widthPx,
+          heightPx: sprite.heightPx,
+          picture: sprite.look.kind === 'picture' ? sprite.look.url : null,
+        })),
     sceneBoard: () => {
       const board = scene.world().board;
       return board ? { widthPx: board.widthPx, depthPx: board.depthPx } : null;

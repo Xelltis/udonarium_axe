@@ -6,10 +6,18 @@ import { chatTabText, createRoom, expect, joinRoom, leaveAll, openSeat, say, tes
 // What happens on the table of a room on the room server: dice the server rolls, and what it keeps
 // back from those who may not see it.
 
-/** The file name of the picture a card shows on this page, such as `z02.webp` for a back. */
+/**
+ * The file name of the picture a card shows on this page, such as `z02.webp` for a back, as the table
+ * draws it on its canvas; empty while no card is drawn.
+ */
 async function cardPicture(page: Page): Promise<string> {
-  const src = (await page.locator('card img').first().getAttribute('src')) ?? '';
-  return src.split('/').pop() ?? '';
+  const identifier = await page.locator('card').first().getAttribute('data-object-id');
+  if (!identifier) return '';
+  const picture = await page.evaluate(
+    (id) => window.__axeTable?.spritesOf(id).find((sprite) => sprite.picture !== null)?.picture ?? '',
+    identifier
+  );
+  return picture.split('/').pop() ?? '';
 }
 
 /** Opens a card's context menu on this page. */
