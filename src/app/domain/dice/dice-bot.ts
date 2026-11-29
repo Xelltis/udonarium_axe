@@ -100,8 +100,9 @@ export class DiceBot extends GameObject {
   );
   private cleanups: (() => void)[] = [];
   /**
-   * The line last asked about and how many answers it has asked for, one per target in turn: the
-   * answers share the line's time, and their fractions keep them in the targets' order.
+   * The line last answered and how many answers it has been given, one per target in turn, whether
+   * rolled here or asked of the room server: the answers share the line's time, and their fractions
+   * keep them in the targets' order (see {@link answerOrder}).
    */
   private answersAsked = { source: '', count: 0 };
   /** The key of the room it last asked the room server for a roll in. */
@@ -652,11 +653,25 @@ export class DiceBot extends GameObject {
     const chatTab = ObjectStore.instance.get<ChatTab>(originalMessage.tabIdentifier);
     if (chatTab) {
       const chat = chatTab.addMessage(diceBotMessage);
+      chat.placeAmongAnswers(this.answerOrder(originalMessage));
       emitSendMessage({ messageIdentifier: chat.identifier, messageTarget: null });
       // What the dice showed lives on the answer and the notation on the line it answered,
       // so anything that ties the two together needs both.
       emitDiceRolled({ sourceMessageIdentifier: originalMessage.identifier, resultMessageIdentifier: chat.identifier });
     }
+  }
+
+  /**
+   * The fraction of the line's time the next answer to a line is put at, counting the answers it has
+   * been given: the first at none, each after it a little further on.
+   */
+  private answerOrder(originalMessage: ChatMessage): number {
+    const asked = this.answersAsked;
+    this.answersAsked = {
+      source: originalMessage.identifier,
+      count: asked.source === originalMessage.identifier ? asked.count + 1 : 0,
+    };
+    return Math.min(this.answersAsked.count / 1000, 0.999);
   }
 
   /**
@@ -675,13 +690,8 @@ export class DiceBot extends GameObject {
     if (!getAuthorityPeerId() || !(chatTab instanceof ChatTab)) return;
 
     const answer = chatTab.createMessage(resultMessageContextOf(originalMessage, '', false, '', rolledAt));
-    const asked = this.answersAsked;
-    this.answersAsked = {
-      source: originalMessage.identifier,
-      count: asked.source === originalMessage.identifier ? asked.count + 1 : 0,
-    };
     const message = answer.contextAsLastChildOf(chatTab);
-    message.syncData = { ...message.syncData, minorIndex: Math.min(this.answersAsked.count / 1000, 0.999) };
+    message.syncData = { ...message.syncData, minorIndex: this.answerOrder(originalMessage) };
     const request: Record<string, unknown> = {
       message,
       command,

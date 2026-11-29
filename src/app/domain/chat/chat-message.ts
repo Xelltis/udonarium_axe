@@ -367,6 +367,14 @@ export class ChatMessage extends ObjectNode implements ChatMessageContext {
     return this.minorIndex + this.placedAt;
   }
 
+  /**
+   * Puts an answer at a fraction of its time of its own, rather than at random, so that the answers
+   * a line is given at the same moment, one per target, keep the targets' order.
+   */
+  placeAmongAnswers(fraction: number): void {
+    this.minorIndex = fraction;
+  }
+
   // The reply and the quotation hold the identifier of the message they refer to as text.
   // The base class does not write that identifier out, so every save and load would mint a
   // new one and break the reference. This class writes it out and reads it back as an

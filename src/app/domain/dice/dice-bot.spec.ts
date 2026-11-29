@@ -510,6 +510,28 @@ describe('DiceBot', () => {
       tab.destroy();
     });
 
+    it('lists the answers to a line aimed at several targets in turn in the targets’ order', async () => {
+      PeerCursor.createMyCursor();
+      vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue(null);
+      vi.spyOn(Network.instance, 'send').mockImplementation(() => {});
+      const tab = ChatTabList.instance.addChatTab('メイン');
+      const asked = tab.addMessage({ from: PeerCursor.myUserId, name: 'わたし', text: '2d6', tag: 'DiceBot' });
+      const bot = new DiceBot();
+      bot.initialize();
+      const names = ['A', 'B', 'C', 'D', 'E', 'F'].map((letter) => `ゴブリン${letter}`);
+
+      for (const name of names) {
+        await bot['handleSendMessage']({
+          messageIdentifier: asked.identifier,
+          messageTarget: { text: '2d6', object: { name } },
+        });
+      }
+
+      expect(tab.chatMessages.slice(1).map((answer) => /\[([^\]]+)\]$/.exec(answer.text)?.[1])).toEqual(names);
+      bot.destroy();
+      tab.destroy();
+    });
+
     it('names a target whose name holds brackets as a room server would, so the answer still reads as aimed at it', async () => {
       PeerCursor.createMyCursor();
       vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue(null);
