@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test';
 
-import { openTableContextMenu, revealMenuEntry, sendMenuEvent } from '../helpers';
+import { markTarget, openTableContextMenu, revealMenuEntry, sendMenuEvent, speakAs } from '../helpers';
 import { chatTabText, createRoom, expect, joinRoom, leaveAll, openSeat, say, test, uniqueName } from './room-server';
 
 // What happens on the table of a room on the room server: dice the server rolls, and what it keeps
@@ -47,6 +47,41 @@ test.describe('the table on the room server', () => {
     for (const seat of [gm, pl]) {
       await expect(seat.page.getByTestId('chat-message-server-roll').first()).toBeVisible({ timeout: 15_000 });
       expect(await chatTabText(seat.page, 'メイン')).toMatch(/DiceBot : \(2D6\) → \d+/);
+    }
+    await leaveAll(gm, pl);
+  });
+
+  test('the server rolls a t:範囲 line for each target with its own values and the same dice', async ({
+    browser,
+    roomServer,
+  }) => {
+    const gm = await openSeat(browser, roomServer, 'GMさん');
+    const pl = await openSeat(browser, roomServer, 'PLさん');
+    const room = uniqueName('範囲の卓');
+    await createRoom(gm.page, room);
+    await joinRoom(pl.page, room);
+
+    await markTarget(gm.page, 'testCharacter_1');
+    await speakAs(gm.page, 'キャラクターA', 't:HP-5');
+    await expect.poll(() => chatTabText(gm.page, 'メイン'), { timeout: 15_000 }).toMatch(/\[モンスターA\] HP:\d+-5/);
+    await markTarget(gm.page, 'testCharacter_2');
+    await speakAs(gm.page, 'キャラクターA', '2d6+t{HP} 命中 t:範囲');
+
+    for (const seat of [gm, pl]) {
+      await expect(seat.page.getByTestId('chat-message-server-roll')).toHaveCount(2, { timeout: 15_000 });
+      const text = await chatTabText(seat.page, 'メイン');
+      const read = [...text.matchAll(/\(2D6\+(\d+)\) → \d+\[(\d+),(\d+)\]\+\d+ → (\d+) \[(モンスター[AB])\]/g)].map(
+        (answer) => ({
+          added: Number(answer[1]),
+          faces: `${answer[2]},${answer[3]}`,
+          total: Number(answer[4]),
+          name: answer[5],
+        })
+      );
+      expect(read.map((answer) => answer.name)).toEqual(['モンスターA', 'モンスターB']);
+      expect(read[0].added).not.toBe(read[1].added);
+      expect(read[0].faces).toBe(read[1].faces);
+      expect(read[0].total - read[0].added).toBe(read[1].total - read[1].added);
     }
     await leaveAll(gm, pl);
   });

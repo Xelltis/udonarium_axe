@@ -941,3 +941,30 @@ export async function turnByHandle(page: Page, handle: Locator) {
   await page.mouse.move(from.x + 90, from.y + 110, { steps: 8 });
   await page.mouse.up();
 }
+
+/** Says a line in the chat window as the piece named, chosen as the speaker by typing its name. */
+export async function speakAs(page: Page, name: string, line: string): Promise<void> {
+  const from = page.locator('chat-window .chat-select--from');
+  const chosen = from.locator('.ng-value-label');
+  if ((await chosen.textContent())?.trim() !== name) {
+    // Typed rather than clicked: a settings panel may lie over the chat window.
+    const search = from.locator('input[role="combobox"]');
+    await search.fill(name);
+    await expect(page.locator('.ng-dropdown-panel').getByRole('option', { name, exact: true })).toBeVisible();
+    await search.press('Enter');
+    await expect(chosen).toHaveText(name);
+  }
+  const input = chatInput(page).first();
+  await input.fill(line);
+  await input.press('Enter');
+  await expectChatText(input, '');
+}
+
+/** Marks a piece of the starting table as a target, from its menu. */
+export async function markTarget(page: Page, identifier: string): Promise<void> {
+  // Some of the pieces marked stand under the chat window the room opens with, where no click reaches them.
+  await sendMenuEvent(page.locator(`game-character[data-object-id="${identifier}"]`).first());
+  const menu = page.locator('context-menu');
+  await expect(menu.locator('li').first()).toBeVisible({ timeout: 7000 });
+  await (await revealMenuEntry(page, menu, 'ターゲット', true)).click();
+}

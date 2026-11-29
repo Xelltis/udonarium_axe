@@ -1,13 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import {
-  chatInput,
-  expectChatText,
-  openTableContextMenu,
-  revealMenuEntry,
-  rightClickPiece,
-  waitAppReady,
-} from './helpers';
+import { openTableContextMenu, revealMenuEntry, rightClickPiece, speakAs, waitAppReady } from './helpers';
 
 function pieceOf(page: Page, name: string): Locator {
   return page.locator('game-character').filter({ hasText: name }).first();
@@ -15,23 +8,6 @@ function pieceOf(page: Page, name: string): Locator {
 
 function bubbleOver(page: Page, name: string): Locator {
   return pieceOf(page, name).getByTestId('speech-bubble');
-}
-
-async function speakAs(page: Page, name: string, line: string) {
-  const from = page.locator('chat-window .chat-select--from');
-  const chosen = from.locator('.ng-value-label');
-  if ((await chosen.textContent())?.trim() !== name) {
-    // Typed rather than clicked: a settings panel may lie over the chat window.
-    const search = from.locator('input[role="combobox"]');
-    await search.fill(name);
-    await expect(page.locator('.ng-dropdown-panel').getByRole('option', { name, exact: true })).toBeVisible();
-    await search.press('Enter');
-    await expect(chosen).toHaveText(name);
-  }
-  const textarea = chatInput(page);
-  await textarea.fill(line);
-  await textarea.press('Enter');
-  await expectChatText(textarea, '');
 }
 
 /** A character's line comes up in a bubble over its piece on the table. */

@@ -1,32 +1,6 @@
-import { expect, Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-import { chatInput, expectChatText, revealMenuEntry, sendMenuEvent, waitAppReady } from './helpers';
-
-/** Marks a piece of the starting table as a target, from its menu. */
-async function markTarget(page: Page, identifier: string) {
-  // Some of the pieces marked stand under the chat window the room opens with, where no click reaches them.
-  await sendMenuEvent(page.locator(`game-character[data-object-id="${identifier}"]`).first());
-  const menu = page.locator('context-menu');
-  await expect(menu.locator('li').first()).toBeVisible({ timeout: 7000 });
-  await (await revealMenuEntry(page, menu, 'ターゲット', true)).click();
-}
-
-/** Says a line in the chat window as the piece named, chosen as the speaker by typing its name. */
-async function speakAs(page: Page, name: string, line: string) {
-  const from = page.locator('chat-window .chat-select--from');
-  const chosen = from.locator('.ng-value-label');
-  if ((await chosen.textContent())?.trim() !== name) {
-    const search = from.locator('input[role="combobox"]');
-    await search.fill(name);
-    await expect(page.locator('.ng-dropdown-panel').getByRole('option', { name, exact: true })).toBeVisible();
-    await search.press('Enter');
-    await expect(chosen).toHaveText(name);
-  }
-  const input = chatInput(page).first();
-  await input.fill(line);
-  await input.press('Enter');
-  await expectChatText(input, '');
-}
+import { chatInput, markTarget, speakAs, waitAppReady } from './helpers';
 
 /**
  * A line aimed at the pieces marked all at once, as an area spell is cast: rolled once for them all,
