@@ -4,6 +4,7 @@ import {
   becomeGm,
   closePanels,
   openPanel,
+  pointerOff,
   putAwayTutorial,
   waitAppReady,
   whenCanvasDraws,
@@ -18,7 +19,7 @@ import { showWall } from '../table-face-helpers';
 
 async function idle(page: Page) {
   await whenCanvasDraws(page);
-  await page.mouse.move(5, 790);
+  await pointerOff(page, { x: 5, y: 790 });
   await whenTableIdle(page);
 }
 

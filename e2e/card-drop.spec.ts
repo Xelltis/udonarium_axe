@@ -4,6 +4,7 @@ import {
   closePanels,
   drag,
   openTableContextMenu,
+  pointerOff,
   putAwayTutorial,
   revealMenuEntry,
   rightClickPiece,
@@ -123,10 +124,7 @@ async function makeDeck(page: Page, at: Point) {
   const menu = await openTableContextMenu(page, at);
   await (await revealMenuEntry(page, menu, 'トランプの山札を作成')).click();
   await expect(page.locator('card-stack')).toHaveCount(before + 1, { timeout: 10000 });
-  // The new deck is made under the pointer, and the overview it opens there would cover the next
-  // place reached for.
-  await page.mouse.move(5, 400);
-  await expect(page.locator('overview-panel')).toHaveCount(0, { timeout: 5000 });
+  await pointerOff(page);
 }
 
 test.describe('letting go of cards over a deck', () => {
@@ -144,7 +142,7 @@ test.describe('letting go of cards over a deck', () => {
     await page.locator('context-menu').getByText('１枚引く').click();
     const card = page.locator('card');
     await expect(card).toHaveCount(1, { timeout: 5000 });
-    await page.mouse.move(5, 400);
+    await pointerOff(page);
 
     // A card drawn is laid two cells or more off the deck, further than a deck reaches by itself.
     await settle(card);

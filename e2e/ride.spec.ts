@@ -5,6 +5,7 @@ import {
   closePanels,
   dragAndLeave,
   openGroundAt,
+  pointerOff,
   revealMenuEntry,
   rightClickPiece,
   spotOnPiece,
@@ -22,8 +23,7 @@ async function chooseRide(page: Page, who: string | Locator, entry: string) {
   await expect(menu.locator('li').first()).toBeVisible({ timeout: 5000 });
   await (await revealMenuEntry(page, menu, entry)).click();
   await expect(page.locator('context-menu')).toHaveCount(0, { timeout: 5000 });
-  // Off whatever piece the menu left the pointer over, whose card would cover the next one reached for.
-  await page.mouse.move(5, 400);
+  await pointerOff(page);
 }
 
 test.describe('mounts', () => {

@@ -3,13 +3,13 @@ import { expect, Page, test } from '@playwright/test';
 import {
   becomeGm,
   closePanels,
+  idleOnCanvas,
   openPanel,
   openTableContextMenu,
+  pointerOff,
   putAwayTutorial,
   revealMenuEntry,
   waitAppReady,
-  whenCanvasDraws,
-  whenTableIdle,
 } from '../helpers';
 import { showWall, standBack } from '../table-face-helpers';
 
@@ -48,18 +48,6 @@ const BESIDE_THE_NORTH_WALL = { x: 25, y: 5 };
 /** How near an edge of a block a point may lie and be left out, in pixels. */
 const EDGE_SLACK_PX = 3;
 const STEP_PX = 9;
-
-/**
- * Waits for the table to be drawn and to have nothing left to draw, with the pointer off the table.
- * A piece's detail that came up where a menu entry was pressed takes a moment to go once the pointer
- * has left, and is waited out too, as a picture would take it for blocks drawn or hidden under it.
- */
-async function idle(page: Page) {
-  await whenCanvasDraws(page);
-  await page.mouse.move(5, 400);
-  await expect(page.locator('overview-panel')).toHaveCount(0, { timeout: 5000 });
-  await whenTableIdle(page);
-}
 
 /** A picture of the screen, read into the page so its colours can be looked up there. */
 async function grabScreen(page: Page): Promise<void> {
@@ -100,8 +88,7 @@ async function setBlocksDown(page: Page): Promise<number> {
     await (await revealMenuEntry(page, menu, '地形を作成')).click();
     placed++;
     await expect(page.locator('terrain')).toHaveCount(placed, { timeout: 10000 });
-    await page.mouse.move(5, 400);
-    await expect(page.locator('overview-panel')).toHaveCount(0, { timeout: 5000 });
+    await pointerOff(page);
   }
   return placed;
 }
@@ -192,11 +179,11 @@ test.describe('blocks drawn on a canvas', () => {
   });
 
   test('are drawn where picking says they stand, and nowhere else', async ({ page }) => {
-    await idle(page);
+    await idleOnCanvas(page);
     await grabScreen(page);
 
     expect(await setBlocksDown(page)).toBeGreaterThanOrEqual(3);
-    await idle(page);
+    await idleOnCanvas(page);
     await grabScreen(page);
 
     const changes = await changesBetweenShots(page);
@@ -222,13 +209,13 @@ test.describe('blocks drawn on a canvas', () => {
       await page.locator('select[name="tableGridType"]').selectOption(gridType);
       await page.locator('input[name="tableGridShow"]').uncheck();
       await closePanels(page);
-      await idle(page);
+      await idleOnCanvas(page);
       await grabScreen(page);
 
       await openPanel(page, 'テーブル設定');
       await page.locator('input[name="tableGridShow"]').check();
       await closePanels(page);
-      await idle(page);
+      await idleOnCanvas(page);
       await grabScreen(page);
 
       const changes = await changesBetweenShots(page);
@@ -245,12 +232,12 @@ test.describe('blocks drawn on a canvas', () => {
   test('draw a block put on a wall where picking says it stands out from the wall', async ({ page }) => {
     await showWall(page, '北壁', 'north');
     await standBack(page);
-    await idle(page);
+    await idleOnCanvas(page);
     await grabScreen(page);
     const menu = await openTableContextMenu(page, (await spotOfCell(page, BESIDE_THE_NORTH_WALL)).spot);
     await (await revealMenuEntry(page, menu, '地形を作成')).click();
     await expect(page.locator('terrain')).toHaveCount(1, { timeout: 10000 });
-    await idle(page);
+    await idleOnCanvas(page);
     const from = await pointOnBlock(page);
     const onWall = await page.evaluate(() => {
       const hooks = window.__axeTable;
@@ -267,7 +254,7 @@ test.describe('blocks drawn on a canvas', () => {
     await page.mouse.move((from.x + onWall!.x) / 2, (from.y + onWall!.y) / 2, { steps: 6 });
     await page.mouse.move(onWall!.x, onWall!.y, { steps: 8 });
     await page.mouse.up();
-    await idle(page);
+    await idleOnCanvas(page);
     await grabScreen(page);
 
     const drawn = await page.evaluate(

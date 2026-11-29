@@ -3,6 +3,7 @@ import { expect, Page, test } from '@playwright/test';
 import {
   closePanels,
   openTableContextMenu,
+  pointerOff,
   putAwayTutorial,
   revealMenuEntry,
   rightClickPiece,
@@ -68,7 +69,7 @@ test.describe('pieces under the pointer', () => {
     await page.mouse.up();
     await settle(monster);
 
-    await page.mouse.move(5, 400);
+    await pointerOff(page);
     const at = await spotOnPiece(monster);
     await page.mouse.click(at.x, at.y, { button: 'right' });
     const menu = page.locator('context-menu');

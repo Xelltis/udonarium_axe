@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { becomeGm, closePanels, openPanel, waitAppReady, whenTableIdle } from './helpers';
+import { becomeGm, closePanels, idle, openPanel, pointerOff, waitAppReady } from './helpers';
 
 /**
  * The ground of a table, which the master raises, digs and paints with a brush laid on the table or
@@ -9,16 +9,6 @@ import { becomeGm, closePanels, openPanel, waitAppReady, whenTableIdle } from '.
  */
 
 type Box = { x: number; y: number; width: number; height: number };
-
-/**
- * Waits for what the screen lays over the table to stand where the table now puts it, with the
- * pointer off the table and the detail of any piece it passed over gone.
- */
-async function idle(page: Page) {
-  await page.mouse.move(5, 400);
-  await expect(page.locator('overview-panel')).toHaveCount(0, { timeout: 5000 });
-  await whenTableIdle(page);
-}
 
 /** The box on the page round the pedestal of a piece, once picking finds the piece. */
 async function pedestalOf(page: Page, identifier: string): Promise<Box> {
@@ -110,7 +100,7 @@ test.describe('the ground of a table', () => {
     await page.getByTestId('toolbar-ground-brush').click();
     await expect(page.getByTestId('ground-brush-band')).toBeVisible();
     await expect(page.getByTestId('ground-brush-raise')).toHaveAttribute('aria-pressed', 'true');
-    await page.mouse.move(5, 400);
+    await pointerOff(page);
 
     const at = { x: flat.x + flat.width / 2, y: flat.y - 20 };
     for (let stroke = 0; stroke < 3; stroke++) {

@@ -385,9 +385,23 @@ export async function whenTableIdle(page: Page): Promise<void> {
   await page.evaluate(() => window.__axeTable.whenIdle());
 }
 
-/** Takes the pointer off the table, where it points at no piece, and waits for the table to be drawn as it stands. */
+/**
+ * Takes the pointer off the table, by default onto the column of the menu at the left edge, where it
+ * points at no piece, and waits for the detail of any piece it rested on to be gone, so that nothing
+ * of the pointer is left on the screen to cover what is reached for or read next.
+ *
+ * A detail can be up after the pointer has been moved: it stays a moment once the pointer has left,
+ * and a machine running the suite beside other browsers may handle the move only after the wait to
+ * open the detail of the piece under the pointer has run out.
+ */
+export async function pointerOff(page: Page, at: { x: number; y: number } = { x: 5, y: 400 }): Promise<void> {
+  await page.mouse.move(at.x, at.y);
+  await expect(page.locator('overview-panel')).toHaveCount(0, { timeout: 5000 });
+}
+
+/** Takes the pointer off the table with `pointerOff`, and waits for the table to be drawn as it stands. */
 export async function idle(page: Page): Promise<void> {
-  await page.mouse.move(5, 400);
+  await pointerOff(page);
   await whenTableIdle(page);
 }
 
@@ -498,7 +512,7 @@ export async function dragAndLeave(
   to: { x: number; y: number }
 ): Promise<void> {
   await drag(page, from, to);
-  await page.mouse.move(5, 400);
+  await pointerOff(page);
 }
 
 /**

@@ -5,6 +5,7 @@ import {
   closePanels,
   dragAndLeave,
   openGroundAt,
+  pointerOff,
   revealMenuEntry,
   rightClickPiece,
   spotOnPiece,
@@ -19,7 +20,7 @@ async function chooseFrom(page: Page, rightClick: () => Promise<void>, entry: st
   await expect(menu.locator('li').first()).toBeVisible({ timeout: 5000 });
   await (await revealMenuEntry(page, menu, entry)).click();
   await expect(page.locator('context-menu')).toHaveCount(0, { timeout: 5000 });
-  await page.mouse.move(5, 400);
+  await pointerOff(page);
 }
 
 test.describe('the parts of a piece', () => {
@@ -177,7 +178,7 @@ test.describe('the parts of a piece', () => {
       await expect(item).toBeVisible({ timeout: 5000 });
       await item.click();
       await expect(menu).toHaveCount(0, { timeout: 5000 });
-      await page.mouse.move(5, 400);
+      await pointerOff(page);
     };
 
     await chooseBuffView('詳細');

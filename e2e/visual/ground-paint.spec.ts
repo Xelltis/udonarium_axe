@@ -1,5 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
+import { pointerOff } from '../helpers';
 import { becomeGm, closePanels, freeze, prepare, settle, snap } from './fixtures';
 
 /** The kinds of ground the brush paints, each laid in a band of its own across the board, top to bottom. */
@@ -49,9 +50,7 @@ test('painted ground wears the picture of each kind of ground', async ({ page })
     await page.mouse.down();
     await page.mouse.move(980, band.y, { steps: 24 });
     await page.mouse.up();
-    // A stroke can end over a piece, whose detail then comes up and may stand over the band's buttons.
-    await page.mouse.move(5, 400);
-    await expect(page.locator('overview-panel')).toHaveCount(0, { timeout: 5000 });
+    await pointerOff(page);
   }
   await page.getByTestId('ground-brush-close').click();
   await expect(page.getByTestId('ground-brush-band')).toHaveCount(0);
