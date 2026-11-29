@@ -6,6 +6,7 @@ import {
   resolveMessageColor,
   resolvePortraitIndex,
 } from '@axe/application/chat/chat-message-helpers';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessageTargetContext } from '@axe/domain/chat/chat-message';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import GameSystemClass from 'bcdice/lib/game_system';
@@ -133,6 +134,34 @@ describe('chat-message-helpers', () => {
       const result = emitChatMessageEvents(targets);
       expect(result.sendTargets).toEqual([{ text: 'a', object: null, together: ['A', 'B'] }]);
       expect(result.resourceEditTargetContext).toEqual(targets);
+    });
+
+    it('carries the line as filled in for each of them where their own numbers make it roll differently', () => {
+      const goblin = { name: 'ゴブリン' } as GameCharacter;
+      const ogre = { name: 'オーガ' } as GameCharacter;
+      const differing: ChatMessageTargetContext[] = [
+        { text: '2d6+5 命中 :MP-1', object: goblin, together: ['ゴブリン', 'オーガ'] },
+        { text: '2d6+6 命中', object: ogre, together: ['ゴブリン', 'オーガ'] },
+      ];
+      const alike: ChatMessageTargetContext[] = [
+        { text: '2d6+5 命中 :MP-1', object: goblin, together: ['ゴブリン', 'オーガ'] },
+        { text: '2d6+5 命中', object: ogre, together: ['ゴブリン', 'オーガ'] },
+      ];
+
+      expect(emitChatMessageEvents(differing).sendTargets).toEqual([
+        {
+          text: '2d6+5 命中 :MP-1',
+          object: null,
+          together: ['ゴブリン', 'オーガ'],
+          alike: [
+            { text: '2d6+5 命中 :MP-1', object: goblin },
+            { text: '2d6+6 命中', object: ogre },
+          ],
+        },
+      ]);
+      expect(emitChatMessageEvents(alike).sendTargets).toEqual([
+        { text: '2d6+5 命中 :MP-1', object: null, together: ['ゴブリン', 'オーガ'] },
+      ]);
     });
 
     it('sends one message per target', () => {

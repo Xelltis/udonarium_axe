@@ -39,9 +39,11 @@ import {
 import { DiceTable } from '@axe/domain/dice/dice-table';
 import { rollTargetSuffix, rollTogetherSuffix } from '@axe/domain/dice/roll-target-suffix';
 import { ServerRollRequests } from '@axe/domain/dice/server-roll-requests';
+import { SharedFaces } from '@axe/domain/dice/shared-faces';
 import { GameSystemInfo } from 'bcdice/lib/bcdice/game_system_list.json';
 import GameSystemClass from 'bcdice/lib/game_system';
 import type Loader from 'bcdice/lib/loader/loader';
+import type Result from 'bcdice/lib/result';
 
 /** The dice bot everything starts with, which nobody has to have chosen. */
 export const PLAIN_DICE_BOT = 'DiceBot';
@@ -149,15 +151,20 @@ export class DiceBot extends GameObject {
 
   /**
    * Rolls a command under a game system and returns the formatted result, whether it is secret, and
-   * what the dice showed.
+   * what the dice showed. Given `faces`, the dice show the faces thrown for the rolls made with them
+   * before it (see {@link SharedFaces}).
    *
    * Rolls wait in the loading queue, so none runs before the library is ready. A command the system
    * does not recognise, or one that throws, gives an empty result.
    */
-  static async diceRollAsync(message: string, gameSystem: GameSystemClass): Promise<DiceRollResult> {
+  static async diceRollAsync(
+    message: string,
+    gameSystem: GameSystemClass,
+    faces?: SharedFaces
+  ): Promise<DiceRollResult> {
     return DiceBot.loadingQueue.add(() => {
       try {
-        const result = gameSystem.eval(message);
+        const result = faces ? rollWithFaces(message, gameSystem, faces) : gameSystem.eval(message);
         if (result) {
           Logger.info(`[DiceRoll] ${gameSystem.ID}: ${result.text}${result.secret ? ' (secret)' : ''}`);
           return {
@@ -504,6 +511,11 @@ export class DiceBot extends GameObject {
     }
 
     const gameType: string = chatMessage.tags ? chatMessage.tags[0] : '';
+    const alike = data.messageTarget?.alike ?? [];
+    if (alike.length > 0 && !(getAuthorityPeerId() && !isNetworkIsolated())) {
+      await this.rollAlike(alike, chatMessage, gameType);
+      return;
+    }
 
     try {
       const line = readRollLine(text);
@@ -545,6 +557,35 @@ export class DiceBot extends GameObject {
       }
 
       this.sendResultMessage(rollResult, chatMessage, aimedAt, rolledAt);
+    } catch (e) {
+      Logger.error('[DiceBot] ダイスコマンド処理エラー', e);
+    }
+  }
+
+  /**
+   * Rolls a line aimed at several pieces at once for each of them, as each one's own numbers fill it
+   * in, with the dice thrown once for them all, and answers each on a line of its own named after
+   * the piece and kept as rolled at it. A piece whose line rolls nothing is left unanswered.
+   */
+  private async rollAlike(alike: AlikeTargets, chatMessage: ChatMessage, gameType: string): Promise<void> {
+    try {
+      const gameSystem = await DiceBot.loadGameSystemAsync(gameType);
+      if (DiceBot.isUnreachable(gameSystem)) return;
+      const faces = new SharedFaces();
+      for (const target of alike) {
+        const line = readRollLine(rollableText(target.text));
+        if (!line.rollText || line.repeat < 1) continue;
+        if (gameSystem.COMMAND_PATTERN && !gameSystem.COMMAND_PATTERN.test(line.rollText)) continue;
+        const rollText = line.repeat > 1 ? `x${line.repeat} ${line.rollText}` : line.rollText;
+        const rollResult = await DiceBot.diceRollAsync(rollText, gameSystem, faces);
+        if (!rollResult.result) continue;
+        this.sendResultMessage(
+          rollResult,
+          chatMessage,
+          rollTargetSuffix(saidNameOf(target.object)),
+          target.object.identifier ?? ''
+        );
+      }
     } catch (e) {
       Logger.error('[DiceBot] ダイスコマンド処理エラー', e);
     }
@@ -710,6 +751,21 @@ export class DiceBot extends GameObject {
     this.cleanups = [];
     this.serverRolls.clear();
   }
+}
+
+/** The pieces a line aimed at them all at once is rolled for alike, each with the line as filled in for it. */
+type AlikeTargets = NonNullable<NonNullable<SendMessageEvent['messageTarget']>['alike']>;
+
+/**
+ * Rolls a command under a game system with the dice showing the faces `faces` gives them: the roll's
+ * own thrower stands for each die thrown afresh.
+ */
+function rollWithFaces(command: string, gameSystem: GameSystemClass, faces: SharedFaces): Result | null {
+  const roll = new gameSystem(command);
+  const randomizer = roll.randomizer;
+  const fresh = randomizer.$random.bind(randomizer);
+  randomizer.$random = faces.forRoll(fresh);
+  return roll.eval();
 }
 
 /** The piece a roll is made at alone, by its identifier; empty for one made at nobody or at everyone at once. */

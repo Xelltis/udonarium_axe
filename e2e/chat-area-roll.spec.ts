@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { chatInput, revealMenuEntry, sendMenuEvent, waitAppReady } from './helpers';
+import { chatInput, expectChatText, revealMenuEntry, sendMenuEvent, waitAppReady } from './helpers';
 
 /** Marks a piece of the starting table as a target, from its menu. */
 async function markTarget(page: Page, identifier: string) {
@@ -9,6 +9,23 @@ async function markTarget(page: Page, identifier: string) {
   const menu = page.locator('context-menu');
   await expect(menu.locator('li').first()).toBeVisible({ timeout: 7000 });
   await (await revealMenuEntry(page, menu, 'ターゲット', true)).click();
+}
+
+/** Says a line in the chat window as the piece named, chosen as the speaker by typing its name. */
+async function speakAs(page: Page, name: string, line: string) {
+  const from = page.locator('chat-window .chat-select--from');
+  const chosen = from.locator('.ng-value-label');
+  if ((await chosen.textContent())?.trim() !== name) {
+    const search = from.locator('input[role="combobox"]');
+    await search.fill(name);
+    await expect(page.locator('.ng-dropdown-panel').getByRole('option', { name, exact: true })).toBeVisible();
+    await search.press('Enter');
+    await expect(chosen).toHaveText(name);
+  }
+  const input = chatInput(page).first();
+  await input.fill(line);
+  await input.press('Enter');
+  await expectChatText(input, '');
 }
 
 /**
@@ -35,4 +52,33 @@ test('rolls a line aimed with t:範囲 once for every marked piece, naming them 
   await expect(said).toHaveCount(1);
   await expect(said).not.toContainText('t:範囲');
   await expect(answers).toHaveCount(1);
+});
+
+/**
+ * A line aimed at the pieces marked all at once that reads each one's own values: the dice thrown once
+ * for them all, and the line rolled for each with its own numbers, answered on a line of its own.
+ */
+test('rolls a line aimed with t:範囲 that reads each piece’s own values for each of them, with the dice thrown once', async ({
+  page,
+}) => {
+  await waitAppReady(page);
+  await markTarget(page, 'testCharacter_1');
+  await speakAs(page, 'キャラクターA', 't:HP-5');
+  await expect(page.locator('chat-message').filter({ hasText: '[モンスターA]' }).last()).toContainText(/HP:\d+-5/, {
+    timeout: 15000,
+  });
+  await markTarget(page, 'testCharacter_2');
+
+  await speakAs(page, 'キャラクターA', '2d6+t{HP} 命中 t:範囲');
+
+  const answers = page.locator('chat-message').filter({ hasText: /DiceBot : \(2D6\+\d+\)/ });
+  await expect(answers).toHaveCount(2, { timeout: 15000 });
+  const read = (await answers.allTextContents()).map((text) => {
+    const answer = /\(2D6\+(\d+)\) → \d+\[(\d+),(\d+)\]\+\d+ → (\d+) \[(モンスター[AB])\]/.exec(text)!;
+    return { added: Number(answer[1]), faces: `${answer[2]},${answer[3]}`, total: Number(answer[4]), name: answer[5] };
+  });
+  expect(read.map((answer) => answer.name)).toEqual(['モンスターA', 'モンスターB']);
+  expect(read[0].added).not.toBe(read[1].added);
+  expect(read[0].faces).toBe(read[1].faces);
+  expect(read[0].total - read[0].added).toBe(read[1].total - read[1].added);
 });

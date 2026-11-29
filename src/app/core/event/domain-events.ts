@@ -9,6 +9,15 @@ export interface SendMessageEvent {
     text: string;
     object: { name: string; identifier?: string; hideName?: boolean } | null;
     together?: readonly string[];
+    /**
+     * For a line aimed at several pieces at once that comes to a different roll for some of them: the
+     * line as filled in for each, to be rolled for each with the dice thrown once for them all and
+     * answered on a line of its own.
+     */
+    alike?: readonly {
+      text: string;
+      object: { name: string; identifier?: string; hideName?: boolean };
+    }[];
   } | null;
 }
 

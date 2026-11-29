@@ -1,4 +1,5 @@
 import { ChatMessageTargetContext } from '@axe/domain/chat/chat-message';
+import { rollCommandOf } from '@axe/domain/dice/dice-roll-line';
 import GameSystemClass from 'bcdice/lib/game_system';
 
 export interface DiceBotTagResolver {
@@ -57,12 +58,25 @@ export function resolveImagePos(pos: number | undefined): number {
  * aimed at them all at once announces itself once, for them all, and hands each of them to resource
  * edits all the same; a line aimed at nobody announces itself once with no target. The dice table is
  * told either way.
+ *
+ * A line aimed at them all at once whose command comes out differently for some of them, as each
+ * one's own numbers fill it in, carries the line as filled in for each, to be rolled for each with
+ * the dice thrown once.
  */
 export function emitChatMessageEvents(messageTargetContext?: ChatMessageTargetContext[]): ChatEventPlan {
   const together = messageTargetContext?.[0]?.together;
   if (messageTargetContext && together) {
+    const commands = new Set(messageTargetContext.map((context) => rollCommandOf(context.text)));
+    const alike =
+      commands.size > 1
+        ? messageTargetContext.flatMap((context) =>
+            context.object ? [{ text: context.text, object: context.object }] : []
+          )
+        : [];
     return {
-      sendTargets: [{ text: messageTargetContext[0].text, object: null, together }],
+      sendTargets: [
+        { text: messageTargetContext[0].text, object: null, together, ...(alike.length > 0 ? { alike } : {}) },
+      ],
       shouldEmitDiceTable: true,
       resourceEditTargetContext: messageTargetContext,
     };

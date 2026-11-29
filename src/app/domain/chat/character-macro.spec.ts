@@ -79,6 +79,21 @@ describe('building a macro message', () => {
     expect(message.targetContexts[1].text).not.toContain(':MP-3');
   });
 
+  it('fills a line marked with a t:範囲 in for each marked piece with its own 相手の buffs and t{} values, said once', () => {
+    const character = speaker('術者', '//命中力修正=0');
+    const weak = speaker('弱いゴブリン');
+    weak.addBuffDataElement();
+    applyBuffEdit({ command: '&!弱点/相手の命中力修正+1/none', object: weak, targeted: false }, weak);
+    const plain = speaker('ゴブリン');
+    plain.detailDataElement!.appendChild(DataElement.create('回避', '2'));
+    weak.detailDataElement!.appendChild(DataElement.create('回避', '1'));
+
+    const message = buildMacroMessage(character, '2d6+5+{命中力修正}-t{回避} 命中 t:範囲', [plain, weak], '対象なし');
+
+    expect(message.text).toBe('2d6+5+0-2 命中 [ゴブリン、弱いゴブリン]');
+    expect(message.targetContexts.map((context) => context.text)).toEqual(['2d6+5+0-2 命中', '2d6+5+1-1 命中']);
+  });
+
   it('takes the commands aimed at the speaker out from the second target onwards', () => {
     const character = speaker('術者', '');
     const first = speaker('相手A');
