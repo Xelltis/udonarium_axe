@@ -250,7 +250,7 @@ describe('DiceBot', () => {
       tab.destroy();
     });
 
-    it('asks the room server for the one roll of a line aimed at them all at once, though it rolls differently for some', async () => {
+    it('asks the room server in one request to roll a line aimed at them all at once for each, where it rolls differently for some', async () => {
       const bot = new DiceBot();
       bot.initialize();
       const { tab, asked, requests } = await askedRoll(bot);
@@ -269,8 +269,16 @@ describe('DiceBot', () => {
       });
 
       expect(requests()).toHaveLength(2);
-      expect(requests()[1]['command']).toBe('2d6+5');
-      expect(requests()[1]['suffix']).toBe(' [ゴブリンA、オーガ]');
+      const request = requests()[1];
+      const attributesOf = (message: unknown) =>
+        (message as { syncData: { attributes: Record<string, unknown>; minorIndex: number } }).syncData;
+      expect(request['command']).toBe('2d6+5');
+      expect(request['suffix']).toBe(' [ゴブリンA]');
+      expect(attributesOf(request['message']).attributes['rolledAt']).toBe('goblin-a');
+      const alike = request['alike'] as { message: unknown; command: string; suffix: string }[];
+      expect(alike.map((line) => [line.command, line.suffix])).toEqual([['2d6+6', ' [オーガ]']]);
+      expect(attributesOf(alike[0].message).attributes['rolledAt']).toBe('ogre');
+      expect(attributesOf(alike[0].message).minorIndex).toBeGreaterThan(attributesOf(request['message']).minorIndex);
       bot.destroy();
       tab.destroy();
     });

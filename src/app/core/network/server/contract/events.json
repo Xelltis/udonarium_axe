@@ -1,5 +1,5 @@
 {
-  "description": "サーバーとのあいだだけで使うイベントの data の例。rollRequests はサーバーが振るもの、invalidRollRequests は ROLL_REJECTED の invalid で断るもの。reasons は断る理由のすべて。authorityOnly はサーバーだけが送り、クライアントから来ても届けないもの",
+  "description": "サーバーとのあいだだけで使うイベントの data の例。rollRequests はサーバーが振るもの（alike は同じ出目で相手ごとの式も振るもの）、invalidRollRequests は ROLL_REJECTED の invalid で断るもの（alike の1行でも形が違えば、全体を断る）。reasons は断る理由のすべて。authorityOnly はサーバーだけが送り、クライアントから来ても届けないもの",
   "authorityOnly": ["AUTHORITATIVE_OBJECT", "WITHDRAW_GAME_OBJECT", "ROLE_REJECTED", "ROLL_REJECTED"],
   "roleRequest": {
     "peerId": "Zz9Yy8XyZq9W8e7r6-",
@@ -50,6 +50,63 @@
       "gameSystem": "DiceBot",
       "speaker": "Kai",
       "suffix": " [Goblin]"
+    },
+    "alike": {
+      "message": {
+        "aliasName": "chat",
+        "identifier": "msg-6",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "MainTab",
+          "value": "",
+          "attributes": {
+            "to": "",
+            "timestamp": 1792000000006
+          }
+        }
+      },
+      "command": "2d6+5",
+      "gameSystem": "SwordWorld2.5",
+      "speaker": "Kai",
+      "suffix": " [Goblin A]",
+      "alike": [
+        {
+          "message": {
+            "aliasName": "chat",
+            "identifier": "msg-7",
+            "majorVersion": 1,
+            "minorVersion": 0.5,
+            "syncData": {
+              "parentIdentifier": "MainTab",
+              "value": "",
+              "attributes": {
+                "to": "",
+                "timestamp": 1792000000007
+              }
+            }
+          },
+          "command": "2d6+6",
+          "suffix": " [Goblin B]"
+        },
+        {
+          "message": {
+            "aliasName": "chat",
+            "identifier": "msg-8",
+            "majorVersion": 1,
+            "minorVersion": 0.5,
+            "syncData": {
+              "parentIdentifier": "MainTab",
+              "value": "",
+              "attributes": {
+                "to": "",
+                "timestamp": 1792000000008
+              }
+            }
+          },
+          "command": "2d6+5"
+        }
+      ]
     }
   },
   "invalidRollRequests": [
@@ -97,6 +154,63 @@
       "gameSystem": "DiceBot",
       "speaker": "Kai",
       "suffix": " [Goblin] → 12 success [x]"
+    },
+    {
+      "message": {
+        "aliasName": "chat",
+        "identifier": "msg-9",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "value": ""
+        }
+      },
+      "command": "2d6",
+      "gameSystem": "DiceBot",
+      "speaker": "Kai",
+      "alike": [
+        {
+          "message": {
+            "aliasName": "chat",
+            "identifier": "msg-10",
+            "majorVersion": 1,
+            "minorVersion": 0.5,
+            "syncData": {
+              "value": ""
+            }
+          },
+          "command": "2d6",
+          "suffix": " [Goblin]\n→ 12 success"
+        }
+      ]
+    },
+    {
+      "message": {
+        "aliasName": "chat",
+        "identifier": "msg-11",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "value": ""
+        }
+      },
+      "command": "2d6",
+      "gameSystem": "DiceBot",
+      "speaker": "Kai",
+      "alike": [
+        {
+          "message": {
+            "aliasName": "chat",
+            "identifier": "msg-12",
+            "majorVersion": 1,
+            "minorVersion": 0.5,
+            "syncData": {
+              "value": ""
+            }
+          },
+          "suffix": " [Goblin]"
+        }
+      ]
     }
   ],
   "rollRejected": {

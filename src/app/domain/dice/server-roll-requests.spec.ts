@@ -71,6 +71,72 @@ describe('ServerRollRequests', () => {
     expect(sent).toEqual(many);
   });
 
+  describe('a request rolling several lines alike', () => {
+    const askAlike = () => requests.ask('answer-1', 'line', { id: 'answer-1' }, ['answer-2', 'answer-3']);
+
+    it('sends it once, takes every answer it brings as a roll made here, and waits until the last', () => {
+      askAlike();
+
+      requests.arrived('answer-1');
+      requests.arrived('answer-3');
+      expect(requests.size).toBe(1);
+      requests.arrived('answer-2');
+
+      expect(sent).toEqual(['answer-1']);
+      expect(answered).toEqual([
+        ['answer-1', 'line'],
+        ['answer-3', 'line'],
+        ['answer-2', 'line'],
+      ]);
+      expect(requests.size).toBe(0);
+    });
+
+    it('lets a line found no command go alone, and still waits for the rest', () => {
+      askAlike();
+
+      requests.rejected('answer-2', 'not-a-command');
+      expect(requests.size).toBe(1);
+      requests.arrived('answer-1');
+      requests.arrived('answer-3');
+
+      expect(unanswered).toEqual([]);
+      expect(requests.size).toBe(0);
+    });
+
+    it('gives the whole request up once where the server refuses every line of it', () => {
+      askAlike();
+
+      for (const answer of ['answer-1', 'answer-2', 'answer-3']) requests.rejected(answer, 'busy');
+
+      expect(unanswered).toEqual([['line', 'busy']]);
+      expect(requests.size).toBe(0);
+    });
+
+    it('asks for the whole request once more after every line of it was found invalid on getting back in', () => {
+      askAlike();
+      requests.askAgain();
+
+      for (const answer of ['answer-1', 'answer-2', 'answer-3']) requests.rejected(answer, 'invalid');
+      vi.advanceTimersByTime(ROLL_RETRY_MS);
+
+      expect(sent).toEqual(['answer-1', 'answer-1', 'answer-1']);
+      expect(unanswered).toEqual([]);
+      requests.arrived('answer-2');
+      expect(requests.size).toBe(1);
+    });
+
+    it('tells of the request once when no answer of it comes in time', () => {
+      askAlike();
+      requests.arrived('answer-1');
+
+      vi.advanceTimersByTime(SERVER_ROLL_WAIT_MS);
+
+      expect(unanswered).toEqual([['line', 'timeout']]);
+      requests.arrived('answer-2');
+      expect(answered).toEqual([['answer-1', 'line']]);
+    });
+  });
+
   it('tells of a roll the server would not make, but not of a line that is no command', () => {
     ask('answer-1', 'line-1');
     ask('answer-2', 'line-2');

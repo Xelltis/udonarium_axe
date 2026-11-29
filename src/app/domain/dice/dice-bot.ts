@@ -15,7 +15,7 @@ import { Logger } from '@axe/core/logging/logger';
 import { isNetworkIsolated, onNetworkIsolationEnded } from '@axe/core/network/network-isolation';
 import { networkMessage$, networkSend } from '@axe/core/network/network-messaging';
 import { getAuthorityPeerId, getMyPeerId, getRoomKey, isAuthorityOpen } from '@axe/core/network/peer-context-source';
-import { AuthorityEvent, MAX_ROLL_COMMAND_LENGTH } from '@axe/core/network/server/server-protocol';
+import { AuthorityEvent, MAX_ROLL_ALIKE, MAX_ROLL_COMMAND_LENGTH } from '@axe/core/network/server/server-protocol';
 import { SyncObject } from '@axe/core/sync/decorator';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -512,7 +512,7 @@ export class DiceBot extends GameObject {
 
     const gameType: string = chatMessage.tags ? chatMessage.tags[0] : '';
     const alike = data.messageTarget?.alike ?? [];
-    if (alike.length > 0 && !(getAuthorityPeerId() && !isNetworkIsolated())) {
+    if (alike.length > 0) {
       await this.rollAlike(alike, chatMessage, gameType);
       return;
     }
@@ -566,25 +566,39 @@ export class DiceBot extends GameObject {
    * Rolls a line aimed at several pieces at once for each of them, as each one's own numbers fill it
    * in, with the dice thrown once for them all, and answers each on a line of its own named after
    * the piece and kept as rolled at it. A piece whose line rolls nothing is left unanswered.
+   *
+   * A room server rolls them all in one request, as it rolls a line by itself; lines too long or
+   * too many for it to take are rolled here, as without one.
    */
   private async rollAlike(alike: AlikeTargets, chatMessage: ChatMessage, gameType: string): Promise<void> {
     try {
       const gameSystem = await DiceBot.loadGameSystemAsync(gameType);
       if (DiceBot.isUnreachable(gameSystem)) return;
-      const faces = new SharedFaces();
-      for (const target of alike) {
-        const line = readRollLine(rollableText(target.text));
-        if (!line.rollText || line.repeat < 1) continue;
-        if (gameSystem.COMMAND_PATTERN && !gameSystem.COMMAND_PATTERN.test(line.rollText)) continue;
+      const lines = alike.flatMap((target): AlikeLine[] => {
+        const text = rollableText(target.text);
+        const line = readRollLine(text);
+        if (!line.rollText || line.repeat < 1) return [];
+        if (gameSystem.COMMAND_PATTERN && !gameSystem.COMMAND_PATTERN.test(line.rollText)) return [];
         const rollText = line.repeat > 1 ? `x${line.repeat} ${line.rollText}` : line.rollText;
-        const rollResult = await DiceBot.diceRollAsync(rollText, gameSystem, faces);
+        return [
+          { text, rollText, suffix: rollTargetSuffix(saidNameOf(target.object)), at: target.object.identifier ?? '' },
+        ];
+      });
+      if (lines.length < 1) return;
+      if (
+        getAuthorityPeerId() &&
+        !isNetworkIsolated() &&
+        lines.length - 1 <= MAX_ROLL_ALIKE &&
+        lines.every((line) => line.text.length <= MAX_ROLL_COMMAND_LENGTH)
+      ) {
+        this.askServerToRollAlike(lines, gameSystem.ID, chatMessage);
+        return;
+      }
+      const faces = new SharedFaces();
+      for (const line of lines) {
+        const rollResult = await DiceBot.diceRollAsync(line.rollText, gameSystem, faces);
         if (!rollResult.result) continue;
-        this.sendResultMessage(
-          rollResult,
-          chatMessage,
-          rollTargetSuffix(saidNameOf(target.object)),
-          target.object.identifier ?? ''
-        );
+        this.sendResultMessage(rollResult, chatMessage, line.suffix, line.at);
       }
     } catch (e) {
       Logger.error('[DiceBot] ダイスコマンド処理エラー', e);
@@ -730,11 +744,9 @@ export class DiceBot extends GameObject {
     const chatTab = ObjectStore.instance.get<ChatTab>(originalMessage.tabIdentifier);
     if (!getAuthorityPeerId() || !(chatTab instanceof ChatTab)) return;
 
-    const answer = chatTab.createMessage(resultMessageContextOf(originalMessage, '', false, '', rolledAt));
-    const message = answer.contextAsLastChildOf(chatTab);
-    message.syncData = { ...message.syncData, minorIndex: this.answerOrder(originalMessage) };
+    const answer = this.answerToAsk(chatTab, originalMessage, rolledAt);
     const request: Record<string, unknown> = {
-      message,
+      message: answer.message,
       command,
       gameSystem,
       speaker: originalMessage.name,
@@ -742,6 +754,51 @@ export class DiceBot extends GameObject {
     if (suffix) request['suffix'] = suffix;
     this.rollsAskedIn = getRoomKey();
     this.serverRolls.ask(answer.identifier, originalMessage.identifier, request);
+  }
+
+  /**
+   * Asks the room server to roll a line aimed at several pieces at once for each of them, in one
+   * request: the first piece's line as the request's own, and the others' as lines rolled alike with
+   * its dice. Each answer is made ready here, in the pieces' order, as for a line asked of it alone.
+   */
+  private askServerToRollAlike(lines: readonly AlikeLine[], gameSystem: string, originalMessage: ChatMessage) {
+    const chatTab = ObjectStore.instance.get<ChatTab>(originalMessage.tabIdentifier);
+    if (!getAuthorityPeerId() || !(chatTab instanceof ChatTab)) return;
+
+    const answers = lines.map((line) => ({ line, answer: this.answerToAsk(chatTab, originalMessage, line.at) }));
+    const [first, ...rest] = answers;
+    const request: Record<string, unknown> = {
+      message: first.answer.message,
+      command: first.line.text,
+      gameSystem,
+      speaker: originalMessage.name,
+    };
+    if (first.line.suffix) request['suffix'] = first.line.suffix;
+    if (rest.length > 0) {
+      request['alike'] = rest.map(({ line, answer }) => ({
+        message: answer.message,
+        command: line.text,
+        ...(line.suffix ? { suffix: line.suffix } : {}),
+      }));
+    }
+    this.rollsAskedIn = getRoomKey();
+    this.serverRolls.ask(
+      first.answer.identifier,
+      originalMessage.identifier,
+      request,
+      rest.map(({ answer }) => answer.identifier)
+    );
+  }
+
+  /**
+   * An answer to a line made ready for the room server to fill in and say: its identifier, and the
+   * object it is sent as, put among the line's other answers in turn.
+   */
+  private answerToAsk(chatTab: ChatTab, originalMessage: ChatMessage, rolledAt: string) {
+    const answer = chatTab.createMessage(resultMessageContextOf(originalMessage, '', false, '', rolledAt));
+    const message = answer.contextAsLastChildOf(chatTab);
+    message.syncData = { ...message.syncData, minorIndex: this.answerOrder(originalMessage) };
+    return { identifier: answer.identifier, message };
   }
 
   /** Stops answering chat lines once the dice bot leaves the store. */
@@ -755,6 +812,18 @@ export class DiceBot extends GameObject {
 
 /** The pieces a line aimed at them all at once is rolled for alike, each with the line as filled in for it. */
 type AlikeTargets = NonNullable<NonNullable<SendMessageEvent['messageTarget']>['alike']>;
+
+/** One piece's line of those rolled alike, as it is rolled: as the server takes it, as rolled here, and whom it is at. */
+interface AlikeLine {
+  /** The line in half-width, as a room server takes it. */
+  text: string;
+  /** The command rolled here, with its repeat count put as the dice library reads it. */
+  rollText: string;
+  /** The piece's name after the answer, as ` [name]`. */
+  suffix: string | undefined;
+  /** The piece's identifier, kept on the answer as whom it was rolled at. */
+  at: string;
+}
 
 /**
  * Rolls a command under a game system with the dice showing the faces `faces` gives them: the roll's
