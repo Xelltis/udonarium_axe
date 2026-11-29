@@ -21,6 +21,7 @@ import { ChatLintService } from '@axe/application/chat/chat-lint.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-registry.service';
 import { ChatPaletteWriteService } from '@axe/application/chat/chat-palette-write.service';
+import { PaletteFoldService } from '@axe/application/chat/palette-fold.service';
 import { VisibleChatTabsService } from '@axe/application/chat/visible-chat-tabs.service';
 import { DiceBotCatalogService } from '@axe/application/dice/dice-bot-catalog.service';
 import { HotbarFillService } from '@axe/application/hotbar/hotbar-fill.service';
@@ -43,6 +44,7 @@ import { ChatPalette } from '@axe/domain/chat/chat-palette';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { keptTabOf, tabBeside } from '@axe/domain/chat/chat-tab-cycle';
 import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { headingOverLine, paletteHeadingKeys, rowsUnfolded } from '@axe/domain/chat/palette-fold';
 import { PaletteRow, paletteRowsOf, paletteTabsOf } from '@axe/domain/chat/palette-rows';
 import { holdsTargetNumber } from '@axe/domain/chat/target-number';
 import { DataElement } from '@axe/domain/data/data-element';
@@ -114,6 +116,7 @@ export class ChatPaletteComponent {
   private readonly chatPaletteRegistry = inject(ChatPaletteRegistryService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly tabMemory = inject(ChatPaletteTabService);
+  private readonly folds = inject(PaletteFoldService);
 
   readonly rootElementRef = viewChild.required<ElementRef<HTMLElement>>('root');
   readonly chatInputComponent = viewChild.required<ChatInputComponent>('chatInput');
@@ -202,6 +205,44 @@ export class ChatPaletteComponent {
     const at = this.activeTab();
     return at < 0 ? this.paletteRows() : this.paletteTabs()[at].rows;
   });
+
+  /** The key each heading of the palette is folded by, by its line, over every tab. */
+  private readonly headingKeys = computed(() => paletteHeadingKeys(this.paletteRows()));
+
+  /** The keys of the headings this reader keeps folded in this piece's palette. */
+  private readonly foldedHeadings = computed(() => this.folds.foldedOf(this.character()?.name ?? ''));
+
+  /** The rows drawn in the list: those of the tab open, with the rows under a folded heading left out. */
+  readonly drawnRows = computed((): PaletteRow[] =>
+    rowsUnfolded(this.shownRows(), this.headingKeys(), this.foldedHeadings())
+  );
+
+  /** Whether a heading of the palette is folded shut. */
+  isFolded(row: PaletteRow): boolean {
+    return this.foldedHeadings().has(this.headingKeys().get(row.lineIndex) ?? '');
+  }
+
+  /** Folds a heading shut, or opens it, for this piece's palette in this browser. */
+  toggleFold(row: PaletteRow): void {
+    const key = this.headingKeys().get(row.lineIndex);
+    if (key === undefined) return;
+    this.folds.setFolded(this.character()?.name ?? '', key, !this.isFolded(row));
+  }
+
+  /** Folds every heading of the palette shut, or opens them all. */
+  private foldAll(folded: boolean): void {
+    this.folds.setAllFolded(this.character()?.name ?? '', [...this.headingKeys().values()], folded);
+  }
+
+  /** The menu of a heading: folding every heading of the palette, and opening them all. */
+  onHeadingMenu(event: MouseEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.contextMenuService.open({ x: event.clientX, y: event.clientY }, [
+      { name: this.t('feature.chat.palette.foldAll'), action: () => this.foldAll(true) },
+      { name: this.t('feature.chat.palette.unfoldAll'), action: () => this.foldAll(false) },
+    ]);
+  }
 
   /** Opens a tab of the palette, and keeps it open for this character while the page is. */
   chooseTab(index: number): void {
@@ -699,6 +740,8 @@ export class ChatPaletteComponent {
    */
   japmIndex(lineNo: number) {
     this.selectedLine.set(lineNo);
+    const over = headingOverLine(this.paletteRows(), lineNo);
+    if (over && this.isFolded(over)) this.toggleFold(over);
     const tab = this.paletteTabs().findIndex((candidate) => candidate.rows.some((row) => row.lineIndex === lineNo));
     if (tab >= 0 && tab !== this.activeTab()) {
       this.chooseTab(tab);
