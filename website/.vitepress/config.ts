@@ -264,6 +264,7 @@ export default defineConfig({
           text: 'テーブルの環境',
           items: [
             { text: 'テーブル設定', link: '/manual/table-setting' },
+            { text: '地面の起伏', link: '/manual/ground' },
             { text: '暗闇・視界・光源', link: '/manual/vision-lighting' },
             { text: '水域と水中', link: '/manual/water' },
             { text: 'スイッチ', link: '/manual/switch' },
