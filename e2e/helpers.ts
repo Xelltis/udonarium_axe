@@ -275,6 +275,59 @@ export function keepLoadedParts(page: Page): void {
  */
 const APP_START_MS = 45_000;
 
+/**
+ * Puts the page's clocks in the spec's hands, before the page is opened. Time runs on as it does until
+ * the spec holds the clocks with `holdClock`.
+ *
+ * For what plays for a set time and then goes, as a cut-in: a machine running the suite beside other
+ * browsers can take seconds over each step of a spec, and let it play out between two of them.
+ */
+export async function takeClock(page: Page): Promise<void> {
+  await page.clock.install();
+}
+
+/**
+ * Stops the page's clocks, once `takeClock` has them: no timer, frame or change detection comes until
+ * the spec steps the clocks with `stepClock`. They stop a little ahead of where they stand, since they
+ * run on while the spec reads them and cannot be stopped at a moment already past.
+ */
+export async function holdClock(page: Page): Promise<void> {
+  await page.clock.pauseAt(await page.evaluate((ahead) => Date.now() + ahead, HOLD_AHEAD_MS));
+}
+
+/** How far ahead of where the page's clocks stand they are stopped, in milliseconds. */
+const HOLD_AHEAD_MS = 1000;
+
+/** Runs the held clocks on by one frame: the page draws it, and answers whatever came due in it. */
+export async function stepClock(page: Page): Promise<void> {
+  await page.clock.runFor(FRAME_MS);
+}
+
+/**
+ * Steps the held clocks a frame at a time until `check` holds, reading it after each frame: what
+ * shows for a few frames only is read at every one of them, however long the machine takes over each.
+ * One frame is stepped in each `every` milliseconds at most, so that what comes in its own time, as a
+ * model read off the network, comes while little of what plays has passed.
+ */
+export async function stepClockUntil(
+  page: Page,
+  check: () => Promise<boolean>,
+  { timeout = 30_000, every = 50 }: { timeout?: number; every?: number } = {}
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        await stepClock(page);
+        return check();
+      },
+      { timeout, intervals: [every] }
+    )
+    .toBe(true);
+}
+
+/** How long one frame is, in milliseconds, as the held clocks are stepped. */
+const FRAME_MS = 16;
+
 /** Opens the app afresh and waits for it to be ready, with the camera near the board. */
 export async function waitAppReady(page: Page) {
   keepLoadedParts(page);

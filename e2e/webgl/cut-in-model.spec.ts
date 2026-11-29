@@ -1,10 +1,17 @@
 import { expect, test } from '@playwright/test';
 
-import { drawSampleModels, openPanel, waitAppReady } from '../helpers';
+import { drawSampleModels, holdClock, openPanel, stepClockUntil, takeClock, waitAppReady } from '../helpers';
 
-/** A cut-in that shows a 3D model: the model chosen for it stands in the cut-in's window when it is played. */
+/**
+ * A cut-in that shows a 3D model: the model chosen for it stands in the cut-in's window when it is played.
+ *
+ * The cut-in plays for a set time and goes, and the model is read in its own time. The page's clocks
+ * are held from before it is played and stepped a frame at a time, slowly, so that the model comes
+ * while little of the cut-in has played.
+ */
 test('a cut-in given a model shows the model when it is played', async ({ page }) => {
   await drawSampleModels(page);
+  await takeClock(page);
   await waitAppReady(page);
   await expect.poll(() => page.evaluate(() => window.__axeTable.sceneStats()?.models ?? 0), { timeout: 30000 }).toBe(9);
   await openPanel(page, 'カットイン');
@@ -15,8 +22,18 @@ test('a cut-in given a model shows the model when it is played', async ({ page }
 
   await editor.getByTestId('piece-model').selectOption({ label: 'knight.glb' });
   await editor.getByTestId('cut-in-model-act').selectOption({ label: '攻撃' });
-  await editor.locator('button[title="全員に再生"]').click();
+  await holdClock(page);
+  await editor.locator('button[title="全員に再生"]').dispatchEvent('click');
 
-  const shown = page.locator('cut-in-window model-preview [data-testid="model-preview"]');
-  await expect(shown).toHaveAttribute('data-state', 'shown', { timeout: 30000 });
+  const shown = () =>
+    page.evaluate(
+      () =>
+        document
+          .querySelector('cut-in-window model-preview [data-testid="model-preview"]')
+          ?.getAttribute('data-state') === 'shown'
+    );
+  await stepClockUntil(page, shown, {
+    timeout: 60_000,
+    every: 500,
+  });
 });
