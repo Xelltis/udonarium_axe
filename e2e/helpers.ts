@@ -264,13 +264,22 @@ export function keepLoadedParts(page: Page): void {
   });
 }
 
+/**
+ * How long the page is given to load, and the app and its table to come up after it, in milliseconds.
+ *
+ * Either takes a second or two on its own, but the suite runs more browsers at once than the machine
+ * has cores. A load was seen to take past fifteen seconds with three browsers running the suite in
+ * Firefox, and an app that draws its table on a canvas, as the canvas projects do and as every page
+ * does once its saved state is wiped, past twenty: its start takes some ten seconds of a core, which
+ * the browsers beside it stretch about threefold.
+ */
+const APP_START_MS = 45_000;
+
 /** Opens the app afresh and waits for it to be ready, with the camera near the board. */
 export async function waitAppReady(page: Page) {
   keepLoadedParts(page);
   await avoidWebKitBackdropStall(page);
-  // A load off the build takes well under a second, but with three browsers running the suite at
-  // once a load was seen to take past the default fifteen seconds in Firefox.
-  await page.goto('/', { timeout: 45_000 });
+  await page.goto('/', { timeout: APP_START_MS });
   await whenAppReady(page);
 }
 
@@ -280,7 +289,7 @@ export async function waitAppReady(page: Page) {
  * loaded was still doing as it started.
  */
 export async function whenAppReady(page: Page) {
-  await expect(chatInput(page)).toBeVisible({ timeout: 20000 });
+  await expect(chatInput(page)).toBeVisible({ timeout: APP_START_MS });
   await lookFromNear(page);
 }
 
@@ -296,7 +305,7 @@ export async function whenAppReady(page: Page) {
  */
 async function lookFromNear(page: Page): Promise<void> {
   if ((await page.locator('game-table').count()) === 0) return;
-  await page.waitForFunction(() => !!window.__axeTable, undefined, { timeout: 20000 });
+  await page.waitForFunction(() => !!window.__axeTable, undefined, { timeout: APP_START_MS });
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {
@@ -304,14 +313,14 @@ async function lookFromNear(page: Page): Promise<void> {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
       })
   );
-  await page.waitForFunction(() => window.__axeTable.busy().length === 0, undefined, { timeout: 20000 });
+  await page.waitForFunction(() => window.__axeTable.busy().length === 0, undefined, { timeout: APP_START_MS });
   await whenTableIdle(page);
 }
 
 /** Waits for the table to draw on a canvas at all: for the canvas to have taken the interface it draws through. */
 export async function whenCanvasDraws(page: Page): Promise<void> {
   await expect
-    .poll(() => page.evaluate(() => window.__axeTable?.renderer() ?? null), { timeout: 20000 })
+    .poll(() => page.evaluate(() => window.__axeTable?.renderer() ?? null), { timeout: APP_START_MS })
     .not.toBeNull();
 }
 
@@ -445,8 +454,8 @@ export async function dragAndLeave(
  */
 export async function waitMobileShell(page: Page): Promise<void> {
   keepLoadedParts(page);
-  await page.goto('/');
-  await expect(page.locator('mobile-shell nav')).toBeVisible({ timeout: 20000 });
+  await page.goto('/', { timeout: APP_START_MS });
+  await expect(page.locator('mobile-shell nav')).toBeVisible({ timeout: APP_START_MS });
 }
 
 /** Opens the app on a phone, waits for the phone's shell and closes the panel the app opens with. */
@@ -593,7 +602,7 @@ export function chatTabPill(page: Page, name: string): Locator {
  * of the board, so on its first table this is the open ground south-east of them.
  */
 export async function tableMenuSpot(page: Page): Promise<{ x: number; y: number }> {
-  await page.waitForFunction(() => !!window.__axeTable?.sceneBoard(), undefined, { timeout: 20000 });
+  await page.waitForFunction(() => !!window.__axeTable?.sceneBoard(), undefined, { timeout: APP_START_MS });
   const spot = await page.evaluate(() => {
     const hooks = window.__axeTable;
     const board = hooks.sceneBoard()!;
@@ -641,7 +650,7 @@ export async function tableMenuSpot(page: Page): Promise<{ x: number; y: number 
 
 /** Where the middle of a cell of the table is drawn, as an offset into the table's layer. */
 export async function cellSpot(page: Page, cellX: number, cellY: number): Promise<{ x: number; y: number }> {
-  await page.waitForFunction(() => !!window.__axeTable?.sceneBoard(), undefined, { timeout: 20000 });
+  await page.waitForFunction(() => !!window.__axeTable?.sceneBoard(), undefined, { timeout: APP_START_MS });
   const layer = (await page.locator('#app-table-layer').boundingBox())!;
   const onPage = await page.evaluate(({ x, y }) => window.__axeTable.project(x * 50, y * 50, 0)!, {
     x: cellX,
@@ -656,7 +665,7 @@ export async function cellSpot(page: Page, cellX: number, cellY: number): Promis
  * reach, and with room on every side for a move of a few cells.
  */
 export async function openGroundAt(page: Page): Promise<{ x: number; y: number }> {
-  await page.waitForFunction(() => !!window.__axeTable?.sceneBoard(), undefined, { timeout: 20000 });
+  await page.waitForFunction(() => !!window.__axeTable?.sceneBoard(), undefined, { timeout: APP_START_MS });
   return page.evaluate(() => window.__axeTable.project(25.5 * 50, 10 * 50, 0)!);
 }
 
@@ -666,8 +675,8 @@ export async function openGroundAt(page: Page): Promise<{ x: number; y: number }
  * crate and light. The sample pieces stay. Call once the page is open.
  */
 export async function putAwayTutorial(page: Page): Promise<void> {
-  await page.waitForFunction(() => !!window.__axeTable, undefined, { timeout: 20000 });
-  await expect(page.locator('game-character').first()).toBeAttached({ timeout: 20000 });
+  await page.waitForFunction(() => !!window.__axeTable, undefined, { timeout: APP_START_MS });
+  await expect(page.locator('game-character').first()).toBeAttached({ timeout: APP_START_MS });
   await page.evaluate(() => window.__axeTable.putAwayTutorial());
   await expect(page.locator('[data-object-id^="tutorial"], white-board [data-surface^="tutorial"]')).toHaveCount(0, {
     timeout: 10000,
