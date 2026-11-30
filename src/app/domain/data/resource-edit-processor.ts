@@ -45,6 +45,7 @@ import {
   type ResourceEditReport,
 } from '@axe/domain/data/resource-edit-helpers';
 import type { DiceRollDetail } from '@axe/domain/dice/dice-roll-detail';
+import { type FaceSource, SharedFaces } from '@axe/domain/dice/shared-faces';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import GameSystemClass from 'bcdice/lib/game_system';
@@ -60,6 +61,11 @@ interface DiceRollResult {
 interface ResourceByCharacter {
   resourceCommand: string;
   object: GameCharacter;
+  /**
+   * The dice the command's amount is worked out with, thrown once for the same command aimed at
+   * each of the pieces a line is aimed at all at once; none where its dice are its own.
+   */
+  sharedDice?: SharedFaces;
 }
 
 interface BuffByCharacter {
@@ -85,7 +91,11 @@ export { BuffByCharacter, BuffEdit, DiceRollResult, ResourceByCharacter, Resourc
 
 export class ResourceEditProcessor {
   constructor(
-    private diceRollAsync: (message: string, gameSystem: GameSystemClass) => Promise<DiceRollResult>,
+    private diceRollAsync: (
+      message: string,
+      gameSystem: GameSystemClass,
+      faces?: FaceSource
+    ) => Promise<DiceRollResult>,
     private loadGameSystemAsync: (gameType: string) => Promise<GameSystemClass>,
     private isUnreachable: (gameSystem: GameSystemClass) => boolean = () => false
   ) {}
@@ -98,6 +108,11 @@ export class ResourceEditProcessor {
    * {@link parseBuffRemovalCommand}. `:*=既定` and `:HP=既定` put values back to their defaults, and `&リセット-`
    * and `&&リセット-` clear the buffs and then put the values back; see {@link readDefaultResetCommand}. The work continues asynchronously and ends in a system message on the same
    * chat tab; the promise returned settles once it has.
+   *
+   * In a line aimed at its targets all at once, as `t:範囲` aims it, the commands aimed at the targets
+   * are worked out for each with that one's own numbers, and with dice thrown once for them all: the
+   * first such command of each target with the dice of the first of every other, the second with
+   * those of the second, and so on.
    */
   checkResourceEditCommand(
     originalMessage: ChatMessage,
@@ -109,15 +124,24 @@ export class ResourceEditProcessor {
 
     const sendFromObject = this.messageSendGameCharacter(originalMessage.sendFrom);
     let isSecret = false;
+    const together = (messageTargetContext[0]?.together?.length ?? 0) > 0;
+    const sharedDice: SharedFaces[] = [];
 
     for (const oneMessageTargetContext of messageTargetContext) {
       const words = resourceCommandSites(oneMessageTargetContext.text);
       if (words.secret) isSecret = true;
       for (const sweep of words.sweeps) buffSweeps.push(sweep.command);
       const object = oneMessageTargetContext.object;
+      let aimed = 0;
       for (const res of words.resources) {
-        if (object || !res.command.startsWith('t'))
-          resourceByCharacter.push({ resourceCommand: res.command, object: object! });
+        const targeted = res.command.startsWith('t');
+        if (!object && targeted) continue;
+        const shared = together && targeted ? (sharedDice[aimed++] ??= new SharedFaces()) : undefined;
+        resourceByCharacter.push({
+          resourceCommand: res.command,
+          object: object!,
+          ...(shared ? { sharedDice: shared } : {}),
+        });
       }
       for (const buff of words.buffs) {
         if (object || !buff.command.startsWith('t'))
@@ -203,7 +227,7 @@ export class ResourceEditProcessor {
           leftAmountsAlone = true;
           continue;
         }
-        const outcome = await this.workOutAmount(oneResourceEdit, gameSystem);
+        const outcome = await this.workOutAmount(oneResourceEdit, gameSystem, res.sharedDice?.forSeries());
         const named = `${targeted ? `[${saidNameOf(object)}] ` : ''}${oneText}`;
         if (outcome === 'unreadable') {
           unreadableCommands.push(`${named}を計算できません    `);
@@ -282,14 +306,19 @@ export class ResourceEditProcessor {
    * read where the arithmetic around it cannot, and where even that cannot be read, without the
    * plain arithmetic that ends it, which is added on. A roll that ends in an outright failure with
    * no total leaves the whole amount at nought: whatever was to be added to it does not come into it.
+   * Given `faces`, every roll made for the amount takes its dice from them, one roll after another.
    */
-  private async workOutAmount(edit: ResourceEdit, gameSystem: GameSystemClass): Promise<AmountOutcome> {
-    if (!isPlainArithmetic(edit.amount)) return this.rollWholeAmount(edit, gameSystem);
+  private async workOutAmount(
+    edit: ResourceEdit,
+    gameSystem: GameSystemClass,
+    faces?: FaceSource
+  ): Promise<AmountOutcome> {
+    if (!isPlainArithmetic(edit.amount)) return this.rollWholeAmount(edit, gameSystem, faces);
 
-    const embedded = await this.resolveEmbeddedRolls(edit, gameSystem);
+    const embedded = await this.resolveEmbeddedRolls(edit, gameSystem, faces);
     if (embedded !== 'worked') return embedded;
 
-    const rolled = await this.rollOnce(edit.command, gameSystem);
+    const rolled = await this.rollOnce(edit.command, gameSystem, faces);
     if (rolled == null || rolled.answer == null) return 'unreadable';
 
     const splitResult = rolled.result.split(' ＞ ');
@@ -299,10 +328,14 @@ export class ResourceEditProcessor {
     return 'worked';
   }
 
-  private async rollWholeAmount(edit: ResourceEdit, gameSystem: GameSystemClass): Promise<AmountOutcome> {
+  private async rollWholeAmount(
+    edit: ResourceEdit,
+    gameSystem: GameSystemClass,
+    faces?: FaceSource
+  ): Promise<AmountOutcome> {
     const command = unwrapParentheses(unwrapEmbeddedRolls(edit.amount));
-    const whole = await this.rollOnce(command, gameSystem);
-    const split = whole == null ? await this.rollWithTrailingArithmetic(command, gameSystem) : null;
+    const whole = await this.rollOnce(command, gameSystem, faces);
+    const split = whole == null ? await this.rollWithTrailingArithmetic(command, gameSystem, faces) : null;
     const rolled = whole ?? split?.rolled;
     if (rolled == null) return 'unreadable';
     const rolledCommand = split?.head ?? command;
@@ -325,12 +358,13 @@ export class ResourceEditProcessor {
    */
   private async rollWithTrailingArithmetic(
     command: string,
-    gameSystem: GameSystemClass
+    gameSystem: GameSystemClass,
+    faces?: FaceSource
   ): Promise<{ head: string; tail: string; rolled: RolledOnce; added: number } | null> {
     for (const split of trailingArithmeticSplits(command)) {
-      const rolled = await this.rollOnce(split.head, gameSystem);
+      const rolled = await this.rollOnce(split.head, gameSystem, faces);
       if (rolled == null) continue;
-      const tail = await this.rollOnce(`C(0${split.tail})`, gameSystem);
+      const tail = await this.rollOnce(`C(0${split.tail})`, gameSystem, faces);
       if (tail?.answer == null) return null;
       return { head: split.head, tail: split.tail, rolled, added: tail.answer };
     }
@@ -345,7 +379,11 @@ export class ResourceEditProcessor {
     return 'noTotal';
   }
 
-  private async resolveEmbeddedRolls(edit: ResourceEdit, gameSystem: GameSystemClass): Promise<AmountOutcome> {
+  private async resolveEmbeddedRolls(
+    edit: ResourceEdit,
+    gameSystem: GameSystemClass,
+    faces?: FaceSource
+  ): Promise<AmountOutcome> {
     const sites = findEmbeddedRolls(edit.command);
     if (sites.length < 1) return 'worked';
 
@@ -353,7 +391,8 @@ export class ResourceEditProcessor {
     for (const site of sites) {
       const rolled = await this.rollOnce(
         isDicelessArithmetic(site.command) ? `C(${site.command})` : site.command,
-        gameSystem
+        gameSystem,
+        faces
       );
       if (rolled == null) return 'unreadable';
       if (rolled.answer == null) return rolled.fumble ? this.leaveAtNought(edit, site.command, rolled) : 'unreadable';
@@ -366,9 +405,9 @@ export class ResourceEditProcessor {
     return 'worked';
   }
 
-  private async rollOnce(command: string, gameSystem: GameSystemClass): Promise<RolledOnce | null> {
+  private async rollOnce(command: string, gameSystem: GameSystemClass, faces?: FaceSource): Promise<RolledOnce | null> {
     try {
-      const rollResult = await this.diceRollAsync(command, gameSystem);
+      const rollResult = await this.diceRollAsync(command, gameSystem, faces);
       if (!rollResult.result) return null;
       const resultMatch = rollResult.result.match(/([-+]?\d+)$/);
       return {

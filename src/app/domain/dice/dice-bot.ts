@@ -39,7 +39,7 @@ import {
 import { DiceTable } from '@axe/domain/dice/dice-table';
 import { rollTargetSuffix, rollTogetherSuffix } from '@axe/domain/dice/roll-target-suffix';
 import { ServerRollRequests } from '@axe/domain/dice/server-roll-requests';
-import { SharedFaces } from '@axe/domain/dice/shared-faces';
+import { type FaceSource, SharedFaces } from '@axe/domain/dice/shared-faces';
 import { GameSystemInfo } from 'bcdice/lib/bcdice/game_system_list.json';
 import GameSystemClass from 'bcdice/lib/game_system';
 import type Loader from 'bcdice/lib/loader/loader';
@@ -151,8 +151,8 @@ export class DiceBot extends GameObject {
 
   /**
    * Rolls a command under a game system and returns the formatted result, whether it is secret, and
-   * what the dice showed. Given `faces`, the dice show the faces thrown for the rolls made with them
-   * before it (see {@link SharedFaces}).
+   * what the dice showed. Given `faces`, the dice take their faces from it: those thrown for the rolls
+   * made with the same faces before it (see {@link SharedFaces}).
    *
    * Rolls wait in the loading queue, so none runs before the library is ready. A command the system
    * does not recognise, or one that throws, gives an empty result.
@@ -160,7 +160,7 @@ export class DiceBot extends GameObject {
   static async diceRollAsync(
     message: string,
     gameSystem: GameSystemClass,
-    faces?: SharedFaces
+    faces?: FaceSource
   ): Promise<DiceRollResult> {
     return DiceBot.loadingQueue.add(() => {
       try {
@@ -829,7 +829,7 @@ interface AlikeLine {
  * Rolls a command under a game system with the dice showing the faces `faces` gives them: the roll's
  * own thrower stands for each die thrown afresh.
  */
-function rollWithFaces(command: string, gameSystem: GameSystemClass, faces: SharedFaces): Result | null {
+function rollWithFaces(command: string, gameSystem: GameSystemClass, faces: FaceSource): Result | null {
   const roll = new gameSystem(command);
   const randomizer = roll.randomizer;
   const fresh = randomizer.$random.bind(randomizer);

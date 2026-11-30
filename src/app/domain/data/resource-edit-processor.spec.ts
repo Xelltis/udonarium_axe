@@ -11,6 +11,7 @@ import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { DataElement, DataElementAttribute, DataElementFieldType } from '@axe/domain/data/data-element';
 import { ResourceEdit, ResourceEditProcessor } from '@axe/domain/data/resource-edit-processor';
+import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 
@@ -1191,6 +1192,73 @@ describe('ResourceEditProcessor', () => {
       });
     });
 
+    describe('a line aimed at its targets all at once', () => {
+      const together = ['ゴブリン', 'オーガ'];
+      let goblin: GameCharacter;
+      let ogre: GameCharacter;
+      let rolling: ResourceEditProcessor;
+
+      beforeEach(() => {
+        goblin = GameCharacter.create('ゴブリン', 1, '');
+        ogre = GameCharacter.create('オーガ', 1, '');
+        rolling = new ResourceEditProcessor(
+          DiceBot.diceRollAsync.bind(DiceBot),
+          DiceBot.loadGameSystemAsync.bind(DiceBot)
+        );
+      });
+
+      /** Sends a line as filled in for the goblin and for the ogre, aimed at both at once or at each in turn. */
+      async function aim(lines: [string, string], atOnce: boolean, sendFrom?: string): Promise<void> {
+        const aimed = atOnce ? { together } : {};
+        await rolling.checkResourceEditCommand(speak(lines[0], sendFrom), [
+          { text: lines[0], object: goblin, ...aimed },
+          { text: lines[1], object: ogre, ...aimed },
+        ]);
+      }
+
+      function lost(piece: GameCharacter, status: 'HP' | 'MP'): number {
+        return (status === 'HP' ? 200 : 100) - piece.status.getValue(status, 'now')!;
+      }
+
+      it('works a command out for each target with its own numbers and the dice thrown once for them all', async () => {
+        await aim(['t:HP-(10d10000)+3', 't:HP-(10d10000)+8'], true);
+
+        expect(lost(goblin, 'HP') - lost(ogre, 'HP')).toBe(5);
+      });
+
+      it('meets the same dice at each roll of an amount worked out in more than one roll, each roll with its own', async () => {
+        await aim(['t:HP-[2d10000]-[2d10000]+3', 't:HP-[2d10000]-[2d10000]+8'], true);
+
+        expect(lost(goblin, 'HP') - lost(ogre, 'HP')).toBe(5);
+        const faces = [...systemText().matchAll(/└ \[2d10000\] .* ＞ \d+\[(\d+,\d+)\]/g)].map((roll) => roll[1]);
+        expect(faces).toEqual([faces[0], faces[1], faces[0], faces[1]]);
+        expect(faces[0]).not.toBe(faces[1]);
+      });
+
+      it('throws the dice of each command aimed at the targets for that command alone', async () => {
+        await aim(['t:HP-10d10000 t:MP-10d10000', 't:HP-10d10000 t:MP-10d10000'], true);
+
+        expect(lost(ogre, 'HP')).toBe(lost(goblin, 'HP'));
+        expect(lost(ogre, 'MP')).toBe(lost(goblin, 'MP'));
+        expect(lost(goblin, 'MP')).not.toBe(lost(goblin, 'HP'));
+      });
+
+      it('leaves a command aimed at the speaker, said once, out of the count', async () => {
+        const caster = GameCharacter.create('術者', 1, '');
+
+        await aim([':MP-10d10000 t:HP-10d10000', 't:HP-10d10000'], true, caster.identifier);
+
+        expect(lost(ogre, 'HP')).toBe(lost(goblin, 'HP'));
+        expect(lost(caster, 'MP')).not.toBe(lost(goblin, 'HP'));
+      });
+
+      it('rolls each target dice of its own for a line aimed at each in turn', async () => {
+        await aim(['t:HP-10d10000', 't:HP-10d10000'], false);
+
+        expect(lost(ogre, 'HP')).not.toBe(lost(goblin, 'HP'));
+      });
+    });
+
     it('says which command it could not work out', async () => {
       mockDiceRollAsync.mockResolvedValue({ id: 'DiceBot', result: '', isSecret: false });
 
@@ -1225,8 +1293,8 @@ describe('ResourceEditProcessor', () => {
         false
       );
 
-      expect(mockDiceRollAsync).toHaveBeenNthCalledWith(1, 'k10', expect.anything());
-      expect(mockDiceRollAsync).toHaveBeenNthCalledWith(2, '-(2+5-3)+(1d1-1)', expect.anything());
+      expect(mockDiceRollAsync).toHaveBeenNthCalledWith(1, 'k10', expect.anything(), undefined);
+      expect(mockDiceRollAsync).toHaveBeenNthCalledWith(2, '-(2+5-3)+(1d1-1)', expect.anything(), undefined);
       expect(character.status.getValue('HP', 'now')).toBe(196);
       expect(systemText()).toContain('└ [k10] KeyNo.10c[10] ＞ 2D:[3,2]=5 ＞ 2');
     });
@@ -1246,8 +1314,8 @@ describe('ResourceEditProcessor', () => {
         false
       );
 
-      expect(mockDiceRollAsync).toHaveBeenNthCalledWith(1, 'C(13/2C)', expect.anything());
-      expect(mockDiceRollAsync).toHaveBeenNthCalledWith(2, '-7+1+(1d1-1)', expect.anything());
+      expect(mockDiceRollAsync).toHaveBeenNthCalledWith(1, 'C(13/2C)', expect.anything(), undefined);
+      expect(mockDiceRollAsync).toHaveBeenNthCalledWith(2, '-7+1+(1d1-1)', expect.anything(), undefined);
       expect(character.status.getValue('HP', 'now')).toBe(194);
     });
 
@@ -1266,7 +1334,7 @@ describe('ResourceEditProcessor', () => {
         false
       );
 
-      expect(mockDiceRollAsync).toHaveBeenCalledWith('13/2R+1+(1d1-1)', expect.anything());
+      expect(mockDiceRollAsync).toHaveBeenCalledWith('13/2R+1+(1d1-1)', expect.anything(), undefined);
     });
 
     it('says so when the bracketed command is one the dice bot cannot answer', async () => {
@@ -1328,7 +1396,7 @@ describe('ResourceEditProcessor', () => {
 
         await send('t:HP-([k3@9]+5$+1#0-2)Z');
 
-        expect(mockDiceRollAsync).toHaveBeenCalledWith('k3@9+5$+1#0', expect.anything());
+        expect(mockDiceRollAsync).toHaveBeenCalledWith('k3@9+5$+1#0', expect.anything(), undefined);
         expect(character.status.getValue('HP', 'now')).toBe(196);
         expect(systemText()).toContain('└ [k3@9+5$+1#0] KeyNo.3c[9]m[+1]+5 ＞ 2D:[2,2]=5 ＞ 1+5 ＞ 6 -2 ＞ 4');
       });
@@ -1342,7 +1410,7 @@ describe('ResourceEditProcessor', () => {
 
         await send('t:HP-(k10@13+5h+3)');
 
-        expect(mockDiceRollAsync).toHaveBeenCalledWith('k10@13+5h+3', expect.anything());
+        expect(mockDiceRollAsync).toHaveBeenCalledWith('k10@13+5h+3', expect.anything(), undefined);
         expect(character.status.getValue('HP', 'now')).toBe(194);
       });
 

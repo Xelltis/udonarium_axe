@@ -37,6 +37,22 @@ describe('SharedFaces', () => {
     expect(third(6)).toBe(3);
   });
 
+  it('carries a series of rolls on through the dice thrown, so another series meets them in the same turns', () => {
+    const faces = new SharedFaces();
+    const dice = thrower([3, 4, 5]);
+    const first = faces.forSeries();
+    expect([first.forRoll(dice.throw)(6), first.forRoll(dice.throw)(6), first.forRoll(dice.throw)(6)]).toEqual([
+      3, 4, 5,
+    ]);
+
+    const second = faces.forSeries();
+    expect([second.forRoll(dice.throw)(6), second.forRoll(dice.throw)(6), second.forRoll(dice.throw)(6)]).toEqual([
+      3, 4, 5,
+    ]);
+    expect(faces.forRoll(dice.throw)(6)).toBe(3);
+    expect(dice.thrown).toHaveLength(3);
+  });
+
   it('keeps a die thrown past the end of what was thrown, for the rolls after to show', () => {
     const faces = new SharedFaces();
     const dice = thrower([2, 6, 1]);
