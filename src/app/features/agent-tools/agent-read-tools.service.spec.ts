@@ -348,6 +348,46 @@ describe('AgentReadTools', () => {
     expect(second.events.map((event) => (event as { text?: string }).text)).toEqual(['2d6']);
   });
 
+  it('tells the lines of the tabs it was given alone, waiting on past those of others, and everything else as ever', async () => {
+    const chatter = ChatTabList.instance.addChatTab('雑談');
+    const events = TestBed.inject(AgentEventLog);
+    events.start();
+    const waiting = call('wait_for_events', { tabs: ['メイン'], timeout_seconds: 5 }) as Promise<AgentEventBatch>;
+    let answered = false;
+    void waiting.then(() => (answered = true));
+
+    const beside = (text: string) =>
+      chatter.addMessage({
+        from: 'someone',
+        name: '誰か',
+        text,
+        timestamp: (said += 1000),
+        tag: '',
+        imageIdentifier: '',
+      });
+    beside('雑談です');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(answered).toBe(false);
+    say('本題です');
+    const first = await waiting;
+    expect(first.events.map((event) => (event as { text?: string }).text)).toEqual(['本題です']);
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    beside('まだ雑談');
+    pieceAt('ゴブリン', 1, 1);
+    // A piece is told once it has settled, after the task that made it.
+    await Promise.resolve();
+    vi.advanceTimersByTime(1000);
+    vi.useRealTimers();
+    const kinds = async (tabs: string[]) =>
+      (
+        (await call('wait_for_events', { after: first.cursor, tabs, timeout_seconds: 1 })) as AgentEventBatch
+      ).events.map((event) => event.kind);
+    expect(await kinds(['メイン'])).toEqual(['piece_added']);
+    expect(await kinds([chatter.identifier, 'メイン'])).toEqual(['chat', 'piece_added']);
+    expect(() => call('wait_for_events', { tabs: ['ない'] })).toThrow(AgentToolError);
+  });
+
   it('tells a piece’s move once it has settled, at the square it ended on', async () => {
     const piece = pieceAt('ゴブリン', 1, 1);
     const events = TestBed.inject(AgentEventLog);
