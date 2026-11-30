@@ -126,7 +126,9 @@ export async function settle(page: Page, ms = 40) {
 
 /**
  * Waits for every piece on the table to come to rest from what it does by itself, as a character
- * hops in when it is made: with the clock held, by running it on a little at a time.
+ * hops in when it is made: with the clock held, by running it on a little at a time. The clock
+ * decides what is shot, so the wait is long enough for a page that draws each step slowly, as
+ * WebGPU does on a busy machine.
  */
 export async function untilStill(page: Page) {
   await expect
@@ -141,7 +143,7 @@ export async function untilStill(page: Page) {
         if (moving && frozen.has(page)) await page.clock.runFor(50);
         return moving;
       },
-      { timeout: 10_000, intervals: [50] }
+      { timeout: 45_000, intervals: [50] }
     )
     .toBe(false);
 }
