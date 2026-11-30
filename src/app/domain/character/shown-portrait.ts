@@ -13,12 +13,6 @@ export function addShownPortrait(character: GameCharacter, imageIdentifier: stri
   const added = DataElement.create('imageIdentifier', imageIdentifier, { type: 'image' }, '');
   setPortraitNameOf(added, name);
   images.appendChild(added);
-  character.addExtendData();
-  const icon = character.detailDataElement?.getFirstElementByName('ICON');
-  if (icon) {
-    icon.value = images.children.length - 1;
-    icon.currentValue = images.children.length - 1;
-  }
-  character.update();
+  if (!character.showPicture(images.children.length - 1)) character.update();
   return added;
 }

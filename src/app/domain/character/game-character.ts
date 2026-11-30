@@ -290,6 +290,33 @@ export class GameCharacter extends OwnedTabletopObject {
   }
 
   /**
+   * Which of its pictures the piece shows on the table, counted from 0 as its `ICON` value is. 0 for
+   * a piece that keeps no such value; `shownImageIdentifier` reads the picture it stands for.
+   */
+  get shownPicture(): number {
+    const shown = Math.floor(Number(this.detailDataElement?.getFirstElementByName('ICON')?.currentValue));
+    return Number.isFinite(shown) && shown > 0 ? shown : 0;
+  }
+
+  /**
+   * Has the piece show another of its pictures on the table, counted from 0, held within the
+   * pictures it has: its `ICON` value picks it, and the value's maximum is kept at the last picture.
+   * Nothing is said in chat, as a change written there would be. False where the piece has no
+   * pictures to choose among.
+   */
+  showPicture(index: number): boolean {
+    const count = this.imageDataElement?.children.length ?? 0;
+    if (count < 1) return false;
+    this.addExtendData();
+    const icon = this.detailDataElement?.getFirstElementByName('ICON');
+    if (!icon) return false;
+    icon.currentValue = clamp(Math.floor(index), 0, count - 1);
+    icon.value = count - 1;
+    this.update();
+    return true;
+  }
+
+  /**
    * The shape of this piece's field of view, gathered from its vision settings. Its direction is
    * worked out from the piece's rotation and the facing set for its vision, so turning the piece
    * turns what it sees.

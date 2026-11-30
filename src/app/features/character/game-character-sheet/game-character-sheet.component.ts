@@ -445,8 +445,7 @@ export class GameCharacterSheetComponent {
   }
 
   private readKomaIndex(char: GameCharacter): number {
-    const iconEl = char.detailDataElement?.getFirstElementByName('ICON');
-    return iconEl ? (iconEl.currentValue as number) : 0;
+    return char.shownPicture;
   }
 
   readonly komaImageIndex = computed(() => {

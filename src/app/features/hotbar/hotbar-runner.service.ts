@@ -515,17 +515,7 @@ export class HotbarRunnerService {
 
     // The picture is the only part that can be missing, and the rest of the slot has nothing to
     // do with it. Asking first means a piece that cannot change its face still changes its size.
-    let missedPicture = false;
-    if (wantsPicture) {
-      character.addExtendData();
-      const icon = character.detailDataElement?.getFirstElementByName('ICON');
-      if (icon) {
-        icon.currentValue = Math.min(options.image, pictures - 1);
-        icon.value = pictures - 1;
-      } else {
-        missedPicture = true;
-      }
-    }
+    const missedPicture = wantsPicture && !character.showPicture(options.image);
     // The portrait a reader speaks with is theirs alone, so this one reaches no further.
     if (wantsPortrait) character.selectedPortraitIndex = options.portrait;
     if (wantsSize) character.size = options.size;
