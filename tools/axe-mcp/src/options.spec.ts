@@ -16,6 +16,7 @@ describe('readOptions', () => {
       http: null,
       origins: DEFAULT_ORIGINS,
       token: null,
+      hosts: [],
       maxUsd: GM_MAX_USD_DEFAULT,
       provider: 'claude',
       baseUrl: OPENAI_BASE_URL_DEFAULT,
@@ -95,6 +96,24 @@ describe('readOptions', () => {
       'http://b.example:8080',
       'https://example.com',
     ]);
+  });
+
+  it('serves MCP over HTTP by more host names, as a proxy passes them on, only with a token', () => {
+    const options = readOptions(['--http', '5001', '--allow-host', 'Axe-PC.example.ts.net'], {
+      AXE_MCP_ALLOW_HOSTS: ' gm-vm , ',
+      AXE_MCP_TOKEN: 'secret',
+    });
+    expect('hosts' in options && options.hosts).toEqual(['gm-vm', 'axe-pc.example.ts.net']);
+
+    const errorOf = (argv: string[], env: Record<string, string> = { AXE_MCP_TOKEN: 'secret' }) => {
+      const read = readOptions(argv, env);
+      return 'error' in read ? read.error : '';
+    };
+    expect(errorOf(['--http', '5001', '--allow-host', 'axe-pc'], {})).toContain('AXE_MCP_TOKEN');
+    expect(errorOf(['--allow-host', 'axe-pc'])).toContain('goes with --http');
+    expect(errorOf(['--http', '5001', '--allow-host', 'axe-pc:443'])).toContain('no port');
+    expect(errorOf(['--http', '5001', '--allow-host', 'https://axe-pc'])).toContain('no port');
+    expect(errorOf(['--http', '5001'], { AXE_MCP_TOKEN: 'secret', AXE_MCP_ALLOW_HOSTS: 'a/b' })).toContain('a/b');
   });
 
   it('says what is wrong with options it cannot use', () => {

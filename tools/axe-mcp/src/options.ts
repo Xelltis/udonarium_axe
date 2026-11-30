@@ -20,6 +20,11 @@ export interface BridgeOptions {
   readonly origins: readonly string[];
   /** What an MCP client over HTTP must show as a bearer token, or null for none. */
   readonly token: string | null;
+  /**
+   * The names besides this computer's own an MCP client over HTTP may reach the bridge by, as a proxy
+   * in front of it passes them on: only with a token, so that a page rebinding a name cannot use it.
+   */
+  readonly hosts: readonly string[];
   /** With gm, the most the bridge spends while it runs, in US dollars, whatever a tab asks. */
   readonly maxUsd: number;
   /** With gm, whose models run the game master: Claude's, or those of a provider that speaks the chat completions API. */
@@ -75,6 +80,8 @@ Options:
   --port <port>          Port the Axe tab connects to (default ${AGENT_BRIDGE_PORT})
   --http <port>          Serve MCP over HTTP on 127.0.0.1:<port>/mcp instead of standard input and output
   --allow-origin <url>   Also accept a tab from this page, such as https://example.com (repeatable)
+  --allow-host <name>    With --http and AXE_MCP_TOKEN, also serve MCP requests that come by this host name,
+                         as a proxy in front of the bridge passes it on (repeatable)
   --max-usd <dollars>    With gm, the most it spends while it runs, over every start (default ${GM_MAX_USD_DEFAULT})
   --provider <name>      With gm, claude (default) or openai (the chat completions API)
   --base-url <url>       With --provider openai, where the API is served (default ${OPENAI_BASE_URL_DEFAULT})
@@ -91,6 +98,7 @@ Options:
 Environment:
   AXE_MCP_ALLOW_ORIGINS  More pages to accept a tab from, separated by commas
   AXE_MCP_TOKEN          With --http, the bearer token an MCP client must send
+  AXE_MCP_ALLOW_HOSTS    More host names to serve MCP requests by, separated by commas, as --allow-host
   ANTHROPIC_API_KEY      With gm, the Claude API key the game master is run with
   AXE_GM_API_KEY         With --provider openai, the provider's API key; left out for a server that asks none
   AXE_GM_MAX_USD         With gm, the same as --max-usd
@@ -117,6 +125,12 @@ function baseUrlOf(text: string): string | null {
   } catch {
     return null;
   }
+}
+
+/** A host name as a request carries it, in lower case, or null for anything with a port, a path or a scheme. */
+function hostOf(text: string): string | null {
+  const name = text.trim().toLowerCase();
+  return /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/.test(name) ? name : null;
 }
 
 function originOf(text: string): string | null {
@@ -160,6 +174,12 @@ export function readOptions(
     if (!origin) return { error: `AXE_MCP_ALLOW_ORIGINS has a page that is not a web address: ${text}` };
     origins.add(origin);
   }
+  const hosts = new Set<string>();
+  for (const text of (env['AXE_MCP_ALLOW_HOSTS'] ?? '').split(',').filter((part) => part.trim() !== '')) {
+    const host = hostOf(text);
+    if (!host) return { error: `AXE_MCP_ALLOW_HOSTS has a name that is not a host name: ${text.trim()}` };
+    hosts.add(host);
+  }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (i === 0 && arg === 'gm') {
@@ -179,6 +199,12 @@ export function readOptions(
         const origin = originOf(argv[++i] ?? '');
         if (!origin) return { error: '--allow-origin needs a web address, such as https://example.com' };
         origins.add(origin);
+        break;
+      }
+      case '--allow-host': {
+        const host = hostOf(argv[++i] ?? '');
+        if (!host) return { error: '--allow-host needs a host name with no port, such as axe-pc.example.ts.net' };
+        hosts.add(host);
         break;
       }
       case '--max-usd': {
@@ -250,12 +276,17 @@ export function readOptions(
     return { error: '--provider openai needs a model to offer: add --model and its name' };
   }
   const token = env['AXE_MCP_TOKEN']?.trim() || null;
+  if (hosts.size > 0 && http === null) return { error: '--allow-host goes with --http' };
+  if (hosts.size > 0 && token === null) {
+    return { error: '--allow-host needs AXE_MCP_TOKEN: a client reaching the bridge by another name shows a token' };
+  }
   return {
     mode,
     port,
     http,
     origins: [...origins],
     token,
+    hosts: [...hosts],
     maxUsd,
     provider,
     baseUrl,
