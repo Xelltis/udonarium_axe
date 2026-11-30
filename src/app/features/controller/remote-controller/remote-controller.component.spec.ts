@@ -8,6 +8,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
+import { piecesDefeated$, type PiecesDefeatedEvent } from '@axe/core/event/domain-events';
 import { Logger } from '@axe/core/logging/logger';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { buffKindOf } from '@axe/domain/character/buff-kind';
@@ -690,6 +691,33 @@ describe('RemoteControllerComponent', () => {
 
       expect(announce.mock.calls[0][0]).toContain(`[ゴブリン ${hpBefore - 3}>`);
       expect(told).not.toHaveBeenCalled();
+    });
+
+    it('tells the pieces a change brings down, as resource commands said in chat tell them', () => {
+      const goblin = createChar('ゴブリン');
+      const orc = createChar('オーク');
+      goblin.detailDataElement!.getFirstElementByName('HP')!.currentValue = 3;
+      orc.detailDataElement!.getFirstElementByName('HP')!.currentValue = 30;
+      component.character.set(createChar('勇者'));
+      fixture.detectChanges();
+      vi.spyOn(component, 'getTargetCharacters').mockReturnValue([goblin, orc]);
+      vi.spyOn(component as unknown as { announce: () => unknown }, 'announce').mockReturnValue({
+        identifier: 'said',
+        tabIdentifier: 'tab',
+      });
+      const fallen: PiecesDefeatedEvent[] = [];
+      const stop = piecesDefeated$.subscribe((event) => fallen.push(event));
+      component.remoteControllerSelect.set({ name: 'HP', nowOrMax: 'now', dispName: 'HP' });
+      component.remoteNumber = -5;
+
+      try {
+        component.remoteChangeValue();
+        component.remoteChangeValue();
+      } finally {
+        stop();
+      }
+
+      expect(fallen).toEqual([{ messageIdentifier: 'said', tabIdentifier: 'tab', pieces: [goblin.identifier] }]);
     });
 
     it('remembers whether changes are played on the stage', () => {

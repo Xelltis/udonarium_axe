@@ -6803,7 +6803,7 @@
       "defeatMoveNone": "移さない",
       "defeatMoveGraveyard": "墓場",
       "defeatMoveCommon": "共有イベントリ",
-      "defeatMoveHint": "オーナーのいないコマがリソースの操作で撃破されたら、撃破の演出のあとにここへ移します",
+      "defeatMoveHint": "オーナーのいないコマがリソースの操作かリモコンで撃破されたら、撃破の演出のあとにここへ移します",
       "defeatMoved": {
         "graveyard": "{{name}}を墓場に移動しました",
         "common": "{{name}}を共有イベントリに移動しました"

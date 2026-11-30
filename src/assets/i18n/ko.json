@@ -7208,7 +7208,7 @@
       "defeatMoveNone": "옮기지 않음",
       "defeatMoveGraveyard": "묘지",
       "defeatMoveCommon": "공유 인벤토리",
-      "defeatMoveHint": "소유자가 없는 말이 리소스 조작으로 격파되면, 격파 연출 뒤에 이곳으로 옮깁니다",
+      "defeatMoveHint": "소유자가 없는 말이 리소스 조작이나 리모컨으로 격파되면, 격파 연출 뒤에 이곳으로 옮깁니다",
       "defeatMoved": {
         "graveyard": "{{name}}을(를) 묘지로 옮겼습니다",
         "common": "{{name}}을(를) 공유 인벤토리로 옮겼습니다"
