@@ -1,6 +1,8 @@
-import { emitDiceBotUnreachable, emitResetCarriedOut } from '@axe/core/event/domain-events';
+import { emitDiceBotUnreachable, emitPiecesDefeated, emitResetCarriedOut } from '@axe/core/event/domain-events';
 import { Logger } from '@axe/core/logging/logger';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { fighterBetween } from '@axe/domain/battle/battle-fighter';
+import { readFighter } from '@axe/domain/battle/battle-reading';
 import {
   describeBuffRemoval,
   describeBuffsLacking,
@@ -46,6 +48,7 @@ import {
 } from '@axe/domain/data/resource-edit-helpers';
 import type { DiceRollDetail } from '@axe/domain/dice/dice-roll-detail';
 import { type FaceSource, SharedFaces } from '@axe/domain/dice/shared-faces';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import GameSystemClass from 'bcdice/lib/game_system';
@@ -466,6 +469,7 @@ export class ResourceEditProcessor {
       full += inFull;
     };
     let isDiceRoll = false;
+    const fallen = watchFalls([...allEditList.map((edit) => edit.object!), ...buffList.map((buff) => buff.object)]);
     for (const edit of allEditList) {
       const character = edit.object!;
       if (edit.targeted) {
@@ -504,6 +508,14 @@ export class ResourceEditProcessor {
     }
     for (const unreadable of unreadableCommands) {
       add(unreadable);
+    }
+    const brought = fallen();
+    if (brought.length > 0) {
+      emitPiecesDefeated({
+        messageIdentifier: originalMessage.identifier,
+        tabIdentifier: originalMessage.tabIdentifier,
+        pieces: brought,
+      });
     }
     text = text.replace(/\s+$/, '');
     full = full.replace(/\s+$/, '');
@@ -591,4 +603,21 @@ export class ResourceEditProcessor {
       return null;
     }
   }
+}
+
+/**
+ * Reads how the pieces a line's commands reach stand, for what the commands then bring down to be
+ * told after they are carried out: by the rule the battle stage brings a fighter down by, the room's
+ * resource falling to nothing from above it, so one already down is not brought down again. Nothing
+ * is told where the room has the stage bring nobody down.
+ */
+function watchFalls(pieces: readonly GameCharacter[]): () => string[] {
+  const settings = Config.instance.battleSettings;
+  if (!settings.defeat) return () => [];
+  const rule = { enabled: true, resource: settings.defeatResource };
+  const before = new Map([...new Set(pieces)].map((piece) => [piece, readFighter(piece)]));
+  return () =>
+    [...before]
+      .filter(([piece, then]) => fighterBetween(then, readFighter(piece), rule).defeated)
+      .map(([piece]) => piece.identifier);
 }

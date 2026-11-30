@@ -1,9 +1,11 @@
 import {
   diceBotUnreachable$,
   DiceBotUnreachableEvent,
+  piecesDefeated$,
   resetCarriedOut$,
   ResetCarriedOutEvent,
 } from '@axe/core/event/domain-events';
+import { DEFAULT_BATTLE_SETTINGS } from '@axe/domain/battle/battle-settings';
 import { buffEffectTimingOf } from '@axe/domain/character/buff-timing';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { type ResetRecord, undoReset } from '@axe/domain/character/piece-reset';
@@ -12,6 +14,7 @@ import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { DataElement, DataElementAttribute, DataElementFieldType } from '@axe/domain/data/data-element';
 import { ResourceEdit, ResourceEditProcessor } from '@axe/domain/data/resource-edit-processor';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 
@@ -1189,6 +1192,63 @@ describe('ResourceEditProcessor', () => {
 
         expect(lines()).toHaveLength(1);
         expect(lines()[0].text).toMatch(/^HP:200.*＞195$/);
+      });
+    });
+
+    describe('what a line brings down', () => {
+      let rolling: ResourceEditProcessor;
+      let fallen: string[][];
+      let stop: () => void;
+
+      beforeEach(() => {
+        rolling = new ResourceEditProcessor(
+          DiceBot.diceRollAsync.bind(DiceBot),
+          DiceBot.loadGameSystemAsync.bind(DiceBot)
+        );
+        fallen = [];
+        stop = piecesDefeated$.subscribe((event) => fallen.push([...event.pieces]));
+      });
+
+      afterEach(() => {
+        stop();
+        Config.instance.battleSettings = { ...DEFAULT_BATTLE_SETTINGS };
+      });
+
+      function withHp(name: string, hp: number): GameCharacter {
+        const piece = GameCharacter.create(name, 1, '');
+        piece.detailDataElement!.getFirstElementByName('HP')!.currentValue = hp;
+        return piece;
+      }
+
+      async function aim(line: string, ...pieces: GameCharacter[]): Promise<void> {
+        await rolling.checkResourceEditCommand(
+          speak(line),
+          pieces.map((object) => ({ text: line, object }))
+        );
+      }
+
+      it('tells the pieces whose resource the battle stage reads falls to nothing from above it', async () => {
+        const goblin = withHp('ゴブリン', 5);
+        const orc = withHp('オーク', 30);
+        const ghost = withHp('ゴースト', 0);
+
+        await aim('t:HP-10', goblin, orc, ghost);
+
+        expect(fallen).toEqual([[goblin.identifier]]);
+      });
+
+      it('tells nothing where the room brings nobody down, and reads the resource the room names', async () => {
+        const goblin = withHp('ゴブリン', 5);
+        Config.instance.battleSettings = { ...DEFAULT_BATTLE_SETTINGS, defeat: false };
+        await aim('t:HP-10', goblin);
+        expect(fallen).toEqual([]);
+
+        const orc = withHp('オーク', 5);
+        Config.instance.battleSettings = { ...DEFAULT_BATTLE_SETTINGS, defeatResource: 'MP' };
+        await aim('t:HP-10', orc);
+        expect(fallen).toEqual([]);
+        await aim('t:MP-200', orc);
+        expect(fallen).toEqual([[orc.identifier]]);
       });
     });
 

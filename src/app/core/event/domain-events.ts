@@ -188,6 +188,15 @@ export interface StatusAilmentPlantedEvent {
   name: string;
 }
 
+export interface PiecesDefeatedEvent {
+  /** The chat line whose resource commands brought them down. */
+  messageIdentifier: string;
+  /** The chat tab the line was said in. */
+  tabIdentifier: string;
+  /** The pieces brought down, by identifier. */
+  pieces: readonly string[];
+}
+
 export interface ResetCarriedOutEvent {
   /** The chat line that reports the reset, which is where taking it back is offered. */
   messageIdentifier: string;
@@ -235,6 +244,8 @@ export const resourceChange$ = new EventChannel<ResourceChangeEvent>();
 /** A state was put on a piece from this device. Only the device that put it on hears of it. */
 export const statusAilmentPlanted$ = new EventChannel<StatusAilmentPlantedEvent>();
 export const resetCarriedOut$ = new EventChannel<ResetCarriedOutEvent>();
+/** Resource commands sent from this device brought pieces down. Only the device that sent them hears of it. */
+export const piecesDefeated$ = new EventChannel<PiecesDefeatedEvent>();
 
 export const selectGameTable$ = new EventChannel<SelectGameTableEvent>();
 export const updateAudioResource$ = new EventChannel<void>();
@@ -284,6 +295,13 @@ export function emitResourceEditMessage(event: ResourceEditMessageEvent) {
  */
 export function emitStatusAilmentPlanted(event: StatusAilmentPlantedEvent) {
   statusAilmentPlanted$.emit(event);
+}
+/**
+ * Announces on this device that resource commands it sent brought pieces down, as the battle stage
+ * reads a fall. Nothing is sent to the room: whatever answers this does so once, from that device.
+ */
+export function emitPiecesDefeated(event: PiecesDefeatedEvent) {
+  piecesDefeated$.emit(event);
 }
 /**
  * Announces on this device that it cleared pieces of their buffs or put their values back to their
