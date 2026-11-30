@@ -167,8 +167,9 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     title: 'Read a piece',
     access: 'read',
     description:
-      "Read one piece in full: its sheet as a tree of named values, its buffs, and its chat palette (the piece's " +
-      'own dice commands and lines, which are worth using when it acts).',
+      "Read one piece in full: its sheet as a tree of named values, its buffs, its chat palette (the piece's " +
+      'own dice commands and lines, which are worth using when it acts), and its pictures: the names given to ' +
+      'them in order, empty for one with none, and which it shows on the table, counted from 1.',
     input: input({ piece: PIECE }, ['piece']),
   },
   {
@@ -420,6 +421,23 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
         value: { type: 'string', maxLength: 10000 },
       },
       ['piece', 'name', 'value']
+    ),
+  },
+  {
+    name: 'set_piece_picture',
+    title: 'Switch the picture a piece shows',
+    access: 'write',
+    description:
+      'Have a piece show another of its pictures on the table, as the pictures on its sheet do, saying nothing in ' +
+      'chat. Give either `number`, counted from 1 as `@2` at the end of a chat line counts them, or the `name` given ' +
+      'to the picture. get_piece lists the pictures. Refused for a piece whose sheet this seat may not open.',
+    input: input(
+      {
+        piece: PIECE,
+        number: { type: 'integer', description: 'Which picture, counted from 1.', minimum: 1 },
+        name: { type: 'string', description: 'The name given to the picture.', minLength: 1 },
+      },
+      ['piece']
     ),
   },
   {

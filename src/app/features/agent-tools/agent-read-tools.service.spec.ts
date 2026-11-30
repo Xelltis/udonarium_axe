@@ -9,6 +9,7 @@ import { resetPeerContextProvider, setPeerContextProvider } from '@axe/core/netw
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { addShownPortrait } from '@axe/domain/character/shown-portrait';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { DataElement } from '@axe/domain/data/data-element';
@@ -122,15 +123,24 @@ describe('AgentReadTools', () => {
     expect((call('get_room') as { table: { grid: string } }).table.grid).toBe('hex (pointy top)');
   });
 
-  it('reads a piece in full, its sheet as a tree, and its chat palette', () => {
+  it('reads a piece in full, its sheet as a tree, its chat palette and its pictures', () => {
     const piece = pieceAt('ゴブリン', 3, 4);
     piece.detailDataElement!.appendChild(DataElement.create('HP', 10, { type: 'numberResource', currentValue: 7 }));
     piece.chatPalette?.setPalette('2d6+3 こん棒');
+    addShownPortrait(piece, 'picture-angry', '怒り');
 
     const read = call('get_piece', { piece: 'ゴブリン' }) as Record<string, unknown>;
     expect(read['resources']).toContainEqual({ name: 'HP', current: 7, max: 10 });
     expect(read['sheet']).toEqual(expect.arrayContaining([{ name: 'HP', value: 10, current: 7 }]));
     expect(read['palette']).toEqual(['2d6+3 こん棒']);
+    expect(read['pictures']).toEqual({ names: ['', '怒り'], shown: 2 });
+  });
+
+  it('keeps a piece’s pictures from a seat that may not open its sheet', () => {
+    pieceAt('ドラゴン', 3, 4);
+    vi.spyOn(TestBed.inject(AgentViews), 'sheetOpen').mockReturnValue(false);
+
+    expect(call('get_piece', { piece: 'ドラゴン' })).not.toHaveProperty('pictures');
   });
 
   it('refuses a piece it cannot find, and a name two pieces share', () => {

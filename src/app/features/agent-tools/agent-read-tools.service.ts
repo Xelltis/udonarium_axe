@@ -177,6 +177,7 @@ export class AgentReadTools {
       ...this.views.piece(piece),
       sheet: sheet ?? 'This seat may not open the sheet of this piece.',
       palette: sheet ? (piece.chatPalette?.getPalette() ?? []) : [],
+      ...(sheet ? { pictures: this.views.pictures(piece) } : {}),
     };
   }
 

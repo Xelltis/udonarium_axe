@@ -8,6 +8,7 @@ import { AgentToolError } from '@axe/core/agent/agent-error';
 import type { IPeerContext } from '@axe/core/network/peer-context';
 import { resetPeerContextProvider, setPeerContextProvider } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { setPortraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
@@ -172,6 +173,62 @@ describe('AgentPieceTools', () => {
     await expect(call('set_sheet_value', { piece: 'ゴブリン', name: '弱点', value: '3' })).rejects.toThrow(
       'ゴブリン has no sheet item named 弱点.'
     );
+  });
+
+  describe('switching the picture a piece shows', () => {
+    function withPictures(piece: GameCharacter): void {
+      const images = piece.imageDataElement!;
+      const first = images.children[0] as DataElement;
+      first.value = 'picture-plain';
+      setPortraitNameOf(first, '通常');
+      const smile = DataElement.create('imageIdentifier', 'picture-smile', { type: 'image' }, '');
+      setPortraitNameOf(smile, '笑顔');
+      images.appendChild(smile);
+      images.appendChild(DataElement.create('imageIdentifier', 'picture-angry', { type: 'image' }, ''));
+    }
+
+    it('shows another of its pictures, by its number from 1 or the name given it, saying nothing in chat', async () => {
+      const goblin = pieceAt('ゴブリン', 1, 1);
+      withPictures(goblin);
+      const say = vi.spyOn(TestBed.inject(AgentChatTools), 'say');
+
+      expect(await call('set_piece_picture', { piece: 'ゴブリン', number: 3 })).toEqual({
+        piece: 'ゴブリン',
+        pictures: { names: ['通常', '笑顔', ''], shown: 3 },
+      });
+      expect(goblin.shownPicture).toBe(2);
+      await call('set_piece_picture', { piece: 'ゴブリン', name: '笑' });
+      expect(goblin.shownPicture).toBe(1);
+      expect(say).not.toHaveBeenCalled();
+    });
+
+    it('refuses a picture the piece does not have, and a call that names it both ways or neither', async () => {
+      const goblin = pieceAt('ゴブリン', 1, 1);
+      withPictures(goblin);
+
+      await expect(call('set_piece_picture', { piece: 'ゴブリン', number: 4 })).rejects.toThrow(
+        'ゴブリン has no picture 4.'
+      );
+      await expect(call('set_piece_picture', { piece: 'ゴブリン', name: '怒り' })).rejects.toThrow(
+        'ゴブリン has no picture 怒り.'
+      );
+      await expect(call('set_piece_picture', { piece: 'ゴブリン', number: 1, name: '通常' })).rejects.toThrow(
+        'Give either number or name.'
+      );
+      await expect(call('set_piece_picture', { piece: 'ゴブリン' })).rejects.toThrow('Give either number or name.');
+      expect(goblin.shownPicture).toBe(0);
+    });
+
+    it('leaves alone the picture of a piece whose sheet the seat may not open', async () => {
+      const dragon = pieceAt('ドラゴン', 1, 1);
+      withPictures(dragon);
+      vi.spyOn(views, 'sheetOpen').mockReturnValue(false);
+
+      await expect(call('set_piece_picture', { piece: 'ドラゴン', number: 2 })).rejects.toThrow(
+        'This seat may not open the sheet of ドラゴン.'
+      );
+      expect(dragon.shownPicture).toBe(0);
+    });
   });
 
   it('puts a buff on and takes it off', async () => {
