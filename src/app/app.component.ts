@@ -22,16 +22,19 @@ import { FirstPersonService } from '@axe/application/tabletop/first-person.servi
 import { GravityService } from '@axe/application/tabletop/gravity.service';
 import { GroundBrushService } from '@axe/application/tabletop/ground-brush.service';
 import { LegacyScratchMaskMigrationService } from '@axe/application/tabletop/legacy-scratch-mask-migration.service';
+import { PlacingService } from '@axe/application/tabletop/placing.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
+import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { MotionService } from '@axe/application/ui/motion.service';
 import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import type { PanelOption } from '@axe/application/ui/panel.service';
+import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { RenderLiteService } from '@axe/application/ui/render-lite.service';
 import { SkinService } from '@axe/application/ui/skin.service';
 import { StartupLoadingService } from '@axe/application/ui/startup-loading.service';
@@ -51,6 +54,7 @@ import { BattleChatEventHandlerService } from '@axe/features/battle-cut-in/battl
 import { BattleCutInEventHandlerService } from '@axe/features/battle-cut-in/battle-cut-in-event-handler.service';
 import { BattleCutInOverlayComponent } from '@axe/features/battle-cut-in/battle-cut-in-overlay/battle-cut-in-overlay.component';
 import { BattleCutInStateService } from '@axe/features/battle-cut-in/battle-cut-in-state.service';
+import { DefeatMoveEventHandlerService } from '@axe/features/battle-cut-in/defeat-move-event-handler.service';
 import { ButtonGuideEventHandlerService } from '@axe/features/button-guide/button-guide-event-handler.service';
 import { CardEventHandlerService } from '@axe/features/card/card-event-handler.service';
 import { HandDragGhostComponent } from '@axe/features/card/hand-rail/hand-drag-ghost.component';
@@ -62,7 +66,10 @@ import { ChatSoundEventHandlerService } from '@axe/features/chat/chat-sound-even
 import { ChatTickerComponent } from '@axe/features/chat/chat-ticker/chat-ticker.component';
 import { DiceChatEventHandlerService } from '@axe/features/dice/dice-chat-event-handler.service';
 import { DiceThrowEventHandlerService } from '@axe/features/dice/dice-throw-event-handler.service';
+import { SealedDiceEventHandlerService } from '@axe/features/dice/sealed-dice-event-handler.service';
 import { EffectChatEventHandlerService } from '@axe/features/effect/effect-chat-event-handler.service';
+import { FeatureGuideEventHandlerService } from '@axe/features/feature-guide/feature-guide-event-handler.service';
+import { FeatureSearchComponent } from '@axe/features/feature-guide/feature-search/feature-search.component';
 import { AssetRemovalEventHandlerService } from '@axe/features/file/asset-removal-event-handler.service';
 import { FilesTooLargeEventHandlerService } from '@axe/features/file/files-too-large/files-too-large-event-handler.service';
 import { FirstPersonViewComponent } from '@axe/features/first-person/first-person-view/first-person-view.component';
@@ -83,6 +90,8 @@ import { MixEventHandlerService } from '@axe/features/media/mix-event-handler.se
 import { ModelDropEventHandlerService } from '@axe/features/media/model-library/model-drop-event-handler.service';
 import { TurnSoundEventHandlerService } from '@axe/features/media/turn-sound/turn-sound-event-handler.service';
 import { FabDrawerComponent } from '@axe/features/menu/fab-drawer/fab-drawer.component';
+import { SurfaceSpotlightEventHandlerService } from '@axe/features/menu/surface-spotlight-event-handler.service';
+import { ToolbarSceneEventHandlerService } from '@axe/features/menu/toolbar-scene-event-handler.service';
 import { MobileShellComponent } from '@axe/features/mobile/mobile-shell/mobile-shell.component';
 import {
   RoomPanelService,
@@ -90,6 +99,7 @@ import {
   START_CHAT_SIZE,
   START_PANEL_LEFT,
   START_PANEL_TOP,
+  startGuidePlace,
 } from '@axe/features/panels/room-panel.service';
 import { PlToolbarComponent } from '@axe/features/pl-tools/pl-toolbar/pl-toolbar.component';
 import { ReplayBoardBannerComponent } from '@axe/features/replay/replay-board-banner/replay-board-banner.component';
@@ -106,7 +116,11 @@ import { GameTableComponent } from '@axe/features/tabletop/game-table/game-table
 import { GroundBrushBandComponent } from '@axe/features/tabletop/ground-brush-band/ground-brush-band.component';
 import { ImageDropEventHandlerService } from '@axe/features/tabletop/image-drop/image-drop-event-handler.service';
 import { InterruptPromptComponent } from '@axe/features/tabletop/interrupt-prompt/interrupt-prompt.component';
+import { ModelMotionEventHandlerService } from '@axe/features/tabletop/model-motion/model-motion-event-handler.service';
 import { MovePlanBandComponent } from '@axe/features/tabletop/move-plan-band/move-plan-band.component';
+import { PlaceBandComponent } from '@axe/features/tabletop/place-dock/place-band.component';
+import { PlaceDockComponent } from '@axe/features/tabletop/place-dock/place-dock.component';
+import { PlaceSheetEventHandlerService } from '@axe/features/tabletop/place-dock/place-sheet-event-handler.service';
 import { RulerBandComponent } from '@axe/features/tabletop/ruler/ruler-band.component';
 import { MovePlanEventHandlerService } from '@axe/features/tabletop/table-move-range-overlay/move-plan-event-handler.service';
 import { TargetBandComponent } from '@axe/features/tabletop/target-band/target-band.component';
@@ -122,6 +136,7 @@ import { DigitalClockComponent } from '@axe/features/widgets/digital-clock/digit
 import { GameClockWidgetComponent } from '@axe/features/widgets/game-clock/game-clock-widget.component';
 import { RenderStatsComponent } from '@axe/features/widgets/render-stats/render-stats.component';
 import { PieceDragGhostComponent } from '@axe/ui/components/piece-drag-ghost/piece-drag-ghost.component';
+import { UiPlaceSpotlightComponent } from '@axe/ui/components/place-spotlight/place-spotlight.component';
 import { SnackbarComponent } from '@axe/ui/components/snackbar/snackbar.component';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { version as APP_VERSION } from '@pkg';
@@ -166,6 +181,10 @@ import { version as APP_VERSION } from '@pkg';
     SnackbarComponent,
     ChatTickerComponent,
     FabDrawerComponent,
+    FeatureSearchComponent,
+    UiPlaceSpotlightComponent,
+    PlaceDockComponent,
+    PlaceBandComponent,
     VisualNovelOverlayComponent,
     BattleCutInOverlayComponent,
     ReloadNoticeDirective,
@@ -196,6 +215,16 @@ export class AppComponent {
    * hidden; its code is fetched the first time it is wanted.
    */
   protected readonly gmToolbarWanted = computed(() => this.rolePermission.isGameMaster() && this.widgets.gmToolbar());
+  /** The putting of a thing on the table from the dock, whose band is fetched the first time a thing is taken up. */
+  protected readonly placing = inject(PlacingService);
+  /**
+   * Whether this seat draws the dock of things to place: a seat that may place things, while it has
+   * not hidden it; its code is fetched the first time it is wanted.
+   */
+  protected readonly placeDockWanted = computed(() => {
+    this.objectChange.trackMyCursor();
+    return this.rolePermission.canEditTabletop() && this.widgets.placeDock();
+  });
   /** The same for a player's bar. */
   protected readonly plToolbarWanted = computed(() => {
     this.objectChange.trackMyCursor();
@@ -204,6 +233,10 @@ export class AppComponent {
   protected readonly viewport = inject(ViewportService);
   protected readonly mobile = inject(MobileLayoutService);
   protected readonly overlayMode = inject(OverlayModeService);
+  /** The search for a feature, fetched the first time its key brings it out. */
+  protected readonly featureGuide = inject(FeatureGuideService);
+  /** The light on a place, fetched the first time somebody is shown where something is. */
+  protected readonly spotlight = inject(PlaceSpotlightService);
   protected readonly firstPerson = inject(FirstPersonService);
   protected readonly thirdPerson = inject(ThirdPersonService);
 
@@ -236,9 +269,14 @@ export class AppComponent {
     // so there is nothing to hold onto here — the injection is the point.
     inject(AlarmEventHandlerService);
     inject(ButtonGuideEventHandlerService);
+    inject(FeatureGuideEventHandlerService);
+    inject(SurfaceSpotlightEventHandlerService);
+    inject(ToolbarSceneEventHandlerService);
+    inject(PlaceSheetEventHandlerService);
     inject(TabletopShortcutEventHandlerService);
     inject(DiceChatEventHandlerService);
     inject(DiceThrowEventHandlerService);
+    inject(SealedDiceEventHandlerService);
     inject(DiceThrowService);
     inject(ChatSettingsEventHandlerService);
     inject(ChatSoundEventHandlerService);
@@ -250,6 +288,7 @@ export class AppComponent {
     inject(ResetUndoEventHandlerService);
     inject(BattleCutInEventHandlerService);
     inject(BattleChatEventHandlerService);
+    inject(DefeatMoveEventHandlerService);
     inject(VoteEventHandlerService);
     inject(CardEventHandlerService);
     inject(VisualNovelEventHandlerService);
@@ -261,6 +300,7 @@ export class AppComponent {
     inject(ReplayEventHandlerService);
     inject(ImageDropEventHandlerService);
     inject(ModelDropEventHandlerService);
+    inject(ModelMotionEventHandlerService);
     inject(FilesTooLargeEventHandlerService);
     inject(AssetRemovalEventHandlerService);
     inject(MovePlanEventHandlerService);
@@ -289,7 +329,14 @@ export class AppComponent {
         const top = Math.max(START_PANEL_TOP, window.innerHeight - height - START_CHAT_BOTTOM_GAP);
         startPanels.push(['chatWindow', { width, height, left: START_PANEL_LEFT, top }]);
       }
-      // The chat window overlaps the connection panel, and stands over it.
+      // A browser that has never had the guide to the features up is shown it once, with its first room.
+      if (!this.overlayMode.active() && this.featureGuide.takeFirstShowing()) {
+        const place = this.viewport.isCompact()
+          ? {}
+          : startGuidePlace({ width: window.innerWidth, height: window.innerHeight });
+        startPanels.push(['featureGuide', place]);
+      }
+      // The chat window overlaps the connection panel, and stands over it; the guide stands over both.
       this.roomPanels.openInTurn(startPanels);
     });
   }

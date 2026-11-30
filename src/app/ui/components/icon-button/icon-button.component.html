@@ -1,6 +1,9 @@
 <button
   type="button"
-  class="rounded-ui-sm text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent flex size-8 cursor-pointer items-center justify-center border-none bg-transparent transition-colors [&_i]:text-[20px]!"
+  class="rounded-ui-sm text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent flex h-8 cursor-pointer items-center justify-center border-none bg-transparent transition-colors [&_i]:text-[20px]!"
+  [class.w-8]="!text()"
+  [class.gap-1]="text()"
+  [class.px-1.5]="text()"
   [class.text-ui-accent]="active()"
   [class.bg-ui-accent-bg]="active()"
   [class.text-ui-dim]="dim()"
@@ -8,10 +11,14 @@
   [class.cursor-not-allowed]="disabled()"
   [attr.aria-disabled]="disabled() ? 'true' : null"
   [attr.data-testid]="testId()"
+  [attr.data-spot]="spot()"
   [attr.aria-label]="label()"
   [attr.data-guide-label]="label()"
   [title]="label()"
   (click)="onPress($event)"
 >
   <i class="material-icons" aria-hidden="true">{{ icon() }}</i>
+  @if (text(); as text) {
+    <span class="text-[11px] whitespace-nowrap" data-button-name data-testid="icon-button-text">{{ text }}</span>
+  }
 </button>

@@ -79,9 +79,14 @@ describe('the list of keys', () => {
     expect(shortcutProbesOf('tabletop').map((shortcut) => shortcut.id)).toEqual([
       'target',
       'clearTargets',
+      'nextTarget',
       'disclosure',
       'ruler',
     ]);
+  });
+
+  it('holds each key answered anywhere to the one feature that answers it', () => {
+    expect(shortcutProbesOf('global').map((shortcut) => shortcut.id)).toEqual(['guide', 'featureSearch']);
   });
 });
 

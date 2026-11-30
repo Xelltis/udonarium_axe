@@ -40,6 +40,6 @@
       }
     </section>
   } @empty {
-    <p class="text-ui-dim m-0 py-3 text-center">{{ 'feature.zone.fire.none' | transloco }}</p>
+    <ui-empty-state [message]="'feature.zone.fire.none' | transloco" />
   }
 </div>

@@ -30,6 +30,7 @@ import { PERSONAL_INVENTORY_TAB } from '@axe/features/inventory/game-object-inve
 import { InventoryObjectDrag } from '@axe/features/inventory/game-object-inventory/inventory-object-drag';
 import { InventoryRoundService } from '@axe/features/inventory/inventory-round.service';
 import { InventoryViewPreferenceService } from '@axe/features/inventory/inventory-view-preference.service';
+import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testing/panel-drag-recovery';
 import { installPanelLayer } from '@axe/testing/panel-layer';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -2467,6 +2468,58 @@ describe('GameObjectInventoryComponent', () => {
         for (const piece of pieces) piece.destroy();
         PeerCursor.myCursor = seat;
       }
+    });
+  });
+  describe('the list while it is empty', () => {
+    const offered = (testId: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`);
+
+    function seatAs(role: PeerRole): void {
+      PeerCursor.myCursor = { role, identifier: 'seat-cursor' } as PeerCursor;
+    }
+
+    afterEach(() => {
+      PeerCursor.myCursor = null!;
+      vi.restoreAllMocks();
+    });
+
+    it('says so, and offers a seat that may place pieces to make the first one or bring one in', () => {
+      seatAs(PeerRole.Player);
+      const open = vi.spyOn(TestBed.inject(RoomPanelService), 'open').mockImplementation(() => undefined as never);
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('インベントリは空です');
+      offered('inventory-empty-create')!.click();
+      offered('inventory-empty-import')!.click();
+
+      expect(open.mock.calls.map(([panel]) => panel)).toEqual(['characterGenerator', 'characterImport']);
+    });
+
+    it('offers a guest nothing, who may place none', () => {
+      seatAs(PeerRole.Guest);
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('インベントリは空です');
+      expect(offered('inventory-empty-create')).toBeNull();
+    });
+
+    it('offers nothing on a tab a new piece does not go to', () => {
+      seatAs(PeerRole.Player);
+      component.selectTab.set('common');
+      fixture.detectChanges();
+
+      expect(offered('inventory-empty-create')).toBeNull();
+    });
+
+    it('offers nothing where a search found nothing, which is not an empty list', () => {
+      seatAs(PeerRole.Player);
+      const character = GameCharacter.create('ゴブリン', 1, '');
+      character.setLocation('table');
+      component.searchQuery.set('zzz');
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('一致するキャラクターがいません');
+      expect(offered('inventory-empty-create')).toBeNull();
     });
   });
 });

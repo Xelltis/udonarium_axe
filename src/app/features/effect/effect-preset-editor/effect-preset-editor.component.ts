@@ -52,6 +52,7 @@ import {
 } from '@axe/domain/effect/effect-stage-form';
 import { presetSoundLabelKey, soundFileName } from '@axe/domain/media/preset-sound-labels';
 import { EffectPreviewComponent } from '@axe/features/effect/effect-preview/effect-preview.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -71,7 +72,7 @@ interface SoundOption {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'effect-preset-editor',
   templateUrl: './effect-preset-editor.component.html',
-  imports: [EffectPreviewComponent, FormsModule, SafePipe, TranslocoModule],
+  imports: [EffectPreviewComponent, FormsModule, SafePipe, TranslocoModule, UiEmptyStateComponent],
 })
 export class EffectPresetEditorComponent {
   private readonly library = inject(EffectLibraryService);

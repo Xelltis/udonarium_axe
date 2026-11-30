@@ -285,8 +285,8 @@
           }
         </li>
       } @empty {
-        <li class="text-ui-dim flex h-full items-center justify-center py-8 text-center text-[12px]">
-          {{ 'feature.gmObjectList.empty' | transloco }}
+        <li class="h-full">
+          <ui-empty-state class="h-full" [message]="'feature.gmObjectList.empty' | transloco" />
         </li>
       }
     </ul>

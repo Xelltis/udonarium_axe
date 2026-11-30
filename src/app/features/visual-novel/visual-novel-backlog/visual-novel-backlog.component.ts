@@ -45,6 +45,7 @@ import { VisualNovelDirectorService } from '@axe/features/visual-novel/visual-no
 import { VisualNovelEmoteSelectionService } from '@axe/features/visual-novel/visual-novel-emote-selection.service';
 import { readableMessageName, readableMessageText } from '@axe/features/visual-novel/visual-novel-message';
 import { VisualNovelPlaybackService } from '@axe/features/visual-novel/visual-novel-playback.service';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { RubyTextComponent } from '@axe/ui/components/ruby-text/ruby-text.component';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
@@ -70,7 +71,15 @@ export interface VnBacklogEntry {
   selector: 'visual-novel-backlog',
   templateUrl: './visual-novel-backlog.component.html',
   host: { class: 'contents' },
-  imports: [TextTooltipDirective, DatePipe, FormsModule, RubyTextComponent, SafePipe, TranslocoModule],
+  imports: [
+    TextTooltipDirective,
+    DatePipe,
+    FormsModule,
+    RubyTextComponent,
+    SafePipe,
+    TranslocoModule,
+    UiEmptyStateComponent,
+  ],
 })
 export class VisualNovelBacklogComponent {
   private readonly objectChange = inject(ObjectChangeService);

@@ -74,12 +74,16 @@ export class AgentReadTools {
     read_chat: (args) => this.readChat(args),
     list_assets: (args) => this.assets(textArg(args, 'kind'), args['name'], numberArg(args, 'limit', 100)),
     read_scenario_text: (args) => this.scenarioText(textArg(args, 'text')),
-    wait_for_events: (args, { signal }) =>
-      this.events.waitFor(
+    wait_for_events: (args, { signal }) => {
+      const tabs = args['tabs'] as readonly string[] | undefined;
+      const heard = tabs ? new Set(tabs.map((reference) => this.tab(reference).identifier)) : null;
+      return this.events.waitFor(
         typeof args['after'] === 'string' ? args['after'] : undefined,
         numberArg(args, 'timeout_seconds', 25) * 1000,
-        signal
-      ),
+        signal,
+        heard ? (event) => event.kind !== 'chat' || heard.has(event.tab) : undefined
+      );
+    },
   };
 
   /** A piece this seat sees, by id or name. */
@@ -177,6 +181,7 @@ export class AgentReadTools {
       ...this.views.piece(piece),
       sheet: sheet ?? 'This seat may not open the sheet of this piece.',
       palette: sheet ? (piece.chatPalette?.getPalette() ?? []) : [],
+      ...(sheet ? { pictures: this.views.pictures(piece) } : {}),
     };
   }
 

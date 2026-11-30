@@ -17,12 +17,14 @@ import { BuffViewPreferenceService } from '@axe/application/ui/buff-view-prefere
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { MenuRecentService } from '@axe/application/ui/menu-recent.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { MotionService, MotionSetting } from '@axe/application/ui/motion.service';
 import { NpcBarService } from '@axe/application/ui/npc-bar.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { RenderLiteService, RenderLiteSetting } from '@axe/application/ui/render-lite.service';
 import { Theme, ThemeService } from '@axe/application/ui/theme.service';
+import { ToolbarSceneService } from '@axe/application/ui/toolbar-scene.service';
 import { TurnFocusPreferenceService, TurnFocusSetting } from '@axe/application/ui/turn-focus-preference.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
@@ -42,6 +44,7 @@ import {
   MenuCustomName,
   MenuCycleName,
   MenuToggleName,
+  SMALL_SCREEN_ABSENT,
 } from '@axe/domain/ui/menu-command';
 import { isMenuGroup, MenuLayout, MenuNode } from '@axe/domain/ui/menu-layout';
 import { nextViewMode, viewModeIcon, viewModeLabelKey } from '@axe/domain/ui/view-mode';
@@ -141,6 +144,8 @@ export class MenuCommandService {
   private readonly handRail = inject(HandRailService);
   private readonly npcBar = inject(NpcBarService);
   private readonly overlay = inject(PieceOverlayPreferenceService);
+  private readonly toolbarScenes = inject(ToolbarSceneService);
+  private readonly recent = inject(MenuRecentService);
   private readonly widgets = inject(WidgetVisibilityService);
   private readonly buttonGuide = inject(ButtonGuideService);
   private readonly firstPerson = inject(FirstPersonService);
@@ -165,11 +170,16 @@ export class MenuCommandService {
   private filePicker: (() => void) | null = null;
 
   /**
-   * The screen hands over its file picker, an element of the page, while it draws one; null once it
-   * no longer does.
+   * The screen hands over its file picker, an element of the page, while it draws one, and is handed
+   * back the way to take it away again. Taking one away leaves in place a picker handed over since:
+   * the desktop screen and the small-screen one each have their own, and as one gives way to the
+   * other, the one leaving may take its picker back after the one arriving has handed its own over.
    */
-  registerFilePicker(open: (() => void) | null): void {
+  registerFilePicker(open: () => void): () => void {
     this.filePicker = open;
+    return () => {
+      if (this.filePicker === open) this.filePicker = null;
+    };
   }
 
   /**
@@ -241,6 +251,8 @@ export class MenuCommandService {
     const action = command.action;
     if (action.kind === 'cycle' && action.cycle === 'buffView') return 'feature.plTools.buffView';
     if (action.kind === 'cycle' && action.cycle === 'buffIconSize') return 'feature.plTools.buffIconSize';
+    if (action.kind === 'act' && (action.act === 'turnNext' || action.act === 'turnPrev'))
+      return 'feature.turnOrder.title';
     return null;
   }
 
@@ -259,14 +271,17 @@ export class MenuCommandService {
    * Whether the command is worth drawing now.
    *
    * The switch to the small-screen layout answers no on a screen wide enough for the desktop one,
-   * or on a screen already using it. A chat tool is pressed on a line said in chat and does nothing
-   * on a menu, so one carried into a menu's arrangement is not drawn there.
+   * or on a screen already using it. The guide to the buttons answers no on the small-screen layout,
+   * which has neither the drawer nor the toolbars it writes on. A chat tool is pressed on a line said
+   * in chat and does nothing on a menu, so one carried into a menu's arrangement is not drawn there.
    */
   isAvailable(command: MenuCommand): boolean {
     if (command.action.kind === 'chatTool') return false;
     if (command.action.kind === 'act' && command.action.act === 'useMobileLayout') {
       return this.viewport.isCompact() && this.mobile.prefersDesktop();
     }
+    if (command.action.kind === 'act' && command.action.act === 'buttonGuide') return !this.mobile.isActive();
+    if (SMALL_SCREEN_ABSENT.has(command.key)) return !this.mobile.isActive();
     return true;
   }
 
@@ -357,6 +372,10 @@ export class MenuCommandService {
           return this.overlay.buffs() ? 'app.fab.buffsShown' : 'app.fab.buffsHidden';
         case 'speechBubbles':
           return this.overlay.speech() ? 'app.fab.speechShown' : 'app.fab.speechHidden';
+        case 'pieceActions':
+          return this.overlay.actions() ? 'app.fab.pieceActionsShown' : 'app.fab.pieceActionsHidden';
+        case 'toolbarFollowsTurn':
+          return this.toolbarScenes.follows() ? 'app.fab.sceneFollowsOn' : 'app.fab.sceneFollowsOff';
         default:
           return command.labelKey;
       }
@@ -404,6 +423,10 @@ export class MenuCommandService {
         return this.overlay.buffs();
       case 'speechBubbles':
         return this.overlay.speech();
+      case 'pieceActions':
+        return this.overlay.actions();
+      case 'toolbarFollowsTurn':
+        return this.toolbarScenes.follows();
       case 'npcBar':
         return this.npcBar.isOpen();
       case 'widgetPlToolbar':
@@ -424,6 +447,8 @@ export class MenuCommandService {
         return this.widgets.miniPlayer();
       case 'widgetHotbar':
         return this.widgets.hotbar();
+      case 'widgetPlaceDock':
+        return this.widgets.placeDock();
     }
   }
 
@@ -487,6 +512,15 @@ export class MenuCommandService {
 
     const action = command.action;
     if (action.kind !== 'act' || action.act !== 'buttonGuide') this.buttonGuide.hide();
+    const result = this.carryOut(command);
+    // What was used last is offered again at the top of the menu: what opens or does something,
+    // not a setting of this seat's that is pressed in turn through its choices.
+    if (result === 'done' && !command.stays) this.recent.note(command.key);
+    return result;
+  }
+
+  private carryOut(command: MenuCommand): MenuRunResult {
+    const action = command.action;
     switch (action.kind) {
       case 'panel':
         this.roomPanels.open(action.panel);
@@ -538,6 +572,12 @@ export class MenuCommandService {
       case 'speechBubbles':
         this.overlay.toggleSpeech();
         return;
+      case 'pieceActions':
+        this.overlay.toggleActions();
+        return;
+      case 'toolbarFollowsTurn':
+        this.toolbarScenes.setFollows(!this.toolbarScenes.follows());
+        return;
       case 'npcBar':
         this.npcBar.toggle();
         return;
@@ -567,6 +607,9 @@ export class MenuCommandService {
         return;
       case 'widgetHotbar':
         this.widgets.toggleHotbar();
+        return;
+      case 'widgetPlaceDock':
+        this.widgets.togglePlaceDock();
         return;
     }
   }

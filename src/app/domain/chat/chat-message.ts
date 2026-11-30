@@ -36,6 +36,12 @@ export interface ChatMessageTargetContext {
    * made for it; none for a line aimed at each target in turn, or at nobody.
    */
   together?: readonly string[];
+  /**
+   * For a line aimed at them all at once that comes to a different roll for some of them, as their
+   * own numbers fill it in: the line as filled in for each, rolled for each with the dice thrown once
+   * for them all, and answered on a line of its own. None where the line rolls alike for all.
+   */
+  alike?: readonly { text: string; object: GameCharacter }[];
 }
 
 export interface ChatMessageContext {
@@ -365,6 +371,14 @@ export class ChatMessage extends ObjectNode implements ChatMessageContext {
    */
   override get index(): number {
     return this.minorIndex + this.placedAt;
+  }
+
+  /**
+   * Puts an answer at a fraction of its time of its own, rather than at random, so that the answers
+   * a line is given at the same moment, one per target, keep the targets' order.
+   */
+  placeAmongAnswers(fraction: number): void {
+    this.minorIndex = fraction;
   }
 
   // The reply and the quotation hold the identifier of the message they refer to as text.

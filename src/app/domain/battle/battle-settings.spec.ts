@@ -42,6 +42,14 @@ describe('readBattleSettings()', () => {
     expect(read.pictures[0]).toBe('picture-0');
   });
 
+  it('moves a piece brought down nowhere unless the room names a place it knows, an empty name among none', () => {
+    expect(readBattleSettings('{"defeatMove":"graveyard"}').defeatMove).toBe('graveyard');
+    expect(readBattleSettings('{"defeatMove":"common"}').defeatMove).toBe('common');
+    for (const held of ['', '{"defeatMove":""}', '{"defeatMove":"table"}', '{"defeatMove":0}', '{"defeat":true}']) {
+      expect(readBattleSettings(held).defeatMove, held).toBe('');
+    }
+  });
+
   it('reads what the room chose and keeps the rest at the defaults', () => {
     expect(readBattleSettings('{"defeat":false,"defeatResource":" 生命力 "}')).toEqual({
       ...DEFAULT_BATTLE_SETTINGS,
@@ -63,6 +71,7 @@ describe('writeBattleSettings()', () => {
       background: 'image-1',
       pictures: ['image-2', 'image-1'],
       defeatEffect: '両断',
+      defeatMove: 'graveyard',
     };
     const written = writeBattleSettings(chosen);
 
@@ -71,6 +80,7 @@ describe('writeBattleSettings()', () => {
       background: 'image-1',
       pictures: ['image-2', 'image-1'],
       defeatEffect: '両断',
+      defeatMove: 'graveyard',
     });
     expect(readBattleSettings(written)).toEqual(chosen);
   });

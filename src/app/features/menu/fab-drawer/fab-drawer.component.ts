@@ -5,10 +5,13 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
+  Injector,
   linkedSignal,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { RoomFilesService } from '@axe/application/file/room-files.service';
@@ -18,10 +21,16 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
+import { MenuRecentService } from '@axe/application/ui/menu-recent.service';
+import { MenuStateService } from '@axe/application/ui/menu-state.service';
+import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { WIDGET_FAB } from '@axe/application/ui/widget-place';
 import { emptyHotbarSlotDraft } from '@axe/domain/hotbar/hotbar-draft';
+import { FeatureSection } from '@axe/domain/ui/feature-catalog';
 import { MENU_SURFACES, MenuCommand } from '@axe/domain/ui/menu-command';
+import { spotKeyOf } from '@axe/domain/ui/place-spotlight';
 import {
   isMenuGroupView,
   MenuCommandService,
@@ -29,10 +38,12 @@ import {
   MenuGroupView,
   MenuNodeView,
 } from '@axe/features/menu/menu-command.service';
+import { MenuSheetComponent } from '@axe/features/menu/menu-sheet/menu-sheet.component';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiFabSubmenuComponent } from '@axe/ui/components/fab-submenu/fab-submenu.component';
 import { UiFabSubmenuButtonComponent } from '@axe/ui/components/fab-submenu/fab-submenu-button.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import {
   FAB_COLUMN_CLASSES,
@@ -43,6 +54,7 @@ import {
   fabDrawerSide,
   fabLabelSideClasses,
   fabPopoverSideClasses,
+  fabSheetRoom,
   FabSubmenuAnchor,
   fabSubmenuAnchor,
 } from '@axe/ui/fab-drawer';
@@ -64,14 +76,16 @@ const FAB_MARGIN_PX = 12;
   imports: [
     NgClass,
     DraggableDirective,
+    TableToolDirective,
     WidgetPlaceDirective,
     UiFabSubmenuComponent,
     UiFabSubmenuButtonComponent,
     TranslocoModule,
+    MenuSheetComponent,
   ],
   // The drawer opens toward whichever side of the screen has room for it, and a window that
   // changes shape can leave the button on the other side without anybody touching it.
-  host: { '(window:resize)': 'measureFabSides()' },
+  host: { '(window:resize)': 'measureAfterRender()' },
 })
 export class FabDrawerComponent {
   private readonly t = inject(TRANSLATE_FN);
@@ -84,13 +98,53 @@ export class FabDrawerComponent {
   private readonly confirm = inject(ConfirmService);
   private readonly hotbarFill = inject(HotbarFillService);
   protected readonly roomFiles = inject(RoomFilesService);
+  private readonly spotlight = inject(PlaceSpotlightService);
+  private readonly injector = inject(Injector);
 
-  readonly fabOpen = signal(true);
+  private readonly menuState = inject(MenuStateService);
+  private readonly recent = inject(MenuRecentService);
+  private readonly featureGuide = inject(FeatureGuideService);
+
+  /** Whether the menu is out. It starts the way this seat last left it. */
+  readonly fabOpen = signal(this.menuState.open());
+
+  /**
+   * Whether the menu is out as the narrow column of marks: the way this seat has it, and whenever
+   * every name is written out, which is written beside that column.
+   */
+  protected readonly navOut = computed(() => this.guide.shown() || (this.fabOpen() && this.menuState.narrow()));
+
+  /**
+   * Whether the menu is the sheet, out or put away, rather than the column: the column is then kept
+   * out of sight whatever the button says, since the button opens the sheet.
+   */
+  protected readonly sheetStands = computed(() => !this.menuState.narrow() && !this.guide.shown());
+
+  /** Whether the sheet hangs up from the button, which it does from a button in the lower half of the window. */
+  protected readonly sheetHangsUp = computed(() => this.fabSide().up);
+
+  /** Whether the menu is out as the sheet that names everything on it. */
+  protected readonly sheetOut = computed(() => this.fabOpen() && !this.menuState.narrow() && !this.guide.shown());
+
+  /** Whether the sheet stays out after an entry is pressed. */
+  protected readonly pinned = computed(() => this.menuState.pinned());
+
+  /** What this seat used last that it is still offered, as the sheet lists it at its top. */
+  protected readonly recentEntries = computed<MenuEntryView[]>(() =>
+    this.menuCommands
+      .entriesOf({ nodes: this.recent.keys().map((key) => ({ id: key, command: key })) })
+      .filter((entry) => entry.custom === null)
+  );
+
+  /** What the sheet calls an entry or a small menu: what the bubble beside it in the column says. */
+  protected readonly sheetLabel = (node: MenuNodeView): string => this.fabNodeLabel(node);
 
   protected readonly fabWidget = WIDGET_FAB;
   protected readonly fabFallback = () => ({ left: FAB_MARGIN_PX, top: FAB_MARGIN_PX });
   private readonly fabMenuRef = viewChild<ElementRef<HTMLElement>>('fabMenu');
   private readonly fabSide = signal<FabDrawerSide>({ up: false, left: false });
+  /** How tall the sheet may be where the button now stands, in px; null until the button has been measured. */
+  protected readonly sheetRoom = signal<number | null>(null);
 
   /**
    * Where the drawer hangs from the button, which is wherever there is room for it.
@@ -147,13 +201,100 @@ export class FabDrawerComponent {
   constructor() {
     // Asking for files to load is this drawer's to do, the picker being an element of it; it closes
     // its small menu as the picker opens.
-    this.menuCommands.registerFilePicker(() => {
+    const takeBack = this.menuCommands.registerFilePicker(() => {
       this.closeFabSubmenu();
       this.zipInput()?.nativeElement.click();
     });
-    inject(DestroyRef).onDestroy(() => this.menuCommands.registerFilePicker(null));
+    inject(DestroyRef).onDestroy(takeBack);
 
     afterNextRender(() => this.measureFabSides());
+
+    // The menu is found the next time the way it was left.
+    effect(() => this.menuState.setOpen(this.fabOpen()));
+
+    // Asked where one of its entries is, the drawer opens, and opens the small menu the entry is in.
+    effect(() => {
+      const place = this.spotlight.shown();
+      if (place?.surface !== 'fab') return;
+      untracked(() => this.bringIntoSight(place.group));
+    });
+  }
+
+  /** What the light finds the drawer's own button by, lit in place of an entry that is not drawn. */
+  protected readonly fabSpot = spotKeyOf('fab');
+
+  /** What the light finds an entry by; a small menu is not lit itself, only what is in it. */
+  protected spotOf(node: MenuNodeView): string | null {
+    return isMenuGroupView(node) ? null : spotKeyOf('fab', node.command.key);
+  }
+
+  /**
+   * Opens the menu, with one of its small menus open or with none: beside the column where the menu
+   * is narrow, and opened out in place in the sheet.
+   */
+  private bringIntoSight(group: string | null): void {
+    this.guide.hide();
+    this.measureFabSides();
+    this.fabOpen.set(true);
+    if (!this.menuState.narrow()) {
+      this.fabSubmenu.set(group);
+      return;
+    }
+    const opener = group
+      ? this.fabMenuRef()?.nativeElement.querySelector<HTMLElement>(`[data-fab-node="${CSS.escape(group)}"]`)
+      : null;
+    if (opener) this.anchorFabSubmenu(opener);
+    this.fabSubmenu.set(opener && group ? group : null);
+  }
+
+  /** Opens a small menu out in the sheet, or folds it back where it is the one open. */
+  protected toggleSheetGroup(id: string): void {
+    this.fabSubmenu.update((open) => (open === id ? null : id));
+  }
+
+  /**
+   * Does what an entry pressed in the sheet is for. The sheet then puts itself away, unless this
+   * seat has it stay out or the entry is a switch pressed in turn to see each choice.
+   */
+  protected chooseFromSheet(entry: MenuEntryView): void {
+    if (entry.disabled) return;
+    this.menuCommands.run(entry.command);
+    if (!this.menuState.pinned() && !entry.command.stays) this.fabOpen.set(false);
+  }
+
+  /**
+   * Brings out the search for a feature, the sheet put away behind it unless it stays out.
+   *
+   * The search gives the focus back to what had it when it is put away, and a button gone with the
+   * sheet leaves it on the page.
+   */
+  protected searchFromSheet(): void {
+    if (!this.menuState.pinned()) this.fabOpen.set(false);
+    this.featureGuide.openSearch();
+  }
+
+  /** Opens the guide to the features, narrowed to one of the scenes they are used in. */
+  protected openGuideSection(section: FeatureSection): void {
+    if (!this.menuState.pinned()) this.fabOpen.set(false);
+    this.featureGuide.showSection(section);
+    if (!this.roomPanels.isOpen('featureGuide')) this.roomPanels.open('featureGuide');
+  }
+
+  /** Opens the editor of the menus from the sheet. */
+  protected editFromSheet(): void {
+    if (!this.menuState.pinned()) this.fabOpen.set(false);
+    this.roomPanels.open('menuEditor');
+  }
+
+  /** Draws the menu as the narrow column of marks, or as the sheet that names everything. */
+  protected setNarrow(narrow: boolean): void {
+    this.fabSubmenu.set(null);
+    this.menuState.setNarrow(narrow);
+    afterNextRender(() => this.measureFabSides(), { injector: this.injector });
+  }
+
+  protected togglePinned(): void {
+    this.menuState.setPinned(!this.menuState.pinned());
   }
 
   /**
@@ -172,7 +313,11 @@ export class FabDrawerComponent {
       [
         { name: this.t('feature.menuEditor.title'), action: () => this.roomPanels.open('menuEditor') },
         { name: this.t('feature.menuEditor.resetAll'), action: () => void this.resetEveryMenu() },
+        { name: this.t('feature.featureGuide.title'), action: () => this.roomPanels.open('featureGuide') },
         { name: this.t('app.fab.buttonGuide'), action: () => this.guide.show() },
+        this.menuState.narrow()
+          ? { name: this.t('app.fab.sheetWide'), action: () => this.setNarrow(false) }
+          : { name: this.t('app.fab.sheetNarrow'), action: () => this.setNarrow(true) },
       ],
       this.t('app.fab.menuOpen')
     );
@@ -192,24 +337,35 @@ export class FabDrawerComponent {
 
   protected toggleFabSubmenu(kind: string, event: Event): void {
     this.measureFabSides();
-    const opener = event.currentTarget;
-    if (opener instanceof HTMLElement && opener.offsetParent instanceof HTMLElement) {
-      const box = opener.getBoundingClientRect();
-      this.fabSubmenuPlace.set(
-        fabSubmenuAnchor({
-          offsetTop: opener.offsetTop,
-          height: opener.offsetHeight,
-          drawerHeight: opener.offsetParent.clientHeight,
-          centerInWindow: box.top + box.height / 2,
-          windowHeight: window.innerHeight,
-        })
-      );
-    }
+    if (event.currentTarget instanceof HTMLElement) this.anchorFabSubmenu(event.currentTarget);
     this.fabSubmenu.update((open) => (open === kind ? null : kind));
+  }
+
+  /** Pins the small menu level with the item it is opened from. */
+  private anchorFabSubmenu(opener: HTMLElement): void {
+    if (!(opener.offsetParent instanceof HTMLElement)) return;
+    const box = opener.getBoundingClientRect();
+    this.fabSubmenuPlace.set(
+      fabSubmenuAnchor({
+        offsetTop: opener.offsetTop,
+        height: opener.offsetHeight,
+        drawerHeight: opener.offsetParent.clientHeight,
+        centerInWindow: box.top + box.height / 2,
+        windowHeight: window.innerHeight,
+      })
+    );
   }
 
   protected closeFabSubmenu(): void {
     this.fabSubmenu.set(null);
+  }
+
+  /**
+   * Reads where the button stands once everything that hears the window change has had its turn:
+   * the button is pushed back into a window made smaller by the same change, and is read after.
+   */
+  protected measureAfterRender(): void {
+    afterNextRender(() => this.measureFabSides(), { injector: this.injector });
   }
 
   /** Reads where the button has been put, which is what settles the way the drawer opens. */
@@ -218,7 +374,10 @@ export class FabDrawerComponent {
     if (!element) return;
     const box = element.getBoundingClientRect();
     if (box.width < 1 && box.height < 1) return;
-    this.fabSide.set(fabDrawerSide(box, { width: window.innerWidth, height: window.innerHeight }));
+    const view = { width: window.innerWidth, height: window.innerHeight };
+    const side = fabDrawerSide(box, view);
+    this.fabSide.set(side);
+    this.sheetRoom.set(fabSheetRoom(box, view, side));
   }
 
   /**
@@ -232,17 +391,6 @@ export class FabDrawerComponent {
       this.guide.hide();
       this.toggleFabSubmenu(node.id, event);
     } else this.chooseFromFabSubmenu(node);
-  }
-
-  /**
-   * Presses an entry of the drawer from a click.
-   *
-   * A click with the pointer hands the focus back to the page, as it did before an entry could take
-   * it, so the table's own keys still answer once the menu has done its work.
-   */
-  protected clickFab(node: MenuNodeView, event: MouseEvent): void {
-    if (event.detail > 0 && event.currentTarget instanceof HTMLElement) event.currentTarget.blur();
-    this.chooseFab(node, event);
   }
 
   /**

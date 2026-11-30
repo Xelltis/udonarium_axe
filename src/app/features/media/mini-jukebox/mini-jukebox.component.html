@@ -317,9 +317,7 @@
           </button>
         }
         @if (!bgmList().length) {
-          <div class="text-ui-dim px-3 py-5 text-center text-[12px]">
-            {{ 'feature.media.miniJukebox.playlistEmpty' | transloco }}
-          </div>
+          <ui-empty-state [dense]="true" [message]="'feature.media.miniJukebox.playlistEmpty' | transloco" />
         }
       </div>
     }

@@ -1,0 +1,133 @@
+@if (guide.searching()) {
+  <div
+    class="fixed inset-0 flex items-start justify-center px-4"
+    [style.zIndex]="zIndex"
+    [style.padding-top]="topGap"
+    data-testid="feature-search"
+    (pointerdown)="onBackdrop($event)"
+  >
+    <div
+      class="rounded-ui-lg border-ui-border-menu bg-ui-menu text-ui-text shadow-ui-lg flex max-h-[60dvh] w-full max-w-xl flex-col overflow-hidden border border-solid text-[12px] [backdrop-filter:blur(24px)_saturate(1.5)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="'feature.featureGuide.search.title' | transloco"
+    >
+      <label class="border-ui-border-separator flex shrink-0 items-center gap-2 border-b border-solid px-3 py-2">
+        <i class="material-icons text-ui-dim text-[20px]!" aria-hidden="true">search</i>
+        <input
+          #box
+          class="text-ui-text min-w-0 grow border-none bg-transparent text-[16px] outline-none"
+          type="text"
+          name="feature-search"
+          autocomplete="off"
+          role="combobox"
+          aria-expanded="true"
+          aria-controls="feature-search-list"
+          [attr.aria-activedescendant]="
+            found()[chosenAt()] ? 'feature-search-option-' + found()[chosenAt()].entry.id : null
+          "
+          [ngModel]="query()"
+          [placeholder]="'feature.featureGuide.searchPlaceholder' | transloco"
+          [attr.aria-label]="'feature.featureGuide.searchPlaceholder' | transloco"
+          data-testid="feature-search-box"
+          (ngModelChange)="query.set($event)"
+          (keydown)="onKeyDown($event)"
+        />
+        <kbd
+          class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-muted shrink-0 border border-solid px-1 font-sans text-[10px]"
+          >Esc</kbd
+        >
+      </label>
+
+      <ul
+        #list
+        id="feature-search-list"
+        class="m-0 min-h-0 flex-1 list-none overflow-y-auto p-1"
+        role="listbox"
+        data-testid="feature-search-list"
+      >
+        @for (item of found(); track item.entry.id; let at = $index) {
+          <li
+            class="rounded-ui hover:bg-ui-menu-hover flex cursor-pointer items-center gap-2 px-2 py-1.5"
+            role="option"
+            [id]="'feature-search-option-' + item.entry.id"
+            [class.bg-ui-menu-hover]="at === chosenAt()"
+            [attr.aria-selected]="at === chosenAt()"
+            [attr.data-feature]="item.entry.id"
+            (pointermove)="chosenAt.set(at)"
+            (click)="activate(item)"
+          >
+            <i
+              class="material-icons shrink-0 text-[20px]!"
+              [class.text-ui-accent]="item.offered"
+              [class.text-ui-dim]="!item.offered"
+              aria-hidden="true"
+              >{{ item.entry.icon }}</i
+            >
+            <div class="min-w-0 grow">
+              <div class="flex items-baseline gap-1.5">
+                <span class="truncate text-[13px] font-semibold" [class.text-ui-muted]="!item.offered">{{
+                  item.name
+                }}</span>
+                <span class="text-ui-dim shrink-0 text-[10px]">{{ item.sectionName }}</span>
+                @if (item.audienceKey; as audienceKey) {
+                  <span
+                    class="border-ui-border-panel text-ui-dim rounded-ui-sm shrink-0 border border-solid px-1 text-[10px]"
+                    >{{ audienceKey | transloco }}</span
+                  >
+                }
+              </div>
+              <div class="text-ui-dim truncate text-[11px]">{{ item.summary }}</div>
+            </div>
+            @if (at === chosenAt()) {
+              <span
+                class="text-ui-accent flex max-w-[40%] shrink-0 items-center gap-0.5 text-[11px] [&_i]:text-[14px]!"
+                data-testid="feature-search-enter"
+              >
+                <i class="material-icons shrink-0" aria-hidden="true">keyboard_return</i>
+                <span class="truncate">{{
+                  primaryOf(item)?.label ?? ('feature.featureGuide.search.showInGuide' | transloco)
+                }}</span>
+              </span>
+            }
+            @if (item.places.length > 0) {
+              <button
+                type="button"
+                class="rounded-ui-sm text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg flex size-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent [&_i]:text-[16px]!"
+                [title]="'feature.featureGuide.showPlace' | transloco"
+                [attr.aria-label]="'feature.featureGuide.showPlace' | transloco"
+                data-testid="feature-search-place"
+                (click)="$event.stopPropagation(); showPlace(item)"
+              >
+                <i class="material-icons" aria-hidden="true">my_location</i>
+              </button>
+            }
+            <button
+              type="button"
+              class="rounded-ui-sm text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg flex size-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent [&_i]:text-[16px]!"
+              [title]="'feature.featureGuide.search.showInGuide' | transloco"
+              [attr.aria-label]="'feature.featureGuide.search.showInGuide' | transloco"
+              data-testid="feature-search-guide"
+              (click)="$event.stopPropagation(); showInGuide(item)"
+            >
+              <i class="material-icons" aria-hidden="true">manage_search</i>
+            </button>
+          </li>
+        } @empty {
+          <li class="text-ui-dim p-6 text-center" data-testid="feature-search-empty">
+            {{ 'feature.featureGuide.notFound' | transloco }}
+          </li>
+        }
+      </ul>
+
+      <p
+        class="border-ui-border-separator text-ui-dim m-0 flex shrink-0 flex-wrap gap-x-3 gap-y-0.5 border-t border-solid px-3 py-1.5 text-[10px]"
+      >
+        <span>↑↓ {{ 'feature.featureGuide.search.keyChoose' | transloco }}</span>
+        <span>Enter {{ 'feature.featureGuide.search.keyOpen' | transloco }}</span>
+        <span>Ctrl+Enter {{ 'feature.featureGuide.search.showInGuide' | transloco }}</span>
+        <span>Esc {{ 'feature.featureGuide.search.keyClose' | transloco }}</span>
+      </p>
+    </div>
+  </div>
+}

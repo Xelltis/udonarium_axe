@@ -1,6 +1,6 @@
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { resourceSliderRange, showsResourceSlider } from '@axe/domain/character/resource-slider';
+import { resourceSliderRange, showsResourceSlider, steppedResourceValue } from '@axe/domain/character/resource-slider';
 import { DataElement, DataElementAttribute, DataElementType } from '@axe/domain/data/data-element';
 
 function resource(attributes: Record<string, string> = {}): DataElement {
@@ -75,5 +75,33 @@ describe('resourceSliderRange', () => {
   it('has nothing to run over with a maximum no higher than the lowest point', () => {
     expect(resourceSliderRange('10', '10')).toBeNull();
     expect(resourceSliderRange('', '0')).toBeNull();
+  });
+});
+
+describe('steppedResourceValue', () => {
+  const span = { min: 0, max: 20 };
+
+  it('moves what is left one step up or down inside the span', () => {
+    expect(steppedResourceValue(12, 1, span)).toBe(13);
+    expect(steppedResourceValue(12, -1, span)).toBe(11);
+  });
+
+  it('stays at the top and at the bottom of the span', () => {
+    expect(steppedResourceValue(20, 1, span)).toBe(20);
+    expect(steppedResourceValue(0, -1, span)).toBe(0);
+    expect(steppedResourceValue(-5, -1, { min: -5, max: 20 })).toBe(-5);
+  });
+
+  it('brings back toward the span what was typed outside it, and takes it no further out', () => {
+    expect(steppedResourceValue(25, -1, span)).toBe(24);
+    expect(steppedResourceValue(25, 1, span)).toBe(25);
+    expect(steppedResourceValue(-3, 1, span)).toBe(-2);
+    expect(steppedResourceValue(-3, -1, span)).toBe(-3);
+  });
+
+  it('steps freely where there is no span to keep to, and from nought where what is left is no number', () => {
+    expect(steppedResourceValue(7, 1, null)).toBe(8);
+    expect(steppedResourceValue(0, -1, null)).toBe(-1);
+    expect(steppedResourceValue(Number.NaN, 1, span)).toBe(1);
   });
 });

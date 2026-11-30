@@ -21,7 +21,9 @@ import { GameObjectInventoryService } from '@axe/application/inventory/game-obje
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { PieceQuickAction, PieceQuickActionsService } from '@axe/application/tabletop/piece-quick-actions.service';
 import { OverviewMemoPreferenceService } from '@axe/application/ui/overview-memo-preference.service';
+import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clampOr } from '@axe/core/util/clamp';
@@ -30,7 +32,7 @@ import { Card } from '@axe/domain/card/card'; //
 import { CardStack } from '@axe/domain/card/card-stack'; //
 import { writeElementField } from '@axe/domain/character/alias-mate-follow';
 import { GameCharacter } from '@axe/domain/character/game-character'; //
-import { ResourceSliderRange, resourceSliderRange } from '@axe/domain/character/resource-slider';
+import { ResourceSliderRange, resourceSliderRange, steppedResourceValue } from '@axe/domain/character/resource-slider';
 import {
   DataElement,
   DataElementAttribute,
@@ -60,6 +62,7 @@ import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { TextNote } from '@axe/domain/tabletop/text-note'; //
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
+import { detailPlacement } from '@axe/features/inventory/overview-panel/overview-placement';
 import { WhiteBoardFaceComponent } from '@axe/features/tabletop/white-board/white-board-face.component';
 import { CardFacePreviewComponent } from '@axe/ui/components/card-face-preview/card-face-preview.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
@@ -69,6 +72,9 @@ import { edgeDetailAnchor, EdgeDetailSeat } from '@axe/ui/tabletop/edge-detail-l
 import { escapeHtml } from '@axe/ui/text-decoration/decorate-chat-text';
 import { formatNoteText } from '@axe/ui/text-decoration/format-note-text';
 import { TranslocoModule } from '@jsverse/transloco';
+
+/** How far the mouse may be from where it was as a detail opened and not have moved, in pixels. */
+const TOUCH_SLACK_PX = 2;
 
 @Component({
   selector: 'overview-panel',
@@ -113,6 +119,60 @@ export class OverviewPanelComponent {
   /** Whether this seat may edit the table, which moving a resource with its slider needs. */
   protected get canEdit(): boolean {
     return this.rolePermission.canEditTabletop();
+  }
+
+  private readonly quickActions = inject(PieceQuickActionsService);
+  private readonly overlay = inject(PieceOverlayPreferenceService);
+
+  /** The mark each thing to do with a piece goes by, in the row at the foot of its detail. */
+  protected readonly quickActionIcons: Readonly<Record<PieceQuickAction, string>> = {
+    detail: 'assignment_ind',
+    palette: 'chat',
+    remote: 'settings_remote',
+    buff: 'auto_fix_high',
+    target: 'my_location',
+    menu: 'more_horiz',
+  };
+
+  /** What each of them is called there. */
+  protected readonly quickActionLabels: Readonly<Record<PieceQuickAction, string>> = {
+    detail: 'feature.inventory.overview.actionDetail',
+    palette: 'feature.inventory.overview.actionPalette',
+    remote: 'feature.inventory.overview.actionRemote',
+    buff: 'feature.inventory.overview.actionBuff',
+    target: 'feature.inventory.overview.actionTarget',
+    menu: 'feature.inventory.overview.actionMenu',
+  };
+
+  /**
+   * What the row at the foot of a piece's detail offers: what the piece's own menu would offer this
+   * seat, while this seat has the row shown. A detail pinned to an edge of the screen is for reading
+   * from across the table and offers nothing.
+   */
+  protected quickActionsOf(character: GameCharacter): readonly PieceQuickAction[] {
+    if (this.edgeSeat !== null || !this.overlay.actions()) return [];
+    return this.quickActions.offered(character);
+  }
+
+  /** Does one of them, as picking it from the piece's menu would; the menu itself opens where it was pressed. */
+  protected runQuickAction(character: GameCharacter, action: PieceQuickAction, event: MouseEvent): void {
+    event.stopPropagation();
+    this.quickActions.run(character, action, { x: event.clientX, y: event.clientY, z: 0 });
+  }
+
+  /** Whether what is left of a resource has a step down and a step up beside it: for a seat that may write it, beside the piece. */
+  protected get stepsResources(): boolean {
+    return this.canEdit && this.edgeSeat === null;
+  }
+
+  /**
+   * Moves what is left of a resource one step, written the way typing into its box writes it. A
+   * step stops at the ends of the span its slider runs over.
+   */
+  protected stepResource(element: DataElement, by: 1 | -1): void {
+    if (!this.canEdit) return;
+    const next = steppedResourceValue(Number(element.currentValue), by, this.resourceSliderSpan(element));
+    if (next !== Number(element.currentValue)) writeElementField(element, 'currentValue', next);
   }
 
   /** Where a resource's slider is being dragged to, by element, shown in its box before anything is written. */
@@ -611,11 +671,17 @@ export class OverviewPanelComponent {
     afterNextRender(() => {
       if (this.edgeSeat) {
         this.applyEdgePlacement();
-        this.followOwnSize();
+        this.followOwnSize(() => this.applyEdgePlacement());
         return;
       }
-      this.initPanelPosition();
-      this.adjustPositionRoot();
+      this.placeBesidePointer();
+      this.followOwnSize(() => this.placeBesidePointer());
+      const panel: HTMLElement = this.draggablePanel().nativeElement;
+      const touched = (event: Event) => {
+        if (event.type !== 'pointermove' || this.movedFromWhereItOpened(event as PointerEvent)) this.touched = true;
+      };
+      for (const kind of ['pointermove', 'pointerdown', 'wheel', 'focusin'] as const)
+        panel.addEventListener(kind, touched);
     });
   }
 
@@ -631,7 +697,8 @@ export class OverviewPanelComponent {
     if (!seat) return;
 
     const panel: HTMLElement = this.draggablePanel().nativeElement;
-    const anchor = edgeDetailAnchor(seat, panel.offsetWidth, panel.offsetHeight, window.innerWidth, window.innerHeight);
+    const view = panel.ownerDocument.defaultView ?? window;
+    const anchor = edgeDetailAnchor(seat, panel.offsetWidth, panel.offsetHeight, view.innerWidth, view.innerHeight);
     panel.style.left = anchor.left + 'px';
     panel.style.top = anchor.top + 'px';
     this.placementListener?.();
@@ -656,91 +723,56 @@ export class OverviewPanelComponent {
     this.draggablePanel().nativeElement.style.visibility = hidden ? 'hidden' : '';
   }
 
-  /** A detail grows as its picture and its numbers arrive, and has to keep its distance from the edge. */
-  private followOwnSize(): void {
+  /**
+   * A detail grows as its picture and its numbers arrive, and has to keep its distance from the edge
+   * it is pinned to, or from the pointer and the piece under it.
+   */
+  private followOwnSize(place: () => void): void {
     if (typeof ResizeObserver !== 'function') return;
 
-    const observer = new ResizeObserver(() => this.applyEdgePlacement());
+    const observer = new ResizeObserver(place);
     observer.observe(this.draggablePanel().nativeElement);
     this.destroyRef.onDestroy(() => observer.disconnect());
   }
 
-  private initPanelPosition() {
+  /**
+   * Places the detail beside the pointer, clear of it and of the piece under it and inside the window
+   * it is in, by the box it is seen in (see `detailPlacement`), as it opens and again each time it
+   * grows or shrinks, until the reader has touched it: moved the mouse over it, pressed in it, scrolled
+   * it, focused it, or moved it.
+   */
+  placeBesidePointer(): void {
+    if (this.touched) return;
     const panel: HTMLElement = this.draggablePanel().nativeElement;
-    const outerWidth = panel.offsetWidth;
-    const outerHeight = panel.offsetHeight;
-
-    let offsetLeft = this.left + 100;
-    let offsetTop = this.top - outerHeight - 50;
-
-    let isCollideLeft = false;
-
-    if (window.innerWidth < offsetLeft + outerWidth) {
-      offsetLeft = window.innerWidth - outerWidth;
-      isCollideLeft = true;
-    }
-
-    if (offsetTop <= 0) {
-      offsetTop = 0;
-    }
-
-    if (isCollideLeft) {
-      offsetLeft = this.left - outerWidth - 100;
-    }
-
-    if (offsetLeft < 0) offsetLeft = 0;
-    if (offsetTop < 0) offsetTop = 0;
-
-    panel.style.left = offsetLeft + 'px';
-    panel.style.top = offsetTop + 'px';
+    const placed = this.placedBesidePointer;
+    if (placed && (panel.style.left !== placed.left || panel.style.top !== placed.top)) return;
+    const view = panel.ownerDocument.defaultView ?? window;
+    const { left, top } = detailPlacement(
+      { x: this.left, y: this.top },
+      { width: panel.offsetWidth, height: panel.offsetHeight },
+      { width: view.innerWidth, height: view.innerHeight },
+      this.rotationDegrees
+    );
+    panel.style.left = left + 'px';
+    panel.style.top = top + 'px';
+    this.placedBesidePointer = { left: panel.style.left, top: panel.style.top };
   }
 
-  private adjustPositionRoot() {
-    const panel: HTMLElement = this.draggablePanel().nativeElement;
-
-    const alias = this.tabletopObject?.aliasName;
-    let width: number = 250;
-
-    if (alias === 'card') {
-      width = this.overViewCardWidth;
-    }
-
-    if (alias === 'card-stack') {
-      width = this.overViewCardWidth;
-    }
-
-    if (alias === 'text-note') {
-      width = this.overViewNoteWidth;
-    }
-
-    if (alias === 'character') {
-      width = this.overViewCharacterWidth;
-    }
-
-    const panelBox = panel.getBoundingClientRect();
-
-    let diffLeft: number = 0;
-    let diffTop: number = 0;
-    const panelLeft: number = Number(panelBox.left);
-    const panelRight: number = Number(panelBox.left) + Number(width);
-
-    if (window.innerWidth < panelRight + diffLeft) {
-      diffLeft += window.innerWidth - (panelRight + diffLeft);
-    }
-    if (panelLeft + diffLeft < 0) {
-      diffLeft += 0 - (panelLeft + diffLeft);
-    }
-
-    if (window.innerHeight < panelBox.bottom + diffTop) {
-      diffTop += window.innerHeight - (panelBox.bottom + diffTop);
-    }
-    if (panelBox.top + diffTop < 0) {
-      diffTop += 0 - (panelBox.top + diffTop);
-    }
-
-    panel.style.left = panel.offsetLeft + diffLeft + 'px';
-    panel.style.top = panel.offsetTop + diffTop + 'px';
+  /**
+   * Whether the mouse, moving over the detail, has moved from where it was as the detail opened beside
+   * it, read by where it is rather than by how far a move says it went, which a browser may not tell.
+   */
+  private movedFromWhereItOpened(event: PointerEvent): boolean {
+    return Math.hypot(event.clientX - this.left, event.clientY - this.top) > TOUCH_SLACK_PX;
   }
+
+  /** Where the detail was last placed beside the pointer; null before it has been. */
+  private placedBesidePointer: { readonly left: string; readonly top: string } | null = null;
+  /**
+   * Whether the reader has moved the mouse over the detail, pressed in it, scrolled it or focused it,
+   * after which it stays put; a detail that opens under a mouse at rest is not touched by that.
+   */
+  private touched = false;
 
   /** Opens or closes the enlarged view of the object's picture. */
   chanageImageView(isOpen: boolean) {

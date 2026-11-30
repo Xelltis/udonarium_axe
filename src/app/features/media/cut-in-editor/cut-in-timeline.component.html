@@ -76,7 +76,7 @@
     }
 
     @if (rows().length === 0) {
-      <div class="text-ui-dim px-2 py-3 text-center">{{ 'feature.media.cutInEditor.noLayers' | transloco }}</div>
+      <ui-empty-state [dense]="true" [message]="'feature.media.cutInEditor.noLayers' | transloco" />
     }
 
     <div class="bg-ui-danger pointer-events-none absolute inset-y-0 w-px" [style.left.px]="playheadX()"></div>

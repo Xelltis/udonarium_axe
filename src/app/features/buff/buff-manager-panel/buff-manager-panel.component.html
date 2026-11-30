@@ -55,12 +55,10 @@
 
   <div #chartScroller class="min-h-0 flex-1 overflow-auto">
     @if (rows().length < 1) {
-      <div class="flex flex-col items-center gap-2 px-6 py-10 text-center">
-        <span class="text-ui-dim text-[12px]">{{ 'feature.buffManager.empty' | transloco }}</span>
-        <span class="text-ui-dim max-w-80 text-[11px] leading-relaxed opacity-70">{{
-          'feature.buffManager.emptyHint' | transloco
-        }}</span>
-      </div>
+      <ui-empty-state
+        [message]="'feature.buffManager.empty' | transloco"
+        [hint]="'feature.buffManager.emptyHint' | transloco"
+      />
     } @else {
       <div class="flex flex-col pb-2" [style.width.px]="chartWidthPx()">
         <div class="bg-ui-panel border-ui-border-panel sticky top-0 z-20 flex items-end border-b border-solid py-1">

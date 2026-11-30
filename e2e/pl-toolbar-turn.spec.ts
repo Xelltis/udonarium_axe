@@ -9,7 +9,7 @@ test.describe('the turn on the player tools', () => {
     await waitAppReady(page);
     await page
       .locator('ui-panel')
-      .filter({ hasText: '接続情報' })
+      .filter({ has: page.locator('peer-menu') })
       .getByRole('button', { name: /^\s*PL\s*$/ })
       .click();
     const bar = page.locator('pl-toolbar');

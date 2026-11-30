@@ -4,6 +4,7 @@ import {
   becomeGm,
   closePanels,
   openPanel,
+  pointerOff,
   putAwayTutorial,
   waitAppReady,
   whenCanvasDraws,
@@ -18,7 +19,7 @@ import { showWall } from '../table-face-helpers';
 
 async function idle(page: Page) {
   await whenCanvasDraws(page);
-  await page.mouse.move(5, 790);
+  await pointerOff(page, { x: 5, y: 790 });
   await whenTableIdle(page);
 }
 
@@ -41,7 +42,12 @@ async function grabScreen(page: Page): Promise<void> {
 
 test.describe('the grid over a wall of a table drawn on a canvas', () => {
   test('is laid over the wall’s picture once the table shows its grid', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('ui-widgets', JSON.stringify({ miniPlayer: false })));
+    // The widgets and the toolbar stand over the wall at the top of the screen and are the subject of
+    // nothing here: the widgets are put away and the toolbar folded, so the wall is read whole.
+    await page.addInitScript(() => {
+      localStorage.setItem('ui-widgets', JSON.stringify({ miniPlayer: false, placeDock: false }));
+      localStorage.setItem('ui-toolbars', JSON.stringify({ pl: true, gm: true }));
+    });
     await waitAppReady(page);
     await putAwayTutorial(page);
     await becomeGm(page);

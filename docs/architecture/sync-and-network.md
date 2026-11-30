@@ -145,10 +145,10 @@ SkyWayとは次の3点で動きが変わる。
 
 役割とダイスは、席が自分で書かずにサーバーへ1対1で頼む。
 
-| 要求           | data                                            | 断り            | 通ったとき                                                                                  |
-| -------------- | ----------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------- |
-| `ROLE_REQUEST` | `{ peerId, role }`                              | `ROLE_REJECTED` | サーバーが`PeerCursor`の役割を書き換える。自分の役割が変われば`SERVER_ROLE_CHANGED`が流れる |
-| `ROLL_REQUEST` | `RollRequest`（結果の行の下書きとコマンドなど） | `ROLL_REJECTED` | サーバーがBCDiceで振り、`serverRoll`を付けた結果の行を、頼んだ席も含めて全員に送る          |
+| 要求           | data                                                                       | 断り            | 通ったとき                                                                                  |
+| -------------- | -------------------------------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------- |
+| `ROLE_REQUEST` | `{ peerId, role }`                                                         | `ROLE_REJECTED` | サーバーが`PeerCursor`の役割を書き換える。自分の役割が変われば`SERVER_ROLE_CHANGED`が流れる |
+| `ROLL_REQUEST` | `RollRequest`（結果の行の下書きとコマンドなど。同じ出目で振る行の`alike`） | `ROLL_REJECTED` | サーバーがBCDiceで振り、`serverRoll`を付けた結果の行を、頼んだ席も含めて全員に送る          |
 
 役割の要求は、GMが席の役割を変えるとき（`features/lobby/peer-menu`）と見学への切り替え（`features/lobby/server-watch.service`）に出る。
 ダイスの要求は`domain/dice/dice-bot`が出し、`ServerRollRequests`が答えを60秒待つ。
@@ -165,7 +165,7 @@ SkyWayとは次の3点で動きが変わる。
 
 ### プロトコルの版と契約
 
-`core/network/server/server-protocol`の`PROTOCOL_VERSION`（いまは6）が、Axeとサーバーのやりとりの版である。
+`core/network/server/server-protocol`の`PROTOCOL_VERSION`（いまは7）が、Axeとサーバーのやりとりの版である。
 版の違う`hello`はサーバーが`protocol-mismatch`で断るので、版の違うAxeとサーバーはつながらない。
 封筒やイベントの形を変えたら、省略できる欄を足すだけでも版を上げる。
 

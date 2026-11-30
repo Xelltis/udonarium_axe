@@ -18,9 +18,17 @@ import { BoardSwitchService } from '@axe/application/tabletop/board-switch.servi
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { EngagementZoneService, ZoneMenuModel } from '@axe/application/tabletop/engagement-zone.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
+import { ModelActsService } from '@axe/application/tabletop/model-acts.service';
+import { ModelNamesService } from '@axe/application/tabletop/model-names.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
 import { hasPartLook, PiecePartsService } from '@axe/application/tabletop/piece-parts.service';
+import {
+  PIECE_QUICK_ACTIONS,
+  PieceQuickAction,
+  PieceQuickActionsPort,
+  PieceQuickActionsService,
+} from '@axe/application/tabletop/piece-quick-actions.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { RangeShapeInvokeService } from '@axe/application/tabletop/range-shape-invoke.service';
 import { RideMenuModel, RideService } from '@axe/application/tabletop/ride.service';
@@ -36,17 +44,21 @@ import { sheetPanelBox, sheetPanelTitle } from '@axe/application/ui/sheet-panel'
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { buildSurfaceSwitchContextMenu } from '@axe/application/ui/surface-switch-context-menu';
 import { TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.service';
+import { ModelStorage } from '@axe/core/storage/model-storage';
 import { isInStore, ObjectStore } from '@axe/core/sync/object-store';
 import { putOnBattleSide, standingBattleSide } from '@axe/domain/battle/battle-side';
 import { type BuffViewMode } from '@axe/domain/character/buff-view-mode';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
+import { ASKED_ROLES } from '@axe/domain/tabletop/model-asked-roles';
 import { multiAngleFontScaleFactor } from '@axe/domain/tabletop/multi-angle-font-scale';
+import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
 import { buildConditionContextMenu } from '@axe/features/character/game-character/condition-context-menu';
 import {
   buildGameCharacterContextMenuModel,
   buildUnviewableCharacterContextMenu,
   FightMenuEntries,
+  type ModelMotionEntry,
 } from '@axe/features/character/game-character/game-character-context-menu';
 import { buildPartContextMenu } from '@axe/features/character/game-character/part-context-menu';
 import {
@@ -91,12 +103,15 @@ export function screenCentreOf(
     : { x: fallback.x, y: fallback.y };
 }
 
+/** How many of a model's own motions the menu of a piece offers to play. */
+const MOST_MODEL_MOTIONS = 24;
+
 /**
  * Where a right-click on a character arrives: the menu it opens, and the panels about the piece
  * that the menu opens in turn.
  */
 @Injectable({ providedIn: 'root' })
-export class GameCharacterMenuService {
+export class GameCharacterMenuService implements PieceQuickActionsPort {
   private readonly contextMenuService = inject(ContextMenuService);
   private readonly boardSwitches = inject(BoardSwitchService);
   private readonly concealment = inject(ConcealmentService);
@@ -122,6 +137,9 @@ export class GameCharacterMenuService {
   private readonly effectCast = inject(EffectCastService);
   private readonly effectTargeting = inject(EffectTargetingService);
   private readonly rolePermission = inject(RolePermissionService);
+  private readonly modelActs = inject(ModelActsService);
+  private readonly modelNames = inject(ModelNamesService);
+  private readonly modelStorage = inject(ModelStorage);
   private readonly ruler = inject(RulerService);
   private readonly engagementZones = inject(EngagementZoneService);
   private readonly ride = inject(RideService);
@@ -133,6 +151,56 @@ export class GameCharacterMenuService {
   private readonly roomPanels = inject(RoomPanelService);
   private readonly pieceReset = inject(PieceResetService);
   private readonly confirm = inject(ConfirmService);
+
+  /** What draws each piece on the table just now, by the piece, which its menu is opened round. */
+  private readonly hosts = new Map<string, GameCharacterMenuHost>();
+
+  constructor() {
+    inject(PieceQuickActionsService).provide(this);
+  }
+
+  /**
+   * Says what draws a piece, so that the piece's menu can be opened from its detail as well as from
+   * a right-click on it. The function returned takes it back, once the piece is drawn no more.
+   */
+  attach(identifier: string, host: GameCharacterMenuHost): () => void {
+    this.hosts.set(identifier, host);
+    return () => {
+      if (this.hosts.get(identifier) === host) this.hosts.delete(identifier);
+    };
+  }
+
+  /**
+   * What a piece's detail may offer of its menu: nothing to a seat the menu does not open for, only
+   * the aiming for a piece the reader may not view, and otherwise the first things the menu lists,
+   * with the menu itself where the piece is drawn for it to open round.
+   */
+  offered(char: GameCharacter): readonly PieceQuickAction[] {
+    if (!this.rolePermission.canEditTabletop()) return [];
+    if (!this.disclosureService.canView(char)) return ['target'];
+    return PIECE_QUICK_ACTIONS.filter((action) => action !== 'menu' || this.hosts.has(char.identifier));
+  }
+
+  /** Does one of them, through what the entry of the menu itself calls. */
+  run(char: GameCharacter, action: PieceQuickAction, at: PointerCoordinate): void {
+    if (!this.offered(char).includes(action)) return;
+    switch (action) {
+      case 'detail':
+        return this.showDetail(char);
+      case 'palette':
+        return this.showChatPalette(char);
+      case 'remote':
+        return this.showRemoteController(char);
+      case 'buff':
+        return this.showBuffEdit(char);
+      case 'target':
+        return this.pieceTarget.toggle(char);
+      case 'menu': {
+        const host = this.hosts.get(char.identifier);
+        if (host) this.open(char, host, at);
+      }
+    }
+  }
 
   /**
    * Opens a character's menu at a position, if the reader may view the piece.
@@ -183,6 +251,8 @@ export class GameCharacterMenuService {
         onShowLightSettings: () => this.showLightSettings(char),
         onInvokeRangeShape: (value) => this.rangeShapeInvoke.spawnForCharacter(char, value),
         onInvokeEffect: (name) => this.invokeEffect(char, name),
+        modelMotions: this.rolePermission.canEditTabletop() ? () => this.modelMotionsOf(char) : undefined,
+        onPlayModelMotion: ({ word, named }) => this.modelActs.playForAll(char.identifier, word, { named }),
         onDeployDice: () => this.characterDice.deploy(char),
         onShowBattle: () =>
           this.roomPanels.open<BattleCutInPanelHandle>('battleCutIn', {}, (panel) => panel.focusOn(char.identifier)),
@@ -484,6 +554,26 @@ export class GameCharacterMenuService {
   private invokeEffect(char: GameCharacter, name: string): void {
     const preset = this.effectLibrary.findByName(name);
     if (preset) this.effectTargeting.castFrom(preset, char);
+  }
+
+  /**
+   * The motions a piece's model may be asked to play as a gesture: a blow, a spell and a blow taken,
+   * and after them the model's own motions by name, as many as the menu has room for. None for a
+   * piece drawn as no model held here.
+   */
+  private modelMotionsOf(char: GameCharacter): ModelMotionEntry[] {
+    const model = pieceModelOf(char);
+    if (!model || !this.modelStorage.get(model.identifier)?.isReady) return [];
+    const roles = ASKED_ROLES.map((role) => ({
+      word: role,
+      label: this.translateFn(`ui.pieceModel.${role}`),
+      named: false,
+    }));
+    const own = this.modelNames
+      .namesOf(model.identifier)
+      .motions.slice(0, MOST_MODEL_MOTIONS)
+      .map((name) => ({ word: name, label: name, named: true }));
+    return [...roles, ...own];
   }
 
   private showDetail(gameObject: GameCharacter) {

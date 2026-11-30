@@ -15,6 +15,7 @@ import {
 import { replayScriptElapsed } from '@axe/domain/replay/replay-script';
 import { ReplayPhotoService } from '@axe/features/replay/replay-digest-panel/replay-photo.service';
 import { ReplayEditorService } from '@axe/features/replay/replay-editor.service';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
@@ -28,7 +29,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'replay-digest-panel',
   templateUrl: './replay-digest-panel.component.html',
   host: { class: 'block min-h-0 flex-1 overflow-y-auto' },
-  imports: [TranslocoModule],
+  imports: [TranslocoModule, UiEmptyStateComponent],
 })
 export class ReplayDigestPanelComponent {
   private readonly playback = inject(ReplayPlaybackService);

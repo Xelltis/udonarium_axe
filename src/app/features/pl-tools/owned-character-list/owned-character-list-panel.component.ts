@@ -19,7 +19,10 @@ import { DataElement } from '@axe/domain/data/data-element';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
+import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { resourceElementsOf, resourceMax } from '@axe/features/pl-tools/owned-character-list/character-resources';
+import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -29,7 +32,14 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'owned-character-list-panel',
   templateUrl: './owned-character-list-panel.component.html',
   host: { class: 'block h-full' },
-  imports: [TextTooltipDirective, FormsModule, SafePipe, TranslocoModule],
+  imports: [
+    TextTooltipDirective,
+    FormsModule,
+    SafePipe,
+    TranslocoModule,
+    UiEmptyStateComponent,
+    UiEmptyActionComponent,
+  ],
 })
 export class OwnedCharacterListPanelComponent {
   /** Writes a value typed into a field of a piece, and carries it to the items sharing an alias with it. */
@@ -46,6 +56,12 @@ export class OwnedCharacterListPanelComponent {
   protected readonly activeCharacter = inject(ActiveCharacterService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly disclosure = inject(DisclosureService);
+  private readonly roomPanels = inject(RoomPanelService);
+
+  /** Opens the panel a first piece is made in, or brought in from a character sheet. */
+  protected openFirstPiece(panel: 'characterGenerator' | 'characterImport'): void {
+    this.roomPanels.open(panel);
+  }
 
   constructor() {
     // Made a guest meanwhile, the seat may no longer write what this panel writes.

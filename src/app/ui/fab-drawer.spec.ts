@@ -5,6 +5,7 @@ import {
   fabDrawerSide,
   fabLabelSideClasses,
   fabPopoverSideClasses,
+  fabSheetRoom,
   fabSubmenuAnchor,
 } from '@axe/ui/fab-drawer';
 
@@ -13,6 +14,22 @@ const VIEW = { width: 1000, height: 800 };
 function buttonAt(left: number, top: number) {
   return { left, top, width: 56, height: 48 };
 }
+
+describe('fabSheetRoom()', () => {
+  it('is the window below the top of a button the sheet hangs down from, less a gap at the edge', () => {
+    expect(fabSheetRoom(buttonAt(12, 12), VIEW, { up: false, left: false })).toBe(776);
+    expect(fabSheetRoom(buttonAt(12, 300), VIEW, { up: false, left: false })).toBe(488);
+  });
+
+  it('is the window above the bottom of a button the sheet hangs up from, less the same gap', () => {
+    expect(fabSheetRoom(buttonAt(12, 740), VIEW, { up: true, left: false })).toBe(776);
+    expect(fabSheetRoom(buttonAt(12, 500), VIEW, { up: true, left: false })).toBe(536);
+  });
+
+  it('is never less than nothing, on a window shorter than the gap', () => {
+    expect(fabSheetRoom(buttonAt(12, 4), { width: 300, height: 10 }, { up: false, left: false })).toBe(0);
+  });
+});
 
 describe('fabDrawerSide()', () => {
   it('opens down and to the right from the top left corner', () => {

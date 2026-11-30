@@ -169,6 +169,114 @@ describe('DraggableDirective', () => {
     });
   });
 
+  describe('how a drag the host was told of comes to its end', () => {
+    let fixture: ComponentFixture<TestHostComponent>;
+    let directive: DraggableDirective;
+    let element: HTMLElement;
+    let heard: string[];
+
+    beforeEach(() => {
+      TestBed.configureTestingModule({ imports: [TestHostComponent], providers: [...TEST_PROVIDERS] });
+      fixture = TestBed.createComponent(TestHostComponent);
+      fixture.detectChanges();
+      directive = fixture.debugElement.children[0].injector.get(DraggableDirective);
+      element = fixture.debugElement.children[0].nativeElement;
+      heard = [];
+      directive.onstart.subscribe(() => heard.push('start'));
+      directive.onend.subscribe(() => heard.push('end'));
+      directive.oncancel.subscribe(() => heard.push('cancelled'));
+    });
+
+    const letGo = () => document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    const pressAt = (x: number, button = 0) =>
+      element.dispatchEvent(new MouseEvent('mousedown', { button, clientX: x, bubbles: true }));
+
+    it('ends once when the pointer lets go, and is not given up', () => {
+      pressAt(10);
+      letGo();
+
+      expect(heard).toEqual(['start', 'end']);
+    });
+
+    it('is given up when another button is pressed in the middle of it, and the release that follows ends nothing', () => {
+      pressAt(10);
+      pressAt(200, 2);
+      letGo();
+
+      expect(heard).toEqual(['start', 'cancelled']);
+    });
+
+    it('is given up when it is told to cancel, once however often it is told', () => {
+      pressAt(10);
+      directive.cancel();
+      directive.cancel();
+
+      expect(heard).toEqual(['start', 'cancelled']);
+    });
+
+    it('gives the first up before it tells of a second press that came with no release between', () => {
+      pressAt(10);
+      pressAt(400);
+      letGo();
+
+      expect(heard).toEqual(['start', 'cancelled', 'start', 'end']);
+    });
+
+    it('says nothing of a press it never told the host of', () => {
+      pressAt(10, 1);
+      letGo();
+      directive.cancel();
+
+      expect(heard).toEqual([]);
+    });
+
+    it('puts the element back to how it is drawn at rest when a drag is given up', () => {
+      pressAt(10);
+      element.style.opacity = '0.5';
+      element.style.willChange = 'top, left';
+
+      directive.cancel();
+
+      expect(element.style.opacity).toBe('');
+      expect(element.style.willChange).toBe('');
+    });
+
+    it('tells nobody when it goes away in the middle of a drag, and tries to tell nobody', () => {
+      const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      onTestFinished(() => warned.mockRestore());
+      pressAt(10);
+
+      fixture.destroy();
+
+      expect(heard).toEqual(['start']);
+      expect(warned).not.toHaveBeenCalled();
+    });
+
+    it('is given up, not ended, when the system takes the touch away', () => {
+      const finger = { pageX: 10, pageY: 10, identifier: 7 };
+      const touch = (type: string, touches: object[]) =>
+        Object.assign(new Event(type, { bubbles: true, cancelable: true }), { changedTouches: [finger], touches });
+
+      element.dispatchEvent(touch('touchstart', [finger]));
+      document.dispatchEvent(touch('touchcancel', []));
+
+      expect(heard).toEqual(['start', 'cancelled']);
+    });
+
+    it('gives a drag up before it reads where the element stands for the press that follows', () => {
+      const read = vi.spyOn(directive as unknown as { calcElementPosition: () => unknown }, 'calcElementPosition');
+      pressAt(10);
+      const readForTheFirst = read.mock.calls.length;
+      let readWhenGivenUp = -1;
+      directive.oncancel.subscribe(() => (readWhenGivenUp = read.mock.calls.length));
+
+      pressAt(400);
+
+      expect(readWhenGivenUp).toBe(readForTheFirst);
+      expect(read.mock.calls.length).toBeGreaterThan(readForTheFirst);
+    });
+  });
+
   describe('what a press may start a drag on', () => {
     let fixture: ComponentFixture<RegionsHostComponent>;
     let directive: DraggableDirective;

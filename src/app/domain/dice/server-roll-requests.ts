@@ -40,6 +40,10 @@ interface PendingRoll {
   timer: ReturnType<typeof setTimeout> | null;
   /** Asked again on getting back in, and not yet asked once more for having been found invalid. */
   askedAgain: boolean;
+  /** Waiting to be asked for once more, a little later, after being found invalid on getting back in. */
+  retrying: boolean;
+  /** The answers the request has yet to bring, its own first: one, or one for each line it rolls alike. */
+  outstanding: Set<string>;
 }
 
 /**
@@ -53,6 +57,8 @@ interface PendingRoll {
  */
 export class ServerRollRequests {
   private readonly pending = new Map<string, PendingRoll>();
+  /** The request each answer waited for belongs to, by the answer, as the request is known by its first answer. */
+  private readonly requestOf = new Map<string, string>();
   /** Answers whose requests wait for room under the server's limit, oldest first. */
   private waiting: string[] = [];
   /** When each recent request went out, oldest first. */
@@ -64,45 +70,73 @@ export class ServerRollRequests {
     private readonly now: () => number = () => Date.now()
   ) {}
 
-  /** How many rolls wait for an answer. */
+  /** How many requests for rolls wait for an answer. */
   get size(): number {
     return this.pending.size;
   }
 
-  /** Asks for a roll whose answer will come under `answerIdentifier`. */
-  ask(answerIdentifier: string, sourceIdentifier: string, request: Record<string, unknown>): void {
+  /**
+   * Asks for a roll whose answer will come under `answerIdentifier`, and, for a request that rolls
+   * more lines alike, whose further answers come under `alsoAnswered`, in turn. A request is sent and
+   * waited for as one, however many lines it rolls.
+   */
+  ask(
+    answerIdentifier: string,
+    sourceIdentifier: string,
+    request: Record<string, unknown>,
+    alsoAnswered: readonly string[] = []
+  ): void {
     if (this.pending.has(answerIdentifier)) return;
-    this.pending.set(answerIdentifier, { sourceIdentifier, request, timer: null, askedAgain: false });
+    const answers = [answerIdentifier, ...alsoAnswered];
+    this.pending.set(answerIdentifier, {
+      sourceIdentifier,
+      request,
+      timer: null,
+      askedAgain: false,
+      retrying: false,
+      outstanding: new Set(answers),
+    });
+    for (const answer of answers) this.requestOf.set(answer, answerIdentifier);
     this.waiting.push(answerIdentifier);
     this.pump();
   }
 
   /** Takes an object that has just arrived as the answer to a roll, when it is one. */
   arrived(identifier: string): void {
-    const roll = this.settle(identifier);
+    const roll = this.answered(identifier);
     if (roll) this.hooks.answered(identifier, roll.sourceIdentifier);
   }
 
   /**
    * Gives up on a roll the server would not make. A line that is no command goes without a word,
-   * as one rolled here shows nothing either. One asked again on getting back in that the server
-   * found invalid is asked for once more a little later instead, as its tab may not have reached
-   * the server yet.
+   * as one rolled here shows nothing either, and the other lines of its request are still waited
+   * for. For any other reason the server refuses every line of a request alike, and the request is
+   * given up on once. One asked again on getting back in that the server found invalid is asked for
+   * once more a little later instead, as its tab may not have reached the server yet.
    */
   rejected(identifier: string, reason: string): void {
-    const waiting = this.pending.get(identifier);
-    if (waiting?.askedAgain && reason === 'invalid') {
+    const key = this.requestOf.get(identifier);
+    const waiting = key === undefined ? undefined : this.pending.get(key);
+    if (key === undefined || !waiting) return;
+    if (reason === 'not-a-command') {
+      this.answered(identifier);
+      return;
+    }
+    if (waiting.retrying) return;
+    if (waiting.askedAgain && reason === 'invalid') {
       waiting.askedAgain = false;
+      waiting.retrying = true;
       this.stopWaiting(waiting);
       waiting.timer = setTimeout(() => {
         waiting.timer = null;
-        this.waiting.push(identifier);
+        waiting.retrying = false;
+        this.waiting.push(key);
         this.pump();
       }, ROLL_RETRY_MS);
       return;
     }
-    const roll = this.settle(identifier);
-    if (roll && reason !== 'not-a-command') this.hooks.unanswered(roll.sourceIdentifier, reason);
+    const roll = this.settle(key);
+    if (roll) this.hooks.unanswered(roll.sourceIdentifier, reason);
   }
 
   /** Asks again for every roll still unanswered, over a connection the server counts afresh. */
@@ -132,6 +166,7 @@ export class ServerRollRequests {
     this.stopPacing();
     for (const roll of this.pending.values()) this.stopWaiting(roll);
     this.pending.clear();
+    this.requestOf.clear();
     this.waiting = [];
   }
 
@@ -169,11 +204,28 @@ export class ServerRollRequests {
     }
   }
 
-  private settle(identifier: string): PendingRoll | null {
-    const roll = this.pending.get(identifier);
+  /**
+   * Takes one answer of a request as come, and the request as settled once it has no answer left to
+   * bring. Answers the request it belongs to, or null for no answer waited for.
+   */
+  private answered(identifier: string): PendingRoll | null {
+    const key = this.requestOf.get(identifier);
+    const roll = key === undefined ? undefined : this.pending.get(key);
+    if (key === undefined || !roll) return null;
+    roll.outstanding.delete(identifier);
+    this.requestOf.delete(identifier);
+    if (roll.outstanding.size === 0) this.settle(key);
+    return roll;
+  }
+
+  /** Stops waiting for a request, known by its first answer, and for every answer it has yet to bring. */
+  private settle(key: string): PendingRoll | null {
+    const roll = this.pending.get(key);
     if (!roll) return null;
     this.stopWaiting(roll);
-    this.pending.delete(identifier);
+    this.pending.delete(key);
+    for (const answer of roll.outstanding) this.requestOf.delete(answer);
+    this.requestOf.delete(key);
     return roll;
   }
 

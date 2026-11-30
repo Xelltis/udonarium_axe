@@ -24,6 +24,15 @@ export function rollableText(text: string): string {
 }
 
 /**
+ * What a line rolls, as the dice bot reads it: its repeat count and its command, the first word after
+ * the count, without what is written after it.
+ */
+export function rollCommandOf(text: string): string {
+  const line = readRollLine(rollableText(text));
+  return `${line.repeat} ${line.rollText.split(/\s/, 1)[0]}`;
+}
+
+/**
  * Splits a line, already {@link rollableText rollable}, into its repeat count and the command after it.
  *
  * A count is digits followed by spaces at the very start; a line that starts with a space has a

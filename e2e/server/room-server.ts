@@ -282,6 +282,12 @@ export async function openSeat(
   url = server.appUrl
 ): Promise<Seat> {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'ja-JP' });
+  // A seat that has never had the guide to the features up is shown it over the panels pressed here.
+  await context.addInitScript(() => {
+    localStorage.setItem('ui-feature-guide-seen', 'seen');
+    localStorage.setItem('ui-toolbar-scene', JSON.stringify({ scene: 'all', follows: false }));
+    localStorage.setItem('ui-menu-state', JSON.stringify({ open: true, narrow: true, pinned: false }));
+  });
   if (login) {
     await context.addInitScript(
       ([key, value]) => {

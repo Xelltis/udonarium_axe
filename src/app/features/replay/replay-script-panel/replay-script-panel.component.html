@@ -15,7 +15,7 @@
       <label class="text-ui-muted flex items-center justify-between gap-1.5 text-[0.72rem]">
         {{ 'feature.replay.script.format' | transloco }}
         <select
-          class="border-ui-border bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.72rem]"
+          class="border-ui-border-panel bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.72rem]"
           (change)="setFormat($any($event.target).value)"
         >
           @for (choice of formats; track choice) {
@@ -36,12 +36,12 @@
         {{ 'feature.replay.script.withTime' | transloco }}
       </label>
 
-      <span class="text-ui-muted border-ui-border border-t border-solid pt-1.5 text-[0.7rem] leading-normal">
+      <span class="text-ui-muted border-ui-border-panel border-t border-solid pt-1.5 text-[0.7rem] leading-normal">
         {{ 'feature.replay.script.estimate' | transloco: { lines: estimate().lines } }}
       </span>
 
       <button
-        class="rounded-ui-sm border-ui-accent bg-ui-accent-solid hover:bg-ui-accent-hover cursor-pointer border border-solid px-[0.7em] py-[0.25em] text-[0.74rem] text-white"
+        class="rounded-ui-sm border-ui-accent bg-ui-accent-solid hover:bg-ui-accent-solid-hover cursor-pointer border border-solid px-[0.7em] py-[0.25em] text-[0.74rem] text-white"
         [disabled]="estimate().lines < 1"
         (click)="save()"
       >

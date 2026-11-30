@@ -1,0 +1,164 @@
+import { DRAG_CLICK_SLACK_PX } from '@axe/ui/directives/draggable.directive';
+import { isTouchPress } from '@axe/ui/directives/input-handler';
+import { fitToolbarNames } from '@axe/ui/toolbar-names';
+
+/** How far a toolbar keeps from the side edges of the window, in px. */
+const EDGE_GAP_PX = 8;
+
+/** The widest a toolbar that names its tools is drawn on a window with room to spare, in px. */
+const MOST_WIDTH_PX = 1100;
+
+/**
+ * The widest a toolbar that names its tools is drawn. It leaves that gap at both sides of a narrow
+ * window, and on a wide one stops short of the menu button in one top corner and the widgets in
+ * the other. The names are written only as far as they fit within it on one row; a bar too wide
+ * for it with no name written at all wraps, as the bar that names nothing does on a narrow window.
+ */
+export const TOOLBAR_MOST_WIDTH = `min(100vw - ${EDGE_GAP_PX * 2}px, ${MOST_WIDTH_PX}px)`;
+
+/**
+ * How far across a mouse may shift a toolbar between pressing it and letting it go and still have
+ * only pressed it, in px: a press is seldom perfectly still.
+ */
+const PRESS_SLACK_PX = 3;
+
+/** The same for a finger, which drifts further over a tap: as far as a mouse may go and still click. */
+const TAP_SLACK_PX = DRAG_CLICK_SLACK_PX;
+
+/** The same width in px, on a window `windowWidth` wide. */
+export function toolbarRoom(windowWidth: number): number {
+  return Math.min(windowWidth - EDGE_GAP_PX * 2, MOST_WIDTH_PX);
+}
+
+/**
+ * Where across the window a toolbar stands when it is `width` wide and was left at `home`: at home
+ * where it fits there with a gap at each side, and otherwise moved in by as little as leaves that
+ * gap.
+ */
+export function toolbarLeft(home: number, width: number, windowWidth: number): number {
+  const most = Math.max(EDGE_GAP_PX, windowWidth - width - EDGE_GAP_PX);
+  return Math.min(Math.max(home, EDGE_GAP_PX), most);
+}
+
+/**
+ * Whether the font a toolbar's icons are drawn in has arrived. Until it has, each icon is laid out
+ * as wide as its name is long, and the bar measures far wider than it will be.
+ */
+function iconsDrawn(element: HTMLElement): boolean {
+  const fonts = (document as Partial<Document>).fonts;
+  const icon = element.querySelector('.material-icons');
+  if (!fonts || !icon) return true;
+  const style = getComputedStyle(icon);
+  return fonts.check(`${style.fontSize} ${style.fontFamily}`);
+}
+
+/** Where an element has been put across the window, read from what was written on it; null where nothing was. */
+function leftOf(element: HTMLElement): number | null {
+  const left = Number.parseFloat(element.style.left);
+  return Number.isFinite(left) ? left : null;
+}
+
+/**
+ * Where a toolbar was put, kept apart from where it is drawn, and how much of it is written out.
+ *
+ * A toolbar grows and shrinks as it is turned from one lineup to another, and a wider one may not
+ * fit where a narrower one stood. It is then drawn moved in, and goes back to where it was put once
+ * it fits there again, so turning it there and back leaves it where it was. One that names its
+ * tools writes as many of the names as fit on one row, and is placed by the width that leaves it.
+ *
+ * A toolbar is first put in the middle of the window by the width it has then, and grows and
+ * shrinks from there. After that only a hand moving it changes where it was put, but for the once
+ * the middle is taken again because it was first taken before the icons' font had arrived.
+ */
+export class ToolbarHome {
+  private home: number | null = null;
+  private guessed = false;
+  private heldAt: number | null = null;
+  private held = false;
+  private slack = PRESS_SLACK_PX;
+
+  /**
+   * Leaves the toolbar where the hand that has taken hold of it has it, until it is let go. Whether
+   * a finger or a mouse took hold is read from the press and kept for the letting go, which may
+   * come with nothing to say.
+   */
+  hold(element: HTMLElement, press: Event): void {
+    this.held = true;
+    this.heldAt = leftOf(element);
+    this.slack = isTouchPress(press) ? TAP_SLACK_PX : PRESS_SLACK_PX;
+  }
+
+  /**
+   * Takes the toolbar back from the hand, whether it let go or the drag was given up. Where the
+   * hand moved it to across the window is where it was put from now on; let go within a few pixels
+   * of where it was pressed, more for a finger than for a mouse, it was only pressed and was put
+   * nowhere new. Either way it is settled again, since what it holds may have changed while it was
+   * held.
+   */
+  release(element: HTMLElement): void {
+    const left = leftOf(element);
+    const moved = left !== null && (this.heldAt === null || Math.abs(left - this.heldAt) > this.slack);
+    if (this.held && moved) {
+      this.home = left;
+      this.guessed = false;
+    }
+    this.held = false;
+    this.settle(element);
+  }
+
+  /**
+   * Writes the names that fit on one row, then draws the toolbar at home, or moved in from there by
+   * what its width now needs. A toolbar in the hand keeps its place and only has its names fitted.
+   *
+   * One put nowhere yet is put in the middle of the window, by the width its fitted names leave it.
+   *
+   * Its width is read with it stood at the left of the window: where it stands narrows the room it
+   * is laid out in, and read from further in it would wrap before it had to and measure narrow.
+   */
+  settle(element: HTMLElement): void {
+    fitToolbarNames(element, toolbarRoom(window.innerWidth));
+    if (this.held) return;
+    element.style.left = `${EDGE_GAP_PX}px`;
+    const width = element.offsetWidth;
+    if (this.home === null) {
+      this.home = Math.max(EDGE_GAP_PX, (window.innerWidth - width) / 2);
+      this.guessed = !iconsDrawn(element);
+    }
+    element.style.left = `${toolbarLeft(this.home, width, window.innerWidth)}px`;
+  }
+
+  /**
+   * Settles the toolbar now and again whenever what it holds or the room it has changes: a tool
+   * added or taken away, a name written in another language, the window made wider or narrower,
+   * and a font arriving after the first drawing. Returns what stops the watching.
+   *
+   * What the bar holds is watched on the page itself rather than through what draws it, so a part
+   * of the bar that draws itself, such as whose turn it is, is fitted like the rest; and the change
+   * is answered before the page is painted, so the bar is never seen a row taller on the way.
+   *
+   * A bar first put in the middle before its icons' font had arrived was measured too wide, and is
+   * put in the middle again once the font is there, unless a hand has moved it since.
+   *
+   * It is called for each element the toolbar is drawn as: one brought back after being taken off
+   * the screen is settled where the toolbar was put, in no hand.
+   */
+  follow(element: HTMLElement): () => void {
+    const settle = () => this.settle(element);
+    const fontsArrived = () => {
+      if (this.guessed && iconsDrawn(element)) this.home = null;
+      this.settle(element);
+    };
+    const fonts = (document as Partial<Document>).fonts;
+    this.held = false;
+    const watcher = new MutationObserver(settle);
+    watcher.observe(element, { childList: true, characterData: true, subtree: true });
+    window.addEventListener('resize', settle);
+    fonts?.addEventListener('loadingdone', fontsArrived);
+    settle();
+    return () => {
+      watcher.disconnect();
+      window.removeEventListener('resize', settle);
+      fonts?.removeEventListener('loadingdone', fontsArrived);
+    };
+  }
+}

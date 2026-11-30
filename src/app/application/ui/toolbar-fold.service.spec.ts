@@ -52,6 +52,23 @@ describe('ToolbarFoldService', () => {
     expect(folds.isFolded('gm')).toBe(false);
   });
 
+  it('starts the dock of things to place open for a seat that folded its toolbars before there was a dock', () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ pl: true, gm: false }));
+    const folds = service();
+
+    expect(folds.isFolded('dock')).toBe(false);
+    expect(folds.isFolded('pl')).toBe(true);
+  });
+
+  it('keeps the fold of the dock beside the folds of the toolbars, which a version before the dock still reads', () => {
+    const folds = service();
+    folds.toggle('pl');
+    folds.toggle('dock');
+
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual({ pl: true, gm: false, dock: true });
+    expect(service().isFolded('dock')).toBe(true);
+  });
+
   it('still folds for this session in a browser that will not keep it', () => {
     const folds = service();
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {

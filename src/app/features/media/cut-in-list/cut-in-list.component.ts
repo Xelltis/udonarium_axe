@@ -19,6 +19,8 @@ import {
 } from '@axe/domain/tabletop/cut-in-multi-direction';
 import { CutInSceneEditorComponent } from '@axe/features/media/cut-in-editor/cut-in-scene-editor.component';
 import { CutInEditorComponent } from '@axe/features/media/cut-in-list/cut-in-editor.component';
+import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -26,7 +28,15 @@ import { TranslocoModule } from '@jsverse/transloco';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'cut-in-list',
   templateUrl: './cut-in-list.component.html',
-  imports: [TextTooltipDirective, FormsModule, CutInEditorComponent, CutInSceneEditorComponent, TranslocoModule],
+  imports: [
+    TextTooltipDirective,
+    FormsModule,
+    CutInEditorComponent,
+    CutInSceneEditorComponent,
+    TranslocoModule,
+    UiEmptyStateComponent,
+    UiEmptyActionComponent,
+  ],
 })
 export class CutInListComponent {
   private readonly modalService = inject(ModalService);

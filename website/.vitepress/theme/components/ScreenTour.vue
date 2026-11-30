@@ -7,9 +7,9 @@ import { withBase } from 'vitepress';
  * `startup.webp` is captured with a different layout.
  */
 const spots = [
-  { x: 2.8, y: 3.9, name: 'FABメニュー', body: '各種パネルを開くメインメニュー。', link: '/manual/screen#fabメニュー' },
+  { x: 2.8, y: 4, name: 'メニュー', body: '各種パネルを開くメインメニュー。', link: '/manual/screen#メニュー' },
   {
-    x: 33.8,
+    x: 46.5,
     y: 3.4,
     name: 'ツールバー',
     body: 'ロールに応じてGM / PLのツールが並びます。',
@@ -19,12 +19,33 @@ const spots = [
     x: 87,
     y: 7.2,
     name: 'ミニプレイヤー',
-    body: 'BGMの再生状況。FABメニューのウィジェットで出し入れします。',
+    body: 'BGMの再生状況。メニューのウィジェットで出し入れします。',
     link: '/manual/jukebox',
   },
+  {
+    x: 91,
+    y: 20.5,
+    name: 'ゲーム内時間',
+    body: '物語の中の日と時刻。部屋の全員で同じ時刻を見ます。',
+    link: '/manual/screen#ゲーム内時間',
+  },
   { x: 16, y: 21, name: '接続パネル', body: 'ニックネーム・アイコン・ロール・ロビー。', link: '/manual/roles' },
-  { x: 78, y: 30, name: 'テーブル', body: 'ドラッグで視点移動、ホイールでズーム。', link: '/manual/tabletop' },
-  { x: 63.5, y: 68.5, name: 'コマ', body: '右クリックで詳細・バフ・公開範囲などの操作。', link: '/manual/objects' },
+  {
+    x: 60,
+    y: 24,
+    name: '「はじめに」のボード',
+    body: '視点の動かしかたと使い方。右クリックで片付けます。',
+    link: '/manual/tabletop#first-table',
+  },
+  { x: 80, y: 80, name: 'テーブル', body: 'ドラッグで視点移動、ホイールでズーム。', link: '/manual/tabletop' },
+  { x: 66.5, y: 57, name: 'コマ', body: '右クリックで詳細・バフ・公開範囲などの操作。', link: '/manual/objects' },
+  {
+    x: 94.7,
+    y: 52,
+    name: '「置く」ドック',
+    body: '卓に置ける物の一覧。つかんで卓へ運びます。',
+    link: '/manual/tabletop#place-dock',
+  },
   { x: 21, y: 56, name: 'チャットウィンドウ', body: '発言・ダイス・各種設定への入口。', link: '/manual/chat' },
 ];
 
@@ -36,7 +57,7 @@ const src = withBase('/images/screenshots/startup.webp');
     <div class="tour__stage">
       <img
         :src="src"
-        alt="Axeを開いた直後の画面。左に接続パネルとチャットウィンドウ、中央から右にテーブルが表示されている"
+        alt="Axeを開いた直後の画面。左に接続パネルとチャットウィンドウ、中央から右にテーブルと「はじめに」のボード、右端に「置く」ドックが表示されている"
       />
       <span
         v-for="(spot, index) in spots"

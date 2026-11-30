@@ -68,6 +68,7 @@ async function main(): Promise<void> {
       port: options.http,
       origins: options.origins,
       token: options.token,
+      hosts: options.hosts,
       version: VERSION,
       log,
       desk,

@@ -87,6 +87,7 @@ function novel(
  */
 export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcut[] = [
   line('global', 'guide', [['?']], { probe: { key: '?', command: 'toggle' } }),
+  line('global', 'featureSearch', [['Ctrl', 'K']], { probe: { key: 'k', ctrl: true, command: 'toggle' } }),
 
   line('tabletop', 'pan', ARROWS),
   line('tabletop', 'turn', [
@@ -103,6 +104,7 @@ export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcut[] = [
   ]),
   line('tabletop', 'target', [['T']], { probe: { key: 't', command: 'target' } }),
   line('tabletop', 'clearTargets', [['Shift', 'T']], { probe: { key: 'T', shift: true, command: 'clearTargets' } }),
+  line('tabletop', 'nextTarget', [['Tab'], ['Shift', 'Tab']], { probe: { key: 'Tab', command: 'nextTarget' } }),
   line('tabletop', 'disclosure', [['G']], { audience: 'playing', probe: { key: 'g', command: 'toggleDisclosure' } }),
   line('tabletop', 'ruler', [['M']], { audience: 'playing', probe: { key: 'm', command: 'toggleRuler' } }),
   line('tabletop', 'enter', [['Enter']], { audience: 'playing' }),

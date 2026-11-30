@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActiveCharacterService } from '@axe/application/character/active-character.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { SaveDataService } from '@axe/application/file/save-data.service';
@@ -19,6 +20,7 @@ import { HotbarService } from '@axe/features/hotbar/hotbar.service';
 import { HotbarBarComponent } from '@axe/features/hotbar/hotbar-bar/hotbar-bar.component';
 import { HotbarRunnerService } from '@axe/features/hotbar/hotbar-runner.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { Z_CONTEXT_MENU_PINNED, Z_HOTBAR } from '@axe/ui/z-layers';
 
 describe('HotbarBarComponent', () => {
@@ -109,6 +111,12 @@ describe('HotbarBarComponent', () => {
     fixture.detectChanges();
 
     expect(bar()).toBeNull();
+  });
+
+  it('is a tool of the table, which gives the focus back to the page once the pointer has pressed it', () => {
+    const tool = fixture.debugElement.query(By.directive(TableToolDirective));
+
+    expect(tool.nativeElement).toBe(bar());
   });
 
   it('lays out a slot for every number key', () => {

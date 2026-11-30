@@ -7,6 +7,7 @@ import { AiLinkService } from '@axe/features/ai-link/ai-link.service';
 import { AI_LINK_RELEASES_URL } from '@axe/features/ai-link/ai-link-releases';
 import { AiGmService } from '@axe/features/ai-link/gm/ai-gm.service';
 import type { AiGmMode } from '@axe/features/ai-link/gm/ai-gm-wake';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** What the panel says of the game master, by the i18n key under feature.aiGm.state. */
@@ -24,7 +25,7 @@ export type AiGmStateKey =
   selector: 'ai-gm-panel',
   templateUrl: './ai-gm-panel.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoModule],
+  imports: [TranslocoModule, UiEmptyStateComponent],
   host: { class: 'block h-full' },
 })
 export class AiGmPanelComponent {

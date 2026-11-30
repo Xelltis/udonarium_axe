@@ -20,6 +20,7 @@ import { downloadBlob } from '@axe/core/util/download-blob';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { defaultMenuLayout } from '@axe/domain/ui/builtin-menu-layouts';
 import {
+  baseMenuSurfaceOf,
   MENU_COMMANDS,
   MENU_SURFACES,
   MenuCommand,
@@ -46,6 +47,7 @@ import {
 import { encodeMenuLayoutFile, MENU_LAYOUT_FILE_NAME, parseMenuLayoutFile } from '@axe/domain/ui/menu-layout-file';
 import { MenuCommandService } from '@axe/features/menu/menu-command.service';
 import { MenuCommandPickerComponent } from '@axe/features/menu/menu-editor-panel/menu-command-picker.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { IconPickerComponent } from '@axe/ui/components/icon-picker/icon-picker.component';
 import { RowReorder } from '@axe/ui/dragging/row-reorder';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -87,7 +89,7 @@ function marksInUse(): string[] {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'menu-editor-panel',
   templateUrl: './menu-editor-panel.component.html',
-  imports: [FormsModule, IconPickerComponent, MenuCommandPickerComponent, TranslocoModule],
+  imports: [FormsModule, IconPickerComponent, MenuCommandPickerComponent, TranslocoModule, UiEmptyStateComponent],
 })
 export class MenuEditorPanelComponent {
   private readonly layouts = inject(MenuLayoutService);
@@ -108,8 +110,9 @@ export class MenuEditorPanelComponent {
   protected readonly surfaces = computed<MenuSurface[]>(() => {
     const role = this.commands.role();
     return MENU_SURFACES.filter((held) => {
-      if (held === 'gmToolbar') return role === PeerRole.GameMaster;
-      if (held === 'plToolbar') return role === PeerRole.Player;
+      const base = baseMenuSurfaceOf(held);
+      if (base === 'gmToolbar') return role === PeerRole.GameMaster;
+      if (base === 'plToolbar') return role === PeerRole.Player;
       return true;
     });
   });

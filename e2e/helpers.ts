@@ -264,13 +264,75 @@ export function keepLoadedParts(page: Page): void {
   });
 }
 
+/**
+ * How long the page is given to load, and the app and its table to come up after it, in milliseconds.
+ *
+ * Either takes a second or two on its own, but the suite runs more browsers at once than the machine
+ * has cores. A load was seen to take past fifteen seconds with three browsers running the suite in
+ * Firefox, and an app that draws its table on a canvas, as the canvas projects do and as every page
+ * does once its saved state is wiped, past twenty: its start takes some ten seconds of a core, which
+ * the browsers beside it stretch about threefold.
+ */
+const APP_START_MS = 45_000;
+
+/**
+ * Puts the page's clocks in the spec's hands, before the page is opened. Time runs on as it does until
+ * the spec holds the clocks with `holdClock`.
+ *
+ * For what plays for a set time and then goes, as a cut-in: a machine running the suite beside other
+ * browsers can take seconds over each step of a spec, and let it play out between two of them.
+ */
+export async function takeClock(page: Page): Promise<void> {
+  await page.clock.install();
+}
+
+/**
+ * Stops the page's clocks, once `takeClock` has them: no timer, frame or change detection comes until
+ * the spec steps the clocks with `stepClock`. They stop a little ahead of where they stand, since they
+ * run on while the spec reads them and cannot be stopped at a moment already past.
+ */
+export async function holdClock(page: Page): Promise<void> {
+  await page.clock.pauseAt(await page.evaluate((ahead) => Date.now() + ahead, HOLD_AHEAD_MS));
+}
+
+/** How far ahead of where the page's clocks stand they are stopped, in milliseconds. */
+const HOLD_AHEAD_MS = 1000;
+
+/** Runs the held clocks on by one frame: the page draws it, and answers whatever came due in it. */
+export async function stepClock(page: Page): Promise<void> {
+  await page.clock.runFor(FRAME_MS);
+}
+
+/**
+ * Steps the held clocks a frame at a time until `check` holds, reading it after each frame: what
+ * shows for a few frames only is read at every one of them, however long the machine takes over each.
+ * One frame is stepped in each `every` milliseconds at most, so that what comes in its own time, as a
+ * model read off the network, comes while little of what plays has passed.
+ */
+export async function stepClockUntil(
+  page: Page,
+  check: () => Promise<boolean>,
+  { timeout = 30_000, every = 50 }: { timeout?: number; every?: number } = {}
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        await stepClock(page);
+        return check();
+      },
+      { timeout, intervals: [every] }
+    )
+    .toBe(true);
+}
+
+/** How long one frame is, in milliseconds, as the held clocks are stepped. */
+const FRAME_MS = 16;
+
 /** Opens the app afresh and waits for it to be ready, with the camera near the board. */
 export async function waitAppReady(page: Page) {
   keepLoadedParts(page);
   await avoidWebKitBackdropStall(page);
-  // A load off the build takes well under a second, but with three browsers running the suite at
-  // once a load was seen to take past the default fifteen seconds in Firefox.
-  await page.goto('/', { timeout: 45_000 });
+  await page.goto('/', { timeout: APP_START_MS });
   await whenAppReady(page);
 }
 
@@ -280,7 +342,7 @@ export async function waitAppReady(page: Page) {
  * loaded was still doing as it started.
  */
 export async function whenAppReady(page: Page) {
-  await expect(chatInput(page)).toBeVisible({ timeout: 20000 });
+  await expect(chatInput(page)).toBeVisible({ timeout: APP_START_MS });
   await lookFromNear(page);
 }
 
@@ -296,7 +358,7 @@ export async function whenAppReady(page: Page) {
  */
 async function lookFromNear(page: Page): Promise<void> {
   if ((await page.locator('game-table').count()) === 0) return;
-  await page.waitForFunction(() => !!window.__axeTable, undefined, { timeout: 20000 });
+  await page.waitForFunction(() => !!window.__axeTable, undefined, { timeout: APP_START_MS });
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {
@@ -304,14 +366,14 @@ async function lookFromNear(page: Page): Promise<void> {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
       })
   );
-  await page.waitForFunction(() => window.__axeTable.busy().length === 0, undefined, { timeout: 20000 });
+  await page.waitForFunction(() => window.__axeTable.busy().length === 0, undefined, { timeout: APP_START_MS });
   await whenTableIdle(page);
 }
 
 /** Waits for the table to draw on a canvas at all: for the canvas to have taken the interface it draws through. */
 export async function whenCanvasDraws(page: Page): Promise<void> {
   await expect
-    .poll(() => page.evaluate(() => window.__axeTable?.renderer() ?? null), { timeout: 20000 })
+    .poll(() => page.evaluate(() => window.__axeTable?.renderer() ?? null), { timeout: APP_START_MS })
     .not.toBeNull();
 }
 
@@ -323,9 +385,23 @@ export async function whenTableIdle(page: Page): Promise<void> {
   await page.evaluate(() => window.__axeTable.whenIdle());
 }
 
-/** Takes the pointer off the table, where it points at no piece, and waits for the table to be drawn as it stands. */
+/**
+ * Takes the pointer off the table, by default onto the column of the menu at the left edge, where it
+ * points at no piece, and waits for the detail of any piece it rested on to be gone, so that nothing
+ * of the pointer is left on the screen to cover what is reached for or read next.
+ *
+ * A detail can be up after the pointer has been moved: it stays a moment once the pointer has left,
+ * and a machine running the suite beside other browsers may handle the move only after the wait to
+ * open the detail of the piece under the pointer has run out.
+ */
+export async function pointerOff(page: Page, at: { x: number; y: number } = { x: 5, y: 400 }): Promise<void> {
+  await page.mouse.move(at.x, at.y);
+  await expect(page.locator('overview-panel')).toHaveCount(0, { timeout: 5000 });
+}
+
+/** Takes the pointer off the table with `pointerOff`, and waits for the table to be drawn as it stands. */
 export async function idle(page: Page): Promise<void> {
-  await page.mouse.move(5, 400);
+  await pointerOff(page);
   await whenTableIdle(page);
 }
 
@@ -383,7 +459,7 @@ export async function whenScrollStops(page: Page): Promise<void> {
 export async function becomeGm(page: Page): Promise<void> {
   await page
     .locator('ui-panel')
-    .filter({ hasText: '接続情報' })
+    .filter({ has: page.locator('peer-menu') })
     .getByRole('button', { name: /^\s*GM\s*$/ })
     .click();
   await expect(page.locator('gm-toolbar button').first()).toBeVisible({ timeout: 10000 });
@@ -436,7 +512,7 @@ export async function dragAndLeave(
   to: { x: number; y: number }
 ): Promise<void> {
   await drag(page, from, to);
-  await page.mouse.move(5, 400);
+  await pointerOff(page);
 }
 
 /**
@@ -445,8 +521,8 @@ export async function dragAndLeave(
  */
 export async function waitMobileShell(page: Page): Promise<void> {
   keepLoadedParts(page);
-  await page.goto('/');
-  await expect(page.locator('mobile-shell nav')).toBeVisible({ timeout: 20000 });
+  await page.goto('/', { timeout: APP_START_MS });
+  await expect(page.locator('mobile-shell nav')).toBeVisible({ timeout: APP_START_MS });
 }
 
 /** Opens the app on a phone, waits for the phone's shell and closes the panel the app opens with. */
@@ -593,7 +669,7 @@ export function chatTabPill(page: Page, name: string): Locator {
  * of the board, so on its first table this is the open ground south-east of them.
  */
 export async function tableMenuSpot(page: Page): Promise<{ x: number; y: number }> {
-  await page.waitForFunction(() => !!window.__axeTable?.sceneBoard(), undefined, { timeout: 20000 });
+  await page.waitForFunction(() => !!window.__axeTable?.sceneBoard(), undefined, { timeout: APP_START_MS });
   const spot = await page.evaluate(() => {
     const hooks = window.__axeTable;
     const board = hooks.sceneBoard()!;
@@ -641,7 +717,7 @@ export async function tableMenuSpot(page: Page): Promise<{ x: number; y: number 
 
 /** Where the middle of a cell of the table is drawn, as an offset into the table's layer. */
 export async function cellSpot(page: Page, cellX: number, cellY: number): Promise<{ x: number; y: number }> {
-  await page.waitForFunction(() => !!window.__axeTable?.sceneBoard(), undefined, { timeout: 20000 });
+  await page.waitForFunction(() => !!window.__axeTable?.sceneBoard(), undefined, { timeout: APP_START_MS });
   const layer = (await page.locator('#app-table-layer').boundingBox())!;
   const onPage = await page.evaluate(({ x, y }) => window.__axeTable.project(x * 50, y * 50, 0)!, {
     x: cellX,
@@ -656,7 +732,7 @@ export async function cellSpot(page: Page, cellX: number, cellY: number): Promis
  * reach, and with room on every side for a move of a few cells.
  */
 export async function openGroundAt(page: Page): Promise<{ x: number; y: number }> {
-  await page.waitForFunction(() => !!window.__axeTable?.sceneBoard(), undefined, { timeout: 20000 });
+  await page.waitForFunction(() => !!window.__axeTable?.sceneBoard(), undefined, { timeout: APP_START_MS });
   return page.evaluate(() => window.__axeTable.project(25.5 * 50, 10 * 50, 0)!);
 }
 
@@ -666,8 +742,8 @@ export async function openGroundAt(page: Page): Promise<{ x: number; y: number }
  * crate and light. The sample pieces stay. Call once the page is open.
  */
 export async function putAwayTutorial(page: Page): Promise<void> {
-  await page.waitForFunction(() => !!window.__axeTable, undefined, { timeout: 20000 });
-  await expect(page.locator('game-character').first()).toBeAttached({ timeout: 20000 });
+  await page.waitForFunction(() => !!window.__axeTable, undefined, { timeout: APP_START_MS });
+  await expect(page.locator('game-character').first()).toBeAttached({ timeout: APP_START_MS });
   await page.evaluate(() => window.__axeTable.putAwayTutorial());
   await expect(page.locator('[data-object-id^="tutorial"], white-board [data-surface^="tutorial"]')).toHaveCount(0, {
     timeout: 10000,
@@ -732,13 +808,26 @@ export async function createCharacter(page: Page) {
   await expect(page.locator('game-character')).toHaveCount(before + 1, { timeout: 10000 });
 }
 
-/** Makes a new dice symbol (D6) on the table. */
-export async function createDiceSymbol(page: Page) {
+/** Makes a new dice symbol (D6) on the table, and gives back that die, the dice already there aside. */
+export async function createDiceSymbol(page: Page): Promise<Locator> {
+  const dice = page.locator('dice-symbol');
+  const before = new Set(await dice.evaluateAll((all) => all.map((die) => die.getAttribute('data-object-id'))));
   const menu = await openTableContextMenu(page);
   await (await revealMenuEntry(page, menu, 'ダイスを作成')).hover();
   await expect(menu.getByText('D6')).toBeVisible({ timeout: 5000 });
   await menu.getByText('D6').click();
-  await expect(page.locator('dice-symbol').first()).toBeAttached({ timeout: 10000 });
+  let made = '';
+  await expect
+    .poll(
+      async () => {
+        const ids = await dice.evaluateAll((all) => all.map((die) => die.getAttribute('data-object-id') ?? ''));
+        made = ids.find((id) => id !== '' && !before.has(id)) ?? '';
+        return made;
+      },
+      { timeout: 10000 }
+    )
+    .not.toBe('');
+  return page.locator(`dice-symbol[data-object-id="${made}"]`);
 }
 
 /** Makes a coin from the table's menu. */
@@ -787,6 +876,7 @@ export const MENU_GROUP_OF: Readonly<Record<string, string>> = {
   バフの表示: 'バフ・演出',
   登録済み射程を出す: 'バフ・演出',
   演出を発動: 'バフ・演出',
+  モデルの動き: 'バフ・演出',
   戦闘カットイン: 'バフ・演出',
   ダイスを展開する: 'バフ・演出',
   バフをすべて外す: 'バフ・演出',
@@ -850,4 +940,31 @@ export async function turnByHandle(page: Page, handle: Locator) {
   await page.mouse.move(from.x + 40, from.y + 70, { steps: 8 });
   await page.mouse.move(from.x + 90, from.y + 110, { steps: 8 });
   await page.mouse.up();
+}
+
+/** Says a line in the chat window as the piece named, chosen as the speaker by typing its name. */
+export async function speakAs(page: Page, name: string, line: string): Promise<void> {
+  const from = page.locator('chat-window .chat-select--from');
+  const chosen = from.locator('.ng-value-label');
+  if ((await chosen.textContent())?.trim() !== name) {
+    // Typed rather than clicked: a settings panel may lie over the chat window.
+    const search = from.locator('input[role="combobox"]');
+    await search.fill(name);
+    await expect(page.locator('.ng-dropdown-panel').getByRole('option', { name, exact: true })).toBeVisible();
+    await search.press('Enter');
+    await expect(chosen).toHaveText(name);
+  }
+  const input = chatInput(page).first();
+  await input.fill(line);
+  await input.press('Enter');
+  await expectChatText(input, '');
+}
+
+/** Marks a piece of the starting table as a target, from its menu. */
+export async function markTarget(page: Page, identifier: string): Promise<void> {
+  // Some of the pieces marked stand under the chat window the room opens with, where no click reaches them.
+  await sendMenuEvent(page.locator(`game-character[data-object-id="${identifier}"]`).first());
+  const menu = page.locator('context-menu');
+  await expect(menu.locator('li').first()).toBeVisible({ timeout: 7000 });
+  await (await revealMenuEntry(page, menu, 'ターゲット', true)).click();
 }

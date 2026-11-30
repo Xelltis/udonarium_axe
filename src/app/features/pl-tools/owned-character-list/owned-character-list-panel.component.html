@@ -134,18 +134,33 @@
         }
       </div>
     } @empty {
-      <p class="text-ui-dim m-0 p-3 text-center text-[12px]">
-        {{
+      <ui-empty-state
+        [dense]="true"
+        [message]="
           (characters().length > 0
             ? 'feature.plTools.ownedCharacters.noMatch'
             : 'feature.plTools.ownedCharacters.empty'
           ) | transloco
-        }}
-      </p>
+        "
+        [hint]="characters().length < 1 ? ('feature.plTools.ownedCharacters.emptyHint' | transloco) : ''"
+      >
+        @if (characters().length < 1) {
+          <ui-empty-action
+            icon="person_add_alt"
+            [label]="'common.panel.characterGenerator' | transloco"
+            [primary]="true"
+            testId="owned-empty-create"
+            (press)="openFirstPiece('characterGenerator')"
+          />
+          <ui-empty-action
+            icon="download"
+            [label]="'common.panel.characterImport' | transloco"
+            testId="owned-empty-import"
+            (press)="openFirstPiece('characterImport')"
+          />
+        }
+      </ui-empty-state>
       @if (characters().length < 1) {
-        <p class="text-ui-muted m-0 px-3 pb-3 text-center text-xs/relaxed" data-testid="owned-empty-hint">
-          {{ 'feature.plTools.ownedCharacters.emptyHint' | transloco }}
-        </p>
         @if (claimable().length > 0) {
           <h3 class="text-ui-muted m-0 px-1 pt-1 pb-1.5 text-[12px] font-semibold">
             {{ 'feature.plTools.ownedCharacters.claimableHeading' | transloco }}

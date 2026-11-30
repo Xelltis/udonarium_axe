@@ -43,7 +43,10 @@ export async function prepare(page: Page) {
       }) as `${string}-${string}-${string}-${string}-${string}`;
     localStorage.setItem('ui-theme', 'light');
     localStorage.setItem('ui-motion', 'on');
-    localStorage.setItem('ui-widgets', JSON.stringify({ gameClock: false, review: 1 }));
+    localStorage.setItem('ui-widgets', JSON.stringify({ gameClock: false, placeDock: false, review: 1 }));
+    localStorage.setItem('ui-feature-guide-seen', 'seen');
+    localStorage.setItem('ui-toolbar-scene', JSON.stringify({ scene: 'all', follows: false }));
+    localStorage.setItem('ui-menu-state', JSON.stringify({ open: true, narrow: true, pinned: false }));
     localStorage.removeItem('ui-widget-layout');
   });
   await waitAppReady(page);
@@ -123,7 +126,9 @@ export async function settle(page: Page, ms = 40) {
 
 /**
  * Waits for every piece on the table to come to rest from what it does by itself, as a character
- * hops in when it is made: with the clock held, by running it on a little at a time.
+ * hops in when it is made: with the clock held, by running it on a little at a time. The clock
+ * decides what is shot, so the wait is long enough for a page that draws each step slowly, as
+ * WebGPU does on a busy machine.
  */
 export async function untilStill(page: Page) {
   await expect
@@ -138,7 +143,7 @@ export async function untilStill(page: Page) {
         if (moving && frozen.has(page)) await page.clock.runFor(50);
         return moving;
       },
-      { timeout: 10_000, intervals: [50] }
+      { timeout: 45_000, intervals: [50] }
     )
     .toBe(false);
 }

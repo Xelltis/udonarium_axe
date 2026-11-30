@@ -1,14 +1,22 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { HandRailService } from '@axe/application/card/hand-rail.service';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { ActiveCharacterService } from '@axe/application/character/active-character.service';
 import { RoomFilesService } from '@axe/application/file/room-files.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
-import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { PlacingService } from '@axe/application/tabletop/placing.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
-import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { KeyboardInsetService } from '@axe/application/ui/keyboard-inset.service';
+import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { MotionService } from '@axe/application/ui/motion.service';
 import { PanelService } from '@axe/application/ui/panel.service';
@@ -16,21 +24,22 @@ import { RenderLiteService } from '@axe/application/ui/render-lite.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { ThemeService } from '@axe/application/ui/theme.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
-import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { capturePointer } from '@axe/core/input/pointer-capture';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { isOwnedByUser } from '@axe/domain/character/owned-characters';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { isAudienceOffered } from '@axe/domain/ui/menu-command';
-import { RoomPanelName } from '@axe/domain/ui/room-panel';
+import { PeerRole } from '@axe/domain/peer/peer-role';
+import { menuLabelWithoutAside } from '@axe/domain/ui/menu-command';
 import { nextViewMode, viewModeIcon, viewModeLabelKey } from '@axe/domain/ui/view-mode';
+import { MenuCommandService } from '@axe/features/menu/menu-command.service';
 import { MobileChatPaneComponent } from '@axe/features/mobile/mobile-chat-pane/mobile-chat-pane.component';
 import {
-  gameMasterMobileMenuItems,
-  type MobileMenuAction,
-  type MobileMenuItem,
-  sharedMobileMenuItems,
+  MOBILE_KEPT_COMMANDS,
+  MOBILE_TOOL_EXTRAS,
+  MobileMenuSection,
+  mobileMenuSections,
+  MobileMenuTile,
 } from '@axe/features/mobile/mobile-shell/mobile-menu-items';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
@@ -45,10 +54,7 @@ import { TranslocoModule } from '@jsverse/transloco';
 export class MobileShellComponent {
   private readonly panelService = inject(PanelService);
   private readonly roomPanels = inject(RoomPanelService);
-  private readonly objectChange = inject(ObjectChangeService);
-  private readonly visualNovel = inject(VisualNovelModeService);
-  private readonly handRail = inject(HandRailService);
-  private readonly turnOrder = inject(TurnOrderService);
+  private readonly placing = inject(PlacingService);
   private readonly tabletopService = inject(TabletopService);
   private readonly activeCharacter = inject(ActiveCharacterService);
   private readonly objectPanels = inject(ObjectPanelService);
@@ -69,7 +75,17 @@ export class MobileShellComponent {
 
   protected readonly isMenuOpen = signal(false);
 
-  protected readonly isGameMaster = computed(() => this.rolePermission.isGameMaster());
+  /**
+   * The picker a room's file is chosen with from anywhere but this screen's own menu: the menus hand
+   * loading a room to whichever screen is drawn, and the entry in the menu here has a picker only
+   * while the menu is open.
+   */
+  private readonly roomFilePicker = viewChild<ElementRef<HTMLInputElement>>('roomFilePicker');
+
+  constructor() {
+    const takeBack = this.menuCommands.registerFilePicker(() => this.roomFilePicker()?.nativeElement.click());
+    this.destroyRef.onDestroy(takeBack);
+  }
 
   protected readonly paneTop = computed(() => {
     const ratio = this.layout.tableRatio() * 100;
@@ -107,19 +123,51 @@ export class MobileShellComponent {
     return this.t('common.motion.auto');
   });
 
+  private readonly menuCommands = inject(MenuCommandService);
+  private readonly menuLayouts = inject(MenuLayoutService);
+
   /**
-   * The entries everyone's section offers this seat: those for the players and the game master
-   * alone, as the effects or loading a room, are left out for a guest, as in the desktop menu.
+   * The menu as sections of tiles, drawn from the menus this seat has on a wide screen: its own
+   * arrangement of the menu, each small menu under its name, and the tools of its role, with what
+   * the menu here always offered kept in reach whatever that arrangement holds.
    */
-  protected readonly sharedItems = computed<MobileMenuItem[]>(() => {
-    this.objectChange.trackMyCursor();
-    const role = PeerCursor.myRole;
-    return sharedMobileMenuItems().filter((item) => isAudienceOffered(item.audience ?? 'anyone', role));
+  protected readonly sections = computed<MobileMenuSection[]>(() => {
+    this.language.currentLang();
+    const role = this.menuCommands.role();
+    const entriesOf = (keys: readonly string[]) =>
+      this.menuCommands.entriesOf({ nodes: keys.map((key) => ({ id: key, command: key })) });
+    const toolbar = role === PeerRole.GameMaster ? 'gmToolbar' : role === PeerRole.Player ? 'plToolbar' : null;
+    const tools = toolbar
+      ? [
+          ...this.menuCommands.entriesOf(this.menuLayouts.layoutOf(toolbar)()),
+          ...(toolbar === 'gmToolbar' ? entriesOf(MOBILE_TOOL_EXTRAS) : []),
+        ]
+      : [];
+    const mayPlace = this.rolePermission.canEditTabletop();
+    return mobileMenuSections({
+      guide: entriesOf(['featureGuide'])[0] ?? null,
+      own: mayPlace
+        ? [
+            { kind: 'own', id: 'place', action: 'place', icon: 'add_circle', labelKey: 'feature.placeDock.title' },
+            {
+              kind: 'own',
+              id: 'activePalette',
+              action: 'activePalette',
+              icon: 'chat',
+              labelKey: 'feature.mobile.activePalette',
+            },
+          ]
+        : [],
+      menu: this.menuCommands.viewOf(this.menuLayouts.layoutOf('fab')()),
+      groupTitle: (group) => ({ title: group.label, titleKey: group.label ? null : group.labelKey }),
+      tools,
+      toolsTitleKey: toolbar === 'gmToolbar' ? 'app.fab.gmTools' : toolbar === 'plToolbar' ? 'app.fab.plTools' : null,
+      kept: entriesOf(MOBILE_KEPT_COMMANDS),
+      keptTitleKey: 'feature.mobile.otherSection',
+    });
   });
   /** Whether this seat is offered its characters, which a guest, owning none it may play, is not. */
   protected readonly offersCharacters = computed(() => this.rolePermission.canEditTabletop());
-  protected readonly gameMasterItems: MobileMenuItem[] = gameMasterMobileMenuItems();
-  protected readonly showGameMasterItems = computed(() => this.isGameMaster());
 
   private isResizing = false;
 
@@ -132,38 +180,26 @@ export class MobileShellComponent {
     this.roomPanels.open('ownedCharacters', { title: this.t('app.fab.ownedCharacters') });
   }
 
-  protected runMenuAction(action: MobileMenuAction): void {
-    this.isMenuOpen.set(false);
-    if (action === 'save') {
-      void this.roomFiles.save();
+  /**
+   * Does what a tile of the menu is for, and puts the menu away behind it, unless the tile is a
+   * switch of this seat's own that is pressed in turn to see each choice.
+   */
+  protected pressTile(tile: MobileMenuTile): void {
+    if (tile.kind === 'own') {
+      this.isMenuOpen.set(false);
+      if (tile.action === 'place') this.placing.askForSheet();
+      else this.openActivePalette();
       return;
     }
-    if (action === 'visualNovel') {
-      this.visualNovel.toggle();
-      return;
-    }
-    if (action === 'hand') {
-      this.handRail.toggle();
-      return;
-    }
-    if (action === 'darkness') {
-      this.toggleDarkness();
-      return;
-    }
-    if (action === 'turnPrev') {
-      this.turnOrder.prev();
-      return;
-    }
-    if (action === 'turnNext') {
-      this.turnOrder.next();
-      return;
-    }
-    if (action === 'activePalette') {
-      this.openActivePalette();
-      return;
-    }
-    const opened = this.resolvePanel(action);
-    if (opened) this.roomPanels.open(opened);
+    if (tile.entry.disabled) return;
+    if (!tile.entry.command.stays) this.isMenuOpen.set(false);
+    this.menuCommands.run(tile.entry.command);
+  }
+
+  /** What a tile is called: the name somebody gave it, or what its command says now, without the aside about a click. */
+  protected tileLabel(tile: MobileMenuTile): string {
+    if (tile.kind === 'own') return this.t(tile.labelKey);
+    return tile.entry.label ?? menuLabelWithoutAside(this.menuCommands.labelOf(tile.entry.command));
   }
 
   protected loadRoomFiles(event: Event): void {
@@ -211,13 +247,6 @@ export class MobileShellComponent {
     this.destroyRef.onDestroy(onUp);
   }
 
-  private toggleDarkness(): void {
-    const table = this.tabletopService.currentTable;
-    table.darknessEnabled = !table.darknessEnabled;
-    table.update();
-    this.objectChange.notifyChanged(table.identifier);
-  }
-
   private openActivePalette(): void {
     const identifier = this.activeCharacter.identifier();
     const character = identifier ? this.objectStore.get(identifier) : null;
@@ -226,48 +255,5 @@ export class MobileShellComponent {
       return;
     }
     this.openCharacterList();
-  }
-
-  private resolvePanel(action: MobileMenuAction): RoomPanelName | null {
-    switch (action) {
-      case 'peerMenu':
-        return 'peerMenu';
-      case 'tableSetting':
-        return 'tableSetting';
-      case 'roomSettings':
-        return 'roomSettings';
-      case 'images':
-        return 'fileStorage';
-      case 'models':
-        return 'modelLibrary';
-      case 'jukebox':
-        return 'jukebox';
-      case 'soundSettings':
-        return 'soundSettings';
-      case 'cutIn':
-        return 'cutInList';
-      case 'effect':
-        return 'effectLibrary';
-      case 'inventory':
-        return 'inventory';
-      case 'objectList':
-        return 'objectList';
-      case 'party':
-        return 'partyList';
-      case 'mapEditor':
-        return 'mapEditor';
-      case 'dungeonGenerator':
-        return 'dungeonGenerator';
-      case 'createObject':
-        return 'characterGenerator';
-      case 'importCharacter':
-        return 'characterImport';
-      case 'roomSnapshot':
-        return 'roomSnapshot';
-      case 'replay':
-        return 'replay';
-      default:
-        return null;
-    }
   }
 }

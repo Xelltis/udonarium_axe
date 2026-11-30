@@ -103,15 +103,7 @@ export class CharacterPortraitPanelComponent {
    * thumbnails; the index is held within the portraits it has.
    */
   setKomaIndex(index: number): void {
-    const char = this.character();
-    if (!char.imageDataElement) return;
-    char.addExtendData();
-    const iconEl = char.detailDataElement?.getFirstElementByName('ICON');
-    if (!iconEl) return;
-    const max = char.imageDataElement.children.length - 1;
-    iconEl.currentValue = clamp(index, 0, Math.max(0, max));
-    iconEl.value = max;
-    char.update();
+    this.character().showPicture(index);
   }
 
   /** Names the portrait the piece currently shows, from the name field under the thumbnails. */
@@ -214,7 +206,6 @@ export class CharacterPortraitPanelComponent {
   }
 
   private readKomaIndex(char: GameCharacter): number {
-    const iconEl = char.detailDataElement?.getFirstElementByName('ICON');
-    return iconEl ? (iconEl.currentValue as number) : 0;
+    return char.shownPicture;
   }
 }

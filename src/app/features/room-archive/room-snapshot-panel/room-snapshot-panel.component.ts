@@ -5,13 +5,15 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { RoomSnapshotMeta } from '@axe/core/storage/room-snapshot-store';
 import { formatSnapshotByteSize, formatSnapshotSavedAt } from '@axe/core/util/snapshot-format';
+import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'room-snapshot-panel',
   templateUrl: './room-snapshot-panel.component.html',
-  imports: [TranslocoModule],
+  imports: [TranslocoModule, UiEmptyStateComponent, UiEmptyActionComponent],
 })
 export class RoomSnapshotPanelComponent {
   private readonly roomSnapshot = inject(RoomSnapshotService);

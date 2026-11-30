@@ -11,6 +11,12 @@ const RESIZE_SETTLE_MS = 400;
 /** Marks an element whose place in the stack was chosen for it. */
 const Z_LAYER_ATTRIBUTE = 'data-z-layer';
 
+/**
+ * How far a mouse may travel between pressing and letting go and still have only pressed, in px: a
+ * release nearer than this to where the press began still clicks what is under it.
+ */
+export const DRAG_CLICK_SLACK_PX = 15;
+
 @Directive({ selector: '[appDraggable]' })
 export class DraggableDirective {
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -45,6 +51,19 @@ export class DraggableDirective {
    * drag: a window resized around a widget moves it just as surely as a hand does.
    */
   readonly onsettle = output<void>({ alias: 'draggable.settled' });
+  /**
+   * A drag the host was told of at `draggable.start` was given up without the pointer letting go:
+   * another button was pressed in the middle of it, another finger came down, the system took the
+   * touch away, a press arrived while the drag was still on because its release was never heard,
+   * or the directive was told to cancel. The element stays where the drag had it. A drag is given
+   * up before anything of the press that follows it is read.
+   *
+   * Every `draggable.start` is followed by exactly one of `draggable.end` and this for as long as
+   * the directive lives, so a host that sets something up at the start hears when to take it down,
+   * and can tell a drop from a drag that was dropped. A touch the system takes away counts as given
+   * up. A directive that goes away in the middle of a drag says nothing, its host going with it.
+   */
+  readonly oncancel = output<void>({ alias: 'draggable.cancelled' });
 
   private callbackOnResize = () => {
     this.adjustPosition();
@@ -59,6 +78,7 @@ export class DraggableDirective {
   private readonly settleLater = debounce(() => this.onsettle.emit(), RESIZE_SETTLE_MS);
 
   private input: InputHandler | null = null;
+  private begun = false;
   private startPosition: PointerCoordinate = { x: 0, y: 0, z: 0 };
   private startPointer: PointerCoordinate = { x: 0, y: 0, z: 0 };
   private prevTrans: PointerCoordinate = { x: 0, y: 0, z: 0 };
@@ -67,9 +87,10 @@ export class DraggableDirective {
     afterNextRender(() => {
       this.initialize();
       this.adjustPosition();
-      this.setForeground();
+      this.bringForward();
     });
     this.destroyRef.onDestroy(() => {
+      this.begun = false;
       this.cancel();
       this.destroy();
     });
@@ -85,9 +106,22 @@ export class DraggableDirective {
     this.input.onContextMenu = (e) => this.onContextMenu(e);
   }
 
-  /** Lets go of a drag in progress, if any, without moving the element any further. */
+  /**
+   * Lets go of a drag in progress, if any, without moving the element any further, and tells the
+   * host of it where the host was told the drag had begun.
+   */
   cancel() {
     if (this.input) this.input.cancel();
+    this.giveUp();
+  }
+
+  /** Ends a drag the host was told of as given up; nothing where no such drag is on. */
+  private giveUp(): void {
+    if (!this.begun) return;
+    this.begun = false;
+    this.elementRef.nativeElement.style.opacity = '';
+    this.elementRef.nativeElement.style.willChange = '';
+    this.oncancel.emit();
   }
 
   /**
@@ -103,11 +137,12 @@ export class DraggableDirective {
   }
 
   private onInputStart(e: MouseEvent | TouchEvent) {
+    this.giveUp();
     if ((e as MouseEvent).button === 1 || (e as MouseEvent).button === 2) return this.cancel();
     if (this.isDisable()) return this.cancel();
     if (!this.input) return this.cancel();
 
-    this.setForeground();
+    this.bringForward();
     this.startPosition = this.calcElementPosition(this.elementRef.nativeElement);
 
     this.startPointer = this.input.pointer;
@@ -122,6 +157,7 @@ export class DraggableDirective {
       return;
     }
     e.stopPropagation();
+    this.begun = true;
     this.onstart.emit(e);
   }
 
@@ -162,10 +198,15 @@ export class DraggableDirective {
 
   /**
    * Letting go is what the host waits for: it is where a moved thing writes down where it
-   * came to rest. The three outputs are told each time, or a host listening for the end of a
-   * drag would hear nothing until the page went away.
+   * came to rest. The end is told each time, or a host listening for it would hear nothing until
+   * the page went away. A touch the system took away did not let go, and is told as given up.
    */
   private onInputEnd(e: MouseEvent | TouchEvent) {
+    if (e.type === 'touchcancel') {
+      e.stopPropagation();
+      this.giveUp();
+      return;
+    }
     this.elementRef.nativeElement.style.opacity = '';
     this.elementRef.nativeElement.style.willChange = '';
     if (this.input?.isDragging && e.cancelable) {
@@ -173,6 +214,7 @@ export class DraggableDirective {
       e.preventDefault();
     }
     e.stopPropagation();
+    this.begun = false;
     this.onend.emit(e);
   }
 
@@ -189,7 +231,7 @@ export class DraggableDirective {
     const diffZ = this.input.pointer.z - this.startPointer.z;
     const distance = diffX ** 2 + diffY ** 2 + diffZ ** 2;
 
-    if (15 ** 2 > distance) return;
+    if (DRAG_CLICK_SLACK_PX ** 2 > distance) return;
 
     const callback = (e: Event) => {
       if (e.cancelable) e.preventDefault();
@@ -288,13 +330,14 @@ export class DraggableDirective {
   }
 
   /**
-   * Brings what was taken hold of to the front of its own stack.
+   * Brings what was taken hold of to the front of its own stack, as it is also brought by whoever
+   * asks for it to be shown.
    *
    * Anything put on a layer of its own is left out of this on both sides: it was opened above
    * or below the ordinary stack on purpose, so it is neither shuffled down into that stack nor
    * counted as the top of it, which would carry every other panel up over the modal veil.
    */
-  private setForeground() {
+  bringForward(): void {
     if (this.stackSelector().length < 1) return;
     if (this.elementRef.nativeElement.hasAttribute(Z_LAYER_ATTRIBUTE)) return;
     const stacks = [

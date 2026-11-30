@@ -33,7 +33,7 @@
       <label class="text-ui-muted flex items-center justify-between gap-1.5 text-[0.72rem]">
         {{ 'feature.replay.video.style' | transloco }}
         <select
-          class="border-ui-border bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.72rem]"
+          class="border-ui-border-panel bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.72rem]"
           (change)="setStyle($any($event.target).value)"
         >
           @for (choice of styles; track choice) {
@@ -47,7 +47,7 @@
       <label class="text-ui-muted flex items-center justify-between gap-1.5 text-[0.72rem]">
         {{ 'feature.replay.video.audience' | transloco }}
         <select
-          class="border-ui-border bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.72rem]"
+          class="border-ui-border-panel bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.72rem]"
           (change)="setAudience($any($event.target).value)"
         >
           @for (choice of audiences; track choice) {
@@ -66,7 +66,7 @@
       <label class="text-ui-muted flex items-center justify-between gap-1.5 text-[0.72rem]">
         {{ 'feature.replay.video.lang' | transloco }}
         <select
-          class="border-ui-border bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.72rem]"
+          class="border-ui-border-panel bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.72rem]"
           (change)="setLang($any($event.target).value)"
         >
           @for (choice of langs; track choice) {
@@ -81,7 +81,7 @@
         <label class="text-ui-muted flex flex-1 items-center justify-between gap-1.5 text-[0.72rem]">
           {{ 'feature.replay.video.size' | transloco }}
           <select
-            class="border-ui-border bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.72rem]"
+            class="border-ui-border-panel bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.72rem]"
             (change)="setSize($any($event.target).value)"
           >
             @for (size of sizes; track size) {
@@ -92,7 +92,7 @@
         <label class="text-ui-muted flex items-center justify-between gap-1.5 text-[0.72rem]">
           {{ 'feature.replay.video.fps' | transloco }}
           <select
-            class="border-ui-border bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.72rem]"
+            class="border-ui-border-panel bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.72rem]"
             (change)="setFps($any($event.target).value)"
           >
             @for (choice of fpsChoices; track choice) {
@@ -105,7 +105,7 @@
       <label class="text-ui-muted flex items-center justify-between gap-1.5 text-[0.72rem]">
         {{ 'feature.replay.video.pacing' | transloco }}
         <select
-          class="border-ui-border bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.72rem]"
+          class="border-ui-border-panel bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.72rem]"
           (change)="setPacing($any($event.target).value)"
         >
           @for (option of pacings; track option) {
@@ -119,7 +119,7 @@
       <label class="text-ui-muted flex items-center justify-between gap-1.5 text-[0.72rem]">
         {{ 'feature.replay.video.speed' | transloco }}
         <select
-          class="border-ui-border bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.72rem]"
+          class="border-ui-border-panel bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.72rem]"
           (change)="setSpeed($any($event.target).value)"
         >
           @for (speed of speeds; track speed) {
@@ -149,7 +149,7 @@
         </span>
       }
 
-      <span class="text-ui-muted border-ui-border border-t border-solid pt-1.5 text-[0.7rem] leading-normal">
+      <span class="text-ui-muted border-ui-border-panel border-t border-solid pt-1.5 text-[0.7rem] leading-normal">
         {{
           'feature.replay.video.estimate'
             | transloco: { count: estimate().count, length: estimate().length, size: estimate().size }
@@ -169,7 +169,7 @@
       }
 
       <button
-        class="rounded-ui-sm border-ui-accent bg-ui-accent-solid hover:bg-ui-accent-hover cursor-pointer border border-solid px-[0.7em] py-[0.25em] text-[0.74rem] text-white"
+        class="rounded-ui-sm border-ui-accent bg-ui-accent-solid hover:bg-ui-accent-solid-hover cursor-pointer border border-solid px-[0.7em] py-[0.25em] text-[0.74rem] text-white"
         [disabled]="!canEdit || estimate().count < 1"
         (click)="render()"
       >

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
+import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { Z_TABLE_BANDS } from '@axe/ui/z-layers';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -12,7 +13,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'ruler-band',
   templateUrl: './ruler-band.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TranslocoModule],
+  imports: [TableToolDirective, TranslocoModule],
 })
 export class RulerBandComponent {
   protected readonly ruler = inject(RulerService);

@@ -1,82 +1,132 @@
-import { MenuAudience } from '@axe/domain/ui/menu-command';
+import { MenuEntryView, MenuNodeView } from '@axe/features/menu/menu-command.service';
 
-export type MobileMenuAction =
-  | 'peerMenu'
-  | 'tableSetting'
-  | 'roomSettings'
-  | 'images'
-  | 'models'
-  | 'jukebox'
-  | 'soundSettings'
-  | 'cutIn'
-  | 'effect'
-  | 'inventory'
-  | 'objectList'
-  | 'party'
-  | 'mapEditor'
-  | 'dungeonGenerator'
-  | 'createObject'
-  | 'importCharacter'
-  | 'roomSnapshot'
-  | 'replay'
-  | 'visualNovel'
-  | 'hand'
-  | 'darkness'
-  | 'turnPrev'
-  | 'turnNext'
-  | 'activePalette'
-  | 'zipLoad'
-  | 'save';
+/** What the small screen's menu does itself, there being no menu command for it. */
+export type MobileOwnAction = 'place' | 'activePalette';
 
-export interface MobileMenuItem {
-  readonly action: MobileMenuAction;
-  readonly icon: string;
-  readonly labelKey: string;
-  readonly gameMasterOnly?: boolean;
-  /** Who is offered it among the seats that see the section it is in; anyone when unset. */
-  readonly audience?: MenuAudience;
+/** One tile of the small screen's menu: a menu command, or one of the things the menu does itself. */
+export type MobileMenuTile =
+  | { readonly kind: 'command'; readonly id: string; readonly entry: MenuEntryView }
+  | {
+      readonly kind: 'own';
+      readonly id: string;
+      readonly action: MobileOwnAction;
+      readonly icon: string;
+      readonly labelKey: string;
+    };
+
+/** A run of tiles under one heading, or under none for the tiles the menu leads with. */
+export interface MobileMenuSection {
+  readonly id: string;
+  /** The heading as somebody named it, which wins over the key; null where there is none. */
+  readonly title: string | null;
+  /** The translation key of the heading; null for the section that leads the menu and has none. */
+  readonly titleKey: string | null;
+  readonly tiles: readonly MobileMenuTile[];
 }
 
-export const MOBILE_MENU_ITEMS: readonly MobileMenuItem[] = [
-  { action: 'peerMenu', icon: 'people', labelKey: 'app.fab.peerMenu' },
-  { action: 'tableSetting', icon: 'layers', labelKey: 'app.fab.tableSetting' },
-  { action: 'roomSettings', icon: 'tune', labelKey: 'app.fab.roomSettings', gameMasterOnly: true },
-  { action: 'images', icon: 'photo_library', labelKey: 'app.fab.images' },
-  { action: 'models', icon: 'view_in_ar', labelKey: 'app.fab.models' },
-  { action: 'jukebox', icon: 'queue_music', labelKey: 'app.fab.jukebox' },
-  { action: 'soundSettings', icon: 'volume_up', labelKey: 'app.fab.soundSettings' },
-  { action: 'cutIn', icon: 'slideshow', labelKey: 'app.fab.cutIn' },
-  { action: 'effect', icon: 'auto_awesome', labelKey: 'feature.effect.title', audience: 'playing' },
-  { action: 'inventory', icon: 'folder_shared', labelKey: 'app.fab.inventory' },
-  { action: 'objectList', icon: 'list_alt', labelKey: 'feature.mobile.objectList', gameMasterOnly: true },
-  { action: 'party', icon: 'diversity_3', labelKey: 'feature.gmTools.party.title', gameMasterOnly: true },
-  { action: 'darkness', icon: 'dark_mode', labelKey: 'feature.mobile.darkness', gameMasterOnly: true },
-  { action: 'turnPrev', icon: 'skip_previous', labelKey: 'feature.mobile.turnPrev', gameMasterOnly: true },
-  { action: 'turnNext', icon: 'skip_next', labelKey: 'feature.mobile.turnNext', gameMasterOnly: true },
-  { action: 'mapEditor', icon: 'edit_square', labelKey: 'feature.mapEditor.title', gameMasterOnly: true },
-  {
-    action: 'dungeonGenerator',
-    icon: 'map',
-    labelKey: 'feature.tabletop.dungeonGenerator.title',
-    gameMasterOnly: true,
-  },
-  { action: 'createObject', icon: 'add_circle', labelKey: 'app.fab.createObject', audience: 'playing' },
-  { action: 'importCharacter', icon: 'person_add', labelKey: 'app.fab.importCharacter', audience: 'playing' },
-  { action: 'roomSnapshot', icon: 'history', labelKey: 'app.fab.roomSnapshot' },
-  { action: 'replay', icon: 'receipt_long', labelKey: 'app.fab.replay' },
-  { action: 'visualNovel', icon: 'auto_stories', labelKey: 'app.fab.visualNovel' },
-  { action: 'activePalette', icon: 'chat', labelKey: 'feature.mobile.activePalette', audience: 'playing' },
-  { action: 'hand', icon: 'style', labelKey: 'app.fab.handCards', audience: 'playing' },
-  { action: 'zipLoad', icon: 'open_in_browser', labelKey: 'app.fab.zipLoad', audience: 'playing' },
-  { action: 'save', icon: 'sd_storage', labelKey: 'app.fab.save' },
+/**
+ * What the small screen already has out of the menu, which the tiles therefore leave out: the
+ * settings the foot of the menu has buttons of its own for, and the chat, which stands under the
+ * table the whole time.
+ */
+export const MOBILE_FOOTER_COMMANDS: readonly string[] = [
+  'viewMode',
+  'theme',
+  'motion',
+  'renderLite',
+  'language',
+  'chat',
 ];
 
-/** The mobile menu entries everyone gets, in menu order. */
-export function sharedMobileMenuItems(): MobileMenuItem[] {
-  return MOBILE_MENU_ITEMS.filter((item) => !item.gameMasterOnly);
+/**
+ * What the small screen's menu offered before it was drawn from the menus of the wide screen, by
+ * command. Whatever of it this seat's menus do not hold is still offered, under a heading of its
+ * own, so that arranging a menu on a wide screen never takes anything out of reach on a small one.
+ */
+export const MOBILE_KEPT_COMMANDS: readonly string[] = [
+  'featureGuide',
+  'peerMenu',
+  'tableSetting',
+  'roomSettings',
+  'images',
+  'models',
+  'jukebox',
+  'soundSettings',
+  'cutIn',
+  'effectLibrary',
+  'inventory',
+  'targetList',
+  'objectList',
+  'partyList',
+  'darkness',
+  'turnPrev',
+  'turnNext',
+  'mapEditor',
+  'dungeonGenerator',
+  'characterGenerator',
+  'importCharacter',
+  'roomSnapshot',
+  'replay',
+  'visualNovel',
+  'handRail',
+  'zipLoad',
+  'save',
+];
+
+/** What a game master's tools gain on a small screen, where the bar that steps the turn is not drawn. */
+export const MOBILE_TOOL_EXTRAS: readonly string[] = ['turnPrev', 'turnNext'];
+
+/** What the menu is built from: each list already narrowed to what this seat is offered. */
+export interface MobileMenuParts {
+  /** What the menu does itself, which leads it after the guide to the features. */
+  readonly own: readonly MobileMenuTile[];
+  /** The guide to the features, which leads the menu wherever the seat keeps it; null if not offered. */
+  readonly guide: MenuEntryView | null;
+  /** The menu as this seat has it arranged, entries and small menus in order. */
+  readonly menu: readonly MenuNodeView[];
+  /** What a small menu of that arrangement is called. */
+  readonly groupTitle: (group: { label: string | null; labelKey: string }) => {
+    title: string | null;
+    titleKey: string | null;
+  };
+  /** The tools of the seat's own role, in the order its toolbar has them, with the heading they go under. */
+  readonly tools: readonly MenuEntryView[];
+  readonly toolsTitleKey: string | null;
+  /** What the menu offered before, in the order it offered it. */
+  readonly kept: readonly MenuEntryView[];
+  readonly keptTitleKey: string;
 }
 
-/** The mobile menu entries shown to the game master alone, in menu order. */
-export function gameMasterMobileMenuItems(): MobileMenuItem[] {
-  return MOBILE_MENU_ITEMS.filter((item) => item.gameMasterOnly === true);
+/**
+ * The small screen's menu as sections of tiles, drawn from the same menus the wide screen draws.
+ *
+ * It leads with the guide to the features and what the menu does itself, then the entries standing
+ * in the seat's menu, each of its small menus under its own name, the tools of the seat's role, and
+ * last whatever the menu used to offer that none of those holds. A command is offered once, where
+ * it comes first; one that draws itself on a toolbar, and one the small screen already has out of
+ * the menu, is left out; a section left with nothing is left out with it.
+ */
+export function mobileMenuSections(parts: MobileMenuParts): MobileMenuSection[] {
+  const shown = new Set<string>(MOBILE_FOOTER_COMMANDS);
+  const take = (entries: readonly MenuEntryView[]): MobileMenuTile[] => {
+    const tiles: MobileMenuTile[] = [];
+    for (const entry of entries) {
+      if (entry.custom !== null || shown.has(entry.command.key)) continue;
+      shown.add(entry.command.key);
+      tiles.push({ kind: 'command', id: entry.command.key, entry });
+    }
+    return tiles;
+  };
+
+  const sections: MobileMenuSection[] = [];
+  const lead = [...take(parts.guide ? [parts.guide] : []), ...parts.own];
+  const direct = take(parts.menu.filter((node): node is MenuEntryView => !('entries' in node)));
+  sections.push({ id: 'lead', title: null, titleKey: null, tiles: [...lead, ...direct] });
+  for (const node of parts.menu) {
+    if (!('entries' in node)) continue;
+    sections.push({ id: `menu:${node.id}`, ...parts.groupTitle(node), tiles: take(node.entries) });
+  }
+  sections.push({ id: 'tools', title: null, titleKey: parts.toolsTitleKey, tiles: take(parts.tools) });
+  sections.push({ id: 'kept', title: null, titleKey: parts.keptTitleKey, tiles: take(parts.kept) });
+  return sections.filter((section) => section.tiles.length > 0);
 }

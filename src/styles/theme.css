@@ -38,7 +38,6 @@
   --color-ui-dim: var(--ui-text-dim);
   --color-ui-meta: var(--ui-text-meta);
   --color-ui-notable: var(--ui-text-notable);
-  --color-ui-accent-ink: var(--ui-accent-ink);
   --color-ui-glyph: var(--ui-glyph-bg);
 
   /* Accent / status */
@@ -68,9 +67,12 @@
   /* Ratios color-mix uses often (only those reused in three or more places are registered)
      A one-off ratio is handled in the component's own style/CSS */
   --color-ui-accent-soft: color-mix(in srgb, var(--ui-accent) 20%, transparent);
-  /* A button filled with the accent and lettered in white: the accent darkened on a dark theme, where it is
-     light enough to read as text on the panels and too light to carry white text. */
-  --color-ui-accent-solid: color-mix(in srgb, var(--ui-accent) 72%, black);
+  /* A button filled with the accent and lettered in white, and the same under the pointer. Each skin sets the
+     two deep enough for white to read on them, which the accent itself is not on a dark skin. Whatever is
+     lettered on the accent is filled with these and written in white: bg-ui-accent-solid text-white,
+     hover:bg-ui-accent-solid-hover. bg-ui-accent alone is for marks that carry no lettering. */
+  --color-ui-accent-solid: var(--ui-accent-solid);
+  --color-ui-accent-solid-hover: var(--ui-accent-solid-hover);
   --color-ui-accent-bold: color-mix(in srgb, var(--ui-accent) 72%, var(--ui-elevated));
   --color-ui-danger-soft: color-mix(in srgb, var(--ui-danger) 20%, transparent);
   --color-ui-danger-ring: color-mix(in srgb, var(--ui-danger) 40%, transparent);

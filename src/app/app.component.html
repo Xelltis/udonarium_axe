@@ -55,7 +55,11 @@
     } @error {
       <ng-container appReloadNotice />
     }
-    <digital-clock></digital-clock>
+    @defer (when widgets.clock()) {
+      <digital-clock></digital-clock>
+    } @error {
+      <ng-container appReloadNotice />
+    }
     @defer (when widgets.gameClock()) {
       <game-clock-widget></game-clock-widget>
     } @error {
@@ -66,7 +70,18 @@
     } @error {
       <ng-container appReloadNotice />
     }
-    <connection-quality></connection-quality>
+    @defer (when widgets.connectionQuality()) {
+      <connection-quality></connection-quality>
+    } @error {
+      <ng-container appReloadNotice />
+    }
+    @defer (when placeDockWanted()) {
+      @if (placeDockWanted()) {
+        <place-dock />
+      }
+    } @error {
+      <ng-container appReloadNotice />
+    }
     @defer (when gmToolbarWanted()) {
       <gm-toolbar></gm-toolbar>
     } @error {
@@ -83,13 +98,26 @@
       <ng-container appReloadNotice />
     }
   }
-  <hotbar />
+  @defer (when widgets.hotbar()) {
+    <hotbar />
+  } @error {
+    <ng-container appReloadNotice />
+  }
   @defer (when voteCalled()) {
     <vote-widget />
   } @error {
     <ng-container appReloadNotice />
   }
-  <render-stats />
+  @defer (when placing.armed()) {
+    <place-band />
+  } @error {
+    <ng-container appReloadNotice />
+  }
+  @defer (when widgets.renderStats()) {
+    <render-stats />
+  } @error {
+    <ng-container appReloadNotice />
+  }
   <hand-drag-ghost></hand-drag-ghost>
   <ui-piece-drag-ghost></ui-piece-drag-ghost>
   @if (!mobile.isActive()) {
@@ -118,6 +146,16 @@
   <network-indicator
     class="pointer-events-none absolute top-0.75 right-0.75 z-9999 hidden size-7.5"
   ></network-indicator>
+}
+@defer (when featureGuide.searching()) {
+  <feature-search />
+} @error {
+  <ng-container appReloadNotice />
+}
+@defer (when spotlight.shown()) {
+  <ui-place-spotlight />
+} @error {
+  <ng-container appReloadNotice />
 }
 @defer (when battleCutIn.active()) {
   @if (battleCutIn.active()) {

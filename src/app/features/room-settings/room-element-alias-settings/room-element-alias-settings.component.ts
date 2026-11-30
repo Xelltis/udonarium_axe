@@ -6,6 +6,7 @@ import { DataElement } from '@axe/domain/data/data-element';
 import { DataSummarySetting } from '@axe/domain/data/data-summary-setting';
 import { aliasTargetsOn, type ElementAlias, type ElementAliasTable } from '@axe/domain/data/element-alias';
 import { RoomSettingsAccessService } from '@axe/features/room-settings/room-settings-access.service';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** An alias as its card shows it: the alias, and on how many pieces of the table it stands for an item. */
@@ -34,7 +35,7 @@ function leavesOf(element: DataElement, into: DataElement[]): void {
   selector: 'room-element-alias-settings',
   templateUrl: './room-element-alias-settings.component.html',
   host: { class: 'contents' },
-  imports: [TranslocoModule],
+  imports: [TranslocoModule, UiEmptyStateComponent],
 })
 export class RoomElementAliasSettingsComponent {
   private readonly access = inject(RoomSettingsAccessService);

@@ -68,7 +68,6 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { trackLazyLoad } from '@axe/core/util/lazy-loads';
 import { observeSize } from '@axe/core/util/observe-size';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { glideToCentre } from '@axe/domain/tabletop/camera/camera-glide';
 import { FilterType, GameTable, GridType } from '@axe/domain/tabletop/game-table';
@@ -82,7 +81,6 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { boardShapeOf } from '@axe/domain/tabletop/world/table-world';
 import { CardComponent } from '@axe/features/card/card/card.component';
 import { CardStackComponent } from '@axe/features/card/card-stack/card-stack.component';
-import type { DeckBuilderResult } from '@axe/features/card/deck-builder-dialog/deck-builder-dialog.component';
 import { GameCharacterComponent } from '@axe/features/character/game-character/game-character.component';
 import { CoinComponent } from '@axe/features/coin/coin/coin.component';
 import { DiceSymbolComponent } from '@axe/features/dice/dice-symbol/dice-symbol.component';
@@ -815,16 +813,6 @@ export class GameTableComponent {
     await this.modalService.open(GameTableSettingComponent);
   }
 
-  private async openDeckBuilder(position: PointerCoordinate): Promise<void> {
-    const { DeckBuilderDialogComponent } =
-      await import('@axe/features/card/deck-builder-dialog/deck-builder-dialog.component');
-    const result = await this.modalService.open<DeckBuilderResult | null>(DeckBuilderDialogComponent);
-    if (!result) return;
-    if (this.tabletopActionService.createDeckFromTag(position, result.tag, result.useImageName)) {
-      SoundEffect.play(PresetSound.cardPut);
-    }
-  }
-
   /**
    * The entries of the table's plain right-click menu for a point on the table, as
    * `buildContextMenuModel` lists them.
@@ -841,7 +829,7 @@ export class GameTableComponent {
     const canEditSwitches = this.boardSwitches.canEdit();
     return buildGameTableContextMenu(
       {
-        create: this.createMenu.menuGroupsAt(objectPosition),
+        create: this.createMenu.tableMenuGroupsAt(objectPosition),
         party: this.createMenu.gatherPartyMenuAt(objectPosition),
         canEditSwitches,
         concealed: this.concealment.concealed().map((object) => ({
@@ -864,7 +852,6 @@ export class GameTableComponent {
         canSnapToRealSize: this.displayCalibration.isCalibrated() && this.tabletopService.orthographicProjection(),
       },
       {
-        openDeckBuilder: () => void this.openDeckBuilder(objectPosition),
         openCharacterGenerator: () => this.roomPanels.open('characterGenerator', CHARACTER_GENERATOR_PANEL),
         openTableSetting: () => void this.openTableSetting(),
         setViewLocked: (locked) => {

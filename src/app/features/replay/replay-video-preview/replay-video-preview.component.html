@@ -38,7 +38,7 @@
     </button>
     <span class="text-ui-muted text-[0.7rem] tabular-nums">{{ elapsed() }} / {{ total() }}</span>
     <span class="flex-1"></span>
-    <div class="border-ui-border rounded-ui-sm flex overflow-hidden border border-solid" role="group">
+    <div class="border-ui-border-panel rounded-ui-sm flex overflow-hidden border border-solid" role="group">
       @for (choice of styles; track choice) {
         <button
           class="cursor-pointer rounded-none border-none px-[0.7em] py-[0.2em] text-[0.7rem]"
@@ -57,7 +57,7 @@
     <label class="text-ui-muted flex items-center gap-1.5 text-[0.7rem]">
       {{ 'feature.replay.video.audience' | transloco }}
       <select
-        class="border-ui-border bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.7rem]"
+        class="border-ui-border-panel bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.7rem]"
         (change)="setAudience($any($event.target).value)"
       >
         @for (choice of audiences; track choice) {
@@ -70,7 +70,7 @@
     <label class="text-ui-muted flex items-center gap-1.5 text-[0.7rem]">
       {{ 'feature.replay.video.lang' | transloco }}
       <select
-        class="border-ui-border bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.7rem]"
+        class="border-ui-border-panel bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.7rem]"
         (change)="setLang($any($event.target).value)"
       >
         @for (choice of langs; track choice) {

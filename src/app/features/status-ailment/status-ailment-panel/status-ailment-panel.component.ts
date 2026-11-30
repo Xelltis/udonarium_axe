@@ -8,6 +8,7 @@ import { BUFF_COLORS, resolveBuffColor } from '@axe/domain/character/buff-appear
 import { buffIconUrlOf } from '@axe/domain/character/buff-badge';
 import { BUFF_TIMINGS, BuffTiming } from '@axe/domain/character/buff-timing';
 import { StatusAilment, withRounds } from '@axe/domain/character/status-ailment';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
@@ -26,7 +27,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'status-ailment-panel',
   templateUrl: './status-ailment-panel.component.html',
   host: { class: 'block h-full' },
-  imports: [TextTooltipDirective, FormsModule, SafePipe, TranslocoModule],
+  imports: [TextTooltipDirective, FormsModule, SafePipe, TranslocoModule, UiEmptyStateComponent],
 })
 export class StatusAilmentPanelComponent {
   private readonly ailmentService = inject(StatusAilmentService);

@@ -31,6 +31,7 @@ import {
   visibleTicks,
   xToMs,
 } from '@axe/features/media/cut-in-editor/cut-in-timeline-geometry';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 export interface TimelineRow {
@@ -60,7 +61,7 @@ interface Held {
   selector: 'cut-in-timeline',
   templateUrl: './cut-in-timeline.component.html',
   host: { class: 'block' },
-  imports: [TranslocoModule],
+  imports: [TranslocoModule, UiEmptyStateComponent],
 })
 export class CutInTimelineComponent {
   private readonly objectChange = inject(ObjectChangeService);

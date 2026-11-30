@@ -105,10 +105,11 @@
       </button>
     }
     @if (images().length === 0 && !isAllowedEmpty) {
-      <div class="text-ui-dim col-span-full flex flex-col items-center justify-center gap-2 px-5 py-10">
-        <i class="material-icons text-[40px]! opacity-40">collections</i>
-        <p class="m-0 text-[13px] opacity-70">{{ 'ui.fileSelecter.noImagesInTag' | transloco }}</p>
-      </div>
+      <ui-empty-state
+        class="col-span-full"
+        icon="collections"
+        [message]="'ui.fileSelecter.noImagesInTag' | transloco"
+      />
     }
   </div>
 </div>

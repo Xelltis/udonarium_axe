@@ -13,6 +13,8 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { DiceTablePalette } from '@axe/domain/chat/chat-palette';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { DiceTable } from '@axe/domain/dice/dice-table';
+import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -29,6 +31,8 @@ import { NgOptionComponent, NgSelectComponent } from '@ng-select/ng-select';
     NgSelectComponent,
     NgOptionComponent,
     NgSelectWindowDirective,
+    UiEmptyStateComponent,
+    UiEmptyActionComponent,
     TranslocoModule,
   ],
 })

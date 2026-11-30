@@ -32,11 +32,13 @@ import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
+import { emitPiecesDefeated } from '@axe/core/event/domain-events';
 import { Logger } from '@axe/core/logging/logger';
 import { getMyPeerId } from '@axe/core/network/peer-context-source';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { isInStore, ObjectStore } from '@axe/core/sync/object-store';
+import { watchFalls } from '@axe/domain/battle/battle-falls';
 import { BattleTake } from '@axe/domain/battle/battle-take';
 import { writeElementField } from '@axe/domain/character/alias-mate-follow';
 import { BUFF_COLORS, resolveBuffColor } from '@axe/domain/character/buff-appearance';
@@ -77,6 +79,7 @@ import {
   getTargetCharacters,
   shownChangeDetail,
 } from '@axe/features/controller/remote-controller/remote-controller-helpers';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -107,6 +110,7 @@ const PALETTE_DOUBLE_CLICK_MS = 400;
     NgClass,
     NgTemplateOutlet,
     SafePipe,
+    UiEmptyStateComponent,
     TranslocoModule,
   ],
 })
@@ -819,6 +823,7 @@ export class RemoteControllerComponent {
       return;
     }
     const take = this.takeBattle(gameCharacters);
+    const fallen = watchFalls(gameCharacters);
     const parts: string[] = [];
     const shownParts: string[] = [];
     const name = chosen.name;
@@ -855,6 +860,14 @@ export class RemoteControllerComponent {
         this.tellThoseWhoMaySee(said, messageOf(text), kept);
       }
       if (take) this.battle.finish(take);
+      const brought = fallen();
+      if (brought.length > 0) {
+        emitPiecesDefeated({
+          messageIdentifier: said?.identifier ?? '',
+          tabIdentifier: said?.tabIdentifier ?? '',
+          pieces: brought,
+        });
+      }
       this.errorMessageController = '';
     } else {
       this.errorMessageController = this.t('feature.controller.remote.noTargetCharacter');

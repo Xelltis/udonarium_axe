@@ -210,9 +210,7 @@
         </span>
       </div>
     } @empty {
-      <div class="text-ui-dim px-2.5 py-3 text-center text-xs">
-        {{ 'feature.visualNovel.noMessages' | transloco }}
-      </div>
+      <ui-empty-state [dense]="true" [message]="'feature.visualNovel.noMessages' | transloco" />
     }
   </div>
 </div>

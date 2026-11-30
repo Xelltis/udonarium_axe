@@ -67,7 +67,7 @@
   </div>
 
   @if (!peerIds().length) {
-    <div class="text-ui-muted p-4 text-center text-[13px]">{{ 'feature.vote.emptyPeers' | transloco }}</div>
+    <ui-empty-state [dense]="true" [message]="'feature.vote.emptyPeers' | transloco" />
   }
   <ui-peer-pick-list
     [peerIds]="peerIds()"

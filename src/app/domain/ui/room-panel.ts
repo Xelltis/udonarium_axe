@@ -16,6 +16,7 @@ export const ROOM_PANELS = [
   'characterGenerator',
   'characterImport',
   'ownedCharacters',
+  'targetList',
   'partyList',
   'buffManager',
   'statusAilment',
@@ -33,6 +34,7 @@ export const ROOM_PANELS = [
   'skin',
   'soundSettings',
   'menuEditor',
+  'featureGuide',
   'aiLink',
   'aiGm',
 ] as const;
@@ -90,6 +92,7 @@ const LABEL_KEYS: Record<CharacterPanelName | StandingRoomPanelName, string> = {
   characterGenerator: 'common.panel.characterGenerator',
   characterImport: 'common.panel.characterImport',
   ownedCharacters: 'common.panel.ownedCharacters',
+  targetList: 'common.panel.targetList',
   partyList: 'feature.gmTools.party.title',
   buffManager: 'feature.buffManager.title',
   statusAilment: 'feature.statusAilment.title',
@@ -107,6 +110,7 @@ const LABEL_KEYS: Record<CharacterPanelName | StandingRoomPanelName, string> = {
   skin: 'feature.skin.title',
   soundSettings: 'common.panel.soundSettings',
   menuEditor: 'feature.menuEditor.title',
+  featureGuide: 'feature.featureGuide.title',
   aiLink: 'feature.aiLink.title',
 };
 

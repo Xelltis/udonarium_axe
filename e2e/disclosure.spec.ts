@@ -12,7 +12,7 @@ test.describe('how far information is disclosed', () => {
   const PUBLIC = 1;
 
   async function setRole(page: Page, role: 'GM' | 'PL' | '見学') {
-    const panel = page.locator('ui-panel').filter({ hasText: '接続情報' });
+    const panel = page.locator('ui-panel').filter({ has: page.locator('peer-menu') });
     await panel.getByRole('button', { name: new RegExp(`^\\s*${role}\\s*$`) }).click();
     // The toolbar is swapped once the role has gone round.
     const toolbar = role === 'GM' ? 'gm-toolbar [title^="暗闇"]' : 'pl-toolbar [title="所有キャラクター一覧"]';

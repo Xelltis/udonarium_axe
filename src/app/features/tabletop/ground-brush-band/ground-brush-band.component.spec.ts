@@ -193,13 +193,15 @@ describe('GroundBrushBandComponent', () => {
     expect(band.querySelector('[data-testid="ground-brush-strength-value"]')!.textContent).toContain('30%');
   });
 
-  it('gives the keys back to the view once a press of the band is clicked, but not once it is pressed from the keys', () => {
+  it('gives the keys back to the view once the pointer lets go of a press of the band, but not once it is pressed from the keys', () => {
     brush.active.set(true);
     const band = render().querySelector<HTMLElement>('[data-testid="ground-brush-band"]')!;
     document.body.append(band);
     const smooth = band.querySelector<HTMLButtonElement>('[data-testid="ground-brush-smooth"]')!;
 
+    smooth.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
     smooth.focus();
+    smooth.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
     smooth.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     expect(document.activeElement).not.toBe(smooth);
 
@@ -227,6 +229,7 @@ describe('GroundBrushBandComponent', () => {
     brush.active.set(true);
     const slider = render().querySelector<HTMLInputElement>('[data-testid="ground-brush-radius"]')!;
     document.body.append(slider.closest('[data-testid="ground-brush-band"]')!);
+    slider.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
     slider.focus();
     expect(document.activeElement).toBe(slider);
 

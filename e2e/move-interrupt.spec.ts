@@ -5,6 +5,7 @@ import {
   closePanels,
   dragAndLeave,
   openPanel,
+  pointerOff,
   putAwayTutorial,
   revealMenuEntry,
   rightClickPiece,
@@ -154,10 +155,7 @@ test.describe('interrupting a move', () => {
     const zones = page.getByTestId('zone-mark');
     await expect(zones).toHaveCount(1, { timeout: 5000 });
     await expect(zones.first()).toHaveText('2/20');
-    // The pointer is left over the piece just dropped, whose card comes up there and would lie over
-    // the way into the zone.
-    await page.mouse.move(5, 400);
-    await expect(page.locator('overview-panel')).toHaveCount(0, { timeout: 5000 });
+    await pointerOff(page);
     const target = await bareOnTheWay(page, start, fight);
 
     await rightClickPiece(hero);

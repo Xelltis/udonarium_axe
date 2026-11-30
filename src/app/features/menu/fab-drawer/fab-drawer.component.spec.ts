@@ -1,12 +1,16 @@
 import { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { RoomFilesService } from '@axe/application/file/room-files.service';
 import { HotbarFillService } from '@axe/application/hotbar/hotbar-fill.service';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
+import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
+import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -17,14 +21,24 @@ import { FabDrawerComponent } from '@axe/features/menu/fab-drawer/fab-drawer.com
 import { MenuCommandService } from '@axe/features/menu/menu-command.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import type { MockInstance } from 'vitest';
 
 describe('FabDrawerComponent', () => {
+  // The menu stands the way the seat last left it. These are about the narrow column of marks, out
+  // as it always used to start; the sheet that names everything has its own block below.
+  beforeEach(() => {
+    localStorage.setItem(STORAGE_KEYS.menuState, JSON.stringify({ open: true, narrow: true, pinned: false }));
+    localStorage.removeItem(STORAGE_KEYS.menuRecent);
+  });
+
   // A drawer brings the room's own objects into being as it is drawn, which the next spec file in
   // this worker would otherwise inherit.
   afterEach(() => {
     for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
     PeerCursor.myCursor = null!;
+    localStorage.removeItem(STORAGE_KEYS.menuState);
+    localStorage.removeItem(STORAGE_KEYS.menuRecent);
   });
 
   describe('the way back into the menus', () => {
@@ -79,8 +93,30 @@ describe('FabDrawerComponent', () => {
       expect(offered).toEqual([
         'メニューの編集',
         'すべてのメニューを初期配置に戻す',
+        '機能ガイド',
         'ボタンの名前をすべて表示（? キー）',
+        '広げる（名前つきのメニュー）',
       ]);
+    });
+
+    it('opens the guide to the features from there, whatever the arrangement says', () => {
+      emptyEveryMenu();
+      fixture.detectChanges();
+      const opened: string[] = [];
+      vi.spyOn(TestBed.inject(RoomPanelService), 'open').mockImplementation(((name: string) => {
+        opened.push(name);
+      }) as never);
+      vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(((
+        _point: unknown,
+        actions: { name: string; action?: () => void }[]
+      ) => {
+        actions.find((action) => action.name === '機能ガイド')?.action?.();
+      }) as never);
+
+      const button: HTMLElement = fixture.nativeElement.querySelector('[data-testid="fab-toggle"]');
+      button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+
+      expect(opened).toEqual(['featureGuide']);
     });
 
     it('opens the editor from there, whatever the arrangement says', () => {
@@ -296,6 +332,318 @@ describe('FabDrawerComponent', () => {
     });
   });
 
+  describe('the drawer asked where one of its entries is', () => {
+    let fixture: ComponentFixture<FabDrawerComponent>;
+    let spotlight: PlaceSpotlightService;
+    let root: HTMLElement;
+
+    beforeEach(async () => {
+      await TestBed.configureTestingModule({
+        imports: [FabDrawerComponent],
+        providers: [...TEST_PROVIDERS],
+      }).compileComponents();
+      PeerCursor.createMyCursor().role = PeerRole.Player;
+      spotlight = TestBed.inject(PlaceSpotlightService);
+      fixture = TestBed.createComponent(FabDrawerComponent);
+      root = fixture.nativeElement as HTMLElement;
+      fixture.componentInstance.fabOpen.set(false);
+      fixture.detectChanges();
+    });
+
+    afterEach(() => {
+      spotlight.clear();
+      vi.restoreAllMocks();
+    });
+
+    it('opens, with the small menu the entry is in open beside it, and marks the entry for the light', () => {
+      spotlight.show({ surface: 'fab', item: 'jukebox', group: 'media' });
+      fixture.detectChanges();
+
+      expect(root.querySelector('[data-testid="fab-menu"]')!.classList).toContain('open');
+      const lit = root.querySelector('[data-spot="fab:jukebox"]');
+      expect(lit?.closest('[data-testid="fab-submenu-media"]')).toBeTruthy();
+      expect(lit?.getAttribute('data-spot-side')).toBe('beside');
+    });
+
+    it('opens with no small menu for an entry that stands in the drawer itself', () => {
+      fixture.componentInstance.fabOpen.set(true);
+      fixture.detectChanges();
+      (root.querySelector('[data-testid="fab-entry-media"]') as HTMLElement).click();
+      fixture.detectChanges();
+      expect(root.querySelector('[data-testid="fab-submenu-media"]')).toBeTruthy();
+
+      spotlight.show({ surface: 'fab', item: 'peerMenu', group: null });
+      fixture.detectChanges();
+
+      expect(root.querySelector('[data-testid="fab-submenu-media"]')).toBeNull();
+      expect(root.querySelector('[data-spot="fab:peerMenu"]')).toBeTruthy();
+    });
+
+    it('puts the names written out for every button away first, as they hide the small menus', () => {
+      const guide = TestBed.inject(ButtonGuideService);
+      guide.show();
+      fixture.detectChanges();
+
+      spotlight.show({ surface: 'fab', item: 'jukebox', group: 'media' });
+      fixture.detectChanges();
+
+      expect(guide.shown()).toBe(false);
+      expect(root.querySelector('[data-spot="fab:jukebox"]')).toBeTruthy();
+    });
+
+    it('stays as it is for a place on another part of the screen', () => {
+      spotlight.show({ surface: 'plToolbar', item: 'ruler', group: null });
+      fixture.detectChanges();
+
+      expect(root.querySelector('[data-testid="fab-menu"]')!.classList).not.toContain('open');
+    });
+
+    it('marks its own button, lit in place of an entry it does not hold', () => {
+      expect(root.querySelector('[data-testid="fab-toggle"]')!.getAttribute('data-spot')).toBe('fab');
+    });
+  });
+
+  describe('the menu as the sheet that names everything', () => {
+    let fixture: ComponentFixture<FabDrawerComponent>;
+    let root: HTMLElement;
+    let commands: MenuCommandService;
+
+    const sheet = () => root.querySelector<HTMLElement>('[data-testid="menu-sheet"]');
+    const within = (testId: string) => sheet()?.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`) ?? null;
+    const toggle = () => root.querySelector<HTMLButtonElement>('[data-testid="fab-toggle"]')!;
+
+    /** Draws the menu for a browser that has kept the standing given, or nothing. */
+    async function drawn(standing: object | null, role = PeerRole.Player): Promise<void> {
+      if (standing) localStorage.setItem(STORAGE_KEYS.menuState, JSON.stringify(standing));
+      else localStorage.removeItem(STORAGE_KEYS.menuState);
+      await TestBed.configureTestingModule({
+        imports: [FabDrawerComponent],
+        providers: [...TEST_PROVIDERS],
+      }).compileComponents();
+      PeerCursor.createMyCursor().role = role;
+      commands = TestBed.inject(MenuCommandService);
+      fixture = TestBed.createComponent(FabDrawerComponent);
+      root = fixture.nativeElement as HTMLElement;
+      await settle();
+    }
+
+    /** Lets the sheet, which is fetched the first time it is wanted, arrive and draw. */
+    async function settle(): Promise<void> {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('is put away in a browser that has kept nothing, and comes out as the sheet from the button', async () => {
+      await drawn(null);
+      expect(toggle().getAttribute('aria-expanded')).toBe('false');
+      expect(sheet()).toBeNull();
+
+      toggle().click();
+      await settle();
+
+      expect(sheet()).not.toBeNull();
+      expect(root.querySelector('nav')!.classList).toContain('invisible');
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.menuState)!)).toMatchObject({ open: true, narrow: false });
+    });
+
+    it('starts out the way it was left', async () => {
+      await drawn({ open: true, narrow: false, pinned: false });
+
+      expect(sheet()).not.toBeNull();
+    });
+
+    it('lists the menu this seat has arranged by name, an entry pressed in one press as in the column', async () => {
+      await drawn({ open: true, narrow: false, pinned: false });
+      const run = vi.spyOn(commands, 'run').mockReturnValue('done');
+
+      expect(within('fab-entry-media')?.textContent).toContain('メディア');
+      const entry = sheet()!.querySelector<HTMLButtonElement>('[data-spot="fab:peerMenu"]')!;
+      expect(entry.textContent).toContain('接続');
+      entry.click();
+      await settle();
+
+      expect(run.mock.calls[0][0].key).toBe('peerMenu');
+      expect(sheet()).toBeNull();
+    });
+
+    it('opens a small menu out in place, one at a time, and runs what is in it', async () => {
+      await drawn({ open: true, narrow: false, pinned: false });
+      const run = vi.spyOn(commands, 'run').mockReturnValue('done');
+
+      within('fab-entry-media')!.click();
+      await settle();
+      expect(within('fab-submenu-media')).not.toBeNull();
+      expect(within('fab-entry-media')!.getAttribute('aria-expanded')).toBe('true');
+
+      within('fab-widgets')!.click();
+      await settle();
+      expect(within('fab-submenu-media')).toBeNull();
+      expect(within('seat-widgets')).not.toBeNull();
+
+      within('fab-entry-media')!.click();
+      await settle();
+      sheet()!.querySelector<HTMLButtonElement>('[data-spot="fab:jukebox"]')!.click();
+
+      expect(run.mock.calls.at(-1)![0].key).toBe('jukebox');
+    });
+
+    it('stays out after a press while it is set to, and after a switch pressed through its choices', async () => {
+      await drawn({ open: true, narrow: false, pinned: false });
+      vi.spyOn(commands, 'run').mockReturnValue('done');
+
+      within('fab-display')!.click();
+      await settle();
+      sheet()!.querySelector<HTMLButtonElement>('[data-spot="fab:theme"]')!.click();
+      await settle();
+      expect(sheet()).not.toBeNull();
+
+      within('menu-sheet-pin')!.click();
+      await settle();
+      expect(within('menu-sheet-pin')!.getAttribute('aria-pressed')).toBe('true');
+      sheet()!.querySelector<HTMLButtonElement>('[data-spot="fab:peerMenu"]')!.click();
+      await settle();
+
+      expect(sheet()).not.toBeNull();
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.menuState)!)).toMatchObject({ pinned: true });
+    });
+
+    it('lists what was used last at its top, from wherever it was run, and runs it again', async () => {
+      await drawn({ open: true, narrow: false, pinned: true });
+      vi.spyOn(TestBed.inject(RoomPanelService), 'open').mockImplementation(() => undefined as never);
+      expect(within('menu-sheet-recent')).toBeNull();
+
+      commands.run(menuCommandOf('jukebox')!);
+      commands.run(menuCommandOf('inventory')!);
+      commands.run(menuCommandOf('theme')!);
+      await settle();
+
+      const listed = [...sheet()!.querySelectorAll('[data-testid^="menu-sheet-recent-"]')].map((held) =>
+        (held as HTMLElement).dataset['testid']!.replace('menu-sheet-recent-', '')
+      );
+      expect(listed).toEqual(['inventory', 'jukebox']);
+    });
+
+    it('leaves out of what was used last what this seat is not offered', async () => {
+      localStorage.setItem(STORAGE_KEYS.menuRecent, JSON.stringify(['mapEditor', 'jukebox', 'gone']));
+      await drawn({ open: true, narrow: false, pinned: false });
+
+      const listed = [...sheet()!.querySelectorAll('[data-testid^="menu-sheet-recent-"]')].map((held) =>
+        (held as HTMLElement).dataset['testid']!.replace('menu-sheet-recent-', '')
+      );
+      expect(listed).toEqual(['jukebox']);
+    });
+
+    it('brings out the search for a feature, and opens the guide narrowed to a scene', async () => {
+      await drawn({ open: true, narrow: false, pinned: true });
+      const guide = TestBed.inject(FeatureGuideService);
+      const open = vi.spyOn(TestBed.inject(RoomPanelService), 'open').mockImplementation(() => undefined as never);
+
+      within('menu-sheet-search')!.click();
+      expect(guide.searching()).toBe(true);
+      guide.closeSearch();
+
+      within('menu-sheet-section-chat')!.click();
+
+      expect(guide.section()?.id).toBe('chat');
+      expect(open).toHaveBeenCalledWith('featureGuide');
+    });
+
+    it('leaves the focus to go back to the page when the search takes the sheet away, so the table’s keys still answer', async () => {
+      await drawn({ open: true, narrow: false, pinned: false });
+      const guide = TestBed.inject(FeatureGuideService);
+      within('menu-sheet-search')!.focus();
+
+      within('menu-sheet-search')!.click();
+      await settle();
+
+      expect(guide.searching()).toBe(true);
+      expect(sheet()).toBeNull();
+      expect(document.activeElement).not.toBe(toggle());
+      expect(root.contains(document.activeElement)).toBe(false);
+      guide.closeSearch();
+    });
+
+    it('reads where the button stands again when a drag of it is given up', async () => {
+      await drawn({ open: true, narrow: false, pinned: true });
+      const menu = fixture.debugElement.query(By.css('[data-testid="fab-menu"]'));
+      (menu.nativeElement as HTMLElement).getBoundingClientRect = () =>
+        ({ top: 240, left: 16, width: 56, height: 48 }) as DOMRect;
+
+      menu.triggerEventHandler('draggable.cancelled');
+      await settle();
+
+      expect(sheet()!.style.maxHeight).toBe(`${window.innerHeight - 240 - 12}px`);
+    });
+
+    it('reads where the button stands after a change of the window has pushed it back in', async () => {
+      await drawn({ open: true, narrow: false, pinned: true });
+      const menu = root.querySelector<HTMLElement>('[data-testid="fab-menu"]')!;
+      menu.getBoundingClientRect = () => ({ top: 20, left: 16, width: 56, height: 48 }) as DOMRect;
+      window.dispatchEvent(new Event('resize'));
+      await settle();
+
+      menu.getBoundingClientRect = () => ({ top: 900, left: 16, width: 56, height: 48 }) as DOMRect;
+      window.dispatchEvent(new Event('resize'));
+      menu.getBoundingClientRect = () => ({ top: 200, left: 16, width: 56, height: 48 }) as DOMRect;
+      await settle();
+
+      expect(sheet()!.style.maxHeight).toBe(`${window.innerHeight - 200 - 12}px`);
+    });
+
+    it('is no taller than the window has room for on the side of the button it hangs on', async () => {
+      await drawn({ open: true, narrow: false, pinned: false });
+      const menu = root.querySelector<HTMLElement>('[data-testid="fab-menu"]')!;
+      const standsAt = (top: number) => {
+        menu.getBoundingClientRect = () => ({ top, left: 16, width: 56, height: 48 }) as DOMRect;
+        window.dispatchEvent(new Event('resize'));
+      };
+
+      standsAt(300);
+      await settle();
+      expect(sheet()!.style.maxHeight).toBe(`${window.innerHeight - 300 - 12}px`);
+
+      standsAt(window.innerHeight - 60);
+      await settle();
+      expect(sheet()!.style.maxHeight).toBe(`${window.innerHeight - 60 + 48 - 12}px`);
+    });
+
+    it('is made the narrow column of marks and back, kept for the next time', async () => {
+      await drawn({ open: true, narrow: false, pinned: false });
+
+      within('menu-sheet-narrow')!.click();
+      await settle();
+
+      expect(sheet()).toBeNull();
+      expect(root.querySelector('nav')!.classList).not.toContain('invisible');
+      expect(root.querySelector('[data-testid="fab-menu"]')!.classList).toContain('open');
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.menuState)!)).toMatchObject({ narrow: true });
+    });
+
+    it('gives way to the column while every name is written out, which is written beside the column', async () => {
+      await drawn({ open: true, narrow: false, pinned: false });
+
+      TestBed.inject(ButtonGuideService).show();
+      await settle();
+
+      expect(sheet()).toBeNull();
+      expect(root.querySelector('nav')!.classList).not.toContain('invisible');
+      TestBed.inject(ButtonGuideService).hide();
+    });
+
+    it('opens on the small menu an entry is in when somebody is shown where the entry is', async () => {
+      await drawn({ open: false, narrow: false, pinned: false });
+
+      TestBed.inject(PlaceSpotlightService).show({ surface: 'fab', item: 'jukebox', group: 'media' });
+      await settle();
+
+      expect(sheet()!.querySelector('[data-spot="fab:jukebox"]')).not.toBeNull();
+      TestBed.inject(PlaceSpotlightService).clear();
+    });
+  });
+
   describe('the drawer from the keyboard', () => {
     let fixture: ComponentFixture<FabDrawerComponent>;
 
@@ -350,17 +698,10 @@ describe('FabDrawerComponent', () => {
       expect(submenu()).toBeNull();
     });
 
-    it("hands the focus back to the page after a pointer's click, so the table's keys still answer", () => {
-      fixture.componentInstance.fabOpen.set(true);
-      fixture.detectChanges();
-      gameResources().focus();
-      expect(document.activeElement).toBe(gameResources());
+    it('is a tool of the table, which gives the focus back to the page once the pointer has pressed it', () => {
+      const tool = fixture.debugElement.query(By.directive(TableToolDirective));
 
-      gameResources().dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
-      fixture.detectChanges();
-
-      expect(submenu()).toBeTruthy();
-      expect(document.activeElement).toBe(document.body);
+      expect((tool.nativeElement as HTMLElement).dataset['testid']).toBe('fab-menu');
     });
 
     it('leaves a key pressed on a button written inside an entry to that button', () => {

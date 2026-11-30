@@ -8,6 +8,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { childrenChanged$ } from '@axe/core/sync/object-event-extension';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -645,6 +646,82 @@ describe('ChatPaletteComponent', () => {
       fixture.detectChanges();
 
       expect(shown<HTMLSelectElement>('palette-headings-list')?.disabled).toBe(true);
+    });
+  });
+
+  describe('folding the headings', () => {
+    const root = () => fixture.nativeElement as HTMLElement;
+    const headings = () => [...root().querySelectorAll<HTMLElement>('[data-testid="palette-heading"]')];
+    const drawnLines = () =>
+      [...root().querySelectorAll<HTMLElement>('[data-line]')].map((line) => line.getAttribute('data-line'));
+
+    function speaker(name = '術者'): GameCharacter {
+      const piece = createChar(name);
+      piece.chatPalette!.setPalette('1d100 目星\n◆戦闘\n2d6+3 攻撃\nk20 ダメージ\n◆技能\n1d100<=50');
+      component.character.set(piece);
+      fixture.detectChanges();
+      return piece;
+    }
+
+    afterEach(() => localStorage.removeItem(STORAGE_KEYS.paletteFolds));
+
+    it('folds the lines under a heading shut when it is pressed, down to the next heading, and opens them again', () => {
+      speaker();
+
+      headings()[0].click();
+      fixture.detectChanges();
+
+      expect(drawnLines()).toEqual(['0', '1', '4', '5']);
+      expect(headings()[0].getAttribute('aria-expanded')).toBe('false');
+
+      headings()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+      fixture.detectChanges();
+
+      expect(drawnLines()).toEqual(['0', '1', '2', '3', '4', '5']);
+      expect(headings()[0].getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('keeps a fold for the piece of that name, in this browser, and for no other piece', () => {
+      speaker('術者');
+      headings()[1].click();
+      fixture.detectChanges();
+
+      speaker('戦士');
+      expect(drawnLines()).toEqual(['0', '1', '2', '3', '4', '5']);
+
+      speaker('術者');
+      expect(drawnLines()).toEqual(['0', '1', '2', '3', '4']);
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.paletteFolds) ?? '[]')).toEqual([['術者', '技能#0']]);
+    });
+
+    it('finds a folded line when searched, and opens its heading when the line is picked', () => {
+      speaker();
+      headings()[0].click();
+      fixture.detectChanges();
+      component.searchQuery.set('ダメージ');
+
+      component.pickSearchResult(component.searchResults()[0]);
+      fixture.detectChanges();
+
+      expect(drawnLines()).toContain('3');
+      expect(component.selectedLine()).toBe(3);
+    });
+
+    it('folds every heading from the menu of one, and opens them all', () => {
+      speaker();
+      const open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
+
+      headings()[0].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      const [foldAll, unfoldAll] = open.mock.calls[0][1];
+      foldAll.action!();
+      fixture.detectChanges();
+
+      expect(drawnLines()).toEqual(['0', '1', '4']);
+
+      unfoldAll.action!();
+      fixture.detectChanges();
+
+      expect(drawnLines()).toEqual(['0', '1', '2', '3', '4', '5']);
     });
   });
 

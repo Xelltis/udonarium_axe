@@ -135,15 +135,29 @@
           @for (text of matches; track text.identifier) {
             <ng-container *ngTemplateOutlet="textRow; context: { $implicit: text, depth: 0 }" />
           } @empty {
-            <p class="text-ui-dim m-0 px-2 py-4 text-center text-[12px]">
-              {{ 'feature.scenarioText.noMatch' | transloco }}
-            </p>
+            <ui-empty-state [dense]="true" [message]="'feature.scenarioText.noMatch' | transloco" />
           }
         } @else {
           @if (isEmpty()) {
-            <p class="text-ui-dim m-0 px-2 py-4 text-center text-[12px]" data-testid="scenario-text-empty">
-              {{ 'feature.scenarioText.empty' | transloco }}
-            </p>
+            <ui-empty-state
+              [dense]="true"
+              data-testid="scenario-text-empty"
+              [message]="'feature.scenarioText.empty' | transloco"
+            >
+              <ui-empty-action
+                icon="note_add"
+                [label]="'feature.scenarioText.create' | transloco"
+                [primary]="true"
+                testId="scenario-text-empty-create"
+                (press)="create()"
+              />
+              <ui-empty-action
+                icon="post_add"
+                [label]="'feature.scenarioText.import' | transloco"
+                testId="scenario-text-empty-import"
+                (press)="importing.set(true)"
+              />
+            </ui-empty-state>
           }
           <folder-tree
             [tree]="tree()"

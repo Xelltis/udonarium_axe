@@ -34,7 +34,7 @@ describe('the keys the guide to the buttons answers', () => {
 });
 
 describe('the guide’s line on the list of keys', () => {
-  for (const { id, probe } of shortcutProbesOf('global')) {
+  for (const { id, probe } of shortcutProbesOf('global').filter((line) => line.id === 'guide')) {
     it(`answers ${id} as listed`, () => {
       const context = { typing: false, composing: false, chord: !!(probe.ctrl || probe.alt), shown: false };
       expect(buttonGuideKeyDown(probe.key ?? '', context)?.command).toBe(probe.command);

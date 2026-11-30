@@ -142,6 +142,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   }
 
   readonly draggablePanel = viewChild.required<ElementRef<HTMLElement>>('draggablePanel');
+  private readonly draggable = viewChild.required(DraggableDirective);
   readonly titleBar = viewChild.required<ElementRef<HTMLDivElement>>('titleBar');
   private readonly slots = viewChild.required('slots', { read: ViewContainerRef });
 
@@ -215,6 +216,18 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     return this.tabCount();
   }
 
+  /**
+   * Has a panel this frame holds seen: its tab in front, the frame unfolded and over the other panels.
+   * A panel the frame does not hold changes nothing but where the frame stands among the panels.
+   */
+  bringForward(panel: PanelService): void {
+    const tab = this.tabOf(panel);
+    const index = tab ? this.tabs().indexOf(tab) : -1;
+    if (index >= 0 && index !== this.activeIndex()) this.selectTab(index);
+    if (this.isMinimized()) this.toggleMinimize();
+    this.draggable().bringForward();
+  }
+
   /** Takes the frame down, along with whatever panels it still holds. */
   dismissFrame(): void {
     this.self?.destroy();
@@ -231,6 +244,11 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   protected onFrameDragMove(event: MouseEvent | TouchEvent): void {
     const at = pointerOf(event);
     if (at) this.panelDrag.move(at.x, at.y);
+  }
+
+  /** Forgets a drag of this frame that was given up, which lands the panel nowhere. */
+  protected onFrameDragCancel(): void {
+    if (this.panelDrag.held()?.frameKey === this.frameKey) this.panelDrag.cancel();
   }
 
   protected onFrameDragEnd(): void {

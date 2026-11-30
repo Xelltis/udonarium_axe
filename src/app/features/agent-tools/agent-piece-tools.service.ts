@@ -10,7 +10,9 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
+import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { findImageIdentifierByName } from '@axe/domain/chat/chat-portrait-command';
 import { DataElement } from '@axe/domain/data/data-element';
 import { ImageTag } from '@axe/domain/media/image-tag';
 import { cellCenterOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -46,6 +48,7 @@ export class AgentPieceTools {
     move_piece: (args) => this.move(this.read.piece(textArg(args, 'piece')), args),
     change_resource: (args, { signal }) => this.changeResource(args, signal),
     set_sheet_value: (args) => this.setSheetValue(args),
+    set_piece_picture: (args) => this.setPicture(args),
     add_buff: (args) => {
       const piece = this.buffsOpen(this.read.piece(textArg(args, 'piece')));
       piece.buffs.addRound(textArg(args, 'name').trim(), textArg(args, 'note'), numberArg(args, 'rounds', 3));
@@ -63,7 +66,8 @@ export class AgentPieceTools {
       const pieces = ((args['pieces'] as string[] | undefined) ?? []).map((reference) => this.read.piece(reference));
       if (pieces.length === 0) this.targets.clear();
       else this.targets.setOnly(pieces);
-      return { targets: pieces.map((piece) => ({ id: piece.identifier, name: this.views.nameOf(piece) })) };
+      const aimed = this.targets.onTable();
+      return { targets: aimed.map((piece) => ({ id: piece.identifier, name: this.views.nameOf(piece) })) };
     },
     advance_turn: (args) => this.advanceTurn(textArg(args, 'action'), textArg(args, 'piece')),
     create_piece: (args) => this.create(args),
@@ -133,6 +137,30 @@ export class AgentPieceTools {
       };
       check();
     });
+  }
+
+  /**
+   * Has a piece show another of its pictures on the table, by its number counted from 1 or by the name
+   * given to it, read as `@` at the end of a chat line reads one, saying nothing in chat.
+   */
+  private setPicture(args: Readonly<Record<string, unknown>>): unknown {
+    const piece = this.sheetOpen(this.read.piece(textArg(args, 'piece')));
+    const name = textArg(args, 'name').trim();
+    const number = numberArg(args, 'number', 0);
+    if ((name === '') === number < 1) throw new AgentToolError('invalid_input', 'Give either number or name.');
+    const pictures = piece.imageDataElement?.children ?? [];
+    const named =
+      name === ''
+        ? null
+        : findImageIdentifierByName(
+            pictures.map((picture) => ({ label: portraitNameOf(picture), identifier: `${picture.value ?? ''}` })),
+            name
+          );
+    const index = named ? (named.identifier === '' ? -1 : named.index) : number - 1;
+    if (index < 0 || index >= pictures.length || !piece.showPicture(index)) {
+      throw new AgentToolError('not_found', `${this.views.nameOf(piece)} has no picture ${name || number}.`);
+    }
+    return { piece: this.views.nameOf(piece), pictures: this.views.pictures(piece) };
   }
 
   private setSheetValue(args: Readonly<Record<string, unknown>>): unknown {

@@ -144,25 +144,36 @@ export class AgentEventLog {
   }
 
   /**
-   * What happened after a cursor, waiting up to a time for something to happen where nothing has yet;
-   * without a cursor, from now. Gives up early once the signal says the AI did.
+   * What happened after a cursor, of what `tells` lets through, waiting up to a time for something it
+   * lets through to happen where nothing has yet; without a cursor, from now. Gives up early once the
+   * signal says the AI did. The cursor returned is past everything that happened, what was not told
+   * among it.
    */
-  async waitFor(after: string | undefined, timeoutMs: number, signal?: AbortSignal): Promise<AgentEventBatch> {
+  async waitFor(
+    after: string | undefined,
+    timeoutMs: number,
+    signal?: AbortSignal,
+    tells: (event: AgentEvent) => boolean = () => true
+  ): Promise<AgentEventBatch> {
     const from = this.startOf(after);
-    if (this.seq <= from && this.running()) {
+    const told = () => this.events.filter((event) => event.seq > from && tells(event));
+    if (told().length === 0 && this.running()) {
       await new Promise<void>((resolve) => {
         const done = () => {
           clearTimeout(timer);
-          this.waiters.delete(done);
+          this.waiters.delete(heard);
           signal?.removeEventListener('abort', done);
           resolve();
         };
+        const heard = () => {
+          if (!this.running() || told().length > 0) done();
+        };
         const timer = setTimeout(done, timeoutMs);
-        this.waiters.add(done);
+        this.waiters.add(heard);
         signal?.addEventListener('abort', done);
       });
     }
-    const events = this.events.filter((event) => event.seq > from).map(({ seq: _seq, ...event }) => event);
+    const events = told().map(({ seq: _seq, ...event }) => event);
     return { cursor: `${this.run}.${Math.max(from, this.seq)}`, events };
   }
 

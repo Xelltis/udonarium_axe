@@ -130,6 +130,23 @@ describe('MenuEditorPanelComponent', () => {
     expect(query('menu-editor-add-group')).toBeNull();
   });
 
+  it('arranges each scene of the seat’s own toolbar under a tab of its own, and none of the other toolbar’s', async () => {
+    const tabs = () =>
+      Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('[data-testid^="menu-editor-surface-"]')).map(
+        (tab) => tab.dataset['testid']!.replace('menu-editor-surface-', '')
+      );
+    expect(tabs()).toEqual(expect.arrayContaining(['gmPrepare', 'gmPlay', 'gmBattle', 'gmStage']));
+    expect(tabs().some((tab) => tab.startsWith('pl'))).toBe(false);
+
+    fixture.componentInstance.surface.set('gmStage');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(rowIds()).toContain('jukebox');
+    expect(query('menu-editor-add-group')).toBeNull();
+    expect(query('menu-editor-surface-gmStage')!.textContent).toContain('GMツール：演出');
+  });
+
   it('puts a command on the menu, and keeps it', async () => {
     const choice: HTMLElement = fixture.nativeElement.querySelector('[data-testid^="menu-command-choice-"]');
     choice.click();

@@ -1,6 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
+import {
+  PIECE_QUICK_ACTIONS,
+  PieceQuickAction,
+  PieceQuickActionsPort,
+  PieceQuickActionsService,
+} from '@axe/application/tabletop/piece-quick-actions.service';
+import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
@@ -211,6 +219,135 @@ describe('OverviewPanelComponent', () => {
 
       expect(htmlOf(component.escapeHtmlMarkDown('<b>[x]</b>\nnext', 'field'))).toBe('&lt;b&gt;[x]&lt;/b&gt;<br>next');
       expect(() => component.onClick(new MouseEvent('click'))).not.toThrow();
+    });
+  });
+
+  describe('a detail opened beside the pointer', () => {
+    /** Gives the panel a size, and lays it out where its style puts it, as happy-dom lays nothing out. */
+    function sizePanel(panel: HTMLElement, width: number, height: number): void {
+      const at = (side: 'left' | 'top') => parseFloat(panel.style[side]) || 0;
+      Object.defineProperty(panel, 'offsetWidth', { value: width, configurable: true });
+      Object.defineProperty(panel, 'offsetHeight', { value: height, configurable: true });
+      Object.defineProperty(panel, 'offsetLeft', { get: () => at('left'), configurable: true });
+      Object.defineProperty(panel, 'offsetTop', { get: () => at('top'), configurable: true });
+      panel.getBoundingClientRect = () => new DOMRect(at('left'), at('top'), width, height);
+    }
+
+    async function renderBeside(): Promise<HTMLElement> {
+      component.tabletopObject = GameCharacter.create('pointer-detail-test', 1, '');
+      component.left = 300;
+      component.top = 500;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const panel = fixture.nativeElement.querySelector('[data-tooltip-rotation]') as HTMLElement;
+      sizePanel(panel, 250, 180);
+      component.placeBesidePointer();
+      return panel;
+    }
+
+    it('places itself again as it grows, its foot kept above the pointer', async () => {
+      const panel = await renderBeside();
+      expect(panel.style.top).toBe(500 - 180 - 50 + 'px');
+
+      sizePanel(panel, 250, 300);
+      component.placeBesidePointer();
+
+      expect(panel.style.top).toBe(500 - 300 - 50 + 'px');
+    });
+
+    it('places a detail turned half round by the box it is seen in, below a pointer near the top', async () => {
+      component.tabletopObject = GameCharacter.create('turned-detail-test', 1, '');
+      component.rotationDegrees = 180;
+      component.left = 300;
+      component.top = 200;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const panel = fixture.nativeElement.querySelector('[data-tooltip-rotation]') as HTMLElement;
+      sizePanel(panel, 250, 180);
+      component.placeBesidePointer();
+
+      expect([panel.style.left, panel.style.top]).toEqual([400 + 250 + 'px', 250 + 180 + 'px']);
+    });
+
+    it('stays put once the reader has moved the mouse over it, however it grows, so what they reach for stays under the pointer', async () => {
+      const panel = await renderBeside();
+      const top = panel.style.top;
+
+      panel.dispatchEvent(new PointerEvent('pointermove', { clientX: 320, clientY: 500 }));
+      sizePanel(panel, 250, 300);
+      component.placeBesidePointer();
+
+      expect(panel.style.top).toBe(top);
+    });
+
+    it('lets the mouse stand within two pixels of where it opened, as a move read in whole pixels may, before it counts as moved', async () => {
+      const panel = await renderBeside();
+
+      panel.dispatchEvent(new PointerEvent('pointermove', { clientX: 302, clientY: 500 }));
+      sizePanel(panel, 250, 300);
+      component.placeBesidePointer();
+      expect(panel.style.top).toBe(500 - 300 - 50 + 'px');
+
+      panel.dispatchEvent(new PointerEvent('pointermove', { clientX: 303, clientY: 500 }));
+      sizePanel(panel, 250, 180);
+      component.placeBesidePointer();
+      expect(panel.style.top).toBe(500 - 300 - 50 + 'px');
+    });
+
+    it('is not touched by opening under a mouse at rest, and keeps being placed as it grows', async () => {
+      const panel = await renderBeside();
+
+      panel.dispatchEvent(new PointerEvent('pointermove', { clientX: 300, clientY: 500, movementX: 4 }));
+      sizePanel(panel, 250, 300);
+      component.placeBesidePointer();
+
+      expect(panel.style.top).toBe(500 - 300 - 50 + 'px');
+    });
+
+    it('stays put once the reader has pressed in it, scrolled it or focused it', async () => {
+      for (const touch of [new Event('pointerdown'), new Event('wheel'), new Event('focusin')]) {
+        const panel = await renderBeside();
+        const top = panel.style.top;
+        panel.dispatchEvent(touch);
+        sizePanel(panel, 250, 300);
+        component.placeBesidePointer();
+        expect(panel.style.top).toBe(top);
+        fixture = TestBed.createComponent(OverviewPanelComponent);
+        component = fixture.componentInstance;
+      }
+    });
+
+    it('places itself again as its size is seen to change', async () => {
+      let resized: () => void = () => undefined;
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: () => void) {
+            resized = callback;
+          }
+          observe() {}
+          disconnect() {}
+        }
+      );
+      try {
+        const panel = await renderBeside();
+        sizePanel(panel, 250, 300);
+        resized();
+        expect(panel.style.top).toBe(500 - 300 - 50 + 'px');
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('stays where the reader moved it, however it grows', async () => {
+      const panel = await renderBeside();
+      panel.style.left = '20px';
+      panel.style.top = '30px';
+
+      sizePanel(panel, 250, 300);
+      component.placeBesidePointer();
+
+      expect([panel.style.left, panel.style.top]).toEqual(['20px', '30px']);
     });
   });
 
@@ -789,6 +926,42 @@ describe('OverviewPanelComponent', () => {
         fixture.detectChanges();
       }
 
+      const step = (way: 'up' | 'down') =>
+        fixture.nativeElement.querySelector(`[data-testid="overview-resource-${way}"]`) as HTMLButtonElement | null;
+
+      it('moves what is left one step from the buttons beside it, written at once, and stops at the ends', () => {
+        fixture.detectChanges();
+
+        step('down')!.click();
+        expect(resource.currentValue).toBe(11);
+        step('up')!.click();
+        step('up')!.click();
+        expect(resource.currentValue).toBe(13);
+
+        resource.currentValue = 20;
+        step('up')!.click();
+        expect(resource.currentValue).toBe(20);
+        resource.currentValue = 0;
+        step('down')!.click();
+        expect(resource.currentValue).toBe(0);
+      });
+
+      it('names each step after the resource it moves, and lets a touch press it', () => {
+        fixture.detectChanges();
+
+        expect(step('down')!.getAttribute('aria-label')).toBe('HPを1減らす');
+        expect(step('up')!.getAttribute('aria-label')).toBe('HPを1増やす');
+        expect(step('up')!.hasAttribute('data-tooltip-control')).toBe(true);
+      });
+
+      it('offers no steps on a detail pinned to an edge of the screen, which is only read', () => {
+        component.edgeSeat = { side: 'bottom', index: 0, count: 1 } as never;
+        fixture.detectChanges();
+
+        expect(step('up')).toBeNull();
+        component.edgeSeat = null;
+      });
+
       it('draws a slider under it, from 0 up to its maximum', () => {
         fixture.detectChanges();
 
@@ -1106,6 +1279,102 @@ describe('OverviewPanelComponent', () => {
       detail.appendChild(calc);
 
       expect(component.getTableCellDisplayText(calc)).toBe('10');
+    });
+  });
+  describe('the things to do with a piece, at the foot of its detail', () => {
+    let character: GameCharacter;
+    let run: ReturnType<typeof vi.fn<PieceQuickActionsPort['run']>>;
+    let offered: PieceQuickAction[];
+    let takeBack: () => void;
+
+    const buttons = () => [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '[data-testid^="overview-action-"]'
+      ),
+    ];
+    const button = (action: PieceQuickAction) =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        `[data-testid="overview-action-${action}"]`
+      );
+
+    beforeEach(() => {
+      localStorage.removeItem(STORAGE_KEYS.pieceOverlay);
+      offered = [...PIECE_QUICK_ACTIONS];
+      run = vi.fn<PieceQuickActionsPort['run']>();
+      takeBack = TestBed.inject(PieceQuickActionsService).provide({ offered: () => offered, run });
+      character = GameCharacter.create('盗賊', 1, '');
+      component.tabletopObject = character;
+    });
+
+    afterEach(() => {
+      takeBack();
+      character.destroy();
+      localStorage.removeItem(STORAGE_KEYS.pieceOverlay);
+    });
+
+    it('are what the piece’s own menu offers this seat, each named, in the menu’s order', () => {
+      fixture.detectChanges();
+
+      expect(buttons().map((held) => held.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+        'assignment_ind 詳細',
+        'chat パレット',
+        'settings_remote リモコン',
+        'auto_fix_high バフ',
+        'my_location ターゲット',
+        'more_horiz その他',
+      ]);
+    });
+
+    it('are done as picking them from the menu would, the menu itself opening where it was pressed', () => {
+      fixture.detectChanges();
+
+      button('buff')!.click();
+      button('menu')!.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 320, clientY: 240 }));
+
+      expect(run).toHaveBeenNthCalledWith(1, character, 'buff', expect.anything());
+      expect(run).toHaveBeenNthCalledWith(2, character, 'menu', { x: 320, y: 240, z: 0 });
+    });
+
+    it('are only the aiming for a piece the reader may not view', () => {
+      offered = ['target'];
+      fixture.detectChanges();
+
+      expect(buttons().map((held) => held.dataset['testid'])).toEqual(['overview-action-target']);
+    });
+
+    it('are left off whole where nothing is offered, as to a guest', () => {
+      offered = [];
+      fixture.detectChanges();
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="overview-actions"]')).toBeNull();
+    });
+
+    it('show a piece that is aimed at as pressed', () => {
+      character.targeted = true;
+      fixture.detectChanges();
+
+      expect(button('target')!.getAttribute('aria-pressed')).toBe('true');
+      expect(button('detail')!.hasAttribute('aria-pressed')).toBe(false);
+      character.targeted = false;
+    });
+
+    it('take a press on a touch screen, where the detail lets only what is marked for it be pressed', () => {
+      fixture.detectChanges();
+
+      expect(buttons().every((held) => held.hasAttribute('data-tooltip-control'))).toBe(true);
+    });
+
+    it('are left off a detail pinned to an edge of the screen, and off every detail once the seat hides them', () => {
+      component.edgeSeat = { side: 'bottom', index: 0, count: 1 } as never;
+      fixture.detectChanges();
+      expect(buttons()).toEqual([]);
+
+      component.edgeSeat = null;
+      TestBed.inject(PieceOverlayPreferenceService).toggleActions();
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+      expect(buttons()).toEqual([]);
+      TestBed.inject(PieceOverlayPreferenceService).toggleActions();
     });
   });
 });

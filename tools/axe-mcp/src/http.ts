@@ -5,7 +5,7 @@ import { GM_TURN_TOOL_NAME } from '@axe/core/agent/agent-gm';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 
 import type { TurnDesk } from './gm/turn-desk';
-import { isLoopbackHost } from './loopback';
+import { hostNameOf, isLoopbackHost } from './loopback';
 import { createMcpServer } from './mcp-server';
 import type { TabLink } from './tab-link';
 
@@ -44,6 +44,11 @@ export interface McpHttpOptions {
   readonly origins: readonly string[];
   /** The bearer token a client must show, or null for none. */
   readonly token: string | null;
+  /**
+   * The names besides this computer's own a request may come by, those a proxy in front of the bridge
+   * passes on; none unless a token is asked for.
+   */
+  readonly hosts?: readonly string[];
   readonly version: string;
   readonly log: (line: string) => void;
   /** The desk the game master's turns are handed to the AI at, shared by every client. */
@@ -110,7 +115,10 @@ export function serveMcpOverHttp(link: TabLink, options: McpHttpOptions): Promis
   };
 
   const refusal = (req: IncomingMessage): [number, string] | null => {
-    if (!isLoopbackHost(req.headers.host)) return [403, 'Only requests to 127.0.0.1 or localhost are served.'];
+    const allowed = options.token !== null && (options.hosts ?? []).includes(hostNameOf(req.headers.host));
+    if (!isLoopbackHost(req.headers.host) && !allowed) {
+      return [403, 'Only requests to 127.0.0.1, localhost or a host named with --allow-host are served.'];
+    }
     const origin = req.headers.origin;
     if (origin !== undefined && !options.origins.includes(origin)) {
       return [403, `Requests from ${origin} are not served.`];

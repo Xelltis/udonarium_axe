@@ -23,6 +23,8 @@ export class UiFabSubmenuButtonComponent {
   readonly lit = input<boolean | null>(null);
   readonly disabled = input(false);
   readonly testId = input<string | null>(null);
+  /** What the button is marked with for the light that shows where something is kept; unmarked when null. */
+  readonly spot = input<string | null>(null);
 
   readonly press = output<MouseEvent>();
   /** The button was right-clicked, for whoever offers something to do with the entry it stands for. */

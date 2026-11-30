@@ -1,6 +1,6 @@
 import { expect, Locator, Page } from '@playwright/test';
 
-import { closePanels, openPanel } from './helpers';
+import { closePanels, openPanel, pointerOff } from './helpers';
 import { solidPng } from './png-helpers';
 
 /**
@@ -70,8 +70,7 @@ export function faceOf(piece: Locator): Promise<string | null> {
  */
 export async function standBack(page: Page) {
   const layer = (await page.locator('#app-table-layer').boundingBox())!;
-  await page.mouse.move(layer.x + 5, layer.y + layer.height / 2);
-  await expect(page.locator('overview-panel')).toHaveCount(0, { timeout: 5000 });
+  await pointerOff(page, { x: layer.x + 5, y: layer.y + layer.height / 2 });
   await page.mouse.move(layer.x + layer.width / 2, layer.y + layer.height / 2);
   const camera = () => page.evaluate(() => JSON.stringify(window.__axeTable.camera()));
   const before = await camera();

@@ -250,6 +250,39 @@ describe('DiceBot', () => {
       tab.destroy();
     });
 
+    it('asks the room server in one request to roll a line aimed at them all at once for each, where it rolls differently for some', async () => {
+      const bot = new DiceBot();
+      bot.initialize();
+      const { tab, asked, requests } = await askedRoll(bot);
+
+      await bot['handleSendMessage']({
+        messageIdentifier: asked.identifier,
+        messageTarget: {
+          text: '2d6+5',
+          object: null,
+          together: ['ゴブリンA', 'オーガ'],
+          alike: [
+            { text: '2d6+5', object: { name: 'ゴブリンA', identifier: 'goblin-a' } },
+            { text: '2d6+6', object: { name: 'オーガ', identifier: 'ogre' } },
+          ],
+        },
+      });
+
+      expect(requests()).toHaveLength(2);
+      const request = requests()[1];
+      const attributesOf = (message: unknown) =>
+        (message as { syncData: { attributes: Record<string, unknown>; minorIndex: number } }).syncData;
+      expect(request['command']).toBe('2d6+5');
+      expect(request['suffix']).toBe(' [ゴブリンA]');
+      expect(attributesOf(request['message']).attributes['rolledAt']).toBe('goblin-a');
+      const alike = request['alike'] as { message: unknown; command: string; suffix: string }[];
+      expect(alike.map((line) => [line.command, line.suffix])).toEqual([['2d6+6', ' [オーガ]']]);
+      expect(attributesOf(alike[0].message).attributes['rolledAt']).toBe('ogre');
+      expect(attributesOf(alike[0].message).minorIndex).toBeGreaterThan(attributesOf(request['message']).minorIndex);
+      bot.destroy();
+      tab.destroy();
+    });
+
     it('names as many of them as the room server takes, whole, where they do not all fit', async () => {
       const bot = new DiceBot();
       bot.initialize();
@@ -506,6 +539,75 @@ describe('DiceBot', () => {
       );
       expect(tab.chatMessages).toHaveLength(2);
       expect(tab.chatMessages[1].isServerRoll).toBe(false);
+      bot.destroy();
+      tab.destroy();
+    });
+
+    it('lists the answers to a line aimed at several targets in turn in the targets’ order', async () => {
+      PeerCursor.createMyCursor();
+      vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue(null);
+      vi.spyOn(Network.instance, 'send').mockImplementation(() => {});
+      const tab = ChatTabList.instance.addChatTab('メイン');
+      const asked = tab.addMessage({ from: PeerCursor.myUserId, name: 'わたし', text: '2d6', tag: 'DiceBot' });
+      const bot = new DiceBot();
+      bot.initialize();
+      const names = ['A', 'B', 'C', 'D', 'E', 'F'].map((letter) => `ゴブリン${letter}`);
+
+      for (const name of names) {
+        await bot['handleSendMessage']({
+          messageIdentifier: asked.identifier,
+          messageTarget: { text: '2d6', object: { name } },
+        });
+      }
+
+      expect(tab.chatMessages.slice(1).map((answer) => /\[([^\]]+)\]$/.exec(answer.text)?.[1])).toEqual(names);
+      bot.destroy();
+      tab.destroy();
+    });
+
+    it('rolls a line aimed at several pieces at once for each of them with the dice thrown once, where their numbers differ', async () => {
+      PeerCursor.createMyCursor();
+      vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue(null);
+      vi.spyOn(Network.instance, 'send').mockImplementation(() => {});
+      const tab = ChatTabList.instance.addChatTab('メイン');
+      const asked = tab.addMessage({
+        from: PeerCursor.myUserId,
+        name: 'わたし',
+        text: '2d6+5 [ゴブリンA、オーガ、ゴブリンB]',
+        tag: 'DiceBot',
+        aimedTogether: JSON.stringify(['goblin-a', 'ogre', 'goblin-b']),
+      });
+      const bot = new DiceBot();
+      bot.initialize();
+
+      await bot['handleSendMessage']({
+        messageIdentifier: asked.identifier,
+        messageTarget: {
+          text: '2d6+5',
+          object: null,
+          together: ['ゴブリンA', 'オーガ', 'ゴブリンB'],
+          alike: [
+            { text: '2d6+5', object: { name: 'ゴブリンA', identifier: 'goblin-a' } },
+            { text: '2d6+6', object: { name: 'オーガ', identifier: 'ogre' } },
+            { text: '2d6+5', object: { name: 'ゴブリンB', identifier: 'goblin-b' } },
+          ],
+        },
+      });
+
+      const answers = tab.chatMessages.slice(1);
+      expect(answers.map((answer) => /\[([^\]]+)\]$/.exec(answer.text)?.[1])).toEqual([
+        'ゴブリンA',
+        'オーガ',
+        'ゴブリンB',
+      ]);
+      expect(answers.map((answer) => answer.rolledAt)).toEqual(['goblin-a', 'ogre', 'goblin-b']);
+      const faces = answers.map((answer) => /\d+\[(\d+),(\d+)\]/.exec(answer.text)?.slice(1).join(','));
+      expect(new Set(faces).size).toBe(1);
+      const totals = answers.map((answer) => rollTotalOf(answer.text)!);
+      expect(totals[1]).toBe(totals[0] + 1);
+      expect(totals[2]).toBe(totals[0]);
+      expect(findTargetNumber(tab, { identifier: 'ogre', name: 'オーガ' })).toBe(totals[1]);
+      expect(findTargetNumber(tab, { identifier: 'goblin-a', name: 'ゴブリンA' })).toBe(totals[0]);
       bot.destroy();
       tab.destroy();
     });

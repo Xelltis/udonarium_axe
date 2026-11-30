@@ -1,14 +1,17 @@
 import { TestBed } from '@angular/core/testing';
 import { AgentEventLog } from '@axe/application/agent/agent-event-log.service';
 import { AgentViews } from '@axe/application/agent/agent-views.service';
+import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
 import type { IPeerContext } from '@axe/core/network/peer-context';
 import { resetPeerContextProvider, setPeerContextProvider } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { setPortraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
+import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -172,6 +175,62 @@ describe('AgentPieceTools', () => {
     );
   });
 
+  describe('switching the picture a piece shows', () => {
+    function withPictures(piece: GameCharacter): void {
+      const images = piece.imageDataElement!;
+      const first = images.children[0] as DataElement;
+      first.value = 'picture-plain';
+      setPortraitNameOf(first, '通常');
+      const smile = DataElement.create('imageIdentifier', 'picture-smile', { type: 'image' }, '');
+      setPortraitNameOf(smile, '笑顔');
+      images.appendChild(smile);
+      images.appendChild(DataElement.create('imageIdentifier', 'picture-angry', { type: 'image' }, ''));
+    }
+
+    it('shows another of its pictures, by its number from 1 or the name given it, saying nothing in chat', async () => {
+      const goblin = pieceAt('ゴブリン', 1, 1);
+      withPictures(goblin);
+      const say = vi.spyOn(TestBed.inject(AgentChatTools), 'say');
+
+      expect(await call('set_piece_picture', { piece: 'ゴブリン', number: 3 })).toEqual({
+        piece: 'ゴブリン',
+        pictures: { names: ['通常', '笑顔', ''], shown: 3 },
+      });
+      expect(goblin.shownPicture).toBe(2);
+      await call('set_piece_picture', { piece: 'ゴブリン', name: '笑' });
+      expect(goblin.shownPicture).toBe(1);
+      expect(say).not.toHaveBeenCalled();
+    });
+
+    it('refuses a picture the piece does not have, and a call that names it both ways or neither', async () => {
+      const goblin = pieceAt('ゴブリン', 1, 1);
+      withPictures(goblin);
+
+      await expect(call('set_piece_picture', { piece: 'ゴブリン', number: 4 })).rejects.toThrow(
+        'ゴブリン has no picture 4.'
+      );
+      await expect(call('set_piece_picture', { piece: 'ゴブリン', name: '怒り' })).rejects.toThrow(
+        'ゴブリン has no picture 怒り.'
+      );
+      await expect(call('set_piece_picture', { piece: 'ゴブリン', number: 1, name: '通常' })).rejects.toThrow(
+        'Give either number or name.'
+      );
+      await expect(call('set_piece_picture', { piece: 'ゴブリン' })).rejects.toThrow('Give either number or name.');
+      expect(goblin.shownPicture).toBe(0);
+    });
+
+    it('leaves alone the picture of a piece whose sheet the seat may not open', async () => {
+      const dragon = pieceAt('ドラゴン', 1, 1);
+      withPictures(dragon);
+      vi.spyOn(views, 'sheetOpen').mockReturnValue(false);
+
+      await expect(call('set_piece_picture', { piece: 'ドラゴン', number: 2 })).rejects.toThrow(
+        'This seat may not open the sheet of ドラゴン.'
+      );
+      expect(dragon.shownPicture).toBe(0);
+    });
+  });
+
   it('puts a buff on and takes it off', async () => {
     const goblin = pieceAt('ゴブリン', 1, 1);
 
@@ -195,6 +254,39 @@ describe('AgentPieceTools', () => {
     expect([goblin.targeted, orc.targeted]).toEqual([false, true]);
     await call('set_targets', { pieces: [] });
     expect(targets.anything()).toBe(false);
+  });
+
+  it('answers with the targets it set, which an effect held ready at the screen narrows to as many as it takes', async () => {
+    pieceAt('ゴブリン', 1, 1);
+    pieceAt('オーク', 2, 1);
+    const targeting = TestBed.inject(EffectTargetingService);
+    const preset = new EffectPreset();
+    preset.initialize();
+    preset.targeting = 'single';
+    targeting.begin(preset);
+
+    const answer = (await call('set_targets', { pieces: ['ゴブリン', 'オーク'] })) as { targets: { name: string }[] };
+
+    expect(answer.targets.map((target) => target.name)).toEqual(['ゴブリン']);
+    targeting.cancel();
+  });
+
+  it('answers with every piece an area held ready at the screen takes in about the one it was told to aim at', async () => {
+    pieceAt('ゴブリン', 1, 1);
+    pieceAt('オーク', 2, 1);
+    pieceAt('遠いコボルド', 9, 9);
+    const targeting = TestBed.inject(EffectTargetingService);
+    const preset = new EffectPreset();
+    preset.initialize();
+    preset.targeting = 'multi';
+    preset.areaRadius = 2;
+    preset.maxTargets = 5;
+    targeting.begin(preset);
+
+    const answer = (await call('set_targets', { pieces: ['ゴブリン'] })) as { targets: { name: string }[] };
+
+    expect(answer.targets.map((target) => target.name).sort()).toEqual(['オーク', 'ゴブリン']);
+    targeting.cancel();
   });
 
   it('moves the round on without asking anybody at the screen', async () => {

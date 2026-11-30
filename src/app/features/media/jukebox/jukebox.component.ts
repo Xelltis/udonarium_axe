@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AssetOwnershipService } from '@axe/application/file/asset-ownership.service';
 import { AssetRemovalService } from '@axe/application/file/asset-removal.service';
@@ -38,6 +47,8 @@ import { JukeboxPlaybackService, PlaylistView } from '@axe/features/media/jukebo
 import { JukeboxSeekBar } from '@axe/features/media/jukebox-seek-bar';
 import { ReportDialogComponent } from '@axe/features/moderation/report-dialog/report-dialog.component';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { UiVolumeRowComponent } from '@axe/ui/components/volume-row/volume-row.component';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -62,7 +73,14 @@ const JUKEBOX_VOLUME_LABELS: Readonly<Record<(typeof JUKEBOX_VOLUME_KINDS)[numbe
   templateUrl: './jukebox.component.html',
   host: { class: 'block' },
   providers: [JukeboxSeekBar],
-  imports: [TextTooltipDirective, FormsModule, TranslocoModule, UiVolumeRowComponent],
+  imports: [
+    TextTooltipDirective,
+    FormsModule,
+    TranslocoModule,
+    UiVolumeRowComponent,
+    UiEmptyStateComponent,
+    UiEmptyActionComponent,
+  ],
 })
 export class JukeboxComponent {
   protected readonly isCompact = inject(ViewportService).isCompact;
@@ -88,6 +106,13 @@ export class JukeboxComponent {
 
   /** Whether this player may change what the room plays, which a guest may not. */
   readonly canOperate = this.playback.canOperate;
+
+  private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
+
+  /** Opens the same file picker the drop zone under the library opens. */
+  protected chooseFiles(): void {
+    this.fileInput()?.nativeElement.click();
+  }
 
   /** Whether this player may turn shuffle and repeat, which only the game master may. */
   readonly canChangeModes = this.playback.canChangeModes;

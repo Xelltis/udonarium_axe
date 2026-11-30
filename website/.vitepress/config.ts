@@ -219,7 +219,7 @@ export default defineConfig({
             { text: 'オブジェクトの基本操作', link: '/manual/objects' },
             { text: '視点とテーブル操作', link: '/manual/tabletop' },
             { text: 'キー操作の一覧', link: '/manual/shortcuts' },
-            { text: 'PLツールバー', link: '/manual/pl-tools' },
+            { text: 'PLツール', link: '/manual/pl-tools' },
             { text: 'ホットバー', link: '/manual/hotbar' },
             { text: 'スマートフォンで使う', link: '/manual/mobile' },
             { text: 'テーマ（配色と動き）', link: '/manual/theme' },
@@ -255,6 +255,7 @@ export default defineConfig({
             { text: '射程範囲', link: '/manual/range' },
             { text: '物差し', link: '/manual/ruler' },
             { text: '地形', link: '/manual/terrain' },
+            { text: '3Dモデル', link: '/manual/models' },
             { text: 'マップマスク', link: '/manual/map-mask' },
             { text: 'ホワイトボード', link: '/manual/white-board' },
           ],
@@ -263,6 +264,7 @@ export default defineConfig({
           text: 'テーブルの環境',
           items: [
             { text: 'テーブル設定', link: '/manual/table-setting' },
+            { text: '地面の起伏', link: '/manual/ground' },
             { text: '暗闇・視界・光源', link: '/manual/vision-lighting' },
             { text: '水域と水中', link: '/manual/water' },
             { text: 'スイッチ', link: '/manual/switch' },
@@ -355,6 +357,7 @@ export default defineConfig({
           text: 'リリースノート',
           items: [
             { text: '一覧', link: '/release-notes/' },
+            { text: 'v1.83.0', link: '/release-notes/v1.83.0' },
             { text: 'v1.82.0', link: '/release-notes/v1.82.0' },
             { text: 'v1.81.0', link: '/release-notes/v1.81.0' },
             { text: 'v1.80.0', link: '/release-notes/v1.80.0' },

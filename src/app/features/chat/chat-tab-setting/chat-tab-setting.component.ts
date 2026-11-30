@@ -22,6 +22,8 @@ import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ChatLogPreviewComponent } from '@axe/features/chat/chat-log-preview/chat-log-preview.component';
 import { ChatLogStylePreferenceService } from '@axe/features/chat/chat-log-style-preference.service';
+import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -33,7 +35,7 @@ const TURNED_DOWN_WITHIN_MS = 30_000;
   selector: 'chat-tab-setting',
   templateUrl: './chat-tab-setting.component.html',
   host: { class: 'block h-full' },
-  imports: [TextTooltipDirective, FormsModule, TranslocoModule],
+  imports: [TextTooltipDirective, FormsModule, UiEmptyStateComponent, UiEmptyActionComponent, TranslocoModule],
 })
 export class ChatTabSettingComponent {
   private readonly panelService = inject(PanelService);

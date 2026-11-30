@@ -563,6 +563,49 @@ CC&lt;=50</chat-palette></sub-palette>
     });
   });
 
+  describe('the picture a piece shows', () => {
+    function withPictures(count: number): GameCharacter {
+      const built = GameCharacter.create('taro', 1, 'picture-0');
+      for (let i = 1; i < count; i++) {
+        built.imageDataElement!.appendChild(
+          DataElement.create('imageIdentifier', `picture-${i}`, { type: 'image' }, '')
+        );
+      }
+      return built;
+    }
+
+    it('shows another of its pictures, held within those it has, the ICON value at most the last', () => {
+      const built = withPictures(3);
+
+      expect(built.showPicture(2)).toBe(true);
+      expect(built.shownPicture).toBe(2);
+      const icon = built.detailDataElement!.getFirstElementByName('ICON')!;
+      expect(icon.value).toBe(2);
+
+      built.showPicture(9);
+      expect(built.shownPicture).toBe(2);
+      built.showPicture(-1);
+      expect(built.shownPicture).toBe(0);
+    });
+
+    it('reads the first picture for a piece that keeps no ICON value, and reads one kept as text as a number', () => {
+      const bare = withPictures(2);
+      bare.detailDataElement!.getFirstElementByName('ICON')?.destroy();
+      expect(bare.shownPicture).toBe(0);
+
+      const loaded = withPictures(2);
+      loaded.detailDataElement!.getFirstElementByName('ICON')!.currentValue = '1';
+      expect(loaded.shownPicture).toBe(1);
+    });
+
+    it('chooses nothing for a piece with no pictures to choose among', () => {
+      const built = GameCharacter.create('taro', 1, '');
+      for (const picture of [...built.imageDataElement!.children]) picture.destroy();
+
+      expect(built.showPicture(0)).toBe(false);
+    });
+  });
+
   describe('vnPortraitPos', () => {
     it('starts with no place of its own in novel mode', () => {
       expect(character.vnPortraitPos).toBe(-1);

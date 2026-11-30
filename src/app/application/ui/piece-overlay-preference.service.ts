@@ -8,9 +8,11 @@ interface PieceOverlay {
   readonly resourceBars: boolean;
   readonly buffs: boolean;
   readonly speech: boolean;
+  /** The row of things to do with a piece, at the foot of its detail. */
+  readonly actions: boolean;
 }
 
-const SHOW_ALL: PieceOverlay = { names: true, resourceBars: true, buffs: true, speech: true };
+const SHOW_ALL: PieceOverlay = { names: true, resourceBars: true, buffs: true, speech: true, actions: true };
 
 /**
  * Whether this seat draws the names, the resource bars, the buffs and what the characters say over
@@ -28,6 +30,7 @@ export class PieceOverlayPreferenceService {
   readonly resourceBars = () => this.held().resourceBars;
   readonly buffs = () => this.held().buffs;
   readonly speech = () => this.held().speech;
+  readonly actions = () => this.held().actions;
 
   /** Shows the names over the pieces if they are hidden, or hides them. */
   toggleNames(): void {
@@ -49,6 +52,11 @@ export class PieceOverlayPreferenceService {
     this.write({ ...this.held(), speech: !this.held().speech });
   }
 
+  /** Shows the row of things to do at the foot of a piece's detail if it is hidden, or hides it. */
+  toggleActions(): void {
+    this.write({ ...this.held(), actions: !this.held().actions });
+  }
+
   private write(next: PieceOverlay): void {
     this.held.set(next);
     writeLocal(STORAGE_KEYS.pieceOverlay, JSON.stringify(next));
@@ -67,6 +75,7 @@ function storedOverlay(): PieceOverlay {
       resourceBars: held['resourceBars'] !== false,
       buffs: held['buffs'] !== false,
       speech: held['speech'] !== false,
+      actions: held['actions'] !== false,
     };
   } catch {
     return SHOW_ALL;

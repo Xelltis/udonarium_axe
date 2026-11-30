@@ -33,6 +33,13 @@ export function turnIndicatorSignal(): Signal<TurnIndicator | null> {
     objectChange.collectionOf(GameCharacter.aliasName)();
     for (const party of objectStore.getObjects('party')) objectChange.versionOf(party.identifier)();
     const side = turnOrder.currentSide;
-    return buildTurnIndicator(turnOrder.phase, turnOrder.round, name, side ? turnOrder.sideName(side) : '', unseen);
+    return buildTurnIndicator(
+      turnOrder.phase,
+      turnOrder.round,
+      name,
+      side ? turnOrder.sideName(side) : '',
+      unseen,
+      turnOrder.turnOrderMode === 'faction'
+    );
   });
 }

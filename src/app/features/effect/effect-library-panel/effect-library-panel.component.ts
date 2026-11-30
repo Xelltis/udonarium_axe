@@ -28,6 +28,7 @@ import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
@@ -72,6 +73,8 @@ import {
 import { pushRecentEffect, readRecentEffects } from '@axe/features/effect/effect-library-panel/recent-effects';
 import { EffectPresetEditorComponent } from '@axe/features/effect/effect-preset-editor/effect-preset-editor.component';
 import { EffectPreviewComponent } from '@axe/features/effect/effect-preview/effect-preview.component';
+import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -146,11 +149,20 @@ const EDITOR_GAP = 8;
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'effect-library-panel',
   templateUrl: './effect-library-panel.component.html',
-  imports: [EffectPreviewComponent, FormsModule, NgTemplateOutlet, SafePipe, TranslocoModule],
+  imports: [
+    EffectPreviewComponent,
+    FormsModule,
+    NgTemplateOutlet,
+    SafePipe,
+    TranslocoModule,
+    UiEmptyActionComponent,
+    UiEmptyStateComponent,
+  ],
   host: { '(document:pointerdown)': 'closeMenuFrom($event)' },
 })
 export class EffectLibraryPanelComponent {
   private readonly hotbarFill = inject(HotbarFillService);
+  private readonly piecePlace = inject(PiecePlaceService);
   private readonly library = inject(EffectLibraryService);
   private readonly castService = inject(EffectCastService);
   private readonly targeting = inject(EffectTargetingService);
@@ -857,7 +869,8 @@ export class EffectLibraryPanelComponent {
       this.say(this.t('feature.effect.previewNoTarget'));
       return;
     }
-    this.fieldService.place(preset, anchor.location.x, anchor.location.y, anchor.posZ);
+    const corner = this.piecePlace.fieldCornerOf(anchor);
+    this.fieldService.place(preset, corner.x, corner.y, corner.z);
     this.say(this.t('feature.effect.fieldPlaced', { name: preset.name }));
   }
 

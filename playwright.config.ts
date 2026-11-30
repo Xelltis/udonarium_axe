@@ -31,18 +31,48 @@ const playsAlone = { name: 'ui-local-mode', value: '1' };
  * A browser whose seat hid the game clock widget, shown from the start, which stands over the table
  * and the panels the specs press on and is the subject of none of them.
  */
-const hidesGameClock = { name: 'ui-widgets', value: '{"gameClock":false,"review":1}' };
+const hidesGameClock = { name: 'ui-widgets', value: '{"gameClock":false,"placeDock":false,"review":1}' };
+
+/**
+ * A browser that has had the guide to the features up before. One that never has is shown it with
+ * its first room, over the panels the specs press on; the spec about the guide takes this off again.
+ */
+const hasSeenFeatureGuide = { name: 'ui-feature-guide-seen', value: 'seen' };
+
+/**
+ * A browser whose toolbar does not turn to the fight by itself as a turn order begins. The specs
+ * that start a turn order go on to press tools the lineup for a fight does not hold; the spec about
+ * the scenes of the toolbar has it follow again.
+ */
+const keepsToolbarAsTurned = { name: 'ui-toolbar-scene', value: '{"scene":"all","follows":false}' };
+
+/**
+ * A browser that left the menu out as the narrow column of marks, which is how every spec written
+ * before the sheet that names everything reaches a panel; the spec about the sheet starts from a
+ * browser that has kept nothing.
+ */
+const leftMenuNarrow = { name: 'ui-menu-state', value: '{"open":true,"narrow":true,"pinned":false}' };
 
 /** A browser set to play alone and nothing else. */
 const alone = {
   cookies: [],
-  origins: [{ origin: 'http://localhost:4300', localStorage: [playsAlone, hidesGameClock] }],
+  origins: [
+    {
+      origin: 'http://localhost:4300',
+      localStorage: [playsAlone, hidesGameClock, hasSeenFeatureGuide, keepsToolbarAsTurned, leftMenuNarrow],
+    },
+  ],
 };
 
 /** A browser that draws the table on a canvas as a seat does by default, with the sample room's pieces drawn as their pictures. */
 const drawsOnCanvasPictures = {
   cookies: [withoutSampleModels],
-  origins: [{ origin: 'http://localhost:4300', localStorage: [playsAlone, hidesGameClock] }],
+  origins: [
+    {
+      origin: 'http://localhost:4300',
+      localStorage: [playsAlone, hidesGameClock, hasSeenFeatureGuide, keepsToolbarAsTurned, leftMenuNarrow],
+    },
+  ],
 };
 
 /**
@@ -54,7 +84,14 @@ const drawsNothing = {
   origins: [
     {
       origin: 'http://localhost:4300',
-      localStorage: [playsAlone, hidesGameClock, { name: 'axe.table.renderer', value: 'none' }],
+      localStorage: [
+        playsAlone,
+        hidesGameClock,
+        hasSeenFeatureGuide,
+        keepsToolbarAsTurned,
+        leftMenuNarrow,
+        { name: 'axe.table.renderer', value: 'none' },
+      ],
     },
   ],
 };
@@ -65,7 +102,14 @@ const drawsOnCanvas = {
   origins: [
     {
       origin: 'http://localhost:4300',
-      localStorage: [playsAlone, hidesGameClock, { name: 'axe.table.renderer', value: 'three' }],
+      localStorage: [
+        playsAlone,
+        hidesGameClock,
+        hasSeenFeatureGuide,
+        keepsToolbarAsTurned,
+        leftMenuNarrow,
+        { name: 'axe.table.renderer', value: 'three' },
+      ],
     },
   ],
 };
@@ -79,7 +123,14 @@ const drawsThroughWebGl2 = {
   origins: [
     {
       origin: 'http://localhost:4300',
-      localStorage: [playsAlone, hidesGameClock, { name: 'axe.table.renderer', value: 'three-webgl2' }],
+      localStorage: [
+        playsAlone,
+        hidesGameClock,
+        hasSeenFeatureGuide,
+        keepsToolbarAsTurned,
+        leftMenuNarrow,
+        { name: 'axe.table.renderer', value: 'three-webgl2' },
+      ],
     },
   ],
 };

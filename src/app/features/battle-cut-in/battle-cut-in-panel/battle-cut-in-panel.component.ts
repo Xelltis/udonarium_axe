@@ -22,6 +22,7 @@ import {
   BattleSettings,
   BattleTheme,
   battleThemeOf,
+  type DefeatMove,
 } from '@axe/domain/battle/battle-settings';
 import { putOnBattleSide, standingBattleSide } from '@axe/domain/battle/battle-side';
 import { BATTLE_STAGE_SIZE_LABEL_KEYS, BATTLE_STAGE_SIZES } from '@axe/domain/battle/battle-stage-window';
@@ -32,6 +33,7 @@ import { Config } from '@axe/domain/peer/config';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
 import { battleThemeLook } from '@axe/features/battle-cut-in/battle-themes';
 import { EffectPreviewComponent } from '@axe/features/effect/effect-preview/effect-preview.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -84,7 +86,7 @@ export interface EffectGroup {
   selector: 'battle-cut-in-panel',
   templateUrl: './battle-cut-in-panel.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, NgTemplateOutlet, TranslocoModule, EffectPreviewComponent],
+  imports: [FormsModule, NgTemplateOutlet, TranslocoModule, EffectPreviewComponent, UiEmptyStateComponent],
 })
 export class BattleCutInPanelComponent {
   protected readonly preference = inject(BattleCutInPreferenceService);
@@ -332,6 +334,11 @@ export class BattleCutInPanelComponent {
 
   setDefeatEffect(name: string): void {
     this.updateSettings({ defeatEffect: name });
+  }
+
+  /** Where a piece with no owner that resource commands bring down is moved, or nowhere. */
+  setDefeatMove(move: DefeatMove): void {
+    this.updateSettings({ defeatMove: move });
   }
 
   private updateSettings(change: Partial<BattleSettings>): void {

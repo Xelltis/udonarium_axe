@@ -13,7 +13,15 @@ import type { ZipEntry } from '@axe/core/storage/zip-archive-message';
 import { downloadBlob } from '@axe/core/util/download-blob';
 import { AttachedDocuments } from '@axe/domain/ui/attached-documents';
 import { resetChatBubbleBaseTone, setChatBubbleBaseTone } from '@axe/domain/ui/chat-bubble-base';
-import { asRecipe, asSkinId, CUSTOM_SKIN, parseRecipe, skinById, STANDARD_SKIN } from '@axe/domain/ui/skin';
+import {
+  asRecipe,
+  asSkinId,
+  CUSTOM_SKIN,
+  parseRecipe,
+  skinById,
+  STANDARD_SKIN,
+  tokensOfSkin,
+} from '@axe/domain/ui/skin';
 import { readSkinFile, SKIN_FILE_NAME, skinFileName, writeSkinFile } from '@axe/domain/ui/skin-file';
 import {
   layerPlacement,
@@ -498,8 +506,7 @@ export class SkinService {
   preview(id: string, mode: SkinMode): SkinTokens | null {
     if (id === CUSTOM_SKIN) return skinTokens(this.recipes[mode](), mode);
     const skin = skinById(id, mode);
-    if (!skin?.recipe) return null;
-    return skin.pinned ? { ...skinTokens(skin.recipe, mode), ...skin.pinned } : skinTokens(skin.recipe, mode);
+    return skin ? tokensOfSkin(skin) : null;
   }
 
   /**

@@ -17,6 +17,8 @@ import { BoardScene } from '@axe/domain/scene/board-scene';
 import { type BoardScenePart, scenePartsOf, scenePictureIn } from '@axe/domain/scene/board-scene-parts';
 import { buildSceneContextMenu } from '@axe/features/scene/scene-context-menu';
 import { SceneEditorComponent } from '@axe/features/scene/scene-editor/scene-editor.component';
+import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { RowReorder } from '@axe/ui/dragging/row-reorder';
 import { FolderShelf } from '@axe/ui/folder-tree/folder-shelf';
 import { FolderTreeComponent } from '@axe/ui/folder-tree/folder-tree.component';
@@ -63,7 +65,14 @@ interface SceneRow {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'scene-panel',
   templateUrl: './scene-panel.component.html',
-  imports: [FolderTreeComponent, SceneEditorComponent, SafePipe, TranslocoModule],
+  imports: [
+    FolderTreeComponent,
+    SceneEditorComponent,
+    SafePipe,
+    TranslocoModule,
+    UiEmptyStateComponent,
+    UiEmptyActionComponent,
+  ],
 })
 export class ScenePanelComponent {
   private readonly scenes = inject(BoardSceneService);

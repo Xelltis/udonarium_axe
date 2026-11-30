@@ -57,6 +57,8 @@ import {
   MapImageGridAdjusterComponent,
   MapImageGridAdjusterResult,
 } from '@axe/features/tabletop/map-image-grid-adjuster/map-image-grid-adjuster.component';
+import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { UiImagePickerTileComponent } from '@axe/ui/components/image-picker-tile/image-picker-tile.component';
 import { UiRangeNumberFieldComponent } from '@axe/ui/components/range-number-field/range-number-field.component';
@@ -127,6 +129,8 @@ const WALLS: readonly WallField[] = [
     TableBackgroundLayersComponent,
     UiImagePickerTileComponent,
     UiRangeNumberFieldComponent,
+    UiEmptyStateComponent,
+    UiEmptyActionComponent,
     TranslocoModule,
   ],
 })

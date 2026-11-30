@@ -16,11 +16,12 @@ describe('serveMcpOverHttp', () => {
   let url: string;
   const clients: Client[] = [];
 
-  async function serve(token: string | null, desk?: TurnDesk): Promise<void> {
+  async function serve(token: string | null, desk?: TurnDesk, hosts: readonly string[] = []): Promise<void> {
     server = await serveMcpOverHttp(link, {
       port: 0,
       origins: ['http://localhost:4200'],
       token,
+      hosts,
       version: '1.80.0',
       log: () => undefined,
       desk,
@@ -99,6 +100,19 @@ describe('serveMcpOverHttp', () => {
 
     const client = await connect({ authorization: 'Bearer secret', origin: 'http://localhost:4200' });
     expect((await client.listPrompts()).prompts).toHaveLength(1);
+  });
+
+  it('serves a request by a host name it was told to, as a proxy passes it on, while asking for the token', async () => {
+    await serve('secret', undefined, ['axe-pc.example.ts.net']);
+
+    expect(await statusByHost('Axe-PC.example.ts.net:443')).not.toBe(403);
+    expect(await statusByHost('attacker.example')).toBe(403);
+  });
+
+  it('serves no other host name where it asks for no token, whatever it was told', async () => {
+    await serve(null, undefined, ['axe-pc.example.ts.net']);
+
+    expect(await statusByHost('axe-pc.example.ts.net')).toBe(403);
   });
 
   it('hands no turn to a wait whose client went away without a word, and the turn to the client that asks next', async () => {

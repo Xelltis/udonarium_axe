@@ -9,6 +9,7 @@ import { resetPeerContextProvider, setPeerContextProvider } from '@axe/core/netw
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { addShownPortrait } from '@axe/domain/character/shown-portrait';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { DataElement } from '@axe/domain/data/data-element';
@@ -122,15 +123,24 @@ describe('AgentReadTools', () => {
     expect((call('get_room') as { table: { grid: string } }).table.grid).toBe('hex (pointy top)');
   });
 
-  it('reads a piece in full, its sheet as a tree, and its chat palette', () => {
+  it('reads a piece in full, its sheet as a tree, its chat palette and its pictures', () => {
     const piece = pieceAt('ゴブリン', 3, 4);
     piece.detailDataElement!.appendChild(DataElement.create('HP', 10, { type: 'numberResource', currentValue: 7 }));
     piece.chatPalette?.setPalette('2d6+3 こん棒');
+    addShownPortrait(piece, 'picture-angry', '怒り');
 
     const read = call('get_piece', { piece: 'ゴブリン' }) as Record<string, unknown>;
     expect(read['resources']).toContainEqual({ name: 'HP', current: 7, max: 10 });
     expect(read['sheet']).toEqual(expect.arrayContaining([{ name: 'HP', value: 10, current: 7 }]));
     expect(read['palette']).toEqual(['2d6+3 こん棒']);
+    expect(read['pictures']).toEqual({ names: ['', '怒り'], shown: 2 });
+  });
+
+  it('keeps a piece’s pictures from a seat that may not open its sheet', () => {
+    pieceAt('ドラゴン', 3, 4);
+    vi.spyOn(TestBed.inject(AgentViews), 'sheetOpen').mockReturnValue(false);
+
+    expect(call('get_piece', { piece: 'ドラゴン' })).not.toHaveProperty('pictures');
   });
 
   it('refuses a piece it cannot find, and a name two pieces share', () => {
@@ -336,6 +346,46 @@ describe('AgentReadTools', () => {
     say('2d6');
     const second = (await call('wait_for_events', { after: first.cursor, timeout_seconds: 1 })) as AgentEventBatch;
     expect(second.events.map((event) => (event as { text?: string }).text)).toEqual(['2d6']);
+  });
+
+  it('tells the lines of the tabs it was given alone, waiting on past those of others, and everything else as ever', async () => {
+    const chatter = ChatTabList.instance.addChatTab('雑談');
+    const events = TestBed.inject(AgentEventLog);
+    events.start();
+    const waiting = call('wait_for_events', { tabs: ['メイン'], timeout_seconds: 5 }) as Promise<AgentEventBatch>;
+    let answered = false;
+    void waiting.then(() => (answered = true));
+
+    const beside = (text: string) =>
+      chatter.addMessage({
+        from: 'someone',
+        name: '誰か',
+        text,
+        timestamp: (said += 1000),
+        tag: '',
+        imageIdentifier: '',
+      });
+    beside('雑談です');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(answered).toBe(false);
+    say('本題です');
+    const first = await waiting;
+    expect(first.events.map((event) => (event as { text?: string }).text)).toEqual(['本題です']);
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    beside('まだ雑談');
+    pieceAt('ゴブリン', 1, 1);
+    // A piece is told once it has settled, after the task that made it.
+    await Promise.resolve();
+    vi.advanceTimersByTime(1000);
+    vi.useRealTimers();
+    const kinds = async (tabs: string[]) =>
+      (
+        (await call('wait_for_events', { after: first.cursor, tabs, timeout_seconds: 1 })) as AgentEventBatch
+      ).events.map((event) => event.kind);
+    expect(await kinds(['メイン'])).toEqual(['piece_added']);
+    expect(await kinds([chatter.identifier, 'メイン'])).toEqual(['chat', 'piece_added']);
+    expect(() => call('wait_for_events', { tabs: ['ない'] })).toThrow(AgentToolError);
   });
 
   it('tells a piece’s move once it has settled, at the square it ended on', async () => {

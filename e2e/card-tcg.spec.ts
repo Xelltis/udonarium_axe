@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { createCardStack, rightClickPiece, spotOnShape, waitAppReady } from './helpers';
+import { createCardStack, pointerOff, rightClickPiece, spotOnShape, waitAppReady } from './helpers';
 
 async function drawOne(page: Page) {
   await rightClickPiece(page.locator('card-stack').first());
@@ -30,7 +30,7 @@ function holds(box: Box, point: Point): boolean {
  * points to.
  */
 async function arrowEndsOnPage(page: Page): Promise<Point[]> {
-  await page.mouse.move(5, 400);
+  await pointerOff(page);
   await page.evaluate(() => window.__axeTable.whenIdle());
   const ends = await page.getByTestId('target-arrow').evaluate((element) => {
     const read = (name: string) => Number((element as HTMLElement).dataset[name]);

@@ -8,7 +8,14 @@ import { DiceTableSettingComponent } from '@axe/features/dice/dice-table-setting
 import { DungeonGeneratorComponent } from '@axe/features/dungeon-generator/dungeon-generator.component';
 import { MapEditorPanelComponent } from '@axe/features/map-editor/editor/map-editor-panel.component';
 import { PanelWindowRequest, PanelWindowService } from '@axe/features/panels/panel-window.service';
-import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import {
+  FEATURE_GUIDE_LEAST_SIZE,
+  FEATURE_GUIDE_SIZE,
+  RoomPanelService,
+  START_GUIDE_DOCK_GAP,
+  START_GUIDE_TOP,
+  startGuidePlace,
+} from '@axe/features/panels/room-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('RoomPanelService', () => {
@@ -66,8 +73,13 @@ describe('RoomPanelService', () => {
 
   it('turns the AI link panel to the game master’s half too when it is opened by that name among the panels opened in turn', () => {
     const view = TestBed.inject(AiLinkViewService);
+    const panelOf = vi
+      .spyOn(service as unknown as { panelOf(name: RoomPanelName): unknown }, 'panelOf')
+      .mockReturnValue({ load: () => Promise.resolve({}), option: {} });
 
     service.openInTurn([['chatWindow'], ['aiGm']]);
+
+    expect(panelOf).toHaveBeenCalledWith('aiLink');
 
     expect(view.tab()).toBe('gm');
   });
@@ -175,6 +187,12 @@ describe('RoomPanelService', () => {
     expect(openLazy.mock.calls.map(([, given]) => (given as PanelOption).top)).toEqual([64, 84]);
   });
 
+  it('opens the list of pieces to aim at as one alone, however often it is asked for', () => {
+    service.open('targetList');
+
+    expect(option().single).toBe('target-list');
+  });
+
   it('opens the table settings again beside one already open, as they keep to no single panel', () => {
     service.open('tableSetting');
     service.open('tableSetting');
@@ -236,5 +254,41 @@ describe('RoomPanelService', () => {
 
       await vi.waitFor(() => expect(opened).toEqual(['second']));
     });
+  });
+});
+
+describe('where the guide to the features opens with the room', () => {
+  it('stands toward the right of a wide screen at its full size, below the widgets in the corner and clear of the dock', () => {
+    const place = startGuidePlace({ width: 1920, height: 1080 });
+
+    expect(place).toEqual({
+      width: FEATURE_GUIDE_SIZE.width,
+      height: FEATURE_GUIDE_SIZE.height,
+      left: 1920 - FEATURE_GUIDE_SIZE.width - START_GUIDE_DOCK_GAP,
+      top: START_GUIDE_TOP,
+    });
+  });
+
+  it('gives up height on a shorter screen rather than running off its foot', () => {
+    const place = startGuidePlace({ width: 1366, height: 768 });
+
+    expect(place.top).toBe(START_GUIDE_TOP);
+    expect(place.top! + place.height!).toBe(768 - 20);
+  });
+
+  it('starts higher on a screen too short for it below the widgets, and no higher than the toolbars', () => {
+    const short = startGuidePlace({ width: 1366, height: 520 });
+    const shorter = startGuidePlace({ width: 1366, height: 300 });
+
+    expect(short.top).toBe(520 - 20 - FEATURE_GUIDE_LEAST_SIZE.height);
+    expect(short.height).toBe(FEATURE_GUIDE_LEAST_SIZE.height);
+    expect(shorter.top).toBe(64);
+  });
+
+  it('gives up width on a narrow screen rather than running off either side', () => {
+    const place = startGuidePlace({ width: 420, height: 800 });
+
+    expect(place.left).toBeGreaterThanOrEqual(0);
+    expect(place.left! + place.width!).toBeLessThanOrEqual(420);
   });
 });

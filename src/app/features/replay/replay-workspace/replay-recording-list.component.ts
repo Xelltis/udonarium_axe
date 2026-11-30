@@ -8,13 +8,14 @@ import { ConfirmService } from '@axe/application/ui/confirm.service';
 import type { ReplayRecordingMeta } from '@axe/core/storage/replay-log-store';
 import { formatSnapshotByteSize, formatSnapshotSavedAt } from '@axe/core/util/snapshot-format';
 import { ReplayEditorService } from '@axe/features/replay/replay-editor.service';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'replay-recording-list',
   templateUrl: './replay-recording-list.component.html',
-  imports: [TranslocoModule],
+  imports: [TranslocoModule, UiEmptyStateComponent],
 })
 export class ReplayRecordingListComponent {
   private readonly recorder = inject(ReplayRecorderService);

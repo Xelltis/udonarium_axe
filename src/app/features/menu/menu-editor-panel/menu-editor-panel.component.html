@@ -122,7 +122,9 @@
         </button>
       </li>
     } @empty {
-      <li class="text-ui-dim p-3 text-center text-[11px]">{{ 'feature.menuEditor.empty' | transloco }}</li>
+      <li>
+        <ui-empty-state [dense]="true" [message]="'feature.menuEditor.empty' | transloco" />
+      </li>
     }
   </ul>
 

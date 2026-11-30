@@ -30,6 +30,19 @@ async function dataUrlOf(url: string): Promise<string | null> {
   }
 }
 
+/** Every picture a style shows, as `url(...)` writes each. */
+const STYLE_URL = /url\(["']?([^"')]+)["']?\)/g;
+
+/**
+ * The url a copy shows a picture at: the picture read into a data url, as a picture drawn from markup
+ * loads nothing from outside it, whether the page holds the picture as a blob or at a url of its own,
+ * as it does a picture that comes with the app; one already held as data as it is. Null where the
+ * picture cannot be read.
+ */
+async function carriedUrlOf(url: string): Promise<string | null> {
+  return url.startsWith('data:') ? url : dataUrlOf(url);
+}
+
 /** The rule that brings in one of the page's own fonts, with the font held in it, or nothing. */
 function fontRuleOf(family: string): Promise<string> {
   let rule = fontRules.get(family);
@@ -97,15 +110,17 @@ async function styledCopyOf(element: Element, families: Set<string>): Promise<El
     }
     copy.setAttribute('style', written.join(';'));
     for (const family of OWN_FONTS) if (style.fontFamily.includes(family)) families.add(family);
-    const background = /url\(["']?(blob:[^"')]+)["']?\)/.exec(style.backgroundImage);
-    if (background) {
-      const data = await dataUrlOf(background[1]);
-      if (data) (copy as HTMLElement).style.backgroundImage = `url(${data})`;
+    const backgrounds = new Set([...style.backgroundImage.matchAll(STYLE_URL)].map((found) => found[1]));
+    let background = style.backgroundImage;
+    for (const url of backgrounds) {
+      const data = await carriedUrlOf(url);
+      if (data && data !== url) background = background.split(url).join(data);
     }
+    if (background !== style.backgroundImage) copy.style.backgroundImage = background;
   }
-  if (copy instanceof HTMLImageElement && copy.src.startsWith('blob:')) {
-    const data = await dataUrlOf(copy.src);
-    if (data) copy.src = data;
+  if (copy instanceof HTMLImageElement && copy.src) {
+    const data = await carriedUrlOf(copy.src);
+    if (data && data !== copy.src) copy.src = data;
   }
   if (copy instanceof HTMLImageElement) {
     copy.setAttribute('decoding', 'sync');

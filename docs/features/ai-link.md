@@ -26,7 +26,7 @@ Axeのタブ（つないだ席の権限で実行する）
 - ブリッジが`hello`（`protocol`・道具の定義の指紋`tools`・自分の版・`mode`）を送り、タブが`welcome`（同じ2つと席）で答える。`protocol`か`tools`が食い違えば、どちらの側も相手を断る（`refuse`の`protocol`、close 4002）。指紋は`agentToolsDigest()`で、定義を1文字変えても変わるので、版の番号の上げ忘れで食い違う定義のまま道具を走らせることがない。読めない挨拶も断る
 - つなげるタブは1つ。2つ目は`refuse`の`busy`（close 4001）。20秒ごとのpingに答えないタブは切る
 - 呼び出しは`call`（id・道具・引数）と`result`（idと値、または`code`と`message`）の対。AIが呼び出しを取り消すとブリッジが`cancel`を送り、タブは道具に渡した`AbortSignal`で止める。待つ道具（`wait_for_events`）は頼まれた秒数に10秒を足して、ほかは30秒で諦める
-- ブリッジは`127.0.0.1`だけで待ち、`Host`が`127.0.0.1`か`localhost`でない接続と、`Origin`が許可の一覧（`AGENT_TRUSTED_ORIGINS`と`--allow-origin`・`AXE_MCP_ALLOW_ORIGINS`）にないタブを断る。HTTPでMCPを受けるときも同じく確かめ、`AXE_MCP_TOKEN`があればBearerを求める。ポートが使われていれば落ちずに、その理由を道具の答えにする。タブがつながっていないときの呼び出しは、8秒までタブを待ってから断る（［つなぐ］を押したタブは3秒ごとにブリッジを探すので、AIが起動直後に呼んでも間に合う）
+- ブリッジは`127.0.0.1`だけで待ち、`Host`が`127.0.0.1`か`localhost`でない接続と、`Origin`が許可の一覧（`AGENT_TRUSTED_ORIGINS`と`--allow-origin`・`AXE_MCP_ALLOW_ORIGINS`）にないタブを断る。HTTPでMCPを受けるときも同じく確かめ、`AXE_MCP_TOKEN`があればBearerを求める。HTTPのMCPだけは、`--allow-host`か`AXE_MCP_ALLOW_HOSTS`で名前を足すと、その`Host`でも受ける（Tailscale serveのような中継が渡す名前。`loopback`の`hostNameOf`で読む）。足せるのは`--http`と`AXE_MCP_TOKEN`があるときだけで、待ち受けは`127.0.0.1`のまま。名前を書き換えて届くページは合言葉を持たないので、DNSリバインディングの守りは保つ。ポートが使われていれば落ちずに、その理由を道具の答えにする。タブがつながっていないときの呼び出しは、8秒までタブを待ってから断る（［つなぐ］を押したタブは3秒ごとにブリッジを探すので、AIが起動直後に呼んでも間に合う）
 - stdioのブリッジは標準入力が閉じたら止まる。SDKの`StdioServerTransport`は入力の終わりを見ないので、AIのアプリが閉じずに終わると、タブを待つWebSocketのサーバーが残ってポートを塞ぐため
 
 ## 許可
@@ -45,9 +45,9 @@ Axeのタブ（つないだ席の権限で実行する）
 
 `AGENT_TOOLS`の45個。名前は英語のsnake_case、説明は英語（AIが読む）。マスは`col`・`row`を1から数え、東と南へ増える（`moveGridOf`の格子。まとめマスとヘクスもその格子の列と行）。コマは識別子か、その席に見える名前で指す（2つ以上に当たれば候補のidを並べて断る）。
 
-- **読む** — `get_room`・`list_pieces`・`get_piece`（シートの木とチャットパレット）・`get_turn_order`・`read_chat`・`list_assets`・`read_scenario_text`・`wait_for_events`。シナリオテキストはどのピアにも届き、画面だけがGMに限っているので、`list_assets`のシナリオテキストと`read_scenario_text`もGMの席でだけ答える
+- **読む** — `get_room`・`list_pieces`・`get_piece`（シートの木とチャットパレットと絵の一覧。絵は名前と、卓に出している番号を1から数えて返す。`AgentViews.pictures`）・`get_turn_order`・`read_chat`・`list_assets`・`read_scenario_text`・`wait_for_events`。シナリオテキストはどのピアにも届き、画面だけがGMに限っているので、`list_assets`のシナリオテキストと`read_scenario_text`もGMの席でだけ答える
 - **チャットとダイス** — `send_chat`は入力欄と同じ`ChatSendService.send`を通るので、チャットの特殊記法がそのまま効く。ダイスの式なら`diceRolled$`で行ごとの答えを3秒まで待って一緒に返し、間に合わなければ振り直さないよう添え書きを付ける（遅れた答えは`wait_for_events`に届く）。コマとして話す行はそのコマのシートを参照し、リソースも変えるので、`as`に渡せるのは席がシートを開けるコマだけ。`to`にコマの名前を渡すと、そのコマのオーナーの席への秘話になり、ほかの席がオーナーでないコマは断る。手番のコマンドに本文を続けた行は断る（本文は手番が動いたあとに非同期で送られ、AIの印が付かないため）。`roll_dice`は、ダイスボットが振れない式なら送る前に断る。シークレットは、ダイスボットがすでにシークレットと読む式でなければ頭に`S`を付ける
-- **コマとシート** — `move_piece`は`PieceStepService.step`（ドラッグと同じ着地）。`change_resource`は`:HP-5`のような行をそのコマとして送り、値が変わるのを待って前と後を返す（`ResourceEditProcessor`の記録と秘匿にそのまま乗る）。シートの値を読み書きする道具（`change_resource`・`set_sheet_value`）は、その席がシートを開けるコマ（`AgentViews.sheetOpen`）にだけ効き、`add_buff`・`remove_buff`は、バフを隠したコマにはGMの席でだけ効く。`advance_turn`の`next_round`は`TurnOrderService.advanceRound({ ask: false })`で、未行動のコマがいても確認を出さずに進める（画面の前に人がいないため）
+- **コマとシート** — `move_piece`は`PieceStepService.step`（ドラッグと同じ着地）。`change_resource`は`:HP-5`のような行をそのコマとして送り、値が変わるのを待って前と後を返す（`ResourceEditProcessor`の記録と秘匿にそのまま乗る）。`set_piece_picture`は、コマが卓に出す絵を番号（`@2`と同じく1から）か絵の名前（`@笑顔`と同じ`findImageIdentifierByName`）で選び、`GameCharacter.showPicture`で切り替える。シートの絵の一覧やホットバーと同じく、チャットには何も出さない（`:ICON=1`はリソースの変更としてチャットに残る）。シートの値を読み書きする道具（`change_resource`・`set_sheet_value`・`set_piece_picture`）は、その席がシートを開けるコマ（`AgentViews.sheetOpen`）にだけ効き、`add_buff`・`remove_buff`は、バフを隠したコマにはGMの席でだけ効く。`advance_turn`の`next_round`は`TurnOrderService.advanceRound({ ask: false })`で、未行動のコマがいても確認を出さずに進める（画面の前に人がいないため）
 - **演出と卓の道具** — 画面と同じ決まりで、見学でない席が書くことも許すときに使える（`access: 'write'`）。GMの席だけの道具は、画面でもGMだけのシーンの適用（`apply_scene`）とシナリオテキスト（`send_scenario_text`）の2つ。エフェクトはその席に見せるもの（`EffectLibraryService.shownPresets`）からだけ選ぶので、GMだけのエフェクトはGMの席からだけ撃てる。画像の一覧はその席の見え方（`ImageTagLockService.sight`）で絞り、他人がロックしたタグの画像は出さない。`fire_effect`はエフェクトの対象数の上限（`targetLimit`）までのコマに撃ち、残りを`not_hit`で返す。マス撃ちは`EffectCastService.fireAt`（コマのいない的）。`switch_table`はGMの切り替えと同じく卓のBGMとカットインも出す。`place_range`の`facing`は北から時計回りの角度で、射程の`rotate`は`facing - 90`（`rotate`の0は東向き）
 
 - **汎用の道具** — `describe_kinds`・`list_objects`・`get_object`・`create_object`・`change_object`・`remove_object`・`act_on_object`は、種類ごとの定義（`AgentKind`、`features/agent-tools/kinds`）を通して物に届く。定義は、項目の形と書ける席（`write`は見学でない席、`gm`はGMの席）、その席に見せる物の一覧、作る・消す・手続きを持ち、画面と同じサービスを呼ぶ。見せない中身は読み取りで欄ごと省き、持ち主や公開の範囲のような物ごとの決まりは`refuse`で断る。書く前に読み込みの要る種類は`ready`で待つ（カットインの縦横比を絵そのものの大きさで保つため、絵を測り終えてから書く）。待ったあとは物を探し直して書き、その間に呼び出しがあきらめられていたら何も書かない。待つものがなければ、その場で書いて答える。欄は送られた順ではなく、種類の定義に並べた順に書く（カットインは絵と動画を大きさより前に並べ、新しい絵の比率で大きさを決める）。同期する種類はすべて`AGENT_KIND_COVERAGE`に載せ、汎用の道具で届くか、専用の道具で届くか、届かない理由を書く。ソースの`@SyncObject`を読むspecが、載っていない種類で落ちる
@@ -57,7 +57,7 @@ Axeのタブ（つないだ席の権限で実行する）
 
 ## 起きたこと
 
-`AgentEventLog`はリンクを始めた時点から500件まで溜め、`wait_for_events`は前回の`cursor`より後を返す（何もなければ頼まれた秒数まで待つ）。`cursor`は記録を始めたときの印と番号の組（`印.番号`）で、ページを開き直す前の`cursor`は、今の記録の初めからとして読む。
+`AgentEventLog`はリンクを始めた時点から500件まで溜め、`wait_for_events`は前回の`cursor`より後を返す（何もなければ頼まれた秒数まで待つ）。`cursor`は記録を始めたときの印と番号の組（`印.番号`）で、ページを開き直す前の`cursor`は、今の記録の初めからとして読む。`tabs`を渡すと、そのタブのチャットの行だけを返し（ほかの種類の出来事はタブによらず返す）、ほかのタブの行しか来ない間は返らずに待つ。返す`cursor`は、返さなかった行も越えて進む。`tabs`はAIが読む量を絞る呼び出しごとの指定で、聞くタブ（[AI GM](ai-gm.md)の`tabsRead`）で絞ったあとに掛かり、渡してよい範囲は広げない。
 
 - チャットの行（`messageAdded$`。その席が読める行だけ）
 - 手番とラウンド（`TurnOrderService.progress`の変化。その席から見えないコマの手番は、コマを伏せて伝える）、見ている卓の切り替え

@@ -32,6 +32,7 @@ import {
   SwitchChoice,
   SwitchChoiceSelectComponent,
 } from '@axe/features/tabletop/board-switch/switch-choice-select.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
@@ -45,7 +46,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'switch-action-list',
   templateUrl: './switch-action-list.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SwitchChoiceSelectComponent, TranslocoModule],
+  imports: [SwitchChoiceSelectComponent, TranslocoModule, UiEmptyStateComponent],
 })
 export class SwitchActionListComponent {
   private readonly effectLibrary = inject(EffectLibraryService);

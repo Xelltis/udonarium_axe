@@ -34,7 +34,7 @@ test.describe('sound settings', () => {
     page,
   }) => {
     await waitAppReady(page);
-    const connection = page.locator('ui-panel').filter({ hasText: '接続情報' });
+    const connection = page.locator('ui-panel').filter({ has: page.locator('peer-menu') });
     await connection.getByRole('button', { name: /^\s*GM\s*$/ }).click();
     await openPanel(page, 'ジュークボックス');
     const jukebox = page.locator('jukebox');

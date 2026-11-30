@@ -1,6 +1,6 @@
 import { expect, Page } from '@playwright/test';
 
-import { cellSpot, idle, openTableContextMenu, revealMenuEntry, rightClickPiece } from './helpers';
+import { cellSpot, idle, openTableContextMenu, pointerOff, revealMenuEntry, rightClickPiece } from './helpers';
 
 /**
  * Making pieces of each kind on the table and finding them by the shapes they are picked by, for the
@@ -67,8 +67,7 @@ export async function createDeck(page: Page) {
   const menu = await openTableContextMenu(page, await openBoardAt(page));
   await (await revealMenuEntry(page, menu, 'トランプの山札を作成')).click();
   await expect(page.locator('card-stack')).toHaveCount(before + 1, { timeout: 10000 });
-  await page.mouse.move(5, 400);
-  await expect(page.locator('overview-panel')).toHaveCount(0, { timeout: 5000 });
+  await pointerOff(page);
 }
 
 /** Draws a card off the deck made last, which lays it a little way off the deck. */
@@ -77,7 +76,7 @@ export async function drawCard(page: Page) {
   await rightClickPiece(page.locator('card-stack').last());
   await page.locator('context-menu').getByText('１枚引く').click();
   await expect(page.locator('card')).toHaveCount(before + 1, { timeout: 5000 });
-  await page.mouse.move(5, 400);
+  await pointerOff(page);
 }
 
 /** Makes a shared note from the table's menu. */

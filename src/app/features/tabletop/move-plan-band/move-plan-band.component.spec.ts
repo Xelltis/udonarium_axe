@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { MovePlanService } from '@axe/application/tabletop/move-plan.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -7,6 +8,7 @@ import { Config } from '@axe/domain/peer/config';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { MovePlanBandComponent } from '@axe/features/tabletop/move-plan-band/move-plan-band.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { Z_TABLE_BANDS } from '@axe/ui/z-layers';
 
 describe('MovePlanBandComponent', () => {
@@ -39,6 +41,15 @@ describe('MovePlanBandComponent', () => {
 
   it('says nothing while no move is being worked out', async () => {
     expect((await band()).querySelector('[data-testid="move-plan-hint"]')).toBeNull();
+  });
+
+  it('is a tool of the table, which gives the focus back to the page once the pointer has pressed it', async () => {
+    expect(TestBed.inject(MovePlanService).begin(walker())).toBe(true);
+    const fixture = TestBed.createComponent(MovePlanBandComponent);
+    await fixture.whenStable();
+
+    const tool = fixture.debugElement.query(By.directive(TableToolDirective));
+    expect((tool.nativeElement as HTMLElement).dataset['testid']).toBe('move-plan-hint');
   });
 
   it('says how while one is, at the foot of the screen and over every panel', async () => {

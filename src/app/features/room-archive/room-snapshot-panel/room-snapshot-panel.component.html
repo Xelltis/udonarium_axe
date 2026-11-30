@@ -11,7 +11,7 @@
       </span>
       <div class="flex gap-1.5">
         <button
-          class="rounded-ui-sm border-ui-accent bg-ui-accent-solid hover:border-ui-accent-hover hover:bg-ui-accent-hover cursor-pointer border border-solid px-[0.9em] py-[0.35em] text-[0.78rem] text-white hover:shadow-[0_0_0_3px_var(--ui-accent-glow)]"
+          class="rounded-ui-sm border-ui-accent bg-ui-accent-solid hover:border-ui-accent-hover hover:bg-ui-accent-solid-hover cursor-pointer border border-solid px-[0.9em] py-[0.35em] text-[0.78rem] text-white hover:shadow-[0_0_0_3px_var(--ui-accent-glow)]"
           [disabled]="!canEdit || isCapturing()"
           (click)="captureNow()"
         >
@@ -28,12 +28,23 @@
     </div>
 
     @if (snapshots().length === 0) {
-      <p class="text-ui-muted text-[0.8rem]">{{ 'feature.roomArchive.panel.empty' | transloco }}</p>
+      <ui-empty-state [dense]="true" [message]="'feature.roomArchive.panel.empty' | transloco">
+        @if (canEdit) {
+          <ui-empty-action
+            icon="save"
+            [label]="'feature.roomArchive.panel.captureNow' | transloco"
+            [primary]="true"
+            [disabled]="isCapturing()"
+            testId="room-snapshot-empty-capture"
+            (press)="captureNow()"
+          />
+        }
+      </ui-empty-state>
     } @else {
       <ul class="m-0 flex list-none flex-col gap-1.5 overflow-y-auto p-0">
         @for (meta of snapshots(); track meta.id) {
           <li
-            class="border-ui-border bg-ui-elevated rounded-ui flex items-center gap-2 border border-solid px-2.5 py-2"
+            class="border-ui-border-panel bg-ui-elevated rounded-ui flex items-center gap-2 border border-solid px-2.5 py-2"
           >
             <div class="flex min-w-0 flex-1 flex-col">
               <span class="truncate text-[0.82rem]">{{ savedAtLabel(meta) }}</span>

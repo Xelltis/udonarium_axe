@@ -14,7 +14,7 @@
         [placeholder]="'feature.statusAilment.namePlaceholder' | transloco"
       />
       <button
-        class="bg-ui-accent hover:bg-ui-accent-strong text-ui-on-accent rounded-ui-sm shrink-0 cursor-pointer border-none px-2.5 py-1 font-semibold disabled:cursor-default disabled:opacity-40"
+        class="bg-ui-accent-solid hover:bg-ui-accent-solid-hover rounded-ui-sm shrink-0 cursor-pointer border-none px-2.5 py-1 font-semibold text-white disabled:cursor-default disabled:opacity-40"
         type="button"
         [disabled]="nameRefusal() !== null"
         (click)="add()"
@@ -54,7 +54,7 @@
 
   <div class="min-h-0 flex-1 overflow-y-auto px-3 py-2">
     @if (ailments().length < 1) {
-      <p class="text-ui-dim m-0 py-6 text-center text-[11px]">{{ 'feature.statusAilment.empty' | transloco }}</p>
+      <ui-empty-state [message]="'feature.statusAilment.empty' | transloco" />
     }
     @for (ailment of ailments(); track ailment.name; let first = $first; let last = $last) {
       <div class="border-ui-border-panel mb-1.5 rounded-[5px] border border-solid px-2 py-1.5">

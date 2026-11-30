@@ -67,6 +67,7 @@
       "objectList": "Object list",
       "characterImport": "Import Character",
       "ownedCharacters": "My characters",
+      "targetList": "Targets",
       "roomSnapshot": "Auto Save",
       "replay": "Replay",
       "popOut": "Open in its own window",
@@ -722,7 +723,7 @@
         "diceDeploy": "Lays out the dice the character is holding. Press it again while they are on the table to put them away.",
         "diceRoll": "Rolls again, as one throw, the character's dice that are laid out on the table. Dice put away on the sheet are not rolled. A die with an owner shows its result to its owner alone.",
         "panel": "Opens one of that character's panels. Press it again to close it.",
-        "menu": "Pick an entry of the floating menu or a toolbar. Pressing the slot does what pressing that entry does. An entry your current role may not use does nothing.",
+        "menu": "Pick an entry of the menu or a toolbar. Pressing the slot does what pressing that entry does. An entry your current role may not use does nothing.",
         "focus": "Moves the camera to that character's piece.",
         "firstPerson": "Puts you behind that character's eyes. Press it again while you are looking to come back to the table.",
         "sound": "Chosen from the sounds the table holds.",
@@ -857,9 +858,11 @@
         "stop": "Stop",
         "removeFromPlaylist": "Remove from playlist",
         "noAudioInCategory": "No audio files in this category",
+        "chooseFiles": "Choose music files",
         "playlistEmpty": "Add BGM to the playlist",
         "playlistEmptyHintPrefix": "In the library tab, use the",
         "playlistEmptyHintSuffix": "button to add",
+        "openLibrary": "Open the library",
         "dropMusic": "Drop music here",
         "clickToSelect": "or click to select",
         "maxFileSize": "Up to 10MB per file",
@@ -976,6 +979,11 @@
         "youtubeEnabled": "Use YouTube playback",
         "youtubeUrl": "YouTube URL",
         "youtubeVolume": "Per-cut-in volume",
+        "modelSection": "3D model",
+        "modelAct": "What it does when shown",
+        "modelAct_stand": "Stands",
+        "modelAct_walk": "Keeps walking",
+        "modelHint": "A model chosen here is drawn over the picture, or alone where no picture is chosen. A video cut-in shows none.",
         "youtubeTerms": "YouTube Terms of Service",
         "youtubeTermsNotice": " — please review before use.",
         "multiDirection": "Multi-direction cut-ins",
@@ -1240,12 +1248,15 @@
         "putOnHint": "Draws the pieces and blocks chosen on the table as this model",
         "putOnNone": "Choose a piece or a block on the table to put it on",
         "attached": "Drawing {{count}} as “{{name}}”",
-        "dropHere": "Drop .glb files here (or click to choose)",
+        "dropHere": "Drop .glb, .vrm or .vrma files here (or click to choose)",
         "maxSize": "Up to 10 MB a file",
         "newTag": "Tag name",
         "remove": "Delete {{count}} from the room",
         "none": "The room has no 3D models",
+        "chooseFiles": "Choose 3D models",
         "dragHint": "Drag a model onto a piece or a block on the table to draw it as the model. Drop it where there is nothing to make a piece of it.",
+        "motionMark": "Motion",
+        "motionHint": "A motion for VRM models (.vrma). Give it to a VRM in the motions section of the piece’s “Look and motions” setup.",
         "made": "Made a piece of “{{name}}”",
         "show": "Show “{{name}}”",
         "tick": "Tick “{{name}}”",
@@ -1432,6 +1443,7 @@
         "owner": "Owner",
         "ownerNone": "Nobody",
         "hidden": "Only I may read them",
+        "sealed": "Hide from the GM too",
         "cancel": "Cancel",
         "create": "Create"
       },
@@ -1439,6 +1451,9 @@
         "rollDice": "Roll dice",
         "showDice": "Reveal dice",
         "showSelfOnly": "Show to self only",
+        "sealSelfOnly": "Only I can see (hide from the GM too)",
+        "giveUpSeal": "Unseal (the face is not on this device and is lost)",
+        "revealSealed": "Reveal all sealed dice",
         "setFace": "Set face",
         "owner": "Give to a piece",
         "ownerNone": "Belong to nobody",
@@ -1461,6 +1476,7 @@
         "komaImageHeight": "Piece height (px)",
         "faceImageSection": "Per-face image settings",
         "currentFace": "Current face",
+        "sealed": "Hidden from the GM too. The face is kept on this device only",
         "faceImageAlt": "face {{name}}",
         "setImage": "Set image",
         "setLabel": "Set",
@@ -1499,11 +1515,13 @@
         "rolled": "{{who}} rolled {{name}} → {{face}}",
         "rolledMany": "{{who}} rolled {{count}} dice → {{results}}",
         "rolledManyTotal": "{{who}} rolled {{count}} dice → {{results}} (total {{total}})",
+        "rolledSealed": "{{who}} rolled {{count}} sealed dice",
         "notRolled": "{{count}} dice you cannot read were not rolled"
       },
       "log": {
         "reveal": "{{name}}'s die reads {{face}}.",
-        "revealNoName": "The die reads {{face}}."
+        "revealNoName": "The die reads {{face}}.",
+        "revealMany": "The {{count}} sealed dice read {{faces}}."
       },
       "myDice": {
         "title": "My Dice",
@@ -1960,7 +1978,15 @@
         "urlEdit": "Edit URL:",
         "enlarge": "View larger",
         "showMemo": "Memo",
-        "showStatus": "Status"
+        "showStatus": "Status",
+        "stepDown": "Take 1 off {{name}}",
+        "stepUp": "Add 1 to {{name}}",
+        "actionDetail": "Sheet",
+        "actionPalette": "Palette",
+        "actionRemote": "Remote",
+        "actionBuff": "Buffs",
+        "actionTarget": "Target",
+        "actionMenu": "More"
       },
       "sheet": {
         "toggleEdit": "Toggle edit",
@@ -1975,6 +2001,7 @@
         "copyWithheld": "This cannot be copied: part of it came from a room server in its withheld shape.",
         "saveWithheld": "This cannot be saved: part of it came from a room server in its withheld shape.",
         "saveFaceHidden": "This cannot be saved: its front or face is not shown to you.",
+        "saveSealed": "A sealed die cannot be saved, as its face is in this browser alone. Reveal it first.",
         "popupWidth": "Popup width",
         "popupMaxHeight": "Popup max height",
         "limitHeight": "Limit height to value",
@@ -2155,6 +2182,7 @@
         "cancel": "Cancel",
         "menu": "Menu",
         "emptyMessage": "{{name}} inventory is empty",
+        "emptyHint": "Make a piece, or bring one in from a character sheet, and it is listed here.",
         "cleanGraveyard": "Clear graveyard",
         "confirmCleanTab": "Permanently delete {{count}} items in {{tab}}?",
         "confirmMultiDelete": "Permanently delete {{count}} items in the graveyard among the selected?",
@@ -2193,6 +2221,7 @@
     "keyboard": {
       "tabletop": {
         "targeted": "Aiming at {{count}} characters",
+        "targetedOne": "Targeted {{name}}",
         "targetsCleared": "Stopped aiming at everything",
         "nothingToTarget": "Pick character pieces, then press T",
         "disclosedToAll": "Disclosed {{count}} pieces to everyone",
@@ -2222,7 +2251,8 @@
       },
       "keys": {
         "global": {
-          "guide": "Show or hide button names and this list of keys"
+          "guide": "Show or hide names and keys",
+          "featureSearch": "Find a feature by name and open it"
         },
         "tabletop": {
           "pan": "Move the table",
@@ -2231,6 +2261,7 @@
           "zoom": "Zoom in or out",
           "target": "Aim at the picked characters only",
           "clearTargets": "Stop aiming at everything",
+          "nextTarget": "Target the pieces of the other side one at a time, nearest first",
           "disclosure": "Switch who the picked pieces are disclosed to (GM only ⇔ everyone)",
           "ruler": "Take up or put away the ruler",
           "enter": "Confirm the targets picked for an effect",
@@ -2244,8 +2275,8 @@
           "aim": "Aim at a piece, or stop",
           "clearAims": "Stop aiming at everything",
           "snap": "While turning a piece, snap to 45° (30° on hexes)",
-          "turnHandle": "Turn a piece by the knob on the ring round its pedestal, shown while the pointer is over the piece",
-          "rollHandle": "Tip a piece forward or back by the handle right of its picture, shown while the pointer is over the piece",
+          "turnHandle": "Turn a piece by the knob on the ring round its pedestal",
+          "rollHandle": "Tip a piece forward or back by the handle right of its picture",
           "standUpright": "Stand a tipped piece upright by its tipping handle"
         },
         "hotbar": {
@@ -2324,6 +2355,7 @@
         "newTagPlaceholder": "New tag name",
         "changeTag": "Change tag",
         "noImages": "No images in this category",
+        "chooseFiles": "Choose images",
         "clickToSelectTouch": "or tap here to choose",
         "showSecret": "Show kept-back",
         "makeSecret": "Keep back",
@@ -2424,6 +2456,7 @@
         "moveGraveyard": "Move to graveyard",
         "buffView": "Buff display",
         "invokeEffect": "Play an effect",
+        "modelMotion": "Model motion",
         "deployDice": "Lay out {{count}} dice",
         "showVisionRange": "Show range of sight",
         "measureFrom": "Measure from here",
@@ -3616,10 +3649,20 @@
         "unstoppable": "Unstoppable move",
         "unstoppableHint": "Nobody can stop this move, by stepping in or by an engagement zone. Switch it before the first corner is set"
       },
+      "targetList": {
+        "side_left": "Left side",
+        "side_right": "Right side",
+        "side_none": "On no side",
+        "offField": "Off the field",
+        "empty": "No piece can be targeted.",
+        "emptyHint": "The pieces on the table are listed here."
+      },
       "targetBand": {
         "count": "{{count}} targeted",
         "clear": "Clear all",
         "clearHint": "Takes the aim off every piece (Shift + T does too)",
+        "list": "List",
+        "listHint": "Opens the list of targets",
         "picked": "{{count}} of {{max}} targets picked",
         "fire": "Play",
         "cancel": "Cancel"
@@ -4535,6 +4578,10 @@
         "indexTitle": "Index",
         "noTarget": "No target selected",
         "headingBullet": "◆",
+        "fold": "Fold this heading",
+        "unfold": "Open this heading",
+        "foldAll": "Fold every heading",
+        "unfoldAll": "Open every heading",
         "inputHintTouch": "Tap a line to fill in, twice to send",
         "searchPlaceholder": "Search palette lines",
         "searchResults": "Search results",
@@ -5700,13 +5747,9 @@
       "menu": "Menu",
       "useDesktop": "Switch to the desktop layout",
       "useMobile": "Back to the mobile layout",
-      "darkness": "Toggle darkness",
-      "turnPrev": "Previous turn",
-      "turnNext": "Next turn",
       "activePalette": "Active palette",
-      "objectList": "Objects",
       "menuTitle": "Menu",
-      "gameMasterSection": "Game master",
+      "otherSection": "More",
       "characters": "Characters",
       "selectionCount": "{{count}} selected",
       "clearSelection": "Clear selection"
@@ -5749,6 +5792,7 @@
         "import": "Import",
         "withAssets": "Include images",
         "noRecordings": "No saved recordings",
+        "noRecordingsHint": "Press “Not recording” on the screen and choose “Start recording” to begin one.",
         "soloRoom": "Solo table",
         "showIncidental": "Show incidental sounds",
         "showSystem": "Show joins and setting changes",
@@ -6401,11 +6445,19 @@
       "reset": "Put it back the way it came",
       "resetConfirm": "This puts the menu back the way it came. Go ahead?",
       "resetAll": "Put every menu back the way it came",
-      "resetAllConfirm": "This puts the drawer, both toolbars and the chat tools back the way they came. Go ahead?",
+      "resetAllConfirm": "This puts the menu, both toolbars and the chat tools back the way they came. Go ahead?",
       "surface": {
-        "fab": "Fav menu",
+        "fab": "Menu",
         "gmToolbar": "GM tools",
         "plToolbar": "PL tools",
+        "gmPrepare": "GM tools: Prepare",
+        "gmPlay": "GM tools: Play",
+        "gmBattle": "GM tools: Battle",
+        "gmStage": "GM tools: Staging",
+        "plPrepare": "PL tools: Prepare",
+        "plPlay": "PL tools: Play",
+        "plBattle": "PL tools: Battle",
+        "plStage": "PL tools: Staging",
         "chatTools": "Chat tools"
       },
       "writeOut": "Write out",
@@ -6747,6 +6799,15 @@
       "defeatResourceHint": "e.g. HP",
       "defeatEffect": "Defeat effect",
       "defaultDefeatEffect": "Default (崩壊)",
+      "defeatMove": "Move to",
+      "defeatMoveNone": "Leave on the table",
+      "defeatMoveGraveyard": "Graveyard",
+      "defeatMoveCommon": "Shared inventory",
+      "defeatMoveHint": "A piece with no owner brought down by a resource command or the remote controller is moved here once its fall has been shown",
+      "defeatMoved": {
+        "graveyard": "{{name}} was moved to the graveyard",
+        "common": "{{name}} was moved to the shared inventory"
+      },
       "stage": "Stage",
       "genre": {
         "fantasy": "Fantasy",
@@ -6940,6 +7001,639 @@
       "leave": "Leave",
       "leaveHint": "Leave this ruler lying on the table for everyone",
       "letGoOfPieces": "Let go of the pieces"
+    },
+    "placeDock": {
+      "title": "Place",
+      "sheetHint": "Choose what to place, then press the spot on the table",
+      "toggle": "Place dock",
+      "hint": "Carry a tile to the table, or press it and then press the table",
+      "armed": "Press where “{{name}}” goes",
+      "center": "Put it in the middle of the screen",
+      "cancel": "Cancel",
+      "standsByItself": "It stands at the far edge of the table, wherever it is dropped",
+      "fold": "Fold",
+      "unfold": "Open",
+      "hide": "Hide (Widgets in the menu brings it back)",
+      "back": "Back to the tiles",
+      "thing": {
+        "character": "Character",
+        "mask": "Map mask",
+        "terrain": "Terrain",
+        "note": "Shared note",
+        "blankCard": "Blank card",
+        "trump": "Trump deck",
+        "dice": "Dice",
+        "coin": "Coin",
+        "range": "Range",
+        "solidRange": "Solid range",
+        "light": "Light source",
+        "whiteBoard": "Whiteboard",
+        "ambience": "Ambient effect",
+        "deck": "Deck from images"
+      }
+    },
+    "featureGuide": {
+      "title": "Feature guide",
+      "intro": "Everything Axe can do, gathered by the scene of play. An entry with a button opens from here. Press Ctrl+K anywhere to search by name.",
+      "searchPlaceholder": "Find a feature (its name, or what you want to do)",
+      "count": "{{count}}",
+      "sections": "Scenes of play",
+      "allSections": "All",
+      "notFound": "No feature answers that",
+      "manual": "Manual",
+      "unplaced": "The button below is on no menu of this device. It opens from here",
+      "placeInside": "{{menu}}, under “{{group}}”",
+      "showPlace": "Show where it is",
+      "firstSteps": {
+        "heading": {
+          "gameMaster": "First steps for the GM",
+          "player": "First steps for a player",
+          "guest": "First steps for a spectator"
+        },
+        "intro": "Try them from the top to get a table going. Mark a step yourself once it is done.",
+        "done": "Mark as done",
+        "showPlace": "Show where it is",
+        "hide": "Do not show again",
+        "show": "Show the first steps",
+        "fold": "Fold",
+        "unfold": "Open",
+        "progress": "{{done}} / {{total}}"
+      },
+      "steps": {
+        "gameMaster": {
+          "room": {
+            "title": "Make a room and invite the others",
+            "body": "Open the connection panel from “Connection” in the menu, and make a room from “Show lobby (room list)”. Once you are in, the connection panel shows an invitation link to send the others."
+          },
+          "table": {
+            "title": "Put a background on the table",
+            "body": "“Table”, under “Table” in the menu, sets the background image and the size of the board."
+          },
+          "pieces": {
+            "title": "Put pieces on the table",
+            "body": "Carry “Character” from the Place dock to the table. Pressing the tile and then the table puts one down too."
+          },
+          "music": {
+            "title": "Play some music",
+            "body": "Add music files to the “Jukebox”, under “Media” in the menu, and play them. Everyone in the room hears it."
+          },
+          "turns": {
+            "title": "Set out the turn order",
+            "body": "In the “Inventory”, under “Game resources” in the menu, press “Next” on the turn order to begin a round. The toolbar turns to its Battle lineup."
+          }
+        },
+        "player": {
+          "name": {
+            "title": "Choose your name",
+            "body": "Type the name you go by at the table into “Nickname” on the connection panel, which “Connection” in the menu opens."
+          },
+          "piece": {
+            "title": "Make or bring in your piece",
+            "body": "Carry “Character” from the Place dock to the table to make a piece. To bring one in from a character sheet site, paste its URL into “Import Character”, under “Save & load” in the menu."
+          },
+          "dice": {
+            "title": "Roll dice in chat",
+            "body": "Type “2d6” into the chat box and send it to see the roll."
+          },
+          "move": {
+            "title": "Move your piece",
+            "body": "Drag the piece. The handle that shows when the pointer is over it turns it."
+          },
+          "resource": {
+            "title": "Change your HP",
+            "body": "On the card that comes up when the pointer is over the piece, press − or + beside HP. Typing a number changes it too."
+          }
+        },
+        "guest": {
+          "name": {
+            "title": "Choose your name",
+            "body": "Type the name you go by at the table into “Nickname” on the connection panel, which “Connection” in the menu opens."
+          },
+          "view": {
+            "title": "Move the view",
+            "body": "Drag with the left button to move across, and with the right button to turn and tilt. The wheel moves in and out."
+          },
+          "talk": {
+            "title": "Talk in chat",
+            "body": "Type into the chat box and send. A spectator can speak only in the tabs that allow spectators to."
+          }
+        }
+      },
+      "audience": {
+        "playing": "GM & PL",
+        "player": "PL only",
+        "gameMaster": "GM only"
+      },
+      "search": {
+        "title": "Find a feature",
+        "showInGuide": "Show in the feature guide",
+        "keyChoose": "choose",
+        "keyOpen": "open",
+        "keyClose": "close"
+      },
+      "section": {
+        "basics": "The basics",
+        "room": "The room and who is in it",
+        "character": "Characters",
+        "tableObjects": "Things put on the table",
+        "environment": "The table itself",
+        "movement": "Movement and battle",
+        "chat": "Chat and dice",
+        "media": "Show and sound",
+        "gmTools": "The GM’s tools",
+        "records": "Saving and records"
+      },
+      "entry": {
+        "toolbarScenes": {
+          "name": "Tools by scene",
+          "summary": "Turns the GM tools and the PL tools to a lineup for each scene of play: prepare, play, battle and staging. A lineup names its tools.",
+          "way": "Press All, Prepare, Play, Battle or Staging at the left of the toolbar. All is the toolbar as it has always been. The toolbar turns to Battle as a turn order begins and back as it ends. Each lineup is arranged in the menu editor.",
+          "keywords": "scene toolbar lineup prepare play battle staging switch"
+        },
+        "placeDock": {
+          "name": "Place dock",
+          "summary": "Lists what can be put on the table by mark and name; carry a tile to the table, or press it and then press the table.",
+          "way": "Right-clicking an empty spot on the table makes the same things. On the phone layout, choose from “Place” in the menu and then press the table.",
+          "keywords": "place dock create make object put drag drop"
+        },
+        "featureGuide": {
+          "name": "Feature guide",
+          "summary": "This list: everything Axe can do, gathered by the scene of play it belongs to.",
+          "way": "Press Ctrl+K anywhere to search for a feature by name. Right-clicking the round menu button opens the guide too. On the phone layout it leads the menu.",
+          "keywords": "help how to features list find search command palette"
+        },
+        "fabMenu": {
+          "name": "Menu",
+          "summary": "The round button in the corner and the menu it opens: the connection, the chat, the room settings and the small menus the tools are gathered in.",
+          "way": "Press the round button to open and close it, and drag it wherever you like. Right-click it to arrange the menus or put them back.",
+          "keywords": "FAB Fav menu drawer small menu button"
+        },
+        "buttonGuide": {
+          "name": "Show every button name",
+          "summary": "Writes out the name of every button on the menu and the toolbars at once.",
+          "keywords": "help names icons buttons tooltips labels"
+        },
+        "shortcuts": {
+          "name": "List of keys",
+          "summary": "Lists the keys, and the clicks with a key held, that work on the screen you are on.",
+          "way": "Press ? and it comes out along with the button names.",
+          "keywords": "shortcuts keyboard hotkeys cheat sheet"
+        },
+        "objects": {
+          "name": "Handling things on the table",
+          "summary": "Moving, turning, raising and selecting together the things on the table.",
+          "way": "Drag a thing to move it, and turn it by the handles that come out under the pointer. Drag a box from an empty spot to select several at once.",
+          "keywords": "piece move rotate turn height select drag marquee"
+        },
+        "viewpoint": {
+          "name": "View and table",
+          "summary": "Looking round the table, moving in on it, and looking straight down on it (the 2D view).",
+          "way": "Drag an empty spot with the left button to slide the view, with the right button to turn it, and roll the wheel to move in.",
+          "keywords": "camera zoom 2D 3D view top-down pan rotate"
+        },
+        "panels": {
+          "name": "Handling panels",
+          "summary": "Gathering panels into tabs, sending one to a window of its own, folding one away.",
+          "way": "Drop a title bar on another panel’s title bar to gather the two into tabs. “Open in its own window” on the title bar sends a panel to its own window.",
+          "keywords": "window tab pop out minimise dock"
+        },
+        "plToolbar": {
+          "name": "PL tools",
+          "summary": "The bar of tools along the top of a player’s screen: their characters, ranges, the ruler and whose turn it is.",
+          "keywords": "player toolbar owned characters active character"
+        },
+        "gmToolbar": {
+          "name": "GM tools",
+          "summary": "The bar of tools along the top of the game master’s screen: the object list, the NPC bar, darkness, fog and whose turn it is.",
+          "keywords": "game master toolbar NPC borrow eyes release ownership"
+        },
+        "hotbar": {
+          "name": "Hotbar",
+          "summary": "Keeps the lines, rolls and menu entries you use most in slots, each called up with one number key.",
+          "way": "Press an empty slot of the bar to set it up. Right-clicking an entry of the menu puts it in a slot too.",
+          "keywords": "shortcut number keys macro quick slots"
+        },
+        "widgets": {
+          "name": "Widgets",
+          "summary": "Shows and hides the small displays that float over the table: the clock, the compass, the connection quality.",
+          "keywords": "clock compass connection quality ping latency"
+        },
+        "menuEditor": {
+          "name": "Arrange the menus",
+          "summary": "Rearranges the menu, the toolbars and the chat tools, on this device alone.",
+          "way": "Right-clicking the round menu button opens it too.",
+          "keywords": "customise customize reorder layout small menu reset"
+        },
+        "theme": {
+          "name": "Theme and skin",
+          "summary": "Light or dark, the colours of the panels (the skin), and whether effects move.",
+          "keywords": "dark mode light colours colors palette animation reduced motion background"
+        },
+        "rendering": {
+          "name": "Lighter drawing and quality",
+          "summary": "When the screen is slow: draws the panels and effects more lightly, and lowers the quality of the table.",
+          "keywords": "slow lag performance lite quality fps"
+        },
+        "language": {
+          "name": "Language",
+          "summary": "Switches the words on screen between Japanese, English and Korean.",
+          "keywords": "Japanese English Korean 日本語 한국어 translation locale"
+        },
+        "pieceOverlays": {
+          "name": "What is shown over pieces",
+          "summary": "Shows and hides the names, resource bars, buffs and speech bubbles over the pieces, on this screen alone.",
+          "keywords": "name labels HP bars resource bars buffs speech bubbles hide"
+        },
+        "tabletopDisplay": {
+          "name": "Tabletop display",
+          "summary": "For a screen laid flat with everyone sat round it: turns names and panels to face each seat.",
+          "keywords": "tablet flat screen rotate 90 in person offline session"
+        },
+        "mobile": {
+          "name": "On a phone",
+          "summary": "A narrow screen switches to the table above and the chat below.",
+          "way": "It switches by itself on a narrow screen. To use the desktop layout instead, press “Switch to the desktop layout” at the foot of the “Menu”.",
+          "keywords": "mobile smartphone tablet iPhone Android touch"
+        },
+        "rooms": {
+          "name": "Rooms and the lobby",
+          "summary": "Making a room, joining one, leaving, and playing alone with the connection off, all from the connection panel.",
+          "keywords": "connect join create room online offline invite lobby multiplayer"
+        },
+        "roles": {
+          "name": "Roles (GM, PL, guest)",
+          "summary": "Who is the game master, who plays and who watches. What a seat sees and may touch goes by its role.",
+          "way": "In the connection panel, choose under “Role”, below your name. Invite links are made in the same panel.",
+          "keywords": "game master player guest spectator permissions invite link"
+        },
+        "disclosure": {
+          "name": "Who sees what",
+          "summary": "Whether what a piece, a note, a card or a die holds is shown to everyone, to certain players or to the GM alone.",
+          "way": "Right-click the thing and choose under “Visibility and owner”. The G key switches what is selected between everyone and the GM alone.",
+          "keywords": "disclosure hidden secret private owner GM only visibility"
+        },
+        "roomSettings": {
+          "name": "Room settings",
+          "summary": "What holds for the whole room: how rounds run, the rules of movement, the default dicebot, speech bubbles and more.",
+          "keywords": "settings rules auto-save stamps utilities notices"
+        },
+        "connection": {
+          "name": "When the connection drops",
+          "summary": "What to do when a link drops, or your screen and somebody else’s no longer agree.",
+          "way": "Press “Re-sync room data” or “Reconnect” in the connection panel. The “Connection quality” widget shows how each link stands.",
+          "keywords": "disconnect reconnect sync desync lag trouble network"
+        },
+        "character": {
+          "name": "Character pieces",
+          "summary": "Makes a character’s piece, puts it on the table, and gives it a portrait and a sheet.",
+          "way": "Right-click an empty spot on the table (long-press on a phone) and choose “Create character”.",
+          "keywords": "piece token character PC NPC create portrait"
+        },
+        "sheet": {
+          "name": "Character sheet",
+          "summary": "Holds a piece’s abilities, resources and notes, with lines whose kind and order you arrange yourself.",
+          "way": "Right-click the piece and choose “Show details”.",
+          "keywords": "details stats abilities HP MP status data elements check table template"
+        },
+        "characterImport": {
+          "name": "Importing characters",
+          "summary": "Brings in a character made in another tool or a character-sheet service, as a piece.",
+          "keywords": "import character sheet service JSON paste ccfolia"
+        },
+        "buff": {
+          "name": "Buffs and debuffs",
+          "summary": "Puts a passing strength or weakness on a piece and lets it run out by rounds. The buff manager lists every one on the table.",
+          "way": "Right-click the piece and choose “Edit buffs” under “Buffs & effects”.",
+          "keywords": "buff debuff effect duration rounds buff manager status"
+        },
+        "statusAilment": {
+          "name": "Status ailments",
+          "summary": "Keeps a table of ailments such as poison and paralysis, and puts them on pieces from it.",
+          "keywords": "ailment condition poison paralysis sleep debuff bad status"
+        },
+        "turnOrder": {
+          "name": "Turn order",
+          "summary": "Lines the pieces up by initiative and shows the whole room whose turn it is.",
+          "way": "Switch the “Inventory” to “Round” with the button on its title bar and it becomes the turn order. Typing &T in chat works it too.",
+          "keywords": "initiative turn round combat battle order"
+        },
+        "inventory": {
+          "name": "Inventory",
+          "summary": "Lists the pieces on the table and off it, to change their HP or bring several on and off together.",
+          "keywords": "list pieces HP resources folders bench"
+        },
+        "remoteController": {
+          "name": "Remote controller",
+          "summary": "Raises and lowers the HP and other resources of the pieces you select, all at once. It puts buffs on too.",
+          "way": "Right-click a piece and choose “Show remote controller”.",
+          "keywords": "damage heal bulk HP MP area attack apply"
+        },
+        "targets": {
+          "name": "Targets",
+          "summary": "Marks the pieces that an effect, or a line typed in chat, is aimed at.",
+          "way": "Click a piece or its name tag with Alt held. T aims at every piece selected and Shift+T takes every mark off. “Target” on a piece’s right-click menu switches it too.",
+          "keywords": "target aim lock on attack select"
+        },
+        "cards": {
+          "name": "Cards",
+          "summary": "Puts down a deck of playing cards or your own, to draw from, deal, turn over and hold in a hand.",
+          "way": "Right-click an empty spot on the table (long-press on a phone) and choose “Create trump deck”.",
+          "keywords": "deck playing cards hand draw deal TCG"
+        },
+        "dice": {
+          "name": "Dice",
+          "summary": "Dice and coins put on the table and rolled there. A roll made in chat can be thrown as 3D dice too.",
+          "way": "Right-click an empty spot on the table and choose “Create dice” or “Create a coin”.",
+          "keywords": "die roll coin flip d6 d20 my dice 3D"
+        },
+        "notes": {
+          "name": "Shared notes",
+          "summary": "A note stuck on the table for everyone at it to read.",
+          "way": "Right-click an empty spot on the table (long-press on a phone) and choose “Create shared note”.",
+          "keywords": "memo sticky text handout"
+        },
+        "range": {
+          "name": "Ranges",
+          "summary": "Puts the reach of an attack or an effect on the table as a line, a cone, a circle and other shapes.",
+          "way": "Right-click an empty spot on the table and choose a shape under “Create range”.",
+          "keywords": "area of effect AoE template cone circle line reach"
+        },
+        "ruler": {
+          "name": "Ruler",
+          "summary": "Measures between two points of the table, the difference in height included.",
+          "keywords": "distance measure tape"
+        },
+        "terrain": {
+          "name": "Terrain",
+          "summary": "Puts walls, steps, slopes and other solid terrain on the table.",
+          "way": "Right-click an empty spot on the table (long-press on a phone) and choose “Create terrain”.",
+          "keywords": "wall floor block step slope obstacle"
+        },
+        "models": {
+          "name": "3D models",
+          "summary": "Draws pieces and terrain as 3D models, and settles how they look, move and what face they wear.",
+          "keywords": "glb VRM mesh animation expression"
+        },
+        "mapMask": {
+          "name": "Map masks",
+          "summary": "Covers part of the table, to be scratched away when it is time to show it.",
+          "way": "Right-click an empty spot on the table (long-press on a phone) and choose “Create map mask”.",
+          "keywords": "mask cover hide scratch reveal"
+        },
+        "whiteBoard": {
+          "name": "Whiteboard",
+          "summary": "A board to draw a picture or a diagram on then and there, and stand on the table.",
+          "way": "Right-click an empty spot on the table (long-press on a phone) and choose “Create a whiteboard”.",
+          "keywords": "draw sketch diagram pen board"
+        },
+        "tableSetting": {
+          "name": "Table settings",
+          "summary": "Makes, switches and removes tables, and settles the grid, the size, the background and the weather of each.",
+          "keywords": "map grid hex background size weather BGM"
+        },
+        "vision": {
+          "name": "Darkness, sight and light",
+          "summary": "Darkens the table and shows only what a piece’s sight and the lights reach. Fog of war covers where nobody has been.",
+          "way": "A piece’s sight and light are set from its right-click menu: “Vision & light…” under “Sight and view”.",
+          "keywords": "dark vision light torch fog of war line of sight darkvision"
+        },
+        "ambience": {
+          "name": "Weather and ambient effects",
+          "summary": "Lays a state over the whole table or a stretch of it: rain, snow, a poison swamp, a wall of fire.",
+          "way": "For a stretch of the table, right-click an empty spot and choose under “Place ambient effect”. Weather over the whole table is set in “Table settings”.",
+          "keywords": "weather rain snow mist swamp lava fire ambience"
+        },
+        "water": {
+          "name": "Water",
+          "summary": "Puts down ponds, rivers and shores. The whole table can be put under water as well.",
+          "way": "Right-click an empty spot on the table and choose “Water” under “Place ambient effect”.",
+          "keywords": "pond river sea shore waterfall underwater swim"
+        },
+        "groundBrush": {
+          "name": "Shaping the ground",
+          "summary": "Raises and lowers the ground of the table, and paints it with earth, grass and the like.",
+          "keywords": "ground relief hill dig paint brush height"
+        },
+        "gameClock": {
+          "name": "Time in the story",
+          "summary": "Moves the hour of the story on, and turns the sky with the time of day.",
+          "keywords": "game clock time day night dawn dusk sky"
+        },
+        "switch": {
+          "name": "Switches",
+          "summary": "A thing on the table that, pressed, does what the GM set it to: says a line, plays an effect, brings things out.",
+          "way": "The GM makes one: fix a block with “Lock”, then right-click it and choose “Set up switch…”. Anyone may press it.",
+          "keywords": "trigger trap gimmick button event"
+        },
+        "moveRange": {
+          "name": "Movement range",
+          "summary": "Lifting a piece shows the cells it can reach. How diagonals count and what the ground costs can be set.",
+          "way": "Lift a piece whose sheet has a movement line. To plan a path and walk it, right-click the piece and choose “Move”, or take hold of it with Shift held.",
+          "keywords": "move speed cells ZOC path walk plan"
+        },
+        "engagementZone": {
+          "name": "Engagement zones",
+          "summary": "Draws a circle where two sides are locked in a fight, and handles who joins, who leaves and who cuts in.",
+          "way": "The GM ticks “Use engagement zones” on the “Movement” tab of “Room settings”. After that, moving a piece up to an enemy lets it declare one.",
+          "keywords": "melee engaged theatre of the mind line of fire"
+        },
+        "ride": {
+          "name": "Riding",
+          "summary": "Puts a piece on another so the two move together. A piece of several parts is made the same way.",
+          "way": "Right-click the piece to be ridden and tick “Make a mount” under “Mounts”.",
+          "keywords": "mount vehicle horse rider parts"
+        },
+        "party": {
+          "name": "Parties",
+          "summary": "Gathers characters into a party, so that each sees what the others see.",
+          "keywords": "party group allies shared vision team faction"
+        },
+        "firstPerson": {
+          "name": "Dungeondry Master mode",
+          "summary": "Walks the dungeon built on the table, seen through a piece’s eyes.",
+          "keywords": "first person FPS view dungeon crawl explore"
+        },
+        "chat": {
+          "name": "Chat",
+          "summary": "Saying a line, keeping tabs apart, whispering, writing the log out: the basics of the chat.",
+          "keywords": "message say tabs whisper log talk"
+        },
+        "chatSyntax": {
+          "name": "Chat notation",
+          "summary": "Things done just by typing them: changing a resource, putting on a buff, showing a portrait or a cut-in, ruby text and more.",
+          "way": "Speak as a piece and send a line such as “:HP-5”. The manual lists every notation.",
+          "keywords": "syntax commands markup ruby bold colour resource"
+        },
+        "chatTools": {
+          "name": "Working on a line (chat tools)",
+          "summary": "Replying to a line, quoting it, reacting, bookmarking, editing, deleting.",
+          "way": "Rest the pointer on a line and a small row of tools comes out at its top right. “Chat tools” in “Arrange the menus” changes what is on it.",
+          "keywords": "reply quote react edit delete whisper afterwards"
+        },
+        "chatSearch": {
+          "name": "Searching the chat",
+          "summary": "Finds lines of the tab you are on by what they say.",
+          "way": "Press Ctrl+F with the pointer over the chat window, or while typing in its box.",
+          "keywords": "find search log"
+        },
+        "bookmarks": {
+          "name": "Bookmarks",
+          "summary": "Marks a line so you can come straight back to it later.",
+          "way": "Rest the pointer on a line and press the bookmark button on the row of tools that comes out.",
+          "keywords": "bookmark mark pin save"
+        },
+        "stamps": {
+          "name": "Stamps",
+          "summary": "Puts a picture stamp into a line and sends it.",
+          "way": "Press the face button along the top of the chat box.",
+          "keywords": "sticker emoji picture reaction"
+        },
+        "streamChat": {
+          "name": "Stream chat widget",
+          "summary": "A small window of the chat that lets one tab’s lines flow past. Whatever the chat window does, it does too.",
+          "way": "On the chat window’s title bar, press the button next to “Open in its own window”.",
+          "keywords": "stream small window feed comments"
+        },
+        "dicebot": {
+          "name": "Dicebot",
+          "summary": "Rolls dice from a command typed in chat, with each game system’s own checks and dice tables of your own.",
+          "way": "Type a roll such as “2d6” in the chat box and send it. The game system is chosen above the box.",
+          "keywords": "BCDice roll check 2d6 d100 dice table"
+        },
+        "chatPalette": {
+          "name": "Chat palette",
+          "summary": "Keeps the lines and rolls a character uses most, each sent with one press.",
+          "way": "Right-click the piece and choose “Show chat palette”.",
+          "keywords": "macros presets skills quick lines"
+        },
+        "vote": {
+          "name": "Votes and roll calls",
+          "summary": "Calls the roll of those at the table, or has them vote among choices.",
+          "way": "Press “Vote/Roll call”, the person-shaped button along the top of the chat window.",
+          "keywords": "poll vote roll call ready check"
+        },
+        "alarm": {
+          "name": "Alarm",
+          "summary": "A timer that rings on the screens you choose once the seconds you set have passed.",
+          "way": "Press “Alarm”, the bell button along the top of the chat window.",
+          "keywords": "timer countdown time limit bell"
+        },
+        "images": {
+          "name": "Images",
+          "summary": "Brings pictures in, sorts them by tag, and uses them for pieces and backgrounds.",
+          "keywords": "upload picture portrait background asset tag edit"
+        },
+        "jukebox": {
+          "name": "Jukebox",
+          "summary": "Brings in music, sound effects and background sounds, and plays them to the whole room.",
+          "keywords": "music BGM SE sound effects ambience playlist mini player"
+        },
+        "djDeck": {
+          "name": "DJ deck",
+          "summary": "Matches the tempo of what is playing, mixes one track into the next, and plays effects and pads.",
+          "way": "Press the waveform button at the top right of the mini player (“Open the DJ deck”).",
+          "keywords": "DJ mix tempo BPM crossfade pads"
+        },
+        "soundSettings": {
+          "name": "Sound settings",
+          "summary": "How loud each kind of sound plays on your own device.",
+          "keywords": "volume mute notification sound audio"
+        },
+        "cutIn": {
+          "name": "Cut-ins",
+          "summary": "Makes and plays a show of pictures, video and sound laid over the screen.",
+          "keywords": "cut-in cutscene video YouTube entrance"
+        },
+        "effects": {
+          "name": "Effects on the table",
+          "summary": "Plays a slash, a burst of flame and the like over a piece. You can make your own.",
+          "way": "Pick one in the “Effect library”, then press the piece it is aimed at. Chat and the character sheet can play them too.",
+          "keywords": "effect animation attack spell explosion library"
+        },
+        "battleCutIn": {
+          "name": "Battle cut-in",
+          "summary": "Stands the attacker and the attacked left and right and plays the effect and the damage across the whole screen.",
+          "keywords": "battle scene damage showdown versus"
+        },
+        "visualNovel": {
+          "name": "Novel mode",
+          "summary": "Shows the chat as a visual novel: portraits and a message window.",
+          "keywords": "visual novel ADV portraits dialogue message window"
+        },
+        "streamingOverlay": {
+          "name": "Streaming overlay",
+          "summary": "A screen for streaming software: the latest lines and whose turn it is, over a transparent background.",
+          "way": "In the connection panel, turn on “For streaming (transparent)” under “Invite link”, and give the link it makes to the streaming software as a browser source.",
+          "keywords": "OBS stream overlay transparent broadcast"
+        },
+        "objectList": {
+          "name": "Object list",
+          "summary": "Lists everything on the table, to be put right from the list.",
+          "keywords": "list manage NPC enemies bulk vision"
+        },
+        "scene": {
+          "name": "Scenes",
+          "summary": "Keeps how the table looks and what the room hears as one thing, switched to with one button.",
+          "keywords": "scene switch background BGM foreground"
+        },
+        "scenarioText": {
+          "name": "Scenario texts",
+          "summary": "Descriptions and an NPC’s lines written ahead of the session, each sent to the chat with one button.",
+          "keywords": "scenario description lines prepared narration"
+        },
+        "mapEditor": {
+          "name": "Map editor",
+          "summary": "Draws floors, walls, shapes and stamps on a grid to make a map, and sets it as the table’s background.",
+          "keywords": "map draw dungeon tiles editor"
+        },
+        "mapGenerator": {
+          "name": "Map generator",
+          "summary": "Builds a table of dungeon or field with one button.",
+          "keywords": "generate random dungeon field village fort forest"
+        },
+        "aiLink": {
+          "name": "AI link (MCP)",
+          "summary": "Lets an AI read the room and work it.",
+          "keywords": "AI MCP Claude agent assistant"
+        },
+        "aiGm": {
+          "name": "AI GM",
+          "summary": "Leaves the game master’s seat to an AI.",
+          "keywords": "AI game master Claude run the session"
+        },
+        "aiLinkReference": {
+          "name": "AI link tools and the bridge",
+          "summary": "What the bridge can be started with, and every tool an AI is given.",
+          "way": "The bridge is started on your own computer. The manual has the steps.",
+          "keywords": "bridge MCP settings tools axe-mcp"
+        },
+        "saveLoad": {
+          "name": "Saving and loading",
+          "summary": "Writes the room out as a zip, to be loaded back later.",
+          "keywords": "save load zip export backup"
+        },
+        "startRoom": {
+          "name": "The room to start on",
+          "summary": "Makes the room as it stands the one this browser opens Axe on.",
+          "keywords": "start room default template initial sample"
+        },
+        "roomSnapshot": {
+          "name": "Auto-save and restore",
+          "summary": "Puts the room back as it was, from the copies this browser keeps by itself.",
+          "keywords": "auto-save backup restore recover snapshot undo"
+        },
+        "replay": {
+          "name": "Session log (replay)",
+          "summary": "Records what happens at the table, to read back, play again, edit and write out as a video.",
+          "keywords": "replay log record video MP4 playback"
+        },
+        "roomImport": {
+          "name": "Importing a Ccfolia room",
+          "summary": "Loads the zip of a room written out from Ccfolia and sets its board up again.",
+          "way": "Drop the zip on the table, or choose it with “Load ZIP” under “Save & load”.",
+          "keywords": "ccfolia import migrate room"
+        }
+      }
     }
   },
   "app": {
@@ -6977,6 +7671,7 @@
       "gmTools": "GM tools",
       "plTools": "PL tools",
       "ownedCharacters": "My characters",
+      "targetList": "Targets",
       "handCards": "Toggle my hand",
       "hand": "Hand",
       "objectList": "Object list (GM)",
@@ -7007,6 +7702,8 @@
       "buffsHidden": "Buffs: hidden (click to show)",
       "speechShown": "Speech bubbles: shown (click to hide)",
       "speechHidden": "Speech bubbles: hidden (click to show)",
+      "pieceActionsShown": "Buttons on a piece's detail: shown (click to hide)",
+      "pieceActionsHidden": "Buttons on a piece's detail: hidden (click to show)",
       "viewFlat": "Flat view (click for depth)",
       "viewPerspective": "Table in depth (click to flatten)",
       "viewAutoFlat": "View: auto (2D)",
@@ -7017,6 +7714,23 @@
       "widgets": "Widgets",
       "foldToolbar": "Fold the toolbar",
       "unfoldToolbar": "Open the toolbar",
+      "sceneAll": "All",
+      "scenePrepare": "Prepare",
+      "scenePlay": "Play",
+      "sceneBattle": "Battle",
+      "sceneStage": "Staging",
+      "sceneHint": "Turns the toolbar to the tools of a scene of play",
+      "sceneFollowsOn": "Toolbar scene: follows the turn order (click to turn by hand only)",
+      "sceneFollowsOff": "Toolbar scene: by hand only (click to follow the turn order)",
+      "sheetSearch": "Search for a feature",
+      "sheetRecent": "Used lately",
+      "sheetFavorites": "Favourites",
+      "sheetEdit": "Arrange",
+      "sheetAll": "Every feature",
+      "sheetNarrow": "Make it narrow (a column of marks)",
+      "sheetWide": "Make it wide (a menu with names)",
+      "sheetPin": "Keep it open",
+      "sheetUnpin": "Close it after a press",
       "buttonGuide": "Show every button's name (? key)",
       "soundSettings": "Sound settings"
     },
@@ -7428,6 +8142,9 @@
     }
   },
   "ui": {
+    "placeSpotlight": {
+      "here": "It is here"
+    },
     "pieceModel": {
       "model": "3D model",
       "none": "None (draw the picture)",
@@ -7437,7 +8154,75 @@
       "motions": "Motions",
       "idle": "Standing still",
       "walk": "Walking",
-      "hint": "On a 3D table (drawn on a canvas), draws a glTF model (.glb) in place of the picture. The size multiplies the model as fitted inside the piece's or the block's width and height. Leave a motion empty to pick one by the names in the model."
+      "setUp": "Set up its look and motions",
+      "look": "Look",
+      "lookScope": "Applies to",
+      "lookMaterialsFull": "Up to {{count}} materials can be set apart. Set one back as made to set another",
+      "wholeModel": "The whole model",
+      "preset": "Preset",
+      "presetCustom": "(Set by hand)",
+      "presets": {
+        "made": "As made",
+        "toon": "Drawn figure",
+        "steel": "Steel",
+        "gold": "Gold",
+        "stone": "Stone statue",
+        "ghost": "Ghost",
+        "shadow": "Shadow",
+        "ice": "Ice",
+        "light": "Light"
+      },
+      "finish": "Finish",
+      "finishes": {
+        "made": "As made",
+        "matte": "Matt",
+        "toon": "Drawn figure"
+      },
+      "tint": "Tint",
+      "plain": "No picture",
+      "metalness": "Metal",
+      "roughness": "Roughness",
+      "glow": "Glow",
+      "glowStrength": "Glow strength",
+      "opacity": "Opacity",
+      "hidden": "Leave this material undrawn",
+      "asMade": "As the model has it",
+      "resetLook": "Reset the look",
+      "attack": "Attack",
+      "cast": "Spell or shot",
+      "hit": "Taking a blow",
+      "defeat": "Going down",
+      "auto": "Left to the model",
+      "autoPlays": "Left to the model ({{name}})",
+      "byHand": "Moved whole",
+      "notPlayed": "Not moved",
+      "made": "Move the whole model, like a figure in the hand, for a role it has no motion for",
+      "try": "Try in the preview",
+      "noMotions": "This model has no motions.",
+      "givenMotionsHint": "Motions given to this VRM (.vrma). Every piece drawn as this VRM can use them.",
+      "givenMotionComing": "Loading",
+      "takeBackMotion": "Remove {{name}}",
+      "giveMotion": "Add a motion (.vrma)…",
+      "noMotionFiles": "Drop a .vrma on the table or the model list to add it here.",
+      "face": "Face",
+      "blink": "Blink",
+      "mouth": "Mouth",
+      "breath": "Breath",
+      "shapeAutoNone": "Left to the model (none found)",
+      "shapeNone": "Not used",
+      "expression": "Expression held",
+      "addShape": "Add a shape…",
+      "sways": "Shapes swayed while standing",
+      "addSway": "Add a shape to sway…",
+      "period": "Seconds for one sway",
+      "amount": "Strength",
+      "remove": "Remove",
+      "preview": "Preview of the model",
+      "previewLoading": "Loading…",
+      "previewFailed": "This model cannot be shown",
+      "addPortrait": "Add this look as a portrait",
+      "addPortraitHint": "Adds the preview's picture as another portrait and has the piece show it, in the chat and the lists too. The portraits it had are kept.",
+      "hint": "On a 3D table (drawn on a canvas), draws a glTF model (.glb) or a VRM (.vrm) in place of the picture. The size multiplies the model as fitted inside the piece's or the block's width and height. Open “Set up its look and motions” to set how its materials look, its motions and its face."
     },
     "openUrl": {
       "panelTitle": "Open external URL",

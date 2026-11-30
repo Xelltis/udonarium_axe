@@ -32,7 +32,7 @@
 
           <div class="flex items-center gap-1.5">
             <input
-              class="border-ui-border bg-ui-elevated rounded-ui-sm min-w-0 flex-1 border border-solid px-1.5 py-1 text-[0.74rem]"
+              class="border-ui-border-panel bg-ui-elevated rounded-ui-sm min-w-0 flex-1 border border-solid px-1.5 py-1 text-[0.74rem]"
               type="text"
               [value]="markLabel()"
               [disabled]="!canEdit"
@@ -69,7 +69,7 @@
         <label class="text-ui-muted flex items-center justify-between gap-1.5 text-[0.72rem]">
           {{ 'feature.replay.panel.detailLevel' | transloco }}
           <select
-            class="border-ui-border bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.72rem]"
+            class="border-ui-border-panel bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.72rem]"
             [disabled]="!canEdit"
             (change)="setDetailLevel($any($event.target).value)"
           >
@@ -84,7 +84,7 @@
         <label class="text-ui-muted flex items-center justify-between gap-1.5 text-[0.72rem]">
           {{ 'feature.replay.panel.keepCount' | transloco }}
           <select
-            class="border-ui-border bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.72rem]"
+            class="border-ui-border-panel bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-0.5 text-[0.72rem]"
             [disabled]="!canEdit"
             (change)="setKeepCount($any($event.target).value)"
           >
@@ -100,7 +100,7 @@
           </select>
         </label>
 
-        <div class="border-ui-border flex justify-between gap-1.5 border-t border-solid pt-2">
+        <div class="border-ui-border-panel flex justify-between gap-1.5 border-t border-solid pt-2">
           <button class="rounded-ui-sm cursor-pointer px-[0.7em] py-[0.3em] text-[0.72rem]" (click)="hide()">
             {{ 'feature.replay.indicator.hide' | transloco }}
           </button>
@@ -114,7 +114,7 @@
             </button>
           } @else {
             <button
-              class="rounded-ui-sm border-ui-accent bg-ui-accent-solid hover:bg-ui-accent-hover cursor-pointer border border-solid px-[0.7em] py-[0.3em] text-[0.72rem] text-white"
+              class="rounded-ui-sm border-ui-accent bg-ui-accent-solid hover:bg-ui-accent-solid-hover cursor-pointer border border-solid px-[0.7em] py-[0.3em] text-[0.72rem] text-white"
               [disabled]="!canEdit || isHeld()"
               (click)="start()"
             >

@@ -202,8 +202,8 @@ export class GameCharacter extends OwnedTabletopObject {
   @SyncVar() komaImageWidth: number = 0;
   /**
    * The 3D model the piece is drawn as on a table drawn on a canvas, in place of its picture, by the
-   * identifier it is kept under; empty for none. Read it, with the four after it, through
-   * `pieceModelOf`, as a peer that has never heard of models sends none of the five.
+   * identifier it is kept under; empty for none. Read it, with those after it, through
+   * `pieceModelOf`, as a peer that has never heard of models sends none of them.
    */
   @SyncVar() modelIdentifier: string = '';
   /** How many times larger than the piece's footprint its model is drawn; empty for the footprint itself. */
@@ -214,6 +214,12 @@ export class GameCharacter extends OwnedTabletopObject {
   @SyncVar() modelIdle: string = '';
   /** The motion its model plays walking, by name; empty for the model's own. */
   @SyncVar() modelWalk: string = '';
+  /** How the materials of its model are drawn, as `writeModelLook` writes it; empty for the model as it was made. */
+  @SyncVar() modelLook: string = '';
+  /** The motions its model plays in a fight, as `writeModelMotions` writes them; empty for the model's own. */
+  @SyncVar() modelMotions: string = '';
+  /** What its model does with the shapes it can be blended towards, as `writeModelFace` writes it; empty for the model's own. */
+  @SyncVar() modelFace: string = '';
 
   @SyncVar() chatColorCode: string[] = [...DEFAULT_CHAT_COLOR_CODES];
   /** The bubble each colour is shown on, per theme. An empty entry is worked out instead. */
@@ -281,6 +287,33 @@ export class GameCharacter extends OwnedTabletopObject {
     if (!element) return;
     element.currentValue = clamp(Math.round(pos), 0, VN_PORTRAIT_SLOT_COUNT - 1);
     this.update();
+  }
+
+  /**
+   * Which of its pictures the piece shows on the table, counted from 0 as its `ICON` value is. 0 for
+   * a piece that keeps no such value; `shownImageIdentifier` reads the picture it stands for.
+   */
+  get shownPicture(): number {
+    const shown = Math.floor(Number(this.detailDataElement?.getFirstElementByName('ICON')?.currentValue));
+    return Number.isFinite(shown) && shown > 0 ? shown : 0;
+  }
+
+  /**
+   * Has the piece show another of its pictures on the table, counted from 0, held within the
+   * pictures it has: its `ICON` value picks it, and the value's maximum is kept at the last picture.
+   * Nothing is said in chat, as a change written there would be. False where the piece has no
+   * pictures to choose among.
+   */
+  showPicture(index: number): boolean {
+    const count = this.imageDataElement?.children.length ?? 0;
+    if (count < 1) return false;
+    this.addExtendData();
+    const icon = this.detailDataElement?.getFirstElementByName('ICON');
+    if (!icon) return false;
+    icon.currentValue = clamp(Math.floor(index), 0, count - 1);
+    icon.value = count - 1;
+    this.update();
+    return true;
   }
 
   /**

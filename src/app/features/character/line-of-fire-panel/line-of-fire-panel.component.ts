@@ -8,6 +8,7 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** One aimed-at piece as the panel shows it. */
@@ -30,7 +31,7 @@ interface FireRow {
   templateUrl: './line-of-fire-panel.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block h-full' },
-  imports: [TranslocoModule],
+  imports: [UiEmptyStateComponent, TranslocoModule],
 })
 export class LineOfFirePanelComponent {
   private readonly objectStore = inject(ObjectStore);

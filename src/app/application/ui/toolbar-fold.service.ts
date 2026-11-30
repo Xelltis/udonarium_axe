@@ -2,12 +2,12 @@ import { Injectable, signal } from '@angular/core';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 
-/** The toolbars a seat can fold away: the player's and the game master's. */
-export type FoldableToolbar = 'pl' | 'gm';
+/** The bars a seat can fold away: the player's toolbar, the game master's, and the dock of things to place. */
+export type FoldableToolbar = 'pl' | 'gm' | 'dock';
 
 type ToolbarFolds = Readonly<Record<FoldableToolbar, boolean>>;
 
-const ALL_OPEN: ToolbarFolds = { pl: false, gm: false };
+const ALL_OPEN: ToolbarFolds = { pl: false, gm: false, dock: false };
 
 /**
  * Which toolbars this seat has folded down to their titles.
@@ -39,7 +39,7 @@ function storedFolds(): ToolbarFolds {
     const parsed: unknown = JSON.parse(stored);
     if (!parsed || typeof parsed !== 'object') return ALL_OPEN;
     const held = parsed as Record<string, unknown>;
-    return { pl: held['pl'] === true, gm: held['gm'] === true };
+    return { pl: held['pl'] === true, gm: held['gm'] === true, dock: held['dock'] === true };
   } catch {
     return ALL_OPEN;
   }

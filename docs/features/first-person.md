@@ -4,7 +4,7 @@
 
 - **卓の代わりに出す景色** — キャラクターコマ1体の目から見た景色を、卓の代わりに画面いっぱいに出す（`features/first-person/first-person-view`）。出しているあいだは卓の層（`#app-table-layer`）を隠し、卓のcanvasを`Table3dService.lend()`で借りて、`TableEyeService`に渡した目のカメラから同じ場面を描く。見ているコマ自身は描かない。ほかのコマの名前・リソースバー・バフは、DOMで絵の上に重ねる。ビューは`@defer`で遅延して読み込む
 - **見るコマの決め方** — 純関数`firstPersonTarget`（`domain/tabletop/first-person/first-person-target`）が、GMの共有視点が効いていればそのコマを、なければこの画面で選んだコマを返す。選んだコマはlocalStorageの`ui-first-person-piece`に置く（`application/ui/first-person-preference.service`）ので、ページを読み込み直してもモードが続く。見られるのは卓の床に立つキャラクターコマで、グリッドのある卓ではマスの上にいることも要る（`FirstPersonService`の`pieceOn`）。コマが卓を離れると卓の表示に戻る。選んだコマは覚えたままなので、コマが卓に戻れば視点も戻る
-- **入り方** — FABの「テーブル関連」（メニューコマンド`firstPersonView`）、PLツールバー（`firstPerson`）、コマの右クリックの「このコマの視点で見る」、ホットバーの枠（[ホットバー](pl-tools.md#ホットバー)）から入る。FABとPLツールバーの候補は`firstPersonSeats`（`domain/tabletop/first-person/first-person-seats`）が絞る。候補になるのは、自分で動かせるコマ（自分のコマと持ち主のいないコマ）と、`Party.players`に自分の名前があるパーティのコマ（[パーティのプレイヤー](movement.md#同行パーティ)）。右クリックの項目は、見られる状態のコマなら持ち主に関係なく出る
+- **入り方** — メニューの「テーブル関連」（メニューコマンド`firstPersonView`）、PLツール（`firstPerson`）、コマの右クリックの「このコマの視点で見る」、ホットバーの枠（[ホットバー](pl-tools.md#ホットバー)）から入る。FABとPLツールの候補は`firstPersonSeats`（`domain/tabletop/first-person/first-person-seats`）が絞る。候補になるのは、自分で動かせるコマ（自分のコマと持ち主のいないコマ）と、`Party.players`に自分の名前があるパーティのコマ（[パーティのプレイヤー](movement.md#同行パーティ)）。右クリックの項目は、見られる状態のコマなら持ち主に関係なく出る
 - **向きの刻み** — `latticeOf`（`domain/tabletop/first-person/first-person-lattice`）が、卓のマスの形から向きの数を決める。四角は4方向（90°）、ヘクスは6方向（60°。頂点が上のヘクスは30°から数える）、グリッドなしは8方向（45°）。コマの`rotate`をこの刻みに丸めて読み、向きを変えると刻み1つ分を`rotate`に書く
 - **キー** — W/S・↑↓で前後に歩き、Q/E・←→で向きを変える。四角とグリッドなしの卓ではA/Dで横へ歩き、ヘクスの卓ではA/Dで斜め前、Z/Cで斜め後ろへ歩く。Spaceで扉、Fで明かり、Tでターゲット、Shift+Tで全部外す（純関数`firstPersonKeyDown`、`features/first-person/first-person-keys`）。入力中・IME変換中・修飾キーの併用中と、モーダル・ノベルモード・移動の計画のあいだは受けない
 - **1歩** — グリッドのある卓では、`MoveRangeService.canStepTo`が通した隣のマスへ`PieceStepService.step`で動かすので、卓でコマを動かすときと同じ判定を通る（[移動範囲](movement.md#移動範囲)）。グリッドのない卓では、向いた方へ1マスの長さだけ先の点へ動かす。純関数`freeStepClear`（`domain/tabletop/first-person/free-step`）は、卓の外へ出る歩き、移動を遮る地形の辺をまたぐ歩きと地形の中へ入る歩き、地面の起伏を1マスより大きく上り下りする歩き、見えているコマに半マスより近づく歩きを止める。部屋設定でコマが同じマスに入れるときは、コマでは止めない。暗闇や霧で見えないコマで止めないのは、止まったことで見えないコマの居場所が分かってしまうため。歩けたら`piecePut`、止まったら`blockPut`の効果音を鳴らす
@@ -18,7 +18,7 @@
 
 ## 共有視点（全員の視点）
 
-- **全員を1体の視点に入れる** — GMは、テーブルの`GameTable.sharedViewPiece`（SyncVar、既定`''`）にコマの識別子を書き、GM以外の全員（見学を含む）をそのコマの視点に入れる。書くのは`FirstPersonService.share`で、GMの席でなければ何もしない。GMツールバーの「全員の視点を決める」（メニューコマンド`firstPersonShare`）か、コマの右クリックの「全員をこのコマの視点にする」で共有を始める。共有中のコマが卓にいないあいだ、GMツールバーのボタンは「共有中のコマが卓にいません（押すと解除）」になり、押すと解除する
+- **全員を1体の視点に入れる** — GMは、テーブルの`GameTable.sharedViewPiece`（SyncVar、既定`''`）にコマの識別子を書き、GM以外の全員（見学を含む）をそのコマの視点に入れる。書くのは`FirstPersonService.share`で、GMの席でなければ何もしない。GMツールの「全員の視点を決める」（メニューコマンド`firstPersonShare`）か、コマの右クリックの「全員をこのコマの視点にする」で共有を始める。共有中のコマが卓にいないあいだ、GMツールのボタンは「共有中のコマが卓にいません（押すと解除）」になり、押すと解除する
 - **共有中の画面** — 共有中のPLは、Escでも抜けられない（`firstPersonKeyDown`の`forced`）。卓に戻るボタンの代わりに「GM の共有視点」の札を出す。描くのは、席の視界と重ねずに、そのコマから見える範囲そのまま（`litCells`）。そのコマに自分の目を持たない席は、重ねると暗闇に閉じ込められるため
 - **共有中に歩かせられる人** — GMと、コマの持ち主と、`Party.players`でそのコマのパーティに名前がある人。持ち主のいないコマは、パーティにプレイヤーの名前がなければGMだけが歩かせる。GMが全員の前に出したコマとして扱うため
 - **効くのはGMが部屋にいるあいだだけ** — `firstPersonTarget`は、部屋のカーソルのどれかがGMのとき（`gmPresent`）だけ共有視点を選ぶ。共有中のPLは自分では抜けられないので、GMのいない部屋に閉じ込めないため。GM自身は共有視点に入らず、自分で選んだコマか卓を見る。共有するコマが卓を離れると、PLは自分で選んでいたコマか卓に戻り、コマが卓に戻れば共有視点に戻る

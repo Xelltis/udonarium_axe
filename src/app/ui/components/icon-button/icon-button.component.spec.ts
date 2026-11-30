@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { UiIconButtonComponent } from '@axe/ui/components/icon-button/icon-button.component';
+import { BUTTON_NAME_MARK, UiIconButtonComponent } from '@axe/ui/components/icon-button/icon-button.component';
 
 describe('UiIconButtonComponent', () => {
   let fixture: ComponentFixture<UiIconButtonComponent>;
@@ -20,6 +20,19 @@ describe('UiIconButtonComponent', () => {
     expect(button().querySelector('i')!.textContent?.trim()).toBe('schedule');
     expect(button().title).toBe('Clock');
     expect(button().getAttribute('data-testid')).toBeNull();
+  });
+
+  it('is its mark alone until it is given words, which it then writes beside the mark', () => {
+    expect(button().querySelector('[data-testid="icon-button-text"]')).toBeNull();
+    expect(button().classList).toContain('w-8');
+
+    fixture.componentRef.setInput('text', 'Clock');
+    fixture.detectChanges();
+
+    expect(button().querySelector('[data-testid="icon-button-text"]')?.textContent).toBe('Clock');
+    expect(button().querySelector(`[${BUTTON_NAME_MARK}]`)?.textContent).toBe('Clock');
+    expect(button().classList).not.toContain('w-8');
+    expect(button().querySelector('i')!.textContent?.trim()).toBe('schedule');
   });
 
   it('says it was pressed', () => {

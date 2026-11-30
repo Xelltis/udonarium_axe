@@ -328,7 +328,11 @@
                 </label>
               }
               @if (choices.length < 1) {
-                <span class="text-ui-dim text-[12px]">{{ 'feature.controller.remote.noResources' | transloco }}</span>
+                <ui-empty-state
+                  class="w-full"
+                  [dense]="true"
+                  [message]="'feature.controller.remote.noResources' | transloco"
+                />
               }
             </div>
             @let slots = chosenSlots();
@@ -457,14 +461,11 @@
 
     @let objects = getGameObjects(selectTab());
     @if (objects.length < 1) {
-      <div
-        class="text-ui-dim flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center [&_.material-icons]:text-[36px]! [&_.material-icons]:opacity-40"
-      >
-        <i class="material-icons">group</i>
-        <p class="m-0 text-[12px]">
-          {{ 'feature.controller.remote.emptyInventory' | transloco: { tab: getTabTitle(selectTab()) } }}
-        </p>
-      </div>
+      <ui-empty-state
+        class="flex-1"
+        icon="group"
+        [message]="'feature.controller.remote.emptyInventory' | transloco: { tab: getTabTitle(selectTab()) }"
+      />
     }
 
     @for (gameObject of objects; track gameObject?.identifier ?? $index) {

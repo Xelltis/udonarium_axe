@@ -203,9 +203,12 @@
           }
         </div>
       } @empty {
-        <div class="text-ui-dim p-2 text-center text-[0.8em] select-none" data-testid="palette-search-empty">
-          {{ 'feature.chat.palette.searchNoMatch' | transloco }}
-        </div>
+        <ui-empty-state
+          class="select-none"
+          [dense]="true"
+          data-testid="palette-search-empty"
+          [message]="'feature.chat.palette.searchNoMatch' | transloco"
+        />
       }
     </div>
   }
@@ -243,15 +246,29 @@
     data-testid="chat-palette-list"
     #paletteList
   >
-    @for (row of shownRows(); track row.lineIndex) {
+    @for (row of drawnRows(); track row.lineIndex) {
       @if (row.kind === 'heading') {
+        @let folded = isFolded(row);
         <div
-          class="text-ui-accent bg-ui-elevated border-ui-border-panel box-border cursor-default border-t border-solid px-2 pt-1.25 pb-0.5 text-[0.8em] leading-[1.65] font-bold whitespace-pre select-none first:border-t-0"
+          class="text-ui-accent bg-ui-elevated border-ui-border-panel hover:bg-ui-hover box-border flex cursor-pointer items-center border-t border-solid px-2 pt-1.25 pb-0.5 text-[0.8em] leading-[1.65] font-bold whitespace-pre select-none first:border-t-0"
+          role="button"
+          tabindex="0"
+          data-testid="palette-heading"
           [attr.data-line]="row.lineIndex"
+          [attr.aria-expanded]="!folded"
+          [title]="(folded ? 'feature.chat.palette.unfold' : 'feature.chat.palette.fold') | transloco"
+          (click)="toggleFold(row)"
+          (keydown.enter)="toggleFold(row)"
+          (keydown.space)="$event.preventDefault(); toggleFold(row)"
+          (contextmenu)="onHeadingMenu($event)"
         >
-          <span class="mr-0.75 opacity-60">{{ 'feature.chat.palette.headingBullet' | transloco }}</span>{{
-            row.headingName
-          }}
+          <i class="material-icons mr-0.5 text-[1.3em]! opacity-70" aria-hidden="true">{{
+            folded ? 'chevron_right' : 'expand_more'
+          }}</i>
+          <span class="mr-0.75 opacity-60">{{ 'feature.chat.palette.headingBullet' | transloco }}</span><span
+            class="min-w-0 truncate"
+            >{{ row.headingName }}</span
+          >
         </div>
       } @else if (row.kind === 'variable') {
         <div
@@ -298,14 +315,10 @@
             </div>
           }
         } @else {
-          <div class="text-ui-dim p-4 text-center text-[0.8em] select-none">
-            {{ 'feature.chat.palette.noDisplayInfo' | transloco }}
-          </div>
+          <ui-empty-state class="select-none" [message]="'feature.chat.palette.noDisplayInfo' | transloco" />
         }
       } @else {
-        <div class="text-ui-dim p-4 text-center text-[0.8em] select-none">
-          {{ 'feature.chat.palette.noCharacterSelected' | transloco }}
-        </div>
+        <ui-empty-state class="select-none" [message]="'feature.chat.palette.noCharacterSelected' | transloco" />
       }
     </div>
   }
@@ -315,7 +328,7 @@
       <div
         #paletteEditorHost
         data-chat-palette-editor
-        class="panel-no-drag border-ui-input-border bg-ui-input text-ui-text box-border size-full overflow-y-auto border border-solid"
+        class="panel-no-drag border-ui-border-input bg-ui-input text-ui-text box-border size-full overflow-y-auto border border-solid"
       ></div>
     } @else {
       <textarea

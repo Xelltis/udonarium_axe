@@ -1,10 +1,5 @@
-import {
-  foldForSearch,
-  highlightParts,
-  matchesSearch,
-  searchTerms,
-  searchTextOf,
-} from '@axe/features/effect/effect-library-panel/effect-search';
+import { foldForSearch, searchTerms } from '@axe/core/util/search-fold';
+import { highlightParts, matchesSearch, searchTextOf } from '@axe/features/effect/effect-library-panel/effect-search';
 
 describe('searching the list of effects', () => {
   describe('how a text is compared', () => {

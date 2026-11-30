@@ -1,24 +1,30 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { GUEST_PERSONA, VisionService } from '@axe/application/tabletop/vision.service';
+import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
 import { NpcBarService } from '@axe/application/ui/npc-bar.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { ToolbarFoldService } from '@axe/application/ui/toolbar-fold.service';
+import { ToolbarSceneService } from '@axe/application/ui/toolbar-scene.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
+import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card } from '@axe/domain/card/card';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { TurnState } from '@axe/domain/tabletop/turn-state';
 import { parseMenuLayout } from '@axe/domain/ui/menu-layout';
 import { GameObjectListPanelComponent } from '@axe/features/gm-object-list/game-object-list-panel.component';
 import { GmToolbarComponent } from '@axe/features/gm-tools/gm-toolbar/gm-toolbar.component';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 
 describe('GmToolbarComponent', () => {
   let component: GmToolbarComponent;
@@ -51,6 +57,46 @@ describe('GmToolbarComponent', () => {
     fixture.detectChanges();
   }
 
+  it('writes whose turn it is in a room of one width for the whole round, wider where the round is taken side by side', async () => {
+    PeerCursor.myCursor = Object.assign(new PeerCursor('me'), { role: PeerRole.GameMaster });
+    const piece = GameCharacter.create('アルト', 1, '');
+    const turn = TurnState.instance;
+    turn.round = 2;
+    turn.phase = 'acting';
+    turn.currentIdentifier = piece.identifier;
+    try {
+      TestBed.inject(ObjectChangeService).notifyChanged(turn.identifier);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const root = fixture.nativeElement as HTMLElement;
+      const name = root.querySelector<HTMLElement>('[data-testid="gm-turn-name"]')!;
+      expect(name.textContent).toBe('アルト');
+      expect(name.title).toBe('アルト');
+      expect([...name.classList]).toEqual(expect.arrayContaining(['min-w-0', 'flex-1', 'truncate']));
+      const room = () => root.querySelector<HTMLElement>('[data-testid="gm-turn"]')!;
+      expect([...room().classList]).toEqual(expect.arrayContaining(['w-48', 'shrink-0']));
+
+      const turnOrder = TestBed.inject(TurnOrderService);
+      vi.spyOn(turnOrder, 'turnOrderMode', 'get').mockReturnValue('faction');
+      vi.spyOn(turnOrder, 'currentSide', 'get').mockReturnValue('a-side');
+      TestBed.inject(ObjectChangeService).notifyChanged(turn.identifier);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(room().classList).toContain('w-64');
+      const side = root.querySelector<HTMLElement>('[data-testid="gm-turn-side"]')!;
+      expect(side.title).toBe(side.textContent!.trim());
+      expect([...side.classList]).toEqual(expect.arrayContaining(['max-w-24', 'min-w-0', 'shrink', 'truncate']));
+    } finally {
+      vi.restoreAllMocks();
+      turn.round = 0;
+      turn.phase = 'idle';
+      turn.currentIdentifier = '';
+      piece.destroy();
+    }
+  });
+
   it('draws what a small menu holds rather than falling over it', async () => {
     // A bar has nowhere to open a small menu, but one can still reach its arrangement from a
     // file or from a version that allowed it, and a button standing for a menu has no command
@@ -77,6 +123,96 @@ describe('GmToolbarComponent', () => {
       localStorage.removeItem('axe.menu.gmToolbar');
       TestBed.inject(MenuLayoutService).reset('gmToolbar');
     }
+  });
+
+  describe('turned to a scene of play', () => {
+    let scenes: ToolbarSceneService;
+
+    const marks = () =>
+      Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('ui-icon-button button'))
+        .filter((button) => !button.dataset['testid']?.endsWith('-fold'))
+        .map((button) => button.querySelector('i')?.textContent?.trim());
+    const names = () =>
+      Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('[data-testid="icon-button-text"]')).map((text) =>
+        text.textContent?.trim()
+      );
+
+    beforeEach(() => {
+      localStorage.removeItem(STORAGE_KEYS.toolbarScene);
+      for (const key of ['axe.menu.gmToolbar', 'axe.menu.gmStage']) localStorage.removeItem(key);
+      scenes = TestBed.inject(ToolbarSceneService);
+      scenes.choose('all');
+      PeerCursor.myCursor ??= Object.assign(new PeerCursor('me'), { role: PeerRole.GameMaster });
+      fixture.detectChanges();
+    });
+
+    afterEach(() => {
+      scenes.choose('all');
+      TestBed.inject(MenuLayoutService).reset('gmStage');
+      localStorage.removeItem(STORAGE_KEYS.toolbarScene);
+    });
+
+    it('carries the switch between the scenes, and draws the whole bar by its marks alone until one is chosen', () => {
+      expect(fixture.nativeElement.querySelector('[data-testid="toolbar-scenes"]')).not.toBeNull();
+      expect(names()).toEqual([]);
+      expect(marks().length).toBeGreaterThan(12);
+    });
+
+    it('draws only the lineup of the scene it is turned to, each tool named by what it is', () => {
+      fixture.nativeElement.querySelector('[data-testid="toolbar-scene-stage"]').click();
+      fixture.detectChanges();
+
+      expect(names()).toEqual([
+        'シーン',
+        'ジュークボックス',
+        'カットイン',
+        'エフェクト',
+        '戦闘カットイン',
+        'ノベルモード',
+      ]);
+
+      scenes.choose('play');
+      fixture.detectChanges();
+      expect(names()).toContain('暗闇');
+      expect(names()).not.toContain('ジュークボックス');
+    });
+
+    it('does what a tool of the lineup is for, as the whole bar does', () => {
+      const open = vi.spyOn(TestBed.inject(RoomPanelService), 'open').mockImplementation(() => undefined as never);
+      scenes.choose('stage');
+      fixture.detectChanges();
+
+      press('queue_music');
+
+      expect(open).toHaveBeenCalledWith('jukebox');
+    });
+
+    it('follows the way this screen has arranged the lineup of a scene', () => {
+      TestBed.inject(MenuLayoutService).save('gmStage', { nodes: [{ id: 'jukebox', command: 'jukebox' }] });
+      scenes.choose('stage');
+      fixture.detectChanges();
+
+      expect(names()).toEqual(['ジュークボックス']);
+    });
+
+    it('goes back to the whole bar, as it was arranged, when it is turned back', () => {
+      const whole = marks();
+      scenes.choose('battle');
+      fixture.detectChanges();
+      scenes.choose('all');
+      fixture.detectChanges();
+
+      expect(marks()).toEqual(whole);
+      expect(names()).toEqual([]);
+    });
+
+    it('hides the switch with the tools while it is folded', () => {
+      fixture.nativeElement.querySelector('[data-testid="gm-toolbar-fold"]').click();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-testid="toolbar-scenes"]')).toBeNull();
+      fixture.nativeElement.querySelector('[data-testid="gm-toolbar-fold"]').click();
+    });
   });
 
   it('switches the resource bars and the buffs over the pieces off and on again', async () => {
@@ -298,14 +434,30 @@ describe('GmToolbarComponent', () => {
       expect(await seenAs(PeerRole.Player)).toBe(false);
     });
 
+    /** Moves the bar the way a hand does: taken hold of, by a mouse or a finger, moved, and let go or given up. */
+    function drag(el: HTMLElement, left: string, top = el.style.top, givenUp = false, byTouch = false): void {
+      const held = fixture.debugElement.query((found) => found.nativeElement === el);
+      held.triggerEventHandler('draggable.start', byTouch ? new Event('touchstart') : new MouseEvent('mousedown'));
+      el.style.left = left;
+      el.style.top = top;
+      if (givenUp) held.triggerEventHandler('draggable.cancelled');
+      else held.triggerEventHandler('draggable.end', new MouseEvent('mouseup'));
+    }
+
+    it('is a tool of the table, which gives the focus back to the page once the pointer has pressed it', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(fixture.debugElement.query(By.directive(TableToolDirective)).nativeElement).toBe(bar());
+    });
+
     it('stays where it was dragged through a round trip of roles', async () => {
       fixture.detectChanges();
       await fixture.whenStable();
       const el = bar();
       expect(el).not.toBeNull();
 
-      el!.style.left = '480px';
-      el!.style.top = '320px';
+      drag(el!, '480px', '320px');
 
       setRole(PeerRole.Player);
       fixture.detectChanges();
@@ -322,11 +474,51 @@ describe('GmToolbarComponent', () => {
       expect(restored!.style.top).toBe('320px');
     });
 
+    it('takes a finger that drifts a little over a tap as having pressed, where a mouse moved as far has moved it', async () => {
+      const widgets = TestBed.inject(WidgetVisibilityService);
+      const comesBackAt = async () => {
+        widgets.toggleGmToolbar();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        widgets.toggleGmToolbar();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        return bar()!.style.left;
+      };
+      fixture.detectChanges();
+      await fixture.whenStable();
+      drag(bar()!, '480px', '8px');
+
+      drag(bar()!, '488px', '8px', true, true);
+      expect(await comesBackAt()).toBe('480px');
+
+      drag(bar()!, '488px', '8px', true);
+      expect(await comesBackAt()).toBe('488px');
+      localStorage.removeItem('ui-widgets');
+    });
+
+    it('comes back where a drag that was given up left it', async () => {
+      const widgets = TestBed.inject(WidgetVisibilityService);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      drag(bar()!, '480px', '8px', true);
+
+      widgets.toggleGmToolbar();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      widgets.toggleGmToolbar();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(bar()!.style.left).toBe('480px');
+      localStorage.removeItem('ui-widgets');
+    });
+
     it('hides from the game master who turns it off in the widget menu, and comes back where it was', async () => {
       const widgets = TestBed.inject(WidgetVisibilityService);
       fixture.detectChanges();
       await fixture.whenStable();
-      bar()!.style.left = '480px';
+      drag(bar()!, '480px');
 
       widgets.toggleGmToolbar();
       fixture.detectChanges();

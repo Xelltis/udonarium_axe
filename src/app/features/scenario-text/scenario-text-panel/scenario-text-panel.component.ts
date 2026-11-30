@@ -24,6 +24,8 @@ import {
 import { splitScenarioTexts } from '@axe/domain/scenario-text/scenario-text-import';
 import { ChatLineEditorComponent } from '@axe/features/chat/chat-line-editor/chat-line-editor.component';
 import { buildScenarioTextContextMenu } from '@axe/features/scenario-text/scenario-text-context-menu';
+import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { RowReorder } from '@axe/ui/dragging/row-reorder';
 import { FolderShelf } from '@axe/ui/folder-tree/folder-shelf';
@@ -64,6 +66,8 @@ interface ScenarioTextRow {
     NgSelectModule,
     NgSelectWindowDirective,
     TranslocoModule,
+    UiEmptyStateComponent,
+    UiEmptyActionComponent,
   ],
 })
 export class ScenarioTextPanelComponent {

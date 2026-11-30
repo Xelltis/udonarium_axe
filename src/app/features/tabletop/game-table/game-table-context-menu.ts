@@ -41,8 +41,6 @@ export interface GameTableMenuState {
 
 /** What the table's menu does once an entry is chosen. */
 export interface GameTableMenuHands {
-  /** Opens the dialogue for making a deck at the point. */
-  openDeckBuilder(): void;
   /** Opens the panel for making a piece with options. */
   openCharacterGenerator(): void;
   /** Opens the table's settings. */
@@ -66,10 +64,7 @@ export function buildGameTableContextMenu(
   t: TranslateFn
 ): GameTableMenu {
   const primaryCreateActions = [...state.create[0]];
-  const secondaryCreateActions: ContextMenuAction[] = [
-    ...state.create[1],
-    { name: t('feature.tabletop.action.createDeck'), action: () => hands.openDeckBuilder() },
-  ];
+  const secondaryCreateActions: ContextMenuAction[] = [...state.create[1]];
   if (state.mobile) {
     secondaryCreateActions.push({
       name: t('feature.tabletop.contextMenu.createWithOptions'),

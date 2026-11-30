@@ -54,7 +54,9 @@
           </span>
         </li>
       } @empty {
-        <li class="text-ui-dim px-1.5 py-2 text-[11px]">{{ 'feature.lobby.linkQuality.noPeers' | transloco }}</li>
+        <li>
+          <ui-empty-state [dense]="true" [message]="'feature.lobby.linkQuality.noPeers' | transloco" />
+        </li>
       }
     </ul>
 

@@ -25,9 +25,7 @@
       <span class="truncate" [appTextTooltip]="audio.name">{{ audio.name }}</span>
     </button>
   } @empty {
-    <div class="text-ui-dim p-2 text-center text-[11px]">
-      {{ 'feature.visualNovel.bgmEmpty' | transloco }}
-    </div>
+    <ui-empty-state [dense]="true" [message]="'feature.visualNovel.bgmEmpty' | transloco" />
   }
   <div class="border-ui-border-separator my-1 border-t border-solid"></div>
   <input
@@ -68,9 +66,7 @@
       </button>
     </div>
   } @empty {
-    <div class="text-ui-dim p-2 text-center text-[11px]">
-      {{ 'feature.visualNovel.soundBoardEmpty' | transloco }}
-    </div>
+    <ui-empty-state [dense]="true" [message]="'feature.visualNovel.soundBoardEmpty' | transloco" />
   }
   <div class="border-ui-border-separator my-1 border-t border-solid"></div>
   <div class="text-ui-muted px-1 pb-1 text-[11px] font-semibold">
@@ -106,9 +102,7 @@
       </button>
     </div>
   } @empty {
-    <div class="text-ui-dim p-2 text-center text-[11px]">
-      {{ 'feature.visualNovel.soundBoardEmpty' | transloco }}
-    </div>
+    <ui-empty-state [dense]="true" [message]="'feature.visualNovel.soundBoardEmpty' | transloco" />
   }
   <div class="border-ui-border-separator my-1 border-t border-solid"></div>
   <div class="text-ui-muted px-1 pb-1 text-[11px] font-semibold">
@@ -126,8 +120,6 @@
       <span class="truncate">{{ cutIn.name }}</span>
     </button>
   } @empty {
-    <div class="text-ui-dim p-2 text-center text-[11px]">
-      {{ 'feature.visualNovel.cutInsEmpty' | transloco }}
-    </div>
+    <ui-empty-state [dense]="true" [message]="'feature.visualNovel.cutInsEmpty' | transloco" />
   }
 </div>

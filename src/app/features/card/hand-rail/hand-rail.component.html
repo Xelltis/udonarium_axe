@@ -115,13 +115,13 @@
           }
         </div>
       } @else {
-        <p
-          class="text-ui-dim m-0 flex items-center justify-center text-[12px] whitespace-nowrap"
+        <ui-empty-state
+          class="whitespace-nowrap"
+          [dense]="true"
           [style.width.px]="fanWidthPx()"
           [style.height.px]="fanHeightPx"
-        >
-          {{ 'feature.card.hand.empty' | transloco }}
-        </p>
+          [message]="'feature.card.hand.empty' | transloco"
+        />
       }
     </div>
   </div>

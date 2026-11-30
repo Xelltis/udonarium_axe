@@ -206,8 +206,8 @@
           >
             <button
               class="text-ui-text hover:bg-ui-hover m-0 h-6.5 cursor-pointer rounded-none border-none bg-transparent px-2 text-[12px] whitespace-nowrap pointer-coarse:h-11 pointer-coarse:min-w-11"
-              [class.bg-ui-accent!]="gradeFilter() === null"
-              [class.text-ui-accent-ink!]="gradeFilter() === null"
+              [class.bg-ui-accent-solid!]="gradeFilter() === null"
+              [class.text-white!]="gradeFilter() === null"
               [class.font-semibold]="gradeFilter() === null"
               type="button"
               [attr.aria-pressed]="gradeFilter() === null"
@@ -218,8 +218,8 @@
             @for (grade of gradeLevels; track grade) {
               <button
                 class="border-ui-border-control text-ui-text hover:bg-ui-hover m-0 h-6.5 cursor-pointer rounded-none border-0 border-l border-solid bg-transparent px-2 text-[12px] whitespace-nowrap pointer-coarse:h-11 pointer-coarse:min-w-11"
-                [class.bg-ui-accent!]="gradeFilter() === grade"
-                [class.text-ui-accent-ink!]="gradeFilter() === grade"
+                [class.bg-ui-accent-solid!]="gradeFilter() === grade"
+                [class.text-white!]="gradeFilter() === grade"
                 [class.font-semibold]="gradeFilter() === grade"
                 type="button"
                 [attr.aria-pressed]="gradeFilter() === grade"
@@ -244,8 +244,8 @@
           >
             <button
               class="text-ui-text hover:bg-ui-hover m-0 h-6.5 cursor-pointer rounded-none border-none bg-transparent px-2 text-[12px] whitespace-nowrap pointer-coarse:h-11 pointer-coarse:min-w-11"
-              [class.bg-ui-accent!]="reachFilter() === null"
-              [class.text-ui-accent-ink!]="reachFilter() === null"
+              [class.bg-ui-accent-solid!]="reachFilter() === null"
+              [class.text-white!]="reachFilter() === null"
               [class.font-semibold]="reachFilter() === null"
               type="button"
               [attr.aria-pressed]="reachFilter() === null"
@@ -256,8 +256,8 @@
             @for (reach of reachChoices; track reach.value) {
               <button
                 class="border-ui-border-control text-ui-text hover:bg-ui-hover m-0 inline-flex h-6.5 cursor-pointer items-center gap-0.5 rounded-none border-0 border-l border-solid bg-transparent px-2 text-[12px] whitespace-nowrap pointer-coarse:h-11 pointer-coarse:min-w-11 [&_.material-icons]:text-[14px]!"
-                [class.bg-ui-accent!]="reachFilter() === reach.value"
-                [class.text-ui-accent-ink!]="reachFilter() === reach.value"
+                [class.bg-ui-accent-solid!]="reachFilter() === reach.value"
+                [class.text-white!]="reachFilter() === reach.value"
                 [class.font-semibold]="reachFilter() === reach.value"
                 type="button"
                 [attr.data-reach]="reach.value"
@@ -373,7 +373,7 @@
     </div>
     <div class="mt-1.5 flex gap-2">
       <button
-        class="bg-ui-accent text-ui-accent-ink rounded-ui-sm m-0 h-8 min-w-0 flex-1 cursor-pointer truncate border-none px-2 text-[12.5px] font-semibold disabled:cursor-default disabled:opacity-40 pointer-coarse:h-11"
+        class="bg-ui-accent-solid rounded-ui-sm m-0 h-8 min-w-0 flex-1 cursor-pointer truncate border-none px-2 text-[12.5px] font-semibold text-white disabled:cursor-default disabled:opacity-40 pointer-coarse:h-11"
         type="button"
         [disabled]="!canFire()"
         [title]="'feature.effect.fireHint' | transloco"
@@ -464,32 +464,40 @@
       }
 
       @if (matchCount() < 1) {
-        <div
-          class="text-ui-meta flex flex-col items-center gap-1 px-4 py-6 text-center text-[13px]"
-          data-testid="effect-library-empty"
-        >
-          @if (!hasFilter()) {
-            <i class="material-icons text-[40px]! opacity-60" aria-hidden="true">auto_awesome</i>
-            <p class="m-0">{{ 'feature.effect.empty' | transloco }}</p>
-          } @else {
-            <p class="m-0">
-              {{
-                searched()
-                  ? ('feature.effect.noMatchFor' | transloco: { query: searched() })
-                  : ('feature.effect.noMatch' | transloco)
-              }}
-            </p>
-            <p class="m-0">{{ 'feature.effect.searchHelp' | transloco }}</p>
-            <button
-              class="border-ui-border-control text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 mt-2 inline-flex h-8 cursor-pointer items-center gap-1 border border-solid bg-transparent px-2.5 text-[12.5px] whitespace-nowrap pointer-coarse:h-11 [&_.material-icons]:text-[17px]!"
-              type="button"
-              data-testid="effect-library-clear-all"
-              (click)="clearFilters()"
-            >
-              <i class="material-icons" aria-hidden="true">close</i>{{ 'feature.effect.clearFilter' | transloco }}
-            </button>
-          }
-        </div>
+        @if (!hasFilter()) {
+          <ui-empty-state
+            icon="auto_awesome"
+            data-testid="effect-library-empty"
+            [message]="'feature.effect.empty' | transloco"
+          >
+            @if (canChangeRoom()) {
+              <ui-empty-action
+                icon="add"
+                [label]="'feature.effect.createPreset' | transloco"
+                [primary]="true"
+                testId="effect-library-empty-create"
+                (press)="createPreset()"
+              />
+            }
+          </ui-empty-state>
+        } @else {
+          <ui-empty-state
+            data-testid="effect-library-empty"
+            [message]="
+              searched()
+                ? ('feature.effect.noMatchFor' | transloco: { query: searched() })
+                : ('feature.effect.noMatch' | transloco)
+            "
+            [hint]="'feature.effect.searchHelp' | transloco"
+          >
+            <ui-empty-action
+              icon="close"
+              [label]="'feature.effect.clearFilter' | transloco"
+              testId="effect-library-clear-all"
+              (press)="clearFilters()"
+            />
+          </ui-empty-state>
+        }
       }
 
       @for (group of groups(); track group.tag) {

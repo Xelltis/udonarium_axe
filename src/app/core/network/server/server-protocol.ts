@@ -11,7 +11,7 @@
  */
 
 /** Raised whenever an envelope changes; a hello at another version is refused with protocol-mismatch. */
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 
 /** The room server's own peer id, a shape no client id can take. */
 export const AUTHORITY_PEER_ID = '@authority';
@@ -25,6 +25,8 @@ export const MAX_PASSWORD_LENGTH = 64;
 export const MAX_MEMBERS = 32;
 /** The longest command the server rolls; a longer line is rolled here. */
 export const MAX_ROLL_COMMAND_LENGTH = 4000;
+/** The most lines a roll asked of the server rolls alike with the dice of its own (see `RollRequest.alike`). */
+export const MAX_ROLL_ALIKE = 50;
 /** The longest target name a roll may carry after its result, as ` [name]`. */
 export const MAX_ROLL_TARGET_NAME_LENGTH = 128;
 /** The window, in seconds, that a connection's sends and rolls are counted in, starting afresh each time. */
@@ -423,6 +425,26 @@ export interface RollRequest {
    * The targeted character's name after the result, as ` [name]` with no line break, square bracket
    * or `→` in the name; anything else is refused.
    */
+  suffix?: string;
+  /**
+   * The same line filled in for other targets, each rolled with the dice `command` threw, in turn,
+   * and said as a result line of its own, for a line aimed at several targets at once where each
+   * target's own numbers make a command of its own. At most MAX_ROLL_ALIKE. The request is rolled
+   * whole or not at all: where any of its lines does not pass the server's checks, every one of them
+   * is refused for the same reason; a line found to be no command once rolled is refused alone.
+   */
+  alike?: RollLine[];
+}
+
+/**
+ * One more line of a RollRequest, rolled with the dice of the lines before it. Its message, command
+ * and suffix are checked and filled in as the request's own are, under the request's game system and
+ * speaker. Each roll takes its turn through the dice thrown for the lines before it, from the first,
+ * as `SharedFaces` gives a roll made here its faces.
+ */
+export interface RollLine {
+  message: ServerObjectContext;
+  command: string;
   suffix?: string;
 }
 

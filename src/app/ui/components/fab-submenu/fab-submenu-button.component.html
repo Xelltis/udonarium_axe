@@ -8,6 +8,8 @@
   [attr.aria-label]="label()"
   [attr.data-label]="label()"
   [attr.data-testid]="testId()"
+  [attr.data-spot]="spot()"
+  [attr.data-spot-side]="spot() ? 'beside' : null"
   (click)="press.emit($event)"
   (contextmenu)="contextMenuRequest.emit($event)"
 >

@@ -266,6 +266,30 @@
           }
         </div>
       }
+      @let actions = quickActionsOf(character);
+      @if (actions.length > 0) {
+        <div
+          class="border-ui-border-panel box-border flex flex-wrap gap-0.5 border-x border-t border-solid p-1"
+          data-testid="overview-actions"
+          [ngStyle]="{ width: overViewCharacterWidth + 'px' }"
+        >
+          @for (action of actions; track action) {
+            <button
+              type="button"
+              class="rounded-ui-sm border-ui-border-panel text-ui-text hover:border-ui-accent hover:text-ui-accent flex cursor-pointer items-center gap-0.5 border border-solid bg-transparent px-1.5 py-0.5 text-[11px] [&_i]:text-[14px]!"
+              data-tooltip-control
+              [class.border-ui-accent]="action === 'target' && character.targeted"
+              [class.text-ui-accent]="action === 'target' && character.targeted"
+              [attr.aria-pressed]="action === 'target' ? character.targeted : null"
+              [attr.data-testid]="'overview-action-' + action"
+              (click)="runQuickAction(character, action, $event)"
+            >
+              <i class="material-icons" aria-hidden="true">{{ quickActionIcons[action] }}</i>
+              {{ quickActionLabels[action] | transloco }}
+            </button>
+          }
+        </div>
+      }
     </div>
   </div>
 </ng-template>
@@ -561,7 +585,23 @@
       }
       @case ('numberResource') {
         <div class="box-border truncate pr-4 leading-6">{{ dataElm.name }}</div>
-        <div class="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1 truncate text-right text-[1.2em]/6">
+        <div
+          class="grid items-center gap-1 truncate text-right text-[1.2em]/6"
+          [class.grid-cols-[minmax(0,1fr)_auto_auto]]="!stepsResources"
+          [class.grid-cols-[auto_minmax(0,1fr)_auto_auto_auto]]="stepsResources"
+        >
+          @if (stepsResources) {
+            <button
+              type="button"
+              class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:border-ui-accent hover:text-ui-accent flex size-5 cursor-pointer items-center justify-center border border-solid bg-transparent p-0 [&_i]:text-[14px]!"
+              data-tooltip-control
+              data-testid="overview-resource-down"
+              [attr.aria-label]="'feature.inventory.overview.stepDown' | transloco: { name: dataElm.name }"
+              (click)="stepResource(dataElm, -1)"
+            >
+              <i class="material-icons" aria-hidden="true">remove</i>
+            </button>
+          }
           <div class="min-w-0">
             <input
               class="text-ui-text hover:bg-ui-hover focus:bg-ui-input box-border w-full min-w-12 [appearance:textfield] rounded-xs border-none bg-transparent p-0 text-right font-[inherit] leading-[inherit] font-bold outline-none [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none"
@@ -576,6 +616,18 @@
           </div>
           <span class="text-ui-text font-bold">/</span>
           <span class="text-ui-text font-bold">{{ dataElm.value }}</span>
+          @if (stepsResources) {
+            <button
+              type="button"
+              class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:border-ui-accent hover:text-ui-accent flex size-5 cursor-pointer items-center justify-center border border-solid bg-transparent p-0 [&_i]:text-[14px]!"
+              data-tooltip-control
+              data-testid="overview-resource-up"
+              [attr.aria-label]="'feature.inventory.overview.stepUp' | transloco: { name: dataElm.name }"
+              (click)="stepResource(dataElm, 1)"
+            >
+              <i class="material-icons" aria-hidden="true">add</i>
+            </button>
+          }
         </div>
         @if (hasResourceSlider(dataElm) && resourceSliderSpan(dataElm); as span) {
           <input

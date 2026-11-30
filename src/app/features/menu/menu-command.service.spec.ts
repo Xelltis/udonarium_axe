@@ -4,8 +4,11 @@ import { StartRoomService } from '@axe/application/file/start-room.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { MenuRecentService } from '@axe/application/ui/menu-recent.service';
+import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
+import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { FirstPersonSeat } from '@axe/domain/tabletop/first-person/first-person-seats';
@@ -93,6 +96,35 @@ describe('MenuCommandService', () => {
       expect(widgets.clock()).toBe(!before);
     });
 
+    it('notes what it did as used last, whoever asked, and not a setting pressed through its choices', () => {
+      seatAs(PeerRole.GameMaster);
+      localStorage.removeItem(STORAGE_KEYS.menuRecent);
+      const recent = TestBed.inject(MenuRecentService);
+      const before = recent.keys().length;
+      vi.spyOn(TestBed.inject(RoomPanelService), 'open').mockImplementation(() => {});
+
+      commands.run(commandOf('chat'));
+      commands.run(commandOf('darkness'));
+      commands.run(commandOf('widgetClock'));
+      commands.run(commandOf('theme'));
+      commands.run(commandOf('persona'));
+
+      expect(recent.keys().slice(0, recent.keys().length - before)).toEqual(['darkness', 'chat']);
+      commands.run(commandOf('darkness'));
+      commands.run(commandOf('widgetClock'));
+      localStorage.removeItem(STORAGE_KEYS.menuRecent);
+    });
+
+    it('notes nothing for what it would not do', () => {
+      seatAs(PeerRole.Player);
+      const recent = TestBed.inject(MenuRecentService);
+      const before = [...recent.keys()];
+
+      expect(commands.run(commandOf('mapEditor'))).toBe('notOffered');
+
+      expect(recent.keys()).toEqual(before);
+    });
+
     it('leaves what draws itself to whoever draws it', () => {
       seatAs(PeerRole.GameMaster);
 
@@ -123,14 +155,28 @@ describe('MenuCommandService', () => {
     it("asks for files through the screen's picker once it offers one, and not after it takes it back", () => {
       seatAs(PeerRole.Player);
       const open = vi.fn();
-      commands.registerFilePicker(open);
+      const takeBack = commands.registerFilePicker(open);
 
       expect(commands.run(commandOf('zipLoad'))).toBe('done');
       expect(open).toHaveBeenCalledOnce();
 
-      commands.registerFilePicker(null);
+      takeBack();
 
       expect(commands.run(commandOf('zipLoad'))).toBe('noHost');
+    });
+
+    it('keeps the picker of the screen that arrived when the screen that left takes its own back late', () => {
+      seatAs(PeerRole.Player);
+      const leaving = vi.fn();
+      const arriving = vi.fn();
+      const takeBackLeaving = commands.registerFilePicker(leaving);
+      commands.registerFilePicker(arriving);
+
+      takeBackLeaving();
+
+      expect(commands.run(commandOf('zipLoad'))).toBe('done');
+      expect(arriving).toHaveBeenCalledOnce();
+      expect(leaving).not.toHaveBeenCalled();
     });
 
     it('brings out the guide to the buttons for anybody, watchers among them', () => {
@@ -344,6 +390,17 @@ describe('MenuCommandService', () => {
 
       expect(commands.isAvailable(commandOf('useMobileLayout'))).toBe(false);
       expect(commands.isAvailable(commandOf('chat'))).toBe(true);
+    });
+
+    it('offers the guide to the buttons only where there are a drawer and toolbars for it to write on', () => {
+      seatAs(PeerRole.Player);
+      const mobile = TestBed.inject(MobileLayoutService);
+
+      expect(commands.isAvailable(commandOf('buttonGuide'))).toBe(true);
+
+      vi.spyOn(mobile, 'isActive').mockReturnValue(true);
+      expect(commands.isAvailable(commandOf('buttonGuide'))).toBe(false);
+      expect(commands.run(commandOf('buttonGuide'))).toBe('unavailable');
     });
   });
 

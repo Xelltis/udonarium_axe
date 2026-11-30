@@ -10,6 +10,7 @@ import { VoteService } from '@axe/application/vote/vote.service';
 import { Network } from '@axe/core/network/network';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { connectedPeerIdsOf } from '@axe/domain/peer/peer-face';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { UiPeerPickListComponent } from '@axe/ui/components/peer-pick-list/peer-pick-list.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -17,7 +18,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'vote-menu',
   templateUrl: './vote-menu.component.html',
-  imports: [FormsModule, TranslocoModule, UiPeerPickListComponent],
+  imports: [FormsModule, TranslocoModule, UiPeerPickListComponent, UiEmptyStateComponent],
 })
 export class VoteMenuComponent {
   private readonly panelService = inject(PanelService);

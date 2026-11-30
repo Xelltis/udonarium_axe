@@ -9,6 +9,7 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { getPeerContext } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
@@ -54,6 +55,12 @@ export interface AgentPiece {
   readonly buffs: readonly AgentBuff[];
   /** For a game master's seat: whether the players do not see it. */
   readonly hidden?: true;
+}
+
+/** A piece's pictures: the names given to them in order, and which it shows, counted from 1 (0 for none). */
+export interface AgentPictures {
+  readonly names: readonly string[];
+  readonly shown: number;
 }
 
 /** An item of a sheet, with the items under it. */
@@ -234,6 +241,17 @@ export class AgentViews {
     if (!this.sheetOpen(piece)) return null;
     const root = piece.detailDataElement;
     return root ? root.children.map((item) => this.sheetItem(item)) : [];
+  }
+
+  /**
+   * A piece's pictures as an AI is told them, or null where this seat may not open its sheet: the names
+   * given to them in order, empty for one with none, and which it shows on the table, counted from 1 as
+   * `@2` at the end of a chat line counts them.
+   */
+  pictures(piece: GameCharacter): AgentPictures | null {
+    if (!this.sheetOpen(piece)) return null;
+    const names = (piece.imageDataElement?.children ?? []).map((picture) => portraitNameOf(picture));
+    return { names, shown: names.length > 0 ? Math.min(piece.shownPicture, names.length - 1) + 1 : 0 };
   }
 
   /** A chat line as this seat may read it, or null for one it may not see at all. */

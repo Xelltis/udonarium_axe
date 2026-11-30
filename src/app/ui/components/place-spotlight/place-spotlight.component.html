@@ -1,0 +1,23 @@
+@if (ring(); as ring) {
+  <div
+    class="border-ui-accent rounded-ui pointer-events-none fixed border-2 border-solid"
+    data-testid="place-spotlight"
+    [style.z-index]="zIndex"
+    [style.left.px]="ring.left"
+    [style.top.px]="ring.top"
+    [style.width.px]="ring.width"
+    [style.height.px]="ring.height"
+    [style.box-shadow]="'0 0 0 4px var(--ui-accent-glow), 0 0 18px 2px var(--ui-accent)'"
+  ></div>
+  <div
+    #words
+    class="bg-ui-accent-solid rounded-ui shadow-ui-md pointer-events-none fixed px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-white"
+    data-testid="place-spotlight-words"
+    role="status"
+    [style.z-index]="zIndex"
+    [style.left.px]="wordsPlace()?.left"
+    [style.top.px]="wordsPlace()?.top"
+  >
+    {{ 'ui.placeSpotlight.here' | transloco }}
+  </div>
+}

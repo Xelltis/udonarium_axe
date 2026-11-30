@@ -1,13 +1,29 @@
-import { expect, Page, test } from '@playwright/test';
+import { expect, Locator, Page, test } from '@playwright/test';
 
-import { openPanel, rightClickPiece, waitAppReady } from './helpers';
+import {
+  holdClock,
+  markTarget,
+  openPanel,
+  rightClickPiece,
+  speakAs,
+  stepClock,
+  stepClockUntil,
+  takeClock,
+  waitAppReady,
+} from './helpers';
 
-/** The battle stage the room plays an exchange on: one piece on each side, the bars falling as it lands. */
+/**
+ * The battle stage the room plays an exchange on: one piece on each side, the bars falling as it lands.
+ *
+ * The stage plays for a few seconds and goes. Where a spec reads what stands on it, the page's clocks
+ * are held from before it is played, so it plays only as far as the spec steps it and stands while
+ * the spec reads it.
+ */
 test.describe('the battle cut-in', () => {
   async function becomeGameMaster(page: Page) {
     await page
       .locator('ui-panel')
-      .filter({ hasText: '接続情報' })
+      .filter({ has: page.locator('peer-menu') })
       .getByRole('button', { name: /^\s*GM\s*$/ })
       .click();
     await expect(page.locator('gm-toolbar [title^="暗闇"]')).toBeVisible({ timeout: 10000 });
@@ -15,6 +31,7 @@ test.describe('the battle cut-in', () => {
 
   /** Puts キャラクターA on the left and モンスターA on the right of the lineup, as the master. */
   async function setUpLineup(page: Page) {
+    await takeClock(page);
     await waitAppReady(page);
     await becomeGameMaster(page);
     await openPanel(page, '戦闘カットイン');
@@ -26,20 +43,31 @@ test.describe('the battle cut-in', () => {
     return panel;
   }
 
+  /** Plays what the lineup holds from a button of the panel, with the clocks held, and answers the stage once it is up. */
+  async function playHeld(page: Page, button: Locator) {
+    await holdClock(page);
+    await button.dispatchEvent('click');
+    const stage = page.getByTestId('battle-cut-in');
+    await stepClockUntil(page, () => stage.isVisible());
+    return stage;
+  }
+
+  /** Closes the stage from its button, and steps the clocks until it is gone. */
+  async function closeHeld(page: Page, stage: Locator) {
+    await stage.getByTestId('battle-cut-in-close').dispatchEvent('click');
+    await stepClockUntil(page, async () => (await stage.count()) === 0);
+  }
+
   test('plays the lineup on this screen, with both sides and their bars, and closes when pressed', async ({ page }) => {
     const panel = await setUpLineup(page);
 
-    await panel.getByTestId('battle-cut-in-play-here').dispatchEvent('click');
-
-    const stage = page.getByTestId('battle-cut-in');
-    await expect(stage).toBeVisible({ timeout: 10000 });
+    const stage = await playHeld(page, panel.getByTestId('battle-cut-in-play-here'));
     await expect(stage.getByTestId('battle-plate')).toHaveCount(2);
     await expect(stage.getByTestId('battle-plate').first()).toContainText('キャラクターA');
     await expect(stage.getByTestId('battle-plate').last()).toContainText('モンスターA');
     await expect(stage.getByTestId('battle-plate').last()).toContainText('HP');
 
-    await stage.getByTestId('battle-cut-in-close').click();
-    await expect(stage).toHaveCount(0);
+    await closeHeld(page, stage);
   });
 
   test('plays in a small window that leaves the rest of the screen to the table, until its button closes it', async ({
@@ -48,10 +76,7 @@ test.describe('the battle cut-in', () => {
     const panel = await setUpLineup(page);
     await panel.getByTestId('battle-cut-in-size-choice').selectOption({ label: '小さな窓' });
 
-    await panel.getByTestId('battle-cut-in-play-here').dispatchEvent('click');
-
-    const stage = page.getByTestId('battle-cut-in');
-    await expect(stage).toBeVisible({ timeout: 10000 });
+    const stage = await playHeld(page, panel.getByTestId('battle-cut-in-play-here'));
     await expect(stage).toHaveAttribute('data-stage-size', 'small');
     const box = (await stage.boundingBox())!;
     const screen = page.viewportSize()!;
@@ -64,9 +89,9 @@ test.describe('the battle cut-in', () => {
     expect(reached).toBe(true);
 
     await page.keyboard.press('Escape');
+    await stepClock(page);
     await expect(stage).toBeVisible();
-    await stage.getByTestId('battle-cut-in-close').click();
-    await expect(stage).toHaveCount(0);
+    await closeHeld(page, stage);
   });
 
   test('shows a change made from the remote controller as the bars fall', async ({ page }) => {
@@ -113,5 +138,23 @@ test.describe('the battle cut-in', () => {
     const struck = stage.getByTestId('battle-plate').last();
     await expect(struck).toContainText('モンスターA');
     expect(await popped).toBe(true);
+  });
+
+  test('moves a monster a resource command brings down to the graveyard, where the room says so, and tells it', async ({
+    page,
+  }) => {
+    await waitAppReady(page);
+    await becomeGameMaster(page);
+    await openPanel(page, '戦闘カットイン');
+    const panel = page.getByTestId('battle-cut-in-panel');
+    await expect(panel).toBeVisible({ timeout: 10000 });
+    await panel.getByTestId('battle-defeat-move').selectOption({ label: '墓場' });
+    await markTarget(page, 'testCharacter_1');
+
+    await speakAs(page, 'キャラクターA', 't:HP-999');
+
+    const told = page.locator('chat-message').filter({ hasText: 'モンスターAを墓場に移動しました' });
+    await expect(told).toHaveCount(1, { timeout: 15000 });
+    await expect(page.locator('game-character[data-object-id="testCharacter_1"]')).toHaveCount(0);
   });
 });

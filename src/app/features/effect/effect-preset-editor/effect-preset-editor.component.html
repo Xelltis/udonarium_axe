@@ -45,7 +45,7 @@
         </legend>
 
         @if (stages().length < 1) {
-          <p class="text-ui-muted m-0 text-[11px]">{{ 'feature.effect.stagesEmpty' | transloco }}</p>
+          <ui-empty-state [dense]="true" [message]="'feature.effect.stagesEmpty' | transloco" />
         }
 
         @for (stage of stages(); track $index; let stageIndex = $index) {

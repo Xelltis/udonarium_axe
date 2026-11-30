@@ -47,6 +47,27 @@ export function menuItemsOf(layout: MenuLayout): MenuItem[] {
   return layout.nodes.flatMap((node) => (isMenuGroup(node) ? [...node.items] : [node]));
 }
 
+/** Where an entry sits in a menu: straight on it, or inside one of its small menus. */
+export interface MenuPlace {
+  /** The small menu it sits in, or null for an entry straight on the menu. */
+  readonly group: MenuGroup | null;
+}
+
+/**
+ * Where a command sits in an arrangement, the first place where it sits in several, or null for a
+ * menu that does not hold it.
+ */
+export function menuPlaceOf(layout: MenuLayout, command: string): MenuPlace | null {
+  for (const node of layout.nodes) {
+    if (isMenuGroup(node)) {
+      if (node.items.some((item) => item.command === command)) return { group: node };
+    } else if (node.command === command) {
+      return { group: null };
+    }
+  }
+  return null;
+}
+
 /** The arrangement as text, for the one place a screen keeps it. */
 export function encodeMenuLayout(layout: MenuLayout): string {
   return JSON.stringify(layout.nodes);

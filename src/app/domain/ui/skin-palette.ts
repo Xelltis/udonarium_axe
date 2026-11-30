@@ -1,5 +1,5 @@
 import { clamp } from '@axe/core/util/clamp';
-import { Lch, lchToRgb, parseHexColor, relativeLuminance, rgbToLch } from '@axe/core/util/tonal-color';
+import { contrastRatio, Lch, lchToRgb, parseHexColor, relativeLuminance, rgbToLch } from '@axe/core/util/tonal-color';
 
 /** Which side of the light/dark switch a skin dresses. */
 export type SkinMode = 'light' | 'dark';
@@ -193,12 +193,67 @@ function rampOf(mode: SkinMode, contrast: SkinContrast): Ramp {
 }
 
 function hex(lch: Lch): string {
+  return hexOf(lchToRgb(lch));
+}
+
+function hexOf([r, g, b]: Rgb): string {
   const byte = (channel: number) =>
     Math.round(clamp(channel, 0, 1) * 255)
       .toString(16)
       .padStart(2, '0');
-  const [r, g, b] = lchToRgb(lch);
   return `#${byte(r)}${byte(g)}${byte(b)}`;
+}
+
+type Rgb = [number, number, number];
+
+/** How well white lettering has to read on the accent a button is filled with: the ratio body text is held to. */
+export const ACCENT_SOLID_CONTRAST = 4.5;
+
+/** What a filled accent is deepened to, a little past the least, so that rounding it to a hex cannot bring it under. */
+const ACCENT_SOLID_AIM = 4.6;
+
+/** How many tones deeper a filled accent goes under the pointer. */
+const ACCENT_SOLID_HOVER_STEP = 8;
+
+const WHITE_LUMINANCE = 1;
+
+function readsWhiteAt(colour: Rgb): number {
+  return contrastRatio(WHITE_LUMINANCE, relativeLuminance(colour));
+}
+
+/** A colour as it is, or brought down the tones, its hue and strength kept, until white reads on it at the ratio asked for. */
+function deepenedUntil(colour: Rgb, least: number): Rgb {
+  if (readsWhiteAt(colour) >= least) return colour;
+  const lch = rgbToLch(colour);
+  for (let tone = Math.floor(lch.tone); tone >= 0; tone--) {
+    const tried = lchToRgb({ ...lch, tone });
+    if (readsWhiteAt(tried) >= least) return tried;
+  }
+  return [0, 0, 0];
+}
+
+/**
+ * The accent as a ground for white lettering, and that ground under the pointer.
+ *
+ * An accent is chosen to read as text on the panels, so on a dark skin it is a light colour, and
+ * white written on it does not read. A button filled with the accent is lettered in white on every
+ * skin, so its ground is the accent brought down the tones until white reads on it, and left as it
+ * is where white reads already, as on the light skins. Under the pointer it goes deeper rather than
+ * lighter, which keeps the lettering readable whichever way the skin runs.
+ *
+ * Worked out from the accent a skin ends up with, so a skin that sets its accent by hand gets a
+ * ground for it too. Answers nothing for an accent that is not a plain hex colour.
+ */
+export function accentSolidTokens(accent: string): SkinTokens {
+  const colour = parseHexColor(accent);
+  if (!colour) return {};
+  const solid = deepenedUntil(colour, ACCENT_SOLID_AIM);
+  const lch = rgbToLch(solid);
+  const deeper = lchToRgb({ ...lch, tone: Math.max(0, lch.tone - ACCENT_SOLID_HOVER_STEP) });
+  return {
+    '--ui-accent-solid': hexOf(solid),
+    '--ui-accent-solid-hover': hexOf(deepenedUntil(deeper, ACCENT_SOLID_AIM)),
+  };
 }
 
 function alpha(lch: Lch, amount: number): string {
@@ -297,6 +352,7 @@ export function skinTokens(recipe: SkinRecipe, mode: SkinMode): SkinTokens {
     '--ui-accent-hover': hex({ ...accent, tone: ramp.accentHover, chroma: Math.max(0, recipe.accentChroma - 3) }),
     '--ui-accent-glow': alpha(accent, 0.28),
     '--ui-accent-bg': alpha(accent, 0.12),
+    ...accentSolidTokens(hex(accent)),
 
     '--ui-quote-bg': hex(at(ramp.quoteBg)),
     '--ui-quote-hover-bg': hex(at(ramp.quoteHover)),

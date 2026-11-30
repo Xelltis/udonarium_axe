@@ -1,7 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
+import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
 import { TableFocusService } from '@axe/application/tabletop/table-focus.service';
+import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { BuffViewPreferenceService } from '@axe/application/ui/buff-view-preference.service';
@@ -10,6 +13,7 @@ import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { ToolbarFoldService } from '@axe/application/ui/toolbar-fold.service';
+import { ToolbarSceneService } from '@axe/application/ui/toolbar-scene.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -17,6 +21,7 @@ import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { RangeArea } from '@axe/domain/tabletop/range';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
 import { parseMenuLayout } from '@axe/domain/ui/menu-layout';
 import { ButtonGuideEventHandlerService } from '@axe/features/button-guide/button-guide-event-handler.service';
@@ -24,6 +29,7 @@ import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { OwnedCharacterListPanelComponent } from '@axe/features/pl-tools/owned-character-list/owned-character-list-panel.component';
 import { PlToolbarComponent } from '@axe/features/pl-tools/pl-toolbar/pl-toolbar.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('PlToolbarComponent', () => {
@@ -78,6 +84,26 @@ describe('PlToolbarComponent', () => {
     expect(button.title).toContain('詳細');
   });
 
+  it('turns to the lineup of a scene of play, naming its tools, and back to the whole bar', () => {
+    const scenes = TestBed.inject(ToolbarSceneService);
+    const names = () =>
+      Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('[data-testid="icon-button-text"]')).map((text) =>
+        text.textContent?.trim()
+      );
+    setRole(PeerRole.Player);
+    scenes.choose('all');
+    fixture.detectChanges();
+    expect(names()).toEqual([]);
+
+    fixture.nativeElement.querySelector('[data-testid="toolbar-scene-prepare"]').click();
+    fixture.detectChanges();
+    expect(names()).toEqual(['所有キャラクター一覧', 'コマを作る', 'キャラ取り込み', 'マイダイス', '画像']);
+
+    scenes.choose('all');
+    fixture.detectChanges();
+    expect(names()).toEqual([]);
+  });
+
   it('opens the list of the characters you own', async () => {
     (component as unknown as { openOwnedCharacterList: () => void }).openOwnedCharacterList();
     expect(panelStub.openLazy).toHaveBeenCalledWith(
@@ -122,6 +148,25 @@ describe('PlToolbarComponent', () => {
     const named = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.pl-toolbar [data-guide-label]'));
     expect(named.map((each) => each.getAttribute('data-guide-label'))).toContain('インベントリ');
     TestBed.inject(ButtonGuideService).hide();
+  });
+
+  it('lays a range for the piece by the corner the page lays things at for it, on the floor under one on a wall', () => {
+    const character = GameCharacter.create('壁', 1, '');
+    const toolbar = fixture.componentInstance as unknown as {
+      activeCharacter: () => GameCharacter | null;
+      createRange(typeName: string): void;
+    };
+    vi.spyOn(toolbar, 'activeCharacter').mockReturnValue(character);
+    vi.spyOn(TestBed.inject(PiecePlaceService), 'floorCornerOf').mockReturnValue({ x: 950, y: 975, z: 0 });
+    vi.spyOn(TestBed.inject(PiecePlaceService), 'follow').mockImplementation(() => undefined);
+    const create = vi
+      .spyOn(TestBed.inject(TabletopActionService), 'createSolidRangeArea')
+      .mockReturnValue(RangeArea.create('範囲', 1, 2, 50));
+
+    toolbar.createRange('CIRCLE');
+
+    expect(create.mock.calls[0][0]).toEqual({ x: 950, y: 975, z: 0 });
+    character.destroy();
   });
 
   describe('once somebody has put the guide on the bar', () => {
@@ -222,6 +267,25 @@ describe('PlToolbarComponent', () => {
       return fixture.nativeElement as HTMLElement;
     }
 
+    it('gives whose turn it is a room of one width for the whole round, wider where the round is taken side by side', async () => {
+      const room = async () => (await draw()).querySelector<HTMLElement>('[data-testid="pl-turn"]')!;
+      expect((await room()).classList).toContain('w-36');
+      expect((await room()).classList).toContain('shrink-0');
+
+      const turnOrder = TestBed.inject(TurnOrderService);
+      vi.spyOn(turnOrder, 'turnOrderMode', 'get').mockReturnValue('faction');
+      vi.spyOn(turnOrder, 'currentSide', 'get').mockReturnValue('a-side');
+      objectChange.notifyChanged(TurnState.instance.identifier);
+
+      expect((await room()).classList).toContain('w-52');
+      const side = (await room()).querySelector<HTMLElement>('[data-testid="pl-turn-side"]')!;
+      expect(side.title).toBe(side.textContent!.trim());
+      expect([...side.classList]).toEqual(expect.arrayContaining(['max-w-20', 'min-w-0', 'shrink', 'truncate']));
+      const name = (await room()).querySelector<HTMLElement>('[data-testid="pl-turn-focus"]')!;
+      expect([...name.classList]).toEqual(expect.arrayContaining(['min-w-0', 'flex-1', 'truncate']));
+      vi.restoreAllMocks();
+    });
+
     it('moves the view to the piece whose turn it is when its name is pressed', async () => {
       const focus = vi.spyOn(TestBed.inject(TableFocusService), 'focusOn').mockImplementation(() => undefined);
 
@@ -280,6 +344,24 @@ describe('PlToolbarComponent', () => {
     });
   });
 
+  /** Moves the bar the way a hand does: taken hold of, by a mouse or a finger, moved, and let go or given up. */
+  function drag(el: HTMLElement, left: string, top = el.style.top, givenUp = false, byTouch = false): void {
+    const held = fixture.debugElement.query((found) => found.nativeElement === el);
+    held.triggerEventHandler('draggable.start', byTouch ? new Event('touchstart') : new MouseEvent('mousedown'));
+    el.style.left = left;
+    el.style.top = top;
+    if (givenUp) held.triggerEventHandler('draggable.cancelled');
+    else held.triggerEventHandler('draggable.end', new MouseEvent('mouseup'));
+  }
+
+  it('is a tool of the table, which gives the focus back to the page once the pointer has pressed it', async () => {
+    setRole(PeerRole.Player);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.debugElement.query(By.directive(TableToolDirective)).nativeElement).toBe(bar());
+  });
+
   it('stays where it was dragged across a change of role', async () => {
     setRole(PeerRole.Player);
     fixture.detectChanges();
@@ -287,8 +369,7 @@ describe('PlToolbarComponent', () => {
 
     const el = bar();
     expect(el).not.toBeNull();
-    el!.style.left = '360px';
-    el!.style.top = '240px';
+    drag(el!, '360px', '240px');
 
     setRole(PeerRole.GameMaster);
     fixture.detectChanges();
@@ -305,12 +386,54 @@ describe('PlToolbarComponent', () => {
     expect(restored!.style.top).toBe('240px');
   });
 
+  it('takes a finger that drifts a little over a tap as having pressed, where a mouse moved as far has moved it', async () => {
+    const widgets = TestBed.inject(WidgetVisibilityService);
+    const comesBackAt = async () => {
+      widgets.togglePlToolbar();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      widgets.togglePlToolbar();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return bar()!.style.left;
+    };
+    setRole(PeerRole.Player);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    drag(bar()!, '360px', '8px');
+
+    drag(bar()!, '368px', '8px', true, true);
+    expect(await comesBackAt()).toBe('360px');
+
+    drag(bar()!, '368px', '8px', true);
+    expect(await comesBackAt()).toBe('368px');
+    localStorage.removeItem('ui-widgets');
+  });
+
+  it('comes back where a drag that was given up left it', async () => {
+    const widgets = TestBed.inject(WidgetVisibilityService);
+    setRole(PeerRole.Player);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    drag(bar()!, '360px', '8px', true);
+
+    widgets.togglePlToolbar();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    widgets.togglePlToolbar();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(bar()!.style.left).toBe('360px');
+    localStorage.removeItem('ui-widgets');
+  });
+
   it('hides from a player who turns it off in the widget menu, and comes back where it was', async () => {
     const widgets = TestBed.inject(WidgetVisibilityService);
     setRole(PeerRole.Player);
     fixture.detectChanges();
     await fixture.whenStable();
-    bar()!.style.left = '360px';
+    drag(bar()!, '360px');
 
     widgets.togglePlToolbar();
     fixture.detectChanges();

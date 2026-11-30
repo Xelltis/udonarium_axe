@@ -557,12 +557,17 @@
         </div>
       }
       @if (!audios().length) {
-        <div
-          class="text-ui-dim flex flex-col items-center gap-2 px-4 py-8 text-[12px] [&_.material-icons]:text-[36px]! [&_.material-icons]:opacity-40"
-        >
-          <i class="material-icons">queue_music</i>
-          <span>{{ 'feature.media.jukebox.noAudioInCategory' | transloco }}</span>
-        </div>
+        <ui-empty-state icon="queue_music" [message]="'feature.media.jukebox.noAudioInCategory' | transloco">
+          @if (canOperate()) {
+            <ui-empty-action
+              icon="library_add"
+              [label]="'feature.media.jukebox.chooseFiles' | transloco"
+              [primary]="true"
+              testId="jukebox-empty-choose"
+              (press)="chooseFiles()"
+            />
+          }
+        </ui-empty-state>
       }
     </div>
   } @else {
@@ -713,17 +718,20 @@
         </div>
       }
       @if (!playlistAudios().length) {
-        <div
-          class="text-ui-dim flex flex-col items-center gap-2 px-4 py-8 text-[12px] [&_.material-icons]:text-[36px]! [&_.material-icons]:opacity-40"
-        >
-          <i class="material-icons">playlist_play</i>
-          <span>{{ 'feature.media.jukebox.playlistEmpty' | transloco }}</span>
-          <span class="text-ui-dim text-center text-[11px] opacity-70">
+        <ui-empty-state icon="playlist_play" [message]="'feature.media.jukebox.playlistEmpty' | transloco">
+          <span uiEmptyHint class="text-ui-muted text-center text-[11px] leading-relaxed">
             {{ 'feature.media.jukebox.playlistEmptyHintPrefix' | transloco }}
-            <i class="material-icons align-middle text-[14px]!">playlist_add</i>
+            <i class="material-icons align-middle text-[14px]!" aria-hidden="true">playlist_add</i>
             {{ 'feature.media.jukebox.playlistEmptyHintSuffix' | transloco }}
           </span>
-        </div>
+          <ui-empty-action
+            icon="library_music"
+            [label]="'feature.media.jukebox.openLibrary' | transloco"
+            [primary]="true"
+            testId="jukebox-empty-library"
+            (press)="viewMode.set('library')"
+          />
+        </ui-empty-state>
       }
     </div>
   }
@@ -741,6 +749,7 @@
         type="file"
         class="hidden"
         data-testid="jukebox-file-input"
+        #fileInput
         (change)="handleFileSelect($event)"
         multiple
         accept="audio/*,.ogg,.oga,.opus"

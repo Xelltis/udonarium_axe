@@ -1,15 +1,6 @@
-import { expect, Page, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-import { chatInput, revealMenuEntry, sendMenuEvent, waitAppReady } from './helpers';
-
-/** Marks a piece of the starting table as a target, from its menu. */
-async function markTarget(page: Page, identifier: string) {
-  // Some of the pieces marked stand under the chat window the room opens with, where no click reaches them.
-  await sendMenuEvent(page.locator(`game-character[data-object-id="${identifier}"]`).first());
-  const menu = page.locator('context-menu');
-  await expect(menu.locator('li').first()).toBeVisible({ timeout: 7000 });
-  await (await revealMenuEntry(page, menu, 'ターゲット', true)).click();
-}
+import { chatInput, markTarget, speakAs, waitAppReady } from './helpers';
 
 /**
  * A line aimed at the pieces marked all at once, as an area spell is cast: rolled once for them all,
@@ -35,4 +26,61 @@ test('rolls a line aimed with t:範囲 once for every marked piece, naming them 
   await expect(said).toHaveCount(1);
   await expect(said).not.toContainText('t:範囲');
   await expect(answers).toHaveCount(1);
+});
+
+/**
+ * A line aimed at the pieces marked all at once that reads each one's own values: the dice thrown once
+ * for them all, and the line rolled for each with its own numbers, answered on a line of its own.
+ */
+test('rolls a line aimed with t:範囲 that reads each piece’s own values for each of them, with the dice thrown once', async ({
+  page,
+}) => {
+  await waitAppReady(page);
+  await markTarget(page, 'testCharacter_1');
+  await speakAs(page, 'キャラクターA', 't:HP-5');
+  await expect(page.locator('chat-message').filter({ hasText: '[モンスターA]' }).last()).toContainText(/HP:\d+-5/, {
+    timeout: 15000,
+  });
+  await markTarget(page, 'testCharacter_2');
+
+  await speakAs(page, 'キャラクターA', '2d6+t{HP} 命中 t:範囲');
+
+  const answers = page.locator('chat-message').filter({ hasText: /DiceBot : \(2D6\+\d+\)/ });
+  await expect(answers).toHaveCount(2, { timeout: 15000 });
+  const read = (await answers.allTextContents()).map((text) => {
+    const answer = /\(2D6\+(\d+)\) → \d+\[(\d+),(\d+)\]\+\d+ → (\d+) \[(モンスター[AB])\]/.exec(text)!;
+    return { added: Number(answer[1]), faces: `${answer[2]},${answer[3]}`, total: Number(answer[4]), name: answer[5] };
+  });
+  expect(read.map((answer) => answer.name)).toEqual(['モンスターA', 'モンスターB']);
+  expect(read[0].added).not.toBe(read[1].added);
+  expect(read[0].faces).toBe(read[1].faces);
+  expect(read[0].total - read[0].added).toBe(read[1].total - read[1].added);
+});
+
+/**
+ * An area attack taking its damage off every marked piece at once: the dice of the amount thrown once
+ * for them all, and each piece's own values read into it.
+ */
+test('takes a t:範囲 line’s damage off every marked piece with the dice thrown once and each piece’s own values', async ({
+  page,
+}) => {
+  await waitAppReady(page);
+  await markTarget(page, 'testCharacter_1');
+  await speakAs(page, 'キャラクターA', 't:HP-5');
+  await expect(page.locator('chat-message').filter({ hasText: '[モンスターA]' }).last()).toContainText(/HP:\d+-5/, {
+    timeout: 15000,
+  });
+  await markTarget(page, 'testCharacter_2');
+
+  await speakAs(page, 'キャラクターA', 't:HP-1d1000+t{HP} t:範囲');
+
+  const report = page.locator('chat-message').filter({ hasText: '[モンスターB] HP:' }).last();
+  await expect(report).toContainText('[モンスターA] HP:', { timeout: 15000 });
+  const taken = [
+    ...((await report.textContent()) ?? '').matchAll(/\[(モンスター[AB])\] HP:(\d+)-(\d+)\[\d+\]\+(\d+)/g),
+  ];
+  expect(taken.map((line) => line[1])).toEqual(['モンスターA', 'モンスターB']);
+  expect(taken.map((line) => line[4])).toEqual(taken.map((line) => line[2]));
+  expect(taken[0][2]).not.toBe(taken[1][2]);
+  expect(taken[0][3]).toBe(taken[1][3]);
 });

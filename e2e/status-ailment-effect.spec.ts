@@ -21,7 +21,7 @@ test.describe('the effect of a state as it is put on a piece', () => {
     await waitAppReady(page);
     await page
       .locator('ui-panel')
-      .filter({ hasText: '接続情報' })
+      .filter({ has: page.locator('peer-menu') })
       .getByRole('button', { name: /^\s*GM\s*$/ })
       .click();
     await openPanel(page, 'インベントリ');

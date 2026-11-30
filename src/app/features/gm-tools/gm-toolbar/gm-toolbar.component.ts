@@ -23,11 +23,14 @@ import { NpcBarService } from '@axe/application/ui/npc-bar.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { ToolbarFoldService } from '@axe/application/ui/toolbar-fold.service';
+import { ToolbarSceneService } from '@axe/application/ui/toolbar-scene.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { menuLabelHead, sceneSurfaceOf } from '@axe/domain/ui/menu-command';
+import { spotKeyOf } from '@axe/domain/ui/place-spotlight';
 import {
   FirstPersonShareChoice,
   firstPersonShareChoices,
@@ -37,7 +40,10 @@ import { MenuCommandService, MenuEntryView } from '@axe/features/menu/menu-comma
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiButtonGuideComponent } from '@axe/ui/components/button-guide/button-guide.component';
 import { UiIconButtonComponent } from '@axe/ui/components/icon-button/icon-button.component';
+import { UiToolbarScenesComponent } from '@axe/ui/components/toolbar-scenes/toolbar-scenes.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
+import { TOOLBAR_MOST_WIDTH, ToolbarHome } from '@axe/ui/toolbar-home';
 import { turnIndicatorSignal } from '@axe/ui/turn/turn-indicator.signal';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -45,7 +51,15 @@ import { TranslocoModule } from '@jsverse/transloco';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'gm-toolbar',
   templateUrl: './gm-toolbar.component.html',
-  imports: [DraggableDirective, NpcBarComponent, TranslocoModule, UiButtonGuideComponent, UiIconButtonComponent],
+  imports: [
+    DraggableDirective,
+    TableToolDirective,
+    NpcBarComponent,
+    TranslocoModule,
+    UiButtonGuideComponent,
+    UiIconButtonComponent,
+    UiToolbarScenesComponent,
+  ],
 })
 export class GmToolbarComponent {
   protected readonly isCompact = inject(ViewportService).isCompact;
@@ -64,7 +78,6 @@ export class GmToolbarComponent {
   private readonly firstPerson = inject(FirstPersonService);
 
   private readonly barRef = viewChild<ElementRef<HTMLElement>>('bar');
-  private savedLeft: string | null = null;
   private savedTop: string | null = null;
 
   protected readonly personaOpen = signal(false);
@@ -184,26 +197,60 @@ export class GmToolbarComponent {
     return table.fogEnabled;
   });
 
+  /** What the light finds the bar itself by, lit in place of an entry that is not drawn just now. */
+  protected readonly barSpot = spotKeyOf('gmToolbar');
+
+  /** What the light finds an entry of the bar by. */
+  protected spotOf(entry: MenuEntryView): string {
+    return spotKeyOf('gmToolbar', entry.command.key);
+  }
+
   constructor() {
     effect((onCleanup) => {
       const el = this.barRef()?.nativeElement;
       if (!el) return;
-      if (this.savedLeft !== null && this.savedTop !== null) {
-        el.style.left = this.savedLeft;
-        el.style.top = this.savedTop;
-      } else {
-        el.style.left = `${Math.max(8, (window.innerWidth - el.offsetWidth) / 2)}px`;
-        el.style.top = '8px';
-      }
+      el.style.top = this.savedTop ?? '8px';
+      const unfollow = this.home.follow(el);
       onCleanup(() => {
-        this.savedLeft = el.style.left;
+        unfollow();
         this.savedTop = el.style.top;
       });
     });
   }
 
   private readonly menuCommands = inject(MenuCommandService);
-  private readonly barLayout = inject(MenuLayoutService).layoutOf('gmToolbar');
+  private readonly menuLayouts = inject(MenuLayoutService);
+  private readonly scenes = inject(ToolbarSceneService);
+
+  /** The bar's lineup: the whole of it, or the lineup for the scene of play it is turned to. */
+  private readonly barLayout = computed(() => {
+    const scene = this.scenes.scene();
+    return this.menuLayouts.layoutOf(scene === 'all' ? 'gmToolbar' : sceneSurfaceOf('gmToolbar', scene))();
+  });
+
+  /** Where the bar was put, kept apart from where a wider lineup has it drawn. */
+  private readonly home = new ToolbarHome();
+  protected readonly mostWidth = TOOLBAR_MOST_WIDTH;
+
+  /** Leaves the bar to the hand that has taken hold of it, a finger's or a mouse's. */
+  protected holdBar(event: MouseEvent | TouchEvent): void {
+    const el = this.barRef()?.nativeElement;
+    if (el) this.home.hold(el, event);
+  }
+
+  /** Takes the bar back from the hand, let go or given up, put where the hand moved it to. */
+  protected releaseBar(): void {
+    const el = this.barRef()?.nativeElement;
+    if (el) this.home.release(el);
+  }
+
+  /** Whether the bar writes the name of each tool beside its mark, as it does turned to a scene. */
+  protected readonly named = computed(() => this.scenes.scene() !== 'all');
+
+  /** What is written beside an entry's mark while the bar names its tools: what it is, without its state. */
+  protected nameOf(entry: MenuEntryView): string | null {
+    return this.named() ? menuLabelHead(this.entryLabel(entry)) : null;
+  }
 
   /** The bar as this seat has it arranged, with what it is not offered left out. */
   protected readonly entries = computed<MenuEntryView[]>(() => this.menuCommands.entriesOf(this.barLayout()));

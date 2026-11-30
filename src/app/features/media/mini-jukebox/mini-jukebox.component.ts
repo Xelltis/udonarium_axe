@@ -28,6 +28,7 @@ import { JukeboxPlaybackService } from '@axe/features/media/jukebox-playback.ser
 import { JukeboxSeekBar } from '@axe/features/media/jukebox-seek-bar';
 import { DjDeckComponent } from '@axe/features/media/mini-jukebox/dj-deck/dj-deck.component';
 import { readDeckOpen, writeDeckOpen } from '@axe/features/media/mini-jukebox/dj-deck-preference';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -37,7 +38,14 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'mini-jukebox',
   templateUrl: './mini-jukebox.component.html',
   providers: [JukeboxSeekBar],
-  imports: [TextTooltipDirective, FormsModule, DraggableDirective, TranslocoModule, DjDeckComponent],
+  imports: [
+    TextTooltipDirective,
+    FormsModule,
+    DraggableDirective,
+    TranslocoModule,
+    DjDeckComponent,
+    UiEmptyStateComponent,
+  ],
 })
 export class MiniJukeboxComponent {
   private readonly objectStore = inject(ObjectStore);

@@ -170,14 +170,15 @@ export function findTargetNumberSource(tab: ChatTab, speaker: TargetNumberSpeake
     const text = `${message.text ?? ''}`.trimEnd();
     const total = rollTotalOf(text);
     if (total == null) continue;
-    // An answer to a line aimed at everyone at once is read by whom the line was aimed at alone, and
-    // one that keeps whom it was rolled at by that, where the name after it, if any, is the piece's by
-    // either name it may have gone by, its own or the label for a hidden one, as its name may have
-    // been hidden or shown since: two pieces whose names are hidden show the same label in their
-    // brackets. One keeping neither, as an earlier version's, is read by the name after it, the
-    // speaker's own among them.
-    const together = aimedTogetherOf(tab, message);
+    // An answer that keeps whom it was rolled at is read by that, where the name after it, if any, is
+    // the piece's by either name it may have gone by, its own or the label for a hidden one, as its
+    // name may have been hidden or shown since: two pieces whose names are hidden show the same label
+    // in their brackets. A line aimed at everyone at once is answered so for each of them where it
+    // rolls differently for some. Any other answer to such a line is read by whom the line was aimed
+    // at. One keeping neither, as an earlier version's, is read by the name after it, the speaker's
+    // own among them.
     const rolledAt = `${message.rolledAt ?? ''}`;
+    const together = rolledAt.length > 0 ? null : aimedTogetherOf(tab, message);
     const named = (names: readonly string[]) => names.some((aim) => text.endsWith(aim));
     const aimedHere = together
       ? speaker.identifier.length > 0 && together.includes(speaker.identifier)

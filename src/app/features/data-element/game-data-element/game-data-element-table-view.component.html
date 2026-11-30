@@ -359,7 +359,7 @@
                   }
                   @case ('select') {
                     <select
-                      class="elm-view-table-select text-ui-text hover:bg-ui-input focus:bg-ui-input font-inherit w-full min-w-[3.8rem] rounded-xs border-none bg-transparent outline-none"
+                      class="elm-view-table-select text-ui-text hover:bg-ui-input focus:bg-ui-input w-full min-w-[3.8rem] rounded-xs border-none bg-transparent outline-none [font:inherit]"
                       [disabled]="isValueLocked()"
                       (change)="setTableSelectCellValueFromEvent(cell, $event)"
                     >

@@ -10,6 +10,7 @@ import { Network } from '@axe/core/network/network';
 import { clampAlarmSeconds } from '@axe/domain/alarm/alarm';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { connectedPeerIdsOf } from '@axe/domain/peer/peer-face';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { UiPeerPickListComponent } from '@axe/ui/components/peer-pick-list/peer-pick-list.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -17,7 +18,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'alarm-menu',
   templateUrl: './alarm-menu.component.html',
-  imports: [FormsModule, TranslocoModule, UiPeerPickListComponent],
+  imports: [FormsModule, TranslocoModule, UiPeerPickListComponent, UiEmptyStateComponent],
 })
 export class AlarmMenuComponent {
   private readonly panelService = inject(PanelService);

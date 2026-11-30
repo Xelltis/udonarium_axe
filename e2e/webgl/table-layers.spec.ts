@@ -31,16 +31,18 @@ async function layOver(page: Page): Promise<void> {
   await expect(picker).toHaveCount(0);
 }
 
-/** A point of the board with nothing standing on it, as the camera puts it on the screen. */
+/** A point of the board with nothing standing on it and nothing of the page drawn over it, as the camera puts it on the screen. */
 async function bareBoard(page: Page): Promise<Point> {
   const point = await page.evaluate(() => {
     const hooks = window.__axeTable;
+    const layer = document.querySelector('#app-table-layer')!;
     for (let y = 150; y <= 650; y += 100) {
       for (let x = 150; x <= 850; x += 100) {
         const at = hooks.project(x, y, 0);
         if (!at || at.x < 0 || at.y < 0 || at.x >= innerWidth || at.y >= innerHeight) continue;
         if (hooks.pickAt(at.x, at.y) !== null) continue;
-        if (document.elementFromPoint(at.x, at.y)?.closest('[data-object-id], ui-panel')) continue;
+        const front = document.elementFromPoint(at.x, at.y);
+        if (!front || !layer.contains(front) || front.closest('[data-object-id]')) continue;
         return at;
       }
     }

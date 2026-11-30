@@ -4,6 +4,7 @@
     class="bg-ui-panel shadow-ui-md text-ui-text border-ui-border-panel fixed inset-x-0 bottom-28 mx-auto flex w-max max-w-[94vw] flex-col gap-1.5 rounded-2xl border border-solid px-3 py-2 text-sm"
     data-testid="ground-brush-band"
     data-ground-brush-band
+    appTableTool
     [style.zIndex]="zIndex"
   >
     <div class="flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="ground-brush-row">
@@ -23,7 +24,7 @@
               [class.text-ui-muted]="settings().kind !== kind"
               [attr.aria-pressed]="settings().kind === kind"
               [attr.data-testid]="'ground-brush-' + kind"
-              (click)="choose({ kind }); handBackKeys($event)"
+              (click)="choose({ kind })"
             >
               {{ 'feature.tabletop.groundBrush.kind_' + kind | transloco }}
             </button>
@@ -45,7 +46,7 @@
                 [class.text-ui-muted]="settings().layer !== layer"
                 [attr.aria-pressed]="settings().layer === layer"
                 [attr.data-testid]="'ground-brush-layer-' + layer"
-                (click)="chooseLayer(layer); handBackKeys($event)"
+                (click)="chooseLayer(layer)"
               >
                 {{ 'feature.tabletop.groundBrush.layer_' + layer | transloco }}
               </button>
@@ -67,7 +68,6 @@
             [value]="settings().radius"
             [attr.aria-valuetext]="radius"
             (input)="chooseNumber('radius', $event)"
-            (pointerup)="handBackKeys($event)"
           />
           <span class="text-ui-text w-[6em] tabular-nums" data-testid="ground-brush-radius-value">{{ radius }}</span>
         </label>
@@ -87,7 +87,6 @@
             [value]="settings().strength"
             [attr.aria-valuetext]="strength"
             (input)="chooseNumber('strength', $event)"
-            (pointerup)="handBackKeys($event)"
           />
           <span class="text-ui-text w-[6em] tabular-nums" data-testid="ground-brush-strength-value">{{
             strength
@@ -101,7 +100,7 @@
             [disabled]="undoable() < 1"
             [attr.aria-label]="'feature.tabletop.groundBrush.undo' | transloco"
             [title]="'feature.tabletop.groundBrush.undo' | transloco"
-            (click)="undo(); handBackKeys($event)"
+            (click)="undo()"
           >
             <i class="material-icons" aria-hidden="true">undo</i>
           </button>

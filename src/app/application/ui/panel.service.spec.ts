@@ -249,6 +249,17 @@ describe('PanelService', () => {
     });
   });
 
+  it('asks its frame to have it seen, and asks nothing of a panel that stands in no frame', () => {
+    const service = newPanelService();
+    const bringForward = vi.fn();
+
+    service.bringForward();
+    service.attachTo({ bringForward } as unknown as PanelFrame);
+    service.bringForward();
+
+    expect(bringForward).toHaveBeenCalledExactlyOnceWith(service);
+  });
+
   it('destroys the panel through the child service that made it', () => {
     const { service, childPanelService, parentViewContainerRef, destroy } = setupOpenMocks();
 

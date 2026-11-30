@@ -108,14 +108,22 @@ export interface TableTestHooks {
   surfacePageOf(surface: string, localX: number, localY: number, height?: number): { x: number; y: number } | null;
   /** How wide and how tall a face is, in its own pixels, or null for a face the table does not have. */
   surfaceSizeOf(surface: string): { width: number; height: number } | null;
-  /** The sprites a piece is drawn with, each named as its part and as large as it is drawn, in table pixels. */
-  spritesOf(identifier: string): { part: string; widthPx: number; heightPx: number }[];
+  /**
+   * The sprites a piece is drawn with, each named as its part and as large as it is drawn, in table
+   * pixels, with the address of the picture it shows, or null for one drawn in a colour or a frame.
+   */
+  spritesOf(identifier: string): { part: string; widthPx: number; heightPx: number; picture: string | null }[];
   /** Keeps the dice at rest on the table on show until let go, however slowly frames are drawn. */
   keepDiceResting(on: boolean): void;
   /** Whether the table holds dice and every one of them has come to rest. */
   diceResting(): boolean;
   /** The face of a model drawn as a copy of its own a point of the page lands on first, or null. */
   modelFaceAt(pageX: number, pageY: number): { owner: string; mesh: number; triangle: number } | null;
+  /**
+   * What a piece or a block keeps of how its model is drawn and moved, as it is stored: its look, its
+   * motions in a fight and what it does with its shapes, each empty for one that keeps nothing of it.
+   */
+  modelFieldsOf(identifier: string): { look: string; motions: string; face: string };
   /** The part of a piece a press at a point of the page lands on, by its identifier, or null. */
   partAt(identifier: string, pageX: number, pageY: number): string | null;
   /** Takes the first table's tutorial away, as its menu does, for a spec the tutorial would stand in the way of. Answers how many things went. */
@@ -245,6 +253,14 @@ export function installTableTestHooks(win: Window, sources: TableTestHookSources
     keepDiceResting: (on) => dice.keepResting(on),
     diceResting: () => dice.diceResting,
     modelFaceAt: (pageX, pageY) => scene.modelFaceAt(pageX, pageY),
+    modelFieldsOf: (identifier) => {
+      const kept = store.get(identifier) as Partial<Record<'modelLook' | 'modelMotions' | 'modelFace', unknown>> | null;
+      return {
+        look: `${kept?.modelLook ?? ''}`,
+        motions: `${kept?.modelMotions ?? ''}`,
+        face: `${kept?.modelFace ?? ''}`,
+      };
+    },
     partAt,
     putAwayTutorial: () => putAwayTutorial(tabletop, store),
     clearToBlankTable: () => clearToBlankTable(tabletop, store),
@@ -256,7 +272,12 @@ export function installTableTestHooks(win: Window, sources: TableTestHookSources
       scene
         .world()
         .sprites.filter((sprite) => sprite.owner === identifier)
-        .map((sprite) => ({ part: partOf(sprite), widthPx: sprite.widthPx, heightPx: sprite.heightPx })),
+        .map((sprite) => ({
+          part: partOf(sprite),
+          widthPx: sprite.widthPx,
+          heightPx: sprite.heightPx,
+          picture: sprite.look.kind === 'picture' ? sprite.look.url : null,
+        })),
     sceneBoard: () => {
       const board = scene.world().board;
       return board ? { widthPx: board.widthPx, depthPx: board.depthPx } : null;

@@ -29,8 +29,9 @@ The tools act through the seat you are connected to.
 1. Call get_room to see the seat, the tables, the round and the dice system, and keep its events_cursor. If the seat may only read, say so and stop.
 2. Call list_pieces and get_turn_order to learn who is on the table. Read get_piece for a piece before it acts: its chat palette holds its own dice commands.
 3. Read the recent chat with read_chat to catch up.
-4. Then loop: call wait_for_events with events_cursor at first and then with the cursor it last returned, read what the
-   players said and rolled, and answer. A line with by_ai is your own; seat tells which person said a line.
+4. Then loop: call wait_for_events with events_cursor as after at first and then with the cursor it last returned, read
+   what the players said and rolled, and answer. Give it tabs to be told the lines of the tabs you answer in alone.
+   A line with by_ai is your own; seat tells which person said a line.
    - Speak with send_chat, as an NPC by passing its name in "as". Keep each line short, as people at a table speak.
    - Roll with roll_dice, or in a send_chat line with the rest of the syntax.
    - Apply damage and healing with change_resource or ":HP-5" in chat, conditions with add_buff.
@@ -74,11 +75,24 @@ Change the speaker's sheet values by name.
 - \`{name}\` is replaced by the speaker's sheet value or palette variable: \`2d6+{武器ボーナス}\`.
 - \`{HP^}\` reads a maximum. \`t{防護}\` reads the target's value.
 
+## Targets
+- \`t:\` standing alone as a word sends the line once for each target, its name after each result: \`2d6+8 魔法 t:\`.
+- \`t:範囲\` (or \`t:area\`) in its place rolls the line once for all the targets at once. Where \`t{name}\` or a
+  target's \`相手の\` buffs make the line come out differently for some, each target gets a result line of its own
+  from the same dice, and the line's \`t:\` resource commands are worked out for each with the same dice too.
+- \`{目標値}\` is replaced by the number the speaker is to beat, as the chat box fills it in: a result pinned in the tab
+  or the latest rolled at the speaker's piece, or else the latest rolled at nobody or a number the game master gave.
+
 ## Effects and cut-ins
 - \`《name》\` fires an effect from the speaker at the targets: \`2d6+3 t:HP-10 《爆炎》\`.
 - \`《vs》\` with a damage line shows a battle cut-in of the attack.
 - A last word matching a cut-in's name shows it (if it may be started from chat); \`@name\` plays its sound only.
 
-## Portraits
-- \`@2\` or \`@笑顔\` at the end switches the speaker's portrait; \`@hide\` hides it.
+## Portraits and pictures
+- \`@2\` or \`@笑顔\` as the last word picks the portrait the line is spoken with, counted from 1 or by the name given
+  to the picture; \`@hide\` speaks it with none. The word is taken out of the line said. It leaves the picture the
+  piece shows on the table as it is.
+- set_piece_picture switches the picture a piece shows on the table, saying nothing in chat. \`:ICON=1\` in a line
+  switches it too, counted from 0, and is written to chat as any resource change is.
+- \`:POS=3\` moves where the speaker's portrait stands as it speaks, a place from 0 to 11; it picks no picture.
 `;

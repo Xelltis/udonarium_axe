@@ -20,7 +20,7 @@ test.describe('running a session', () => {
     await expect(snapshot).toBeVisible({ timeout: 15000 });
     await expect(snapshot).toContainText('まだスナップショットがありません');
 
-    await snapshot.getByRole('button', { name: /今すぐ保存/ }).click();
+    await snapshot.getByTestId('room-snapshot-empty-capture').click();
     // Once saved, the count of generations moves. The whole room is packed into a zip, so with browsers
     // run side by side the usual 0.3 seconds can go past 10.
     await expect(snapshot).not.toContainText('まだスナップショットがありません', { timeout: 30000 });
