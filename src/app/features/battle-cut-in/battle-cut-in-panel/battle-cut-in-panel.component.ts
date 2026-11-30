@@ -22,6 +22,7 @@ import {
   BattleSettings,
   BattleTheme,
   battleThemeOf,
+  type DefeatMove,
 } from '@axe/domain/battle/battle-settings';
 import { putOnBattleSide, standingBattleSide } from '@axe/domain/battle/battle-side';
 import { BATTLE_STAGE_SIZE_LABEL_KEYS, BATTLE_STAGE_SIZES } from '@axe/domain/battle/battle-stage-window';
@@ -333,6 +334,11 @@ export class BattleCutInPanelComponent {
 
   setDefeatEffect(name: string): void {
     this.updateSettings({ defeatEffect: name });
+  }
+
+  /** Where a piece with no owner that resource commands bring down is moved, or nowhere. */
+  setDefeatMove(move: DefeatMove): void {
+    this.updateSettings({ defeatMove: move });
   }
 
   private updateSettings(change: Partial<BattleSettings>): void {

@@ -54,6 +54,7 @@ import { BattleChatEventHandlerService } from '@axe/features/battle-cut-in/battl
 import { BattleCutInEventHandlerService } from '@axe/features/battle-cut-in/battle-cut-in-event-handler.service';
 import { BattleCutInOverlayComponent } from '@axe/features/battle-cut-in/battle-cut-in-overlay/battle-cut-in-overlay.component';
 import { BattleCutInStateService } from '@axe/features/battle-cut-in/battle-cut-in-state.service';
+import { DefeatMoveEventHandlerService } from '@axe/features/battle-cut-in/defeat-move-event-handler.service';
 import { ButtonGuideEventHandlerService } from '@axe/features/button-guide/button-guide-event-handler.service';
 import { CardEventHandlerService } from '@axe/features/card/card-event-handler.service';
 import { HandDragGhostComponent } from '@axe/features/card/hand-rail/hand-drag-ghost.component';
@@ -287,6 +288,7 @@ export class AppComponent {
     inject(ResetUndoEventHandlerService);
     inject(BattleCutInEventHandlerService);
     inject(BattleChatEventHandlerService);
+    inject(DefeatMoveEventHandlerService);
     inject(VoteEventHandlerService);
     inject(CardEventHandlerService);
     inject(VisualNovelEventHandlerService);

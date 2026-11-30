@@ -6799,6 +6799,15 @@
       "defeatResourceHint": "e.g. HP",
       "defeatEffect": "Defeat effect",
       "defaultDefeatEffect": "Default (崩壊)",
+      "defeatMove": "Move to",
+      "defeatMoveNone": "Leave on the table",
+      "defeatMoveGraveyard": "Graveyard",
+      "defeatMoveCommon": "Shared inventory",
+      "defeatMoveHint": "A piece with no owner brought down by a resource command is moved here once its fall has been shown",
+      "defeatMoved": {
+        "graveyard": "{{name}} was moved to the graveyard",
+        "common": "{{name}} was moved to the shared inventory"
+      },
       "stage": "Stage",
       "genre": {
         "fantasy": "Fantasy",

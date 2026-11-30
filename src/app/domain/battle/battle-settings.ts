@@ -37,6 +37,11 @@ export function asBattleTheme(value: unknown): BattleTheme {
 /** How many pictures of its own a room keeps to fight on. */
 export const BATTLE_PICTURE_LIMIT = 24;
 
+/** Where a piece with no owner is moved once it is brought down: nowhere, the graveyard or the shared inventory. */
+export const DEFEAT_MOVES = ['', 'graveyard', 'common'] as const;
+
+export type DefeatMove = (typeof DEFEAT_MOVES)[number];
+
 /**
  * What the room says about its battle stage, held in one attribute of its settings.
  *
@@ -59,6 +64,11 @@ export interface BattleSettings {
   defeatResource: string;
   /** The effect a fighter brought down goes with, by name. Empty is the built-in crumbling. */
   defeatEffect: string;
+  /**
+   * Where a piece with no owner that a resource command brings down is moved once its fall has been
+   * shown; empty leaves it on the table.
+   */
+  defeatMove: DefeatMove;
 }
 
 export const DEFAULT_BATTLE_SETTINGS: Readonly<BattleSettings> = {
@@ -68,6 +78,7 @@ export const DEFAULT_BATTLE_SETTINGS: Readonly<BattleSettings> = {
   defeat: true,
   defeatResource: 'HP',
   defeatEffect: '',
+  defeatMove: '',
 };
 
 /** The built-in effect a fighter brought down goes with where the room names none. */
@@ -91,6 +102,9 @@ export function readBattleSettings(raw: string): BattleSettings {
     defeatResource: resource.length > 0 ? resource : DEFAULT_BATTLE_SETTINGS.defeatResource,
     defeatEffect:
       typeof held['defeatEffect'] === 'string' ? held['defeatEffect'].trim() : DEFAULT_BATTLE_SETTINGS.defeatEffect,
+    defeatMove: (DEFEAT_MOVES as readonly unknown[]).includes(held['defeatMove'])
+      ? (held['defeatMove'] as DefeatMove)
+      : DEFAULT_BATTLE_SETTINGS.defeatMove,
   };
 }
 
