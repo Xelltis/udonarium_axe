@@ -1,6 +1,16 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { holdClock, openPanel, rightClickPiece, stepClock, stepClockUntil, takeClock, waitAppReady } from './helpers';
+import {
+  holdClock,
+  markTarget,
+  openPanel,
+  rightClickPiece,
+  speakAs,
+  stepClock,
+  stepClockUntil,
+  takeClock,
+  waitAppReady,
+} from './helpers';
 
 /**
  * The battle stage the room plays an exchange on: one piece on each side, the bars falling as it lands.
@@ -128,5 +138,23 @@ test.describe('the battle cut-in', () => {
     const struck = stage.getByTestId('battle-plate').last();
     await expect(struck).toContainText('モンスターA');
     expect(await popped).toBe(true);
+  });
+
+  test('moves a monster a resource command brings down to the graveyard, where the room says so, and tells it', async ({
+    page,
+  }) => {
+    await waitAppReady(page);
+    await becomeGameMaster(page);
+    await openPanel(page, '戦闘カットイン');
+    const panel = page.getByTestId('battle-cut-in-panel');
+    await expect(panel).toBeVisible({ timeout: 10000 });
+    await panel.getByTestId('battle-defeat-move').selectOption({ label: '墓場' });
+    await markTarget(page, 'testCharacter_1');
+
+    await speakAs(page, 'キャラクターA', 't:HP-999');
+
+    const told = page.locator('chat-message').filter({ hasText: 'モンスターAを墓場に移動しました' });
+    await expect(told).toHaveCount(1, { timeout: 15000 });
+    await expect(page.locator('game-character[data-object-id="testCharacter_1"]')).toHaveCount(0);
   });
 });
