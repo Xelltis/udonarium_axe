@@ -156,6 +156,46 @@ export function writePanelLayouts(layouts: readonly PanelLayout[]): string {
   return JSON.stringify(layouts);
 }
 
+/** One change to the arrangements a browser keeps. */
+export type PanelLayoutChange =
+  | { readonly kind: 'keep'; readonly layout: PanelLayout }
+  | { readonly kind: 'frames'; readonly id: string; readonly frames: readonly PanelLayoutFrame[] }
+  | { readonly kind: 'name'; readonly id: string; readonly name: string }
+  | { readonly kind: 'forget'; readonly id: string };
+
+/**
+ * What a browser wrote down, with one change made to it, as it is written back. Only what the
+ * change names is written anew: every other arrangement goes back exactly as it was written, the
+ * frames and panels this version cannot read among them, so that reading leniently never loses what
+ * another version wrote. An arrangement is kept only while the browser holds fewer than
+ * {@link MAX_PANEL_LAYOUTS} it can read; what cannot be read as a list at all is begun afresh.
+ */
+export function changePanelLayouts(raw: string | null, change: PanelLayoutChange): string {
+  let written: unknown[] = [];
+  try {
+    const parsed: unknown = raw === null ? [] : JSON.parse(raw);
+    if (Array.isArray(parsed)) written = parsed;
+  } catch {
+    written = [];
+  }
+  const named = (entry: unknown, id: string) =>
+    typeof entry === 'object' && entry !== null && (entry as Record<string, unknown>)['id'] === id;
+  const patched = (id: string, patch: object) =>
+    written.map((entry) => (named(entry, id) ? { ...(entry as object), ...patch } : entry));
+  switch (change.kind) {
+    case 'keep':
+      return JSON.stringify(
+        readPanelLayouts(JSON.stringify(written)).length >= MAX_PANEL_LAYOUTS ? written : [...written, change.layout]
+      );
+    case 'frames':
+      return JSON.stringify(patched(change.id, { frames: change.frames }));
+    case 'name':
+      return JSON.stringify(patched(change.id, { name: change.name }));
+    case 'forget':
+      return JSON.stringify(written.filter((entry) => !named(entry, change.id)));
+  }
+}
+
 /**
  * Where a kept frame stands in a window of a size: no larger than the window, and moved back inside
  * it where the window is smaller than the one it was kept in.

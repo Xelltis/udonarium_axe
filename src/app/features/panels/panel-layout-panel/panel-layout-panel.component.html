@@ -7,7 +7,7 @@
       [attr.aria-label]="'feature.panelLayout.nameLabel' | transloco"
       [attr.maxlength]="maxName"
       [placeholder]="defaultName()"
-      [disabled]="layouts.isFull()"
+      [disabled]="layouts.isFull() || !layouts.canApply()"
       [ngModel]="name()"
       (ngModelChange)="name.set($event)"
     />
@@ -15,13 +15,15 @@
       type="submit"
       class="rounded-ui-sm border-ui-accent bg-ui-accent-bg text-ui-accent flex shrink-0 cursor-pointer items-center gap-1 border border-solid px-2 py-1 text-[12px] whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45 [&_.material-icons]:text-[16px]!"
       data-testid="panel-layout-keep"
-      [disabled]="layouts.isFull()"
+      [disabled]="layouts.isFull() || !layouts.canApply()"
     >
       <i class="material-icons" aria-hidden="true">save</i>{{ 'feature.panelLayout.keep' | transloco }}
     </button>
   </div>
   <p class="text-ui-muted m-0 text-[11px]/snug">
-    @if (layouts.isFull()) {
+    @if (!layouts.canApply()) {
+      {{ 'feature.panelLayout.narrow' | transloco }}
+    } @else if (layouts.isFull()) {
       {{ 'feature.panelLayout.full' | transloco: { max: max } }}
     } @else {
       {{ 'feature.panelLayout.hint' | transloco: { count: layouts.standingCount() } }}
@@ -85,6 +87,7 @@
           <ui-icon-button
             icon="save"
             testId="panel-layout-keep-over"
+            [disabled]="!layouts.canApply()"
             [label]="'feature.panelLayout.keepOver' | transloco"
             (press)="ask(layout, 'keepOver')"
           />

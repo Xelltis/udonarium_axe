@@ -488,12 +488,22 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   /**
    * Brings the tab at `index` to the front; an index out of range does nothing.
    *
-   * The panel's `activated$` is emitted after the next render, once it is showing.
+   * The panel's `activated$` is emitted after the next render, once it is showing, and only where
+   * it still is the one in front by then: several tabs brought to the front in one go, as when
+   * panels are gathered into a frame one after another, leave one showing, and a panel behind
+   * another has nothing drawn to measure itself by.
    */
   selectTab(index: number): void {
     const shown = this.held.select(index);
     if (!shown) return;
-    afterNextRender({ read: () => shown.panel.activated$.emit() }, { injector: this.injector });
+    afterNextRender(
+      {
+        read: () => {
+          if (this.frontPanel() === shown.panel) shown.panel.activated$.emit();
+        },
+      },
+      { injector: this.injector }
+    );
   }
 
   private tabOf(panel: PanelService): PanelTab | null {

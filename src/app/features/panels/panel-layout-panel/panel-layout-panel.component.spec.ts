@@ -197,11 +197,20 @@ describe('PanelLayoutPanelComponent', () => {
     expect(find('panel-layout-rename-name')).not.toBeNull();
   });
 
-  it('lets no arrangement be brought back where the screen cannot stand panels apart', () => {
+  it('lets no arrangement be kept or brought back where the screen cannot stand panels apart, and says why', async () => {
     kept.set([layoutOf('a', '戦闘用')]);
     canApply.set(false);
     fixture.detectChanges();
+    // A field of a form takes being disabled a moment after the template says so.
+    await fixture.whenStable();
+    fixture.detectChanges();
 
     expect(find<HTMLButtonElement>('panel-layout-apply')!.disabled).toBe(true);
+    expect(find<HTMLButtonElement>('panel-layout-keep')!.disabled).toBe(true);
+    expect(find<HTMLInputElement>('panel-layout-name')!.disabled).toBe(true);
+    expect(root().textContent).toContain('この画面の広さでは');
+
+    press('panel-layout-keep-over');
+    expect(find('panel-layout-ask')).toBeNull();
   });
 });

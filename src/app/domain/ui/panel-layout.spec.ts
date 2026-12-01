@@ -1,5 +1,6 @@
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import {
+  changePanelLayouts,
   defaultPanelLayoutName,
   fitLayoutFrame,
   isPanelLayoutPanel,
@@ -288,5 +289,56 @@ describe('defaultPanelLayoutName', () => {
     expect(defaultPanelLayoutName(['feature.panelLayout.defaultName', 'feature.panelLayout.defaultName 2'], bare)).toBe(
       'feature.panelLayout.defaultName 3'
     );
+  });
+});
+
+describe('changePanelLayouts', () => {
+  const kept = { id: 'a', name: 'A', frames: [frameOf(['chatWindow'])] };
+  // What a later version wrote: a panel and a field this one does not know.
+  const later = {
+    id: 'b',
+    name: 'B',
+    pinned: true,
+    frames: [{ ...frameOf(['chatWindow', 'aPanelOfALaterVersion' as never]), front: 1, snapped: 'left' }],
+  };
+  const written = JSON.stringify([kept, later, 'not an arrangement']);
+  const after = (raw: string) => JSON.parse(raw) as unknown[];
+
+  it('writes every other arrangement back exactly as it was written, what this version cannot read among it', () => {
+    const renamed = after(changePanelLayouts(written, { kind: 'name', id: 'a', name: 'A2' }));
+    expect(renamed).toEqual([{ ...kept, name: 'A2' }, later, 'not an arrangement']);
+
+    const added = after(changePanelLayouts(written, { kind: 'keep', layout: { id: 'c', name: 'C', frames: [] } }));
+    expect(added).toEqual([kept, later, 'not an arrangement', { id: 'c', name: 'C', frames: [] }]);
+
+    const forgotten = after(changePanelLayouts(written, { kind: 'forget', id: 'a' }));
+    expect(forgotten).toEqual([later, 'not an arrangement']);
+  });
+
+  it('gives the arrangement named new frames or a new name, leaving the rest of what was written of it', () => {
+    const frames = [frameOf(['inventory'])];
+
+    expect(after(changePanelLayouts(written, { kind: 'frames', id: 'b', frames }))[1]).toEqual({ ...later, frames });
+    expect(after(changePanelLayouts(written, { kind: 'name', id: 'b', name: 'B2' }))[1]).toEqual({
+      ...later,
+      name: 'B2',
+    });
+  });
+
+  it('keeps no arrangement past as many as a browser may hold, and changes nothing for an id it does not hold', () => {
+    const full = JSON.stringify(
+      Array.from({ length: MAX_PANEL_LAYOUTS }, (_, at) => ({ id: `id-${at}`, name: `N${at}`, frames: [] }))
+    );
+
+    expect(changePanelLayouts(full, { kind: 'keep', layout: { id: 'more', name: 'More', frames: [] } })).toBe(full);
+    expect(changePanelLayouts(written, { kind: 'forget', id: 'nobody' })).toBe(written);
+  });
+
+  it('begins afresh from nothing and from what is no list', () => {
+    const layout = { id: 'c', name: 'C', frames: [] };
+
+    expect(after(changePanelLayouts(null, { kind: 'keep', layout }))).toEqual([layout]);
+    expect(after(changePanelLayouts('[oops', { kind: 'keep', layout }))).toEqual([layout]);
+    expect(after(changePanelLayouts('{"id":"a"}', { kind: 'forget', id: 'a' }))).toEqual([]);
   });
 });

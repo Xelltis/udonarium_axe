@@ -15,6 +15,7 @@ class FakePanel {
   frame: FakeFrame | null = null;
   closed = false;
   inWindow = false;
+  isTabbable = true;
   constructor(readonly reopenName: string) {}
 
   get standingFrame(): FakeFrame | null {
@@ -305,6 +306,41 @@ describe('PanelLayoutService', () => {
           .layouts()
           .map((layout) => layout.name)
       ).toEqual(['B']);
+    });
+
+    it('writes back what another version wrote and this one cannot read, whatever it changes', () => {
+      const later = {
+        id: 'later',
+        name: 'B',
+        frames: [
+          { left: 1, top: 2, width: 300, height: 200, folded: false, panels: ['aPanelOfALaterVersion'], front: 0 },
+        ],
+      };
+      localStorage.setItem(STORAGE_KEYS.panelLayouts, JSON.stringify([later]));
+      open('chatWindow');
+
+      const mine = service().keep('A')!;
+      service().rename(mine.id, 'A2');
+      service().keepOver(mine.id);
+      service().forget(mine.id);
+
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.panelLayouts)!)).toEqual([later]);
+    });
+
+    it('keeps nothing, over nothing, on a screen where every panel fills the window', () => {
+      open('chatWindow');
+      const kept = service().keep('A')!;
+      open('inventory');
+      compact.set(true);
+
+      expect(service().keep('B')).toBeNull();
+      service().keepOver(kept.id);
+
+      expect(
+        service()
+          .layouts()
+          .map((layout) => layout.frames.length)
+      ).toEqual([1]);
     });
 
     it('keeps the panels standing now over an arrangement, under the name it has', () => {
@@ -610,6 +646,51 @@ describe('PanelLayoutService', () => {
         expect(lone.box).toEqual({ left: 900, top: 500, width: 200, height: 200 });
         expect([fetched, opened]).toEqual([[], []]);
       });
+    });
+
+    it('gives the one place to the panel that can be moved where two of its name stand, leaving the other be', async () => {
+      const first = open('chatWindow', new FakeFrame({ left: 10, top: 10, width: 300, height: 200 }));
+      const kept = service().keep('A')!;
+      // Opened first, and filling the window now; another stands at rest.
+      first.frame!.atRest = false;
+      const second = open('chatWindow', new FakeFrame({ left: 700, top: 400, width: 300, height: 200 }));
+
+      service().apply(kept.id);
+      await broughtBack();
+
+      expect([first.closed, second.closed]).toEqual([false, false]);
+      expect(second.frame?.box).toEqual({ left: 10, top: 10, width: 300, height: 200 });
+    });
+
+    it('leaves a group alone where one of its panels may share a frame with no other', async () => {
+      const group = new FakeFrame({ left: 50, top: 50, width: 500, height: 400 });
+      const chat = open('chatWindow', group);
+      const inventory = open('inventory', group);
+      const kept = service().keep('A')!;
+      // Pulled apart since, and the inventory turned see-through, which no frame takes in as a tab.
+      const lone = new FakeFrame({ left: 900, top: 500, width: 200, height: 200 });
+      group.drop(inventory);
+      lone.hold(inventory);
+      inventory.isTabbable = false;
+
+      service().apply(kept.id);
+      await broughtBack();
+
+      expect([chat.frame, inventory.frame]).toEqual([group, lone]);
+      expect(lone.box).toEqual({ left: 900, top: 500, width: 200, height: 200 });
+    });
+
+    it('stands a panel that may share a frame with no other where it is kept alone', async () => {
+      const frame = new FakeFrame({ left: 50, top: 50, width: 500, height: 400 });
+      const inventory = open('inventory', frame);
+      const kept = service().keep('A')!;
+      frame.box = { left: 900, top: 500, width: 500, height: 400 };
+      inventory.isTabbable = false;
+
+      service().apply(kept.id);
+      await broughtBack();
+
+      expect(frame.box).toEqual({ left: 50, top: 50, width: 500, height: 400 });
     });
 
     describe('the tab in front', () => {

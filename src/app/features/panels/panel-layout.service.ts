@@ -8,12 +8,14 @@ import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { generateUuid } from '@axe/core/util/uuid';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import {
+  changePanelLayouts,
   fitLayoutFrame,
   isPanelLayoutPanel,
   MAX_PANEL_LAYOUTS,
   mayOpenLayoutPanel,
   NO_FRONT,
   PanelLayout,
+  PanelLayoutChange,
   PanelLayoutFrame,
   PanelLayoutPlan,
   planPanelLayout,
@@ -72,7 +74,10 @@ export class PanelLayoutService {
   readonly layouts = this.kept.asReadonly();
   /** Whether this browser keeps as many arrangements as it may. */
   readonly isFull = computed(() => this.kept().length >= MAX_PANEL_LAYOUTS);
-  /** Whether an arrangement can be brought back on this screen. */
+  /**
+   * Whether arrangements can be kept and brought back on this screen: not on a narrow one, where
+   * every panel fills the window whatever layout of the screen the reader has chosen.
+   */
   readonly canApply = computed(() => !this.viewport.isCompact());
 
   private readonly underWay = signal<string | null>(null);
@@ -103,48 +108,48 @@ export class PanelLayoutService {
 
   /**
    * Keeps the panels standing now under a name, and answers with the arrangement: null where the
-   * name is empty or this browser already keeps as many as it may.
+   * name is empty, this browser already keeps as many as it may, or the screen is one where no
+   * arrangement can be kept or brought back (see `canApply`).
    */
   keep(name: string): PanelLayout | null {
     const trimmed = trimPanelLayoutName(name);
-    if (trimmed.length < 1) return null;
+    if (trimmed.length < 1 || !this.canApply()) return null;
     const layout: PanelLayout = { id: generateUuid(), name: trimmed, frames: this.capture() };
-    const kept = this.change((layouts) => (layouts.length >= MAX_PANEL_LAYOUTS ? layouts : [...layouts, layout]));
-    return kept.includes(layout) ? layout : null;
+    return this.change({ kind: 'keep', layout }).some((kept) => kept.id === layout.id) ? layout : null;
   }
 
   /** Keeps the panels standing now in place of what an arrangement held, under the name it has. */
   keepOver(id: string): void {
-    const frames = this.capture();
-    this.change((layouts) => layouts.map((layout) => (layout.id === id ? { ...layout, frames } : layout)));
+    if (this.canApply()) this.change({ kind: 'frames', id, frames: this.capture() });
   }
 
   /** Gives an arrangement another name, and answers whether it did: not for an empty name. */
   rename(id: string, name: string): boolean {
     const trimmed = trimPanelLayoutName(name);
     if (trimmed.length < 1) return false;
-    this.change((layouts) => layouts.map((layout) => (layout.id === id ? { ...layout, name: trimmed } : layout)));
+    this.change({ kind: 'name', id, name: trimmed });
     return true;
   }
 
   /** Stops keeping an arrangement. */
   forget(id: string): void {
-    this.change((layouts) => layouts.filter((layout) => layout.id !== id));
+    this.change({ kind: 'forget', id });
   }
 
   /**
    * Changes what this browser keeps, and answers with what it keeps then. The change is made to what
    * the browser holds at that moment, read again first, and not to what was read when the page
-   * opened: another tab of the same browser may have kept or forgotten an arrangement since, and
-   * writing this tab's list over it would lose that. Where the browser hands nothing back, as one
-   * that refuses to keep anything, the change is made to what this page holds.
+   * opened: another tab of the same browser may have kept or forgotten an arrangement since. It is
+   * made to what the browser wrote, not to what this version reads of it, so that what another
+   * version wrote and this one cannot read is not lost (see `changePanelLayouts`). Where the browser
+   * hands nothing back, as one that refuses to keep anything, the change is made to what this page
+   * holds.
    */
-  private change(update: (layouts: readonly PanelLayout[]) => readonly PanelLayout[]): readonly PanelLayout[] {
-    const raw = readLocal(STORAGE_KEYS.panelLayouts);
-    const next = update(raw === null ? this.kept() : readPanelLayouts(raw));
-    this.kept.set(next);
-    writeLocal(STORAGE_KEYS.panelLayouts, writePanelLayouts(next));
-    return next;
+  private change(change: PanelLayoutChange): readonly PanelLayout[] {
+    const written = changePanelLayouts(readLocal(STORAGE_KEYS.panelLayouts) ?? writePanelLayouts(this.kept()), change);
+    writeLocal(STORAGE_KEYS.panelLayouts, written);
+    this.kept.set(readPanelLayouts(written));
+    return this.kept();
   }
 
   /** The panels standing on the table that an arrangement may hold, in the order they were opened. */
@@ -230,7 +235,11 @@ export class PanelLayoutService {
 
   /**
    * What bringing an arrangement back does with the panels standing now, and which of its frames it
-   * leaves alone: those a panel of which stands in a frame not at rest.
+   * leaves alone. Panels whose frame is at rest are handed places before those whose frame is not,
+   * so that of two panels of one name the one that can be moved takes the place and the other, which
+   * is left alone anyway, is the one over. A frame of the arrangement is left alone where a panel of
+   * it stands in a frame not at rest, and where it groups panels one of which may share a frame with
+   * no other, as one turned see-through: dragging refuses such a group, and so does this.
    */
   private planFor(layout: PanelLayout): {
     plan: PanelLayoutPlan<PanelService>;
@@ -239,8 +248,15 @@ export class PanelLayoutService {
   } {
     const standing = this.standing();
     const busy = new Set(standing.filter((held) => !held.atRest).map((held) => held.panel));
-    const plan = planPanelLayout(layout, standing);
-    const left = plan.frames.map((places) => places.some((panel) => panel !== null && busy.has(panel)));
+    const plan = planPanelLayout(layout, [
+      ...standing.filter((held) => held.atRest),
+      ...standing.filter((held) => !held.atRest),
+    ]);
+    const left = plan.frames.map((places, at) => {
+      const here = places.filter((panel): panel is PanelService => panel !== null);
+      const grouped = layout.frames[at].panels.length > 1;
+      return here.some((panel) => busy.has(panel) || (grouped && !panel.isTabbable));
+    });
     return { plan, left, busy };
   }
 

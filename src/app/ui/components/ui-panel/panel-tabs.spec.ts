@@ -555,6 +555,27 @@ describe('a frame holding more than one panel', () => {
     expect(second.panel.isMinimized()).toBe(true);
   });
 
+  it('tells only the panel left in front that it is looked at, of several brought to the front in one go', async () => {
+    const first = openFrame('Chat');
+    const second = openFrame('Sheet');
+    const third = openFrame('Dice');
+    const woken: string[] = [];
+    first.panel.activated$.subscribe(() => woken.push('Chat'));
+    second.panel.activated$.subscribe(() => woken.push('Sheet'));
+    third.panel.activated$.subscribe(() => woken.push('Dice'));
+    await host.whenStable();
+    woken.length = 0;
+
+    // Gathered one after another, as an arrangement of panels gathers them, and the first shown.
+    first.frame.instance.takeIn(second.frame.instance.handOver(second.panel)!);
+    first.frame.instance.takeIn(third.frame.instance.handOver(third.panel)!);
+    first.frame.instance.arrangeTabs([first.panel, second.panel, third.panel], first.panel);
+    host.detectChanges();
+    await host.whenStable();
+
+    expect(woken).toEqual(['Chat']);
+  });
+
   it('tells a panel when it is looked at again', async () => {
     const first = openFrame('Chat');
     const second = openFrame('Sheet');

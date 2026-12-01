@@ -6444,6 +6444,7 @@
       "keep": "Save",
       "hint": "Keeps where the {{count}} panels open now stand and how large they are, under a name, in this browser. Panels about one piece and panels in a window of their own are left out.",
       "full": "Up to {{max}} layouts can be kept. Delete one you no longer use.",
+      "narrow": "On a screen this narrow every panel fills the window, so layouts can be neither saved nor brought back. Widen the window to use them.",
       "empty": "No layouts saved yet",
       "apply": "Bring back “{{name}}”",
       "size": "{{count}} panels",
