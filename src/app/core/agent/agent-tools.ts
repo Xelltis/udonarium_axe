@@ -508,7 +508,8 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     access: 'write',
     description:
       'Put a new piece on the table in view at a square, with a picture from the images (see list_assets) and ' +
-      'values for its sheet. A piece a game master puts is hidden from players until shown, as by hand.',
+      'values for its sheet. A piece a game master puts stands in plain view with its sheet kept to the game ' +
+      'master, as by hand: to keep the piece itself from the players, set its stealth with change_object.',
     input: input(
       {
         name: { type: 'string', minLength: 1, maxLength: 100 },
