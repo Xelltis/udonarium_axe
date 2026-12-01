@@ -682,45 +682,84 @@ describe('a frame holding more than one panel', () => {
       expect(first.frame.instance.frontPanel()).toBe(first.panel);
     });
 
-    it('stays in front of the other panels once it has left full screen to stand at a box and been drawn', () => {
-      const first = openAt('Chat', { left: 0, top: 0, width: 300, height: 200 });
-      const second = openAt('Sheet', { left: 50, top: 50, width: 300, height: 200 });
-      first.frame.instance.toggleFullScreen();
-      host.detectChanges();
-      expect(elementOf(first.frame).style.zIndex).toBe('201');
-
-      first.frame.instance.standAt({ left: 10, top: 10, width: 400, height: 300 }, false);
-      host.detectChanges();
-
-      expect(elementOf(first.frame).style.zIndex).not.toBe('201');
-      expect(zOf(first.frame)).toBeGreaterThan(zOf(second.frame));
-    });
-
-    it('comes back in front of the panels it stands among when full screen is left by its button', () => {
-      const first = openAt('Chat', { left: 0, top: 0, width: 300, height: 200 });
-      const second = openAt('Sheet', { left: 50, top: 50, width: 300, height: 200 });
-      first.frame.instance.toggleFullScreen();
-      host.detectChanges();
-
-      first.frame.instance.toggleFullScreen();
-      host.detectChanges();
-
-      expect(zOf(first.frame)).toBeGreaterThan(zOf(second.frame));
-      expect(zOf(first.frame)).toBeLessThan(201);
-    });
-
-    it('comes out of full screen to stand at a box, and stands no smaller than its panel allows', () => {
+    it('stands no smaller than its panel allows', () => {
       const only = openAt('Chat', { left: 0, top: 0, width: 300, height: 200 });
       only.frame.setInput('minWidth', 280);
       only.frame.setInput('minHeight', 180);
       host.detectChanges();
-      only.frame.instance.toggleFullScreen();
 
       only.frame.instance.standAt({ left: 5, top: 5, width: 100, height: 100 }, false);
       host.detectChanges();
 
-      expect(only.frame.instance.isFullScreen()).toBe(false);
       expect(only.frame.instance.restingBox()).toEqual({ left: 5, top: 5, width: 280, height: 180 });
+    });
+
+    describe('while it shows its panel in a way of the panel’s own', () => {
+      const elsewhere = { left: 5, top: 5, width: 640, height: 480 };
+
+      it('is at rest as it stands or folded, and not while it fills the window, is shrunk to its content or has grown to fit it', () => {
+        const only = openAt('Chat', { left: 0, top: 0, width: 300, height: 200 });
+        const frame = only.frame.instance;
+        expect(frame.isAtRest()).toBe(true);
+
+        frame.toggleMinimize();
+        expect(frame.isAtRest()).toBe(true);
+        frame.toggleMinimize();
+
+        frame.toggleFullScreen();
+        expect(frame.isAtRest()).toBe(false);
+        frame.toggleFullScreen();
+
+        frame.setShrunk(true);
+        expect(frame.isAtRest()).toBe(false);
+        frame.setShrunk(false);
+
+        frame.resizeTo({ width: 500, height: 400 });
+        expect(frame.isAtRest()).toBe(false);
+        frame.resizeTo(null);
+        expect(frame.isAtRest()).toBe(true);
+      });
+
+      it('is left filling the window when asked to stand at a box, over the other panels as before', () => {
+        const only = openAt('Chat', { left: 0, top: 0, width: 300, height: 200 });
+        only.frame.instance.toggleFullScreen();
+        host.detectChanges();
+        const filling = { ...elementOf(only.frame).style };
+
+        only.frame.instance.standAt(elsewhere, true);
+        host.detectChanges();
+
+        expect(only.frame.instance.isFullScreen()).toBe(true);
+        expect(only.frame.instance.isMinimized()).toBe(false);
+        expect(elementOf(only.frame).style.zIndex).toBe('201');
+        expect(elementOf(only.frame).style.width).toBe(filling.width);
+      });
+
+      it('is left shrunk to its content when asked to stand at a box, its panel still shown that way', () => {
+        const only = openAt('Inventory', { left: 20, top: 30, width: 300, height: 200 });
+        only.frame.instance.setShrunk(true);
+        host.detectChanges();
+
+        only.frame.instance.standAt(elsewhere, false);
+        host.detectChanges();
+
+        expect(only.frame.instance.isShrunk()).toBe(true);
+        expect(only.panel.isShrunk()).toBe(true);
+        expect(only.frame.instance.restingBox()).toEqual({ left: 20, top: 30, width: 300, height: 200 });
+      });
+
+      it('is left at the size it grew to for its content, and goes back to the size it had once that is over', () => {
+        const only = openAt('Inventory', { left: 20, top: 30, width: 300, height: 200 });
+        only.frame.instance.resizeTo({ width: 500, height: 400 });
+        host.detectChanges();
+        expect(only.frame.instance.restingBox()).toEqual({ left: 20, top: 30, width: 300, height: 200 });
+
+        only.frame.instance.standAt(elsewhere, false);
+        expect([only.panel.width, only.panel.height]).toEqual([500, 400]);
+
+        only.frame.instance.resizeTo(null);
+        expect([only.panel.width, only.panel.height]).toEqual([300, 200]);
+      });
     });
 
     it('tells a panel its new size when it is stood at a box', () => {
@@ -771,6 +810,29 @@ describe('a frame holding more than one panel', () => {
 
       expect(first.frame.instance.heldPanels()).toEqual([third.panel, first.panel, second.panel]);
       expect(first.frame.instance.frontPanel()).toBe(first.panel);
+    });
+
+    it('keeps the panel it showed in front where the one named to show is not held here, though its tab moved', async () => {
+      const first = openFrame('Chat');
+      const second = openFrame('Sheet');
+      const third = openFrame('Dice');
+      const away = openFrame('Away');
+      fold(first.frame, second);
+      fold(first.frame, third);
+      first.frame.instance.selectTab(1);
+      host.detectChanges();
+      await host.whenStable();
+      let woken = 0;
+      second.panel.activated$.subscribe(() => (woken += 1));
+
+      first.frame.instance.arrangeTabs([third.panel, second.panel, first.panel], away.panel);
+      host.detectChanges();
+      await host.whenStable();
+
+      expect(first.frame.instance.heldPanels()).toEqual([third.panel, second.panel, first.panel]);
+      expect(first.frame.instance.frontPanel()).toBe(second.panel);
+      // It was looked at all along, so it is not told it is looked at again.
+      expect(woken).toBe(0);
     });
 
     it('keeps the tab it showed in front where an order names none to show', () => {

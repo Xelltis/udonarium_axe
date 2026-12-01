@@ -122,12 +122,6 @@ export interface PanelOption {
    * out by a panel that cannot be opened by a name alone, as one about a single piece.
    */
   reopenAs?: string;
-
-  /**
-   * Handed the panel once it stands: at once for one opened with `open`, and when its code has
-   * arrived for one opened with `openLazy`. Never called for a panel that does not open after all.
-   */
-  whenOpened?: (panel: PanelService) => void;
 }
 
 /** Where a frame stands and how large, in pixels. */
@@ -184,19 +178,24 @@ export interface PanelFrame {
   frontPanel: () => PanelService | null;
   /** Hands one panel it holds out, ready to be taken in elsewhere; null for a panel it does not hold. */
   handOver: (panel: PanelService) => PanelHandoff | null;
-  /** Puts the tabs it holds in the order given, those not named after them, and one of them in front. */
+  /**
+   * Puts the tabs it holds in the order given, those not named after them, and one of them in
+   * front; the panel it showed stays in front where none is named or the one named is not held.
+   */
   arrangeTabs: (order: readonly PanelService[], front: PanelService | null) => void;
   /**
-   * Where the frame stands and how large it is with nothing done to it: unfolded, let out of the
-   * shrink to its content, and out of full screen.
+   * Whether the frame stands as it was placed and sized, or folded from that: not filling the
+   * window, shrunk to its content or grown to fit it, which are ways its panel shows itself.
    */
+  isAtRest: () => boolean;
+  /** Where the frame stands and how large it is at rest, whatever way it shows its panel just now. */
   restingBox: () => PanelBox;
   /** Whether it is folded to its bar. */
   isFolded: () => boolean;
   /**
-   * Stands the frame at a box, folded to its bar or not, in front of the other panels: kept inside
-   * the window and no smaller than its panel allows, out of full screen and the shrink to its
-   * content first. Whatever its panels show is left as it is.
+   * Stands a frame at rest at a box, folded to its bar or not, in front of the other panels: kept
+   * inside the window and no smaller than its panel allows. A frame not at rest is left as it is.
+   * Whatever its panels show is left as it is.
    */
   standAt: (box: PanelBox, folded: boolean) => void;
   /** Where it stands among the panels, the higher the nearer the front. */
@@ -445,7 +444,7 @@ export class PanelService {
 
   /**
    * Every panel standing now, in the order they were opened; a frame standing empty is none. Read
-   * as a signal, it is followed as panels come and go.
+   * as a signal, it is followed as panels come and go and as one moves from a frame to another.
    */
   standingPanels(): readonly PanelService[] {
     PanelService.standingVersion();
@@ -476,8 +475,7 @@ export class PanelService {
    * Without a parent container, a panel opened from a panel in a detached window opens in that
    * window, and anywhere else on the table. A `single` name closes the panel already holding it
    * first. A rotation set by `runWithInitialRotation` applies when the option names none, and the
-   * position is kept inside the viewport. The panel is among `standingPanels` until its content goes,
-   * and `whenOpened` is handed it last of all.
+   * position is kept inside the viewport. The panel is among `standingPanels` until its content goes.
    */
   open<T>(childComponent: Type<T>, option?: PanelOption, parentViewContainerRef?: ViewContainerRef): T {
     const windowLayer = parentViewContainerRef ? null : this.windowLayer();
@@ -527,7 +525,6 @@ export class PanelService {
       }
     });
 
-    option?.whenOpened?.(childPanelService);
     return bodyComponentRef.instance as T;
   }
 
@@ -750,6 +747,8 @@ export class PanelService {
   /** Told when the panel changes frames, which is what folding it into another one does. */
   attachTo(frame: PanelFrame): void {
     this.frame = frame;
+    // Which frame a panel stands in is part of what `standingPanels` is followed for.
+    PanelService.standingVersion.update((version) => version + 1);
   }
 
   /** Puts this panel away through its frame. Does nothing once it is already closed. */

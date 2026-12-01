@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { PanelLayout } from '@axe/domain/ui/panel-layout';
 import { PanelLayoutService } from '@axe/features/panels/panel-layout.service';
@@ -19,6 +20,7 @@ describe('PanelLayoutPanelComponent', () => {
   let kept: ReturnType<typeof signal<readonly PanelLayout[]>>;
   let full: ReturnType<typeof signal<boolean>>;
   let canApply: ReturnType<typeof signal<boolean>>;
+  let applying: ReturnType<typeof signal<string | null>>;
   let layouts: {
     keep: ReturnType<typeof vi.fn>;
     keepOver: ReturnType<typeof vi.fn>;
@@ -26,7 +28,7 @@ describe('PanelLayoutPanelComponent', () => {
     forget: ReturnType<typeof vi.fn>;
     apply: ReturnType<typeof vi.fn>;
   };
-  let bringForward: ReturnType<typeof vi.fn>;
+  let raise: ReturnType<typeof vi.fn>;
 
   const root = () => fixture.nativeElement as HTMLElement;
   const find = <T extends HTMLElement>(testId: string, within: ParentNode = root()) =>
@@ -50,7 +52,8 @@ describe('PanelLayoutPanelComponent', () => {
     kept = signal<readonly PanelLayout[]>([]);
     full = signal(false);
     canApply = signal(true);
-    bringForward = vi.fn();
+    applying = signal<string | null>(null);
+    raise = vi.fn();
     layouts = {
       keep: vi.fn((name: string) => layoutOf('new', name)),
       keepOver: vi.fn(),
@@ -63,9 +66,9 @@ describe('PanelLayoutPanelComponent', () => {
       providers: [...TEST_PROVIDERS],
     }).compileComponents();
     TestBed.overrideProvider(PanelLayoutService, {
-      useValue: { ...layouts, layouts: kept, isFull: full, canApply, standingCount: () => 4 },
+      useValue: { ...layouts, layouts: kept, isFull: full, canApply, applying, standingCount: () => 4 },
     });
-    TestBed.overrideProvider(PanelService, { useValue: { bringForward } });
+    TestBed.overrideProvider(PanelService, { useValue: { standingFrame: { raise } } });
     fixture = TestBed.createComponent(PanelLayoutPanelComponent);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -115,7 +118,26 @@ describe('PanelLayoutPanelComponent', () => {
 
     expect(layouts.apply).toHaveBeenCalledTimes(1);
     expect(layouts.apply.mock.calls[0][0]).toBe('b');
-    expect(bringForward).toHaveBeenCalledTimes(1);
+    expect(raise).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks the arrangement being brought back while the panels it opens are fetched', () => {
+    kept.set([layoutOf('a', '戦闘用'), layoutOf('b', '準備用')]);
+    applying.set('b');
+    fixture.detectChanges();
+
+    const busy = rows().map((row) => find('panel-layout-apply', row)!.getAttribute('aria-busy'));
+    expect(busy).toEqual(['false', 'true']);
+    expect(find('panel-layout-apply', rows()[1])!.textContent).toContain('hourglass_empty');
+  });
+
+  it('names an arrangement kept with nothing typed even where the name cannot take its number', () => {
+    const t = TestBed.inject(TRANSLATE_FN);
+    expect(t('feature.panelLayout.defaultName', { number: 3 })).toBe('配置3');
+    kept.set([layoutOf('a', '配置1')]);
+    fixture.detectChanges();
+
+    expect(find<HTMLInputElement>('panel-layout-name')!.placeholder).toBe('配置2');
   });
 
   it('asks before keeping over an arrangement, and does nothing where the reader says no', () => {

@@ -20,7 +20,7 @@
   [style.transform-origin]="'center center'"
   [style.max-width]="isFullScreen() && isSideways ? 'none' : null"
   [style.max-height]="isFullScreen() && isSideways ? 'none' : null"
-  [style.zIndex]="isCompact() ? '201' : layer() > 0 ? layer() : null"
+  [style.zIndex]="isFullScreen() || isCompact() ? '201' : layer() > 0 ? layer() : null"
   [attr.data-panel-rotation]="rotationDegrees()"
   [attr.data-z-layer]="layer() > 0 ? layer() : null"
   [style.opacity]="panelOpacity() < 1 ? panelOpacity() : null"

@@ -2,7 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PanelService } from '@axe/application/ui/panel.service';
-import { MAX_PANEL_LAYOUT_NAME, MAX_PANEL_LAYOUTS, PanelLayout, panelLayoutSize } from '@axe/domain/ui/panel-layout';
+import {
+  defaultPanelLayoutName,
+  MAX_PANEL_LAYOUT_NAME,
+  MAX_PANEL_LAYOUTS,
+  PanelLayout,
+  panelLayoutSize,
+} from '@axe/domain/ui/panel-layout';
 import { PanelLayoutService } from '@axe/features/panels/panel-layout.service';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { UiIconButtonComponent } from '@axe/ui/components/icon-button/icon-button.component';
@@ -35,13 +41,12 @@ export class PanelLayoutPanelComponent {
   /** The name typed for the arrangement about to be kept. */
   protected readonly name = signal('');
   /** The name an arrangement kept with nothing typed goes by: the first `配置 n` no arrangement has. */
-  protected readonly defaultName = computed(() => {
-    const taken = new Set(this.layouts.layouts().map((layout) => layout.name));
-    for (let number = 1; ; number++) {
-      const name = this.t('feature.panelLayout.defaultName', { number });
-      if (!taken.has(name)) return name;
-    }
-  });
+  protected readonly defaultName = computed(() =>
+    defaultPanelLayoutName(
+      this.layouts.layouts().map((layout) => layout.name),
+      (number) => this.t('feature.panelLayout.defaultName', { number })
+    )
+  );
 
   protected readonly asked = signal<RowAsk | null>(null);
   /** The name being typed for the arrangement that is being renamed. */
@@ -62,10 +67,14 @@ export class PanelLayoutPanelComponent {
     if (kept) this.name.set('');
   }
 
-  /** Brings an arrangement back, and has this panel stand in front of it. */
+  /**
+   * Asks for an arrangement to be brought back, and has this panel's frame come in front of it once
+   * it stands, as it is: neither unfolded nor turned to this tab where the reader has folded it or
+   * turned it to another meanwhile.
+   */
   protected apply(layout: PanelLayout): void {
     this.asked.set(null);
-    this.layouts.apply(layout.id, () => this.panel.bringForward());
+    this.layouts.apply(layout.id, () => this.panel.standingFrame?.raise());
   }
 
   protected ask(layout: PanelLayout, act: RowAsk['act']): void {

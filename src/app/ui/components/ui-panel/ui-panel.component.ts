@@ -62,9 +62,6 @@ let framesOpened = 0;
 
 export type { PanelTabHandle } from '@axe/ui/components/ui-panel/panel-tabs-holder';
 
-/** Where a frame filling the window stands among the panels: over every one of them. */
-const FULL_SCREEN_STACK = '201';
-
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'ui-panel',
@@ -254,21 +251,38 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
 
   /**
    * Puts the tabs in the order given, those not named after them in the order they stood, and
-   * brings one of them to the front; the front stays with the panel it showed where none is named.
+   * brings one of them to the front. The front stays with the panel it showed where none is named,
+   * or the one named is not held here: moving tabs never changes which panel is looked at.
    */
   arrangeTabs(order: readonly PanelService[], front: PanelService | null): void {
-    const shown = front ?? this.frontPanel();
+    const before = this.frontPanel();
     order.forEach((panel, to) => {
       const from = this.heldPanels().indexOf(panel);
       if (from >= 0 && from !== to) this.held.move(from, to);
     });
+    const shown = front && this.heldPanels().includes(front) ? front : before;
     const index = shown ? this.heldPanels().indexOf(shown) : -1;
-    if (index >= 0) this.selectTab(index);
+    if (index < 0) return;
+    // The panel shown before is only pointed at again where the tabs moved under it; another one
+    // brought to the front is told it is looked at.
+    if (shown === before) this.held.select(index);
+    else this.selectTab(index);
+  }
+
+  /**
+   * Whether the frame stands as it was placed and sized, or folded from that: neither filling the
+   * window, nor shrunk to its content, nor grown to fit its content, nor on a narrow screen where
+   * every panel fills the window. A frame that is not shows its panel in a way of the panel's own,
+   * which standing it elsewhere would undo.
+   */
+  isAtRest(): boolean {
+    return !this.isCompact() && !this.isFullScreen() && !this.isShrunk() && this.sizeBeforeFit === null;
   }
 
   /**
    * Where the frame stands and how large it is with nothing done to it: at the size it unfolds to,
-   * is let out of the shrink to its content to, and comes out of full screen to.
+   * is let out of the shrink to its content to, comes out of full screen to, and goes back to once
+   * its content no longer asks for room.
    */
   restingBox(): PanelBox {
     if (this.isFullScreen()) {
@@ -277,9 +291,13 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     // Read off the element: dragging writes the corner straight onto it, past the panel's own numbers.
     const panel = this.draggablePanel().nativeElement;
     const written = { left: Number.parseFloat(panel.style.left), top: Number.parseFloat(panel.style.top) };
-    return {
+    const corner = {
       left: Number.isFinite(written.left) ? written.left : panel.offsetLeft,
       top: Number.isFinite(written.top) ? written.top : panel.offsetTop,
+    };
+    if (this.sizeBeforeFit) return { ...corner, ...this.sizeBeforeFit };
+    return {
+      ...corner,
       width: this.isShrunk() ? this.preWidth : this.width,
       height: this.isMinimized() || this.isShrunk() ? this.preHeight : this.height,
     };
@@ -291,16 +309,13 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   }
 
   /**
-   * Stands the frame at a box, folded to its bar or not, in front of the other panels: brought out
-   * of full screen and of the shrink to its content, no smaller than its panel allows, and pulled
-   * back inside the window. A
-   * frame that may not be folded just now, as one whose content needs a least size, stays unfolded.
-   * Does nothing on a narrow screen, where every panel fills the window.
+   * Stands a frame at rest (see `isAtRest`) at a box, folded to its bar or not, in front of the
+   * other panels: no smaller than its panel allows, and pulled back inside the window. A frame that
+   * is not at rest is left exactly as it is. A frame that may not be folded just now, as one whose
+   * content needs a least size, stays unfolded.
    */
   standAt(box: PanelBox, folded: boolean): void {
-    if (this.isCompact()) return;
-    if (this.isFullScreen()) this.toggleFullScreen();
-    if (this.isShrunk()) this.setShrunk(false);
+    if (!this.isAtRest()) return;
     if (this.isMinimized()) this.toggleMinimize();
 
     const panel = this.draggablePanel().nativeElement;
@@ -621,8 +636,6 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   private preTop: number = 0;
   private preWidth: number = 100;
   private preHeight: number = 100;
-  /** Where the frame stood among the panels before it filled the window. */
-  private preStack = '';
 
   readonly isFullScreen = signal(false);
   readonly isMinimized = signal(false);
@@ -842,12 +855,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   }
 
   /**
-   * Fills the window with the panel, over every other panel, or returns it to the place and size it
-   * had, in front of the panels it stands among.
-   *
-   * Where it stands among the panels is written onto the element as the state changes, as its box
-   * is, and not left to the template: whatever writes a frame's place among the panels writes it
-   * there, and a value the template wrote a render later would wipe that out.
+   * Fills the window with the panel, or returns it to the place and size it had.
    *
    * Does nothing while minimized. A sideways panel fills the window along its turned axes.
    */
@@ -862,15 +870,11 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
       this.preTop = panel.offsetTop;
       this.preWidth = panel.offsetWidth;
       this.preHeight = panel.offsetHeight;
-      this.preStack = panel.style.zIndex;
 
       this.applyFullScreenLayout(panel);
-      panel.style.zIndex = FULL_SCREEN_STACK;
     } else {
       this.applyPanelBox(panel, this.preLeft, this.preTop, this.preWidth, this.preHeight);
       this.clampPanelToViewport(panel);
-      panel.style.zIndex = this.preStack;
-      this.raise();
     }
   }
 

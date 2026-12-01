@@ -296,47 +296,15 @@ describe('PanelService', () => {
       expect(count()).toBe(0);
     });
 
-    it('hands the panel to whoever asked once it stands, with its frame and its single name already its own', () => {
+    it('is followed as a panel moves from a frame to another', () => {
       const { service, childPanelService, parentViewContainerRef, runDestroyCallback } = setupOpenMocks();
-      const seen: unknown[] = [];
+      service.open(DummyBodyComponent, undefined, parentViewContainerRef);
+      const elsewhere = { frameKey: 'elsewhere' } as unknown as PanelFrame;
+      const frames = computed(() => service.standingPanels().map((panel) => panel.standingFrame));
 
-      service.open(
-        DummyBodyComponent,
-        {
-          single: 'only-one',
-          whenOpened: (panel) =>
-            seen.push(
-              panel,
-              panel.standingFrame !== null,
-              service.hasSingle('only-one'),
-              service.standingPanels().includes(panel)
-            ),
-        },
-        parentViewContainerRef
-      );
-
-      expect(seen).toEqual([childPanelService, true, true, true]);
-      runDestroyCallback();
-    });
-
-    it('hands over a panel fetched lazily when it arrives, and never one that does not open after all', async () => {
-      const { service, childPanelService, parentViewContainerRef, runDestroyCallback } = setupOpenMocks();
-      const whenOpened = vi.fn();
-
-      service.openLazy(
-        () => Promise.resolve(DummyBodyComponent),
-        { whenOpened, stillWanted: () => false },
-        undefined,
-        parentViewContainerRef
-      );
-      await Promise.resolve();
-      await Promise.resolve();
-      expect(whenOpened).not.toHaveBeenCalled();
-
-      service.openLazy(() => Promise.resolve(DummyBodyComponent), { whenOpened }, undefined, parentViewContainerRef);
-      await Promise.resolve();
-      await Promise.resolve();
-      expect(whenOpened).toHaveBeenCalledExactlyOnceWith(childPanelService);
+      expect(frames()).not.toContain(elsewhere);
+      childPanelService.attachTo(elsewhere);
+      expect(frames()).toContain(elsewhere);
       runDestroyCallback();
     });
   });

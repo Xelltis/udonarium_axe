@@ -1,5 +1,6 @@
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import {
+  defaultPanelLayoutName,
   fitLayoutFrame,
   isPanelLayoutPanel,
   MAX_PANEL_LAYOUT_NAME,
@@ -146,6 +147,23 @@ describe('an arrangement as a browser keeps it', () => {
     expect(readPanelLayouts(raw)[0].frames.map((frame) => frame.front)).toEqual([-1, 0]);
   });
 
+  it('keeps which of two tabs of one panel was in front, counting the tabs it can read', () => {
+    const raw = JSON.stringify([
+      {
+        id: 'a',
+        name: 'A',
+        frames: [
+          { ...frameOf(['chatWindow', 'chatWindow']), front: 1 },
+          { ...frameOf(['unknown' as never, 'chatWindow', 'chatWindow']), front: 2 },
+          { ...frameOf(['chatWindow', 'chatWindow']), front: 1.5 },
+        ],
+      },
+    ]);
+
+    expect(readPanelLayouts(raw)[0].frames.map((frame) => frame.front)).toEqual([1, 1, 0]);
+    expect(readPanelLayouts(writePanelLayouts(readPanelLayouts(raw)))[0].frames[0].front).toBe(1);
+  });
+
   it('keeps no more arrangements than a browser may', () => {
     const many = Array.from({ length: MAX_PANEL_LAYOUTS + 3 }, (_, at) => ({
       id: `id-${at}`,
@@ -250,5 +268,25 @@ describe('planPanelLayout', () => {
 
     expect(plan.frames).toEqual([['lone-chat'], ['grouped-chat', 'grouped-inv']]);
     expect(plan.closed).toEqual([]);
+  });
+});
+
+describe('defaultPanelLayoutName', () => {
+  const numbered = (number: number) => `配置${number}`;
+
+  it('is the first numbered name no arrangement has', () => {
+    expect(defaultPanelLayoutName([], numbered)).toBe('配置1');
+    expect(defaultPanelLayoutName(['配置1', '配置3', '戦闘用'], numbered)).toBe('配置2');
+    expect(defaultPanelLayoutName(['配置1', '配置2'], numbered)).toBe('配置3');
+  });
+
+  it('ends, with the number written after the name, where the name takes no number', () => {
+    const bare = () => 'feature.panelLayout.defaultName';
+
+    expect(defaultPanelLayoutName([], bare)).toBe('feature.panelLayout.defaultName');
+    expect(defaultPanelLayoutName(['feature.panelLayout.defaultName'], bare)).toBe('feature.panelLayout.defaultName 2');
+    expect(defaultPanelLayoutName(['feature.panelLayout.defaultName', 'feature.panelLayout.defaultName 2'], bare)).toBe(
+      'feature.panelLayout.defaultName 3'
+    );
   });
 });

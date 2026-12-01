@@ -80,6 +80,19 @@ export function trimPanelLayoutName(name: string): string {
   return [...name.trim()].slice(0, MAX_PANEL_LAYOUT_NAME).join('').trim();
 }
 
+/**
+ * The name an arrangement kept with no name typed goes by: the first of `nameOf(1)`, `nameOf(2)`
+ * and on that no arrangement has. Where every one tried is taken, as where `nameOf` writes no number
+ * into its name, the number is written after the name instead.
+ */
+export function defaultPanelLayoutName(taken: readonly string[], nameOf: (number: number) => string): string {
+  for (let number = 1; number <= taken.length + 1; number++) {
+    const name = nameOf(number);
+    if (!taken.includes(name)) return name;
+  }
+  return `${nameOf(taken.length + 1)} ${taken.length + 1}`;
+}
+
 function isCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
@@ -91,13 +104,14 @@ function readFrame(value: unknown): PanelLayoutFrame | null {
   if (!isCount(left) || !isCount(top) || !isCount(width) || !isCount(height)) return null;
   if (width <= 0 || height <= 0) return null;
   const named: unknown[] = Array.isArray(held['panels']) ? held['panels'] : [];
-  const panels = named.filter(
-    (name): name is StandingRoomPanelName => typeof name === 'string' && isPanelLayoutPanel(name)
-  );
+  const known = (name: unknown): name is StandingRoomPanelName => typeof name === 'string' && isPanelLayoutPanel(name);
+  const panels = named.filter(known);
   if (panels.length < 1) return null;
+  // The front is told by where its tab stands, not by its name, as a frame may hold two tabs of one
+  // panel: it is the tab kept in front where that one can be read, counted among those that can.
   const asked = held['front'];
-  const frontName = isCount(asked) && asked >= 0 ? named[asked] : undefined;
-  const front = asked === NO_FRONT ? NO_FRONT : Math.max(0, panels.indexOf(frontName as StandingRoomPanelName));
+  const readable = isCount(asked) && Number.isInteger(asked) && asked >= 0 && known(named[asked]);
+  const front = asked === NO_FRONT ? NO_FRONT : readable ? named.slice(0, asked).filter(known).length : 0;
   return { left, top, width, height, folded: held['folded'] === true, panels, front };
 }
 

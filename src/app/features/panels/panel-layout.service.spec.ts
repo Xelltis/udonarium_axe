@@ -37,6 +37,7 @@ class FakeFrame {
   order = 0;
   dismissed = false;
   raised = 0;
+  atRest = true;
   paper: Document = document;
   constructor(public box: PanelBox = { left: 0, top: 0, width: 300, height: 200 }) {}
 
@@ -60,6 +61,7 @@ class FakeFrame {
   frameDocument = () => this.paper;
   restingBox = () => this.box;
   isFolded = () => this.folded;
+  isAtRest = () => this.atRest;
   stackOrder = () => this.order;
   handOver = (panel: FakePanel) => {
     if (!this.tabs.includes(panel)) return null;
@@ -77,6 +79,7 @@ class FakeFrame {
     if (front && this.tabs.includes(front)) this.front = front;
   };
   standAt = (box: PanelBox, folded: boolean) => {
+    if (!this.atRest) return;
     this.box = box;
     this.folded = folded;
     this.order = stood += 1;
@@ -96,7 +99,13 @@ let stood = 0;
 describe('PanelLayoutService', () => {
   let standing: FakePanel[];
   let made: FakeFrame[];
-  let asked: { name: string; extra: PanelOption }[];
+  /** The panels opened for an arrangement, in the order they were. */
+  let opened: FakePanel[];
+  /** The panels whose code was asked for, in the order they were, and those whose code cannot be had. */
+  let fetched: string[];
+  let unfetchable: string[];
+  /** Holds the code back until it is let go, for what happens while it is on its way. */
+  let codeArrives: Promise<void>;
   let compact: ReturnType<typeof signal<boolean>>;
   /** The panels that stand one at a time and stand already, wherever that is. */
   let standingAlone: string[];
@@ -105,21 +114,16 @@ describe('PanelLayoutService', () => {
     return TestBed.inject(PanelLayoutService);
   }
 
-  /** Has a panel opened for an arrangement arrive in a frame of its own, as one fetched does. */
-  function arrive(request: { name: string; extra: PanelOption }): FakePanel {
-    const panel = open_(request);
-    TestBed.tick();
-    return panel;
-  }
-
-  /** Has a panel opened for an arrangement come to stand, not yet drawn, so not yet taken into its place. */
-  function open_(request: { name: string; extra: PanelOption }): FakePanel {
-    const panel = new FakePanel(request.name);
-    const { left = 0, top = 0, width = 0, height = 0 } = request.extra;
-    new FakeFrame({ left, top, width, height }).hold(panel);
-    standing.push(panel);
-    request.extra.whenOpened?.(panel as unknown as PanelService);
-    return panel;
+  /**
+   * Lets what was asked for run to its end: the code fetched, what opened drawn, the frames stood.
+   * It gives up after a while, as where the code is held back.
+   */
+  async function broughtBack(): Promise<void> {
+    for (let turn = 0; turn < 40; turn++) {
+      await Promise.resolve();
+      TestBed.tick();
+      if (turn > 2 && service().applying() === null) return;
+    }
   }
 
   function open(name: string, frame = new FakeFrame()): FakePanel {
@@ -133,7 +137,10 @@ describe('PanelLayoutService', () => {
     stood = 0;
     standing = [];
     made = [];
-    asked = [];
+    opened = [];
+    fetched = [];
+    unfetchable = [];
+    codeArrives = Promise.resolve();
     standingAlone = [];
     compact = signal(false);
     PeerCursor.createMyCursor();
@@ -153,7 +160,18 @@ describe('PanelLayoutService', () => {
     });
     TestBed.overrideProvider(RoomPanelService, {
       useValue: {
-        open: (name: string, extra: PanelOption) => asked.push({ name, extra }),
+        fetch: async (name: string) => {
+          fetched.push(name);
+          await codeArrives;
+          return unfetchable.includes(name) ? null : (class {} as unknown);
+        },
+        openFetched: (name: string, _component: unknown, extra: PanelOption) => {
+          const panel = new FakePanel(name);
+          const { left = 0, top = 0, width = 0, height = 0 } = extra;
+          new FakeFrame({ left, top, width, height }).hold(panel);
+          standing.push(panel);
+          opened.push(panel);
+        },
         isOpen: (name: string) => standingAlone.includes(name),
       },
     });
@@ -315,7 +333,7 @@ describe('PanelLayoutService', () => {
   });
 
   describe('bringing an arrangement back', () => {
-    it('moves the panels standing to where they were kept without opening them again, and closes the rest', () => {
+    it('moves the panels standing to where they were kept without opening them again, and closes the rest', async () => {
       const chatFrame = new FakeFrame({ left: 100, top: 100, width: 400, height: 300 });
       const chat = open('chatWindow', chatFrame);
       const kept = service().keep('A')!;
@@ -325,16 +343,17 @@ describe('PanelLayoutService', () => {
       const sheet = open('');
 
       service().apply(kept.id);
+      await broughtBack();
 
       expect(chat.frame).toBe(chatFrame);
       expect(chatFrame.box).toEqual({ left: 100, top: 100, width: 400, height: 300 });
       expect(chatFrame.folded).toBe(false);
       expect(extra.closed).toBe(true);
       expect(sheet.closed).toBe(false);
-      expect(asked).toEqual([]);
+      expect(opened).toEqual([]);
     });
 
-    it('opens the panels missing where they were kept, folding the frame once the panel has arrived', () => {
+    it('opens the panels missing where they were kept, folded as kept', async () => {
       const frame = new FakeFrame({ left: 100, top: 100, width: 400, height: 300 });
       frame.folded = true;
       const chat = open('chatWindow', frame);
@@ -342,14 +361,40 @@ describe('PanelLayoutService', () => {
       chat.close();
 
       service().apply(kept.id);
+      await broughtBack();
 
-      expect(asked.map((request) => request.name)).toEqual(['chatWindow']);
-      expect(asked[0].extra).toMatchObject({ left: 100, top: 100, width: 400, height: 300 });
-      const arrived = arrive(asked[0]);
-      expect(arrived.frame?.folded).toBe(true);
+      expect(opened.map((panel) => panel.reopenName)).toEqual(['chatWindow']);
+      expect(opened[0].frame?.box).toEqual({ left: 100, top: 100, width: 400, height: 300 });
+      expect(opened[0].frame?.folded).toBe(true);
     });
 
-    it('gathers the panels kept as one group into one frame, in the order kept, with the tab kept in front in front', () => {
+    it('moves nothing while the code of a missing panel is on its way, then does it all in one go', async () => {
+      const chatFrame = new FakeFrame({ left: 100, top: 100, width: 400, height: 300 });
+      open('chatWindow', chatFrame);
+      const inventory = open('inventory');
+      const kept = service().keep('A')!;
+      inventory.close();
+      const extra = open('jukebox');
+      chatFrame.box = { left: 700, top: 400, width: 400, height: 300 };
+      let letGo = () => undefined as void;
+      codeArrives = new Promise<void>((resolve) => (letGo = resolve));
+
+      service().apply(kept.id);
+      await broughtBack();
+
+      expect(service().applying()).toBe(kept.id);
+      expect(chatFrame.box.left).toBe(700);
+      expect([extra.closed, opened.length]).toEqual([false, 0]);
+
+      letGo();
+      await broughtBack();
+
+      expect(service().applying()).toBeNull();
+      expect(chatFrame.box.left).toBe(100);
+      expect([extra.closed, opened.length]).toEqual([true, 1]);
+    });
+
+    it('gathers the panels kept as one group into one frame, in the order kept, with the tab kept in front in front', async () => {
       const group = new FakeFrame({ left: 50, top: 50, width: 500, height: 400 });
       const chat = open('chatWindow', group);
       const inventory = open('inventory', group);
@@ -364,8 +409,9 @@ describe('PanelLayoutService', () => {
       inventory.close();
 
       service().apply(kept.id);
-      const arrived = arrive(asked[0]);
+      await broughtBack();
 
+      const [arrived] = opened;
       const home = chat.frame!;
       expect([jukebox.frame === home, arrived.frame === home]).toEqual([true, true]);
       expect(home.tabs).toEqual([chat, arrived, jukebox]);
@@ -374,7 +420,7 @@ describe('PanelLayoutService', () => {
       expect([group, lone].filter((frame) => frame.dismissed)).toEqual([home === group ? lone : group]);
     });
 
-    it('gathers a group in the frame that already holds the most of it', () => {
+    it('gathers a group in the frame that already holds the most of it', async () => {
       const group = new FakeFrame();
       const chat = open('chatWindow', group);
       const inventory = open('inventory', group);
@@ -385,29 +431,32 @@ describe('PanelLayoutService', () => {
       lone.hold(chat);
 
       service().apply(kept.id);
+      await broughtBack();
 
       expect([chat.frame, inventory.frame, jukebox.frame]).toEqual([group, group, group]);
       expect(lone.dismissed).toBe(true);
     });
 
-    it('stands a group none of whose panels stands in the frame the first of them arrives in', () => {
+    it('stands a group none of whose panels stood in one frame, in the order kept', async () => {
       const group = new FakeFrame({ left: 50, top: 50, width: 500, height: 400 });
       const chat = open('chatWindow', group);
       const inventory = open('inventory', group);
+      group.front = chat;
       const kept = service().keep('A')!;
       chat.close();
       inventory.close();
 
       service().apply(kept.id);
-      const second = arrive(asked[1]);
-      const first = arrive(asked[0]);
+      await broughtBack();
 
+      const [first, second] = opened;
       expect(second.frame).toBe(first.frame);
-      expect(second.frame?.tabs).toEqual([first, second]);
-      expect(second.frame?.front).toBe(second);
+      expect(first.frame?.tabs).toEqual([first, second]);
+      expect(first.frame?.front).toBe(first);
+      expect(standing.filter((panel) => !panel.closed && panel.frame === null)).toEqual([]);
     });
 
-    it('splits panels grouped since into the frames they were kept in', () => {
+    it('splits panels grouped since into the frames they were kept in', async () => {
       const chatFrame = new FakeFrame({ left: 10, top: 10, width: 300, height: 200 });
       const invFrame = new FakeFrame({ left: 600, top: 10, width: 300, height: 200 });
       const chat = open('chatWindow', chatFrame);
@@ -417,6 +466,7 @@ describe('PanelLayoutService', () => {
       chatFrame.hold(inventory);
 
       service().apply(kept.id);
+      await broughtBack();
 
       expect(chat.frame).toBe(chatFrame);
       expect(inventory.frame).toBe(made[0]);
@@ -424,40 +474,57 @@ describe('PanelLayoutService', () => {
       expect(chatFrame.box).toEqual({ left: 10, top: 10, width: 300, height: 200 });
     });
 
-    it('leaves the other frames where the reader has put them when a panel arrives, keeping only their order', () => {
-      const backFrame = new FakeFrame({ left: 10, top: 10, width: 300, height: 200 });
-      backFrame.order = 1;
-      const middleFrame = new FakeFrame({ left: 400, top: 10, width: 300, height: 200 });
-      middleFrame.order = 2;
-      const frontFrame = new FakeFrame({ left: 800, top: 10, width: 300, height: 200 });
-      frontFrame.order = 3;
-      open('peerMenu', backFrame);
-      const chat = open('chatWindow', middleFrame);
-      const inventory = open('inventory', frontFrame);
-      open('jukebox', frontFrame);
-      frontFrame.front = inventory;
+    it('brings the frames to the front in the order they were kept, one opened for it among them', async () => {
+      const back = new FakeFrame();
+      back.order = 1;
+      const middle = new FakeFrame();
+      middle.order = 3;
+      const front = new FakeFrame();
+      front.order = 5;
+      open('inventory', front);
+      const chat = open('chatWindow', middle);
+      open('peerMenu', back);
       const kept = service().keep('A')!;
       chat.close();
+      stood = 100;
 
       service().apply(kept.id);
-      // Moved, turned to another tab and folded while the chat is still on its way.
-      const moved = { left: 55, top: 66, width: 310, height: 210 };
-      backFrame.box = moved;
-      frontFrame.box = { left: 700, top: 300, width: 300, height: 200 };
-      frontFrame.front = frontFrame.tabs[1];
-      frontFrame.folded = true;
-      const arrived = arrive(asked[0]);
+      await broughtBack();
 
-      expect(backFrame.box).toEqual(moved);
-      expect(frontFrame.box).toEqual({ left: 700, top: 300, width: 300, height: 200 });
-      expect([frontFrame.front, frontFrame.folded]).toEqual([frontFrame.tabs[1], true]);
-      expect(arrived.frame?.box).toEqual({ left: 400, top: 10, width: 300, height: 200 });
-      expect(frontFrame.order).toBeGreaterThan(arrived.frame!.order);
-      expect(arrived.frame!.order).toBeGreaterThan(backFrame.order);
-      expect([backFrame.raised, frontFrame.raised]).toEqual([0, 1]);
+      const reopened = opened[0].frame!;
+      expect(front.order).toBeGreaterThan(reopened.order);
+      expect(reopened.order).toBeGreaterThan(back.order);
+      expect(back.order).toBeGreaterThan(100);
     });
 
-    it('opens no panel that stands one at a time and stands already where an arrangement does not reach', () => {
+    it('moves a frame kept in a larger window back inside this one', async () => {
+      const frame = new FakeFrame({ left: 1400, top: 700, width: 600, height: 400 });
+      open('chatWindow', frame);
+      const kept = service().keep('A')!;
+      vi.stubGlobal('innerWidth', 800);
+      vi.stubGlobal('innerHeight', 500);
+
+      service().apply(kept.id);
+      await broughtBack();
+
+      expect(frame.box).toEqual({ left: 200, top: 100, width: 600, height: 400 });
+    });
+
+    it('opens no panel this seat’s role may not open, nor fetches its code', async () => {
+      open('objectList').frame!.order = 1;
+      open('chatWindow').frame!.order = 2;
+      const kept = service().keep('A')!;
+      for (const panel of standing) panel.close();
+      PeerCursor.myCursor.role = PeerRole.Player;
+
+      service().apply(kept.id);
+      await broughtBack();
+
+      expect(fetched).toEqual(['chatWindow']);
+      expect(opened.map((panel) => panel.reopenName)).toEqual(['chatWindow']);
+    });
+
+    it('opens no panel that stands one at a time and stands already where an arrangement does not reach', async () => {
       const jukebox = open('jukebox');
       open('chatWindow');
       const kept = service().keep('A')!;
@@ -467,140 +534,181 @@ describe('PanelLayoutService', () => {
       for (const panel of standing) if (panel.reopenName === 'chatWindow') panel.close();
 
       service().apply(kept.id);
+      await broughtBack();
 
       expect(jukebox.closed).toBe(false);
-      expect(asked.map((request) => request.name)).toEqual(['chatWindow']);
+      expect(opened.map((panel) => panel.reopenName)).toEqual(['chatWindow']);
     });
 
-    it('brings the frames to the front in the order they were kept, the one kept in front last', () => {
-      const back = new FakeFrame();
-      back.order = 1;
-      const front = new FakeFrame();
-      front.order = 5;
-      open('inventory', front);
-      open('chatWindow', back);
+    it('stands the rest where the code of one panel cannot be had', async () => {
+      const chatFrame = new FakeFrame({ left: 100, top: 100, width: 400, height: 300 });
+      open('chatWindow', chatFrame);
+      const inventory = open('inventory');
       const kept = service().keep('A')!;
-      stood = 100;
+      inventory.close();
+      chatFrame.box = { left: 700, top: 400, width: 400, height: 300 };
+      unfetchable.push('inventory');
 
       service().apply(kept.id);
+      await broughtBack();
 
-      expect(front.order).toBeGreaterThan(back.order);
-      expect(back.order).toBeGreaterThan(100);
+      expect(opened).toEqual([]);
+      expect(chatFrame.box.left).toBe(100);
+      expect(service().applying()).toBeNull();
     });
 
-    it('moves a frame kept in a larger window back inside this one', () => {
-      const frame = new FakeFrame({ left: 1400, top: 700, width: 600, height: 400 });
-      open('chatWindow', frame);
-      const kept = service().keep('A')!;
-      vi.stubGlobal('innerWidth', 800);
-      vi.stubGlobal('innerHeight', 500);
+    describe('a frame that is not at rest, as one filling the window or shrunk to its content', () => {
+      it('is left exactly as it is, with its panels, and the others are stood around it', async () => {
+        const chatFrame = new FakeFrame({ left: 100, top: 100, width: 400, height: 300 });
+        const chat = open('chatWindow', chatFrame);
+        const invFrame = new FakeFrame({ left: 600, top: 100, width: 300, height: 300 });
+        open('inventory', invFrame);
+        const kept = service().keep('A')!;
+        const shown = { left: 0, top: 0, width: 1600, height: 900 };
+        chatFrame.box = shown;
+        chatFrame.atRest = false;
+        invFrame.box = { left: 900, top: 500, width: 300, height: 300 };
 
-      service().apply(kept.id);
+        service().apply(kept.id);
+        await broughtBack();
 
-      expect(frame.box).toEqual({ left: 200, top: 100, width: 600, height: 400 });
+        expect(chatFrame.box).toEqual(shown);
+        expect(chat.closed).toBe(false);
+        expect(invFrame.box).toEqual({ left: 600, top: 100, width: 300, height: 300 });
+      });
+
+      it('is not closed where the arrangement has no place for its panel', async () => {
+        open('chatWindow');
+        const kept = service().keep('A')!;
+        const jukebox = open('jukebox');
+        jukebox.frame!.atRest = false;
+        const other = open('inventory');
+
+        service().apply(kept.id);
+        await broughtBack();
+
+        expect([jukebox.closed, other.closed]).toEqual([false, true]);
+      });
+
+      it('keeps the frame of the arrangement its panel belongs to untouched: nothing gathered into it, nothing opened for it', async () => {
+        const group = new FakeFrame({ left: 50, top: 50, width: 500, height: 400 });
+        const chat = open('chatWindow', group);
+        const inventory = open('inventory', group);
+        const jukebox = open('jukebox', group);
+        const kept = service().keep('A')!;
+        const lone = new FakeFrame({ left: 900, top: 500, width: 200, height: 200 });
+        group.drop(inventory);
+        lone.hold(inventory);
+        jukebox.close();
+        group.atRest = false;
+
+        service().apply(kept.id);
+        await broughtBack();
+
+        expect(group.tabs).toEqual([chat]);
+        expect(inventory.frame).toBe(lone);
+        expect(lone.box).toEqual({ left: 900, top: 500, width: 200, height: 200 });
+        expect([fetched, opened]).toEqual([[], []]);
+      });
     });
 
-    it('opens no panel this seat’s role may not open', () => {
-      open('objectList').frame!.order = 1;
-      open('chatWindow').frame!.order = 2;
-      const kept = service().keep('A')!;
-      for (const panel of standing) panel.close();
-      PeerCursor.myCursor.role = PeerRole.Player;
+    describe('the tab in front', () => {
+      it('stays the one the reader looks at where it was none of the arrangement’s when kept, others gathered in or not', async () => {
+        const shared = new FakeFrame();
+        const chat = open('chatWindow', shared);
+        const inventory = open('inventory', shared);
+        const sheet = open('', shared);
+        shared.front = sheet;
+        const kept = service().keep('A')!;
 
-      service().apply(kept.id);
+        service().apply(kept.id);
+        await broughtBack();
+        expect(shared.front).toBe(sheet);
 
-      expect(asked.map((request) => request.name)).toEqual(['chatWindow']);
+        // The inventory stands elsewhere now, and is gathered back in.
+        shared.drop(inventory);
+        new FakeFrame().hold(inventory);
+        shared.front = sheet;
+        service().apply(kept.id);
+        await broughtBack();
+        expect([inventory.frame, shared.front]).toEqual([shared, sheet]);
+
+        shared.front = chat;
+        service().apply(kept.id);
+        await broughtBack();
+        expect(shared.front).toBe(chat);
+      });
+
+      it('stays the one shown where the panel kept in front cannot be opened', async () => {
+        const group = new FakeFrame();
+        const chat = open('chatWindow', group);
+        const inventory = open('inventory', group);
+        group.front = inventory;
+        const kept = service().keep('A')!;
+        inventory.close();
+        unfetchable.push('inventory');
+
+        service().apply(kept.id);
+        await broughtBack();
+
+        expect(group.front).toBe(chat);
+      });
     });
 
-    it('leaves the tab the reader is looking at in front where it was none of the arrangement’s when kept', () => {
-      const shared = new FakeFrame();
-      const chat = open('chatWindow', shared);
-      const sheet = open('', shared);
-      shared.front = sheet;
-      const kept = service().keep('A')!;
+    describe('asked for again before it has been brought back', () => {
+      it('brings the arrangement asked for last back alone, opening each panel once', async () => {
+        const chat = open('chatWindow');
+        const first = service().keep('A')!;
+        chat.close();
+        const inventory = open('inventory');
+        const second = service().keep('B')!;
+        inventory.close();
+        const doneFirst = vi.fn();
+        const doneSecond = vi.fn();
 
-      service().apply(kept.id);
-      expect(shared.front).toBe(sheet);
+        service().apply(first.id, doneFirst);
+        service().apply(first.id, doneFirst);
+        service().apply(second.id, doneSecond);
+        expect(service().applying()).toBe(second.id);
+        await broughtBack();
 
-      shared.front = chat;
-      service().apply(kept.id);
-      expect(shared.front).toBe(chat);
-    });
+        expect(opened.map((panel) => panel.reopenName)).toEqual(['inventory']);
+        expect([doneFirst.mock.calls.length, doneSecond.mock.calls.length]).toEqual([0, 1]);
+        expect(service().applying()).toBeNull();
+      });
 
-    describe('brought back again while a panel opened for it is on its way', () => {
-      it('gives the panel its place when it stands one at a time, asking for it once', () => {
+      it('opens a panel that stands one at a time once, however often its arrangement is asked for', async () => {
         const jukebox = open('jukebox');
         const kept = service().keep('A')!;
         jukebox.close();
 
         service().apply(kept.id);
-        // On its way, it counts as standing, as a panel that stands one at a time does.
-        standingAlone.push('jukebox');
         service().apply(kept.id);
-        const arrived = arrive(asked[0]);
-
-        expect(asked).toHaveLength(1);
-        expect(arrived.closed).toBe(false);
-        expect(arrived.frame?.box).toMatchObject({ width: 300, height: 200 });
-      });
-
-      it('keeps one of two asked for where it may stand several at a time, closing the other', () => {
-        const chat = open('chatWindow');
-        const kept = service().keep('A')!;
-        chat.close();
-
+        await broughtBack();
         service().apply(kept.id);
-        service().apply(kept.id);
-        const first = arrive(asked[0]);
-        const second = arrive(asked[1]);
+        await broughtBack();
 
-        expect(asked).toHaveLength(2);
-        expect([first.closed, second.closed]).toEqual([false, true]);
-      });
-
-      it('keeps the panel where it has come to stand but is not drawn yet, asking for no other', () => {
-        const chat = open('chatWindow');
-        const kept = service().keep('A')!;
-        chat.close();
-
-        service().apply(kept.id);
-        const undrawn = open_(asked[0]);
-        service().apply(kept.id);
-        TestBed.tick();
-
-        expect(asked).toHaveLength(1);
-        expect(undrawn.closed).toBe(false);
+        expect(opened).toHaveLength(1);
+        expect(opened[0].closed).toBe(false);
       });
     });
 
-    it('closes a panel that arrives for an arrangement another has been brought back over', () => {
-      const chat = open('chatWindow');
-      const first = service().keep('A')!;
-      chat.close();
-      const second = service().keep('空')!;
-
-      service().apply(first.id);
-      service().apply(second.id);
-      const late = arrive(asked[0]);
-
-      expect(late.closed).toBe(true);
-    });
-
-    it('tells whoever asked each time the frames have been stood, at once and as each panel arrives', () => {
+    it('tells whoever asked once, when the arrangement stands', async () => {
       const chat = open('chatWindow');
       open('inventory');
       const kept = service().keep('A')!;
       chat.close();
-      const settled = vi.fn();
+      const done = vi.fn();
 
-      service().apply(kept.id, settled);
-      expect(settled).toHaveBeenCalledTimes(1);
+      service().apply(kept.id, done);
+      expect(done).not.toHaveBeenCalled();
+      await broughtBack();
 
-      arrive(asked[0]);
-      expect(settled).toHaveBeenCalledTimes(2);
+      expect(done).toHaveBeenCalledTimes(1);
+      expect(opened[0].frame).not.toBeNull();
     });
 
-    it('brings nothing back on a narrow screen, nor for an arrangement it does not keep', () => {
+    it('brings nothing back on a narrow screen, nor for an arrangement it does not keep', async () => {
       const chat = open('chatWindow');
       const kept = service().keep('A')!;
       const extra = open('jukebox');
@@ -609,8 +717,10 @@ describe('PanelLayoutService', () => {
       service().apply(kept.id);
       compact.set(false);
       service().apply('no such arrangement');
+      await broughtBack();
 
       expect([chat.closed, extra.closed]).toEqual([false, false]);
+      expect(service().applying()).toBeNull();
     });
   });
 });

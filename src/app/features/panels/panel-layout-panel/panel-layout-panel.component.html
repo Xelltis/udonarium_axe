@@ -69,11 +69,14 @@
             type="button"
             class="hover:bg-ui-menu-hover hover:text-ui-accent text-ui-text flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-0 bg-transparent px-2 py-1.5 text-left disabled:cursor-not-allowed disabled:opacity-45 [&_.material-icons]:text-[18px]!"
             data-testid="panel-layout-apply"
+            [attr.aria-busy]="layouts.applying() === layout.id"
             [title]="'feature.panelLayout.apply' | transloco: { name: layout.name }"
             [disabled]="!layouts.canApply()"
             (click)="apply(layout)"
           >
-            <i class="material-icons" aria-hidden="true">view_quilt</i>
+            <i class="material-icons" aria-hidden="true">{{
+              layouts.applying() === layout.id ? 'hourglass_empty' : 'view_quilt'
+            }}</i>
             <span class="min-w-0 flex-1 truncate text-[12px]">{{ layout.name }}</span>
             <span class="text-ui-dim shrink-0 text-[10px] whitespace-nowrap">{{
               'feature.panelLayout.size' | transloco: { count: sizeOf(layout) }

@@ -2,7 +2,9 @@ import { inject, Injectable, Injector, Type, ViewContainerRef } from '@angular/c
 import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { EFFECT_LIBRARY_MIN_SIZE, readEffectLibrarySize } from '@axe/application/effect/effect-library-size';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
+import { Logger } from '@axe/core/logging/logger';
 import { browserLocalStorage } from '@axe/core/storage/local-preference';
 import {
   panelLabelKey,
@@ -94,6 +96,7 @@ export class RoomPanelService {
   private readonly t = inject(TRANSLATE_FN);
   private readonly injector = inject(Injector);
   private readonly aiLinkView = inject(AiLinkViewService);
+  private readonly loadFailureNotice = inject(LOAD_FAILURE_NOTICE);
 
   private opened = 0;
 
@@ -161,6 +164,29 @@ export class RoomPanelService {
     }
   }
 
+  /**
+   * Fetches the code of one of the room's panels ahead of opening it, so that it can then be opened
+   * at once with `openFetched`. Answers null where the code cannot be fetched, which is logged and
+   * told to the reader as a panel that fails to open is.
+   */
+  async fetch(name: RoomPanelName): Promise<Type<unknown> | null> {
+    try {
+      return await this.panelOf(roomPanelNamed(name).panel).load();
+    } catch (reason) {
+      Logger.error('[RoomPanelService] パネルを読み込めませんでした', reason);
+      this.loadFailureNotice();
+      return null;
+    }
+  }
+
+  /**
+   * Opens one of the room's panels whose code was fetched with `fetch`, at once rather than when
+   * its code arrives, standing on the table as `open` has it stand.
+   */
+  openFetched(name: RoomPanelName, component: Type<unknown>, extra: PanelOption = {}): void {
+    this.panelService.open(component, this.optionFor(this.turnedTo(name), extra));
+  }
+
   private openFrom<T>(
     name: StandingRoomPanelName,
     load: () => Promise<Type<unknown>>,
@@ -168,26 +194,34 @@ export class RoomPanelService {
     setup?: (instance: T) => void,
     host?: ViewContainerRef
   ): void {
-    const panel = this.panelOf(name);
-    // What is asked once as the panel comes to stand is not asked again when it is sent to a
-    // window of its own and brought back.
-    const { whenOpened: _whenOpened, ...kept } = extra;
-    const option: PanelOption = {
-      title: this.t(panelLabelKey(name)),
-      windowed: host !== undefined,
-      controls: host ? [] : this.popOutControl(name, kept, setup),
-      ...panel.option,
-      top: FIRST_PANEL_TOP + (this.opened % 10) * 20,
-      left: 100 + ((this.opened % 20) + 1) * 5,
-      ...extra,
-      ...(host === undefined && setup === undefined && asksOnlyForPlace(kept) ? { reopenAs: name } : {}),
-    };
-    this.opened += 1;
+    const option = this.optionFor(name, extra, setup, host);
     // Passed on exactly as far as there is something to pass: a trailing `undefined` is a
     // different call to anything watching, and nothing here needs to make one.
     if (host) this.panelService.openLazy(load, option, setup as (instance: unknown) => void, host);
     else if (setup) this.panelService.openLazy(load, option, setup as (instance: unknown) => void);
     else this.panelService.openLazy(load, option);
+  }
+
+  /** What one of the room's panels is opened with, however its code comes: its title, its place, and what its bar offers. */
+  private optionFor<T>(
+    name: StandingRoomPanelName,
+    extra: PanelOption,
+    setup?: (instance: T) => void,
+    host?: ViewContainerRef
+  ): PanelOption {
+    const panel = this.panelOf(name);
+    const option: PanelOption = {
+      title: this.t(panelLabelKey(name)),
+      windowed: host !== undefined,
+      controls: host ? [] : this.popOutControl(name, extra, setup),
+      ...panel.option,
+      top: FIRST_PANEL_TOP + (this.opened % 10) * 20,
+      left: 100 + ((this.opened % 20) + 1) * 5,
+      ...extra,
+      ...(host === undefined && setup === undefined && asksOnlyForPlace(extra) ? { reopenAs: name } : {}),
+    };
+    this.opened += 1;
+    return option;
   }
 
   /**
