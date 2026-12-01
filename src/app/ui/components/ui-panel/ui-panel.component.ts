@@ -256,10 +256,13 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    */
   arrangeTabs(order: readonly PanelService[], front: PanelService | null): void {
     const before = this.frontPanel();
-    order.forEach((panel, to) => {
-      const from = this.heldPanels().indexOf(panel);
-      if (from >= 0 && from !== to) this.held.move(from, to);
-    });
+    // Counted among the panels held: one named and not held here takes no place in the row.
+    order
+      .filter((panel) => this.heldPanels().includes(panel))
+      .forEach((panel, to) => {
+        const from = this.heldPanels().indexOf(panel);
+        if (from !== to) this.held.move(from, to);
+      });
     const shown = front && this.heldPanels().includes(front) ? front : before;
     const index = shown ? this.heldPanels().indexOf(shown) : -1;
     if (index < 0) return;
@@ -323,9 +326,14 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     const held = this.heldPanels();
     const width = Math.max(this.minWidth, box.width, ...held.map((tab) => tab.minWidth));
     const height = Math.max(this.minHeight, box.height, ...held.map((tab) => tab.minHeight));
-    this.applyPanelBox(panel, box.left, box.top, width, height);
+    // Kept inside the window by the numbers written, not by what is drawn of the frame: one just
+    // opened is still flying in, drawn smaller than it will stand.
+    const place = PanelService.clampPanelOptionToViewport(
+      { left: box.left, top: box.top, width, height, rotationDegrees: this.rotationDegrees() },
+      this.panelService
+    );
+    this.applyPanelBox(panel, place.left ?? box.left, place.top ?? box.top, width, height);
     this.sizeVersion.update((version) => version + 1);
-    this.clampPanelToViewport(panel);
     if (folded && !this.activePanel().minimizeToContent) this.toggleMinimize();
     // The box was written straight onto the element, so the height it folds to is written there
     // too: the template writes a height only where it differs from the one it last wrote, and a

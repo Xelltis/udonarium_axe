@@ -239,44 +239,53 @@ export interface PanelLayoutPlan<Panel> {
  * are rather than one of them being taken for a place elsewhere; among equals the earlier frame of
  * the arrangement and the panels opened earlier come first. A place no panel is left for is opened
  * anew, and a panel no place is left for is closed.
+ *
+ * Panels given as `after` are handed only the places the others leave open, however many of a frame
+ * of the arrangement they share a frame with: those are the panels that cannot be moved, which take
+ * no place from one that can.
  */
 export function planPanelLayout<Panel, Frame>(
   layout: PanelLayout,
-  standing: readonly StandingLayoutPanel<Panel, Frame>[]
+  standing: readonly StandingLayoutPanel<Panel, Frame>[],
+  after: readonly StandingLayoutPanel<Panel, Frame>[] = []
 ): PanelLayoutPlan<Panel> {
   type Entry = StandingLayoutPanel<Panel, Frame>;
-  const free = [...standing];
   const places: (Panel | null)[][] = layout.frames.map((frame) => frame.panels.map(() => null));
 
-  /** The places of one frame of the arrangement still open that the panels free in one frame standing fill. */
-  const fillsOf = (at: number, frame: Frame): [number, Entry][] => {
-    const taken = new Set<Entry>();
-    const fills: [number, Entry][] = [];
-    layout.frames[at].panels.forEach((name, place) => {
-      if (places[at][place] !== null) return;
-      const entry = free.find((held) => held.frame === frame && held.name === name && !taken.has(held));
-      if (!entry) return;
-      taken.add(entry);
-      fills.push([place, entry]);
-    });
-    return fills;
+  /** Hands the places still open to the panels of one lot, and answers with those of it left over. */
+  const handOut = (lot: readonly Entry[]): Entry[] => {
+    const free = [...lot];
+    /** The places of one frame of the arrangement still open that the panels free in one frame standing fill. */
+    const fillsOf = (at: number, frame: Frame): [number, Entry][] => {
+      const taken = new Set<Entry>();
+      const fills: [number, Entry][] = [];
+      layout.frames[at].panels.forEach((name, place) => {
+        if (places[at][place] !== null) return;
+        const entry = free.find((held) => held.frame === frame && held.name === name && !taken.has(held));
+        if (!entry) return;
+        taken.add(entry);
+        fills.push([place, entry]);
+      });
+      return fills;
+    };
+    for (;;) {
+      const framesStanding = [...new Set(free.map((entry) => entry.frame))];
+      let best: { at: number; fills: [number, Entry][] } | null = null;
+      layout.frames.forEach((_, at) => {
+        for (const frame of framesStanding) {
+          const fills = fillsOf(at, frame);
+          if (fills.length > (best?.fills.length ?? 0)) best = { at, fills };
+        }
+      });
+      if (best === null) return free;
+      const { at, fills } = best as { at: number; fills: [number, Entry][] };
+      for (const [place, entry] of fills) {
+        places[at][place] = entry.panel;
+        free.splice(free.indexOf(entry), 1);
+      }
+    }
   };
 
-  for (;;) {
-    const framesStanding = [...new Set(free.map((entry) => entry.frame))];
-    let best: { at: number; fills: [number, Entry][] } | null = null;
-    layout.frames.forEach((_, at) => {
-      for (const frame of framesStanding) {
-        const fills = fillsOf(at, frame);
-        if (fills.length > (best?.fills.length ?? 0)) best = { at, fills };
-      }
-    });
-    if (best === null) break;
-    const { at, fills } = best as { at: number; fills: [number, Entry][] };
-    for (const [place, entry] of fills) {
-      places[at][place] = entry.panel;
-      free.splice(free.indexOf(entry), 1);
-    }
-  }
-  return { frames: places, closed: free.map((entry) => entry.panel) };
+  const over = [...handOut(standing), ...handOut(after)];
+  return { frames: places, closed: over.map((entry) => entry.panel) };
 }

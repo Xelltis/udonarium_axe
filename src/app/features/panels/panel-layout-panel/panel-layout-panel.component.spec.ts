@@ -76,7 +76,7 @@ describe('PanelLayoutPanelComponent', () => {
 
   it('says there is nothing kept yet, and how many panels keeping now would hold', () => {
     expect(root().textContent).toContain('保存した配置はまだありません');
-    expect(root().textContent).toContain('今開いているパネル 4 枚');
+    expect(root().textContent).toContain('今開いているパネル4枚');
   });
 
   it('keeps the panels standing under the name typed, and empties the box', async () => {
@@ -112,7 +112,7 @@ describe('PanelLayoutPanelComponent', () => {
     fixture.detectChanges();
 
     expect(rows().map((row) => row.dataset['layoutName'])).toEqual(['戦闘用', '準備用']);
-    expect(rows()[0].textContent).toContain('パネル 3 枚');
+    expect(rows()[0].textContent).toContain('パネル3枚');
 
     press('panel-layout-apply', rows()[1]);
 

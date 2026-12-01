@@ -795,6 +795,20 @@ describe('a frame holding more than one panel', () => {
       expect([only.panel.width, only.panel.height]).toEqual([640, 480]);
     });
 
+    it('is kept inside the window by the box it is given, whatever is drawn of it while it flies in', () => {
+      vi.stubGlobal('innerWidth', 800);
+      vi.stubGlobal('innerHeight', 600);
+      const only = openAt('Chat', { left: 0, top: 0, width: 300, height: 200 });
+      // Still flying in, it is drawn smaller than it stands, well inside the window.
+      elementOf(only.frame).getBoundingClientRect = () =>
+        ({ left: 620, top: 500, right: 780, bottom: 580, width: 160, height: 80 }) as DOMRect;
+
+      only.frame.instance.standAt({ left: 600, top: 480, width: 400, height: 300 }, false);
+
+      expect(only.frame.instance.restingBox()).toEqual({ left: 400, top: 300, width: 400, height: 300 });
+      vi.unstubAllGlobals();
+    });
+
     it('stands no smaller than any panel it holds allows, though the frame itself would allow it', () => {
       const first = openAt('Notes', { left: 0, top: 0, width: 500, height: 500 });
       const second = openAt('Chat', { left: 50, top: 50, width: 500, height: 500 });
@@ -858,6 +872,19 @@ describe('a frame holding more than one panel', () => {
 
       expect(first.frame.instance.heldPanels()).toEqual([third.panel, first.panel, second.panel]);
       expect(first.frame.instance.frontPanel()).toBe(first.panel);
+    });
+
+    it('puts the tabs it holds in the order asked where the order names a panel it does not hold', () => {
+      const first = openFrame('Chat');
+      const second = openFrame('Sheet');
+      const third = openFrame('Dice');
+      const away = openFrame('Away');
+      fold(first.frame, second);
+      fold(first.frame, third);
+
+      first.frame.instance.arrangeTabs([away.panel, third.panel, first.panel], null);
+
+      expect(first.frame.instance.heldPanels()).toEqual([third.panel, first.panel, second.panel]);
     });
 
     it('keeps the panel it showed in front where the one named to show is not held here, though its tab moved', async () => {

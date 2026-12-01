@@ -696,6 +696,26 @@ describe('PanelLayoutService', () => {
       expect(second.frame?.box).toEqual({ left: 10, top: 10, width: 300, height: 200 });
     });
 
+    it('gathers the panels that can be moved where a frame filling the window holds others of their names, closing none', async () => {
+      const group = new FakeFrame({ left: 50, top: 50, width: 500, height: 400 });
+      open('chatWindow', group);
+      open('tableSetting', group);
+      const kept = service().keep('A')!;
+      // The group fills the window now, and one more of each stands at rest in a frame of its own.
+      group.atRest = false;
+      const chat = open('chatWindow', new FakeFrame({ left: 700, top: 100, width: 300, height: 200 }));
+      const setting = open('tableSetting', new FakeFrame({ left: 700, top: 400, width: 300, height: 200 }));
+
+      service().apply(kept.id);
+      await broughtBack();
+
+      expect(standing.filter((panel) => panel.closed)).toEqual([]);
+      expect(chat.frame).toBe(setting.frame);
+      expect(chat.frame?.tabs).toEqual([chat, setting]);
+      expect(chat.frame?.box).toEqual({ left: 50, top: 50, width: 500, height: 400 });
+      expect(group.tabs).toHaveLength(2);
+    });
+
     it('leaves a group alone where one of its panels may share a frame with no other', async () => {
       const group = new FakeFrame({ left: 50, top: 50, width: 500, height: 400 });
       const chat = open('chatWindow', group);

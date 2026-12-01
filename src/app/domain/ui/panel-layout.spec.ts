@@ -292,6 +292,34 @@ describe('defaultPanelLayoutName', () => {
   });
 });
 
+describe('planPanelLayout with panels that cannot be moved', () => {
+  const standing = (name: StandingRoomPanelName, panel: string, frame: string) => ({ name, panel, frame });
+
+  it('hands them only the places the others leave open, however many of a frame they share a frame with', () => {
+    const layout = layoutOf([frameOf(['chatWindow', 'tableSetting'])]);
+    const movable = [standing('chatWindow', 'chat-2', 'lone-1'), standing('tableSetting', 'setting-2', 'lone-2')];
+    const fixed = [standing('chatWindow', 'chat-1', 'filling'), standing('tableSetting', 'setting-1', 'filling')];
+
+    const plan = planPanelLayout(layout, movable, fixed);
+
+    expect(plan.frames).toEqual([['chat-2', 'setting-2']]);
+    expect(plan.closed).toEqual(['chat-1', 'setting-1']);
+  });
+
+  it('hands them a place none of the others takes', () => {
+    const layout = layoutOf([frameOf(['chatWindow']), frameOf(['inventory'])]);
+
+    const plan = planPanelLayout(
+      layout,
+      [standing('inventory', 'inv', 'f1')],
+      [standing('chatWindow', 'chat', 'filling')]
+    );
+
+    expect(plan.frames).toEqual([['chat'], ['inv']]);
+    expect(plan.closed).toEqual([]);
+  });
+});
+
 describe('changePanelLayouts', () => {
   const kept = { id: 'a', name: 'A', frames: [frameOf(['chatWindow'])] };
   // What a later version wrote: a panel and a field this one does not know.

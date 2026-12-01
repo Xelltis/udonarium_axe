@@ -241,9 +241,9 @@ export class PanelLayoutService {
 
   /**
    * What bringing an arrangement back does with the panels standing now, and which of its frames it
-   * leaves alone. Panels whose frame is at rest are handed places before those whose frame is not,
-   * so that of two panels of one name the one that can be moved takes the place and the other, which
-   * is left alone anyway, is the one over. A frame of the arrangement is left alone where a panel of
+   * leaves alone. Panels whose frame is at rest are handed every place they can take, and those
+   * whose frame is not only the places then still open, so that a panel that can be moved is never
+   * the one over, to be closed, while one that is left alone anyway holds its place. A frame of the arrangement is left alone where a panel of
    * it stands in a frame not at rest, and where it groups panels one of which may share a frame with
    * no other, as one turned see-through: dragging refuses such a group, and so does this.
    */
@@ -254,10 +254,11 @@ export class PanelLayoutService {
   } {
     const standing = this.standing();
     const busy = new Set(standing.filter((held) => !held.atRest).map((held) => held.panel));
-    const plan = planPanelLayout(layout, [
-      ...standing.filter((held) => held.atRest),
-      ...standing.filter((held) => !held.atRest),
-    ]);
+    const plan = planPanelLayout(
+      layout,
+      standing.filter((held) => held.atRest),
+      standing.filter((held) => !held.atRest)
+    );
     const left = plan.frames.map((places, at) => {
       const here = places.filter((panel): panel is PanelService => panel !== null);
       const grouped = layout.frames[at].panels.length > 1;
