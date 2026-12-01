@@ -661,7 +661,7 @@ describe('UIPanelComponent', () => {
 
     it('raises the panel to 201 in fullscreen', () => {
       fixture.detectChanges();
-      component.isFullScreen.set(true);
+      component.toggleFullScreen();
       fixture.detectChanges();
 
       const panel = fixture.nativeElement.querySelector('.draggable-panel') as HTMLElement;
@@ -670,9 +670,9 @@ describe('UIPanelComponent', () => {
 
     it('drops the panel back below 201 when fullscreen ends', () => {
       fixture.detectChanges();
-      component.isFullScreen.set(true);
+      component.toggleFullScreen();
       fixture.detectChanges();
-      component.isFullScreen.set(false);
+      component.toggleFullScreen();
       fixture.detectChanges();
 
       const panel = fixture.nativeElement.querySelector('.draggable-panel') as HTMLElement;

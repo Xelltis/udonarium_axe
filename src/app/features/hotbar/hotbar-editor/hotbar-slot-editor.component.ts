@@ -47,11 +47,13 @@ import { presetSoundLabelKey, soundFileName } from '@axe/domain/media/preset-sou
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { BoardScene } from '@axe/domain/scene/board-scene';
 import { RANGE_DEFAULT_BORDER_COLOR, RANGE_DEFAULT_FILL_COLOR } from '@axe/domain/tabletop/range';
+import { rangeAimsInside } from '@axe/domain/tabletop/range-coverage';
 import {
   DEFAULT_SOLID_HEIGHT,
   DEFAULT_SOLID_REACH,
   solidFitsShape,
   SolidKind,
+  solidKindOf,
 } from '@axe/domain/tabletop/solid/solid-kind';
 import { isMenuCommandOffered, MENU_COMMANDS } from '@axe/domain/ui/menu-command';
 import { CHARACTER_PANELS, DEFAULT_CHARACTER_PANEL, panelLabelKey } from '@axe/domain/ui/room-panel';
@@ -438,6 +440,12 @@ export class HotbarSlotEditorComponent {
     this.patchOptions({ steps: [...steps, { ...step, delayMs }] });
   }
 
+  /** Whether aiming at what the range takes in aims at the piece it follows as well. */
+  protected readonly takesInCaster = computed(() => {
+    const options = this.options();
+    return options.kind === 'range' && options.takesInCaster;
+  });
+
   protected readonly docksToPiece = computed(() => {
     const options = this.options();
     return options.kind === 'range' ? options.dock : true;
@@ -491,6 +499,16 @@ export class HotbarSlotEditorComponent {
     const type = named.startsWith('{') ? 'CUSTOM' : named;
     if (!type) return SOLID_CHOICES;
     return SOLID_CHOICES.filter((choice) => solidFitsShape(choice.kind, type));
+  });
+
+  /**
+   * Whether the range the slot lays can aim at the pieces it takes in, by the shape it names and
+   * what it stands up as, which is when what that aiming takes in is worth setting.
+   */
+  protected readonly rangeAimsInside = computed(() => {
+    const named = this.draft().value.trim();
+    const type = named.startsWith('{') ? 'CUSTOM' : named;
+    return rangeAimsInside(type, solidKindOf(this.rangeSolid(), type) !== '');
   });
 
   protected readonly rangeSolid = computed<SolidKind>(() => {

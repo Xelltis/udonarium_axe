@@ -499,6 +499,17 @@
         <input type="checkbox" [checked]="docksToPiece()" (change)="patchOptions({ dock: checkedOf($event) })" />
         <span>{{ 'feature.hotbar.editor.dock' | transloco }}</span>
       </label>
+      @if (docksToPiece() && rangeAimsInside()) {
+        <label class="flex items-center gap-2" [attr.title]="'feature.hotbar.editor.takesInCasterHint' | transloco">
+          <input
+            type="checkbox"
+            data-testid="hotbar-editor-range-takes-in-caster"
+            [checked]="takesInCaster()"
+            (change)="patchOptions({ takesInCaster: checkedOf($event) })"
+          />
+          <span>{{ 'feature.hotbar.editor.takesInCaster' | transloco }}</span>
+        </label>
+      }
     }
   }
 

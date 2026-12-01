@@ -180,6 +180,52 @@ describe('RoomPanelService', () => {
     expect(option().minimizeToContent).toBeFalsy();
   });
 
+  it('names a panel by what it is opened by, on the table and in a window of its own, where it is told apart by standing there', () => {
+    service.open('chatWindow');
+    service.open('aiGm');
+    service.open('inventory', {}, undefined, {} as ViewContainerRef);
+
+    expect([option(0).reopenAs, option(1).reopenAs, option(2).reopenAs]).toEqual(['chatWindow', 'aiLink', 'inventory']);
+    expect([option(0).windowed, option(2).windowed]).toEqual([false, true]);
+  });
+
+  it('names no panel opened with something to set up or options of its own, which its name alone would not open', () => {
+    service.open('menuEditor', {}, () => undefined);
+    service.open('ownedCharacters', { title: '所持キャラクター' });
+    service.open('diceTableSetting', { left: 10, top: 20, width: 300, height: 200 });
+
+    expect([option(0).reopenAs, option(1).reopenAs, option(2).reopenAs]).toEqual([
+      undefined,
+      undefined,
+      'diceTableSetting',
+    ]);
+  });
+
+  describe('a panel whose code is fetched ahead of opening it', () => {
+    it('is opened at once with what a panel opened by its name is opened with', async () => {
+      const open = vi.fn();
+      (TestBed.inject(PanelService) as unknown as { open: typeof open }).open = open;
+
+      const component = await service.fetch('diceTableSetting');
+      expect(component).toBe(DiceTableSettingComponent);
+      service.openFetched('diceTableSetting', component!, { left: 300, top: 200, width: 500, height: 400 });
+
+      expect(openLazy).not.toHaveBeenCalled();
+      expect(open).toHaveBeenCalledTimes(1);
+      const [opened, given] = open.mock.calls[0] as [unknown, PanelOption];
+      expect(opened).toBe(DiceTableSettingComponent);
+      expect(given).toMatchObject({ left: 300, top: 200, width: 500, height: 400, reopenAs: 'diceTableSetting' });
+      expect(given.title).toBeTruthy();
+      expect(given.controls).toHaveLength(1);
+    });
+  });
+
+  it('opens the panel the arrangements of panels are kept from as one alone', () => {
+    service.open('panelLayouts');
+
+    expect(option().single).toBe('panel-layouts');
+  });
+
   it('opens a panel without a place of its own clear of the toolbars along the top, each next one a step lower', () => {
     service.open('diceTableSetting');
     service.open('statusAilment');

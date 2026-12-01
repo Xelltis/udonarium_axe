@@ -562,7 +562,13 @@
         "searchPlaceholder": "Filter by name",
         "close": "Close",
         "empty": "Drag characters here from the GM object list to register",
-        "unregister": "Remove from NPC bar"
+        "unregister": "Remove from NPC bar",
+        "scopeLabel": "NPCs to list",
+        "scope_all": "All",
+        "scope_table": "On the table",
+        "scope_away": "Off the table",
+        "emptyScope_table": "No NPCs on the table",
+        "emptyScope_away": "No NPCs off the table"
       },
       "persona": {
         "title": "Persona (review as a player)",
@@ -645,6 +651,8 @@
         "local": "Play on this screen only",
         "soundOnly": "Sound only",
         "dock": "Dock it to the piece",
+        "takesInCaster": "Include my own piece when aiming at everything inside",
+        "takesInCasterHint": "“Aim at everything inside” on the range’s right-click menu aims at the piece it follows as well",
         "unchosen": "(choose one)",
         "iconAuto": "Taken from what it holds",
         "colorAuto": "The colour of its kind",
@@ -2051,6 +2059,9 @@
         "rotateSnap": "Rotation snap subdivision",
         "fillOutline": "Fill along outline",
         "freePlacement": "Free placement (off the grid)",
+        "targetInside": "Aim at everything inside",
+        "targetFollowed": "Include the piece it follows",
+        "targetFollowedHint": "When a range following a piece aims at everything inside, that piece is aimed at as well. Turn it on for a range that takes in its caster, such as an area heal",
         "halfCellShift": "Half-cell shift",
         "shiftHorizontal": "Horizontal",
         "shiftVertical": "Vertical",
@@ -3041,7 +3052,8 @@
         "doorStyleSink": "Sinks down",
         "doorStyleSlide": "Slides aside",
         "doorFlip": "Open the other way",
-        "rangeTargetInside": "Aim at everything inside"
+        "rangeTargetInside": "Aim at everything inside",
+        "rangeTargetFollowed": "Aim at the piece it follows too"
       },
       "holdHint": {
         "footing": "Wheel to step through what it can stand on",
@@ -6425,6 +6437,22 @@
         "nw": "NW"
       }
     },
+    "panelLayout": {
+      "title": "Panel layouts",
+      "nameLabel": "Name of the layout",
+      "defaultName": "Layout {{number}}",
+      "keep": "Save",
+      "hint": "Keeps where the {{count}} panels open now stand and how large they are, under a name, in this browser. Panels about one piece and panels in a window of their own are left out.",
+      "full": "Up to {{max}} layouts can be kept. Delete one you no longer use.",
+      "narrow": "On a screen this narrow every panel fills the window, so layouts can be neither saved nor brought back. Widen the window to use them.",
+      "empty": "No layouts saved yet",
+      "apply": "Bring back “{{name}}”",
+      "size": "{{count}} panels",
+      "keepOver": "Overwrite with the panels open now",
+      "rename": "Rename",
+      "askForget": "Delete this layout?",
+      "askKeepOver": "Overwrite it with the panels open now?"
+    },
     "menuEditor": {
       "title": "Arrange the menus",
       "hint": "This arrangement is kept on this screen alone. Take hold of the grip on the left to put an entry in order, or to carry it in and out of a small menu.",
@@ -7223,6 +7251,11 @@
           "summary": "Rearranges the menu, the toolbars and the chat tools, on this device alone.",
           "way": "Right-clicking the round menu button opens it too.",
           "keywords": "customise customize reorder layout small menu reset"
+        },
+        "panelLayouts": {
+          "name": "Panel layouts",
+          "summary": "Keeps an arrangement of the panels you use often under a name, and brings it back in one press.",
+          "keywords": "window layout arrangement save restore recall panel workspace"
         },
         "theme": {
           "name": "Theme and skin",

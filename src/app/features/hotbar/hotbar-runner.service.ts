@@ -247,6 +247,8 @@ export class HotbarRunnerService {
     if (!range) return failed('empty');
 
     if (options.kind === 'range') this.dressRange(range, options);
+    // What aiming takes in of the piece followed is the slot's to say only for a range it has follow one.
+    range.takesInFollowed = docks && options.kind === 'range' && options.takesInCaster;
     if (docks) {
       range.followingCharacterIdentifier = character.identifier;
       this.piecePlace.follow(range);

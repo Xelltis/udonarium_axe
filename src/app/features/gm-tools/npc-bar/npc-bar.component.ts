@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-registry.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -7,8 +7,8 @@ import { NpcDragService } from '@axe/application/tabletop/npc-drag.service';
 import { NpcBarService } from '@axe/application/ui/npc-bar.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { isInStore, ObjectStore } from '@axe/core/sync/object-store';
-import { matchesSearchText, normalizeSearchText, splitSearchTerms } from '@axe/core/util/text-search';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { inNpcBarScope, NPC_BAR_SCOPES, NpcBarScope } from '@axe/domain/character/npc-bar-scope';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -32,15 +32,44 @@ export class NpcBarComponent {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
     const all = this.objectStore.getObjects<GameCharacter>(GameCharacter);
     for (const c of all) this.objectChange.versionOf(c.identifier)();
-    return all.filter((c) => c.isNpc && c.location.name !== 'graveyard');
+    return all.filter((c) => c.isNpc && inNpcBarScope('all', c.location.name));
   });
 
-  readonly search = signal('');
+  protected readonly scopes = NPC_BAR_SCOPES;
+
+  /** How many NPCs each scope lists, shown on the button that picks it. */
+  readonly scopeCounts = computed<Record<NpcBarScope, number>>(() => {
+    const npcs = this.npcs();
+    const onTable = npcs.filter((npc) => inNpcBarScope('table', npc.location.name)).length;
+    return { all: npcs.length, table: onTable, away: npcs.length - onTable };
+  });
+
+  /** The NPCs the scope picked lists, before the search narrows them. */
+  readonly scopedNpcs = computed<GameCharacter[]>(() => {
+    const scope = this.barService.scope();
+    return this.npcs().filter((npc) => inNpcBarScope(scope, npc.location.name));
+  });
+
+  /** The words the list is narrowed to by name, which the bar keeps (see `NpcBarService.search`). */
+  readonly search = this.barService.search;
 
   readonly filteredNpcs = computed<GameCharacter[]>(() => {
-    const terms = splitSearchTerms(this.search());
-    if (terms.length < 1) return this.npcs();
-    return this.npcs().filter((npc) => matchesSearchText(normalizeSearchText(npc.name), terms));
+    this.search();
+    return this.scopedNpcs().filter((npc) => this.barService.matches(npc.name));
+  });
+
+  /**
+   * What the bar says where it lists nobody: that nothing is registered, that the scope picked holds
+   * nobody, or that the search matches nobody.
+   */
+  protected readonly emptyKey = computed(() => {
+    if (this.npcs().length < 1) return 'feature.gmTools.npcBar.empty';
+    if (this.scopedNpcs().length < 1) {
+      return this.barService.scope() === 'table'
+        ? 'feature.gmTools.npcBar.emptyScope_table'
+        : 'feature.gmTools.npcBar.emptyScope_away';
+    }
+    return 'feature.gmTools.npcBar.noMatch';
   });
 
   protected select(npc: GameCharacter): void {

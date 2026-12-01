@@ -179,6 +179,65 @@ describe('EffectChatEventHandlerService', () => {
     expect(castStub.fire.mock.calls[0][1]).toEqual([target]);
   });
 
+  describe('a line that buffs the piece that spoke', () => {
+    it('plays the effect on that piece, whatever is aimed at on the table', () => {
+      vi.spyOn(caster, 'isVisibleOnTable', 'get').mockReturnValue(true);
+      const message = addMessage('&!剛力/攻撃+2/3 《爆炎》', caster.identifier);
+
+      emitResourceEditMessage({
+        messageIdentifier: message.identifier,
+        messageTargetContext: [{ text: message.text, object: null }],
+      });
+
+      expect(castStub.fire).toHaveBeenCalledTimes(1);
+      expect(castStub.fire.mock.calls[0][1]).toEqual([caster]);
+    });
+
+    it('plays it on that piece for a line with the battle stage’s token too, the stage taking no such line', () => {
+      vi.spyOn(caster, 'isVisibleOnTable', 'get').mockReturnValue(true);
+      const message = addMessage('&!剛力/攻撃+2/3 《vs》《爆炎》', caster.identifier);
+
+      emitResourceEditMessage({
+        messageIdentifier: message.identifier,
+        messageTargetContext: [{ text: message.text, object: null }],
+      });
+
+      expect(castStub.fire).toHaveBeenCalledTimes(1);
+      expect(castStub.fire.mock.calls[0][1]).toEqual([caster]);
+    });
+
+    it('plays nothing while that piece stands nowhere on the table', () => {
+      vi.spyOn(caster, 'isVisibleOnTable', 'get').mockReturnValue(false);
+      const message = addMessage('&!剛力/攻撃+2/3 《爆炎》', caster.identifier);
+
+      emitResourceEditMessage({
+        messageIdentifier: message.identifier,
+        messageTargetContext: [{ text: message.text, object: null }],
+      });
+
+      expect(castStub.fire).not.toHaveBeenCalled();
+    });
+
+    it('still plays on what is aimed at for a line that moves the speaker’s resources alone', () => {
+      const message = addMessage(':MP-3 《爆炎》', caster.identifier);
+
+      emitResourceEditMessage({
+        messageIdentifier: message.identifier,
+        messageTargetContext: [{ text: message.text, object: null }],
+      });
+
+      expect(castStub.fire.mock.calls[0][1]).toEqual([target]);
+    });
+
+    it('plays on what is aimed at where the speaker is no piece', () => {
+      const message = addMessage('&!剛力/攻撃+2/3 《爆炎》', PeerCursor.myCursor.identifier);
+
+      emitResourceEditMessage({ messageIdentifier: message.identifier, messageTargetContext: null });
+
+      expect(castStub.fire.mock.calls[0][1]).toEqual([target]);
+    });
+  });
+
   it('does nothing without a token', () => {
     const message = addMessage('2d6+3 t:HP-10', caster.identifier);
 

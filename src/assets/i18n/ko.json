@@ -562,7 +562,13 @@
         "searchPlaceholder": "이름으로 검색",
         "close": "닫기",
         "empty": "목록이나 GM 오브젝트 목록에서 캐릭터를 여기로 끌어와 등록하세요",
-        "unregister": "NPC 등록 해제"
+        "unregister": "NPC 등록 해제",
+        "scopeLabel": "목록에 표시할 NPC",
+        "scope_all": "전체",
+        "scope_table": "테이블",
+        "scope_away": "테이블 외",
+        "emptyScope_table": "테이블에 있는 NPC가 없습니다",
+        "emptyScope_away": "테이블 외에 있는 NPC가 없습니다"
       },
       "persona": {
         "title": "페르소나(플레이어 시점으로 확인)",
@@ -645,6 +651,8 @@
         "local": "내 화면에서만 재생",
         "soundOnly": "소리만 재생",
         "dock": "말에 따라붙기",
+        "takesInCaster": "범위 안을 대상으로 할 때 내 말도 포함",
+        "takesInCasterHint": "범위의 오른쪽 클릭 메뉴 「범위 안을 대상으로」에서 따라가는 말 자신도 대상으로 합니다",
         "unchosen": "(선택하세요)",
         "iconAuto": "내용에서 자동 결정",
         "colorAuto": "종류의 색 사용",
@@ -2051,6 +2059,9 @@
         "rotateSnap": "회전 스냅 세분",
         "fillOutline": "윤곽을 따라 채우기",
         "freePlacement": "자유 배치 (칸에 맞추지 않음)",
+        "targetInside": "범위 안을 대상으로",
+        "targetFollowed": "따라가는 말도 대상에 포함",
+        "targetFollowedHint": "말을 따라가는 범위에서 「범위 안을 대상으로」를 쓸 때 그 말 자신도 대상으로 합니다. 범위 회복처럼 자신도 포함하고 싶을 때 켭니다",
         "halfCellShift": "반 칸 어긋내기",
         "shiftHorizontal": "가로",
         "shiftVertical": "세로",
@@ -3041,7 +3052,8 @@
         "doorStyleSink": "아래로 가라앉음",
         "doorStyleSlide": "옆으로 미닫이",
         "doorFlip": "열리는 방향 반전",
-        "rangeTargetInside": "범위 안을 대상으로"
+        "rangeTargetInside": "범위 안을 대상으로",
+        "rangeTargetFollowed": "따라가는 말도 대상으로"
       },
       "holdHint": {
         "footing": "휠로 발판을 오르내리기",
@@ -6830,6 +6842,22 @@
         "nw": "북서"
       }
     },
+    "panelLayout": {
+      "title": "창 배치",
+      "nameLabel": "배치 이름",
+      "defaultName": "배치 {{number}}",
+      "keep": "저장",
+      "hint": "지금 열려 있는 패널 {{count}}개의 위치와 크기를 이름을 붙여 이 브라우저에 기억시킵니다. 말마다 여는 패널과 별도 창으로 꺼낸 패널은 포함되지 않습니다.",
+      "full": "저장할 수 있는 것은 {{max}}개까지입니다. 쓰지 않는 배치를 삭제해 주세요.",
+      "narrow": "이 화면 너비에서는 패널이 화면 가득 열리므로 배치를 저장하거나 불러올 수 없습니다. 화면을 넓히면 쓸 수 있습니다.",
+      "empty": "저장한 배치가 아직 없습니다",
+      "apply": "「{{name}}」 불러오기",
+      "size": "패널 {{count}}개",
+      "keepOver": "지금 배치로 덮어쓰기",
+      "rename": "이름 바꾸기",
+      "askForget": "이 배치를 삭제할까요?",
+      "askKeepOver": "지금 배치로 덮어쓸까요?"
+    },
     "menuEditor": {
       "title": "메뉴 편집",
       "hint": "이 단말에만 저장되는 배열입니다. 왼쪽 손잡이를 잡고 움직이면 순서가 바뀌고, 작은 메뉴에도 넣고 뺄 수 있습니다.",
@@ -7628,6 +7656,11 @@
           "summary": "메뉴·툴바·채팅 도구의 배치를 이 기기에서만 바꿉니다.",
           "way": "메뉴의 둥근 버튼을 우클릭해도 열 수 있습니다.",
           "keywords": "커스터마이즈 정렬 배치 작은 메뉴 초기 배치"
+        },
+        "panelLayouts": {
+          "name": "창 배치",
+          "summary": "자주 쓰는 패널 배치에 이름을 붙여 기억시키고, 나중에 한 번에 불러옵니다.",
+          "keywords": "창 윈도우 배치 레이아웃 저장 불러오기 패널 정렬"
         },
         "theme": {
           "name": "테마와 스킨",

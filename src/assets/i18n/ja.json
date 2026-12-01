@@ -562,7 +562,13 @@
         "searchPlaceholder": "名前で絞り込む",
         "close": "閉じる",
         "empty": "ここに一覧・GMオブジェクト一覧からキャラをドラッグして登録",
-        "unregister": "NPC登録を解除"
+        "unregister": "NPC登録を解除",
+        "scopeLabel": "一覧に出すNPC",
+        "scope_all": "すべて",
+        "scope_table": "テーブル",
+        "scope_away": "テーブル以外",
+        "emptyScope_table": "テーブルにいるNPCがいません",
+        "emptyScope_away": "テーブル以外にいるNPCがいません"
       },
       "persona": {
         "title": "ペルソナ（プレイヤー視点でレビュー）",
@@ -645,6 +651,8 @@
         "local": "自分の画面だけで鳴らす",
         "soundOnly": "音だけ再生",
         "dock": "コマに追従させる",
+        "takesInCaster": "範囲内を対象にするとき、自分のコマも含める",
+        "takesInCasterHint": "範囲の右クリックの「範囲内を対象にする」で、追従しているコマ自身も対象にします",
         "unchosen": "（選択してください）",
         "iconAuto": "内容から自動で決める",
         "colorAuto": "種別の色を使う",
@@ -2051,6 +2059,9 @@
         "rotateSnap": "回転スナップ細分",
         "fillOutline": "輪郭に沿って塗る",
         "freePlacement": "自由配置（マス目に合わせない）",
+        "targetInside": "範囲内を対象にする",
+        "targetFollowed": "追従しているコマも対象に含める",
+        "targetFollowedHint": "コマに追従している範囲で「範囲内を対象にする」を使うとき、そのコマ自身も対象にします。範囲回復のように自分も含めたいときに入れます",
         "halfCellShift": "半マスずらす",
         "shiftHorizontal": "横",
         "shiftVertical": "縦",
@@ -3041,7 +3052,8 @@
         "doorStyleSink": "下へ沈む",
         "doorStyleSlide": "横にスライド",
         "doorFlip": "開く向きを反転",
-        "rangeTargetInside": "範囲内を対象にする"
+        "rangeTargetInside": "範囲内を対象にする",
+        "rangeTargetFollowed": "追従先のコマも対象にする"
       },
       "holdHint": {
         "footing": "ホイールで足場を上下に辿る",
@@ -6425,6 +6437,22 @@
         "nw": "北西"
       }
     },
+    "panelLayout": {
+      "title": "ウィンドウ配置",
+      "nameLabel": "配置の名前",
+      "defaultName": "配置{{number}}",
+      "keep": "保存",
+      "hint": "今開いているパネル{{count}}枚の位置と大きさを、名前を付けてこのブラウザに覚えさせます。コマごとのパネルと、別ウィンドウに出したパネルは入りません。",
+      "full": "保存できるのは{{max}}件までです。使わない配置を削除してください。",
+      "narrow": "この画面の広さでは、パネルが画面いっぱいに開くので、配置を保存したり呼び出したりできません。画面を広げると使えます。",
+      "empty": "保存した配置はまだありません",
+      "apply": "「{{name}}」を呼び出す",
+      "size": "パネル{{count}}枚",
+      "keepOver": "今の配置で上書き",
+      "rename": "名前を変える",
+      "askForget": "この配置を削除しますか？",
+      "askKeepOver": "今の配置で上書きしますか？"
+    },
     "menuEditor": {
       "title": "メニューの編集",
       "hint": "この端末だけの並びです。左端の取っ手をつかんで動かすと、順番が変わり、小窓にも出し入れできます。",
@@ -7223,6 +7251,11 @@
           "summary": "メニュー・ツールバー・チャットツールの並びを、この端末だけ組み替えます。",
           "way": "メニューの丸いボタンを右クリックしても開けます。",
           "keywords": "カスタマイズ かすたまいず 並び替え ならびかえ 組み替え 小窓 初期配置"
+        },
+        "panelLayouts": {
+          "name": "ウィンドウ配置",
+          "summary": "よく使うパネルの並びに名前を付けて覚えさせ、あとから1回で呼び出します。",
+          "keywords": "ウインドウ うぃんどう 配置 はいち レイアウト れいあうと 保存 ほぞん 呼び出し よびだし パネル ぱねる 並び ならび"
         },
         "theme": {
           "name": "テーマとスキン",

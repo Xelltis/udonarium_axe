@@ -214,12 +214,15 @@ export class PieceTargetService {
    * a piece whose feet stand over what it covers, a piece on a wall or a board where its feet stand
    * out from the face; a piece in an engagement zone where the range takes in the zone's centre; a
    * piece taken out of the fight not at all. A range standing up off the table takes in a piece any
-   * part of whose body reaches into it, high or low.
+   * part of whose body reaches into it, high or low. The piece a range follows is passed over, as the
+   * caster of an attack is, unless the range is set to take it in (see `RangeArea.takesInFollowed`).
    */
   targetInsideRange(range: RangeArea, squarePx: number): void {
+    const passedOver = range.takesInFollowed ? '' : range.followingCharacterIdentifier;
+    const aimable = (piece: GameCharacter) => piece.identifier !== passedOver;
     const placed = range.isSolid ? this.solidRanges.placedOf(range.identifier) : null;
     if (placed) {
-      this.setOnly(this.nearestFirst(this.takenIntoSolid(placed.solid), placed.origin));
+      this.setOnly(this.nearestFirst(this.takenIntoSolid(placed.solid).filter(aimable), placed.origin));
       return;
     }
     const shape = {
@@ -232,7 +235,7 @@ export class PieceTargetService {
     const bodyOf = this.bodyReader();
     const inside = this.objectStore
       .getObjects<GameCharacter>(GameCharacter)
-      .filter((piece) => this.mayAimAt(piece))
+      .filter((piece) => aimable(piece) && this.mayAimAt(piece))
       .filter((piece) => {
         const { feet } = bodyOf(piece);
         return rangeCovers(shape, squarePx, { x: feet.x, y: feet.y }) === true;

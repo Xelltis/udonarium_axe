@@ -2,7 +2,9 @@ import { inject, Injectable, Injector, Type, ViewContainerRef } from '@angular/c
 import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { EFFECT_LIBRARY_MIN_SIZE, readEffectLibrarySize } from '@axe/application/effect/effect-library-size';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
+import { Logger } from '@axe/core/logging/logger';
 import { browserLocalStorage } from '@axe/core/storage/local-preference';
 import {
   panelLabelKey,
@@ -72,6 +74,17 @@ export function startGuidePlace(view: { readonly width: number; readonly height:
   return { width, height, left: Math.max(0, view.width - width - right), top };
 }
 
+/** What a panel may be asked for and still be opened again by its name alone: where it stands and how large. */
+const PLACE_OPTIONS: ReadonlySet<string> = new Set(['left', 'top', 'width', 'height']);
+
+/**
+ * Whether the options a panel is opened with ask only for where it stands and how large, so that
+ * opening it again by its name alone gives the same panel.
+ */
+function asksOnlyForPlace(extra: PanelOption): boolean {
+  return Object.keys(extra).every((key) => PLACE_OPTIONS.has(key));
+}
+
 interface RoomPanel {
   load: () => Promise<Type<unknown>>;
   option: PanelOption;
@@ -83,6 +96,7 @@ export class RoomPanelService {
   private readonly t = inject(TRANSLATE_FN);
   private readonly injector = inject(Injector);
   private readonly aiLinkView = inject(AiLinkViewService);
+  private readonly loadFailureNotice = inject(LOAD_FAILURE_NOTICE);
 
   private opened = 0;
 
@@ -90,7 +104,11 @@ export class RoomPanelService {
    * Opens one of the room's named panels, loading its component on first use.
    *
    * Each panel opened steps a little down and right of the last, and `extra` overrides that place
-   * and the panel's default size. `setup` is handed the component once it exists. `host` is the layer
+   * and the panel's default size. A panel that was asked for nothing but a place and a size is known by
+   * its name from then on (see `PanelOption.reopenAs`), on the table or in a window of its own, so
+   * an arrangement of panels can be kept and brought back and tell which panels stand beyond its
+   * reach; one opened with a `setup`, or with options of its own, is not, as its name alone would
+   * not open it as it stands. `setup` is handed the component once it exists. `host` is the layer
    * of a window of its own to draw into; without it the panel stands on the table with a button to
    * move it into one.
    */
@@ -147,6 +165,29 @@ export class RoomPanelService {
     }
   }
 
+  /**
+   * Fetches the code of one of the room's panels ahead of opening it, so that it can then be opened
+   * at once with `openFetched`. Answers null where the code cannot be fetched, which is logged and
+   * told to the reader as a panel that fails to open is.
+   */
+  async fetch(name: RoomPanelName): Promise<Type<unknown> | null> {
+    try {
+      return await this.panelOf(roomPanelNamed(name).panel).load();
+    } catch (reason) {
+      Logger.error('[RoomPanelService] パネルを読み込めませんでした', reason);
+      this.loadFailureNotice();
+      return null;
+    }
+  }
+
+  /**
+   * Opens one of the room's panels whose code was fetched with `fetch`, at once rather than when
+   * its code arrives, standing on the table as `open` has it stand.
+   */
+  openFetched(name: RoomPanelName, component: Type<unknown>, extra: PanelOption = {}): void {
+    this.panelService.open(component, this.optionFor(this.turnedTo(name), extra));
+  }
+
   private openFrom<T>(
     name: StandingRoomPanelName,
     load: () => Promise<Type<unknown>>,
@@ -154,6 +195,21 @@ export class RoomPanelService {
     setup?: (instance: T) => void,
     host?: ViewContainerRef
   ): void {
+    const option = this.optionFor(name, extra, setup, host);
+    // Passed on exactly as far as there is something to pass: a trailing `undefined` is a
+    // different call to anything watching, and nothing here needs to make one.
+    if (host) this.panelService.openLazy(load, option, setup as (instance: unknown) => void, host);
+    else if (setup) this.panelService.openLazy(load, option, setup as (instance: unknown) => void);
+    else this.panelService.openLazy(load, option);
+  }
+
+  /** What one of the room's panels is opened with, however its code comes: its title, its place, and what its bar offers. */
+  private optionFor<T>(
+    name: StandingRoomPanelName,
+    extra: PanelOption,
+    setup?: (instance: T) => void,
+    host?: ViewContainerRef
+  ): PanelOption {
     const panel = this.panelOf(name);
     const option: PanelOption = {
       title: this.t(panelLabelKey(name)),
@@ -163,13 +219,10 @@ export class RoomPanelService {
       top: FIRST_PANEL_TOP + (this.opened % 10) * 20,
       left: 100 + ((this.opened % 20) + 1) * 5,
       ...extra,
+      ...(setup === undefined && asksOnlyForPlace(extra) ? { reopenAs: name } : {}),
     };
     this.opened += 1;
-    // Passed on exactly as far as there is something to pass: a trailing `undefined` is a
-    // different call to anything watching, and nothing here needs to make one.
-    if (host) this.panelService.openLazy(load, option, setup as (instance: unknown) => void, host);
-    else if (setup) this.panelService.openLazy(load, option, setup as (instance: unknown) => void);
-    else this.panelService.openLazy(load, option);
+    return option;
   }
 
   /**
@@ -254,6 +307,14 @@ export class RoomPanelService {
               (m) => m.MenuEditorPanelComponent
             ),
           option: { width: 620, height: 560 },
+        };
+      case 'panelLayouts':
+        return {
+          load: () =>
+            import('@axe/features/panels/panel-layout-panel/panel-layout-panel.component').then(
+              (m) => m.PanelLayoutPanelComponent
+            ),
+          option: { width: 340, height: 420, minWidth: 280, minHeight: 220, single: 'panel-layouts' },
         };
       case 'featureGuide':
         return {

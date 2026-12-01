@@ -21,7 +21,13 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
 import { KeyboardInsetService } from '@axe/application/ui/keyboard-inset.service';
 import { CARD_STACK_LIST_COMPONENT, CHAT_PORTRAIT_COMPONENT } from '@axe/application/ui/overlay-components';
-import { PanelFrame, PanelHandoff, PanelRotationDegrees, PanelService } from '@axe/application/ui/panel.service';
+import {
+  PanelBox,
+  PanelFrame,
+  PanelHandoff,
+  PanelRotationDegrees,
+  PanelService,
+} from '@axe/application/ui/panel.service';
 import { PanelDragService, PanelDropFrame } from '@axe/application/ui/panel-drag.service';
 import { PanelDropZone, pointerOf, tearOffBox } from '@axe/application/ui/panel-drag-helpers';
 import { PanelTransparencyService } from '@axe/application/ui/panel-transparency.service';
@@ -228,6 +234,126 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     this.draggable().bringForward();
   }
 
+  /** The panels this frame holds, in the order their tabs stand. */
+  heldPanels(): readonly PanelService[] {
+    return this.tabs().map((tab) => tab.panel);
+  }
+
+  /** The panel whose tab is in front, or null for a frame holding none. */
+  frontPanel(): PanelService | null {
+    return this.tabs()[this.activeIndex()]?.panel ?? null;
+  }
+
+  /** Hands one panel this frame holds out, ready to be taken in by another frame. */
+  handOver(panel: PanelService): PanelHandoff | null {
+    return this.releaseTab(panel);
+  }
+
+  /**
+   * Puts the tabs in the order given, those not named after them in the order they stood, and
+   * brings one of them to the front. The front stays with the panel it showed where none is named,
+   * or the one named is not held here: moving tabs never changes which panel is looked at.
+   */
+  arrangeTabs(order: readonly PanelService[], front: PanelService | null): void {
+    const before = this.frontPanel();
+    // Counted among the panels held: one named and not held here takes no place in the row.
+    order
+      .filter((panel) => this.heldPanels().includes(panel))
+      .forEach((panel, to) => {
+        const from = this.heldPanels().indexOf(panel);
+        if (from !== to) this.held.move(from, to);
+      });
+    const shown = front && this.heldPanels().includes(front) ? front : before;
+    const index = shown ? this.heldPanels().indexOf(shown) : -1;
+    if (index < 0) return;
+    // The panel shown before is only pointed at again where the tabs moved under it; another one
+    // brought to the front is told it is looked at.
+    if (shown === before) this.held.select(index);
+    else this.selectTab(index);
+  }
+
+  /**
+   * Whether the frame stands as it was placed and sized, or folded from that: neither filling the
+   * window, nor shrunk to its content, nor grown to fit its content, nor on a narrow screen where
+   * every panel fills the window. A frame that is not shows its panel in a way of the panel's own,
+   * which standing it elsewhere would undo.
+   */
+  isAtRest(): boolean {
+    return !this.isCompact() && !this.isFullScreen() && !this.isShrunk() && this.sizeBeforeFit === null;
+  }
+
+  /**
+   * Where the frame stands and how large it is with nothing done to it: at the size it unfolds to,
+   * is let out of the shrink to its content to, comes out of full screen to, and goes back to once
+   * its content no longer asks for room.
+   */
+  restingBox(): PanelBox {
+    if (this.isFullScreen()) {
+      return { left: this.preLeft, top: this.preTop, width: this.preWidth, height: this.preHeight };
+    }
+    // Read off the element: dragging writes the corner straight onto it, past the panel's own numbers.
+    const panel = this.draggablePanel().nativeElement;
+    const written = { left: Number.parseFloat(panel.style.left), top: Number.parseFloat(panel.style.top) };
+    const corner = {
+      left: Number.isFinite(written.left) ? written.left : panel.offsetLeft,
+      top: Number.isFinite(written.top) ? written.top : panel.offsetTop,
+    };
+    if (this.sizeBeforeFit) return { ...corner, ...this.sizeBeforeFit };
+    return {
+      ...corner,
+      width: this.isShrunk() ? this.preWidth : this.width,
+      height: this.isMinimized() || this.isShrunk() ? this.preHeight : this.height,
+    };
+  }
+
+  /** Whether the frame is folded to its bar. */
+  isFolded(): boolean {
+    return this.isMinimized();
+  }
+
+  /**
+   * Stands a frame at rest (see `isAtRest`) at a box, folded to its bar or not, in front of the
+   * other panels: no smaller than any panel it holds allows, and pulled back inside the window. It
+   * is a size given from code, so no panel is told the reader resized it (see `PanelService.resized$`). A frame that
+   * is not at rest is left exactly as it is. A frame that may be neither folded nor unfolded just
+   * now, as one whose content needs a least size, stays as it is: unfolded, or folded and unmoved.
+   */
+  standAt(box: PanelBox, folded: boolean): void {
+    if (!this.isAtRest()) return;
+    if (this.isMinimized()) this.toggleMinimize();
+    // Folded still, it may not be unfolded just now, and a box written onto it would not be its bar.
+    if (this.isMinimized()) return;
+
+    const panel = this.draggablePanel().nativeElement;
+    const held = this.heldPanels();
+    const width = Math.max(this.minWidth, box.width, ...held.map((tab) => tab.minWidth));
+    const height = Math.max(this.minHeight, box.height, ...held.map((tab) => tab.minHeight));
+    // Kept inside the window by the numbers written, not by what is drawn of the frame: one just
+    // opened is still flying in, drawn smaller than it will stand.
+    const place = PanelService.clampPanelOptionToViewport(
+      { left: box.left, top: box.top, width, height, rotationDegrees: this.rotationDegrees() },
+      this.panelService
+    );
+    this.applyPanelBox(panel, place.left ?? box.left, place.top ?? box.top, width, height);
+    this.sizeVersion.update((version) => version + 1);
+    if (folded && !this.activePanel().minimizeToContent) this.toggleMinimize();
+    // The box was written straight onto the element, so the height it folds to is written there
+    // too: the template writes a height only where it differs from the one it last wrote, and a
+    // frame folded before it was stood here folds to that very height again.
+    panel.style.height = `${this.height}px`;
+    this.raise();
+  }
+
+  /** Brings the frame in front of the other panels as it is, neither unfolding it nor changing its tab. */
+  raise(): void {
+    this.draggable().bringForward();
+  }
+
+  /** Where the frame stands among the panels, the higher the nearer the front. */
+  stackOrder(): number {
+    return Number(this.draggablePanel().nativeElement.style.zIndex) || 0;
+  }
+
   /** Takes the frame down, along with whatever panels it still holds. */
   dismissFrame(): void {
     this.self?.destroy();
@@ -347,7 +473,9 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   releaseTab(panel: PanelService): PanelTabHandle | null {
     const tab = this.tabOf(panel);
     if (!tab) return null;
-    const box = tab.box ?? { width: this.width, height: this.height };
+    // The size it wants back is the frame's at rest, not the bar a folded frame is drawn as.
+    const resting = this.restingBox();
+    const box = tab.box ?? { width: resting.width, height: resting.height };
     this.dropTab(tab);
     return { panel: tab.panel, slot: tab.slot, body: tab.body, box };
   }
@@ -373,12 +501,22 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   /**
    * Brings the tab at `index` to the front; an index out of range does nothing.
    *
-   * The panel's `activated$` is emitted after the next render, once it is showing.
+   * The panel's `activated$` is emitted after the next render, once it is showing, and only where
+   * it still is the one in front by then: several tabs brought to the front in one go, as when
+   * panels are gathered into a frame one after another, leave one showing, and a panel behind
+   * another has nothing drawn to measure itself by.
    */
   selectTab(index: number): void {
     const shown = this.held.select(index);
     if (!shown) return;
-    afterNextRender({ read: () => shown.panel.activated$.emit() }, { injector: this.injector });
+    afterNextRender(
+      {
+        read: () => {
+          if (this.frontPanel() === shown.panel) shown.panel.activated$.emit();
+        },
+      },
+      { injector: this.injector }
+    );
   }
 
   private tabOf(panel: PanelService): PanelTab | null {
@@ -390,7 +528,10 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   }
 
   private dropTab(tab: PanelTab): void {
-    this.selectTab(this.held.drop(tab));
+    const before = this.frontPanel();
+    const front = this.held.drop(tab);
+    // Only a panel that comes to the front by it is told it is looked at.
+    if (this.frontPanel() !== before) this.selectTab(front);
   }
 
   private scrollablePanel(): ElementRef<HTMLDivElement> | null {

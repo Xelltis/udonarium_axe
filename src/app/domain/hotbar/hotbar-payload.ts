@@ -36,6 +36,8 @@ export type HotbarPayload =
   | {
       kind: 'range';
       dock: boolean;
+      /** Whether aiming at what the range takes in aims at the piece it follows as well. */
+      takesInCaster: boolean;
       name: string;
       length: number;
       width: number;
@@ -104,6 +106,7 @@ export function defaultHotbarPayload(kind: HotbarSlotKind): HotbarPayload {
       return {
         kind: 'range',
         dock: true,
+        takesInCaster: false,
         name: '',
         length: 0,
         width: 0,
@@ -170,6 +173,7 @@ export function parseHotbarPayload(kind: HotbarSlotKind, raw: unknown): HotbarPa
       return {
         kind: 'range',
         dock: readBoolean(held.dock, fallback.dock),
+        takesInCaster: readBoolean(held.takesInCaster, fallback.takesInCaster),
         name: readString(held.name, fallback.name),
         length: readIndex(held.length, fallback.length),
         width: readIndex(held.width, fallback.width),

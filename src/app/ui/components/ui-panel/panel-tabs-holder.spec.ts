@@ -92,6 +92,18 @@ describe('PanelTabsHolder', () => {
     expect(holder.activePanel()).toBe(own);
   });
 
+  it('keeps the panel in front in front when a tab before it is dropped, and has the next take a dropped front’s place', () => {
+    const [first, second, third] = ['Chat', 'Sheet', 'Dice'].map((title) => handleOf(newPanel(title)));
+    for (const handle of [first, second, third]) holder.hold(handle);
+    holder.select(1);
+
+    expect(holder.drop(holder.find(first.panel)!)).toBe(0);
+    expect(holder.activePanel()).toBe(second.panel);
+
+    expect(holder.drop(holder.find(second.panel)!)).toBe(0);
+    expect(holder.activePanel()).toBe(third.panel);
+  });
+
   it('moves a tab to another place in the row and says where it stands', () => {
     holder.hold(handleOf(newPanel('Chat')));
     holder.hold(handleOf(newPanel('Sheet')));

@@ -297,6 +297,78 @@ describe('standing a range up from its menu', () => {
   });
 });
 
+describe('taking in the piece a range follows', () => {
+  function menuOf(range: RangeArea) {
+    return buildRangeContextMenuModel(
+      range,
+      50,
+      { x: 0, y: 0, z: 0 },
+      ObjectStore.instance,
+      { notifyInventoryUpdate: vi.fn() } as unknown as GameObjectInventoryService,
+      { menuAt: vi.fn(() => []) } as CreateObjectMenu,
+      vi.fn(),
+      vi.fn(),
+      t,
+      follow,
+      undefined,
+      vi.fn()
+    ).actions;
+  }
+  const entryOf = (range: RangeArea) =>
+    menuOf(range).find((action) => action.name.endsWith('追従先のコマも対象にする'));
+
+  it('is offered right after aiming at what it takes in, while the range follows a piece alone', () => {
+    const piece = GameCharacter.create('piece', 1, '');
+    const range = RangeArea.create('circle', 3, 3, 50);
+    range.type = 'CIRCLE';
+    try {
+      expect(entryOf(range)).toBeUndefined();
+
+      range.followingCharacterIdentifier = piece.identifier;
+      const names = menuOf(range).map((action) => action.name);
+      expect(names[names.indexOf('範囲内を対象にする') + 1]).toBe('☐ 追従先のコマも対象にする');
+
+      range.followingCharacterIdentifier = 'gone';
+      expect(entryOf(range)).toBeUndefined();
+    } finally {
+      range.destroy();
+      piece.destroy();
+    }
+  });
+
+  it('turns it on and off, ticked while it is on', () => {
+    vi.spyOn(SoundEffect, 'play').mockImplementation(() => undefined);
+    const piece = GameCharacter.create('piece', 1, '');
+    const range = RangeArea.create('circle', 3, 3, 50);
+    range.type = 'CIRCLE';
+    range.followingCharacterIdentifier = piece.identifier;
+    try {
+      entryOf(range)!.action!();
+      expect(range.takesInFollowed).toBe(true);
+      expect(entryOf(range)!.name).toBe('☑ 追従先のコマも対象にする');
+
+      entryOf(range)!.action!();
+      expect(range.takesInFollowed).toBe(false);
+    } finally {
+      range.destroy();
+      piece.destroy();
+    }
+  });
+
+  it('is offered for no shape that aims at nothing', () => {
+    const piece = GameCharacter.create('piece', 1, '');
+    const range = RangeArea.create('corn', 3, 3, 50);
+    range.type = 'CORN';
+    range.followingCharacterIdentifier = piece.identifier;
+    try {
+      expect(entryOf(range)).toBeUndefined();
+    } finally {
+      range.destroy();
+      piece.destroy();
+    }
+  });
+});
+
 describe('letting a range go of the piece it follows', () => {
   const t = ((key: string) => key) as TranslateFn;
 

@@ -38,7 +38,11 @@ const anchorsOf = (text) => {
       ids.add(custom[1]);
       continue;
     }
-    const plain = heading[1].replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]+>/g, '');
+    // As the site reads a heading for its id: a link by its words, inline code by what it holds.
+    const plain = heading[1]
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/<[^>]+>/g, '')
+      .replace(/`([^`]*)`/g, '$1');
     const id = slugify(plain);
     const count = seen.get(id) ?? 0;
     seen.set(id, count + 1);

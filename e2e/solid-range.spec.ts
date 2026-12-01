@@ -29,7 +29,7 @@ test.describe('a range standing up off the table', () => {
     await putAwayTutorial(page);
   });
 
-  test('follows a piece as a cylinder round it, aiming at a piece on the ground within it and not at one flying over it', async ({
+  test('follows a piece as a cylinder round it, aiming at that piece where it is set to and not at one flying over it', async ({
     page,
   }) => {
     await raise(page, 'モンスターB', 4);
@@ -51,10 +51,23 @@ test.describe('a range standing up off the table', () => {
     await docking.getByRole('button', { name: '接続実行' }).click();
     await idle(page);
 
+    // The piece a range follows is passed over until the range is set to take it in.
+    await rightClickPiece(range);
+    await page.locator('context-menu').getByText('追従先のコマも対象にする').click();
+    await idle(page);
+
     await rightClickPiece(range);
     await page.locator('context-menu').getByText('範囲内を対象にする', { exact: true }).click();
 
     await expect(piece(page, 'モンスターA').getByTestId('target-marker')).toBeVisible({ timeout: 5000 });
     await expect(piece(page, 'モンスターB').getByTestId('target-marker')).toHaveCount(0);
+
+    await rightClickPiece(range);
+    await page.locator('context-menu').getByText('追従先のコマも対象にする').click();
+    await idle(page);
+    await rightClickPiece(range);
+    await page.locator('context-menu').getByText('範囲内を対象にする', { exact: true }).click();
+
+    await expect(piece(page, 'モンスターA').getByTestId('target-marker')).toHaveCount(0);
   });
 });

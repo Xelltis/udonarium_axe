@@ -1,4 +1,4 @@
-import { rangeCovers, RangeShapeInput } from '@axe/domain/tabletop/range-coverage';
+import { rangeAimsInside, rangeCovers, RangeShapeInput } from '@axe/domain/tabletop/range-coverage';
 
 const GRID = 50;
 
@@ -32,5 +32,23 @@ describe('rangeCovers', () => {
 
   it('works out nothing for a shape it does not know', () => {
     expect(rangeCovers(range({ type: 'CORN' }), GRID, { x: 500, y: 500 })).toBeNull();
+  });
+});
+
+describe('rangeAimsInside', () => {
+  it('aims at what a circle, a line or a square laid on the table takes in, and at no other shape laid there', () => {
+    expect(['CIRCLE', 'LINE', 'SQUARE'].map((type) => rangeAimsInside(type, false))).toEqual([true, true, true]);
+    expect(
+      ['CORN', 'TRIANGLE', 'RHOMBUS', 'PENTAGON', 'HEXAGON', 'CUSTOM', ''].map((type) => rangeAimsInside(type, false))
+    ).toEqual([false, false, false, false, false, false, false]);
+  });
+
+  it('aims at what any shape standing up off the table takes in', () => {
+    expect(['CORN', 'PENTAGON', 'CUSTOM', 'CIRCLE'].map((type) => rangeAimsInside(type, true))).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
   });
 });
