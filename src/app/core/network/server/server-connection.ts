@@ -8,11 +8,12 @@ import {
   ServerCredentialSource,
 } from '@axe/core/network/connection';
 import { IPeerContext, PeerContext } from '@axe/core/network/peer-context';
-import { PeerReconnectScheduler } from '@axe/core/network/peer-reconnect-scheduler';
+import { PEER_RECONNECT_BACKOFF_MS, PeerReconnectScheduler } from '@axe/core/network/peer-reconnect-scheduler';
 import { peerStatsUpdated$ } from '@axe/core/network/peer-stats-events';
 import { IRoomInfo } from '@axe/core/network/room-info';
 import { IdleWatch } from '@axe/core/network/server/idle-watch';
 import { LinkHeartbeat, SOCKET_OPEN } from '@axe/core/network/server/link-heartbeat';
+import { LinkReturn } from '@axe/core/network/server/link-return';
 import {
   CHANGE,
   COMING_BACK,
@@ -77,6 +78,16 @@ import { WrittenDeletions } from '@axe/core/network/server/written-deletions';
  * kept for a socket it asked to come back.
  */
 export const MISSING_MEMBER_GRACE_MS = 15_000;
+
+/** How long each further try to get back into the room waits, once the first few have failed. */
+export const SERVER_RECONNECT_STEADY_MS = 15_000;
+
+/**
+ * How long a seat that was in the room goes on trying to get back in after its link dropped, before
+ * the session ends: long enough for a line that went for some minutes, or a phone put down, to come
+ * back to the same room without anybody letting the seat in again.
+ */
+export const SERVER_RECONNECT_GIVE_UP_MS = 10 * 60_000;
 /**
  * How long sends gather before they go out as one frame. It keeps a busy table, sixty frames a
  * second at most, well inside the server's limit of 2000 frames in ten seconds.
@@ -203,7 +214,17 @@ export class ServerConnection implements Connection {
   private comingBack = false;
   private stopped = false;
   private refusal: string | null = null;
-  private readonly reconnectScheduler = new PeerReconnectScheduler();
+  /** The tries of a seat that was in the room to get back in, which go on for some minutes. */
+  private readonly reconnectScheduler = new PeerReconnectScheduler(
+    PEER_RECONNECT_BACKOFF_MS,
+    SERVER_RECONNECT_STEADY_MS,
+    SERVER_RECONNECT_GIVE_UP_MS
+  );
+  /** The tries of a seat not yet in the room, asked back on another link, which are few. */
+  private readonly entryScheduler = new PeerReconnectScheduler();
+  /** Whether the reader was told the seat is getting back in, since it was last in the room. */
+  private retryingTold = false;
+  private readonly linkReturn = new LinkReturn();
   /** The last use the hello on its way says, which the server takes up once it lets the seat in. */
   private helloInputAt = 0;
   /** Let out of the room for the page left alone; the seat comes back only when its reader asks. */
@@ -673,6 +694,9 @@ export class ServerConnection implements Connection {
     if (message.role !== 'guest' || message.keptRole) this.invite = '';
     this.retriedUnauthorized = false;
     this.reconnectScheduler.reset(SOCKET_KEY);
+    this.entryScheduler.reset(SOCKET_KEY);
+    this.retryingTold = false;
+    this.linkReturn.start(() => this.reconnectScheduler.runNow(SOCKET_KEY));
     this.idleWatch.start(this.helloInputAt);
     const authority = PeerContext.parse(message.authorityPeerId);
     authority.isOpen = true;
@@ -876,7 +900,7 @@ export class ServerConnection implements Connection {
       this.connectSocket();
       return true;
     }
-    return !this.everWelcomed && this.reconnectScheduler.schedule(SOCKET_KEY, () => this.connectSocket()) != null;
+    return !this.everWelcomed && this.entryScheduler.schedule(SOCKET_KEY, () => this.connectSocket()) != null;
   }
 
   /**
@@ -904,10 +928,20 @@ export class ServerConnection implements Connection {
       this.fail(SERVER_UNREACHABLE, 'the room server could not be reached');
       return;
     }
+    this.tryGettingBackIn();
+  }
+
+  /**
+   * Schedules the next try of a seat that was in the room to get back in, telling its reader so at
+   * the first of them, or ends the session where the tries have gone on as long as they are given.
+   */
+  private tryGettingBackIn(): void {
     if (this.reconnectScheduler.schedule(SOCKET_KEY, () => this.connectSocket()) == null) {
       this.fail(SERVER_UNREACHABLE, 'the room server stayed out of reach');
       return;
     }
+    if (this.retryingTold) return;
+    this.retryingTold = true;
     this.callback.onReconnect?.(this.me, 'retrying');
   }
 
@@ -934,13 +968,8 @@ export class ServerConnection implements Connection {
       // The login could not be refreshed just now, with the server out of reach: that says nothing
       // of the login, so the seat gets back in as after a dropped link, which asks again.
       this.retriedUnauthorized = false;
-      if (!this.everWelcomed) {
-        this.fail(SERVER_UNREACHABLE, 'the login could not be refreshed');
-      } else if (this.reconnectScheduler.schedule(SOCKET_KEY, () => this.connectSocket()) == null) {
-        this.fail(SERVER_UNREACHABLE, 'the room server stayed out of reach');
-      } else {
-        this.callback.onReconnect?.(this.me, 'retrying');
-      }
+      if (!this.everWelcomed) this.fail(SERVER_UNREACHABLE, 'the login could not be refreshed');
+      else this.tryGettingBackIn();
       return;
     }
     if (this.stopped) return;
@@ -964,6 +993,9 @@ export class ServerConnection implements Connection {
 
   private teardown(): void {
     this.reconnectScheduler.cancelAll();
+    this.entryScheduler.cancelAll();
+    this.retryingTold = false;
+    this.linkReturn.end();
     this.idleWatch.end();
     this.leftAlone = false;
     for (const peerId of [...this.missing.keys()]) this.stopMissing(peerId);
@@ -1095,6 +1127,7 @@ export class ServerConnection implements Connection {
     this.leftAlone = true;
     this.idleWatch.end();
     this.reconnectScheduler.cancelAll();
+    this.entryScheduler.cancelAll();
     this.callback.onIdle?.('left');
   }
 }

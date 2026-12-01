@@ -143,4 +143,68 @@ describe('PeerReconnectScheduler', () => {
     vi.advanceTimersByTime(100);
     expect(scheduler.isScheduled('peer-a')).toBe(false);
   });
+
+  describe('given a time to give up after', () => {
+    it('goes on at the steady delay until that long has passed since the first attempt', () => {
+      const scheduler = new PeerReconnectScheduler([100], 1000, 2500);
+
+      expect(scheduler.schedule('peer-a', () => {})).toBe(100);
+      vi.advanceTimersByTime(100);
+      expect(scheduler.schedule('peer-a', () => {})).toBe(1000);
+      vi.advanceTimersByTime(1000);
+      expect(scheduler.schedule('peer-a', () => {})).toBe(1000);
+      vi.advanceTimersByTime(1000);
+      expect(scheduler.schedule('peer-a', () => {})).toBe(1000);
+      vi.advanceTimersByTime(1000);
+
+      expect(scheduler.schedule('peer-a', () => {})).toBeNull();
+    });
+
+    it('counts the time afresh once the peer is reset', () => {
+      const scheduler = new PeerReconnectScheduler([100], 1000, 500);
+      scheduler.schedule('peer-a', () => {});
+      vi.advanceTimersByTime(600);
+      expect(scheduler.schedule('peer-a', () => {})).toBeNull();
+
+      scheduler.reset('peer-a');
+
+      expect(scheduler.schedule('peer-a', () => {})).toBe(100);
+      vi.advanceTimersByTime(100);
+      expect(scheduler.schedule('peer-a', () => {})).toBe(1000);
+    });
+  });
+
+  describe('asked to run a waiting attempt now', () => {
+    it('runs it at once, and not again when its delay passes', () => {
+      const scheduler = new PeerReconnectScheduler([100, 200]);
+      const run = vi.fn();
+      scheduler.schedule('peer-a', run);
+
+      expect(scheduler.runNow('peer-a')).toBe(true);
+
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(scheduler.isScheduled('peer-a')).toBe(false);
+      vi.advanceTimersByTime(1000);
+      expect(run).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the count, so the next attempt backs off further', () => {
+      const scheduler = new PeerReconnectScheduler([100, 200]);
+      scheduler.schedule('peer-a', () => {});
+
+      scheduler.runNow('peer-a');
+
+      expect(scheduler.schedule('peer-a', () => {})).toBe(200);
+    });
+
+    it('runs nothing where no attempt is waiting', () => {
+      const scheduler = new PeerReconnectScheduler([100]);
+      const run = vi.fn();
+      scheduler.schedule('peer-a', run);
+      scheduler.cancel('peer-a');
+
+      expect(scheduler.runNow('peer-a')).toBe(false);
+      expect(run).not.toHaveBeenCalled();
+    });
+  });
 });

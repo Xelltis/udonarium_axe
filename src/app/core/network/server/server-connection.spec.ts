@@ -19,6 +19,8 @@ import {
   INVITE_TIMEOUT_MS,
   MISSING_MEMBER_GRACE_MS,
   SEND_GATHER_MS,
+  SERVER_RECONNECT_GIVE_UP_MS,
+  SERVER_RECONNECT_STEADY_MS,
   ServerConnection,
 } from '@axe/core/network/server/server-connection';
 import { NO_BACKEND, SERVER_UNREACHABLE } from '@axe/core/network/server/server-errors';
@@ -679,6 +681,106 @@ describe('ServerConnection', () => {
     vi.advanceTimersByTime(PING_INTERVAL_MS + PONG_TIMEOUT_MS);
 
     expect(calls.slice(-3)).toEqual(['disconnect authority', `disconnect ${OTHER.peerId}`, 'reconnect retrying']);
+  });
+
+  describe('a seat that was in the room, with its link down', () => {
+    /** The timers and the date both, as the tries are given up by how long they have gone on. */
+    const useClock = () =>
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    const retryings = () => calls.filter((call) => call === 'reconnect retrying').length;
+
+    /** Drops the link of a seat in the room, each try after it failing, until the clock has run that long. */
+    function failFor(ms: number): void {
+      for (let passed = 0; passed < ms; passed += 1000) {
+        vi.advanceTimersByTime(1000);
+        latest().close(1006);
+      }
+    }
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('goes on trying past the first few tries, every fifteen seconds', async () => {
+      const socket = await enterRoom();
+      useClock();
+      socket.close(1006);
+
+      failFor(30_000);
+      const afterBackoff = FakeWebSocket.instances.length;
+      failFor(SERVER_RECONNECT_STEADY_MS * 4);
+
+      expect(errors).toEqual([]);
+      expect(FakeWebSocket.instances.length).toBe(afterBackoff + 4);
+    });
+
+    it('ends the session with the server out of reach once it has tried for ten minutes', async () => {
+      const socket = await enterRoom();
+      useClock();
+      socket.close(1006);
+
+      failFor(SERVER_RECONNECT_GIVE_UP_MS - 30_000);
+      expect(errors).toEqual([]);
+      failFor(60_000);
+
+      expect(errors).toEqual([{ code: SERVER_UNREACHABLE }]);
+    });
+
+    it('tells its reader it is getting back in once, however many tries fail, and again after it was back', async () => {
+      const socket = await enterRoom();
+      useClock();
+      socket.close(1006);
+      failFor(60_000);
+      expect(retryings()).toBe(1);
+
+      vi.advanceTimersByTime(SERVER_RECONNECT_STEADY_MS);
+      welcomeBack(latest());
+      await vi.waitFor(() => expect(calls).toContain('reconnect recovered'));
+      latest().close(1006);
+
+      expect(retryings()).toBe(2);
+    });
+
+    it.each(['online', 'pageshow'])(
+      'tries at once when the window hears %s, rather than after the wait',
+      async (type) => {
+        const socket = await enterRoom();
+        useClock();
+        socket.close(1006);
+        failFor(40_000);
+        const before = FakeWebSocket.instances.length;
+
+        window.dispatchEvent(new Event(type));
+
+        expect(FakeWebSocket.instances.length).toBe(before + 1);
+        vi.advanceTimersByTime(SERVER_RECONNECT_STEADY_MS);
+        expect(FakeWebSocket.instances.length).toBe(before + 1);
+      }
+    );
+
+    it('makes no second link for a sign that the network is back while one is being made', async () => {
+      const socket = await enterRoom();
+      useClock();
+      socket.close(1006);
+      vi.advanceTimersByTime(1000);
+      const before = FakeWebSocket.instances.length;
+
+      window.dispatchEvent(new Event('online'));
+
+      expect(FakeWebSocket.instances.length).toBe(before);
+    });
+
+    it('hears no sign that the network is back once it is closed', async () => {
+      const socket = await enterRoom();
+      useClock();
+      socket.close(1006);
+      const before = FakeWebSocket.instances.length;
+
+      connection.close();
+      window.dispatchEvent(new Event('online'));
+
+      expect(FakeWebSocket.instances.length).toBe(before);
+    });
   });
 
   /** Lets the seat back in over the newest socket. */
