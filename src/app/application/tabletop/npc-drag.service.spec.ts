@@ -69,6 +69,16 @@ describe('NpcDragService', () => {
       expect(bar.scope()).toBe('table');
     });
 
+    it('stays as picked for a piece the bar lists under no scope, as one in the graveyard', () => {
+      const bar = TestBed.inject(NpcBarService);
+      bar.setScope('table');
+
+      carriedFrom('graveyard');
+      service.end(true);
+
+      expect(bar.scope()).toBe('table');
+    });
+
     it('turns for a piece already an NPC too, which the reader let go over the bar to find', () => {
       const bar = TestBed.inject(NpcBarService);
       bar.setScope('table');

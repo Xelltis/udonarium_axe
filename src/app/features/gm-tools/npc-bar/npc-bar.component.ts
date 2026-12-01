@@ -33,7 +33,7 @@ export class NpcBarComponent {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
     const all = this.objectStore.getObjects<GameCharacter>(GameCharacter);
     for (const c of all) this.objectChange.versionOf(c.identifier)();
-    return all.filter((c) => c.isNpc && c.location.name !== 'graveyard');
+    return all.filter((c) => c.isNpc && inNpcBarScope('all', c.location.name));
   });
 
   protected readonly scopes = NPC_BAR_SCOPES;

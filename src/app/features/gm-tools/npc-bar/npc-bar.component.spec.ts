@@ -181,7 +181,7 @@ describe('NpcBarComponent', () => {
       }
       pressScope('table');
 
-      expect(fixture.nativeElement.textContent).toContain('テーブルにいる NPC がいません');
+      expect(fixture.nativeElement.textContent).toContain('テーブルにいるNPCがいません');
     });
 
     it('keeps the scope picked for the next time the bar is made', () => {
