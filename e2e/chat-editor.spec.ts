@@ -516,8 +516,19 @@ test.describe('switching the editor off', () => {
     await input.click();
     await page.keyboard.type('abcdef');
     await expectChatText(input, 'abcdef');
-    for (let step = 0; step < 3; step++) await page.keyboard.press('ArrowLeft');
+    // What the editor does with a line just typed, as reading it for what it offers to complete, is
+    // let finish first: an arrow key sent into the middle of that can go to it rather than the caret.
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    for (let step = 0; step < 3; step++) await page.keyboard.press('ArrowLeft');
+    // The editor takes up the caret the browser moved only once it hears of the move, which a busy
+    // page puts off: switched off before then, it hands on where the caret was.
+    const caretOffset = () =>
+      input.evaluate((element) => {
+        type Head = { parentOffset: number };
+        return (element as unknown as { editor: { state: { selection: { $head: Head } } } }).editor.state.selection
+          .$head.parentOffset;
+      });
+    await expect.poll(caretOffset).toBe(3);
 
     await openChatSettingsMenuItem(page, 'チャット設定');
     const toggle = page.locator('chat-message-setting [data-testid="chat-rich-input"]');
