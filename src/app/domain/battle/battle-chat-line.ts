@@ -1,6 +1,7 @@
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { hasSecretEditMark, resourceCommandSites } from '@axe/domain/data/resource-command-words';
 import { convertCommandToResourceEdit, createDefaultResourceEdit } from '@axe/domain/data/resource-edit-helpers';
+import { effectLandsOnSpeaker } from '@axe/domain/effect/effect-chat-landing';
 import { hasBattleChatToken } from '@axe/domain/effect/effect-chat-token';
 
 /** Who strikes whom on the stage for a chat line. */
@@ -11,8 +12,9 @@ export interface ChatLineBout {
 
 /**
  * Who strikes whom for a line carrying the battle stage's token: the piece that spoke strikes those
- * the line aims at, else those picked out on the table, never itself. Null where the line plays no
- * bout: without the token, from a speaker who is not a piece, or with nobody else to strike.
+ * the line aims at, else those picked out on the table, never itself. A line that aims at nobody and
+ * buffs the piece that spoke strikes nobody (see `effectLandsOnSpeaker`). Null where the line plays
+ * no bout: without the token, from a speaker who is not a piece, or with nobody else to strike.
  *
  * Whatever else reads the line asks this too, so that a line the stage does not take is read as if
  * the token were not there.
@@ -25,7 +27,7 @@ export function chatLineBout(
 ): ChatLineBout | null {
   if (!hasBattleChatToken(text) || !(speaker instanceof GameCharacter)) return null;
   const targeted = aimed.filter((object): object is GameCharacter => object instanceof GameCharacter);
-  const targets = targeted.length > 0 ? targeted : picked();
+  const targets = targeted.length > 0 ? targeted : effectLandsOnSpeaker(text) ? [] : picked();
   const defenders = targets.filter((target) => target.identifier !== speaker.identifier);
   return defenders.length > 0 ? { attacker: speaker, defenders } : null;
 }

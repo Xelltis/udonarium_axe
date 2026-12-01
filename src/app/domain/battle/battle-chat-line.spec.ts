@@ -43,6 +43,25 @@ describe('chatLineBout()', () => {
   });
 });
 
+describe('a line that buffs the piece that spoke', () => {
+  it('strikes nobody picked out on the table, so the stage plays no bout for it', () => {
+    const hero = pieceWith('勇者');
+    const goblin = pieceWith('ゴブリン');
+
+    expect(chatLineBout('&!剛力/攻撃+2/3 《vs》《強化》', hero, [], () => [goblin])).toBeNull();
+    expect(chatLineBout(':MP-3 &かばう/1 《vs》', hero, [], () => [goblin])).toBeNull();
+  });
+
+  it('still strikes those it aims at, and those picked out where it buffs nobody', () => {
+    const hero = pieceWith('勇者');
+    const goblin = pieceWith('ゴブリン');
+
+    expect(chatLineBout('&!剛力/攻撃+2/3 t:HP-5 《vs》', hero, [goblin], () => [])?.defenders).toEqual([goblin]);
+    expect(chatLineBout(':MP-3 《vs》', hero, [], () => [goblin])?.defenders).toEqual([goblin]);
+    expect(chatLineBout('t&毒/3 《vs》', hero, [], () => [goblin])?.defenders).toEqual([goblin]);
+  });
+});
+
 describe('lineChangesResources()', () => {
   it('finds a resource command that names a resource of the piece it aims at, in either width and secret', () => {
     const bout = { attacker: pieceWith('勇者', '気力'), defenders: [pieceWith('ゴブリン', '生命')] };
