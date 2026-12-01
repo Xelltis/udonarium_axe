@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import {
   BUNDLED_PIECE_MODELS,
@@ -46,10 +46,7 @@ describe('bundled map models', () => {
       );
     const hashes = Object.fromEntries(
       files.map((file) => [
-        file
-          .split('/')
-          .pop()!
-          .replace(/\.glb$/, ''),
+        basename(file, '.glb'),
         createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 16),
       ])
     );
