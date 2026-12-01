@@ -72,11 +72,28 @@ describe('NpcDragService', () => {
     it('stays as picked for a piece the bar lists under no scope, as one in the graveyard', () => {
       const bar = TestBed.inject(NpcBarService);
       bar.setScope('table');
+      bar.search.set('ゴブリン');
 
       carriedFrom('graveyard');
       service.end(true);
 
-      expect(bar.scope()).toBe('table');
+      expect([bar.scope(), bar.search()]).toEqual(['table', 'ゴブリン']);
+    });
+
+    it('searches for nothing where the words searched for would leave the piece just let go out, and keeps them where they would not', () => {
+      const bar = TestBed.inject(NpcBarService);
+      bar.search.set('ゴブリン');
+
+      const orc = carriedFrom('table');
+      orc.name = 'オーク';
+      service.end(true);
+      expect(bar.search()).toBe('');
+
+      bar.search.set('ＯＲＣ');
+      const again = carriedFrom('table');
+      again.name = 'ORC';
+      service.end(true);
+      expect(bar.search()).toBe('ＯＲＣ');
     });
 
     it('turns for a piece already an NPC too, which the reader let go over the bar to find', () => {

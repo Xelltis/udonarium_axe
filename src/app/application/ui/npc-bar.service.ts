@@ -1,6 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
+import { matchesSearchText, normalizeSearchText, splitSearchTerms } from '@axe/core/util/text-search';
 import { inNpcBarScope, NpcBarScope, readNpcBarScope } from '@axe/domain/character/npc-bar-scope';
 
 @Injectable({ providedIn: 'root' })
@@ -26,14 +27,25 @@ export class NpcBarService {
     this.isOpen.update((v) => !v);
   }
 
+  /** The words the bar's list is narrowed to by name, as typed. */
+  readonly search = signal('');
+
   /**
-   * Has the bar list a piece kept at a place, by the name of its location, where the scope picked
-   * leaves it out: by listing all of them, unless it is a piece the bar lists under no scope, as one
-   * in the graveyard. For a piece just registered by being let go over the bar,
+   * Has the bar list a piece, by where it is kept and by its name, where the scope picked or the
+   * words searched for leave it out: by listing all of them, and by searching for nothing. A piece
+   * the bar lists under no scope, as one in the graveyard, changes neither. For a piece just registered by being let go over the bar,
    * which would otherwise seem not to have been taken.
    */
-  reveal(locationName: string): void {
-    if (!inNpcBarScope(this._scope(), locationName) && inNpcBarScope('all', locationName)) this.setScope('all');
+  reveal(locationName: string, name: string): void {
+    if (!inNpcBarScope('all', locationName)) return;
+    if (!inNpcBarScope(this._scope(), locationName)) this.setScope('all');
+    if (!this.matches(name)) this.search.set('');
+  }
+
+  /** Whether a name is one the words searched for leave in the list: every name, with none searched for. */
+  matches(name: string): boolean {
+    const terms = splitSearchTerms(this.search());
+    return terms.length < 1 || matchesSearchText(normalizeSearchText(name), terms);
   }
 
   /** Has the bar list another part of the room's NPCs, and has this browser keep the choice. */

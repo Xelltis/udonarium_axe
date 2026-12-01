@@ -23,7 +23,7 @@ export class NpcDragService {
    *
    * When it was let go over the NPC bar the character is marked as an NPC, a change the whole room
    * sees; a character already marked is left as it is. The bar is then had to list it, should the
-   * part of the NPCs it lists leave it out. Either way nothing is carried afterwards.
+   * part of the NPCs it lists or the words it searches for leave it out. Either way nothing is carried afterwards.
    */
   end(register: boolean): void {
     const character = this.character();
@@ -32,7 +32,7 @@ export class NpcDragService {
         character.isNpc = true;
         character.update();
       }
-      this.npcBar.reveal(character.location.name);
+      this.npcBar.reveal(character.location.name, character.name);
     }
     this.character.set(null);
   }
