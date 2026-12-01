@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { afterNextRender, computed, inject, Injectable, Injector, signal } from '@angular/core';
+import { afterNextRender, computed, DestroyRef, inject, Injectable, Injector, signal } from '@angular/core';
 import { PanelFrame, PanelService } from '@axe/application/ui/panel.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
@@ -31,7 +31,8 @@ interface FrameBeingLaid {
 }
 
 /**
- * Keeps arrangements of the room's panels under names in this browser, and brings one back.
+ * Keeps arrangements of the room's panels under names in this browser, and brings one back. What is
+ * kept is shared by every tab of the browser, each following what the others keep.
  *
  * An arrangement holds the panels a menu entry opens, standing on the table: where each frame
  * stands, how large, whether it is folded, and the panels grouped in it as tabs. Panels about one
@@ -40,7 +41,8 @@ interface FrameBeingLaid {
  *
  * Bringing one back moves the panels already standing rather than opening them again, so whatever
  * they show stays; it opens the panels missing, those this seat's role may open, and closes the
- * panels the arrangement does not hold. A frame kept in a larger window is moved back inside this
+ * panels the arrangement does not hold. A missing panel that stands one at a time and already stands
+ * where an arrangement does not reach is left there rather than opened here. A frame kept in a larger window is moved back inside this
  * one. Nothing is brought back on a narrow screen, where every panel fills the window.
  */
 @Injectable({ providedIn: 'root' })
@@ -62,6 +64,18 @@ export class PanelLayoutService {
   /** Counts the times an arrangement was brought back, so a panel arriving for an earlier one is told apart. */
   private laid = 0;
 
+  constructor() {
+    // Another tab of the same browser keeping or forgetting an arrangement is shown here as well.
+    const view = this.document.defaultView;
+    // A browser emptied as a whole says so with no key at all.
+    const follow = (event: StorageEvent) => {
+      if (event.key === null) this.kept.set(readPanelLayouts(readLocal(STORAGE_KEYS.panelLayouts)));
+      else if (event.key === STORAGE_KEYS.panelLayouts) this.kept.set(readPanelLayouts(event.newValue));
+    };
+    view?.addEventListener('storage', follow);
+    inject(DestroyRef).onDestroy(() => view?.removeEventListener('storage', follow));
+  }
+
   /**
    * How many panels an arrangement kept now would hold. Read as a signal, it follows panels as
    * they are opened and closed.
@@ -76,34 +90,44 @@ export class PanelLayoutService {
    */
   keep(name: string): PanelLayout | null {
     const trimmed = trimPanelLayoutName(name);
-    if (trimmed.length < 1 || this.isFull()) return null;
+    if (trimmed.length < 1) return null;
     const layout: PanelLayout = { id: generateUuid(), name: trimmed, frames: this.capture() };
-    this.write([...this.kept(), layout]);
-    return layout;
+    const kept = this.change((layouts) => (layouts.length >= MAX_PANEL_LAYOUTS ? layouts : [...layouts, layout]));
+    return kept.includes(layout) ? layout : null;
   }
 
   /** Keeps the panels standing now in place of what an arrangement held, under the name it has. */
   keepOver(id: string): void {
     const frames = this.capture();
-    this.write(this.kept().map((layout) => (layout.id === id ? { ...layout, frames } : layout)));
+    this.change((layouts) => layouts.map((layout) => (layout.id === id ? { ...layout, frames } : layout)));
   }
 
   /** Gives an arrangement another name, and answers whether it did: not for an empty name. */
   rename(id: string, name: string): boolean {
     const trimmed = trimPanelLayoutName(name);
     if (trimmed.length < 1) return false;
-    this.write(this.kept().map((layout) => (layout.id === id ? { ...layout, name: trimmed } : layout)));
+    this.change((layouts) => layouts.map((layout) => (layout.id === id ? { ...layout, name: trimmed } : layout)));
     return true;
   }
 
   /** Stops keeping an arrangement. */
   forget(id: string): void {
-    this.write(this.kept().filter((layout) => layout.id !== id));
+    this.change((layouts) => layouts.filter((layout) => layout.id !== id));
   }
 
-  private write(layouts: readonly PanelLayout[]): void {
-    this.kept.set(layouts);
-    writeLocal(STORAGE_KEYS.panelLayouts, writePanelLayouts(layouts));
+  /**
+   * Changes what this browser keeps, and answers with what it keeps then. The change is made to what
+   * the browser holds at that moment, read again first, and not to what was read when the page
+   * opened: another tab of the same browser may have kept or forgotten an arrangement since, and
+   * writing this tab's list over it would lose that. Where the browser hands nothing back, as one
+   * that refuses to keep anything, the change is made to what this page holds.
+   */
+  private change(update: (layouts: readonly PanelLayout[]) => readonly PanelLayout[]): readonly PanelLayout[] {
+    const raw = readLocal(STORAGE_KEYS.panelLayouts);
+    const next = update(raw === null ? this.kept() : readPanelLayouts(raw));
+    this.kept.set(next);
+    writeLocal(STORAGE_KEYS.panelLayouts, writePanelLayouts(next));
+    return next;
   }
 
   /** The panels standing on the table that an arrangement may hold, in the order they were opened. */
@@ -142,9 +166,9 @@ export class PanelLayoutService {
   }
 
   /**
-   * Brings an arrangement back, as the class tells. `settled` is called each time its frames have
-   * been stood in their places: at once, and again as each panel opened for it arrives and has been
-   * drawn, so whatever asked for the arrangement can come back in front of it.
+   * Brings an arrangement back, as the class tells. `settled` is called each time a frame has been
+   * stood in its place: at once, when all that stand are, and again as each panel opened for it
+   * arrives and has been drawn, so whatever asked for the arrangement can come back in front of it.
    */
   apply(id: string, settled?: () => void): void {
     const layout = this.kept().find((kept) => kept.id === id);
@@ -167,13 +191,17 @@ export class PanelLayoutService {
       homes.add(frame.home);
       for (const panel of here) this.gather(panel, frame);
     }
-    this.settle(frames);
+    for (const frame of frames) this.stand(frame);
     settled?.();
 
     const role = PeerCursor.myRole;
     for (const frame of frames) {
       frame.kept.panels.forEach((name, place) => {
         if (frame.places[place] !== null || !mayOpenLayoutPanel(name, role)) return;
+        // A panel that stands one at a time and stands already, yet is none of those this arrangement
+        // moves, stands where an arrangement does not reach, as in a window of its own. Opening it
+        // here would close it there.
+        if (this.roomPanels.isOpen(name)) return;
         this.roomPanels.open(name, {
           ...this.boxOf(frame.kept),
           // Once the panel has been drawn where it opened: a frame takes in a panel that stands,
@@ -191,9 +219,11 @@ export class PanelLayoutService {
   }
 
   /**
-   * Takes a panel opened for an arrangement into its place, and stands the frames again. A panel
-   * arriving for an arrangement that another has been brought back over since is closed, as that one
-   * has no place for it; one the reader closed on its way is passed over.
+   * Takes a panel opened for an arrangement into its place and stands the frame it joins again,
+   * that frame alone: the others are left wherever the reader has put them since, and only keep
+   * their order in front of it. A panel arriving for an arrangement that another has been brought
+   * back over since is closed, as that one has no place for it; one the reader closed on its way is
+   * passed over.
    */
   private arrived(
     panel: PanelService,
@@ -211,7 +241,12 @@ export class PanelLayoutService {
     frame.places[place] = panel;
     if (frame.home === null || frame.home.heldPanels().length < 1) frame.home = panel.standingFrame;
     this.gather(panel, frame);
-    this.settle(frames);
+    this.stand(frame);
+    // Stood, the frame is in front of them all: those kept in front of it come forward again, as
+    // they are, so the order they were kept in holds.
+    for (const ahead of frames.slice(frames.indexOf(frame) + 1)) {
+      if (ahead.home && ahead.home.heldPanels().length > 0) ahead.home.raise();
+    }
     settled?.();
   }
 
@@ -246,19 +281,15 @@ export class PanelLayoutService {
   }
 
   /**
-   * Stands every frame that has come to be in its place, from the one furthest back to the one in
-   * front: its tabs in the order kept, the tab kept in front in front, at its box and folded as kept.
-   * A frame the reader has since emptied is passed over.
+   * Stands one frame of an arrangement in its place, in front of the other panels: its tabs in the
+   * order kept, the tab kept in front in front, at its box and folded as kept. A frame that has not
+   * come to be yet, or that the reader has since emptied, is passed over.
    */
-  private settle(frames: readonly FrameBeingLaid[]): void {
-    for (const frame of frames) {
-      const home = frame.home;
-      if (!home || home.heldPanels().length < 1) continue;
-      const order = frame.places.filter(
-        (panel): panel is PanelService => panel !== null && panel.standingFrame === home
-      );
-      home.arrangeTabs(order, frame.places[frame.kept.front] ?? null);
-      home.standAt(this.boxOf(frame.kept), frame.kept.folded);
-    }
+  private stand(frame: FrameBeingLaid): void {
+    const home = frame.home;
+    if (!home || home.heldPanels().length < 1) return;
+    const order = frame.places.filter((panel): panel is PanelService => panel !== null && panel.standingFrame === home);
+    home.arrangeTabs(order, frame.places[frame.kept.front] ?? null);
+    home.standAt(this.boxOf(frame.kept), frame.kept.folded);
   }
 }

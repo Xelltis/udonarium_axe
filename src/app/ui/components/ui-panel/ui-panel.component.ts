@@ -308,6 +308,15 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     this.clampPanelToViewport(panel);
     this.activePanel().resized$.emit({ width: this.width, height: this.height });
     if (folded && !this.activePanel().minimizeToContent) this.toggleMinimize();
+    // The box was written straight onto the element, so the height it folds to is written there
+    // too: the template writes a height only where it differs from the one it last wrote, and a
+    // frame folded before it was stood here folds to that very height again.
+    panel.style.height = `${this.height}px`;
+    this.raise();
+  }
+
+  /** Brings the frame in front of the other panels as it is, neither unfolding it nor changing its tab. */
+  raise(): void {
     this.draggable().bringForward();
   }
 

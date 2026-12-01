@@ -648,6 +648,40 @@ describe('a frame holding more than one panel', () => {
       expect(only.panel.height).toBe(300);
     });
 
+    it('is drawn at the height it folds to when a frame already folded is stood folded again', () => {
+      const only = openAt('Chat', { left: 0, top: 0, width: 300, height: 200 });
+      only.frame.instance.toggleMinimize();
+      host.detectChanges();
+      const folded = elementOf(only.frame).style.height;
+
+      only.frame.instance.standAt({ left: 10, top: 10, width: 400, height: 300 }, true);
+      host.detectChanges();
+
+      expect(only.frame.instance.isMinimized()).toBe(true);
+      expect(elementOf(only.frame).style.height).toBe(folded);
+      expect(only.frame.instance.restingBox()).toEqual({ left: 10, top: 10, width: 400, height: 300 });
+
+      only.frame.instance.standAt({ left: 10, top: 10, width: 400, height: 300 }, true);
+      host.detectChanges();
+      expect(elementOf(only.frame).style.height).toBe(folded);
+    });
+
+    it('comes in front of the other panels as it is, folded and showing the tab it showed', () => {
+      const first = openAt('Chat', { left: 0, top: 0, width: 300, height: 200 });
+      const second = openAt('Sheet', { left: 50, top: 50, width: 300, height: 200 });
+      const third = openAt('Dice', { left: 90, top: 90, width: 300, height: 200 });
+      fold(first.frame, second);
+      first.frame.instance.selectTab(0);
+      first.frame.instance.toggleMinimize();
+      host.detectChanges();
+
+      first.frame.instance.raise();
+
+      expect(zOf(first.frame)).toBeGreaterThan(zOf(third.frame));
+      expect(first.frame.instance.isMinimized()).toBe(true);
+      expect(first.frame.instance.frontPanel()).toBe(first.panel);
+    });
+
     it('comes out of full screen to stand at a box, and stands no smaller than its panel allows', () => {
       const only = openAt('Chat', { left: 0, top: 0, width: 300, height: 200 });
       only.frame.setInput('minWidth', 280);

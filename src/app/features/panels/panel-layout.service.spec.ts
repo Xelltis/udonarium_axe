@@ -36,6 +36,7 @@ class FakeFrame {
   folded = false;
   order = 0;
   dismissed = false;
+  raised = 0;
   paper: Document = document;
   constructor(public box: PanelBox = { left: 0, top: 0, width: 300, height: 200 }) {}
 
@@ -83,6 +84,10 @@ class FakeFrame {
   dismissFrame = () => {
     this.dismissed = true;
   };
+  raise = () => {
+    this.order = stood += 1;
+    this.raised += 1;
+  };
 }
 
 /** Counts the frames stood, so the order they were brought to the front in can be read back. */
@@ -93,6 +98,8 @@ describe('PanelLayoutService', () => {
   let made: FakeFrame[];
   let asked: { name: string; extra: PanelOption }[];
   let compact: ReturnType<typeof signal<boolean>>;
+  /** The panels that stand one at a time and stand already, wherever that is. */
+  let standingAlone: string[];
 
   function service(): PanelLayoutService {
     return TestBed.inject(PanelLayoutService);
@@ -121,6 +128,7 @@ describe('PanelLayoutService', () => {
     standing = [];
     made = [];
     asked = [];
+    standingAlone = [];
     compact = signal(false);
     PeerCursor.createMyCursor();
     PeerCursor.myCursor.role = PeerRole.GameMaster;
@@ -138,7 +146,10 @@ describe('PanelLayoutService', () => {
       },
     });
     TestBed.overrideProvider(RoomPanelService, {
-      useValue: { open: (name: string, extra: PanelOption) => asked.push({ name, extra }) },
+      useValue: {
+        open: (name: string, extra: PanelOption) => asked.push({ name, extra }),
+        isOpen: (name: string) => standingAlone.includes(name),
+      },
     });
     TestBed.overrideProvider(ViewportService, { useValue: { isCompact: compact } });
   });
@@ -208,6 +219,68 @@ describe('PanelLayoutService', () => {
       expect(service().isFull()).toBe(true);
       expect(service().keep('one more')).toBeNull();
       expect(service().layouts()).toHaveLength(MAX_PANEL_LAYOUTS);
+    });
+
+    it('keeps what another tab of the browser kept since this one opened, changing what the browser holds now', () => {
+      service().keep('A');
+      const mine = service().layouts();
+      // Another tab, opened before, writes its own list with one more arrangement.
+      const theirs = { id: 'from-another-tab', name: 'B', frames: [] };
+      localStorage.setItem(STORAGE_KEYS.panelLayouts, JSON.stringify([...mine, theirs]));
+
+      const third = service().keep('C')!;
+      expect(
+        service()
+          .layouts()
+          .map((layout) => layout.name)
+      ).toEqual(['A', 'B', 'C']);
+
+      service().rename(third.id, 'D');
+      service().keepOver(mine[0].id);
+      service().forget(mine[0].id);
+      expect(readPanelLayouts(localStorage.getItem(STORAGE_KEYS.panelLayouts)).map((layout) => layout.name)).toEqual([
+        'B',
+        'D',
+      ]);
+    });
+
+    it('keeps no more than a browser may, counting what another tab kept', () => {
+      const theirs = Array.from({ length: MAX_PANEL_LAYOUTS }, (_, at) => ({
+        id: `id-${at}`,
+        name: `N${at}`,
+        frames: [],
+      }));
+      service();
+      localStorage.setItem(STORAGE_KEYS.panelLayouts, JSON.stringify(theirs));
+
+      expect(service().keep('one more')).toBeNull();
+      expect(service().layouts()).toHaveLength(MAX_PANEL_LAYOUTS);
+    });
+
+    it('follows what another tab of the browser keeps and forgets', () => {
+      service();
+      const theirs = JSON.stringify([{ id: 'from-another-tab', name: 'B', frames: [] }]);
+
+      window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEYS.panelLayouts, newValue: theirs }));
+      expect(
+        service()
+          .layouts()
+          .map((layout) => layout.name)
+      ).toEqual(['B']);
+
+      window.dispatchEvent(new StorageEvent('storage', { key: 'something-else', newValue: '[]' }));
+      expect(service().layouts()).toHaveLength(1);
+
+      window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEYS.panelLayouts, newValue: null }));
+      expect(service().layouts()).toEqual([]);
+
+      localStorage.setItem(STORAGE_KEYS.panelLayouts, theirs);
+      window.dispatchEvent(new StorageEvent('storage', { key: null }));
+      expect(
+        service()
+          .layouts()
+          .map((layout) => layout.name)
+      ).toEqual(['B']);
     });
 
     it('keeps the panels standing now over an arrangement, under the name it has', () => {
@@ -343,6 +416,54 @@ describe('PanelLayoutService', () => {
       expect(inventory.frame).toBe(made[0]);
       expect(made[0].box).toEqual({ left: 600, top: 10, width: 300, height: 200 });
       expect(chatFrame.box).toEqual({ left: 10, top: 10, width: 300, height: 200 });
+    });
+
+    it('leaves the other frames where the reader has put them when a panel arrives, keeping only their order', () => {
+      const backFrame = new FakeFrame({ left: 10, top: 10, width: 300, height: 200 });
+      backFrame.order = 1;
+      const middleFrame = new FakeFrame({ left: 400, top: 10, width: 300, height: 200 });
+      middleFrame.order = 2;
+      const frontFrame = new FakeFrame({ left: 800, top: 10, width: 300, height: 200 });
+      frontFrame.order = 3;
+      open('peerMenu', backFrame);
+      const chat = open('chatWindow', middleFrame);
+      const inventory = open('inventory', frontFrame);
+      open('jukebox', frontFrame);
+      frontFrame.front = inventory;
+      const kept = service().keep('A')!;
+      chat.close();
+
+      service().apply(kept.id);
+      // Moved, turned to another tab and folded while the chat is still on its way.
+      const moved = { left: 55, top: 66, width: 310, height: 210 };
+      backFrame.box = moved;
+      frontFrame.box = { left: 700, top: 300, width: 300, height: 200 };
+      frontFrame.front = frontFrame.tabs[1];
+      frontFrame.folded = true;
+      const arrived = arrive(asked[0]);
+
+      expect(backFrame.box).toEqual(moved);
+      expect(frontFrame.box).toEqual({ left: 700, top: 300, width: 300, height: 200 });
+      expect([frontFrame.front, frontFrame.folded]).toEqual([frontFrame.tabs[1], true]);
+      expect(arrived.frame?.box).toEqual({ left: 400, top: 10, width: 300, height: 200 });
+      expect(frontFrame.order).toBeGreaterThan(arrived.frame!.order);
+      expect(arrived.frame!.order).toBeGreaterThan(backFrame.order);
+      expect([backFrame.raised, frontFrame.raised]).toEqual([0, 1]);
+    });
+
+    it('opens no panel that stands one at a time and stands already where an arrangement does not reach', () => {
+      const jukebox = open('jukebox');
+      open('chatWindow');
+      const kept = service().keep('A')!;
+      // Sent to a window of its own since: it stands, but is none of the panels on the table.
+      jukebox.inWindow = true;
+      standingAlone.push('jukebox');
+      for (const panel of standing) if (panel.reopenName === 'chatWindow') panel.close();
+
+      service().apply(kept.id);
+
+      expect(jukebox.closed).toBe(false);
+      expect(asked.map((request) => request.name)).toEqual(['chatWindow']);
     });
 
     it('brings the frames to the front in the order they were kept, the one kept in front last', () => {

@@ -25,6 +25,7 @@ function frameAt(key: string, zone: PanelDropZone | null): PanelDropFrame {
     isFolded: () => false,
     standAt: () => undefined,
     stackOrder: () => 0,
+    raise: () => undefined,
   };
 }
 

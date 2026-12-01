@@ -188,6 +188,18 @@ describe('RoomPanelService', () => {
     expect([option(0).reopenAs, option(1).reopenAs, option(2).reopenAs]).toEqual(['chatWindow', 'aiLink', undefined]);
   });
 
+  it('names no panel opened with something to set up or options of its own, which its name alone would not open', () => {
+    service.open('menuEditor', {}, () => undefined);
+    service.open('ownedCharacters', { title: '所持キャラクター' });
+    service.open('diceTableSetting', { left: 10, top: 20, width: 300, height: 200, whenOpened: () => undefined });
+
+    expect([option(0).reopenAs, option(1).reopenAs, option(2).reopenAs]).toEqual([
+      undefined,
+      undefined,
+      'diceTableSetting',
+    ]);
+  });
+
   it('asks once for a panel as it comes to stand, and not again when it is sent to a window and brought back', () => {
     const whenOpened = vi.fn();
     service.open('chatWindow', { left: 300, top: 200, whenOpened });

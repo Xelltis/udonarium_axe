@@ -201,6 +201,8 @@ export interface PanelFrame {
   standAt: (box: PanelBox, folded: boolean) => void;
   /** Where it stands among the panels, the higher the nearer the front. */
   stackOrder: () => number;
+  /** Brings the frame in front of the other panels as it is, neither unfolding it nor changing its tab. */
+  raise: () => void;
 }
 
 type PanelServiceAssignableKey =
