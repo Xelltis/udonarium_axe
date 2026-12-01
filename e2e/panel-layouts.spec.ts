@@ -73,7 +73,7 @@ test.describe('keeping an arrangement of the panels and bringing it back', () =>
     await layouts.getByTestId('panel-layout-keep').click();
     const row = layouts.getByTestId('panel-layout-row');
     await expect(row).toHaveAttribute('data-layout-name', '戦闘用');
-    await expect(row).toContainText('パネル 2 枚');
+    await expect(row).toContainText('パネル2枚');
 
     // Marked so that a panel opened again, rather than moved, would be told apart.
     await page.locator('game-table-setting').evaluate((element) => element.setAttribute('data-e2e-same', ''));
