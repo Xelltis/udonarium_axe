@@ -866,7 +866,7 @@ describe('a frame holding more than one panel', () => {
       host.detectChanges();
       expect(first.frame.instance.isMinimized()).toBe(true);
 
-      const handed = first.frame.instance.handOver(first.panel) as { box: unknown };
+      const handed = first.frame.instance.handOver(first.panel) as unknown as { box: unknown };
 
       expect(handed.box).toEqual({ width: 420, height: 310 });
     });
