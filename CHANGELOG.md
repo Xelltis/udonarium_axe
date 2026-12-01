@@ -1,3 +1,60 @@
+## [1.84.0](https://github.com/Xelltis/udonarium_axe/compare/v1.83.0...v1.84.0) (2026-12-01)
+
+### ✨ Features
+
+* **gm-tools:** list the NPCs on the table or off it alone in the NPC bar ([b4c77f7](https://github.com/Xelltis/udonarium_axe/commit/b4c77f74b719cf80e2e8cd8ebb6ff4ed893965c2))
+* **panels:** keep arrangements of the room's panels and bring them back ([40c2a63](https://github.com/Xelltis/udonarium_axe/commit/40c2a6369338c52c5bcb58e55284ee1a58a7705a))
+* **range:** pass over the piece a range follows when aiming at what it takes in ([200888c](https://github.com/Xelltis/udonarium_axe/commit/200888c9e1e12e14dc6d14e3a602ec5bbc346229))
+
+### 🐛 Bug Fixes
+
+* **battle-cut-in:** play no bout for a line that buffs its speaker ([3b69927](https://github.com/Xelltis/udonarium_axe/commit/3b69927eef7cb10ff01b12413455271070c47634))
+* **effect:** play the effect of a line that buffs its speaker on the speaker ([f73fdcd](https://github.com/Xelltis/udonarium_axe/commit/f73fdcd99832bc04b7412ea88c69f3669b967c73))
+* **gm-tools:** keep the NPC bar's scope for a piece it lists under none ([b8c4f92](https://github.com/Xelltis/udonarium_axe/commit/b8c4f92fb879d10d07e2f7e7d60a7d102b695698))
+* **gm-tools:** list a piece let go over the NPC bar where the scope picked leaves it out ([e4c2a9d](https://github.com/Xelltis/udonarium_axe/commit/e4c2a9d4e91b3fb59e152d3cd1cf239aefbca96a))
+* **gm-tools:** search for nothing where the search would hide a piece let go over the NPC bar ([dc6948a](https://github.com/Xelltis/udonarium_axe/commit/dc6948a7834e08b5591c21cf4dd0c9f58c5c6ffa))
+* **panels:** fetch whatever an arrangement might open, and hold nothing a cleared browser holds ([cc69602](https://github.com/Xelltis/udonarium_axe/commit/cc69602e13df763dd4557e40260effad1d6a2e05))
+* **panels:** hand a panel that cannot be moved only the places the others leave open ([6bb1d1c](https://github.com/Xelltis/udonarium_axe/commit/6bb1d1c0e14e4d0bfd0d131c1723b2ade38000c7))
+* **panels:** hand places to panels that can be moved, and write back what cannot be read ([0146502](https://github.com/Xelltis/udonarium_axe/commit/0146502fd40d371a47b81817ffaf4dda189d5fd6))
+* **panels:** hold an arriving panel against the arrangement brought back last ([a5e3f60](https://github.com/Xelltis/udonarium_axe/commit/a5e3f607156213115a20a2a226ffcb680fde0dd9))
+* **panels:** keep two panels of one name in the frames they stand in ([2f9dc68](https://github.com/Xelltis/udonarium_axe/commit/2f9dc683a932e483b19948e4a93a596ff5a59471))
+* **panels:** leave a group alone where any panel of its frames may not share one ([01d2d25](https://github.com/Xelltis/udonarium_axe/commit/01d2d2517d7ce8373e28ec4b2c93111e177d1c81))
+* **panels:** open no second panel for one of its name standing in a window of its own ([50e8203](https://github.com/Xelltis/udonarium_axe/commit/50e820386961da8940892ee11ca0e426c4c0ba6d))
+* **panels:** stand a frame put up for an arrangement only once it has been drawn ([229014f](https://github.com/Xelltis/udonarium_axe/commit/229014fd7449c857db018f78b753af7289c09a9d))
+* **panels:** stand a frame without telling its panels of a resize, at a size they all allow ([9532662](https://github.com/Xelltis/udonarium_axe/commit/9532662366ac8c8f36f4578d4cb1df72b0b14e89))
+* **panels:** stand a kept arrangement without undoing what the reader did ([ad150ad](https://github.com/Xelltis/udonarium_axe/commit/ad150ad19fc6ed3db7a9c05a85c5dc9cefbf6bf8))
+* **range:** offer taking in the followed piece only where a range can aim inside ([89a0a2f](https://github.com/Xelltis/udonarium_axe/commit/89a0a2f4fb15df08d77bb5db82a8ec2214996f84))
+* **range:** take the followed piece in from a hotbar slot only for a range it has follow one ([81bd596](https://github.com/Xelltis/udonarium_axe/commit/81bd596bf91e68be68e378cf36e2aef97c114404))
+* **website:** read a heading's inline code as the site does when checking links ([69526d1](https://github.com/Xelltis/udonarium_axe/commit/69526d1053b03f76266d4af1ca5ae886ca321bb8))
+
+### 📝 Documentation
+
+* **character:** put the comment of the range form's number field back on its method ([b043cc9](https://github.com/Xelltis/udonarium_axe/commit/b043cc90e44cea231248abe3601cc50d5d930a1f))
+* describe the range setting, the NPC bar scope and where a self buff's effect plays ([7546773](https://github.com/Xelltis/udonarium_axe/commit/7546773db394f273ad7292639a689a299b076cd4))
+* **release-notes:** add the notes for v1.84.0 ([03a7cf6](https://github.com/Xelltis/udonarium_axe/commit/03a7cf6a8b6b8e47b34eb89999faa4fbf02f309e))
+
+### ♻️ Refactor
+
+* **panels:** bring an arrangement back in one go, leaving frames not at rest alone ([fb09ee3](https://github.com/Xelltis/udonarium_axe/commit/fb09ee3c23b5348aa4cbbe397333caa80f380932))
+
+### ✅ Tests
+
+* **e2e:** let the chat editor finish with a typed line before moving its caret ([22f7778](https://github.com/Xelltis/udonarium_axe/commit/22f77788cf9e40e57b5c04b7cd755d57fc875eca))
+* **e2e:** set a following range to take in its piece before aiming at what it holds ([8e41ec3](https://github.com/Xelltis/udonarium_axe/commit/8e41ec34d915a7987b7fa2877767da45b8c09cbf))
+* **panels:** cast the handoff of the frame spec the way the type check takes ([cda2b6b](https://github.com/Xelltis/udonarium_axe/commit/cda2b6bdd00745df60761c8da1d098ac84eb46ab))
+* **panels:** give the stand-in frame of the drag spec what a frame now offers ([58105a4](https://github.com/Xelltis/udonarium_axe/commit/58105a4c68f85b3ee26b0c7197ed571098a47196))
+
+### 🧹 Chore
+
+* **deps-dev:** bump @analogjs/vite-plugin-angular from 2.9.8 to 3.0.0 ([cd716e5](https://github.com/Xelltis/udonarium_axe/commit/cd716e5e8091bf4f9b725bf5d018e34e038f5c41))
+* **deps-dev:** bump the development-minor-patch group with 2 updates ([3090a42](https://github.com/Xelltis/udonarium_axe/commit/3090a42a3549582a54d4f60e7149cf5890ca868e))
+* **deps:** bump the production-minor-patch group with 9 updates ([7e7c7e1](https://github.com/Xelltis/udonarium_axe/commit/7e7c7e12ae53a176c0ac9dbef0f8f2f060832e0e))
+* **deps:** sync the lockfile with the bridge's pinned ws ([f66a3f0](https://github.com/Xelltis/udonarium_axe/commit/f66a3f099d622f9756130a17dbf8fe2d3bdf4ce6))
+
+### 💄 Style
+
+* **i18n:** close the spaces between Japanese and alphanumerics in the new strings ([43a05ff](https://github.com/Xelltis/udonarium_axe/commit/43a05ff3a77c71f7a655cb22a86965987e3a0329))
+
 ## [1.83.0](https://github.com/Xelltis/udonarium_axe/compare/v1.82.0...v1.83.0) (2026-11-30)
 
 ### ✨ Features
