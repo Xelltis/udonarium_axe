@@ -52,6 +52,7 @@ export const STORAGE_KEYS = {
   npcBarScope: 'axe.gm.npc-bar-scope',
   overviewMemo: 'ui-overview-memo',
   ownerKey: 'udonarium-axe.owner-key',
+  panelLayouts: 'ui-panel-layouts',
   panelTransparency: 'ui-panel-transparency',
   paletteFolds: 'ui-palette-folds',
   personalVolumes: 'audio-personal-volumes',

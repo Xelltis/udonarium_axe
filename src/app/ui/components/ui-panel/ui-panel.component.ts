@@ -21,7 +21,13 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
 import { KeyboardInsetService } from '@axe/application/ui/keyboard-inset.service';
 import { CARD_STACK_LIST_COMPONENT, CHAT_PORTRAIT_COMPONENT } from '@axe/application/ui/overlay-components';
-import { PanelFrame, PanelHandoff, PanelRotationDegrees, PanelService } from '@axe/application/ui/panel.service';
+import {
+  PanelBox,
+  PanelFrame,
+  PanelHandoff,
+  PanelRotationDegrees,
+  PanelService,
+} from '@axe/application/ui/panel.service';
 import { PanelDragService, PanelDropFrame } from '@axe/application/ui/panel-drag.service';
 import { PanelDropZone, pointerOf, tearOffBox } from '@axe/application/ui/panel-drag-helpers';
 import { PanelTransparencyService } from '@axe/application/ui/panel-transparency.service';
@@ -226,6 +232,88 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     if (index >= 0 && index !== this.activeIndex()) this.selectTab(index);
     if (this.isMinimized()) this.toggleMinimize();
     this.draggable().bringForward();
+  }
+
+  /** The panels this frame holds, in the order their tabs stand. */
+  heldPanels(): readonly PanelService[] {
+    return this.tabs().map((tab) => tab.panel);
+  }
+
+  /** The panel whose tab is in front, or null for a frame holding none. */
+  frontPanel(): PanelService | null {
+    return this.tabs()[this.activeIndex()]?.panel ?? null;
+  }
+
+  /** Hands one panel this frame holds out, ready to be taken in by another frame. */
+  handOver(panel: PanelService): PanelHandoff | null {
+    return this.releaseTab(panel);
+  }
+
+  /**
+   * Puts the tabs in the order given, those not named after them in the order they stood, and
+   * brings one of them to the front; the front stays with the panel it showed where none is named.
+   */
+  arrangeTabs(order: readonly PanelService[], front: PanelService | null): void {
+    const shown = front ?? this.frontPanel();
+    order.forEach((panel, to) => {
+      const from = this.heldPanels().indexOf(panel);
+      if (from >= 0 && from !== to) this.held.move(from, to);
+    });
+    const index = shown ? this.heldPanels().indexOf(shown) : -1;
+    if (index >= 0) this.selectTab(index);
+  }
+
+  /**
+   * Where the frame stands and how large it is with nothing done to it: at the size it unfolds to,
+   * is let out of the shrink to its content to, and comes out of full screen to.
+   */
+  restingBox(): PanelBox {
+    if (this.isFullScreen()) {
+      return { left: this.preLeft, top: this.preTop, width: this.preWidth, height: this.preHeight };
+    }
+    // Read off the element: dragging writes the corner straight onto it, past the panel's own numbers.
+    const panel = this.draggablePanel().nativeElement;
+    const written = { left: Number.parseFloat(panel.style.left), top: Number.parseFloat(panel.style.top) };
+    return {
+      left: Number.isFinite(written.left) ? written.left : panel.offsetLeft,
+      top: Number.isFinite(written.top) ? written.top : panel.offsetTop,
+      width: this.isShrunk() ? this.preWidth : this.width,
+      height: this.isMinimized() || this.isShrunk() ? this.preHeight : this.height,
+    };
+  }
+
+  /** Whether the frame is folded to its bar. */
+  isFolded(): boolean {
+    return this.isMinimized();
+  }
+
+  /**
+   * Stands the frame at a box, folded to its bar or not, in front of the other panels: brought out
+   * of full screen and of the shrink to its content, no smaller than its panel allows, and pulled
+   * back inside the window. A
+   * frame that may not be folded just now, as one whose content needs a least size, stays unfolded.
+   * Does nothing on a narrow screen, where every panel fills the window.
+   */
+  standAt(box: PanelBox, folded: boolean): void {
+    if (this.isCompact()) return;
+    if (this.isFullScreen()) this.toggleFullScreen();
+    if (this.isShrunk()) this.setShrunk(false);
+    if (this.isMinimized()) this.toggleMinimize();
+
+    const panel = this.draggablePanel().nativeElement;
+    const width = Math.max(this.minWidth, box.width);
+    const height = Math.max(this.minHeight, box.height);
+    this.applyPanelBox(panel, box.left, box.top, width, height);
+    this.sizeVersion.update((version) => version + 1);
+    this.clampPanelToViewport(panel);
+    this.activePanel().resized$.emit({ width: this.width, height: this.height });
+    if (folded && !this.activePanel().minimizeToContent) this.toggleMinimize();
+    this.draggable().bringForward();
+  }
+
+  /** Where the frame stands among the panels, the higher the nearer the front. */
+  stackOrder(): number {
+    return Number(this.draggablePanel().nativeElement.style.zIndex) || 0;
   }
 
   /** Takes the frame down, along with whatever panels it still holds. */

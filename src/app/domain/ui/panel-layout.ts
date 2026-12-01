@@ -1,0 +1,221 @@
+import { PeerRole } from '@axe/domain/peer/peer-role';
+import { isMenuCommandOffered, MENU_COMMANDS, MenuCommand } from '@axe/domain/ui/menu-command';
+import { ROOM_PANELS, RoomPanelName, roomPanelNamed, StandingRoomPanelName } from '@axe/domain/ui/room-panel';
+
+/**
+ * One frame of a kept arrangement of panels: where it stood and how large with nothing done to it,
+ * whether it was folded to its bar, the panels it held as tabs by the names they are opened by, and
+ * which of them was in front.
+ */
+export interface PanelLayoutFrame {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+  readonly folded: boolean;
+  readonly panels: readonly StandingRoomPanelName[];
+  readonly front: number;
+}
+
+/**
+ * An arrangement of the room's panels a seat keeps under a name to bring back later: its frames from
+ * the one furthest back to the one in front.
+ */
+export interface PanelLayout {
+  readonly id: string;
+  readonly name: string;
+  readonly frames: readonly PanelLayoutFrame[];
+}
+
+/** How many arrangements a browser keeps. */
+export const MAX_PANEL_LAYOUTS = 12;
+
+/** How long the name of an arrangement may be. */
+export const MAX_PANEL_LAYOUT_NAME = 30;
+
+/** The panel the arrangements are kept and brought back from, which is part of none of them. */
+export const PANEL_LAYOUT_PANEL: RoomPanelName = 'panelLayouts';
+
+/**
+ * The menu entry that opens a panel an arrangement may hold, or null for a panel it may not: one no
+ * menu entry opens, which wants more than its name to be opened, and the panel the arrangements are
+ * kept from, which stays as it is whatever is brought back.
+ */
+export function panelLayoutCommandOf(name: string): MenuCommand | null {
+  if (name === PANEL_LAYOUT_PANEL) return null;
+  return (
+    MENU_COMMANDS.find(
+      (command) =>
+        command.action.kind === 'panel' &&
+        command.action.panel === name &&
+        roomPanelNamed(command.action.panel).panel === name
+    ) ?? null
+  );
+}
+
+/** Whether a panel, by the name it is opened by, is one an arrangement may hold. */
+export function isPanelLayoutPanel(name: string): name is StandingRoomPanelName {
+  return (ROOM_PANELS as readonly string[]).includes(name) && panelLayoutCommandOf(name) !== null;
+}
+
+/** Whether a seat of a role may open a panel an arrangement holds, as its menu entry is offered to it. */
+export function mayOpenLayoutPanel(name: string, role: PeerRole): boolean {
+  const command = panelLayoutCommandOf(name);
+  return command !== null && isMenuCommandOffered(command, role);
+}
+
+/** How many panels an arrangement holds over all its frames. */
+export function panelLayoutSize(layout: PanelLayout): number {
+  return layout.frames.reduce((count, frame) => count + frame.panels.length, 0);
+}
+
+/** A name as it is kept: without the spaces around it and no longer than a name may be. */
+export function trimPanelLayoutName(name: string): string {
+  return [...name.trim()].slice(0, MAX_PANEL_LAYOUT_NAME).join('').trim();
+}
+
+function isCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function readFrame(value: unknown): PanelLayoutFrame | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const held = value as Record<string, unknown>;
+  const { left, top, width, height } = held;
+  if (!isCount(left) || !isCount(top) || !isCount(width) || !isCount(height)) return null;
+  if (width <= 0 || height <= 0) return null;
+  const named: unknown[] = Array.isArray(held['panels']) ? held['panels'] : [];
+  const panels = named.filter(
+    (name): name is StandingRoomPanelName => typeof name === 'string' && isPanelLayoutPanel(name)
+  );
+  if (panels.length < 1) return null;
+  const frontName = isCount(held['front']) ? named[held['front']] : undefined;
+  const front = Math.max(0, panels.indexOf(frontName as StandingRoomPanelName));
+  return { left, top, width, height, folded: held['folded'] === true, panels, front };
+}
+
+function readLayout(value: unknown): PanelLayout | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const held = value as Record<string, unknown>;
+  if (typeof held['id'] !== 'string' || held['id'].length < 1) return null;
+  const name = typeof held['name'] === 'string' ? trimPanelLayoutName(held['name']) : '';
+  if (name.length < 1) return null;
+  const frames = (Array.isArray(held['frames']) ? held['frames'] : [])
+    .map(readFrame)
+    .filter((frame): frame is PanelLayoutFrame => frame !== null);
+  return { id: held['id'], name, frames };
+}
+
+/**
+ * The arrangements a browser kept, read from what it wrote down: none from nothing or from what
+ * cannot be read, and each arrangement without the frames and panels that cannot be read, as a
+ * panel a later version added or this one no longer has. An arrangement left with no frame is kept,
+ * since bringing it back still closes the panels standing. Two under one id keep the first, and
+ * those past {@link MAX_PANEL_LAYOUTS} are left out.
+ */
+export function readPanelLayouts(raw: string | null): PanelLayout[] {
+  if (raw === null) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+  const read: PanelLayout[] = [];
+  for (const value of parsed) {
+    const layout = readLayout(value);
+    if (layout && !read.some((kept) => kept.id === layout.id)) read.push(layout);
+  }
+  return read.slice(0, MAX_PANEL_LAYOUTS);
+}
+
+/** The arrangements as a browser writes them down, read back by {@link readPanelLayouts}. */
+export function writePanelLayouts(layouts: readonly PanelLayout[]): string {
+  return JSON.stringify(layouts);
+}
+
+/**
+ * Where a kept frame stands in a window of a size: no larger than the window, and moved back inside
+ * it where the window is smaller than the one it was kept in.
+ */
+export function fitLayoutFrame(
+  frame: Pick<PanelLayoutFrame, 'left' | 'top' | 'width' | 'height'>,
+  view: { readonly width: number; readonly height: number }
+): { left: number; top: number; width: number; height: number } {
+  const width = Math.min(frame.width, view.width);
+  const height = Math.min(frame.height, view.height);
+  return {
+    left: Math.min(Math.max(0, frame.left), view.width - width),
+    top: Math.min(Math.max(0, frame.top), view.height - height),
+    width,
+    height,
+  };
+}
+
+/** A panel standing now, as an arrangement being brought back sees it: its name and the frame it stands in. */
+export interface StandingLayoutPanel<Panel, Frame> {
+  readonly panel: Panel;
+  readonly name: StandingRoomPanelName;
+  readonly frame: Frame;
+}
+
+/** What bringing an arrangement back does with the panels standing, worked out before anything moves. */
+export interface PanelLayoutPlan<Panel> {
+  /**
+   * For each frame of the arrangement, in its order, the panel standing that takes each of its
+   * places, or null for a place a panel has to be opened for.
+   */
+  readonly frames: readonly (readonly (Panel | null)[])[];
+  /** The panels standing that the arrangement has no place for, which are closed. */
+  readonly closed: readonly Panel[];
+}
+
+/**
+ * Hands the panels standing out among the places of an arrangement, each place taking a panel of
+ * its name. The frame of the arrangement and the frame standing that share the most panels are
+ * matched first, and so on down, so that panels grouped as they were kept stay together where they
+ * are rather than one of them being taken for a place elsewhere; among equals the earlier frame of
+ * the arrangement and the panels opened earlier come first. A place no panel is left for is opened
+ * anew, and a panel no place is left for is closed.
+ */
+export function planPanelLayout<Panel, Frame>(
+  layout: PanelLayout,
+  standing: readonly StandingLayoutPanel<Panel, Frame>[]
+): PanelLayoutPlan<Panel> {
+  type Entry = StandingLayoutPanel<Panel, Frame>;
+  const free = [...standing];
+  const places: (Panel | null)[][] = layout.frames.map((frame) => frame.panels.map(() => null));
+
+  /** The places of one frame of the arrangement still open that the panels free in one frame standing fill. */
+  const fillsOf = (at: number, frame: Frame): [number, Entry][] => {
+    const taken = new Set<Entry>();
+    const fills: [number, Entry][] = [];
+    layout.frames[at].panels.forEach((name, place) => {
+      if (places[at][place] !== null) return;
+      const entry = free.find((held) => held.frame === frame && held.name === name && !taken.has(held));
+      if (!entry) return;
+      taken.add(entry);
+      fills.push([place, entry]);
+    });
+    return fills;
+  };
+
+  for (;;) {
+    const framesStanding = [...new Set(free.map((entry) => entry.frame))];
+    let best: { at: number; fills: [number, Entry][] } | null = null;
+    layout.frames.forEach((_, at) => {
+      for (const frame of framesStanding) {
+        const fills = fillsOf(at, frame);
+        if (fills.length > (best?.fills.length ?? 0)) best = { at, fills };
+      }
+    });
+    if (best === null) break;
+    const { at, fills } = best as { at: number; fills: [number, Entry][] };
+    for (const [place, entry] of fills) {
+      places[at][place] = entry.panel;
+      free.splice(free.indexOf(entry), 1);
+    }
+  }
+  return { frames: places, closed: free.map((entry) => entry.panel) };
+}

@@ -116,6 +116,26 @@ export interface PanelOption {
    * the thing it is about, deleted while the panel was on its way.
    */
   stillWanted?: () => boolean;
+
+  /**
+   * The name the panel can be opened again by, for whatever keeps which panels stand where. Left
+   * out by a panel that cannot be opened by a name alone, as one about a single piece.
+   */
+  reopenAs?: string;
+
+  /**
+   * Handed the panel once it stands: at once for one opened with `open`, and when its code has
+   * arrived for one opened with `openLazy`. Never called for a panel that does not open after all.
+   */
+  whenOpened?: (panel: PanelService) => void;
+}
+
+/** Where a frame stands and how large, in pixels. */
+export interface PanelBox {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
 }
 
 /** A panel on its way from one frame to another. What it holds belongs to the frame. */
@@ -158,6 +178,29 @@ export interface PanelFrame {
    * it was folded to its bar, and the frame brought in front of the other panels.
    */
   bringForward: (panel: PanelService) => void;
+  /** The panels it holds, in the order their tabs stand. */
+  heldPanels: () => readonly PanelService[];
+  /** The panel whose tab is in front, or null for a frame holding none. */
+  frontPanel: () => PanelService | null;
+  /** Hands one panel it holds out, ready to be taken in elsewhere; null for a panel it does not hold. */
+  handOver: (panel: PanelService) => PanelHandoff | null;
+  /** Puts the tabs it holds in the order given, those not named after them, and one of them in front. */
+  arrangeTabs: (order: readonly PanelService[], front: PanelService | null) => void;
+  /**
+   * Where the frame stands and how large it is with nothing done to it: unfolded, let out of the
+   * shrink to its content, and out of full screen.
+   */
+  restingBox: () => PanelBox;
+  /** Whether it is folded to its bar. */
+  isFolded: () => boolean;
+  /**
+   * Stands the frame at a box, folded to its bar or not, in front of the other panels: kept inside
+   * the window and no smaller than its panel allows, out of full screen and the shrink to its
+   * content first. Whatever its panels show is left as it is.
+   */
+  standAt: (box: PanelBox, folded: boolean) => void;
+  /** Where it stands among the panels, the higher the nearer the front. */
+  stackOrder: () => number;
 }
 
 type PanelServiceAssignableKey =
@@ -196,6 +239,12 @@ export class PanelService {
    * that is no longer there, and the next press opens what it meant to close.
    */
   private static readonly singlesVersion = signal(0);
+  /** Every panel standing with its content built, in the order they were opened. */
+  private static readonly standing = new Set<PanelService>();
+  /** Bumped whenever a panel comes to stand or goes, so that `standingPanels` can be followed. */
+  private static readonly standingVersion = signal(0);
+  /** The name this panel can be opened again by, empty for one that has none (see `PanelOption.reopenAs`). */
+  reopenName = '';
   private readonly _title = signal('');
   /** The title shown in the panel's title bar. */
   get title(): string {
@@ -393,6 +442,15 @@ export class PanelService {
   }
 
   /**
+   * Every panel standing now, in the order they were opened; a frame standing empty is none. Read
+   * as a signal, it is followed as panels come and go.
+   */
+  standingPanels(): readonly PanelService[] {
+    PanelService.standingVersion();
+    return [...PanelService.standing];
+  }
+
+  /**
    * The layer of the window this panel stands in, for what it opens, or nothing on the table.
    *
    * A panel opened from a panel in a window of its own belongs over there with it. Put on the
@@ -416,7 +474,8 @@ export class PanelService {
    * Without a parent container, a panel opened from a panel in a detached window opens in that
    * window, and anywhere else on the table. A `single` name closes the panel already holding it
    * first. A rotation set by `runWithInitialRotation` applies when the option names none, and the
-   * position is kept inside the viewport.
+   * position is kept inside the viewport. The panel is among `standingPanels` until its content goes,
+   * and `whenOpened` is handed it last of all.
    */
   open<T>(childComponent: Type<T>, option?: PanelOption, parentViewContainerRef?: ViewContainerRef): T {
     const windowLayer = parentViewContainerRef ? null : this.windowLayer();
@@ -449,10 +508,16 @@ export class PanelService {
       childPanelService.heldSingle = single;
       PanelService.noteSingles();
     }
+    childPanelService.reopenName = option?.reopenAs ?? '';
+    PanelService.standing.add(childPanelService);
+    PanelService.standingVersion.update((version) => version + 1);
     // Hung on the body rather than on the frame, since a panel may outlive the frame it was
     // opened in without ever having gone away.
     bodyComponentRef.onDestroy(() => {
       childPanelService.frame = null;
+      if (PanelService.standing.delete(childPanelService)) {
+        PanelService.standingVersion.update((version) => version + 1);
+      }
       const held = childPanelService.heldSingle;
       if (held && PanelService.singles.get(held) === childPanelService) {
         PanelService.singles.delete(held);
@@ -460,6 +525,7 @@ export class PanelService {
       }
     });
 
+    option?.whenOpened?.(childPanelService);
     return bodyComponentRef.instance as T;
   }
 

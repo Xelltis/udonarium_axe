@@ -142,6 +142,10 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     manual: 'screen#メニューを自分で組む',
     way: true,
   }),
+  entry('basics', 'panelLayouts', 'view_quilt', {
+    commands: ['panelLayouts'],
+    manual: 'screen#ウィンドウの配置を保存する',
+  }),
   entry('basics', 'theme', 'palette', { commands: ['theme', 'skin', 'motion'], manual: 'theme' }),
   entry('basics', 'rendering', 'speed', { commands: ['renderLite', 'tableQuality'], manual: 'screen' }),
   entry('basics', 'language', 'translate', { commands: ['language'], manual: 'screen' }),

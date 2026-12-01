@@ -1,0 +1,239 @@
+import { PeerRole } from '@axe/domain/peer/peer-role';
+import {
+  fitLayoutFrame,
+  isPanelLayoutPanel,
+  MAX_PANEL_LAYOUT_NAME,
+  MAX_PANEL_LAYOUTS,
+  mayOpenLayoutPanel,
+  PanelLayout,
+  PanelLayoutFrame,
+  panelLayoutSize,
+  planPanelLayout,
+  readPanelLayouts,
+  trimPanelLayoutName,
+  writePanelLayouts,
+} from '@axe/domain/ui/panel-layout';
+import { StandingRoomPanelName } from '@axe/domain/ui/room-panel';
+
+function frameOf(panels: StandingRoomPanelName[], patch: Partial<PanelLayoutFrame> = {}): PanelLayoutFrame {
+  return { left: 10, top: 20, width: 300, height: 200, folded: false, panels, front: 0, ...patch };
+}
+
+function layoutOf(frames: PanelLayoutFrame[], name = '戦闘用'): PanelLayout {
+  return { id: 'layout-1', name, frames };
+}
+
+describe('the panels an arrangement may hold', () => {
+  it('holds the panels a menu entry opens, and neither the panel the arrangements are kept from nor one no entry opens', () => {
+    expect(isPanelLayoutPanel('chatWindow')).toBe(true);
+    expect(isPanelLayoutPanel('inventory')).toBe(true);
+    expect(isPanelLayoutPanel('aiLink')).toBe(true);
+    expect(isPanelLayoutPanel('panelLayouts')).toBe(false);
+    expect(isPanelLayoutPanel('characterImport')).toBe(false);
+    expect(isPanelLayoutPanel('aiGm')).toBe(false);
+    expect(isPanelLayoutPanel('sheet')).toBe(false);
+    expect(isPanelLayoutPanel('')).toBe(false);
+  });
+
+  it('lets a seat open the panels its menus offer it alone', () => {
+    expect(mayOpenLayoutPanel('chatWindow', PeerRole.Player)).toBe(true);
+    expect(mayOpenLayoutPanel('objectList', PeerRole.GameMaster)).toBe(true);
+    expect(mayOpenLayoutPanel('objectList', PeerRole.Player)).toBe(false);
+    expect(mayOpenLayoutPanel('panelLayouts', PeerRole.GameMaster)).toBe(false);
+  });
+});
+
+describe('an arrangement as a browser keeps it', () => {
+  it('reads back what it wrote', () => {
+    const layouts = [
+      layoutOf([frameOf(['chatWindow', 'inventory'], { front: 1, folded: true }), frameOf(['peerMenu'])]),
+      { ...layoutOf([]), id: 'layout-2', name: '空' },
+    ];
+
+    expect(readPanelLayouts(writePanelLayouts(layouts))).toEqual(layouts);
+  });
+
+  it('reads nothing from nothing, from what is no list and from what cannot be read', () => {
+    expect(readPanelLayouts(null)).toEqual([]);
+    expect(readPanelLayouts('')).toEqual([]);
+    expect(readPanelLayouts('{"id":"a"}')).toEqual([]);
+    expect(readPanelLayouts('[oops')).toEqual([]);
+  });
+
+  it('leaves out an arrangement with no id or no name, and the later of two under one id', () => {
+    const raw = JSON.stringify([
+      { id: '', name: 'A', frames: [] },
+      { id: 'a', name: '   ', frames: [] },
+      { id: 'b', name: 'B', frames: [] },
+      { id: 'b', name: 'B again', frames: [] },
+      { name: 'no id', frames: [] },
+      'text',
+      null,
+    ]);
+
+    expect(readPanelLayouts(raw)).toEqual([{ id: 'b', name: 'B', frames: [] }]);
+  });
+
+  it('leaves out a frame with a number missing, written as text or no size, never reading empty text as nought', () => {
+    const good = frameOf(['chatWindow']);
+    const raw = JSON.stringify([
+      {
+        id: 'a',
+        name: 'A',
+        frames: [
+          good,
+          { ...good, left: '' },
+          { ...good, top: '12' },
+          { ...good, width: 0 },
+          { ...good, height: -5 },
+          { ...good, left: null },
+          { left: 1, top: 1, width: 10, panels: ['chatWindow'] },
+        ],
+      },
+    ]);
+
+    expect(readPanelLayouts(raw)[0].frames).toEqual([good]);
+  });
+
+  it('leaves out the panels it does not know, and a frame left holding none', () => {
+    const raw = JSON.stringify([
+      {
+        id: 'a',
+        name: 'A',
+        frames: [
+          frameOf(['chatWindow', 'aPanelOfALaterVersion' as never, 'inventory'], { front: 2 }),
+          frameOf(['panelLayouts' as never]),
+          { ...frameOf([]), panels: 'chatWindow' },
+        ],
+      },
+    ]);
+
+    expect(readPanelLayouts(raw)[0].frames).toEqual([frameOf(['chatWindow', 'inventory'], { front: 1 })]);
+  });
+
+  it('reads the front as the first tab where it is out of the row or was a panel left out, and folded as true alone', () => {
+    const raw = JSON.stringify([
+      {
+        id: 'a',
+        name: 'A',
+        frames: [
+          { ...frameOf(['chatWindow', 'inventory']), front: 7, folded: 'true' },
+          { ...frameOf(['unknown' as never, 'inventory']), front: 0 },
+          { ...frameOf(['chatWindow']), front: undefined, folded: undefined },
+        ],
+      },
+    ]);
+
+    expect(readPanelLayouts(raw)[0].frames.map((frame) => [frame.front, frame.folded])).toEqual([
+      [0, false],
+      [0, false],
+      [0, false],
+    ]);
+  });
+
+  it('keeps no more arrangements than a browser may', () => {
+    const many = Array.from({ length: MAX_PANEL_LAYOUTS + 3 }, (_, at) => ({
+      id: `id-${at}`,
+      name: `N${at}`,
+      frames: [],
+    }));
+
+    expect(readPanelLayouts(JSON.stringify(many))).toHaveLength(MAX_PANEL_LAYOUTS);
+  });
+
+  it('keeps a name without the spaces around it and no longer than a name may be', () => {
+    expect(trimPanelLayoutName('  戦闘用  ')).toBe('戦闘用');
+    expect(trimPanelLayoutName('   ')).toBe('');
+    expect([...trimPanelLayoutName('あ'.repeat(MAX_PANEL_LAYOUT_NAME + 5))]).toHaveLength(MAX_PANEL_LAYOUT_NAME);
+  });
+
+  it('counts the panels over all its frames', () => {
+    expect(panelLayoutSize(layoutOf([frameOf(['chatWindow', 'inventory']), frameOf(['peerMenu'])]))).toBe(3);
+    expect(panelLayoutSize(layoutOf([]))).toBe(0);
+  });
+});
+
+describe('fitLayoutFrame', () => {
+  const view = { width: 1000, height: 600 };
+
+  it('leaves a frame that stands inside the window as it is', () => {
+    expect(fitLayoutFrame({ left: 100, top: 50, width: 400, height: 300 }, view)).toEqual({
+      left: 100,
+      top: 50,
+      width: 400,
+      height: 300,
+    });
+  });
+
+  it('moves a frame kept in a larger window back inside this one', () => {
+    expect(fitLayoutFrame({ left: 1500, top: 900, width: 400, height: 300 }, view)).toEqual({
+      left: 600,
+      top: 300,
+      width: 400,
+      height: 300,
+    });
+    expect(fitLayoutFrame({ left: -40, top: -10, width: 400, height: 300 }, view)).toMatchObject({ left: 0, top: 0 });
+  });
+
+  it('makes a frame larger than the window no larger than it', () => {
+    expect(fitLayoutFrame({ left: 200, top: 100, width: 1600, height: 900 }, view)).toEqual({
+      left: 0,
+      top: 0,
+      width: 1000,
+      height: 600,
+    });
+  });
+});
+
+describe('planPanelLayout', () => {
+  const standing = (name: StandingRoomPanelName, panel: string, frame: string) => ({ name, panel, frame });
+
+  it('gives each place the panel of its name already standing, and closes the panels it has no place for', () => {
+    const plan = planPanelLayout(layoutOf([frameOf(['chatWindow']), frameOf(['inventory'])]), [
+      standing('inventory', 'inv', 'f1'),
+      standing('jukebox', 'juke', 'f2'),
+      standing('chatWindow', 'chat', 'f3'),
+    ]);
+
+    expect(plan.frames).toEqual([['chat'], ['inv']]);
+    expect(plan.closed).toEqual(['juke']);
+  });
+
+  it('leaves a place no panel stands for to be opened', () => {
+    const plan = planPanelLayout(layoutOf([frameOf(['chatWindow', 'inventory'])]), [
+      standing('inventory', 'inv', 'f1'),
+    ]);
+
+    expect(plan.frames).toEqual([[null, 'inv']]);
+    expect(plan.closed).toEqual([]);
+  });
+
+  it('closes every panel standing for an arrangement that holds none', () => {
+    const plan = planPanelLayout(layoutOf([]), [standing('chatWindow', 'chat', 'f1')]);
+
+    expect(plan.frames).toEqual([]);
+    expect(plan.closed).toEqual(['chat']);
+  });
+
+  it('takes the second of two panels under one name for the second place, and closes a third', () => {
+    const plan = planPanelLayout(layoutOf([frameOf(['chatWindow']), frameOf(['chatWindow'])]), [
+      standing('chatWindow', 'chat-1', 'f1'),
+      standing('chatWindow', 'chat-2', 'f2'),
+      standing('chatWindow', 'chat-3', 'f3'),
+    ]);
+
+    expect(plan.frames).toEqual([['chat-1'], ['chat-2']]);
+    expect(plan.closed).toEqual(['chat-3']);
+  });
+
+  it('keeps panels grouped as they were kept in the frame they already share', () => {
+    const plan = planPanelLayout(layoutOf([frameOf(['chatWindow']), frameOf(['chatWindow', 'inventory'])]), [
+      standing('chatWindow', 'grouped-chat', 'group'),
+      standing('inventory', 'grouped-inv', 'group'),
+      standing('chatWindow', 'lone-chat', 'lone'),
+    ]);
+
+    expect(plan.frames).toEqual([['lone-chat'], ['grouped-chat', 'grouped-inv']]);
+    expect(plan.closed).toEqual([]);
+  });
+});

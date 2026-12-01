@@ -90,7 +90,8 @@ export class RoomPanelService {
    * Opens one of the room's named panels, loading its component on first use.
    *
    * Each panel opened steps a little down and right of the last, and `extra` overrides that place
-   * and the panel's default size. `setup` is handed the component once it exists. `host` is the layer
+   * and the panel's default size. A panel standing on the table is known by its name from then on
+   * (see `PanelOption.reopenAs`), so an arrangement of panels can be kept and brought back. `setup` is handed the component once it exists. `host` is the layer
    * of a window of its own to draw into; without it the panel stands on the table with a button to
    * move it into one.
    */
@@ -155,14 +156,18 @@ export class RoomPanelService {
     host?: ViewContainerRef
   ): void {
     const panel = this.panelOf(name);
+    // What is asked once as the panel comes to stand is not asked again when it is sent to a
+    // window of its own and brought back.
+    const { whenOpened: _whenOpened, ...kept } = extra;
     const option: PanelOption = {
       title: this.t(panelLabelKey(name)),
       windowed: host !== undefined,
-      controls: host ? [] : this.popOutControl(name, extra, setup),
+      controls: host ? [] : this.popOutControl(name, kept, setup),
       ...panel.option,
       top: FIRST_PANEL_TOP + (this.opened % 10) * 20,
       left: 100 + ((this.opened % 20) + 1) * 5,
       ...extra,
+      ...(host ? {} : { reopenAs: name }),
     };
     this.opened += 1;
     // Passed on exactly as far as there is something to pass: a trailing `undefined` is a
@@ -254,6 +259,14 @@ export class RoomPanelService {
               (m) => m.MenuEditorPanelComponent
             ),
           option: { width: 620, height: 560 },
+        };
+      case 'panelLayouts':
+        return {
+          load: () =>
+            import('@axe/features/panels/panel-layout-panel/panel-layout-panel.component').then(
+              (m) => m.PanelLayoutPanelComponent
+            ),
+          option: { width: 340, height: 420, minWidth: 280, minHeight: 220, single: 'panel-layouts' },
         };
       case 'featureGuide':
         return {

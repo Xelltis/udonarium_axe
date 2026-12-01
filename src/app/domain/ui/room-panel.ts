@@ -34,6 +34,7 @@ export const ROOM_PANELS = [
   'skin',
   'soundSettings',
   'menuEditor',
+  'panelLayouts',
   'featureGuide',
   'aiLink',
   'aiGm',
@@ -110,6 +111,7 @@ const LABEL_KEYS: Record<CharacterPanelName | StandingRoomPanelName, string> = {
   skin: 'feature.skin.title',
   soundSettings: 'common.panel.soundSettings',
   menuEditor: 'feature.menuEditor.title',
+  panelLayouts: 'feature.panelLayout.title',
   featureGuide: 'feature.featureGuide.title',
   aiLink: 'feature.aiLink.title',
 };

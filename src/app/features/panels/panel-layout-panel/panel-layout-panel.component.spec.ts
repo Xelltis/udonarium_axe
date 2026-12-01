@@ -1,0 +1,185 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { PanelService } from '@axe/application/ui/panel.service';
+import { PanelLayout } from '@axe/domain/ui/panel-layout';
+import { PanelLayoutService } from '@axe/features/panels/panel-layout.service';
+import { PanelLayoutPanelComponent } from '@axe/features/panels/panel-layout-panel/panel-layout-panel.component';
+import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+
+function layoutOf(id: string, name: string, panels = 2): PanelLayout {
+  const frames = [
+    { left: 0, top: 0, width: 300, height: 200, folded: false, panels: ['chatWindow', 'inventory'] as const, front: 0 },
+    { left: 0, top: 0, width: 300, height: 200, folded: false, panels: ['peerMenu'] as const, front: 0 },
+  ];
+  return { id, name, frames: panels > 2 ? frames : frames.slice(0, 1) };
+}
+
+describe('PanelLayoutPanelComponent', () => {
+  let fixture: ComponentFixture<PanelLayoutPanelComponent>;
+  let kept: ReturnType<typeof signal<readonly PanelLayout[]>>;
+  let full: ReturnType<typeof signal<boolean>>;
+  let canApply: ReturnType<typeof signal<boolean>>;
+  let layouts: {
+    keep: ReturnType<typeof vi.fn>;
+    keepOver: ReturnType<typeof vi.fn>;
+    rename: ReturnType<typeof vi.fn>;
+    forget: ReturnType<typeof vi.fn>;
+    apply: ReturnType<typeof vi.fn>;
+  };
+  let bringForward: ReturnType<typeof vi.fn>;
+
+  const root = () => fixture.nativeElement as HTMLElement;
+  const find = <T extends HTMLElement>(testId: string, within: ParentNode = root()) =>
+    within.querySelector(`[data-testid="${testId}"]`) as T | null;
+  const rows = () => [...root().querySelectorAll<HTMLElement>('[data-testid="panel-layout-row"]')];
+
+  function press(testId: string, within: ParentNode = root()): void {
+    find(testId, within)!.click();
+    fixture.detectChanges();
+  }
+
+  async function type(testId: string, text: string, within: ParentNode = root()): Promise<void> {
+    const input = find<HTMLInputElement>(testId, within)!;
+    input.value = text;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
+  beforeEach(async () => {
+    kept = signal<readonly PanelLayout[]>([]);
+    full = signal(false);
+    canApply = signal(true);
+    bringForward = vi.fn();
+    layouts = {
+      keep: vi.fn((name: string) => layoutOf('new', name)),
+      keepOver: vi.fn(),
+      rename: vi.fn(() => true),
+      forget: vi.fn(),
+      apply: vi.fn((_id: string, settled?: () => void) => settled?.()),
+    };
+    await TestBed.configureTestingModule({
+      imports: [PanelLayoutPanelComponent],
+      providers: [...TEST_PROVIDERS],
+    }).compileComponents();
+    TestBed.overrideProvider(PanelLayoutService, {
+      useValue: { ...layouts, layouts: kept, isFull: full, canApply, standingCount: () => 4 },
+    });
+    TestBed.overrideProvider(PanelService, { useValue: { bringForward } });
+    fixture = TestBed.createComponent(PanelLayoutPanelComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+  });
+
+  it('says there is nothing kept yet, and how many panels keeping now would hold', () => {
+    expect(root().textContent).toContain('保存した配置はまだありません');
+    expect(root().textContent).toContain('今開いているパネル 4 枚');
+  });
+
+  it('keeps the panels standing under the name typed, and empties the box', async () => {
+    await type('panel-layout-name', '戦闘用');
+    press('panel-layout-keep');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(layouts.keep).toHaveBeenCalledExactlyOnceWith('戦闘用');
+    expect(find<HTMLInputElement>('panel-layout-name')!.value).toBe('');
+  });
+
+  it('keeps them under the first numbered name no arrangement has where nothing is typed', () => {
+    kept.set([layoutOf('a', '配置1'), layoutOf('b', '配置3')]);
+    fixture.detectChanges();
+
+    expect(find<HTMLInputElement>('panel-layout-name')!.placeholder).toBe('配置2');
+    press('panel-layout-keep');
+
+    expect(layouts.keep).toHaveBeenCalledExactlyOnceWith('配置2');
+  });
+
+  it('offers no keeping once the browser keeps as many as it may, and says so', () => {
+    full.set(true);
+    fixture.detectChanges();
+
+    expect(find<HTMLButtonElement>('panel-layout-keep')!.disabled).toBe(true);
+    expect(root().textContent).toContain('保存できるのは12件までです');
+  });
+
+  it('lists each arrangement with how many panels it holds, and brings one back by its name, coming back in front', () => {
+    kept.set([layoutOf('a', '戦闘用', 3), layoutOf('b', '準備用')]);
+    fixture.detectChanges();
+
+    expect(rows().map((row) => row.dataset['layoutName'])).toEqual(['戦闘用', '準備用']);
+    expect(rows()[0].textContent).toContain('パネル 3 枚');
+
+    press('panel-layout-apply', rows()[1]);
+
+    expect(layouts.apply).toHaveBeenCalledTimes(1);
+    expect(layouts.apply.mock.calls[0][0]).toBe('b');
+    expect(bringForward).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks before keeping over an arrangement, and does nothing where the reader says no', () => {
+    kept.set([layoutOf('a', '戦闘用')]);
+    fixture.detectChanges();
+
+    press('panel-layout-keep-over');
+    expect(find('panel-layout-ask')!.textContent).toContain('今の配置で上書きしますか？');
+    press('panel-layout-cancel');
+    expect(find('panel-layout-ask')).toBeNull();
+    expect(layouts.keepOver).not.toHaveBeenCalled();
+
+    press('panel-layout-keep-over');
+    press('panel-layout-confirm');
+    expect(layouts.keepOver).toHaveBeenCalledExactlyOnceWith('a');
+    expect(find('panel-layout-ask')).toBeNull();
+  });
+
+  it('asks before it stops keeping an arrangement', () => {
+    kept.set([layoutOf('a', '戦闘用'), layoutOf('b', '準備用')]);
+    fixture.detectChanges();
+
+    press('panel-layout-forget', rows()[1]);
+    expect(find('panel-layout-ask', rows()[1])!.textContent).toContain('この配置を削除しますか？');
+    expect(find('panel-layout-ask', rows()[0])).toBeNull();
+    expect(layouts.forget).not.toHaveBeenCalled();
+
+    press('panel-layout-confirm', rows()[1]);
+    expect(layouts.forget).toHaveBeenCalledExactlyOnceWith('b');
+  });
+
+  it('renames an arrangement in its row, starting from the name it has', async () => {
+    kept.set([layoutOf('a', '戦闘用')]);
+    fixture.detectChanges();
+
+    press('panel-layout-rename');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(find<HTMLInputElement>('panel-layout-rename-name')!.value).toBe('戦闘用');
+
+    await type('panel-layout-rename-name', 'ボス戦');
+    press('panel-layout-confirm');
+
+    expect(layouts.rename).toHaveBeenCalledExactlyOnceWith('a', 'ボス戦');
+    expect(find('panel-layout-rename-name')).toBeNull();
+  });
+
+  it('keeps the row open for another name where the one given is refused', async () => {
+    kept.set([layoutOf('a', '戦闘用')]);
+    layouts.rename.mockReturnValue(false);
+    fixture.detectChanges();
+
+    press('panel-layout-rename');
+    await type('panel-layout-rename-name', '   ');
+    press('panel-layout-confirm');
+
+    expect(find('panel-layout-rename-name')).not.toBeNull();
+  });
+
+  it('lets no arrangement be brought back where the screen cannot stand panels apart', () => {
+    kept.set([layoutOf('a', '戦闘用')]);
+    canApply.set(false);
+    fixture.detectChanges();
+
+    expect(find<HTMLButtonElement>('panel-layout-apply')!.disabled).toBe(true);
+  });
+});

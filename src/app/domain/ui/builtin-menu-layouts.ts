@@ -99,6 +99,7 @@ const FAB: MenuLayout = {
         'tableQuality',
         'language',
         'menuEditor',
+        'panelLayouts',
         'useMobileLayout',
       ],
       { testId: 'fab-display', menuTestId: 'seat-display' }

@@ -6437,6 +6437,21 @@
         "nw": "NW"
       }
     },
+    "panelLayout": {
+      "title": "Panel layouts",
+      "nameLabel": "Name of the layout",
+      "defaultName": "Layout {{number}}",
+      "keep": "Save",
+      "hint": "Keeps where the {{count}} panels open now stand and how large they are, under a name, in this browser. Panels about one piece and panels in a window of their own are left out.",
+      "full": "Up to {{max}} layouts can be kept. Delete one you no longer use.",
+      "empty": "No layouts saved yet",
+      "apply": "Bring back “{{name}}”",
+      "size": "{{count}} panels",
+      "keepOver": "Overwrite with the panels open now",
+      "rename": "Rename",
+      "askForget": "Delete this layout?",
+      "askKeepOver": "Overwrite it with the panels open now?"
+    },
     "menuEditor": {
       "title": "Arrange the menus",
       "hint": "This arrangement is kept on this screen alone. Take hold of the grip on the left to put an entry in order, or to carry it in and out of a small menu.",
@@ -7235,6 +7250,11 @@
           "summary": "Rearranges the menu, the toolbars and the chat tools, on this device alone.",
           "way": "Right-clicking the round menu button opens it too.",
           "keywords": "customise customize reorder layout small menu reset"
+        },
+        "panelLayouts": {
+          "name": "Panel layouts",
+          "summary": "Keeps an arrangement of the panels you use often under a name, and brings it back in one press.",
+          "keywords": "window layout arrangement save restore recall panel workspace"
         },
         "theme": {
           "name": "Theme and skin",

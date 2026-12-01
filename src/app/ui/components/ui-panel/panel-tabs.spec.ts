@@ -569,4 +569,158 @@ describe('a frame holding more than one panel', () => {
     expect(woken).toBe(1);
     expect(grounds(first.frame).map((ground) => ground.style.display)).toEqual(['', 'none']);
   });
+
+  describe('for whatever keeps where panels stand', () => {
+    const elementOf = (frame: ComponentRef<UIPanelComponent>) =>
+      frame.location.nativeElement.querySelector('[data-testid="ui-panel"]') as HTMLElement;
+    const zOf = (frame: ComponentRef<UIPanelComponent>) => Number(elementOf(frame).style.zIndex);
+
+    /** Opens a frame at a box, as a panel opened with a place and a size stands. */
+    function openAt(title: string, box: { left: number; top: number; width: number; height: number }) {
+      const opened = openFrame(title);
+      for (const [key, value] of Object.entries(box)) opened.frame.setInput(key, value);
+      host.detectChanges();
+      // happy-dom lays nothing out, and the frame folds by what it measures of itself.
+      Object.defineProperty(elementOf(opened.frame), 'offsetHeight', { get: () => opened.panel.height });
+      Object.defineProperty(elementOf(opened.frame), 'offsetWidth', { get: () => opened.panel.width });
+      return opened;
+    }
+
+    it('tells where it stands and how large, the same while it is folded to its bar', () => {
+      const box = { left: 120, top: 80, width: 420, height: 310 };
+      const only = openAt('Chat', box);
+
+      expect(only.frame.instance.restingBox()).toEqual(box);
+      expect(only.frame.instance.isFolded()).toBe(false);
+
+      only.frame.instance.toggleMinimize();
+      host.detectChanges();
+
+      expect(only.frame.instance.isFolded()).toBe(true);
+      expect(only.frame.instance.restingBox()).toEqual(box);
+    });
+
+    it('tells the place and size it comes out of full screen to while it fills the window', () => {
+      const box = { left: 120, top: 80, width: 420, height: 310 };
+      const only = openAt('Chat', box);
+      Object.defineProperty(elementOf(only.frame), 'offsetLeft', { get: () => 120 });
+      Object.defineProperty(elementOf(only.frame), 'offsetTop', { get: () => 80 });
+
+      only.frame.instance.toggleFullScreen();
+      host.detectChanges();
+
+      expect(only.frame.instance.restingBox()).toEqual(box);
+    });
+
+    it('tells where the reader dragged it to, written on the element past its own numbers', () => {
+      const only = openAt('Chat', { left: 120, top: 80, width: 420, height: 310 });
+      elementOf(only.frame).style.left = '333px';
+      elementOf(only.frame).style.top = '44px';
+
+      expect(only.frame.instance.restingBox()).toMatchObject({ left: 333, top: 44 });
+    });
+
+    it('stands at a box, in front of the other panels', () => {
+      const first = openAt('Chat', { left: 0, top: 0, width: 300, height: 200 });
+      const second = openAt('Sheet', { left: 50, top: 50, width: 300, height: 200 });
+      expect(zOf(second.frame)).toBeGreaterThan(zOf(first.frame));
+
+      first.frame.instance.standAt({ left: 210, top: 90, width: 500, height: 360 }, false);
+      host.detectChanges();
+
+      const style = elementOf(first.frame).style;
+      expect([style.left, style.top, style.width, style.height]).toEqual(['210px', '90px', '500px', '360px']);
+      expect(first.frame.instance.restingBox()).toEqual({ left: 210, top: 90, width: 500, height: 360 });
+      expect(zOf(first.frame)).toBeGreaterThan(zOf(second.frame));
+    });
+
+    it('stands folded where it is asked to, and unfolds a folded frame asked to stand open', () => {
+      const only = openAt('Chat', { left: 0, top: 0, width: 300, height: 200 });
+
+      only.frame.instance.standAt({ left: 10, top: 10, width: 400, height: 300 }, true);
+      host.detectChanges();
+      expect(only.frame.instance.isMinimized()).toBe(true);
+      expect(only.frame.instance.restingBox()).toEqual({ left: 10, top: 10, width: 400, height: 300 });
+
+      only.frame.instance.standAt({ left: 10, top: 10, width: 400, height: 300 }, false);
+      host.detectChanges();
+      expect(only.frame.instance.isMinimized()).toBe(false);
+      expect(only.panel.height).toBe(300);
+    });
+
+    it('comes out of full screen to stand at a box, and stands no smaller than its panel allows', () => {
+      const only = openAt('Chat', { left: 0, top: 0, width: 300, height: 200 });
+      only.frame.setInput('minWidth', 280);
+      only.frame.setInput('minHeight', 180);
+      host.detectChanges();
+      only.frame.instance.toggleFullScreen();
+
+      only.frame.instance.standAt({ left: 5, top: 5, width: 100, height: 100 }, false);
+      host.detectChanges();
+
+      expect(only.frame.instance.isFullScreen()).toBe(false);
+      expect(only.frame.instance.restingBox()).toEqual({ left: 5, top: 5, width: 280, height: 180 });
+    });
+
+    it('tells a panel its new size when it is stood at a box', () => {
+      const only = openAt('Chat', { left: 0, top: 0, width: 300, height: 200 });
+      const sizes: unknown[] = [];
+      only.panel.resized$.subscribe((size) => sizes.push(size));
+
+      only.frame.instance.standAt({ left: 0, top: 0, width: 640, height: 480 }, false);
+
+      expect(sizes).toEqual([{ width: 640, height: 480 }]);
+    });
+
+    it('names the panels it holds in the order of their tabs, and the one in front', () => {
+      const first = openFrame('Chat');
+      const second = openFrame('Sheet');
+      fold(first.frame, second);
+
+      expect(first.frame.instance.heldPanels()).toEqual([first.panel, second.panel]);
+      expect(first.frame.instance.frontPanel()).toBe(second.panel);
+    });
+
+    it('hands one panel out to be taken in by another frame, standing as it was', () => {
+      const first = openFrame('Chat');
+      const second = openFrame('Sheet');
+      const third = openFrame('Dice');
+      fold(first.frame, second);
+
+      const handed = first.frame.instance.handOver(second.panel);
+      third.frame.instance.takeIn(handed!);
+      host.detectChanges();
+
+      expect(first.frame.instance.heldPanels()).toEqual([first.panel]);
+      expect(third.frame.instance.heldPanels()).toEqual([third.panel, second.panel]);
+      expect(second.panel.standingFrame).toBe(third.frame.instance);
+      expect(second.body.instance.gone).toBe(false);
+      expect(first.frame.instance.handOver(second.panel)).toBeNull();
+    });
+
+    it('puts its tabs in an order given, those not named after them, with one of them in front', () => {
+      const first = openFrame('Chat');
+      const second = openFrame('Sheet');
+      const third = openFrame('Dice');
+      fold(first.frame, second);
+      fold(first.frame, third);
+
+      first.frame.instance.arrangeTabs([third.panel, first.panel], first.panel);
+      host.detectChanges();
+
+      expect(first.frame.instance.heldPanels()).toEqual([third.panel, first.panel, second.panel]);
+      expect(first.frame.instance.frontPanel()).toBe(first.panel);
+    });
+
+    it('keeps the tab it showed in front where an order names none to show', () => {
+      const first = openFrame('Chat');
+      const second = openFrame('Sheet');
+      fold(first.frame, second);
+
+      first.frame.instance.arrangeTabs([second.panel, first.panel], null);
+
+      expect(first.frame.instance.heldPanels()).toEqual([second.panel, first.panel]);
+      expect(first.frame.instance.frontPanel()).toBe(second.panel);
+    });
+  });
 });

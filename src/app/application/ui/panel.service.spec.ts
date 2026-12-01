@@ -260,6 +260,87 @@ describe('PanelService', () => {
     expect(bringForward).toHaveBeenCalledExactlyOnceWith(service);
   });
 
+  describe('the panels standing', () => {
+    it('counts a panel among them from when it opens until its content goes, by the name it is opened again by', () => {
+      const { service, childPanelService, parentViewContainerRef, runDestroyCallback } = setupOpenMocks();
+      expect(service.standingPanels()).not.toContain(childPanelService);
+
+      service.open(DummyBodyComponent, { reopenAs: 'chatWindow' }, parentViewContainerRef);
+
+      expect(service.standingPanels()).toContain(childPanelService);
+      expect(childPanelService.reopenName).toBe('chatWindow');
+
+      runDestroyCallback();
+
+      expect(service.standingPanels()).not.toContain(childPanelService);
+    });
+
+    it('gives a panel opened without one no name to be opened again by', () => {
+      const { service, childPanelService, parentViewContainerRef, runDestroyCallback } = setupOpenMocks();
+
+      service.open(DummyBodyComponent, { title: 'sheet' }, parentViewContainerRef);
+
+      expect(childPanelService.reopenName).toBe('');
+      runDestroyCallback();
+    });
+
+    it('can be followed as panels come and go', () => {
+      const { service, childPanelService, parentViewContainerRef, runDestroyCallback } = setupOpenMocks();
+      const count = computed(() => service.standingPanels().filter((panel) => panel === childPanelService).length);
+      expect(count()).toBe(0);
+
+      service.open(DummyBodyComponent, undefined, parentViewContainerRef);
+      expect(count()).toBe(1);
+
+      runDestroyCallback();
+      expect(count()).toBe(0);
+    });
+
+    it('hands the panel to whoever asked once it stands, with its frame and its single name already its own', () => {
+      const { service, childPanelService, parentViewContainerRef, runDestroyCallback } = setupOpenMocks();
+      const seen: unknown[] = [];
+
+      service.open(
+        DummyBodyComponent,
+        {
+          single: 'only-one',
+          whenOpened: (panel) =>
+            seen.push(
+              panel,
+              panel.standingFrame !== null,
+              service.hasSingle('only-one'),
+              service.standingPanels().includes(panel)
+            ),
+        },
+        parentViewContainerRef
+      );
+
+      expect(seen).toEqual([childPanelService, true, true, true]);
+      runDestroyCallback();
+    });
+
+    it('hands over a panel fetched lazily when it arrives, and never one that does not open after all', async () => {
+      const { service, childPanelService, parentViewContainerRef, runDestroyCallback } = setupOpenMocks();
+      const whenOpened = vi.fn();
+
+      service.openLazy(
+        () => Promise.resolve(DummyBodyComponent),
+        { whenOpened, stillWanted: () => false },
+        undefined,
+        parentViewContainerRef
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(whenOpened).not.toHaveBeenCalled();
+
+      service.openLazy(() => Promise.resolve(DummyBodyComponent), { whenOpened }, undefined, parentViewContainerRef);
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(whenOpened).toHaveBeenCalledExactlyOnceWith(childPanelService);
+      runDestroyCallback();
+    });
+  });
+
   it('destroys the panel through the child service that made it', () => {
     const { service, childPanelService, parentViewContainerRef, destroy } = setupOpenMocks();
 

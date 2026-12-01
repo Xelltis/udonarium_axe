@@ -1,0 +1,137 @@
+<form class="flex shrink-0 flex-col gap-1" (ngSubmit)="keep()">
+  <div class="flex items-center gap-1.5">
+    <input
+      class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent box-border min-w-0 flex-1 border border-solid px-2 py-1 text-[12px] outline-none"
+      name="panel-layout-name"
+      data-testid="panel-layout-name"
+      [attr.aria-label]="'feature.panelLayout.nameLabel' | transloco"
+      [attr.maxlength]="maxName"
+      [placeholder]="defaultName()"
+      [disabled]="layouts.isFull()"
+      [ngModel]="name()"
+      (ngModelChange)="name.set($event)"
+    />
+    <button
+      type="submit"
+      class="rounded-ui-sm border-ui-accent bg-ui-accent-bg text-ui-accent flex shrink-0 cursor-pointer items-center gap-1 border border-solid px-2 py-1 text-[12px] whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-45 [&_.material-icons]:text-[16px]!"
+      data-testid="panel-layout-keep"
+      [disabled]="layouts.isFull()"
+    >
+      <i class="material-icons" aria-hidden="true">save</i>{{ 'feature.panelLayout.keep' | transloco }}
+    </button>
+  </div>
+  <p class="text-ui-muted m-0 text-[11px]/snug">
+    @if (layouts.isFull()) {
+      {{ 'feature.panelLayout.full' | transloco: { max: max } }}
+    } @else {
+      {{ 'feature.panelLayout.hint' | transloco: { count: layouts.standingCount() } }}
+    }
+  </p>
+</form>
+
+<ul
+  class="border-ui-border-panel m-0 flex min-h-0 flex-1 list-none flex-col gap-1 overflow-y-auto border-0 border-t border-solid p-0 pt-2"
+  data-testid="panel-layout-list"
+>
+  @for (layout of layouts.layouts(); track layout.id) {
+    <li
+      class="border-ui-border-panel rounded-ui-sm flex flex-col border border-solid"
+      data-testid="panel-layout-row"
+      [attr.data-layout-name]="layout.name"
+    >
+      @if (asks(layout, 'rename')) {
+        <form class="flex items-center gap-1 p-1" (ngSubmit)="confirm(layout)">
+          <input
+            class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent box-border min-w-0 flex-1 border border-solid px-2 py-1 text-[12px] outline-none"
+            name="panel-layout-rename"
+            data-testid="panel-layout-rename-name"
+            [attr.aria-label]="'feature.panelLayout.rename' | transloco"
+            [attr.maxlength]="maxName"
+            [ngModel]="renamed()"
+            (ngModelChange)="renamed.set($event)"
+          />
+          <ui-icon-button
+            icon="done"
+            testId="panel-layout-confirm"
+            [label]="'common.button.ok' | transloco"
+            (press)="confirm(layout)"
+          />
+          <ui-icon-button
+            icon="close"
+            testId="panel-layout-cancel"
+            [label]="'common.button.cancel' | transloco"
+            (press)="cancel()"
+          />
+        </form>
+      } @else {
+        <div class="flex items-center gap-0.5 pr-0.5">
+          <button
+            type="button"
+            class="hover:bg-ui-menu-hover hover:text-ui-accent text-ui-text flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-0 bg-transparent px-2 py-1.5 text-left disabled:cursor-not-allowed disabled:opacity-45 [&_.material-icons]:text-[18px]!"
+            data-testid="panel-layout-apply"
+            [title]="'feature.panelLayout.apply' | transloco: { name: layout.name }"
+            [disabled]="!layouts.canApply()"
+            (click)="apply(layout)"
+          >
+            <i class="material-icons" aria-hidden="true">view_quilt</i>
+            <span class="min-w-0 flex-1 truncate text-[12px]">{{ layout.name }}</span>
+            <span class="text-ui-dim shrink-0 text-[10px] whitespace-nowrap">{{
+              'feature.panelLayout.size' | transloco: { count: sizeOf(layout) }
+            }}</span>
+          </button>
+          <ui-icon-button
+            icon="save"
+            testId="panel-layout-keep-over"
+            [label]="'feature.panelLayout.keepOver' | transloco"
+            (press)="ask(layout, 'keepOver')"
+          />
+          <ui-icon-button
+            icon="edit"
+            testId="panel-layout-rename"
+            [label]="'feature.panelLayout.rename' | transloco"
+            (press)="ask(layout, 'rename')"
+          />
+          <ui-icon-button
+            icon="delete"
+            testId="panel-layout-forget"
+            [label]="'common.button.delete' | transloco"
+            (press)="ask(layout, 'forget')"
+          />
+        </div>
+        @if (asks(layout, 'keepOver') || asks(layout, 'forget')) {
+          <div
+            class="border-ui-border-panel text-ui-text flex items-center gap-1 border-0 border-t border-solid px-2 py-1 text-[11px]"
+            role="alert"
+            data-testid="panel-layout-ask"
+          >
+            <span class="min-w-0 flex-1">
+              @if (asks(layout, 'forget')) {
+                {{ 'feature.panelLayout.askForget' | transloco }}
+              } @else {
+                {{ 'feature.panelLayout.askKeepOver' | transloco }}
+              }
+            </span>
+            <button
+              type="button"
+              class="rounded-ui-sm border-ui-accent bg-ui-accent-bg text-ui-accent cursor-pointer border border-solid px-2 py-0.5 text-[11px] whitespace-nowrap"
+              data-testid="panel-layout-confirm"
+              (click)="confirm(layout)"
+            >
+              {{ 'common.button.yes' | transloco }}
+            </button>
+            <button
+              type="button"
+              class="rounded-ui-sm border-ui-border-panel text-ui-text cursor-pointer border border-solid bg-transparent px-2 py-0.5 text-[11px] whitespace-nowrap"
+              data-testid="panel-layout-cancel"
+              (click)="cancel()"
+            >
+              {{ 'common.button.no' | transloco }}
+            </button>
+          </div>
+        }
+      }
+    </li>
+  } @empty {
+    <li><ui-empty-state [dense]="true" icon="view_quilt" [message]="'feature.panelLayout.empty' | transloco" /></li>
+  }
+</ul>

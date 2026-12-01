@@ -180,6 +180,33 @@ describe('RoomPanelService', () => {
     expect(option().minimizeToContent).toBeFalsy();
   });
 
+  it('names a panel standing on the table by what it is opened by, and one in a window of its own by nothing', () => {
+    service.open('chatWindow');
+    service.open('aiGm');
+    service.open('inventory', {}, undefined, {} as ViewContainerRef);
+
+    expect([option(0).reopenAs, option(1).reopenAs, option(2).reopenAs]).toEqual(['chatWindow', 'aiLink', undefined]);
+  });
+
+  it('asks once for a panel as it comes to stand, and not again when it is sent to a window and brought back', () => {
+    const whenOpened = vi.fn();
+    service.open('chatWindow', { left: 300, top: 200, whenOpened });
+    expect(option(0).whenOpened).toBe(whenOpened);
+
+    const moved = popOut(0);
+    moved.open({} as ViewContainerRef);
+    moved.restore();
+
+    expect([option(1).whenOpened, option(2).whenOpened]).toEqual([undefined, undefined]);
+    expect([option(2).left, option(2).top]).toEqual([300, 200]);
+  });
+
+  it('opens the panel the arrangements of panels are kept from as one alone', () => {
+    service.open('panelLayouts');
+
+    expect(option().single).toBe('panel-layouts');
+  });
+
   it('opens a panel without a place of its own clear of the toolbars along the top, each next one a step lower', () => {
     service.open('diceTableSetting');
     service.open('statusAilment');
