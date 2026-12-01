@@ -1,6 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { afterNextRender, computed, DestroyRef, inject, Injectable, Injector, signal, Type } from '@angular/core';
-import { PanelFrame, PanelService } from '@axe/application/ui/panel.service';
+import { PanelBox, PanelFrame, PanelService } from '@axe/application/ui/panel.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { Logger } from '@axe/core/logging/logger';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
@@ -254,7 +254,9 @@ export class PanelLayoutService {
    * What bringing an arrangement back does with the panels standing now, and which of its frames it
    * leaves alone. Panels whose frame is at rest are handed every place they can take, and those
    * whose frame is not only the places then still open, so that a panel that can be moved is never
-   * the one over, to be closed, while one that is left alone anyway holds its place. A frame of the arrangement is left alone where a panel of
+   * the one over, to be closed, while one that is left alone anyway holds its place. Among frames that
+   * fill as many places, the one standing nearest to where the frame was kept is matched first, so
+   * that two panels of one name do not trade frames. A frame of the arrangement is left alone where a panel of
    * it stands in a frame not at rest, and where it groups panels one of which may share a frame with
    * no other, as one turned see-through: dragging refuses such a group, and so does this.
    */
@@ -265,10 +267,21 @@ export class PanelLayoutService {
   } {
     const standing = this.standing();
     const busy = new Set(standing.filter((held) => !held.atRest).map((held) => held.panel));
+    const boxes = new Map<PanelFrame, PanelBox>();
+    for (const { frame } of standing) if (!boxes.has(frame)) boxes.set(frame, frame.restingBox());
     const plan = planPanelLayout(
       layout,
       standing.filter((held) => held.atRest),
-      standing.filter((held) => !held.atRest)
+      standing.filter((held) => !held.atRest),
+      (frame, kept) => {
+        const box = boxes.get(frame)!;
+        return (
+          Math.abs(box.left - kept.left) +
+          Math.abs(box.top - kept.top) +
+          Math.abs(box.width - kept.width) +
+          Math.abs(box.height - kept.height)
+        );
+      }
     );
     const left = plan.frames.map((places, at) => {
       const here = places.filter((panel): panel is PanelService => panel !== null);

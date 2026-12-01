@@ -320,6 +320,35 @@ describe('planPanelLayout with panels that cannot be moved', () => {
   });
 });
 
+describe('planPanelLayout among frames that fill as many places', () => {
+  const standing = (name: StandingRoomPanelName, panel: string, frame: string) => ({ name, panel, frame });
+  const where: Record<string, number> = { older: 100, newer: 600 };
+  const farFrom = (frame: string, kept: PanelLayoutFrame) => Math.abs(where[frame] - kept.left);
+
+  it('leaves each of two panels of one name in the frame standing where its frame was kept', () => {
+    // Kept back to front, the one opened first raised since: the newer one's frame comes first.
+    const layout = layoutOf([frameOf(['chatWindow'], { left: 600 }), frameOf(['chatWindow'], { left: 100 })]);
+    const panels = [standing('chatWindow', 'chat-1', 'older'), standing('chatWindow', 'chat-2', 'newer')];
+
+    expect(planPanelLayout(layout, panels, [], farFrom).frames).toEqual([['chat-2'], ['chat-1']]);
+    expect(planPanelLayout(layout, panels).frames).toEqual([['chat-1'], ['chat-2']]);
+  });
+
+  it('still matches the frame that fills more places first, however far it stands', () => {
+    const layout = layoutOf([frameOf(['chatWindow', 'inventory'], { left: 100 })]);
+    const panels = [
+      standing('chatWindow', 'near-chat', 'older'),
+      standing('chatWindow', 'far-chat', 'newer'),
+      standing('inventory', 'far-inventory', 'newer'),
+    ];
+
+    const plan = planPanelLayout(layout, panels, [], farFrom);
+
+    expect(plan.frames).toEqual([['far-chat', 'far-inventory']]);
+    expect(plan.closed).toEqual(['near-chat']);
+  });
+});
+
 describe('changePanelLayouts', () => {
   const kept = { id: 'a', name: 'A', frames: [frameOf(['chatWindow'])] };
   // What a later version wrote: a panel and a field this one does not know.

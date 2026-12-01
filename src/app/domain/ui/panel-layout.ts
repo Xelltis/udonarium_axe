@@ -236,8 +236,10 @@ export interface PanelLayoutPlan<Panel> {
  * Hands the panels standing out among the places of an arrangement, each place taking a panel of
  * its name. The frame of the arrangement and the frame standing that share the most panels are
  * matched first, and so on down, so that panels grouped as they were kept stay together where they
- * are rather than one of them being taken for a place elsewhere; among equals the earlier frame of
- * the arrangement and the panels opened earlier come first. A place no panel is left for is opened
+ * are rather than one of them being taken for a place elsewhere. Among equals the frame standing
+ * nearest to where the frame of the arrangement was kept comes first, by `farFrom`, so that of two
+ * panels of one name each keeps the frame it stands in where both stand as kept; then the earlier
+ * frame of the arrangement and the panels opened earlier. A place no panel is left for is opened
  * anew, and a panel no place is left for is closed.
  *
  * Panels given as `after` are handed only the places the others leave open, however many of a frame
@@ -247,7 +249,8 @@ export interface PanelLayoutPlan<Panel> {
 export function planPanelLayout<Panel, Frame>(
   layout: PanelLayout,
   standing: readonly StandingLayoutPanel<Panel, Frame>[],
-  after: readonly StandingLayoutPanel<Panel, Frame>[] = []
+  after: readonly StandingLayoutPanel<Panel, Frame>[] = [],
+  farFrom: (frame: Frame, kept: PanelLayoutFrame) => number = () => 0
 ): PanelLayoutPlan<Panel> {
   type Entry = StandingLayoutPanel<Panel, Frame>;
   const places: (Panel | null)[][] = layout.frames.map((frame) => frame.panels.map(() => null));
@@ -270,11 +273,16 @@ export function planPanelLayout<Panel, Frame>(
     };
     for (;;) {
       const framesStanding = [...new Set(free.map((entry) => entry.frame))];
-      let best: { at: number; fills: [number, Entry][] } | null = null;
-      layout.frames.forEach((_, at) => {
+      let best: { at: number; fills: [number, Entry][]; far: number } | null = null;
+      layout.frames.forEach((kept, at) => {
         for (const frame of framesStanding) {
           const fills = fillsOf(at, frame);
-          if (fills.length > (best?.fills.length ?? 0)) best = { at, fills };
+          if (fills.length < 1) continue;
+          const far = farFrom(frame, kept);
+          const held: { fills: [number, Entry][]; far: number } | null = best;
+          if (!held || fills.length > held.fills.length || (fills.length === held.fills.length && far < held.far)) {
+            best = { at, fills, far };
+          }
         }
       });
       if (best === null) return free;

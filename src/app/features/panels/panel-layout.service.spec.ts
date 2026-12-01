@@ -743,6 +743,25 @@ describe('PanelLayoutService', () => {
       });
     });
 
+    it('leaves two panels of one name where they stand when brought back as kept, the older raised since', async () => {
+      const olderFrame = new FakeFrame({ left: 100, top: 100, width: 400, height: 300 });
+      const newerFrame = new FakeFrame({ left: 700, top: 100, width: 400, height: 300 });
+      const older = open('chatWindow', olderFrame);
+      const newer = open('chatWindow', newerFrame);
+      // The one opened first is in front, so it is kept last.
+      olderFrame.order = 9;
+      newerFrame.order = 3;
+      const kept = service().keep('A')!;
+
+      service().apply(kept.id);
+      await broughtBack();
+
+      expect([older.frame, newer.frame]).toEqual([olderFrame, newerFrame]);
+      expect(olderFrame.box.left).toBe(100);
+      expect(newerFrame.box.left).toBe(700);
+      expect(olderFrame.order).toBeGreaterThan(newerFrame.order);
+    });
+
     it('gives the one place to the panel that can be moved where two of its name stand, leaving the other be', async () => {
       const first = open('chatWindow', new FakeFrame({ left: 10, top: 10, width: 300, height: 200 }));
       const kept = service().keep('A')!;
