@@ -83,7 +83,9 @@ export class EffectChatEventHandlerService {
       .map((entry) => (entry as ChatMessageTargetContext).object)
       .filter((object): object is GameCharacter => object instanceof GameCharacter);
     if (targeted.length > 0) return targeted.slice(0, preset.targetLimit);
-    if (sender instanceof GameCharacter && effectLandsOnSpeaker(text)) return sender.isVisibleOnTable ? [sender] : [];
+    if (sender instanceof GameCharacter && effectLandsOnSpeaker(text)) {
+      return (sender.isVisibleOnTable ? [sender] : []).slice(0, preset.targetLimit);
+    }
     return this.castService.candidateTargets().slice(0, preset.targetLimit);
   }
 

@@ -252,6 +252,18 @@ describe('HotbarRunnerService', () => {
       expect(attack.takesInFollowed).toBe(false);
     });
 
+    it('lays a range that follows no piece passing over whatever it comes to follow, whatever the slot kept', () => {
+      const free = RangeArea.create('自由', 3, 3, 100);
+      vi.spyOn(TestBed.inject(TabletopActionService), 'createRangeArea').mockReturnValue(free);
+
+      expect(run(slotOf('range', 'CIRCLE', rangePayload({ dock: false, takesInCaster: true })), character)).toEqual({
+        ok: true,
+      });
+
+      expect(free.followingCharacterIdentifier).toBe('');
+      expect(free.takesInFollowed).toBe(false);
+    });
+
     it('leaves the range at the size its shape comes with when the slot asks for none', () => {
       const range = RangeArea.create('射程範囲', 1, 4, 100);
       vi.spyOn(TestBed.inject(TabletopActionService), 'createRangeArea').mockReturnValue(range);
