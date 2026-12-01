@@ -16,6 +16,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { Party } from '@axe/domain/party/party';
 import { partyIdsOwnedBy } from '@axe/domain/party/party-membership';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealment';
 import type { CellRect } from '@axe/domain/tabletop/cell-rectangles';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import {
@@ -1107,11 +1108,15 @@ export class VisionService {
    * speakers in the chat.
    *
    * A list would otherwise name what the table keeps in the dark or under the fog, so a piece on
-   * the table is listed only where it is drawn. Anything off the table, in a tab of its own or in
-   * the graveyard, is not the table's to hide. A part is listed where its body would be.
+   * the table is listed only where it is drawn. One the game master has put out of sight is listed
+   * for the game master alone, and not for one looking at the table as a player would. Anything else
+   * off the table, in a tab of its own or in the graveyard, is not the table's to hide. A part is
+   * listed where its body would be.
    */
   mayBeListed(character: GameCharacter): boolean {
-    return character.location.name !== 'table' || this.isTokenVisible(character);
+    const place = character.location.name;
+    if (place === CONCEALED_LOCATION) return this.viewer().isGameMaster;
+    return place !== 'table' || this.isTokenVisible(character);
   }
 
   /**

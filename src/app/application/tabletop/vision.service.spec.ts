@@ -7,6 +7,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealment';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCount, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { ensureFogMemoryOn, fogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
@@ -580,6 +581,46 @@ describe('VisionService', () => {
     enemy.location.x = 800;
     enemy.location.y = 800;
     expect(service.mayBeListed(enemy)).toBe(true);
+  });
+
+  describe('a piece the game master has put out of sight', () => {
+    function hiddenAway(): GameCharacter {
+      const piece = new GameCharacter();
+      piece.initialize();
+      piece.setLocation(CONCEALED_LOCATION);
+      return piece;
+    }
+
+    it('is listed for the game master', () => {
+      makeMyCursor('gm', PeerRole.GameMaster);
+
+      expect(service.mayBeListed(hiddenAway())).toBe(true);
+    });
+
+    it.each([PeerRole.Player, PeerRole.Guest])('is not listed for a seat of role %s', (role) => {
+      makeMyCursor('p1', role);
+
+      expect(service.mayBeListed(hiddenAway())).toBe(false);
+    });
+
+    it('is not listed for the game master looking at the table as a player would', () => {
+      makeMyCursor('gm', PeerRole.GameMaster);
+      addPeer('p1', PeerRole.Player);
+      const piece = hiddenAway();
+
+      service.previewAsUserId.set('p1');
+
+      expect(service.mayBeListed(piece)).toBe(false);
+    });
+
+    it("is listed again in the graveyard, which is not the table's to hide", () => {
+      makeMyCursor('p1', PeerRole.Player);
+      const piece = hiddenAway();
+
+      piece.setLocation('graveyard');
+
+      expect(service.mayBeListed(piece)).toBe(true);
+    });
   });
 
   it('tells the game master which pieces the players can see, not what the game master sees', () => {
