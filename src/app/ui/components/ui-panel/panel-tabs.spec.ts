@@ -830,6 +830,22 @@ describe('a frame holding more than one panel', () => {
       vi.unstubAllGlobals();
     });
 
+    it('is left folded and unmoved where it may not be unfolded just now', () => {
+      const only = openAt('Chat', { left: 20, top: 30, width: 300, height: 200 });
+      only.frame.instance.toggleMinimize();
+      host.detectChanges();
+      const folded = elementOf(only.frame).style.height;
+      // Its content has come to need a least size, which a frame keeps to by not folding either way.
+      only.panel.leastSize = () => ({ width: 300, height: 200 });
+
+      only.frame.instance.standAt({ left: 400, top: 300, width: 640, height: 480 }, false);
+      host.detectChanges();
+
+      expect(only.frame.instance.isMinimized()).toBe(true);
+      expect(elementOf(only.frame).style.height).toBe(folded);
+      expect(only.frame.instance.restingBox()).toMatchObject({ left: 20, top: 30 });
+    });
+
     it('stands no smaller than any panel it holds allows, though the frame itself would allow it', () => {
       const first = openAt('Notes', { left: 0, top: 0, width: 500, height: 500 });
       const second = openAt('Chat', { left: 50, top: 50, width: 500, height: 500 });

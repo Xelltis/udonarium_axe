@@ -814,6 +814,46 @@ describe('PanelLayoutService', () => {
       expect(lone.box).toEqual({ left: 900, top: 500, width: 200, height: 200 });
     });
 
+    it('leaves a group alone where a frame it would be gathered into holds a panel that may share a frame with no other', async () => {
+      const group = new FakeFrame({ left: 50, top: 50, width: 500, height: 400 });
+      const chat = open('chatWindow', group);
+      const peers = open('peerMenu', group);
+      const kept = service().keep('A')!;
+      // Since: the peers pulled out, and a sheet grouped with the chat and turned see-through.
+      const lone = new FakeFrame({ left: 900, top: 500, width: 200, height: 200 });
+      group.drop(peers);
+      lone.hold(peers);
+      const sheet = open('', group);
+      sheet.isTabbable = false;
+
+      service().apply(kept.id);
+      await broughtBack();
+
+      expect(group.tabs).toEqual([chat, sheet]);
+      expect(peers.frame).toBe(lone);
+      expect(lone.box).toEqual({ left: 900, top: 500, width: 200, height: 200 });
+    });
+
+    it('takes down the frames it put up where bringing the arrangement back fails part-way', async () => {
+      const chatFrame = new FakeFrame({ left: 10, top: 10, width: 300, height: 200 });
+      open('chatWindow', chatFrame);
+      const inventory = open('inventory', new FakeFrame({ left: 600, top: 10, width: 300, height: 200 }));
+      const kept = service().keep('A')!;
+      inventory.frame!.drop(inventory);
+      chatFrame.hold(inventory);
+      chatFrame.handOver = () => {
+        throw new Error('the frame went while it was drawn');
+      };
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+      service().apply(kept.id);
+      await broughtBack();
+
+      expect(made.map((frame) => frame.dismissed)).toEqual([true]);
+      expect(service().applying()).toBeNull();
+      logged.mockRestore();
+    });
+
     it('stands a panel that may share a frame with no other where it is kept alone', async () => {
       const frame = new FakeFrame({ left: 50, top: 50, width: 500, height: 400 });
       const inventory = open('inventory', frame);

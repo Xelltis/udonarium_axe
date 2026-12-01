@@ -315,12 +315,14 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    * Stands a frame at rest (see `isAtRest`) at a box, folded to its bar or not, in front of the
    * other panels: no smaller than any panel it holds allows, and pulled back inside the window. It
    * is a size given from code, so no panel is told the reader resized it (see `PanelService.resized$`). A frame that
-   * is not at rest is left exactly as it is. A frame that may not be folded just now, as one whose
-   * content needs a least size, stays unfolded.
+   * is not at rest is left exactly as it is. A frame that may be neither folded nor unfolded just
+   * now, as one whose content needs a least size, stays as it is: unfolded, or folded and unmoved.
    */
   standAt(box: PanelBox, folded: boolean): void {
     if (!this.isAtRest()) return;
     if (this.isMinimized()) this.toggleMinimize();
+    // Folded still, it may not be unfolded just now, and a box written onto it would not be its bar.
+    if (this.isMinimized()) return;
 
     const panel = this.draggablePanel().nativeElement;
     const held = this.heldPanels();

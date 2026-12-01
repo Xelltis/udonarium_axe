@@ -215,6 +215,8 @@ export class PanelLayoutService {
    * one after another and never two at once.
    */
   private async bringBack(): Promise<void> {
+    // The frames put up for the arrangement under way, taken down again unless they come to hold a panel.
+    let putUp = new Map<number, PanelFrame>();
     try {
       for (let asked = this.wanted; asked !== null; asked = this.wanted) {
         const layout = this.kept().find((kept) => kept.id === asked.id);
@@ -224,21 +226,23 @@ export class PanelLayoutService {
         this.wanted = null;
         if (!layout || !fetched || !this.canApply()) continue;
         const opened = this.openMissing(layout, fetched);
-        const putUp = this.putUpFrames(layout);
+        putUp = this.putUpFrames(layout);
         // A frame is stood only once it has been drawn: what is written onto one before that is
         // written over by its first render, and it cannot be brought in front of the others yet.
         if (opened > 0 || putUp.size > 0) await this.drawn();
         // Another asked for meanwhile is brought back in its stead. Narrow by now, every frame
         // fills the window and none is stood. Either way nothing came of this one to tell of.
         if (this.wanted !== null || !this.canApply()) {
-          for (const frame of putUp.values()) frame.dismissFrame();
+          this.takeDown(putUp);
           continue;
         }
         this.stand(layout, putUp);
+        this.takeDown(putUp);
         asked.done?.();
       }
     } catch (reason) {
       this.wanted = null;
+      this.takeDown(putUp);
       Logger.error('[PanelLayoutService] 配置を呼び出せませんでした', reason);
     } finally {
       this.underWay.set(null);
@@ -257,8 +261,9 @@ export class PanelLayoutService {
    * the one over, to be closed, while one that is left alone anyway holds its place. Among frames that
    * fill as many places, the one standing nearest to where the frame was kept is matched first, so
    * that two panels of one name do not trade frames. A frame of the arrangement is left alone where a panel of
-   * it stands in a frame not at rest, and where it groups panels one of which may share a frame with
-   * no other, as one turned see-through: dragging refuses such a group, and so does this.
+   * it stands in a frame not at rest, and where it groups panels one of which, or one standing in a
+   * frame with one of them, may share a frame with no other, as one turned see-through: dragging
+   * refuses such a group, and so does this.
    */
   private planFor(layout: PanelLayout): {
     plan: PanelLayoutPlan<PanelService>;
@@ -286,9 +291,18 @@ export class PanelLayoutService {
     const left = plan.frames.map((places, at) => {
       const here = places.filter((panel): panel is PanelService => panel !== null);
       const grouped = layout.frames[at].panels.length > 1;
-      return here.some((panel) => busy.has(panel) || (grouped && !panel.isTabbable));
+      return here.some((panel) => busy.has(panel) || (grouped && !this.sharesFrames(panel)));
     });
     return { plan, left, busy };
+  }
+
+  /**
+   * Whether a panel may be grouped with others as it stands: it may share a frame, and so may every
+   * panel of the frame it stands in, those that are no part of any arrangement among them, as a
+   * panel about one piece turned see-through. A frame takes a tab in for all the panels it holds.
+   */
+  private sharesFrames(panel: PanelService): boolean {
+    return (panel.standingFrame?.heldPanels() ?? [panel]).every((held) => held.isTabbable);
   }
 
   /** The names of the panels an arrangement would open now, each once. */
@@ -387,15 +401,13 @@ export class PanelLayoutService {
    * front in front, at its box and folded as kept. A frame kept with none of its panels in front
    * keeps the tab it showed before the others were gathered in. A frame of the arrangement that
    * needs a frame put up and has none, what stands having changed since they were put up, is passed
-   * over, and a frame put up and not needed after all is taken down.
+   * over.
    */
   private stand(layout: PanelLayout, putUp: ReadonlyMap<number, PanelFrame>): void {
-    const used = new Set<PanelFrame>();
     this.homesFor(layout).forEach(({ places, home: found }, at) => {
       const kept = layout.frames[at];
       const home = found === 'new' ? (putUp.get(at) ?? null) : found;
       if (!home) return;
-      used.add(home);
       const here = places.filter((panel): panel is PanelService => panel !== null);
       const shown = home.frontPanel();
       for (const panel of here) this.gather(panel, home);
@@ -403,7 +415,12 @@ export class PanelLayoutService {
       home.arrangeTabs(here, front ?? shown);
       home.standAt(this.boxOf(kept), kept.folded);
     });
-    for (const frame of putUp.values()) if (!used.has(frame)) frame.dismissFrame();
+  }
+
+  /** Takes down the frames put up for an arrangement that hold no panel, and forgets them all. */
+  private takeDown(putUp: Map<number, PanelFrame>): void {
+    for (const frame of putUp.values()) if (frame.panelCount() < 1) frame.dismissFrame();
+    putUp.clear();
   }
 
   /**
