@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
-import { NpcBarScope, readNpcBarScope } from '@axe/domain/character/npc-bar-scope';
+import { inNpcBarScope, NpcBarScope, readNpcBarScope } from '@axe/domain/character/npc-bar-scope';
 
 @Injectable({ providedIn: 'root' })
 export class NpcBarService {
@@ -24,6 +24,15 @@ export class NpcBarService {
   /** Shows the NPC bar, or puts it away when it is already showing, from the GM toolbar. */
   toggle(): void {
     this.isOpen.update((v) => !v);
+  }
+
+  /**
+   * Has the bar list a piece kept at a place, by the name of its location, where the scope picked
+   * leaves it out: by listing all of them. For a piece just registered by being let go over the bar,
+   * which would otherwise seem not to have been taken.
+   */
+  reveal(locationName: string): void {
+    if (!inNpcBarScope(this._scope(), locationName)) this.setScope('all');
   }
 
   /** Has the bar list another part of the room's NPCs, and has this browser keep the choice. */

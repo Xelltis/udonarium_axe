@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { NpcDragService } from '@axe/application/tabletop/npc-drag.service';
+import { NpcBarService } from '@axe/application/ui/npc-bar.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
 
 function makeCharacter(name: string, isNpc = false): GameCharacter {
@@ -35,5 +36,47 @@ describe('NpcDragService', () => {
     service.end(false);
     expect(npc.isNpc).toBe(false);
     expect(service.character()).toBeNull();
+  });
+
+  describe('the part of the NPCs the bar lists', () => {
+    function carriedFrom(location: string, isNpc = false): GameCharacter {
+      const piece = makeCharacter('D', isNpc);
+      piece.location.name = location;
+      service.begin(piece);
+      return piece;
+    }
+
+    it('turns to all of them where it would leave out the piece just let go over the bar', () => {
+      const bar = TestBed.inject(NpcBarService);
+      bar.setScope('away');
+
+      carriedFrom('table');
+      service.end(true);
+
+      expect(bar.scope()).toBe('all');
+    });
+
+    it('stays as picked where it lists the piece, and where the piece was let go elsewhere', () => {
+      const bar = TestBed.inject(NpcBarService);
+      bar.setScope('table');
+
+      carriedFrom('table');
+      service.end(true);
+      expect(bar.scope()).toBe('table');
+
+      carriedFrom('common');
+      service.end(false);
+      expect(bar.scope()).toBe('table');
+    });
+
+    it('turns for a piece already an NPC too, which the reader let go over the bar to find', () => {
+      const bar = TestBed.inject(NpcBarService);
+      bar.setScope('table');
+
+      carriedFrom('common', true);
+      service.end(true);
+
+      expect(bar.scope()).toBe('all');
+    });
   });
 });
