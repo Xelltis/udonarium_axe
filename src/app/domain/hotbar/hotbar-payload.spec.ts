@@ -31,6 +31,7 @@ describe('hotbar slot payloads', () => {
     expect(parseHotbarPayload('range', '{"dock":false,"name":"火線","length":6,"width":2}')).toEqual({
       kind: 'range',
       dock: false,
+      takesInCaster: false,
       name: '火線',
       length: 6,
       width: 2,
@@ -48,10 +49,20 @@ describe('hotbar slot payloads', () => {
     });
   });
 
+  it('reads whether a range takes in the piece it follows, off where a slot kept before says nothing', () => {
+    const read = (text: string) => parseHotbarPayload('range', text);
+
+    expect(read('{"dock":true,"takesInCaster":true}')).toMatchObject({ takesInCaster: true });
+    expect(read('{"dock":true,"takesInCaster":false}')).toMatchObject({ takesInCaster: false });
+    expect(read('{"dock":true}')).toMatchObject({ takesInCaster: false });
+    expect(read('{"dock":true,"takesInCaster":"true"}')).toMatchObject({ takesInCaster: false });
+  });
+
   it('leaves a range at no size of its own where none is written down', () => {
     expect(parseHotbarPayload('range', '{"dock":true}')).toEqual({
       kind: 'range',
       dock: true,
+      takesInCaster: false,
       name: '',
       length: 0,
       width: 0,

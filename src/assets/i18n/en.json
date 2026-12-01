@@ -651,6 +651,8 @@
         "local": "Play on this screen only",
         "soundOnly": "Sound only",
         "dock": "Dock it to the piece",
+        "takesInCaster": "Include my own piece when aiming at everything inside",
+        "takesInCasterHint": "“Aim at everything inside” on the range’s right-click menu aims at the piece it follows as well",
         "unchosen": "(choose one)",
         "iconAuto": "Taken from what it holds",
         "colorAuto": "The colour of its kind",
@@ -2057,6 +2059,9 @@
         "rotateSnap": "Rotation snap subdivision",
         "fillOutline": "Fill along outline",
         "freePlacement": "Free placement (off the grid)",
+        "targetInside": "Aim at everything inside",
+        "targetFollowed": "Include the piece it follows",
+        "targetFollowedHint": "When a range following a piece aims at everything inside, that piece is aimed at as well. Turn it on for a range that takes in its caster, such as an area heal",
         "halfCellShift": "Half-cell shift",
         "shiftHorizontal": "Horizontal",
         "shiftVertical": "Vertical",
@@ -3047,7 +3052,8 @@
         "doorStyleSink": "Sinks down",
         "doorStyleSlide": "Slides aside",
         "doorFlip": "Open the other way",
-        "rangeTargetInside": "Aim at everything inside"
+        "rangeTargetInside": "Aim at everything inside",
+        "rangeTargetFollowed": "Aim at the piece it follows too"
       },
       "holdHint": {
         "footing": "Wheel to step through what it can stand on",

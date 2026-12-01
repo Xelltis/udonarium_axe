@@ -438,6 +438,12 @@ export class HotbarSlotEditorComponent {
     this.patchOptions({ steps: [...steps, { ...step, delayMs }] });
   }
 
+  /** Whether aiming at what the range takes in aims at the piece it follows as well. */
+  protected readonly takesInCaster = computed(() => {
+    const options = this.options();
+    return options.kind === 'range' && options.takesInCaster;
+  });
+
   protected readonly docksToPiece = computed(() => {
     const options = this.options();
     return options.kind === 'range' ? options.dock : true;

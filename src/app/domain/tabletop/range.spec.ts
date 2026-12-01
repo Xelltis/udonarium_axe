@@ -143,6 +143,35 @@ describe('RangeArea', () => {
       expect(told.placesFreely).toBe(false);
     });
 
+    it('reads taking in the piece it follows as it was saved, off where it was never saved, and off from the text false passed on', () => {
+      const healing = RangeArea.create('test', 1, 1, 50);
+      healing.takesInFollowed = true;
+      const saved = healing.toXml();
+      const parse = (xml: string) => ObjectSerializer.instance.parseXml(xml) as RangeArea;
+
+      expect(saved).toContain('aimsAtFollowed="true"');
+      expect(parse('<range type="CIRCLE"></range>').takesInFollowed).toBe(false);
+      expect(parse('<range type="CIRCLE" aimsAtFollowed=""></range>').takesInFollowed).toBe(false);
+      expect(parse('<range type="CIRCLE" aimsAtFollowed="false"></range>').takesInFollowed).toBe(false);
+      expect(parse('<range type="CIRCLE" aimsAtFollowed="true"></range>').takesInFollowed).toBe(true);
+      const told = RangeArea.create('test', 1, 1, 50);
+      (told as unknown as { aimsAtFollowed: unknown }).aimsAtFollowed = 'false';
+      expect(told.takesInFollowed).toBe(false);
+      (told as unknown as { aimsAtFollowed: unknown }).aimsAtFollowed = 'true';
+      expect(told.takesInFollowed).toBe(true);
+    });
+
+    it('carries taking in the piece it follows through what is sent to the room', () => {
+      const healing = RangeArea.create('test', 1, 1, 50);
+      healing.takesInFollowed = true;
+      const received = RangeArea.create('other', 1, 1, 50);
+
+      const sent = healing.toContext();
+      received.apply({ ...received.toContext(), syncData: sent.syncData });
+
+      expect(received.takesInFollowed).toBe(true);
+    });
+
     it('never places a shape of its own cells freely, as they keep to the cell its point is in', () => {
       const range = RangeArea.create('test', 1, 1, 50);
       range.placesFreely = true;

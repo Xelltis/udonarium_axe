@@ -63,6 +63,11 @@ export class RangeArea extends TabletopObject {
    * read through {@link placesFreely}.
    */
   @SyncVar() freePlacement: boolean = false;
+  /**
+   * Whether aiming at what it takes in aims at the piece it follows as well; read through
+   * {@link takesInFollowed}.
+   */
+  @SyncVar() aimsAtFollowed: boolean = false;
   /** The hotbar slot that laid this out, so the same slot can take it down again later. */
   @SyncVar() laidByHotbarSlot: string = '';
   /** What it stands up as, written as {@link SolidKind}; read through {@link solidKind}. */
@@ -92,6 +97,22 @@ export class RangeArea extends TabletopObject {
     if (this.type === 'CUSTOM') return false;
     const set: unknown = this.freePlacement;
     return set === true || set === 'true';
+  }
+
+  /**
+   * Whether aiming at what it takes in aims at the piece it follows as well, as a range that heals
+   * its caster too does, as {@link aimsAtFollowed} is set: true alone, or the text a version that
+   * does not know the field passes on. Left unset, the piece it follows is passed over, as the caster
+   * of an attack is. It tells nothing of a range that follows no piece.
+   */
+  get takesInFollowed(): boolean {
+    const set: unknown = this.aimsAtFollowed;
+    return set === true || set === 'true';
+  }
+
+  /** Sets whether the piece it follows is aimed at with what it takes in; see {@link takesInFollowed}. */
+  set takesInFollowed(takesIn: boolean) {
+    this.aimsAtFollowed = takesIn;
   }
 
   /** Sets it to be put down wherever it is let go, or not; see {@link placesFreely}. */

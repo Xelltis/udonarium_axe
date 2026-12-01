@@ -38,6 +38,7 @@ export interface RangePlacing {
  *
  * It offers altitude, lock and (for circles and polygons, and for any shape standing up) following a
  * character; the shape and what it stands up as, plus cell editing and rotation for a custom shape;
+ * aiming at what it takes in, and whether that takes in the piece it follows;
  * edit, copy and delete; and creating a new object at the pointer. A copy is offset by one grid cell
  * and unlocked.
  */
@@ -82,7 +83,10 @@ export function buildRangeContextMenuModel(
   };
   const targetActions: ContextMenuAction[] =
     onTargetInside && (range.isSolid || COVERED_RANGE_TYPES.includes(range.type))
-      ? [{ name: t('feature.tabletop.contextMenu.rangeTargetInside'), action: () => onTargetInside(range) }]
+      ? [
+          { name: t('feature.tabletop.contextMenu.rangeTargetInside'), action: () => onTargetInside(range) },
+          ...buildTakesInFollowedActions(range, objectStore, t),
+        ]
       : [];
   const copyAction = buildCopyAction(range, gridSize, t, {
     sound: PresetSound.cardPut,
@@ -156,6 +160,23 @@ function buildFollowAction(
         name: t('feature.tabletop.contextMenu.followCharacter'),
         action: () => onDockingWindowOpen(),
       };
+}
+
+/**
+ * Whether aiming at what a range takes in aims at the piece it follows as well, ticked while it
+ * does: offered while the range follows a piece, as it tells nothing of one that follows none.
+ */
+function buildTakesInFollowedActions(range: RangeArea, objectStore: ObjectStore, t: TranslateFn): ContextMenuAction[] {
+  if (objectStore.get(range.followingCharacterIdentifier) == null) return [];
+  return [
+    {
+      name: (range.takesInFollowed ? '☑ ' : '☐ ') + t('feature.tabletop.contextMenu.rangeTargetFollowed'),
+      action: () => {
+        range.takesInFollowed = !range.takesInFollowed;
+        SoundEffect.play(PresetSound.sweep);
+      },
+    },
+  ];
 }
 
 /**

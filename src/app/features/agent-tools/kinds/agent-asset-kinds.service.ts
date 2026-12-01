@@ -1475,6 +1475,15 @@ export class AgentAssetKinds {
             range.placesFreely = value;
           }
         ),
+        flagField<RangeArea>(
+          'aims_at_followed',
+          'Whether aiming at everything inside it aims at the piece it follows as well, as a range that heals its caster too does.',
+          'write',
+          (range) => range.takesInFollowed,
+          (range, value) => {
+            range.takesInFollowed = value;
+          }
+        ),
       ],
       create: {
         access: 'write',

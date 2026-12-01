@@ -156,6 +156,63 @@ describe('PieceTargetService', () => {
       range.destroy();
     });
 
+    it('passes over the piece a range follows, and takes it in where the range is set to', () => {
+      const range = circleAt(300, 300);
+      const caster = GameCharacter.create('術者', 1, '');
+      caster.location = { name: 'table', x: 275, y: 275 };
+      const inside = GameCharacter.create('中', 1, '');
+      inside.location = { name: 'table', x: 325, y: 275 };
+      range.followingCharacterIdentifier = caster.identifier;
+
+      service().targetInsideRange(range, 50);
+      expect([caster.targeted, inside.targeted]).toEqual([false, true]);
+
+      range.takesInFollowed = true;
+      service().targetInsideRange(range, 50);
+      expect([caster.targeted, inside.targeted]).toEqual([true, true]);
+
+      range.takesInFollowed = false;
+      service().targetInsideRange(range, 50);
+      expect([caster.targeted, inside.targeted]).toEqual([false, true]);
+      range.destroy();
+    });
+
+    it('takes in every piece a range that follows none covers, whatever it is set to', () => {
+      const range = circleAt(300, 300);
+      const inside = GameCharacter.create('中', 1, '');
+      inside.location = { name: 'table', x: 275, y: 275 };
+
+      service().targetInsideRange(range, 50);
+
+      expect(inside.targeted).toBe(true);
+      range.destroy();
+    });
+
+    it('passes over the piece a range standing up follows, and takes it in where the range is set to', () => {
+      const range = circleAt(0, 0);
+      vi.spyOn(range, 'isSolid', 'get').mockReturnValue(true);
+      const caster = GameCharacter.create('術者', 1, '');
+      caster.location = { name: 'table', x: 500, y: 500 };
+      const inside = GameCharacter.create('中', 1, '');
+      inside.location = { name: 'table', x: 550, y: 500 };
+      range.followingCharacterIdentifier = caster.identifier;
+      vi.spyOn(TestBed.inject(SolidRangeService), 'placedOf').mockReturnValue({
+        origin: { x: 525, y: 525, z: 0 },
+      } as never);
+      vi.spyOn(service() as unknown as { takenIntoSolid(): GameCharacter[] }, 'takenIntoSolid').mockReturnValue([
+        caster,
+        inside,
+      ]);
+
+      service().targetInsideRange(range, 50);
+      expect([caster.targeted, inside.targeted]).toEqual([false, true]);
+
+      range.takesInFollowed = true;
+      service().targetInsideRange(range, 50);
+      expect([caster.targeted, inside.targeted]).toEqual([true, true]);
+      range.destroy();
+    });
+
     it('aims at the pieces a circle takes in, and takes the aim off the rest and off pieces out of the fight', () => {
       const range = circleAt(300, 300);
       const inside = GameCharacter.create('中', 1, '');

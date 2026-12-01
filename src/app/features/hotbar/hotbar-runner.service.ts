@@ -257,8 +257,8 @@ export class HotbarRunnerService {
   }
 
   /**
-   * The range wears what the slot describes: a name and a size, its colours, how it paints, and what
-   * it stands up as.
+   * The range wears what the slot describes: a name and a size, its colours, how it paints, what it
+   * stands up as, and whether aiming at what it takes in takes in the piece it follows.
    */
   private dressRange(range: RangeArea, options: RangeSlotOptions): void {
     const name = options.name.trim();
@@ -277,6 +277,7 @@ export class HotbarRunnerService {
     range.columnHeight = options.solidHeight;
     range.reachSquares = options.solidReach;
     range.aimPitch = options.pitch;
+    range.takesInFollowed = options.takesInCaster;
   }
 
   private namedRange(typeName: string, character: GameCharacter): RangeArea | null {

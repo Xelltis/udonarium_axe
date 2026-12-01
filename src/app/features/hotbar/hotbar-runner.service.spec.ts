@@ -58,6 +58,7 @@ describe('HotbarRunnerService', () => {
     return {
       kind: 'range',
       dock: true,
+      takesInCaster: false,
       name: '',
       length: 0,
       width: 0,
@@ -235,6 +236,20 @@ describe('HotbarRunnerService', () => {
       expect(range.length).toBe(6);
       expect(range.width).toBe(2);
       expect(range.followingCharacterIdentifier).toBe('');
+    });
+
+    it('lays the range taking in the piece it follows where the slot asks for it, and passing it over otherwise', () => {
+      const healing = RangeArea.create('回復', 3, 3, 100);
+      const laid = vi.spyOn(TestBed.inject(TabletopActionService), 'createRangeArea').mockReturnValue(healing);
+      expect(run(slotOf('range', 'CIRCLE', rangePayload({ takesInCaster: true })), character)).toEqual({ ok: true });
+      expect(healing.takesInFollowed).toBe(true);
+      expect(healing.followingCharacterIdentifier).toBe(character.identifier);
+      healing.destroy();
+
+      const attack = RangeArea.create('攻撃', 3, 3, 100);
+      laid.mockReturnValue(attack);
+      expect(run(slotOf('range', 'CIRCLE', rangePayload()), character)).toEqual({ ok: true });
+      expect(attack.takesInFollowed).toBe(false);
     });
 
     it('leaves the range at the size its shape comes with when the slot asks for none', () => {
