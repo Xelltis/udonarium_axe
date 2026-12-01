@@ -104,10 +104,11 @@ export class RoomPanelService {
    * Opens one of the room's named panels, loading its component on first use.
    *
    * Each panel opened steps a little down and right of the last, and `extra` overrides that place
-   * and the panel's default size. A panel standing on the table that was asked for nothing but a place
-   * and a size is known by its name from then on (see `PanelOption.reopenAs`), so an arrangement of
-   * panels can be kept and brought back; one opened with a `setup`, or with options of its own, is
-   * not, as its name alone would not open it as it stands. `setup` is handed the component once it exists. `host` is the layer
+   * and the panel's default size. A panel that was asked for nothing but a place and a size is known by
+   * its name from then on (see `PanelOption.reopenAs`), on the table or in a window of its own, so
+   * an arrangement of panels can be kept and brought back and tell which panels stand beyond its
+   * reach; one opened with a `setup`, or with options of its own, is not, as its name alone would
+   * not open it as it stands. `setup` is handed the component once it exists. `host` is the layer
    * of a window of its own to draw into; without it the panel stands on the table with a button to
    * move it into one.
    */
@@ -218,7 +219,7 @@ export class RoomPanelService {
       top: FIRST_PANEL_TOP + (this.opened % 10) * 20,
       left: 100 + ((this.opened % 20) + 1) * 5,
       ...extra,
-      ...(host === undefined && setup === undefined && asksOnlyForPlace(extra) ? { reopenAs: name } : {}),
+      ...(setup === undefined && asksOnlyForPlace(extra) ? { reopenAs: name } : {}),
     };
     this.opened += 1;
     return option;

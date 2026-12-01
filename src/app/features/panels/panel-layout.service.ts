@@ -57,8 +57,9 @@ interface Asked {
  *
  * A frame that is not at rest, as one filling the window or shrunk to its content, shows its panel
  * in a way of the panel's own. It is left exactly as it is, its panels are not closed, and the frame
- * of the arrangement its panels belong to is not touched at all. A panel that stands one at a time
- * and already stands where an arrangement does not reach is left there rather than opened here.
+ * of the arrangement its panels belong to is not touched at all. A panel standing where an
+ * arrangement does not reach, as in a window of its own, is left there, and holds the place of its
+ * name: no second one is opened on the table for it.
  * Nothing is brought back on a narrow screen, where every panel fills the window.
  */
 @Injectable({ providedIn: 'root' })
@@ -305,27 +306,49 @@ export class PanelLayoutService {
     return (panel.standingFrame?.heldPanels() ?? [panel]).every((held) => held.isTabbable);
   }
 
-  /** The names of the panels an arrangement would open now, each once. */
-  private missingOf(layout: PanelLayout): StandingRoomPanelName[] {
+  /**
+   * How many panels of each name stand where an arrangement does not reach: in a window of their
+   * own, alone or as a group taken out together. Each holds a place of its name for as long as it
+   * stands there, so that no second one is opened on the table for it.
+   */
+  private beyondReach(): Map<string, number> {
+    const beyond = new Map<string, number>();
+    for (const panel of this.panels.standingPanels()) {
+      const frame = panel.standingFrame;
+      if (!frame || !isPanelLayoutPanel(panel.reopenName)) continue;
+      if (!panel.windowed() && frame.frameDocument() === this.document) continue;
+      beyond.set(panel.reopenName, (beyond.get(panel.reopenName) ?? 0) + 1);
+    }
+    return beyond;
+  }
+
+  /**
+   * The places of an arrangement a panel would be opened for now, each by its frame of the
+   * arrangement and the name of the panel: those no panel on the table takes, of a frame that is not
+   * left alone, for a panel this seat's role may open. A place is not opened for where a panel of
+   * its name stands beyond reach (see `beyondReach`), each such panel holding one place, nor where
+   * the panel stands one at a time and is on its way already.
+   */
+  private missingOf(layout: PanelLayout): { at: number; name: StandingRoomPanelName }[] {
     const { plan, left } = this.planFor(layout);
     const role = PeerCursor.myRole;
-    const missing = new Set<StandingRoomPanelName>();
+    const beyond = this.beyondReach();
+    const missing: { at: number; name: StandingRoomPanelName }[] = [];
     layout.frames.forEach((frame, at) => {
       if (left[at]) return;
       frame.panels.forEach((name, place) => {
         if (plan.frames[at][place] !== null || !mayOpenLayoutPanel(name, role)) return;
-        // A panel that stands one at a time and stands already, or is on its way, is none of those
-        // on the table: it stands where an arrangement does not reach, as in a window of its own,
-        // and opening it here would close it there.
-        if (!this.roomPanels.isOpen(name)) missing.add(name);
+        const there = beyond.get(name) ?? 0;
+        if (there > 0) beyond.set(name, there - 1);
+        else if (!this.roomPanels.isOpen(name)) missing.push({ at, name });
       });
     });
-    return [...missing];
+    return missing;
   }
 
   /** Fetches the code of every panel an arrangement would open now; a panel whose code cannot be fetched is left out. */
   private async fetchMissing(layout: PanelLayout): Promise<Map<StandingRoomPanelName, Type<unknown>>> {
-    const names = this.missingOf(layout);
+    const names = [...new Set(this.missingOf(layout).map((place) => place.name))];
     const fetched = await Promise.all(names.map((name) => this.roomPanels.fetch(name)));
     const code = new Map<StandingRoomPanelName, Type<unknown>>();
     names.forEach((name, at) => {
@@ -344,18 +367,13 @@ export class PanelLayoutService {
     const { plan, busy } = this.planFor(layout);
     for (const panel of plan.closed) if (!busy.has(panel)) panel.close();
 
-    const wanted = new Set(this.missingOf(layout));
-    const { plan: after, left } = this.planFor(layout);
     let opened = 0;
-    layout.frames.forEach((frame, at) => {
-      if (left[at]) return;
-      frame.panels.forEach((name, place) => {
-        const component = fetched.get(name);
-        if (after.frames[at][place] !== null || !wanted.has(name) || !component) return;
-        this.roomPanels.openFetched(name, component, this.boxOf(frame));
-        opened += 1;
-      });
-    });
+    for (const { at, name } of this.missingOf(layout)) {
+      const component = fetched.get(name);
+      if (!component) continue;
+      this.roomPanels.openFetched(name, component, this.boxOf(layout.frames[at]));
+      opened += 1;
+    }
     return opened;
   }
 

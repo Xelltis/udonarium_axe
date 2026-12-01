@@ -180,12 +180,13 @@ describe('RoomPanelService', () => {
     expect(option().minimizeToContent).toBeFalsy();
   });
 
-  it('names a panel standing on the table by what it is opened by, and one in a window of its own by nothing', () => {
+  it('names a panel by what it is opened by, on the table and in a window of its own, where it is told apart by standing there', () => {
     service.open('chatWindow');
     service.open('aiGm');
     service.open('inventory', {}, undefined, {} as ViewContainerRef);
 
-    expect([option(0).reopenAs, option(1).reopenAs, option(2).reopenAs]).toEqual(['chatWindow', 'aiLink', undefined]);
+    expect([option(0).reopenAs, option(1).reopenAs, option(2).reopenAs]).toEqual(['chatWindow', 'aiLink', 'inventory']);
+    expect([option(0).windowed, option(2).windowed]).toEqual([false, true]);
   });
 
   it('names no panel opened with something to set up or options of its own, which its name alone would not open', () => {

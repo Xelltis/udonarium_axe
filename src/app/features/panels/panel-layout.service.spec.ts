@@ -671,6 +671,34 @@ describe('PanelLayoutService', () => {
       expect(opened.map((panel) => panel.reopenName)).toEqual(['chatWindow']);
     });
 
+    it('opens no second panel on the table for one of its name standing in a window of its own, though several may stand', async () => {
+      const chat = open('chatWindow');
+      open('inventory');
+      const kept = service().keep('A')!;
+      // Sent to a window of its own since.
+      chat.inWindow = true;
+
+      service().apply(kept.id);
+      await broughtBack();
+
+      expect([fetched, opened]).toEqual([[], []]);
+      expect(chat.closed).toBe(false);
+    });
+
+    it('opens as many as it has places for beyond those standing in windows of their own', async () => {
+      const first = open('chatWindow', new FakeFrame({ left: 10, top: 10, width: 300, height: 200 }));
+      const second = open('chatWindow', new FakeFrame({ left: 600, top: 10, width: 300, height: 200 }));
+      const kept = service().keep('A')!;
+      first.inWindow = true;
+      second.close();
+
+      service().apply(kept.id);
+      await broughtBack();
+
+      expect(opened.map((panel) => panel.reopenName)).toEqual(['chatWindow']);
+      expect(first.closed).toBe(false);
+    });
+
     it('stands the rest where the code of one panel cannot be had', async () => {
       const chatFrame = new FakeFrame({ left: 100, top: 100, width: 400, height: 300 });
       open('chatWindow', chatFrame);
