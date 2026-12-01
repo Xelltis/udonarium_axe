@@ -562,7 +562,13 @@
         "searchPlaceholder": "名前で絞り込む",
         "close": "閉じる",
         "empty": "ここに一覧・GMオブジェクト一覧からキャラをドラッグして登録",
-        "unregister": "NPC登録を解除"
+        "unregister": "NPC登録を解除",
+        "scopeLabel": "一覧に出す NPC",
+        "scope_all": "すべて",
+        "scope_table": "テーブル",
+        "scope_away": "テーブル以外",
+        "emptyScope_table": "テーブルにいる NPC がいません",
+        "emptyScope_away": "テーブル以外にいる NPC がいません"
       },
       "persona": {
         "title": "ペルソナ（プレイヤー視点でレビュー）",

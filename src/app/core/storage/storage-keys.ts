@@ -49,6 +49,7 @@ export const STORAGE_KEYS = {
   mobileLayout: 'ui-mobile-layout',
   motion: 'ui-motion',
   myDice: 'my-dice',
+  npcBarScope: 'axe.gm.npc-bar-scope',
   overviewMemo: 'ui-overview-memo',
   ownerKey: 'udonarium-axe.owner-key',
   panelTransparency: 'ui-panel-transparency',

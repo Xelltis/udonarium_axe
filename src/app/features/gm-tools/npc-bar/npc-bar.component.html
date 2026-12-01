@@ -14,8 +14,31 @@
           [placeholder]="'feature.gmTools.npcBar.searchPlaceholder' | transloco"
         />
         <span class="text-ui-dim shrink-0 text-[10px] whitespace-nowrap"
-          >{{ filteredNpcs().length }} / {{ npcs().length }}</span
+          >{{ filteredNpcs().length }} / {{ scopedNpcs().length }}</span
         >
+      </div>
+      <div
+        class="border-ui-border-panel rounded-ui-sm flex self-start overflow-hidden border border-solid"
+        role="group"
+        data-testid="npc-bar-scope"
+        [attr.aria-label]="'feature.gmTools.npcBar.scopeLabel' | transloco"
+      >
+        @for (scope of scopes; track scope) {
+          <button
+            type="button"
+            class="hover:bg-ui-accent-bg cursor-pointer border-0 px-2 py-0.5 text-[11px] whitespace-nowrap transition-colors"
+            [class.bg-ui-accent-bg]="barService.scope() === scope"
+            [class.text-ui-accent]="barService.scope() === scope"
+            [class.bg-transparent]="barService.scope() !== scope"
+            [class.text-ui-muted]="barService.scope() !== scope"
+            [attr.aria-pressed]="barService.scope() === scope"
+            [attr.data-scope]="scope"
+            (click)="barService.setScope(scope)"
+          >
+            {{ 'feature.gmTools.npcBar.scope_' + scope | transloco }}
+            <span class="text-ui-dim text-[10px]">{{ scopeCounts()[scope] }}</span>
+          </button>
+        }
       </div>
     }
     <div class="flex items-center gap-1 overflow-x-auto">
@@ -45,9 +68,7 @@
           </button>
         </div>
       } @empty {
-        <span class="text-ui-dim p-2 text-[11px] whitespace-nowrap">{{
-          (npcs().length > 0 ? 'feature.gmTools.npcBar.noMatch' : 'feature.gmTools.npcBar.empty') | transloco
-        }}</span>
+        <span class="text-ui-dim p-2 text-[11px] whitespace-nowrap">{{ emptyKey() | transloco }}</span>
       }
     </div>
   </div>

@@ -562,7 +562,13 @@
         "searchPlaceholder": "이름으로 검색",
         "close": "닫기",
         "empty": "목록이나 GM 오브젝트 목록에서 캐릭터를 여기로 끌어와 등록하세요",
-        "unregister": "NPC 등록 해제"
+        "unregister": "NPC 등록 해제",
+        "scopeLabel": "목록에 표시할 NPC",
+        "scope_all": "전체",
+        "scope_table": "테이블",
+        "scope_away": "테이블 외",
+        "emptyScope_table": "테이블에 있는 NPC가 없습니다",
+        "emptyScope_away": "테이블 외에 있는 NPC가 없습니다"
       },
       "persona": {
         "title": "페르소나(플레이어 시점으로 확인)",

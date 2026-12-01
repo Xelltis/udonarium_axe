@@ -562,7 +562,13 @@
         "searchPlaceholder": "Filter by name",
         "close": "Close",
         "empty": "Drag characters here from the GM object list to register",
-        "unregister": "Remove from NPC bar"
+        "unregister": "Remove from NPC bar",
+        "scopeLabel": "NPCs to list",
+        "scope_all": "All",
+        "scope_table": "On the table",
+        "scope_away": "Off the table",
+        "emptyScope_table": "No NPCs on the table",
+        "emptyScope_away": "No NPCs off the table"
       },
       "persona": {
         "title": "Persona (review as a player)",

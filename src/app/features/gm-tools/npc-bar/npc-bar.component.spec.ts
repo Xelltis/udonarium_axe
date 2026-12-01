@@ -105,4 +105,92 @@ describe('NpcBarComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('一致する NPC がいません');
   });
+
+  describe('the scope it lists', () => {
+    function pressScope(scope: string): void {
+      const button = fixture.nativeElement.querySelector(`[data-scope="${scope}"]`) as HTMLButtonElement;
+      button.click();
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      makeCharacter('卓のゴブリン', { isNpc: true });
+      makeCharacter('共有のオーク', { isNpc: true, location: 'common' });
+      makeCharacter('個人のボス', { isNpc: true, location: 'peer-1' });
+      TestBed.inject(NpcBarService).open();
+      fixture.detectChanges();
+    });
+
+    it('lists every NPC to begin with, and counts each scope on its button', () => {
+      expect(component.filteredNpcs()).toHaveLength(3);
+      const counts = [...fixture.nativeElement.querySelectorAll('[data-scope]')].map((button: HTMLElement) => [
+        button.dataset['scope'],
+        button.querySelector('span')?.textContent,
+      ]);
+      expect(counts).toEqual([
+        ['all', '3'],
+        ['table', '1'],
+        ['away', '2'],
+      ]);
+    });
+
+    it('lists those on the table alone, or those kept elsewhere alone, as its buttons are pressed', () => {
+      pressScope('table');
+      expect(component.filteredNpcs().map((npc) => npc.name)).toEqual(['卓のゴブリン']);
+
+      pressScope('away');
+      expect(
+        component
+          .filteredNpcs()
+          .map((npc) => npc.name)
+          .sort()
+      ).toEqual(['個人のボス', '共有のオーク']);
+
+      pressScope('all');
+      expect(component.filteredNpcs()).toHaveLength(3);
+    });
+
+    it('follows a piece brought onto the table', async () => {
+      pressScope('table');
+      const boss = component.npcs().find((npc) => npc.name === '個人のボス')!;
+
+      boss.setLocation('table');
+      await Promise.resolve();
+
+      expect(
+        component
+          .filteredNpcs()
+          .map((npc) => npc.name)
+          .sort()
+      ).toEqual(['個人のボス', '卓のゴブリン']);
+    });
+
+    it('searches within the scope picked', () => {
+      pressScope('away');
+      component.search.set('ゴブリン');
+      fixture.detectChanges();
+
+      expect(component.filteredNpcs()).toHaveLength(0);
+      expect(fixture.nativeElement.textContent).toContain('一致する NPC がいません');
+    });
+
+    it('says the scope holds nobody rather than that nothing is registered', () => {
+      for (const npc of component.npcs()) {
+        npc.location.name = 'common';
+        npc.update();
+      }
+      pressScope('table');
+
+      expect(fixture.nativeElement.textContent).toContain('テーブルにいる NPC がいません');
+    });
+
+    it('keeps the scope picked for the next time the bar is made', () => {
+      pressScope('table');
+
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
+
+      expect(TestBed.inject(NpcBarService).scope()).toBe('table');
+    });
+  });
 });
