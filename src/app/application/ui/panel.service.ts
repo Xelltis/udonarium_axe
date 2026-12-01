@@ -194,7 +194,8 @@ export interface PanelFrame {
   isFolded: () => boolean;
   /**
    * Stands a frame at rest at a box, folded to its bar or not, in front of the other panels: kept
-   * inside the window and no smaller than its panel allows. A frame not at rest is left as it is.
+   * inside the window and no smaller than any panel it holds allows, with no word to its panels of
+   * a resize by the reader. A frame not at rest is left as it is.
    * Whatever its panels show is left as it is.
    */
   standAt: (box: PanelBox, folded: boolean) => void;

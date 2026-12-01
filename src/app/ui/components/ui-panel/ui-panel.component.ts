@@ -310,7 +310,8 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
 
   /**
    * Stands a frame at rest (see `isAtRest`) at a box, folded to its bar or not, in front of the
-   * other panels: no smaller than its panel allows, and pulled back inside the window. A frame that
+   * other panels: no smaller than any panel it holds allows, and pulled back inside the window. It
+   * is a size given from code, so no panel is told the reader resized it (see `PanelService.resized$`). A frame that
    * is not at rest is left exactly as it is. A frame that may not be folded just now, as one whose
    * content needs a least size, stays unfolded.
    */
@@ -319,12 +320,12 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     if (this.isMinimized()) this.toggleMinimize();
 
     const panel = this.draggablePanel().nativeElement;
-    const width = Math.max(this.minWidth, box.width);
-    const height = Math.max(this.minHeight, box.height);
+    const held = this.heldPanels();
+    const width = Math.max(this.minWidth, box.width, ...held.map((tab) => tab.minWidth));
+    const height = Math.max(this.minHeight, box.height, ...held.map((tab) => tab.minHeight));
     this.applyPanelBox(panel, box.left, box.top, width, height);
     this.sizeVersion.update((version) => version + 1);
     this.clampPanelToViewport(panel);
-    this.activePanel().resized$.emit({ width: this.width, height: this.height });
     if (folded && !this.activePanel().minimizeToContent) this.toggleMinimize();
     // The box was written straight onto the element, so the height it folds to is written there
     // too: the template writes a height only where it differs from the one it last wrote, and a
@@ -462,7 +463,9 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   releaseTab(panel: PanelService): PanelTabHandle | null {
     const tab = this.tabOf(panel);
     if (!tab) return null;
-    const box = tab.box ?? { width: this.width, height: this.height };
+    // The size it wants back is the frame's at rest, not the bar a folded frame is drawn as.
+    const resting = this.restingBox();
+    const box = tab.box ?? { width: resting.width, height: resting.height };
     this.dropTab(tab);
     return { panel: tab.panel, slot: tab.slot, body: tab.body, box };
   }

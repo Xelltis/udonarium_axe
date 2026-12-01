@@ -83,6 +83,8 @@ export class PanelLayoutService {
   private readonly underWay = signal<string | null>(null);
   /** The arrangement being brought back, by its id, from when it is asked for until it stands; null otherwise. */
   readonly applying = this.underWay.asReadonly();
+  /** Whether the browser refused the last write, so that what it holds is older than what this page does. */
+  private unwritten = false;
   /** What was asked for last and has not been brought back yet. */
   private wanted: Asked | null = null;
 
@@ -142,12 +144,14 @@ export class PanelLayoutService {
    * opened: another tab of the same browser may have kept or forgotten an arrangement since. It is
    * made to what the browser wrote, not to what this version reads of it, so that what another
    * version wrote and this one cannot read is not lost (see `changePanelLayouts`). Where the browser
-   * hands nothing back, as one that refuses to keep anything, the change is made to what this page
-   * holds.
+   * hands nothing back, as one that refuses to keep anything, or refused the last write, as one out
+   * of room, the change is made to what this page holds: what it holds then is older than the page,
+   * and a change made to that would drop what the page kept since.
    */
   private change(change: PanelLayoutChange): readonly PanelLayout[] {
-    const written = changePanelLayouts(readLocal(STORAGE_KEYS.panelLayouts) ?? writePanelLayouts(this.kept()), change);
-    writeLocal(STORAGE_KEYS.panelLayouts, written);
+    const held = this.unwritten ? null : readLocal(STORAGE_KEYS.panelLayouts);
+    const written = changePanelLayouts(held ?? writePanelLayouts(this.kept()), change);
+    this.unwritten = !writeLocal(STORAGE_KEYS.panelLayouts, written);
     this.kept.set(readPanelLayouts(written));
     return this.kept();
   }
@@ -217,6 +221,8 @@ export class PanelLayoutService {
         this.wanted = null;
         if (!layout || !fetched || !this.canApply()) continue;
         if (this.openMissing(layout, fetched) > 0) await this.drawn();
+        // Narrow by now, every frame fills the window and none is stood: nothing came of it to tell of.
+        if (!this.canApply()) continue;
         this.stand(layout);
         asked.done?.();
       }

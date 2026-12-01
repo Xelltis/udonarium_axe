@@ -783,14 +783,41 @@ describe('a frame holding more than one panel', () => {
       });
     });
 
-    it('tells a panel its new size when it is stood at a box', () => {
-      const only = openAt('Chat', { left: 0, top: 0, width: 300, height: 200 });
+    it('tells no panel the reader resized it when it is stood at a box, which is a size given from code', () => {
+      const only = openAt('Effects', { left: 0, top: 0, width: 300, height: 200 });
       const sizes: unknown[] = [];
       only.panel.resized$.subscribe((size) => sizes.push(size));
 
       only.frame.instance.standAt({ left: 0, top: 0, width: 640, height: 480 }, false);
+      host.detectChanges();
 
-      expect(sizes).toEqual([{ width: 640, height: 480 }]);
+      expect(sizes).toEqual([]);
+      expect([only.panel.width, only.panel.height]).toEqual([640, 480]);
+    });
+
+    it('stands no smaller than any panel it holds allows, though the frame itself would allow it', () => {
+      const first = openAt('Notes', { left: 0, top: 0, width: 500, height: 500 });
+      const second = openAt('Chat', { left: 50, top: 50, width: 500, height: 500 });
+      second.panel.minWidth = 300;
+      second.panel.minHeight = 460;
+      fold(first.frame, second);
+
+      first.frame.instance.standAt({ left: 0, top: 0, width: 200, height: 400 }, false);
+
+      expect(first.frame.instance.restingBox()).toMatchObject({ width: 300, height: 460 });
+    });
+
+    it('hands a panel out of a folded frame with the size the frame unfolds to, not the bar it is drawn as', () => {
+      const first = openAt('Chat', { left: 0, top: 0, width: 420, height: 310 });
+      const second = openFrame('Sheet');
+      first.frame.instance.takeIn(second.frame.instance.handOver(second.panel)!);
+      first.frame.instance.standAt({ left: 0, top: 0, width: 420, height: 310 }, true);
+      host.detectChanges();
+      expect(first.frame.instance.isMinimized()).toBe(true);
+
+      const handed = first.frame.instance.handOver(first.panel) as { box: unknown };
+
+      expect(handed.box).toEqual({ width: 420, height: 310 });
     });
 
     it('names the panels it holds in the order of their tabs, and the one in front', () => {

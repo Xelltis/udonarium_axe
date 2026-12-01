@@ -107,6 +107,8 @@ describe('PanelLayoutService', () => {
   let unfetchable: string[];
   /** Holds the code back until it is let go, for what happens while it is on its way. */
   let codeArrives: Promise<void>;
+  /** Whether the screen turns narrow the moment a panel is opened for an arrangement. */
+  let narrowsOnOpening: boolean;
   let compact: ReturnType<typeof signal<boolean>>;
   /** The panels that stand one at a time and stand already, wherever that is. */
   let standingAlone: string[];
@@ -142,6 +144,7 @@ describe('PanelLayoutService', () => {
     fetched = [];
     unfetchable = [];
     codeArrives = Promise.resolve();
+    narrowsOnOpening = false;
     standingAlone = [];
     compact = signal(false);
     PeerCursor.createMyCursor();
@@ -172,6 +175,7 @@ describe('PanelLayoutService', () => {
           new FakeFrame({ left, top, width, height }).hold(panel);
           standing.push(panel);
           opened.push(panel);
+          if (narrowsOnOpening) compact.set(true);
         },
         isOpen: (name: string) => standingAlone.includes(name),
       },
@@ -325,6 +329,36 @@ describe('PanelLayoutService', () => {
       service().forget(mine.id);
 
       expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.panelLayouts)!)).toEqual([later]);
+    });
+
+    it('keeps what it kept while the browser refused the write, changing what the page holds from then on', () => {
+      service().keep('A');
+      const held = localStorage.getItem(STORAGE_KEYS.panelLayouts);
+      // Out of room: what it holds can be read, and nothing more written.
+      const full = {
+        getItem: () => held,
+        setItem: () => {
+          throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+        },
+        removeItem: () => undefined,
+      } as unknown as Storage;
+      const refusing = vi.spyOn(globalThis, 'localStorage', 'get').mockReturnValue(full);
+
+      const second = service().keep('B')!;
+      service().rename(service().layouts()[0].id, 'A2');
+      expect(
+        service()
+          .layouts()
+          .map((layout) => layout.name)
+      ).toEqual(['A2', 'B']);
+
+      // Room again: what the page kept meanwhile is written, not lost to what the browser held.
+      refusing.mockRestore();
+      service().rename(second.id, 'B2');
+      expect(readPanelLayouts(localStorage.getItem(STORAGE_KEYS.panelLayouts)).map((layout) => layout.name)).toEqual([
+        'A2',
+        'B2',
+      ]);
     });
 
     it('keeps nothing, over nothing, on a screen where every panel fills the window', () => {
@@ -787,6 +821,25 @@ describe('PanelLayoutService', () => {
 
       expect(done).toHaveBeenCalledTimes(1);
       expect(opened[0].frame).not.toBeNull();
+    });
+
+    it('stands nothing, and tells nobody it did, where the screen has turned narrow while what it opened was drawn', async () => {
+      const chatFrame = new FakeFrame({ left: 100, top: 100, width: 400, height: 300 });
+      open('chatWindow', chatFrame);
+      const inventory = open('inventory');
+      const kept = service().keep('A')!;
+      inventory.close();
+      chatFrame.box = { left: 700, top: 400, width: 400, height: 300 };
+      const done = vi.fn();
+      narrowsOnOpening = true;
+
+      service().apply(kept.id, done);
+      await broughtBack();
+
+      expect(opened).toHaveLength(1);
+      expect(chatFrame.box.left).toBe(700);
+      expect(done).not.toHaveBeenCalled();
+      expect(service().applying()).toBeNull();
     });
 
     it('brings nothing back on a narrow screen, nor for an arrangement it does not keep', async () => {
