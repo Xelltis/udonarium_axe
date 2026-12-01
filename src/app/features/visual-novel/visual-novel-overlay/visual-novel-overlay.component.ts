@@ -37,7 +37,9 @@ import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
 import { isPaletteTabLine } from '@axe/domain/chat/palette-rows';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
+import { gameTypeRolled, PLAIN_GAME_TYPE } from '@axe/domain/dice/room-game-type';
 import { Jukebox } from '@axe/domain/media/jukebox';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { canRoleEdit } from '@axe/domain/peer/peer-role';
 import { keyboardShortcutsOf, shortcutKeysText } from '@axe/domain/ui/keyboard-shortcuts';
@@ -261,14 +263,19 @@ export class VisualNovelOverlayComponent {
     this._sendFrom.set(identifier);
   }
 
+  private readonly gameTypeByUser = signal(false);
+
   /**
-   * The dice bot lines typed here are rolled with, falling back to the plain dice bot; it is the
-   * same setting the chat input uses.
+   * The dice bot lines typed here are rolled with: the setting the chat input uses, the plain dice bot
+   * standing for the room's default until one is picked here, as it does there.
    */
   get gameType(): string {
-    return this.chatMessageService.gameType.length > 0 ? this.chatMessageService.gameType : 'DiceBot';
+    this.objectChange.versionOf('Config')();
+    const own = this.chatMessageService.gameType.length > 0 ? this.chatMessageService.gameType : PLAIN_GAME_TYPE;
+    return gameTypeRolled(own, this.gameTypeByUser(), this.objectStore.get<Config>('Config')?.defaultDiceBot);
   }
   set gameType(gameType: string) {
+    this.gameTypeByUser.set(true);
     this.chatMessageService.gameType = gameType;
   }
 

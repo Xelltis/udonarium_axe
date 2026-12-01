@@ -57,6 +57,7 @@ import { holdsTargetNumber, mayPinTargetNumber } from '@axe/domain/chat/target-n
 import type { ChatDiagnostic } from '@axe/domain/chat-syntax/chat-lint';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
+import { gameTypeRolled } from '@axe/domain/dice/room-game-type';
 import { mayBeChosen } from '@axe/domain/peer/chosen-seat';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -551,10 +552,8 @@ export class ChatInputComponent {
    */
   readonly rolledGameType = computed(() => {
     this.objectChange.versionOf('Config')();
-    const own = this._gameType();
-    return own === 'DiceBot' && !this.gameTypeByUser()
-      ? (this.objectStore.get<Config>('Config')?.defaultDiceBot ?? own)
-      : own;
+    const room = this.objectStore.get<Config>('Config')?.defaultDiceBot;
+    return gameTypeRolled(this._gameType(), this.gameTypeByUser(), room);
   });
 
   /**

@@ -24,6 +24,7 @@ import { DataElement } from '@axe/domain/data/data-element';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { AudioTag } from '@axe/domain/media/audio-tag';
 import { Jukebox } from '@axe/domain/media/jukebox';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
@@ -965,6 +966,34 @@ describe('VisualNovelOverlayComponent', () => {
     expect(chatMessageService.gameType).toBe('Cthulhu7th');
     expect(component.gameType).toBe('Cthulhu7th');
     chatMessageService.gameType = 'DiceBot';
+  });
+
+  describe('with the room set to a game system', () => {
+    let before: string;
+
+    beforeEach(() => {
+      before = Config.instance.defaultDiceBot;
+      Config.instance.defaultDiceBot = 'SwordWorld2.5';
+    });
+
+    afterEach(() => {
+      Config.instance.defaultDiceBot = before;
+      TestBed.inject(ChatMessageService).gameType = 'DiceBot';
+    });
+
+    it('rolls with the room default until a game system is picked here', () => {
+      createComponent();
+
+      expect(component.gameType).toBe('SwordWorld2.5');
+    });
+
+    it('keeps the plain dice bot picked here', () => {
+      createComponent();
+
+      component.gameType = 'DiceBot';
+
+      expect(component.gameType).toBe('DiceBot');
+    });
   });
 
   it('holds no more than six on stage', () => {
