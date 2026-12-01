@@ -65,15 +65,15 @@ export class SheetRangeFormComponent {
     return solidKindsFor(type).map((kind) => SOLID_ITEMS[kind]);
   }
 
-  /**
-   * Writes a number typed into a field, and nothing while the field is empty or holds something that
-   * is not a number, so that clearing a field to type afresh does not set the range to nought.
-   */
   /** Whether the range can aim at the pieces it takes in, which is when what that aiming takes in is worth setting. */
   protected aimsInside(range: RangeArea): boolean {
     return rangeAimsInside(range.type, range.isSolid);
   }
 
+  /**
+   * Writes a number typed into a field, and nothing while the field is empty or holds something that
+   * is not a number, so that clearing a field to type afresh does not set the range to nought.
+   */
   protected setNumber(typed: unknown, write: (value: number) => void): void {
     if (typed === null || typed === '' || typed === undefined) return;
     const value = Number(typed);
