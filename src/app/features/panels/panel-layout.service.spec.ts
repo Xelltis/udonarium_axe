@@ -8,6 +8,7 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { MAX_PANEL_LAYOUTS, readPanelLayouts } from '@axe/domain/ui/panel-layout';
 import { PanelLayoutService } from '@axe/features/panels/panel-layout.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { refuseLocalStorage } from '@axe/testing/refused-storage';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 /** A panel standing in for the real one: the name it is opened by, the frame it stands in, and whether it was closed. */
@@ -414,6 +415,30 @@ describe('PanelLayoutService', () => {
       expect(again.frames.map((frame) => frame.panels)).toEqual([['chatWindow'], ['inventory']]);
     });
 
+    it('holds no arrangement the browser no longer does, emptied since the page opened, and says a name was not given to one gone', () => {
+      const first = service().keep('A')!;
+      service().keep('B');
+      // Emptied from the browser's own settings, which tells no page of it.
+      localStorage.removeItem(STORAGE_KEYS.panelLayouts);
+
+      expect(service().rename(first.id, 'A2')).toBe(false);
+      expect(service().layouts()).toEqual([]);
+      expect(readPanelLayouts(localStorage.getItem(STORAGE_KEYS.panelLayouts))).toEqual([]);
+    });
+
+    it('keeps what the page holds where the browser cannot be read at all', () => {
+      const first = service().keep('A')!;
+      refuseLocalStorage();
+
+      expect(service().rename(first.id, 'A2')).toBe(true);
+      expect(
+        service()
+          .layouts()
+          .map((layout) => layout.name)
+      ).toEqual(['A2']);
+      vi.restoreAllMocks();
+    });
+
     it('renames an arrangement, though not to nothing, and stops keeping one', () => {
       const kept = service().keep('A')!;
 
@@ -681,7 +706,8 @@ describe('PanelLayoutService', () => {
       service().apply(kept.id);
       await broughtBack();
 
-      expect([fetched, opened]).toEqual([[], []]);
+      // Its code may be fetched, as what is opened is settled only at the last moment; it is not opened.
+      expect(opened).toEqual([]);
       expect(chat.closed).toBe(false);
     });
 
@@ -767,7 +793,8 @@ describe('PanelLayoutService', () => {
         expect(group.tabs).toEqual([chat]);
         expect(inventory.frame).toBe(lone);
         expect(lone.box).toEqual({ left: 900, top: 500, width: 200, height: 200 });
-        expect([fetched, opened]).toEqual([[], []]);
+        // Its code may be fetched, as what is opened is settled only at the last moment; it is not opened.
+        expect(opened).toEqual([]);
       });
     });
 
@@ -860,6 +887,24 @@ describe('PanelLayoutService', () => {
       expect(group.tabs).toEqual([chat, sheet]);
       expect(peers.frame).toBe(lone);
       expect(lone.box).toEqual({ left: 900, top: 500, width: 200, height: 200 });
+    });
+
+    it('opens the missing panel of a group that is left alone only for a panel it then closes', async () => {
+      const group = new FakeFrame({ left: 50, top: 50, width: 500, height: 400 });
+      const chat = open('chatWindow', group);
+      const inventory = open('inventory', group);
+      const kept = service().keep('A')!;
+      inventory.close();
+      // A panel the arrangement has no place for, turned see-through, shares the chat's frame since.
+      const jukebox = open('jukebox', group);
+      jukebox.isTabbable = false;
+
+      service().apply(kept.id);
+      await broughtBack();
+
+      expect(jukebox.closed).toBe(true);
+      expect(opened.map((panel) => panel.reopenName)).toEqual(['inventory']);
+      expect(opened[0].frame).toBe(chat.frame);
     });
 
     it('takes down the frames it put up where bringing the arrangement back fails part-way', async () => {

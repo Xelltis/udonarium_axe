@@ -3,7 +3,7 @@ import { afterNextRender, computed, DestroyRef, inject, Injectable, Injector, si
 import { PanelBox, PanelFrame, PanelService } from '@axe/application/ui/panel.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { Logger } from '@axe/core/logging/logger';
-import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
+import { browserLocalStorage, readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { generateUuid } from '@axe/core/util/uuid';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -129,12 +129,14 @@ export class PanelLayoutService {
     if (this.canApply()) this.change({ kind: 'frames', id, frames: this.capture() });
   }
 
-  /** Gives an arrangement another name, and answers whether it did: not for an empty name. */
+  /**
+   * Gives an arrangement another name, and answers whether it did: not for an empty name, nor for
+   * an arrangement the browser no longer keeps, as one another tab forgot meanwhile.
+   */
   rename(id: string, name: string): boolean {
     const trimmed = trimPanelLayoutName(name);
     if (trimmed.length < 1) return false;
-    this.change({ kind: 'name', id, name: trimmed });
-    return true;
+    return this.change({ kind: 'name', id, name: trimmed }).some((kept) => kept.id === id && kept.name === trimmed);
   }
 
   /** Stops keeping an arrangement. */
@@ -148,16 +150,30 @@ export class PanelLayoutService {
    * opened: another tab of the same browser may have kept or forgotten an arrangement since. It is
    * made to what the browser wrote, not to what this version reads of it, so that what another
    * version wrote and this one cannot read is not lost (see `changePanelLayouts`). Where the browser
-   * hands nothing back, as one that refuses to keep anything, or refused the last write, as one out
-   * of room, the change is made to what this page holds: what it holds then is older than the page,
-   * and a change made to that would drop what the page kept since.
+   * cannot be read, as one that refuses to keep anything, or refused the last write, as one out of
+   * room, the change is made to what this page holds: what it holds then is older than the page,
+   * and a change made to that would drop what the page kept since. A browser that can be read and
+   * holds nothing, as one emptied since the page opened, holds no arrangement.
    */
   private change(change: PanelLayoutChange): readonly PanelLayout[] {
-    const held = this.unwritten ? null : readLocal(STORAGE_KEYS.panelLayouts);
-    const written = changePanelLayouts(held ?? writePanelLayouts(this.kept()), change);
+    const written = changePanelLayouts(this.heldByBrowser() ?? writePanelLayouts(this.kept()), change);
     this.unwritten = !writeLocal(STORAGE_KEYS.panelLayouts, written);
     this.kept.set(readPanelLayouts(written));
     return this.kept();
+  }
+
+  /**
+   * What the browser holds of the arrangements, as it wrote it: an empty list where it holds none,
+   * and null where it cannot be read or refused the last write.
+   */
+  private heldByBrowser(): string | null {
+    if (this.unwritten) return null;
+    try {
+      const storage = browserLocalStorage();
+      return storage ? (storage.getItem(STORAGE_KEYS.panelLayouts) ?? '[]') : null;
+    } catch {
+      return null;
+    }
   }
 
   /** The panels standing on the table that an arrangement may hold, in the order they were opened. */
@@ -346,9 +362,22 @@ export class PanelLayoutService {
     return missing;
   }
 
-  /** Fetches the code of every panel an arrangement would open now; a panel whose code cannot be fetched is left out. */
+  /**
+   * Fetches the code of every panel an arrangement might open: every panel of it that no panel on
+   * the table takes the place of and this seat's role may open. That is more than `missingOf` opens
+   * in the end, which is settled only once the panels the arrangement has no place for are closed;
+   * code fetched and not opened costs nothing. A panel whose code cannot be fetched is left out.
+   */
   private async fetchMissing(layout: PanelLayout): Promise<Map<StandingRoomPanelName, Type<unknown>>> {
-    const names = [...new Set(this.missingOf(layout).map((place) => place.name))];
+    const { plan } = this.planFor(layout);
+    const role = PeerCursor.myRole;
+    const names = [
+      ...new Set(
+        layout.frames.flatMap((frame, at) =>
+          frame.panels.filter((name, place) => plan.frames[at][place] === null && mayOpenLayoutPanel(name, role))
+        )
+      ),
+    ];
     const fetched = await Promise.all(names.map((name) => this.roomPanels.fetch(name)));
     const code = new Map<StandingRoomPanelName, Type<unknown>>();
     names.forEach((name, at) => {

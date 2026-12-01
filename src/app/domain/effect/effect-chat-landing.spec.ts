@@ -30,6 +30,11 @@ describe('effectLandsOnSpeaker', () => {
     expect(effectLandsOnSpeaker('&!剛力/攻撃+2/3 t&毒/3 《爆炎》')).toBe(false);
   });
 
+  it('goes to what is aimed at for a sweep, which takes a buff off every piece and is none of the speaker’s own', () => {
+    expect(effectLandsOnSpeaker('&&毒- 《浄化》')).toBe(false);
+    expect(effectLandsOnSpeaker('《浄化》 &&毒-')).toBe(false);
+  });
+
   it('reads a round command and a word with an ampersand in it as no buff', () => {
     expect(effectLandsOnSpeaker('&T 《爆炎》')).toBe(false);
     expect(effectLandsOnSpeaker('S&W を構える 《爆炎》')).toBe(false);

@@ -27,7 +27,10 @@ export class NpcBarService {
     this.isOpen.update((v) => !v);
   }
 
-  /** The words the bar's list is narrowed to by name, as typed. */
+  /**
+   * The words the bar's list is narrowed to by name, as typed. They stay while the bar is put away
+   * and shown again, as they always have for as long as the toolbar the bar hangs from stands.
+   */
   readonly search = signal('');
 
   /**
