@@ -108,6 +108,46 @@ test.describe('keeping an arrangement of the panels and bringing it back', () =>
     await expect(layouts).toBeVisible();
   });
 
+  test('splits panels grouped since into the frames they were kept in, folded as kept', async ({ page }) => {
+    await openPanel(page, 'テーブル設定');
+    await closeFabMenu(page);
+    const setting = frameOf(page, 'game-table-setting');
+    const chat = frameOf(page, 'chat-window');
+    await setting.getByRole('button', { name: '最小化' }).first().click();
+    const keptSetting = await boxOf(setting);
+    const keptChat = await boxOf(chat);
+
+    const layouts = await openLayouts(page);
+    await layouts.getByTestId('panel-layout-keep').click();
+    await expect(layouts.getByTestId('panel-layout-row')).toHaveCount(1);
+
+    // Gathered into one frame since, by its bar let go of over the other's.
+    const from = await setting.getByTestId('panel-titlebar').first().boundingBox();
+    const onto = await chat.getByTestId('panel-titlebar').first().boundingBox();
+    await page.mouse.move(from!.x + 40, from!.y + from!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(onto!.x + onto!.width / 2, onto!.y + onto!.height / 2, { steps: 12 });
+    await page.mouse.up();
+    await expect(page.locator('[role="tab"]')).toHaveCount(2);
+
+    await layouts.getByTestId('panel-layout-apply').click();
+
+    await expect(page.locator('[role="tab"]')).toHaveCount(0);
+    const backSetting = await boxOf(frameOf(page, 'game-table-setting'));
+    const backChat = await boxOf(frameOf(page, 'chat-window'));
+    for (const [back, kept] of [
+      [backSetting, keptSetting],
+      [backChat, keptChat],
+    ]) {
+      expect(Math.abs(back.x - kept.x)).toBeLessThan(2);
+      expect(Math.abs(back.y - kept.y)).toBeLessThan(2);
+      expect(Math.abs(back.width - kept.width)).toBeLessThan(2);
+      expect(Math.abs(back.height - kept.height)).toBeLessThan(2);
+    }
+    // The panel the arrangements are kept from still stands over the frame put up for the split.
+    await layouts.getByTestId('panel-layout-apply').click({ trial: true });
+  });
+
   test('keeps an arrangement in this browser across a reload, until it is deleted', async ({ page }) => {
     let layouts = await openLayouts(page);
     await layouts.getByTestId('panel-layout-keep').click();

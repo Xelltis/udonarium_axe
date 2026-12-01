@@ -68,13 +68,17 @@ export class PanelTabsHolder {
   }
 
   /**
-   * Takes a tab out of the row and stops following its panel. The front stays where it was, or
-   * moves to the last of what is left when it was past the end; answers with that index.
+   * Takes a tab out of the row and stops following its panel. The panel in front stays in front
+   * wherever the tab stood; where the tab taken out was the one in front, the next takes its place,
+   * or the last of what is left when it was the last. Answers with the index of the front.
    */
   drop(tab: PanelTab): number {
     tab.unsubscribe();
+    const at = this.held().indexOf(tab);
     this.held.update((held) => held.filter((entry) => entry !== tab));
-    this.shown.set(Math.min(this.shown(), Math.max(0, this.held().length - 1)));
+    // The front follows its panel: a tab taken from before it moves it one place down the row.
+    const front = at >= 0 && at < this.shown() ? this.shown() - 1 : this.shown();
+    this.shown.set(Math.min(front, Math.max(0, this.held().length - 1)));
     return this.shown();
   }
 

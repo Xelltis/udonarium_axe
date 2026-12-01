@@ -39,6 +39,9 @@ class FakeFrame {
   dismissed = false;
   raised = 0;
   atRest = true;
+  /** The render it was put up in, and the one it was first stood in. */
+  readonly putUpIn = renders;
+  stoodIn: number | null = null;
   paper: Document = document;
   constructor(public box: PanelBox = { left: 0, top: 0, width: 300, height: 200 }) {}
 
@@ -81,6 +84,7 @@ class FakeFrame {
   };
   standAt = (box: PanelBox, folded: boolean) => {
     if (!this.atRest) return;
+    this.stoodIn ??= renders;
     this.box = box;
     this.folded = folded;
     this.order = stood += 1;
@@ -96,6 +100,8 @@ class FakeFrame {
 
 /** Counts the frames stood, so the order they were brought to the front in can be read back. */
 let stood = 0;
+/** Counts the renders, so that a frame can tell whether it was drawn before it was stood. */
+let renders = 0;
 
 describe('PanelLayoutService', () => {
   let standing: FakePanel[];
@@ -109,6 +115,8 @@ describe('PanelLayoutService', () => {
   let codeArrives: Promise<void>;
   /** Whether the screen turns narrow the moment a panel is opened for an arrangement. */
   let narrowsOnOpening: boolean;
+  /** Done the moment a panel is opened for an arrangement, before it is drawn. */
+  let whileOpening: () => void;
   let compact: ReturnType<typeof signal<boolean>>;
   /** The panels that stand one at a time and stand already, wherever that is. */
   let standingAlone: string[];
@@ -125,8 +133,14 @@ describe('PanelLayoutService', () => {
     for (let turn = 0; turn < 40; turn++) {
       await Promise.resolve();
       TestBed.tick();
+      renders += 1;
       if (turn > 2 && service().applying() === null) return;
     }
+  }
+
+  /** Lets what was asked for run as far as putting its frames up, with nothing drawn yet. */
+  async function putUp(): Promise<void> {
+    for (let turn = 0; turn < 10 && made.length < 1; turn++) await Promise.resolve();
   }
 
   function open(name: string, frame = new FakeFrame()): FakePanel {
@@ -138,6 +152,7 @@ describe('PanelLayoutService', () => {
 
   beforeEach(() => {
     stood = 0;
+    renders = 0;
     standing = [];
     made = [];
     opened = [];
@@ -145,6 +160,7 @@ describe('PanelLayoutService', () => {
     unfetchable = [];
     codeArrives = Promise.resolve();
     narrowsOnOpening = false;
+    whileOpening = () => undefined;
     standingAlone = [];
     compact = signal(false);
     PeerCursor.createMyCursor();
@@ -176,6 +192,7 @@ describe('PanelLayoutService', () => {
           standing.push(panel);
           opened.push(panel);
           if (narrowsOnOpening) compact.set(true);
+          whileOpening();
         },
         isOpen: (name: string) => standingAlone.includes(name),
       },
@@ -346,6 +363,14 @@ describe('PanelLayoutService', () => {
 
       const second = service().keep('B')!;
       service().rename(service().layouts()[0].id, 'A2');
+      expect(
+        service()
+          .layouts()
+          .map((layout) => layout.name)
+      ).toEqual(['A2', 'B']);
+
+      // Another tab writes meanwhile: what this page alone holds is not given up for it.
+      window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEYS.panelLayouts, newValue: held }));
       expect(
         service()
           .layouts()
@@ -542,6 +567,42 @@ describe('PanelLayoutService', () => {
       expect(inventory.frame).toBe(made[0]);
       expect(made[0].box).toEqual({ left: 600, top: 10, width: 300, height: 200 });
       expect(chatFrame.box).toEqual({ left: 10, top: 10, width: 300, height: 200 });
+    });
+
+    it('stands a frame it has to put up only once that frame has been drawn', async () => {
+      const chatFrame = new FakeFrame({ left: 10, top: 10, width: 300, height: 200 });
+      const invFrame = new FakeFrame({ left: 600, top: 10, width: 300, height: 200 });
+      invFrame.folded = true;
+      open('chatWindow', chatFrame);
+      const inventory = open('inventory', invFrame);
+      const kept = service().keep('A')!;
+      invFrame.drop(inventory);
+      chatFrame.hold(inventory);
+
+      service().apply(kept.id);
+      await putUp();
+      expect(made).toHaveLength(1);
+      expect(made[0].stoodIn).toBeNull();
+      await broughtBack();
+
+      expect(made[0].stoodIn).toBeGreaterThan(made[0].putUpIn);
+      expect([inventory.frame, made[0].folded, made[0].dismissed]).toEqual([made[0], true, false]);
+    });
+
+    it('takes down a frame put up for a panel that went before the frame was drawn', async () => {
+      const chatFrame = new FakeFrame({ left: 10, top: 10, width: 300, height: 200 });
+      open('chatWindow', chatFrame);
+      const inventory = open('inventory', new FakeFrame({ left: 600, top: 10, width: 300, height: 200 }));
+      const kept = service().keep('A')!;
+      inventory.frame!.drop(inventory);
+      chatFrame.hold(inventory);
+
+      service().apply(kept.id);
+      await putUp();
+      inventory.close();
+      await broughtBack();
+
+      expect([made[0].dismissed, made[0].stoodIn]).toEqual([true, null]);
     });
 
     it('brings the frames to the front in the order they were kept, one opened for it among them', async () => {
@@ -810,6 +871,32 @@ describe('PanelLayoutService', () => {
         expect(opened.map((panel) => panel.reopenName)).toEqual(['inventory']);
         expect([doneFirst.mock.calls.length, doneSecond.mock.calls.length]).toEqual([0, 1]);
         expect(service().applying()).toBeNull();
+      });
+
+      it('stands neither, and tells nobody of, an arrangement another is asked for over while what it opened is drawn', async () => {
+        const chatFrame = new FakeFrame({ left: 100, top: 100, width: 400, height: 300 });
+        const chat = open('chatWindow', chatFrame);
+        const inventory = open('inventory');
+        const first = service().keep('A')!;
+        inventory.close();
+        chat.close();
+        const jukebox = open('jukebox', new FakeFrame({ left: 20, top: 20, width: 300, height: 200 }));
+        const second = service().keep('B')!;
+        jukebox.frame!.box = { left: 900, top: 600, width: 300, height: 200 };
+        const doneFirst = vi.fn();
+        const doneSecond = vi.fn();
+        whileOpening = () => {
+          whileOpening = () => undefined;
+          service().apply(second.id, doneSecond);
+        };
+
+        service().apply(first.id, doneFirst);
+        await broughtBack();
+
+        expect([doneFirst.mock.calls.length, doneSecond.mock.calls.length]).toEqual([0, 1]);
+        expect(jukebox.closed).toBe(true);
+        expect(standing.filter((panel) => !panel.closed).map((panel) => panel.reopenName)).toEqual(['jukebox']);
+        expect(opened[opened.length - 1].frame?.box).toEqual({ left: 20, top: 20, width: 300, height: 200 });
       });
 
       it('opens a panel that stands one at a time once, however often its arrangement is asked for', async () => {

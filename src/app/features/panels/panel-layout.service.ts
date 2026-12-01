@@ -49,7 +49,7 @@ interface Asked {
  * leaves them as they are.
  *
  * Bringing one back happens in one go, once the code of every panel it has to open has been
- * fetched: nothing moves while that is on its way, and asked for again meanwhile, the arrangement
+ * fetched and every panel and frame it puts up has been drawn: nothing moves while that is on its way, and asked for again meanwhile, the arrangement
  * asked for last alone is brought back. The go itself reads only what stands at that moment. It
  * moves the panels already standing rather than opening them again, so whatever they show stays; it
  * opens the panels missing, those this seat's role may open, and closes the panels the arrangement
@@ -92,7 +92,10 @@ export class PanelLayoutService {
     // Another tab of the same browser keeping or forgetting an arrangement is shown here as well.
     // A browser emptied as a whole says so with no key at all.
     const view = this.document.defaultView;
+    // What this page kept while the browser refused the write is not given up for what another
+    // tab wrote meanwhile: the next change here is made to the page's list, and written if it can be.
     const follow = (event: StorageEvent) => {
+      if (this.unwritten) return;
       if (event.key === null) this.kept.set(readPanelLayouts(readLocal(STORAGE_KEYS.panelLayouts)));
       else if (event.key === STORAGE_KEYS.panelLayouts) this.kept.set(readPanelLayouts(event.newValue));
     };
@@ -220,10 +223,18 @@ export class PanelLayoutService {
         if (this.wanted !== asked) continue;
         this.wanted = null;
         if (!layout || !fetched || !this.canApply()) continue;
-        if (this.openMissing(layout, fetched) > 0) await this.drawn();
-        // Narrow by now, every frame fills the window and none is stood: nothing came of it to tell of.
-        if (!this.canApply()) continue;
-        this.stand(layout);
+        const opened = this.openMissing(layout, fetched);
+        const putUp = this.putUpFrames(layout);
+        // A frame is stood only once it has been drawn: what is written onto one before that is
+        // written over by its first render, and it cannot be brought in front of the others yet.
+        if (opened > 0 || putUp.size > 0) await this.drawn();
+        // Another asked for meanwhile is brought back in its stead. Narrow by now, every frame
+        // fills the window and none is stood. Either way nothing came of this one to tell of.
+        if (this.wanted !== null || !this.canApply()) {
+          for (const frame of putUp.values()) frame.dismissFrame();
+          continue;
+        }
+        this.stand(layout, putUp);
         asked.done?.();
       }
     } catch (reason) {
@@ -322,28 +333,64 @@ export class PanelLayoutService {
   }
 
   /**
-   * Stands the frames of an arrangement, from the one furthest back to the one in front, reading
-   * afresh which panel takes which place: the panels of a frame gathered in the frame that holds
-   * the most of them, their tabs in the order kept, the tab kept in front in front, at its box and
-   * folded as kept. A frame kept with none of its panels in front keeps the tab it showed before
-   * the others were gathered in. A frame of the arrangement none of whose panels stands is passed
-   * over, and so is one left alone (see `planFor`).
+   * For each frame of an arrangement, the panels standing that take its places and the frame they
+   * gather in: the frame that holds the most of them already, `'new'` where every frame they stand
+   * in is taken by another frame of the arrangement, so that one has to be put up, and null for a
+   * frame of the arrangement that is passed over, none of its panels standing, or left alone (see
+   * `planFor`). Read afresh from what stands each time it is asked.
    */
-  private stand(layout: PanelLayout): void {
+  private homesFor(
+    layout: PanelLayout
+  ): { places: readonly (PanelService | null)[]; home: PanelFrame | 'new' | null }[] {
     const { plan, left } = this.planFor(layout);
-    const homes = new Set<PanelFrame>();
-    layout.frames.forEach((kept, at) => {
+    const taken = new Set<PanelFrame>();
+    return layout.frames.map((_, at) => {
       const places = plan.frames[at];
       const here = places.filter((panel): panel is PanelService => panel !== null);
-      if (left[at] || here.length < 1) return;
-      const home = this.homeAmong(here, homes) ?? this.panels.openFrame(this.boxOf(kept));
-      homes.add(home);
+      if (left[at] || here.length < 1) return { places, home: null };
+      const home = this.homeAmong(here, taken);
+      if (home) taken.add(home);
+      return { places, home: home ?? 'new' };
+    });
+  }
+
+  /**
+   * Puts up the frames an arrangement needs beyond those standing, each where its frame of the
+   * arrangement stands, by the place of that frame in the arrangement. They are stood only once
+   * drawn (see `bringBack`).
+   */
+  private putUpFrames(layout: PanelLayout): Map<number, PanelFrame> {
+    const putUp = new Map<number, PanelFrame>();
+    this.homesFor(layout).forEach(({ home }, at) => {
+      if (home === 'new') putUp.set(at, this.panels.openFrame(this.boxOf(layout.frames[at])));
+    });
+    return putUp;
+  }
+
+  /**
+   * Stands the frames of an arrangement, from the one furthest back to the one in front, reading
+   * afresh which panel takes which place: the panels of a frame gathered in the frame that holds
+   * the most of them, or in the frame put up for it, their tabs in the order kept, the tab kept in
+   * front in front, at its box and folded as kept. A frame kept with none of its panels in front
+   * keeps the tab it showed before the others were gathered in. A frame of the arrangement that
+   * needs a frame put up and has none, what stands having changed since they were put up, is passed
+   * over, and a frame put up and not needed after all is taken down.
+   */
+  private stand(layout: PanelLayout, putUp: ReadonlyMap<number, PanelFrame>): void {
+    const used = new Set<PanelFrame>();
+    this.homesFor(layout).forEach(({ places, home: found }, at) => {
+      const kept = layout.frames[at];
+      const home = found === 'new' ? (putUp.get(at) ?? null) : found;
+      if (!home) return;
+      used.add(home);
+      const here = places.filter((panel): panel is PanelService => panel !== null);
       const shown = home.frontPanel();
       for (const panel of here) this.gather(panel, home);
       const front = kept.front === NO_FRONT ? null : places[kept.front];
       home.arrangeTabs(here, front ?? shown);
       home.standAt(this.boxOf(kept), kept.folded);
     });
+    for (const frame of putUp.values()) if (!used.has(frame)) frame.dismissFrame();
   }
 
   /**

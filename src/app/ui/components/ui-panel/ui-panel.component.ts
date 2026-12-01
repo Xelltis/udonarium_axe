@@ -526,7 +526,10 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   }
 
   private dropTab(tab: PanelTab): void {
-    this.selectTab(this.held.drop(tab));
+    const before = this.frontPanel();
+    const front = this.held.drop(tab);
+    // Only a panel that comes to the front by it is told it is looked at.
+    if (this.frontPanel() !== before) this.selectTab(front);
   }
 
   private scrollablePanel(): ElementRef<HTMLDivElement> | null {

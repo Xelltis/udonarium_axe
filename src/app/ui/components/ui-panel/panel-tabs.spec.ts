@@ -576,6 +576,27 @@ describe('a frame holding more than one panel', () => {
     expect(woken).toEqual(['Chat']);
   });
 
+  it('keeps showing the panel it showed when a tab before it is handed out, telling nobody they are looked at', async () => {
+    const first = openFrame('Chat');
+    const second = openFrame('Sheet');
+    const third = openFrame('Dice');
+    fold(first.frame, second);
+    fold(first.frame, third);
+    first.frame.instance.selectTab(1);
+    host.detectChanges();
+    await host.whenStable();
+    const woken: string[] = [];
+    second.panel.activated$.subscribe(() => woken.push('Sheet'));
+    third.panel.activated$.subscribe(() => woken.push('Dice'));
+
+    first.frame.instance.handOver(first.panel);
+    host.detectChanges();
+    await host.whenStable();
+
+    expect(first.frame.instance.frontPanel()).toBe(second.panel);
+    expect(woken).toEqual([]);
+  });
+
   it('tells a panel when it is looked at again', async () => {
     const first = openFrame('Chat');
     const second = openFrame('Sheet');
