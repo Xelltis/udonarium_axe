@@ -146,11 +146,15 @@ export class TabletopService {
     const viewTable = this.tableSelecter.viewTable;
     return viewTable ? viewTable.ambiences : [];
   });
-  private textNoteCache = new TabletopCache<TextNote>(() => this.objectStore.getObjects(TextNote));
+  private textNoteCache = new TabletopCache<TextNote>(() =>
+    this.objectStore.getObjects(TextNote).filter((obj) => obj.isVisibleOnTable)
+  );
   private coinCache = new TabletopCache<Coin>(() =>
     this.objectStore.getObjects(Coin).filter((obj) => obj.isVisibleOnTable)
   );
-  private diceSymbolCache = new TabletopCache<DiceSymbol>(() => this.objectStore.getObjects(DiceSymbol));
+  private diceSymbolCache = new TabletopCache<DiceSymbol>(() =>
+    this.objectStore.getObjects(DiceSymbol).filter((obj) => obj.isVisibleOnTable)
+  );
 
   /** The characters out on the table rather than put away. */
   get characters(): GameCharacter[] {
@@ -188,11 +192,11 @@ export class TabletopService {
   get ambiences(): TableAmbience[] {
     return this.ambienceCache.objects;
   }
-  /** Every note in the room, wherever it is. */
+  /** The notes out on the table rather than put out of sight or sent to the graveyard. */
   get textNotes(): TextNote[] {
     return this.textNoteCache.objects;
   }
-  /** Every die in the room, wherever it is. */
+  /** The dice out on the table rather than put out of sight or sent to the graveyard. */
   get diceSymbols(): DiceSymbol[] {
     return this.diceSymbolCache.objects;
   }
@@ -217,9 +221,9 @@ export class TabletopService {
             ...this.cards,
             ...this.cardStacks,
             ...this.ranges,
-            ...this.textNotes,
+            ...this.objectStore.getObjects<TextNote>(TextNote),
             ...this.coins,
-            ...this.diceSymbols,
+            ...this.objectStore.getObjects<DiceSymbol>(DiceSymbol),
           ]
         : [];
     rescaleTableContents(table, from, to, shared);

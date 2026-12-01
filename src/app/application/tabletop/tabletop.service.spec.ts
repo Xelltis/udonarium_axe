@@ -8,14 +8,18 @@ import { xml2element } from '@axe/core/util/xml-util';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
+import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import { ModelTag } from '@axe/domain/media/model-tag';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealment';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { TextNote } from '@axe/domain/tabletop/text-note';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { waitFor } from '@axe/testing/wait-for';
 
 describe('TabletopService', () => {
   beforeEach(() => {
@@ -27,6 +31,36 @@ describe('TabletopService', () => {
   it('should be created', inject([TabletopService], (service: TabletopService) => {
     expect(service).toBeTruthy();
   }));
+
+  describe('what lies out on the table', () => {
+    afterEach(() => {
+      for (const note of ObjectStore.instance.getObjects(TextNote)) note.destroy();
+      for (const die of ObjectStore.instance.getObjects(DiceSymbol)) die.destroy();
+    });
+
+    it.each([CONCEALED_LOCATION, 'graveyard'])('leaves out a note and a die moved to %s', async (away) => {
+      const service = TestBed.inject(TabletopService);
+      const note = TextNote.create('note', 'words', 5, 4, 3);
+      const die = DiceSymbol.create('die', DiceType.D6, 1);
+      note.setLocation('table');
+      die.setLocation('table');
+      await waitFor(() => service.textNotes.includes(note) && service.diceSymbols.includes(die), {
+        description: 'the note and the die to reach the table',
+      });
+
+      note.setLocation(away);
+      die.setLocation(away);
+      await waitFor(() => !service.textNotes.includes(note) && !service.diceSymbols.includes(die), {
+        description: 'the note and the die to leave the table',
+      });
+
+      note.setLocation('table');
+      die.setLocation('table');
+      await waitFor(() => service.textNotes.includes(note) && service.diceSymbols.includes(die), {
+        description: 'the note and the die to come back',
+      });
+    });
+  });
 
   describe('a character brought in from a file', () => {
     afterEach(() => {

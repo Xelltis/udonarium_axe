@@ -5,6 +5,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealment';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { TextNote } from '@axe/domain/tabletop/text-note';
@@ -32,6 +33,7 @@ const DISCLOSURES = ['all', 'gm', 'selected'] as const;
 export class AgentTableKinds {
   private readonly squares = inject(AgentSquares);
   private readonly tabletop = inject(TabletopService);
+  private readonly objectStore = inject(ObjectStore);
   private readonly actions = inject(TabletopActionService);
   private readonly vision = inject(VisionService);
   private readonly disclosure = inject(DisclosureService);
@@ -52,7 +54,7 @@ export class AgentTableKinds {
       kind: TextNote.aliasName,
       description:
         'A note lying on the table, with a title and words. Its title and words are left out where the note is not shown to this seat.',
-      list: () => this.tabletop.textNotes.filter((note) => this.onTableFor(note)),
+      list: () => this.objectStore.getObjects<TextNote>(TextNote).filter((note) => this.onTableFor(note)),
       idOf: (note) => note.identifier,
       nameOf: (note) => (shown(note) ? note.title : ''),
       refuse: (note) => (shown(note) ? null : 'This note is not shown to this seat, so it is not its to change.'),
