@@ -62,6 +62,9 @@ let framesOpened = 0;
 
 export type { PanelTabHandle } from '@axe/ui/components/ui-panel/panel-tabs-holder';
 
+/** Where a frame filling the window stands among the panels: over every one of them. */
+const FULL_SCREEN_STACK = '201';
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'ui-panel',
@@ -618,6 +621,8 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   private preTop: number = 0;
   private preWidth: number = 100;
   private preHeight: number = 100;
+  /** Where the frame stood among the panels before it filled the window. */
+  private preStack = '';
 
   readonly isFullScreen = signal(false);
   readonly isMinimized = signal(false);
@@ -837,7 +842,12 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   }
 
   /**
-   * Fills the window with the panel, or returns it to the place and size it had.
+   * Fills the window with the panel, over every other panel, or returns it to the place and size it
+   * had, in front of the panels it stands among.
+   *
+   * Where it stands among the panels is written onto the element as the state changes, as its box
+   * is, and not left to the template: whatever writes a frame's place among the panels writes it
+   * there, and a value the template wrote a render later would wipe that out.
    *
    * Does nothing while minimized. A sideways panel fills the window along its turned axes.
    */
@@ -852,11 +862,15 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
       this.preTop = panel.offsetTop;
       this.preWidth = panel.offsetWidth;
       this.preHeight = panel.offsetHeight;
+      this.preStack = panel.style.zIndex;
 
       this.applyFullScreenLayout(panel);
+      panel.style.zIndex = FULL_SCREEN_STACK;
     } else {
       this.applyPanelBox(panel, this.preLeft, this.preTop, this.preWidth, this.preHeight);
       this.clampPanelToViewport(panel);
+      panel.style.zIndex = this.preStack;
+      this.raise();
     }
   }
 

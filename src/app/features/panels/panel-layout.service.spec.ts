@@ -107,12 +107,18 @@ describe('PanelLayoutService', () => {
 
   /** Has a panel opened for an arrangement arrive in a frame of its own, as one fetched does. */
   function arrive(request: { name: string; extra: PanelOption }): FakePanel {
+    const panel = open_(request);
+    TestBed.tick();
+    return panel;
+  }
+
+  /** Has a panel opened for an arrangement come to stand, not yet drawn, so not yet taken into its place. */
+  function open_(request: { name: string; extra: PanelOption }): FakePanel {
     const panel = new FakePanel(request.name);
     const { left = 0, top = 0, width = 0, height = 0 } = request.extra;
     new FakeFrame({ left, top, width, height }).hold(panel);
     standing.push(panel);
     request.extra.whenOpened?.(panel as unknown as PanelService);
-    TestBed.tick();
     return panel;
   }
 
@@ -193,7 +199,7 @@ describe('PanelLayoutService', () => {
       const kept = service().keep('A');
 
       expect(kept?.frames.map((frame) => frame.panels)).toEqual([['chatWindow']]);
-      expect(kept?.frames[0].front).toBe(0);
+      expect(kept?.frames[0].front).toBe(-1);
       expect(service().standingCount()).toBe(1);
     });
 
@@ -504,6 +510,67 @@ describe('PanelLayoutService', () => {
       service().apply(kept.id);
 
       expect(asked.map((request) => request.name)).toEqual(['chatWindow']);
+    });
+
+    it('leaves the tab the reader is looking at in front where it was none of the arrangement’s when kept', () => {
+      const shared = new FakeFrame();
+      const chat = open('chatWindow', shared);
+      const sheet = open('', shared);
+      shared.front = sheet;
+      const kept = service().keep('A')!;
+
+      service().apply(kept.id);
+      expect(shared.front).toBe(sheet);
+
+      shared.front = chat;
+      service().apply(kept.id);
+      expect(shared.front).toBe(chat);
+    });
+
+    describe('brought back again while a panel opened for it is on its way', () => {
+      it('gives the panel its place when it stands one at a time, asking for it once', () => {
+        const jukebox = open('jukebox');
+        const kept = service().keep('A')!;
+        jukebox.close();
+
+        service().apply(kept.id);
+        // On its way, it counts as standing, as a panel that stands one at a time does.
+        standingAlone.push('jukebox');
+        service().apply(kept.id);
+        const arrived = arrive(asked[0]);
+
+        expect(asked).toHaveLength(1);
+        expect(arrived.closed).toBe(false);
+        expect(arrived.frame?.box).toMatchObject({ width: 300, height: 200 });
+      });
+
+      it('keeps one of two asked for where it may stand several at a time, closing the other', () => {
+        const chat = open('chatWindow');
+        const kept = service().keep('A')!;
+        chat.close();
+
+        service().apply(kept.id);
+        service().apply(kept.id);
+        const first = arrive(asked[0]);
+        const second = arrive(asked[1]);
+
+        expect(asked).toHaveLength(2);
+        expect([first.closed, second.closed]).toEqual([false, true]);
+      });
+
+      it('keeps the panel where it has come to stand but is not drawn yet, asking for no other', () => {
+        const chat = open('chatWindow');
+        const kept = service().keep('A')!;
+        chat.close();
+
+        service().apply(kept.id);
+        const undrawn = open_(asked[0]);
+        service().apply(kept.id);
+        TestBed.tick();
+
+        expect(asked).toHaveLength(1);
+        expect(undrawn.closed).toBe(false);
+      });
     });
 
     it('closes a panel that arrives for an arrangement another has been brought back over', () => {

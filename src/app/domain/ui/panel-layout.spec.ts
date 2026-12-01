@@ -131,6 +131,21 @@ describe('an arrangement as a browser keeps it', () => {
     ]);
   });
 
+  it('keeps a front that was none of the panels held as none, and reads any other number below nought as the first tab', () => {
+    const raw = JSON.stringify([
+      {
+        id: 'a',
+        name: 'A',
+        frames: [
+          { ...frameOf(['chatWindow', 'inventory']), front: -1 },
+          { ...frameOf(['chatWindow', 'inventory']), front: -2 },
+        ],
+      },
+    ]);
+
+    expect(readPanelLayouts(raw)[0].frames.map((frame) => frame.front)).toEqual([-1, 0]);
+  });
+
   it('keeps no more arrangements than a browser may', () => {
     const many = Array.from({ length: MAX_PANEL_LAYOUTS + 3 }, (_, at) => ({
       id: `id-${at}`,

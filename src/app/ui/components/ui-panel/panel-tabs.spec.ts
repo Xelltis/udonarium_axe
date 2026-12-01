@@ -682,6 +682,33 @@ describe('a frame holding more than one panel', () => {
       expect(first.frame.instance.frontPanel()).toBe(first.panel);
     });
 
+    it('stays in front of the other panels once it has left full screen to stand at a box and been drawn', () => {
+      const first = openAt('Chat', { left: 0, top: 0, width: 300, height: 200 });
+      const second = openAt('Sheet', { left: 50, top: 50, width: 300, height: 200 });
+      first.frame.instance.toggleFullScreen();
+      host.detectChanges();
+      expect(elementOf(first.frame).style.zIndex).toBe('201');
+
+      first.frame.instance.standAt({ left: 10, top: 10, width: 400, height: 300 }, false);
+      host.detectChanges();
+
+      expect(elementOf(first.frame).style.zIndex).not.toBe('201');
+      expect(zOf(first.frame)).toBeGreaterThan(zOf(second.frame));
+    });
+
+    it('comes back in front of the panels it stands among when full screen is left by its button', () => {
+      const first = openAt('Chat', { left: 0, top: 0, width: 300, height: 200 });
+      const second = openAt('Sheet', { left: 50, top: 50, width: 300, height: 200 });
+      first.frame.instance.toggleFullScreen();
+      host.detectChanges();
+
+      first.frame.instance.toggleFullScreen();
+      host.detectChanges();
+
+      expect(zOf(first.frame)).toBeGreaterThan(zOf(second.frame));
+      expect(zOf(first.frame)).toBeLessThan(201);
+    });
+
     it('comes out of full screen to stand at a box, and stands no smaller than its panel allows', () => {
       const only = openAt('Chat', { left: 0, top: 0, width: 300, height: 200 });
       only.frame.setInput('minWidth', 280);

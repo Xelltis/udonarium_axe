@@ -5,7 +5,7 @@ import { ROOM_PANELS, RoomPanelName, roomPanelNamed, StandingRoomPanelName } fro
 /**
  * One frame of a kept arrangement of panels: where it stood and how large with nothing done to it,
  * whether it was folded to its bar, the panels it held as tabs by the names they are opened by, and
- * which of them was in front.
+ * which of them was in front, or {@link NO_FRONT}.
  */
 export interface PanelLayoutFrame {
   readonly left: number;
@@ -26,6 +26,12 @@ export interface PanelLayout {
   readonly name: string;
   readonly frames: readonly PanelLayoutFrame[];
 }
+
+/**
+ * What a frame's front is kept as where the tab in front was none of the panels it holds, as a
+ * panel about one piece grouped with them: bringing the arrangement back leaves the front alone.
+ */
+export const NO_FRONT = -1;
 
 /** How many arrangements a browser keeps. */
 export const MAX_PANEL_LAYOUTS = 12;
@@ -89,8 +95,9 @@ function readFrame(value: unknown): PanelLayoutFrame | null {
     (name): name is StandingRoomPanelName => typeof name === 'string' && isPanelLayoutPanel(name)
   );
   if (panels.length < 1) return null;
-  const frontName = isCount(held['front']) ? named[held['front']] : undefined;
-  const front = Math.max(0, panels.indexOf(frontName as StandingRoomPanelName));
+  const asked = held['front'];
+  const frontName = isCount(asked) && asked >= 0 ? named[asked] : undefined;
+  const front = asked === NO_FRONT ? NO_FRONT : Math.max(0, panels.indexOf(frontName as StandingRoomPanelName));
   return { left, top, width, height, folded: held['folded'] === true, panels, front };
 }
 

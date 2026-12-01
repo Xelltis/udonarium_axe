@@ -11,6 +11,7 @@ import {
   isPanelLayoutPanel,
   MAX_PANEL_LAYOUTS,
   mayOpenLayoutPanel,
+  NO_FRONT,
   PanelLayout,
   PanelLayoutFrame,
   planPanelLayout,
@@ -61,8 +62,12 @@ export class PanelLayoutService {
   /** Whether an arrangement can be brought back on this screen. */
   readonly canApply = computed(() => !this.viewport.isCompact());
 
-  /** Counts the times an arrangement was brought back, so a panel arriving for an earlier one is told apart. */
-  private laid = 0;
+  /**
+   * The arrangement brought back last, with the panels that have taken its places so far. A panel
+   * opened for an arrangement is held against this one when it arrives, whichever arrangement asked
+   * for it. Kept until another is brought back.
+   */
+  private laying: { readonly frames: readonly FrameBeingLaid[]; readonly settled?: () => void } | null = null;
 
   constructor() {
     // Another tab of the same browser keeping or forgetting an arrangement is shown here as well.
@@ -160,7 +165,7 @@ export class PanelLayoutService {
           ...frame.restingBox(),
           folded: frame.isFolded(),
           panels: held.map((panel) => names.get(panel)!),
-          front: Math.max(0, front ? held.indexOf(front) : 0),
+          front: front ? held.indexOf(front) : NO_FRONT,
         };
       });
   }
@@ -173,7 +178,6 @@ export class PanelLayoutService {
   apply(id: string, settled?: () => void): void {
     const layout = this.kept().find((kept) => kept.id === id);
     if (!layout || !this.canApply()) return;
-    const laid = (this.laid += 1);
 
     const plan = planPanelLayout(layout, this.standing());
     for (const panel of plan.closed) panel.close();
@@ -191,6 +195,7 @@ export class PanelLayoutService {
       homes.add(frame.home);
       for (const panel of here) this.gather(panel, frame);
     }
+    this.laying = { frames, settled };
     for (const frame of frames) this.stand(frame);
     settled?.();
 
@@ -198,56 +203,53 @@ export class PanelLayoutService {
     for (const frame of frames) {
       frame.kept.panels.forEach((name, place) => {
         if (frame.places[place] !== null || !mayOpenLayoutPanel(name, role)) return;
-        // A panel that stands one at a time and stands already, yet is none of those this arrangement
-        // moves, stands where an arrangement does not reach, as in a window of its own. Opening it
-        // here would close it there.
+        // A panel that stands one at a time and stands already, or is on its way, is not asked for
+        // again: one on its way takes its place when it arrives, and one standing where an
+        // arrangement does not reach, as in a window of its own, would be closed there by opening it.
         if (this.roomPanels.isOpen(name)) return;
         this.roomPanels.open(name, {
           ...this.boxOf(frame.kept),
           // Once the panel has been drawn where it opened: a frame takes in a panel that stands,
           // and folds by what it measures of itself.
           whenOpened: (panel) =>
-            afterNextRender(
-              { write: () => this.arrived(panel, frame, place, frames, laid, settled) },
-              {
-                injector: this.injector,
-              }
-            ),
+            afterNextRender({ write: () => this.arrived(name, panel) }, { injector: this.injector }),
         });
       });
     }
   }
 
   /**
-   * Takes a panel opened for an arrangement into its place and stands the frame it joins again,
-   * that frame alone: the others are left wherever the reader has put them since, and only keep
-   * their order in front of it. A panel arriving for an arrangement that another has been brought
-   * back over since is closed, as that one has no place for it; one the reader closed on its way is
-   * passed over.
+   * Takes a panel opened for an arrangement into a place of the arrangement brought back last,
+   * whichever arrangement asked for it: the place it was already given, as where that arrangement
+   * found it standing, or else the first place of its name still open. It then stands the frame it
+   * joins again, that frame alone: the others are left wherever the reader has put them since, and
+   * only keep their order in front of it. A panel that arrangement has no place for is closed, and
+   * one the reader closed on its way is passed over.
    */
-  private arrived(
-    panel: PanelService,
-    frame: FrameBeingLaid,
-    place: number,
-    frames: readonly FrameBeingLaid[],
-    laid: number,
-    settled?: () => void
-  ): void {
-    if (laid !== this.laid) {
+  private arrived(name: StandingRoomPanelName, panel: PanelService): void {
+    if (panel.standingFrame === null) return;
+    const laying = this.laying;
+    const frame =
+      laying?.frames.find((held) => held.places.includes(panel)) ??
+      laying?.frames.find((held) =>
+        held.kept.panels.some((kept, place) => kept === name && held.places[place] === null)
+      );
+    if (!laying || !frame) {
       panel.close();
       return;
     }
-    if (panel.standingFrame === null) return;
-    frame.places[place] = panel;
+    if (!frame.places.includes(panel)) {
+      frame.places[frame.kept.panels.findIndex((kept, place) => kept === name && frame.places[place] === null)] = panel;
+    }
     if (frame.home === null || frame.home.heldPanels().length < 1) frame.home = panel.standingFrame;
     this.gather(panel, frame);
     this.stand(frame);
     // Stood, the frame is in front of them all: those kept in front of it come forward again, as
     // they are, so the order they were kept in holds.
-    for (const ahead of frames.slice(frames.indexOf(frame) + 1)) {
+    for (const ahead of laying.frames.slice(laying.frames.indexOf(frame) + 1)) {
       if (ahead.home && ahead.home.heldPanels().length > 0) ahead.home.raise();
     }
-    settled?.();
+    laying.settled?.();
   }
 
   /**
@@ -282,14 +284,15 @@ export class PanelLayoutService {
 
   /**
    * Stands one frame of an arrangement in its place, in front of the other panels: its tabs in the
-   * order kept, the tab kept in front in front, at its box and folded as kept. A frame that has not
+   * order kept, the tab kept in front in front, or the one it shows left in front where none of them
+   * was, at its box and folded as kept. A frame that has not
    * come to be yet, or that the reader has since emptied, is passed over.
    */
   private stand(frame: FrameBeingLaid): void {
     const home = frame.home;
     if (!home || home.heldPanels().length < 1) return;
     const order = frame.places.filter((panel): panel is PanelService => panel !== null && panel.standingFrame === home);
-    home.arrangeTabs(order, frame.places[frame.kept.front] ?? null);
+    home.arrangeTabs(order, frame.kept.front === NO_FRONT ? null : (frame.places[frame.kept.front] ?? null));
     home.standAt(this.boxOf(frame.kept), frame.kept.folded);
   }
 }
