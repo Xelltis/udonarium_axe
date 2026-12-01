@@ -17,6 +17,14 @@ function frameAt(key: string, zone: PanelDropZone | null): PanelDropFrame {
     frameDocument: () => document,
     dismissFrame: () => undefined,
     bringForward: () => undefined,
+    heldPanels: () => [],
+    frontPanel: () => null,
+    handOver: () => null,
+    arrangeTabs: () => undefined,
+    restingBox: () => ({ left: 0, top: 0, width: 100, height: 28 }),
+    isFolded: () => false,
+    standAt: () => undefined,
+    stackOrder: () => 0,
   };
 }
 
