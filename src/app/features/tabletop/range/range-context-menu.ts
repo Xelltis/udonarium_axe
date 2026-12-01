@@ -15,7 +15,7 @@ import {
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { RangeArea } from '@axe/domain/tabletop/range';
-import { COVERED_RANGE_TYPES, FOLLOWABLE_RANGE_TYPES } from '@axe/domain/tabletop/range-coverage';
+import { FOLLOWABLE_RANGE_TYPES, rangeAimsInside } from '@axe/domain/tabletop/range-coverage';
 import { isAimedSolid, SolidKind, solidKindsFor } from '@axe/domain/tabletop/solid/solid-kind';
 import { CreateObjectMenu } from '@axe/features/tabletop/create-menu/create-object-context-menu';
 
@@ -82,7 +82,7 @@ export function buildRangeContextMenuModel(
     action: () => onEdit(range),
   };
   const targetActions: ContextMenuAction[] =
-    onTargetInside && (range.isSolid || COVERED_RANGE_TYPES.includes(range.type))
+    onTargetInside && rangeAimsInside(range.type, range.isSolid)
       ? [
           { name: t('feature.tabletop.contextMenu.rangeTargetInside'), action: () => onTargetInside(range) },
           ...buildTakesInFollowedActions(range, objectStore, t),

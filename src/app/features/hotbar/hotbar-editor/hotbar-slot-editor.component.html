@@ -499,7 +499,7 @@
         <input type="checkbox" [checked]="docksToPiece()" (change)="patchOptions({ dock: checkedOf($event) })" />
         <span>{{ 'feature.hotbar.editor.dock' | transloco }}</span>
       </label>
-      @if (docksToPiece()) {
+      @if (docksToPiece() && rangeAimsInside()) {
         <label class="flex items-center gap-2" [attr.title]="'feature.hotbar.editor.takesInCasterHint' | transloco">
           <input
             type="checkbox"

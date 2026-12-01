@@ -15,6 +15,15 @@ export interface RangeShapeInput {
 /** The shapes whose coverage is worked out. */
 export const COVERED_RANGE_TYPES: readonly string[] = ['CIRCLE', 'LINE', 'SQUARE'];
 
+/**
+ * Whether a range can aim at the pieces it takes in: any shape standing up off the table, and laid
+ * on it the shapes whose coverage is worked out. Whatever offers that aiming, or a setting of it,
+ * asks this.
+ */
+export function rangeAimsInside(type: string, standsUp: boolean): boolean {
+  return standsUp || COVERED_RANGE_TYPES.includes(type);
+}
+
 /** The shapes that can be turned; a drawn shape says for itself whether it can. */
 export const ROTATABLE_RANGE_TYPES: readonly string[] = [
   'LINE',

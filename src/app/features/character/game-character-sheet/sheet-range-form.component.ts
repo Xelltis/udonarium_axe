@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
 import { RangeArea } from '@axe/domain/tabletop/range';
+import { rangeAimsInside } from '@axe/domain/tabletop/range-coverage';
 import { SolidKind, solidKindsFor } from '@axe/domain/tabletop/solid/solid-kind';
 import { SheetBasicsCardComponent } from '@axe/features/character/game-character-sheet/sheet-basics-card.component';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -68,6 +69,11 @@ export class SheetRangeFormComponent {
    * Writes a number typed into a field, and nothing while the field is empty or holds something that
    * is not a number, so that clearing a field to type afresh does not set the range to nought.
    */
+  /** Whether the range can aim at the pieces it takes in, which is when what that aiming takes in is worth setting. */
+  protected aimsInside(range: RangeArea): boolean {
+    return rangeAimsInside(range.type, range.isSolid);
+  }
+
   protected setNumber(typed: unknown, write: (value: number) => void): void {
     if (typed === null || typed === '' || typed === undefined) return;
     const value = Number(typed);

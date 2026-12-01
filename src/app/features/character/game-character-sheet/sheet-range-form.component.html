@@ -194,26 +194,28 @@
     }
   </div>
 
-  <div class="bg-ui-elevated border-ui-border-panel flex flex-col gap-1.5 rounded-sm border border-solid px-3 py-2.5">
-    <div
-      class="border-ui-border-panel text-ui-accent mt-0 mb-2 flex items-center gap-1.25 border-b border-solid pb-1.25 text-[0.72em] font-semibold tracking-[0.06em] uppercase [&_.material-icons]:text-[14px]!"
-    >
-      <i class="material-icons">my_location</i>{{ 'feature.inventory.sheet.targetInside' | transloco }}
+  @if (aimsInside(rangeArea)) {
+    <div class="bg-ui-elevated border-ui-border-panel flex flex-col gap-1.5 rounded-sm border border-solid px-3 py-2.5">
+      <div
+        class="border-ui-border-panel text-ui-accent mt-0 mb-2 flex items-center gap-1.25 border-b border-solid pb-1.25 text-[0.72em] font-semibold tracking-[0.06em] uppercase [&_.material-icons]:text-[14px]!"
+      >
+        <i class="material-icons">my_location</i>{{ 'feature.inventory.sheet.targetInside' | transloco }}
+      </div>
+      <label
+        class="text-ui-muted inline-flex cursor-pointer items-center gap-1.25 text-[0.82em] select-none [&_input[type=checkbox]]:cursor-pointer [&_input[type=checkbox]]:[accent-color:var(--ui-accent)]"
+      >
+        <input
+          type="checkbox"
+          [ngModel]="rangeArea.takesInFollowed"
+          (ngModelChange)="rangeArea.takesInFollowed = $event"
+          name="takesInFollowed"
+          data-testid="range-takes-in-followed"
+        />
+        {{ 'feature.inventory.sheet.targetFollowed' | transloco }}
+      </label>
+      <div class="text-ui-muted text-[0.75em]">{{ 'feature.inventory.sheet.targetFollowedHint' | transloco }}</div>
     </div>
-    <label
-      class="text-ui-muted inline-flex cursor-pointer items-center gap-1.25 text-[0.82em] select-none [&_input[type=checkbox]]:cursor-pointer [&_input[type=checkbox]]:[accent-color:var(--ui-accent)]"
-    >
-      <input
-        type="checkbox"
-        [ngModel]="rangeArea.takesInFollowed"
-        (ngModelChange)="rangeArea.takesInFollowed = $event"
-        name="takesInFollowed"
-        data-testid="range-takes-in-followed"
-      />
-      {{ 'feature.inventory.sheet.targetFollowed' | transloco }}
-    </label>
-    <div class="text-ui-muted text-[0.75em]">{{ 'feature.inventory.sheet.targetFollowedHint' | transloco }}</div>
-  </div>
+  }
 
   @if (rangeArea.commonDataElement; as basics) {
     <sheet-basics-card [element]="basics" place="col-span-2" />
