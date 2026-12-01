@@ -9,6 +9,7 @@ import { chatLineBout } from '@axe/domain/battle/battle-chat-line';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage, ChatMessageTargetContext } from '@axe/domain/chat/chat-message';
 import { lineAudienceOf } from '@axe/domain/chat/line-audience';
+import { effectLandsOnSpeaker } from '@axe/domain/effect/effect-chat-landing';
 import { motionsAskedIn, parseEffectChatToken } from '@axe/domain/effect/effect-chat-token';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
 
@@ -20,6 +21,9 @@ import { EffectPreset } from '@axe/domain/effect/effect-preset';
  * table, fires none: the line goes out as chat and nothing more.
  *
  * It aims at whatever the resource change aims at, so one line covers the roll, the damage and the effect.
+ * A line that aims at nobody plays it on the pieces aimed at on the table, except one that buffs the
+ * piece that spoke, which plays it on that piece (see `effectLandsOnSpeaker`): where it stands on the
+ * table, and nowhere while it does not.
  * A line the battle stage plays, by its token, plays its effect on the stage instead.
  *
  * A token that asks for a motion, as `《動き:Wave》`, has the model of the piece that spoke play it
@@ -61,7 +65,7 @@ export class EffectChatEventHandlerService {
       const preset = this.library.findByName(token.name);
       if (!preset) return;
 
-      const targets = this.resolveTargets(preset, event.messageTargetContext);
+      const targets = this.resolveTargets(preset, event.messageTargetContext, message.text, sender);
       if (targets.length < 1) return;
 
       if (here) this.castService.playHere(preset, targets, this.casterOf(message));
@@ -69,13 +73,18 @@ export class EffectChatEventHandlerService {
     }, this.destroyRef);
   }
 
-  private resolveTargets(preset: EffectPreset, context: unknown[] | null): GameCharacter[] {
+  private resolveTargets(
+    preset: EffectPreset,
+    context: unknown[] | null,
+    text: string,
+    sender: unknown
+  ): GameCharacter[] {
     const targeted = (context ?? [])
       .map((entry) => (entry as ChatMessageTargetContext).object)
       .filter((object): object is GameCharacter => object instanceof GameCharacter);
-
-    const targets = targeted.length > 0 ? targeted : this.castService.candidateTargets();
-    return targets.slice(0, preset.targetLimit);
+    if (targeted.length > 0) return targeted.slice(0, preset.targetLimit);
+    if (sender instanceof GameCharacter && effectLandsOnSpeaker(text)) return sender.isVisibleOnTable ? [sender] : [];
+    return this.castService.candidateTargets().slice(0, preset.targetLimit);
   }
 
   /** It is cast by the piece that spoke, not by whatever is selected. */
