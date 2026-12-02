@@ -357,6 +357,7 @@ export default defineConfig({
           text: 'リリースノート',
           items: [
             { text: '一覧', link: '/release-notes/' },
+            { text: 'v1.85.0', link: '/release-notes/v1.85.0' },
             { text: 'v1.84.0', link: '/release-notes/v1.84.0' },
             { text: 'v1.83.0', link: '/release-notes/v1.83.0' },
             { text: 'v1.82.0', link: '/release-notes/v1.82.0' },
