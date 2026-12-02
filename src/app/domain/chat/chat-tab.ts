@@ -285,6 +285,33 @@ export class ChatTab extends ObjectNode implements InnerXml {
     this.linesBySpeakerAndMoment = null;
   }
 
+  /** Keeps the lines read back from saved data in the order they were saved; see {@link keepInOrder}. */
+  protected override onChildrenRead(children: readonly ObjectNode[]) {
+    super.onChildrenRead(children);
+    this.keepInOrder(children.filter((child): child is ChatMessage => child instanceof ChatMessage));
+  }
+
+  /**
+   * Puts the lines given that share a moment in the order given, as lines read back or moved in
+   * together stood before. A line's place among those of its moment is a fraction that is not saved,
+   * and one drawn at random as it joins the tab, so each such run of lines is spread evenly over its
+   * moment in turn: drawn at random again, two could come out the same beside a time this large.
+   * Lines of different moments, and lines of the tab not given, keep their places.
+   */
+  keepInOrder(lines: readonly ChatMessage[]): void {
+    const byMoment = new Map<number, ChatMessage[]>();
+    for (const line of lines) {
+      if (line.parent !== this) continue;
+      const run = byMoment.get(line.placedAt);
+      if (run) run.push(line);
+      else byMoment.set(line.placedAt, [line]);
+    }
+    for (const run of byMoment.values()) {
+      if (run.length < 2) continue;
+      run.forEach((line, turn) => line.placeWithinMoment(turn / run.length));
+    }
+  }
+
   /**
    * Adds a line to the tab from a message context and returns it.
    *

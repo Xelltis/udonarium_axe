@@ -241,6 +241,30 @@ describe('ChatTabList', () => {
       expect(ChatTabList.instance.systemMessageTab!.isSystemTab).toBe(true);
     });
 
+    it('gathers those notices in the order they were saved, the ones said at the same moment too', () => {
+      const reloadCheck = new ReloadCheck('ReloadCheck');
+      reloadCheck.initialize();
+      reloadCheck.reloadCheckStart(false);
+      ChatTabList.instance.addChatTab('メインタブ', 'MainTab');
+      ChatTabList.instance.ensureSystemTab();
+      const notices = ['一', '二', '三', '四'].map((number) => `お知らせ${number}`);
+      let place = 1;
+      const drawn = vi.spyOn(Math, 'random').mockImplementation(() => (place *= 0.9));
+
+      ObjectSerializer.instance.parseXml(
+        '<chat-tab-list _systemMessageTabIndex="0">' +
+          '<chat-tab name="Main"></chat-tab>' +
+          `<chat-tab name="${SYSTEM_CHAT_TAB_NAME}">` +
+          notices.map((notice) => `<chat from="System" name="System" timestamp="1000">${notice}</chat>`).join('') +
+          '</chat-tab>' +
+          '</chat-tab-list>'
+      );
+      drawn.mockRestore();
+
+      const gathered = ChatTabList.instance.systemMessageTab!.chatMessages.map((line) => line.text);
+      expect(gathered.filter((text) => notices.includes(text))).toEqual(notices);
+    });
+
     it('says the tabs and lines coming back under the names just taken away are coming back, before they come', () => {
       const reloadCheck = new ReloadCheck('ReloadCheck');
       reloadCheck.initialize();

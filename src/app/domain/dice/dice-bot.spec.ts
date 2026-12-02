@@ -543,7 +543,7 @@ describe('DiceBot', () => {
       tab.destroy();
     });
 
-    it('lists the answers to a line aimed at several targets in turn in the targets’ order', async () => {
+    it('lists the answers to a line aimed at several targets in turn in the targets’ order, whatever places they draw on joining the tab', async () => {
       PeerCursor.createMyCursor();
       vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue(null);
       vi.spyOn(Network.instance, 'send').mockImplementation(() => {});
@@ -552,6 +552,8 @@ describe('DiceBot', () => {
       const bot = new DiceBot();
       bot.initialize();
       const names = ['A', 'B', 'C', 'D', 'E', 'F'].map((letter) => `ゴブリン${letter}`);
+      const betweenTheSecondAnswerAndTheThird = 0.0015;
+      vi.spyOn(Math, 'random').mockReturnValue(betweenTheSecondAnswerAndTheThird);
 
       for (const name of names) {
         await bot['handleSendMessage']({

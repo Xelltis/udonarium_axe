@@ -2,6 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { ObjectStore } from '@axe/core/sync/object-store';
 
+/** A node that moves itself within its place, as a subclass that orders its siblings finer does. */
+class MovableNode extends ObjectNode {
+  moveWithinPlace(fraction: number) {
+    this.indexFraction = fraction;
+  }
+}
+
 describe('ObjectNode', () => {
   let store: ObjectStore;
 
@@ -74,6 +81,24 @@ describe('ObjectNode', () => {
       // needsSort is private, but we can verify by checking children order
       const children = parent.children;
       expect(children).toContain(child);
+    });
+
+    it('sorts the children again once one moves to another fraction of its place, however long it has been among them', () => {
+      const parent = new ObjectNode('fraction-parent');
+      const first = new MovableNode('fraction-first');
+      const second = new MovableNode('fraction-second');
+      store.add(parent, false);
+      store.add(first, false);
+      store.add(second, false);
+      parent.appendChild(first);
+      parent.appendChild(second);
+      first.index = 1.2;
+      second.index = 1.5;
+      expect(parent.children).toEqual([first, second]);
+
+      first.moveWithinPlace(0.8);
+
+      expect(parent.children).toEqual([second, first]);
     });
   });
 

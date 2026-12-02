@@ -14,7 +14,7 @@ export class ObjectNode extends GameObject implements XmlAttributes, InnerXml {
   @SyncVar() protected attributes: Attributes = {};
   @SyncVar() private parentIdentifier: string = '';
   @SyncVar() private majorIndex: number = 0;
-  @SyncVar() protected minorIndex: number = Math.random();
+  @SyncVar() private minorIndex: number = Math.random();
 
   /**
    * The sort position among siblings; children are ordered by it.
@@ -28,6 +28,21 @@ export class ObjectNode extends GameObject implements XmlAttributes, InnerXml {
   set index(index: number) {
     this.majorIndex = index | 0;
     this.minorIndex = index - this.majorIndex;
+    if (this.parent) this.parent.needsSort = true;
+  }
+
+  /**
+   * The fractional part of the index, which orders the siblings that share its whole part. A node
+   * sorted by some other measure, as a line of chat is by its time, adds it to that measure instead.
+   *
+   * Setting it moves the node within its whole part and has the parent sort its children again on
+   * the next read, as setting the index does, however long the node has been among them.
+   */
+  protected get indexFraction(): number {
+    return this.minorIndex;
+  }
+  protected set indexFraction(fraction: number) {
+    this.minorIndex = fraction;
     if (this.parent) this.parent.needsSort = true;
   }
 
@@ -116,6 +131,13 @@ export class ObjectNode extends GameObject implements XmlAttributes, InnerXml {
   // ObjectNode Lifecycle
   /** Hook run when a node leaves this node or any node beneath it, whether moved here or by a peer. */
   onChildRemoved(_child: ObjectNode) {}
+
+  // ObjectNode Lifecycle
+  /**
+   * Hook run once the children of a saved element have been read back and appended, given them in
+   * their saved order: for a node whose children do not keep the order they are appended in.
+   */
+  protected onChildrenRead(_children: readonly ObjectNode[]) {}
 
   private _onChildAdded(child: ObjectNode) {
     this.onChildAdded(child);
@@ -326,16 +348,19 @@ export class ObjectNode extends GameObject implements XmlAttributes, InnerXml {
   /**
    * Reads a saved element's content: child elements become children, otherwise the text is the value.
    *
-   * Each child is created, added to the store and appended, all of which reaches the room.
+   * Each child is created, added to the store and appended, all of which reaches the room; then
+   * {@link onChildrenRead} is given them in their saved order.
    */
   parseInnerXml(element: Element) {
     const children = element.children;
     const length = children.length;
     if (length > 0) {
+      const read: ObjectNode[] = [];
       for (let i = 0; i < length; i++) {
         const child = ObjectSerializer.instance.parseXml(children[i]);
-        if (child instanceof ObjectNode) this.appendChild(child);
+        if (child instanceof ObjectNode && this.appendChild(child)) read.push(child);
       }
+      this.onChildrenRead(read);
     } else {
       this.value = decodeEntityReference(element.innerHTML);
     }

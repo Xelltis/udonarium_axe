@@ -510,6 +510,28 @@ describe('ChatMessage', () => {
       }
     });
 
+    it('stands where it is put among the lines of its moment, even once the tab has sorted them by the places they drew on joining', () => {
+      const drawn = vi.spyOn(Math, 'random');
+      const tab = new ChatTab();
+      tab.initialize();
+      const join = (text: string, place: number): ChatMessage => {
+        drawn.mockReturnValue(place);
+        return tab.addMessage({ from: 'test-user', name: 'n', text, timestamp: 1000 });
+      };
+      try {
+        const first = join('first', 0.9);
+        first.placeWithinMoment(0.1);
+        const second = join('second', 0.05);
+        expect(tab.chatMessages).toEqual([second, first]);
+
+        second.placeWithinMoment(0.2);
+
+        expect(tab.chatMessages).toEqual([first, second]);
+      } finally {
+        tab.destroy();
+      }
+    });
+
     it('reads a time of opening that came back as text as a number', () => {
       const message = new ChatMessage();
       message.initialize();

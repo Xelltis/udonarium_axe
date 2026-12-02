@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 
@@ -44,6 +45,43 @@ describe('ChatTab', () => {
       const tab = new ChatTab();
       tab.initialize();
       expect(tab.chatMessages).toEqual([]);
+    });
+
+    it('reads the lines said at the same moment back in the order they were saved, whatever places they draw on joining', () => {
+      let place = 1;
+      const drawn = vi.spyOn(Math, 'random').mockImplementation(() => (place *= 0.9));
+      const answers = ['A', 'B', 'C', 'D'].map((letter) => `(2D6) → 7 [ゴブリン${letter}]`);
+      const tab = ObjectSerializer.instance.parseXml(
+        '<chat-tab name="読み戻し">' +
+          '<chat from="u" name="n" timestamp="1000">2d6</chat>' +
+          answers.map((answer) => `<chat from="System-BCDice" name="b" timestamp="1001">${answer}</chat>`).join('') +
+          '<chat from="u" name="n" timestamp="1002">次</chat>' +
+          '</chat-tab>'
+      ) as ChatTab;
+      drawn.mockRestore();
+      try {
+        expect(tab.chatMessages.map((line) => line.text)).toEqual(['2d6', ...answers, '次']);
+      } finally {
+        tab.destroy();
+      }
+    });
+
+    it('puts lines of one moment in the order given, leaving the other lines where they stand', () => {
+      const tab = new ChatTab();
+      tab.initialize();
+      try {
+        const before = tab.addMessage({ from: 'u', name: 'n', text: 'before', timestamp: 999 });
+        const [a, b, c] = ['a', 'b', 'c'].map((text) =>
+          tab.addMessage({ from: 'u', name: 'n', text, timestamp: 1000 })
+        );
+        const after = tab.addMessage({ from: 'u', name: 'n', text: 'after', timestamp: 1001 });
+
+        tab.keepInOrder([c, a, b]);
+
+        expect(tab.chatMessages).toEqual([before, c, a, b, after]);
+      } finally {
+        tab.destroy();
+      }
     });
   });
 

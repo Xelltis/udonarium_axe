@@ -383,19 +383,21 @@ export class ChatMessage extends ObjectNode implements ChatMessageContext {
     return Number.isFinite(disclosedAt) && disclosedAt > 0 ? disclosedAt : this.timestamp;
   }
   /**
-   * The line's sort key among its tab's lines: its placed time plus a random fraction, so lines
-   * keep log order and two placed at the same moment still sort apart.
+   * The line's sort key among its tab's lines: its placed time plus a fraction, so lines keep log
+   * order and two placed at the same moment still sort apart. The fraction is drawn at random as the
+   * line joins its tab, unless it is put (see {@link placeWithinMoment}).
    */
   override get index(): number {
-    return this.minorIndex + this.placedAt;
+    return this.indexFraction + this.placedAt;
   }
 
   /**
-   * Puts an answer at a fraction of its time of its own, rather than at random, so that the answers
-   * a line is given at the same moment, one per target, keep the targets' order.
+   * Puts the line at a fraction of its moment of its own, rather than the one it drew at random on
+   * joining its tab, to order it among the lines placed at the same moment: the answers a line is
+   * given one per target, say, in the targets' order. The tab sorts its lines again.
    */
-  placeAmongAnswers(fraction: number): void {
-    this.minorIndex = fraction;
+  placeWithinMoment(fraction: number): void {
+    this.indexFraction = fraction;
   }
 
   // The reply and the quotation hold the identifier of the message they refer to as text.
