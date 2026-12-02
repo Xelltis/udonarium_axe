@@ -1,4 +1,5 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -16,7 +17,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { Party } from '@axe/domain/party/party';
 import { partyIdsOwnedBy } from '@axe/domain/party/party-membership';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealment';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import type { CellRect } from '@axe/domain/tabletop/cell-rectangles';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import {
@@ -212,6 +213,7 @@ export class VisionService {
   }
   private readonly destroyRef = inject(DestroyRef);
   private readonly links = inject(PieceLinksService);
+  private readonly names = inject(PieceNameService);
 
   readonly previewAsUserId = signal<string | null>(null);
   private readonly geometryEpoch = signal(0);
@@ -1109,14 +1111,31 @@ export class VisionService {
    *
    * A list would otherwise name what the table keeps in the dark or under the fog, so a piece on
    * the table is listed only where it is drawn. One the game master has put out of sight is listed
-   * for the game master alone, and not for one looking at the table as a player would. Anything else
-   * off the table, in a tab of its own or in the graveyard, is not the table's to hide. A part is
-   * listed where its body would be.
+   * for the game master and for its owner, and for nobody else: a game master looking at the table
+   * as a player would is shown what that player is. Anything else off the table, in a tab of its
+   * own or in the graveyard, is not the table's to hide. A part is listed where its body would be.
    */
   mayBeListed(character: GameCharacter): boolean {
     const place = character.location.name;
-    if (place === CONCEALED_LOCATION) return this.viewer().isGameMaster;
+    if (place === CONCEALED_LOCATION) return this.knowsOfConcealed(character);
     return place !== 'table' || this.isTokenVisible(character);
+  }
+
+  /**
+   * Whether a character may be offered by name to this reader, as among the pieces to speak as, to
+   * act as or to aim at: one that may be listed and whose name is not kept from them.
+   */
+  mayBeNamed(character: GameCharacter): boolean {
+    return this.mayBeListed(character) && !this.names.isKept(character);
+  }
+
+  /**
+   * Whether this reader knows of a piece the game master has put out of sight: the game master
+   * does, and so does the one who owns it, whose piece it stays while it is away.
+   */
+  knowsOfConcealed(character: GameCharacter): boolean {
+    const viewer = this.viewer();
+    return viewer.isGameMaster || (character.owner !== '' && character.owner === viewer.userId);
   }
 
   /**

@@ -174,7 +174,8 @@ function groundPxAt(
  * Every light shining on a table: its light sources, lit pieces on it, and terrain that gives off
  * light.
  *
- * A light source that follows a piece shines from that piece while the piece is on the table.
+ * A light source that follows a piece shines from that piece while the piece is on the table, and is
+ * not among the table's lights while the piece is off it.
  */
 export function collectLights(
   table: GameTable,
@@ -194,8 +195,8 @@ export function collectLights(
   for (const source of lightSourcesOn(table)) {
     if (!source.lightEnabled) continue;
     const followed = source.followingCharacterIdentifier ? characterOf(source.followingCharacterIdentifier) : null;
-    const anchor = followed && followed.isVisibleOnTable ? followed : source;
-    const center = followed && followed.isVisibleOnTable ? pieceCentreOffsetPx(followed, gridSize) : half;
+    const anchor = followed ?? source;
+    const center = followed ? pieceCentreOffsetPx(followed, gridSize) : half;
     const p = placeLight(anchor, center, center, gridSize, dims, ground);
     lights.push(
       toSceneLight(source.lightSpec, p.pos.x, p.pos.y, p.pos.z, gridSize, source.identifier, p.dir, p.surface)

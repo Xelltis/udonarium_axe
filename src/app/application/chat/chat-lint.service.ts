@@ -6,6 +6,7 @@ import { EffectLibraryService } from '@axe/application/effect/effect-library.ser
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnChatCommandService } from '@axe/application/turn/turn-chat-command.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
@@ -139,6 +140,7 @@ export class ChatLintService {
   private readonly objectStore = inject(ObjectStore);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly names = inject(PieceNameService);
+  private readonly vision = inject(VisionService);
   private readonly uiSignal = inject(UiSignalService);
   private readonly effectLibrary = inject(EffectLibraryService);
   private readonly imageStorage = inject(ImageStorage);
@@ -176,13 +178,13 @@ export class ChatLintService {
     return PeerCursor.isMyselfKeptOffTable;
   });
   /**
-   * The names the pieces in the room go by, for the dice tokens put onto them, leaving out a name
-   * kept from the reader, which a token's finding would give away: read again as any piece changes,
+   * The names the pieces in the room go by, for the dice tokens put onto them, leaving out a piece
+   * kept from the reader's sight and a name kept from them, which a token's finding would give away: read again as any piece changes,
    * but a change that leaves every name as it was checks no text again.
    */
   private readonly pieceNames = computed(
     () => {
-      const pieces = this.trackedPieces().filter((piece) => !this.names.isKept(piece));
+      const pieces = this.trackedPieces().filter((piece) => this.vision.mayBeNamed(piece));
       return new Set(pieces.map((piece) => piece.name.trim()));
     },
     { equal: sameSet }

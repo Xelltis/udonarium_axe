@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement, DataElementAttribute, DataElementRole, DataElementType } from '@axe/domain/data/data-element';
@@ -137,6 +138,13 @@ describe('RoomGeneralSettingsComponent', () => {
 
       expect(Config.instance.controllerResources).toEqual(['HP', '信仰']);
       expect(chips().find((chip) => chip.dataset['resource'] === 'MP')!.checked).toBe(false);
+    });
+
+    it('leaves out an item only a piece kept from this reader carries', () => {
+      const lurker = pieceCarrying('HP', '闇の力');
+      vi.spyOn(TestBed.inject(VisionService), 'mayBeListed').mockImplementation((character) => character !== lurker);
+
+      expect(component.controllerResourceChoices().map((entry) => entry.name)).toEqual(['HP', 'MP', '信仰']);
     });
 
     it('puts an item back, and shows every item again when asked', () => {

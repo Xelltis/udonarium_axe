@@ -15,6 +15,7 @@ import { Coin } from '@axe/domain/coin/coin';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { isCarriedAway } from '@axe/domain/tabletop/carried-away';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { LightSource } from '@axe/domain/tabletop/light-source';
@@ -40,6 +41,9 @@ const TABLE_CHILD_ALIASES = [
   LightSource.aliasName,
   WhiteBoard.aliasName,
 ];
+
+/** The kinds of thing that may follow a piece, and are on the table only while it is. */
+const CARRIED_ALIASES = [RangeArea.aliasName, LightSource.aliasName];
 
 type ObjectIdentifier = string;
 type LocationName = string;
@@ -131,7 +135,9 @@ export class TabletopService {
     return viewTable ? viewTable.masks : [];
   });
   private rangeCache = new TabletopCache<RangeArea>(() =>
-    this.objectStore.getObjects(RangeArea).filter((obj) => obj.isVisibleOnTable)
+    this.objectStore
+      .getObjects(RangeArea)
+      .filter((obj) => obj.isVisibleOnTable && !isCarriedAway(obj.followingCharacterIdentifier))
   );
   private lightSourceCache = new TabletopCache<LightSource>(() => lightSourcesOn(this.tableSelecter.viewTable));
   private whiteBoardCache = new TabletopCache<WhiteBoard>(() => {
@@ -265,6 +271,7 @@ export class TabletopService {
         this.refreshCache(event.aliasName);
         this.updateMap(object);
         this.objectChange.notifyCollectionChanged(event.aliasName);
+        if (object instanceof GameCharacter) this.refreshCarried();
       }
     }, this.destroyRef);
     this.objectChange.objectDeleted$.subscribe((event) => {
@@ -401,6 +408,14 @@ export class TabletopService {
   private refreshCache(aliasName: string) {
     const cache = this.findCache(aliasName);
     if (cache) cache.refresh();
+  }
+
+  /** Reads again what may follow a piece, which is on the table or off it as the piece is. */
+  private refreshCarried(): void {
+    for (const aliasName of CARRIED_ALIASES) {
+      this.refreshCache(aliasName);
+      this.objectChange.notifyCollectionChanged(aliasName);
+    }
   }
 
   private refreshCacheAll() {

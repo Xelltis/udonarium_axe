@@ -23,16 +23,11 @@ import {
 } from '@axe/domain/replay/replay-interpreter';
 import { pieceOf, targetNameOf } from '@axe/domain/replay/replay-piece';
 import {
+  type ReplayHeld,
   visibilityOfChatLine,
-  visibilityOfDisclosure,
+  visibilityOfHeld,
   visibilityOfSyncData,
 } from '@axe/domain/replay/replay-visibility';
-
-/** What a piece keeps to some, as the recorder reads it. */
-interface Disclosing {
-  disclosureMode?: unknown;
-  disclosureUserIds?: unknown;
-}
 
 @Injectable({ providedIn: 'root' })
 export class ReplayStagingService {
@@ -359,8 +354,8 @@ export class ReplayStagingService {
     // Taken off the board before the word came, it is judged as it was last seen, as the recorder does.
     if (!object) return (target && this.lastVisibility.get(target)) || PUBLIC_VISIBILITY;
     // A part such as a piece's HP has no disclosure of its own and is kept as its piece is.
-    const holder = ('disclosureMode' in object ? object : pieceOf(object)) as Disclosing | null;
-    const visibility = visibilityOfDisclosure(holder?.disclosureMode, holder?.disclosureUserIds);
+    const holder = ('disclosureMode' in object ? object : pieceOf(object)) as ReplayHeld | null;
+    const visibility = visibilityOfHeld(holder);
     if (target) this.lastVisibility.set(target, visibility);
     return visibility;
   }

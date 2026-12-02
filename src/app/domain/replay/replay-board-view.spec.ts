@@ -150,6 +150,29 @@ describe('which table a piece is on', () => {
   });
 });
 
+describe('what the game master has put out of sight', () => {
+  it.each(['terrain', 'table-mask', 'light-source'])(
+    'draws no %s kept under the place a table keeps such things',
+    (kind) => {
+      const kept = {
+        ...piece('k1', kind),
+        syncData: { ...piece('k1', kind).syncData, parentIdentifier: 'stash-of-t1' },
+      };
+      const hung = { ...piece('h1', kind), syncData: { ...piece('h1', kind).syncData, parentIdentifier: 't1' } };
+
+      const scene = buildReplayBoardScene([table('t1'), selecter('t1'), kept, hung])!;
+
+      expect(scene.pieces.map((one) => one.identifier)).toEqual(['h1']);
+    }
+  );
+
+  it('draws a light saved before lights belonged to a table, which hangs under nothing', () => {
+    const scene = buildReplayBoardScene([table('t1'), selecter('t1'), piece('l1', 'light-source')])!;
+
+    expect(scene.pieces.map((one) => one.identifier)).toEqual(['l1']);
+  });
+});
+
 describe('the dark', () => {
   const dark = [table('t1', { darknessEnabled: true, darknessLevel: 1 }), selecter('t1'), piece('c1', 'character')];
 

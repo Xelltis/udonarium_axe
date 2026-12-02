@@ -1,4 +1,5 @@
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCount, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
@@ -90,6 +91,15 @@ describe('whether the party sees a piece', () => {
     explored: () => null,
     playersSide: () => false,
     ...more,
+  });
+
+  it('sees none the game master has put out of sight, whoever owns it and whatever the light', () => {
+    const away = pieceAt(100, 100);
+    away.owner = 'a-player';
+    away.setLocation(CONCEALED_LOCATION);
+
+    expect(seenByParty(party({ scene: null, playersSide: () => true }), away)).toBe(false);
+    away.destroy();
   });
 
   it('sees it where its eyes reach between them, and on ground it has cleared on a table that keeps it', () => {

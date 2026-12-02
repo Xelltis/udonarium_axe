@@ -6,7 +6,8 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { Coin } from '@axe/domain/coin/coin';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { findByReference } from '@axe/domain/hotbar/hotbar-reference';
-import { BoardStash, CONCEALED_LOCATION, stashOf } from '@axe/domain/tabletop/board-switch/concealment';
+import { CONCEALED_LOCATION, isPutOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { BoardStash, stashOf } from '@axe/domain/tabletop/board-switch/concealment';
 import { SwitchTargetRef } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
@@ -56,7 +57,7 @@ export class ConcealmentService {
 
   /** Whether something is out of sight just now. */
   isConcealed(object: TabletopObject): boolean {
-    return object.parent instanceof BoardStash || object.location.name === CONCEALED_LOCATION;
+    return isPutOutOfSight(object);
   }
 
   /** The thing a switch names, among the things given. */

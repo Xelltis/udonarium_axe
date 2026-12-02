@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EFFECT_STAGE_LOADER } from '@axe/application/effect/effect-stage-loader';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ModelNamesService } from '@axe/application/tabletop/model-names.service';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { startCutIn$ } from '@axe/core/event/domain-events';
 import { Network } from '@axe/core/network/network';
 import { AudioFile } from '@axe/core/storage/audio-file';
@@ -171,6 +172,24 @@ describe('CutInEditorComponent', () => {
         hero.destroy();
         launcher.destroy();
         scene.destroy();
+      }
+    });
+
+    it('offers nobody to play it as who is kept from the reader', () => {
+      vi.spyOn(TestBed.inject(VisionService), 'mayBeListed').mockImplementation(
+        (character) => character.name !== '闇の魔物'
+      );
+      const hero = GameCharacter.create('ヒロ', 1, '');
+      const lurker = GameCharacter.create('闇の魔物', 1, '');
+      try {
+        const offered = component.speakerChoices().map((choice) => choice.identifier);
+
+        expect(offered).toContain(hero.identifier);
+        expect(offered).not.toContain(lurker.identifier);
+      } finally {
+        hero.destroy();
+        lurker.destroy();
+        vi.restoreAllMocks();
       }
     });
   });

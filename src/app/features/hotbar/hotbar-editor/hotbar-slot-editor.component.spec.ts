@@ -5,6 +5,7 @@ import { HotbarStoreService } from '@axe/application/hotbar/hotbar-store.service
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -180,6 +181,33 @@ describe('HotbarSlotEditorComponent', () => {
     } finally {
       villain.destroy();
       shade.destroy();
+    }
+  });
+
+  it('lists no piece kept from the reader for a slot to act as, but the one the slot acts as already', () => {
+    const seen = GameCharacter.create('勇者', 1, '');
+    const unseen = GameCharacter.create('闇の魔物', 1, '');
+    const bound = GameCharacter.create('潜む影', 1, '');
+    vi.spyOn(TestBed.inject(VisionService), 'mayBeListed').mockImplementation(
+      (piece) => piece !== unseen && piece !== bound
+    );
+    try {
+      component.setFrom(
+        { page: 1, slotIndex: 3 },
+        { ...emptyHotbarSlotDraft('prefill'), characterIdentifier: bound.identifier, characterName: '潜む影' }
+      );
+      fixture.detectChanges();
+
+      const actors = (component as unknown as { actors: () => { value: string }[] })
+        .actors()
+        .map((actor) => actor.value);
+      expect(actors).toContain(seen.identifier);
+      expect(actors).not.toContain(unseen.identifier);
+      expect(actors).toContain(bound.identifier);
+    } finally {
+      seen.destroy();
+      unseen.destroy();
+      bound.destroy();
     }
   });
 

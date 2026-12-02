@@ -11,7 +11,7 @@ import { isResourceElement } from '@axe/domain/character/resource-catalog';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DataSummarySetting, type SortKey, SortOrder } from '@axe/domain/data/data-summary-setting';
 import { watchedLeafNames } from '@axe/domain/data/element-alias';
-import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealment';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 
 type ObjectIdentifier = string;
 type LocationName = string;

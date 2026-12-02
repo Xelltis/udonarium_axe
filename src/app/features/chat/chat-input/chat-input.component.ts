@@ -63,6 +63,7 @@ import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { canRoleEdit } from '@axe/domain/peer/peer-role';
+import { isPutOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { ChatComposeService } from '@axe/features/chat/chat-compose.service';
 import type { ChatEditorField } from '@axe/features/chat/chat-editor/chat-editor';
 import { CHAT_HIGHLIGHT_LIMIT } from '@axe/features/chat/chat-editor/chat-editor-loader';
@@ -683,7 +684,7 @@ export class ChatInputComponent {
       (event) => {
         if (event.identifier !== this.sendFrom) return;
         const gameCharacter = this.objectStore.get<GameCharacter>(event.identifier);
-        if (gameCharacter && !allowsChat(gameCharacter, this.myPeer.peerId, this.onlyCharacters())) {
+        if (gameCharacter && !this.maySpeakOn(gameCharacter)) {
           if (0 < this.gameCharacters().length && this.onlyCharacters()) {
             this.sendFrom = this.gameCharacters()[0].identifier;
           } else {
@@ -949,11 +950,18 @@ export class ChatInputComponent {
       (character) =>
         allowsChat(character, this.myPeer.peerId, ignoreNonTalk) &&
         (character.identifier === chosen ||
-          (this.vision.mayBeListed(character) &&
-            !this.names.isKept(character) &&
-            (!ignoreNonTalk || this.disclosure.canView(character))))
+          (this.vision.mayBeNamed(character) && (!ignoreNonTalk || this.disclosure.canView(character))))
     );
   });
+
+  /**
+   * Whether the character chosen to speak may go on being spoken as: one that may speak from where
+   * it is, and not one the game master has since put out of sight of this seat.
+   */
+  private maySpeakOn(character: GameCharacter): boolean {
+    if (!allowsChat(character, this.myPeer.peerId, this.onlyCharacters())) return false;
+    return !isPutOutOfSight(character) || this.vision.mayBeListed(character);
+  }
 
   /** The 200ms after a typing notice in which no other goes out. */
   private readonly writingNoticeRest = debounce(() => {}, 200);

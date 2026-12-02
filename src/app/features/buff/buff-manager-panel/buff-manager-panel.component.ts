@@ -128,7 +128,7 @@ export class BuffManagerPanelComponent {
     this.objectChange.collectionOf('character')();
     this.bumped();
     return (this.inventory.tableInventory.tabletopObjects as GameCharacter[])
-      .filter((character) => this.vision.mayBeListed(character) && !this.names.isKept(character))
+      .filter((character) => this.vision.mayBeNamed(character))
       .map((character) => ({ identifier: character.identifier, name: character.name }));
   });
 
@@ -308,8 +308,8 @@ export class BuffManagerPanelComponent {
   }
 
   /**
-   * Whether the picked buff is a buff or a debuff: as it is marked, or, unmarked, a debuff where it
-   * goes by the name of a state the room keeps.
+   * Whether the picked buff is a buff or a debuff: as it is marked, or, unmarked, the kind of the
+   * state the room keeps that it goes by the name of, and a buff for any other name.
    */
   readonly selectedKind = computed<BuffKind>(() => {
     const element = this.selectedElement();
@@ -511,7 +511,8 @@ export class BuffManagerPanelComponent {
   readonly builderKindPicked = signal<BuffKind | null>(null);
   /**
    * The kind the builder's choice shows: the one picked by hand, or, left as it came, the kind the
-   * buff's name makes it, a debuff for a state the room keeps and a buff for anything else.
+   * buff's name makes it, the kind a state the room keeps is registered as and a buff for anything
+   * else.
    */
   readonly builderKind = computed<BuffKind>(
     () => this.builderKindPicked() ?? buffKindFrom(null, this.builderNameWritten(), this.statusAilments.ailments())
@@ -578,9 +579,9 @@ export class BuffManagerPanelComponent {
    * written together for several. A slash typed in an amount divides there, but the command is cut
    * into its fields at every slash, so it is written as ÷, which reads the same. A kind picked by
    * hand is marked after the timing, with the word `debuff`, or with `buff` where the name is a
-   * state the room keeps and would otherwise make the buff a debuff; a choice left as it came writes
-   * no word. A moment chosen for the effect is written last, behind `tick:`, where any status moves
-   * again at every count.
+   * state the room keeps registered as a debuff and would otherwise make the buff one; a choice left
+   * as it came writes no word. A moment chosen for the effect is written last, behind `tick:`, where
+   * any status moves again at every count.
    */
   readonly builderCommand = computed(() => {
     const rows = this.builderRows();

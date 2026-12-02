@@ -8,6 +8,7 @@ import { PartyService } from '@axe/application/party/party.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TableFocusService } from '@axe/application/tabletop/table-focus.service';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { closeWhenOffTheTable } from '@axe/application/ui/close-when-off-the-table';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -53,6 +54,7 @@ export class OwnedCharacterListPanelComponent {
   private readonly objectPanels = inject(ObjectPanelService);
   private readonly registry = inject(ChatPaletteRegistryService);
   private readonly partyService = inject(PartyService);
+  private readonly vision = inject(VisionService);
   protected readonly activeCharacter = inject(ActiveCharacterService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly disclosure = inject(DisclosureService);
@@ -138,7 +140,10 @@ export class OwnedCharacterListPanelComponent {
   protected partyTooltip(character: GameCharacter): string {
     const party = this.party(character);
     if (!party) return '';
-    const companions = this.partyService.companionsOf(character).map((member) => this.displayName(member));
+    const companions = this.partyService
+      .companionsOf(character)
+      .filter((member) => this.vision.mayBeNamed(member))
+      .map((member) => this.displayName(member));
     const params = { party: this.partyName(party), names: companions.join(', ') };
     return companions.length
       ? this.t('feature.plTools.ownedCharacters.partyWith', params)

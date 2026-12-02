@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { localDispatch } from '@axe/core/network/network-messaging';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ControllerInputComponent } from '@axe/features/controller/controller-input/controller-input.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -42,6 +44,22 @@ describe('ControllerInputComponent', () => {
       expect(component.sendTo()).toBe('bob-after');
     } finally {
       ObjectStore.instance.remove(after);
+    }
+  });
+
+  it('leaves a piece kept from the reader out of those to speak as, but keeps the one it speaks as', () => {
+    const seen = GameCharacter.create('勇者', 1, '');
+    const unseen = GameCharacter.create('闇の魔物', 1, '');
+    vi.spyOn(TestBed.inject(VisionService), 'mayBeListed').mockImplementation((character) => character !== unseen);
+    try {
+      expect(component.gameCharacters()).toContain(seen);
+      expect(component.gameCharacters()).not.toContain(unseen);
+
+      component.sendFrom.set(unseen.identifier);
+      expect(component.gameCharacters()).toContain(unseen);
+    } finally {
+      seen.destroy();
+      unseen.destroy();
     }
   });
 

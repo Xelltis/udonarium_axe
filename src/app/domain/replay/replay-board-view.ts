@@ -95,6 +95,12 @@ const SHAPE_OF_ALIAS: ReadonlyMap<string, ReplayPieceShape> = new Map([
   ['light-source', ReplayPieceShape.Light],
 ]);
 
+/**
+ * The kinds that hang under their table, and so are on the board only while they do: one moved under
+ * anything else, as into the place a table keeps what is out of sight, is drawn for nobody.
+ */
+const HANGS_UNDER_TABLE: ReadonlySet<string> = new Set(['terrain', 'table-mask', 'light-source']);
+
 /** Whether objects of this kind are pieces drawn on the board. */
 export function isReplayBoardPieceAlias(aliasName: string): boolean {
   return SHAPE_OF_ALIAS.has(aliasName);
@@ -147,7 +153,9 @@ export function buildReplayBoardScene(
 
     const location = syncValueOf(snapshot.syncData, 'location') as Record<string, unknown> | undefined;
     if (!location || String(location['name'] ?? '') !== TABLE_PLACE) continue;
-    if (otherTables.has(String(snapshot.syncData['parentIdentifier'] ?? ''))) continue;
+    const parent = String(snapshot.syncData['parentIdentifier'] ?? '');
+    if (otherTables.has(parent)) continue;
+    if (HANGS_UNDER_TABLE.has(snapshot.aliasName) && parent.length > 0 && parent !== table.identifier) continue;
     if (viewer && !canSeePiece(snapshot, viewer)) continue;
 
     const piece = readPiece(snapshot, shape, numberOf(location['x']), numberOf(location['y']), reading);

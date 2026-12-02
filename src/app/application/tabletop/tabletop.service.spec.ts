@@ -12,9 +12,10 @@ import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import { ModelTag } from '@axe/domain/media/model-tag';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealment';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { LightSource } from '@axe/domain/tabletop/light-source';
+import { RangeArea } from '@axe/domain/tabletop/range';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
@@ -59,6 +60,30 @@ describe('TabletopService', () => {
       await waitFor(() => service.textNotes.includes(note) && service.diceSymbols.includes(die), {
         description: 'the note and the die to come back',
       });
+    });
+  });
+
+  describe('a range fixed to a piece', () => {
+    afterEach(() => {
+      for (const range of ObjectStore.instance.getObjects(RangeArea)) range.destroy();
+      for (const character of ObjectStore.instance.getObjects(GameCharacter)) character.destroy();
+    });
+
+    it.each([CONCEALED_LOCATION, 'graveyard'])('is off the table while its piece is in %s', async (away) => {
+      const service = TestBed.inject(TabletopService);
+      const carrier = new GameCharacter();
+      carrier.initialize();
+      carrier.setLocation('table');
+      const range = RangeArea.create('range', 1, 1, 100);
+      range.setLocation('table');
+      range.followingCharacterIdentifier = carrier.identifier;
+      await waitFor(() => service.ranges.includes(range), { description: 'the range to reach the table' });
+
+      carrier.setLocation(away);
+      await waitFor(() => !service.ranges.includes(range), { description: 'the range to leave with its piece' });
+
+      carrier.setLocation('table');
+      await waitFor(() => service.ranges.includes(range), { description: 'the range to come back with its piece' });
     });
   });
 

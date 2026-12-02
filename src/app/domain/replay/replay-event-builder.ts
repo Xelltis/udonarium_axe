@@ -27,8 +27,9 @@ import {
 import { replayObjectSnapshotsOf } from '@axe/domain/replay/replay-keyframe';
 import { pieceOf, targetNameOf } from '@axe/domain/replay/replay-piece';
 import {
+  type ReplayHeld,
   visibilityOfChatLine,
-  visibilityOfDisclosure,
+  visibilityOfHeld,
   visibilityOfSyncData,
 } from '@axe/domain/replay/replay-visibility';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
@@ -481,16 +482,11 @@ export class ReplayEventBuilder {
     // Taken out of the room before the word arrived, it is judged as it was last seen.
     if (!object) return (target && this.lastVisibility.get(target)) || PUBLIC_VISIBILITY;
     // A part such as a piece's HP has no disclosure of its own and is kept as its piece is.
-    const holder = (isDisclosable(object) ? object : pieceOf(object)) as Disclosing | null;
-    const visibility = visibilityOfDisclosure(holder?.disclosureMode, holder?.disclosureUserIds);
+    const holder = (isDisclosable(object) ? object : pieceOf(object)) as ReplayHeld | null;
+    const visibility = visibilityOfHeld(holder);
     if (target) this.lastVisibility.set(target, visibility);
     return visibility;
   }
-}
-
-interface Disclosing {
-  disclosureMode?: unknown;
-  disclosureUserIds?: unknown;
 }
 
 function isDisclosable(object: unknown): boolean {

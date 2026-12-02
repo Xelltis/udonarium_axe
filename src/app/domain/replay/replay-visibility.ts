@@ -11,6 +11,7 @@ import {
   resolveSnapshotAt,
 } from '@axe/domain/replay/replay-event';
 import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
+import { isPutOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
 
 const CHAT_TAB_ALIAS = 'chat-tab';
 
@@ -24,6 +25,34 @@ export function visibilityOfDisclosure(mode: unknown, userIds: unknown): ReplayV
     return { kind: 'direct', to: userIds.filter((id): id is string => typeof id === 'string') };
   }
   return PUBLIC_VISIBILITY;
+}
+
+/**
+ * Who may see what happens to a thing the game master has put out of sight: the one who owns it,
+ * with the game master, and the game master alone where nobody does.
+ */
+export function visibilityOfConcealed(owner: string): ReplayVisibility {
+  return owner.length > 0 ? { kind: 'direct', to: [owner] } : GM_ONLY_VISIBILITY;
+}
+
+/** A thing as the recording judges who may see it: by what it discloses, and by where it is kept. */
+export interface ReplayHeld {
+  readonly disclosureMode?: unknown;
+  readonly disclosureUserIds?: unknown;
+  readonly owner?: unknown;
+  readonly parent?: unknown;
+  readonly location?: { readonly name?: unknown };
+}
+
+/**
+ * Who may see what happens to a thing in the room: as one the game master has put out of sight is
+ * seen while it is away, and otherwise as it discloses itself.
+ */
+export function visibilityOfHeld(holder: ReplayHeld | null | undefined): ReplayVisibility {
+  if (holder && isPutOutOfSight(holder)) {
+    return visibilityOfConcealed(typeof holder.owner === 'string' ? holder.owner : '');
+  }
+  return visibilityOfDisclosure(holder?.disclosureMode, holder?.disclosureUserIds);
 }
 
 /**
@@ -81,14 +110,18 @@ export function keepOlderLinesAsSeen(
 /** Whether a synced flag is on, as a missing one is by default. */
 const isTrue = (value: unknown): boolean => value !== false && value !== 'false';
 
-/** Who may see an object, read from its synced state: the disclosure among its attributes, or none. */
+/**
+ * Who may see an object, read from its synced state: by the disclosure among its attributes, or none,
+ * and by the place it is kept, as {@link visibilityOfHeld} judges one in the room.
+ */
 export function visibilityOfSyncData(syncData: Readonly<Record<string, unknown>>): ReplayVisibility {
-  const attributes = syncData['attributes'];
-  const source = (typeof attributes === 'object' && attributes !== null ? attributes : syncData) as Record<
-    string,
-    unknown
-  >;
-  return visibilityOfDisclosure(source['disclosureMode'], source['disclosureUserIds']);
+  const location = syncValueOf(syncData, 'location');
+  return visibilityOfHeld({
+    disclosureMode: syncValueOf(syncData, 'disclosureMode'),
+    disclosureUserIds: syncValueOf(syncData, 'disclosureUserIds'),
+    owner: syncValueOf(syncData, 'owner'),
+    location: typeof location === 'object' && location !== null ? (location as { name?: unknown }) : undefined,
+  });
 }
 
 /** The pieces on a board that were kept from somebody, with who could see each. Public pieces are left out. */

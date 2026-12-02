@@ -72,7 +72,7 @@ import {
 } from '@axe/domain/scenario-text/scenario-text';
 import { BoardScene } from '@axe/domain/scene/board-scene';
 import { scenePartsOf } from '@axe/domain/scene/board-scene-parts';
-import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealment';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { DIAGONAL_MOVES } from '@axe/domain/tabletop/move/diagonal-move';
 import { ZOC_MODES } from '@axe/domain/tabletop/move/zone-of-control';
 import type { RoomRules } from '@axe/domain/tabletop/room-rules';

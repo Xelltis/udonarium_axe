@@ -9,6 +9,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { getRangeMenuItems } from '@axe/application/tabletop/tabletop-action-helpers';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -115,6 +116,7 @@ const SOLID_CHOICES: readonly { kind: SolidKind; labelKey: string }[] = [
 export class HotbarSlotEditorComponent {
   private readonly panelService = inject(PanelService);
   private readonly names = inject(PieceNameService);
+  private readonly vision = inject(VisionService);
   private readonly runner = inject(HotbarRunnerService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -561,8 +563,8 @@ export class HotbarSlotEditorComponent {
   }
 
   /**
-   * The pieces a slot may be told to act as, with an entry for leaving it to the moment; not one whose
-   * name is kept from the reader, which the list would name, but the one the slot acts as already,
+   * The pieces a slot may be told to act as, with an entry for leaving it to the moment; not one kept
+   * from the reader's sight or whose name is kept from them, which the list would name, but the one the slot acts as already,
    * under the label for a hidden name, so the list shows what the slot does.
    */
   protected readonly actors = computed<{ value: string; name: string }[]>(() => {
@@ -572,7 +574,7 @@ export class HotbarSlotEditorComponent {
       this.objectStore.getObjects<GameCharacter>(GameCharacter),
       PeerCursor.myCursor?.userId ?? ''
     )
-      .filter((character) => !this.names.isKept(character) || character.identifier === bound)
+      .filter((character) => this.vision.mayBeNamed(character) || character.identifier === bound)
       .map((character) => ({ value: character.identifier, name: this.names.shown(character) }));
   });
 

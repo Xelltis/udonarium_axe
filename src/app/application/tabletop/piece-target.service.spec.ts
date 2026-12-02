@@ -10,6 +10,7 @@ import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { surfaceFrame } from '@axe/domain/tabletop/surface-space';
@@ -49,6 +50,21 @@ describe('PieceTargetService', () => {
     expect(one.targeted).toBe(false);
     expect(two.targeted).toBe(false);
     expect(service().anything()).toBe(false);
+  });
+
+  it('finds nothing aimed at while every marked piece is off the table, and the mark again once one is back', () => {
+    const piece = GameCharacter.create('コマ', 1, '');
+    service().toggle(piece);
+
+    piece.setLocation(CONCEALED_LOCATION);
+    expect(piece.targeted).toBe(true);
+    expect(service().anything()).toBe(false);
+
+    piece.setLocation('graveyard');
+    expect(service().anything()).toBe(false);
+
+    piece.setLocation('table');
+    expect(service().anything()).toBe(true);
   });
 
   it('aims at exactly the pieces given, and at nothing else', () => {

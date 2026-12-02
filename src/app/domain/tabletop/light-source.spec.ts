@@ -87,7 +87,7 @@ describe('LightSource', () => {
     });
 
     it.each([0.5, 1, 2, 3])(
-      'shines from the same point whether a character %s cells across is on the table or not',
+      'shines from its own middle on a character %s cells across, and not at all while that character is off the table',
       (size) => {
         const table = new GameTable();
         table.gridSize = 50;
@@ -109,8 +109,8 @@ describe('LightSource', () => {
         character.location.name = 'graveyard';
         const offTable = shining();
 
-        expect(offTable).toEqual(onTable);
-        expect([light.location.x + 25, light.location.y + 25]).toEqual(onTable);
+        expect(onTable).toEqual([light.location.x + 25, light.location.y + 25]);
+        expect(offTable).toBeNull();
         light.destroy();
         character.destroy();
         table.destroy();

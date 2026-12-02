@@ -21,6 +21,7 @@ import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { ChatColorSettingComponent } from '@axe/features/chat/chat-color-setting/chat-color-setting.component';
 import { ChatComposeService } from '@axe/features/chat/chat-compose.service';
 import { CHAT_EDITOR_LOADER, type ChatEditorModule } from '@axe/features/chat/chat-editor/chat-editor-loader';
@@ -281,6 +282,24 @@ describe('ChatInputComponent', () => {
       expect(component.gameCharacters()).toContain(unseen);
       seen.destroy();
       unseen.destroy();
+    });
+
+    it('speaks as its own seat again once the piece it speaks as is put out of its sight, but not where it is not', async () => {
+      const kept = speaker('闇の魔物');
+      const known = speaker('自分の魔物');
+      vi.spyOn(TestBed.inject(VisionService), 'mayBeListed').mockImplementation((character) => character !== kept);
+
+      component.sendFrom = known.identifier;
+      known.setLocation(CONCEALED_LOCATION);
+      await Promise.resolve();
+      expect(component.sendFrom).toBe(known.identifier);
+
+      component.sendFrom = kept.identifier;
+      kept.setLocation(CONCEALED_LOCATION);
+      await Promise.resolve();
+      expect(component.sendFrom).toBe(PeerCursor.myCursor.identifier);
+      kept.destroy();
+      known.destroy();
     });
   });
 

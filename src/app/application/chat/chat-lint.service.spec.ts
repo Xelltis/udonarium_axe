@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ChatLintService, type ChatLintSource } from '@axe/application/chat/chat-lint.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { Network } from '@axe/core/network/network';
@@ -432,6 +433,20 @@ describe('ChatLintService', () => {
       TestBed.inject(ObjectChangeService).notifyChanged(piece.identifier);
 
       expect(codesOf(session)).toEqual([]);
+    } finally {
+      piece.destroy();
+    }
+  });
+
+  it('knows no dice token put onto the name of a piece kept from the reader', () => {
+    vi.spyOn(TestBed.inject(VisionService), 'mayBeListed').mockImplementation(
+      (character) => character.name !== 'ゴブリン'
+    );
+    const piece = GameCharacter.create('ゴブリン', 1, '');
+    try {
+      const { session } = watch('2d6 dice:ゴブリン');
+
+      expect(codesOf(session)).toEqual(['diceToken.unknown']);
     } finally {
       piece.destroy();
     }

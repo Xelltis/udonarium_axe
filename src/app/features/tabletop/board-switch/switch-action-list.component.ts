@@ -12,7 +12,7 @@ import { CutIn } from '@axe/domain/media/cut-in';
 import { presetSoundLabelKey, soundFileName } from '@axe/domain/media/preset-sound-labels';
 import { isAccountAvatar } from '@axe/domain/peer/account-avatar';
 import { BoardScene } from '@axe/domain/scene/board-scene';
-import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealment';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import {
   clampSwitchDelay,
   clampSwitchSpawn,

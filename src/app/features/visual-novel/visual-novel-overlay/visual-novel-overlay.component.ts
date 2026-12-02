@@ -376,8 +376,7 @@ export class VisualNovelOverlayComponent {
     const myPeerId = PeerCursor.myCursor?.peerId ?? '';
     return all.filter(
       (character) =>
-        allowsChat(character, myPeerId) &&
-        (character.identifier === chosen || (this.vision.mayBeListed(character) && !this.names.isKept(character)))
+        allowsChat(character, myPeerId) && (character.identifier === chosen || this.vision.mayBeNamed(character))
     );
   }
 

@@ -284,7 +284,10 @@ export class PieceTargetService {
     }
   }
 
+  /** Whether any piece out on the table is aimed at; one put away keeps its mark, which nobody is shown. */
   anything(): boolean {
-    return this.objectStore.getObjects<GameCharacter>(GameCharacter).some((piece) => piece.targeted);
+    return this.objectStore
+      .getObjects<GameCharacter>(GameCharacter)
+      .some((piece) => piece.targeted && piece.isVisibleOnTable);
   }
 }

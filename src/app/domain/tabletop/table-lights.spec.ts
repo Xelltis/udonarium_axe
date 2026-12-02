@@ -1,4 +1,6 @@
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { GameCharacter } from '@axe/domain/character/game-character';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { lightSourcesOn } from '@axe/domain/tabletop/table-lights';
@@ -63,5 +65,36 @@ describe('lightSourcesOn()', () => {
     put.location.name = 'somewhere-else';
 
     expect(lightSourcesOn(here)).toEqual([]);
+  });
+
+  describe('a light following a piece', () => {
+    function piece(place: string): GameCharacter {
+      const created = new GameCharacter();
+      created.initialize();
+      created.setLocation(place);
+      made.push(created);
+      return created;
+    }
+
+    it.each([CONCEALED_LOCATION, 'graveyard', 'common'])('is off the table while its piece is in %s', (place) => {
+      const here = table('table-here');
+      const carried = light('light-carried', here);
+      const carrier = piece(place);
+      carried.followingCharacterIdentifier = carrier.identifier;
+
+      expect(lightSourcesOn(here)).toEqual([]);
+
+      carrier.setLocation('table');
+
+      expect(lightSourcesOn(here)).toEqual([carried]);
+    });
+
+    it('stays where it lies once its piece is gone from the room', () => {
+      const here = table('table-here');
+      const left = light('light-left', here);
+      left.followingCharacterIdentifier = 'a-piece-deleted-since';
+
+      expect(lightSourcesOn(here)).toEqual([left]);
+    });
   });
 });

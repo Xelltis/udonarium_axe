@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActiveCharacterService } from '@axe/application/character/active-character.service';
 import { TableFocusService } from '@axe/application/tabletop/table-focus.service';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -118,6 +119,20 @@ describe('OwnedCharacterListPanelComponent', () => {
       expect(tooltip).toContain('本隊');
       expect(tooltip).toContain('仲間のPC');
       expect(tooltip).not.toContain('自分のPC');
+    });
+
+    it('names no companion kept from the reader', () => {
+      const party = makeParty('本隊', '#fcd34d');
+      const mine = makeCharacter('自分のPC', 'me', 'table');
+      const ally = makeCharacter('仲間のPC', 'other', 'table');
+      const lurker = makeCharacter('闇の魔物', 'other', 'table');
+      for (const member of [mine, ally, lurker]) member.partyIdentifier = party.identifier;
+      vi.spyOn(TestBed.inject(VisionService), 'mayBeListed').mockImplementation((character) => character !== lurker);
+
+      const tooltip = view().partyTooltip(mine);
+
+      expect(tooltip).toContain('仲間のPC');
+      expect(tooltip).not.toContain('闇の魔物');
     });
 
     it('still names the party when they travel alone', () => {

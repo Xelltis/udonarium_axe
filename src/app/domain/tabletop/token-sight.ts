@@ -1,4 +1,5 @@
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { CellGrid, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { pieceCentreOf } from '@axe/domain/tabletop/move/piece-on-grid';
@@ -81,9 +82,11 @@ export interface PartySight {
  *
  * The party sees what its eyes reach now, the ground it has cleared on a table that keeps it, and
  * the pieces it has met on one that follows them. A piece in stealth is seen only where a player
- * owns it or it stands in a player's party; the game master's own is not.
+ * owns it or it stands in a player's party; the game master's own is not. One the game master has put
+ * out of sight is seen by none of them, whoever owns it.
  */
 export function seenByParty(sight: PartySight, character: GameCharacter): boolean {
+  if (character.location.name === CONCEALED_LOCATION) return false;
   if (character.stealth === '1' && character.location.name === 'table' && !sight.playersSide(character)) return false;
   const scene = sight.scene;
   if (!scene || !(scene.darknessEnabled || scene.fogEnabled)) return true;

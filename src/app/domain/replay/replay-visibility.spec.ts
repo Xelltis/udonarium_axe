@@ -13,7 +13,11 @@ import {
   keepOlderLinesAsSeen,
   visibilityOfChatLine,
   visibilityOfDisclosure,
+  visibilityOfHeld,
+  visibilityOfSyncData,
 } from '@axe/domain/replay/replay-visibility';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { BoardStash } from '@axe/domain/tabletop/board-switch/concealment';
 import { buildLongReplayFixture, SHORT_SESSION } from '@axe/testing/replay-fixtures';
 
 function event(seq: number, kind: ReplayEventKind, targetId: string, visibility: ReplayVisibility): ReplayEvent {
@@ -26,6 +30,33 @@ const TARGETS: ReplayTargetSnapshot[] = [
 ];
 
 describe('replay visibility', () => {
+  describe('visibilityOfHeld', () => {
+    it('keeps a thing put out of sight to its owner and the game master, whatever it discloses', () => {
+      const away = { disclosureMode: 'all', owner: 'alice', location: { name: CONCEALED_LOCATION } };
+
+      expect(visibilityOfHeld(away)).toEqual({ kind: 'direct', to: ['alice'] });
+    });
+
+    it("keeps one nobody owns to the game master alone, in the concealed place or in a table's stash", () => {
+      expect(visibilityOfHeld({ owner: '', location: { name: CONCEALED_LOCATION } })).toEqual(GM_ONLY_VISIBILITY);
+      expect(visibilityOfHeld({ parent: new BoardStash(), location: { name: 'table' } })).toEqual(GM_ONLY_VISIBILITY);
+    });
+
+    it('judges a thing out on the table, and no thing at all, by what it discloses', () => {
+      expect(visibilityOfHeld({ disclosureMode: 'gm', location: { name: 'table' } })).toEqual(GM_ONLY_VISIBILITY);
+      expect(visibilityOfHeld({ location: { name: 'graveyard' } })).toEqual(PUBLIC_VISIBILITY);
+      expect(visibilityOfHeld(null)).toEqual(PUBLIC_VISIBILITY);
+    });
+
+    it('reads the place from synced state as well', () => {
+      const syncData = {
+        attributes: { disclosureMode: 'all', owner: 'alice', location: { name: CONCEALED_LOCATION } },
+      };
+
+      expect(visibilityOfSyncData(syncData)).toEqual({ kind: 'direct', to: ['alice'] });
+    });
+  });
+
   describe('visibilityOfDisclosure', () => {
     it('reads the three disclosures', () => {
       expect(visibilityOfDisclosure('gm', [])).toEqual(GM_ONLY_VISIBILITY);

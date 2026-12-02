@@ -18,6 +18,7 @@ import { ExpiredBuffEntry, formatExpiredBuffs } from '@axe/domain/character/buff
 import { BuffSnapshotEntry } from '@axe/domain/character/buff-manager';
 import { BuffTiming, BuffTurnActor } from '@axe/domain/character/buff-timing';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { SAID_HIDDEN_NAME } from '@axe/domain/character/hidden-name';
 import { Party } from '@axe/domain/party/party';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -748,7 +749,7 @@ export class TurnOrderService {
         const step = this.ranOut;
         if (step) step.set(character.identifier, new Map([...(step.get(character.identifier) ?? []), ...ranOut]));
       }
-      if (buffNames.length > 0) entries.push({ characterName: this.names.said(character), buffNames });
+      if (buffNames.length > 0) entries.push({ characterName: this.saidTo(character), buffNames });
     }
     if (opening) this.turnState.turnOpening = writeTurnOpening(opening);
 
@@ -756,6 +757,15 @@ export class TurnOrderService {
     if (detail !== '') {
       this.chat.sendSystemNotice('round', encodeI18nMessage('feature.turnOrder.buffExpired', { detail }));
     }
+  }
+
+  /**
+   * The name a piece goes by in a line everyone reads: its own where the players can see it, and the
+   * marks a hidden name goes by where they cannot, as a name would give away what stands in the dark
+   * or has been put out of sight.
+   */
+  private saidTo(character: GameCharacter): string {
+    return this.vision.isSeenByParty(character) ? this.names.said(character) : SAID_HIDDEN_NAME;
   }
 
   /**
