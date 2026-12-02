@@ -270,12 +270,12 @@ export class SpriteLayer {
   /**
    * Stands two boards crossed where each standing picture stands, wearing it, for the shadow it throws:
    * a picture turned to the eye would throw a shadow that turned with the camera, and its shadows would
-   * have to be drawn again every time the camera moved.
+   * have to be drawn again every time the camera moved. A picture that throws no shadow gets none.
    */
   private layCasters(sprites: readonly TableWorldSprite[]): void {
     const wanted = new Set<string>();
     for (const sprite of sprites) {
-      if (!standsUp(sprite) || sprite.look.kind !== 'picture' || sprite.hidden) continue;
+      if (!standsUp(sprite) || sprite.look.kind !== 'picture' || sprite.hidden || sprite.throwsNoShadow) continue;
       wanted.add(sprite.id);
       const look = sprite.look.url;
       let caster = this.casters.get(sprite.id);

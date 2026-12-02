@@ -455,6 +455,23 @@ export function quadMatrix(
   return [a / width, d / width, 0, g / width, b / height, e / height, 0, h / height, 0, 0, 1, 0, c, f, 0, 1];
 }
 
+/**
+ * The box on the page round points of a part drawn with one sprite, given in the part's own pixels off
+ * its top left, as it is drawn: the outline of the cells a pedestal stands on, which reaches past the
+ * pedestal's own box on a hex grid. Null for a part drawn otherwise, or for no points.
+ */
+export function partOutlineBox(part: PagePart, points: readonly PagePoint[]): PageBox | null {
+  if (!part.corners || !part.size || points.length < 1) return null;
+  const m = quadMatrix(part.size.width, part.size.height, part.corners);
+  if (!m) return null;
+  return boxRound(
+    points.map(({ x, y }) => {
+      const w = m[3] * x + m[7] * y + m[15];
+      return { x: (m[0] * x + m[4] * y + m[12]) / w, y: (m[1] * x + m[5] * y + m[13]) / w };
+    })
+  );
+}
+
 /** The middle of four corners. */
 function middleOf(corners: readonly TablePoint[]): TablePoint {
   const sum = corners.reduce((total, point) => ({ x: total.x + point.x, y: total.y + point.y, z: total.z + point.z }), {

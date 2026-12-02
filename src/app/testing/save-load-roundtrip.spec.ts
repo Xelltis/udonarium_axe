@@ -58,6 +58,12 @@ import { ensureGroundFieldOn, groundFieldOn } from '@axe/domain/tabletop/ground/
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
 import { moveCostsOn, TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
 import { DoorStyle, Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
+import {
+  adviseTopDownLook,
+  PLAIN_TOP_DOWN_LOOK,
+  TOP_DOWN_ADVICE_ATTRIBUTE,
+  topDownAdviceOf,
+} from '@axe/domain/tabletop/top-down-look';
 import { floorPicturesOf } from '@axe/domain/tabletop/world/floor-pictures';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { waitFor } from '@axe/testing/wait-for';
@@ -825,6 +831,56 @@ describe('save and load round trip', () => {
       expect(back[0].opacity).toBe(0.6);
       expect(back[0].scale).toBe(1.5);
       expect(back[0].placedOver).toBe(true);
+    });
+  });
+
+  describe('how a table advises it be shown from straight above', () => {
+    function savedAndRead(table: GameTable): { xml: string; restored: GameTable } {
+      const xml = serializer.toXml(table);
+      return { xml, restored: serializer.parseXml(xml) as GameTable };
+    }
+
+    it('reads no advice from a table saved before there was any, and writes none back', () => {
+      const table = new GameTable('advising-nothing');
+      table.initialize();
+
+      const { xml, restored } = savedAndRead(table);
+
+      expect(xml).not.toContain(TOP_DOWN_ADVICE_ATTRIBUTE);
+      expect(topDownAdviceOf(restored)).toBeNull();
+    });
+
+    it('keeps the advice through a save, advice of none of the three apart from no advice', () => {
+      const all = new GameTable('advising-all');
+      all.initialize();
+      adviseTopDownLook(all, { northUp: true, bare: false, labelsBelow: true });
+      const plain = new GameTable('advising-plain');
+      plain.initialize();
+      adviseTopDownLook(plain, PLAIN_TOP_DOWN_LOOK);
+
+      expect(topDownAdviceOf(savedAndRead(all).restored)).toEqual({ northUp: true, bare: false, labelsBelow: true });
+      expect(topDownAdviceOf(savedAndRead(plain).restored)).toEqual(PLAIN_TOP_DOWN_LOOK);
+    });
+
+    it('leaves nothing of advice taken back in the save', () => {
+      const table = new GameTable('advice-taken-back');
+      table.initialize();
+      adviseTopDownLook(table, { northUp: true, bare: true, labelsBelow: true });
+
+      adviseTopDownLook(table, null);
+
+      expect(savedAndRead(table).xml).not.toContain(TOP_DOWN_ADVICE_ATTRIBUTE);
+    });
+
+    it('keeps the words of the advice it does not know, as a later version may write them', () => {
+      const table = new GameTable('advice-from-later');
+      table.initialize();
+      table.setAttribute(TOP_DOWN_ADVICE_ATTRIBUTE, 'north sparkle');
+
+      const { restored } = savedAndRead(table);
+
+      expect(restored.getAttribute(TOP_DOWN_ADVICE_ATTRIBUTE)).toBe('north sparkle');
+      expect(topDownAdviceOf(restored)).toEqual({ northUp: true, bare: false, labelsBelow: false });
     });
   });
 

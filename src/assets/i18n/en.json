@@ -3851,7 +3851,12 @@
         "scopeOwn": "this screen",
         "scopeRoom": "room, master",
         "scopeTable": "table, master",
-        "whenFlat": "in 2D"
+        "whenFlat": "in 2D",
+        "sectionTopDown": "Looking straight down",
+        "topDown_northUp": "Keep north at the top",
+        "topDown_bare": "Hide piece pedestals and shadows",
+        "topDown_labelsBelow": "Show names and bars under pieces",
+        "topDownHint": "Applies only while you look straight down, and is kept on this screen alone. It does nothing in first or third person. Hiding pedestals keeps the target and facing marks."
       },
       "trigger": {
         "unnamed": "Trap",
@@ -7583,6 +7588,12 @@
           "name": "Tabletop display",
           "summary": "For a screen laid flat with everyone sat round it: turns names and panels to face each seat.",
           "keywords": "tablet flat screen rotate 90 in person offline session"
+        },
+        "topDownLook": {
+          "name": "Looking straight down",
+          "summary": "While the table is in 2D, keep north at the top, hide piece pedestals and shadows, and show names and bars under pieces, on this screen alone.",
+          "way": "Switch each of the three on or off under \"Looking straight down\" in \"Tabletop display\".",
+          "keywords": "2D top down north lock rotation pedestal base shadow names bars below under"
         },
         "mobile": {
           "name": "On a phone",

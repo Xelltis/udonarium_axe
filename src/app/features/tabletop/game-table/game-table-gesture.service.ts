@@ -136,6 +136,11 @@ export class GameTableGestureService {
   viewRotateZ = 10;
 
   tiltLocked = false;
+  /**
+   * Whether the view is held with the board's north at the top of the screen: any turn about the
+   * vertical asked of it is dropped, and the next change of view puts it straight back at none.
+   */
+  turnLocked = false;
   orthographicProjection = false;
   /** A display lying flat under miniatures is touched constantly; the view holds still. */
   viewLocked = false;
@@ -250,6 +255,7 @@ export class GameTableGestureService {
       rX = -this.viewRotateX;
       rY = -this.viewRotateY;
     }
+    if (this.turnLocked) rZ = -this.viewRotateZ;
     this.viewRotateX += rX;
     this.viewRotateY += rY;
     this.viewRotateZ += rZ;

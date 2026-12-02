@@ -13,6 +13,8 @@ export interface CharacterLook extends GridLook {
   readonly turnsWithPiece: boolean;
   /** The character the table's camera looks through, or nothing. */
   readonly lookedThrough: string;
+  /** Whether the characters are drawn bare of shadows, as on a table this seat looks at from straight above so. */
+  readonly bare: boolean;
 }
 
 /** What a character is drawn from beyond its own fields: what this seat holds of it. */
@@ -47,6 +49,7 @@ export function drawCharacter(
     rotateDeg: character.rotate,
     rollDeg: character.roll,
     dropShadow: character.isDropShadow,
+    bare: look.bare,
     lean: from.lean,
     altitudePx: character.altitude * look.gridSize,
     pedestal: from.pedestal,

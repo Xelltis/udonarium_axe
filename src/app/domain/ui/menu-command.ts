@@ -100,6 +100,9 @@ export const MENU_TOGGLES = [
   'toolbarFollowsTurn',
   'viewGather',
   'npcBar',
+  'topDownNorthUp',
+  'topDownBare',
+  'topDownLabelsBelow',
   'widgetPlToolbar',
   'widgetGmToolbar',
   'widgetClock',
@@ -370,6 +373,11 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     stays: true,
   }),
   toggle('npcBar', 'groups', 'app.fab.npcBar', { audience: 'gameMaster' }),
+  toggle('topDownNorthUp', 'north', 'feature.tabletop.displaySetting.topDown_northUp', { dims: true }),
+  toggle('topDownBare', 'layers_clear', 'feature.tabletop.displaySetting.topDown_bare', { dims: true }),
+  toggle('topDownLabelsBelow', 'vertical_align_bottom', 'feature.tabletop.displaySetting.topDown_labelsBelow', {
+    dims: true,
+  }),
   widget('widgetPlToolbar', 'person', 'app.fab.plTools', { audience: 'player', testId: 'seat-widget-plToolbar' }),
   widget('widgetGmToolbar', 'shield', 'app.fab.gmTools', {
     audience: 'gameMaster',

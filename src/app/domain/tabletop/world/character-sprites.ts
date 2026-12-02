@@ -36,6 +36,11 @@ export interface CharacterLayout {
   /** Whether it casts a shadow of its picture on the face it stands on. */
   readonly dropShadow: boolean;
   /**
+   * Whether it is drawn bare of shadows, as on a table seen from straight above that leaves them out:
+   * no shadow of its picture on its face, whatever it asks, and none thrown by the lights.
+   */
+  readonly bare?: boolean;
+  /**
    * How the ground under it leans, which what lies on the ground (its pedestal, its shadow and a
    * picture laid as a poster) takes, or null where it is level.
    */
@@ -198,7 +203,7 @@ export function characterSprites(character: CharacterLayout): TableWorldSprite[]
   ];
   const picture = character.picture;
   if (!picture || !(picture.width > 0) || !(picture.height > 0)) return sprites;
-  if (character.dropShadow) {
+  if (character.dropShadow && !character.bare) {
     const shadow = shadowOf(character, picture.width, picture.height);
     const middle = pointOnFace(character.frame, middleAcross, middleDown, out);
     // The page leans the shadow about the middle of the picture's box, from which the squashed
@@ -237,6 +242,7 @@ export function characterSprites(character: CharacterLayout): TableWorldSprite[]
     ...(character.opacity < 1 ? { opacity: character.opacity } : {}),
     twoSided: true,
     seeThrough: true,
+    ...(character.bare ? { throwsNoShadow: true } : {}),
   };
   if (character.onFloor) {
     const normal = character.frame.normal;

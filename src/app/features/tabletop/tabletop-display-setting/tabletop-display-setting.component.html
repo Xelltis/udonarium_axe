@@ -100,6 +100,39 @@
     </div>
   </div>
 
+  <!-- How the table is shown to this seat while it looks straight down on it. -->
+  <div
+    class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-2.5 border border-solid p-3"
+    data-testid="top-down-look"
+    [class.opacity-60]="!lookingStraightDown()"
+  >
+    <div class="border-ui-accent flex flex-wrap items-baseline gap-1.5 border-l-2 border-solid pl-2">
+      <span class="text-ui-text text-[12px] font-semibold tracking-wide">{{
+        'feature.tabletop.displaySetting.sectionTopDown' | transloco
+      }}</span>
+      <span class="text-ui-muted border-ui-border-panel rounded-ui-sm border border-solid px-1 text-[10px]">{{
+        'feature.tabletop.displaySetting.scopeOwn' | transloco
+      }}</span>
+      <span class="text-ui-muted border-ui-border-panel rounded-ui-sm border border-solid px-1 text-[10px]">{{
+        'feature.tabletop.displaySetting.whenFlat' | transloco
+      }}</span>
+    </div>
+    @for (key of topDownKeys; track key) {
+      <label class="text-ui-text flex cursor-pointer items-center gap-1.5 text-[13px] select-none">
+        <input
+          #choice
+          type="checkbox"
+          class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+          [checked]="topDownChosen()[key]"
+          [attr.data-testid]="'top-down-' + key"
+          (change)="chooseTopDown(key, choice.checked)"
+        />
+        {{ 'feature.tabletop.displaySetting.topDown_' + key | transloco }}
+      </label>
+    }
+    <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.tabletop.displaySetting.topDownHint' | transloco }}</p>
+  </div>
+
   <!-- What a piece gives away about itself, which the room and the table answer for. -->
   <div class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-2.5 border border-solid p-3">
     <div class="border-ui-accent border-l-2 border-solid pl-2">

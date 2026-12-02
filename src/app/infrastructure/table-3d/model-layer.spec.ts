@@ -1205,4 +1205,70 @@ describe('ModelLayer', () => {
       layer.dispose();
     });
   });
+
+  describe('a piece drawn throwing no shadow', () => {
+    /** A model of one mesh that throws its shadow, read at once in place of a file, playing a motion or none. */
+    function readFor(layer: ModelLayer, model: TableWorldModel, animated: boolean): void {
+      const scene = new Group();
+      const mesh = new Mesh(new BoxGeometry(), new MeshStandardMaterial());
+      mesh.castShadow = true;
+      scene.add(mesh);
+      const read = {
+        gltf: { scene, animations: animated ? [new AnimationClip('Idle', 1, [])] : [] },
+        size: MADE.size,
+        foot: new Vector3(),
+        animated,
+        made: [],
+        ownGlow: false,
+        parts: [{ mesh, within: new Matrix4() }],
+      };
+      (layer as unknown as { loaded: Map<string, unknown> }).loaded.set(modelReadKeyOf(model), read);
+    }
+
+    /** Whether each mesh the layer draws throws a shadow, and how many copies it draws, for the copies drawn together. */
+    const herdsOf = (layer: ModelLayer) =>
+      (layer.group.children as InstancedMesh[]).map((part) => [part.castShadow, part.count]).sort();
+
+    it('draws its copies apart from those that throw one, and leaves the copies of a block throwing theirs', () => {
+      const layer = new ModelLayer(
+        () => undefined,
+        () => undefined,
+        () => ({}) as WebGPURenderer
+      );
+      const tower = knight({ owner: 'tower', kind: 'terrain' });
+      readFor(layer, tower, false);
+      readFor(layer, knight(), false);
+
+      layer.set([tower, knight({ throwsNoShadow: true }), knight({ owner: 'squire', foot: { x: 0, y: 0, z: 0 } })]);
+      expect(herdsOf(layer)).toEqual([
+        [false, 1],
+        [true, 1],
+        [true, 1],
+      ]);
+
+      layer.set([tower, knight(), knight({ owner: 'squire', foot: { x: 0, y: 0, z: 0 } })]);
+      expect(herdsOf(layer)).toEqual([
+        [true, 1],
+        [true, 2],
+      ]);
+      layer.dispose();
+    });
+
+    it('stands a copy of its own throwing none, and throwing one again once asked', () => {
+      const layer = new ModelLayer(
+        () => undefined,
+        () => undefined,
+        () => ({}) as WebGPURenderer
+      );
+      readFor(layer, knight(), true);
+      const casts = () => meshesOf(layer.group).map((mesh) => mesh.castShadow);
+
+      layer.set([knight({ throwsNoShadow: true })]);
+      expect(casts()).toEqual([false]);
+
+      layer.set([knight()]);
+      expect(casts()).toEqual([true]);
+      layer.dispose();
+    });
+  });
 });

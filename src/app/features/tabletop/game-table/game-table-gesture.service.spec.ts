@@ -88,6 +88,51 @@ describe('GameTableGestureService', () => {
     });
   });
 
+  describe('turnLocked', () => {
+    /** A drag, a twist or a press of Shift and an arrow on the bare table, each asking for a turn. */
+    const turnTable = (tX: number, rZ: number): void => {
+      service.isTableTransformMode = true;
+      const gesture = service as unknown as {
+        onTableTouchTransform(...args: unknown[]): void;
+        onTableMouseTransform(...args: unknown[]): void;
+      };
+      const srcEvent = { cancelable: false, preventDefault: () => undefined };
+      gesture.onTableTouchTransform(tX, 0, 0, 0, 0, rZ, {}, srcEvent);
+      gesture.onTableMouseTransform(tX, 0, 0, 0, 0, rZ, 'keyboard', srcEvent);
+    };
+
+    beforeEach(() => document.body.focus());
+
+    it('puts a turned view straight back north up, at once, on the next change of view', () => {
+      service.viewRotateZ = 27;
+      service.turnLocked = true;
+
+      callSetTransform(0, 0, 0);
+
+      expect(service.viewRotateZ).toBe(0);
+    });
+
+    it('drops every turn asked of it, by a drag, a twist or the keys, and still moves the view', () => {
+      service.turnLocked = true;
+      callSetTransform(0, 0, 0);
+      const x = service.viewPositionX;
+
+      turnTable(40, 15);
+
+      expect(service.viewRotateZ).toBe(0);
+      expect(service.viewPositionX).not.toBe(x);
+    });
+
+    it('turns from where the view stands once let go', () => {
+      service.viewRotateZ = 0;
+      service.turnLocked = false;
+
+      turnTable(0, 15);
+
+      expect(service.viewRotateZ).toBe(30);
+    });
+  });
+
   describe('orthographicProjection', () => {
     it('draws the table in perspective by default', async () => {
       service.viewPositionZ = -3000;

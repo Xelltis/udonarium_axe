@@ -18,6 +18,7 @@ import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { RotationGuideService } from '@axe/application/ui/rotation-guide.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.service';
+import { TopDownLookPreferenceService } from '@axe/application/ui/top-down-look-preference.service';
 import { ViewLockService } from '@axe/application/ui/view-lock.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
@@ -30,6 +31,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { PLAIN_TOP_DOWN_LOOK } from '@axe/domain/tabletop/top-down-look';
 import { GameTableComponent } from '@axe/features/tabletop/game-table/game-table.component';
 import { GridFaceCache } from '@axe/features/tabletop/game-table/grid-face-cache';
 import { TerrainMenuService } from '@axe/features/tabletop/terrain/terrain-menu.service';
@@ -399,6 +401,37 @@ describe('GameTableComponent', () => {
       component.currentTable.name = '机';
       await fixture.whenStable();
       expect(component.gestureService.viewRotateZ).toBe(15);
+    });
+
+    it('holds a flat table north up while the seat asks for it, and lets it turn from there once let go', async () => {
+      const look = TestBed.inject(TopDownLookPreferenceService);
+      component.currentTable.mode2d = true;
+      await fixture.whenStable();
+      component.gestureService.setTransform(0, 0, 0, 0, 0, 40);
+
+      look.setOwn({ northUp: true, bare: false, labelsBelow: false });
+      await fixture.whenStable();
+      expect(component.gestureService.viewRotateZ).toBe(0);
+      component.gestureService.setTransform(0, 0, 0, 0, 0, 25);
+      component.currentTable.name = '机';
+      await fixture.whenStable();
+      expect(component.gestureService.viewRotateZ).toBe(0);
+
+      look.setOwn(PLAIN_TOP_DOWN_LOOK);
+      await fixture.whenStable();
+      component.gestureService.setTransform(0, 0, 0, 0, 0, 25);
+      expect(component.gestureService.viewRotateZ).toBe(25);
+    });
+
+    it('leaves a table looked at along its length free to turn, north held or not', async () => {
+      TestBed.inject(TopDownLookPreferenceService).setOwn({ northUp: true, bare: false, labelsBelow: false });
+      component.currentTable.mode2d = false;
+      await fixture.whenStable();
+
+      component.gestureService.setTransform(0, 0, 0, 0, 0, 25);
+
+      expect(component.gestureService.turnLocked).toBe(false);
+      expect(component.gestureService.viewRotateZ).not.toBe(0);
     });
 
     it('enters flat mode where this reader asked for it, whatever the table is showing', async () => {

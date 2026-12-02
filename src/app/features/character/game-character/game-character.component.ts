@@ -28,6 +28,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
+import type { HudClearance } from '@axe/application/tabletop/hud-frame.service';
 import { ModelActsService } from '@axe/application/tabletop/model-acts.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
@@ -41,6 +42,7 @@ import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { BuffViewPreferenceService } from '@axe/application/ui/buff-view-preference.service';
@@ -69,6 +71,7 @@ import { calcHexFlowerParams, HexFlowerParams } from '@axe/domain/tabletop/hex-f
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { pieceCornerOnSquare } from '@axe/domain/tabletop/move/piece-on-grid';
 import { multiAnglePieceMotionMode } from '@axe/domain/tabletop/multi-angle';
+import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
 import { asTableFacingMark, TableFacingMark } from '@axe/domain/tabletop/table-facing-mark';
 import { isOffTheFloor } from '@axe/domain/tabletop/tabletop-object';
 import { PieceMotionKind } from '@axe/domain/tabletop/world/piece-motions';
@@ -189,6 +192,7 @@ export class GameCharacterComponent {
   private readonly visionService = inject(VisionService);
   private readonly speechBubbles = inject(SpeechBubbleService);
   private readonly renderLite = inject(RenderLiteService);
+  private readonly topDownLook = inject(TopDownLookService);
 
   readonly isTargeted = computed(() => {
     this.uiSignalService.targetChange();
@@ -351,6 +355,7 @@ export class GameCharacterComponent {
         this.size();
         this.isTargeted();
         this.isSharedView();
+        this.pedestalBare();
         this.pedestalStyleShown();
         this.pedestalOuterStyle();
         this.showFacingArrow();
@@ -540,6 +545,57 @@ export class GameCharacterComponent {
 
   /** How much larger a name stands in the riding card than the bars beside it, as on the piece's own label. */
   protected readonly ridingNameEm = NAME_BASE_FONT_PX / DECOR_BASE_FONT_PX;
+
+  /**
+   * Whether the piece's name, its bars and the cards of those riding it and of its parts hang under it,
+   * as on a table this seat looks at from straight above so; what runs round it goes on running round.
+   */
+  protected readonly labelsBelow = computed(() => this.topDownLook.labelsBelow());
+  /** Whether the piece's own name is drawn as a label rather than round it or in a card. */
+  protected readonly nameShown = computed(
+    () =>
+      !!this.name() &&
+      !this.hideName() &&
+      !this.multiAngleNameOrbitEnabled() &&
+      !this.ridingMount() &&
+      !this.labelsInRidingCard()
+  );
+  /** Whether the piece's own bars are drawn as rows rather than round it or in a card. */
+  protected readonly gaugesShown = computed(
+    () =>
+      this.pieceGauges().length > 0 &&
+      !this.multiAngleResourceBuffOrbitEnabled() &&
+      !this.ridingMount() &&
+      !this.labelsInRidingCard()
+  );
+  /** The riding card as it hangs under the piece: turned upside down, the row nearest the piece at the top. */
+  protected readonly ridingCardBelow = computed(() => [...this.ridingCard()].reverse());
+  /** The card of the parts as it hangs under the piece, turned upside down likewise. */
+  protected readonly partCardBelow = computed(() => [...this.partCardInOrbit()].reverse());
+  /** Whether anything of the piece hangs under it now. */
+  protected readonly hangsBelow = computed(
+    () =>
+      this.labelsBelow() &&
+      (this.nameShown() || this.gaugesShown() || this.labelsInRidingCard() || this.partCardInOrbit().length > 0)
+  );
+  /**
+   * The outline of the cells the pedestal stands on, in its own pixels, which what hangs under the piece
+   * clears: its square, or on a hex grid the outline of its hexes, which reaches past the square.
+   */
+  protected readonly footOutline = computed<HudClearance>(() => {
+    const hex = this.pedestalHexParams();
+    const width = this.size() * this.gridSize;
+    const middle = width / 2;
+    const points = hex
+      ? hex.outline.map((point) => ({ x: point.x + middle, y: point.y + middle }))
+      : [
+          { x: 0, y: 0 },
+          { x: width, y: 0 },
+          { x: width, y: width },
+          { x: 0, y: width },
+        ];
+    return { part: 'pedestal', points };
+  });
 
   /** Names go unshown for a piece hiding its name here, and for every piece while this seat has them switched off. */
   readonly hideName = computed(() => {
@@ -876,6 +932,20 @@ export class GameCharacterComponent {
     const params = this.pedestalHexParams();
     return params ? hexPedestalRingStyle(params, 6, borderColor) : { border: `solid 6px ${borderColor}` };
   }
+
+  /**
+   * Whether the pedestal is pictured without its rings, as on a table this seat looks at from straight
+   * above with the pieces bare: only for a piece drawn as more than its pedestal, by its picture or by
+   * its model, so that none is left unseen. What marks the pedestal is pictured all the same.
+   */
+  protected readonly pedestalBare = computed(() => {
+    const char = this.gameCharacter();
+    if (!char || !this.topDownLook.bare()) return false;
+    if (this.imageFile().url.length > 0) return true;
+    this.objectChange.fileVersion();
+    const model = pieceModelOf(char);
+    return !!model && !this.isPoster() && this.pieces.modelUrlOf(model.identifier) !== '';
+  });
 
   protected readonly pedestalStyleShown = computed(() => this.pedestalStyleOf('#FFCC80'));
   protected readonly pedestalStyleHidden = computed(() => this.pedestalStyleOf('#A0E0FF'));

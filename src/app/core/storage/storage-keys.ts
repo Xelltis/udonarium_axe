@@ -80,6 +80,8 @@ export const STORAGE_KEYS = {
   tableRenderer: 'axe.table.renderer',
   tabletopDisplay: 'ui-tabletop-display',
   theme: 'ui-theme',
+  topDownAdvice: 'axe.topDown.advice',
+  topDownLook: 'axe.topDown.look',
   toolbars: 'ui-toolbars',
   toolbarScene: 'ui-toolbar-scene',
   viewGather: 'ui-view-gather',

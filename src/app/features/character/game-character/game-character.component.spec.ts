@@ -11,6 +11,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { GroundService } from '@axe/application/tabletop/ground.service';
 import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
+import type { HudClearance } from '@axe/application/tabletop/hud-frame.service';
 import { MovePlanService } from '@axe/application/tabletop/move-plan.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
 import { PieceMotionsService } from '@axe/application/tabletop/piece-motions.service';
@@ -29,6 +30,7 @@ import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay
 import { RotationGuideService } from '@axe/application/ui/rotation-guide.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.service';
+import { TopDownLookPreferenceService } from '@axe/application/ui/top-down-look-preference.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
@@ -50,6 +52,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable, GridSnapStyle, GridType } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { PLAIN_TOP_DOWN_LOOK, type TopDownLook } from '@axe/domain/tabletop/top-down-look';
 import type { TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
 import { GameCharacterComponent } from '@axe/features/character/game-character/game-character.component';
 import { GameCharacterMenuService } from '@axe/features/character/game-character/game-character-menu.service';
@@ -3679,6 +3682,160 @@ describe('GameCharacterComponent', () => {
       fixture.destroy();
       expect(turn).toHaveBeenLastCalledWith(character.identifier, null);
       character.destroy();
+    });
+  });
+
+  describe('the look of a table seen from straight above', () => {
+    const look = () => TestBed.inject(TopDownLookPreferenceService);
+    const lookStraightDown = (own: Partial<TopDownLook>) => {
+      TestBed.inject(ViewModePreferenceService).choose('flat');
+      look().setOwn({ ...PLAIN_TOP_DOWN_LOOK, ...own });
+    };
+    const root = () => fixture.nativeElement as HTMLElement;
+    /** The pedestal drawn out of sight for the canvas to take a picture of. */
+    const pedestal = () => root().querySelector('.fixed [data-part="pedestal"]')!;
+    const rings = () => ({
+      shown: pedestal().querySelector('[class*="border-[#ffcc80]"]') !== null,
+      edge: pedestal().querySelector('[data-testid="multi-angle-rotating-pedestal"]') !== null,
+      target: pedestal().querySelector('[data-testid="target-ring"]') !== null,
+    });
+    const made: GameCharacter[] = [];
+    function piece(name: string, picture = true, size = 1): GameCharacter {
+      if (picture) ImageStorage.instance.add('top-down-picture');
+      const character = GameCharacter.create(name, size, picture ? 'top-down-picture' : '');
+      made.push(character);
+      fixture.componentRef.setInput('gameCharacter', character);
+      return character;
+    }
+
+    afterEach(() => {
+      for (const character of made.splice(0)) character.destroy();
+    });
+
+    describe('bare of pedestals and shadows', () => {
+      it('pictures the pedestal of a piece with a picture without its rings, the target ring kept', () => {
+        const character = piece('素');
+        character.targeted = true;
+        lookStraightDown({ bare: true });
+        fixture.detectChanges();
+
+        expect(rings()).toEqual({ shown: false, edge: false, target: true });
+
+        look().setOwn(PLAIN_TOP_DOWN_LOOK);
+        fixture.detectChanges();
+        expect(rings()).toEqual({ shown: true, edge: true, target: true });
+      });
+
+      it('keeps the rings of a piece with no picture, which would otherwise be left unseen', () => {
+        piece('台座だけ', false);
+        lookStraightDown({ bare: true });
+        fixture.detectChanges();
+
+        expect(rings()).toEqual({ shown: true, edge: true, target: false });
+      });
+
+      it('keeps the rings while the table is looked at along its length', () => {
+        piece('斜め');
+        look().setOwn({ ...PLAIN_TOP_DOWN_LOOK, bare: true });
+        TestBed.inject(ViewModePreferenceService).choose('perspective');
+        fixture.detectChanges();
+
+        expect(rings()).toEqual({ shown: true, edge: true, target: false });
+      });
+    });
+
+    describe('with the names and bars under the pieces', () => {
+      const over = () => root().querySelector('[data-testid="piece-body"]')!;
+      const under = () => root().querySelector('[data-testid="piece-under"]');
+
+      it('hangs the name and then the bars under the piece, and leaves the target mark over it', () => {
+        const character = piece('下札', false);
+        character.targeted = true;
+        lookStraightDown({ labelsBelow: true });
+        fixture.detectChanges();
+
+        expect(under()!.firstElementChild?.querySelector('[data-testid="piece-name"]')?.textContent).toContain('下札');
+        expect(under()!.querySelectorAll('[data-testid="piece-gauge"]').length).toBeGreaterThan(0);
+        expect(over().querySelector('[data-testid="piece-name"]')).toBeNull();
+        expect(over().querySelector('[data-testid="piece-gauge"]')).toBeNull();
+        expect(over().querySelector('[data-testid="target-marker"]')).not.toBeNull();
+        expect(root().querySelectorAll('[data-testid="piece-name"]')).toHaveLength(1);
+      });
+
+      it('hangs nothing under a piece while the table is looked at along its length', () => {
+        piece('上札', false);
+        look().setOwn({ ...PLAIN_TOP_DOWN_LOOK, labelsBelow: true });
+        fixture.detectChanges();
+
+        expect(under()).toBeNull();
+        expect(over().querySelector('[data-testid="piece-name"]')).not.toBeNull();
+      });
+
+      it('leaves the name running round a piece where names run round it, and hangs only the bars under it', () => {
+        TestBed.inject(TabletopService).currentTable.multiAngleEnabled = true;
+        piece('周回', false);
+        lookStraightDown({ labelsBelow: true });
+        fixture.detectChanges();
+
+        expect(root().querySelector('[data-testid="multi-angle-name-orbit"]')).not.toBeNull();
+        expect(under()!.querySelector('[data-testid="piece-name"]')).toBeNull();
+        expect(under()!.querySelectorAll('[data-testid="piece-gauge"]').length).toBeGreaterThan(0);
+      });
+
+      it('hangs the riding card under a mount turned upside down, each row its name first', () => {
+        const horse = GameCharacter.create('馬', 2, '');
+        horse.setLocation('table');
+        horse.mountable = '1';
+        const knight = GameCharacter.create('騎士', 1, '');
+        knight.setLocation('table');
+        knight.ridingOn = horse.identifier;
+        made.push(horse, knight);
+        fixture.componentRef.setInput('gameCharacter', horse);
+        lookStraightDown({ labelsBelow: true });
+        fixture.detectChanges();
+
+        const card = under()!.querySelector('[data-testid="riding-label"]')!;
+        const names = [...card.querySelectorAll('[data-testid="riding-label-name"], [data-testid="piece-name"]')];
+        expect(names.map((name) => name.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+          '馬 person1',
+          'upgrade 騎士',
+        ]);
+        expect(names.map((name) => (name as HTMLElement).style.order)).toEqual(['-1', '-1']);
+        expect(over().querySelector('[data-testid="riding-label"]')).toBeNull();
+      });
+
+      it('clears the outline of the hexes a piece stands on, which reaches past its square', async () => {
+        const table = TestBed.inject(TabletopService).currentTable;
+        table.gridType = GridType.HEX_VERTICAL;
+        await Promise.resolve();
+        piece('六角', false, 2);
+        fixture.detectChanges();
+        const outline = (component as unknown as { footOutline(): HudClearance }).footOutline();
+        const width = 2 * table.gridSize;
+
+        try {
+          expect(outline.part).toBe('pedestal');
+          expect(Math.max(...outline.points.map((point) => point.y))).toBeGreaterThan(width);
+        } finally {
+          table.gridType = GridType.SQUARE;
+        }
+      });
+
+      it('reads the angle out over the piece while it is turned, clear of the name under it', async () => {
+        TestBed.inject(TabletopService).currentTable.facingMark = 'arrow';
+        await Promise.resolve();
+        piece('回す');
+        lookStraightDown({ labelsBelow: true });
+        fixture.detectChanges();
+        const ring = (component as unknown as { turnRotable(): RotableDirective | undefined }).turnRotable()!;
+        (ring as unknown as { inTurn: WritableSignal<boolean> }).inTurn.set(true);
+        TestBed.inject(RotationGuideService).report(ring, { angle: 90, step: 45, snapping: false });
+        fixture.detectChanges();
+
+        expect(over().querySelector('[data-testid="turn-readout"]')?.textContent?.trim()).toBe('90°');
+        expect(root().querySelectorAll('[data-testid="turn-readout"]')).toHaveLength(1);
+        ring.cancel();
+      });
     });
   });
 });

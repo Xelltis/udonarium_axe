@@ -77,6 +77,8 @@ describe('the keys the app keeps settings under in the browser', () => {
       tableRenderer: 'axe.table.renderer',
       tabletopDisplay: 'ui-tabletop-display',
       theme: 'ui-theme',
+      topDownAdvice: 'axe.topDown.advice',
+      topDownLook: 'axe.topDown.look',
       toolbars: 'ui-toolbars',
       toolbarScene: 'ui-toolbar-scene',
       viewGather: 'ui-view-gather',

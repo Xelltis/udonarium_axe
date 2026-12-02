@@ -7,6 +7,7 @@ import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { MenuRecentService } from '@axe/application/ui/menu-recent.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
+import { TopDownLookPreferenceService } from '@axe/application/ui/top-down-look-preference.service';
 import { TurnFocusPreferenceService } from '@axe/application/ui/turn-focus-preference.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
@@ -392,6 +393,28 @@ describe('MenuCommandService', () => {
         expect.arrayContaining(['turnFocus', 'viewGather'])
       );
       localStorage.removeItem(STORAGE_KEYS.viewGather);
+    });
+
+    it('switches each choice of how a table seen from straight above is shown, for anybody, apart from the others', () => {
+      seatAs(PeerRole.Guest);
+      const preference = TestBed.inject(TopDownLookPreferenceService);
+      const keys = ['topDownNorthUp', 'topDownBare', 'topDownLabelsBelow'] as const;
+
+      expect(keys.map((key) => commands.litOf(commandOf(key)))).toEqual([false, false, false]);
+      expect(commands.run(commandOf('topDownBare'))).toBe('done');
+      expect(preference.own()).toEqual({ northUp: false, bare: true, labelsBelow: false });
+      expect(keys.map((key) => commands.litOf(commandOf(key)))).toEqual([false, true, false]);
+
+      commands.run(commandOf('topDownNorthUp'));
+      commands.run(commandOf('topDownBare'));
+      expect(preference.own()).toEqual({ northUp: true, bare: false, labelsBelow: false });
+    });
+
+    it('leaves the choices of how a table seen from straight above is shown off every menu from the start', () => {
+      for (const surface of ['fab', 'gmToolbar', 'plToolbar'] as const) {
+        const held = menuItemsOf(defaultMenuLayout(surface)).map((item) => item.command);
+        expect(held.filter((key) => key.startsWith('topDown'))).toEqual([]);
+      }
     });
 
     it('puts the names switch on both toolbars from the start', () => {

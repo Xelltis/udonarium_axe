@@ -85,6 +85,16 @@ describe('SpriteLayer', () => {
     expect(layer.casterCount).toBe(1);
   });
 
+  it('stands no boards for the shadow of a picture that throws none, and stands them again once it throws one', () => {
+    const layer = new SpriteLayer(() => new Texture());
+
+    layer.set([{ ...standing('blob:hero'), throwsNoShadow: true }, standing('blob:other')]);
+    expect(layer.casterCount).toBe(1);
+
+    layer.set([standing('blob:hero'), standing('blob:other')]);
+    expect(layer.casterCount).toBe(2);
+  });
+
   it('turns the back of a board to look the other way from its face', () => {
     const layer = new SpriteLayer(() => new Texture());
     layer.set([

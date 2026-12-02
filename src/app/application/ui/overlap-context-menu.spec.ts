@@ -58,6 +58,17 @@ describe('buildOverlapContextMenu', () => {
     expect(character.zindex).toBe(4);
   });
 
+  it('names a picture laid on the floor under the pointer by its kind and its name', () => {
+    const character = makeCharacter('コマ');
+    const picture = FloorPicture.create('地図', 'map', 4, 4);
+
+    const [below] = buildOverlapContextMenu(overlapService([character, picture]), character, 10, 10, t);
+
+    expect(below.subActions?.map((entry) => entry.name)).toEqual([
+      'feature.tabletop.contextMenu.aliasFloorPicture: 地図',
+    ]);
+  });
+
   it('leaves the reordering off a piece that has no place in a stack', () => {
     // Terrain is laid out by its own footprint, so there is no order to give it.
     const terrain = Terrain.create('壁', 1, 1, 1, '', '');

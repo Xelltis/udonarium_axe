@@ -47,6 +47,7 @@ import { TableSurfaceService } from '@axe/application/tabletop/table-surface.ser
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
+import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import { DisplayCalibrationService } from '@axe/application/ui/display-calibration.service';
@@ -286,6 +287,7 @@ export class GameTableComponent {
   private readonly displayCalibration = inject(DisplayCalibrationService);
   private readonly viewLock = inject(ViewLockService);
   private readonly thirdPerson = inject(ThirdPersonService);
+  private readonly topDownLook = inject(TopDownLookService);
 
   private _initialized = false;
   /** A resize fires many times over one drag; only the last of them has to reach the camera. */
@@ -430,11 +432,12 @@ export class GameTableComponent {
     });
   }
 
-  /** Lays the view flat, or lets it tilt again, as the seat and the table ask. */
+  /** Lays the view flat, or lets it tilt again, as the seat and the table ask, and holds it north up while the seat asks. */
   private followFlatView(): void {
     effect(() => {
       this.tabletopService.mode2d();
       this.tabletopService.orthographicProjection();
+      this.topDownLook.northUp();
       if (this._initialized) untracked(() => this.syncMode2d());
     });
   }
@@ -643,6 +646,7 @@ export class GameTableComponent {
     const orthographicProjection = enabled && this.tabletopService.orthographicProjection();
     const projectionChanged = this.gestureService.orthographicProjection !== orthographicProjection;
     this.gestureService.tiltLocked = enabled;
+    this.gestureService.turnLocked = this.topDownLook.northUp();
     this.gestureService.orthographicProjection = orthographicProjection;
     if (enabled || projectionChanged) {
       const rotateZ = enteredMode2d ? -this.gestureService.viewRotateZ : 0;

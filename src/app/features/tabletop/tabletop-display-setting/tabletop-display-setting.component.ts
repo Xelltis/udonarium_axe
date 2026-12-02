@@ -6,9 +6,11 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
+import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
 import { DisplayCalibrationService } from '@axe/application/ui/display-calibration.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { TopDownLookPreferenceService } from '@axe/application/ui/top-down-look-preference.service';
 import { ViewLockService } from '@axe/application/ui/view-lock.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { triggerUpdateGameObject } from '@axe/core/event/domain-events';
@@ -43,6 +45,7 @@ import {
   TabletopDisplaySettings,
 } from '@axe/domain/tabletop/tabletop-display';
 import { TABLETOP_MENU_STYLES, TabletopMenuStyle } from '@axe/domain/tabletop/tabletop-menu-style';
+import { TOP_DOWN_LOOK_KEYS, TopDownLookKey } from '@axe/domain/tabletop/top-down-look';
 import { VIEW_MODES, ViewMode } from '@axe/domain/ui/view-mode';
 import { DisplayCalibrationComponent } from '@axe/ui/components/display-calibration/display-calibration.component';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -78,6 +81,8 @@ export class TabletopDisplaySettingComponent {
   private readonly viewMode = inject(ViewModePreferenceService);
   private readonly displayCalibration = inject(DisplayCalibrationService);
   private readonly viewLock = inject(ViewLockService);
+  private readonly topDownLook = inject(TopDownLookService);
+  private readonly topDownPreference = inject(TopDownLookPreferenceService);
   private readonly t = inject(TRANSLATE_FN);
 
   protected readonly viewModes = VIEW_MODES;
@@ -110,6 +115,17 @@ export class TabletopDisplaySettingComponent {
   /** Chooses how this seat looks at the table, remembered in this browser. */
   chooseViewMode(mode: ViewMode): void {
     this.viewMode.choose(mode);
+  }
+
+  protected readonly topDownKeys = TOP_DOWN_LOOK_KEYS;
+  /** The look this seat is shown a table by while it looks straight down on it, the advice it follows included. */
+  protected readonly topDownChosen = this.topDownLook.chosen;
+  /** Whether that look is in effect now, which it is only while this seat looks straight down. */
+  protected readonly lookingStraightDown = this.topDownLook.lookingStraightDown;
+
+  /** Takes one choice of how a table looked at from straight above is shown on this screen, or lets go of it. */
+  chooseTopDown(key: TopDownLookKey, taken: boolean): void {
+    this.topDownLook.choose(key, taken);
   }
 
   /**
@@ -194,9 +210,13 @@ export class TabletopDisplaySettingComponent {
     this.display.set(patch);
   }
 
-  /** Back to the table for everything this screen was told about a table seen from above. */
+  /**
+   * Back to the table for everything this screen was told about a table seen from above, and back to
+   * the plain look and asking about the table's advice.
+   */
   forgetOwnDisplay(): void {
     this.display.forget();
+    this.topDownPreference.forget();
   }
 
   /** Whether the flat table is drawn without perspective; a change applies to this screen alone. */

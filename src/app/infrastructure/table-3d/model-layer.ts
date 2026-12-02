@@ -162,12 +162,25 @@ interface Herd {
   turning?: readonly { readonly index: number; readonly spin: SpinPlacement }[];
 }
 
+/** The copies of one model laid to be drawn together in a herd, and whether they throw shadows. */
+interface Flock {
+  /** What the model read they are copies of is kept by (see `modelReadKeyOf`). */
+  readonly key: string;
+  readonly shadowless: boolean;
+  readonly models: TableWorldModel[];
+}
+
+/** What the key of a herd of copies that throw no shadow is told from the key of the model by. */
+const SHADOWLESS_HERD = '#shadowless';
+
 interface StoodModel {
   readonly owner: string;
   /** What the model read it is a copy of is kept by (see `modelReadKeyOf`). */
   readonly key: string;
   /** The faces the copy leaves out, as written on what it was laid for. */
   readonly cut: string;
+  /** Whether its meshes throw no shadow, as written on what it was laid for. */
+  readonly shadowless: boolean;
   readonly root: Group;
   /** What plays its motions, moves its face, and says where a hand moves the whole of it. */
   readonly actor: ModelActor;
@@ -462,6 +475,7 @@ export class ModelLayer {
         loaded &&
         modelReadKeyOf(one) === stood.key &&
         (one.cutFaces ?? '') === stood.cut &&
+        !!one.throwsNoShadow === stood.shadowless &&
         this.standsApart(one, loaded)
       ) {
         continue;
@@ -472,7 +486,7 @@ export class ModelLayer {
       stood.actor.dispose();
       this.stood.delete(owner);
     }
-    const flocks = new Map<string, TableWorldModel[]>();
+    const flocks = new Map<string, Flock>();
     for (const model of this.laid) {
       const key = modelReadKeyOf(model);
       let loaded = this.loaded.get(key);
@@ -487,15 +501,22 @@ export class ModelLayer {
         loaded = this.loaded.get(key);
       }
       if (!loaded) continue;
-      if (this.standsApart(model, loaded)) this.stand(model, loaded);
-      else flocks.set(key, [...(flocks.get(key) ?? []), model]);
+      if (this.standsApart(model, loaded)) {
+        this.stand(model, loaded);
+        continue;
+      }
+      const shadowless = !!model.throwsNoShadow;
+      const herdKey = shadowless ? `${key}${SHADOWLESS_HERD}` : key;
+      const flock = flocks.get(herdKey);
+      if (flock) flock.models.push(model);
+      else flocks.set(herdKey, { key, shadowless, models: [model] });
     }
-    for (const [url, herd] of this.herds) {
-      if (flocks.has(url)) continue;
+    for (const [herdKey, herd] of this.herds) {
+      if (flocks.has(herdKey)) continue;
       this.unherd(herd);
-      this.herds.delete(url);
+      this.herds.delete(herdKey);
     }
-    for (const [url, flock] of flocks) this.herd(url, this.loaded.get(url)!, flock);
+    for (const [herdKey, flock] of flocks) this.herd(herdKey, this.loaded.get(flock.key)!, flock);
     this.noteUnused();
     this.tellSpouts();
     this.changed = true;
@@ -609,12 +630,16 @@ export class ModelLayer {
     stood.root.updateMatrixWorld(true);
   }
 
-  /** Stands the copies of a model that plays no motion where their pieces are, its herd grown where it is too small. */
-  private herd(url: string, loaded: LoadedModel, flock: readonly TableWorldModel[]): void {
+  /**
+   * Stands the copies of a model that plays no motion where their pieces are, its herd grown where it is
+   * too small. A herd is kept by the model and by whether its copies throw shadows, which none of them
+   * does where it is shadowless.
+   */
+  private herd(herdKey: string, loaded: LoadedModel, { models: flock, shadowless }: Flock): void {
     const placed = flock.map((model) => placedPartsOf(model, loaded, this.turns ? this.turnedToMs : 0));
     const placements = placed.map((copy) => copy.placements);
     const counts = loaded.parts.map((_, part) => placements.reduce((sum, each) => sum + each[part].length, 0));
-    let herd = this.herds.get(url);
+    let herd = this.herds.get(herdKey);
     if (!herd || counts.some((count, part) => herd!.capacities[part] < count)) {
       if (herd) this.unherd(herd);
       const capacities = counts.map((count) => Math.max(4, 2 ** Math.ceil(Math.log2(Math.max(1, count)))));
@@ -622,7 +647,7 @@ export class ModelLayer {
         parts: loaded.parts.map(({ mesh, spin }, index) => {
           const part = new InstancedMesh(mesh.geometry, mesh.material, capacities[index]);
           part.visible = mesh.visible;
-          part.castShadow = !spin;
+          part.castShadow = !spin && !shadowless;
           part.receiveShadow = true;
           part.matrixAutoUpdate = false;
           this.group.add(part);
@@ -631,7 +656,7 @@ export class ModelLayer {
         capacities,
         copies: 0,
       };
-      this.herds.set(url, herd);
+      this.herds.set(herdKey, herd);
     }
     herd.copies = flock.length;
     const turning: { index: number; spin: SpinPlacement }[] = [];
@@ -669,8 +694,10 @@ export class ModelLayer {
     root.add(inner);
     root.userData['owner'] = model.owner;
     const cut = partFacesOf(model.cutFaces ?? '');
+    const shadowless = !!model.throwsNoShadow;
     meshesOf(inner).forEach((mesh, index) => {
       mesh.userData['partMesh'] = index;
+      if (shadowless) mesh.castShadow = false;
       const triangles = cut.get(index);
       if (triangles) mesh.geometry = cutGeometry(mesh.geometry, triangles);
     });
@@ -678,6 +705,7 @@ export class ModelLayer {
       owner: model.owner,
       key: modelReadKeyOf(model),
       cut: model.cutFaces ?? '',
+      shadowless,
       root,
       actor: new ModelActor(inner, loaded.gltf.animations, model.owner, loaded.rig ?? null),
       placed: new Matrix4(),

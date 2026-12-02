@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
+import { TopDownLookPreferenceService } from '@axe/application/ui/top-down-look-preference.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Config } from '@axe/domain/peer/config';
@@ -11,6 +12,7 @@ import {
   TABLETOP_MODE_SETTINGS,
   TabletopDisplayKey,
 } from '@axe/domain/tabletop/tabletop-display';
+import { PLAIN_TOP_DOWN_LOOK } from '@axe/domain/tabletop/top-down-look';
 import { TabletopDisplaySettingComponent } from '@axe/features/tabletop/tabletop-display-setting/tabletop-display-setting.component';
 import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testing/panel-drag-recovery';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -262,5 +264,53 @@ describe('TabletopDisplaySettingComponent', () => {
     component.multiAngleMotionMode = 'quarter-turn';
 
     expect(component.multiAnglePieceRevolutionSeconds).toBe(5);
+  });
+
+  describe('how a table seen from straight above is shown', () => {
+    const box = (key: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(`[data-testid="top-down-${key}"]`)!;
+    const section = () => (fixture.nativeElement as HTMLElement).querySelector('[data-testid="top-down-look"]')!;
+
+    it('takes each of the three on this screen apart from the others, for a seat that may change nothing shared', () => {
+      PeerCursor.myCursor.role = PeerRole.Guest;
+      fixture.detectChanges();
+
+      box('labelsBelow').click();
+      fixture.detectChanges();
+
+      expect(TestBed.inject(TopDownLookPreferenceService).own()).toEqual({
+        northUp: false,
+        bare: false,
+        labelsBelow: true,
+      });
+      expect([box('northUp').checked, box('bare').checked, box('labelsBelow').checked]).toEqual([false, false, true]);
+    });
+
+    it('shows the three faint, marked for 2D, while the table is not looked at straight down', () => {
+      TestBed.inject(ViewModePreferenceService).choose('perspective');
+      fixture.detectChanges();
+      expect(section().classList).toContain('opacity-60');
+
+      TestBed.inject(ViewModePreferenceService).choose('flat');
+      fixture.detectChanges();
+      expect(section().classList).not.toContain('opacity-60');
+    });
+
+    it('puts the three back, with the way of taking the table’s advice, when this screen is told to forget', () => {
+      const preference = TestBed.inject(TopDownLookPreferenceService);
+      preference.setOwn({ northUp: true, bare: true, labelsBelow: true });
+      preference.setTreatment('never');
+
+      component.forgetOwnDisplay();
+
+      expect(preference.own()).toEqual(PLAIN_TOP_DOWN_LOOK);
+      expect(preference.treatment()).toBe('ask');
+    });
+
+    it('is not put in by asking for what a screen sat around wants', () => {
+      component.tabletopRecommended = true;
+
+      expect(TestBed.inject(TopDownLookPreferenceService).own()).toEqual(PLAIN_TOP_DOWN_LOOK);
+    });
   });
 });

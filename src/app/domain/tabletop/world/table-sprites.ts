@@ -71,6 +71,11 @@ export interface TableWorldSprite {
   /** Whether a press on a clear part of its picture passes through it, as through a piece's picture. */
   readonly seeThrough?: boolean;
   /**
+   * For a picture standing up off its face, that it throws no shadow in the light, as a piece's on a
+   * table seen from straight above that leaves the pieces' shadows out. It throws one where not given.
+   */
+  readonly throwsNoShadow?: boolean;
+  /**
    * For a sprite lying flat on a face, where it comes among the sprites lying in one place: the
    * greater is drawn over the lesser, and of two alike the later over the earlier. It is how far off
    * the face the page lifts the sprite, and `ORDER_OVER_LYING` more for what stands on the face. A

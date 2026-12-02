@@ -88,6 +88,13 @@ export class GameTable extends ObjectNode {
   @SyncVar() imageBillboard: boolean = false;
   @SyncVar() mode2d: boolean = false;
   /**
+   * How the master advises the seats looking at this table from straight above to show it, as the
+   * words `topDownLookOfWords` reads; read and written through `topDownAdviceOf` and
+   * `adviseTopDownLook`. It has no default, so a table that advises nothing, one saved before there
+   * was any such advice among them, carries no attribute for it.
+   */
+  @SyncVar() topDownLook: string;
+  /**
    * The piece whose first-person view the master is sharing with everyone, or nothing.
    *
    * It holds only while the master is there sharing it, so a save leaves it out and a load leaves

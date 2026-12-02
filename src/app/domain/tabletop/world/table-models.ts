@@ -63,6 +63,11 @@ export interface TableWorldModel {
   /** Whether the piece is speaking now, which moves the mouth of a model that has a shape for one. */
   readonly speaking?: boolean;
   /**
+   * Whether it throws no shadow in the light, as a piece's model on a table seen from straight above
+   * that leaves the pieces' shadows out. It throws one where not given.
+   */
+  readonly throwsNoShadow?: boolean;
+  /**
    * For a door: whether it stands open, and where its opening has taken it from where it stands shut,
    * on the board, as its faces are taken. A model whose leaves swing on hinges of their own opens by
    * them instead.

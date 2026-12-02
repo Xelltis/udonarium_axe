@@ -158,6 +158,11 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     commands: ['tabletopDisplay'],
     manual: 'tabletop#tabletop-display',
   }),
+  entry('basics', 'topDownLook', 'north', {
+    commands: ['topDownNorthUp', 'topDownBare', 'topDownLabelsBelow'],
+    manual: 'tabletop#tabletop-display',
+    way: true,
+  }),
   entry('basics', 'mobile', 'smartphone', { commands: ['useMobileLayout'], manual: 'mobile', way: true }),
 
   entry('room', 'rooms', 'people', { commands: ['peerMenu'], manual: 'rooms' }),

@@ -12,6 +12,7 @@ import { GroundBrushService } from '@axe/application/tabletop/ground-brush.servi
 import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { Table3dQualityService } from '@axe/application/tabletop/table-3d-quality.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { BuffViewPreferenceService } from '@axe/application/ui/buff-view-preference.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
@@ -165,6 +166,7 @@ export class MenuCommandService {
   private readonly viewport = inject(ViewportService);
   private readonly groundBrush = inject(GroundBrushService);
   private readonly ruler = inject(RulerService);
+  private readonly topDownLook = inject(TopDownLookService);
 
   private readonly roomFiles = inject(RoomFilesService);
   private filePicker: (() => void) | null = null;
@@ -433,6 +435,12 @@ export class MenuCommandService {
         return this.turnFocus.followsGathering();
       case 'npcBar':
         return this.npcBar.isOpen();
+      case 'topDownNorthUp':
+        return this.topDownLook.chosen().northUp;
+      case 'topDownBare':
+        return this.topDownLook.chosen().bare;
+      case 'topDownLabelsBelow':
+        return this.topDownLook.chosen().labelsBelow;
       case 'widgetPlToolbar':
         return this.widgets.plToolbar();
       case 'widgetGmToolbar':
@@ -587,6 +595,15 @@ export class MenuCommandService {
         return;
       case 'npcBar':
         this.npcBar.toggle();
+        return;
+      case 'topDownNorthUp':
+        this.topDownLook.choose('northUp', !this.topDownLook.chosen().northUp);
+        return;
+      case 'topDownBare':
+        this.topDownLook.choose('bare', !this.topDownLook.chosen().bare);
+        return;
+      case 'topDownLabelsBelow':
+        this.topDownLook.choose('labelsBelow', !this.topDownLook.chosen().labelsBelow);
         return;
       case 'widgetPlToolbar':
         this.widgets.togglePlToolbar();

@@ -34,6 +34,7 @@ import { StandingGroundService } from '@axe/application/tabletop/standing-ground
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
 import {
   type TransientPlacement,
   TransientPlacementService,
@@ -122,6 +123,11 @@ interface TableShape {
   readonly wallHeight: number;
 }
 
+/** What every character's model is drawn with alike: the size of a cell, and whether it throws no shadow. */
+interface ModelLook extends GridLook {
+  readonly bare: boolean;
+}
+
 /** A block on the table in view with the box its footprint fills, as the floor's axes have it. */
 interface PlacedBlock {
   readonly terrain: Terrain;
@@ -156,6 +162,7 @@ export class TablePiecesService {
   private readonly links = inject(PieceLinksService);
   private readonly partPictures = inject(PiecePartPicturesService);
   private readonly eyes = inject(TableEyeService);
+  private readonly topDownLook = inject(TopDownLookService);
   private readonly ground = inject(StandingGroundService);
   private readonly transient = inject(TransientPlacementService);
   private readonly rolePermission = inject(RolePermissionService);
@@ -193,18 +200,27 @@ export class TablePiecesService {
     return this.modelDrawing(this.tabletop.characters);
   });
 
-  private readonly modelDrawing = this.drawingOf<GameCharacter, TableWorldModel, GridLook>({
+  private readonly modelDrawing = this.drawingOf<GameCharacter, TableWorldModel, ModelLook>({
     look: () => {
       this.objectChange.fileVersion();
-      return this.gridLook();
+      return this.modelLook();
     },
     shown: (character) => {
       const model = pieceModelOf(character);
       if (!model) return false;
       return this.modelUrlOf(model.identifier) !== '' && this.characterShown(character);
     },
-    draw: (character, place, moving, { gridSize }) => drawModel(character, place, moving, gridSize, this.modelSources),
+    draw: (character, place, moving, { gridSize, bare }) => {
+      const drawn = drawModel(character, place, moving, gridSize, this.modelSources);
+      return bare ? drawn.map((model) => ({ ...model, throwsNoShadow: true })) : drawn;
+    },
   });
+
+  /** How big a cell is, and whether the characters' models are drawn throwing no shadow, as the characters are. */
+  private readonly modelLook = computed<ModelLook>(
+    () => ({ gridSize: this.gridLook().gridSize, bare: this.topDownLook.bare() }),
+    { equal: sameFields }
+  );
 
   /** What this seat holds of the models the characters are drawn as. */
   private readonly modelSources: ModelSources = {
@@ -586,6 +602,7 @@ export class TablePiecesService {
         turnsWithPiece:
           mode2d && !this.tabletop.display().multiAngleEnabled && asTableFacingMark(rules.facingMark) === 'turn',
         lookedThrough: followed?.near ? followed.owner : '',
+        bare: this.topDownLook.bare(),
       };
     },
     { equal: sameFields }

@@ -12,6 +12,7 @@ describe('drawCharacter', () => {
     fitsInCell: false,
     turnsWithPiece: false,
     lookedThrough: '',
+    bare: false,
   };
   const pedestal = { url: 'blob:pedestal', widthPx: 50, heightPx: 50 };
   const picture = { url: 'blob:hero', width: 100, height: 120 };
@@ -58,6 +59,27 @@ describe('drawCharacter', () => {
 
     expect(stealthy[2].opacity).toBe(0.5);
     expect(lookedThrough[2].opacity).toBeCloseTo(0.15, 6);
+  });
+
+  it('draws a character bare of every shadow while asked, though it asks for one, and keeps it as picked', () => {
+    const one = hero();
+
+    const drawn = drawCharacter(
+      one,
+      floorPlace(0, 0),
+      { ...look, bare: true },
+      {
+        pedestal,
+        picture,
+        lean: null,
+        modelled: false,
+      }
+    );
+
+    expect(one.isDropShadow).toBe(true);
+    expect(drawn.map((sprite) => sprite.id.split('#')[1])).toEqual(['pedestal', 'picture']);
+    expect(drawn[1]).toMatchObject({ throwsNoShadow: true, seeThrough: true });
+    expect(drawn[0].throwsNoShadow).toBeUndefined();
   });
 
   it('leaves all but the pedestal of a character drawn as a model undrawn, still there to be picked', () => {
