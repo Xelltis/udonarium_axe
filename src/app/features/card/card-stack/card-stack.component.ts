@@ -19,21 +19,21 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { PieceMotionsService } from '@axe/application/tabletop/piece-motions.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
-import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuSeparator, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ModalService } from '@axe/application/ui/modal.service';
+import { PanelService } from '@axe/application/ui/panel.service';
 import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { sheetPanelTitle } from '@axe/application/ui/sheet-panel';
 import { buildSurfaceSwitchContextMenu } from '@axe/application/ui/surface-switch-context-menu';
-import { isNetworkIsolated } from '@axe/core/network/network-isolation';
-import { getAuthorityPeerId } from '@axe/core/network/peer-context-source';
 import { imageFileEqual } from '@axe/core/storage/image-file';
+import { isInStore } from '@axe/core/sync/object-store';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
 import { copyDetailSchema } from '@axe/domain/card/deck-builder';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { CardDealService } from '@axe/features/card/card-deal.service';
 import { CardDrawCountDialogComponent } from '@axe/features/card/card-draw-count-dialog/card-draw-count-dialog.component';
 import { CardDropService } from '@axe/features/card/card-drop.service';
 import { buildCardStackContextMenu } from '@axe/features/card/card-stack/card-stack-context-menu';
@@ -97,7 +97,8 @@ export class CardStackComponent {
   private readonly movableRef = viewChild(MovableDirective);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translateFn = inject(TRANSLATE_FN);
-  private readonly confirm = inject(ConfirmService);
+  private readonly cardDeal = inject(CardDealService);
+  private readonly panelService = inject(PanelService);
 
   readonly isHiddenByFog = computed(() => {
     const piece = this.cardStack();
@@ -330,6 +331,7 @@ export class CardStackComponent {
       this.cardGameService.splitSeats(),
       () => this.cardGameService.breakUp(this.cardStack()),
       () => this.dealAll(),
+      () => this.openDealPanel(),
       () => this.copySchemaToAll(),
       (cs) => this.showDetail(cs),
       this.translateFn
@@ -399,21 +401,29 @@ export class CardStackComponent {
     if (changed > 0) SoundEffect.play(PresetSound.cardPut);
   }
 
+  /** Deals the whole stack out to every participant, asked first as {@link CardDealService.deal} asks. */
+  private async dealAll(): Promise<void> {
+    await this.cardDeal.deal(this.cardStack());
+  }
+
   /**
-   * Deals the whole stack out. Asked first when some cards are face down to this seat on a room
-   * server, as their jokers cannot be told apart and go out with the rest; a player there is
-   * pointed to the GM, who holds every face.
+   * Opens the choice of whom to deal the whole stack out to, one panel to a stack. A stack gone by
+   * the time the panel's code arrives opens nothing.
    */
-  private async dealAll() {
+  private openDealPanel(): void {
     const stack = this.cardStack();
-    const withheld = stack.cards.some((card) => card.isFaceWithheld);
-    if (withheld) {
-      const gameMasterHoldsThem =
-        getAuthorityPeerId() !== null && !isNetworkIsolated() && !PeerCursor.isMyselfGameMaster;
-      const askGm = gameMasterHoldsThem ? this.translateFn('feature.cardStack.message.dealWithheldAskGm') : '';
-      if (!(await this.confirm.ask(this.translateFn('feature.cardStack.message.dealWithheld', { askGm })))) return;
-    }
-    this.cardGameService.dealAll(stack);
+    this.panelService.openLazy(
+      () =>
+        import('@axe/features/card/card-deal-panel/card-deal-panel.component').then((m) => m.CardDealPanelComponent),
+      {
+        title: this.translateFn('feature.cardStack.dealPanel.title'),
+        width: 320,
+        height: 360,
+        single: `card-deal:${stack.identifier}`,
+        stillWanted: () => isInStore(stack),
+      },
+      (panel) => panel.stack.set(stack)
+    );
   }
 
   private showDetail(gameObject: CardStack) {

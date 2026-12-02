@@ -11,10 +11,11 @@ import { isWithheldHere } from '@axe/domain/tabletop/withheld';
  *
  * Entries that only touch the stack (flipping, shuffling, the count label, unifying card sizes,
  * copying, deleting) act on it directly and play their sound, and shuffling also raises the event
- * that plays the shuffle animation. Drawing, splitting, breaking up, dealing, copying the detail
- * schema and opening the detail sheet go through the callbacks, and splitting and breaking up play
- * their own sound there. A draw callback that returns null means no card came off, so no draw sound
- * plays. Splitting is open only where `splitSeats`, the seats a stack is split among, is two or more.
+ * that plays the shuffle animation. Drawing, splitting, breaking up, dealing to everyone or to those
+ * picked, copying the detail schema and opening the detail sheet go through the callbacks, and
+ * splitting and breaking up play their own sound there. A draw callback that returns null means no
+ * card came off, so no draw sound plays. Splitting is open only where `splitSeats`, the seats a stack
+ * is split among, is two or more.
  */
 export function buildCardStackContextMenu(
   cardStack: CardStack,
@@ -26,6 +27,7 @@ export function buildCardStackContextMenu(
   splitSeats: number,
   onBreakStack: () => void,
   onDealAll: () => void,
+  onDealToChosen: () => void,
   onCopySchema: () => void,
   onShowDetail: (cs: CardStack) => void,
   t: TranslateFn
@@ -132,6 +134,12 @@ export function buildCardStackContextMenu(
       name: t('feature.cardStack.contextMenu.dealAll'),
       action: () => {
         onDealAll();
+      },
+    },
+    {
+      name: t('feature.cardStack.contextMenu.dealToChosen'),
+      action: () => {
+        onDealToChosen();
       },
     },
     {

@@ -4,11 +4,13 @@ import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TableFocusService } from '@axe/application/tabletop/table-focus.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
+import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { Network } from '@axe/core/network/network';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card, CardState } from '@axe/domain/card/card';
+import { CardStack } from '@axe/domain/card/card-stack';
 import { handLocationOf } from '@axe/domain/card/hand-location';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -19,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 describe('HandRailComponent', () => {
   let component: HandRailComponent;
   let fixture: ComponentFixture<HandRailComponent>;
+  let ask: ReturnType<typeof vi.fn>;
 
   function makeCard(locationName: string): Card {
     const card = Card.create('カード', 'front.png', 'back.png');
@@ -31,6 +34,8 @@ describe('HandRailComponent', () => {
       imports: [HandRailComponent],
       providers: [...TEST_PROVIDERS],
     }).compileComponents();
+    ask = vi.fn().mockResolvedValue(false);
+    TestBed.overrideProvider(ConfirmService, { useValue: { ask } });
     fixture = TestBed.createComponent(HandRailComponent);
     component = fixture.componentInstance;
     PeerCursor.createMyCursor();
@@ -212,6 +217,85 @@ describe('HandRailComponent', () => {
       await hoverOverTheHand();
 
       expect(giveButton()).toBeNull();
+    });
+  });
+
+  describe('discarding the whole hand', () => {
+    const made: { destroy(): void }[] = [];
+
+    function held(handOrder: number): Card {
+      const card = makeCard(handLocationOf('discarder'));
+      card.handOrder = handOrder;
+      made.push(card);
+      return card;
+    }
+
+    async function openTheRail(): Promise<void> {
+      TestBed.inject(HandRailService).open();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    function discardAll(): HTMLButtonElement {
+      return fixture.nativeElement.querySelector('[data-testid="hand-discard-all"]');
+    }
+
+    function stacksMade(): CardStack[] {
+      return ObjectStore.instance.getObjects<CardStack>(CardStack).filter((stack) => !before.has(stack));
+    }
+
+    let before: Set<CardStack>;
+
+    beforeEach(() => {
+      // A hand of its own, as cards earlier tests left in the hand of 'me' would count in it.
+      PeerCursor.myCursor.userId = 'discarder';
+      before = new Set(ObjectStore.instance.getObjects<CardStack>(CardStack));
+      vi.spyOn(TestBed.inject(ChatMessageService), 'sendSystemNotice').mockReturnValue(null!);
+    });
+
+    afterEach(() => {
+      for (const stack of stacksMade()) stack.destroy();
+      for (const object of made.splice(0)) object.destroy();
+      vi.restoreAllMocks();
+    });
+
+    it('cannot be pressed while the hand is empty', async () => {
+      await openTheRail();
+
+      expect(discardAll().disabled).toBe(true);
+      discardAll().click();
+      await fixture.whenStable();
+      expect(ask).not.toHaveBeenCalled();
+    });
+
+    it('asks first, then lays the hand on the table as one face-down stack in its order', async () => {
+      const first = held(1);
+      const second = held(2);
+      ask.mockResolvedValue(true);
+      await openTheRail();
+      expect(discardAll().disabled).toBe(false);
+
+      discardAll().click();
+      await fixture.whenStable();
+
+      expect(ask).toHaveBeenCalledOnce();
+      expect(String(ask.mock.calls[0][0])).toContain('2');
+      const [stack] = stacksMade();
+      expect(stack.cards).toEqual([first, second]);
+      expect(stack.cards.every((card) => card.state === CardState.BACK && card.owner === '')).toBe(true);
+      expect(component.cards()).toEqual([]);
+    });
+
+    it('leaves the hand as it is when the reader thinks better of it', async () => {
+      const card = held(1);
+      await openTheRail();
+
+      discardAll().click();
+      await fixture.whenStable();
+
+      expect(ask).toHaveBeenCalledOnce();
+      expect(card.location.name).toBe(handLocationOf('discarder'));
+      expect(stacksMade()).toEqual([]);
     });
   });
 

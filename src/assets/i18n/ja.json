@@ -1282,7 +1282,9 @@
         "giveTo": "渡す相手",
         "drawFromOther": "相手の手札から引く",
         "discardPairs": "ペアを捨てる",
-        "noPairs": "同じ数字の組がありません"
+        "noPairs": "同じ数字の組がありません",
+        "discardHand": "手札を全部捨てる",
+        "discardHandConfirm": "手札の {{count}} 枚を全部捨てます。カードは裏向きのまま 1 つの山にまとめて場に出ます。"
       },
       "title": "カード",
       "settingTitle": "カード設定",
@@ -1323,7 +1325,8 @@
         "drewFromHand": "{{to}} が {{from}} の手札から 1 枚引きました",
         "gaveFromHand": "{{from}} が {{to}} に手札を 1 枚渡しました",
         "handedOver": "{{name}} が {{from}} の手札 {{count}} 枚を {{to}} に引き継ぎました",
-        "discardedPairs": "{{name}} が {{ranks}} のペアを捨てました"
+        "discardedPairs": "{{name}} が {{ranks}} のペアを捨てました",
+        "discardedHand": "{{name}} が手札を全部捨てました（{{count}} 枚）"
       },
       "drawPanel": {
         "title": "相手の手札から引く",
@@ -1409,13 +1412,20 @@
         "breakStack": "山札を崩す",
         "deleteStack": "山札を削除する",
         "dealAll": "全員に配り切る",
+        "dealToChosen": "相手を選んで配り切る…",
         "copySchema": "一番上のカードの項目を全カードにコピー"
       },
       "message": {
         "dealt": "カードを {{players}} 人に {{count}} 枚配りました",
+        "dealtTo": "カードを {{names}} の {{players}} 人に {{count}} 枚配りました",
         "noSeats": "配れる参加者がいません",
         "dealWithheld": "表の見えないカードがあるため、ジョーカーを見分けられません。ジョーカーも全部配られます。{{askGm}}このまま配りますか？",
         "dealWithheldAskGm": "GMに配ってもらうこともできます。"
+      },
+      "dealPanel": {
+        "title": "相手を選んで配り切る",
+        "pick": "配る相手にチェックを入れてください",
+        "deal": "配る"
       }
     },
     "coin": {

@@ -8,8 +8,8 @@ describe('the menu of who a hand card goes to', () => {
     const give = vi.fn();
     const menu = buildCardReceiverMenu(
       [
-        { userId: 'user-a', name: 'あいて' },
-        { userId: 'user-b', name: 'もうひとり' },
+        { userId: 'user-a', name: 'あいて', isGameMaster: false },
+        { userId: 'user-b', name: 'もうひとり', isGameMaster: true },
       ],
       give
     );
@@ -20,7 +20,7 @@ describe('the menu of who a hand card goes to', () => {
   });
 
   it('names somebody with no name by the start of their user id', () => {
-    const menu = buildCardReceiverMenu([{ userId: 'abcdef123456', name: '' }], vi.fn());
+    const menu = buildCardReceiverMenu([{ userId: 'abcdef123456', name: '', isGameMaster: false }], vi.fn());
 
     expect(menu[0].name).toBe('abcdef');
   });

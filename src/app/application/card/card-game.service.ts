@@ -32,6 +32,16 @@ const DISCARD_STACK_OFFSET = 150;
 export interface CardSeat {
   userId: string;
   name: string;
+  /** Whether the seat is the game master's. */
+  isGameMaster: boolean;
+}
+
+/**
+ * The name a seat goes by where cards are given or dealt to it: the one it sits under, or the start
+ * of its user id where it has none.
+ */
+export function seatLabelOf(seat: CardSeat): string {
+  return seat.name.length > 0 ? seat.name : seat.userId.slice(0, 6);
 }
 
 export interface DealResult {
@@ -87,11 +97,15 @@ export class CardGameService {
     const seats = PeerCursor.linkedCursors()
       .filter((cursor) => cursor.userId.length > 0 && canRoleEdit(cursor.role))
       .filter((cursor) => !seen.has(cursor.userId) && Boolean(seen.add(cursor.userId)))
-      .map((cursor) => ({ userId: cursor.userId, name: cursor.name }));
+      .map((cursor) => ({ userId: cursor.userId, name: cursor.name, isGameMaster: cursor.isGameMaster }));
 
     const myUserId = this.myUserId();
     if (myUserId.length > 0 && canRoleEdit(PeerCursor.myRole) && !seats.some((seat) => seat.userId === myUserId)) {
-      seats.unshift({ userId: myUserId, name: PeerCursor.myCursor?.name ?? '' });
+      seats.unshift({
+        userId: myUserId,
+        name: PeerCursor.myCursor?.name ?? '',
+        isGameMaster: PeerCursor.isMyselfGameMaster,
+      });
     }
     return seats;
   }
@@ -309,14 +323,16 @@ export class CardGameService {
   }
 
   /**
-   * Shuffles a stack and deals all of it evenly into every participant's hand, announcing the deal
-   * in chat.
+   * Shuffles a stack and deals all of it evenly into the participants' hands, one card at a time in
+   * the order they sit, announcing the deal in chat.
    *
-   * Jokers beyond `keepJokerCount` are put back on the bottom of the stack rather than dealt. With
-   * nobody to deal to, a system message says so and nothing moves.
+   * Given `to`, the user ids of the participants picked, it deals only to those of them still here
+   * and names them in chat; left out, it deals to every participant. Jokers beyond `keepJokerCount`
+   * are put back on the bottom of the stack rather than dealt. With nobody to deal to, a system
+   * message says so and nothing moves.
    */
-  dealAll(cardStack: CardStack, keepJokerCount = 1): DealResult {
-    const seats = this.participants();
+  dealAll(cardStack: CardStack, to?: readonly string[], keepJokerCount = 1): DealResult {
+    const seats = to ? this.participants().filter((seat) => to.includes(seat.userId)) : this.participants();
     if (seats.length < 1) {
       this.chatMessageService.sendSystemNotice('card', encodeI18nMessage('feature.cardStack.message.noSeats'));
       return { dealt: 0, participants: 0 };
@@ -338,9 +354,15 @@ export class CardGameService {
     });
 
     SoundEffect.play(PresetSound.cardDraw);
+    const dealt = { count: cards.length, players: seats.length };
     this.chatMessageService.sendSystemNotice(
       'card',
-      encodeI18nMessage('feature.cardStack.message.dealt', { count: cards.length, players: seats.length })
+      to
+        ? encodeI18nMessage('feature.cardStack.message.dealtTo', {
+            ...dealt,
+            names: seats.map((seat) => seatLabelOf(seat)).join('・'),
+          })
+        : encodeI18nMessage('feature.cardStack.message.dealt', dealt)
     );
     return { dealt: cards.length, participants: seats.length };
   }
@@ -478,6 +500,38 @@ export class CardGameService {
     return pairs;
   }
 
+  /**
+   * Lays every card in this seat's hand on the table as one new stack, face down to everyone and
+   * held by nobody, in the order the hand holds them with the first on top, where a new discard
+   * stack is laid, and announces how many.
+   *
+   * Each card is turned face down before it leaves the hand for the stack, so that it never lies on
+   * the table face up. Null, with nothing done, where this seat may not change the table, has no
+   * user id yet or holds no cards.
+   */
+  discardHand(): CardStack | null {
+    const myUserId = this.myUserId();
+    if (myUserId.length < 1 || !this.permission.canEditTabletop()) return null;
+    const cards = this.handCardsOf(myUserId);
+    if (cards.length < 1) return null;
+
+    const stack = this.stackAtDiscardSpot(this.t('feature.cardStack.defaultName'), 1);
+    for (const card of cards) {
+      card.faceDown();
+      stack.putOnBottom(card);
+    }
+
+    SoundEffect.play(PresetSound.cardPut);
+    this.chatMessageService.sendSystemNotice(
+      'card',
+      encodeI18nMessage('feature.card.message.discardedHand', {
+        name: PeerCursor.myCursor?.name ?? '',
+        count: cards.length,
+      })
+    );
+    return stack;
+  }
+
   private rankLabel(card: Card): string {
     const rank = trumpRankOf(card);
     return typeof rank === 'number' ? String(rank) : '?';
@@ -488,11 +542,17 @@ export class CardGameService {
     const existing = this.objectStore
       .getObjects<CardStack>(CardStack)
       .find((stack) => stack.name === name && stack.location.name === 'table');
-    if (existing) return existing;
+    return existing ?? this.stackAtDiscardSpot(name);
+  }
 
+  /**
+   * A new, empty stack of the name, laid on the table above the other cards: where a discard stack is
+   * first laid, or that many places to its right, so that it does not cover the discard stack.
+   */
+  private stackAtDiscardSpot(name: string, placesRight = 0): CardStack {
     const stack = CardStack.create(name);
     stack.location.name = 'table';
-    stack.location.x = DISCARD_STACK_OFFSET;
+    stack.location.x = DISCARD_STACK_OFFSET * (1 + placesRight);
     stack.location.y = DISCARD_STACK_OFFSET;
     stack.toTopmost();
     return stack;

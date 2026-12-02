@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { CardFlipCutInService } from '@axe/application/card/card-flip-cut-in.service';
 import { CardGameService } from '@axe/application/card/card-game.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { Network } from '@axe/core/network/network';
 import type { IPeerContext } from '@axe/core/network/peer-context';
 import { setPeerContextProvider } from '@axe/core/network/peer-context-source';
@@ -121,6 +122,88 @@ describe('CardGameService', () => {
 
       expect(result.participants).toBe(1);
       expect(service.handCardsOf('guest')).toHaveLength(0);
+    });
+
+    function deckOf(...codes: string[]): CardStack {
+      const stack = CardStack.create('山札');
+      created.push(stack);
+      for (const code of codes) stack.putOnBottom(trumpCard(code));
+      return stack;
+    }
+
+    it('says how many it dealt to how many, naming nobody, where it deals to everyone', () => {
+      peer('other', 'あいて');
+
+      service.dealAll(deckOf('s01', 's02', 's03'));
+
+      expect(sendSystemNotice.mock.calls).toEqual([
+        ['card', encodeI18nMessage('feature.cardStack.message.dealt', { count: 3, players: 2 })],
+      ]);
+    });
+
+    it('deals only to the participants picked, going round them as it goes round everyone, and names them', () => {
+      peer('gm', 'ジーエム', PeerRole.GameMaster);
+      peer('second', 'ふたりめ');
+      peer('third', '');
+
+      const result = service.dealAll(deckOf('s01', 's02', 's03', 's04', 's05', 's06', 's07'), [
+        'third',
+        'me',
+        'second',
+      ]);
+
+      expect(result).toEqual({ dealt: 7, participants: 3 });
+      const counts = ['me', 'gm', 'second', 'third'].map((userId) => service.handCardsOf(userId).length);
+      expect(counts).toEqual([3, 0, 2, 2]);
+      expect(sendSystemNotice.mock.calls).toEqual([
+        [
+          'card',
+          encodeI18nMessage('feature.cardStack.message.dealtTo', {
+            count: 7,
+            players: 3,
+            names: 'わたし・ふたりめ・third',
+          }),
+        ],
+      ]);
+    });
+
+    it('deals to everyone as it did, picking every participant or leaving the pick out alike', () => {
+      peer('other', 'あいて');
+      const everyone = service.participants().map((seat) => seat.userId);
+
+      const dealtToAll = service.dealAll(deckOf('s01', 's02', 's03', 's04', 's05'));
+      const allCounts = everyone.map((userId) => service.handCardsOf(userId).length);
+      const dealtToPicked = service.dealAll(deckOf('s01', 's02', 's03', 's04', 's05'), everyone);
+
+      expect(dealtToPicked).toEqual(dealtToAll);
+      expect(allCounts).toEqual([3, 2]);
+      expect(everyone.map((userId) => service.handCardsOf(userId).length)).toEqual([6, 4]);
+    });
+
+    it('deals nothing to somebody picked who has left or only watches, and nothing at all where nobody picked is here', () => {
+      peer('watcher', 'みるだけ', PeerRole.Guest);
+      const stack = deckOf('s01', 's02', 's03');
+
+      expect(service.dealAll(stack, ['gone', 'watcher'])).toEqual({ dealt: 0, participants: 0 });
+      expect(stack.cards).toHaveLength(3);
+      expect(sendSystemNotice.mock.calls).toEqual([['card', encodeI18nMessage('feature.cardStack.message.noSeats')]]);
+
+      expect(service.dealAll(stack, ['gone', 'me'])).toEqual({ dealt: 3, participants: 1 });
+      expect(service.handCardsOf('me')).toHaveLength(3);
+      expect(service.handCardsOf('gone')).toHaveLength(0);
+    });
+  });
+
+  describe('participants()', () => {
+    it('marks the game master’s seat, and no other', () => {
+      peer('gm', 'ジーエム', PeerRole.GameMaster);
+      peer('other', 'あいて');
+
+      expect(service.participants().map((seat) => [seat.userId, seat.isGameMaster])).toEqual([
+        ['me', false],
+        ['gm', true],
+        ['other', false],
+      ]);
     });
   });
 
@@ -579,6 +662,104 @@ describe('CardGameService', () => {
       card.toHand('me');
 
       expect(service.discardPairs(service.handCardsOf('me'))).toEqual([]);
+      expect(sendSystemNotice).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('discardHand()', () => {
+    function heldInOrder(...codes: string[]): Card[] {
+      return codes.map((code, index) => {
+        const card = trumpCard(code);
+        card.toHand('me', 100 - index * 10);
+        return card;
+      });
+    }
+
+    function stacks(): CardStack[] {
+      return ObjectStore.instance.getObjects<CardStack>(CardStack);
+    }
+
+    it('lays the whole hand on the table as one stack, face down, held by nobody, in the order of the hand', () => {
+      const cards = heldInOrder('s01', 'h05', 'x01');
+      cards[1].state = CardState.FRONT;
+      cards[2].owner = 'me';
+      const inHand = service.handCardsOf('me');
+      expect(inHand).toEqual([...cards].reverse());
+
+      const stack = service.discardHand()!;
+      created.push(stack);
+
+      expect(stack.cards).toEqual(inHand);
+      expect(stack.location.name).toBe('table');
+      expect(stack.cards.map((card) => [card.state, card.owner, card.location.name])).toEqual([
+        [CardState.BACK, '', 'table'],
+        [CardState.BACK, '', 'table'],
+        [CardState.BACK, '', 'table'],
+      ]);
+      expect(stack.cards.some((card) => card.isVisible)).toBe(false);
+      expect(service.handCardsOf('me')).toEqual([]);
+      expect(sendSystemNotice.mock.calls).toEqual([
+        ['card', encodeI18nMessage('feature.card.message.discardedHand', { name: 'わたし', count: 3 })],
+      ]);
+    });
+
+    it('turns each card face down and lets go of it before it leaves the hand for the table', () => {
+      const cards = heldInOrder('s01', 'h05');
+      cards[0].state = CardState.FRONT;
+      cards[1].owner = 'me';
+      const asItLeft: [CardState, string, string][] = [];
+      const putOnBottom = CardStack.prototype.putOnBottom;
+      vi.spyOn(CardStack.prototype, 'putOnBottom').mockImplementation(function (this: CardStack, card: Card) {
+        asItLeft.push([card.state, card.owner, card.location.name]);
+        return putOnBottom.call(this, card);
+      });
+
+      const stack = service.discardHand()!;
+      created.push(stack);
+
+      expect(asItLeft).toEqual([
+        [CardState.BACK, '', handLocationOf('me')],
+        [CardState.BACK, '', handLocationOf('me')],
+      ]);
+    });
+
+    it('lays the stack beside where a new discard stack is laid, not over it', () => {
+      for (const code of ['s07', 'h07']) trumpCard(code).toHand('me');
+      service.discardPairs(service.handCardsOf('me'));
+      const discard = stacks().find((stack) => stack.name === '捨て札')!;
+      created.push(discard);
+      heldInOrder('s01');
+
+      const stack = service.discardHand()!;
+      created.push(stack);
+
+      expect(stack).not.toBe(discard);
+      expect([stack.location.name, stack.location.x, stack.location.y]).toEqual([
+        discard.location.name,
+        discard.location.x * 2,
+        discard.location.y,
+      ]);
+    });
+
+    it('does nothing with an empty hand', () => {
+      trumpCard('s01').toHand('other');
+      const before = stacks().length;
+
+      expect(service.discardHand()).toBeNull();
+
+      expect(stacks()).toHaveLength(before);
+      expect(sendSystemNotice).not.toHaveBeenCalled();
+    });
+
+    it('does nothing for a seat that may not change the table', () => {
+      const cards = heldInOrder('s01', 's02');
+      PeerCursor.myCursor.role = PeerRole.Guest;
+      const before = stacks().length;
+
+      expect(service.discardHand()).toBeNull();
+
+      expect(service.handCardsOf('me')).toEqual([...cards].reverse());
+      expect(stacks()).toHaveLength(before);
       expect(sendSystemNotice).not.toHaveBeenCalled();
     });
   });

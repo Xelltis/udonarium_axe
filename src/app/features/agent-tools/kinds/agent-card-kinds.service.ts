@@ -608,9 +608,17 @@ export class AgentCardKinds {
         {
           name: 'deal',
           description:
-            'Shuffles it and deals all of it evenly into the hand of every seat playing, keeping one joker in the deal and putting any others back, and says so in the chat.',
+            'Shuffles it and deals all of it evenly into the hand of every seat playing, or of those named in to, keeping one joker in the deal and putting any others back, and says so in the chat.',
           access: 'write',
           input: objectInput({
+            to: {
+              type: 'array',
+              items: { type: 'string', maxLength: 200 },
+              minItems: 1,
+              maxItems: 50,
+              description:
+                'The seats playing to deal to alone, by name or user id, as to leave the game master out. Every seat playing if left out.',
+            },
             deal_anyway: {
               type: 'boolean',
               description:
@@ -618,6 +626,18 @@ export class AgentCardKinds {
             },
           }),
           run: (stack, args) => {
+            const to = Array.isArray(args['to'])
+              ? (args['to'] as string[]).map(
+                  (reference) =>
+                    findOne(
+                      this.cardGame.participants(),
+                      reference,
+                      (seat) => seat.userId,
+                      (seat) => seat.name,
+                      'seat playing'
+                    ).userId
+                )
+              : undefined;
             if (stack.cards.some((card) => card.isFaceWithheld) && args['deal_anyway'] !== true) {
               const gameMasterHoldsThem =
                 getAuthorityPeerId() !== null && !isNetworkIsolated() && !PeerCursor.isMyselfGameMaster;
@@ -628,7 +648,7 @@ export class AgentCardKinds {
                 } Pass deal_anyway to deal it all the same.`
               );
             }
-            return this.cardGame.dealAll(stack);
+            return this.cardGame.dealAll(stack, to);
           },
         },
         {

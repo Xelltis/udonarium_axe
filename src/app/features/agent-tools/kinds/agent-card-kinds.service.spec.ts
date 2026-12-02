@@ -348,6 +348,25 @@ describe('AgentCardKinds', () => {
       expect(new Set(hands)).toEqual(new Set([handLocationOf('ai-user'), handLocationOf('player-2')]));
     });
 
+    it('deals only to the seats named, by name or user, leaving the game master out, and to none it cannot find', () => {
+      vi.spyOn(TestBed.inject(ChatMessageService), 'sendSystemNotice').mockReturnValue(null);
+      const stack = deckOf(['一', '二', '三', '四']);
+      seatJoins('peer-2', 'player-2').name = 'ふたりめ';
+      seatJoins('peer-3', 'player-3');
+
+      expect(() => act('card-stack', stack.identifier, 'deal', { to: ['いない人'] })).toThrow(/no seat playing named/);
+      expect(stack.cards).toHaveLength(4);
+
+      expect(act('card-stack', stack.identifier, 'deal', { to: ['ふたりめ', 'player-3'] })).toEqual({
+        dealt: 4,
+        participants: 2,
+      });
+      const hands = ObjectStore.instance.getObjects<Card>(Card).map((card) => card.location.name);
+      expect(hands.filter((hand) => hand === handLocationOf('player-2'))).toHaveLength(2);
+      expect(hands.filter((hand) => hand === handLocationOf('player-3'))).toHaveLength(2);
+      expect(hands).not.toContain(handLocationOf('ai-user'));
+    });
+
     it('takes in a loose card on top or at the bottom, but not one locked in place', () => {
       const stack = deckOf(['底']);
       const top = cardOf('天辺');

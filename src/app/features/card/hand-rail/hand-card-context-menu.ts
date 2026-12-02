@@ -1,4 +1,4 @@
-import type { CardSeat } from '@axe/application/card/card-game.service';
+import { type CardSeat, seatLabelOf } from '@axe/application/card/card-game.service';
 import { TranslateFn } from '@axe/application/i18n/translate.token';
 import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 
@@ -8,7 +8,7 @@ import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
  */
 export function buildCardReceiverMenu(seats: readonly CardSeat[], pick: (userId: string) => void): ContextMenuAction[] {
   return seats.map((seat) => ({
-    name: seat.name.length > 0 ? seat.name : seat.userId.slice(0, 6),
+    name: seatLabelOf(seat),
     action: () => pick(seat.userId),
   }));
 }

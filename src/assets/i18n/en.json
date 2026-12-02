@@ -1282,7 +1282,9 @@
         "giveTo": "Give to",
         "drawFromOther": "Draw from a hand",
         "discardPairs": "Discard pairs",
-        "noPairs": "No matching pair"
+        "noPairs": "No matching pair",
+        "discardHand": "Discard whole hand",
+        "discardHandConfirm": "Discard all {{count}} cards in your hand? They go to the table face down, as one stack."
       },
       "title": "Card",
       "settingTitle": "Card settings",
@@ -1323,7 +1325,8 @@
         "drewFromHand": "{{to}} drew a card from {{from}}",
         "gaveFromHand": "{{from}} gave a card to {{to}}",
         "handedOver": "{{name}} handed {{from}}'s {{count}} cards over to {{to}}",
-        "discardedPairs": "{{name}} discarded pairs of {{ranks}}"
+        "discardedPairs": "{{name}} discarded pairs of {{ranks}}",
+        "discardedHand": "{{name}} discarded their whole hand ({{count}} cards)"
       },
       "drawPanel": {
         "title": "Draw from a hand",
@@ -1409,13 +1412,20 @@
         "breakStack": "Break stack",
         "deleteStack": "Delete stack",
         "dealAll": "Deal to everyone",
+        "dealToChosen": "Deal to chosen players…",
         "copySchema": "Copy the top card fields to every card"
       },
       "message": {
         "dealt": "Dealt {{count}} cards to {{players}} players",
+        "dealtTo": "Dealt {{count}} cards to {{players}} players: {{names}}",
         "noSeats": "Nobody can be dealt cards",
         "dealWithheld": "Some cards are face down to you, so jokers cannot be told apart, and every joker will be dealt too. {{askGm}}Deal anyway?",
         "dealWithheldAskGm": "You can ask the GM to deal instead. "
+      },
+      "dealPanel": {
+        "title": "Deal to chosen players",
+        "pick": "Tick the players to deal to",
+        "deal": "Deal"
       }
     },
     "coin": {

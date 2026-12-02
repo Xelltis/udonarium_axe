@@ -19,6 +19,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { TableFocusService } from '@axe/application/tabletop/table-focus.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { PanelService } from '@axe/application/ui/panel.service';
@@ -77,6 +78,7 @@ export class HandRailComponent {
   private readonly panelService = inject(PanelService);
   private readonly cardGame = inject(CardGameService);
   private readonly contextMenuService = inject(ContextMenuService);
+  private readonly confirm = inject(ConfirmService);
 
   private dragPending: { card: Card; startX: number; startY: number; dragging: boolean } | null = null;
   private activePointerId: number | null = null;
@@ -251,6 +253,14 @@ export class HandRailComponent {
 
   protected discardPairs(): void {
     this.cardGame.discardPairs(this.cards());
+  }
+
+  /** Lays the whole hand on the table as one face-down stack, once the reader confirms it. */
+  protected async discardHand(): Promise<void> {
+    const count = this.cards().length;
+    if (count < 1) return;
+    if (!(await this.confirm.ask(this.t('feature.card.hand.discardHandConfirm', { count })))) return;
+    this.cardGame.discardHand();
   }
 
   protected close(): void {

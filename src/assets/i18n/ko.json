@@ -1282,7 +1282,9 @@
         "giveTo": "건넬 상대",
         "drawFromOther": "상대의 패에서 뽑기",
         "discardPairs": "페어 버리기",
-        "noPairs": "같은 숫자의 짝이 없습니다"
+        "noPairs": "같은 숫자의 짝이 없습니다",
+        "discardHand": "패 전부 버리기",
+        "discardHandConfirm": "패 {{count}}장을 전부 버립니다. 카드는 뒷면인 채로 덱 하나로 모아 내려놓습니다."
       },
       "title": "카드",
       "settingTitle": "카드 설정",
@@ -1323,7 +1325,8 @@
         "drewFromHand": "{{to}}이(가) {{from}}의 패에서 1장 뽑았습니다",
         "gaveFromHand": "{{from}}이(가) {{to}}에게 패를 1장 건넸습니다",
         "handedOver": "{{name}}이(가) {{from}}의 패 {{count}}장을 {{to}}에게 넘겼습니다",
-        "discardedPairs": "{{name}}이(가) {{ranks}} 페어를 버렸습니다"
+        "discardedPairs": "{{name}}이(가) {{ranks}} 페어를 버렸습니다",
+        "discardedHand": "{{name}}이(가) 패를 전부 버렸습니다({{count}}장)"
       },
       "drawPanel": {
         "title": "상대의 패에서 뽑기",
@@ -1409,13 +1412,20 @@
         "breakStack": "덱 풀기",
         "deleteStack": "덱 삭제하기",
         "dealAll": "전원에게 모두 나눠주기",
+        "dealToChosen": "상대를 골라 모두 나눠주기…",
         "copySchema": "맨 위 카드의 항목을 모든 카드에 복사"
       },
       "message": {
         "dealt": "카드를 {{players}}명에게 {{count}}장 나눠줬습니다",
+        "dealtTo": "카드를 {{names}} {{players}}명에게 {{count}}장 나눠줬습니다",
         "noSeats": "나눠줄 참가자가 없습니다",
         "dealWithheld": "앞면이 보이지 않는 카드가 있어 조커를 구별할 수 없습니다. 조커도 모두 나눠줍니다. {{askGm}}그래도 나눠주시겠습니까?",
         "dealWithheldAskGm": "GM에게 나눠 달라고 할 수도 있습니다. "
+      },
+      "dealPanel": {
+        "title": "상대를 골라 모두 나눠주기",
+        "pick": "나눠줄 상대를 체크해 주세요",
+        "deal": "나눠주기"
       }
     },
     "coin": {
