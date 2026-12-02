@@ -5,6 +5,7 @@ import type { AudioFile } from '@axe/core/storage/audio-file';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { AudioTag } from '@axe/domain/media/audio-tag';
+import { Jukebox } from '@axe/domain/media/jukebox';
 import { Playlist } from '@axe/domain/media/playlist';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -67,6 +68,21 @@ describe('AgentMusicTools', () => {
       ['calm', []],
       ['fight', ['戦闘曲']],
     ]);
+  });
+
+  it('tells the jingle sounding over the music and the track it goes back to, and none once it is over', () => {
+    const jukebox = new Jukebox('Jukebox');
+    jukebox.initialize();
+    jukebox.audioIdentifier = 'calm';
+    jukebox.isPlaying = false;
+    Object.assign(jukebox, { jingleAudioIdentifier: 'fight', jingleCount: 1, jingleOver: 'calm', jingleResumes: true });
+
+    expect(call('list_music')).toMatchObject({
+      playing: { track: '村の朝', paused: true },
+      jingle: { track: 'Clash', returns_to: '村の朝' },
+    });
+    jukebox.jingleAudioIdentifier = '';
+    expect(call('list_music')).toMatchObject({ jingle: null });
   });
 
   it('puts on what suits a mood, a playlist found by as many words before a track, and tells the others', () => {

@@ -201,8 +201,7 @@ export class AgentPieceTools {
 
   private sheetItem(piece: GameCharacter, name: string): DataElement {
     this.sheetOpen(piece);
-    const root = piece.detailDataElement;
-    const item = root ? DataElement.findElementByReference(root, name.trim()) : null;
+    const item = this.views.sheetItemNamed(piece, name);
     if (!item) throw new AgentToolError('not_found', `${this.views.nameOf(piece)} has no sheet item named ${name}.`);
     return item;
   }
@@ -356,7 +355,7 @@ export class AgentPieceTools {
     if (typeof args['npc'] === 'boolean') piece.isNpc = args['npc'];
     const unknown: string[] = [];
     for (const { name, value } of (args['values'] as { name: string; value: string }[] | undefined) ?? []) {
-      const item = piece.detailDataElement ? DataElement.findElementByReference(piece.detailDataElement, name) : null;
+      const item = this.views.sheetItemNamed(piece, name);
       if (!item) unknown.push(name);
       else writeValue(item, value, true);
     }

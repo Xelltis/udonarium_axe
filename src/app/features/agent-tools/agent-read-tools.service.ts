@@ -29,6 +29,7 @@ import { GridType } from '@axe/domain/tabletop/grid-type';
 import { isLengthUnit, parseMoveUnit } from '@axe/domain/tabletop/move/move-units';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { filterByName, findOne, numberArg, textArg } from '@axe/features/agent-tools/agent-lookup';
+import { AgentCardKinds } from '@axe/features/agent-tools/kinds/agent-card-kinds.service';
 
 const GRID_KINDS: Record<number, string> = {
   [GridType.SQUARE]: 'square',
@@ -62,6 +63,7 @@ export class AgentReadTools {
   private readonly effects = inject(EffectLibraryService);
   private readonly objectStore = inject(ObjectStore);
   private readonly audioStorage = inject(AudioStorage);
+  private readonly cards = inject(AgentCardKinds);
 
   readonly handlers: Readonly<Record<string, AgentHandler>> = {
     get_room: () => this.room(),
@@ -141,6 +143,7 @@ export class AgentReadTools {
     const system = this.diceSystem();
     const tabs = this.visibleTabs.readableNow();
     const open = this.openTab(tabs);
+    const hands = this.cards.hands();
     return {
       seat: {
         name: PeerCursor.myCursor?.name ?? '',
@@ -171,6 +174,7 @@ export class AgentReadTools {
       })),
       dice_system: { id: system, name: DiceBot.diceBotInfos.find((info) => info.id === system)?.name ?? system },
       seats: this.objectStore.getObjects<PeerCursor>(PeerCursor).map((cursor) => cursor.name),
+      ...(hands.length > 0 ? { hands } : {}),
       events_cursor: this.events.cursorNow(),
     };
   }

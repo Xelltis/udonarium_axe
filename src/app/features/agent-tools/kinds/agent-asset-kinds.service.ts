@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { type AgentSquare, AgentViews } from '@axe/application/agent/agent-views.service';
+import { CardHandsService } from '@axe/application/card/card-hands.service';
 import { StealthService } from '@axe/application/character/stealth.service';
 import { AssetOwnershipService } from '@axe/application/file/asset-ownership.service';
 import { AssetRemovalService } from '@axe/application/file/asset-removal.service';
@@ -26,9 +27,12 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import { type ModelFile, modelNameOf } from '@axe/core/storage/model-file';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { Card } from '@axe/domain/card/card';
+import { selectHandCardsOf } from '@axe/domain/card/hand-cards';
+import { characterHolderOf } from '@axe/domain/card/hand-location';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PIECE_SIZE_MAX_CELLS, PIECE_SIZE_MIN_CELLS } from '@axe/domain/character/piece-size';
-import type { DataElement } from '@axe/domain/data/data-element';
+import { type DataElement, DataElementFieldType } from '@axe/domain/data/data-element';
 import { DisclosureMode, normalizeDisclosureMode } from '@axe/domain/disclosure/disclosure';
 import { fileUnderFolder } from '@axe/domain/folder/folder-path';
 import { ASSET_OWNER_ALIAS, AssetOwner } from '@axe/domain/media/asset-owner';
@@ -65,6 +69,7 @@ import {
   anyKind,
   choiceField,
   flagField,
+  FORMATTING_MARKS,
   numberField,
   objectInput,
   textField,
@@ -173,6 +178,7 @@ export class AgentAssetKinds {
   private readonly parties = inject(PartyService);
   private readonly ride = inject(RideService);
   private readonly parts = inject(PiecePartsService);
+  private readonly cardHands = inject(CardHandsService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly squares = inject(AgentSquares);
 
@@ -951,6 +957,30 @@ export class AgentAssetKinds {
           piece.isLock = value;
         }
       ),
+      {
+        ...flagField<GameCharacter>(
+          'holds_hand',
+          "Whether it holds a hand of cards of its own, which cards may be given and dealt into and which the seat owning it and the game master's seat work (see card). It lets go of one only while the hand is empty.",
+          'write',
+          (piece) => piece.holdsHand,
+          (piece, value) => {
+            if (value) this.cardHands.holdHand(piece);
+            else this.cardHands.releaseHand(piece);
+          }
+        ),
+        refuse: (piece, value) => {
+          if (!this.cardHands.characterHandsOffered()) {
+            return "The room server this room is on does not take characters' hands.";
+          }
+          if (!this.cardHands.mayHoldHandFor(piece)) {
+            return "Only the game master and the piece's owner have it hold a hand or let go of one.";
+          }
+          const holder = characterHolderOf(piece.identifier);
+          return value === false && selectHandCardsOf(this.objectStore.getObjects<Card>(Card), holder).length > 0
+            ? 'Its hand still holds cards: give, play or discard them first.'
+            : null;
+        },
+      },
       flagField<GameCharacter>(
         'drop_shadow',
         'Whether it casts a drop shadow on the table.',
@@ -1280,6 +1310,35 @@ export class AgentAssetKinds {
         run: (piece) => {
           if (!this.parts.detach(piece)) throw new AgentToolError('invalid_input', 'It is a part of no body.');
           return { part_of: '' };
+        },
+      },
+      {
+        name: 'format_sheet_item',
+        description: `Draws a long text item of its sheet with formatting, or as typed again, as the sheet's own switch does; get_piece marks the items drawn formatted. ${FORMATTING_MARKS}`,
+        access: 'write',
+        input: objectInput(
+          {
+            item: { type: 'string', minLength: 1, description: 'The name of the item on the sheet.' },
+            formatted: { type: 'boolean', description: 'True to draw it with formatting, false as typed.' },
+          },
+          ['item', 'formatted']
+        ),
+        run: (piece, args) => {
+          const item = this.views.sheetItemNamed(piece, String(args['item']));
+          if (!item) {
+            throw new AgentToolError(
+              'not_found',
+              `${this.views.nameOf(piece)} has no sheet item named ${args['item']}.`
+            );
+          }
+          if (item.fieldType !== DataElementFieldType.LONG_TEXT) {
+            throw new AgentToolError(
+              'invalid_input',
+              `${item.name} is no long text, and only a long text is drawn formatted.`
+            );
+          }
+          item.isFormatted = args['formatted'] === true;
+          return { item: item.name, formatted: item.isFormatted };
         },
       },
     ];

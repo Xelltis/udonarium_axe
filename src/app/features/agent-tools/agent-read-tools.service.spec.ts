@@ -8,6 +8,7 @@ import type { IPeerContext } from '@axe/core/network/peer-context';
 import { resetPeerContextProvider, setPeerContextProvider } from '@axe/core/network/peer-context-source';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { Card } from '@axe/domain/card/card';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { addShownPortrait } from '@axe/domain/character/shown-portrait';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
@@ -102,6 +103,17 @@ describe('AgentReadTools', () => {
       chat_tabs: [{ id: main.identifier, name: 'メイン' }],
       turn: { round: 0, current: null },
       events_cursor: expect.stringMatching(/^[0-9a-z]*\.\d+$/),
+    });
+  });
+
+  it('tells the hands of the room with their cards while any holds one, and none while no hand does', () => {
+    expect(call('get_room')).not.toHaveProperty('hands');
+
+    const card = Card.create('剣', 'front', 'back');
+    card.toHand('ai-gm-user');
+
+    expect(call('get_room')).toMatchObject({
+      hands: [{ id: 'ai-gm-user', name: 'AI GM', mine: true, cards: [{ id: card.identifier, name: '剣' }] }],
     });
   });
 

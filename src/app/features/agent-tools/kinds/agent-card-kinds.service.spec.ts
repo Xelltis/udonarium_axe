@@ -1,8 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { CardFlipCutInService } from '@axe/application/card/card-flip-cut-in.service';
+import { CardGameService } from '@axe/application/card/card-game.service';
+import { CardHandsService } from '@axe/application/card/card-hands.service';
+import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { ChatLineEditService } from '@axe/application/chat/chat-line-edit.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
 import { Network } from '@axe/core/network/network';
@@ -13,16 +17,19 @@ import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
-import { handLocationOf } from '@axe/domain/card/hand-location';
+import { characterHolderOf, handLocationOf } from '@axe/domain/card/hand-location';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { Coin } from '@axe/domain/coin/coin';
 import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { AgentKindTools } from '@axe/features/agent-tools/agent-kind-tools.service';
+import { AgentCardKinds } from '@axe/features/agent-tools/kinds/agent-card-kinds.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 const GRID = 50;
@@ -300,7 +307,7 @@ describe('AgentCardKinds', () => {
         square: { col: 4, row: 3 },
       });
       expect(card.location.name).toBe('table');
-      expect(() => act('card', card.identifier, 'play', { face_up: true })).toThrow(/not in this seat's hand/);
+      expect(() => act('card', card.identifier, 'play', { face_up: true })).toThrow(/not in a hand/);
     });
 
     it('copies a card only where no room server keeps its face from this seat', () => {
@@ -314,6 +321,243 @@ describe('AgentCardKinds', () => {
       vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue('room-server');
       vi.spyOn(Card.prototype, 'isFaceWithheld', 'get').mockReturnValue(true);
       expect(() => act('card', card.identifier, 'copy')).toThrow(/room server keeps this card's face/);
+    });
+
+    it('reads and writes whether the words on each side are drawn formatted, the front only where its face is shown', () => {
+      const card = cardOf('手紙');
+      card.faceText = '# 見出し';
+
+      expect(change('card', card.identifier, { text_formatted: true, back_text_formatted: true })).toMatchObject({
+        text_formatted: true,
+        back_text_formatted: true,
+      });
+      expect([card.faceTextFormatted, card.backTextFormatted]).toEqual([true, true]);
+
+      card.faceDown();
+      asPlayer();
+      const read = get('card', card.identifier);
+      expect(read).toMatchObject({ back_text_formatted: true });
+      expect(read).not.toHaveProperty('text_formatted');
+      expect(() => change('card', card.identifier, { back_text_formatted: false })).toThrow(
+        /face of this card is not shown/
+      );
+      expect(card.backTextFormatted).toBe(true);
+    });
+  });
+
+  describe('cards in hands', () => {
+    let notice: ReturnType<typeof vi.spyOn>;
+
+    function seatAs(role: PeerRole): void {
+      PeerCursor.myCursor.role = role;
+      TestBed.inject(ObjectChangeService).notifyChanged(PeerCursor.myCursor.identifier);
+    }
+
+    function heldCard(name: string, holder: string, order: number, faceUp = false): Card {
+      const card = Card.create(name, 'front', 'back');
+      card.toHand(holder, order, faceUp);
+      return card;
+    }
+
+    /** A piece off the table holding a hand of its own, owned by the user given. */
+    function characterOf(name: string, owner: string, place = 'common'): GameCharacter {
+      const piece = GameCharacter.create(name, 1, '');
+      piece.setLocation(place);
+      piece.owner = owner;
+      piece.handHeld = '1';
+      TestBed.inject(ObjectChangeService).notifyChanged(piece.identifier);
+      return piece;
+    }
+
+    function hands(): Record<string, unknown>[] {
+      return TestBed.inject(AgentCardKinds).hands();
+    }
+
+    beforeEach(() => {
+      notice = vi.spyOn(TestBed.inject(ChatMessageService), 'sendSystemNotice').mockReturnValue(null);
+      seatJoins('peer-2', 'player-2').name = 'ふたりめ';
+      seatAs(PeerRole.Player);
+    });
+
+    it('tells every hand the room lists with its cards, a face down in another hand by a plain title, the master shown all', () => {
+      const title = TestBed.inject(TRANSLATE_FN)('feature.card.title');
+      const mine = heldCard('盾', 'ai-user', 1);
+      const theirs = heldCard('槍', 'player-2', 1);
+      const shown = heldCard('旗', 'player-2', 2, true);
+      heldCard('斧', 'someone-gone', 1);
+
+      expect(hands()).toEqual([
+        {
+          id: 'ai-user',
+          name: 'AI',
+          kind: 'seat',
+          mine: true,
+          worked: true,
+          cards: [{ id: mine.identifier, name: '盾', face_up: false }],
+        },
+        {
+          id: 'player-2',
+          name: 'ふたりめ',
+          kind: 'seat',
+          cards: [
+            { id: theirs.identifier, name: title, face_up: false },
+            { id: shown.identifier, name: '旗', face_up: true },
+          ],
+        },
+      ]);
+      expect(listed('card').sort()).toEqual([mine.identifier, theirs.identifier, shown.identifier].sort());
+      const read = get('card', theirs.identifier);
+      expect(read).toMatchObject({
+        name: title,
+        face_shown_to_me: false,
+        in_my_hand: false,
+        in_worked_hand: false,
+        hand: { id: 'player-2', name: 'ふたりめ' },
+      });
+      expect(read).not.toHaveProperty('text');
+      expect(read).not.toHaveProperty('square');
+
+      seatAs(PeerRole.GameMaster);
+      expect(get('card', theirs.identifier)).toMatchObject({ name: '槍', face_shown_to_me: true });
+    });
+
+    it('tells nothing of the hand of a character this seat may not list, and no hidden name of one it may', () => {
+      const hidden = characterOf('かくれ', '', CONCEALED_LOCATION);
+      const secret = heldCard('ジョーカー', characterHolderOf(hidden.identifier), 1, true);
+      const masked = characterOf('ないしょ', 'player-2');
+      masked.hideName = true;
+      TestBed.inject(ObjectChangeService).notifyChanged(masked.identifier);
+      const maskedCard = heldCard('剣', characterHolderOf(masked.identifier), 1);
+      const mine = heldCard('盾', 'ai-user', 1);
+      const label = TestBed.inject(PieceNameService).hiddenLabel();
+
+      const told = JSON.stringify(hands());
+      for (const kept of ['かくれ', 'ジョーカー', hidden.identifier, 'ないしょ']) expect(told).not.toContain(kept);
+      expect(hands().map((hand) => hand['name'])).toEqual(['AI', 'ふたりめ', label]);
+      expect(listed('card')).not.toContain(secret.identifier);
+      expect(get('card', maskedCard.identifier)).toMatchObject({
+        hand: { id: characterHolderOf(masked.identifier), name: label },
+      });
+
+      expect(() => act('card', mine.identifier, 'give', { to: hidden.identifier })).toThrow(/There is no hand named/);
+      const refusal = () => act('card', mine.identifier, 'give', { to: masked.identifier });
+      expect(refusal).toThrow(/No card goes into that hand/);
+      expect(refusal).not.toThrow(/ないしょ/);
+      expect(mine.location.name).toBe(handLocationOf('ai-user'));
+      expect(notice).not.toHaveBeenCalled();
+
+      seatAs(PeerRole.GameMaster);
+      expect(hands().map((hand) => hand['id'])).toContain(characterHolderOf(hidden.identifier));
+    });
+
+    it('gives, draws, shows, hides and plays only the cards of a hand this seat works, as the rail does', () => {
+      const card = heldCard('剣', 'ai-user', 1);
+      const theirs = heldCard('槍', 'player-2', 1);
+
+      expect(act('card', card.identifier, 'give', { to: 'ふたりめ' })).toMatchObject({
+        hand: { id: 'player-2' },
+        face_up: false,
+      });
+      expect(notice).toHaveBeenCalledTimes(1);
+      expect(act('card', card.identifier, 'draw')).toMatchObject({ in_my_hand: true, in_worked_hand: true });
+      expect(act('card', card.identifier, 'reveal')).toMatchObject({ face_up: true });
+      expect(() => act('card', card.identifier, 'reveal')).toThrow(/shown already/);
+      expect(act('card', card.identifier, 'hide')).toMatchObject({ face_up: false });
+
+      expect(() => act('card', theirs.identifier, 'give', { to: 'AI' })).toThrow(/does not work the hand it is in/);
+      for (const action of ['reveal', 'hide']) {
+        expect(() => act('card', theirs.identifier, action)).toThrow(/does not work that hand/);
+      }
+      expect(() => act('card', theirs.identifier, 'play', { face_up: true })).toThrow(/does not work that hand/);
+      expect(() => change('card', theirs.identifier, { size: 3 })).toThrow(/hand this seat does not work/);
+      expect([theirs.location.name, theirs.isFront, theirs.size]).toEqual([handLocationOf('player-2'), false, 2]);
+
+      const pet = characterOf('使い魔', 'ai-user');
+      const loose = cardOf('盾');
+      act('card', loose.identifier, 'to_hand', { hand: pet.identifier });
+      expect(loose.location.name).toBe(handLocationOf(characterHolderOf(pet.identifier)));
+      expect(act('card', loose.identifier, 'play', { face_up: true })).toMatchObject({ face_up: true });
+      expect(loose.location.name).toBe('table');
+
+      seatAs(PeerRole.GameMaster);
+      act('card', theirs.identifier, 'give', { to: characterHolderOf(pet.identifier) });
+      expect(theirs.location.name).toBe(handLocationOf(characterHolderOf(pet.identifier)));
+    });
+
+    it('shows and hides cards as the room’s way of showing hands lets them, a card at a time and a whole hand', () => {
+      const game = TestBed.inject(CardGameService);
+      const reveal = vi.spyOn(game, 'handRevealNow').mockReturnValue('none');
+      const first = heldCard('一', 'ai-user', 1);
+      heldCard('二', 'ai-user', 2);
+
+      expect(() => act('card', first.identifier, 'reveal')).toThrow(/shows no hand/);
+      expect(() => call('act_on_object', { kind: 'card', action: 'reveal_hand' })).toThrow(/shows no hand/);
+
+      reveal.mockReturnValue('each');
+      expect(call('act_on_object', { kind: 'card', action: 'reveal_hand' })).toEqual({ hand: 'AI', turned: 2 });
+      expect(call('act_on_object', { kind: 'card', action: 'hide_hand' })).toEqual({ hand: 'AI', turned: 2 });
+      act('card', first.identifier, 'reveal');
+
+      reveal.mockReturnValue('all');
+      expect(() => act('card', first.identifier, 'hide')).toThrow(/shows every hand/);
+      expect(() => call('act_on_object', { kind: 'card', action: 'hide_hand' })).toThrow(/hand_reveal each/);
+      expect(first.isFront).toBe(true);
+    });
+
+    it('discards a whole hand only of a hand this seat works', () => {
+      heldCard('一', 'ai-user', 1);
+      heldCard('二', 'ai-user', 2);
+      const theirs = heldCard('三', 'player-2', 1);
+
+      expect(() => call('act_on_object', { kind: 'card', action: 'discard_hand', args: { hand: 'ふたりめ' } })).toThrow(
+        /does not work that hand/
+      );
+      expect(theirs.location.name).toBe(handLocationOf('player-2'));
+
+      expect(call('act_on_object', { kind: 'card', action: 'discard_hand' })).toMatchObject({ hand: 'AI', cards: 2 });
+      expect(() => call('act_on_object', { kind: 'card', action: 'discard_hand' })).toThrow(/holds no card/);
+    });
+
+    it("deals to characters holding a hand by name, and works no character's hand where the room server takes none", () => {
+      const pet = characterOf('使い魔', 'ai-user');
+      const stack = deckOf(['一', '二', '三', '四']);
+
+      expect(act('card-stack', stack.identifier, 'deal', { to: ['ふたりめ', '使い魔'] })).toEqual({
+        dealt: 4,
+        participants: 2,
+      });
+      const places = ObjectStore.instance.getObjects<Card>(Card).map((card) => card.location.name);
+      expect(places.filter((place) => place === handLocationOf(characterHolderOf(pet.identifier)))).toHaveLength(2);
+
+      const other = characterOf('相棒', 'ai-user');
+      vi.spyOn(TestBed.inject(CardHandsService), 'characterHandsOffered').mockReturnValue(false);
+      const loose = cardOf('盾');
+      expect(() => act('card', loose.identifier, 'to_hand', { hand: other.identifier })).toThrow(
+        /does not take characters' hands/
+      );
+      expect(() => change('character', other.identifier, { holds_hand: false })).toThrow(
+        /does not take characters' hands/
+      );
+      expect(loose.location.name).toBe('table');
+    });
+
+    it('has a character hold a hand, or let go of an empty one, for its owner and the game master alone', () => {
+      const mine = characterOf('使い魔', 'ai-user');
+      mine.handHeld = '';
+      const theirs = characterOf('相棒', 'player-2');
+      theirs.handHeld = '';
+
+      expect(change('character', mine.identifier, { holds_hand: true })).toMatchObject({ holds_hand: true });
+      const kept = heldCard('剣', characterHolderOf(mine.identifier), 1);
+      expect(() => change('character', mine.identifier, { holds_hand: false })).toThrow(/still holds cards/);
+      kept.toHand('ai-user');
+      expect(change('character', mine.identifier, { holds_hand: false })).toMatchObject({ holds_hand: false });
+
+      expect(() => change('character', theirs.identifier, { holds_hand: true })).toThrow(
+        /Only the game master and the piece's owner/
+      );
+      seatAs(PeerRole.GameMaster);
+      expect(change('character', theirs.identifier, { holds_hand: true })).toMatchObject({ holds_hand: true });
     });
   });
 
@@ -378,7 +622,9 @@ describe('AgentCardKinds', () => {
       seatJoins('peer-2', 'player-2').name = 'ふたりめ';
       seatJoins('peer-3', 'player-3');
 
-      expect(() => act('card-stack', stack.identifier, 'deal', { to: ['いない人'] })).toThrow(/no seat playing named/);
+      expect(() => act('card-stack', stack.identifier, 'deal', { to: ['いない人'] })).toThrow(
+        /no hand to deal to named/
+      );
       expect(stack.cards).toHaveLength(4);
 
       expect(act('card-stack', stack.identifier, 'deal', { to: ['ふたりめ', 'player-3'] })).toEqual({

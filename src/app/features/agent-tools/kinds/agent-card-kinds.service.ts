@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { type AgentSquare, AgentViews } from '@axe/application/agent/agent-views.service';
 import { CardGameService } from '@axe/application/card/card-game.service';
+import { CardHandsService, type HandHolder } from '@axe/application/card/card-hands.service';
 import { CoinFlipService } from '@axe/application/coin/coin-flip.service';
 import { DiceRollService } from '@axe/application/dice/dice-roll.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -23,6 +24,8 @@ import { getAuthorityPeerId } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
+import { CHARACTER_HAND_MARK, handHolderOf } from '@axe/domain/card/hand-location';
+import { mayHideHandCard, mayRevealHandCard } from '@axe/domain/card/hand-reveal';
 import { Coin, type CoinFace } from '@axe/domain/coin/coin';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
@@ -36,10 +39,12 @@ import {
   type AgentKind,
   type AgentKindAction,
   type AgentKindField,
+  type AgentKindWideAction,
   type AnyAgentKind,
   anyKind,
   choiceField,
   flagField,
+  FORMATTING_MARKS,
   numberField,
   objectInput,
   textField,
@@ -55,8 +60,31 @@ const AT: AgentSchema = {
 /** Why a thing locked in place is not moved or turned, as the screen hides its handles and holds it still. */
 const LOCKED = 'It is locked in place; unlock it first.';
 
-/** Why a card in this seat's hand is not handled as one on the table. */
-const IN_HAND = "It is in this seat's hand; play it to the table first.";
+/** Why a card held in a hand is not handled as one on the table. */
+const IN_HAND = 'It is in a hand; play it to the table first, from a hand this seat works.';
+
+/** Why a card held in a hand this seat does not work is not changed. */
+const HELD_ELSEWHERE = 'It is in a hand this seat does not work, so it is not its to change.';
+
+/** Why a card on the table is not given, drawn, shown or hidden as one held in a hand. */
+const NOT_HELD = 'It is not in a hand; take it into one with to_hand.';
+
+/** Which hands a seat works, as the refusals of what only the one working a hand may do say. */
+const WORKED_BY =
+  "A seat works its own hand, and the hand of a character it owns; the game master's seat works every character's.";
+
+/** Why no character's hand is worked or given to where what holds the room does not take them. */
+const CHARACTER_HANDS_OFF =
+  "The room server this room is on does not take characters' hands, so none is worked or given cards here.";
+
+/** A hand of the room, as the actions that take one take it. */
+const HAND_REFERENCE: AgentSchema = {
+  type: 'string',
+  minLength: 1,
+  maxLength: 200,
+  description:
+    "A hand, by its id (a seat's user id, or @ and a character's id) or by its name, as get_room lists the hands.",
+};
 
 /** Why a card another seat peeks at is not turned, peeked at, taken or put into a stack. */
 const PEEKED_BY_ANOTHER =
@@ -91,6 +119,7 @@ export class AgentCardKinds {
   private readonly diceRoll = inject(DiceRollService);
   private readonly coinFlip = inject(CoinFlipService);
   private readonly cardGame = inject(CardGameService);
+  private readonly cardHands = inject(CardHandsService);
   private readonly t = inject(TRANSLATE_FN);
 
   private readonly cardKind = this.card();
@@ -214,21 +243,147 @@ export class AgentCardKinds {
     };
   }
 
-  /** Every card this seat comes across: loose on the table in sight, or in its own hand. */
+  /**
+   * The hands of the room as this seat is told them, as the list of everyone's hands shows them: whose
+   * each is and the name it goes by here, whether it is this seat's own and whether this seat works it,
+   * and its cards in the order its holder arranged them, each by the name the card kind gives it (a
+   * plain title where its face is not shown to this seat) and whether it lies face up for everyone. A
+   * character's hand is told only where the character may be listed to this seat. Empty while no hand
+   * holds a card and no character holds a hand, as there is nothing to tell.
+   */
+  hands(): Record<string, unknown>[] {
+    const hands = this.cardHands.holders().map((held) => ({
+      held,
+      cards: this.cardHands.handOf(held.holder)(),
+    }));
+    if (hands.every(({ held, cards }) => held.kind === 'seat' && cards.length < 1)) return [];
+    return hands.map(({ held, cards }) => ({
+      id: held.holder,
+      name: held.name,
+      kind: held.kind,
+      ...(held.isMine ? { mine: true } : {}),
+      ...(held.worked ? { worked: true } : {}),
+      cards: cards.map((card) => ({
+        id: card.identifier,
+        name: this.cardKind.nameOf(card),
+        face_up: card.isFront,
+      })),
+    }));
+  }
+
+  /**
+   * The hand a reference names among some: by its id, a character's by its own id without the mark
+   * too, or by the name this seat is shown, as `findOne` refuses a reference naming none or several.
+   */
+  private handNamed(reference: string, among: readonly HandHolder[], what: string): HandHolder {
+    const wanted = reference.trim();
+    const character = among.find((held) => held.holder === CHARACTER_HAND_MARK + wanted);
+    if (character) return character;
+    return findOne(
+      among,
+      wanted,
+      (held) => held.holder,
+      (held) => held.name,
+      what
+    );
+  }
+
+  /** Why this seat does not work a hand the room lists to it. */
+  private notWorked(held: HandHolder): string {
+    if (held.kind === 'character' && !this.cardHands.characterHandsOffered()) return CHARACTER_HANDS_OFF;
+    return `This seat does not work that hand. ${WORKED_BY}`;
+  }
+
+  /** The hand a reference names among those this seat works, this seat's own where none is named. */
+  private workedHand(reference: unknown): string {
+    if (typeof reference !== 'string') return this.myUserId();
+    const held = this.handNamed(reference, this.cardHands.holders(), 'hand');
+    if (!held.worked) throw new AgentToolError('not_allowed', this.notWorked(held));
+    return held.holder;
+  }
+
+  /**
+   * The hand a reference names for a card to go into from somewhere else, `from` being the hand it is
+   * in now: one this seat works, or one offered to it, as a character's is only while the character
+   * holds one, the room takes such hands and its name is not kept from this seat.
+   */
+  private receivingHand(reference: string, from: string | null): string {
+    const held = this.handNamed(reference, this.cardHands.holders(), 'hand');
+    if (held.holder === from) throw new AgentToolError('invalid_input', 'It is in that hand already.');
+    if (held.offered || held.worked) return held.holder;
+    throw new AgentToolError(
+      'not_allowed',
+      held.kind === 'character' && !this.cardHands.characterHandsOffered()
+        ? CHARACTER_HANDS_OFF
+        : "No card goes into that hand from this seat: a character's hand takes cards only while the character holds one and its name is shown to this seat."
+    );
+  }
+
+  /** The hand a card is held in, where this seat works it, or a refusal saying why it does not. */
+  private workedHandOf(card: Card): string {
+    const holder = handHolderOf(card.location.name);
+    if (holder === null) throw new AgentToolError('invalid_input', NOT_HELD);
+    if (this.cardHands.canHoldFor(holder)) return holder;
+    const held = this.cardHands.holders().find((each) => each.holder === holder);
+    throw new AgentToolError(
+      'not_allowed',
+      held ? this.notWorked(held) : `This seat does not work that hand. ${WORKED_BY}`
+    );
+  }
+
+  /**
+   * Something done to a hand this seat works as a whole, as the rail's own buttons do it, named in the
+   * args or this seat's own where none is.
+   */
+  private handAction(
+    name: string,
+    description: string,
+    run: (holder: string) => Record<string, unknown>
+  ): AgentKindWideAction {
+    return {
+      name,
+      description,
+      access: 'write',
+      input: objectInput({
+        hand: { ...HAND_REFERENCE, description: `${HAND_REFERENCE.description} This seat's own if left out.` },
+      }),
+      run: (args) => {
+        const holder = this.workedHand(args['hand']);
+        return { hand: this.cardHands.nameOf(holder), ...run(holder) };
+      },
+    };
+  }
+
+  /**
+   * Every card this seat comes across: loose on the table in sight, in its own hand, or in a hand the
+   * room lists to it, as the list of everyone's hands shows the cards of each.
+   */
   private cards(): Card[] {
-    return this.objectStore
-      .getObjects<Card>(Card)
-      .filter((card) => card.isLoose && (card.isInMyHand || this.placedFor(card, Math.max(0, card.size))));
+    const listed = new Set(this.cardHands.holders().map((held) => held.holder));
+    return this.objectStore.getObjects<Card>(Card).filter((card) => {
+      if (!card.isLoose) return false;
+      const holder = handHolderOf(card.location.name);
+      if (holder === null) return this.placedFor(card, Math.max(0, card.size));
+      return card.isInMyHand || listed.has(holder);
+    });
   }
 
   private card(): AgentKind<Card> {
-    const shown = (card: Card) => this.cardGame.canReadFront(card);
+    const shown = (card: Card) => this.cardGame.showsFront(card);
     const face = (read: (card: Card) => unknown) => (card: Card) => (shown(card) ? read(card) : undefined);
+    const heldElsewhere = (card: Card) => {
+      const holder = handHolderOf(card.location.name);
+      return holder !== null && !card.isInMyHand && !this.cardHands.canHoldFor(holder) ? HELD_ELSEWHERE : null;
+    };
     const sheet = (card: Card) =>
-      this.disclosure.canView(card) ? null : "This card's sheet is not shown to this seat, so it is not its to change.";
+      heldElsewhere(card) ??
+      (this.disclosure.canView(card)
+        ? null
+        : "This card's sheet is not shown to this seat, so it is not its to change.");
     const faceSheet = (card: Card) =>
       shown(card) ? sheet(card) : 'The face of this card is not shown to this seat, so it is not its to change.';
-    const inHand = (card: Card) => (card.isInMyHand ? IN_HAND : null);
+    const inHand = (card: Card) => (card.isInAnyHand ? IN_HAND : null);
+    const holderOf = (card: Card) => handHolderOf(card.location.name);
     const onTable = (card: Card) => {
       const reason = inHand(card);
       if (reason) throw new AgentToolError('not_allowed', reason);
@@ -243,7 +398,7 @@ export class AgentCardKinds {
     return {
       kind: Card.aliasName,
       description:
-        "A card lying loose on the table, or held in this seat's hand. Where its face is not shown to this seat it goes by a plain title, and its name, the words on its front and how they are drawn are left out, while the words on its back are read all the same; the game master is shown every face. A card another seat connected now peeks at is theirs: it is not turned over, peeked at or taken into a hand. Cards inside a stack are not listed here: reach them through the card-stack's actions.",
+        "A card lying loose on the table, or held in a hand: this seat's own, or another the room lists to this seat (get_room lists the hands, a character's included, with their cards). Where its face is not shown to this seat it goes by a plain title, and its name, the words on its front and how they are drawn are left out, while the words on its back are read all the same; the game master is shown every face. A card face down in a hand shows its face only to the one keeping the hand (and the game master); one shown from a hand lies face up there for everyone. A seat works its own hand and those of the characters it owns, the game master's seat every character's: it plays, gives, shows and hides the cards of those, and draws cards out of the others into them. A card another seat connected now peeks at is theirs: it is not turned over, peeked at or taken into a hand. Cards inside a stack are not listed here: reach them through the card-stack's actions.",
       list: () => this.cards(),
       idOf: (card) => card.identifier,
       nameOf: (card) => (shown(card) ? card.name : this.t('feature.card.title')),
@@ -274,6 +429,18 @@ export class AgentCardKinds {
           refuse: faceSheet,
         },
         {
+          ...flagField<Card>(
+            'text_formatted',
+            `Whether the words over its front are drawn with formatting rather than as typed. ${FORMATTING_MARKS}`,
+            'write',
+            face((card) => card.faceTextFormatted),
+            (card, value) => {
+              card.faceTextFormatted = value;
+            }
+          ),
+          refuse: faceSheet,
+        },
+        {
           ...textField<Card>(
             'back_text',
             'The words written over its back, drawn there wherever its face is not shown, such as the kind of card it is. Every seat reads them, the face shown to it or not; they are changed where its face is.',
@@ -281,6 +448,18 @@ export class AgentCardKinds {
             (card) => card.backText,
             (card, value) => {
               card.backText = value;
+            }
+          ),
+          refuse: faceSheet,
+        },
+        {
+          ...flagField<Card>(
+            'back_text_formatted',
+            'Whether the words over its back are drawn with formatting rather than as typed, read and changed as back_text is.',
+            'write',
+            (card) => card.backTextFormatted,
+            (card, value) => {
+              card.backTextFormatted = value;
             }
           ),
           refuse: faceSheet,
@@ -331,7 +510,7 @@ export class AgentCardKinds {
         }),
         flagField<Card>(
           'face_up',
-          'Whether it lies face up for everyone. Turn it with the face_up, face_down and peek actions.',
+          'Whether it lies face up for everyone, in a hand as on the table. Turn one on the table with the face_up, face_down and peek actions, and show or hide one in a hand this seat works with reveal and hide.',
           null,
           (card) => card.isFront
         ),
@@ -342,7 +521,27 @@ export class AgentCardKinds {
           null,
           (card) => this.seatOf(card.owner)
         ),
-        flagField<Card>('in_my_hand', "Whether it is in this seat's hand.", null, (card) => card.isInMyHand),
+        flagField<Card>('in_my_hand', "Whether it is in this seat's own hand.", null, (card) => card.isInMyHand),
+        {
+          name: 'hand',
+          description:
+            'The hand it is held in, by id and by the name this seat is shown, as get_room lists the hands; left out for a card on the table.',
+          schema: { type: 'object', properties: {} },
+          access: null,
+          read: (card) => {
+            const holder = holderOf(card);
+            return holder === null ? undefined : { id: holder, name: this.cardHands.nameOf(holder) };
+          },
+        },
+        flagField<Card>(
+          'in_worked_hand',
+          'Whether it is in a hand this seat works, whose cards it plays, gives, shows and hides.',
+          null,
+          (card) => {
+            const holder = holderOf(card);
+            return holder !== null && this.cardHands.canHoldFor(holder);
+          }
+        ),
       ],
       create: {
         access: 'write',
@@ -406,20 +605,105 @@ export class AgentCardKinds {
         },
         {
           name: 'to_hand',
-          description: "Takes a card on the table into this seat's hand, where its face is shown to this seat alone.",
+          description:
+            "Takes a card on the table into a hand: this seat's own, or another named in hand that this seat works or may put cards into, which the chat then tells of without saying which card. In a hand it lies face down, its face shown only to the one keeping the hand (and the game master), unless the room shows every hand (config's hand_reveal all), where it lies face up for everyone.",
+          access: 'write',
+          input: objectInput({
+            hand: { ...HAND_REFERENCE, description: `${HAND_REFERENCE.description} This seat's own if left out.` },
+          }),
+          run: (card, args) => {
+            handled(card);
+            const to = typeof args['hand'] === 'string' ? this.receivingHand(args['hand'], null) : this.myUserId();
+            if (!this.cardHands.takeFromTable(card, to)) {
+              throw new AgentToolError('failed', 'The card could not be taken into that hand.');
+            }
+            return this.shown(kind(), card);
+          },
+        },
+        {
+          name: 'give',
+          description:
+            "Gives a card from a hand this seat works to another hand, where it enters as to_hand says; the chat tells whose hand gave a card to whose, without saying which. The game master's seat may move a card so between any two hands.",
+          access: 'write',
+          input: objectInput({ to: HAND_REFERENCE }, ['to']),
+          run: (card, args) => {
+            const from = holderOf(card);
+            if (from === null) throw new AgentToolError('invalid_input', NOT_HELD);
+            const to = this.receivingHand(String(args['to']), from);
+            let given: boolean;
+            if (this.cardHands.canHoldFor(from)) given = this.cardHands.give(card, to);
+            else if (this.cardHands.movesBetweenHands()) given = this.cardHands.move(card, from, to);
+            else {
+              throw new AgentToolError(
+                'not_allowed',
+                'This seat does not work the hand it is in: draw it into a hand this seat works with draw instead.'
+              );
+            }
+            if (!given) throw new AgentToolError('failed', 'The card could not be given to that hand.');
+            return this.shown(kind(), card);
+          },
+        },
+        {
+          name: 'draw',
+          description:
+            'Draws a card out of another hand into one this seat works: its own, or another named in into. It enters face down, unless the room shows every hand, where a room server may still have it enter face down. The chat tells whose hand it came out of and went into, without saying which card.',
+          access: 'write',
+          input: objectInput({
+            into: { ...HAND_REFERENCE, description: `${HAND_REFERENCE.description} This seat's own if left out.` },
+          }),
+          run: (card, args) => {
+            const from = holderOf(card);
+            if (from === null) throw new AgentToolError('invalid_input', NOT_HELD);
+            const into = this.workedHand(args['into']);
+            if (into === from) throw new AgentToolError('invalid_input', 'It is in that hand already.');
+            if (!this.cardHands.canHoldFor(into)) {
+              throw new AgentToolError('not_allowed', `This seat does not work that hand. ${WORKED_BY}`);
+            }
+            if (!this.cardHands.draw(card, from, into)) {
+              throw new AgentToolError('failed', 'The card could not be drawn into that hand.');
+            }
+            return this.shown(kind(), card);
+          },
+        },
+        {
+          name: 'reveal',
+          description:
+            "Shows a card of a hand this seat works to everyone, face up where it stays in the hand, saying nothing in the chat. Not where the room shows no hand (config's hand_reveal none).",
           access: 'write',
           input: objectInput(),
           run: (card) => {
-            handled(card);
-            this.myUserId();
-            this.cardGame.takeToHand([card]);
+            this.workedHandOf(card);
+            if (card.isFront) throw new AgentToolError('invalid_input', 'It is shown already.');
+            if (!mayRevealHandCard(this.cardGame.handRevealNow(), card)) {
+              throw new AgentToolError('not_allowed', "The room shows no hand (config's hand_reveal is none).");
+            }
+            if (!this.cardHands.revealInHand(card)) throw new AgentToolError('failed', 'The card could not be shown.');
+            return this.shown(kind(), card);
+          },
+        },
+        {
+          name: 'hide',
+          description:
+            "Lays a card shown from a hand this seat works face down again, so only the one keeping the hand sees its face, saying nothing in the chat. Only where each holder chooses (config's hand_reveal each).",
+          access: 'write',
+          input: objectInput(),
+          run: (card) => {
+            this.workedHandOf(card);
+            if (!card.isFront) throw new AgentToolError('invalid_input', 'It lies face down already.');
+            if (!mayHideHandCard(this.cardGame.handRevealNow(), card)) {
+              throw new AgentToolError(
+                'not_allowed',
+                "The room shows every hand (config's hand_reveal is all), so a card in one stays face up."
+              );
+            }
+            if (!this.cardHands.hideInHand(card)) throw new AgentToolError('failed', 'The card could not be hidden.');
             return this.shown(kind(), card);
           },
         },
         {
           name: 'play',
           description:
-            "Lays a card from this seat's hand on the table, face up or face down, where it lay before or in the square given.",
+            'Lays a card from a hand this seat works on the table, face up or face down, where it lay before or in the square given.',
           access: 'write',
           input: objectInput(
             {
@@ -432,7 +716,7 @@ export class AgentCardKinds {
             ['face_up']
           ),
           run: (card, args) => {
-            if (!card.isInMyHand) throw new AgentToolError('invalid_input', "It is not in this seat's hand.");
+            this.workedHandOf(card);
             const square = args['at'] as AgentSquare | undefined;
             const corner = square ? this.squares.cornerOf(square) : null;
             if (square && !corner) throw new AgentToolError('invalid_input', 'That square is off the table.');
@@ -468,18 +752,76 @@ export class AgentCardKinds {
           }
         ),
       ],
+      wideActions: [
+        this.handAction(
+          'reveal_hand',
+          "Shows every card of a hand this seat works to everyone, as the room's way of showing hands lets it, and says in the chat whose hand and how many cards it holds, naming none.",
+          (holder) => {
+            const turned = this.cardHands.revealHand(holder);
+            if (turned > 0) return { turned };
+            if (this.cardGame.handRevealNow() === 'none') {
+              throw new AgentToolError('not_allowed', "The room shows no hand (config's hand_reveal is none).");
+            }
+            throw new AgentToolError('invalid_input', 'It holds no card lying face down.');
+          }
+        ),
+        this.handAction(
+          'hide_hand',
+          "Lays every card shown from a hand this seat works face down again, where each holder chooses (config's hand_reveal each), and says in the chat whose hand.",
+          (holder) => {
+            const turned = this.cardHands.hideHand(holder);
+            if (turned > 0) return { turned };
+            if (this.cardGame.handRevealNow() !== 'each') {
+              throw new AgentToolError(
+                'not_allowed',
+                "Only where each holder chooses (config's hand_reveal each) is a shown card laid face down again."
+              );
+            }
+            throw new AgentToolError('invalid_input', 'It holds no card that is shown.');
+          }
+        ),
+        this.handAction(
+          'discard_hand',
+          'Lays every card of a hand this seat works on the table as one new stack, face down to everyone, and says in the chat whose hand and how many cards.',
+          (holder) => {
+            const stack = this.cardHands.discardHand(holder);
+            if (!stack) throw new AgentToolError('invalid_input', 'It holds no card.');
+            return { stack: { id: stack.identifier, name: stack.name }, cards: stack.cards.length };
+          }
+        ),
+        this.handAction(
+          'discard_pairs',
+          'Discards every pair of the same rank in a hand this seat works, face up, onto the discard stack on the table, as in old maid, and says the ranks in the chat.',
+          (holder) => ({
+            discarded: this.cardHands.discardPairs(holder).map((pair) => pair.map((card) => card.name)),
+          })
+        ),
+      ],
     };
   }
 
   /** A loose card on the table this seat comes across, by its id or name. */
   private tableCard(reference: string): Card {
     const card = findOne(
-      this.cards().filter((each) => !each.isInMyHand),
+      this.cards().filter((each) => !each.isInAnyHand),
       reference,
       (each) => each.identifier,
       (each) => this.cardKind.nameOf(each),
       'card on the table'
     );
+    return card;
+  }
+
+  /**
+   * Draws the top card of a stack: laid beside it, the `index`th of one draw a step further along, or
+   * into a hand this seat works where one is given, as the stack's own draw into this seat's hand does,
+   * and as a card on the table is taken into another such hand.
+   */
+  private drawnInto(stack: CardStack, index: number, into: string | null): Card | null {
+    if (into === null) return this.cardGame.drawCard(stack, index);
+    if (into === this.cardHands.myHolder()) return this.cardGame.drawToHand(stack);
+    const card = this.cardGame.drawCard(stack);
+    if (card) this.cardHands.takeFromTable(card, into);
     return card;
   }
 
@@ -596,20 +938,23 @@ export class AgentCardKinds {
         {
           name: 'draw',
           description:
-            "Draws cards off the top, one after another: onto the table beside it as they lie, or into this seat's hand.",
+            "Draws cards off the top, one after another: onto the table beside it as they lie, or into a hand this seat works, its own unless another is named in hand, where they enter as the card kind's to_hand says.",
           access: 'write',
           input: objectInput({
             count: { type: 'integer', minimum: 1, maximum: 200, description: 'How many to draw. 1 if left out.' },
             to: { type: 'string', enum: ['table', 'hand'], description: 'Where they go. The table if left out.' },
+            hand: {
+              ...HAND_REFERENCE,
+              description: `With to hand: ${HAND_REFERENCE.description} This seat's own if left out.`,
+            },
           }),
           run: (stack, args) => {
             filled(stack);
-            const toHand = args['to'] === 'hand';
-            if (toHand) this.myUserId();
+            const into = args['to'] === 'hand' ? this.workedHand(args['hand']) : null;
             const count = Math.min(typeof args['count'] === 'number' ? args['count'] : 1, stack.cards.length);
             const cards: Card[] = [];
             for (let index = 0; index < count; index++) {
-              const card = toHand ? this.cardGame.drawToHand(stack) : this.cardGame.drawCard(stack, index);
+              const card = this.drawnInto(stack, index, into);
               if (!card) break;
               cards.push(card);
             }
@@ -620,7 +965,7 @@ export class AgentCardKinds {
         {
           name: 'deal',
           description:
-            'Shuffles it and deals all of it evenly into the hand of every seat playing, or of those named in to, keeping one joker in the deal and putting any others back, and says so in the chat.',
+            'Shuffles it and deals all of it evenly into the hand of every seat playing, or of those named in to, characters holding a hand among them, keeping one joker in the deal and putting any others back, and says so in the chat, leaving out the characters it may not tell of.',
           access: 'write',
           input: objectInput({
             to: {
@@ -629,7 +974,7 @@ export class AgentCardKinds {
               minItems: 1,
               maxItems: 50,
               description:
-                'The seats playing to deal to alone, by name or user id, as to leave the game master out. Every seat playing if left out.',
+                'The hands to deal to alone, as to leave the game master out or to deal to characters: seats playing by name or user id, and characters holding a hand by name or id, as get_room lists the hands. Every seat playing, and no character, if left out.',
             },
             deal_anyway: {
               type: 'boolean',
@@ -640,14 +985,7 @@ export class AgentCardKinds {
           run: (stack, args) => {
             const to = Array.isArray(args['to'])
               ? (args['to'] as string[]).map(
-                  (reference) =>
-                    findOne(
-                      this.cardGame.participants(),
-                      reference,
-                      (seat) => seat.userId,
-                      (seat) => seat.name,
-                      'seat playing'
-                    ).userId
+                  (reference) => this.handNamed(reference, this.cardHands.dealReceivers(), 'hand to deal to').holder
                 )
               : undefined;
             if (stack.cards.some((card) => card.isFaceWithheld) && args['deal_anyway'] !== true) {
@@ -660,7 +998,7 @@ export class AgentCardKinds {
                 } Pass deal_anyway to deal it all the same.`
               );
             }
-            return this.cardGame.dealAll(stack, to);
+            return to ? this.cardHands.dealTo(stack, to) : this.cardGame.dealAll(stack);
           },
         },
         {

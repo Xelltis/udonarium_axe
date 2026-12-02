@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import type { IPeerContext } from '@axe/core/network/peer-context';
 import { resetPeerContextProvider, setPeerContextProvider } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -11,6 +12,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { switchOf } from '@axe/domain/tabletop/board-switch/board-switch';
 import { stashOf } from '@axe/domain/tabletop/board-switch/concealment';
+import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellColRow, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { ensureFogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
@@ -414,6 +416,20 @@ describe('AgentMapKinds', () => {
         call('act_on_object', { kind: 'board-stash', action: 'reveal', args: { id: door.identifier } })
       ).toThrow(/Only the game master's seat may reveal/);
       expect(door.parent).toBe(stashOf(table));
+    });
+
+    it('leaves a picture laid on the floor out of sight on a table that lays as many as it may, and says why', () => {
+      const map = FloorPicture.create('隠し部屋', 'map', 4, 4);
+      table.appendChild(map);
+      call('act_on_object', { kind: 'board-stash', action: 'conceal', args: { id: map.identifier } });
+      while (table.floorPictures.length < MAX_FLOOR_PICTURES)
+        table.appendChild(FloorPicture.create('敷物', 'rug', 1, 1));
+
+      expect(() =>
+        call('act_on_object', { kind: 'board-stash', action: 'reveal', args: { id: map.identifier } })
+      ).toThrow(/lays 64 pictures/);
+      expect(map.parent).toBe(stashOf(table));
+      expect(TestBed.inject(SnackbarService).current()).toBeNull();
     });
   });
 

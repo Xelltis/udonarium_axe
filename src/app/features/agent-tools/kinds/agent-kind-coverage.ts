@@ -26,7 +26,7 @@ export const AGENT_KIND_COVERAGE: Readonly<Record<string, AgentKindCoverage>> = 
   'dice-table-palette': { by: 'within', kind: 'dice-table', field: 'entries' },
   terrain: KIND,
   'table-mask': KIND,
-  'floor-picture': { by: 'none', why: 'Reached once its kind is described for the AI link.' },
+  'floor-picture': KIND,
   'white-board': KIND,
   'light-source': KIND,
   'table-ambience': KIND,

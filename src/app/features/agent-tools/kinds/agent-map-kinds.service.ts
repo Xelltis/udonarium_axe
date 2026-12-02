@@ -36,6 +36,7 @@ import {
   SWITCH_SPEAKERS,
   type SwitchDefinition,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { type CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { ensureFogMemoryOn, FogMemory, fogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
 import { asFogMode, FOG_MODES } from '@axe/domain/tabletop/fog/fog-mode';
@@ -1508,7 +1509,7 @@ export class AgentMapKinds {
     return {
       kind: BoardStash.aliasName,
       description:
-        'What the game master has put out of sight on the tables: terrain blocks and masks, and pieces, notes, dice, coins and decks, each kept where it stood until it is brought back. One thing of its kind, which only the game master comes across.',
+        'What the game master has put out of sight on the tables: terrain blocks, masks and pictures laid on the floor, and pieces, notes, dice, coins and decks, each kept where it stood until it is brought back. One thing of its kind, which only the game master comes across.',
       list: () => (this.permission.isGameMaster() ? [STASH] : []),
       idOf: (stash) => stash.identifier,
       nameOf: () => 'out of sight',
@@ -1525,7 +1526,7 @@ export class AgentMapKinds {
         {
           name: 'conceal',
           description:
-            'Puts a terrain block or mask of the table in view, or a piece, note, die, coin or deck lying on the table, out of sight where it stands.',
+            'Puts a terrain block, mask or picture laid on the floor of the table in view, or a piece, note, die, coin or deck lying on the table, out of sight where it stands.',
           access: 'gm',
           input: namedInput('id', 'The id or name of the thing to put out of sight.'),
           run: (_stash, args) => {
@@ -1543,7 +1544,7 @@ export class AgentMapKinds {
         },
         {
           name: 'reveal',
-          description: 'Brings something put out of sight back to exactly where it was.',
+          description: `Brings something put out of sight back to exactly where it was. A picture laid on the floor comes back only to a table that lays fewer than ${MAX_FLOOR_PICTURES} on its floor.`,
           access: 'gm',
           input: namedInput('id', 'The id or name of the thing to bring back, among things.'),
           run: (_stash, args) => {
@@ -1554,6 +1555,11 @@ export class AgentMapKinds {
               (each) => each.name,
               'thing out of sight'
             );
+            if (!this.concealment.hasRoomToReveal(thing))
+              throw new AgentToolError(
+                'not_allowed',
+                `${thing.name} could not be brought back: its table already lays ${MAX_FLOOR_PICTURES} pictures on its floor, as many as a table may. Take one of them away first.`
+              );
             if (!this.concealment.reveal(thing))
               throw new AgentToolError('failed', `${thing.name} could not be brought back.`);
             return { revealed: listed(thing) };

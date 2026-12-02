@@ -68,6 +68,18 @@ import {
 } from '@axe/domain/media/cut-in-layer';
 import { applyLayerPreset, CUT_IN_LAYER_PRESETS } from '@axe/domain/media/cut-in-layer-presets';
 import {
+  LETTER_DETAIL_BOUNDS,
+  LETTER_DETAIL_DEFAULTS,
+  LETTER_DIRECTIONS,
+  LETTER_EXITS,
+  LETTER_ORDERS,
+  LETTER_TILT_MODES,
+  type LetterDetail,
+  type LetterNumberKey,
+  readLetterDetail,
+  writeLetterDetail,
+} from '@axe/domain/media/cut-in-letter-detail';
+import {
   LETTER_DURATION_MAX_MS,
   LETTER_DURATION_MIN_MS,
   LETTER_MOTIONS,
@@ -765,6 +777,31 @@ export class AgentMediaKinds {
           ? `Its ${name} moves along keys in tracks; change those keys instead.`
           : null,
     });
+    const detailNumber = (name: string, key: LetterNumberKey, description: string) => {
+      const { min, max, orZero } = LETTER_DETAIL_BOUNDS[key];
+      const range = orZero ? `0, or ${min} to ${max}` : `${min} to ${max}`;
+      return amount(
+        name,
+        `Words layer: ${description} (${range}, a value past either end taken as that end; ${LETTER_DETAIL_DEFAULTS[key]} by default).`,
+        {},
+        (layer) => readLetterDetail(layer.letterDetail)[key],
+        (layer, value) => (layer.letterDetail = writeLetterDetail(layer.letterDetail, { [key]: value }))
+      );
+    };
+    const detailChoice = <K extends 'order' | 'dir' | 'tiltMode' | 'exit' | 'curve'>(
+      name: string,
+      key: K,
+      choices: readonly LetterDetail[K][],
+      description: string
+    ) =>
+      choice<LetterDetail[K]>(
+        name,
+        `Words layer: ${description}`,
+        choices,
+        (layer) => readLetterDetail(layer.letterDetail)[key],
+        (layer, value) =>
+          (layer.letterDetail = writeLetterDetail(layer.letterDetail, { [key]: value } as Partial<LetterDetail>))
+      );
     const stageOf = (layer: CutInLayer) => {
       const cutIn = this.cutInOf(layer);
       return { width: cutIn?.width ?? 0, height: cutIn?.height ?? 0 };
@@ -1081,7 +1118,9 @@ export class AgentMediaKinds {
         ),
         choice<string>(
           'letter_motion',
-          'Words layer: how the letters come on one at a time; empty for all at once.',
+          'Words layer: how the letters come on one at a time; empty for all at once. custom brings each in from ' +
+            'where the letter_from fields say; decode shows every letter as a glyph that keeps turning over until ' +
+            'it settles on its own letter in turn.',
           ['', ...LETTER_MOTIONS],
           (layer) => layer.letterMotion,
           (layer, value) => (layer.letterMotion = value)
@@ -1099,6 +1138,71 @@ export class AgentMediaKinds {
           { minimum: 0, maximum: LETTER_DURATION_MAX_MS, integer: true },
           (layer) => layer.letterDurationMs,
           (layer, value) => (layer.letterDurationMs = value <= 0 ? 0 : Math.max(LETTER_DURATION_MIN_MS, value))
+        ),
+        detailChoice(
+          'letter_order',
+          'order',
+          LETTER_ORDERS,
+          'which letter comes on first, the rest following in turn: the first, the last, or the middle one outwards. ' +
+            'They go off in the same order.'
+        ),
+        detailChoice(
+          'letter_direction',
+          'dir',
+          LETTER_DIRECTIONS,
+          'which way on the screen popping and sliding letters travel as they come on; empty for upwards.'
+        ),
+        detailNumber(
+          'letter_reach',
+          'dist',
+          "how far popping and sliding letters travel, and rising ones go off, as a percentage of the letter size; 0 for the motion's own"
+        ),
+        detailNumber(
+          'letter_tilt',
+          'tilt',
+          'how far the letters lean, in degrees, on and after coming on; negative leans them the other way'
+        ),
+        detailChoice(
+          'letter_tilt_mode',
+          'tiltMode',
+          LETTER_TILT_MODES,
+          'whether neighbouring letters lean opposite ways or all the same way.'
+        ),
+        detailChoice(
+          'letter_exit',
+          'exit',
+          LETTER_EXITS,
+          'how each letter goes off before its layer does, the last gone as the layer goes: not at all, fading, ' +
+            'shrinking away, rising as it fades, or going back the way it came.'
+        ),
+        detailNumber('letter_exit_ms', 'exitMs', 'how long one letter takes to go off, in ms; 0 for 300'),
+        detailNumber(
+          'letter_from_x',
+          'fromX',
+          'where a letter coming on freely (letter_motion custom) starts across, in letter sizes from where it lands'
+        ),
+        detailNumber(
+          'letter_from_y',
+          'fromY',
+          'where a letter coming on freely starts down, in letter sizes from where it lands; negative is above'
+        ),
+        detailNumber(
+          'letter_from_scale',
+          'fromScale',
+          'how big a letter coming on freely starts, as a multiple of its size'
+        ),
+        detailNumber('letter_from_rotate', 'fromRotate', 'how far round a letter coming on freely starts, in degrees'),
+        detailNumber(
+          'letter_from_opacity',
+          'fromOpacity',
+          'how much of a letter coming on freely shows at the start, as a percentage'
+        ),
+        detailNumber('letter_from_blur', 'fromBlur', 'how soft a letter coming on freely starts, in pixels'),
+        detailChoice(
+          'letter_curve',
+          'curve',
+          CUT_IN_EASING_NAMES,
+          'the curve a letter coming on freely comes along, as a key in tracks eases.'
         ),
         choice<CutInFillShape>(
           'fill_shape',
@@ -1408,6 +1512,20 @@ export class AgentMediaKinds {
     return jukebox.isPaused ? 'paused' : 'stopped';
   }
 
+  /**
+   * The jingle sounding once over the room's music, as the jukebox's controls show it: its track, and
+   * the track going on from where it was held once it is over, null where the room stays as it is
+   * after it; null while no jingle sounds.
+   */
+  private jingleNow(jukebox: Jukebox): Record<string, unknown> | null {
+    const jingle = jukebox.jingle;
+    if (!jingle) return null;
+    return {
+      track: { id: jingle.identifier, name: this.soundName(jingle.identifier) },
+      returns_to: jingle.resumes ? { id: jingle.over, name: this.soundName(jingle.over) } : null,
+    };
+  }
+
   /** What the jukebox is doing, as its actions answer it. */
   private musicNow(jukebox: Jukebox): Record<string, unknown> {
     const playlist = jukebox.playlist;
@@ -1415,6 +1533,7 @@ export class AgentMediaKinds {
       track: jukebox.audioIdentifier
         ? { id: jukebox.audioIdentifier, name: this.soundName(jukebox.audioIdentifier) }
         : null,
+      jingle: this.jingleNow(jukebox),
       state: this.musicState(jukebox),
       playlist: playlist ? { id: playlist.identifier, name: this.music.labelOf(playlist) } : null,
       repeat: jukebox.repeatMode,
@@ -1461,9 +1580,17 @@ export class AgentMediaKinds {
           access: null,
           read: now((view) => view['track']),
         },
+        {
+          name: 'jingle',
+          description:
+            'The jingle sounding once over the music, which holds the track where it was: its track, and returns_to, the track going on from where it was held once the jingle is over (null where the room stays as it is after it); null while no jingle sounds.',
+          schema: { type: 'object', properties: {} },
+          access: null,
+          read: now((view) => view['jingle']),
+        },
         choiceField<Jukebox, MusicState>(
           'state',
-          'Whether the track is playing, paused to go on from where it stopped, or stopped.',
+          'Whether the track is playing, paused to go on from where it stopped, or stopped. A track held under a jingle reads as paused.',
           null,
           ['playing', 'paused', 'stopped'],
           now((view) => view['state'])
@@ -1545,6 +1672,35 @@ export class AgentMediaKinds {
         act('resume', 'Goes on with a paused track, or starts the queue when nothing is held.', (jukebox) => {
           if (jukebox.isPlaying !== true) this.music.togglePlayPause();
         }),
+        act(
+          'play_jingle',
+          'Plays a music track once for everyone as a jingle over the music: the track playing is held where it is and goes on from there once the jingle is over (or at once with skip_jingle), and with none playing the room stays as it was after it. A sound effect or an ambient sound is no jingle.',
+          (_jukebox, args) => {
+            const audio = this.listedSound(args['track'] as string);
+            if (!AudioTag.isMusic(audio.identifier)) {
+              throw new AgentToolError(
+                'invalid_input',
+                `${audio.name} is a sound effect or an ambient sound; only music plays as a jingle.`
+              );
+            }
+            if (!audio.isReady) {
+              throw new AgentToolError(
+                'failed',
+                `${audio.name} has not come in to this browser yet; try again shortly.`
+              );
+            }
+            this.music.playJingle(audio);
+          },
+          objectInput({ track: TRACK_REFERENCE }, ['track'])
+        ),
+        act(
+          'skip_jingle',
+          'Ends the jingle sounding now, the music it held going on as it would once the jingle was over.',
+          (jukebox) => {
+            if (!jukebox.jingle) throw new AgentToolError('invalid_input', 'No jingle is sounding.');
+            this.music.skipJingle();
+          }
+        ),
         act('stop', 'Stops the track and lets it go.', () => this.music.stop()),
         act(
           'stop_sound_effect',

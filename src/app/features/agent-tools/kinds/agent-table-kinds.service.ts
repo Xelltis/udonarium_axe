@@ -15,6 +15,7 @@ import {
   anyKind,
   choiceField,
   flagField,
+  FORMATTING_MARKS,
   numberField,
   objectInput,
   textField,
@@ -119,7 +120,7 @@ export class AgentTableKinds {
         ),
         flagField<TextNote>(
           'formatted',
-          'Whether the words are drawn with their formatting.',
+          `Whether the words are drawn with formatting rather than as typed. ${FORMATTING_MARKS}`,
           'write',
           (note) => note.isFormatted,
           (note, value) => {

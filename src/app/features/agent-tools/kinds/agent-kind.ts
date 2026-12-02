@@ -5,6 +5,13 @@ import type { AgentAccess } from '@axe/core/agent/agent-tools';
 export type AgentArgs = Readonly<Record<string, unknown>>;
 
 /**
+ * The marks words drawn with formatting are read from, as `formattedBlocksOf` reads them, told to the
+ * AI beside every field that draws words so.
+ */
+export const FORMATTING_MARKS =
+  'Drawn with formatting, a line starting with # to ### and a space is a heading, "- " a bullet, "1. " a numbered item and ">" a quote; a line of three backticks opens and closes a block of code, and `words` between backticks are code within a line. The words are kept as typed either way.';
+
+/**
  * One field of a kind of thing in the room as an AI reads and writes it: its name, what it holds, the
  * shape a value of it takes, and who may write it, as the screen lets whom change it (null for a field
  * only read). `read` answers what this seat is shown of it, and undefined where the field is kept
@@ -98,10 +105,11 @@ export interface AgentKind<T> {
   refuse?(object: T): string | null;
   /**
    * What has to come in before fields are written into a thing of the kind, or one made with them
-   * (null for one being made), as a picture's own size its kept aspect is worked out from; null where
-   * nothing has to. The fields are written once it has, on the thing as it then stands.
+   * (null for one being made, given the options it is made with besides), as a picture's own size its
+   * kept aspect is worked out from; null where nothing has to. The fields are written once it has, on
+   * the thing as it then stands.
    */
-  ready?(object: T | null, fields: AgentArgs): Promise<unknown> | null;
+  ready?(object: T | null, fields: AgentArgs, options?: AgentArgs): Promise<unknown> | null;
   idOf(object: T): string;
   nameOf(object: T): string;
   readonly create?: AgentKindCreate<T>;

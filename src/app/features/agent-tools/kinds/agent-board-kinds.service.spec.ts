@@ -1,8 +1,11 @@
 import { TestBed } from '@angular/core/testing';
+import { PictureSizeService } from '@axe/application/media/picture-size.service';
+import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { DoorService } from '@axe/application/tabletop/door.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import type { IPeerContext } from '@axe/core/network/peer-context';
 import { resetPeerContextProvider, setPeerContextProvider } from '@axe/core/network/peer-context-source';
 import { ImageStorage } from '@axe/core/storage/image-storage';
@@ -17,7 +20,9 @@ import { SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
+import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { GridType } from '@axe/domain/tabletop/grid-type';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import type { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
@@ -113,6 +118,7 @@ describe('AgentBoardKinds', () => {
     const kinds = [
       'terrain',
       'table-mask',
+      'floor-picture',
       'white-board',
       'light-source',
       'table-ambience',
@@ -334,6 +340,195 @@ describe('AgentBoardKinds', () => {
 
       call('remove_object', { kind: 'table-mask', id: made.id });
       expect(listed('table-mask')).toEqual([]);
+    });
+
+    it('draws its words formatted or as typed, written together with the words or before there are any', () => {
+      const made = make('table-mask', { options: { at: { col: 2, row: 2 } } });
+      expect(made).toMatchObject({ text_formatted: false });
+
+      expect(change('table-mask', made.id, { text_formatted: true })).toMatchObject({ text_formatted: true });
+      expect(change('table-mask', made.id, { text: '- 罠\n- 宝箱', text_formatted: false })).toMatchObject({
+        text: '- 罠\n- 宝箱',
+        text_formatted: false,
+      });
+      expect(change('table-mask', made.id, { text_formatted: true })).toMatchObject({ text_formatted: true });
+    });
+  });
+
+  describe('floor-picture', () => {
+    const sizes = new Map([
+      ['map.png', { width: 800, height: 400 }],
+      ['rug.webp', { width: 300, height: 600 }],
+    ]);
+    let known: Map<string, { width: number; height: number }>;
+
+    beforeEach(() => {
+      known = new Map();
+      const pictureSizes = TestBed.inject(PictureSizeService);
+      vi.spyOn(pictureSizes, 'sizeOf').mockImplementation((url) => known.get(url) ?? null);
+      vi.spyOn(pictureSizes, 'read').mockImplementation(async (url) => {
+        const size = sizes.get(url) ?? { width: 0, height: 0 };
+        known.set(url, size);
+        return size;
+      });
+    });
+
+    async function lay(options: Record<string, unknown>, fields: Record<string, unknown> = {}): Promise<Viewed> {
+      return (await call('create_object', { kind: 'floor-picture', options, fields })) as Viewed;
+    }
+    async function resize(id: string, fields: Record<string, unknown>): Promise<Viewed> {
+      return (await call('change_object', { kind: 'floor-picture', id, fields })) as Viewed;
+    }
+
+    it('lays a picture named after its file, its middle at a point in squares and in its proportions once its size has come in', async () => {
+      picture('map.png');
+
+      const made = await lay({ picture: 'map.png', middle: { x: 5.5, y: 3.25 } });
+
+      expect(made).toMatchObject({
+        name: 'map',
+        picture: 'map.png',
+        size: { width: 4, height: 2 },
+        middle: { x: 5.5, y: 3.25 },
+        turn: 0,
+        opacity: 100,
+        locked: false,
+        place: 1,
+      });
+      expect(ObjectStore.instance.get<FloorPicture>(made.id)!.parent).toBe(table);
+      expect(await lay({ picture: 'map.png' })).toMatchObject({ middle: { x: 10, y: 7.5 }, place: 2 });
+    });
+
+    it('sizes one side in the proportions of its picture, or each as given, keeping its corner, then moves, turns and locks it', async () => {
+      picture('rug.webp');
+      const made = await lay({ picture: 'rug.webp', middle: { x: 4, y: 4 } });
+      expect(made['size']).toEqual({ width: 2, height: 4 });
+
+      expect(await resize(made.id, { size: { height: 6 } })).toMatchObject({
+        size: { width: 3, height: 6 },
+        middle: { x: 4.5, y: 5 },
+      });
+      expect(
+        change('floor-picture', made.id, { size: { width: 2.5, height: 1 }, middle: { x: 0.5, y: 12.25 }, turn: 30 })
+      ).toMatchObject({ size: { width: 2.5, height: 1 }, middle: { x: 0.5, y: 12.25 }, turn: 30 });
+      expect(change('floor-picture', made.id, { opacity: 40, locked: true })).toMatchObject({
+        opacity: 40,
+        locked: true,
+      });
+      expect(() => change('floor-picture', made.id, { middle: { x: 2, y: 2 } })).toThrow(/locked in place/);
+      expect(change('floor-picture', made.id, { turn: 90 })).toMatchObject({ turn: 90 });
+      expect(() => change('floor-picture', made.id, { size: {} })).toThrow(/width, the height or both/);
+    });
+
+    it('changes its picture at the size it has, and refuses none at all', async () => {
+      picture('map.png');
+      picture('rug.webp');
+      const made = await lay({ picture: 'map.png' });
+
+      expect(change('floor-picture', made.id, { picture: 'rug.webp' })).toMatchObject({
+        picture: 'rug.webp',
+        size: { width: 4, height: 2 },
+      });
+      expect(() => change('floor-picture', made.id, { picture: ' ' })).toThrow(/always lays a picture/);
+    });
+
+    it('puts one over or under the others of the table, as its menu does', async () => {
+      picture('map.png');
+      const [first, second] = [await lay({ picture: 'map.png' }), await lay({ picture: 'map.png' })];
+
+      expect(act('floor-picture', first.id, 'bring_to_front')).toEqual({ id: first.id, place: 2 });
+      expect(read('floor-picture', second.id)).toMatchObject({ place: 1 });
+      expect(act('floor-picture', first.id, 'send_to_back')).toEqual({ id: first.id, place: 1 });
+    });
+
+    it('lays one on a table of hexes as well, at a point between its cells', async () => {
+      table.gridType = GridType.HEX_VERTICAL;
+      picture('map.png');
+
+      expect(await lay({ picture: 'map.png', middle: { x: 2.3, y: 1.7 } })).toMatchObject({
+        middle: { x: 2.3, y: 1.7 },
+      });
+    });
+
+    it('refuses a point off the table, a picture this seat may not pick, and one more than a table may hold', async () => {
+      picture('map.png');
+      picture('secret-map.png', true);
+      seat(PeerRole.Player);
+
+      await expect(lay({ picture: 'map.png', middle: { x: 21, y: 1 } })).rejects.toThrow(/off the table/);
+      await expect(lay({ picture: 'secret-map.png' })).rejects.toThrow(/no image named/);
+      while (table.floorPictures.length < MAX_FLOOR_PICTURES)
+        table.appendChild(FloorPicture.create('敷物', 'map.png', 1, 1));
+      await expect(lay({ picture: 'map.png' })).rejects.toThrow(/already holds 64/);
+      expect(table.floorPictures).toHaveLength(MAX_FLOOR_PICTURES);
+    });
+
+    it('refuses a point off a board of hexes that lies within as many squares as the table counts', async () => {
+      table.gridType = GridType.HEX_HORIZONTAL;
+      picture('map.png');
+
+      await expect(lay({ picture: 'map.png', middle: { x: 5, y: 14 } })).rejects.toThrow(/off the table/);
+      expect(await lay({ picture: 'map.png', middle: { x: 5, y: 12 } })).toMatchObject({ middle: { x: 5, y: 12 } });
+    });
+
+    it('lists the pictures the table lays alone, where more came to lie on it than it may hold', () => {
+      const pictures = Array.from({ length: MAX_FLOOR_PICTURES + 1 }, (_, index) => {
+        const laid = FloorPicture.create(`敷物${index}`, 'map.png', 1, 1);
+        laid.zindex = index;
+        table.appendChild(laid);
+        return laid;
+      });
+
+      const ids = listed('floor-picture');
+
+      expect(ids).toHaveLength(MAX_FLOOR_PICTURES);
+      expect(ids).not.toContain(pictures[0].identifier);
+    });
+
+    it('lays, changes and takes away nothing for a seat that may not change the pictures', async () => {
+      picture('map.png');
+      const made = await lay({ picture: 'map.png' });
+      seat(PeerRole.Guest);
+
+      await expect(lay({ picture: 'map.png' })).rejects.toThrow(/may not lay/);
+      expect(() => change('floor-picture', made.id, { turn: 45 })).toThrow(/may not change/);
+      expect(() => call('remove_object', { kind: 'floor-picture', id: made.id })).toThrow(/may not change/);
+      expect(ObjectStore.instance.get(made.id)).not.toBeNull();
+    });
+
+    it('leaves out one put out of sight, and for a player one wholly on ground nobody has walked to', async () => {
+      picture('map.png');
+      const [kept, far, near] = [
+        await lay({ picture: 'map.png', middle: { x: 2, y: 2 } }),
+        await lay({ picture: 'map.png', middle: { x: 16, y: 12 } }),
+        await lay({ picture: 'map.png', middle: { x: 6, y: 2 } }),
+      ];
+      TestBed.inject(ConcealmentService).conceal(ObjectStore.instance.get<FloorPicture>(kept.id)!);
+      expect(listed('floor-picture')).toEqual([far.id, near.id]);
+
+      vi.spyOn(TestBed.inject(VisionService), 'isFloorBoxHiddenByFog').mockImplementation((box) => box.x > 500);
+      seat(PeerRole.Player);
+      expect(listed('floor-picture')).toEqual([near.id]);
+      expect(() => read('floor-picture', far.id)).toThrow(/no floor-picture named/);
+      expect(read('floor-picture', near.id)).toMatchObject({ place: 1 });
+    });
+
+    it('reads how many others in the room run a version that knows nothing of it', async () => {
+      picture('map.png');
+      const made = await lay({ picture: 'map.png' });
+      setPeerContextProvider({
+        peerContext: { userId: 'ai-user' } as IPeerContext,
+        peerContexts: [],
+        peerIds: ['older-peer'],
+        peerId: 'ai-peer',
+      });
+      const older = new PeerCursor('older-cursor');
+      older.initialize();
+      older.peerId = 'older-peer';
+
+      expect(read('floor-picture', made.id)).toMatchObject({ older_seats: 1 });
+      await lay({ picture: 'map.png' });
+      expect(TestBed.inject(SnackbarService).current()).toBeNull();
     });
   });
 

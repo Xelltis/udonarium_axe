@@ -14,7 +14,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { SYSTEM_CHAT_TAB_IDENTIFIER } from '@axe/domain/chat/constants';
-import { DataElement } from '@axe/domain/data/data-element';
+import { DataElement, DataElementFieldType } from '@axe/domain/data/data-element';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { cellCenterOf, cellColRow, type CellGrid, cellIndexAt, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -68,6 +68,8 @@ export interface AgentSheetItem {
   readonly name: string;
   readonly value: number | string;
   readonly current?: number | string;
+  /** For a long text drawn with formatting rather than as typed. */
+  readonly formatted?: true;
   readonly items?: readonly AgentSheetItem[];
 }
 
@@ -304,12 +306,23 @@ export class AgentViews {
     }));
   }
 
+  /**
+   * The item of a piece's sheet a reference names, by its name or a path of names as the chat's
+   * references find one, or null for none. It asks nothing of whether this seat may open the sheet:
+   * whatever reads or writes the item asks that first.
+   */
+  sheetItemNamed(piece: GameCharacter, reference: string): DataElement | null {
+    const root = piece.detailDataElement;
+    return root ? DataElement.findElementByReference(root, reference.trim()) : null;
+  }
+
   private sheetItem(item: DataElement): AgentSheetItem {
     const items = item.children.map((child) => this.sheetItem(child));
     return {
       name: item.name,
       value: item.value,
       ...(item.isNumberResource ? { current: numberOrText(item.currentValue) } : {}),
+      ...(item.fieldType === DataElementFieldType.LONG_TEXT && item.isFormatted ? { formatted: true as const } : {}),
       ...(items.length > 0 ? { items } : {}),
     };
   }

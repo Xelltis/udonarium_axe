@@ -104,7 +104,7 @@ export class AgentKindTools {
     this.check(making.input, options, 'options');
     const given = this.record(args['fields']);
     this.fieldsToPut(kind, given);
-    const ready = kind.ready?.(null, given) ?? null;
+    const ready = kind.ready?.(null, given, options) ?? null;
     const now = () => this.createNow(kind, making, options, given);
     return ready ? this.afterReady(ready, signal, now) : now();
   }

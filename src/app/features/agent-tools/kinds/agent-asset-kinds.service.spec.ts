@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { AgentViews } from '@axe/application/agent/agent-views.service';
 import { AssetOwnershipService } from '@axe/application/file/asset-ownership.service';
 import { PartyService } from '@axe/application/party/party.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
@@ -12,6 +13,7 @@ import { ModelFile } from '@axe/core/storage/model-file';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { DataElement, DataElementType } from '@axe/domain/data/data-element';
 import { AssetOwner } from '@axe/domain/media/asset-owner';
 import { AssetRemoval } from '@axe/domain/media/asset-removal';
 import { writeAudioAnalysis } from '@axe/domain/media/audio-analysis';
@@ -287,6 +289,42 @@ describe('AgentAssetKinds', () => {
   });
 
   describe('character', () => {
+    it('draws a long text of a sheet formatted or as typed, as its switch does, for a seat that may open the sheet', () => {
+      const goblin = pieceAt('ゴブリン', 2, 2);
+      const note = DataElement.create('メモ', '# 弱点\n- 火', { type: DataElementType.NOTE });
+      const level = DataElement.create('レベル', 3);
+      goblin.detailDataElement!.appendChild(note);
+      goblin.detailDataElement!.appendChild(level);
+      const sheetItem = (name: string) =>
+        TestBed.inject(AgentViews)
+          .sheet(goblin)!
+          .find((item) => item.name === name);
+
+      expect(act('character', goblin.identifier, 'format_sheet_item', { item: 'メモ', formatted: true })).toEqual({
+        item: 'メモ',
+        formatted: true,
+      });
+      expect([note.isFormatted, sheetItem('メモ')]).toEqual([true, expect.objectContaining({ formatted: true })]);
+      expect(() =>
+        act('character', goblin.identifier, 'format_sheet_item', { item: 'レベル', formatted: true })
+      ).toThrow(/no long text/);
+      expect(() => act('character', goblin.identifier, 'format_sheet_item', { item: '経歴', formatted: true })).toThrow(
+        /no sheet item named 経歴/
+      );
+      expect(level.isFormatted).toBe(false);
+
+      goblin.owner = 'someone-else';
+      goblin.disclosureMode = 'gm';
+      playAs(PeerRole.Player);
+      expect(() =>
+        act('character', goblin.identifier, 'format_sheet_item', { item: 'メモ', formatted: false })
+      ).toThrow(/may not open this piece/);
+      expect(note.isFormatted).toBe(true);
+      playAs(PeerRole.GameMaster);
+      act('character', goblin.identifier, 'format_sheet_item', { item: 'メモ', formatted: false });
+      expect([note.isFormatted, sheetItem('メモ')]).toEqual([false, expect.not.objectContaining({ formatted: true })]);
+    });
+
     it('lists the pieces seen on the table and those in the inventory, and none in stealth from a player', () => {
       playAs(PeerRole.Player);
       const goblin = pieceAt('ゴブリン', 2, 2);
