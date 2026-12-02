@@ -14,6 +14,7 @@ import {
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { PanelFrame, PanelService } from '@axe/application/ui/panel.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
+import { FileArchiver } from '@axe/core/storage/file-archiver';
 import { AttachedDocuments } from '@axe/domain/ui/attached-documents';
 import { PanelWindowLayerComponent } from '@axe/features/panels/panel-window-layer.component';
 import { windowRendererFactory } from '@axe/features/panels/window-renderer';
@@ -93,7 +94,9 @@ interface OpenWindow {
  * be taken out as readily as one belonging to the room.
  *
  * The window's layer is offered to `OverlayLayers` as well, so a menu, a dialogue or a
- * tooltip opened from the panel appears in the window the reader is looking at.
+ * tooltip opened from the panel appears in the window the reader is looking at, and its
+ * document to `FileArchiver`, so files dropped on the window are taken in as files dropped on
+ * the page are, for as long as the window is out.
  */
 /** How often a panel's window is looked at, for one shut from outside or left empty. */
 const WINDOW_WATCH_MS = 500;
@@ -106,6 +109,7 @@ export class PanelWindowService {
   private readonly rendererFactory = inject(RendererFactory2);
   private readonly viewport = inject(ViewportService);
   private readonly overlays = inject(OverlayLayers);
+  private readonly fileArchiver = inject(FileArchiver);
 
   private readonly windows = new Map<string, OpenWindow>();
 
@@ -181,6 +185,7 @@ export class PanelWindowService {
 
     const watchdog = setInterval(() => this.look(request.key), WINDOW_WATCH_MS);
     opened.addEventListener('pagehide', () => this.bringBack(request.key));
+    this.fileArchiver.addDropTarget(target, { onTablePage: false });
 
     this.windows.set(request.key, {
       request,
@@ -275,6 +280,7 @@ export class PanelWindowService {
     if (comingHome && held.request.leaving) held.request.leaving();
     AttachedDocuments.detach(held.document);
     this.overlays.detach(held.document);
+    this.fileArchiver.removeDropTarget(held.document);
     held.layer.destroy();
     this.appRef.detachView(held.layer.hostView);
     held.injector.destroy();

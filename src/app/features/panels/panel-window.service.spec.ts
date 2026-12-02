@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { PanelFrame, PanelOption } from '@axe/application/ui/panel.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
+import { FileArchiver } from '@axe/core/storage/file-archiver';
 import { AttachedDocuments } from '@axe/domain/ui/attached-documents';
 import { PanelWindowRequest, PanelWindowService } from '@axe/features/panels/panel-window.service';
 
@@ -16,6 +17,9 @@ class StandInPanelComponent {}
 describe('PanelWindowService', () => {
   const drawn = vi.fn();
   const restored = vi.fn();
+  /** A stand-in for the archiver, which would otherwise take files dropped on the test's own page. */
+  const archiver = { addDropTarget: vi.fn(), removeDropTarget: vi.fn() };
+  const archiverProvider = { provide: FileArchiver, useValue: archiver };
 
   function request(key = 'room:chatWindow'): PanelWindowRequest {
     return { key, open: drawn, restore: restored };
@@ -23,13 +27,15 @@ describe('PanelWindowService', () => {
 
   function setup(open: Window['open']): PanelWindowService {
     vi.spyOn(window, 'open').mockImplementation(open);
-    TestBed.configureTestingModule({});
+    TestBed.configureTestingModule({ providers: [archiverProvider] });
     return TestBed.inject(PanelWindowService);
   }
 
   beforeEach(() => {
     drawn.mockClear();
     restored.mockClear();
+    archiver.addDropTarget.mockClear();
+    archiver.removeDropTarget.mockClear();
     AttachedDocuments.reset(document);
   });
 
@@ -59,6 +65,7 @@ describe('PanelWindowService', () => {
     function on(screen: { isCompact: boolean; isTouch: boolean; hasFinePointer: boolean }): PanelWindowService {
       TestBed.configureTestingModule({
         providers: [
+          archiverProvider,
           {
             provide: ViewportService,
             useValue: {
@@ -202,6 +209,48 @@ describe('PanelWindowService', () => {
 
       expect(AttachedDocuments.all()).toEqual([document]);
       expect(TestBed.inject(OverlayLayers).current()).toBeNull();
+    });
+
+    it('takes files dropped on the window, with no point on the table, until the reader brings the panel back', () => {
+      const windows = open((layer) => layer.createComponent(StandInPanelComponent));
+      const paper = opened.document;
+
+      expect(archiver.addDropTarget.mock.calls).toEqual([[paper, { onTablePage: false }]]);
+      expect(archiver.removeDropTarget).not.toHaveBeenCalled();
+
+      windows.bringBack('palette:c1');
+
+      expect(archiver.removeDropTarget.mock.calls).toEqual([[paper]]);
+    });
+
+    it("stops taking the window's drops once it is shut from outside, though it has given up its document", () => {
+      vi.useFakeTimers();
+      open((layer) => layer.createComponent(StandInPanelComponent));
+      const paper = opened.document;
+
+      (opened as { closed: boolean }).closed = true;
+      (opened as unknown as { document: Document | null }).document = null;
+      vi.advanceTimersByTime(500);
+
+      expect(archiver.removeDropTarget.mock.calls).toEqual([[paper]]);
+    });
+
+    it('stops taking the drops of every window when the page goes away', () => {
+      const windows = open((layer) => layer.createComponent(StandInPanelComponent));
+      const paper = opened.document;
+
+      windows.closeAll();
+
+      expect(archiver.removeDropTarget.mock.calls).toEqual([[paper]]);
+    });
+
+    it('adds the window once, however often its panel is asked out again while it is out', () => {
+      const windows = open((layer) => layer.createComponent(StandInPanelComponent));
+
+      expect(windows.popOut({ key: 'palette:c1', open: drawn, restore: restored })).toBe(true);
+
+      expect(archiver.addDropTarget).toHaveBeenCalledOnce();
+      expect(opened.focus).toHaveBeenCalled();
     });
   });
 

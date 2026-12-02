@@ -220,6 +220,151 @@ describe('FileArchiver', () => {
     });
   });
 
+  describe('a place added to take drops, as a panel’s window of its own', () => {
+    /** The document of a window a panel was taken out into, with nothing in it. */
+    function windowDocument(): Document {
+      return document.implementation.createHTMLDocument('panel');
+    }
+
+    function dropOn(target: EventTarget, files: File[], types: string[] = ['Files']): MouseEvent {
+      const event = new MouseEvent('drop', { bubbles: true, cancelable: true, clientX: 40, clientY: 60 });
+      Object.defineProperty(event, 'dataTransfer', { value: { types, files } });
+      target.dispatchEvent(event);
+      return event;
+    }
+
+    function dragOver(target: EventTarget): Event {
+      const event = new Event('dragover', { bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event;
+    }
+
+    function stubbedLoad() {
+      return vi.spyOn(FileArchiver.instance, 'load').mockResolvedValue({
+        dataRead: false,
+        images: [],
+        audios: [],
+        models: [],
+      });
+    }
+
+    const picture = () => new File([new Uint8Array([1])], 'a.png', { type: 'image/png' });
+
+    it('hands a drop on it to the same load a drop on the page goes to, with no point on the table', () => {
+      const load = stubbedLoad();
+      const paper = windowDocument();
+      FileArchiver.instance.initialize();
+      FileArchiver.instance.addDropTarget(paper, { onTablePage: false });
+      const onPage = [picture()];
+      const onWindow = [picture()];
+
+      dropOn(document.body, onPage);
+      dropOn(paper.body, onWindow);
+
+      expect(load.mock.calls).toEqual([
+        [onPage, { x: 40, y: 60 }],
+        [onWindow, undefined],
+      ]);
+    });
+
+    it('starts the check of a drop on it once, inside the load, as a drop on the page does', async () => {
+      const guard = {
+        isLoadOk: () => true,
+        reloadCheckStart: vi.fn(),
+        agreeInAdvance: vi.fn(),
+        reset: vi.fn(),
+        answerWithheldCheck: () => true,
+        answerCheck: () => true,
+      };
+      vi.spyOn(ObjectStore.instance, 'get').mockReturnValue(
+        guard as unknown as ReturnType<typeof ObjectStore.instance.get>
+      );
+      const paper = windowDocument();
+      FileArchiver.instance.addDropTarget(paper, { onTablePage: false });
+
+      dropOn(paper.body, []);
+
+      expect(guard.reloadCheckStart).toHaveBeenCalledOnce();
+      expect(guard.agreeInAdvance).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(guard.reset).toHaveBeenCalledOnce());
+    });
+
+    it('keeps the browser from opening a file dragged over it or dropped on it in place of the panel', () => {
+      stubbedLoad();
+      const paper = windowDocument();
+      FileArchiver.instance.addDropTarget(paper, { onTablePage: false });
+
+      expect(dragOver(paper.body).defaultPrevented).toBe(true);
+      expect(dropOn(paper.body, [picture()]).defaultPrevented).toBe(true);
+    });
+
+    it('takes nothing dropped on it while the reader may not bring files in, as on the page', () => {
+      const load = stubbedLoad();
+      const paper = windowDocument();
+      FileArchiver.instance.addDropTarget(paper, { onTablePage: false });
+      FileArchiver.instance.mayLoadDrops = () => false;
+
+      dropOn(paper.body, [picture()]);
+
+      expect(load).not.toHaveBeenCalled();
+    });
+
+    it('leaves alone a drag begun inside it, as the page leaves its own', () => {
+      const load = stubbedLoad();
+      const paper = windowDocument();
+      FileArchiver.instance.addDropTarget(paper, { onTablePage: false });
+      const start = new Event('dragstart', { bubbles: true, cancelable: true });
+      const setData = vi.fn();
+      Object.defineProperty(start, 'dataTransfer', { value: { setData } });
+
+      paper.body.dispatchEvent(start);
+      dropOn(paper.body, [picture()], ['Files', 'application/x-axe-internal-drag']);
+
+      expect(setData).toHaveBeenCalledWith('application/x-axe-internal-drag', '1');
+      expect(load).not.toHaveBeenCalled();
+    });
+
+    it('takes a drop once, however often the same place is added', () => {
+      const load = stubbedLoad();
+      const paper = windowDocument();
+      FileArchiver.instance.addDropTarget(paper, { onTablePage: false });
+      FileArchiver.instance.addDropTarget(paper, { onTablePage: false });
+
+      dropOn(paper.body, [picture()]);
+
+      expect(load).toHaveBeenCalledOnce();
+    });
+
+    it('takes nothing more from it once it is removed, and leaves the page taking drops', () => {
+      const load = stubbedLoad();
+      const paper = windowDocument();
+      FileArchiver.instance.initialize();
+      FileArchiver.instance.addDropTarget(paper, { onTablePage: false });
+
+      FileArchiver.instance.removeDropTarget(paper);
+      const over = dragOver(paper.body);
+      dropOn(paper.body, [picture()]);
+      dropOn(document.body, [picture()]);
+
+      expect(over.defaultPrevented).toBe(false);
+      expect(load).toHaveBeenCalledOnce();
+      expect(load.mock.calls[0][1]).toEqual({ x: 40, y: 60 });
+    });
+
+    it('lets go of it along with the page when the archiver lets go of everything', () => {
+      const load = stubbedLoad();
+      const paper = windowDocument();
+      FileArchiver.instance.initialize();
+      FileArchiver.instance.addDropTarget(paper, { onTablePage: false });
+
+      FileArchiver.instance.destroy();
+      dropOn(paper.body, [picture()]);
+      dropOn(document.body, [picture()]);
+
+      expect(load).not.toHaveBeenCalled();
+    });
+  });
+
   describe('load', () => {
     it('survives an empty file list', async () => {
       await FileArchiver.instance.load([]);

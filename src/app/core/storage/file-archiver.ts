@@ -56,6 +56,23 @@ const XML_MIME_TYPE = 'text/xml';
 export const ALONG_DATA_FILE = 'parts.xml';
 const INTERNAL_DRAG_TYPE = 'application/x-axe-internal-drag';
 
+/** One listener a place files are dropped on is given, kept to be taken off it again. */
+type DropListener = readonly [
+  type: 'dragstart' | 'dragenter' | 'dragover' | 'drop',
+  listener: EventListener,
+  capture: boolean,
+];
+
+/** How a place added with {@link FileArchiver.addDropTarget} takes what is dropped on it. */
+export interface DropTargetOptions {
+  /**
+   * Whether a point within the place is a point on the page the table is drawn on, so a drop there
+   * hands on where it was let go of; true unless said. A panel's window of its own has no table
+   * under it, so what is dropped there is loaded with no drop point, as a load from a panel is.
+   */
+  readonly onTablePage?: boolean;
+}
+
 /** What a load found out as it went. */
 export interface LoadResult {
   /**
@@ -155,10 +172,8 @@ export class FileArchiver {
     return ObjectStore.instance.get<LoadGuard>('ReloadCheck');
   }
 
-  private callbackOnDragStart: ((this: HTMLElement, e: DragEvent) => void) | null = null;
-  private callbackOnDragEnter: ((this: HTMLElement, e: DragEvent) => void) | null = null;
-  private callbackOnDragOver: ((this: HTMLElement, e: DragEvent) => void) | null = null;
-  private callbackOnDrop: ((this: HTMLElement, e: DragEvent) => void) | null = null;
+  /** Every place files are taken from when dropped, with the listeners it was given. */
+  private readonly dropTargets = new Map<EventTarget, readonly DropListener[]>();
 
   private constructor() {}
 
@@ -169,39 +184,45 @@ export class FileArchiver {
    * ignored when they are dropped.
    */
   initialize() {
-    this.destroy();
-    this.addEventListeners();
+    this.addDropTarget(document.body);
   }
 
-  /** Lets go of the page again, which a test that started one has to be able to ask for. */
+  /**
+   * Lets go of every place files were taken from, the page and any window added, which a test that
+   * started one has to be able to ask for.
+   */
   destroy() {
-    this.removeEventListeners();
+    for (const target of [...this.dropTargets.keys()]) this.removeDropTarget(target);
   }
 
-  private addEventListeners() {
-    this.removeEventListeners();
-    this.callbackOnDragStart = (e) => this.onDragStart(e);
-    this.callbackOnDragEnter = (e) => this.onDragEnter(e);
-    this.callbackOnDragOver = (e) => this.onDragOver(e);
-    this.callbackOnDrop = (e) => this.onDrop(e);
-    document.body.addEventListener('dragstart', this.callbackOnDragStart as EventListener, true);
-    document.body.addEventListener('dragenter', this.callbackOnDragEnter as EventListener, false);
-    document.body.addEventListener('dragover', this.callbackOnDragOver as EventListener, false);
-    document.body.addEventListener('drop', this.callbackOnDrop as EventListener, false);
+  /**
+   * Starts taking files dropped on `target`, the page's body or the document of a window a panel was
+   * taken out into, and loading them with `load`, so a drop is taken in by the same rules wherever it
+   * lands. Dragging over it stops the browser opening the file in place of the page, and a drag begun
+   * inside it is marked as the app's own and left alone when it is dropped.
+   *
+   * Adding a place already added takes its earlier listeners off first, so no drop is taken twice;
+   * {@link removeDropTarget} takes them off again.
+   */
+  addDropTarget(target: EventTarget, options: DropTargetOptions = {}): void {
+    this.removeDropTarget(target);
+    const onTablePage = options.onTablePage ?? true;
+    const listeners: DropListener[] = [
+      ['dragstart', (e) => this.onDragStart(e as DragEvent), true],
+      ['dragenter', (e) => this.onDragEnter(e as DragEvent), false],
+      ['dragover', (e) => this.onDragOver(e as DragEvent), false],
+      ['drop', (e) => this.onDrop(e as DragEvent, onTablePage), false],
+    ];
+    for (const [type, listener, capture] of listeners) target.addEventListener(type, listener, capture);
+    this.dropTargets.set(target, listeners);
   }
 
-  private removeEventListeners() {
-    if (this.callbackOnDragStart)
-      document.body.removeEventListener('dragstart', this.callbackOnDragStart as EventListener, true);
-    if (this.callbackOnDragEnter)
-      document.body.removeEventListener('dragenter', this.callbackOnDragEnter as EventListener, false);
-    if (this.callbackOnDragOver)
-      document.body.removeEventListener('dragover', this.callbackOnDragOver as EventListener, false);
-    if (this.callbackOnDrop) document.body.removeEventListener('drop', this.callbackOnDrop as EventListener, false);
-    this.callbackOnDragStart = null;
-    this.callbackOnDragEnter = null;
-    this.callbackOnDragOver = null;
-    this.callbackOnDrop = null;
+  /** Stops taking files dropped on a place {@link addDropTarget} added, and holds it no longer; nothing for any other. */
+  removeDropTarget(target: EventTarget): void {
+    const listeners = this.dropTargets.get(target);
+    if (!listeners) return;
+    this.dropTargets.delete(target);
+    for (const [type, listener, capture] of listeners) target.removeEventListener(type, listener, capture);
   }
 
   private onDragStart(event: DragEvent) {
@@ -216,7 +237,7 @@ export class FileArchiver {
     event.preventDefault();
   }
 
-  private onDrop(event: DragEvent) {
+  private onDrop(event: DragEvent, onTablePage: boolean) {
     event.preventDefault();
     // A drop made up rather than made by a browser may carry no list of types at all.
     if (event.dataTransfer?.types?.includes(INTERNAL_DRAG_TYPE)) return;
@@ -224,7 +245,7 @@ export class FileArchiver {
 
     const files = event.dataTransfer?.files;
     if (!files) return;
-    this.load(files, { x: event.clientX, y: event.clientY });
+    this.load(files, onTablePage ? { x: event.clientX, y: event.clientY } : undefined);
   }
 
   /**
