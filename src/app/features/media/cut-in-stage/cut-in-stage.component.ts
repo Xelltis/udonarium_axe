@@ -4,6 +4,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   input,
@@ -41,13 +42,23 @@ import {
   toWebAnimationFrames,
   toWipeFrames,
 } from '@axe/domain/media/cut-in-scene-timeline';
-import { type CutInSpeaker, PORTRAIT_SILHOUETTE_URL, withSpeakerName } from '@axe/domain/media/cut-in-speaker';
+import { type CutInSpeaker, PORTRAIT_SILHOUETTE_URL } from '@axe/domain/media/cut-in-speaker';
 import { wipeCss } from '@axe/domain/media/cut-in-wipe';
+import {
+  cutInClockAt,
+  type CutInClockReading,
+  type CutInClockSpan,
+  fillCutInWords,
+  hasCutInClockWord,
+} from '@axe/domain/media/cut-in-words';
 import { type StageFit, stageFit } from '@axe/features/media/cut-in-editor/cut-in-stage-geometry';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 
 /** How many keyframes all the letters of one layer may have between them, before each gets fewer. */
 const LETTER_FRAME_BUDGET = 6000;
+
+/** How often words telling the time are written again, in ms. */
+const CLOCK_TICK_MS = 1000;
 
 /**
  * The layers of a cut-in, drawn and set going.
@@ -90,17 +101,31 @@ export class CutInStageComponent {
   readonly zoom = input(1);
   /** Who the cut-in is played for: whose portrait and name its layers show where they ask. */
   readonly speaker = input<CutInSpeaker | null>(null);
+  /**
+   * When the cut-in came up on this screen and how long it stays, which its words telling the time
+   * read; null for a preview, whose words read the playhead as how long it has been up.
+   */
+  readonly clockSpan = input<CutInClockSpan | null>(null);
+  /** In a preview, how long the cut-in stays up once played, 0 for until something takes it away. */
+  readonly previewPlaybackMs = input(0);
 
   private readonly layerElements = viewChildren<ElementRef<HTMLElement>>('layerElement');
   private readonly wipeElements = viewChildren<ElementRef<HTMLElement>>('wipeElement');
   private readonly crumbleElements = viewChildren<ElementRef<HTMLElement>>('crumbleElement');
+  private readonly letterElements = viewChildren<ElementRef<HTMLElement>>('letterElement');
   private readonly handles = new Map<string, Animation>();
   private readonly wipeHandles = new Map<string, Animation>();
   private readonly crumbleHandles = new Map<string, Animation>();
   private readonly letterHandles = new Map<string, Animation[]>();
+  /** The letter elements each moving text layer's letters were set going on, in their order. */
+  private readonly letterTargets = new Map<string, readonly Element[]>();
+  /** How the animations were last set going, which letters set going later follow. */
+  private builtOptions: KeyframeAnimationOptions | null = null;
   /** The letters each moving text layer was last drawn with, kept while its words stay the same. */
   private readonly letterLines = new Map<string, { text: string; lines: PlacedLetter[][] }>();
   private readonly hostSize = signal({ width: 0, height: 0 });
+  /** The moment words telling the time were last written for, moved on a second at a time while any are shown. */
+  private readonly clockNow = signal(Date.now());
 
   readonly layers = computed<CutInLayer[]>(() => {
     const scene = this.scene();
@@ -147,6 +172,23 @@ export class CutInStageComponent {
     return `translate(${fit.offsetX}px, ${fit.offsetY}px) scale(${fit.scale})`;
   });
 
+  /** Whether a layer shown writes a word telling the time, which alone sets the clock going. */
+  private readonly tellsTime = computed(() =>
+    this.layers().some((layer) => {
+      this.objectChange.versionOf(layer.identifier)();
+      return layer.kind === 'text' && hasCutInClockWord(layer.text);
+    })
+  );
+
+  /** What the words telling the time read now: on this screen's showing, or at the playhead of a preview. */
+  private readonly clockReading = computed<CutInClockReading>(() => {
+    const nowMs = this.clockNow();
+    const span = this.clockSpan();
+    if (span) return cutInClockAt(nowMs, span);
+    const shownAtMs = nowMs - this.playheadMs();
+    return cutInClockAt(nowMs, { shownAtMs, playbackMs: this.previewPlaybackMs(), countsFromMs: shownAtMs });
+  });
+
   constructor() {
     this.watchHostSize();
 
@@ -176,6 +218,12 @@ export class CutInStageComponent {
       );
     });
 
+    afterRenderEffect(() => {
+      this.letterElements();
+      untracked(() => this.followChangedLetters());
+    });
+
+    this.keepClock();
     this.destroyRef.onDestroy(() => this.clearHandles());
   }
 
@@ -244,9 +292,16 @@ export class CutInStageComponent {
 
   protected readonly fitTransform = portraitFitTransform;
 
-  /** A text layer's words, with the speaker's name put in where it asks for it. */
+  /**
+   * A text layer's words, with the speaker's name and the clock put in where they ask for them. The
+   * clock is read only by words that tell the time, so no other words are written again as it moves.
+   */
   protected textOf(layer: CutInLayer): string {
-    return withSpeakerName(layer.text, this.speaker()?.name, this.t('feature.media.cutIn.unknownSpeaker'));
+    return fillCutInWords(layer.text, {
+      speakerName: this.speaker()?.name,
+      unknownSpeaker: this.t('feature.media.cutIn.unknownSpeaker'),
+      clock: () => this.clockReading(),
+    });
   }
 
   /**
@@ -298,6 +353,7 @@ export class CutInStageComponent {
       iterations: loops ? Infinity : 1,
     };
     if (startOffsetMs > 0) options.delay = -startOffsetMs;
+    this.builtOptions = options;
 
     for (let at = 0; at < layers.length; at++) {
       const element = elements[at]?.nativeElement;
@@ -349,6 +405,60 @@ export class CutInStageComponent {
       );
     });
     this.letterHandles.set(layer.identifier, handles);
+    this.letterTargets.set(layer.identifier, letters);
+  }
+
+  /**
+   * Sets the letters of a moving text layer going again where its letters are no longer the ones set
+   * going, as when words telling the time grow by a figure, and puts them at the moment the layer's own
+   * animation stands. A letter that only shows another figure keeps its element and its animation, so
+   * the letters carry on rather than coming on again from the start.
+   */
+  private followChangedLetters(): void {
+    const options = this.builtOptions;
+    if (!options) return;
+    const layers = this.layers();
+    const elements = this.layerElements();
+    const durationMs = this.durationMs();
+    for (let at = 0; at < layers.length; at++) {
+      const layer = layers[at];
+      const handle = this.handles.get(layer.identifier);
+      const targets = this.letterTargets.get(layer.identifier);
+      const element = elements[at]?.nativeElement;
+      if (!handle || !targets || !element) continue;
+      const letters = [...element.querySelectorAll('[data-letter-rank]')];
+      if (letters.length === targets.length && letters.every((letter, rank) => letter === targets[rank])) continue;
+
+      for (const stale of this.letterHandles.get(layer.identifier) ?? []) stopAnimation(stale);
+      this.letterHandles.delete(layer.identifier);
+      this.letterTargets.delete(layer.identifier);
+      this.animateLetters(element, layer, durationMs, options);
+      for (const letter of this.letterHandles.get(layer.identifier) ?? []) {
+        letter.currentTime = handle.currentTime;
+        if (handle.playState === 'paused') letter.pause();
+      }
+    }
+  }
+
+  /**
+   * Writes the words telling the time again each second while a layer shown has one, on the second
+   * of this showing, and sets nothing going for a cut-in without one. The clock stops with the stage.
+   */
+  private keepClock(): void {
+    effect((onCleanup) => {
+      if (!this.tellsTime()) return;
+      const fromMs = this.clockSpan()?.shownAtMs ?? 0;
+      let timer: ReturnType<typeof setTimeout>;
+      const next = () => {
+        const intoMs = (((Date.now() - fromMs) % CLOCK_TICK_MS) + CLOCK_TICK_MS) % CLOCK_TICK_MS;
+        timer = setTimeout(() => {
+          this.clockNow.set(Date.now());
+          next();
+        }, CLOCK_TICK_MS - intoMs);
+      };
+      next();
+      onCleanup(() => clearTimeout(timer));
+    });
   }
 
   /** Lets the animations run, or holds every one of them at the same moment. */
@@ -411,6 +521,8 @@ export class CutInStageComponent {
     this.crumbleHandles.clear();
     for (const handles of this.letterHandles.values()) for (const handle of handles) stopAnimation(handle);
     this.letterHandles.clear();
+    this.letterTargets.clear();
+    this.builtOptions = null;
   }
 
   private watchHostSize(): void {

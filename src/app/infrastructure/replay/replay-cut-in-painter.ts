@@ -3,8 +3,13 @@ import { clipPoints } from '@axe/domain/media/cut-in-clip';
 import { fillScaleOf, fillStops, rayDegOf } from '@axe/domain/media/cut-in-fill';
 import { layoutCutInText } from '@axe/domain/media/cut-in-letter-layout';
 import { letterMotionOf, letterPoseAt, letterTimingOf } from '@axe/domain/media/cut-in-letter-motion';
-import { withSpeakerName } from '@axe/domain/media/cut-in-speaker';
 import { wipePoints } from '@axe/domain/media/cut-in-wipe';
+import {
+  cutInClockAt,
+  type CutInClockReading,
+  type CutInClockSpan,
+  fillCutInWords,
+} from '@axe/domain/media/cut-in-words';
 import {
   layerFill,
   type ReplayCutInLayer,
@@ -25,7 +30,8 @@ import {
  *
  * The scene was laid out in the cut-in's own coordinates, which nothing here knows, so the layers
  * are fitted into `area` by the box they take up between them, never blown up past their size.
- * A looping scene starts over; one that does not holds its last moment.
+ * A looping scene starts over; one that does not holds its last moment. Its words telling the time
+ * read `elapsedMs` into `shown`, the span it was played over.
  */
 export function paintReplayCutInScene(
   ctx: ReplayFrameCanvas,
@@ -33,10 +39,12 @@ export function paintReplayCutInScene(
   scene: ReplayCutInScene,
   assets: ReplayFrameAssets,
   elapsedMs: number,
+  shown: CutInClockSpan,
   fontFamily: string = REPLAY_FRAME_FONT_FAMILY
 ): void {
   const durationMs = replaySceneDurationOf(scene);
   const ms = scene.sceneLoop ? elapsedMs % durationMs : Math.min(elapsedMs, durationMs);
+  const clock = () => cutInClockAt(shown.shownAtMs + elapsedMs, shown);
 
   const stage = replaySceneSizeOf(scene);
   const fit = Math.min(area.width / stage.width, area.height / stage.height, 1);
@@ -82,7 +90,7 @@ export function paintReplayCutInScene(
     wipeTo(ctx, layer, layer.wipeShape, sample.wipe, left, top);
     wipeTo(ctx, layer, layer.crumbleShape, sample.crumble, left, top);
     const sinceMs = ms - clamp(layer.startMs, 0, durationMs);
-    paintLayer(ctx, layer, left, top, assets, fontFamily, sinceMs);
+    paintLayer(ctx, layer, left, top, assets, fontFamily, sinceMs, clock);
 
     ctx.restore();
   }
@@ -121,9 +129,9 @@ function clipTo(ctx: ReplayFrameCanvas, layer: ReplayCutInLayer, left: number, t
 const UNKNOWN_SPEAKER = '？？？';
 
 /**
- * The words of a text layer, drawn where `layoutCutInText` lays them out. A layer whose letters
- * come on one at a time has each letter drawn where `letterPoseAt` puts it, `sinceMs` after the
- * layer came on, as the stage does.
+ * The words of a text layer, drawn where `layoutCutInText` lays them out, with the words telling the
+ * time read off `clock`. A layer whose letters come on one at a time has each letter drawn where
+ * `letterPoseAt` puts it, `sinceMs` after the layer came on, as the stage does.
  */
 function paintWords(
   ctx: ReplayFrameCanvas,
@@ -131,7 +139,8 @@ function paintWords(
   left: number,
   top: number,
   fontFamily: string,
-  sinceMs: number
+  sinceMs: number,
+  clock: () => CutInClockReading
 ): void {
   ctx.font = `${layer.fontWeight} ${layer.fontSizePx}px ${fontFamily}`;
   const spaced = 'letterSpacing' in ctx;
@@ -139,7 +148,7 @@ function paintWords(
   if (spaced) ctx.letterSpacing = `${layer.letterSpacingPx}px`;
 
   // A video does not know who a cut-in was played for, so a name asked for is left unknown.
-  const words = withSpeakerName(layer.text, null, UNKNOWN_SPEAKER);
+  const words = fillCutInWords(layer.text, { speakerName: null, unknownSpeaker: UNKNOWN_SPEAKER, clock });
   const stroked = layer.strokeWidthPx > 0 && layer.strokeColor.length > 0;
   ctx.strokeStyle = layer.strokeColor;
   ctx.lineWidth = layer.strokeWidthPx * 2;
@@ -207,7 +216,8 @@ function paintLayer(
   top: number,
   assets: ReplayFrameAssets,
   fontFamily: string,
-  sinceMs: number
+  sinceMs: number,
+  clock: () => CutInClockReading
 ): void {
   if (layer.kind === 'fill') {
     paintBand(ctx, layer, left, top);
@@ -215,7 +225,7 @@ function paintLayer(
   }
 
   if (layer.kind === 'text') {
-    paintWords(ctx, layer, left, top, fontFamily, sinceMs);
+    paintWords(ctx, layer, left, top, fontFamily, sinceMs, clock);
     return;
   }
 

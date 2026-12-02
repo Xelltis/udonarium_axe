@@ -1,5 +1,6 @@
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import type { ReplayBoardPiece, ReplayBoardScene } from '@axe/domain/replay/replay-board-view';
+import { cutInScenesOf } from '@axe/domain/replay/replay-cut-in-scene';
 import { PUBLIC_VISIBILITY, type ReplayEvent, ReplayEventKind } from '@axe/domain/replay/replay-event';
 import { replayVideoLayout } from '@axe/domain/replay/video/replay-video-layout';
 import {
@@ -125,6 +126,49 @@ describe('drawing a replay video', () => {
 
     expect(textsAt(renderer, roll.startMs + 200)).not.toContain('7');
     expect(textsAt(renderer, roll.startMs + 1500)).toContain('7');
+  });
+
+  it('moves the words of a cut-in telling the time on with each frame of its showing', () => {
+    const scenes = cutInScenesOf([
+      {
+        identifier: 'scene-1',
+        aliasName: 'cut-in-scene',
+        syncData: { attributes: { cutInIdentifier: 'cut-1', durationMs: 3000 } },
+      },
+      {
+        identifier: 'layer-1',
+        aliasName: 'cut-in-layer',
+        syncData: {
+          parentIdentifier: 'scene-1',
+          majorIndex: 0,
+          minorIndex: 0,
+          attributes: { kind: 'text', width: 400, height: 100, text: '{elapsed}/{remaining}' },
+        },
+      },
+    ]);
+    const layout = replayVideoLayout(1920, 1080, ReplayVideoStyle.Novel);
+    const timeline = buildReplayVideoTimeline(
+      [event(ReplayEventKind.MediaCutIn, { isStart: true, soundOnly: false }, { targetId: 'cut-1' })],
+      {
+        viewer: { userId: '', role: PeerRole.Guest },
+        text: { lang: 'ja', decode: (text) => text, t: (key) => key },
+        subtitle: { measure: (text) => text.length, maxWidth: layout.text.maxWidth, maxLines: layout.text.maxLines },
+        cutInOf: () => ({ imageIdentifier: '', scene: scenes.get('cut-1') ?? null, durationMs: 3000 }),
+      }
+    );
+    const renderer = new ReplayVideoRenderer({
+      timeline,
+      layout,
+      boardAt: () => null,
+      assets: noPictures,
+      fontFamily: 'sans-serif',
+    });
+    const cutIn = timeline.segments[0];
+
+    expect(cutIn.kind).toBe('cut-in');
+    expect(textsAt(renderer, cutIn.startMs + 100)).toContain('0:00/0:03');
+    expect(textsAt(renderer, cutIn.startMs + 1_100)).toContain('0:01/0:02');
+    expect(textsAt(renderer, cutIn.startMs + 2_100)).toContain('0:02/0:01');
   });
 
   it('stands the speakers on the novel stage, the one speaking larger', () => {

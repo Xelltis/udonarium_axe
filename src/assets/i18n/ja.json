@@ -1191,7 +1191,8 @@
         "portraitSlot": "再生した人の立ち絵を出す",
         "portraitSlotHint": "チャットから再生したときは発言したキャラの立ち絵を出します。いないときはこの層の画像を、それもなければ影絵を出します。",
         "insertSpeakerName": "名前を入れる",
-        "speakerNameHint": "{character} が再生した人の名前になります"
+        "speakerNameHint": "{character} が再生した人の名前になります",
+        "clockWordsHint": "{time} が今の時刻、{elapsed} が出てからの時間、{remaining} が自動で閉じるまでの残り時間になります"
       },
       "djDeck": {
         "open": "DJデッキを開く",

@@ -177,6 +177,8 @@ export interface ReplayCutInSegment extends ReplaySegmentBase {
   kind: 'cut-in';
   imageIdentifier: string;
   scene: ReplayCutInScene | null;
+  /** When it was played on the day, in ms since the epoch, which its words telling the time read from. */
+  recordedAt: number;
 }
 
 /** How a piece moves in a beat of the board. */
@@ -433,6 +435,7 @@ class TimelineBuilder {
           kind: 'cut-in',
           imageIdentifier: cutIn.imageIdentifier,
           scene: cutIn.scene,
+          recordedAt: event.at,
         });
         return;
       }

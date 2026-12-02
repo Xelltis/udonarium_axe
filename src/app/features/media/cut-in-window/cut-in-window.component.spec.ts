@@ -489,6 +489,43 @@ describe('CutInWindowComponent', () => {
       expect(cued).toBeDefined();
       expect(played).toBeGreaterThan(cued);
     });
+
+    it('tells the time on the layers over a video, counting down the time it plays for from when the video begins to play', () => {
+      vi.useFakeTimers();
+      vi.spyOn(TestBed.inject(PanelService), 'close').mockImplementation(() => {});
+      const cutIn = new CutIn('youtube-clock-test');
+      cutIn.initialize();
+      cutIn.isVideoCutIn = true;
+      cutIn.videoUrl = 'https://youtu.be/abcdefghijk';
+      cutIn.outTime = 5;
+      const scene = new CutInScene();
+      scene.initialize();
+      scene.cutInIdentifier = cutIn.identifier;
+      const layer = new CutInLayer();
+      layer.initialize();
+      Object.assign(layer, { kind: 'text', text: '{elapsed} {remaining}' });
+      scene.appendChild(layer);
+      component.cutIn = cutIn;
+      const words = () => (fixture.nativeElement.querySelector('.whitespace-pre-wrap') as HTMLElement).textContent;
+
+      component.startCutIn();
+      fixture.detectChanges();
+      expect(words()).toBe('0:00 0:05');
+
+      vi.advanceTimersByTime(3_000);
+      fixture.detectChanges();
+      expect(words()).toBe('0:03 0:05');
+
+      component.onPlayerStateChange({ data: 1, target: { seekTo: vi.fn(), playVideo: vi.fn() } });
+      vi.advanceTimersByTime(1_000);
+      fixture.detectChanges();
+      expect(words()).toBe('0:04 0:04');
+
+      fixture.destroy();
+      scene.destroy();
+      cutIn.destroy();
+      vi.useRealTimers();
+    });
   });
 
   describe('ngOnDestroy', () => {
@@ -636,6 +673,33 @@ describe('CutInWindowComponent', () => {
 
       vi.advanceTimersByTime(2);
       expect(close).toHaveBeenCalled();
+      vi.useRealTimers();
+    });
+
+    it('tells the time on its layers from when it came up, counting down the time it plays for', () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(2026, 11, 2, 21, 44, 58));
+      vi.spyOn(TestBed.inject(PanelService), 'close').mockImplementation(() => {});
+      const cutIn = makeCutIn();
+      cutIn.outTime = 5;
+      const scene = giveScene(cutIn, false);
+      const layer = new CutInLayer();
+      layer.initialize();
+      Object.assign(layer, { kind: 'text', text: '{time} {elapsed} {remaining}' });
+      scene.appendChild(layer);
+      const words = () => (fixture.nativeElement.querySelector('.whitespace-pre-wrap') as HTMLElement).textContent;
+
+      component.startCutIn();
+      fixture.detectChanges();
+      expect(words()).toBe('21:44 0:00 0:05');
+
+      vi.advanceTimersByTime(2_000);
+      fixture.detectChanges();
+      expect(words()).toBe('21:45 0:02 0:03');
+
+      fixture.destroy();
+      scene.destroy();
+      cutIn.destroy();
       vi.useRealTimers();
     });
 

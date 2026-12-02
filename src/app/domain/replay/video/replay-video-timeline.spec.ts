@@ -289,6 +289,20 @@ describe('laying a recording out as a video', () => {
       expect(timeline.segments[0]).toMatchObject({ kind: 'cut-in', imageIdentifier: 'img-cut', durationMs: 2_000 });
     });
 
+    it('keeps when a cut-in was played on the day, which its words telling the time read from', () => {
+      const played = event(
+        ReplayEventKind.MediaCutIn,
+        { isStart: true, soundOnly: false },
+        { targetId: 'cut-1', at: 1_764_600_000_000 }
+      );
+      const timeline = buildReplayVideoTimeline(
+        [played],
+        options({ cutInOf: () => ({ imageIdentifier: 'img-cut', scene: null, durationMs: 2_000 }) })
+      );
+
+      expect(timeline.segments[0]).toMatchObject({ kind: 'cut-in', recordedAt: 1_764_600_000_000 });
+    });
+
     it('passes over a cut-in that only sounds', () => {
       const timeline = buildReplayVideoTimeline(
         [event(ReplayEventKind.MediaCutIn, { isStart: true, soundOnly: true }, { targetId: 'cut-1' })],

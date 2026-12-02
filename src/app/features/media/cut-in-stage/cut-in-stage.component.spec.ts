@@ -402,6 +402,141 @@ describe('CutInStageComponent', () => {
     });
   });
 
+  describe('words telling the time', () => {
+    /** A few seconds before a quarter to ten in the evening, where the test runs. */
+    const EVENING = new Date(2026, 11, 2, 21, 44, 58).getTime();
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(EVENING);
+      fixture.destroy();
+      fixture = TestBed.createComponent(CutInStageComponent);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function words(): string {
+      return (fixture.nativeElement.querySelector('.whitespace-pre-wrap') as HTMLElement).textContent ?? '';
+    }
+
+    function shownFor(playbackMs: number, shownAtMs = EVENING): void {
+      fixture.componentRef.setInput('clockSpan', { shownAtMs, playbackMs, countsFromMs: shownAtMs });
+    }
+
+    function second(): void {
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+    }
+
+    it('writes them again each second the cut-in shows, counting from when it came up', () => {
+      const scene = makeScene();
+      addLayer(scene, { kind: 'text', text: '{time} {elapsed} {remaining}' });
+      shownFor(5_000);
+
+      show(scene);
+      expect(words()).toBe('21:44 0:00 0:05');
+
+      second();
+      expect(words()).toBe('21:44 0:01 0:04');
+
+      second();
+      expect(words()).toBe('21:45 0:02 0:03');
+    });
+
+    it('writes a stand-in for how long is left where the cut-in does not close of itself', () => {
+      const scene = makeScene();
+      addLayer(scene, { kind: 'text', text: '{elapsed} {remaining}' });
+      shownFor(0);
+
+      show(scene);
+      second();
+
+      expect(words()).toBe('0:01 --:--');
+    });
+
+    it('reads the playhead in a preview, counting down to the time the cut-in plays for', () => {
+      const scene = makeScene();
+      addLayer(scene, { kind: 'text', text: '{elapsed} {remaining}' });
+      fixture.componentRef.setInput('previewPlaybackMs', 90_000);
+
+      show(scene, false, 61_000);
+      expect(words()).toBe('1:01 0:29');
+
+      fixture.componentRef.setInput('playheadMs', 0);
+      fixture.componentRef.setInput('previewPlaybackMs', 0);
+      fixture.detectChanges();
+      expect(words()).toBe('0:00 --:--');
+    });
+
+    it('sets a clock going for words that tell the time alone, and stops it as the stage goes', () => {
+      const scene = makeScene();
+      const layer = addLayer(scene, { kind: 'text', text: '{character}、参戦！ {date}' });
+      shownFor(5_000);
+      show(scene);
+      const quiet = vi.getTimerCount();
+
+      vi.advanceTimersByTime(5_000);
+      fixture.detectChanges();
+      expect(vi.getTimerCount()).toBe(quiet);
+      expect(words()).toBe('？？？、参戦！ {date}');
+
+      layer.text = '残り{remaining}';
+      TestBed.inject(ObjectChangeService).notifyChanged(layer.identifier);
+      fixture.detectChanges();
+      expect(vi.getTimerCount()).toBe(quiet + 1);
+
+      fixture.destroy();
+      vi.advanceTimersByTime(5_000);
+      expect(vi.getTimerCount()).toBe(quiet);
+    });
+
+    it('keeps letters coming on one at a time where they were as a figure changes, and sets a letter gained going at the same moment', () => {
+      const animate = stubAnimate();
+      const scene = makeScene(2000);
+      addLayer(scene, { kind: 'text', text: '{elapsed}', letterMotion: 'fade' });
+      shownFor(0, EVENING - 8_000);
+
+      show(scene);
+      const letters = () => [...fixture.nativeElement.querySelectorAll('[data-letter-rank]')] as HTMLElement[];
+      const before = letters();
+      expect(before.map((letter) => letter.textContent).join('')).toBe('0:08');
+      expect(animate).toHaveBeenCalledTimes(1 + 4);
+      const layerHandle = animate.mock.results[0].value as { currentTime: number };
+      layerHandle.currentTime = 1_234;
+
+      second();
+      expect(
+        letters()
+          .map((letter) => letter.textContent)
+          .join('')
+      ).toBe('0:09');
+      expect(letters()).toEqual(before);
+      expect(animate).toHaveBeenCalledTimes(1 + 4);
+
+      shownFor(0, EVENING - 598_000);
+      fixture.detectChanges();
+      expect(
+        letters()
+          .map((letter) => letter.textContent)
+          .join('')
+      ).toBe('9:59');
+
+      const settled = animate.mock.calls.length;
+      second();
+      expect(
+        letters()
+          .map((letter) => letter.textContent)
+          .join('')
+      ).toBe('10:00');
+      const fresh = animate.mock.results.slice(settled).map((result) => result.value as { currentTime: number });
+      expect(fresh).toHaveLength(5);
+      expect(animate.mock.contexts.slice(settled).every((target) => target instanceof HTMLSpanElement)).toBe(true);
+      expect(fresh.every((handle) => handle.currentTime === 1_234)).toBe(true);
+    });
+  });
+
   it('refuses to let the browser drag a layer picture away', () => {
     const scene = makeScene();
     addLayer(scene, { imageIdentifier: 'nothing' });

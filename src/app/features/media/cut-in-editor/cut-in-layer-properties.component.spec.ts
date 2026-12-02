@@ -48,6 +48,25 @@ describe('CutInLayerPropertiesComponent', () => {
     locked.destroy();
   });
 
+  it('tells a text layer the words that tell the time, beside the word for the speaker’s name', () => {
+    const hint = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="cut-in-clock-words-hint"]')?.textContent;
+    expect(layer.kind).not.toBe('text');
+    expect(hint()).toBeUndefined();
+
+    const words = new CutInLayer();
+    words.initialize();
+    words.kind = 'text';
+    fixture.componentRef.setInput('layer', words);
+    fixture.detectChanges();
+
+    expect(hint()).toContain('{time}');
+    expect(hint()).toContain('{elapsed}');
+    expect(hint()).toContain('{remaining}');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('{character}');
+    words.destroy();
+  });
+
   it('says nothing without a layer', () => {
     fixture.componentRef.setInput('layer', null);
     fixture.detectChanges();

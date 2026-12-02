@@ -1191,7 +1191,8 @@
         "portraitSlot": "재생한 사람의 스탠딩 표시",
         "portraitSlotHint": "채팅에서 재생하면 발언한 캐릭터의 스탠딩을 표시합니다. 없으면 이 레이어의 이미지를, 그것도 없으면 실루엣을 표시합니다.",
         "insertSpeakerName": "이름 넣기",
-        "speakerNameHint": "{character}가 재생한 사람의 이름이 됩니다"
+        "speakerNameHint": "{character}가 재생한 사람의 이름이 됩니다",
+        "clockWordsHint": "{time}은 지금 시각, {elapsed}는 나온 뒤 지난 시간, {remaining}은 자동으로 닫힐 때까지 남은 시간이 됩니다"
       },
       "djDeck": {
         "open": "DJ 덱 열기",

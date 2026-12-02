@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ShortcutScopeService } from '@axe/application/ui/shortcut-scope.service';
 import { blobMoves } from '@axe/core/storage/animated-image';
 import { ImageStorage } from '@axe/core/storage/image-storage';
@@ -898,6 +899,24 @@ describe('CutInSceneEditorComponent', () => {
 
       const stage = fixture.debugElement.query(By.directive(CutInStageComponent));
       expect(stage.componentInstance.zoom()).toBe(editor().stageZoom());
+    });
+  });
+
+  describe('words telling the time in the preview', () => {
+    it('reads the playhead as how long the cut-in has been up, and counts down the time it plays for', () => {
+      editor().addTextLayer();
+      const layer = cutIn.scene!.layers[0];
+      layer.text = '{elapsed} {remaining}';
+      cutIn.outTime = 10;
+      TestBed.inject(ObjectChangeService).notifyChanged(layer.identifier);
+      TestBed.inject(ObjectChangeService).notifyChanged(cutIn.identifier);
+      editor().onSeek(1_500);
+      fixture.detectChanges();
+
+      const stage = fixture.debugElement.query(By.directive(CutInStageComponent));
+      const words = (stage.nativeElement as HTMLElement).querySelector('.whitespace-pre-wrap')?.textContent;
+      expect(stage.componentInstance.previewPlaybackMs()).toBe(10_000);
+      expect(words).toBe('0:01 0:09');
     });
   });
 

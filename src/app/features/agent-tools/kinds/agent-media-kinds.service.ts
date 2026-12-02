@@ -78,6 +78,7 @@ import { sceneDurationOf } from '@axe/domain/media/cut-in-scene-timeline';
 import { type CutInSound, encodeCutInSounds, MAX_SOUNDS } from '@axe/domain/media/cut-in-sound';
 import { SPEAKER_NAME_TOKEN } from '@axe/domain/media/cut-in-speaker';
 import { CUT_IN_WIPES, type CutInWipe } from '@axe/domain/media/cut-in-wipe';
+import { CUT_IN_WORDS } from '@axe/domain/media/cut-in-words';
 import { ImageTag } from '@axe/domain/media/image-tag';
 import { Jukebox, type RepeatMode } from '@axe/domain/media/jukebox';
 import { Playlist } from '@axe/domain/media/playlist';
@@ -1002,7 +1003,9 @@ export class AgentMediaKinds {
         ),
         text(
           'text',
-          `Words layer: the words; ${SPEAKER_NAME_TOKEN} is replaced by the name of whoever it is played for.`,
+          `Words layer: the words; ${SPEAKER_NAME_TOKEN} is replaced by the name of whoever it is played for, ` +
+            `${CUT_IN_WORDS.time} by the time of day as HH:mm, ${CUT_IN_WORDS.elapsed} by how long the cut-in has been up ` +
+            `and ${CUT_IN_WORDS.remaining} by how long until it closes by itself (m:ss, or --:-- where it does not).`,
           (layer) => layer.text,
           (layer, value) => (layer.text = value),
           10000

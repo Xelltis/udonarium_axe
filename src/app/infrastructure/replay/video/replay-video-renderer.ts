@@ -714,6 +714,7 @@ export class ReplayVideoRenderer {
         segment.scene,
         this.source.assets,
         localMs,
+        { shownAtMs: segment.recordedAt, playbackMs: segment.durationMs, countsFromMs: segment.recordedAt },
         this.source.fontFamily
       );
     } else {

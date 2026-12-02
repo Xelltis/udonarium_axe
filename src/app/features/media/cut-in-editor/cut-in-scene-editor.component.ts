@@ -27,6 +27,7 @@ import { observeSize } from '@axe/core/util/observe-size';
 import { CutIn } from '@axe/domain/media/cut-in';
 import { KEY_TOLERANCE_MS } from '@axe/domain/media/cut-in-keyframe';
 import { CutInLayer, type CutInLayerKind } from '@axe/domain/media/cut-in-layer';
+import { cutInPlaybackMs } from '@axe/domain/media/cut-in-playback-window';
 import { CutInScene } from '@axe/domain/media/cut-in-scene';
 import {
   cloneSceneSnapshot,
@@ -286,6 +287,13 @@ export class CutInSceneEditorComponent {
     this.objectChange.versionOf(scene.identifier)();
     for (const layer of this.layers()) this.objectChange.versionOf(layer.identifier)();
     return sceneDurationOf(scene);
+  });
+
+  /** How long the cut-in stays up once played, which words telling the time count down to in the preview. */
+  protected readonly playbackMs = computed(() => {
+    const cutIn = this.watchCutIn();
+    this.durationMs();
+    return cutIn ? cutInPlaybackMs(cutIn, this.scene()) : 0;
   });
 
   /** Where the scene sits inside the room the stage has, so a pointer can be read back. */

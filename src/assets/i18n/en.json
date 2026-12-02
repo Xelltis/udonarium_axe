@@ -1191,7 +1191,8 @@
         "portraitSlot": "Show the player's portrait",
         "portraitSlotHint": "Played from chat, this shows the speaking character's portrait; otherwise this layer's own picture, or a silhouette.",
         "insertSpeakerName": "Insert name",
-        "speakerNameHint": "{character} becomes the name of whoever played it"
+        "speakerNameHint": "{character} becomes the name of whoever played it",
+        "clockWordsHint": "{time} becomes the time of day, {elapsed} how long it has been up, and {remaining} how long until it closes by itself"
       },
       "djDeck": {
         "open": "Open the DJ deck",
