@@ -9,6 +9,7 @@ import {
 import type { CutInTrackSet } from '@axe/domain/media/cut-in-keyframe';
 import { parseCutInTracks, sampleTrack } from '@axe/domain/media/cut-in-keyframe';
 import type { CutInLayerKind, CutInTextAlign } from '@axe/domain/media/cut-in-layer';
+import { isWithinSpan, layerSpanOf } from '@axe/domain/media/cut-in-scene-timeline';
 import { type CutInWipe, isCutInWipe } from '@axe/domain/media/cut-in-wipe';
 import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
 
@@ -64,6 +65,8 @@ export interface ReplayCutInLayer {
   letterMotion: string;
   letterStaggerMs: number;
   letterDurationMs: number;
+  /** The letters' finer settings as they were written, for `letterSpecOf` to read. */
+  letterDetail: string;
   fillShape: CutInFillShape;
   fillFrom: string;
   fillMid: string;
@@ -184,11 +187,11 @@ export interface ReplayLayerSample {
  * the scene, or past it, stays visible to the last moment.
  */
 export function replaySampleAt(layer: ReplayCutInLayer, ms: number, durationMs: number): ReplayLayerSample {
-  const endMs = layer.endMs > 0 ? Math.min(layer.endMs, durationMs) : durationMs;
+  const span = layerSpanOf(layer.startMs, layer.endMs, durationMs);
   const touch = effectAt(layer.effect, ms, layer.effectStrength);
 
   return {
-    visible: !layer.hidden && ms >= layer.startMs && (ms < endMs || endMs >= durationMs),
+    visible: !layer.hidden && isWithinSpan(span, ms, durationMs),
     x: sampleTrack(layer.tracks.x, ms, layer.x) + touch.dx,
     y: sampleTrack(layer.tracks.y, ms, layer.y) + touch.dy,
     scaleX: sampleTrack(layer.tracks.scaleX, ms, layer.scaleX) * touch.scaleMul,
@@ -258,6 +261,7 @@ function readLayer(attributes: Record<string, unknown>): ReplayCutInLayer {
     letterMotion: text(attributes['letterMotion']),
     letterStaggerMs: number(attributes['letterStaggerMs'], 0),
     letterDurationMs: number(attributes['letterDurationMs'], 0),
+    letterDetail: text(attributes['letterDetail']),
     fillShape: isCutInFillShape(attributes['fillShape']) ? attributes['fillShape'] : 'linear',
     fillFrom: text(attributes['fillFrom']) || '#000000',
     fillMid: text(attributes['fillMid']),

@@ -56,6 +56,7 @@ const LAYER_FIELDS = [
   'letterMotion',
   'letterStaggerMs',
   'letterDurationMs',
+  'letterDetail',
   'fillShape',
   'fillFrom',
   'fillMid',

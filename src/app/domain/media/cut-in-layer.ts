@@ -107,6 +107,11 @@ export class CutInLayer extends ObjectNode {
   @SyncVar() letterStaggerMs: number = 0;
   /** How long one letter takes to come on, in ms; 0 for the motion's own. */
   @SyncVar() letterDurationMs: number = 0;
+  /**
+   * The letters' finer settings, as JSON holding only what differs from the defaults, which
+   * `cut-in-letter-detail.ts` reads. Given no starting value, so a layer carries it only once one is set.
+   */
+  @SyncVar() letterDetail!: string;
 
   // kind: fill
   @SyncVar() fillShape: CutInFillShape = 'linear';

@@ -69,23 +69,45 @@ export function sceneDurationOf(scene: CutInScene | null | undefined): number {
   return scene ? scene.runningMs : 0;
 }
 
+/** When a layer comes on and goes off, in ms along its scene. */
+export interface LayerSpan {
+  readonly startMs: number;
+  readonly endMs: number;
+}
+
+/**
+ * When a layer set to start at `startMs` and end at `endMs` is on screen in a scene of `sceneMs`: its
+ * start held inside the scene, and its end held between its start and the scene's end, an end of 0
+ * running to the scene's end. The stage and the replay video both read a layer's time on screen here.
+ */
+export function layerSpanOf(startMs: unknown, endMs: unknown, sceneMs: number): LayerSpan {
+  const start = clamp(numberOr(startMs, 0), 0, sceneMs);
+  const asked = numberOr(endMs, 0);
+  return { startMs: start, endMs: asked > 0 ? clamp(asked, start, sceneMs) : sceneMs };
+}
+
+/**
+ * Whether a layer on screen over `span` shows at `ms`: from its start until its end, and to the last
+ * moment where it runs to the end of the scene.
+ */
+export function isWithinSpan(span: LayerSpan, ms: number, sceneMs: number): boolean {
+  return ms >= span.startMs && (ms < span.endMs || span.endMs >= sceneMs);
+}
+
 /** When the layer comes on and goes off, held inside the scene. */
-export function layerWindow(layer: CutInLayer, sceneDurationMs: number): { startMs: number; endMs: number } {
-  const startMs = clamp(numberOr(layer.startMs, 0), 0, sceneDurationMs);
-  const asked = numberOr(layer.endMs, 0);
-  const endMs = asked > 0 ? clamp(asked, startMs, sceneDurationMs) : sceneDurationMs;
-  return { startMs, endMs };
+export function layerWindow(layer: CutInLayer, sceneDurationMs: number): LayerSpan {
+  return layerSpanOf(layer.startMs, layer.endMs, sceneDurationMs);
 }
 
 /** Everything about a layer at one moment. Its time on screen decides `visible`, not the values. */
 export function sampleLayerAt(layer: CutInLayer, ms: number, sceneDurationMs = 0): CutInSample {
   const tracks = layer.trackSet;
   const running = sceneDurationMs > 0 ? sceneDurationMs : Math.max(1, layer.lastMomentMs);
-  const { startMs, endMs } = layerWindow(layer, running);
+  const span = layerWindow(layer, running);
   const touch = effectAt(layer.effect, ms, numberOr(layer.effectStrength, 1));
 
   return {
-    visible: isShown(ms, startMs, endMs, running),
+    visible: isWithinSpan(span, ms, running),
     x: sampleTrack(tracks.x, ms, numberOr(layer.x, 0)) + touch.dx,
     y: sampleTrack(tracks.y, ms, numberOr(layer.y, 0)) + touch.dy,
     scaleX: sampleTrack(tracks.scaleX, ms, numberOr(layer.scaleX, 1)) * touch.scaleMul,
@@ -249,8 +271,7 @@ function stepsBetween(fromMs: number, toMs: number): number[] {
 
 function frameAt(layer: CutInLayer, ms: number, running: number, easing: string, opacity?: number): CutInFrame {
   const sample = sampleLayerAt(layer, ms, running);
-  const { startMs, endMs } = layerWindow(layer, running);
-  const shown = opacity ?? (isShown(ms, startMs, endMs, running) ? sample.opacity : 0);
+  const shown = opacity ?? (isWithinSpan(layerWindow(layer, running), ms, running) ? sample.opacity : 0);
 
   return {
     offset: clamp(ms / running, 0, 1),
@@ -259,10 +280,6 @@ function frameAt(layer: CutInLayer, ms: number, running: number, easing: string,
     filter: layerFilter(sample),
     easing,
   };
-}
-
-function isShown(ms: number, startMs: number, endMs: number, running: number): boolean {
-  return ms >= startMs && (ms < endMs || endMs >= running);
 }
 
 function numberOr(value: unknown, fallback: number): number {

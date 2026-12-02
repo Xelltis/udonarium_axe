@@ -1224,8 +1224,61 @@
           "pop": "弾む",
           "slide": "すべり込む",
           "wave": "波打つ",
-          "shake": "震える"
+          "shake": "震える",
+          "custom": "自由な入場",
+          "decode": "デコーダー"
         },
+        "letterHeading": "文字ごとの動き",
+        "letterPresets": {
+          "type": "タイプ",
+          "fade": "ふわっと",
+          "pop": "弾む",
+          "wave": "波打つ",
+          "dive": "飛び込み",
+          "slam": "叩きつけ",
+          "decode": "デコード"
+        },
+        "letterDetail": "細かく決める",
+        "letterOrder": "順番",
+        "letterOrders": {
+          "forward": "先頭から",
+          "reverse": "末尾から",
+          "center": "中央から"
+        },
+        "letterDir": "向き",
+        "letterDirs": {
+          "own": "既定",
+          "up": "上へ",
+          "down": "下へ",
+          "left": "左へ",
+          "right": "右へ"
+        },
+        "letterDist": "距離(%)",
+        "letterTilt": "傾き(°)",
+        "letterTiltMode": "傾け方",
+        "letterTiltModes": {
+          "alternate": "交互",
+          "uniform": "そろえる"
+        },
+        "letterExit": "文字の退場",
+        "letterExits": {
+          "none": "なし",
+          "fade": "消える",
+          "shrink": "縮む",
+          "rise": "上へ抜ける",
+          "back": "来た道を戻る"
+        },
+        "letterExitMs": "退場(ms)",
+        "letterFromHeading": "自由な入場の始まりの姿",
+        "letterFromX": "横(字)",
+        "letterFromY": "縦(字)",
+        "letterFromScale": "大きさ(倍)",
+        "letterFromRotate": "回転(°)",
+        "letterFromOpacity": "不透明(%)",
+        "letterFromBlur": "ぼかし(px)",
+        "letterCurve": "入り方",
+        "letterReset": "細かい設定を既定に戻す",
+        "letterLate": "最後の字が出きる前にこのレイヤーが終わります。間隔か長さを縮めるか、レイヤーを長く出してください",
         "portraitSlot": "再生した人の立ち絵を出す",
         "portraitSlotHint": "チャットから再生したときは発言したキャラの立ち絵を出します。いないときはこの層の画像を、それもなければ影絵を出します。",
         "insertSpeakerName": "名前を入れる",

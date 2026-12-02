@@ -18,6 +18,14 @@ import { CUT_IN_EFFECTS } from '@axe/domain/media/cut-in-effect';
 import { CUT_IN_FILL_SHAPES } from '@axe/domain/media/cut-in-fill';
 import { CUT_IN_TEXT_ALIGNS } from '@axe/domain/media/cut-in-layer';
 import { CUT_IN_LAYER_PRESETS } from '@axe/domain/media/cut-in-layer-presets';
+import {
+  LETTER_DIRECTIONS,
+  LETTER_EXITS,
+  LETTER_ORDERS,
+  LETTER_TILT_MODES,
+} from '@axe/domain/media/cut-in-letter-detail';
+import { LETTER_MOTIONS } from '@axe/domain/media/cut-in-letter-motion';
+import { LETTER_PRESETS } from '@axe/domain/media/cut-in-letter-presets';
 import { CUT_IN_WIPES } from '@axe/domain/media/cut-in-wipe';
 import { LIGHT_SKIN_IDS } from '@axe/domain/media/light-skins';
 import { DUNGEON_PROP_IDS, TEXTURE_IDS, WALL_TEXTURE_IDS } from '@axe/domain/media/texture-catalog';
@@ -133,6 +141,12 @@ const CHOICES: Record<string, readonly string[]> = {
   'feature.media.cutInEditor.easing': CUT_IN_EASING_NAMES,
   'feature.media.cutInEditor.look': CUT_IN_LAYER_PRESETS.map((preset) => preset.id),
   'feature.media.cutInEditor.preset': [...CUT_IN_ENTRANCES, ...CUT_IN_EXITS],
+  'feature.media.cutInEditor.letterMotions.': ['none', ...LETTER_MOTIONS],
+  'feature.media.cutInEditor.letterPresets.': LETTER_PRESETS.map((preset) => preset.id),
+  'feature.media.cutInEditor.letterOrders.': LETTER_ORDERS,
+  'feature.media.cutInEditor.letterDirs.': LETTER_DIRECTIONS.map((dir) => dir || 'own'),
+  'feature.media.cutInEditor.letterTiltModes.': LETTER_TILT_MODES,
+  'feature.media.cutInEditor.letterExits.': LETTER_EXITS,
   'feature.tabletop.displaySetting.viewMode_': VIEW_MODES,
   'feature.boardSwitch.kind.': SWITCH_ACTION_KINDS,
   'feature.boardSwitch.speakerOption.': SWITCH_SPEAKERS,

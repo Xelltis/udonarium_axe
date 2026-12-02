@@ -22,11 +22,18 @@ import { observeSize } from '@axe/core/util/observe-size';
 import { clipCss } from '@axe/domain/media/cut-in-clip';
 import { fillCss } from '@axe/domain/media/cut-in-fill';
 import { CutInLayer } from '@axe/domain/media/cut-in-layer';
+import { scrambleSeedOf } from '@axe/domain/media/cut-in-letter-glyph';
 import {
+  drawsByLetter,
+  letterAtRest,
+  letterFilter,
   letterFrames,
   letterMotionOf,
+  letterPoseAt,
+  type LetterRun,
   lettersOf,
-  letterTimingOf,
+  letterSpecOf,
+  letterTransform,
   type PlacedLetter,
 } from '@axe/domain/media/cut-in-letter-motion';
 import { type CutInPortraitFit, portraitFitTransform } from '@axe/domain/media/cut-in-portrait-fit';
@@ -52,6 +59,7 @@ import {
   hasCutInClockWord,
 } from '@axe/domain/media/cut-in-words';
 import { type StageFit, stageFit } from '@axe/features/media/cut-in-editor/cut-in-stage-geometry';
+import { LetterScrambler } from '@axe/features/media/cut-in-stage/letter-scrambler';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 
 /** How many keyframes all the letters of one layer may have between them, before each gets fewer. */
@@ -123,6 +131,8 @@ export class CutInStageComponent {
   private builtOptions: KeyframeAnimationOptions | null = null;
   /** The letters each moving text layer was last drawn with, kept while its words stay the same. */
   private readonly letterLines = new Map<string, { text: string; lines: PlacedLetter[][] }>();
+  /** Writes the glyphs decoding letters show over their own. */
+  private readonly scrambler = new LetterScrambler();
   private readonly hostSize = signal({ width: 0, height: 0 });
   /** The moment words telling the time were last written for, moved on a second at a time while any are shown. */
   private readonly clockNow = signal(Date.now());
@@ -220,11 +230,18 @@ export class CutInStageComponent {
 
     afterRenderEffect(() => {
       this.letterElements();
-      untracked(() => this.followChangedLetters());
+      untracked(() => {
+        this.followChangedLetters();
+        this.holdStillLetters();
+        this.scrambleLetters(this.playing(), this.playheadMs(), this.layers(), this.layerElements(), this.durationMs());
+      });
     });
 
     this.keepClock();
-    this.destroyRef.onDestroy(() => this.clearHandles());
+    this.destroyRef.onDestroy(() => {
+      this.scrambler.stop();
+      this.clearHandles();
+    });
   }
 
   protected origin(layer: CutInLayer): string {
@@ -305,18 +322,27 @@ export class CutInStageComponent {
   }
 
   /**
-   * The letters of a text layer whose letters come on one at a time, a line to a list; null for a
-   * layer whose words come on all at once.
+   * The letters of a text layer drawn a letter at a time, as `drawsByLetter` decides, a line to a
+   * list; null for a layer whose words are drawn all at once.
    */
   protected letterLinesOf(layer: CutInLayer): PlacedLetter[][] | null {
     this.objectChange.versionOf(layer.identifier)();
-    if (!letterMotionOf(layer.letterMotion)) return null;
     const text = this.textOf(layer);
+    if (!drawsByLetter(letterSpecOf(layer), text)) return null;
     const kept = this.letterLines.get(layer.identifier);
     if (kept?.text === text) return kept.lines;
     const lines = lettersOf(text);
     this.letterLines.set(layer.identifier, { text, lines });
     return lines;
+  }
+
+  /**
+   * Whether a text layer's letters decode, each holding a glyph over its own letter for
+   * `LetterScrambler` to write: the letter keeps its width, so a glyph turning over moves nothing.
+   */
+  protected scramblesOf(layer: CutInLayer): boolean {
+    this.objectChange.versionOf(layer.identifier)();
+    return letterMotionOf(layer.letterMotion) === 'decode';
   }
 
   protected fillOf(layer: CutInLayer): string {
@@ -380,8 +406,8 @@ export class CutInStageComponent {
   }
 
   /**
-   * Sets each letter of a text layer whose letters come on one at a time going, on the same clock
-   * as the layer, from keyframes worked out by `letterFrames` so the replay video draws the same.
+   * Sets each letter of a text layer drawn a letter at a time going, on the same clock as the layer,
+   * from keyframes worked out by `letterFrames` so the replay video draws the same.
    */
   private animateLetters(
     element: HTMLElement,
@@ -389,16 +415,13 @@ export class CutInStageComponent {
     durationMs: number,
     options: KeyframeAnimationOptions
   ): void {
-    const motion = letterMotionOf(layer.letterMotion);
-    if (!motion) return;
-    const letters = [...element.querySelectorAll<HTMLElement>('[data-letter-rank]')];
+    const letters = lettersIn(element);
     if (letters.length < 1) return;
-    const timing = letterTimingOf(motion, layer.letterStaggerMs, layer.letterDurationMs);
     const window = layerWindow(layer, durationMs);
+    const run = letterRunOf(layer, letters.length, window);
     const budget = clamp(Math.floor(LETTER_FRAME_BUDGET / letters.length), 30, 240);
     const handles = letters.map((letter) => {
-      const rank = Number(letter.dataset['letterRank']);
-      const frames = letterFrames(motion, rank, window, durationMs, layer.fontSizePx, timing, budget);
+      const frames = letterFrames(run, Number(letter.dataset['letterRank']), window, durationMs, budget);
       return letter.animate(
         frames.map((frame) => ({ ...frame })),
         options
@@ -406,6 +429,37 @@ export class CutInStageComponent {
     });
     this.letterHandles.set(layer.identifier, handles);
     this.letterTargets.set(layer.identifier, letters);
+  }
+
+  /**
+   * Stands the letters of every layer that is not animated where they belong: at the playhead in a
+   * preview, and at rest, leaning as they were told, on a screen where nothing may move.
+   */
+  private holdStillLetters(): void {
+    const layers = this.layers();
+    const elements = this.layerElements();
+    const durationMs = this.durationMs();
+    const atMs = this.playing() ? null : this.playheadMs();
+    for (let at = 0; at < layers.length; at++) {
+      const element = elements[at]?.nativeElement;
+      if (!element || this.handles.has(layers[at].identifier)) continue;
+      this.paintStillLetters(element, layers[at], atMs, durationMs);
+    }
+  }
+
+  /** Stands each letter of a layer as it stands `atMs` into the scene, or at rest where that is null. */
+  private paintStillLetters(element: HTMLElement, layer: CutInLayer, atMs: number | null, durationMs: number): void {
+    const letters = lettersIn(element);
+    if (letters.length < 1) return;
+    const window = layerWindow(layer, durationMs);
+    const run = letterRunOf(layer, letters.length, window);
+    for (const letter of letters) {
+      const index = Number(letter.dataset['letterRank']);
+      const pose = atMs === null ? letterAtRest(run.spec, index) : letterPoseAt(run, index, atMs - window.startMs);
+      letter.style.transform = letterTransform(pose);
+      letter.style.opacity = `${pose.opacity}`;
+      letter.style.filter = pose.blurPx > 0 ? letterFilter(pose) : '';
+    }
   }
 
   /**
@@ -426,7 +480,7 @@ export class CutInStageComponent {
       const targets = this.letterTargets.get(layer.identifier);
       const element = elements[at]?.nativeElement;
       if (!handle || !targets || !element) continue;
-      const letters = [...element.querySelectorAll('[data-letter-rank]')];
+      const letters = lettersIn(element);
       if (letters.length === targets.length && letters.every((letter, rank) => letter === targets[rank])) continue;
 
       for (const stale of this.letterHandles.get(layer.identifier) ?? []) stopAnimation(stale);
@@ -476,7 +530,10 @@ export class CutInStageComponent {
 
       if (!handle) {
         const element = elements[at]?.nativeElement;
-        if (element) this.paintStill(element, layer, playing ? startOffsetMs : playheadMs, durationMs);
+        if (element) {
+          this.paintStill(element, layer, playing ? startOffsetMs : playheadMs, durationMs);
+          this.paintStillLetters(element, layer, playing ? null : playheadMs, durationMs);
+        }
         continue;
       }
 
@@ -497,6 +554,43 @@ export class CutInStageComponent {
         outline.pause();
         outline.currentTime = playheadMs;
       }
+    }
+    this.scrambleLetters(playing, playheadMs, layers, elements, durationMs);
+  }
+
+  /**
+   * Writes the glyphs every decoding layer's letters show: as they show at the playhead in a preview,
+   * along the layer's own animation where it plays, and as their own letters where nothing may move or
+   * there is no animation to follow.
+   */
+  private scrambleLetters(
+    playing: boolean,
+    playheadMs: number,
+    layers: readonly CutInLayer[],
+    elements: readonly ElementRef<HTMLElement>[],
+    durationMs: number
+  ): void {
+    this.scrambler.stop();
+    const moving = untracked(this.motion.enabled);
+    const loops = untracked(this.loops);
+    for (let at = 0; at < layers.length; at++) {
+      const layer = layers[at];
+      const element = elements[at]?.nativeElement;
+      if (!element || letterMotionOf(layer.letterMotion) !== 'decode') continue;
+      const letters = lettersIn(element);
+      if (letters.length < 1) continue;
+      const window = layerWindow(layer, durationMs);
+      const target = {
+        run: letterRunOf(layer, letters.length, window),
+        seed: scrambleSeedOf(layer.text),
+        startMs: window.startMs,
+        letters,
+      };
+      const handle = this.handles.get(layer.identifier);
+      if (!moving) this.scrambler.paint(target, null);
+      else if (!playing) this.scrambler.paint(target, playheadMs);
+      else if (handle) this.scrambler.follow(target, () => sceneMsOf(handle, durationMs), loops);
+      else this.scrambler.paint(target, null);
     }
   }
 
@@ -528,6 +622,30 @@ export class CutInStageComponent {
   private watchHostSize(): void {
     this.destroyRef.onDestroy(observeSize(this.elementRef.nativeElement, (size) => this.hostSize.set(size)));
   }
+}
+
+/** The elements of a layer's letters, in reading order. */
+function lettersIn(element: HTMLElement): HTMLElement[] {
+  return [...element.querySelectorAll<HTMLElement>('[data-letter-rank]')];
+}
+
+/** What a layer's letters are posed by, with as many letters as it shows, over its time on screen. */
+function letterRunOf(layer: CutInLayer, count: number, window: { startMs: number; endMs: number }): LetterRun {
+  return {
+    spec: letterSpecOf(layer),
+    count,
+    sizePx: layer.fontSizePx,
+    onScreenMs: window.endMs - window.startMs,
+  };
+}
+
+/**
+ * Where in the scene an animation run over the whole of it stands now, in ms, as far into the
+ * scene's current turn as it has gone; null where it stands nowhere, as once it is cancelled.
+ */
+function sceneMsOf(handle: Animation, durationMs: number): number | null {
+  const progress = handle.effect?.getComputedTiming().progress;
+  return typeof progress === 'number' ? progress * durationMs : null;
 }
 
 /** Stops an animation, with a hand under the promise that says when it ended. */

@@ -86,5 +86,48 @@ describe('layoutCutInText()', () => {
 
       expect(runs[1].y - runs[0].y).toBe(30);
     });
+
+    it('starts a new column to the left where a column would run past the bottom of the box', () => {
+      // Letters of 20 down a box 100 high: five to a column.
+      const { runs } = layoutCutInText('あいうえおかき', box, setting({ vertical: true }), true, tenEach);
+
+      expect(runs.map((run) => run.rank)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+      expect(new Set(runs.slice(0, 5).map((run) => run.x)).size).toBe(1);
+      expect(runs[5].x).toBeLessThan(runs[4].x);
+      expect(runs[5].y).toBe(runs[0].y + 30);
+    });
+  });
+
+  describe('broken where the box ends, as the browser breaks it', () => {
+    const narrow = { left: 0, top: 0, width: 50, height: 300 };
+
+    it('breaks letters drawn one at a time between any two letters, keeping every letter and its rank', () => {
+      const { runs } = layoutCutInText('あいうえおかき。', narrow, setting(), true, tenEach);
+
+      expect(runs.map((run) => run.text).join('')).toBe('あいうえおかき。');
+      expect(runs.map((run) => run.rank)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+      // Five letters of 10 fill the 50; the other three, 30 wide, are centred on the next line from 10.
+      expect(runs.slice(0, 5).map((run) => run.x)).toEqual([5, 15, 25, 35, 45]);
+      expect(runs.slice(5).map((run) => run.x)).toEqual([15, 25, 35]);
+      expect(runs[5].y).toBeGreaterThan(runs[4].y);
+    });
+
+    it('breaks whole words as a paragraph is broken, keeping a stop off the start of a line', () => {
+      const { runs } = layoutCutInText('あいうえお。かき', narrow, setting(), false, tenEach);
+
+      expect(runs.map((run) => run.text)).toEqual(['あいうえお。', 'かき']);
+    });
+
+    it('keeps a word in letters of the alphabet whole, breaking at the space before it', () => {
+      const { runs } = layoutCutInText('GO AHEAD', narrow, setting(), false, tenEach);
+
+      expect(runs.map((run) => run.text)).toEqual(['GO', 'AHEAD']);
+    });
+
+    it('leaves a line that fits as it was written, spaces and all', () => {
+      const { runs } = layoutCutInText('あい  ', narrow, setting(), false, tenEach);
+
+      expect(runs.map((run) => run.text)).toEqual(['あい  ']);
+    });
   });
 });

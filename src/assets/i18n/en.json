@@ -1224,8 +1224,61 @@
           "pop": "Pop",
           "slide": "Slide in",
           "wave": "Wave",
-          "shake": "Shake"
+          "shake": "Shake",
+          "custom": "Free entrance",
+          "decode": "Decoder"
         },
+        "letterHeading": "Each letter",
+        "letterPresets": {
+          "type": "Type",
+          "fade": "Fade in",
+          "pop": "Pop",
+          "wave": "Wave",
+          "dive": "Dive in",
+          "slam": "Slam",
+          "decode": "Decode"
+        },
+        "letterDetail": "Fine-tune",
+        "letterOrder": "Order",
+        "letterOrders": {
+          "forward": "From the first",
+          "reverse": "From the last",
+          "center": "From the middle"
+        },
+        "letterDir": "Way",
+        "letterDirs": {
+          "own": "Default",
+          "up": "Up",
+          "down": "Down",
+          "left": "Left",
+          "right": "Right"
+        },
+        "letterDist": "Reach (%)",
+        "letterTilt": "Lean (°)",
+        "letterTiltMode": "Leaning",
+        "letterTiltModes": {
+          "alternate": "Alternate",
+          "uniform": "All alike"
+        },
+        "letterExit": "Letters go",
+        "letterExits": {
+          "none": "Stay",
+          "fade": "Fade",
+          "shrink": "Shrink",
+          "rise": "Rise away",
+          "back": "Go back"
+        },
+        "letterExitMs": "Going (ms)",
+        "letterFromHeading": "Where a free entrance starts",
+        "letterFromX": "X (em)",
+        "letterFromY": "Y (em)",
+        "letterFromScale": "Size (×)",
+        "letterFromRotate": "Turn (°)",
+        "letterFromOpacity": "Shown (%)",
+        "letterFromBlur": "Blur (px)",
+        "letterCurve": "Easing",
+        "letterReset": "Reset the fine-tuning",
+        "letterLate": "The layer ends before its last letter is in. Shorten the gap or the length, or keep the layer on longer.",
         "portraitSlot": "Show the player's portrait",
         "portraitSlotHint": "Played from chat, this shows the speaking character's portrait; otherwise this layer's own picture, or a silhouette.",
         "insertSpeakerName": "Insert name",

@@ -1,10 +1,14 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ShownPictureUrls } from '@axe/application/media/shown-picture-urls';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { MotionService } from '@axe/application/ui/motion.service';
 import { blobMoves } from '@axe/core/storage/animated-image';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { encodeCutInTracks } from '@axe/domain/media/cut-in-keyframe';
 import { CutInLayer } from '@axe/domain/media/cut-in-layer';
+import { writeLetterDetail } from '@axe/domain/media/cut-in-letter-detail';
+import { letterGlyphAt, scrambleSeedOf } from '@axe/domain/media/cut-in-letter-glyph';
+import { letterFrames, letterSpecOf } from '@axe/domain/media/cut-in-letter-motion';
 import { CutInScene } from '@axe/domain/media/cut-in-scene';
 import { CutInStageComponent } from '@axe/features/media/cut-in-stage/cut-in-stage.component';
 import { movingPngBlob } from '@axe/testing/moving-picture-blob';
@@ -318,6 +322,209 @@ describe('CutInStageComponent', () => {
     expect((fixture.nativeElement.querySelector('.whitespace-pre-wrap') as HTMLElement).textContent).toBe('ドン');
   });
 
+  describe('letters set finer', () => {
+    function letterSpans(): HTMLElement[] {
+      return [...fixture.nativeElement.querySelectorAll('[data-letter-rank]')] as HTMLElement[];
+    }
+
+    it('hands the browser each letter’s keyframes for the letters it drew, over the layer’s time on screen, as the video reads them', () => {
+      const animate = stubAnimate();
+      const scene = makeScene(2000);
+      const layer = addLayer(scene, {
+        kind: 'text',
+        text: 'いくぞ',
+        letterMotion: 'pop',
+        startMs: 200,
+        endMs: 1600,
+        fontSizePx: 40,
+        letterDetail: writeLetterDetail('', { order: 'center', dir: 'left', exit: 'back', tilt: 10 }),
+      });
+
+      show(scene);
+
+      const letterCalls = animate.mock.calls.filter((_, at) => animate.mock.contexts[at] instanceof HTMLSpanElement);
+      const run = { spec: letterSpecOf(layer), count: 3, sizePx: 40, onScreenMs: 1400 };
+      expect(letterCalls.map(([frames]) => frames)).toEqual(
+        [0, 1, 2].map((index) => letterFrames(run, index, { startMs: 200, endMs: 1600 }, 2000))
+      );
+    });
+
+    it('draws a layer whose letters only lean a letter at a time, leaning where nothing may move', () => {
+      const scene = makeScene();
+      addLayer(scene, { kind: 'text', text: 'ドン', letterDetail: writeLetterDetail('', { tilt: 20 }) });
+
+      show(scene);
+
+      expect(letterSpans().map((letter) => letter.style.transform)).toEqual([
+        'translate(0px, 0px) rotate(-20deg) scale(1)',
+        'translate(0px, 0px) rotate(20deg) scale(1)',
+      ]);
+    });
+
+    it('shows every letter whole and sharp on a playing screen where nothing may move', () => {
+      const scene = makeScene();
+      addLayer(scene, { kind: 'text', text: 'ドン', letterMotion: 'custom' });
+
+      show(scene);
+
+      expect(letterSpans().map((letter) => [letter.style.opacity, letter.style.filter])).toEqual([
+        ['1', ''],
+        ['1', ''],
+      ]);
+    });
+
+    it('stands each letter as it stands at the playhead in a preview where nothing may move', () => {
+      const scene = makeScene(2000);
+      addLayer(scene, { kind: 'text', text: 'ドン', letterMotion: 'custom', fontSizePx: 40 });
+
+      show(scene, false, 0);
+      const [first] = letterSpans();
+      expect(first.style.transform).toBe('translate(0px, -120px) rotate(-90deg) scale(3)');
+      expect(first.style.opacity).toBe('0');
+      expect(first.style.filter).toBe('blur(6px)');
+
+      fixture.componentRef.setInput('playheadMs', 1500);
+      fixture.detectChanges();
+      expect(first.style.transform).toBe('translate(0px, 0px) rotate(0deg) scale(1)');
+      expect(first.style.opacity).toBe('1');
+      expect(first.style.filter).toBe('');
+    });
+
+    it('draws words holding letters written right to left whole, however their letters were told to move', () => {
+      const scene = makeScene();
+      addLayer(scene, { kind: 'text', text: 'שלום', letterMotion: 'pop' });
+
+      show(scene, false, 0);
+
+      expect(letterSpans()).toHaveLength(0);
+      expect((fixture.nativeElement.querySelector('.whitespace-pre-wrap') as HTMLElement).textContent).toBe('שלום');
+    });
+
+    it('draws words of more letters than it may move whole', () => {
+      const scene = makeScene();
+      addLayer(scene, { kind: 'text', text: 'あ'.repeat(1001), letterMotion: 'pop' });
+
+      show(scene, false, 0);
+
+      expect(letterSpans()).toHaveLength(0);
+    });
+  });
+
+  describe('decoding letters', () => {
+    const WORDS = 'ACCESS 許可';
+
+    function letterSpans(): HTMLElement[] {
+      return [...fixture.nativeElement.querySelectorAll('[data-letter-rank]')] as HTMLElement[];
+    }
+
+    /** What each letter shows: the glyph over it where one is written, else its own letter. */
+    function shown(): string[] {
+      return letterSpans().map(
+        (letter) => letter.lastElementChild!.textContent || letter.firstElementChild!.textContent!
+      );
+    }
+
+    function decodingLayer(scene: CutInScene, fields: Partial<CutInLayer> = {}): CutInLayer {
+      return addLayer(scene, {
+        kind: 'text',
+        text: WORDS,
+        letterMotion: 'decode',
+        letterStaggerMs: 80,
+        letterDurationMs: 400,
+        startMs: 200,
+        ...fields,
+      });
+    }
+
+    function glyphsAt(layer: CutInLayer, sinceMs: number): string[] {
+      const run = { spec: letterSpecOf(layer), count: 9, sizePx: layer.fontSizePx, onScreenMs: 1800 };
+      return [...WORDS].map((letter, index) => letterGlyphAt(run, scrambleSeedOf(WORDS), index, letter, sinceMs));
+    }
+
+    it('shows each letter at the playhead as it decodes, its own letter keeping its place under the glyph', () => {
+      const scene = makeScene(2000);
+      const layer = decodingLayer(scene);
+
+      show(scene, false, 200 + 450);
+
+      expect(letterSpans()).toHaveLength(9);
+      expect(shown()).toEqual(glyphsAt(layer, 450));
+      expect(shown()[0]).toBe('A');
+      expect(shown()[1]).not.toBe('C');
+      const [first, second] = letterSpans();
+      expect(second.firstElementChild!.textContent).toBe('C');
+      expect((second.firstElementChild as HTMLElement).style.opacity).toBe('0');
+      expect((first.firstElementChild as HTMLElement).style.opacity).toBe('');
+      expect(second.lastElementChild!.getAttribute('aria-hidden')).toBe('true');
+      expect(second.lastElementChild!.hasAttribute('data-letter-rank')).toBe(false);
+
+      fixture.componentRef.setInput('playheadMs', 200 + 1040);
+      fixture.detectChanges();
+      expect(shown().join('')).toBe(WORDS);
+      expect(letterSpans().every((letter) => letter.lastElementChild!.textContent === '')).toBe(true);
+    });
+
+    it('shows the letters themselves where nothing may move, in a preview and played', () => {
+      TestBed.inject(MotionService).setting.set('off');
+      const scene = makeScene(2000);
+      decodingLayer(scene);
+
+      show(scene, false, 300);
+      expect(shown().join('')).toBe(WORDS);
+
+      fixture.componentRef.setInput('playing', true);
+      fixture.detectChanges();
+      expect(shown().join('')).toBe(WORDS);
+      TestBed.inject(MotionService).setting.set('auto');
+    });
+
+    it('follows the layer’s own animation where it plays, and stops once every letter has settled', () => {
+      let progress = 0;
+      const timing = vi.fn(() => ({ progress }));
+      Object.defineProperty(Element.prototype, 'animate', {
+        value: vi.fn(() => ({
+          cancel: vi.fn(),
+          pause: vi.fn(),
+          play: vi.fn(),
+          currentTime: 0,
+          finished: new Promise<never>(() => undefined),
+          effect: { getComputedTiming: timing },
+        })),
+        configurable: true,
+        writable: true,
+      });
+      const frames: FrameRequestCallback[] = [];
+      const request = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((callback) => {
+        frames.push(callback);
+        return frames.length;
+      });
+      const cancel = vi.spyOn(globalThis, 'cancelAnimationFrame').mockImplementation(() => undefined);
+      const drawFrames = () => {
+        for (const frame of frames.splice(0)) frame(0);
+      };
+      const scene = makeScene(2000);
+      const layer = decodingLayer(scene);
+
+      show(scene);
+      expect(shown()).toEqual(glyphsAt(layer, 0));
+
+      progress = (200 + 450) / 2000;
+      drawFrames();
+      expect(shown()).toEqual(glyphsAt(layer, 450));
+
+      progress = (200 + 1040) / 2000;
+      drawFrames();
+      expect(shown().join('')).toBe(WORDS);
+
+      const read = timing.mock.calls.length;
+      progress = 0.5;
+      drawFrames();
+      expect(timing.mock.calls.length).toBe(read);
+      request.mockRestore();
+      cancel.mockRestore();
+    });
+  });
+
   describe('a cut-in played for a speaker', () => {
     const speaker = { characterId: 'hero', imageIdentifier: 'hero-face', name: 'ヒロ' };
 
@@ -534,6 +741,34 @@ describe('CutInStageComponent', () => {
       expect(fresh).toHaveLength(5);
       expect(animate.mock.contexts.slice(settled).every((target) => target instanceof HTMLSpanElement)).toBe(true);
       expect(fresh.every((handle) => handle.currentTime === 1_234)).toBe(true);
+    });
+
+    it('stands a letter gained as a figure changes the way the others stand, where nothing may move', () => {
+      const scene = makeScene(2000);
+      addLayer(scene, {
+        kind: 'text',
+        text: '{elapsed}',
+        letterDetail: writeLetterDetail('', { tilt: 10, tiltMode: 'uniform' }),
+      });
+      shownFor(0, EVENING - 599_000);
+      const letters = () => [...fixture.nativeElement.querySelectorAll('[data-letter-rank]')] as HTMLElement[];
+
+      show(scene);
+      expect(
+        letters()
+          .map((letter) => letter.textContent)
+          .join('')
+      ).toBe('9:59');
+
+      second();
+      expect(
+        letters()
+          .map((letter) => letter.textContent)
+          .join('')
+      ).toBe('10:00');
+      expect(letters().map((letter) => letter.style.transform)).toEqual(
+        Array(5).fill('translate(0px, 0px) rotate(10deg) scale(1)')
+      );
     });
   });
 
