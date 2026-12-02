@@ -6,6 +6,7 @@ import { ModalService } from '@axe/application/ui/modal.service';
 import { FileArchiver } from '@axe/core/storage/file-archiver';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { StampPack } from '@axe/domain/chat/stamp-pack';
+import { StampPackArchiveService } from '@axe/features/chat/stamp-pack-panel/stamp-pack-archive.service';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
@@ -14,10 +15,11 @@ import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive'
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
- * The room's own sets of stamps, to make, name and fill from the room's pictures or from files.
+ * The room's own sets of stamps, to make, name and fill from the room's pictures or from files, and
+ * to write out as a zip or bring in from one, to carry a set from one room to another.
  *
- * Only somebody who may change the table changes anything here; anybody else is shown the sets as
- * they are.
+ * Only somebody who may change the table changes anything here, bringing a set in among it; anybody
+ * else is shown the sets as they are, and may write one out.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,6 +35,7 @@ export class StampPackPanelComponent {
   private readonly confirm = inject(ConfirmService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly imageStorage = inject(ImageStorage);
+  private readonly archive = inject(StampPackArchiveService);
 
   protected readonly packs = this.packService.packs;
   protected readonly canManage = computed(() => this.packService.canManage);
@@ -95,6 +98,24 @@ export class StampPackPanelComponent {
       images.map((image) => ({ identifier: image.identifier, name: image.name }))
     );
     this.report(added, oversized);
+  }
+
+  /** Writes the set being looked at out as a zip, to be brought into another room. */
+  protected async exportPack(): Promise<void> {
+    const pack = this.chosenPack();
+    if (!pack) return;
+    this.notice.set(this.archive.messageOf(await this.archive.exportPack(pack)));
+  }
+
+  /** Brings a set in from a zip chosen as a file, as a new set, and turns to it. */
+  protected async importZip(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    const result = await this.archive.importFile(file);
+    if (result.outcome === 'added') this.chosenIdentifier.set(result.identifier);
+    this.notice.set(result.outcome === 'added' ? '' : this.archive.messageOf(result));
   }
 
   protected renameStamp(imageIdentifier: string, name: string): void {

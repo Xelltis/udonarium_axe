@@ -12,10 +12,11 @@ export interface NamedRoomStamp {
  * stamps to be chosen a tab at a time.
  *
  * It looks through every family that comes with the app, under the words `wordsOf` gives them in
- * the reader's language, their names and whatever else it reads of them, then through the room's sets, under the names the sets give them, and
- * finds each stamp once, in that order. A word is found in a name as every search finds it, with
- * widths, cases and the two kinds of kana read as the same. Nothing but those words is read: no stamp
- * is found by a word that only means the same as its name.
+ * the reader's language, their names and whatever else it reads of them, then through the room's
+ * sets, under the names the sets give them, and finds each stamp once, in that order. A word is found
+ * in those words as every search finds it, with widths, cases and the two kinds of kana read as the
+ * same. Nothing but those words is read: a stamp is found by a word that means the same as its name
+ * only where `wordsOf` gives that word.
  */
 export function searchStamps(
   query: string,

@@ -6,6 +6,7 @@ import {
   isArtStampFamily,
   STAMP_FAMILIES,
   stampArtUrl,
+  stampKeywordsKey,
   stampLabelKey,
   stampNameKey,
   stampOf,
@@ -48,6 +49,18 @@ describe('the stamps that come with the app', () => {
     for (const family of ['recent', ...STAMP_FAMILIES]) {
       expect(lookUp(dictionary, `ui.stamp.families.${family}`), family).toBeTruthy();
     }
+  });
+
+  it.each(['ja', 'en', 'ko'])('gives every one, in %s, three to eight other words to be searched by', (lang) => {
+    const dictionary = JSON.parse(readFileSync(`src/assets/i18n/${lang}.json`, 'utf-8'));
+
+    const wanting = BUILTIN_STAMPS.filter((stamp) => {
+      const words = lookUp(dictionary, stampKeywordsKey(stamp));
+      const count = typeof words === 'string' ? words.split(/\s+/).filter((word) => word.length > 0).length : 0;
+      return count < 3 || count > 8;
+    }).map((stamp) => stamp.id);
+
+    expect(wanting).toEqual([]);
   });
 });
 

@@ -1,9 +1,11 @@
+import { inject } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { TRANSLATE_FN, TranslateFn } from '@axe/application/i18n/translate.token';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ART_STAMP_FAMILIES, stampsOfFamily } from '@axe/domain/chat/stamp-catalog';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { StampPickerComponent } from '@axe/ui/components/stamp-picker/stamp-picker.component';
+import { TranslocoService } from '@jsverse/transloco';
 
 describe('StampPickerComponent', () => {
   let fixture: ComponentFixture<StampPickerComponent>;
@@ -182,6 +184,60 @@ describe('StampPickerComponent', () => {
       search(root, 'きゅん');
 
       expect(choices(root)).toEqual(['sfx:heart']);
+    });
+
+    it('finds a stamp by how its name reads and by other words for it, in the reader’s language', () => {
+      const root = open();
+
+      search(root, 'アイデア');
+      expect(choices(root)).toEqual(['sfx:idea', 'explore:idea']);
+      search(root, '感謝');
+      expect(choices(root)).toEqual(['seal:thanks', 'talk:thanks']);
+
+      const pageLanguage = document.documentElement.lang;
+      try {
+        TestBed.inject(TranslocoService).setActiveLang('en');
+        search(root, 'eureka');
+        expect(choices(root)).toEqual(['sfx:idea', 'explore:idea']);
+        search(root, 'thank you');
+        expect(choices(root)).toEqual(['seal:thanks', 'talk:thanks']);
+
+        TestBed.inject(TranslocoService).setActiveLang('ko');
+        search(root, '아이디어');
+        expect(choices(root)).toEqual(['sfx:idea', 'explore:idea']);
+      } finally {
+        document.documentElement.lang = pageLanguage;
+      }
+    });
+
+    it('finds a stamp with no other words only by its name and what is written on it, never by the key asked for them', () => {
+      TestBed.configureTestingModule({
+        imports: [StampPickerComponent],
+        providers: [
+          ...TEST_PROVIDERS,
+          {
+            provide: TRANSLATE_FN,
+            useFactory: (): TranslateFn => {
+              const transloco = inject(TranslocoService);
+              return (key, params) => (key.endsWith('.keywords') ? key : transloco.translate(key, params));
+            },
+          },
+        ],
+      });
+      fixture = TestBed.createComponent(StampPickerComponent);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+
+      search(root, 'アイデア');
+      expect(choices(root)).toEqual([]);
+      search(root, 'ひらめ');
+      expect(choices(root)).toEqual(['sfx:idea', 'explore:idea']);
+      search(root, 'きゅん');
+      expect(choices(root)).toEqual(['sfx:heart']);
+      for (const words of ['keywords', 'ui.stamp.items', 'items sfx']) {
+        search(root, words);
+        expect(choices(root), words).toEqual([]);
+      }
     });
 
     it('shows the tab that was open again once the words are cleared', () => {

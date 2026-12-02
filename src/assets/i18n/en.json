@@ -4941,7 +4941,24 @@
         "emptyPack": "No stamps yet",
         "noPacks": "The room has no stamp sets yet",
         "tooLarge": "Over 2MB and not added: {{names}}",
-        "alreadyIn": "That picture is in this set already"
+        "alreadyIn": "That picture is in this set already",
+        "importZip": "Load from a ZIP",
+        "exportZip": "Save this set as a ZIP",
+        "imported": "Loaded the set \"{{name}}\" ({{count}} stamps)",
+        "exportLeftOut": "Saved without {{count}} stamps whose pictures have not arrived yet",
+        "exportFailed": {
+          "nothingHeld": "Not saved: the pictures of the stamps have not arrived yet",
+          "failed": "The ZIP could not be saved"
+        },
+        "importFailed": {
+          "denied": "You do not have permission to edit this table, so the stamp set was not loaded",
+          "broken": "The ZIP could not be read. It may be damaged",
+          "notAPack": "This ZIP is not a saved stamp set",
+          "tooNew": "This set was saved by a newer version of Udonarium Axe and cannot be loaded. Update the app, then load it again",
+          "missing": "Not loaded: pictures of the set are missing: {{names}}",
+          "tooLarge": "Not loaded: pictures over 2MB: {{names}}",
+          "refused": "The set was not added: pictures removed from the room: {{names}}"
+        }
       },
       "lint": {
         "list": "Syntax notes",
@@ -8459,567 +8476,731 @@
         "sfx": {
           "laugh": {
             "label": "HAHA",
-            "name": "Laugh"
+            "name": "Laugh",
+            "keywords": "lol funny laughter crack up hilarious"
           },
           "shock": {
             "label": "WHAM",
-            "name": "Shock"
+            "name": "Shock",
+            "keywords": "shocked stunned dismay devastated oh no"
           },
           "creepy": {
             "label": "EEK",
-            "name": "Creepy"
+            "name": "Creepy",
+            "keywords": "scary spooky chills goosebumps horror eerie"
           },
           "heart": {
             "label": "AWW",
-            "name": "Love it"
+            "name": "Love it",
+            "keywords": "heart crush cute adorable smitten"
           },
           "clap": {
             "label": "CLAP",
-            "name": "Applause"
+            "name": "Applause",
+            "keywords": "clapping bravo well done congrats"
           },
           "notice": {
             "label": "GASP",
-            "name": "Realised"
+            "name": "Realised",
+            "keywords": "realize notice aha dawned noticed"
           },
           "gulp": {
             "label": "GULP",
-            "name": "Nervous"
+            "name": "Nervous",
+            "keywords": "tense anxious swallow nerves jittery uneasy"
           },
           "smirk": {
             "label": "HEH",
-            "name": "Scheming"
+            "name": "Scheming",
+            "keywords": "smirk grin sly plotting mischievous"
           },
           "boom": {
             "label": "BOOM",
-            "name": "Big reveal"
+            "name": "Big reveal",
+            "keywords": "plot twist explosion surprise shocking"
           },
           "menace": {
             "label": "RUMBLE",
-            "name": "Menacing"
+            "name": "Menacing",
+            "keywords": "dread threatening aura ominous intimidating tension"
           },
           "silence": {
             "label": "SILENCE",
-            "name": "Silence"
+            "name": "Silence",
+            "keywords": "quiet crickets awkward hush tumbleweed"
           },
           "stare": {
             "label": "STARE",
-            "name": "Staring"
+            "name": "Staring",
+            "keywords": "gaze watching eyeing glare look eyes"
           },
           "thump": {
             "label": "THUMP",
-            "name": "Heart racing"
+            "name": "Heart racing",
+            "keywords": "heartbeat pounding excited nervous pulse"
           },
           "excited": {
             "label": "YAY",
-            "name": "Can’t wait"
+            "name": "Can’t wait",
+            "keywords": "excited eager looking forward hype can't"
           },
           "flop": {
             "label": "D’OH",
-            "name": "Pratfall"
+            "name": "Pratfall",
+            "keywords": "doh fall over facepalm slapstick trip"
           },
           "shine": {
             "label": "SHINE",
-            "name": "Shine"
+            "name": "Shine",
+            "keywords": "sparkle twinkle gleam cool glint shiny"
           },
           "startle": {
             "label": "EEP",
-            "name": "Caught out"
+            "name": "Caught out",
+            "keywords": "startled busted flinch uh oh jumpy"
           },
           "murmur": {
             "label": "MURMUR",
-            "name": "Uneasy stir"
+            "name": "Uneasy stir",
+            "keywords": "buzz whispering commotion restless chatter"
           },
           "entrance": {
             "label": "TA-DA",
-            "name": "Grand entrance"
+            "name": "Grand entrance",
+            "keywords": "tada appear arrival enter debut"
           },
           "glance": {
             "label": "PEEK",
-            "name": "Glance"
+            "name": "Glance",
+            "keywords": "side-eye sneak look glimpse curious"
           },
           "huff": {
             "label": "HMPH",
-            "name": "Huff"
+            "name": "Huff",
+            "keywords": "angry annoyed grumpy pouting sulk"
           },
           "gloom": {
             "label": "GLOOM",
-            "name": "Gloom"
+            "name": "Gloom",
+            "keywords": "depressed down sad bummed glum"
           },
           "idea": {
             "label": "DING",
-            "name": "Got an idea"
+            "name": "Got an idea",
+            "keywords": "lightbulb eureka inspiration brainwave aha"
           },
           "leanin": {
             "label": "WHOA",
-            "name": "Leaning in"
+            "name": "Leaning in",
+            "keywords": "interested intrigued keen hooked curious"
           },
           "roll": {
             "label": "CLATTER",
-            "name": "Rolling the dice"
+            "name": "Rolling the dice",
+            "keywords": "roll dice d20 throw toss"
           },
           "dumbfounded": {
             "label": "HUH?",
-            "name": "Dumbfounded"
+            "name": "Dumbfounded",
+            "keywords": "speechless baffled stunned blank gobsmacked what"
           }
         },
         "seal": {
           "ok": {
             "label": "OK",
-            "name": "Got it"
+            "name": "Got it",
+            "keywords": "okay roger understood copy noted sure"
           },
           "seen": {
             "label": "SEEN",
-            "name": "Seen"
+            "name": "Seen",
+            "keywords": "read checked viewed noticed"
           },
           "lol": {
             "label": "LOL",
-            "name": "LOL"
+            "name": "LOL",
+            "keywords": "haha funny laughing laugh"
           },
           "wow": {
             "label": "WOW",
-            "name": "Wow"
+            "name": "Wow",
+            "keywords": "amazing surprise whoa omg astonished"
           },
           "fear": {
             "label": "EEK",
-            "name": "Scary"
+            "name": "Scary",
+            "keywords": "fear afraid terrifying spooky scared"
           },
           "sob": {
             "label": "SOB",
-            "name": "Teary"
+            "name": "Teary",
+            "keywords": "cry crying tears moving touching"
           },
           "god": {
             "label": "GOD",
-            "name": "Amazing"
+            "name": "Amazing",
+            "keywords": "goat legendary awesome epic godlike"
           },
           "precious": {
             "label": "AWW",
-            "name": "Precious"
+            "name": "Precious",
+            "keywords": "adorable wholesome cute treasure dear"
           },
           "agree": {
             "label": "TRUE",
-            "name": "True"
+            "name": "True",
+            "keywords": "agree yes indeed right exactly"
           },
           "really": {
             "label": "HMM",
-            "name": "Is that so?"
+            "name": "Is that so?",
+            "keywords": "really doubt skeptical not sure"
           },
           "fair": {
             "label": "FAIR",
-            "name": "Fair point"
+            "name": "Fair point",
+            "keywords": "reasonable makes sense valid good"
           },
           "unfair": {
             "label": "NAH",
-            "name": "No point"
+            "name": "No point",
+            "keywords": "nonsense disagree wrong pointless"
           },
           "noobjection": {
             "label": "AGREED",
-            "name": "No objection"
+            "name": "No objection",
+            "keywords": "approve consent fine objections"
           },
           "objection": {
             "label": "OBJECT",
-            "name": "Objection"
+            "name": "Objection",
+            "keywords": "disagree protest hold it"
           },
           "gotit": {
             "label": "GOT IT",
-            "name": "Totally get it"
+            "name": "Totally get it",
+            "keywords": "understood clear figured makes sense gotcha"
           },
           "thatsit": {
             "label": "THIS",
-            "name": "That’s it"
+            "name": "That’s it",
+            "keywords": "that's exactly same agree yes"
           },
           "relate": {
             "label": "SAME",
-            "name": "I feel you"
+            "name": "I feel you",
+            "keywords": "relate me too relatable"
           },
           "lmao": {
             "label": "ROFL",
-            "name": "ROFL"
+            "name": "ROFL",
+            "keywords": "lmao hilarious dying laughing crying"
           },
           "genius": {
             "label": "GENIUS",
-            "name": "Genius"
+            "name": "Genius",
+            "keywords": "brilliant smart clever mastermind wise"
           },
           "win": {
             "label": "WIN",
-            "name": "Winner"
+            "name": "Winner",
+            "keywords": "champion first place victory won"
           },
           "best": {
             "label": "BEST",
-            "name": "The best"
+            "name": "The best",
+            "keywords": "awesome greatest top excellent perfect"
           },
           "capable": {
             "label": "PRO",
-            "name": "Capable"
+            "name": "Capable",
+            "keywords": "skilled competent reliable talented"
           },
           "noway": {
             "label": "NOPE",
-            "name": "No way"
+            "name": "No way",
+            "keywords": "impossible can't give up never"
           },
           "approved": {
             "label": "APPROVED",
-            "name": "Approved"
+            "name": "Approved",
+            "keywords": "approval accepted ok pass yes"
           },
           "rejected": {
             "label": "DENIED",
-            "name": "Rejected"
+            "name": "Rejected",
+            "keywords": "refuse no veto declined"
           },
           "foreshadow": {
             "label": "FLAG",
-            "name": "Foreshadowing"
+            "name": "Foreshadowing",
+            "keywords": "setup hint clue foreshadow"
           },
           "ominous": {
             "label": "UH-OH",
-            "name": "Ominous"
+            "name": "Ominous",
+            "keywords": "bad feeling sinister foreboding"
           },
           "rip": {
             "label": "RIP",
-            "name": "Rest in peace"
+            "name": "Rest in peace",
+            "keywords": "farewell condolences pray dead"
           },
           "done": {
             "label": "DONE",
-            "name": "Done"
+            "name": "Done",
+            "keywords": "finished complete completed over"
           },
           "congrats": {
             "label": "YAY",
-            "name": "Congrats"
+            "name": "Congrats",
+            "keywords": "congratulations celebrate cheers party"
           },
           "thanks": {
             "label": "THX",
-            "name": "Thanks"
+            "name": "Thanks",
+            "keywords": "thank you appreciate grateful ty"
           },
           "secret": {
             "label": "SHH",
-            "name": "Secret"
+            "name": "Secret",
+            "keywords": "hush confidential private hidden"
           },
           "lucky": {
             "label": "LUCK",
-            "name": "Lucky"
+            "name": "Lucky",
+            "keywords": "fortune good omen blessed"
           },
           "unlucky": {
             "label": "DOOM",
-            "name": "Unlucky"
+            "name": "Unlucky",
+            "keywords": "bad luck misfortune cursed jinxed"
           }
         },
         "roll": {
           "critical": {
-            "name": "Critical!"
+            "name": "Critical!",
+            "keywords": "crit nat 20 natural great success"
           },
           "fumble": {
-            "name": "Fumble..."
+            "name": "Fumble...",
+            "keywords": "critical failure nat 1 botch disaster"
           },
           "success": {
-            "name": "Made it!"
+            "name": "Made it!",
+            "keywords": "success pass succeeded made win"
           },
           "failure": {
-            "name": "Missed..."
+            "name": "Missed...",
+            "keywords": "fail failure failed miss"
           },
           "pray": {
-            "name": "Praying"
+            "name": "Praying",
+            "keywords": "pray please hope fingers crossed"
           },
           "throw": {
-            "name": "Here goes!"
+            "name": "Here goes!",
+            "keywords": "throw roll toss go"
           },
           "reroll": {
-            "name": "One more roll?"
+            "name": "One more roll?",
+            "keywords": "reroll re-roll again redo retry"
           },
           "shake": {
-            "name": "Shaking the dice"
+            "name": "Shaking the dice",
+            "keywords": "shake rattle cup roll"
           },
           "blow": {
-            "name": "Blowing on the dice"
+            "name": "Blowing on the dice",
+            "keywords": "blow luck charm breath kiss"
           },
           "stare": {
-            "name": "Glaring at the dice"
+            "name": "Glaring at the dice",
+            "keywords": "glare stare result willing"
           },
           "sanity": {
-            "name": "Sanity check"
+            "name": "Sanity check",
+            "keywords": "san madness insanity horror mind"
           },
           "secret": {
-            "name": "Secret roll"
+            "name": "Secret roll",
+            "keywords": "hidden blind gm private"
           },
           "count": {
-            "name": "Adding up modifiers"
+            "name": "Adding up modifiers",
+            "keywords": "modifier math adding calculate bonus penalty"
           },
           "clover": {
-            "name": "Lucky charm"
+            "name": "Lucky charm",
+            "keywords": "clover four leaf good fortune talisman"
           },
           "cursed": {
-            "name": "Cursed dice"
+            "name": "Cursed dice",
+            "keywords": "curse bad luck unlucky jinxed"
           },
           "nervous": {
-            "name": "Nervous"
+            "name": "Nervous",
+            "keywords": "anxious tense waiting jittery suspense"
           },
           "aghast": {
-            "name": "Wait, what?"
+            "name": "Wait, what?",
+            "keywords": "aghast shocked disbelief seriously huh"
           },
           "bonus": {
-            "name": "Bonus!"
+            "name": "Bonus!",
+            "keywords": "extra advantage plus perk boost"
           },
           "hoard": {
-            "name": "Love my dice"
+            "name": "Love my dice",
+            "keywords": "dice collection hoard hoarder lots"
           },
           "doubt": {
-            "name": "Suspicious dice"
+            "name": "Suspicious dice",
+            "keywords": "doubt rigged loaded cheating weighted"
           }
         },
         "battle": {
           "sword": {
-            "name": "Slash!"
+            "name": "Slash!",
+            "keywords": "sword attack strike cut blade"
           },
           "shield": {
-            "name": "Guard"
+            "name": "Guard",
+            "keywords": "shield defend defense block protect"
           },
           "magic": {
-            "name": "Casting"
+            "name": "Casting",
+            "keywords": "magic spell sorcery wizard cast"
           },
           "bow": {
-            "name": "Taking aim"
+            "name": "Taking aim",
+            "keywords": "aim bow arrow shoot ranged archer"
           },
           "charge": {
-            "name": "Charge!"
+            "name": "Charge!",
+            "keywords": "rush attack forward onward"
           },
           "hurt": {
-            "name": "Ouch..."
+            "name": "Ouch...",
+            "keywords": "hurt damage pain injured wounded"
           },
           "heal": {
-            "name": "Healing"
+            "name": "Healing",
+            "keywords": "heal cure recover hp restore"
           },
           "fainted": {
-            "name": "Knocked out"
+            "name": "Knocked out",
+            "keywords": "fainted ko down defeated unconscious"
           },
           "dodge": {
-            "name": "Dodge!"
+            "name": "Dodge!",
+            "keywords": "evade avoid sidestep miss"
           },
           "victory": {
-            "name": "Victory!"
+            "name": "Victory!",
+            "keywords": "win won triumph we did it"
           },
           "flee": {
-            "name": "Run away!"
+            "name": "Run away!",
+            "keywords": "flee escape retreat run"
           },
           "berserk": {
-            "name": "Going all out"
+            "name": "Going all out",
+            "keywords": "berserk serious rage awakened full power"
           },
           "stunned": {
-            "name": "Seeing stars"
+            "name": "Seeing stars",
+            "keywords": "stunned dizzy stun dazed confused"
           },
           "poison": {
-            "name": "Poisoned"
+            "name": "Poisoned",
+            "keywords": "poison toxic status venom"
           },
           "asleep": {
-            "name": "Asleep"
+            "name": "Asleep",
+            "keywords": "sleep sleeping zzz status"
           },
           "buff": {
-            "name": "Powered up"
+            "name": "Powered up",
+            "keywords": "buff boost strengthen enhance power"
           },
           "taunt": {
-            "name": "Taunt"
+            "name": "Taunt",
+            "keywords": "provoke tease mock aggro"
           },
           "protect": {
-            "name": "I’ll cover you!"
+            "name": "I’ll cover you!",
+            "keywords": "protect cover shield ally bodyguard"
           },
           "smash": {
-            "name": "Full-power strike"
+            "name": "Full-power strike",
+            "keywords": "smash finisher big hit heavy blow"
           },
           "ready": {
-            "name": "Bring it on"
+            "name": "Bring it on",
+            "keywords": "ready come at me fight challenge"
           },
           "lowhp": {
-            "name": "1 HP left"
+            "name": "1 HP left",
+            "keywords": "low hp danger dying close call"
           }
         },
         "explore": {
           "magnifier": {
-            "name": "Investigating"
+            "name": "Investigating",
+            "keywords": "investigate search examine magnifying glass clue"
           },
           "listen": {
-            "name": "Listening"
+            "name": "Listening",
+            "keywords": "listen eavesdrop hear sound"
           },
           "sneak": {
-            "name": "Sneaking"
+            "name": "Sneaking",
+            "keywords": "sneak stealth quiet tiptoe"
           },
           "found": {
-            "name": "Found it!"
+            "name": "Found it!",
+            "keywords": "found discover discovered spotted aha"
           },
           "map": {
-            "name": "Reading the map"
+            "name": "Reading the map",
+            "keywords": "map navigation route directions"
           },
           "treasure": {
-            "name": "Treasure!"
+            "name": "Treasure!",
+            "keywords": "chest loot gold reward"
           },
           "trapped": {
-            "name": "It’s a trap!"
+            "name": "It’s a trap!",
+            "keywords": "trap trapped ambush danger"
           },
           "lockpick": {
-            "name": "Picking the lock"
+            "name": "Picking the lock",
+            "keywords": "lockpick unlock thief key"
           },
           "torch": {
-            "name": "So dark..."
+            "name": "So dark...",
+            "keywords": "dark torch light darkness lantern"
           },
           "think": {
-            "name": "Thinking"
+            "name": "Thinking",
+            "keywords": "think pondering hmm considering"
           },
           "idea": {
-            "name": "I’ve got it!"
+            "name": "I’ve got it!",
+            "keywords": "idea eureka aha figured lightbulb"
           },
           "puzzled": {
-            "name": "Stumped"
+            "name": "Stumped",
+            "keywords": "puzzled confused clueless lost baffled"
           },
           "shop": {
-            "name": "Shopping"
+            "name": "Shopping",
+            "keywords": "shop buy store market purchase"
           },
           "eat": {
-            "name": "Meal time"
+            "name": "Meal time",
+            "keywords": "eat food dinner lunch hungry"
           },
           "camp": {
-            "name": "Making camp"
+            "name": "Making camp",
+            "keywords": "camp camping rest campfire tent"
           },
           "toast": {
-            "name": "Cheers!"
+            "name": "Cheers!",
+            "keywords": "toast drink party tavern celebrate"
           },
           "tome": {
-            "name": "Research"
+            "name": "Research",
+            "keywords": "library book tome lore study"
           },
           "peek": {
-            "name": "Peeking"
+            "name": "Peeking",
+            "keywords": "peek peep sneak look scout"
           },
           "lost": {
-            "name": "Lost"
+            "name": "Lost",
+            "keywords": "where wrong way confused"
           },
           "knock": {
-            "name": "Knock knock"
+            "name": "Knock knock",
+            "keywords": "door visit anyone there"
           }
         },
         "feel": {
           "smile": {
-            "name": "Smile"
+            "name": "Smile",
+            "keywords": "smiling happy grin cheerful"
           },
           "laugh": {
-            "name": "LOL"
+            "name": "LOL",
+            "keywords": "laugh haha laughing hilarious funny"
           },
           "cry": {
-            "name": "Sobbing"
+            "name": "Sobbing",
+            "keywords": "cry crying tears sad sob"
           },
           "angry": {
-            "name": "Angry"
+            "name": "Angry",
+            "keywords": "mad furious rage annoyed"
           },
           "shock": {
-            "name": "Shocked"
+            "name": "Shocked",
+            "keywords": "shock stunned devastated dismay"
           },
           "blush": {
-            "name": "Embarrassed"
+            "name": "Embarrassed",
+            "keywords": "blush shy flustered bashful"
           },
           "smug": {
-            "name": "Smug"
+            "name": "Smug",
+            "keywords": "proud showing off bragging cocky"
           },
           "love": {
-            "name": "Love it!"
+            "name": "Love it!",
+            "keywords": "love heart adore like crush"
           },
           "scared": {
-            "name": "Scared"
+            "name": "Scared",
+            "keywords": "afraid fear frightened terrified"
           },
           "awkward": {
-            "name": "Awkward"
+            "name": "Awkward",
+            "keywords": "cringe uncomfortable embarrassing yikes"
           },
           "confused": {
-            "name": "Huh?"
+            "name": "Huh?",
+            "keywords": "confused puzzled what question"
           },
           "excited": {
-            "name": "Excited"
+            "name": "Excited",
+            "keywords": "thrilled eager hyped can't wait"
           },
           "pout": {
-            "name": "Sulking"
+            "name": "Sulking",
+            "keywords": "pout sulk grumpy moody"
           },
           "sigh": {
-            "name": "Sigh"
+            "name": "Sigh",
+            "keywords": "tired weary exhausted ugh"
           },
           "sleepy": {
-            "name": "Sleepy"
+            "name": "Sleepy",
+            "keywords": "tired yawn drowsy zzz"
           },
           "evil": {
-            "name": "All according to plan"
+            "name": "All according to plan",
+            "keywords": "evil scheme villain sinister grin"
           },
           "moved": {
-            "name": "So moved"
+            "name": "So moved",
+            "keywords": "touched emotional teary heartwarming"
           },
           "blank": {
-            "name": "Soul has left"
+            "name": "Soul has left",
+            "keywords": "blank empty void numb dead inside"
           },
           "proud": {
-            "name": "Proud"
+            "name": "Proud",
+            "keywords": "pride smug accomplished confident"
           },
           "panic": {
-            "name": "Panic"
+            "name": "Panic",
+            "keywords": "panicking freaking out flustered"
           }
         },
         "talk": {
           "ok": {
-            "name": "OK!"
+            "name": "OK!",
+            "keywords": "okay sure alright fine"
           },
           "no": {
-            "name": "No"
+            "name": "No",
+            "keywords": "nope nah refuse not allowed"
           },
           "wait": {
-            "name": "Wait a sec"
+            "name": "Wait a sec",
+            "keywords": "hold on second stop moment"
           },
           "hello": {
-            "name": "Hello!"
+            "name": "Hello!",
+            "keywords": "hi hey greetings welcome"
           },
           "goodgame": {
-            "name": "Good game"
+            "name": "Good game",
+            "keywords": "gg well played thanks everyone bye"
           },
           "thanks": {
-            "name": "Thank you"
+            "name": "Thank you",
+            "keywords": "thanks thx appreciate grateful"
           },
           "sorry": {
-            "name": "Sorry"
+            "name": "Sorry",
+            "keywords": "apologize apology my bad oops"
           },
           "question": {
-            "name": "Question!"
+            "name": "Question!",
+            "keywords": "ask hand up query help"
           },
           "agree": {
-            "name": "Agreed"
+            "name": "Agreed",
+            "keywords": "agree yes nod uh huh"
           },
           "beg": {
-            "name": "Please!"
+            "name": "Please!",
+            "keywords": "beg begging pretty please plead"
           },
           "brb": {
-            "name": "BRB"
+            "name": "BRB",
+            "keywords": "be right back afk away toilet"
           },
           "goodnight": {
-            "name": "Good night"
+            "name": "Good night",
+            "keywords": "goodnight sleep bed bye"
           },
           "tea": {
-            "name": "Tea break"
+            "name": "Tea break",
+            "keywords": "break rest pause coffee breather"
           },
           "clap": {
-            "name": "Applause"
+            "name": "Applause",
+            "keywords": "clap clapping bravo well done"
           },
           "cheer": {
-            "name": "You can do it!"
+            "name": "You can do it!",
+            "keywords": "cheer go fight good luck encourage support"
           },
           "popcorn": {
-            "name": "Just watching"
+            "name": "Just watching",
+            "keywords": "watching popcorn spectating audience lurking"
           },
           "memo": {
-            "name": "Taking notes"
+            "name": "Taking notes",
+            "keywords": "memo note notes writing record"
           },
           "rules": {
-            "name": "Checking the rules"
+            "name": "Checking the rules",
+            "keywords": "rules rulebook rule lookup check"
           },
           "hurry": {
-            "name": "Time’s ticking"
+            "name": "Time’s ticking",
+            "keywords": "hurry time up quick deadline clock"
           },
           "letsplay": {
-            "name": "Let’s play!"
+            "name": "Let’s play!",
+            "keywords": "let's play game session start together"
           },
           "ruling": {
-            "name": "GM’s call!"
+            "name": "GM’s call!",
+            "keywords": "ruling call decide game master judgment"
           },
           "oshi": {
-            "name": "I stan this"
+            "name": "I stan this",
+            "keywords": "fan favorite fave love bias oshi"
           },
           "foreshadow": {
-            "name": "That’s foreshadowing…!"
+            "name": "That’s foreshadowing…!",
+            "keywords": "flag setup hint suspicious"
           }
         }
       },

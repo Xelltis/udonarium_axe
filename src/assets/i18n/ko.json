@@ -4941,7 +4941,24 @@
         "emptyPack": "아직 스탬프가 없습니다",
         "noPacks": "방의 스탬프 세트가 아직 없습니다",
         "tooLarge": "2MB를 넘어 추가하지 못했습니다: {{names}}",
-        "alreadyIn": "그 이미지는 이미 이 세트에 있습니다"
+        "alreadyIn": "그 이미지는 이미 이 세트에 있습니다",
+        "importZip": "ZIP에서 불러오기",
+        "exportZip": "이 세트를 ZIP으로 저장",
+        "imported": "세트 \"{{name}}\"을(를) 불러왔습니다 (스탬프 {{count}}개)",
+        "exportLeftOut": "이미지가 아직 도착하지 않은 스탬프 {{count}}개를 빼고 저장했습니다",
+        "exportFailed": {
+          "nothingHeld": "스탬프의 이미지가 아직 도착하지 않아 저장하지 못했습니다",
+          "failed": "ZIP을 저장하지 못했습니다"
+        },
+        "importFailed": {
+          "denied": "탁상 편집 권한이 없어 스탬프 세트를 불러올 수 없습니다",
+          "broken": "ZIP을 읽지 못했습니다. 손상되었을 수 있습니다",
+          "notAPack": "스탬프 세트를 저장한 ZIP이 아닙니다",
+          "tooNew": "새 버전의 Udonarium Axe로 저장된 세트라 불러올 수 없습니다. 앱을 업데이트한 뒤 불러와 주세요",
+          "missing": "세트의 이미지가 부족해 불러올 수 없습니다: {{names}}",
+          "tooLarge": "2MB를 넘는 이미지가 있어 불러올 수 없습니다: {{names}}",
+          "refused": "방에서 삭제된 이미지가 있어 세트를 추가하지 못했습니다: {{names}}"
+        }
       },
       "lint": {
         "list": "표기 지적",
@@ -8461,567 +8478,731 @@
         "sfx": {
           "laugh": {
             "label": "푸핫",
-            "name": "웃음"
+            "name": "웃음",
+            "keywords": "ㅋㅋ 웃겨 폭소 재밌다 빵터짐 하하"
           },
           "shock": {
             "label": "쿵",
-            "name": "충격"
+            "name": "충격",
+            "keywords": "쇼크 충격적 멘붕 경악 헐"
           },
           "creepy": {
             "label": "오싹",
-            "name": "무서움"
+            "name": "무서움",
+            "keywords": "오싹오싹 소름 공포 호러 으스스 섬뜩"
           },
           "heart": {
             "label": "두근",
-            "name": "좋아"
+            "name": "좋아",
+            "keywords": "설렘 하트 사랑 귀여워 심쿵 반함"
           },
           "clap": {
             "label": "짝짝",
-            "name": "박수"
+            "name": "박수",
+            "keywords": "박수갈채 짝짝짝 브라보 대단해 축하"
           },
           "notice": {
             "label": "헉!",
-            "name": "깨달음"
+            "name": "깨달음",
+            "keywords": "깨닫다 알아챔 앗 아하 눈치챔"
           },
           "gulp": {
             "label": "꿀꺽",
-            "name": "긴장"
+            "name": "긴장",
+            "keywords": "긴장감 조마조마 마른침 떨림 초조"
           },
           "smirk": {
             "label": "씨익",
-            "name": "음모"
+            "name": "음모",
+            "keywords": "음흉 꿍꿍이 계략 흐흐 미소"
           },
           "boom": {
             "label": "쾅",
-            "name": "충격 전개"
+            "name": "충격 전개",
+            "keywords": "반전 급전개 폭발 대박 깜짝"
           },
           "menace": {
             "label": "고고고",
-            "name": "불길한 기운"
+            "name": "불길한 기운",
+            "keywords": "위압감 살기 오라 불온 고고고고"
           },
           "silence": {
             "label": "썰렁",
-            "name": "정적"
+            "name": "정적",
+            "keywords": "조용 침묵 고요 싸늘 무반응"
           },
           "stare": {
             "label": "빤히",
-            "name": "빤히"
+            "name": "빤히",
+            "keywords": "응시 째려보기 시선 뚫어지게 주시"
           },
           "thump": {
             "label": "두근두근",
-            "name": "두근두근"
+            "name": "두근두근",
+            "keywords": "심장 콩닥콩닥 설렘 떨림 쿵쾅"
           },
           "excited": {
             "label": "설렘",
-            "name": "기대돼"
+            "name": "기대돼",
+            "keywords": "기대 두근두근 신나 기다려져 들뜸"
           },
           "flop": {
             "label": "꽈당",
-            "name": "꽈당"
+            "name": "꽈당",
+            "keywords": "넘어짐 허탈 개그 헛웃음 자빠짐"
           },
           "shine": {
             "label": "반짝",
-            "name": "반짝"
+            "name": "반짝",
+            "keywords": "반짝반짝 빛남 번쩍 멋짐 광채"
           },
           "startle": {
             "label": "뜨끔",
-            "name": "뜨끔"
+            "name": "뜨끔",
+            "keywords": "들켰다 찔림 움찔 당황 깜짝"
           },
           "murmur": {
             "label": "웅성",
-            "name": "웅성웅성"
+            "name": "웅성웅성",
+            "keywords": "술렁 수군수군 소란 동요 시끌"
           },
           "entrance": {
             "label": "짠",
-            "name": "등장"
+            "name": "등장",
+            "keywords": "짜잔 나타났다 등판 입장 출현"
           },
           "glance": {
             "label": "힐끔",
-            "name": "힐끔"
+            "name": "힐끔",
+            "keywords": "힐끔힐끔 곁눈질 흘끗 슬쩍 눈치"
           },
           "huff": {
             "label": "흥",
-            "name": "흥"
+            "name": "흥",
+            "keywords": "흥칫뿡 삐짐 화남 짜증 뿔남"
           },
           "gloom": {
             "label": "털썩",
-            "name": "침울"
+            "name": "침울",
+            "keywords": "우울 처짐 의기소침 낙담 다운"
           },
           "idea": {
             "label": "번뜩",
-            "name": "번뜩"
+            "name": "번뜩",
+            "keywords": "아이디어 번뜩임 영감 떠올랐다 유레카"
           },
           "leanin": {
             "label": "벌떡",
-            "name": "벌떡"
+            "name": "벌떡",
+            "keywords": "솔깃 관심 흥미진진 일어서다 몸을내밀다"
           },
           "roll": {
             "label": "데굴데굴",
-            "name": "주사위 굴림"
+            "name": "주사위 굴림",
+            "keywords": "다이스 굴리기 판정 던지기 데굴"
           },
           "dumbfounded": {
             "label": "멍",
-            "name": "멍"
+            "name": "멍",
+            "keywords": "멍때림 어이없음 벙찜 황당 할말잃음"
           }
         },
         "seal": {
           "ok": {
             "label": "확인",
-            "name": "확인"
+            "name": "확인",
+            "keywords": "오케이 알겠어 접수 ㅇㅋ 라저"
           },
           "seen": {
             "label": "봤음",
-            "name": "봤음"
+            "name": "봤음",
+            "keywords": "읽음 확인함 봤어 체크"
           },
           "lol": {
             "label": "ㅋㅋ",
-            "name": "웃음"
+            "name": "웃음",
+            "keywords": "ㅋㅋㅋ 웃김 하하 개웃김 빵터짐"
           },
           "wow": {
             "label": "놀람",
-            "name": "놀람"
+            "name": "놀람",
+            "keywords": "깜짝 대박 헐 와우 놀라워"
           },
           "fear": {
             "label": "무섭",
-            "name": "무서움"
+            "name": "무서움",
+            "keywords": "무서워 공포 겁나 덜덜 섬뜩"
           },
           "sob": {
             "label": "눈물",
-            "name": "눈물"
+            "name": "눈물",
+            "keywords": "울컥 감동 훌쩍 슬퍼 울어"
           },
           "god": {
             "label": "갓",
-            "name": "최고"
+            "name": "최고",
+            "keywords": "신 레전드 대박 짱 갓벽"
           },
           "precious": {
             "label": "존귀",
-            "name": "소중해"
+            "name": "소중해",
+            "keywords": "존귀해 귀여워 사랑스러워 최애 소중"
           },
           "agree": {
             "label": "그러네",
-            "name": "그러네"
+            "name": "그러네",
+            "keywords": "동의 맞아 그렇지 찬성 응응"
           },
           "really": {
             "label": "글쎄",
-            "name": "글쎄"
+            "name": "글쎄",
+            "keywords": "글쎄요 과연 의심 정말 흠"
           },
           "fair": {
             "label": "일리있음",
-            "name": "일리 있어"
+            "name": "일리 있어",
+            "keywords": "일리 그럴듯 납득 맞는말 타당"
           },
           "unfair": {
             "label": "일리없음",
-            "name": "일리 없어"
+            "name": "일리 없어",
+            "keywords": "말도안돼 반박 아닌데 납득불가 억지"
           },
           "noobjection": {
             "label": "이의없음",
-            "name": "이의 없음"
+            "name": "이의 없음",
+            "keywords": "찬성 동의 좋아요 이견없음 승낙"
           },
           "objection": {
             "label": "이의있음",
-            "name": "이의 있음"
+            "name": "이의 있음",
+            "keywords": "반대 이의제기 잠깐 반론 이의"
           },
           "gotit": {
             "label": "완전이해",
-            "name": "완전히 이해했어"
+            "name": "완전히 이해했어",
+            "keywords": "이해 완벽 알았다 파악 납득"
           },
           "thatsit": {
             "label": "인정",
-            "name": "인정"
+            "name": "인정",
+            "keywords": "그거 맞아 ㅇㅈ 바로그거 동감"
           },
           "relate": {
             "label": "공감",
-            "name": "공감"
+            "name": "공감",
+            "keywords": "인정 나도 그맘알아 동감 맞아"
           },
           "lmao": {
             "label": "폭소",
-            "name": "폭소"
+            "name": "폭소",
+            "keywords": "대폭소 개웃겨 배꼽 ㅋㅋㅋㅋ 빵터짐"
           },
           "genius": {
             "label": "천재",
-            "name": "천재"
+            "name": "천재",
+            "keywords": "천재적 똑똑해 대단해 머리좋아 명안"
           },
           "win": {
             "label": "우승",
-            "name": "우승"
+            "name": "우승",
+            "keywords": "승리 1등 챔피언 이겼다 일등"
           },
           "best": {
             "label": "최고",
-            "name": "최고"
+            "name": "최고",
+            "keywords": "최고야 짱 베스트 최강 굿"
           },
           "capable": {
             "label": "유능",
-            "name": "유능"
+            "name": "유능",
+            "keywords": "유능해 능력자 프로 일잘러 믿음직"
           },
           "noway": {
             "label": "무리",
-            "name": "무리"
+            "name": "무리",
+            "keywords": "무리야 불가능 안돼 못해 포기"
           },
           "approved": {
             "label": "승인",
-            "name": "승인"
+            "name": "승인",
+            "keywords": "허가 합격 통과 오케이 승낙"
           },
           "rejected": {
             "label": "기각",
-            "name": "기각"
+            "name": "기각",
+            "keywords": "거절 불허 반려 탈락 퇴짜"
           },
           "foreshadow": {
             "label": "복선",
-            "name": "복선"
+            "name": "복선",
+            "keywords": "떡밥 플래그 암시 깔아두기 복선회수"
           },
           "ominous": {
             "label": "불길",
-            "name": "불길해"
+            "name": "불길해",
+            "keywords": "불안 수상해 찜찜 예감 불길한"
           },
           "rip": {
             "label": "명복",
-            "name": "명복을"
+            "name": "명복을",
+            "keywords": "명복 묵념 합장 고인 나무아미타불"
           },
           "done": {
             "label": "완료",
-            "name": "완료"
+            "name": "완료",
+            "keywords": "끝 다했다 처리완료 마침 완료됨"
           },
           "congrats": {
             "label": "축",
-            "name": "축하해"
+            "name": "축하해",
+            "keywords": "축하 축하해요 경축 추카 ㅊㅋ"
           },
           "thanks": {
             "label": "감사",
-            "name": "감사"
+            "name": "감사",
+            "keywords": "감사해요 고마워 땡큐 ㄳ 감사합니다"
           },
           "secret": {
             "label": "비밀",
-            "name": "비밀"
+            "name": "비밀",
+            "keywords": "쉿 쉬쉬 기밀 몰래 비밀이야"
           },
           "lucky": {
             "label": "길",
-            "name": "길"
+            "name": "길",
+            "keywords": "길함 행운 운세 대길 럭키"
           },
           "unlucky": {
             "label": "흉",
-            "name": "흉"
+            "name": "흉",
+            "keywords": "흉함 불운 운세 대흉 액운"
           }
         },
         "roll": {
           "critical": {
-            "name": "크리티컬!"
+            "name": "크리티컬!",
+            "keywords": "크리 대성공 치명타 자동성공 결정적성공"
           },
           "fumble": {
-            "name": "펌블…"
+            "name": "펌블…",
+            "keywords": "대실패 자동실패 치명적실패 망함 꽝"
           },
           "success": {
-            "name": "성공!"
+            "name": "성공!",
+            "keywords": "판정성공 해냈다 통과 성공했다 합격"
           },
           "failure": {
-            "name": "실패…"
+            "name": "실패…",
+            "keywords": "판정실패 실패했다 망했다 빗나감 꽝"
           },
           "pray": {
-            "name": "기도"
+            "name": "기도",
+            "keywords": "빌기 제발 소원 부탁 기원"
           },
           "throw": {
-            "name": "에잇"
+            "name": "에잇",
+            "keywords": "던지기 굴린다 간다 승부 받아라"
           },
           "reroll": {
-            "name": "다시 굴리게 해줘"
+            "name": "다시 굴리게 해줘",
+            "keywords": "다시굴림 리롤 한번더 재굴림"
           },
           "shake": {
-            "name": "달그락달그락"
+            "name": "달그락달그락",
+            "keywords": "흔들기 주사위 섞기 컵 쉐이크"
           },
           "blow": {
-            "name": "주사위에 후~"
+            "name": "주사위에 후~",
+            "keywords": "입김 부적 주문 기원 후"
           },
           "stare": {
-            "name": "주사위 노려보기"
+            "name": "주사위 노려보기",
+            "keywords": "째려보기 노려봄 눈싸움 주사위눈 염원"
           },
           "sanity": {
-            "name": "이성 판정…"
+            "name": "이성 판정…",
+            "keywords": "이성 SAN치 광기 발광 공포 정신"
           },
           "secret": {
-            "name": "시크릿 다이스"
+            "name": "시크릿 다이스",
+            "keywords": "비밀 숨김 몰래 비공개 시크릿롤"
           },
           "count": {
-            "name": "보정치 계산 중"
+            "name": "보정치 계산 중",
+            "keywords": "보정 계산 더하기 보너스 페널티"
           },
           "clover": {
-            "name": "행운의 부적"
+            "name": "행운의 부적",
+            "keywords": "행운 네잎클로버 럭키 클로버 부적"
           },
           "cursed": {
-            "name": "저주받은 주사위"
+            "name": "저주받은 주사위",
+            "keywords": "저주 불운 재수없음 망한주사위 징크스"
           },
           "nervous": {
-            "name": "조마조마"
+            "name": "조마조마",
+            "keywords": "긴장 두근두근 떨림 초조 걱정"
           },
           "aghast": {
-            "name": "엥…"
+            "name": "엥…",
+            "keywords": "헐 설마 황당 말도안돼 어이없음"
           },
           "bonus": {
-            "name": "보너스!"
+            "name": "보너스!",
+            "keywords": "추가 이득 플러스 덤 가산"
           },
           "hoard": {
-            "name": "주사위 최고"
+            "name": "주사위 최고",
+            "keywords": "수집 컬렉션 덕질 사랑 다이스"
           },
           "doubt": {
-            "name": "이 주사위 수상해"
+            "name": "이 주사위 수상해",
+            "keywords": "의심 수상 조작 이상해 사기"
           }
         },
         "battle": {
           "sword": {
-            "name": "베기!"
+            "name": "베기!",
+            "keywords": "검 칼 공격 베다 참격"
           },
           "shield": {
-            "name": "방어"
+            "name": "방어",
+            "keywords": "방패 가드 막기 수비 지키기"
           },
           "magic": {
-            "name": "마법"
+            "name": "마법",
+            "keywords": "주문 영창 마술 스펠 마법사"
           },
           "bow": {
-            "name": "조준"
+            "name": "조준",
+            "keywords": "활 화살 사격 저격 원거리"
           },
           "charge": {
-            "name": "돌격!"
+            "name": "돌격!",
+            "keywords": "돌진 공격 전진 돌파 진격"
           },
           "hurt": {
-            "name": "아파…"
+            "name": "아파…",
+            "keywords": "아야 데미지 부상 피해 통증"
           },
           "heal": {
-            "name": "회복"
+            "name": "회복",
+            "keywords": "힐 치유 치료 회복마법 HP"
           },
           "fainted": {
-            "name": "전투 불능"
+            "name": "전투 불능",
+            "keywords": "기절 다운 쓰러짐 전투불능 사망"
           },
           "dodge": {
-            "name": "회피!"
+            "name": "회피!",
+            "keywords": "피하기 닷지 회피성공 휙 슥"
           },
           "victory": {
-            "name": "승리!"
+            "name": "승리!",
+            "keywords": "이겼다 승전 전투종료 만세 승리했다"
           },
           "flee": {
-            "name": "도망!"
+            "name": "도망!",
+            "keywords": "도주 후퇴 철수 튀어 도망쳐"
           },
           "berserk": {
-            "name": "진심 모드"
+            "name": "진심 모드",
+            "keywords": "각성 전력 광전사 버서커 풀파워"
           },
           "stunned": {
-            "name": "어질어질"
+            "name": "어질어질",
+            "keywords": "기절 스턴 어지러움 혼란 빙글빙글"
           },
           "poison": {
-            "name": "독…"
+            "name": "독…",
+            "keywords": "중독 상태이상 포이즌 독상태 독"
           },
           "asleep": {
-            "name": "수면"
+            "name": "수면",
+            "keywords": "잠 졸음 쿨쿨 상태이상 잠듦"
           },
           "buff": {
-            "name": "파워 업"
+            "name": "파워 업",
+            "keywords": "버프 강화 파워업 부스트 지원"
           },
           "taunt": {
-            "name": "메롱"
+            "name": "메롱",
+            "keywords": "도발 놀리기 약올리기 어그로 메롱메롱"
           },
           "protect": {
-            "name": "감싸기!"
+            "name": "감싸기!",
+            "keywords": "보호 지키기 대신맞기 커버 감싸"
           },
           "smash": {
-            "name": "혼신의 일격"
+            "name": "혼신의 일격",
+            "keywords": "일격 필살 전력 강타 큰데미지"
           },
           "ready": {
-            "name": "덤벼라"
+            "name": "덤벼라",
+            "keywords": "덤벼 준비 도전 붙자 전투준비"
           },
           "lowhp": {
-            "name": "남은 HP 1"
+            "name": "남은 HP 1",
+            "keywords": "빈사 위기 아슬아슬 체력 위험"
           }
         },
         "explore": {
           "magnifier": {
-            "name": "조사"
+            "name": "조사",
+            "keywords": "탐색 돋보기 수색 관찰 조사하기"
           },
           "listen": {
-            "name": "엿듣기"
+            "name": "엿듣기",
+            "keywords": "귀기울이기 듣기 소리 도청"
           },
           "sneak": {
-            "name": "은밀 이동"
+            "name": "은밀 이동",
+            "keywords": "잠입 살금살금 스텔스 몰래 은신"
           },
           "found": {
-            "name": "찾았다!"
+            "name": "찾았다!",
+            "keywords": "발견 찾음 있다 득템 찾았어"
           },
           "map": {
-            "name": "지도…"
+            "name": "지도…",
+            "keywords": "맵 길찾기 위치 경로 지도보기"
           },
           "treasure": {
-            "name": "보물!"
+            "name": "보물!",
+            "keywords": "보물상자 전리품 골드 득템 보상"
           },
           "trapped": {
-            "name": "함정이다!"
+            "name": "함정이다!",
+            "keywords": "함정 트랩 위험 걸렸다 덫"
           },
           "lockpick": {
-            "name": "자물쇠 따기"
+            "name": "자물쇠 따기",
+            "keywords": "열쇠 따기 해제 도적 잠금해제"
           },
           "torch": {
-            "name": "어두워…"
+            "name": "어두워…",
+            "keywords": "어둠 횃불 불빛 깜깜 랜턴"
           },
           "think": {
-            "name": "생각 중"
+            "name": "생각 중",
+            "keywords": "생각 고민 추리 흠 궁리"
           },
           "idea": {
-            "name": "번뜩였다!"
+            "name": "번뜩였다!",
+            "keywords": "아이디어 번뜩 깨달음 알았다 유레카"
           },
           "puzzled": {
-            "name": "모르겠어…"
+            "name": "모르겠어…",
+            "keywords": "모름 막힘 수수께끼 난감 곤란"
           },
           "shop": {
-            "name": "쇼핑"
+            "name": "쇼핑",
+            "keywords": "상점 구매 가게 장보기 쇼핑하기"
           },
           "eat": {
-            "name": "밥"
+            "name": "밥",
+            "keywords": "식사 밥먹기 음식 배고파 먹방"
           },
           "camp": {
-            "name": "야영"
+            "name": "야영",
+            "keywords": "캠프 노숙 휴식 모닥불 텐트"
           },
           "toast": {
-            "name": "건배!"
+            "name": "건배!",
+            "keywords": "축배 술자리 파티 주점 짠"
           },
           "tome": {
-            "name": "문헌 조사"
+            "name": "문헌 조사",
+            "keywords": "문헌 도서관 책 자료 고서"
           },
           "peek": {
-            "name": "슬쩍"
+            "name": "슬쩍",
+            "keywords": "엿보기 살짝 정찰 몰래보기 훔쳐보기"
           },
           "lost": {
-            "name": "길 잃음"
+            "name": "길 잃음",
+            "keywords": "길잃음 미아 헤맴 어디야 방향치"
           },
           "knock": {
-            "name": "노크"
+            "name": "노크",
+            "keywords": "문 방문 똑똑 계세요 문두드리기"
           }
         },
         "feel": {
           "smile": {
-            "name": "방긋"
+            "name": "방긋",
+            "keywords": "미소 웃음 행복 방긋방긋 스마일"
           },
           "laugh": {
-            "name": "대폭소"
+            "name": "대폭소",
+            "keywords": "폭소 웃음 ㅋㅋ 빵터짐 개웃김"
           },
           "cry": {
-            "name": "오열"
+            "name": "오열",
+            "keywords": "울음 눈물 슬픔 엉엉 통곡"
           },
           "angry": {
-            "name": "화났어"
+            "name": "화났어",
+            "keywords": "분노 화남 빡침 열받아 짜증"
           },
           "shock": {
-            "name": "충격"
+            "name": "충격",
+            "keywords": "쇼크 멘붕 절망 헐 충격받음"
           },
           "blush": {
-            "name": "부끄러워"
+            "name": "부끄러워",
+            "keywords": "부끄 수줍 홍조 쑥스러워 민망"
           },
           "smug": {
-            "name": "의기양양"
+            "name": "의기양양",
+            "keywords": "우쭐 뿌듯 자랑 으쓱 잘난척"
           },
           "love": {
-            "name": "좋아!"
+            "name": "좋아!",
+            "keywords": "좋아해 사랑 하트 러브 최애"
           },
           "scared": {
-            "name": "무서워"
+            "name": "무서워",
+            "keywords": "무서움 공포 덜덜 겁먹음 오들오들"
           },
           "awkward": {
-            "name": "어색해"
+            "name": "어색해",
+            "keywords": "어색 민망 뻘쭘 썰렁 난감"
           },
           "confused": {
-            "name": "응?"
+            "name": "응?",
+            "keywords": "갸웃 혼란 의문 뭐지 모르겠어"
           },
           "excited": {
-            "name": "설레"
+            "name": "설레",
+            "keywords": "설렘 신나 기대 두근 흥분"
           },
           "pout": {
-            "name": "뾰로통"
+            "name": "뾰로통",
+            "keywords": "삐짐 시무룩 토라짐 부루퉁 뚱"
           },
           "sigh": {
-            "name": "하아…"
+            "name": "하아…",
+            "keywords": "한숨 피곤 지침 휴 에휴"
           },
           "sleepy": {
-            "name": "졸려"
+            "name": "졸려",
+            "keywords": "졸림 잠와 하품 피곤 쿨쿨"
           },
           "evil": {
-            "name": "계획대로"
+            "name": "계획대로",
+            "keywords": "악당 흑막 음흉 사악 꿍꿍이"
           },
           "moved": {
-            "name": "감동"
+            "name": "감동",
+            "keywords": "뭉클 울컥 감격 찡 감동적"
           },
           "blank": {
-            "name": "멍…"
+            "name": "멍…",
+            "keywords": "멍때림 허무 공허 무표정 영혼가출"
           },
           "proud": {
-            "name": "에헴"
+            "name": "에헴",
+            "keywords": "자랑 뿌듯 의기양양 으쓱 자부심"
           },
           "panic": {
-            "name": "허둥지둥"
+            "name": "허둥지둥",
+            "keywords": "패닉 당황 어쩌지 멘붕 우왕좌왕"
           }
         },
         "talk": {
           "ok": {
-            "name": "OK!"
+            "name": "OK!",
+            "keywords": "오케이 좋아 알겠어 괜찮아 ㅇㅋ"
           },
           "no": {
-            "name": "안 돼"
+            "name": "안 돼",
+            "keywords": "안돼 노 거절 싫어 금지"
           },
           "wait": {
-            "name": "잠깐만"
+            "name": "잠깐만",
+            "keywords": "잠깐 기다려 스톱 멈춰 대기"
           },
           "hello": {
-            "name": "안녕!"
+            "name": "안녕!",
+            "keywords": "안녕하세요 하이 인사 반가워 처음뵙겠습니다"
           },
           "goodgame": {
-            "name": "수고했어"
+            "name": "수고했어",
+            "keywords": "수고 수고하셨습니다 ㅅㄱ 고생했어 끝"
           },
           "thanks": {
-            "name": "고마워"
+            "name": "고마워",
+            "keywords": "감사 고마워요 땡큐 ㄳ 감사합니다"
           },
           "sorry": {
-            "name": "미안해"
+            "name": "미안해",
+            "keywords": "미안 죄송 사과 쏘리 실례"
           },
           "question": {
-            "name": "질문!"
+            "name": "질문!",
+            "keywords": "궁금 손들기 물어봐 알려줘 질문있어요"
           },
           "agree": {
-            "name": "응응"
+            "name": "응응",
+            "keywords": "동의 끄덕끄덕 맞아 찬성 그래"
           },
           "beg": {
-            "name": "부탁드립니다!"
+            "name": "부탁드립니다!",
+            "keywords": "부탁 제발 애원 빌기 굽신"
           },
           "brb": {
-            "name": "잠깐 자리 비움"
+            "name": "잠깐 자리 비움",
+            "keywords": "자리비움 잠시 화장실 금방올게 afk"
           },
           "goodnight": {
-            "name": "잘 자"
+            "name": "잘 자",
+            "keywords": "잘자요 굿나잇 취침 자러감 잘자"
           },
           "tea": {
-            "name": "휴식"
+            "name": "휴식",
+            "keywords": "쉬는시간 차 커피 브레이크 쉬자"
           },
           "clap": {
-            "name": "짝짝"
+            "name": "짝짝",
+            "keywords": "박수 짝짝짝 브라보 대단해 축하"
           },
           "cheer": {
-            "name": "힘내!"
+            "name": "힘내!",
+            "keywords": "파이팅 응원 화이팅 할수있어 힘내요"
           },
           "popcorn": {
-            "name": "관전 중"
+            "name": "관전 중",
+            "keywords": "관전 구경 팝콘 지켜보기 눈팅"
           },
           "memo": {
-            "name": "메모 메모"
+            "name": "메모 메모",
+            "keywords": "기록 노트 필기 적기 메모하기"
           },
           "rules": {
-            "name": "룰 확인"
+            "name": "룰 확인",
+            "keywords": "규칙 룰북 확인 규정 룰"
           },
           "hurry": {
-            "name": "시간 됐어"
+            "name": "시간 됐어",
+            "keywords": "시간 서둘러 빨리 마감 타임업"
           },
           "letsplay": {
-            "name": "놀자!"
+            "name": "놀자!",
+            "keywords": "게임 세션 시작 같이 놀아요"
           },
           "ruling": {
-            "name": "GM 판단으로!"
+            "name": "GM 판단으로!",
+            "keywords": "판정 결정 재량 게임마스터 GM재량"
           },
           "oshi": {
-            "name": "입덕"
+            "name": "입덕",
+            "keywords": "최애 덕질 팬 추천 입덕각"
           },
           "foreshadow": {
-            "name": "이건 복선…!"
+            "name": "이건 복선…!",
+            "keywords": "복선 떡밥 플래그 암시 의미심장"
           }
         }
       },

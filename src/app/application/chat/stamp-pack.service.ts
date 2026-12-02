@@ -75,10 +75,21 @@ export class StampPackService {
    * How many were added.
    */
   addImages(pack: StampPack, images: readonly { identifier: string; name: string }[]): number {
+    return this.addStamps(
+      pack,
+      images.map((image) => ({ identifier: image.identifier, name: withoutExtension(image.name) }))
+    );
+  }
+
+  /**
+   * Adds pictures to a set as stamps, each under the name given, in the order given, leaving out any
+   * already in it. How many were added.
+   */
+  addStamps(pack: StampPack, stamps: readonly { identifier: string; name: string }[]): number {
     if (!this.canManage) return 0;
     let added = 0;
-    for (const image of images) {
-      if (pack.addStamp(image.identifier, withoutExtension(image.name).trim())) added++;
+    for (const stamp of stamps) {
+      if (pack.addStamp(stamp.identifier, stamp.name.trim())) added++;
     }
     return added;
   }

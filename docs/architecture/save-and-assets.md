@@ -54,6 +54,7 @@ zipはfflateで、workerの`core/storage/zip-archive.worker`が詰めて開き�
 zipの中のほかの名前の画像は先に取り込み、変換で識別子が元のバイトのハッシュと変われば控えて、XMLの中のその識別子を置き換えてから読む（`withImagesRenamed`）。
 zipの中の上限を超える画像は、ハッシュの名前の物も先に取り込む。`core/storage/image-shrink`の`shrinkImageToFit`（使うときに`import()`で読む）が、`convertBlobToWebP`で書き直しても収まらなければ`downscaleImageBlob`で縦横比を保って少しずつ縮め、収まった物を別の名前で取り込んで、元の識別子（バイトのハッシュか名前のハッシュ）を新しい識別子に控える。動く画像・SVG・読めない画像と、縮めても収まらない画像は外す。直接落とした画像は縮めず、編集画面へ回す。
 `__data.json`を持つzipはほかのツールの部屋として取り込みへ回す。
+印の付いた`stamp-pack.json`を持つzipは部屋のスタンプのセットとして、読み込みへ回す（`core/storage/stamp-pack-archive`、[チャット](../features/chat.md)の「スタンプ集のZIP」）。
 
 XMLをどのクラスで読むかは、ファイル名ではなく根の要素のタグで決まる（`ObjectFactory.create`）。
 `handleText`は名前の一覧（`config.xml`・`imagetag.xml`など）にあるXMLを、部屋を読む前の確認で断られたときは読まない。保存するファイルを足したら、この一覧にも足す。

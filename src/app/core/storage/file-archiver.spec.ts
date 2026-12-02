@@ -5,6 +5,8 @@ import {
   type FilesTooLargeEvent,
   imageDropped$,
   type ImageDroppedEvent,
+  stampPackDropped$,
+  type StampPackDroppedEvent,
   xmlLoaded$,
 } from '@axe/core/event/domain-events';
 import { Logger } from '@axe/core/logging/logger';
@@ -24,6 +26,7 @@ import { MAX_MODEL_TRIANGLES } from '@axe/core/storage/gltf-facts';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ModelStorage } from '@axe/core/storage/model-storage';
+import { STAMP_PACK_ENTRY, STAMP_PACK_MARKER } from '@axe/core/storage/stamp-pack-archive';
 import { useFflateLoader } from '@axe/core/storage/zip-archive';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { loadedBy } from '@axe/testing/module-imports';
@@ -1319,6 +1322,54 @@ describe('FileArchiver', () => {
       expect(dropped).toHaveLength(1);
       expect(Object.keys(dropped[0].entries).sort()).toEqual(['__data.json', 'aaaa.png']);
       expect(addAsync).not.toHaveBeenCalled();
+    });
+
+    describe('a zip of a room’s stamp set', () => {
+      async function dropped(entries: Record<string, Uint8Array>): Promise<StampPackDroppedEvent[]> {
+        const heard: StampPackDroppedEvent[] = [];
+        const off = stampPackDropped$.subscribe((event) => heard.push(event));
+        try {
+          await FileArchiver.instance.load([
+            new File([zipSync(entries).slice()], 'cats.zip', { type: 'application/zip' }),
+          ]);
+        } finally {
+          off();
+        }
+        return heard;
+      }
+
+      it('is handed on whole, by the mark its description carries, rather than unpacked into the room', async () => {
+        const addAsync = vi
+          .spyOn(ImageStorage.instance, 'addAsync')
+          .mockImplementation(() => Promise.resolve(ImageFile.createEmpty('image')));
+        const marked = strToU8(JSON.stringify({ kind: STAMP_PACK_MARKER, version: 1, name: 'ねこ', stamps: [] }));
+
+        const heard = await dropped({ [STAMP_PACK_ENTRY]: marked, 'a.png': new Uint8Array([0x89, 0x50, 0x4e, 0x47]) });
+
+        expect(heard).toHaveLength(1);
+        expect(heard[0].entries.map((entry) => entry.name).sort()).toEqual(['a.png', STAMP_PACK_ENTRY]);
+        expect(addAsync).not.toHaveBeenCalled();
+      });
+
+      it('is read as any other zip where its description is not marked as a set’s', async () => {
+        const addAsync = vi
+          .spyOn(ImageStorage.instance, 'addAsync')
+          .mockImplementation(() => Promise.resolve(ImageFile.createEmpty('image')));
+
+        const heard = await dropped({
+          [STAMP_PACK_ENTRY]: strToU8('{"kind":"something-else"}'),
+          'a.png': new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
+        });
+
+        expect(heard).toEqual([]);
+        expect(addAsync).toHaveBeenCalledOnce();
+      });
+
+      it('is only told apart here, the set being read by code fetched when one is dropped', () => {
+        const loaded = loadedBy('src/app/core/storage/file-archiver.ts');
+
+        expect(loaded.filter((path) => /stamp/i.test(path))).toEqual(['@axe/core/storage/stamp-pack-archive']);
+      });
     });
   });
 

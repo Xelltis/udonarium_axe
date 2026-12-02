@@ -3,6 +3,7 @@ import {
   emitFileLoaded,
   emitFilesTooLarge,
   emitImageDropped,
+  emitStampPackDropped,
   emitXmlLoaded,
   type FileTooLarge,
 } from '@axe/core/event/domain-events';
@@ -19,6 +20,7 @@ import * as MimeType from '@axe/core/storage/mime-type';
 import { MODEL_TYPE } from '@axe/core/storage/model-file';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ccfoliaRoomFolderOf } from '@axe/core/storage/room-archive';
+import { stampPackFolderOf } from '@axe/core/storage/stamp-pack-archive';
 import { createZipBlob, readZipEntries, ZipCodeUnavailableError } from '@axe/core/storage/zip-archive';
 import type { ZipEntry } from '@axe/core/storage/zip-archive-message';
 import { GameObject } from '@axe/core/sync/game-object';
@@ -261,7 +263,8 @@ export class FileArchiver {
    * made smaller to fit and taken in instead where it can be, and announced along with the rest as
    * made smaller; one that cannot be is left out as before. Given a drop point, each image is
    * announced for placing on the table, the next one offset a little from the last. Images inside
-   * a zip are not placed, and a zip exported as a CCFOLIA room is handed on whole instead.
+   * a zip are not placed, and a zip exported as a CCFOLIA room, or as a room's stamp set, is handed on
+   * whole instead.
    *
    * The room data a load carries is asked about as `check` says (see {@link LoadCheck}), afresh for
    * every load, an earlier load's answers holding nothing here.
@@ -559,6 +562,10 @@ export class FileArchiver {
         .filter((entry) => entry.name.startsWith(ccfoliaFolder))
         .map((entry) => ({ ...entry, name: entry.name.slice(ccfoliaFolder.length) }));
       emitCcfoliaRoomDropped({ entries: await toUnzipped(inFolder) });
+      return;
+    }
+    if ((await stampPackFolderOf(entries)) !== null) {
+      emitStampPackDropped({ entries });
       return;
     }
 

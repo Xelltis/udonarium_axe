@@ -19,6 +19,7 @@ import {
   isArtStampFamily,
   STAMP_FAMILIES,
   StampFamily,
+  stampKeywordsKey,
   stampLabelKey,
   stampNameKey,
   stampOf,
@@ -72,9 +73,10 @@ function writeRecent(ids: readonly string[]): void {
  * for them to be managed.
  *
  * A search over the tabs finds stamps by name from every tab at once, the names the reader's
- * language gives the ones that come with the app and the names the room's sets give theirs, and
- * shows them in one list, laid out as the recent ones are, in place of the open tab's. Pressing a tab
- * ends the search and opens it; emptying the search shows the tab that was open again.
+ * language gives the ones that come with the app, with the words written on them and the other
+ * words they are known by, and the names the room's sets give theirs, and shows them in one list,
+ * laid out as the recent ones are, in place of the open tab's. Pressing a tab ends the search and
+ * opens it; emptying the search shows the tab that was open again.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -142,12 +144,21 @@ export class StampPickerComponent {
   });
 
   /**
-   * What a search reads of a stamp that comes with the app: its name, and the words written on it
-   * where it is drawn with any, as a reader looks for a stamp by what they see on it.
+   * What a search reads of a stamp that comes with the app: its name, the words written on it where
+   * it is drawn with any, as a reader looks for a stamp by what they see on it, and the words it is
+   * also searched by in the reader's language, how it reads and what else it might be called, where
+   * it has any.
    */
   private searchedWordsOf(stamp: BuiltinStamp): string {
     const name = this.t(stampNameKey(stamp));
-    return writesWords(stamp) ? `${name} ${this.t(stampLabelKey(stamp))}` : name;
+    const written = writesWords(stamp) ? ` ${this.t(stampLabelKey(stamp))}` : '';
+    return `${name}${written} ${this.textOrNone(stampKeywordsKey(stamp))}`;
+  }
+
+  /** What a key is translated as, or nothing where the dictionary holds no text for it, rather than the key itself. */
+  private textOrNone(key: string): string {
+    const text = this.t(key);
+    return text === key ? '' : text;
   }
 
   /** The tab whose stamps are shown: the open one, or none while what a search finds is shown instead. */

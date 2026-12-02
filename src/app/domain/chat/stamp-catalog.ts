@@ -290,3 +290,11 @@ export function stampLabelKey(stamp: BuiltinStamp): string {
 export function stampNameKey(stamp: BuiltinStamp): string {
   return `ui.stamp.items.${stamp.family}.${stamp.key}.name`;
 }
+
+/**
+ * The translation key for the words a stamp is also searched by, apart by spaces: how its name
+ * reads, and the words a reader of that language might look for it under instead.
+ */
+export function stampKeywordsKey(stamp: BuiltinStamp): string {
+  return `ui.stamp.items.${stamp.family}.${stamp.key}.keywords`;
+}
