@@ -65,6 +65,11 @@ export function replayNamesAt(dictionary: ReplayDictionary, seq: number): Replay
       const character = characterOfHolder(holder);
       return (character === null ? actorAt(holder)?.name : targetAt(character)?.name) || '';
     },
+    kindOf: (identifier) => {
+      const target = targetAt(identifier);
+      const owner = target?.ownerIdentifier ? targetAt(target.ownerIdentifier) : null;
+      return (owner ?? target)?.aliasName ?? '';
+    },
   };
 }
 

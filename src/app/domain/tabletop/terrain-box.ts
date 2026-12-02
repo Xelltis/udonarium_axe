@@ -16,7 +16,12 @@ export interface TerrainBox {
  * holds it is wider than the block. What is asked of this is which cells to look at, and a
  * cell too many is answered for rather than missed.
  */
-export function terrainBoxOf(terrain: Terrain, gridSize: number): TerrainBox {
+export function terrainBoxOf(
+  terrain: Pick<Terrain, 'width' | 'depth' | 'rotate'> & {
+    readonly location: { readonly x: number; readonly y: number };
+  },
+  gridSize: number
+): TerrainBox {
   return turnedBoxBounds(
     terrain.location.x,
     terrain.location.y,

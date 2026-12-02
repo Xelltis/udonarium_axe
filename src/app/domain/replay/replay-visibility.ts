@@ -5,28 +5,31 @@ import { type PartyMemberLike, type PartyPlayersLike, readPartyIdentifiers } fro
 import { syncValueOf } from '@axe/domain/replay/replay-diff';
 import {
   GM_ONLY_VISIBILITY,
-  isReplayVisibilityOpenTo,
   PLAYERS_VISIBILITY,
   PUBLIC_VISIBILITY,
   type ReplayEvent,
   ReplayEventKind,
   type ReplayTargetSnapshot,
-  type ReplayViewer,
   type ReplayVisibility,
   resolveSnapshotAt,
 } from '@axe/domain/replay/replay-event';
 import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
-import { objectsPlayedBy, playReplayEvent } from '@axe/domain/replay/replay-patch';
+import { objectsPlayedBy } from '@axe/domain/replay/replay-patch';
 import { isPutOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
-import { isInStealth, usersSeeingThroughStealth } from '@axe/domain/tabletop/stealth-sight';
+import { guestsSeeThroughStealth, isInStealth, usersSeeingThroughStealth } from '@axe/domain/tabletop/stealth-sight';
+import { playersAmong } from '@axe/domain/tabletop/vision-scene';
 
 const CHAT_TAB_ALIAS = 'chat-tab';
 const CHARACTER_ALIAS = 'character';
 const CARD_ALIAS = 'card';
 const PARTY_ALIAS = 'party';
+const PEER_CURSOR_ALIAS = 'PeerCursor';
 
-/** The kinds that say who stands in which party: a character by its owner and party, a party by its players. */
-const PARTY_KINDS: ReadonlySet<string> = new Set([CHARACTER_ALIAS, PARTY_ALIAS]);
+/**
+ * The kinds that say who stands in which party and who is in the room as a player: a character by its
+ * owner and party, a party by its players, a cursor by the role its user is in the room as.
+ */
+const PARTY_KINDS: ReadonlySet<string> = new Set([CHARACTER_ALIAS, PARTY_ALIAS, PEER_CURSOR_ALIAS]);
 
 /** The kinds that are lines said in a tab. */
 const CHAT_LINE_KINDS: ReadonlySet<ReplayEventKind> = new Set([ReplayEventKind.ChatMessage, ReplayEventKind.ChatDice]);
@@ -66,10 +69,14 @@ export interface ReplayHeld {
   readonly state?: unknown;
 }
 
-/** Who stands in which party in the room, which is how the table seats a player who sees through stealth. */
+/**
+ * Who stands in which party in the room, which is how the table seats a player who sees through stealth,
+ * and who is in the room as a player, whose pieces a guest sees through (`guestSeatOf`).
+ */
 export interface ReplayParties {
   readonly members: readonly PartyMemberLike[];
   readonly parties: readonly PartyPlayersLike[];
+  readonly players: readonly string[];
 }
 
 /** What is asked of the room or of the recorded board, besides a thing itself, to judge who may see it. */
@@ -83,7 +90,7 @@ export interface ReplayHeldContext {
   readonly character?: (identifier: string) => ReplayHeld | null;
 }
 
-const NO_PARTIES: ReplayParties = { members: [], parties: [] };
+const NO_PARTIES: ReplayParties = { members: [], parties: [], players: [] };
 
 /**
  * A character the room holds, as {@link visibilityOfHeld} judges one, for what judges a card in its
@@ -120,11 +127,14 @@ export function visibilityOfHeld(
   return hand === null ? seen : narrowerVisibility(seen, visibilityOfHand(holder, hand, context));
 }
 
-/** Who sees through a thing in stealth, as the table seats them. */
+/**
+ * Who sees through a thing in stealth, as the table seats them: the players who see through it, and the
+ * guests where they do, which is where it is a piece of a player in the room.
+ */
 function visibilityOfStealth(holder: ReplayHeld, context: ReplayHeldContext): ReplayVisibility {
-  const { members, parties } = (context.parties ?? (() => NO_PARTIES))();
+  const { members, parties, players } = (context.parties ?? (() => NO_PARTIES))();
   const piece = { owner: textOf(holder.owner), partyIdentifier: textOf(holder.partyIdentifier) };
-  return { kind: 'direct', to: usersSeeingThroughStealth(piece, members, parties) };
+  return directTo(usersSeeingThroughStealth(piece, members, parties), guestsSeeThroughStealth(piece, players));
 }
 
 /**
@@ -191,9 +201,17 @@ export function narrowerVisibility(a: ReplayVisibility, b: ReplayVisibility): Re
   if (a.kind === 'public') return b;
   if (b.kind === 'public' || a.kind === 'gm-only') return a;
   if (b.kind === 'gm-only') return b;
-  if (a.kind === 'players') return b;
-  if (b.kind === 'players') return a;
-  return { kind: 'direct', to: a.to.filter((userId) => b.to.includes(userId)) };
+  if (a.kind === 'players') return b.kind === 'direct' ? directTo(b.to, false) : b;
+  if (b.kind === 'players') return directTo(a.to, false);
+  return directTo(
+    a.to.filter((userId) => b.to.includes(userId)),
+    a.guests === true && b.guests === true
+  );
+}
+
+/** Seen by those listed and, where `guests` says so, every guest, with the game master. */
+export function directTo(to: readonly string[], guests: boolean): ReplayVisibility {
+  return guests ? { kind: 'direct', to, guests: true } : { kind: 'direct', to };
 }
 
 function textOf(value: unknown): string {
@@ -295,7 +313,7 @@ export function visibilityOfSyncData(
  * What a recorded board is asked of to judge who may see a thing on it: the parties as the board holds
  * them, worked out once until `forget` says they may have changed, and each character as it stands.
  */
-function boardContext(objects: ReadonlyMap<string, ReplayObjectSnapshot>): {
+export function replayBoardContext(objects: ReadonlyMap<string, ReplayObjectSnapshot>): {
   context: ReplayHeldContext;
   forget: () => void;
 } {
@@ -304,26 +322,38 @@ function boardContext(objects: ReadonlyMap<string, ReplayObjectSnapshot>): {
     parties: () => (parties ??= replayPartiesIn(objects.values())),
     character: (identifier) => {
       const character = objects.get(identifier);
-      return character?.aliasName === CHARACTER_ALIAS ? heldOnBoard(character, objects) : null;
+      return character?.aliasName === CHARACTER_ALIAS ? heldOnReplayBoard(character, objects) : null;
     },
   };
   return { context, forget: () => (parties = null) };
 }
 
 /** A thing on a recorded board as {@link visibilityOfHeld} judges it, with what holds it there and its kind. */
-function heldOnBoard(snapshot: ReplayObjectSnapshot, objects: ReadonlyMap<string, ReplayObjectSnapshot>): ReplayHeld {
+export function heldOnReplayBoard(
+  snapshot: ReplayObjectSnapshot,
+  objects: ReadonlyMap<string, ReplayObjectSnapshot>
+): ReplayHeld {
   const parent = objects.get(textOf(snapshot.syncData['parentIdentifier']));
   return heldOfSyncData(snapshot.syncData, parent, snapshot.aliasName);
 }
 
 /**
  * Who stands in which party on a recorded board: the owner and the party of every character, wherever
- * it is, and the players each party names, as the table reads them to seat a player.
+ * it is, and the players each party names, as the table reads them to seat a player; and who is in the
+ * room as a player, by the cursors on the board, as the table reads them to seat a guest.
  */
 export function replayPartiesIn(snapshots: Iterable<ReplayObjectSnapshot>): ReplayParties {
   const members: PartyMemberLike[] = [];
   const parties: PartyPlayersLike[] = [];
+  const cursors: { role: string; userId: string }[] = [];
   for (const snapshot of snapshots) {
+    if (snapshot.aliasName === PEER_CURSOR_ALIAS) {
+      cursors.push({
+        role: textOf(syncValueOf(snapshot.syncData, 'role')),
+        userId: textOf(syncValueOf(snapshot.syncData, 'userId')),
+      });
+      continue;
+    }
     if (snapshot.aliasName === CHARACTER_ALIAS) {
       members.push({
         owner: textOf(syncValueOf(snapshot.syncData, 'owner')),
@@ -336,13 +366,13 @@ export function replayPartiesIn(snapshots: Iterable<ReplayObjectSnapshot>): Repl
       });
     }
   }
-  return { members, parties };
+  return { members, parties, players: playersAmong(cursors) };
 }
 
 /** The pieces on a board that were kept from somebody, with who could see each. Public pieces are left out. */
 export function hiddenPiecesIn(snapshots: readonly ReplayObjectSnapshot[]): Map<string, ReplayVisibility> {
   const hidden = new Map<string, ReplayVisibility>();
-  const { context } = boardContext(new Map(snapshots.map((snapshot) => [snapshot.identifier, snapshot])));
+  const { context } = replayBoardContext(new Map(snapshots.map((snapshot) => [snapshot.identifier, snapshot])));
   for (const snapshot of snapshots) {
     const visibility = visibilityOfSyncData(snapshot.syncData, context);
     if (visibility.kind !== 'public') hidden.set(snapshot.identifier, visibility);
@@ -350,86 +380,8 @@ export function hiddenPiecesIn(snapshots: readonly ReplayObjectSnapshot[]): Map<
   return hidden;
 }
 
-/**
- * The detail an event about a card, or a part of one, is given as a recording is read back, where not
- * everyone it is shown to was shown the card's front just then: who was (see {@link visibilityOfFront}),
- * so that a line names the card only to them (`mayNameReplayTarget`). An event that carries none names
- * its card to whoever sees it, as recordings made before it did.
- */
-export const REPLAY_FRONT_SEEN_BY = 'frontSeenBy';
-
-/**
- * Keeps each event about a thing to those who could see the thing just then, as the board of the
- * recording holds it and as {@link visibilityOfEventOn} judges it. The thing is judged as the event leaves
- * it, as the recorder judges it in the room: a piece going into stealth is kept to those who see through
- * it from that event on, and one coming out of it is shown to everyone from that event on, as the table
- * shows it from then; a card going into a hand face down is kept to whoever keeps the hand, and one
- * coming out of it onto the table is shown as the table shows it. A thing taken away is judged as it was
- * just before. A part, such as the HP of a piece, is judged by the piece it is part of. The board is the
- * one before the first event, played forward through the events. An event about a card is told, too, who
- * was shown the card's front just then ({@link REPLAY_FRONT_SEEN_BY}), worked out afresh each time.
- *
- * Only ever narrows: an event comes back as it was recorded where nothing keeps it, or its card's name,
- * from anyone more.
- */
-export function keepHeldThingsAsSeen(
-  events: readonly ReplayEvent[],
-  board: readonly ReplayObjectSnapshot[]
-): ReplayEvent[] {
-  const objects = new Map(board.map((snapshot) => [snapshot.identifier, snapshot]));
-  const { context, forget } = boardContext(objects);
-  const judge = (identifier: string, event: ReplayEvent) => {
-    const holder = holderOf(identifier, objects);
-    if (!holder) return null;
-    const held = heldOnBoard(holder, objects);
-    return {
-      seen: visibilityOfEventOn(held, { part: holder.identifier !== identifier, detail: event.detail }, context),
-      front: holder.aliasName === CARD_ALIAS ? visibilityOfFront(held, context) : PUBLIC_VISIBILITY,
-    };
-  };
-
-  return events.map((event) => {
-    const judged = event.targetId && OBJECT_KINDS.has(event.kind) ? event.targetId : null;
-    const removed = event.kind === ReplayEventKind.ObjectRemove;
-    const leaving = judged && removed ? judge(judged, event) : null;
-    if (touchesParties(event, objects)) forget();
-    playReplayEvent(objects, event);
-    if (touchesParties(event, objects)) forget();
-    const found = judged && !removed ? judge(judged, event) : leaving;
-    const visibility = found ? narrowerVisibility(event.visibility, found.seen) : event.visibility;
-    const detail = withFrontSeenBy(event.detail, found?.front ?? PUBLIC_VISIBILITY);
-    if (sameVisibility(visibility, event.visibility) && detail === event.detail) return event;
-    return { ...event, visibility, detail };
-  });
-}
-
-/** An event's detail telling who was shown its card's front, where that is not everyone; as it was where nothing changes. */
-function withFrontSeenBy(
-  detail: Readonly<Record<string, unknown>>,
-  front: ReplayVisibility
-): Readonly<Record<string, unknown>> {
-  const held = asVisibility(detail[REPLAY_FRONT_SEEN_BY]);
-  if (front.kind === 'public') {
-    if (!(REPLAY_FRONT_SEEN_BY in detail)) return detail;
-    const { [REPLAY_FRONT_SEEN_BY]: _dropped, ...rest } = detail;
-    return rest;
-  }
-  return held && sameVisibility(held, front) ? detail : { ...detail, [REPLAY_FRONT_SEEN_BY]: front };
-}
-
-/**
- * Whether a line may name what an event is about to a viewer: anything but a card, and a card only to
- * those it says were shown its front just then ({@link REPLAY_FRONT_SEEN_BY}), with the game master.
- * Without a viewer, only a card shown to everyone is named.
- */
-export function mayNameReplayTarget(event: ReplayEvent, viewer?: ReplayViewer): boolean {
-  const front = asVisibility(event.detail[REPLAY_FRONT_SEEN_BY]);
-  if (!front || front.kind === 'public') return true;
-  return viewer ? isReplayVisibilityOpenTo(front, viewer) : false;
-}
-
 /** A visibility as a detail holds it, or null where what it holds is none. */
-function asVisibility(value: unknown): ReplayVisibility | null {
+export function replayVisibilityIn(value: unknown): ReplayVisibility | null {
   if (typeof value !== 'object' || value === null) return null;
   const kind = (value as { kind?: unknown }).kind;
   if (kind === 'public') return PUBLIC_VISIBILITY;
@@ -437,7 +389,10 @@ function asVisibility(value: unknown): ReplayVisibility | null {
   if (kind === 'players') return PLAYERS_VISIBILITY;
   if (kind !== 'direct') return null;
   const to = (value as { to?: unknown }).to;
-  return { kind: 'direct', to: Array.isArray(to) ? to.filter((id): id is string => typeof id === 'string') : [] };
+  return directTo(
+    Array.isArray(to) ? to.filter((id): id is string => typeof id === 'string') : [],
+    (value as { guests?: unknown }).guests === true
+  );
 }
 
 /**
@@ -445,7 +400,10 @@ function asVisibility(value: unknown): ReplayVisibility | null {
  * thing set out somewhere, as a piece is, and otherwise the nearest such thing it is part of. Null where
  * there is none.
  */
-function holderOf(identifier: string, objects: ReadonlyMap<string, ReplayObjectSnapshot>): ReplayObjectSnapshot | null {
+export function replayHolderOf(
+  identifier: string,
+  objects: ReadonlyMap<string, ReplayObjectSnapshot>
+): ReplayObjectSnapshot | null {
   const seen = new Set<string>();
   for (let at = objects.get(identifier); at && !seen.has(at.identifier);) {
     if (syncValueOf(at.syncData, 'location') !== undefined) return at;
@@ -456,13 +414,24 @@ function holderOf(identifier: string, objects: ReadonlyMap<string, ReplayObjectS
 }
 
 /** Whether an event plays onto anything on the board that says who stands in which party. */
-function touchesParties(event: ReplayEvent, objects: ReadonlyMap<string, ReplayObjectSnapshot>): boolean {
+export function touchesReplayParties(event: ReplayEvent, objects: ReadonlyMap<string, ReplayObjectSnapshot>): boolean {
   return objectsPlayedBy(event).some((identifier) => PARTY_KINDS.has(objects.get(identifier)?.aliasName ?? ''));
 }
 
-function sameVisibility(a: ReplayVisibility, b: ReplayVisibility): boolean {
+/**
+ * Whether events of this kind describe the thing they name, and are seen as that thing is seen, as
+ * opposed to naming it in passing, as whose turn it is or what an effect was cast at do: such a line is
+ * the room's to read, and only the name in it is kept from whoever the table keeps the thing from.
+ */
+export function describesReplayThing(kind: ReplayEventKind): boolean {
+  return OBJECT_KINDS.has(kind);
+}
+
+/** Whether two visibilities let the same seats see. */
+export function sameVisibility(a: ReplayVisibility, b: ReplayVisibility): boolean {
   if (a.kind !== b.kind) return false;
   if (a.kind !== 'direct' || b.kind !== 'direct') return true;
+  if ((a.guests === true) !== (b.guests === true)) return false;
   return a.to.length === b.to.length && a.to.every((userId) => b.to.includes(userId));
 }
 

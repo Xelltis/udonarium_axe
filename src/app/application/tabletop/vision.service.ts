@@ -27,7 +27,6 @@ import {
   cellGridOf,
   cellIndexAt,
   cellIndexOf,
-  forEachCellInBox,
   sameCellGrid,
 } from '@axe/domain/tabletop/fog/cell-grid';
 import { isTurnedBoxUnexplored, isUnexploredAt } from '@axe/domain/tabletop/fog/fog-cover';
@@ -45,21 +44,15 @@ import { computeVisibleCellsFor, VisibleCellsOptions } from '@axe/domain/tableto
 import { visibleCellsLightKey, VisibleCellsMemo, visionSourceKey } from '@axe/domain/tabletop/fog/visible-cells-memo';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { groundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
-import {
-  FLAT_GROUND,
-  groundLiftOfBlock,
-  GroundSurface,
-  groundSurfaceOf,
-} from '@axe/domain/tabletop/ground/ground-surface';
+import { FLAT_GROUND, GroundSurface, groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
 import { SegmentIndexes } from '@axe/domain/tabletop/los/segment-index';
 import { groundHeightsOn } from '@axe/domain/tabletop/move/landing-height';
 import { pieceCentreOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
-import { terrainBoxOf } from '@axe/domain/tabletop/terrain-box';
 import { brightestCleared, CoverLighting, terrainCoverOf, TerrainFogCover } from '@axe/domain/tabletop/terrain-cover';
-import { terrainBasePx, terrainTopPx } from '@axe/domain/tabletop/terrain-height';
+import { terrainTopPx } from '@axe/domain/tabletop/terrain-height';
 import { seenByParty, tokenVisibleTo } from '@axe/domain/tabletop/token-sight';
 import {
   computeLightBeam,
@@ -67,6 +60,7 @@ import {
   computeWallLights,
   computeWallSilhouettes,
   darknessAlphaFor,
+  guestSeatOf,
   isOwnEye,
   isPartyEye,
   isPointVisible,
@@ -76,6 +70,7 @@ import {
   type OverlayVision,
   ownedSources,
   partyEyeOwners,
+  playersAmong,
   type SceneLight,
   type SceneViewer,
   type SceneVisionSource,
@@ -91,6 +86,7 @@ import {
   collectLights,
   collectSegments,
 } from '@axe/domain/tabletop/vision-scene-assembly';
+import { collectBlockingCells } from '@axe/domain/tabletop/vision-scene-standing';
 
 const GEOMETRY_THROTTLE_MS = 40;
 
@@ -311,13 +307,11 @@ export class VisionService {
       if (preview) {
         const asGuest = preview === GUEST_PERSONA || PeerCursor.findByUserId(preview)?.isGuest;
         return asGuest
-          ? { userId: preview, isGameMaster: false, visionOwnerIds: this.playerVisionOwnerIds() }
+          ? guestSeatOf(preview, this.playerVisionOwnerIds())
           : { userId: preview, isGameMaster: false, partyIds: this.partyIdsOf(preview) };
       }
       const my = PeerCursor.myCursor;
-      if (my?.isGuest) {
-        return { userId: my.userId, isGameMaster: false, visionOwnerIds: this.playerVisionOwnerIds() };
-      }
+      if (my?.isGuest) return guestSeatOf(my.userId, this.playerVisionOwnerIds());
       const userId = my?.userId ?? '';
       return { userId, isGameMaster: my?.isGameMaster ?? false, partyIds: this.partyIdsOf(userId) };
     },
@@ -338,10 +332,7 @@ export class VisionService {
   }
 
   private playerVisionOwnerIds(): string[] {
-    return this.objectStore
-      .getObjects<PeerCursor>(PeerCursor)
-      .filter((cursor) => cursor.isPlayer && cursor.userId.length > 0)
-      .map((cursor) => cursor.userId);
+    return playersAmong(this.objectStore.getObjects<PeerCursor>(PeerCursor));
   }
 
   /** The parties a user is in, by the characters they own and the parties that name them as players. */
@@ -422,23 +413,7 @@ export class VisionService {
     const grid = this.cellGrid();
     const table = this.currentTable();
     if (!grid || !table) return null;
-    const ground = this.raisedGround();
-    const cells = new CellBits(cellCount(grid));
-    const tops = new Float32Array(cellCount(grid));
-    const bases = new Float32Array(cellCount(grid)).fill(Infinity);
-    for (const terrain of table.terrains) {
-      if (!terrain.hasWall || !terrain.blocksSightNow || surfaceOf(terrain) !== 'floor') continue;
-      const box = terrainBoxOf(terrain, grid.sizePx);
-      const lift = groundLiftOfBlock(ground, grid.sizePx, terrain);
-      const top = terrainTopPx(terrain, grid.sizePx) + lift;
-      const base = terrainBasePx(terrain, grid.sizePx) + lift;
-      forEachCellInBox(grid, box.minX, box.minY, box.maxX, box.maxY, (cell) => {
-        cells.set(cell);
-        if (top > tops[cell]) tops[cell] = top;
-        if (base < bases[cell]) bases[cell] = base;
-      });
-    }
-    return { cells, tops, bases };
+    return collectBlockingCells(table.terrains, grid, this.raisedGround());
   });
 
   /** How high the raised ground stands under the middle of each cell of the fog, or null where it is flat. */

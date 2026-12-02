@@ -1,8 +1,36 @@
+import { TestBed } from '@angular/core/testing';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerRole } from '@axe/domain/peer/peer-role';
-import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
+import { type ReplayObjectSnapshot, replayObjectSnapshotsOf } from '@axe/domain/replay/replay-keyframe';
 import { buildReplayVisionScene, replaySeatOf, replaySightOf } from '@axe/domain/replay/replay-vision-scene';
 import { CellBits, encodeCellBits } from '@axe/domain/tabletop/fog/cell-bits';
-import { isPointVisible } from '@axe/domain/tabletop/vision-scene';
+import { cellCount, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
+import { computeVisibleCellsFor } from '@axe/domain/tabletop/fog/visible-cells';
+import { GameTable } from '@axe/domain/tabletop/game-table';
+import {
+  encodeGroundHeights,
+  GROUND_CHUNK_SAMPLE_COUNT,
+  GROUND_CHUNK_SAMPLES,
+  GROUND_HEIGHT_STEP,
+} from '@axe/domain/tabletop/ground/ground-chunk-data';
+import { groundSightSegments } from '@axe/domain/tabletop/ground/ground-sight';
+import { groundHeightPxAt, groundLiftOfBlock, groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
+import { LightSource } from '@axe/domain/tabletop/light-source';
+import { SegmentIndexes } from '@axe/domain/tabletop/los/segment-index';
+import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
+import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
+import {
+  eyeHeightPx,
+  isPartyEye,
+  isPointVisible,
+  partyEyeOwners,
+  type SceneLight,
+  type VisionScene,
+} from '@axe/domain/tabletop/vision-scene';
+import { assembleScene, collectSegments } from '@axe/domain/tabletop/vision-scene-assembly';
+import { collectBlockingCells } from '@axe/domain/tabletop/vision-scene-standing';
 import { VisionType } from '@axe/domain/tabletop/vision-types';
 
 function snapshot(identifier: string, aliasName: string, syncData: Record<string, unknown> = {}): ReplayObjectSnapshot {
@@ -198,6 +226,105 @@ describe('buildReplayVisionScene()', () => {
 
     expect(hung.length).toBeGreaterThan(0);
     expect(hung[0]).toMatchObject({ basePx: 150, heightPx: 200 });
+  });
+});
+
+describe('the raised ground of a recorded table', () => {
+  /** A ridge two cells high running down the table across columns 8 to 10, as one chunk keeps it. */
+  const RIDGE = (() => {
+    const heights = new Int16Array(GROUND_CHUNK_SAMPLE_COUNT);
+    for (let j = 0; j < GROUND_CHUNK_SAMPLES; j++) {
+      for (let i = 16; i <= 20; i++) heights[j * GROUND_CHUNK_SAMPLES + i] = 2 / GROUND_HEIGHT_STEP;
+    }
+    return heights;
+  })();
+  const ridge = [
+    snapshot('ground', 'ground-field', { parentIdentifier: 'table-1' }),
+    snapshot('ground_0_0', 'ground-chunk', {
+      parentIdentifier: 'ground',
+      cx: '0',
+      cy: '0',
+      heights: encodeGroundHeights(RIDGE),
+      paint: '',
+    }),
+  ];
+  const surface = groundSurfaceOf([{ cx: 0, cy: 0, heights: RIDGE, paint: null }]);
+  const scout = character('scout', {
+    owner: 'alice',
+    visionType: VisionType.DARKVISION,
+    visionRange: 15,
+    location: { name: 'table', x: 100, y: 500, surface: 'floor' },
+  });
+  const ALICE = { userId: 'alice', role: PeerRole.Player };
+
+  it('stops sight and light at its rises, by the very walls the table reads the same ground as', () => {
+    const scene = buildReplayVisionScene([table(), ...ridge])!;
+    const rises = groundSightSegments(surface, 1000, 1000, 50);
+
+    expect(rises.length).toBeGreaterThan(0);
+    expect(scene.sightSegments).toEqual(expect.arrayContaining(rises));
+    expect(scene.lightSegments).toEqual(expect.arrayContaining(rises));
+  });
+
+  it('keeps from a seat in the dark what stands behind a rise, as the table does, and not without it', () => {
+    const behind = (snapshots: ReplayObjectSnapshot[]) => replaySightOf(snapshots, ALICE).sees(725, 525, 25);
+
+    expect(behind([table(), scout, ...ridge])).toBe(false);
+    expect(behind([table(), scout])).toBe(true);
+  });
+
+  it('keeps under the fog the ground behind a rise, as the table does, and not without it', () => {
+    const fogged = (snapshots: ReplayObjectSnapshot[]) => {
+      const fog = replaySightOf(snapshots, ALICE).fog!;
+      return fog.visible.get(cellIndexAt(fog.grid, 725, 525));
+    };
+    const foggy = table({ darknessEnabled: false, fogEnabled: true, fogMode: 'soft' });
+    const room = [snapshot('cursor-alice', 'PeerCursor', { userId: 'alice', role: PeerRole.Player })];
+
+    expect(fogged([foggy, scout, ...room, ...ridge])).toBe(false);
+    expect(fogged([foggy, scout, ...room])).toBe(true);
+  });
+
+  it('clears the top of a rise the eyes look up onto, asked about where a piece standing there would be met', () => {
+    const foggy = table({ darknessEnabled: false, fogEnabled: true, fogMode: 'soft' });
+    const room = [snapshot('cursor-alice', 'PeerCursor', { userId: 'alice', role: PeerRole.Player })];
+    const fog = replaySightOf([foggy, scout, ...room, ...ridge], ALICE).fog!;
+
+    expect(fog.visible.get(cellIndexAt(fog.grid, 475, 525))).toBe(true);
+  });
+
+  it('lifts the eyes and the lights standing on it, as the table lifts them', () => {
+    const onTop = character('lookout', {
+      owner: 'alice',
+      lightEnabled: true,
+      lightBrightRadius: 2,
+      location: { name: 'table', x: 425, y: 500, surface: 'floor' },
+    });
+    const scene = buildReplayVisionScene([table(), onTop, ...ridge])!;
+    const lift = groundHeightPxAt(surface, 50, 450, 525);
+
+    expect(lift).toBeCloseTo(100, 5);
+    expect(scene.visionSources[0].z).toBeCloseTo(eyeHeightPx(0, 0, 50) + lift, 5);
+    expect(scene.lights[0].z).toBeCloseTo(eyeHeightPx(0, 0, 50) + lift, 5);
+  });
+
+  it('lifts a wall standing on it as far as the table lets it down onto it', () => {
+    const wall = snapshot('w1', 'terrain', {
+      location: { name: 'table', x: 400, y: 0, surface: 'floor' },
+      parentIdentifier: 'table-1',
+      width: 2,
+      depth: 1,
+      height: 1,
+      hasWall: true,
+      blocksSight: true,
+    });
+    const lift = groundLiftOfBlock(surface, 50, { location: { x: 400, y: 0 }, width: 2, depth: 1, rotate: 0 });
+    const tops = buildReplayVisionScene([table(), wall, ...ridge])!.sightSegments.filter(
+      (segment) => segment.basePx !== undefined
+    );
+
+    expect(lift).toBeGreaterThan(0);
+    expect(tops[0]).toMatchObject({ basePx: lift, heightPx: lift + 50 });
   });
 });
 
@@ -397,5 +524,156 @@ describe('the fog over a recorded board', () => {
     expect(remembered.found.has('monster')).toBe(true);
     expect(forgotten.explored.get(far)).toBe(false);
     expect(forgotten.found.size).toBe(0);
+  });
+});
+
+describe('a recorded table, read as the table reads itself', () => {
+  beforeEach(() => TestBed.configureTestingModule({}));
+
+  /**
+   * A room the table's own assembly reads: walls, a block turned and raised, a door standing open, a
+   * block that gives off light, a bank nobody sees through, a pool of dark and a shaft of daylight, a
+   * torch on a wall, a lamp following a piece, a lit piece on a wall, a lit piece of no size, and the
+   * eyes of a player's piece beside a wall.
+   */
+  function room(): GameTable {
+    const table = new GameTable('t-live');
+    table.width = 12;
+    table.height = 10;
+    table.gridSize = 50;
+    table.wallHeight = 4;
+    table.initialize();
+    table.darknessEnabled = true;
+    table.fogEnabled = true;
+    table.fogMode = 'normal';
+    table.showNorthWall = true;
+    table.showWestWall = true;
+    TableSelecter.instance.viewTableIdentifier = table.identifier;
+    const block = (name: string, x: number, y: number, set: (terrain: Terrain) => void = () => {}): Terrain => {
+      const terrain = Terrain.create(name, 2, 1, 2, '', '');
+      terrain.location.x = x;
+      terrain.location.y = y;
+      set(terrain);
+      table.appendChild(terrain);
+      return terrain;
+    };
+    block('壁', 100, 150);
+    block('柱', 300, 250, (terrain) => {
+      terrain.rotate = 30;
+      terrain.altitude = 0.5;
+    });
+    block('扉', 450, 100, (terrain) => terrain.setDoor(DoorStyle.SWING, true));
+    block('灯籠', 500, 350, (terrain) => {
+      terrain.lightEnabled = true;
+      terrain.lightBrightRadius = 2;
+    });
+    const air = (name: string, x: number, set: (ambience: TableAmbience) => void): void => {
+      const ambience = TableAmbience.create(name, 'fog', 2, 2);
+      ambience.location = { name: 'table', x, y: 300 };
+      set(ambience);
+      table.appendChild(ambience);
+    };
+    air('霧の帯', 150, (bank) => (bank.blocksSight = true));
+    air('闇', 350, (pool) => (pool.brightness = 'dark'));
+    air('陽だまり', 450, (shaft) => (shaft.brightness = 'bright'));
+    const torch = LightSource.create('壁の松明');
+    torch.location = { name: 'table', x: 200, y: 50, surface: 'north-wall' };
+    table.appendChild(torch);
+    const hero = GameCharacter.create('勇者', 1, '');
+    hero.location = { name: 'table', x: 150, y: 200 };
+    hero.owner = 'alice';
+    hero.visionType = VisionType.DARKVISION;
+    hero.visionRange = 4;
+    const lantern = LightSource.create('ランタン');
+    lantern.followingCharacterIdentifier = hero.identifier;
+    table.appendChild(lantern);
+    const sconce = GameCharacter.create('燭台の精', 1, '');
+    sconce.location = { name: 'table', x: 300, y: 80, surface: 'west-wall' };
+    sconce.lightEnabled = true;
+    sconce.lightBrightRadius = 1;
+    const mote = GameCharacter.create('光の粒', 0, '');
+    mote.location = { name: 'table', x: 400, y: 400 };
+    mote.lightEnabled = true;
+    mote.castsShadow = true;
+    return table;
+  }
+
+  function scenes(): { live: VisionScene; recorded: VisionScene } {
+    const table = room();
+    const characters = ObjectStore.instance.getObjects<GameCharacter>(GameCharacter);
+    const standing = collectSegments(table, 50, 600, 500);
+    const live = assembleScene(table, characters, standing, (identifier) =>
+      ObjectStore.instance.get<GameCharacter>(identifier)
+    );
+    const cursor = snapshot('cursor-alice', 'PeerCursor', { userId: 'alice', role: PeerRole.Player });
+    const recorded = buildReplayVisionScene([...replayObjectSnapshotsOf(ObjectStore.instance.getObjects()), cursor])!;
+    return { live, recorded };
+  }
+
+  const byId = (lights: readonly SceneLight[]) => [...lights].sort((a, b) => a.sourceId.localeCompare(b.sourceId));
+
+  it('stops sight and light at the very edges the table does, the banks nobody sees through among them', () => {
+    const { live, recorded } = scenes();
+
+    expect(recorded.sightSegments).toEqual(live.sightSegments);
+    expect(recorded.lightSegments).toEqual(live.lightSegments);
+  });
+
+  it('holds the ground under a pool of dark or of light at the brightness the table does', () => {
+    const { live, recorded } = scenes();
+
+    expect(recorded.brightAreas).toEqual(live.brightAreas);
+    expect(recorded.brightAreas).toHaveLength(2);
+  });
+
+  it('hangs every light where the table hangs it, one on a wall on the wall', () => {
+    const { live, recorded } = scenes();
+
+    expect(byId(recorded.lights)).toEqual(byId(live.lights));
+    expect(recorded.lights.filter((light) => light.surface !== 'floor')).toHaveLength(2);
+  });
+
+  it('looks out from the eyes the table looks from, and throws the shadows it throws', () => {
+    const { live, recorded } = scenes();
+    const eyes = (scene: VisionScene) => scene.visionSources.map(({ lobes: _, ...eye }) => eye);
+    const shadows = (scene: VisionScene) => scene.shadowCasters.map(({ imageUrl: _, ...caster }) => caster);
+
+    expect(eyes(recorded)).toEqual(eyes(live));
+    expect(shadows(recorded)).toEqual(shadows(live));
+  });
+
+  it('clears under the fog the very cells the table clears, a wall asked about at its face', () => {
+    const table = room();
+    const characters = ObjectStore.instance.getObjects<GameCharacter>(GameCharacter);
+    const live = assembleScene(table, characters, collectSegments(table, 50, 600, 500), (identifier) =>
+      ObjectStore.instance.get<GameCharacter>(identifier)
+    );
+    const grid = cellGridOf(table.width, table.height, table.gridSize, table.gridType);
+    const walls = collectBlockingCells(table.terrains, grid);
+    const indexes = new SegmentIndexes(live.sightSegments, 100);
+    const cleared = new CellBits(cellCount(grid));
+    const party = partyEyeOwners(['alice'], live.visionSources);
+    for (const eye of live.visionSources) {
+      if (!isPartyEye(eye, party)) continue;
+      cleared.or(
+        computeVisibleCellsFor(eye, {
+          scene: live,
+          grid,
+          indexes,
+          blocking: walls.cells,
+          blockingTops: walls.tops,
+          blockingBases: walls.bases,
+        })
+      );
+    }
+    const cursor = snapshot('cursor-alice', 'PeerCursor', { userId: 'alice', role: PeerRole.Player });
+    const recorded = [...replayObjectSnapshotsOf(ObjectStore.instance.getObjects()), cursor];
+
+    const fog = replaySightOf(recorded, { userId: '', role: PeerRole.Guest }).fog!;
+
+    const wallsCleared = walls.cells.copy();
+    wallsCleared.and(fog.explored);
+    expect(wallsCleared.isEmpty).toBe(false);
+    expect(fog.explored.equals(cleared)).toBe(true);
   });
 });

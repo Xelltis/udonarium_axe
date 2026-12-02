@@ -6118,7 +6118,8 @@
         "soloRoom": "ひとりの卓",
         "showIncidental": "付随する音も出す",
         "showSystem": "入退室や設定の変更も出す",
-        "boardGroup": "盤面の動き ×{{count}}"
+        "boardGroup": "盤面の動き ×{{count}}",
+        "loading": "読み込み中 {{percent}}%"
       },
       "face": {
         "front": "表",
@@ -6151,6 +6152,8 @@
         "moveSurface": "{{actor}} が {{target}} を{{fromSurface}}の ({{fromX}}, {{fromY}}) から{{toSurface}}の ({{toX}}, {{toY}}) へ動かした",
         "moveBrief": "{{actor}} が {{target}} を動かした",
         "movePlace": "{{actor}} が {{target}} を{{fromPlace}}から{{toPlace}}へ移した",
+        "moveTo": "{{actor}} が {{target}} を ({{toX}}, {{toY}}) へ動かした",
+        "movePlaceTo": "{{actor}} が {{target}} を{{toPlace}}へ移した",
         "effectOn": "{{actor}} が {{targets}} に〈{{effect}}〉をかけた",
         "effectFrom": "{{actor}} が {{caster}} から {{targets}} へ〈{{effect}}〉を放った",
         "bgmStart": "{{actor}} が BGM を {{target}} に変えた",

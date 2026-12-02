@@ -30,7 +30,7 @@ describe('ReplayEventBuilder', () => {
       authorityPeerId: () => '@server',
       selfPeerId: () => 'me',
       detailLevel: () => detailLevel,
-      parties: () => ({ members: [], parties: [] }),
+      parties: () => ({ members: [], parties: [], players: [] }),
     };
     builder = new ReplayEventBuilder(room);
     builder.begin(START, []);

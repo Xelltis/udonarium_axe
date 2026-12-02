@@ -1,4 +1,5 @@
 import { partyIdsOwnedBy, type PartyMemberLike, type PartyPlayersLike } from '@axe/domain/party/party-membership';
+import { PeerRole } from '@axe/domain/peer/peer-role';
 import { SceneViewer, SceneVisionSource, VisionScene } from '@axe/domain/tabletop/vision-scene/scene-model';
 import { VisionType } from '@axe/domain/tabletop/vision-types';
 
@@ -12,6 +13,27 @@ export function playerSeatOf(
   parties: readonly PartyPlayersLike[]
 ): SceneViewer {
   return { userId, isGameMaster: false, partyIds: partyIdsOwnedBy(members, userId, parties) };
+}
+
+/**
+ * The seat of a guest at the table: every guest sees through the pieces of the players in the room,
+ * and through no party, so a piece of the game master's or of nobody's is as closed to them as it is
+ * to a player who does not share it.
+ */
+export function guestSeatOf(userId: string, playersInRoom: readonly string[]): SceneViewer {
+  return { userId, isGameMaster: false, visionOwnerIds: playersInRoom };
+}
+
+/**
+ * The users in the room as players, by the cursors that say who is in it as what: whose pieces a guest
+ * looks through ({@link guestSeatOf}). A cursor that names no user is nobody's.
+ */
+export function playersAmong(cursors: Iterable<{ readonly role: string; readonly userId: string }>): string[] {
+  const players: string[] = [];
+  for (const cursor of cursors) {
+    if (cursor.role === PeerRole.Player && cursor.userId.length > 0) players.push(cursor.userId);
+  }
+  return players;
 }
 
 /**

@@ -1,5 +1,5 @@
 import type { PartyMemberLike, PartyPlayersLike } from '@axe/domain/party/party-membership';
-import { playerSeatOf, type SceneViewer, viewerShares } from '@axe/domain/tabletop/vision-scene';
+import { guestSeatOf, playerSeatOf, type SceneViewer, viewerShares } from '@axe/domain/tabletop/vision-scene';
 
 /**
  * A piece as stealth is judged of it: a piece on the table, or a recording's copy of one. Kept apart
@@ -55,4 +55,16 @@ export function usersSeeingThroughStealth(
   ]);
   users.delete('');
   return [...users].filter((userId) => seesThroughStealth(playerSeatOf(userId, members, parties), piece));
+}
+
+/**
+ * Whether the guests see through a piece's stealth, seated as the table seats a guest
+ * (`guestSeatOf`): they look through the pieces of the players in the room, so they see through one
+ * of those and not through one of the game master's or of nobody's.
+ */
+export function guestsSeeThroughStealth(
+  piece: Pick<StealthyPiece, 'owner' | 'partyIdentifier'>,
+  playersInRoom: readonly string[]
+): boolean {
+  return seesThroughStealth(guestSeatOf('', playersInRoom), piece);
 }

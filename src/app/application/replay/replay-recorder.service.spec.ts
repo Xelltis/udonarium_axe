@@ -44,7 +44,7 @@ import {
 import { REPLAY_BASELINE_GRACE_MS } from '@axe/domain/replay/replay-event-builder';
 import { ReplayEventCategory, replayEventCategory } from '@axe/domain/replay/replay-event-category';
 import { decodeReplayKeyframe, replayObjectSnapshotsOf } from '@axe/domain/replay/replay-keyframe';
-import { keepHeldThingsAsSeen } from '@axe/domain/replay/replay-visibility';
+import { keepHeldThingsAsSeen } from '@axe/domain/replay/replay-read-back';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 class FakeReplayLogStore extends ReplayLogStore {
@@ -590,6 +590,22 @@ describe('ReplayRecorderService', () => {
       expect([...(event.visibility as { to: readonly string[] }).to].sort()).toEqual(['bob', 'carol', 'dave']);
     });
 
+    it('has its moves shown to the guests too where it is a player’s in the room, as the table seats a guest', async () => {
+      const piece = stealthyIn('');
+      piece.owner = 'alice';
+      const masters = stealthyIn('');
+      masters.owner = 'gm';
+      await service.start();
+      vi.advanceTimersByTime(REPLAY_BASELINE_GRACE_MS);
+
+      moveOf(piece, 300);
+      moveOf(masters, 300);
+
+      const [players, gms] = service.recentEvents();
+      expect(players.visibility).toEqual({ kind: 'direct', to: ['alice'], guests: true });
+      expect(gms.visibility).toEqual({ kind: 'direct', to: ['gm'] });
+    });
+
     it('has a change to one of its parts kept as it is', async () => {
       const piece = stealthyIn('');
       const part = piece.commonDataElement!.children[0] as DataElement;
@@ -603,6 +619,20 @@ describe('ReplayRecorderService', () => {
       );
 
       expect(service.recentEvents()[0].visibility).toEqual({ kind: 'direct', to: ['bob'] });
+    });
+
+    it('has its turn told to the whole room, as the table tells everyone whose turn it is', async () => {
+      const piece = stealthyIn('');
+      await service.start();
+      vi.advanceTimersByTime(REPLAY_BASELINE_GRACE_MS);
+
+      sendUpdate('turn-state', 'TurnState', { round: 1, phase: 'idle', currentIdentifier: '' });
+      sendUpdate('turn-state', 'TurnState', { round: 1, phase: 'turn', currentIdentifier: piece.identifier });
+
+      const turn = service.recentEvents().at(-1)!;
+      expect(turn.kind).toBe(ReplayEventKind.TurnChange);
+      expect(turn.targetId).toBe(piece.identifier);
+      expect(turn.visibility).toEqual(PUBLIC_VISIBILITY);
     });
 
     it('is shown to everyone again once it comes out of stealth', async () => {

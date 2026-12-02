@@ -60,6 +60,7 @@ export class ReplayStagingBannerComponent {
                 : findTargetAt(manifest, character, Infinity);
             return named?.name || '';
           },
+          kindOf: (identifier) => findTargetAt(manifest, identifier, Infinity)?.aliasName ?? '',
         }),
       }));
   });

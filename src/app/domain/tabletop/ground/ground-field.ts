@@ -2,11 +2,10 @@ import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import {
-  decodeGroundHeights,
-  decodeGroundPaint,
   encodeGroundHeights,
   encodeGroundPaint,
   GroundChunkData,
+  readGroundChunk,
   readGroundChunkIndex,
 } from '@axe/domain/tabletop/ground/ground-chunk-data';
 
@@ -26,11 +25,7 @@ export class GroundChunk extends ObjectNode {
 
   /** The chunk as it is kept, or null where it names no chunk or holds no heights. */
   read(): GroundChunkData | null {
-    const cx = readGroundChunkIndex(this.cx);
-    const cy = readGroundChunkIndex(this.cy);
-    const heights = decodeGroundHeights(this.heights);
-    if (cx === null || cy === null || !heights) return null;
-    return { cx, cy, heights, paint: decodeGroundPaint(this.paint) };
+    return readGroundChunk(this);
   }
 
   /** Keeps the heights and the paint given. The change syncs to every peer. */

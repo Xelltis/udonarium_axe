@@ -14,6 +14,7 @@ import {
   type ReplayTargetSnapshot,
   type ReplayVisibility,
 } from '@axe/domain/replay/replay-event';
+import { namesPieceInPassing } from '@axe/domain/replay/replay-event-builder';
 import { REPLAY_PART_FLAG } from '@axe/domain/replay/replay-event-category';
 import {
   interpretObjectChange,
@@ -363,6 +364,7 @@ export class ReplayStagingService {
     if (!object) return (target && this.lastVisibility.get(target)) || PUBLIC_VISIBILITY;
     // A part such as a piece's HP has no disclosure of its own and is kept as its piece is.
     const holder = ('disclosureMode' in object ? object : pieceOf(object)) as ReplayHeld | null;
+    if (namesPieceInPassing(draft, holder)) return PUBLIC_VISIBILITY;
     const visibility = visibilityOfEventOn(holder, { part: holder !== object, detail: draft.detail }, this.held);
     if (target) this.lastVisibility.set(target, visibility);
     return visibility;

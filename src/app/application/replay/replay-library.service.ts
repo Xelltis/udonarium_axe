@@ -7,6 +7,7 @@ import { FileArchiver } from '@axe/core/storage/file-archiver';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ReplayLogStore, type ReplayRecordingMeta } from '@axe/core/storage/replay-log-store';
 import { downloadBlob } from '@axe/core/util/download-blob';
+import { waitZeroTimeout } from '@axe/core/util/zero-timeout';
 import {
   buildReplayArchiveFiles,
   parseReplayArchive,
@@ -25,19 +26,36 @@ import type { ReplayEvent, ReplayManifest } from '@axe/domain/replay/replay-even
 import {
   flagReplayParts,
   REPLAY_PARTS_FLAGGED_SINCE_FORMAT,
+  REPLAY_PASSING_NAMES_SINCE_FORMAT,
   REPLAY_TAB_VIEWS_SINCE_FORMAT,
   replayPartJudge,
 } from '@axe/domain/replay/replay-event-category';
 import { decodeReplayKeyframe, type ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
 import { applyReplayEvents, indexOfSeq } from '@axe/domain/replay/replay-patch';
-import {
-  hiddenPiecesIn,
-  inheritOwnerVisibility,
-  keepHeldThingsAsSeen,
-  keepOlderLinesAsSeen,
-} from '@axe/domain/replay/replay-visibility';
+import { openOlderLinesNamingInPassing, ReplayReadBack } from '@axe/domain/replay/replay-read-back';
+import { hiddenPiecesIn, inheritOwnerVisibility, keepOlderLinesAsSeen } from '@axe/domain/replay/replay-visibility';
 
 export const REPLAY_IMPORT_CHUNK_SIZE = 500;
+
+/**
+ * The most events of a recording read back before the page is given back to draw and to take what the
+ * user does, so that opening a long recording holds nothing up.
+ */
+export const REPLAY_READ_BACK_SLICE = 200;
+
+/**
+ * How long a stretch of reading back may run before the page is given back, in ms, however few events
+ * it has read: on a dark or fogged table one event may take far longer than another.
+ */
+export const REPLAY_READ_BACK_BUDGET_MS = 25;
+
+/** How a recording is to be loaded, besides which. */
+export interface ReplayLoadOptions {
+  /** Stops the reading where it has got to, which the load then fails with, as the signal's reason. */
+  readonly signal?: AbortSignal;
+  /** Told how far the reading has got, from 0 to 1, each time the page is given back. */
+  readonly progress?: (fraction: number) => void;
+}
 
 @Injectable({ providedIn: 'root' })
 export class ReplayLibraryService {
@@ -56,22 +74,43 @@ export class ReplayLibraryService {
    * The events come back read the way the current recorder writes them. A change to part of a hidden
    * piece, such as its HP, is as hidden as its piece, and the parts arriving or leaving with a piece
    * are flagged so they are not told as events of their own. Older recordings did neither. Every
-   * event about a thing is kept to those the board then showed the thing to, a piece in stealth among
-   * them, as the recorder now keeps it (`keepHeldThingsAsSeen`). A line is kept to those who could
-   * read its tab, which recordings before format 4 did not do either; for them the tabs are taken as
-   * they stood when recording began.
+   * event about a thing is kept to those the board then showed the thing to, a piece in stealth, in the
+   * dark or under the fog among them, and is told who may be told the names it holds and where a moved
+   * thing came from (`ReplayReadBack`), worked out afresh each time. A line naming a piece in passing,
+   * as whose turn it is, which recordings before format 5 kept whole to those who could see the piece,
+   * is told to the room with the name in it kept to them (`openOlderLinesNamingInPassing`). A line is
+   * kept to those who could read its tab, which recordings before format 4 did not do either; for them
+   * the tabs are taken as they stood when recording began.
+   *
+   * The reading is done a stretch at a time, giving the page back between, each stretch ending after
+   * {@link REPLAY_READ_BACK_SLICE} events or {@link REPLAY_READ_BACK_BUDGET_MS}, whichever comes first,
+   * with how far it has got told to `progress`; once `signal` is aborted it goes no further, and the load
+   * fails with the signal's reason.
    */
-  async load(id: number): Promise<{ manifest: ReplayManifest | null; events: ReplayEvent[] }> {
+  async load(
+    id: number,
+    options: ReplayLoadOptions = {}
+  ): Promise<{ manifest: ReplayManifest | null; events: ReplayEvent[] }> {
+    const { signal, progress } = options;
     const chunks = await this.store.listChunks(id);
     const events = chunks.flatMap((chunk) => decodeReplayEvents(chunk.bytes)).sort((a, b) => a.seq - b.seq);
     const manifestBytes = await this.store.getManifest(id);
     const manifest = manifestBytes ? decodeReplayManifest(manifestBytes) : null;
     if (!manifest) return { manifest, events };
     const board = await this.boardAtStart(id, events);
-    const inherited = keepHeldThingsAsSeen(
-      inheritOwnerVisibility(events, manifest.targets, hiddenPiecesIn(board)),
-      board
-    );
+    stopIfAborted(signal);
+    const opened =
+      manifest.formatVersion >= REPLAY_PASSING_NAMES_SINCE_FORMAT
+        ? events
+        : openOlderLinesNamingInPassing(events, manifest.targets);
+    const reading = new ReplayReadBack(inheritOwnerVisibility(opened, manifest.targets, hiddenPiecesIn(board)), board);
+    while (readStretch(reading)) {
+      progress?.(reading.done / reading.total);
+      await waitZeroTimeout();
+      stopIfAborted(signal);
+    }
+    progress?.(1);
+    const inherited = reading.result;
     const visible =
       manifest.formatVersion >= REPLAY_TAB_VIEWS_SINCE_FORMAT ? inherited : keepOlderLinesAsSeen(inherited, board);
     if (manifest.formatVersion >= REPLAY_PARTS_FLAGGED_SINCE_FORMAT) return { manifest, events: visible };
@@ -245,4 +284,24 @@ export class ReplayLibraryService {
     });
     return id;
   }
+}
+
+/** Fails with the reason a signal was aborted for, once it has been. */
+function stopIfAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) throw signal.reason ?? new DOMException('The reading was stopped.', 'AbortError');
+}
+
+/**
+ * Reads a stretch of a recording back: up to {@link REPLAY_READ_BACK_SLICE} events, or fewer where they
+ * take longer than {@link REPLAY_READ_BACK_BUDGET_MS} between them, and always at least one. Answers
+ * whether any are left.
+ */
+function readStretch(reading: ReplayReadBack): boolean {
+  const started = performance.now();
+  let more = true;
+  for (let read = 0; more && read < REPLAY_READ_BACK_SLICE; read++) {
+    more = reading.readOn(1);
+    if (performance.now() - started >= REPLAY_READ_BACK_BUDGET_MS) break;
+  }
+  return more;
 }

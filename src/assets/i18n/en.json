@@ -6118,7 +6118,8 @@
         "soloRoom": "Solo table",
         "showIncidental": "Show incidental sounds",
         "showSystem": "Show joins and setting changes",
-        "boardGroup": "Board moves ×{{count}}"
+        "boardGroup": "Board moves ×{{count}}",
+        "loading": "Loading {{percent}}%"
       },
       "face": {
         "front": "face up",
@@ -6151,6 +6152,8 @@
         "moveSurface": "{{actor}} moved {{target}} from ({{fromX}}, {{fromY}}) on the {{fromSurface}} to ({{toX}}, {{toY}}) on the {{toSurface}}",
         "moveBrief": "{{actor}} moved {{target}}",
         "movePlace": "{{actor}} moved {{target}} from {{fromPlace}} to {{toPlace}}",
+        "moveTo": "{{actor}} moved {{target}} to ({{toX}}, {{toY}})",
+        "movePlaceTo": "{{actor}} moved {{target}} to {{toPlace}}",
         "effectOn": "{{actor}} cast {{effect}} on {{targets}}",
         "effectFrom": "{{actor}} cast {{effect}} from {{caster}} at {{targets}}",
         "bgmStart": "{{actor}} put on {{target}}",

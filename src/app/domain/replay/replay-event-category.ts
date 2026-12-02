@@ -118,6 +118,13 @@ export const REPLAY_PARTS_FLAGGED_SINCE_FORMAT = 3;
 /** The first format whose recorder keeps a line to those who could read its tab. */
 export const REPLAY_TAB_VIEWS_SINCE_FORMAT = 4;
 
+/**
+ * The first format whose recorder tells the whole room a line naming a piece in passing, as whose turn
+ * it is, leaving the name in it to be kept as the recording is read back; an earlier one kept the whole
+ * line to those who could see the piece.
+ */
+export const REPLAY_PASSING_NAMES_SINCE_FORMAT = 5;
+
 /** Whether an object was part of a piece at a point in a recording. */
 export type ReplayPartJudge = (identifier: string, seq: number) => boolean;
 

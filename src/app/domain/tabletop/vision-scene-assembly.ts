@@ -1,162 +1,32 @@
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { ambienceLightLevelOf, ambienceSnuffsLight } from '@axe/domain/effect/ambience/ambience-brightness';
 import { GameTable } from '@axe/domain/tabletop/game-table';
-import { groundSightSegments } from '@axe/domain/tabletop/ground/ground-sight';
-import { FLAT_GROUND, groundLiftOfBlock, GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
-import { perimeterSegments, rectangleSegments, TallSegment } from '@axe/domain/tabletop/los/segments';
+import { FLAT_GROUND, groundHeightPxAt, GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
+import { rectangleSegments } from '@axe/domain/tabletop/los/segments';
 import { pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
-import { type SurfaceDims, surfaceInwardDirection, surfacePointTo3D } from '@axe/domain/tabletop/surface-space';
 import { lightSourcesOn } from '@axe/domain/tabletop/table-lights';
-import { surfaceOf, TableSurface, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
-import { terrainBasePx, terrainTopPx } from '@axe/domain/tabletop/terrain-height';
+import { surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import {
   eyeHeightPx,
-  type LightSegment,
-  type SceneBrightness,
   type SceneLight,
   type SceneVisionSource,
   type ShadowCaster,
   type VisionScene,
 } from '@axe/domain/tabletop/vision-scene';
+import {
+  collectBrightAreas,
+  sceneLightFrom,
+  type StandingSegments,
+  tableSurfaceDims,
+} from '@axe/domain/tabletop/vision-scene-standing';
 import { visionLobesOf } from '@axe/domain/tabletop/vision-shape';
-import { LightSpec, VisionType } from '@axe/domain/tabletop/vision-types';
+import { VisionType } from '@axe/domain/tabletop/vision-types';
 
-const WALL_LIGHT_INSET_CELLS = 0.4;
-/**
- * How high a bank of something in the air stands, in cells.
- *
- * Well over the head of anything standing on the floor and under the feet of anything looking
- * down from a wall, which is what a fog bank rolling across a room comes to.
- */
-const AMBIENCE_SIGHT_HEIGHT_CELLS = 2;
-
-export interface StandingSegments {
-  sight: TallSegment[];
-  light: LightSegment[];
-}
-
-/**
- * The edges that stop sight and light on a table: its perimeter, its shown outer walls, the sides of
- * its walls, and the rises of its raised ground.
- *
- * The perimeter stops sight but only walls that are shown stop light. A terrain that gives off
- * light of its own does not block light. A wall stands as far up as the raised ground lifts it.
- */
-export function collectSegments(
-  table: GameTable,
-  gridSize: number,
-  widthPx: number,
-  heightPx: number,
-  ground: GroundSurface = FLAT_GROUND
-): StandingSegments {
-  const raised = groundSightSegments(ground, widthPx, heightPx, gridSize);
-  const sight: TallSegment[] = [...perimeterSegments(widthPx, heightPx), ...raised];
-  const light: LightSegment[] = [...raised];
-  const wallHeightPx = table.wallHeight * gridSize;
-  const north: LightSegment = { x1: 0, y1: 0, x2: widthPx, y2: 0, heightPx: wallHeightPx };
-  const south: LightSegment = { x1: 0, y1: heightPx, x2: widthPx, y2: heightPx, heightPx: wallHeightPx };
-  const west: LightSegment = { x1: 0, y1: 0, x2: 0, y2: heightPx, heightPx: wallHeightPx };
-  const east: LightSegment = { x1: widthPx, y1: 0, x2: widthPx, y2: heightPx, heightPx: wallHeightPx };
-  if (table.showNorthWall) light.push(north);
-  if (table.showSouthWall) light.push(south);
-  if (table.showWestWall) light.push(west);
-  if (table.showEastWall) light.push(east);
-
-  for (const terrain of table.terrains) {
-    if (!terrain.hasWall || surfaceOf(terrain) !== 'floor') continue;
-    const edges = rectangleSegments(
-      terrain.location.x,
-      terrain.location.y,
-      terrain.width * gridSize,
-      terrain.depth * gridSize,
-      terrain.rotate
-    );
-    const lift = groundLiftOfBlock(ground, gridSize, terrain);
-    const top = terrainTopPx(terrain, gridSize) + lift;
-    const base = terrainBasePx(terrain, gridSize) + lift;
-    if (terrain.blocksSightNow) for (const edge of edges) sight.push({ ...edge, heightPx: top, basePx: base });
-    if (terrain.blocksLightNow && !terrain.lightEnabled) {
-      for (const edge of edges) light.push({ ...edge, heightPx: top, basePx: base });
-    }
-  }
-
-  // A bank of fog stops sight and not light: it is thick air rather than stone, and a lamp
-  // inside one still glows through it.
-  for (const bank of table.ambiences) {
-    if (!bank.blocksSight || surfaceOf(bank) !== 'floor') continue;
-    const edges = rectangleSegments(bank.location.x, bank.location.y, bank.width * gridSize, bank.height * gridSize, 0);
-    const base = bank.altitude * gridSize;
-    for (const edge of edges) {
-      sight.push({ ...edge, heightPx: base + AMBIENCE_SIGHT_HEIGHT_CELLS * gridSize, basePx: base });
-    }
-  }
-  return { sight, light };
-}
-
-/**
- * A light as the scene uses it, placed at a point with its radii turned from cells into pixels.
- *
- * `dirOverride` points a light hung on a wall away from the wall instead of the way it was set.
- */
-export function toSceneLight(
-  spec: LightSpec,
-  x: number,
-  y: number,
-  z: number,
-  gridSize: number,
-  sourceId: string,
-  dirOverride: number | null = null,
-  surface: TableSurface = 'floor'
-): SceneLight {
-  const dim = Math.max(spec.brightRadius, spec.dimRadius);
-  return {
-    x,
-    y,
-    z,
-    brightPx: spec.brightRadius * gridSize,
-    dimPx: dim * gridSize,
-    color: spec.color,
-    angle: spec.angle,
-    direction: dirOverride ?? spec.direction,
-    pitch: spec.pitch,
-    revealToAll: spec.revealToAll,
-    castShadows: spec.castShadows,
-    ignoreOcclusion: spec.ignoreOcclusion,
-    animation: spec.animation,
-    sourceId,
-    surface,
-  };
-}
-
-function placeLight(
-  obj: TabletopObject,
-  centerX: number,
-  centerY: number,
-  gridSize: number,
-  dims: SurfaceDims,
-  ground: GroundSurface
-) {
-  const surface = surfaceOf(obj);
-  if (surface === 'floor') {
-    const h = eyeHeightPx(obj.altitude, obj.posZ, gridSize) + groundPxAt(ground, gridSize, obj, centerX, centerY);
-    return {
-      pos: surfacePointTo3D('floor', obj.location.x + centerX, obj.location.y + centerY, dims, h),
-      dir: null,
-      surface,
-    };
-  }
-  return {
-    pos: surfacePointTo3D(
-      surface,
-      obj.location.x + centerX,
-      obj.location.y + centerY,
-      dims,
-      WALL_LIGHT_INSET_CELLS * gridSize
-    ),
-    dir: surfaceInwardDirection(surface),
-    surface,
-  };
-}
+export {
+  collectBrightAreas,
+  collectSegments,
+  type StandingSegments,
+  toSceneLight,
+} from '@axe/domain/tabletop/vision-scene-standing';
 
 /** How high the raised ground stands under a point of a thing on the floor, in table pixels. */
 function groundPxAt(
@@ -166,8 +36,7 @@ function groundPxAt(
   across: number,
   down: number
 ): number {
-  if (ground.isFlat) return 0;
-  return ground.heightAt((obj.location.x + across) / gridSize, (obj.location.y + down) / gridSize) * gridSize;
+  return groundHeightPxAt(ground, gridSize, obj.location.x + across, obj.location.y + down);
 }
 
 /**
@@ -186,29 +55,21 @@ export function collectLights(
 ): SceneLight[] {
   const lights: SceneLight[] = [];
   const half = gridSize / 2;
-  const dims: SurfaceDims = {
-    widthPx: table.width * gridSize,
-    depthPx: table.height * gridSize,
-    wallHeightPx: table.wallHeight * gridSize,
-  };
+  const dims = tableSurfaceDims(table, gridSize);
 
   for (const source of lightSourcesOn(table)) {
     if (!source.lightEnabled) continue;
     const followed = source.followingCharacterIdentifier ? characterOf(source.followingCharacterIdentifier) : null;
     const anchor = followed ?? source;
     const center = followed ? pieceCentreOffsetPx(followed, gridSize) : half;
-    const p = placeLight(anchor, center, center, gridSize, dims, ground);
-    lights.push(
-      toSceneLight(source.lightSpec, p.pos.x, p.pos.y, p.pos.z, gridSize, source.identifier, p.dir, p.surface)
-    );
+    lights.push(sceneLightFrom(source.lightSpec, anchor, center, center, gridSize, dims, ground, source.identifier));
   }
 
   for (const character of characters) {
     if (!character.isVisibleOnTable || !character.lightEnabled) continue;
     const center = pieceCentreOffsetPx(character, gridSize);
-    const p = placeLight(character, center, center, gridSize, dims, ground);
     lights.push(
-      toSceneLight(character.lightSpec, p.pos.x, p.pos.y, p.pos.z, gridSize, character.identifier, p.dir, p.surface)
+      sceneLightFrom(character.lightSpec, character, center, center, gridSize, dims, ground, character.identifier)
     );
   }
 
@@ -216,10 +77,7 @@ export function collectLights(
     if (!terrain.lightEnabled) continue;
     const cx = (terrain.width * gridSize) / 2;
     const cy = (terrain.depth * gridSize) / 2;
-    const p = placeLight(terrain, cx, cy, gridSize, dims, ground);
-    lights.push(
-      toSceneLight(terrain.lightSpec, p.pos.x, p.pos.y, p.pos.z, gridSize, terrain.identifier, p.dir, p.surface)
-    );
+    lights.push(sceneLightFrom(terrain.lightSpec, terrain, cx, cy, gridSize, dims, ground, terrain.identifier));
   }
   return lights;
 }
@@ -308,30 +166,6 @@ export function characterSceneKey(character: GameCharacter): string {
     character.showVisionRange,
     character.stealth,
   ]);
-}
-
-/**
- * The patches of a table held at a brightness of their own, as the solver reads them.
- *
- * Only the ones that say something are collected: an ambience that leaves the light alone is
- * a look and nothing else, and the solver is given none of them to walk over.
- */
-export function collectBrightAreas(table: GameTable, gridSize: number): SceneBrightness[] {
-  const areas: SceneBrightness[] = [];
-  for (const patch of table.ambiences) {
-    if (surfaceOf(patch) !== 'floor') continue;
-    const level = ambienceLightLevelOf(patch.shade);
-    if (level === null) continue;
-    areas.push({
-      x: patch.location.x,
-      y: patch.location.y,
-      widthPx: patch.width * gridSize,
-      heightPx: patch.height * gridSize,
-      level,
-      snuffs: ambienceSnuffsLight(patch.shade),
-    });
-  }
-  return areas;
 }
 
 /**

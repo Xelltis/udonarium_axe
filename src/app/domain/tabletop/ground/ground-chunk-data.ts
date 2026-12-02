@@ -85,6 +85,26 @@ export function decodeGroundPaint(text: string): Uint8Array | null {
   return paint;
 }
 
+/** A chunk as it is kept, every field as text: which chunk it is, its heights and its paint. */
+export interface KeptGroundChunk {
+  readonly cx: string;
+  readonly cy: string;
+  readonly heights: string;
+  readonly paint: string;
+}
+
+/**
+ * A chunk read from what it keeps, or null where it names no chunk or holds no heights. The table reads
+ * its own chunks this way, and so does what reads a copy of them, as the video of a recording does.
+ */
+export function readGroundChunk(kept: KeptGroundChunk): GroundChunkData | null {
+  const cx = readGroundChunkIndex(kept.cx);
+  const cy = readGroundChunkIndex(kept.cy);
+  const heights = decodeGroundHeights(kept.heights);
+  if (cx === null || cy === null || !heights) return null;
+  return { cx, cy, heights, paint: decodeGroundPaint(kept.paint) };
+}
+
 /**
  * Which chunk a chunk is, read from the text it is kept as: a whole number of chunks, none of them
  * below nothing. An empty or unreadable text names no chunk, rather than the one at the board's corner.

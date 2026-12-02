@@ -36,10 +36,12 @@ export type {
 } from '@axe/domain/tabletop/vision-scene/scene-model';
 export { EYE_HEIGHT_CELLS, eyeHeightPx } from '@axe/domain/tabletop/vision-scene/scene-model';
 export {
+  guestSeatOf,
   isOwnEye,
   isPartyEye,
   ownedSources,
   partyEyeOwners,
+  playersAmong,
   playerSeatOf,
   viewerOwns,
   viewerShares,

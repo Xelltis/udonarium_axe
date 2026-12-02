@@ -29,6 +29,7 @@ import { replayObjectSnapshotsOf } from '@axe/domain/replay/replay-keyframe';
 import { pieceOf, targetNameOf } from '@axe/domain/replay/replay-piece';
 import {
   characterHeldIn,
+  describesReplayThing,
   heldOfSyncData,
   type ReplayHeld,
   type ReplayHeldContext,
@@ -523,6 +524,7 @@ export class ReplayEventBuilder {
     if (!object) return (target && this.lastVisibility.get(target)) || PUBLIC_VISIBILITY;
     // A part such as a piece's HP has no disclosure of its own and is kept as its piece is.
     const holder = (isDisclosable(object) ? object : pieceOf(object)) as ReplayHeld | null;
+    if (namesPieceInPassing(draft, holder)) return PUBLIC_VISIBILITY;
     const visibility = visibilityOfEventOn(holder, { part: holder !== object, detail: draft.detail }, this.held);
     if (target) this.lastVisibility.set(target, visibility);
     return visibility;
@@ -531,4 +533,14 @@ export class ReplayEventBuilder {
 
 function isDisclosable(object: unknown): boolean {
   return typeof object === 'object' && object !== null && 'disclosureMode' in object;
+}
+
+/**
+ * Whether an event names a piece set out on the board only in passing, as whose turn it is does
+ * (`describesReplayThing`): such a line is the room's to read, as the table tells the whole room whose
+ * turn it is, and only the name in it is kept, as the recording is read back, from whoever the table
+ * keeps the piece from.
+ */
+export function namesPieceInPassing(draft: Pick<ReplayDraft, 'kind'>, holder: unknown): boolean {
+  return !describesReplayThing(draft.kind) && holder instanceof TabletopObject;
 }

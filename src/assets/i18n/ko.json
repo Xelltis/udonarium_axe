@@ -6118,7 +6118,8 @@
         "soloRoom": "혼자인 탁상",
         "showIncidental": "딸린 소리도 내기",
         "showSystem": "입퇴장과 설정 변경도 표시",
-        "boardGroup": "보드 움직임 ×{{count}}"
+        "boardGroup": "보드 움직임 ×{{count}}",
+        "loading": "불러오는 중 {{percent}}%"
       },
       "face": {
         "front": "앞면",
@@ -6151,6 +6152,8 @@
         "moveSurface": "{{actor}}이(가) {{target}}을(를) {{fromSurface}}의 ({{fromX}}, {{fromY}})에서 {{toSurface}}의 ({{toX}}, {{toY}})로 옮겼습니다",
         "moveBrief": "{{actor}}이(가) {{target}}을(를) 옮겼습니다",
         "movePlace": "{{actor}}이(가) {{target}}을(를) {{fromPlace}}에서 {{toPlace}}(으)로 옮겼습니다",
+        "moveTo": "{{actor}}이(가) {{target}}을(를) ({{toX}}, {{toY}})(으)로 옮겼습니다",
+        "movePlaceTo": "{{actor}}이(가) {{target}}을(를) {{toPlace}}(으)로 옮겼습니다",
         "effectOn": "{{actor}}이(가) {{targets}}에게 〈{{effect}}〉을(를) 걸었습니다",
         "effectFrom": "{{actor}}이(가) {{caster}}에게서 {{targets}}(으)로 〈{{effect}}〉을(를) 날렸습니다",
         "bgmStart": "{{actor}}이(가) BGM을 {{target}}(으)로 바꿨습니다",

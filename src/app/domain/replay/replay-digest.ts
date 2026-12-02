@@ -9,6 +9,7 @@
  * It returns the keys of the headings and the numbers rather than any wording, which the caller decides.
  */
 
+import { SAID_HIDDEN_NAME } from '@axe/domain/character/hidden-name';
 import { type DiceRollDetail, parseDiceRollDetail } from '@axe/domain/dice/dice-roll-detail';
 import {
   canViewReplayEvent,
@@ -19,6 +20,7 @@ import {
   resolveSnapshotOrFirst,
 } from '@axe/domain/replay/replay-event';
 import { isSystemReplayChat, REPLAY_CAUGHT_UP_FLAG } from '@axe/domain/replay/replay-event-category';
+import { mayNameReplayThing } from '@axe/domain/replay/replay-read-back';
 
 export interface ReplayDigestNumbers {
   readonly elapsedMs: number;
@@ -176,7 +178,7 @@ export function buildReplayDigest(
         // A change can be kept two ways, and only the side that can be counted together is read.
         const changes = changesOf(event.detail['changes']);
         if (changes.length < 1) break;
-        if (collectLedger(ledger, event, manifest, changes)) hasLedger = true;
+        if (collectLedger(ledger, event, manifest, changes, viewer)) hasLedger = true;
         break;
       }
       default:
@@ -334,14 +336,15 @@ function collectLedger(
   ledger: Map<string, MutableLedgerRow>,
   event: ReplayEvent,
   manifest: Pick<ReplayManifest, 'targets'>,
-  changes: readonly ChangeEntry[]
+  changes: readonly ChangeEntry[],
+  viewer: ReplayViewer
 ): boolean {
   const targetId = event.targetId ?? '';
   if (targetId.length < 1) return false;
 
   const row = ledger.get(targetId) ?? {
     targetId,
-    name: targetNameOf(manifest, targetId, event.seq),
+    name: mayNameReplayThing(event, targetId, viewer) ? targetNameOf(manifest, targetId, event.seq) : SAID_HIDDEN_NAME,
     damage: 0,
     heal: 0,
     biggestHit: 0,

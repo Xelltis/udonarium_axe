@@ -2,8 +2,8 @@ import { isFaceDownState } from '@axe/domain/card/card-front';
 import { shownImageIdentifier } from '@axe/domain/character/shown-image';
 import { isFormattedText } from '@axe/domain/data/formatted-text';
 import { canRoleSeeHidden, PeerRole } from '@axe/domain/peer/peer-role';
+import { type ReplayBoard, replayBoardOf } from '@axe/domain/replay/replay-board-index';
 import {
-  groupReplayChildren,
   replayDataElementOf,
   replayElementOfNamed,
   replayIndexOf,
@@ -17,7 +17,12 @@ import {
   isReplayCarriedAway,
   type ReplayFog,
   type ReplaySight,
+  replaySightIn,
   replaySightOf,
+  replayViewTableIn,
+  type ReplayVision,
+  type ReplayVisionCache,
+  replayVisionOf,
 } from '@axe/domain/replay/replay-vision-scene';
 import { isPutOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
 import {
@@ -32,6 +37,7 @@ import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { pieceCentreOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { pieceVisibleTo } from '@axe/domain/tabletop/piece-sight';
 import { isPartOf } from '@axe/domain/tabletop/ride/ride-rules';
+import { surfaceOf } from '@axe/domain/tabletop/table-surface';
 import { hasTerrainFaceImage } from '@axe/domain/tabletop/terrain-image-slots';
 import { eyeHeightPx, type OverlayPlan } from '@axe/domain/tabletop/vision-scene';
 
@@ -131,7 +137,6 @@ export interface ReplayBoardScene {
 }
 
 const TABLE_ALIAS = 'game-table';
-const SELECTER_ALIAS = 'TableSelecter';
 const TABLE_PLACE = 'table';
 const CHARACTER_ALIAS = 'character';
 
@@ -143,6 +148,8 @@ interface BoardSight {
   readonly gridSize: number;
   readonly childrenOf: Map<string, ReplayObjectSnapshot[]>;
   readonly snapshotOf: (identifier: string) => ReplayObjectSnapshot | undefined;
+  /** How many cells across a figure stands, as its sheet writes it, read once for every seat. */
+  readonly sizeOf: (snapshot: ReplayObjectSnapshot) => number;
 }
 
 /**
@@ -212,11 +219,20 @@ const BOARD_KINDS: ReadonlyMap<string, ReplayBoardKind> = new Map<string, Replay
 
 /**
  * The kinds the board is read against besides those it draws: the table, for its size, its grid, its
- * pictures, its dark and its fog; the parties, for who sees through whose eyes; and the record of
- * where the party has walked. Who is in the room as what, and which table is in view, come with events
+ * pictures, its dark and its fog; the parties, for who sees through whose eyes; the record of where the
+ * party has walked; the raised ground, which the eyes look over and hide behind; and the patches of air
+ * laid over the table, a bank nobody sees through and a pool of light or of dark. Who is in the room
+ * as what, and which table is in view, come with events
  * of their own that carry their changes (`peer.role`, `table.change`).
  */
-const BOARD_CONTEXT_KINDS: ReadonlySet<string> = new Set([TABLE_ALIAS, 'party', 'fog-memory']);
+const BOARD_CONTEXT_KINDS: ReadonlySet<string> = new Set([
+  TABLE_ALIAS,
+  'party',
+  'fog-memory',
+  'ground-field',
+  'ground-chunk',
+  'table-ambience',
+]);
 
 /** Whether objects of this kind are pieces drawn on the board. */
 export function isReplayBoardPieceAlias(aliasName: string): boolean {
@@ -271,51 +287,28 @@ export function buildReplayBoardScene(
   viewer?: ReplayViewer,
   options?: ReplayBoardSceneOptions
 ): ReplayBoardScene | null {
-  const table = viewTableOf(snapshots);
-  if (!table) return null;
+  const board = readBoard(replayBoardOf(snapshots));
+  if (!board) return null;
 
-  const childrenOf = groupReplayChildren(snapshots);
-  const gridSize = Math.max(1, numberOf(syncValueOf(table.syncData, 'gridSize'), 50));
-  const byIdentifier = new Map(snapshots.map((one) => [one.identifier, one]));
-  const sight: BoardSight | null = viewer
-    ? {
-        viewer,
-        sees: replaySightOf(snapshots, viewer, options?.withOverlay !== false),
-        gridSize,
-        childrenOf,
-        snapshotOf: (identifier) => byIdentifier.get(identifier),
-      }
+  const { table, gridSize } = board;
+  const sight = viewer
+    ? sightFor(board, viewer, replaySightOf(snapshots, viewer, options?.withOverlay !== false))
     : null;
   const reading: PieceReading = {
-    childrenOf,
-    snapshots,
+    childrenOf: board.childrenOf,
+    board: board.board,
     viewer,
     cardsOf: null,
     shines: (identifier) => sight?.sees.shines(identifier) ?? true,
   };
-  const otherTables = new Set(
-    snapshots
-      .filter((one) => one.aliasName === TABLE_ALIAS && one.identifier !== table.identifier)
-      .map((one) => one.identifier)
-  );
   const pieces: ReplayBoardPiece[] = [];
   const laid: ReplayBoardPiece[] = [];
-  const laysOnFloor = floorPicturesTheTableLays(snapshots, table);
   for (const snapshot of snapshots) {
-    const kind = BOARD_KINDS.get(snapshot.aliasName);
-    if (!kind) continue;
-    if (kind.laidOnFloor && !laysOnFloor.has(snapshot.identifier)) continue;
-
-    const location = syncValueOf(snapshot.syncData, 'location') as Record<string, unknown> | undefined;
-    if (!location || String(location['name'] ?? '') !== TABLE_PLACE) continue;
-    const parent = String(snapshot.syncData['parentIdentifier'] ?? '');
-    if (otherTables.has(parent) || !isHeldAsItMayBe(kind.heldIn, parent, table, byIdentifier)) continue;
-    if (isReplayCarriedAway(snapshot, snapshots)) continue;
-    if (sight && !isDisclosedTo(snapshot, sight.viewer)) continue;
-
-    const piece = readPiece(snapshot, kind.shape, numberOf(location['x']), numberOf(location['y']), reading);
-    if (sight && !kind.shownTo(sight, snapshot, piece)) continue;
-    (kind.laidOnFloor ? laid : pieces).push(piece);
+    const standing = standingOf(board, snapshot);
+    if (!standing) continue;
+    const piece = readPiece(snapshot, standing.kind.shape, standing.x, standing.y, reading);
+    if (sight && !isShownTo(sight, snapshot, standing.kind, piece)) continue;
+    (standing.kind.laidOnFloor ? laid : pieces).push(piece);
   }
 
   pieces.sort((a, b) => a.z - b.z || a.y - b.y);
@@ -333,7 +326,178 @@ export function buildReplayBoardScene(
     floorPictures: laidBackToFront(laid),
     overlay: sight?.sees.plan ?? null,
     fog: fogOver(sight?.sees.fog ?? null),
-    named: namedTo(snapshots, viewer, pieces, byIdentifier),
+    named: namedTo(snapshots, viewer, pieces, board.board),
+  };
+}
+
+/** A recorded board as what stands on it is read: the table in view and how its things are looked up. */
+interface BoardReading {
+  readonly board: ReplayBoard;
+  readonly table: ReplayObjectSnapshot;
+  readonly gridSize: number;
+  readonly childrenOf: Map<string, ReplayObjectSnapshot[]>;
+  /** The tables besides the one in view, whose things stand on none of the board. */
+  readonly otherTables: ReadonlySet<string>;
+  /** The pictures laid on the floor that the table lays at all, before any seat is kept from one. */
+  readonly laysOnFloor: ReadonlySet<string>;
+  /** How many cells across a figure stands, as its sheet writes it. */
+  readonly sizeOf: (snapshot: ReplayObjectSnapshot) => number;
+}
+
+function readBoard(board: ReplayBoard): BoardReading | null {
+  const table = replayViewTableIn(board);
+  if (!table) return null;
+  return {
+    board,
+    table,
+    gridSize: Math.max(1, numberOf(syncValueOf(table.syncData, 'gridSize'), 50)),
+    childrenOf: board.childrenOf,
+    otherTables: new Set(
+      board
+        .ofKind(TABLE_ALIAS)
+        .filter((one) => one.identifier !== table.identifier)
+        .map((one) => one.identifier)
+    ),
+    laysOnFloor: floorPicturesTheTableLays(board, table),
+    sizeOf: sizesOn(board),
+  };
+}
+
+/** How many cells across each figure on a board stands, each read from its sheet once. */
+function sizesOn(board: ReplayBoard): (snapshot: ReplayObjectSnapshot) => number {
+  const sizes = new Map<string, number>();
+  return (snapshot) => {
+    let size = sizes.get(snapshot.identifier);
+    if (size === undefined) {
+      size = numberOf(replayValueOfNamed(board.childrenOf, snapshot.identifier, ['common', 'size']), 1);
+      sizes.set(snapshot.identifier, size);
+    }
+    return size;
+  };
+}
+
+/** Where a thing stands on the board, and as what kind; null where the board stands it for nobody. */
+interface Standing {
+  readonly kind: ReplayBoardKind;
+  readonly x: number;
+  readonly y: number;
+}
+
+/**
+ * Where the board stands a thing, for whoever may be shown it: a thing of a kind it draws, out on the
+ * table in view and held as its kind may be, a picture laid on the floor only among those the table lays,
+ * and nothing that follows a piece off the table. Null for anything else.
+ */
+function standingOf(board: BoardReading, snapshot: ReplayObjectSnapshot): Standing | null {
+  const kind = BOARD_KINDS.get(snapshot.aliasName);
+  if (!kind) return null;
+  if (kind.laidOnFloor && !board.laysOnFloor.has(snapshot.identifier)) return null;
+
+  const location = syncValueOf(snapshot.syncData, 'location') as Record<string, unknown> | undefined;
+  if (!location || String(location['name'] ?? '') !== TABLE_PLACE) return null;
+  const parent = String(snapshot.syncData['parentIdentifier'] ?? '');
+  if (board.otherTables.has(parent) || !isHeldAsItMayBe(kind.heldIn, parent, board.table, board.board)) {
+    return null;
+  }
+  if (isReplayCarriedAway(snapshot, board.board)) return null;
+  return { kind, x: numberOf(location['x']), y: numberOf(location['y']) };
+}
+
+/** What a seat is shown of a board: who it is and what it sees through the dark and the fog. */
+function sightFor(board: BoardReading, viewer: ReplayViewer, sees: ReplaySight): BoardSight {
+  return {
+    viewer,
+    sees,
+    gridSize: board.gridSize,
+    childrenOf: board.childrenOf,
+    snapshotOf: (identifier) => board.board.get(identifier),
+    sizeOf: board.sizeOf,
+  };
+}
+
+/**
+ * Whether a seat is shown a thing the board stands, as the live table shows it to that seat: one it is
+ * not kept from by what it discloses, nor by its kind's own rule (see {@link ReplayBoardKind.shownTo}).
+ */
+function isShownTo(
+  sight: BoardSight,
+  snapshot: ReplayObjectSnapshot,
+  kind: ReplayBoardKind,
+  piece: ReplayBoardPiece
+): boolean {
+  return isDisclosedTo(snapshot, sight.viewer) && kind.shownTo(sight, snapshot, piece);
+}
+
+/**
+ * What a recorded board of one moment shows each seat, one thing at a time, by the very rules it is
+ * drawn by (`buildReplayBoardScene`): for reading a recording back, where what a line tells of a thing
+ * is kept to those the board shows the thing to.
+ */
+export interface ReplayBoardWitness {
+  /** Whether the board stands a thing on the table in view, for whoever may be shown it. */
+  stands(identifier: string): boolean;
+  /** Whether the board draws a thing for a seat. */
+  draws(identifier: string, viewer: ReplayViewer): boolean;
+  /** Whether a seat may be told a character by name just then, as the board names it (`ReplayBoardScene.named`). */
+  names(identifier: string, viewer: ReplayViewer): boolean;
+}
+
+/**
+ * What a recorded board of one moment shows each seat (see {@link ReplayBoardWitness}). What a seat sees
+ * through the dark and the fog is worked out only for a seat asked about a thing it turns on, and the
+ * scene they are read against once for them all; `cache` keeps what does not change from this board to
+ * the next.
+ */
+export function replayBoardWitness(recorded: ReplayBoard, cache?: ReplayVisionCache): ReplayBoardWitness {
+  const board = readBoard(recorded);
+  let vision: ReplayVision | null = null;
+  const sights = new Map<string, BoardSight>();
+  const sightOf = (viewer: ReplayViewer): BoardSight => {
+    const key = `${viewer.role}:${viewer.userId}`;
+    let sight = sights.get(key);
+    if (!sight && board) {
+      vision ??= replayVisionOf(recorded, true, cache);
+      sight = sightFor(board, viewer, replaySightIn(vision, viewer));
+      sights.set(key, sight);
+    }
+    return sight!;
+  };
+  const standings = new Map<string, { standing: Standing; piece: ReplayBoardPiece } | null>();
+  const standingFor = (identifier: string) => {
+    if (standings.has(identifier)) return standings.get(identifier)!;
+    const snapshot = recorded.get(identifier);
+    const standing = board && snapshot ? standingOf(board, snapshot) : null;
+    const found =
+      board && snapshot && standing
+        ? {
+            standing,
+            piece: readPiece(snapshot, standing.kind.shape, standing.x, standing.y, {
+              childrenOf: board.childrenOf,
+              board: recorded,
+              viewer: undefined,
+              cardsOf: null,
+              shines: () => true,
+              pictures: false,
+            }),
+          }
+        : null;
+    standings.set(identifier, found);
+    return found;
+  };
+  const draws = (identifier: string, viewer: ReplayViewer): boolean => {
+    const found = standingFor(identifier);
+    const snapshot = recorded.get(identifier);
+    if (!found || !snapshot) return false;
+    if (canRoleSeeHidden(viewer.role)) return true;
+    return isShownTo(sightOf(viewer), snapshot, found.standing.kind, found.piece);
+  };
+  return {
+    stands: (identifier) => standingFor(identifier) !== null,
+    draws,
+    names: (identifier, viewer) => {
+      const snapshot = recorded.get(identifier);
+      return !snapshot || isNamedTo(snapshot, viewer, (one) => draws(one, viewer), recorded);
+    },
   };
 }
 
@@ -342,12 +506,10 @@ export function buildReplayBoardScene(
  * one from it, as the table lays those it holds (`laidFloorPicturesOf`): no more than a table lays,
  * those in front kept. One held by no table is laid on none.
  */
-function floorPicturesTheTableLays(
-  snapshots: readonly ReplayObjectSnapshot[],
-  table: ReplayObjectSnapshot
-): ReadonlySet<string> {
-  const onTable = snapshots
-    .filter((one) => BOARD_KINDS.get(one.aliasName)?.laidOnFloor === true)
+function floorPicturesTheTableLays(board: ReplayBoard, table: ReplayObjectSnapshot): ReadonlySet<string> {
+  const onTable = [...BOARD_KINDS]
+    .filter(([, kind]) => kind.laidOnFloor === true)
+    .flatMap(([aliasName]) => board.ofKind(aliasName))
     .filter((one) => String(one.syncData['parentIdentifier'] ?? '') === table.identifier)
     .map((one) => ({ identifier: one.identifier, zindex: syncValueOf(one.syncData, 'zindex') }));
   return new Set(laidFloorPicturesOf(onTable).map((one) => one.identifier));
@@ -375,29 +537,45 @@ export function replayCharactersNamedTo(
 ): ReadonlySet<string> {
   const scene = buildReplayBoardScene(snapshots, viewer);
   if (scene) return scene.named;
-  return namedTo(snapshots, viewer, [], new Map(snapshots.map((one) => [one.identifier, one])));
+  return namedTo(snapshots, viewer, [], replayBoardOf(snapshots));
 }
 
 function namedTo(
   snapshots: readonly ReplayObjectSnapshot[],
   viewer: ReplayViewer | undefined,
   drawn: readonly ReplayBoardPiece[],
-  byIdentifier: ReadonlyMap<string, ReplayObjectSnapshot>
+  board: Pick<ReplayBoard, 'get'>
 ): ReadonlySet<string> {
-  const named = new Set(drawn.filter((piece) => piece.aliasName === CHARACTER_ALIAS).map((piece) => piece.identifier));
+  const shown = new Set(drawn.map((piece) => piece.identifier));
+  const named = new Set<string>();
   for (const snapshot of snapshots) {
-    if (snapshot.aliasName !== CHARACTER_ALIAS || named.has(snapshot.identifier)) continue;
-    if (!viewer || canRoleSeeHidden(viewer.role)) {
+    if (snapshot.aliasName !== CHARACTER_ALIAS) continue;
+    if (!viewer || isNamedTo(snapshot, viewer, (identifier) => shown.has(identifier), board)) {
       named.add(snapshot.identifier);
-      continue;
     }
-    const location = syncValueOf(snapshot.syncData, 'location') as { name?: unknown } | undefined;
-    if (String(location?.name ?? '') === TABLE_PLACE) continue;
-    const parent = byIdentifier.get(String(snapshot.syncData['parentIdentifier'] ?? ''));
-    if (isPutOutOfSight({ location, parent }) || !isDisclosedTo(snapshot, viewer)) continue;
-    named.add(snapshot.identifier);
   }
   return named;
+}
+
+/**
+ * Whether a seat may be told a character by name on a recorded board, as the table lists one for it
+ * (`VisionService.mayBeListed`): any of them a seat that sees what is kept back; otherwise one the board
+ * draws for it, one put out of sight only to whoever owns it, and one elsewhere off the table that it
+ * may see. One on the table the board does not draw for it is named to it no more than the table names it.
+ */
+function isNamedTo(
+  snapshot: ReplayObjectSnapshot,
+  viewer: ReplayViewer,
+  drawn: (identifier: string) => boolean,
+  board: Pick<ReplayBoard, 'get'>
+): boolean {
+  if (canRoleSeeHidden(viewer.role) || drawn(snapshot.identifier)) return true;
+  const location = syncValueOf(snapshot.syncData, 'location') as { name?: unknown } | undefined;
+  if (String(location?.name ?? '') === TABLE_PLACE) return false;
+  const parent = board.get(String(snapshot.syncData['parentIdentifier'] ?? ''));
+  const owner = String(syncValueOf(snapshot.syncData, 'owner') ?? '');
+  if (isPutOutOfSight({ location, parent })) return owner.length > 0 && owner === viewer.userId;
+  return isDisclosedTo(snapshot, viewer);
 }
 
 /**
@@ -431,12 +609,17 @@ function fogOver(fog: ReplayFog | null): ReplayBoardScene['fog'] {
 
 interface PieceReading {
   childrenOf: Map<string, ReplayObjectSnapshot[]>;
-  snapshots: readonly ReplayObjectSnapshot[];
+  board: ReplayBoard;
   viewer: ReplayViewer | undefined;
   /** The cards under each pile's card root, top first, worked out the first time a pile asks. */
   cardsOf: Map<string, ReplayObjectSnapshot[]> | null;
   /** Whether the light a thing gives is shown to the seat, as the table cuts a light back to what the seat sees. */
   shines: (identifier: string) => boolean;
+  /**
+   * Whether a figure is read with the picture its sheet picks, which is wanted to draw it and not to
+   * judge who it is shown to, and which reading the whole sheet makes the dearest thing read.
+   */
+  pictures?: boolean;
 }
 
 function readPiece(
@@ -483,7 +666,9 @@ function readPiece(
 
   switch (shape) {
     case ReplayPieceShape.Figure:
-      return { ...piece, imageIdentifier: replayShownPictureOf(reading.childrenOf, snapshot) };
+      return reading.pictures === false
+        ? piece
+        : { ...piece, imageIdentifier: replayShownPictureOf(reading.childrenOf, snapshot) };
     case ReplayPieceShape.Card:
       return snapshot.aliasName === CARD_STACK_ALIAS
         ? readPile(piece, snapshot, reading)
@@ -588,7 +773,7 @@ function readCard(piece: ReplayBoardPiece, snapshot: ReplayObjectSnapshot, readi
 
 /** A pile by its own name, showing its top card as that card lies. */
 function readPile(piece: ReplayBoardPiece, snapshot: ReplayObjectSnapshot, reading: PieceReading): ReplayBoardPiece {
-  reading.cardsOf ??= cardsByPile(reading.snapshots);
+  reading.cardsOf ??= cardsByPile(reading.board);
   const cards = reading.cardsOf.get(snapshot.identifier) ?? [];
   const top = cards[0];
   if (!top) return { ...piece, height: 0, imageIdentifier: '', count: 0 };
@@ -613,15 +798,14 @@ export function replayShownPictureOf(
 }
 
 /** The cards of every pile on the board, top card first as the pile orders them. */
-function cardsByPile(snapshots: readonly ReplayObjectSnapshot[]): Map<string, ReplayObjectSnapshot[]> {
+function cardsByPile(board: ReplayBoard): Map<string, ReplayObjectSnapshot[]> {
   const pileOfRoot = new Map<string, string>();
-  for (const snapshot of snapshots) {
+  for (const snapshot of board.snapshots) {
     if (nameOf(snapshot) !== CARD_ROOT_NAME) continue;
     pileOfRoot.set(snapshot.identifier, String(snapshot.syncData['parentIdentifier'] ?? ''));
   }
   const piles = new Map<string, ReplayObjectSnapshot[]>();
-  for (const snapshot of snapshots) {
-    if (snapshot.aliasName !== CARD_ALIAS) continue;
+  for (const snapshot of board.ofKind(CARD_ALIAS)) {
     const pile = pileOfRoot.get(String(snapshot.syncData['parentIdentifier'] ?? ''));
     if (!pile) continue;
     const cards = piles.get(pile);
@@ -644,11 +828,11 @@ function isHeldAsItMayBe(
   heldIn: ReplayBoardHolder,
   parent: string,
   table: ReplayObjectSnapshot,
-  byIdentifier: ReadonlyMap<string, ReplayObjectSnapshot>
+  board: Pick<ReplayBoard, 'get'>
 ): boolean {
   if (parent.length < 1 || heldIn === 'anything') return true;
   if (heldIn === 'its table') return parent === table.identifier;
-  return !byIdentifier.has(parent);
+  return board.get(parent) === undefined;
 }
 
 /**
@@ -663,14 +847,14 @@ function figureSeenBy(sight: BoardSight, snapshot: ReplayObjectSnapshot): boolea
   const location = (attribute('location') ?? {}) as Record<string, unknown>;
   const placed = {
     location: { x: numberOf(location['x']), y: numberOf(location['y']) },
-    size: numberOf(replayValueOfNamed(sight.childrenOf, judged.identifier, ['common', 'size']), 1),
+    size: sight.sizeOf(judged),
   };
   const { sees } = sight;
   return pieceVisibleTo(
     {
       scene: sees.scene,
       viewer: sees.seat,
-      found: () => sees.fog?.found ?? NOTHING_FOUND,
+      found: () => sees.found,
       fog: () => sees.fog ?? undefined,
       pointVisible: (x, y, z) => sees.sees(x, y, z),
     },
@@ -686,12 +870,14 @@ function figureSeenBy(sight: BoardSight, snapshot: ReplayObjectSnapshot): boolea
   );
 }
 
-const NOTHING_FOUND: ReadonlySet<string> = new Set();
-
-/** Whether a thing stands on the floor of the table, where the dark and the fog can keep it from sight, rather than on a wall. */
+/**
+ * Whether a thing stands on the floor of the table, where the dark and the fog can keep it from sight,
+ * rather than on a wall, as the table reads a face (`surfaceOf`): one standing on a board stands on the floor.
+ */
 function standsOnFloor(snapshot: ReplayObjectSnapshot): boolean {
   const location = (syncValueOf(snapshot.syncData, 'location') ?? {}) as Record<string, unknown>;
-  return String(location['surface'] || 'floor') === 'floor';
+  const surface = location['surface'];
+  return surfaceOf({ location: { surface: typeof surface === 'string' ? surface : undefined } }) === 'floor';
 }
 
 /**
@@ -801,15 +987,6 @@ export function collectBoardAssetIds(scene: ReplayBoardScene | null): string[] {
     ...scene.pieces.map((piece) => piece.sideImageIdentifier),
     ...scene.floorPictures.map((picture) => picture.imageIdentifier),
   ];
-}
-
-function viewTableOf(snapshots: readonly ReplayObjectSnapshot[]): ReplayObjectSnapshot | null {
-  const tables = snapshots.filter((snapshot) => snapshot.aliasName === TABLE_ALIAS);
-  if (tables.length < 1) return null;
-
-  const selecter = snapshots.find((snapshot) => snapshot.aliasName === SELECTER_ALIAS);
-  const wanted = selecter ? String(syncValueOf(selecter.syncData, 'viewTableIdentifier') ?? '') : '';
-  return tables.find((table) => table.identifier === wanted) ?? tables[0];
 }
 
 function booleanOf(value: unknown): boolean {

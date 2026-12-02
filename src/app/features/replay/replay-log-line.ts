@@ -1,10 +1,11 @@
 import { decodeI18nMessage, encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import type { TranslateFn } from '@axe/application/i18n/translate.token';
 import { joinList } from '@axe/core/util/join-list';
-import { handHolderOf } from '@axe/domain/card/hand-location';
+import { characterOfHolder, handHolderOf } from '@axe/domain/card/hand-location';
+import { SAID_HIDDEN_NAME } from '@axe/domain/character/hidden-name';
 import { PeerRole, roleLabelKey } from '@axe/domain/peer/peer-role';
 import { type ReplayEvent, ReplayEventKind, type ReplayViewer } from '@axe/domain/replay/replay-event';
-import { mayNameReplayTarget } from '@axe/domain/replay/replay-visibility';
+import { mayNameReplayThing, mayTellReplayOrigin } from '@axe/domain/replay/replay-read-back';
 
 export interface ReplayNameLookup {
   actorName(userId: string): string;
@@ -16,6 +17,8 @@ export interface ReplayNameLookup {
    * user went by, a character by its own; empty where the recording knows none.
    */
   holderName?(holder: string): string;
+  /** What kind of thing something is, or the kind of the piece it is part of; empty where the recording knows none. */
+  kindOf?(identifier: string): string;
 }
 
 export interface ReplayLogLine {
@@ -62,6 +65,7 @@ const BRIEF_KEYS: Readonly<Record<string, string>> = {
   'feature.replay.line.move': 'feature.replay.line.moveBrief',
   'feature.replay.line.moveHeight': 'feature.replay.line.moveBrief',
   'feature.replay.line.moveSurface': 'feature.replay.line.moveBrief',
+  'feature.replay.line.moveTo': 'feature.replay.line.moveBrief',
 };
 
 /**
@@ -83,6 +87,29 @@ const TABLE_PLACE = 'table';
 const DEFAULT_SURFACE = 'floor';
 /** What a card is called to a reader it was not shown the front of. */
 const UNSEEN_CARD = encodeI18nMessage('feature.replay.target.unseenCard');
+const CARD_ALIAS = 'card';
+
+/**
+ * The names a line is told by for a reader, every one of them through the one rule a recording read back
+ * keeps them by (`mayNameReplayThing`): a thing whose name the event keeps from the reader goes by what a
+ * thing of its kind is called unseen, a card as a card and anything else by the marks a hidden name
+ * goes by; the piece something is part of goes unnamed, and so does the character whose hand it is.
+ * Without a reader, only what everyone may be told is named.
+ */
+export function namesToldTo(names: ReplayNameLookup, event: ReplayEvent, viewer?: ReplayViewer): ReplayNameLookup {
+  const told = (identifier: string) => mayNameReplayThing(event, identifier, viewer);
+  const unseen = (identifier: string) => (names.kindOf?.(identifier) === CARD_ALIAS ? UNSEEN_CARD : SAID_HIDDEN_NAME);
+  return {
+    actorName: (userId) => names.actorName(userId),
+    targetName: (identifier) => (told(identifier) ? names.targetName(identifier) : unseen(identifier)),
+    ownerName: (identifier) => (told(identifier) ? (names.ownerName?.(identifier) ?? '') : ''),
+    holderName: (holder) => {
+      const character = characterOfHolder(holder);
+      return character !== null && !told(character) ? '' : (names.holderName?.(holder) ?? '');
+    },
+    kindOf: (identifier) => names.kindOf?.(identifier) ?? '',
+  };
+}
 
 const ICONS: Record<string, string> = {
   [ReplayEventKind.ChatMessage]: 'chat_bubble',
@@ -125,16 +152,18 @@ export { replayScriptElapsed as formatReplayElapsed } from '@axe/domain/replay/r
  * Turns a replay event into a line of the replay log: a translation key with its parameters, an
  * icon, and whether it was secret.
  *
- * Actor and target names are looked up as they were when the event happened. A card is named only to
- * a viewer it was shown the front of just then (`mayNameReplayTarget`), and is called a card to anyone
- * else, and to everyone where no viewer is given. A hand is called the hand of whoever holds it, or a
- * hand where the recording knows them by no name. A move says whether the piece changed place, surface
- * or height, and an event of an unknown kind reads as a plain update.
+ * Actor and target names are looked up as they were when the event happened, and every name a line
+ * holds is looked up through {@link namesToldTo}: a card is named only to a viewer it was shown the front
+ * of just then, and a piece only to one the table would name it to just then, as one in stealth or in
+ * the dark is not, the rest being told a card, or the marks a hidden name goes by. A hand is called the
+ * hand of whoever holds it, or a hand where the reader may not be told who. A move says whether the piece
+ * changed place, surface or height, and where it set out from only to a reader who could see it there
+ * (`mayTellReplayOrigin`). An event of an unknown kind reads as a plain update.
  */
-export function toReplayLogLine(event: ReplayEvent, names: ReplayNameLookup, viewer?: ReplayViewer): ReplayLogLine {
+export function toReplayLogLine(event: ReplayEvent, lookup: ReplayNameLookup, viewer?: ReplayViewer): ReplayLogLine {
+  const names = namesToldTo(lookup, event, viewer);
   const actor = names.actorName(event.actorId);
-  const named = mayNameReplayTarget(event, viewer);
-  const target = !event.targetId ? '' : named ? names.targetName(event.targetId) : UNSEEN_CARD;
+  const target = event.targetId ? names.targetName(event.targetId) : '';
   const detail = event.detail;
   const isSecret = event.visibility.kind !== 'public';
   const icon = ICONS[event.kind] ?? 'radio_button_unchecked';
@@ -156,7 +185,7 @@ export function toReplayLogLine(event: ReplayEvent, names: ReplayNameLookup, vie
     case ReplayEventKind.ChatDice:
       return line('dice', { text: text(detail['text']) });
     case ReplayEventKind.ObjectMove:
-      return describeMoveLine(line, detail, names);
+      return describeMoveLine(line, detail, names, mayTellReplayOrigin(event, viewer));
     case ReplayEventKind.ObjectRotate:
       return line('rotate', { angle: Math.round(numberOf(pick(detail['rotate'], 'to'))) });
     case ReplayEventKind.ObjectFace: {
@@ -169,7 +198,7 @@ export function toReplayLogLine(event: ReplayEvent, names: ReplayNameLookup, vie
       return line('shuffle');
     case ReplayEventKind.ObjectValue:
       return line('value', {
-        target: (named && event.targetId && names.ownerName?.(event.targetId)) || target,
+        target: (event.targetId && names.ownerName?.(event.targetId)) || target,
         name: text(detail['name']),
         from: text(pick(detail['current'] ?? detail['value'], 'from')),
         to: text(pick(detail['current'] ?? detail['value'], 'to')),
@@ -262,14 +291,27 @@ type LineFactory = (
   paramKeys?: Record<string, string>
 ) => ReplayLogLine;
 
+/**
+ * A move as a line tells it: where the thing went, and where it set out from only where `fromTold` says
+ * the reader could see it there.
+ */
 function describeMoveLine(
   line: LineFactory,
   detail: Readonly<Record<string, unknown>>,
-  names: ReplayNameLookup
+  names: ReplayNameLookup,
+  fromTold: boolean
 ): ReplayLogLine {
   const from = position(detail['from']);
   const to = position(detail['to']);
   const params = { fromX: from.x, fromY: from.y, toX: to.x, toY: to.y };
+
+  if (!fromTold) {
+    if (from.place === to.place) return line('moveTo', { toX: to.x, toY: to.y });
+    const placeParams: Record<string, string | number> = {};
+    const placeKeys: Record<string, string> = {};
+    assignPlace(placeParams, placeKeys, 'toPlace', to.place, names);
+    return line('movePlaceTo', placeParams, placeKeys);
+  }
 
   if (from.place !== to.place) {
     const placeParams: Record<string, string | number> = { ...params };

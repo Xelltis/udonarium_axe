@@ -1,12 +1,15 @@
+import { SAID_HIDDEN_NAME } from '@axe/domain/character/hidden-name';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import {
+  canViewReplayEvent,
   PUBLIC_VISIBILITY,
   type ReplayEvent,
   ReplayEventKind,
   type ReplayViewer,
 } from '@axe/domain/replay/replay-event';
-import { REPLAY_FRONT_SEEN_BY } from '@axe/domain/replay/replay-visibility';
+import { REPLAY_FROM_SEEN_BY, REPLAY_NAMED_TO } from '@axe/domain/replay/replay-read-back';
 import {
+  briefReplayLogLine,
   formatReplayElapsed,
   renderReplayLogLine,
   replayLineParams,
@@ -181,25 +184,100 @@ describe('toReplayLogLine()', () => {
     });
   });
 
-  describe('a card whose front a reader was not shown', () => {
-    const facedDown = event(
-      ReplayEventKind.ObjectValue,
-      { name: 'name', value: { from: 'ace', to: 'king' }, [REPLAY_FRONT_SEEN_BY]: { kind: 'direct', to: ['bob'] } },
-      { targetId: 'c1' }
+  describe('a name the reading keeps from a reader', () => {
+    const t = (key: string, params?: Record<string, unknown>) => `${key} ${JSON.stringify(params ?? {})}`;
+    const bobAlone = { kind: 'direct', to: ['bob'] };
+    const told = (kept: Record<string, unknown>) => ({ [REPLAY_NAMED_TO]: kept });
+    const lookup: ReplayNameLookup = {
+      ...names,
+      ownerName: (identifier) => (identifier === 'c1-hp' ? '盗賊' : ''),
+      holderName: (holder) => (holder === '@c1' ? '盗賊' : ''),
+      kindOf: (identifier) => (identifier === 'k1' ? 'card' : 'character'),
+    };
+    const ALICE: ReplayViewer = { userId: 'alice', role: PeerRole.Player };
+    const A_GUEST: ReplayViewer = { userId: '', role: PeerRole.Guest };
+    const BOB: ReplayViewer = { userId: 'bob', role: PeerRole.Player };
+    const THE_GM: ReplayViewer = { userId: 'gm', role: PeerRole.GameMaster };
+    const read = (line: ReplayEvent, viewer?: ReplayViewer) =>
+      renderReplayLogLine(toReplayLogLine(line, lookup, viewer), t, 'ja');
+
+    /** Every way a line names a piece, each with the piece's name kept to one player. */
+    const LINES: Readonly<Record<string, ReplayEvent>> = {
+      'whose turn it is': event(ReplayEventKind.TurnChange, { round: 2, phase: 'turn', ...told({ c1: bobAlone }) }),
+      'the piece an effect is cast from': event(
+        ReplayEventKind.EffectCast,
+        { caster: 'c1', targets: ['d1'], ...told({ c1: bobAlone }) },
+        { targetId: 'fx' }
+      ),
+      'a piece an effect is cast at': event(
+        ReplayEventKind.EffectCast,
+        { caster: '', targets: ['d1', 'c1'], ...told({ c1: bobAlone }) },
+        { targetId: 'fx' }
+      ),
+      'the piece a changed value is part of': event(
+        ReplayEventKind.ObjectValue,
+        { name: 'HP', current: { from: 12, to: 7 }, ...told({ 'c1-hp': bobAlone, c1: bobAlone }) },
+        { targetId: 'c1-hp' }
+      ),
+      'the character whose hand a card leaves': event(
+        ReplayEventKind.ObjectMove,
+        { from: { name: 'hand:@c1' }, to: { name: 'table', x: 0, y: 0 }, ...told({ c1: bobAlone }) },
+        { targetId: 'card-a' }
+      ),
+    };
+
+    it.each(Object.entries(LINES))(
+      'keeps the name in %s from a reader the table keeps the piece from',
+      (_way, line) => {
+        for (const viewer of [ALICE, A_GUEST]) {
+          expect(read(line, viewer)).not.toContain('盗賊');
+          expect(canViewReplayEvent(line, viewer)).toBe(true);
+        }
+        expect(read(line)).not.toContain('盗賊');
+      }
     );
-    const t = (key: string) => key;
 
-    it('is called a card to them, by the name it goes by to those shown its front and the game master', () => {
-      const shownTo = (viewer: ReplayViewer) => replayLineParams(toReplayLogLine(facedDown, names, viewer), t, 'ja');
-
-      expect(shownTo({ userId: 'alice', role: PeerRole.Player })['target']).toBe('feature.replay.target.unseenCard');
-      expect(shownTo({ userId: '', role: PeerRole.Guest })['target']).toBe('feature.replay.target.unseenCard');
-      expect(shownTo({ userId: 'bob', role: PeerRole.Player })['target']).toBe('盗賊');
-      expect(shownTo({ userId: 'gm', role: PeerRole.GameMaster })['target']).toBe('盗賊');
+    it.each(Object.entries(LINES))('tells the name in %s to those the table names the piece to', (_way, line) => {
+      expect(read(line, BOB)).toContain('盗賊');
+      expect(read(line, THE_GM)).toContain('盗賊');
     });
 
-    it('is called a card where no reader is given', () => {
-      expect(toReplayLogLine(facedDown, { ...names, ownerName: () => '盗賊' }).params['target']).not.toBe('盗賊');
+    it('calls a piece kept from a reader by the marks a hidden name goes by, and a card a card', () => {
+      const turn = toReplayLogLine(LINES['whose turn it is'], lookup, ALICE);
+      const card = toReplayLogLine(
+        event(ReplayEventKind.ObjectValue, { name: 'name', ...told({ k1: bobAlone }) }, { targetId: 'k1' }),
+        lookup,
+        ALICE
+      );
+
+      expect(turn.params['target']).toBe(SAID_HIDDEN_NAME);
+      expect(turn.key).toBe('feature.replay.line.turn');
+      expect(replayLineParams(card, t, 'ja')['target']).toContain('feature.replay.target.unseenCard');
+    });
+
+    it('tells where a moved piece set out from only to those who saw it there', () => {
+      const move = event(ReplayEventKind.ObjectMove, {
+        from: { name: 'table', x: 100, y: 200 },
+        to: { name: 'table', x: 300, y: 400 },
+        [REPLAY_FROM_SEEN_BY]: bobAlone,
+      });
+      const fromPlace = event(ReplayEventKind.ObjectMove, {
+        from: { name: 'concealed' },
+        to: { name: 'table', x: 300, y: 400 },
+        [REPLAY_FROM_SEEN_BY]: bobAlone,
+      });
+
+      for (const viewer of [ALICE, A_GUEST, undefined]) {
+        expect(toReplayLogLine(move, lookup, viewer).key).toBe('feature.replay.line.moveTo');
+        expect(read(move, viewer)).not.toMatch(/100|200/);
+        expect(toReplayLogLine(fromPlace, lookup, viewer).key).toBe('feature.replay.line.movePlaceTo');
+        expect(read(fromPlace, viewer)).not.toContain('concealed');
+      }
+      for (const viewer of [BOB, THE_GM]) {
+        expect(toReplayLogLine(move, lookup, viewer).params).toMatchObject({ fromX: 100, fromY: 200 });
+        expect(read(fromPlace, viewer)).toContain('concealed');
+      }
+      expect(briefReplayLogLine(toReplayLogLine(move, lookup, ALICE)).key).toBe('feature.replay.line.moveBrief');
     });
   });
 

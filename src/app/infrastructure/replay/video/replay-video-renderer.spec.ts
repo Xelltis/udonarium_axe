@@ -403,6 +403,20 @@ describe('what the board keeps from the viewer, elsewhere in the picture', () =>
     expect(reaches(rendererOver([beatMoving('ghost')], board).cameraAt(0, 3000), 3500, 3500)).toBe(false);
   });
 
+  it('does not draw the camera to where a piece set out from that the board drew only once it got there', () => {
+    const before = boardOf();
+    const after = boardOf(figure('a', 100, 100));
+    const renderer = new ReplayVideoRenderer({
+      timeline: { segments: [beatMoving('a')], totalMs: 10_000, timeOfSeq: new Map(), imageIdentifiers: [] },
+      layout: replayVideoLayout(1920, 1080, ReplayVideoStyle.Tabletop),
+      boardAt: (applied) => (applied < 1 ? before : after),
+      assets: noPictures,
+      fontFamily: 'sans-serif',
+    });
+
+    expect(reaches(renderer.cameraAt(0, 3000), 3500, 3500)).toBe(false);
+  });
+
   const turnOf = (nameless: string) =>
     ({
       kind: 'banner',

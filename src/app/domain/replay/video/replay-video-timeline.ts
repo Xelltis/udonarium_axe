@@ -14,6 +14,7 @@ import {
   ReplayEventCategory,
   replayEventCategory,
 } from '@axe/domain/replay/replay-event-category';
+import { mayNameReplayThing } from '@axe/domain/replay/replay-read-back';
 import {
   buildReplayRoute,
   distanceBetween,
@@ -173,7 +174,10 @@ export interface ReplayChapterSegment extends ReplaySegmentBase {
   subtitle: string;
 }
 
-/** A short notice over the picture: a new round, whose turn it is. */
+/**
+ * A short notice over the picture: a new round, whose turn it is. Whose turn it is is named only where
+ * the line tells the viewer the name (`mayNameReplayThing`), and the board of that moment then too.
+ */
 export interface ReplayBannerSegment extends ReplaySegmentBase {
   kind: 'banner';
   text: string;
@@ -437,7 +441,8 @@ class TimelineBuilder {
       }
       case ReplayEventKind.TurnChange: {
         const round = Number(event.detail['round'] ?? 0);
-        const name = event.targetId ? (this.options.nameOf?.(event.targetId, event.seq) ?? '').trim() : '';
+        const told = event.targetId ? mayNameReplayThing(event, event.targetId, this.options.viewer) : false;
+        const name = event.targetId && told ? (this.options.nameOf?.(event.targetId, event.seq) ?? '').trim() : '';
         const text = this.turnText(round, name);
         if (text.length < 1) return;
         const focus = event.targetId ? [event.targetId] : [];

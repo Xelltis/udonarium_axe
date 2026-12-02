@@ -205,11 +205,37 @@ describe('drawing the board of a replay video', () => {
         ],
       },
     ]);
+    const before = scene([piece('a', { x: 100, imageIdentifier: 'fig' })]);
     const xAt = (localMs: number) =>
-      paint({ scene: board, beat: { segment: move, localMs } }).images.find((one) => one.image === figure)!.x;
+      paint({ scene: board, before, beat: { segment: move, localMs } }).images.find((one) => one.image === figure)!.x;
 
     expect(xAt(0)).toBeLessThan(xAt(500));
     expect(xAt(500)).toBeLessThan(xAt(1500));
+  });
+
+  it('brings a piece it did not draw as the beat began in where it ends up, showing nothing of where it set out', () => {
+    const board = scene([piece('a', { x: 500, imageIdentifier: 'fig' })]);
+    const move = beat([
+      {
+        route: [
+          { x: 100, y: 100, z: 0 },
+          { x: 500, y: 100, z: 0 },
+        ],
+      },
+    ]);
+    const drawnAt = (localMs: number) =>
+      paint({ scene: board, before: scene([]), beat: { segment: move, localMs } })
+        .images.filter((one) => one.image === figure)
+        .map((one) => one.x);
+    const setOut = paint({ scene: board, before: board, beat: { segment: move, localMs: 0 } }).images.find(
+      (one) => one.image === figure
+    )!.x;
+    const settled = drawnAt(1500);
+
+    expect(settled).toHaveLength(1);
+    for (const localMs of [0, 300, 600, 900]) {
+      for (const x of drawnAt(localMs)) expect(Math.abs(x - settled[0])).toBeLessThan(Math.abs(x - setOut));
+    }
   });
 
   it('fades out a piece leaving the table and then draws it no more', () => {

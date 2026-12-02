@@ -21,7 +21,7 @@ import { ReplayDetailLevel, type ReplayViewer } from '@axe/domain/replay/replay-
 import { interpretObjectChange, isRecordableDraft } from '@axe/domain/replay/replay-interpreter';
 import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
 import { replayPartiesIn } from '@axe/domain/replay/replay-visibility';
-import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
+import { FloorPicture, laidFloorPicturesOf, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { LightSource } from '@axe/domain/tabletop/light-source';
@@ -485,6 +485,29 @@ describe('built from real pieces', () => {
     expect(drawnFor(board, THE_GM)).toContain(monster.identifier);
   });
 
+  it('lays the very pictures the table lays, choosing them before any is left off the floor', () => {
+    const table = keep(new GameTable('board-view-many'));
+    table.gridSize = 50;
+    ObjectStore.instance.add(table, false);
+    const pictures = Array.from({ length: MAX_FLOOR_PICTURES + 2 }, (_, at) => {
+      const picture = keep(
+        FloorPicture.create(`rug ${at}`, `rug-img-${at}`, 1, 1, `rug-${String(at).padStart(2, '0')}`)
+      );
+      picture.zindex = at;
+      table.appendChild(picture);
+      return picture;
+    });
+    for (const front of pictures.slice(-2)) front.location.name = 'graveyard';
+
+    const laidByTheTable = laidFloorPicturesOf(table.floorPictures)
+      .filter((picture) => picture.location.name === 'table')
+      .map((picture) => picture.identifier);
+    const laidByTheReplay = buildReplayBoardScene(snapshotStore(table))!.floorPictures.map((one) => one.identifier);
+
+    expect(laidByTheTable).toHaveLength(MAX_FLOOR_PICTURES - 2);
+    expect(laidByTheReplay.sort()).toEqual([...laidByTheTable].sort());
+  });
+
   it('leaves a real character that is put away off the board', () => {
     ObjectStore.instance.add(keep(new GameTable('board-view-empty')), false);
     const character = keep(GameCharacter.create('盗賊', 1, 'img-1'));
@@ -554,6 +577,32 @@ describe('the pictures laid on the floor', () => {
     expect(drawnFor(board(80), A_GUEST)).toContain('rug');
     expect(drawnFor(board(600), A_GUEST)).not.toContain('rug');
     expect(drawnFor(board(600), THE_GM)).toContain('rug');
+  });
+
+  it('lays for a seat only what the table lays, choosing before the fog keeps any of them from it', () => {
+    const near = (at: number) => rug(`r${String(at).padStart(2, '0')}`, { location: { name: 'table', x: 40, y: 40 } });
+    const far = (at: number) =>
+      rug(`r${String(at).padStart(2, '0')}`, { zindex: 1, location: { name: 'table', x: 600, y: 600 } });
+    const board = [
+      table('t1', { fogEnabled: true, fogMode: 'hard', width: 20, height: 20 }),
+      selecter('t1'),
+      cursor('alice', PeerRole.Player),
+      piece('scout', 'character', {
+        owner: 'alice',
+        visionRange: 2,
+        location: { name: 'table', x: 40, y: 40, surface: 'floor' },
+      }),
+      ...Array.from({ length: MAX_FLOOR_PICTURES }, (_, at) => near(at)).flat(),
+      ...far(MAX_FLOOR_PICTURES).flat(),
+      ...far(MAX_FLOOR_PICTURES + 1),
+    ];
+    const laid = (viewer: ReplayViewer) =>
+      buildReplayBoardScene(board, viewer)!.floorPictures.map((one) => one.identifier);
+
+    expect(laid(THE_GM)).toHaveLength(MAX_FLOOR_PICTURES);
+    expect(laid(THE_GM)).not.toContain('r00');
+    expect(laid(A_GUEST)).toEqual(laid(THE_GM).filter((identifier) => identifier < `r${MAX_FLOOR_PICTURES}`));
+    expect(laid(A_GUEST)).not.toContain('r00');
   });
 
   it('lays no more than a table lays, those in front kept, and draws none of them that shows nothing', () => {

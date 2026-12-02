@@ -11,16 +11,14 @@ import {
   type ReplayVisibility,
 } from '@axe/domain/replay/replay-event';
 import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
+import { keepHeldThingsAsSeen, mayNameReplayThing, REPLAY_NAMED_TO } from '@axe/domain/replay/replay-read-back';
 import {
   characterHeldIn,
   heldOfSyncData,
   hiddenPiecesIn,
   inheritOwnerVisibility,
-  keepHeldThingsAsSeen,
   keepOlderLinesAsSeen,
-  mayNameReplayTarget,
   narrowerVisibility,
-  REPLAY_FRONT_SEEN_BY,
   replayPartiesIn,
   visibilityOfChatLine,
   visibilityOfDisclosure,
@@ -77,6 +75,7 @@ describe('replay visibility', () => {
         { owner: 'erin', partyIdentifier: 'p2' },
       ],
       parties: [{ identifier: 'p1', playerIds: ['dave'] }],
+      players: [] as string[],
     });
 
     it('is kept to its owner and whoever shares its party, as the table seats them, and the game master', () => {
@@ -98,6 +97,21 @@ describe('replay visibility', () => {
       });
     });
 
+    it('is shown to the guests too where it is a player’s in the room, as the table seats a guest', () => {
+      const room = () => ({ ...parties(), players: ['bob', 'erin'] });
+
+      expect(visibilityOfHeld({ owner: 'bob', stealth: '1', location: { name: 'table' } }, { parties: room })).toEqual({
+        kind: 'direct',
+        to: ['bob'],
+        guests: true,
+      });
+      for (const owner of ['', 'gm', 'zed']) {
+        expect(
+          visibilityOfHeld({ owner, stealth: '1', location: { name: 'table' } }, { parties: room })
+        ).not.toHaveProperty('guests');
+      }
+    });
+
     it('is kept no wider than what it discloses', () => {
       const kept = { owner: 'bob', stealth: '1', disclosureMode: 'gm', location: { name: 'table' } };
 
@@ -115,15 +129,33 @@ describe('replay visibility', () => {
   describe('narrowerVisibility', () => {
     const direct = (...to: string[]): ReplayVisibility => ({ kind: 'direct', to });
 
+    const withGuests = (...to: string[]): ReplayVisibility => ({ kind: 'direct', to, guests: true });
+
     it.each([
       [PUBLIC_VISIBILITY, direct('a'), direct('a')],
       [GM_ONLY_VISIBILITY, direct('a'), GM_ONLY_VISIBILITY],
       [PLAYERS_VISIBILITY, direct('a'), direct('a')],
       [PLAYERS_VISIBILITY, PUBLIC_VISIBILITY, PLAYERS_VISIBILITY],
       [direct('a', 'b'), direct('b', 'c'), direct('b')],
+      [PUBLIC_VISIBILITY, withGuests('a'), withGuests('a')],
+      [withGuests('a', 'b'), withGuests('b', 'c'), withGuests('b')],
+      [withGuests('a'), direct('a'), direct('a')],
+      [PLAYERS_VISIBILITY, withGuests('a'), direct('a')],
+      [GM_ONLY_VISIBILITY, withGuests('a'), GM_ONLY_VISIBILITY],
     ])('narrows %j and %j to %j, either way round', (a, b, narrowest) => {
       expect(narrowerVisibility(a, b)).toEqual(narrowest);
       expect(narrowerVisibility(b, a)).toEqual(narrowest);
+    });
+
+    it('lets a guest see what is sent to the guests, and no player it does not name', () => {
+      const seen = { ...event(1, ReplayEventKind.ObjectMove, 'scout', withGuests('alice')), actorId: 'gm' };
+
+      expect(canViewReplayEvent(seen, { userId: 'g-1', role: PeerRole.Guest })).toBe(true);
+      expect(canViewReplayEvent(seen, { userId: 'alice', role: PeerRole.Player })).toBe(true);
+      expect(canViewReplayEvent(seen, { userId: 'bob', role: PeerRole.Player })).toBe(false);
+      expect(
+        canViewReplayEvent({ ...seen, visibility: direct('alice') }, { userId: 'g-1', role: PeerRole.Guest })
+      ).toBe(false);
     });
   });
 
@@ -413,7 +445,9 @@ describe('replay visibility', () => {
     it.each(naming)('names a card %s to %s only where it was shown its front', (_way, seat, named, viewer) => {
       const told = keepHeldThingsAsSeen([eventOf({ board: named.board, target: 'k', toldTo: [] })], named.board)[0];
 
-      expect(mayNameReplayTarget(told, viewer)).toBe(named.namedTo.includes(seat));
+      expect(canViewReplayEvent(told, viewer) && mayNameReplayThing(told, 'k', viewer)).toBe(
+        named.namedTo.includes(seat)
+      );
     });
 
     it('names a card shown to everyone even where no reader is given, and one that is not to nobody', () => {
@@ -421,20 +455,20 @@ describe('replay visibility', () => {
       const down = [card({ state: FACE_DOWN })];
       const [hidden] = keepHeldThingsAsSeen([eventOf({ board: down, target: 'k', toldTo: [] })], down);
 
-      expect(mayNameReplayTarget(shown)).toBe(true);
-      expect(mayNameReplayTarget(hidden)).toBe(false);
+      expect(mayNameReplayThing(shown, 'k')).toBe(true);
+      expect(mayNameReplayThing(hidden, 'k')).toBe(false);
     });
 
     it('works who was shown the front out afresh each time, whatever an earlier reading left in the detail', () => {
       const stale = {
         ...eventOf({ board: [card({})], target: 'k', toldTo: [] }),
-        detail: { [REPLAY_FRONT_SEEN_BY]: { kind: 'direct', to: [] } },
+        detail: { [REPLAY_NAMED_TO]: { k: { kind: 'direct', to: [] } }, frontSeenBy: { kind: 'direct', to: [] } },
       };
 
       const [read] = keepHeldThingsAsSeen([stale], [card({})]);
 
-      expect(REPLAY_FRONT_SEEN_BY in read.detail).toBe(false);
-      expect(mayNameReplayTarget(read, SEATS['another player'])).toBe(true);
+      expect(read.detail).toEqual({});
+      expect(mayNameReplayThing(read, 'k', SEATS['another player'])).toBe(true);
     });
 
     it('turns a card into a hand face down from the table, judging the move as it leaves the card', () => {

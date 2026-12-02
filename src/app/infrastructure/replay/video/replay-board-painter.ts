@@ -363,7 +363,11 @@ function traceBoardHexes(ctx: ReplayFrameCanvas, scene: ReplayBoardScene, camera
   }
 }
 
-/** Every piece to draw, in the order to draw them: those on the board now, and those leaving it. */
+/**
+ * Every piece to draw, in the order to draw them: those on the board now, and those leaving it. A piece
+ * the board did not draw as the beat began, as one stepping out of stealth or out of the dark, shows
+ * nothing of where it set out from: it comes in where it ends up rather than along its way there.
+ */
 function placePieces(paint: ReplayBoardPaint): PlacedPiece[] {
   const motionsOf = new Map<string, ReplayMotion[]>();
   for (const motion of paint.beat?.segment.motions ?? []) {
@@ -378,9 +382,11 @@ function placePieces(paint: ReplayBoardPaint): PlacedPiece[] {
 
   for (const piece of paint.scene.pieces) {
     present.add(piece.identifier);
-    const motions = motionsOf.get(piece.identifier);
+    const earlier = earlierOf.get(piece.identifier) ?? null;
+    const moves = motionsOf.get(piece.identifier);
+    const motions = moves && !earlier ? moves.map(arrivingWhereItEnds) : moves;
     const state = motions ? replayPieceStateAt(motions, localMs) : STILL_PIECE;
-    placed.push({ piece, state, earlier: earlierOf.get(piece.identifier) ?? null });
+    placed.push({ piece, state, earlier });
   }
   for (const piece of paint.before?.pieces ?? []) {
     if (present.has(piece.identifier)) continue;
@@ -395,6 +401,11 @@ function placePieces(paint: ReplayBoardPaint): PlacedPiece[] {
       a.piece.z - b.piece.z ||
       a.piece.y - b.piece.y
   );
+}
+
+/** A move of a piece that was not drawn where it set out from, as an arrival where it ends, timed as the move. */
+function arrivingWhereItEnds(motion: ReplayMotion): ReplayMotion {
+  return motion.kind === 'path' ? { ...motion, kind: 'arrive', route: [] } : motion;
 }
 
 function positionOf(one: PlacedPiece): { x: number; y: number } {

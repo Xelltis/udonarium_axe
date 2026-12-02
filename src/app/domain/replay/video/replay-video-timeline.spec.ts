@@ -7,6 +7,7 @@ import {
   type ReplayVisibility,
 } from '@axe/domain/replay/replay-event';
 import { REPLAY_HIDDEN_NUMBER_FLAG } from '@axe/domain/replay/replay-event-category';
+import { REPLAY_NAMED_TO } from '@axe/domain/replay/replay-read-back';
 import { REPLAY_PAGE_MIN_MS } from '@axe/domain/replay/video/replay-text-layout';
 import {
   buildReplayVideoTimeline,
@@ -360,6 +361,23 @@ describe('laying a recording out as a video', () => {
         { identifier: 'c-ninja', nameless: 'feature.replay.video.round{"round":2}' },
         { identifier: 'c-ninja', nameless: '' },
       ]);
+    });
+
+    it('says whose turn it is without the name where the line keeps the name from the viewer', () => {
+      const kept = event(
+        ReplayEventKind.TurnChange,
+        { round: 2, [REPLAY_NAMED_TO]: { 'c-ninja': { kind: 'gm-only' } } },
+        { targetId: 'c-ninja' }
+      );
+      const forGuest = buildReplayVideoTimeline([kept], options({ nameOf: () => '忍者' }));
+      const forMaster = buildReplayVideoTimeline(
+        [kept],
+        options({ viewer: { userId: 'gm', role: PeerRole.GameMaster }, nameOf: () => '忍者' })
+      );
+
+      expect(forGuest.segments[0]).toMatchObject({ kind: 'banner', text: 'feature.replay.video.round{"round":2}' });
+      expect(forGuest.segments[0]).not.toHaveProperty('subject');
+      expect(forMaster.segments[0]).toMatchObject({ text: 'feature.replay.video.roundTurn{"round":2,"name":"忍者"}' });
     });
 
     it('names every piece in a video made for the game master', () => {

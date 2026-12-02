@@ -316,7 +316,7 @@ export class ReplayVideoRenderer {
     } else {
       const shot: ReplayCameraShot =
         segment.kind === 'board' ? 'action' : segment.focus.length > 0 ? 'speaker' : 'wide';
-      const points = segment.kind === 'board' ? this.shownRouteStarts(segment, scene) : [];
+      const points = segment.kind === 'board' ? this.shownRouteStarts(segment) : [];
       frame = replayCameraTarget(scene, segment.focus, aspect, shot, points);
     }
     this.cameras.set(index, frame);
@@ -324,12 +324,12 @@ export class ReplayVideoRenderer {
   }
 
   /**
-   * Where each move of a beat sets out from, for the pieces the board draws as the beat begins or as it
-   * ends: a piece the board keeps from the viewer does not draw the camera to where it went.
+   * Where each move of a beat sets out from, for the pieces the board draws as the beat begins: a piece
+   * the board keeps from the viewer there, as one still in stealth or in the dark, does not draw the
+   * camera to where it set out from, as the painter brings it in where it ends up.
    */
-  private shownRouteStarts(segment: ReplayBoardSegment, scene: ReplayBoardScene): ReplayRoutePoint[] {
-    const shown = new Set(scene.pieces.map((piece) => piece.identifier));
-    for (const piece of this.sceneAt(segment.boardFrom)?.pieces ?? []) shown.add(piece.identifier);
+  private shownRouteStarts(segment: ReplayBoardSegment): ReplayRoutePoint[] {
+    const shown = new Set((this.sceneAt(segment.boardFrom)?.pieces ?? []).map((piece) => piece.identifier));
     return segment.motions.filter((motion) => shown.has(motion.targetId)).flatMap((motion) => motion.route.slice(0, 1));
   }
 

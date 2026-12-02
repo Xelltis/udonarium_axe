@@ -21,7 +21,7 @@
 | `jukebox`                                                                                                                                                                | `media.bgm` / `media.se`                                                             | 曲の切り替え・停止・SEトリガ・ジングル（`media.bgm`に`once`を付ける）                                                                                                          |
 | `background-sound`                                                                                                                                                       | `media.bgs`                                                                          | 環境音の開始と停止（`isPlaying`の変化）。音量だけの変更は記録しない                                                                                                            |
 | `vn-stage`                                                                                                                                                               | `vn.scene` / `vn.playhead` / `vn.direct`                                             | 背景転換・語りの送り・進行役の交代                                                                                                                                             |
-| `TurnState`                                                                                                                                                              | `turn.change`                                                                        | ラウンド・フェーズ・手番のコマ・陣営フェイズ                                                                                                                                   |
+| `TurnState`                                                                                                                                                              | `turn.change`                                                                        | ラウンド・フェーズ・手番のコマ・陣営フェイズ。行は全員に見せ、見えないコマの名前は読み直すときに伏せる（`namedTo`）                                                            |
 | `Vote`                                                                                                                                                                   | `vote.start` / `vote.finish`                                                         | 投票と点呼を区別する                                                                                                                                                           |
 | `game-table`の見た目                                                                                                                                                     | `table.scene`                                                                        | 盤面画像・壁画像・暗闇。`selected`は対象外（切替は合図側）                                                                                                                     |
 | `PeerCursor.role`                                                                                                                                                        | `peer.role`                                                                          | `lastControl*`の頻繁な更新は拾わない                                                                                                                                           |
@@ -66,10 +66,11 @@
 | `chat-reaction`                | 付け外ししたスタンプ（`stamps`）                                                                   |
 | `stamp-pack`                   | 組の名前と、入っている画像                                                                         |
 | `board-switch` / `board-stash` | スイッチの中身と押された記録、スイッチで伏せた物の控え                                             |
-| `table-ambience`               | 種類・色・濃さ・水の設定など（`ambienceKind`ほか）                                                 |
+| `table-ambience`               | 種類・色・濃さ・水の設定など（`ambienceKind`ほか）。視界をさえぎる・明るさの設定も同じく落ちる     |
 | `floor-picture`                | 重なり順（`zindex`）。名前・大きさ・不透明度・画像はデータ要素の値の変化（`data`の規則）として残る |
 
 `floor-picture`は動画の盤面に描く種類なので、重なり順の変化も標準で盤面のためだけの出来事として残る（`isReplayBoardSourceAlias`）。
+`table-ambience`は動画の視界と読み直すときの暗闇・霧の判定が、視界をさえぎる霧の帯（`blocksSight`）と明るさの区域（`brightness`）を卓と同じに読むので、変化はすべて標準でも盤面のためだけの出来事として残る。この版より前に標準で録った記録には、途中で置いた・変えた区域が残っていない。
 
 ## 記録できないもの
 
