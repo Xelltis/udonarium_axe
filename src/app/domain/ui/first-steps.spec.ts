@@ -10,6 +10,7 @@ import {
   firstStepTextKey,
 } from '@axe/domain/ui/first-steps';
 import { isMenuCommandOffered, menuCommandOf } from '@axe/domain/ui/menu-command';
+import { seatOf } from '@axe/testing/menu-seat';
 
 const ROLE_OF: Readonly<Record<FirstStepSeat, PeerRole>> = {
   gameMaster: PeerRole.GameMaster,
@@ -35,7 +36,7 @@ describe('the first steps of each seat', () => {
         const command = menuCommandOf(step.command);
 
         expect(command, `${seat}: ${step.id}`).not.toBeNull();
-        expect(isMenuCommandOffered(command!, ROLE_OF[seat]), `${seat}: ${step.id}`).toBe(true);
+        expect(isMenuCommandOffered(command!, seatOf(ROLE_OF[seat])), `${seat}: ${step.id}`).toBe(true);
       }
     }
   });

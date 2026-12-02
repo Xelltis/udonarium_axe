@@ -217,6 +217,20 @@ describe('buildInventoryObjectContextMenu()', () => {
     actions.find((a) => a.name === '詳細を表示')!.action!();
     expect(showDetail).toHaveBeenCalledWith(character as unknown as GameCharacter);
   });
+
+  it('marks every entry but the sheet and finding it on the table with the piece, as speaking as it or changing it', () => {
+    const piece = makeCharacterAt('table');
+    const actions = buildInventoryObjectContextMenu(piece, makeService(), defaultCallbacks(), t, ['第1話'], {
+      on: false,
+    });
+    const entries = actions.filter((action) => action.name !== '');
+
+    expect(entries.filter((action) => action.writes === undefined).map((action) => action.name)).toEqual([
+      t('feature.character.contextMenu.showDetail'),
+      t('feature.inventory.contextMenu.showOnTable'),
+    ]);
+    expect(entries.every((action) => action.writes === undefined || action.writes === piece)).toBe(true);
+  });
 });
 
 describe('buildInventoryFolderAssignMenu()', () => {

@@ -67,6 +67,12 @@ export interface AgentKindAction<T> {
   readonly access: AgentAccess;
   readonly input: AgentObjectSchema;
   readonly destructive?: boolean;
+  /**
+   * Whether it uses the thing as the game plays it rather than changing it, as a door is opened: what
+   * the room keeps from a seat that may not change the thing (`RolePermissionService.canHandle`) does
+   * not hold it back, and the hand the screen holds it to answers instead, as it does on the screen.
+   */
+  readonly plays?: boolean;
   run(object: T, args: AgentArgs): unknown;
 }
 

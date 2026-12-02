@@ -73,7 +73,12 @@ export class GameCharacterSettingsTabComponent {
   private readonly rolePermission = inject(RolePermissionService);
   private readonly ride = inject(RideService);
 
-  readonly isReadOnly = computed(() => !this.rolePermission.canEditTabletop());
+  /**
+   * Whether this reader may only read the piece's settings: one they may not handle
+   * (`RolePermissionService.canHandle`), as a guest may handle none and a player the room keeps to their
+   * own pieces another's. The settings stay drawn as they are, with nothing in them to press.
+   */
+  readonly isReadOnly = computed(() => !this.rolePermission.canHandle(this.character()));
   /** Whether the reader may hide the piece's name, or show one hidden: a game master alone. */
   protected readonly canHideName = computed(() => this.rolePermission.canSeeHidden());
 
@@ -396,11 +401,11 @@ export class GameCharacterSettingsTabComponent {
 
   /**
    * Files the character under the folder path typed into the folder field, as {@link fileUnderFolder}
-   * files it, and writes the path as it is stored back into the field. Users who may not edit the table
-   * change nothing.
+   * files it, and writes the path as it is stored back into the field. Users who may not handle the
+   * piece ({@link isReadOnly}) change nothing.
    */
   onSetFolder(event: Event): void {
-    if (!this.rolePermission.canEditTabletop()) return;
+    if (this.isReadOnly()) return;
     const character = this.character();
     const input = event.target as HTMLInputElement;
     fileUnderFolder(character, input.value);

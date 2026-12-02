@@ -6,6 +6,7 @@ import { EffectLibraryService } from '@axe/application/effect/effect-library.ser
 import { HotbarStoreService } from '@axe/application/hotbar/hotbar-store.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { getRangeMenuItems } from '@axe/application/tabletop/tabletop-action-helpers';
@@ -16,7 +17,6 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { clampOr } from '@axe/core/util/clamp';
 import { BUFF_COLORS } from '@axe/domain/character/buff-appearance';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { selectControllableCharacters } from '@axe/domain/character/owned-characters';
 import { PaletteCommandGroup, paletteCommandGroups } from '@axe/domain/chat/palette-rows';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { presetGlyphSvg } from '@axe/domain/effect/effect-shapes';
@@ -132,6 +132,7 @@ export class HotbarSlotEditorComponent {
   private readonly tabletopAction = inject(TabletopActionService);
   private readonly hotbarStore = inject(HotbarStoreService);
   private readonly chatSpeaker = inject(ChatSpeakerService);
+  private readonly permissions = inject(RolePermissionService);
   private readonly t = inject(TRANSLATE_FN);
 
   readonly cell = signal<HotbarCell>({ page: 0, slotIndex: 0 });
@@ -223,10 +224,8 @@ export class HotbarSlotEditorComponent {
     const draft = this.draft();
     if (!draft.characterIdentifier.trim() && !draft.characterName.trim()) return this.chatSpeaker.current();
 
-    const found = findSlotActor(
-      draft,
-      this.objectStore.getObjects<GameCharacter>(GameCharacter),
-      PeerCursor.myCursor?.userId ?? ''
+    const found = findSlotActor(draft, this.objectStore.getObjects<GameCharacter>(GameCharacter), (piece) =>
+      this.permissions.canTakeUp(piece)
     );
     return found?.character ?? null;
   });
@@ -289,16 +288,15 @@ export class HotbarSlotEditorComponent {
     return options.kind === 'panel' ? options.panel : DEFAULT_CHARACTER_PANEL;
   });
   /**
-   * The menu entries a menu slot may press: every one this seat's role is offered, from the
+   * The menu entries a menu slot may press: every one this seat is offered, from the
    * floating menu and the toolbars alike, but not those that draw a menu of their own, nor the chat
    * tools, which are pressed on a line said in chat.
    */
   protected readonly menuChoices = computed(() => {
-    this.objectChange.trackMyCursor();
-    const role = PeerCursor.myRole;
+    const seat = this.permissions.menuSeat();
     return MENU_COMMANDS.filter(
       (command) =>
-        command.action.kind !== 'custom' && command.action.kind !== 'chatTool' && isMenuCommandOffered(command, role)
+        command.action.kind !== 'custom' && command.action.kind !== 'chatTool' && isMenuCommandOffered(command, seat)
     );
   });
   /** The scenes a scene slot may put on. */
@@ -570,10 +568,9 @@ export class HotbarSlotEditorComponent {
   protected readonly actors = computed<{ value: string; name: string }[]>(() => {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
     const bound = this.opened().identifier;
-    return selectControllableCharacters(
-      this.objectStore.getObjects<GameCharacter>(GameCharacter),
-      PeerCursor.myCursor?.userId ?? ''
-    )
+    return this.objectStore
+      .getObjects<GameCharacter>(GameCharacter)
+      .filter((character) => this.permissions.canTakeUp(character))
       .filter((character) => this.vision.mayBeNamed(character) || character.identifier === bound)
       .map((character) => ({ value: character.identifier, name: this.names.shown(character) }));
   });

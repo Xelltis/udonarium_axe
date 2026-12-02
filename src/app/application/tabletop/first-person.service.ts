@@ -13,7 +13,6 @@ import { StandingGroundService } from '@axe/application/tabletop/standing-ground
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { FirstPersonPreferenceService } from '@axe/application/ui/first-person-preference.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { isControllableByUser } from '@axe/domain/character/character-control';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { Party } from '@axe/domain/party/party';
@@ -376,8 +375,9 @@ export class FirstPersonService {
 
   /**
    * Whether this seat may walk a piece about from the eye, or from behind it: a game master any, and
-   * anyone else one they control, or under a shared view one whose party they play. Never a locked
-   * piece, nor while a move is being planned or a replay is open.
+   * anyone else one they may take up (`RolePermissionService.canTakeUp`), or under a shared view one
+   * of their own or one whose party they play. Never a locked piece, nor while a move is being
+   * planned or a replay is open.
    */
   mayWalk(piece: GameCharacter, forced = false): boolean {
     this.objectChange.trackMyCursor();
@@ -388,9 +388,9 @@ export class FirstPersonService {
     if (this.links.bodyOf(piece)) return false;
     if (me.isGameMaster) return true;
     if (forced) {
-      return (piece.owner.length > 0 && isControllableByUser(piece, me.userId)) || this.plays(piece, me.userId);
+      return (piece.owner.length > 0 && this.rolePermission.canTakeUp(piece)) || this.plays(piece, me.userId);
     }
-    return isControllableByUser(piece, me.userId);
+    return this.rolePermission.canTakeUp(piece);
   }
 
   /** Whether the piece being looked out of is carrying its own light. */
@@ -431,7 +431,7 @@ export class FirstPersonService {
     const userId = PeerCursor.myCursor?.userId ?? '';
     return firstPersonSeats(
       characters,
-      userId,
+      (character) => this.rolePermission.canTakeUp(character),
       (character) => this.canLookOutOf(character),
       new Set(this.playedParties(userId))
     ).map((seat) => {

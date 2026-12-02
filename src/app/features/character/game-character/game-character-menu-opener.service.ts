@@ -37,6 +37,12 @@ export function screenCentreOf(
 }
 
 /**
+ * What a piece's detail offers of the menu of a piece the reader may view but not handle, as that menu
+ * offers (`buildReadOnlyCharacterContextMenu`): its detail, aiming at it, and the menu itself.
+ */
+const READ_ONLY_QUICK_ACTIONS: readonly PieceQuickAction[] = ['detail', 'target', 'menu'];
+
+/**
  * The way into a character's menu, and into what a piece's detail offers of it.
  *
  * The menu itself, and the panels it opens, are fetched apart from the code the page starts with:
@@ -98,13 +104,18 @@ export class GameCharacterMenuOpenerService implements PieceQuickActionsPort {
 
   /**
    * What a piece's detail may offer of its menu: nothing to a seat the menu does not open for, only
-   * the aiming for a piece the reader may not view, and otherwise the first things the menu lists,
-   * with the menu itself where the piece is drawn for it to open round.
+   * the aiming for a piece the reader may not view, only what reads it for one they may not handle
+   * (`RolePermissionService.canHandle`), and otherwise the first things the menu lists, with the menu
+   * itself where the piece is drawn for it to open round.
    */
   offered(char: GameCharacter): readonly PieceQuickAction[] {
     if (!this.rolePermission.canEditTabletop()) return [];
     if (!this.disclosureService.canView(char)) return ['target'];
-    return PIECE_QUICK_ACTIONS.filter((action) => action !== 'menu' || this.hosts.has(char.identifier));
+    const handled = this.rolePermission.canHandle(char);
+    return PIECE_QUICK_ACTIONS.filter(
+      (action) =>
+        (action !== 'menu' || this.hosts.has(char.identifier)) && (handled || READ_ONLY_QUICK_ACTIONS.includes(action))
+    );
   }
 
   /** Does one of them, through what the entry of the menu itself calls. */

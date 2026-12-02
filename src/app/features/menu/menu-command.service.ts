@@ -44,6 +44,7 @@ import {
   menuCommandOf,
   MenuCustomName,
   MenuCycleName,
+  MenuSeat,
   MenuToggleName,
   SMALL_SCREEN_ABSENT,
 } from '@axe/domain/ui/menu-command';
@@ -264,9 +265,12 @@ export class MenuCommandService {
     return PeerCursor.myRole;
   });
 
+  /** This seat as the menus read it, which settles what they offer it along with what the room lets it do. */
+  readonly seat = computed<MenuSeat>(() => this.rolePermission.menuSeat());
+
   /** Whether this seat is offered the command at all. */
   offers(command: MenuCommand): boolean {
-    return isMenuCommandOffered(command, this.role());
+    return isMenuCommandOffered(command, this.seat());
   }
 
   /**

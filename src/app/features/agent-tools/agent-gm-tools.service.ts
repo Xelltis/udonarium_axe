@@ -6,14 +6,13 @@ import { ScenarioTextService } from '@axe/application/chat/scenario-text.service
 import { EffectCastService } from '@axe/application/effect/effect-cast.service';
 import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
 import { CutInService } from '@axe/application/media/cut-in.service';
-import { TableBgmService } from '@axe/application/media/table-bgm.service';
 import { BoardSceneLoader } from '@axe/application/tabletop/board-scene-loader';
+import { GameTableService } from '@axe/application/tabletop/game-table.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
-import { emitSelectGameTable } from '@axe/core/event/domain-events';
 import type { AudioFile } from '@axe/core/storage/audio-file';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -57,7 +56,7 @@ export class AgentGmTools {
   private readonly jukebox = inject(JukeboxPlaybackService);
   private readonly audioStorage = inject(AudioStorage);
   private readonly cutIns = inject(CutInService);
-  private readonly tableBgm = inject(TableBgmService);
+  private readonly tables = inject(GameTableService);
   private readonly scenes = inject(BoardSceneLoader);
   private readonly scenarioTexts = inject(ScenarioTextService);
   private readonly tabletop = inject(TabletopService);
@@ -201,11 +200,8 @@ export class AgentGmTools {
       (each) => each.name,
       'table'
     );
-    const was = this.tabletop.currentTable.identifier;
-    emitSelectGameTable({ identifier: table.identifier });
-    if (table.identifier !== was) {
-      this.cutIns.launchForTable(table);
-      this.tableBgm.playFor(table);
+    if (!this.tables.show(table)) {
+      throw new AgentToolError('not_allowed', 'Only the game master may change the board in this room.');
     }
     return { table: { id: table.identifier, name: table.name } };
   }

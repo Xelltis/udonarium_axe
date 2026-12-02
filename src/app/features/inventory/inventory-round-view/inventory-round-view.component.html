@@ -164,7 +164,7 @@
               [attr.data-current]="one.current || null"
               [attr.data-next]="one.next || null"
               [attr.aria-current]="one.current ? 'step' : null"
-              [attr.aria-disabled]="!canEdit() || null"
+              [attr.aria-disabled]="!turns.mayGiveTurnTo(one.piece.identifier) || null"
               [attr.aria-label]="pieceLabel(one)"
               [attr.tabindex]="tabStop() === one.piece.identifier ? 0 : -1"
               [style.top.px]="across() ? (stripHeightAcross - one.slot.size) / 2 : one.slot.at"
@@ -317,7 +317,7 @@
             'feature.turnOrder.peekWith' | transloco: { names: companionNames(one) }
           }}</span>
         }
-        @if (canEdit() && !one.current) {
+        @if (turns.mayGiveTurnTo(one.piece.identifier) && !one.current) {
           @if (pinned()) {
             <button
               type="button"

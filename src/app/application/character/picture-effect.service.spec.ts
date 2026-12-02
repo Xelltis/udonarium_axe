@@ -5,6 +5,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { PICTURE_EFFECT_PRESETS } from '@axe/domain/character/picture-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 
 describe('PictureEffectService', () => {
   const originalCursor = PeerCursor.myCursor;

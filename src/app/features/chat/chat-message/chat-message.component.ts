@@ -977,8 +977,8 @@ export class ChatMessageComponent {
   }
 
   /**
-   * Whether a stamp may be put on the line, which the room may have turned off, and which a guest on
-   * a room server may not.
+   * Whether a stamp may be put on the line, which the room may have turned off, and which a guest may
+   * only where the room lets guests react (`ChatReactionService.mayReact`).
    */
   get canReact(): boolean {
     return this.abilities.react;

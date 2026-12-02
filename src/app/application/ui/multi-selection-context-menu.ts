@@ -17,6 +17,8 @@ export interface MultiSelectionContextDeps {
   readonly t: TranslateFn;
   readonly selectionSignalService: SelectionSignalService;
   readonly gridSize: number;
+  /** Whether this seat may copy or put away a selected object (`RolePermissionService.canHandle`). */
+  readonly mayHandle: (object: TabletopObject) => boolean;
   /** Throws whatever dice are among the selection. Left out where nothing can throw them. */
   readonly rollDice?: (dice: DiceSymbol[]) => void;
   /** The pieces the selected dice can be put away into, and how to do it. */
@@ -29,7 +31,8 @@ export interface MultiSelectionContextDeps {
 /**
  * Builds the context menu for several selected pieces at once.
  *
- * It offers copying the unlocked pieces, sending them to the graveyard and clearing the selection.
+ * It offers copying the unlocked pieces this seat may handle and sending them to the graveyard, where
+ * it may handle any of the selection at all, and clearing the selection.
  * A picture laid on the floor is copied while its table has room for it, counted again after each
  * copy, and is never sent to the graveyard: it lies on the map rather than standing on it, and is taken
  * away by deleting it. Where the caller supplies the means, it says once that pictures were left out,
@@ -42,9 +45,43 @@ export function buildMultiSelectionContextMenu(
 ): ContextMenuAction[] {
   const { t, selectionSignalService, gridSize, rollDice, diceOwners, storeDice, tellNoRoomForFloorPictures } = deps;
   const count = objects.length;
-  const movable = objects.filter((o) => !isLockedInPlace(o));
+  const handled = objects.filter((o) => deps.mayHandle(o));
+  const movable = handled.filter((o) => !isLockedInPlace(o));
   const seesHidden = canRoleSeeHidden(PeerCursor.myRole);
   const dice = objects.filter((o): o is DiceSymbol => o instanceof DiceSymbol && o.isOpenTo(seesHidden));
+  const putAway: ContextMenuAction[] =
+    handled.length < 1
+      ? []
+      : [
+          {
+            name: t('feature.tabletop.selection.copyAll'),
+            action: () => {
+              // A part whose body is copied too comes with the body's copy, not as one more part of the body.
+              const withBody = (obj: TabletopObject) =>
+                obj instanceof GameCharacter &&
+                obj.isWrittenAsPart &&
+                movable.some((one) => one.identifier === obj.ridingOn);
+              const cloned: string[] = [];
+              let leftOut = false;
+              for (const obj of movable.filter((one) => !isWithheldHere(one) && !withBody(one))) {
+                if (obj instanceof FloorPicture && !roomBeside(obj)) leftOut = true;
+                else cloned.push(copyBeside(obj, gridSize).identifier);
+              }
+              if (leftOut) tellNoRoomForFloorPictures?.();
+              if (cloned.length > 0) selectionSignalService.replaceSelection(cloned);
+            },
+          },
+          {
+            name: t('feature.tabletop.selection.moveAllGraveyard'),
+            action: () => {
+              for (const obj of movable) {
+                if (!(obj instanceof FloorPicture)) obj.setLocation('graveyard');
+              }
+              selectionSignalService.clearSelection();
+            },
+          },
+          ContextMenuSeparator,
+        ];
 
   return [
     {
@@ -75,32 +112,7 @@ export function buildMultiSelectionContextMenu(
         ]
       : []),
     ...(rollDice && dice.length > 0 ? [ContextMenuSeparator] : []),
-    {
-      name: t('feature.tabletop.selection.copyAll'),
-      action: () => {
-        // A part whose body is copied too comes with the body's copy, not as one more part of the body.
-        const withBody = (obj: TabletopObject) =>
-          obj instanceof GameCharacter && obj.isWrittenAsPart && movable.some((one) => one.identifier === obj.ridingOn);
-        const cloned: string[] = [];
-        let leftOut = false;
-        for (const obj of movable.filter((one) => !isWithheldHere(one) && !withBody(one))) {
-          if (obj instanceof FloorPicture && !roomBeside(obj)) leftOut = true;
-          else cloned.push(copyBeside(obj, gridSize).identifier);
-        }
-        if (leftOut) tellNoRoomForFloorPictures?.();
-        if (cloned.length > 0) selectionSignalService.replaceSelection(cloned);
-      },
-    },
-    {
-      name: t('feature.tabletop.selection.moveAllGraveyard'),
-      action: () => {
-        for (const obj of movable) {
-          if (!(obj instanceof FloorPicture)) obj.setLocation('graveyard');
-        }
-        selectionSignalService.clearSelection();
-      },
-    },
-    ContextMenuSeparator,
+    ...putAway,
     {
       name: t('feature.tabletop.selection.clear'),
       action: () => selectionSignalService.clearSelection(),
@@ -120,6 +132,7 @@ export interface TryBuildMultiSelectionContextMenuOptions {
   readonly objectStore: ObjectStore;
   readonly t: TranslateFn;
   readonly gridSize: number;
+  readonly mayHandle: (object: TabletopObject) => boolean;
   readonly rollDice?: (dice: DiceSymbol[]) => void;
   readonly diceOwners?: { identifier: string; name: string }[];
   readonly storeDice?: (dice: DiceSymbol[], ownerIdentifier: string) => void;
@@ -142,6 +155,7 @@ export function tryBuildMultiSelectionContextMenu(
     objectStore,
     t,
     gridSize,
+    mayHandle,
     rollDice,
     diceOwners,
     storeDice,
@@ -160,6 +174,7 @@ export function tryBuildMultiSelectionContextMenu(
     t,
     selectionSignalService,
     gridSize,
+    mayHandle,
     rollDice,
     diceOwners,
     storeDice,

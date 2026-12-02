@@ -84,6 +84,7 @@ export class CreateObjectMenuService implements CreateObjectMenu {
     makeManyDice: (position) => void this.openDiceCreateDialog(position),
     makeDeck: (position) => void this.openDeckBuilder(position),
     makeFloorPicture: (position) => void this.layFloorPicture(position),
+    editsBoard: () => this.rolePermission.canEditBoard(),
   };
 
   /** Everything the table can have made on it, in the order its menu lists it. */

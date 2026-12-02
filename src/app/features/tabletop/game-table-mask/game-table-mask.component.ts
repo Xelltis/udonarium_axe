@@ -14,6 +14,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { CoordinateService } from '@axe/application/input/coordinate.service';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
@@ -113,6 +114,7 @@ export class GameTableMaskComponent {
   private readonly tabletopService = inject(TabletopService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translateFn = inject(TRANSLATE_FN);
+  private readonly permission = inject(RolePermissionService);
 
   /**
    * What the mask shows, laid out here for the table's canvas to draw the mask from a picture of it:
@@ -613,7 +615,7 @@ export class GameTableMaskComponent {
   }
   /**
    * Toggles the cell under the pointer in the scratch in progress; only the peer scratching the
-   * mask can.
+   * mask can, while it may change the board (`RolePermissionService.canHandle`).
    *
    * While dragging, a cell is toggled once as the pointer enters it; a fresh press may toggle the
    * same cell again. Picks are written to the mask after 250 ms without a new one, so a drag
@@ -621,7 +623,7 @@ export class GameTableMaskComponent {
    */
   scratching(isStart: boolean, position: { offsetX: number; offsetY: number } | null = null) {
     const mask = this.gameTableMask();
-    if (!mask || !mask.isMine) return;
+    if (!mask || !mask.isMine || !this.permission.canHandle(mask)) return;
     let offsetX;
     let offsetY;
     if (position) {
@@ -772,8 +774,10 @@ export class GameTableMaskComponent {
   /**
    * Applies the scratch in progress, clears the picks and the preview, and releases the mask.
    *
-   * Only the peer scratching the mask can finish it. It returns false either way, so a bound event
-   * goes no further.
+   * Only the peer scratching the mask can finish it, and only while it may change the board
+   * (`RolePermissionService.canHandle`): one the room has come to keep from the board meanwhile lets
+   * the mask go as {@link scratchCancel} does, applying nothing. It returns false either way, so a
+   * bound event goes no further.
    */
   scratchDone(e: Event | null = null) {
     if (e) {
@@ -782,6 +786,7 @@ export class GameTableMaskComponent {
     }
     const mask = this.gameTableMask();
     if (!mask || !mask.isMine) return false;
+    if (!this.permission.canHandle(mask)) return this.scratchCancel();
     this.scratched();
     mask.owner = '';
     this.scratchingGrids = '';

@@ -1,7 +1,12 @@
 import { ViewContainerRef } from '@angular/core';
 import { inject, TestBed } from '@angular/core/testing';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
-import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import {
+  ContextMenuAction,
+  ContextMenuRadialGroup,
+  ContextMenuSeparator,
+  ContextMenuService,
+} from '@axe/application/ui/context-menu.service';
 import { FOUR_WAY_RADIAL_MENU_LOADER } from '@axe/application/ui/overlay-components';
 
 describe('ContextMenuService', () => {
@@ -94,6 +99,110 @@ describe('ContextMenuService', () => {
       await Promise.resolve();
 
       expect(opened).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('entries marked with what they write', () => {
+    class FourWayMenuStub {}
+
+    /** What a menu opened with these entries and groups shows, as the menu it opens reads them. */
+    function shownFrom(
+      actions: ContextMenuAction[],
+      radialGroups: ContextMenuRadialGroup[] = []
+    ): { actions: ContextMenuAction[]; radialGroups: ContextMenuRadialGroup[] } {
+      const shown = { position: { x: 0, y: 0 }, actions: [] as ContextMenuAction[], radialGroups: [] };
+      const place = {
+        length: 0,
+        injector: { get: () => FourWayMenuStub },
+        createComponent: () => ({ injector: { get: () => shown }, onDestroy: () => undefined }),
+      };
+      (TestBed.inject(ContextMenuService) as unknown as { openComponent: (...args: unknown[]) => void }).openComponent(
+        null,
+        { x: 1, y: 1 },
+        actions,
+        radialGroups,
+        0,
+        true,
+        1,
+        1,
+        0,
+        0,
+        undefined,
+        undefined,
+        place as unknown as ViewContainerRef
+      );
+      return shown;
+    }
+
+    beforeEach(() => {
+      const permission = TestBed.inject(RolePermissionService);
+      vi.spyOn(permission, 'canEditTabletop').mockReturnValue(true);
+      vi.spyOn(permission, 'canHandle').mockImplementation((object) => object !== 'theirs');
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('offers one only where the reader may handle what it writes, leaving no stray separator', () => {
+      const copy = { name: 'copy', writes: 'theirs' };
+      const shown = shownFrom(
+        [{ name: 'detail' }, ContextMenuSeparator, copy, ContextMenuSeparator, { name: 'lock', writes: 'mine' }],
+        [{ name: 'object', icon: 'settings', actions: [copy, { name: 'target' }] }]
+      );
+
+      expect(shown.actions.map((entry) => entry.name)).toEqual(['detail', '', 'lock']);
+      expect(shown.radialGroups.map((group) => group.actions.map((entry) => entry.name))).toEqual([['target']]);
+      expect(TestBed.inject(RolePermissionService).canHandle).toHaveBeenCalledWith('theirs');
+    });
+
+    it('leaves a menu it takes nothing out of as it was given', () => {
+      const actions = [
+        { name: 'detail' },
+        ContextMenuSeparator,
+        ContextMenuSeparator,
+        { name: 'lock', writes: 'mine' },
+      ];
+      const groups = [{ name: 'object', icon: 'settings', actions }];
+
+      const shown = shownFrom(actions, groups);
+
+      expect(shown.actions).toBe(actions);
+      expect(shown.radialGroups[0]).toBe(groups[0]);
+    });
+
+    it('opens nothing where every entry writes to what the reader may not handle, rather than an empty menu', () => {
+      const opened = vi.fn(() => ({
+        injector: { get: () => ({ position: { x: 0, y: 0 } }) },
+        onDestroy: () => undefined,
+      }));
+      const place = { length: 0, injector: { get: () => FourWayMenuStub }, createComponent: opened };
+      const open = (actions: ContextMenuAction[], radialGroups: ContextMenuRadialGroup[]) =>
+        (
+          TestBed.inject(ContextMenuService) as unknown as { openComponent: (...args: unknown[]) => void }
+        ).openComponent(
+          null,
+          { x: 1, y: 1 },
+          actions,
+          radialGroups,
+          0,
+          true,
+          1,
+          1,
+          0,
+          0,
+          undefined,
+          undefined,
+          place as unknown as ViewContainerRef
+        );
+      const copy = { name: 'copy', writes: 'theirs' };
+
+      open(
+        [copy, ContextMenuSeparator, { name: 'delete', writes: 'theirs' }],
+        [{ name: 'object', icon: 'settings', actions: [copy] }]
+      );
+      expect(opened).not.toHaveBeenCalled();
+
+      open([copy], [{ name: 'object', icon: 'settings', actions: [{ name: 'target' }] }]);
+      expect(opened).toHaveBeenCalledTimes(1);
     });
   });
 });

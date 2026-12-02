@@ -45,6 +45,7 @@ import { VisualNovelSceneService } from '@axe/features/visual-novel/visual-novel
 import { VisualNovelSettingsService } from '@axe/features/visual-novel/visual-novel-settings.service';
 import { VisualNovelSoundBoardComponent } from '@axe/features/visual-novel/visual-novel-sound-board/visual-novel-sound-board.component';
 import { installPanelLayer } from '@axe/testing/panel-layer';
+import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 import GameSystemClass from 'bcdice/lib/game_system';
@@ -1536,6 +1537,55 @@ describe('VisualNovelOverlayComponent', () => {
     registry.active()!.setCharacterById(npc.identifier);
     expect(component.sendFrom).toBe(npc.identifier);
     npc.destroy();
+  });
+
+  describe('where the room keeps a player to their own pieces', () => {
+    const held: GameCharacter[] = [];
+
+    function heldBy(owner: string, name: string): GameCharacter {
+      const piece = pieceHeldBy(owner, name);
+      held.push(piece);
+      return piece;
+    }
+
+    beforeEach(() => {
+      sitAsPlayerInRoom('me');
+    });
+
+    afterEach(() => {
+      keepPlayersToOwnPieces(false);
+      for (const piece of held.splice(0)) piece.destroy();
+    });
+
+    it('offers no piece the reader may not speak as, and gives way to one it may once the room says so', () => {
+      const own = heldBy('me', '自分の駒');
+      const theirs = heldBy('someone', 'よその駒');
+      createComponent();
+      component.sendFrom = theirs.identifier;
+      expect(component.sendFrom).toBe(theirs.identifier);
+
+      keepPlayersToOwnPieces(true);
+      fixture.detectChanges();
+
+      expect(component.gameCharacters()).toContain(own);
+      expect(component.gameCharacters()).not.toContain(theirs);
+      expect(component.speakerOptions().map((option) => option.identifier)).not.toContain(theirs.identifier);
+      expect(component.sendFrom).not.toBe(theirs.identifier);
+      expect(component.gameCharacters().map((character) => character.identifier)).toContain(component.sendFrom);
+    });
+
+    it('follows no piece chosen in the non-player tool that the reader may not speak as', () => {
+      const own = heldBy('me', '自分の駒');
+      const theirs = heldBy('someone', 'よその駒');
+      keepPlayersToOwnPieces(true);
+      createComponent();
+      const registry = TestBed.inject(ChatPaletteRegistryService);
+      registry.active()!.setCharacterById(own.identifier);
+
+      registry.active()!.setCharacterById(theirs.identifier);
+
+      expect(component.sendFrom).toBe(own.identifier);
+    });
   });
 
   it('waits less at a higher speed', () => {

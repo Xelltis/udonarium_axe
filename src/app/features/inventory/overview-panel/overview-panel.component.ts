@@ -31,7 +31,7 @@ import { clampOr } from '@axe/core/util/clamp';
 import { turnCache } from '@axe/core/util/turn-cache';
 import { Card, CardSideShown } from '@axe/domain/card/card'; //
 import { CardStack } from '@axe/domain/card/card-stack'; //
-import { writeElementField } from '@axe/domain/character/alias-mate-follow';
+import { type ElementValueField, writeElementField } from '@axe/domain/character/alias-mate-follow';
 import { GameCharacter } from '@axe/domain/character/game-character'; //
 import { ResourceSliderRange, resourceSliderRange, steppedResourceValue } from '@axe/domain/character/resource-slider';
 import {
@@ -99,9 +99,6 @@ const TOUCH_SLACK_PX = 2;
   },
 })
 export class OverviewPanelComponent {
-  /** Writes a value typed into a field of a piece, and carries it to the items sharing an alias with it. */
-  protected readonly writeField = writeElementField;
-
   private readonly inventoryService = inject(GameObjectInventoryService);
   protected readonly names = inject(PieceNameService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
@@ -117,9 +114,21 @@ export class OverviewPanelComponent {
   private readonly diceRoll = inject(DiceRollService);
   private readonly destroyRef = inject(DestroyRef);
 
-  /** Whether this seat may edit the table, which moving a resource with its slider needs. */
+  /**
+   * Whether this seat may write what the detail shows: of an object it may handle
+   * (`RolePermissionService.canHandle`), as a guest may none and a player the room keeps to their own
+   * pieces only their own and those everyone may use. Every field, box and slider here asks it.
+   */
   protected get canEdit(): boolean {
-    return this.rolePermission.canEditTabletop();
+    return this.rolePermission.canHandle(this.tabletopObject);
+  }
+
+  /**
+   * Writes a value typed into a field of a piece, and carries it to the items sharing an alias with it,
+   * where this seat may write it ({@link canEdit}).
+   */
+  protected writeField(element: DataElement, field: ElementValueField, value: number | string): void {
+    if (this.canEdit) writeElementField(element, field, value);
   }
 
   private readonly quickActions = inject(PieceQuickActionsService);

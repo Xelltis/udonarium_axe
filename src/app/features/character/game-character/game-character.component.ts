@@ -266,8 +266,11 @@ export class GameCharacterComponent {
     if (this.canHandle()) this.roll = 0;
   }
 
-  /** Whether this seat may turn and tip pieces, as one only watching may not, and so is shown no handles for it. */
-  protected readonly canHandle = computed(() => this.rolePermission.canEditTabletop());
+  /**
+   * Whether this seat may turn and tip the piece (`RolePermissionService.canHandle`), as one only
+   * watching may not, nor a player the room keeps from another's piece, and so is shown no handles for it.
+   */
+  protected readonly canHandle = computed(() => this.rolePermission.canHandle(this.gameCharacter()));
 
   /**
    * Whether the table's canvas draws the piece, from its picture and a picture of its pedestal taken

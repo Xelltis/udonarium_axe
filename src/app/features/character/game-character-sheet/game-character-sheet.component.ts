@@ -165,12 +165,18 @@ export class GameCharacterSheetComponent {
   /** The section the reader is at, which the narrow sheet's row of sections lights up. */
   readonly activeSectionId = signal<string | null>(null);
 
-  readonly isReadOnly = computed(() => !this.rolePermission.canEditTabletop());
+  /**
+   * Whether this reader may only read the piece here: one they may not handle
+   * (`RolePermissionService.canHandle`), as a guest may handle nothing, a player the room keeps to their
+   * own pieces another's, and a player it keeps from the board a block.
+   */
+  readonly isReadOnly = computed(() => !this.rolePermission.canHandle(this._tabletopObject()));
 
   /**
-   * Whether the sheet is closed to a reader who may not change the table, as the panels that write
-   * to it are. A character's sheet stays open, with its tabs to look through, and holds back the
-   * rest itself; every other piece's sheet is a place to change it, and closes.
+   * Whether the sheet is closed to a reader who may not handle the piece ({@link isReadOnly}), as the
+   * panels that write to it are. A character's sheet stays open, with its tabs to look through, and
+   * holds back the rest itself; every other piece's sheet, as a block's, is a place to change it, and
+   * closes.
    */
   private readonly isClosedToReader = computed(
     () => this.isReadOnly() && !(this._tabletopObject() instanceof GameCharacter)

@@ -54,6 +54,7 @@ describe('buildCreateObjectMenuGroups', () => {
       makeManyDice: vi.fn(),
       makeDeck: vi.fn(),
       makeFloorPicture: vi.fn(),
+      editsBoard: () => true,
     };
   });
 
@@ -81,6 +82,24 @@ describe('buildCreateObjectMenuGroups', () => {
       'feature.tabletop.action.createAmbience',
     ]);
     expect(buildCreateObjectMenu(position, hands).map(nameOf)).toEqual([...first, ...second].map(nameOf));
+  });
+
+  it('offers nothing that is part of the board to a seat that may not change it, and the rest as before', () => {
+    const [first, second] = buildCreateObjectMenuGroups(position, { ...hands, editsBoard: () => false });
+
+    expect(first.map(nameOf)).toEqual([
+      'feature.tabletop.action.createCharacter',
+      'feature.tabletop.action.createNote',
+      'feature.tabletop.action.createBlankCard',
+      'feature.tabletop.action.createTrump',
+      'feature.tabletop.action.createDice',
+    ]);
+    expect(second.map(nameOf)).toEqual([
+      'feature.tabletop.action.createCoin',
+      'feature.tabletop.action.createRange',
+      'feature.tabletop.action.createSolidRange',
+      'feature.whiteBoard.action.create',
+    ]);
   });
 
   it('makes what is picked at the point, with a sound, and picks out what has a place to be worked on', () => {
@@ -174,6 +193,7 @@ describe('what the table can have made on it', () => {
       makeManyDice: vi.fn(),
       makeDeck: vi.fn(),
       makeFloorPicture: vi.fn(),
+      editsBoard: () => true,
     };
   });
 

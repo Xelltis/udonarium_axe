@@ -5,6 +5,7 @@ import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone
 import { InterruptOutcome, MoveInterruptService } from '@axe/application/tabletop/move-interrupt.service';
 import {
   kindToChangeTo,
+  mayWalkPlan,
   MoveKindBand,
   moveKindBandOf,
   pieceOfPlan,
@@ -123,16 +124,23 @@ export class FreeMovePlanService {
 
   constructor() {
     effect(() => this.tellTheRoom(this.held()));
-    // A seat made a guest while it worked a move out drops it, moving nothing.
+    // A seat no longer let walk the piece it worked a move out for, as one made a guest or kept to its
+    // own pieces, drops it, moving nothing.
     effect(() => {
       this.objectChange.trackMyCursor();
-      if (!this.rolePermission.canEditTabletop() && untracked(this.held) && !this.walking)
-        untracked(() => this.close());
+      if (!this.isPlanning()) return;
+      const plan = untracked(this.held);
+      if (plan && !this.walking && !this.mayWalk(plan)) untracked(() => this.close());
     });
   }
 
   get isWalking(): boolean {
     return this.walking;
+  }
+
+  /** Whether this reader may still walk the piece the move is for (`mayWalkPlan`). */
+  private mayWalk(plan: FreePlan): boolean {
+    return mayWalkPlan(this.objectStore, plan, this.ride, this.rolePermission);
   }
 
   /** Whether moves on the table in view are drawn as ways of straight legs. */
@@ -273,7 +281,7 @@ export class FreeMovePlanService {
    */
   async run(): Promise<boolean> {
     const plan = this.held();
-    if (!plan || this.walking || !this.rolePermission.canEditTabletop()) return false;
+    if (!plan || this.walking || !this.mayWalk(plan)) return false;
     const character = this.objectStore.get<GameCharacter>(plan.characterIdentifier);
     const table = this.tableSelecter.viewTable;
     const way = this.wholeWay();
@@ -292,13 +300,13 @@ export class FreeMovePlanService {
       const steps = stepsAlong(walked, table.gridSize / 2);
       let standingZ = character.posZ;
       for (const [index, point] of steps.entries()) {
-        if (!this.rolePermission.canEditTabletop()) break;
+        if (!this.mayWalk(plan)) break;
         standingZ = await this.pieceStep.stepToPoint(character, table, point, index === steps.length - 1, standingZ);
       }
     } finally {
       this.walking = false;
     }
-    if (!this.rolePermission.canEditTabletop()) {
+    if (!this.mayWalk(plan)) {
       this.close();
       return false;
     }

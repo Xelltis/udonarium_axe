@@ -134,6 +134,10 @@ export function buildInventoryFolderContextMenu(
  * on the table is put into stealth or taken out of it, by a seat that may, and is held back to step
  * in later, or stepped in, while a round is under way. It then offers the folder submenu, a move to each other location, delete for a piece in the
  * graveyard, and copy.
+ *
+ * Every entry but the sheet and finding the piece on the table speaks as the piece or changes it, and
+ * is marked with it, so that the menu offers it only to a reader who may handle the piece
+ * (`ContextMenuAction.writes`).
  */
 export function buildInventoryObjectContextMenu(
   gameObject: TabletopObject,
@@ -161,17 +165,18 @@ export function buildInventoryObjectContextMenu(
     });
   }
 
+  const writing: ContextMenuAction[] = [];
   if (gameObject.location.name !== 'graveyard') {
-    actions.push({
+    writing.push({
       name: t('feature.character.contextMenu.showChatPalette'),
       action: () => callbacks.showChatPalette(gameObject as GameCharacter),
     });
-    actions.push({
+    writing.push({
       name: t('feature.character.contextMenu.showRemoteController'),
       action: () => callbacks.showRemoteController(gameObject as GameCharacter),
     });
     const character = gameObject as GameCharacter;
-    actions.push(
+    writing.push(
       character.hideInventory
         ? {
             name: t('feature.character.contextMenu.hideInventoryOn'),
@@ -191,20 +196,20 @@ export function buildInventoryObjectContextMenu(
           }
     );
     if (stealth && gameObject.location.name === 'table') {
-      actions.push({
+      writing.push({
         name: (stealth.on ? '☑ ' : '☐ ') + t('feature.character.contextMenu.stealth'),
         action: () => callbacks.setStealth(gameObject, !stealth.on),
       });
     }
     if (turn?.mayInterrupt) {
-      actions.push({ name: t('feature.turnOrder.interrupt'), action: () => callbacks.interruptTurn(gameObject) });
+      writing.push({ name: t('feature.turnOrder.interrupt'), action: () => callbacks.interruptTurn(gameObject) });
     } else if (turn?.mayHold) {
-      actions.push({ name: t('feature.turnOrder.hold'), action: () => callbacks.holdTurn(gameObject) });
+      writing.push({ name: t('feature.turnOrder.hold'), action: () => callbacks.holdTurn(gameObject) });
     }
   }
 
   if (folderPaths) {
-    actions.push({
+    writing.push({
       name: t('feature.inventory.contextMenu.folder'),
       subActions: buildInventoryFolderAssignMenu(
         (gameObject as GameCharacter).folderName ?? '',
@@ -218,10 +223,10 @@ export function buildInventoryObjectContextMenu(
     });
   }
 
-  actions.push(ContextMenuSeparator);
+  writing.push(ContextMenuSeparator);
   for (const location of inventoryLocations(t)) {
     if (gameObject.location.name === location.name) continue;
-    actions.push({
+    writing.push({
       name: location.alias,
       action: () => {
         gameObject.setLocation(location.name);
@@ -231,7 +236,7 @@ export function buildInventoryObjectContextMenu(
   }
 
   if (gameObject.location.name === 'graveyard') {
-    actions.push({
+    writing.push({
       name: t('feature.tabletop.contextMenu.delete'),
       action: () => {
         callbacks.deleteGameObject(gameObject);
@@ -240,8 +245,8 @@ export function buildInventoryObjectContextMenu(
     });
   }
 
-  actions.push(ContextMenuSeparator);
-  actions.push({
+  writing.push(ContextMenuSeparator);
+  writing.push({
     name: t('feature.tabletop.contextMenu.copy'),
     action: () => {
       callbacks.cloneGameObject(gameObject);
@@ -249,6 +254,7 @@ export function buildInventoryObjectContextMenu(
     },
   });
 
+  for (const entry of writing) actions.push(entry === ContextMenuSeparator ? entry : { ...entry, writes: gameObject });
   return actions;
 }
 

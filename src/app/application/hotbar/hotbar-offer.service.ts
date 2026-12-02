@@ -2,11 +2,11 @@ import { inject, Injectable } from '@angular/core';
 import { ChatOfferSent, ChatOfferService } from '@axe/application/chat/chat-offer.service';
 import { HotbarStoreService } from '@axe/application/hotbar/hotbar-store.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { HotbarPreferenceService } from '@axe/application/ui/hotbar-preference.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { isControllableByUser } from '@axe/domain/character/character-control';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { mayTakeOffer } from '@axe/domain/chat/chat-offer';
 import { HotbarSlotDraft } from '@axe/domain/hotbar/hotbar-draft';
@@ -41,6 +41,7 @@ export class HotbarOfferService {
   private readonly vision = inject(VisionService);
   private readonly objectStore = inject(ObjectStore);
   private readonly offers = inject(ChatOfferService);
+  private readonly permissions = inject(RolePermissionService);
   private readonly t = inject(TRANSLATE_FN);
 
   /** Hands a page of the reader's own bar round the tab being read. */
@@ -57,13 +58,15 @@ export class HotbarOfferService {
     return hotbarPageFill(this.hotbarStore.own());
   }
 
-  /** The piece a slot of an offered page would act as for this reader: one it names that they may work, or none. */
+  /**
+   * The piece a slot of an offered page would act as for this reader: one it names that they may work
+   * (`RolePermissionService.canTakeUp`), or none.
+   */
   actorFor(draft: HotbarSlotDraft): GameCharacter | null {
     if (!draft.characterIdentifier.trim() && !draft.characterName.trim()) return null;
-    const userId = PeerCursor.myCursor?.userId ?? '';
     const workable = this.objectStore
       .getObjects<GameCharacter>(GameCharacter)
-      .filter((character) => isControllableByUser(character, userId));
+      .filter((character) => this.permissions.canTakeUp(character));
     return findByReference(workable, draft.characterIdentifier, draft.characterName)?.thing ?? null;
   }
 

@@ -81,6 +81,19 @@ describe('ROOM_SETTINGS', () => {
     ]).toEqual(['shared', 'config', 'HP, MP']);
   });
 
+  it('keeps whether guests may react in the room, off until the master turns it on', () => {
+    const from = sources();
+    const read = () => [ROOM_SETTINGS.guestReactions.read(from), Config.playLimitsInRoom().guestReactions];
+    expect([ROOM_SETTINGS.guestReactions.writer, ROOM_SETTINGS.guestReactions.source]).toEqual(['shared', 'config']);
+    expect(read()).toEqual([false, false]);
+
+    ROOM_SETTINGS.guestReactions.write(from, true);
+    expect(read()).toEqual([true, true]);
+
+    ROOM_SETTINGS.guestReactions.write(from, false);
+    expect(read()).toEqual([false, false]);
+  });
+
   it('starts a table turned over to cells again at one cell a cell', () => {
     const from = sources();
     ROOM_SETTINGS.cellDistanceUnit.write(from, 'metre');

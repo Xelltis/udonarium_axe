@@ -15,6 +15,7 @@ describe('markProtocols', () => {
       '1',
     ]);
     expect(cursor.floorPictureProtocol).toBe('1');
+    expect(cursor.playLimitsProtocol).toBe('1');
   });
 
   it('writes nothing to a mark already said', () => {

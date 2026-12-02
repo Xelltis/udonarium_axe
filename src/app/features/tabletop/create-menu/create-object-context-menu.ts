@@ -29,6 +29,11 @@ export interface CreateMenuHands {
   readonly makeDeck: (position: PointerCoordinate) => void;
   /** Asks which picture to lay on the floor, then lays it with its middle at the point. */
   readonly makeFloorPicture: (position: PointerCoordinate) => void;
+  /**
+   * Whether this seat may change the board (`RolePermissionService.canEditBoard`), without which what
+   * is part of it is not offered to make.
+   */
+  readonly editsBoard: () => boolean;
 }
 
 /**
@@ -50,15 +55,27 @@ export interface CreateEntry {
   readonly standsByItself?: boolean;
   /** Whether only the table's own menu offers it, and not the menus of the objects standing on it. */
   readonly tableOnly?: boolean;
+  /** Whether what it makes is part of the board, which is offered only to a seat that may change the board. */
+  readonly board?: boolean;
 }
 
 /**
- * Everything the table can have made on it, in two halves.
+ * Everything the table can have made on it, in two halves, less what is part of the board where this
+ * seat may not change it (`CreateMenuHands.editsBoard`): the masks, the terrain, the pictures laid on
+ * the floor, the lights and the ambience.
  *
  * The halves let the table's rotating menu spread the create items over two spokes instead of
  * piling them all onto one group; everything else takes them as one list.
  */
 export function createEntryGroups(hands: CreateMenuHands): [CreateEntry[], CreateEntry[]] {
+  const editsBoard = hands.editsBoard();
+  const offered = (entries: CreateEntry[]) => (editsBoard ? entries : entries.filter((entry) => !entry.board));
+  const [first, second] = everyCreateEntry(hands);
+  return [offered(first), offered(second)];
+}
+
+/** Everything the table can have made on it, in its two halves, whoever is asking. */
+function everyCreateEntry(hands: CreateMenuHands): [CreateEntry[], CreateEntry[]] {
   const { actions, t, select } = hands;
   const made = (
     id: string,
@@ -87,18 +104,25 @@ export function createEntryGroups(hands: CreateMenuHands): [CreateEntry[], Creat
       madeAndPicked('character', 'person_add', 'feature.tabletop.action.createCharacter', PresetSound.piecePut, (at) =>
         actions.createGameCharacter(at)
       ),
-      made('mask', 'texture', 'feature.tabletop.action.createMask', PresetSound.cardPut, (at) =>
-        actions.createGameTableMask(at)
-      ),
+      {
+        ...made('mask', 'texture', 'feature.tabletop.action.createMask', PresetSound.cardPut, (at) =>
+          actions.createGameTableMask(at)
+        ),
+        board: true,
+      },
       {
         id: 'floorPicture',
         icon: 'wallpaper',
         name: t('feature.tabletop.action.createFloorPicture'),
         make: (position) => hands.makeFloorPicture(position),
+        board: true,
       },
-      made('terrain', 'terrain', 'feature.tabletop.action.createTerrain', PresetSound.blockPut, (at) =>
-        actions.createTerrain(at)
-      ),
+      {
+        ...made('terrain', 'terrain', 'feature.tabletop.action.createTerrain', PresetSound.blockPut, (at) =>
+          actions.createTerrain(at)
+        ),
+        board: true,
+      },
       made('note', 'sticky_note_2', 'feature.tabletop.action.createNote', PresetSound.cardPut, (at) =>
         actions.createTextNote(at)
       ),
@@ -116,9 +140,12 @@ export function createEntryGroups(hands: CreateMenuHands): [CreateEntry[], Creat
       ),
       rangeEntry(hands),
       solidRangeEntry(hands),
-      madeAndPicked('light', 'lightbulb', 'feature.tabletop.action.createLight', PresetSound.cardPut, (at) =>
-        actions.createLightSource(at)
-      ),
+      {
+        ...madeAndPicked('light', 'lightbulb', 'feature.tabletop.action.createLight', PresetSound.cardPut, (at) =>
+          actions.createLightSource(at)
+        ),
+        board: true,
+      },
       {
         ...madeAndPicked('whiteBoard', 'draw', 'feature.whiteBoard.action.create', PresetSound.cardPut, (at) =>
           actions.createWhiteBoard(at)
@@ -129,6 +156,7 @@ export function createEntryGroups(hands: CreateMenuHands): [CreateEntry[], Creat
         id: 'ambience',
         icon: 'water_drop',
         name: t('feature.tabletop.action.createAmbience'),
+        board: true,
         children: GROUND_AMBIENCE_KINDS.map((kind) =>
           made(`ambience-${kind}`, 'water_drop', `feature.ambience.kind.${kind}`, PresetSound.cardPut, (at) =>
             actions.createTableAmbience(at, kind)

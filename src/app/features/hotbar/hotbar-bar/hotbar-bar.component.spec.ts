@@ -19,6 +19,7 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { HotbarService } from '@axe/features/hotbar/hotbar.service';
 import { HotbarBarComponent } from '@axe/features/hotbar/hotbar-bar/hotbar-bar.component';
 import { HotbarRunnerService } from '@axe/features/hotbar/hotbar-runner.service';
+import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { Z_CONTEXT_MENU_PINNED, Z_HOTBAR } from '@axe/ui/z-layers';
@@ -382,6 +383,27 @@ describe('HotbarBarComponent', () => {
 
     expect(run).not.toHaveBeenCalled();
     expect(slots()[9].className).toContain('animate-hit-flash');
+  });
+
+  it('runs a slot that names nobody as no piece the chat speaks as that the room keeps the reader from', () => {
+    sitAsPlayerInRoom('me');
+    const theirs = pieceHeldBy('someone');
+    TestBed.inject(ChatSpeakerService).set(theirs.identifier);
+    const draft = emptyHotbarSlotDraft('chat');
+    draft.value = '2d6';
+    ownHotbar().put(preference.page(), 9, draft);
+    keepPlayersToOwnPieces(true);
+    try {
+      fixture.detectChanges();
+      const run = vi.spyOn(TestBed.inject(HotbarRunnerService), 'run').mockReturnValue({ ok: true });
+
+      slots()[9].click();
+
+      expect(run).not.toHaveBeenCalled();
+    } finally {
+      keepPlayersToOwnPieces(false);
+      theirs.destroy();
+    }
   });
 
   it('opens the editor when an empty slot is pressed', async () => {

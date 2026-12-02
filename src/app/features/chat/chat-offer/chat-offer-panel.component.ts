@@ -139,9 +139,9 @@ export class ChatOfferPanelComponent {
   });
 
   protected readonly frameRows = computed(() => {
-    const role = this.rolePermission.role();
+    const seat = this.rolePermission.menuSeat();
     return (this.layoutOffer()?.frames ?? []).map((frame) =>
-      frame.panels.map((name) => ({ labelKey: panelLabelKey(name), skipped: !mayOpenLayoutPanel(name, role) }))
+      frame.panels.map((name) => ({ labelKey: panelLabelKey(name), skipped: !mayOpenLayoutPanel(name, seat) }))
     );
   });
 

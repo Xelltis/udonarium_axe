@@ -41,6 +41,10 @@ export interface RangePlacing {
  * aiming at what it takes in, and whether that takes in the piece it follows;
  * edit, copy and delete; and creating a new object at the pointer. A copy is offset by one grid cell
  * and unlocked.
+ *
+ * Every entry that changes the range, all but aiming at what it takes in and creating, is marked with
+ * it, so that the menu offers it only to a reader who may handle it (`ContextMenuAction.writes`): a
+ * range following a piece as one who may handle the piece.
  */
 export function buildRangeContextMenuModel(
   range: RangeArea,
@@ -80,12 +84,13 @@ export function buildRangeContextMenuModel(
   const editAction: ContextMenuAction = {
     name: t('feature.tabletop.contextMenu.rangeEdit'),
     action: () => onEdit(range),
+    writes: range,
   };
   const targetActions: ContextMenuAction[] =
     onTargetInside && rangeAimsInside(range.type, range.isSolid)
       ? [
           { name: t('feature.tabletop.contextMenu.rangeTargetInside'), action: () => onTargetInside(range) },
-          ...buildTakesInFollowedActions(range, objectStore, t),
+          ...buildTakesInFollowedActions(range, objectStore, t).map((entry) => ({ ...entry, writes: range })),
         ]
       : [];
   const copyAction = buildCopyAction(range, gridSize, t, {
@@ -99,8 +104,15 @@ export function buildRangeContextMenuModel(
     subActions: createMenu.menuAt(objectPosition),
   };
 
-  const positionActions = [altitudeAction, lockAction, ...freeActions, ...(followAction ? [followAction] : [])];
-  const shapeActions = [shapeAction, solidAction, ...customActions, ...targetActions];
+  const writing = (entries: ContextMenuAction[]): ContextMenuAction[] =>
+    entries.map((entry) => ({ ...entry, writes: range }));
+  const positionActions = writing([
+    altitudeAction,
+    lockAction,
+    ...freeActions,
+    ...(followAction ? [followAction] : []),
+  ]);
+  const shapeActions = [...writing([shapeAction, solidAction, ...customActions]), ...targetActions];
   const actions: ContextMenuAction[] = [
     ...positionActions,
     ContextMenuSeparator,

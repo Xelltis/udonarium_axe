@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import {
   heldDiceOf,
@@ -24,10 +25,23 @@ const DICE_OFFSET_PX = 60;
  * What the character keeps is data on its sheet. A die only becomes a thing on the table
  * when it is laid out, and goes back to being data when it is put away, so the pieces on
  * the board are the dice actually in play.
+ *
+ * What a character keeps is written on it, so only a seat that may handle the character
+ * ({@link mayKeepFor}) lays its dice out, puts them away, or gives it one to keep.
  */
 @Injectable({ providedIn: 'root' })
 export class CharacterDiceService {
   private readonly objectStore = inject(ObjectStore);
+  private readonly rolePermission = inject(RolePermissionService);
+
+  /**
+   * Whether this seat may change the dice a character keeps: one that may handle the character
+   * (`RolePermissionService.canHandle`), as a guest may none and a player the room keeps to their own
+   * pieces only their own and those everyone may use. Every way of changing them asks here.
+   */
+  mayKeepFor(character: GameCharacter): boolean {
+    return this.rolePermission.canHandle(character);
+  }
 
   /** The dice a character keeps on its sheet, which are the ones not out on the table. */
   held(character: GameCharacter): HeldDie[] {
@@ -48,6 +62,7 @@ export class CharacterDiceService {
    * die, and six of them at once would be six of the same noise over one another.
    */
   putAway(character: GameCharacter): number {
+    if (!this.mayKeepFor(character)) return 0;
     let taken = 0;
     for (const die of this.laidOut(character)) {
       if (this.take(character, die)) taken++;
@@ -67,6 +82,7 @@ export class CharacterDiceService {
    * and pressing again would otherwise make a fresh set every time.
    */
   deploy(character: GameCharacter): DiceSymbol[] {
+    if (!this.mayKeepFor(character)) return [];
     const dice = takeHeldDice(character);
     if (dice.length < 1) return [];
 
@@ -86,9 +102,11 @@ export class CharacterDiceService {
    * The die itself goes: what is kept is its name, its faces and how many there are, and
    * leaving the object behind as well would put the same die in two places. One the sheet
    * could not keep stays where it stands, rather than being lost between the two, and so does one
-   * this seat may not take, as {@link canStore} says.
+   * this seat may not take, as {@link canStore} says, or may not give the character, as
+   * {@link mayKeepFor} says.
    */
   store(character: GameCharacter, symbol: DiceSymbol): void {
+    if (!this.mayKeepFor(character)) return;
     if (this.take(character, symbol)) SoundEffect.play(PresetSound.sweep);
   }
 
@@ -109,8 +127,9 @@ export class CharacterDiceService {
     return true;
   }
 
-  /** Puts one back onto the sheet without a die on the table to take it from. */
+  /** Puts one back onto the sheet without a die on the table to take it from, for a seat that may ({@link mayKeepFor}). */
   discard(character: GameCharacter, name: string): void {
+    if (!this.mayKeepFor(character)) return;
     removeHeldDie(character, name);
   }
 

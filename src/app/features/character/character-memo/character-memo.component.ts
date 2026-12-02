@@ -8,7 +8,7 @@ import { TranslocoModule } from '@jsverse/transloco';
 /**
  * Where the memo kept with a piece is written: what it carries, the flags its story has raised, and
  * whatever else the table wants to find on it again. Written as it is typed, like the sheet, and read
- * only by a seat that may not change the table.
+ * only by a seat that may not handle the piece.
  */
 @Component({
   selector: 'character-memo',
@@ -23,7 +23,12 @@ export class CharacterMemoComponent {
   /** The piece whose memo is written, handed in by whoever opened the panel. */
   readonly target = signal<GameCharacter | null>(null);
 
-  protected readonly canEdit = computed(() => this.rolePermission.canEditTabletop());
+  /**
+   * Whether this reader may write the memo: of a piece they may handle (`RolePermissionService.canHandle`),
+   * as a guest may of none and a player the room keeps to their own pieces of only their own and those
+   * everyone may use. Anyone else reads it.
+   */
+  protected readonly canEdit = computed(() => this.rolePermission.canHandle(this.target()));
 
   protected readonly memo = computed(() => {
     const target = this.target();
@@ -34,7 +39,7 @@ export class CharacterMemoComponent {
     return target.note;
   });
 
-  /** Writes the memo as it is typed; nothing for a seat that may not change the table. */
+  /** Writes the memo as it is typed; nothing for a seat that may not ({@link canEdit}). */
   protected write(text: string): void {
     const target = this.target();
     if (!target || !this.canEdit()) return;

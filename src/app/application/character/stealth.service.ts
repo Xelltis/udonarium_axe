@@ -13,10 +13,13 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 export class StealthService {
   private readonly rolePermission = inject(RolePermissionService);
 
-  /** Whether this seat may put the piece into stealth or take it out of it. */
+  /**
+   * Whether this seat may put the piece into stealth or take it out of it: the game master, and the
+   * owner where they may handle it (`RolePermissionService.canHandle`), as a part answers as its body.
+   */
   mayToggle(character: GameCharacter): boolean {
     if (this.rolePermission.isGameMaster()) return true;
-    if (!this.rolePermission.canEditTabletop()) return false;
+    if (!this.rolePermission.canHandle(character)) return false;
     return character.owner !== '' && character.owner === PeerCursor.myUserId;
   }
 

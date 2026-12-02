@@ -22,6 +22,7 @@ import { PieceNameService } from '@axe/application/character/piece-name.service'
 import { ChatLintService } from '@axe/application/chat/chat-lint.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { StampPackService } from '@axe/application/chat/stamp-pack.service';
 import { StampRulesService } from '@axe/application/chat/stamp-rules.service';
 import { stampLabel, stampWords } from '@axe/application/chat/stamp-words';
@@ -293,6 +294,7 @@ export class ChatInputComponent {
   private readonly vision = inject(VisionService);
   protected readonly names = inject(PieceNameService);
   private readonly disclosure = inject(DisclosureService);
+  private readonly speakers = inject(ChatSpeakerService);
   private readonly imageStorage = inject(ImageStorage);
   private readonly uiSignalService = inject(UiSignalService);
   /**
@@ -685,16 +687,13 @@ export class ChatInputComponent {
       (event) => {
         if (event.identifier !== this.sendFrom) return;
         const gameCharacter = this.objectStore.get<GameCharacter>(event.identifier);
-        if (gameCharacter && !this.maySpeakOn(gameCharacter)) {
-          if (0 < this.gameCharacters().length && this.onlyCharacters()) {
-            this.sendFrom = this.gameCharacters()[0].identifier;
-          } else {
-            this.sendFrom = this.myPeer.identifier;
-          }
-        }
+        if (gameCharacter && !this.maySpeakOn(gameCharacter)) this.giveWay();
       },
       this.destroyRef
     );
+    this.speakers.followWhoMaySpeak(() => {
+      if (!this.speakers.maySpeakAs(this.sendFrom)) this.giveWay();
+    }, this.destroyRef);
     this.objectChange.peerDisconnect$.subscribe((event) => {
       const object = this.objectStore.get(this.sendTo);
       if (object instanceof PeerCursor && object.peerId === event.peerId) {
@@ -932,11 +931,12 @@ export class ChatInputComponent {
   }
 
   /**
-   * The characters this seat may speak as. A piece on the table it cannot see is left out, so the
-   * list does not name what the dark or the fog is keeping back; the one already chosen stays. Where
-   * only characters are listed, as a chat palette lists the pieces whose palettes it opens, a piece
-   * whose contents this seat may not view is left out too, as its palette may not be opened. A piece
-   * whose name is kept from this seat is left out, as the list would name it.
+   * The characters this seat may speak as. A piece the room keeps this seat from speaking as is left
+   * out, the one chosen as well, which gives way. A piece on the table it cannot see is left out, so
+   * the list does not name what the dark or the fog is keeping back; the one already chosen stays.
+   * Where only characters are listed, as a chat palette lists the pieces whose palettes it opens, a
+   * piece whose contents this seat may not view is left out too, as its palette may not be opened. A
+   * piece whose name is kept from this seat is left out, as the list would name it.
    */
   readonly gameCharacters = computed(() => {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
@@ -949,10 +949,20 @@ export class ChatInputComponent {
     return all.filter(
       (character) =>
         allowsChat(character, this.myPeer.peerId, ignoreNonTalk) &&
+        this.speakers.maySpeakAs(character.identifier) &&
         (character.identifier === chosen ||
           (this.vision.mayBeNamed(character) && (!ignoreNonTalk || this.disclosure.canView(character))))
     );
   });
+
+  /**
+   * Lets the one chosen to speak give way, as one that may no longer be spoken as does: to the first
+   * character listed where only characters are, else to this seat itself.
+   */
+  private giveWay(): void {
+    const listed = this.gameCharacters();
+    this.sendFrom = this.onlyCharacters() && listed.length > 0 ? listed[0].identifier : this.myPeer.identifier;
+  }
 
   /**
    * Whether the character chosen to speak may go on being spoken as: one that may speak from where

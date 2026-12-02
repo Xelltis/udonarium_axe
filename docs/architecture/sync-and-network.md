@@ -203,9 +203,9 @@ Axeが話せる版は`server-protocol`の`SPOKEN_PROTOCOL_VERSIONS`に新しい�
 
 ### 古い版のサーバーで隠す機能
 
-新しい版のサーバーが要る機能は、`protocol-versions`の`SERVER_FEATURE_VERSIONS`に機能の名前と要る版を書く（いまは`handFaceUpDraw`と`characterHands`が8）。
-`serverSupports(機能, 版)`は、部屋のサーバーがないとき（SkyWayと部屋の外）はどの機能も使えると答え、部屋のサーバーでは入った版で決める。
-画面からは`application/lobby/server-features.service`の`ServerFeaturesService`で`supports(機能)`を読む。
+新しい版のサーバーが要る機能は、`protocol-versions`の`SERVER_FEATURE_VERSIONS`に機能の名前と要る版を書く（いまは`handFaceUpDraw`・`characterHands`・`guestReactions`が8）。
+使えるかどうかは`featureOffered(機能, つなぎ方, 版)`の1か所で決める。SkyWayでは、どの機能も使えると答える。部屋のサーバーでは入った版で決め、入る前で版が分からない間は使えないと答える。
+画面からは`application/lobby/server-features.service`の`ServerFeaturesService`で`supports(機能)`を読む。サービスを持たない純関数（手札に表向きで入れるかの判断など）は、`featureOffered`を直に呼ぶ。
 入った版を持つsignalから答えるので、テンプレートや`computed`で読むと、版が変わったときに描き直される。
 入った版が`PROTOCOL_VERSION`より古い間は、「接続」パネルの部屋の欄に一部の機能が使えないことを1行で出す。
 

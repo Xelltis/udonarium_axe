@@ -6,6 +6,7 @@ import { ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-r
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PartyService } from '@axe/application/party/party.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TableFocusService } from '@axe/application/tabletop/table-focus.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -13,7 +14,7 @@ import { closeWhenOffTheTable } from '@axe/application/ui/close-when-off-the-tab
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { matchesSearchText, normalizeSearchText, splitSearchTerms } from '@axe/core/util/text-search';
-import { writeElementField } from '@axe/domain/character/alias-mate-follow';
+import { type ElementValueField, writeElementField } from '@axe/domain/character/alias-mate-follow';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { isOnTable, selectClaimableCharacters, selectOwnedCharacters } from '@axe/domain/character/owned-characters';
 import { DataElement } from '@axe/domain/data/data-element';
@@ -43,9 +44,6 @@ import { TranslocoModule } from '@jsverse/transloco';
   ],
 })
 export class OwnedCharacterListPanelComponent {
-  /** Writes a value typed into a field of a piece, and carries it to the items sharing an alias with it. */
-  protected readonly writeField = writeElementField;
-
   private readonly objectStore = inject(ObjectStore);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly names = inject(PieceNameService);
@@ -58,6 +56,7 @@ export class OwnedCharacterListPanelComponent {
   protected readonly activeCharacter = inject(ActiveCharacterService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly disclosure = inject(DisclosureService);
+  private readonly rolePermission = inject(RolePermissionService);
   private readonly roomPanels = inject(RoomPanelService);
 
   /** Opens the panel a first piece is made in, or brought in from a character sheet. */
@@ -80,16 +79,18 @@ export class OwnedCharacterListPanelComponent {
   });
 
   /**
-   * The characters on the table nobody has claimed and this user may claim, offered when the list
-   * is empty so a player who joined before being given a piece can take one up from here.
+   * The characters on the table nobody has claimed and this user may claim for themselves
+   * (`DisclosureService.canSetOwnerTo`), offered when the list is empty so a player who joined before
+   * being given a piece can take one up from here.
    */
   readonly claimable = computed<GameCharacter[]>(() => {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
     this.objectChange.trackMyCursor();
     const all = this.objectStore.getObjects<GameCharacter>(GameCharacter);
     for (const character of all) this.objectChange.versionOf(character.identifier)();
+    const userId = PeerCursor.myCursor?.userId ?? '';
     return selectClaimableCharacters(all).filter(
-      (character) => this.disclosure.canSetOwner(character) && !this.names.isKept(character)
+      (character) => this.disclosure.canSetOwnerTo(character, userId) && !this.names.isKept(character)
     );
   });
 
@@ -118,6 +119,15 @@ export class OwnedCharacterListPanelComponent {
 
   protected resourceMax(element: DataElement): number {
     return resourceMax(element);
+  }
+
+  /**
+   * Writes a value typed into a field of a piece, and carries it to the items sharing an alias with it,
+   * where this reader may handle the piece (`RolePermissionService.canHandle`): their own piece made a
+   * part of another's body answers as the body.
+   */
+  protected writeField(element: DataElement, field: ElementValueField, value: number | string): void {
+    if (this.rolePermission.canHandle(element)) writeElementField(element, field, value);
   }
 
   protected onResourceChanged(character: GameCharacter): void {
@@ -168,10 +178,10 @@ export class OwnedCharacterListPanelComponent {
     this.objectPanels.openRemoteController(character);
   }
 
-  /** Takes up a character nobody has claimed, making it this user's own. */
+  /** Takes up a character nobody has claimed, making it this user's own where they may (`canSetOwnerTo`). */
   protected claim(character: GameCharacter): void {
     const userId = PeerCursor.myCursor?.userId ?? '';
-    if (!userId || !this.disclosure.canSetOwner(character)) return;
+    if (!userId || !this.disclosure.canSetOwnerTo(character, userId)) return;
     character.owner = userId;
     character.update();
   }

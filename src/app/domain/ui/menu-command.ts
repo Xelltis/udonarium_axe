@@ -80,9 +80,20 @@ export function menuSurfaceTakesGroups(surface: MenuSurface): boolean {
  * Who a command is offered to.
  *
  * `playing` is everyone at the table but those watching; `player` is the players alone, for the
- * things a master has their own of.
+ * things a master has their own of; `boardEditor` is whoever may change the board, which is everyone
+ * playing but a player where the room keeps the board to the game master.
  */
-export type MenuAudience = 'anyone' | 'playing' | 'player' | 'gameMaster';
+export type MenuAudience = 'anyone' | 'playing' | 'player' | 'gameMaster' | 'boardEditor';
+
+/**
+ * The seat a menu is offered to: the role it holds, and what the room lets it do past what the role
+ * may, as `RolePermissionService.menuSeat` reads them.
+ */
+export interface MenuSeat {
+  readonly role: PeerRole;
+  /** Whether the room lets the seat change the board (`RolePermissionService.canEditBoard`). */
+  readonly editsBoard: boolean;
+}
 
 /** The things switched on and off, each named by what it switches. */
 export const MENU_TOGGLES = [
@@ -479,13 +490,14 @@ export function menuCommandOf(key: string): MenuCommand | null {
   return BY_KEY.get(key) ?? null;
 }
 
-/** Whether a role is offered this command at all. What it is not offered never draws and never runs. */
-export function isMenuCommandOffered(command: MenuCommand, role: PeerRole): boolean {
-  return isAudienceOffered(command.audience, role);
+/** Whether a seat is offered this command at all. What it is not offered never draws and never runs. */
+export function isMenuCommandOffered(command: MenuCommand, seat: MenuSeat): boolean {
+  return isAudienceOffered(command.audience, seat);
 }
 
-/** Whether a role is among those an audience names. */
-export function isAudienceOffered(audience: MenuAudience, role: PeerRole): boolean {
+/** Whether a seat is among those an audience names. */
+export function isAudienceOffered(audience: MenuAudience, seat: MenuSeat): boolean {
+  const role = seat.role;
   switch (audience) {
     case 'anyone':
       return true;
@@ -495,6 +507,8 @@ export function isAudienceOffered(audience: MenuAudience, role: PeerRole): boole
       return role === PeerRole.Player;
     case 'gameMaster':
       return role === PeerRole.GameMaster;
+    case 'boardEditor':
+      return seat.editsBoard;
   }
 }
 
@@ -503,9 +517,9 @@ export function menuCommandFits(command: MenuCommand, surface: MenuSurface): boo
   return command.surfaces.includes(baseMenuSurfaceOf(surface));
 }
 
-/** The commands a role may put on a menu, in the order the table lists them. */
-export function menuCommandsFor(surface: MenuSurface, role: PeerRole): MenuCommand[] {
-  return MENU_COMMANDS.filter((command) => menuCommandFits(command, surface) && isMenuCommandOffered(command, role));
+/** The commands a seat may put on a menu, in the order the table lists them. */
+export function menuCommandsFor(surface: MenuSurface, seat: MenuSeat): MenuCommand[] {
+  return MENU_COMMANDS.filter((command) => menuCommandFits(command, surface) && isMenuCommandOffered(command, seat));
 }
 
 /**

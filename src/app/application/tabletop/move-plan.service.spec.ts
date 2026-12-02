@@ -14,6 +14,7 @@ import { cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable, GridSnapStyle } from '@axe/domain/tabletop/game-table';
 import { stepsFor } from '@axe/domain/tabletop/move/move-steps';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { keepPlayersToOwnPieces, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { vi } from 'vitest';
 
@@ -141,6 +142,43 @@ describe('MovePlanService', () => {
       service.lookAt(7 * GRID + 10, 5 * GRID + 10);
 
       PeerCursor.myCursor.role = PeerRole.Guest;
+
+      expect(await service.run()).toBe(false);
+      expect(piece.location.x).toBe(5 * GRID);
+    });
+  });
+
+  describe('a player the room keeps to their own pieces', () => {
+    afterEach(() => {
+      keepPlayersToOwnPieces(false);
+      PeerCursor.myCursor = null!;
+    });
+
+    it('drops the move it was working out once the piece is another’s, moving nothing', () => {
+      sitAsPlayerInRoom('me');
+      keepPlayersToOwnPieces(true);
+      const piece = pieceAt(5, 5, 4);
+      piece.owner = 'me';
+      service.begin(piece);
+      TestBed.tick();
+
+      piece.owner = 'someone';
+      TestBed.inject(ObjectChangeService).notifyChanged(piece.identifier);
+      TestBed.tick();
+
+      expect(service.isPlanning()).toBe(false);
+      expect(piece.location.x).toBe(5 * GRID);
+    });
+
+    it('walks nothing of another’s piece, though it is not yet told', async () => {
+      sitAsPlayerInRoom('me');
+      keepPlayersToOwnPieces(true);
+      const piece = pieceAt(5, 5, 4);
+      piece.owner = 'me';
+      service.begin(piece);
+      service.lookAt(7 * GRID + 10, 5 * GRID + 10);
+
+      piece.owner = 'someone';
 
       expect(await service.run()).toBe(false);
       expect(piece.location.x).toBe(5 * GRID);

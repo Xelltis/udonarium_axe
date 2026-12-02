@@ -10,14 +10,16 @@
         }
       </div>
     }
-    <div class="border-ui-border-panel flex flex-none justify-end border-t border-solid pt-1.5">
-      <button
-        class="rounded-ui-sm border-ui-border-panel bg-ui-elevated text-ui-muted hover:border-ui-accent hover:bg-ui-accent-bg hover:text-ui-accent inline-flex cursor-pointer items-center gap-0.75 border border-solid px-2.5 py-1 text-[0.8em] transition-colors [&_i]:text-[0.9rem]"
-        (click)="addBuff()"
-      >
-        <i class="material-icons">add</i>
-        {{ 'feature.character.buff.add' | transloco }}
-      </button>
-    </div>
+    @if (mayChange()) {
+      <div class="border-ui-border-panel flex flex-none justify-end border-t border-solid pt-1.5">
+        <button
+          class="rounded-ui-sm border-ui-border-panel bg-ui-elevated text-ui-muted hover:border-ui-accent hover:bg-ui-accent-bg hover:text-ui-accent inline-flex cursor-pointer items-center gap-0.75 border border-solid px-2.5 py-1 text-[0.8em] transition-colors [&_i]:text-[0.9rem]"
+          (click)="addBuff()"
+        >
+          <i class="material-icons">add</i>
+          {{ 'feature.character.buff.add' | transloco }}
+        </button>
+      </div>
+    }
   </div>
 }

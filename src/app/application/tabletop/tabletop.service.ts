@@ -1,7 +1,10 @@
 import { computed, DestroyRef, inject, Injectable, Injector, Signal } from '@angular/core';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
@@ -15,6 +18,7 @@ import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { Coin } from '@axe/domain/coin/coin';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
+import { limitSubjectOfKind } from '@axe/domain/peer/limit-subject';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { isCarriedAway } from '@axe/domain/tabletop/carried-away';
 import { FloorPicture, laidFloorPicturesOf } from '@axe/domain/tabletop/floor-picture';
@@ -311,6 +315,7 @@ export class TabletopService {
     this.objectChange.xmlLoaded$.subscribe((event) => {
       const xmlElement: Element = event.xmlElement;
       if (xmlElement.tagName === 'chat-tab') this.takeUpSavedNames(xmlElement);
+      if (!this.mayBringIn(xmlElement)) return;
 
       const gameObject = this.objectSerializer.parseXml(xmlElement);
 
@@ -336,6 +341,20 @@ export class TabletopService {
 
       this.addWhatRoomArchiveLacks();
     }, this.destroyRef);
+  }
+
+  /**
+   * Whether this seat may bring in what a file holds, by the name it is written under: a part of the
+   * board, as a table, a terrain, a mask or a light, only where it may change the board
+   * (`RolePermissionService.canEditBoard`), which it is told of where it may not; anything else as
+   * whatever reads it answers. It is asked before anything is read, as reading it would make it in
+   * the room.
+   */
+  private mayBringIn(xmlElement: Element): boolean {
+    if (limitSubjectOfKind(xmlElement.tagName).kind !== 'board') return true;
+    if (this.injector.get(RolePermissionService).canEditBoard()) return true;
+    this.injector.get(SnackbarService).show(this.injector.get(TRANSLATE_FN)('feature.roomSettings.boardKeptToMaster'));
+    return false;
   }
 
   /**

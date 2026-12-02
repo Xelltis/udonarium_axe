@@ -49,6 +49,9 @@ describe('CutInPortraitFitDialogComponent', () => {
         canEditTabletop() {
           return canEdit;
         },
+        canHandle() {
+          return canEdit;
+        },
       },
     });
     fixture = TestBed.createComponent(CutInPortraitFitDialogComponent);
@@ -152,7 +155,7 @@ describe('CutInPortraitFitDialogComponent', () => {
     expect(hero.cutInPortraitFits).toBe('');
   });
 
-  it('writes nothing for a reader who may not change the table', () => {
+  it('writes nothing for a reader who may not handle the character', () => {
     canEdit = false;
     stage().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true }));
 

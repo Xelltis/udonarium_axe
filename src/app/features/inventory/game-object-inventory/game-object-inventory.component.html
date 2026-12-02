@@ -582,7 +582,7 @@
                             type="checkbox"
                             [title]="ailment.effect || ailment.name"
                             [checked]="isAilmentOn(row.object, ailment)"
-                            [disabled]="!canEdit()"
+                            [disabled]="!mayHandle(row.object)"
                             (click)="$event.stopPropagation()"
                             (change)="toggleAilment($event, row.object, ailment)"
                           />
@@ -596,7 +596,7 @@
                             [title]="cell.element!.currentValue + ' / ' + cell.element!.value"
                             [ngModel]="cell.element!.currentValue"
                             (ngModelChange)="writeField(cell.element!, 'currentValue', $event)"
-                            [readonly]="!canEdit()"
+                            [readonly]="!mayHandle(row.object)"
                             (click)="$event.stopPropagation()"
                           />
                         }
@@ -605,7 +605,7 @@
                             class="size-3.5 cursor-pointer align-middle accent-(--ui-accent)"
                             type="checkbox"
                             [checked]="cell.element!.isChecked"
-                            [disabled]="!canEdit()"
+                            [disabled]="!mayHandle(row.object)"
                             (click)="$event.stopPropagation()"
                             (change)="cell.element!.value = cell.element!.isChecked ? 0 : 1"
                           />
@@ -619,7 +619,7 @@
                             name="table-value"
                             [ngModel]="cell.element!.value"
                             (ngModelChange)="writeField(cell.element!, 'value', $event)"
-                            [readonly]="!canEdit()"
+                            [readonly]="!mayHandle(row.object)"
                             (click)="$event.stopPropagation()"
                           />
                         }
@@ -641,7 +641,7 @@
     <span class="border-ui-border-panel col-span-full my-px block h-0 border-t border-solid"></span>
   }
   @if (dataElm && dataElm.name !== newLineString) {
-    <span class="@container flex min-w-0 flex-col gap-0.5">
+    <span class="@container flex min-w-0 flex-col gap-0.5" [attr.inert]="mayHandle(owner) ? null : ''">
       @switch (dataElm.attributes['type']) {
         @case ('numberResource') {
           <span class="flex min-w-0 items-center gap-0.75">
@@ -855,16 +855,18 @@
           class="invisible absolute top-1/2 right-0 flex -translate-y-1/2 gap-1 group-hover:visible"
           [class.visible!]="selectedIdentifier() === gameObject.identifier"
         >
-          @let held = turns.progress().held.has(gameObject.identifier);
-          <button
-            class="text-ui-muted hover:bg-ui-hover hover:text-ui-accent inline-flex size-6 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent p-0 transition-[background,color] [&_.material-icons]:text-base!"
-            type="button"
-            [attr.aria-label]="(held ? 'feature.turnOrder.interrupt' : 'feature.turnOrder.setCurrent') | transloco"
-            [title]="(held ? 'feature.turnOrder.interrupt' : 'feature.turnOrder.setCurrent') | transloco"
-            (click)="setTurnOrder($event, gameObject)"
-          >
-            <i class="material-icons" aria-hidden="true">{{ held ? 'play_arrow' : 'flag' }}</i>
-          </button>
+          @if (turns.mayGiveTurnTo(gameObject.identifier)) {
+            @let held = turns.progress().held.has(gameObject.identifier);
+            <button
+              class="text-ui-muted hover:bg-ui-hover hover:text-ui-accent inline-flex size-6 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent p-0 transition-[background,color] [&_.material-icons]:text-base!"
+              type="button"
+              [attr.aria-label]="(held ? 'feature.turnOrder.interrupt' : 'feature.turnOrder.setCurrent') | transloco"
+              [title]="(held ? 'feature.turnOrder.interrupt' : 'feature.turnOrder.setCurrent') | transloco"
+              (click)="setTurnOrder($event, gameObject)"
+            >
+              <i class="material-icons" aria-hidden="true">{{ held ? 'play_arrow' : 'flag' }}</i>
+            </button>
+          }
           <button
             class="text-ui-muted hover:bg-ui-hover hover:text-ui-text inline-flex size-6 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent p-0 transition-[background] [&_.material-icons]:text-base!"
             type="button"
@@ -948,7 +950,7 @@
       <span class="truncate">{{ node.path ? node.name : ('feature.inventory.panel.unfiled' | transloco) }}</span>
     }
     <span class="text-ui-dim ml-auto shrink-0 text-[11px] font-normal tabular-nums">{{ node.totalCount }}</span>
-    @if (node.path && canEdit() && !folders.isEditingFolder(node.path)) {
+    @if (node.path && folders.mayChangeFolder(node.path) && !folders.isEditingFolder(node.path)) {
       <button
         class="text-ui-dim hover:bg-ui-hover hover:text-ui-accent inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent p-0 transition-[background,color] [&_.material-icons]:text-[14px]!"
         type="button"

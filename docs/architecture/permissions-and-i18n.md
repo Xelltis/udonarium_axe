@@ -46,6 +46,53 @@ GMだった部屋でないのにGMのまま入る席は、PLにして入れる�
   specは`expectClosesForAGuest`（`testing/closes-for-a-guest`）で書く
 - チャットの発言から起きる操作は、同じ操作のボタンと同じ判断で止める。見学の発言は、リソースとバフの操作・立ち絵の切り替え（`ChatMessageService.sendMessage`）、卓のダイスへの反映（`DiceChatEventHandlerService`）、エフェクトの`《名前》`と戦闘カットインの`《vs》`（各featureの`*-chat-event-handler.service`）、ラウンドのコマンド（`TurnOrderService.canTakeTurns`）を起こさない。発言そのものは流れる。カットインは、SkyWayの見学がボタンでも流せるので、発言からも流せる
 
+### 部屋設定で絞る操作
+
+GMは部屋設定で、PLと見学にできることを次の4つの点で変えられる。
+値は`Config`の4つの属性に持ち、`1`のときを入、空・属性なし・知らない値を切と読む。
+どれも既定は切で、属性に初期値を持たせないので、一度も設定していない部屋の保存には書かれない。
+
+| 属性               | 入のときの決まり                                                         |
+| ------------------ | ------------------------------------------------------------------------ |
+| `_plOwnPiecesOnly` | PLが動かす・書き換える・話者にするのは、自分のコマとみんなのコマだけ     |
+| `_boardByMaster`   | 盤面を変えるのはGMだけ                                                   |
+| `_plMakesNothing`  | PLは物を作らない。自分のキャラクターを持ち込むことと射程を置くことは除く |
+| `_guestReactions`  | 見学も発言にリアクションを付けられる                                     |
+
+判断はdomainの純関数（`domain/peer/play-limits`）に置き、画面とサービスは`RolePermissionService`の次の問いから読む。
+問いは`versionOf('Config')`と自分のカーソルを読むので、`computed`やテンプレートで読めば、設定と役割の変更に追従する。
+`Config`は`Config.playLimitsInRoom()`で読み、部屋の設定がまだ無いときに作らない。`computed`の中で作るとNG0600になるためである。
+
+| 問い                                   | 決めること                                                                                                                           |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `canHandle(物)`                        | 卓の物を動かす・回す・書き換える・複製する・消す                                                                                     |
+| `canSpeakAs(コマ)`                     | コマとして発言する                                                                                                                   |
+| `canTakeUp(コマ)`                      | コマを自分の物として使う（ホットバーのスロットの主語・一人称で歩く）。自分のコマと持ち主のいないコマで、絞られたPLはみんなのコマまで |
+| `canClaim(コマ, 次の持ち主)`           | コマの持ち主を変える。`DisclosureService.canSetOwner`の判断とあわせて聞く                                                            |
+| `canEditBoard()`                       | 盤面を変える                                                                                                                         |
+| `canMake(作る物)`                      | 物を作る。作る物は`own-character`（自分のキャラクターの持ち込み）・`range`（射程）・`thing`（それ以外。複製を含む）の3つ             |
+| `canReact()`・`canTakeBackReactions()` | 発言にリアクションを付ける・付けたリアクションを外す                                                                                 |
+
+決まりは次のとおりである。
+
+- 絞られるのは部屋の中のPLだけで、GMは何も絞られない。見学は役割の決まり（`canRoleEdit`）のままで、話者も絞られない。部屋の外（1人で遊ぶとき・部屋に入る前）では誰も絞らない。部屋の中かは`getPeerContext().isRoom`で見る
+- コマが誰の物かは`pieceStanding`が決める。持ち主が自分なら自分のコマ、持ち主がいなくてNPCの印が無ければみんなのコマ、持ち主がいなくてNPCの印があればGMのコマ、持ち主がほかの人ならほかの人のコマである。持ち主のいないコマの扱いは、視界の`isPartyEye`と同じにしてある
+- `canHandle`は、物が何に当たるかを`limitSubjectOf`（`domain/peer/limit-subject`）で決める。コマはそのコマに、部位は体のコマに、コマに追従する光源と射程は追従するコマに当たる。盤面に当たるのは、テーブル・背景の層・地形・マップマスク（削るマスクを含む）・地面・機能塗りの3種類・環境・敷き絵・置いた光源である。シートの中のデータ要素とコマのパレット（チャットパレットとリモコンのパレット）は、それを持つ物として扱う。ほかの物と知らない物は、役割だけで決める
+- 扉を開ける、スイッチを押す、塗った地面に入る、のように盤面を遊びとして使う操作は`canHandle`で聞かない。スイッチの動作とゲームの決まり（交戦エリアなど）が押した席から書く物も止めない。そのため判断は画面とサービスに置き、domainのsetterや同期の層には置かない
+- 話者は、識別子で聞く`ChatSpeakerService.maySpeakAs`が`canSpeakAs`を読んで答える。発言を送る口（`ChatMessageService`の`sendMessage`・`sendStamp`・`sendVerbatim`）と行頭のラウンドのコマンド（`TurnChatCommandService.say`）は`maySendAs`で止め、`sendSystemMessageAsLastSpeaker`は本人として送る。スイッチのGMの言葉（`asMastersWords`）と決まりが言う行（`asRulesWords`。落下の振りなど）は止めない。話者を選ぶ画面は許されない話者を候補から外し、選んでいた話者が使えなくなれば`followWhoMaySpeak`で本人へ戻す。経路の一覧は`features/chat/chat-speaker-limit.spec.ts`が持つ
+- 盤面を変える経路は、盤面の物を指すなら`canHandle`、物を指さないなら`canEditBoard`で聞く。テーブル設定のパネルは読むだけになる（`isReadOnly`）。表示するテーブルの切り替えと削除は`GameTableService`の`show`・`mayRemove`を、敷き絵は`FloorPictureService.canEdit`を通る。霧の記録（`FogMemory`）は盤面に当たらないので、記録を書く席がPLでも止めない。経路の一覧は`features/tabletop/board-limit.spec.ts`が持つ
+- 盤面の物の右クリックメニューでは、書く項目に`ContextMenuAction.writes`で物を付け、`ContextMenuService`が`canHandle`で外す。項目がすべて外れたメニューは開かない。作るメニューは盤面の種類（`CreateEntry.board`）を出さない。見せる相手が`boardEditor`のメニューの項目を出すかは、`RolePermissionService.menuSeat`の`editsBoard`で決める
+- ファイルから読む物（`TabletopService`）とAIが作る物（`AgentKindTools`）は、まだ物が無いので、同期の名前から`limitSubjectOfKind`で盤面かを決める。AIの扉の開け閉めのように遊びとして使う動作は`AgentKindAction.plays`で印を付け、`canHandle`で聞かない
+- `canClaim`は、部位でも部位自身の持ち主で答える。部屋のサーバーが同じ形で見分けるためである。`DisclosureService.canSetOwner`がこれを聞き、誰に渡せるかは`canSetOwnerTo`が答える（右クリック・シート・PLツールの一覧が読む）
+- 卓での操作は次の所で`canHandle`を聞く。ドラッグと回転は`MovableDirective`・`RotableDirective`、まとめて動かすときは`MultiMovableService`（触れないコマは固定と同じに残る）、移動の計画は`RideService.mayMove`（前に乗る騎手に触れるなら乗り物も動かせる）、手番を取るのは`TurnOrderService.mayTakeTurnFor`。触れないコマの右クリックは読む項目だけのメニュー（`buildReadOnlyCharacterContextMenu`）を開き、各種類が共有する複製・削除・重ね順の項目は`ContextMenuAction.writes`に書く物を持たせて、`ContextMenuService`が開くときに外す。つかんでいるコマに触れなくなると、取り上げた位置に戻して離す。経路の一覧は`features/tabletop/piece-handling-limit.spec.ts`が持つ
+- シート・一覧・道具からコマに書く操作も`canHandle`を聞く。シートとその設定のタブ、シートの行（`GameDataElementComponent`）とバフの行は、触れないコマなら`isReadOnly`で押せなくし、読めるまま開く（見学と同じ見た目）。メモ、パレット（`ChatPaletteWriteService.mayWrite`）、既定値に戻す操作（`DataElementEditService`）、状態のチェック（`StatusAilmentService.toggle`）、リソースのスライダー、画像の効果、リセット（`PieceResetService.run`は触れないコマを飛ばす）、部位、乗る誘い、コマにしまうダイス（`CharacterDiceService.mayKeepFor`）は、それぞれのサービスで聞く。インベントリとリモコンの一覧の行、ホバーの詳細、バフマネージャーで選んだバフは、行やバフごとに聞く。インベントリでまとめて動かす・フォルダに入れる・ドラッグする操作は触れないコマを飛ばし、触れないコマが入ったフォルダは名前を変えられず、消せない。手番を渡すボタンは`InventoryRoundService.mayGiveTurnTo`で出し分ける。触れないコマの右クリックには、読む項目としてメモも出す。経路の一覧は`features/character/piece-sheet-limit.spec.ts`が持つ
+- リモコンの下の入力欄から狙ったコマに入れる増減・バフ・ラウンドの操作は、戦闘でほかのコマに入れる増減として止めない。ゲームの決まりが状態を付け外しする`StatusAilmentService.plant`・`pull`も聞かない
+- 見学は`_guestReactions`が切でも、自分が付けたリアクションを外せる（`canTakeBackReactions`）。外すときは記録のスタンプだけを書き、名前は書き換えない
+- 版8より前の部屋のサーバーは見学の書き込みを取り消す。見学のリアクションは`SERVER_FEATURE_VERSIONS.guestReactions`（版8）からで、それより前のサーバーでは`canReact`と`canTakeBackReactions`が見学に偽を返し、部屋設定の欄も押せなくして理由を出す
+
+SkyWayでは、この設定を知らない版の席には設定が効かない。
+知っている版はカーソルの`playLimitsProtocol`を`1`にし（`markProtocols`）、部屋設定の欄の下に、印の無い席の名前を出す（`ProtocolMarksService.seatsWithout`）。
+
 ## 公開範囲と秘匿
 
 物ごとの見え方は次の4つの仕組みで決める。
@@ -118,6 +165,7 @@ SkyWayでは、部屋のデータはすべての席に届き、各席の画面�
 ## 新しい機能で決めること
 
 - 誰が変えられるか。卓の物と遊びのルールなら`canEditTabletop`、全員の画面に出る設定なら`canEditShared`、持ち主に任せる物なら`StealthService.mayToggle`のようにGMと持ち主を見る。判断はサービスに置き、画面からも消す
+- 部屋設定で絞る操作に当たるか。コマに書く操作は`canHandle`、盤面は`canEditBoard`、作る操作は`canMake`、話者は`canSpeakAs`で聞く（[部屋設定で絞る操作](#部屋設定で絞る操作)）
 - 誰が見えるか。全員か、中身を公開範囲で絞るか（`disclosureMode`を持たせ`canViewDisclosable`で読む）、卓の上で視界に従うか（`VisionService`）、GMだけか（`canSeeHidden`）
 - 見学に何を出すか。読むだけの面は残し、書く面は閉じる（`closeWhenOffTheTable()`、右クリックメニュー）。卓の上は、PL全員の視界を合わせた範囲が見える
 - 部屋の物を指すパネルか。開くときに`PanelOption.about`へその物を渡すと、消えた物と伏せた物を知らない席では開かず、開いていれば閉じる。閉じるときに書きかけを書き込む中身は`withdrawnWindow()`で確かめる（渡し忘れと確かめ忘れは`testing/panel-about.spec.ts`が拾う）

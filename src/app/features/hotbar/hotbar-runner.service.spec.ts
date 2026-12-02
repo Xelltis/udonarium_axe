@@ -39,6 +39,7 @@ import { menuCommandOf } from '@axe/domain/ui/menu-command';
 import { HotbarRunnerService } from '@axe/features/hotbar/hotbar-runner.service';
 import { MenuCommandService } from '@axe/features/menu/menu-command.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
+import { keepPlayersToOwnPieces, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('HotbarRunnerService', () => {
@@ -133,6 +134,24 @@ describe('HotbarRunnerService', () => {
         run(slotOf('chat', '2d6', { kind: 'chat', tab: 'gm-only', gameType: '', colorIndex: 0 }), character)
       ).toEqual({ ok: false, reason: 'notAllowed' });
       expect(send).not.toHaveBeenCalled();
+    });
+
+    it('speaks as no piece the room keeps the reader from speaking as, and says so', () => {
+      const macro = TestBed.inject(CharacterMacroService);
+      const send = vi.spyOn(macro, 'sendAsCharacter').mockResolvedValue(null);
+      vi.spyOn(macro, 'currentTab').mockReturnValue({ plCanSpeak: true } as never);
+      sitAsPlayerInRoom('me');
+      character.owner = 'someone';
+      keepPlayersToOwnPieces(true);
+      try {
+        expect(run(slotOf('chat', '2d6'), character)).toEqual({ ok: false, reason: 'notAllowed' });
+        expect(send).not.toHaveBeenCalled();
+
+        character.owner = 'me';
+        expect(run(slotOf('chat', '2d6'), character)).toEqual({ ok: true });
+      } finally {
+        keepPlayersToOwnPieces(false);
+      }
     });
 
     it('calls for an effect by the name it was given', () => {

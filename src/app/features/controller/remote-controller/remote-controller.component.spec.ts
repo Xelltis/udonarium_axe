@@ -36,6 +36,7 @@ import { ChatSendService } from '@axe/features/chat/chat-send.service';
 import { RemoteControllerComponent } from '@axe/features/controller/remote-controller/remote-controller.component';
 import { expectClosesForAGuest } from '@axe/testing/closes-for-a-guest';
 import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testing/panel-drag-recovery';
+import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('RemoteControllerComponent', () => {
@@ -270,6 +271,52 @@ describe('RemoteControllerComponent', () => {
 
       expect(said).not.toHaveBeenCalled();
       vi.restoreAllMocks();
+    });
+  });
+
+  describe('where the room keeps a player to their own pieces', () => {
+    let tab: ChatTab;
+
+    beforeEach(() => {
+      sitAsPlayerInRoom('me');
+      tab = ChatTabList.instance.addChatTab('雑談');
+      fixture = TestBed.createComponent(RemoteControllerComponent);
+      component = fixture.componentInstance;
+    });
+
+    afterEach(() => {
+      keepPlayersToOwnPieces(false);
+      tab.destroy();
+      vi.restoreAllMocks();
+    });
+
+    function held(owner: string, name: string): GameCharacter {
+      const piece = pieceHeldBy(owner, name);
+      createdChars.push(piece);
+      return piece;
+    }
+
+    it('is not switched to a piece the reader may not speak as', () => {
+      keepPlayersToOwnPieces(true);
+      const own = held('me', '自分の駒');
+      component.onSelectedCharacter(own.identifier);
+
+      component.onSelectedCharacter(held('someone', 'よその駒').identifier);
+
+      expect(component.character()).toBe(own);
+    });
+
+    it('tells what it did as the reader once the room keeps them from its piece', () => {
+      const theirs = held('someone', 'よその駒');
+      component.onSelectedCharacter(theirs.identifier);
+      const said = vi.spyOn(TestBed.inject(ChatMessageService), 'sendMessage');
+
+      component['announce']('HPを1減らしました', { portraitIndex: 0 });
+      keepPlayersToOwnPieces(true);
+      component['announce']('HPを1減らしました', { portraitIndex: 0 });
+
+      expect(said.mock.calls.map((call) => call[3])).toEqual([theirs.identifier, PeerCursor.myCursor.identifier]);
+      expect(said.mock.results.map((result) => result.value === null)).toEqual([false, false]);
     });
   });
 

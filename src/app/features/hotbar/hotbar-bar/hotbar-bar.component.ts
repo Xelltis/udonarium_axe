@@ -16,6 +16,7 @@ import { SaveDataService } from '@axe/application/file/save-data.service';
 import { HotbarOfferService } from '@axe/application/hotbar/hotbar-offer.service';
 import { HotbarStoreService } from '@axe/application/hotbar/hotbar-store.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { HotbarPreferenceService } from '@axe/application/ui/hotbar-preference.service';
@@ -33,7 +34,6 @@ import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { FileArchiver } from '@axe/core/storage/file-archiver';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { selectControllableCharacters } from '@axe/domain/character/owned-characters';
 import { mayHandRound } from '@axe/domain/chat/chat-offer';
 import { Hotbar } from '@axe/domain/hotbar/hotbar';
 import { draftOfSlot, emptyHotbarSlotDraft, HotbarSlotDraft } from '@axe/domain/hotbar/hotbar-draft';
@@ -95,6 +95,7 @@ export class HotbarBarComponent {
   private readonly saveDataService = inject(SaveDataService);
   private readonly fileArchiver = inject(FileArchiver);
   private readonly chatSpeaker = inject(ChatSpeakerService);
+  private readonly permissions = inject(RolePermissionService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly menuCommands = inject(MenuCommandService);
 
@@ -438,23 +439,24 @@ export class HotbarBarComponent {
     return `${(slotIndex + 1) % 10}`;
   }
 
-  /** The pieces this reader may work, sifted once for the whole bar. */
+  /** The pieces this reader may work (`RolePermissionService.canTakeUp`), sifted once for the whole bar. */
   private controllableCharacters(): GameCharacter[] {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
-    return selectControllableCharacters(
-      this.objectStore.getObjects<GameCharacter>(GameCharacter),
-      PeerCursor.myCursor?.userId ?? ''
-    );
+    return this.objectStore
+      .getObjects<GameCharacter>(GameCharacter)
+      .filter((character) => this.permissions.canTakeUp(character));
   }
 
-  /** Who a slot naming nobody acts as: whoever the chat is set to speak as. */
+  /**
+   * Who a slot naming nobody acts as: the piece the chat is set to speak as, where the room still lets
+   * the reader speak as it (`ChatSpeakerService.current`).
+   */
   private speaker(): GameCharacter | null {
     const identifier = this.chatSpeaker.identifier();
     if (!identifier) return null;
 
     this.objectChange.versionOf(identifier)();
-    const speaking = this.objectStore.get(identifier);
-    return speaking instanceof GameCharacter ? speaking : null;
+    return this.chatSpeaker.current();
   }
 
   /**

@@ -42,6 +42,14 @@ export function plantStatusAilment(
   emitStatusAilmentPlanted({ characterIdentifier: character.identifier, name: ailment.name });
 }
 
+/**
+ * Whether a character wears the state of that name: whether it carries a buff that goes by it, as
+ * putting the state on lays one and taking it off, or its rounds running out, takes it away.
+ */
+export function wearsStatusAilment(character: GameCharacter, name: string): boolean {
+  return character.buffs.find(name) != null;
+}
+
 /** Moves the status a state names, where it names one the sheet has. */
 function moveStatusOf(character: GameCharacter, ailment: StatusAilment): void {
   if ((ailment.stat ?? '').trim().length < 1) return;

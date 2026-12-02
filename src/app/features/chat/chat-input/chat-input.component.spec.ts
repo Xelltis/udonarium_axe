@@ -29,6 +29,7 @@ import { CHAT_EDITOR_LOADER, type ChatEditorModule } from '@axe/features/chat/ch
 import { ChatInputComponent } from '@axe/features/chat/chat-input/chat-input.component';
 import { StampPickerService } from '@axe/features/chat/stamp/stamp-picker.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 type Outgoing = Parameters<Parameters<ChatInputComponent['chat']['subscribe']>[0]>[0];
@@ -301,6 +302,62 @@ describe('ChatInputComponent', () => {
       expect(component.sendFrom).toBe(PeerCursor.myCursor.identifier);
       kept.destroy();
       known.destroy();
+    });
+
+    describe('where the room keeps a player to their own pieces', () => {
+      let own: GameCharacter;
+      let theirs: GameCharacter;
+
+      beforeEach(() => {
+        sitAsPlayerInRoom('me');
+        own = pieceHeldBy('me', '自分の駒');
+        theirs = pieceHeldBy('someone', 'よその駒');
+      });
+
+      afterEach(() => {
+        keepPlayersToOwnPieces(false);
+        own.destroy();
+        theirs.destroy();
+      });
+
+      it('leaves out a piece it may not speak as, and speaks as its own seat again once the room says so', async () => {
+        component.sendFrom = theirs.identifier;
+        expect(component.gameCharacters()).toEqual(expect.arrayContaining([own, theirs]));
+        const told: string[] = [];
+        component.sendFromChange.subscribe((identifier) => told.push(identifier));
+
+        keepPlayersToOwnPieces(true);
+        await Promise.resolve();
+
+        expect(component.gameCharacters()).toContain(own);
+        expect(component.gameCharacters()).not.toContain(theirs);
+        expect(component.sendFrom).toBe(PeerCursor.myCursor.identifier);
+        expect(told).toEqual([PeerCursor.myCursor.identifier]);
+      });
+
+      it('speaks as its own seat again once the piece it speaks as passes to another, and keeps its own', async () => {
+        keepPlayersToOwnPieces(true);
+        component.sendFrom = own.identifier;
+
+        theirs.owner = 'someone-else';
+        await Promise.resolve();
+        expect(component.sendFrom).toBe(own.identifier);
+
+        own.owner = 'someone';
+        await Promise.resolve();
+        expect(component.sendFrom).toBe(PeerCursor.myCursor.identifier);
+      });
+
+      it('gives way in a palette’s list to the first piece it may speak as', async () => {
+        fixture.componentRef.setInput('onlyCharacters', true);
+        component.sendFrom = theirs.identifier;
+
+        keepPlayersToOwnPieces(true);
+        await Promise.resolve();
+
+        expect(component.sendFrom).not.toBe(theirs.identifier);
+        expect(component.sendFrom).toBe(component.gameCharacters()[0].identifier);
+      });
     });
   });
 

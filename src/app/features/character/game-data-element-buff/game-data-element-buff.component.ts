@@ -54,7 +54,12 @@ export class GameDataElementBuffComponent {
   private readonly t = inject(TRANSLATE_FN);
   private readonly statusAilments = inject(StatusAilmentService);
 
-  readonly isReadOnly = computed(() => !this.rolePermission.canEditTabletop());
+  /**
+   * Whether this reader may only read the buff: one of a piece they may not handle
+   * (`RolePermissionService.canHandle`), as a guest may handle none and a player the room keeps to their
+   * own pieces another's.
+   */
+  readonly isReadOnly = computed(() => !this.rolePermission.canHandle(this.gameDataElement()));
 
   readonly gameDataElement = input.required<DataElement>();
   readonly isEdit = input(false);

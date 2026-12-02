@@ -1,5 +1,6 @@
 import { DestroyRef, inject, Injectable } from '@angular/core';
 import { CharacterMacroService } from '@axe/application/chat/character-macro.service';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { CharacterDiceService } from '@axe/application/dice/character-dice.service';
 import { DiceRollService } from '@axe/application/dice/dice-roll.service';
 import { EffectCastService } from '@axe/application/effect/effect-cast.service';
@@ -8,6 +9,7 @@ import { EffectLibraryService } from '@axe/application/effect/effect-library.ser
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { CutInService } from '@axe/application/media/cut-in.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { BoardSceneLoader } from '@axe/application/tabletop/board-scene-loader';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
@@ -71,6 +73,8 @@ export class HotbarRunnerService {
   private readonly piecePlace = inject(PiecePlaceService);
   private readonly audioStorage = inject(AudioStorage);
   private readonly macro = inject(CharacterMacroService);
+  private readonly speakers = inject(ChatSpeakerService);
+  private readonly permissions = inject(RolePermissionService);
   private readonly effectLibrary = inject(EffectLibraryService);
   private readonly effectCast = inject(EffectCastService);
   private readonly effectTargeting = inject(EffectTargetingService);
@@ -168,7 +172,8 @@ export class HotbarRunnerService {
 
   /**
    * Speaks the slot's line as the piece, into the tab the slot names or the one being read. A tab the
-   * reader's role may not speak in is refused as the chat input refuses it, whoever set the slot up.
+   * reader's role may not speak in is refused as the chat input refuses it, whoever set the slot up,
+   * and so is a piece the room does not let the reader speak as.
    */
   private runChat(slot: HotbarSlot, character: GameCharacter): HotbarRunResult {
     const line = slot.argument;
@@ -178,6 +183,7 @@ export class HotbarRunnerService {
     const tab = this.macro.currentTab(options.kind === 'chat' ? options.tab : '');
     if (!tab) return failed('noTab');
     if (!canRoleSpeakTab(tab, PeerCursor.myRole)) return failed('notAllowed');
+    if (!this.speakers.maySpeakAs(character.identifier)) return failed('notAllowed');
 
     this.macro
       .sendAsCharacter(character, line.replace(/\\n/g, '\n'), {
@@ -496,8 +502,9 @@ export class HotbarRunnerService {
     if (!slot.characterIdentifier.trim() && !slot.characterName.trim()) return null;
 
     return (
-      findSlotActor(slot, this.objectStore.getObjects<GameCharacter>(GameCharacter), PeerCursor.myCursor?.userId ?? '')
-        ?.character ?? null
+      findSlotActor(slot, this.objectStore.getObjects<GameCharacter>(GameCharacter), (piece) =>
+        this.permissions.canTakeUp(piece)
+      )?.character ?? null
     );
   }
 

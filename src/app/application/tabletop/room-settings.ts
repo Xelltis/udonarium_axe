@@ -287,6 +287,8 @@ export const ROOM_SETTINGS = {
   pieceGaugeNames: held('pieceGaugeNames', 'shared'),
 
   handReveal: handReveal(),
+
+  guestReactions: held('guestReactions', 'shared'),
 } satisfies { readonly [K in keyof Config]?: RoomSetting<K, unknown> };
 
 /** The config fields the room settings keep in {@link ROOM_SETTINGS}. */

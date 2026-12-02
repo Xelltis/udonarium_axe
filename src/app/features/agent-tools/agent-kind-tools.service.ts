@@ -5,6 +5,7 @@ import { AgentToolError } from '@axe/core/agent/agent-error';
 import { checkAgentInput } from '@axe/core/agent/agent-schema';
 import type { AgentAccess } from '@axe/core/agent/agent-tools';
 import { GameObject } from '@axe/core/sync/game-object';
+import { limitSubjectOfKind } from '@axe/domain/peer/limit-subject';
 import { filterByName, findOne, textArg } from '@axe/features/agent-tools/agent-lookup';
 import type {
   AgentArgs,
@@ -100,6 +101,7 @@ export class AgentKindTools {
     const making = kind.create;
     if (!making) throw new AgentToolError('not_allowed', `A ${kind.kind} cannot be made here.`);
     this.allow(making.access, `make a ${kind.kind}`);
+    this.allowKind(kind);
     const options = this.record(args['options']);
     this.check(making.input, options, 'options');
     const given = this.record(args['fields']);
@@ -232,7 +234,8 @@ export class AgentKindTools {
     this.allow(action.access, `${action.name} a ${kind.kind}`);
     const actionArgs = this.record(args['args']);
     this.check(action.input, actionArgs, 'args');
-    return action.run(this.changeable(kind, textArg(args, 'id')), actionArgs);
+    const id = textArg(args, 'id');
+    return action.run(action.plays ? this.reachable(kind, id) : this.changeable(kind, id), actionArgs);
   }
 
   /** Does an action to the things of a kind as a whole, which names none of them. */
@@ -244,17 +247,52 @@ export class AgentKindTools {
       );
     }
     this.allow(action.access, `${action.name} ${kind.kind}s`);
+    this.allowKind(kind);
     const actionArgs = this.record(args['args']);
     this.check(action.input, actionArgs, 'args');
     return action.run(actionArgs);
   }
 
-  /** The thing an id names, where this seat may change it as the screen lets it (see `AgentKind.refuse`). */
+  /**
+   * The thing an id names, where this seat may change it as the screen lets it (see `AgentKind.refuse`)
+   * and as the room's limits let it (`RolePermissionService.canHandle`), which is what the screen asks
+   * of a drag or a menu entry too: a part of the board where the room keeps it to the game master, and
+   * a piece it keeps from a player, are refused, without saying whose the thing is. A seat whose role
+   * may not change the table at all is held back as it always was, by what a kind says itself, which
+   * also knows what such a seat may still do, as a guest reacting where the room lets guests react.
+   */
   private changeable(kind: AnyAgentKind, id: string): Thing {
+    const thing = this.reachable(kind, id);
+    if (this.permission.canEditTabletop() && !this.permission.canHandle(thing)) {
+      throw new AgentToolError('not_allowed', `This seat may not change this ${kind.kind} here.`);
+    }
+    return thing;
+  }
+
+  /**
+   * The thing an id names, where the screen lets this seat reach it (see `AgentKind.refuse`), to change
+   * it or to use it as the game plays it (`AgentKindAction.plays`).
+   */
+  private reachable(kind: AnyAgentKind, id: string): Thing {
     const thing = this.thing(kind, id);
     const refused = kind.refuse?.(thing) ?? null;
     if (refused) throw new AgentToolError('not_allowed', refused);
     return thing;
+  }
+
+  /**
+   * Refuses making the things of a kind, or doing something to them as a whole, where that changes the
+   * board and the room keeps the board to the game master (`RolePermissionService.canEditBoard`), as the
+   * screen offers neither then. What a kind is to the limits is read by the name it is synced under
+   * (`limitSubjectOfKind`), as no thing of it is there to ask yet. A seat whose role may not change the
+   * table at all is held back as it always was, by the tool layer taking no change from it and by what
+   * a kind says itself.
+   */
+  private allowKind(kind: AnyAgentKind): void {
+    if (!this.permission.canEditTabletop() || limitSubjectOfKind(kind.kind).kind !== 'board') return;
+    if (!this.permission.canEditBoard()) {
+      throw new AgentToolError('not_allowed', 'Only the game master may change the board in this room.');
+    }
   }
 
   /**

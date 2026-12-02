@@ -16,6 +16,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
+import { keepPlayersToOwnPieces, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 const GRID = 50;
@@ -156,6 +157,28 @@ describe('RideService', () => {
     expect(service.moverFor(friend)).toBeNull();
     expect(service.moverFor(horse)).toBe(horse);
     expect(service.moverFor(pieceAt('通行人', 9, 9))?.name).toBe('通行人');
+  });
+
+  describe('a player the room keeps to their own pieces', () => {
+    afterEach(() => keepPlayersToOwnPieces(false));
+
+    it('moves a mount somebody else holds by a rider of their own steering it, and not by the mount alone', () => {
+      sitAsPlayerInRoom('me');
+      keepPlayersToOwnPieces(true);
+      const horse = horseAt(5, 5);
+      horse.owner = 'someone';
+      const rider = pieceAt('騎士', 5, 5, 1, 1);
+      rider.owner = 'me';
+      expect(service.mayMove(horse)).toBe(false);
+
+      service.mount(rider, horse, 'rider');
+
+      expect(service.mayMove(horse)).toBe(true);
+      expect(TestBed.inject(MovePlannerService).begin(rider)).toBe(true);
+      expect(TestBed.inject(MovePlanService).plan()?.characterIdentifier).toBe(horse.identifier);
+      rider.owner = 'someone';
+      expect(service.mayMove(horse)).toBe(false);
+    });
   });
 
   it("opens the mount's move for its rider, and brings everybody on it along once it is walked", async () => {
@@ -538,14 +561,14 @@ describe('RideService', () => {
       expect(said).toContain('従者 が 馬 から落ちました（落下距離 6m）');
     });
 
-    it('rolls what a fall does for the piece that fell, where the room says', () => {
+    it('rolls what a fall does for the piece that fell, where the room says, as the rules of play say it', () => {
       const { horse, knight } = loaded();
       Config.instance.fallDamage = '{m}d6+{m}';
       const rolled = vi.spyOn(TestBed.inject(CharacterMacroService), 'sendAsCharacter').mockResolvedValue(null);
 
       service.setProne(horse, true);
 
-      expect(rolled).toHaveBeenCalledWith(knight, '2d6+2');
+      expect(rolled).toHaveBeenCalledWith(knight, '2d6+2', { rulesWords: true });
     });
 
     it('keeps a piece that fell over in its own turn lying there until the turn is over', () => {

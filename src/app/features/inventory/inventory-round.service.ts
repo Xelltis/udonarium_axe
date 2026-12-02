@@ -104,6 +104,17 @@ export class InventoryRoundService {
     return current !== '' && this.turnOrder.mayHold(current);
   });
 
+  /**
+   * Whether this reader may give the turn to a piece, or step it in where it is waiting to: a seat
+   * that moves the round, for a piece it may take the turn for (`TurnOrderService.mayTakeTurnFor`), as
+   * a player the room keeps to their own pieces may not for another's. Read in a computed or a
+   * template, it follows the reader's role, the piece and the room's settings.
+   */
+  mayGiveTurnTo(identifier: string): boolean {
+    this.objectChange.trackMyCursor();
+    return this.turnOrder.mayTakeTurnFor(identifier);
+  }
+
   /** Gives the turn to a piece, or steps it in where it is waiting to. */
   giveTurnTo(identifier: string): void {
     if (this.turnOrder.mayInterrupt(identifier)) this.turnOrder.interrupt(identifier);

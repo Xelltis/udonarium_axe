@@ -59,10 +59,11 @@ export class PiecePartsService {
    * none of them a part itself, and none where the piece rides, is ridden, has parts of its own, or
    * holds on to another or is held. A piece kept from the reader's sight, or whose name is kept from
    * them, is not offered, as the menu would name it.
-   * None for one who may not change the table.
+   * None for one who may not handle the piece (`RolePermissionService.canHandle`), and no body they may
+   * not handle, as the part comes to answer as its body.
    */
   bodiesFor(piece: GameCharacter): GameCharacter[] {
-    if (!this.rolePermission.canEditTabletop() || !piece.isVisibleOnTable || this.bodyOf(piece)) return [];
+    if (!this.rolePermission.canHandle(piece) || !piece.isVisibleOnTable || this.bodyOf(piece)) return [];
     if (this.links.mountOf(piece) || this.partsOf(piece).length > 0 || this.isRidden(piece)) return [];
     // One held on to, or holding on to another, goes where the hold takes it, not where a body goes.
     if (this.links.holderOf(piece) || this.links.captivesOf(piece).length > 0) return [];
@@ -70,7 +71,8 @@ export class PiecePartsService {
       .getObjects<GameCharacter>(GameCharacter)
       .filter((body) => body !== piece && body.isVisibleOnTable && !this.bodyOf(body))
       .filter((body) => body.ridingOn !== piece.identifier && this.standsOn(piece, body))
-      .filter((body) => this.vision.isTokenVisible(body) && !this.names.isKept(body));
+      .filter((body) => this.vision.isTokenVisible(body) && !this.names.isKept(body))
+      .filter((body) => this.rolePermission.canHandle(body));
   }
 
   /**
@@ -102,7 +104,7 @@ export class PiecePartsService {
    * while it is still in the room and a part of the body it was made a part of. Answers whether it was.
    */
   putBackLook(part: GameCharacter, body: GameCharacter, look: PartLookWritten): boolean {
-    if (!this.rolePermission.canEditTabletop()) return false;
+    if (!this.rolePermission.canHandle(part)) return false;
     if (this.objectStore.get(part.identifier) !== part || this.bodyOf(part) !== body) return false;
     GameObject.batch(() => {
       part.partLayer = look.layer;
@@ -112,9 +114,12 @@ export class PiecePartsService {
     return true;
   }
 
-  /** Takes a part off its body, leaving it standing where the body stands. Answers whether it was a part. */
+  /**
+   * Takes a part off its body, leaving it standing where the body stands. Answers whether it was a part
+   * this reader may handle (`RolePermissionService.canHandle`), which a part answers for as its body.
+   */
   detach(part: GameCharacter): boolean {
-    if (!this.rolePermission.canEditTabletop() || !this.bodyOf(part)) return false;
+    if (!this.rolePermission.canHandle(part) || !this.bodyOf(part)) return false;
     GameObject.batch(() => {
       part.ridingOn = '';
       part.rideSeat = '';

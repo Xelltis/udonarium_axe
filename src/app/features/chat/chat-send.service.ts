@@ -53,7 +53,8 @@ export class ChatSendService {
    * its name, with the parts that change the speaker's own resources or buffs taken out after the
    * first copy so they apply once, or once for them all where it is aimed at them all at once, as
    * `t:範囲` aims it (see `aimedAt`); with nothing targeted, the line says so. Nothing is sent when
-   * the reader may not speak in the tab. A line marked for the ticker is also shown there. A stamp
+   * the reader may not speak in the tab, nor as a piece they may not say lines as
+   * (`ChatMessageService.maySendAs`). A line marked for the ticker is also shown there. A stamp
    * with nothing said goes as a line of its own, with nothing read out of the words standing in for
    * it; a stamp with words goes under them, the line going through all the rest as any line does.
    * A line that opens with a round command, `&T`, is said as the command, which moves the round,
@@ -123,6 +124,6 @@ export class ChatSendService {
       value.stamp,
       value.targetNumber
     );
-    if (value.toTicker) this.chatTickerSelection.showMessage(sent.identifier);
+    if (sent && value.toTicker) this.chatTickerSelection.showMessage(sent.identifier);
   }
 }

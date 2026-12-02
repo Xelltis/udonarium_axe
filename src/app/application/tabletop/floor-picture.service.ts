@@ -45,9 +45,12 @@ export class FloorPictureService {
    */
   readonly unawareSeats = computed(() => this.protocolMarks.seatsWithout('floorPictureProtocol').length);
 
-  /** Whether this seat may lay pictures on the floor, change them and take them away: every seat that may change the table. */
+  /**
+   * Whether this seat may lay pictures on the floor, change them and take them away: every seat that may
+   * change the board (`RolePermissionService.canEditBoard`), as they are part of it.
+   */
   canEdit(): boolean {
-    return this.permission.canEditTabletop();
+    return this.permission.canEditBoard();
   }
 
   /**

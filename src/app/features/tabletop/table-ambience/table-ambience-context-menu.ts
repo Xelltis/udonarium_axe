@@ -33,7 +33,9 @@ export interface TableAmbienceContextMenuModel {
  * A ground ambience's right-click menu, as a flat list and as groups for the radial menu.
  *
  * It offers the settings panel, the kind, three densities and a set of square sizes, then lock, copy
- * and delete. Resizing keeps the ambience's centre where it was; a copy is unlocked.
+ * and delete. Resizing keeps the ambience's centre where it was; a copy is unlocked. Every entry
+ * changes the ambience and is marked with it, so that the menu offers them only to a reader who may
+ * change the board (`ContextMenuAction.writes`).
  */
 export function buildTableAmbienceContextMenuModel(
   ambience: TableAmbience,
@@ -121,7 +123,9 @@ export function buildTableAmbienceContextMenuModel(
   });
   const deleteAction = buildDeleteAction(ambience, t);
 
-  const appearanceActions = [
+  const writing = (entries: ContextMenuAction[]): ContextMenuAction[] =>
+    entries.map((entry) => (entry === ContextMenuSeparator ? entry : { ...entry, writes: ambience }));
+  const appearanceActions = writing([
     settingsAction,
     kindAction,
     densityAction,
@@ -129,10 +133,10 @@ export function buildTableAmbienceContextMenuModel(
     sightAction,
     brightnessAction,
     shownToAction,
-  ];
-  const objectActions = [lockAction, copyAction, deleteAction];
+  ]);
+  const objectActions = writing([lockAction, copyAction, deleteAction]);
   return {
-    actions: [...appearanceActions, lockAction, ContextMenuSeparator, copyAction, deleteAction],
+    actions: [...appearanceActions, ...writing([lockAction, ContextMenuSeparator, copyAction, deleteAction])],
     radialGroups: [
       {
         name: t('feature.ambience.contextMenu.radialAppearance'),

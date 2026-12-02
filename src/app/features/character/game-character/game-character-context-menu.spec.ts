@@ -70,7 +70,7 @@ const names = (a: { name: string }[]) => a.map((x) => x.name);
 const groupOf = (menu: { name: string; subActions?: { name: string }[] }[], name: string) =>
   menu.find((m) => m.name === name)!.subActions! as ReturnType<typeof buildGameCharacterContextMenu>;
 const callbacks = () => ({
-  disclosure: new DisclosureService(),
+  disclosure: TestBed.inject(DisclosureService),
   onShowDetail: vi.fn(),
   onShowMemo: vi.fn(),
   onShowChatPalette: vi.fn(),

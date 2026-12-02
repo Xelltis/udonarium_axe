@@ -207,6 +207,21 @@ export class BuffManagerPanelComponent {
     return this.objectStore.get<DataElement>(identifier) ?? null;
   });
 
+  /**
+   * Whether this reader may change the picked buff: one on a piece they may handle
+   * (`RolePermissionService.canHandle`), as a player the room keeps to their own pieces may not
+   * another's. Every change to the picked buff asks it, and the form stands read-only without it.
+   */
+  readonly mayEditSelected = computed<boolean>(() => {
+    const element = this.selectedElement();
+    return element !== null && this.rolePermission.canHandle(element);
+  });
+
+  /** The picked buff where this reader may change it ({@link mayEditSelected}), and none otherwise. */
+  private editedElement(): DataElement | null {
+    return this.mayEditSelected() ? this.selectedElement() : null;
+  }
+
   readonly selectedBar = computed<BuffTimelineBar | null>(() => {
     const identifier = this.selected();
     for (const row of this.rows()) {
@@ -242,7 +257,7 @@ export class BuffManagerPanelComponent {
    * Renames the picked buff, trimmed of surrounding space. Does nothing while no buff is picked.
    */
   setName(value: string): void {
-    const element = this.selectedElement();
+    const element = this.editedElement();
     if (!element) return;
     element.name = value.trim();
     this.touch(element);
@@ -250,7 +265,7 @@ export class BuffManagerPanelComponent {
 
   /** Sets the modifier text the picked buff applies. Does nothing while no buff is picked. */
   setEffect(value: string): void {
-    const element = this.selectedElement();
+    const element = this.editedElement();
     if (!element) return;
     element.currentValue = value;
     this.touch(element);
@@ -263,7 +278,7 @@ export class BuffManagerPanelComponent {
    * number, such as an emptied box, is ignored.
    */
   setRounds(value: number): void {
-    const element = this.selectedElement();
+    const element = this.editedElement();
     if (!element || !Number.isFinite(value)) return;
     element.value = Math.max(0, Math.round(value));
     this.touch(element);
@@ -276,7 +291,7 @@ export class BuffManagerPanelComponent {
    * buff had.
    */
   setTiming(value: BuffTiming): void {
-    const element = this.selectedElement();
+    const element = this.editedElement();
     if (!element) return;
     element.setAttribute(DataElementAttribute.BUFF_TIMING, value);
     if (value === 'roundEnd') element.removeAttribute(DataElementAttribute.BUFF_TRIGGER);
@@ -288,7 +303,7 @@ export class BuffManagerPanelComponent {
    * moves as the buff is counted down, or at the end of the round for a buff that never is.
    */
   setEffectTiming(value: BuffEffectTiming | ''): void {
-    const element = this.selectedElement();
+    const element = this.editedElement();
     if (!element) return;
     writeBuffEffectTiming(element, value);
     this.touch(element);
@@ -299,7 +314,7 @@ export class BuffManagerPanelComponent {
    * trigger.
    */
   setTrigger(value: string): void {
-    const element = this.selectedElement();
+    const element = this.editedElement();
     if (!element) return;
     const trimmed = value.trim();
     if (trimmed.length > 0) element.setAttribute(DataElementAttribute.BUFF_TRIGGER, trimmed);
@@ -320,8 +335,8 @@ export class BuffManagerPanelComponent {
 
   /** Marks the picked buff a buff or a debuff by hand. Does nothing while no buff is picked. */
   setKind(kind: BuffKind): void {
-    const element = this.selectedElement();
-    if (!element || !this.rolePermission.canEditTabletop()) return;
+    const element = this.editedElement();
+    if (!element) return;
     markBuffKind(element, kind);
     this.touch(element);
   }
@@ -331,7 +346,7 @@ export class BuffManagerPanelComponent {
    * belongs to none, and clears the pick.
    */
   removeSelected(): void {
-    const element = this.selectedElement();
+    const element = this.editedElement();
     if (!element) return;
     const owner = this.ownerOf(element);
     if (owner) owner.buffs.removeWhole(element);

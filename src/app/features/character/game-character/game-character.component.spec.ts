@@ -2913,7 +2913,7 @@ describe('GameCharacterComponent', () => {
     it('shows a seat only watching no handles, and lets no double click of it stand the piece upright', () => {
       const character = withPicture('turn-watching');
       character.roll = 30;
-      vi.spyOn(TestBed.inject(RolePermissionService), 'canEditTabletop').mockReturnValue(false);
+      vi.spyOn(TestBed.inject(RolePermissionService), 'canHandle').mockReturnValue(false);
 
       try {
         choose(character);

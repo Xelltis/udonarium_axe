@@ -23,6 +23,26 @@ export function isPartOf(piece: {
   return piece.ridingOn !== '' && piece.ridingOn !== piece.id && seatOf(piece.rideSeat) === 'part';
 }
 
+/** A piece as whether it is a part, and of what, is read off it. */
+export interface PartPiece {
+  readonly identifier: string;
+  readonly ridingOn: string;
+  readonly rideSeat: string;
+  /** Whether the piece is out on the table. */
+  readonly isVisibleOnTable: boolean;
+}
+
+/**
+ * The body a piece is a part of, found by `find`, where the body is out on the table; null otherwise.
+ * A body is no part itself, so parts of parts, and two pieces each a part of the other, make none.
+ */
+export function partBodyOf<P extends PartPiece>(piece: P, find: (identifier: string) => P | null): P | null {
+  if (!isPartOf({ id: piece.identifier, ridingOn: piece.ridingOn, rideSeat: piece.rideSeat })) return null;
+  const body = find(piece.ridingOn);
+  if (!body || !body.isVisibleOnTable) return null;
+  return isPartOf({ id: body.identifier, ridingOn: body.ridingOn, rideSeat: body.rideSeat }) ? null : body;
+}
+
 /** The seat as it is written down on the piece riding. */
 export function writtenSeat(seat: RideSeat): string {
   return seat === 'rider' ? '' : seat;

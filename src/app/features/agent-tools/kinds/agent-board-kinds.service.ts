@@ -850,6 +850,7 @@ export class AgentBoardKinds {
           description: 'Opens the door, with the sound of it for the room.',
           access: 'write',
           input: objectInput(),
+          plays: true,
           run: door(true),
         },
         {
@@ -857,6 +858,7 @@ export class AgentBoardKinds {
           description: 'Shuts the door, with the sound of it for the room.',
           access: 'write',
           input: objectInput(),
+          plays: true,
           run: door(false),
         },
       ],

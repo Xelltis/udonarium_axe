@@ -72,6 +72,7 @@ import {
   type PieceResetChoice,
   resetRequestOf,
 } from '@axe/features/character/game-character/piece-reset-context-menu';
+import { buildReadOnlyCharacterContextMenu } from '@axe/features/character/game-character/read-only-character-context-menu';
 import { buildRideContextMenu, RideMenuEntries } from '@axe/features/character/game-character/ride-context-menu';
 import {
   buildZoneContextMenu,
@@ -193,6 +194,10 @@ export class GameCharacterMenuService {
       position.y,
       this.translateFn
     );
+    if (!this.rolePermission.canHandle(char)) {
+      this.openReadOnly(char, position, overlapEntries);
+      return;
+    }
     const table = this.tabletopService.currentTable;
     const display = this.tabletopService.display();
     const surfaceEntries = [
@@ -320,6 +325,34 @@ export class GameCharacterMenuService {
           })
         : null
     );
+  }
+
+  /**
+   * Opens the menu of a piece the reader may view but not handle (`RolePermissionService.canHandle`):
+   * only what reads it or aims from it, as {@link buildReadOnlyCharacterContextMenu} offers.
+   */
+  private openReadOnly(char: GameCharacter, position: PointerCoordinate, overlapEntries: ContextMenuAction[]): void {
+    const actions = buildReadOnlyCharacterContextMenu(
+      char,
+      {
+        onShowDetail: () => this.showDetail(char),
+        onShowMemo: () => this.showMemo(char),
+        onToggleTarget: () => this.pieceTarget.toggle(char),
+        onClearTargets: this.pieceTarget.anything() ? () => this.pieceTarget.clear() : undefined,
+        onViewFirstPerson: this.firstPerson.canLookOutOf(char)
+          ? () => this.firstPerson.enterSeat(char.identifier)
+          : undefined,
+        onFollowFromBehind:
+          this.firstPerson.canLookOutOf(char) && !this.thirdPerson.isFollowing(char.identifier)
+            ? () => this.thirdPerson.follow(char.identifier)
+            : undefined,
+        onStopFollowing: this.thirdPerson.isFollowing(char.identifier) ? () => this.thirdPerson.stop() : undefined,
+        onMeasureFrom: this.rolePermission.canEditTabletop() ? () => this.ruler.startFrom(char) : undefined,
+      },
+      this.translateFn,
+      overlapEntries
+    );
+    this.contextMenuService.open(position, actions, this.shownName(char));
   }
 
   /** Opens the menu of a piece the reader may not view: only what aims at it. */

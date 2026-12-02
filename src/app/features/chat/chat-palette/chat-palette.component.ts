@@ -21,6 +21,7 @@ import { ChatLintService } from '@axe/application/chat/chat-lint.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-registry.service';
 import { ChatPaletteWriteService } from '@axe/application/chat/chat-palette-write.service';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { PaletteFoldService } from '@axe/application/chat/palette-fold.service';
 import { VisibleChatTabsService } from '@axe/application/chat/visible-chat-tabs.service';
 import { DiceBotCatalogService } from '@axe/application/dice/dice-bot-catalog.service';
@@ -107,6 +108,7 @@ export class ChatPaletteComponent {
   private readonly panelService = inject(PanelService);
   private readonly objectStore = inject(ObjectStore);
   private readonly disclosure = inject(DisclosureService);
+  private readonly speakers = inject(ChatSpeakerService);
   private readonly characterMacro = inject(CharacterMacroService);
   private readonly chatTickerSelection = inject(ChatTickerSelectionService);
   private readonly objectChange = inject(ObjectChangeService);
@@ -284,7 +286,7 @@ export class ChatPaletteComponent {
   }
 
   /** Whether this seat may rewrite the palette and its dice bot, as {@link ChatPaletteWriteService.mayWrite} says. */
-  readonly mayEdit = computed(() => this.paletteWrite.mayWrite());
+  readonly mayEdit = computed(() => this.paletteWrite.mayWrite(this.palette));
 
   private readonly _gameType = linkedSignal(() => this.character()?.chatPalette?.dicebot ?? '');
 
@@ -460,12 +462,13 @@ export class ChatPaletteComponent {
    *
    * An open edit is saved first, and the character's dice bot is taken up when it has one. An
    * identifier that is not a character leaves the selection as it was but still refreshes the
-   * title. A character whose contents this seat may not view is not switched to, as its palette may
-   * not be opened from its piece either.
+   * title. A character whose contents this seat may not view, or that the room does not let it speak
+   * as, is not switched to, as its palette may not be opened from its piece either.
    */
   onSelectedCharacter(identifier: string) {
     const object = this.objectStore.get(identifier);
     if (object instanceof GameCharacter && !this.disclosure.canView(object)) return;
+    if (!this.speakers.maySpeakAs(identifier)) return;
     if (this.isEdit()) this.toggleEditMode();
     if (object instanceof GameCharacter) {
       this.character.set(object);
@@ -729,7 +732,7 @@ export class ChatPaletteComponent {
    * opens nothing, and writes nothing back.
    */
   toggleEditMode() {
-    if (!this.isEdit() && !this.paletteWrite.mayWrite()) return;
+    if (!this.isEdit() && !this.paletteWrite.mayWrite(this.palette)) return;
     this.isEdit.update((v) => !v);
     if (!this.palette) return;
     if (this.isEdit()) {

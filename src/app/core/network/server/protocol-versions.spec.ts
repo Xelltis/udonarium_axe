@@ -1,4 +1,5 @@
 import {
+  featureOffered,
   isServerBehind,
   protocolVersionAfterMismatch,
   SERVER_FEATURE_VERSIONS,
@@ -73,6 +74,33 @@ describe('the protocol versions this client speaks with a room server', () => {
       expect(SERVER_FEATURE_VERSIONS).toMatchObject({ handFaceUpDraw: 8, characterHands: 8 });
       expect(serverSupports('handFaceUpDraw', 7)).toBe(false);
       expect(serverSupports('characterHands', 7)).toBe(false);
+    });
+
+    it('leave out the stamps a guest puts on lines at version 7', () => {
+      expect(SERVER_FEATURE_VERSIONS.guestReactions).toBe(8);
+      expect(serverSupports('guestReactions', 7)).toBe(false);
+    });
+  });
+
+  describe('the features offered in a deployment', () => {
+    it('are every one among peers, whatever version is at hand', () => {
+      for (const feature of FEATURES) {
+        expect([feature, featureOffered(feature, 'skyway', null)]).toEqual([feature, true]);
+        expect([feature, featureOffered(feature, 'skyway', 1)]).toEqual([feature, true]);
+      }
+    });
+
+    it('are none on a room server before it has let the seat in, its version not known', () => {
+      for (const feature of FEATURES)
+        expect([feature, featureOffered(feature, 'server', null)]).toEqual([feature, false]);
+    });
+
+    it('are those its version reaches on a room server that let the seat in', () => {
+      for (const feature of FEATURES) {
+        const needed = SERVER_FEATURE_VERSIONS[feature];
+        expect([feature, featureOffered(feature, 'server', needed - 1)]).toEqual([feature, false]);
+        expect([feature, featureOffered(feature, 'server', needed)]).toEqual([feature, true]);
+      }
     });
   });
 

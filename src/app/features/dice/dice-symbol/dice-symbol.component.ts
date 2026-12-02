@@ -349,6 +349,7 @@ export class DiceSymbolComponent {
         tableDice: this.tabletopService.diceSymbols,
         ownerCandidates: this.tabletopService.characters
           .filter((character) => this.visionService.isTokenVisible(character) && !this.names.isKept(character))
+          .filter((character) => this.characterDice.mayKeepFor(character))
           .map((character) => ({ identifier: character.identifier, name: character.name })),
         onStoreToOwner: this.characterDice.canStore(this.diceSymbol())
           ? (ownerIdentifier) => this.storeToOwner(ownerIdentifier)

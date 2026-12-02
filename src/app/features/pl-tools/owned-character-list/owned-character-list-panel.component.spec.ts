@@ -10,6 +10,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { OwnedCharacterListPanelComponent } from '@axe/features/pl-tools/owned-character-list/owned-character-list-panel.component';
 import { expectClosesForAGuest } from '@axe/testing/closes-for-a-guest';
+import { keepPlayersToOwnPieces, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -56,6 +57,28 @@ describe('OwnedCharacterListPanelComponent', () => {
     makeCharacter('墓場のPC', 'me', 'graveyard');
 
     expect(component.characters()).toEqual([mine]);
+  });
+
+  it('offers to claim only a piece everyone may use where the room keeps a player to their own pieces', () => {
+    const seat = sitAsPlayerInRoom('me');
+    keepPlayersToOwnPieces(true);
+    const everyones = makeCharacter('野良', '', 'table');
+    const masters = makeCharacter('魔物', '', 'table');
+    masters.isNpc = true;
+
+    const offered = () => component.claimable().filter((piece) => piece === everyones || piece === masters);
+
+    try {
+      expect(offered()).toEqual([everyones]);
+      (component as unknown as { claim(character: GameCharacter): void }).claim(masters);
+      expect(masters.owner).toBe('');
+
+      keepPlayersToOwnPieces(false);
+      expect(offered()).toEqual([everyones, masters]);
+    } finally {
+      keepPlayersToOwnPieces(false);
+      for (const object of [everyones, masters, seat]) object.destroy();
+    }
   });
 
   it('moves the camera only to one on the table', () => {

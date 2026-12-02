@@ -263,7 +263,7 @@ describe('MovableDirective a piece drawn inside another', () => {
   /** Both pieces, once they listen for presses, which they start to a little after they are drawn. */
   async function mount(pieceLocked: boolean): Promise<{ board: Pressed; piece: Pressed; pieceElement: HTMLElement }> {
     TestBed.configureTestingModule({ imports: [NestedHostComponent], providers: [...TEST_PROVIDERS] });
-    vi.spyOn(TestBed.inject(RolePermissionService), 'canEditTabletop').mockReturnValue(true);
+    vi.spyOn(TestBed.inject(RolePermissionService), 'canHandle').mockReturnValue(true);
     const fixture = TestBed.createComponent(NestedHostComponent);
     fixture.componentInstance.pieceLocked = pieceLocked;
     fixture.detectChanges();

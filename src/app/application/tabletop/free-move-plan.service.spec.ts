@@ -11,6 +11,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { keepPlayersToOwnPieces, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 const GRID = 50;
@@ -77,6 +78,43 @@ describe('FreeMovePlanService', () => {
       service.lookAt(middleOf(4, 2).x, middleOf(4, 2).y);
 
       PeerCursor.myCursor.role = PeerRole.Guest;
+
+      expect(await service.run()).toBe(false);
+      expect(piece.location.x).toBe(2 * GRID);
+    });
+  });
+
+  describe('a player the room keeps to their own pieces', () => {
+    afterEach(() => {
+      keepPlayersToOwnPieces(false);
+      PeerCursor.myCursor = null!;
+    });
+
+    it('drops the move it was working out once the piece is another’s, moving nothing', () => {
+      sitAsPlayerInRoom('me');
+      keepPlayersToOwnPieces(true);
+      const piece = pieceAt(2, 2, 3);
+      piece.owner = 'me';
+      service.begin(piece);
+      TestBed.tick();
+
+      piece.owner = 'someone';
+      TestBed.inject(ObjectChangeService).notifyChanged(piece.identifier);
+      TestBed.tick();
+
+      expect(service.isPlanning()).toBe(false);
+      expect(piece.location.x).toBe(2 * GRID);
+    });
+
+    it('walks nothing of another’s piece, though it is not yet told', async () => {
+      sitAsPlayerInRoom('me');
+      keepPlayersToOwnPieces(true);
+      const piece = pieceAt(2, 2, 3);
+      piece.owner = 'me';
+      service.begin(piece);
+      service.lookAt(middleOf(4, 2).x, middleOf(4, 2).y);
+
+      piece.owner = 'someone';
 
       expect(await service.run()).toBe(false);
       expect(piece.location.x).toBe(2 * GRID);

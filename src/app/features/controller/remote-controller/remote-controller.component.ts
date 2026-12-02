@@ -18,6 +18,7 @@ import { StatusAilmentService } from '@axe/application/character/status-ailment.
 import { CharacterMacroService } from '@axe/application/chat/character-macro.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPaletteWriteService } from '@axe/application/chat/chat-palette-write.service';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { VisibleChatTabsService } from '@axe/application/chat/visible-chat-tabs.service';
 import { DiceBotCatalogService } from '@axe/application/dice/dice-bot-catalog.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -40,7 +41,7 @@ import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { watchFalls } from '@axe/domain/battle/battle-falls';
 import { BattleTake } from '@axe/domain/battle/battle-take';
-import { writeElementField } from '@axe/domain/character/alias-mate-follow';
+import { type ElementValueField, writeElementField } from '@axe/domain/character/alias-mate-follow';
 import { BUFF_COLORS, resolveBuffColor } from '@axe/domain/character/buff-appearance';
 import { BUFF_KINDS, type BuffKind, buffKindFrom } from '@axe/domain/character/buff-kind';
 import { ControllerResourcePick, controllerShowsResource } from '@axe/domain/character/controller-resource-pick';
@@ -117,12 +118,27 @@ const PALETTE_DOUBLE_CLICK_MS = 400;
   ],
 })
 export class RemoteControllerComponent {
-  /** Writes a value typed into a field of a piece, and carries it to the items sharing an alias with it. */
-  protected readonly writeField = writeElementField;
+  /**
+   * Whether this reader may change a piece listed here from its row: one they may handle
+   * (`RolePermissionService.canHandle`), as a player the room keeps to their own pieces may not
+   * another's. What the panel does to the pieces aimed at, from the box at its foot, is not asked this.
+   */
+  protected mayHandle(object: unknown): boolean {
+    return this.rolePermission.canHandle(object);
+  }
+
+  /**
+   * Writes a value typed into a field of a piece, and carries it to the items sharing an alias with it,
+   * where this reader may change the piece ({@link mayHandle}).
+   */
+  protected writeField(element: DataElement, field: ElementValueField, value: number | string): void {
+    if (this.mayHandle(element)) writeElementField(element, field, value);
+  }
 
   protected readonly isCompact = inject(ViewportService).isCompact;
   readonly chatMessageService = inject(ChatMessageService);
   private readonly characterMacro = inject(CharacterMacroService);
+  private readonly speakers = inject(ChatSpeakerService);
   private readonly panelService = inject(PanelService);
   private readonly inventoryService = inject(GameObjectInventoryService);
   private readonly disclosureService = inject(DisclosureService);
@@ -480,7 +496,7 @@ export class RemoteControllerComponent {
     this.characterMacro.send(speaker, line, {
       tab,
       gameSystem: this._gameSystem,
-      sendFrom: this.sendFrom,
+      sendFrom: this.speakingAs(),
       portraitIndex: ci.portraitIndex(),
       color: ci.selectChatColor,
       bubbles: null,
@@ -565,12 +581,13 @@ export class RemoteControllerComponent {
   /**
    * Switches the panel to the character with this identifier and loads its dice bot.
    *
-   * A character this user may not view is ignored. Palette editing in progress is finished first,
-   * which saves the edited text.
+   * A character this user may not view, or that the room does not let them speak as, is ignored.
+   * Palette editing in progress is finished first, which saves the edited text.
    */
   onSelectedCharacter(identifier: string) {
     const object = this.objectStore.get(identifier);
     if (object instanceof GameCharacter && !this.disclosureService.canView(object)) return;
+    if (!this.speakers.maySpeakAs(identifier)) return;
     if (this.isEdit()) {
       this.toggleEditMode();
     }
@@ -621,7 +638,7 @@ export class RemoteControllerComponent {
    * guest mid-edit and the panel closes.
    */
   toggleEditMode() {
-    if (!this.isEdit() && !this.paletteWrite.mayWrite()) return;
+    if (!this.isEdit() && !this.paletteWrite.mayWrite(this.palette)) return;
     this.isEdit.set(!this.isEdit());
     if (!this.palette) return;
     if (this.isEdit()) this.editPalette = this.palette.value + '';
@@ -751,6 +768,16 @@ export class RemoteControllerComponent {
     );
   }
 
+  /**
+   * Whom the panel speaks as: the character it works for, where the room lets this seat speak as it,
+   * else the reader themselves, as what the panel did is told all the same.
+   */
+  private speakingAs(): string {
+    const character = this.character();
+    if (character && this.speakers.maySpeakAs(character.identifier)) return character.identifier;
+    return PeerCursor.myCursor?.identifier ?? '';
+  }
+
   /** Everything this panel says is already worked out, so none of it is evaluated again. */
   private announce(text: string, options: { portraitIndex: number; color?: string }): ChatMessage | null {
     // Without a tab it may speak in, the panel says nothing rather than fall back on another.
@@ -759,7 +786,7 @@ export class RemoteControllerComponent {
     return this.characterMacro.announce(this.character(), text, {
       tab,
       gameSystem: this._gameSystem,
-      sendFrom: this.sendFrom,
+      sendFrom: this.speakingAs(),
       portraitIndex: options.portraitIndex,
       color: options.color ?? '#000000',
       bubbles: null,

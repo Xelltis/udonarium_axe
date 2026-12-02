@@ -1,6 +1,5 @@
 import { clamp } from '@axe/core/util/clamp';
-import { PeerRole } from '@axe/domain/peer/peer-role';
-import { isMenuCommandOffered, MENU_COMMANDS, MenuCommand } from '@axe/domain/ui/menu-command';
+import { isMenuCommandOffered, MENU_COMMANDS, MenuCommand, MenuSeat } from '@axe/domain/ui/menu-command';
 import { DOCK_COLUMN_MOST, type DockSide, isDockSide } from '@axe/domain/ui/panel-dock';
 import { ROOM_PANELS, RoomPanelName, roomPanelNamed, StandingRoomPanelName } from '@axe/domain/ui/room-panel';
 
@@ -90,10 +89,10 @@ export function isPanelLayoutPanel(name: string): name is StandingRoomPanelName 
   return (ROOM_PANELS as readonly string[]).includes(name) && panelLayoutCommandOf(name) !== null;
 }
 
-/** Whether a seat of a role may open a panel an arrangement holds, as its menu entry is offered to it. */
-export function mayOpenLayoutPanel(name: string, role: PeerRole): boolean {
+/** Whether a seat may open a panel an arrangement holds, as its menu entry is offered to it. */
+export function mayOpenLayoutPanel(name: string, seat: MenuSeat): boolean {
   const command = panelLayoutCommandOf(name);
-  return command !== null && isMenuCommandOffered(command, role);
+  return command !== null && isMenuCommandOffered(command, seat);
 }
 
 /** How many panels an arrangement holds over all its frames. */

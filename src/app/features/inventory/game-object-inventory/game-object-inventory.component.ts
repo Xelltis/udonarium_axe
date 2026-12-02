@@ -35,7 +35,7 @@ import { Network } from '@axe/core/network/network';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { turnCache } from '@axe/core/util/turn-cache';
-import { writeElementField } from '@axe/domain/character/alias-mate-follow';
+import { type ElementValueField, writeElementField } from '@axe/domain/character/alias-mate-follow';
 import { BuffBadge, toBuffBadges } from '@axe/domain/character/buff-badge';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { gaugeRatio } from '@axe/domain/character/piece-gauge';
@@ -141,9 +141,6 @@ const MULTI_MOVE_TABS: readonly { tab: string; labelKey: string }[] = [
   providers: [InventoryFilterService, InventoryViewPreferenceService],
 })
 export class GameObjectInventoryComponent {
-  /** Writes a value typed into a field of a piece, and carries it to the items sharing an alias with it. */
-  protected readonly writeField = writeElementField;
-
   /**
    * A resource field's value read as a number for the gauge's custom properties, 0 for anything that
    * is not a number. A value is anything a peer sends, so it never reaches a style string as it is.
@@ -238,6 +235,7 @@ export class GameObjectInventoryComponent {
       filteredRows: () => this.filteredRows(),
       hasQuery: () => this.hasQuery(),
       canEdit: () => this.rolePermission.canEditTabletop(),
+      canHandle: (character) => this.mayHandle(character),
       pick: (identifiers) => this.multi.pick(identifiers),
     },
     this.inventoryService,
@@ -250,6 +248,7 @@ export class GameObjectInventoryComponent {
     canFile: () => this.folders.foldersApply() && this.rolePermission.canEditTabletop(),
     canMove: () => this.rolePermission.canEditTabletop(),
     canHandOver: () => PeerCursor.isMyselfGameMaster,
+    canHandle: (character) => this.mayHandle(character),
     currentTab: () => this.selectTab(),
     travellingWith: (character) => {
       const selected = this.multiMoveTargets();
@@ -308,6 +307,7 @@ export class GameObjectInventoryComponent {
   /** The panel's multi-select: whether it is on, the picked pieces, and what is done to them at once. */
   readonly multi = new InventoryMultiSelect({
     canEdit: () => this.rolePermission.canEditTabletop(),
+    canHandle: (object) => this.mayHandle(object),
     listedIdentifiers: () => this.filteredRows().map((row) => row.identifier),
     objectOf: (identifier) => this.objectStore.get(identifier),
     setResourceSliders: (character, shown) => this.resourceSliders.setAll(character, shown),
@@ -678,6 +678,24 @@ export class GameObjectInventoryComponent {
 
   readonly canEdit = computed<boolean>(() => this.rolePermission.canEditTabletop());
 
+  /**
+   * Whether this reader may change a piece listed here, its values, its folder, its place and its
+   * copy alike: one it may handle (`RolePermissionService.canHandle`), as a guest may none and a
+   * player the room keeps to their own pieces only their own and those everyone may use. Every row,
+   * cell, drag and change to the picks asks it of its piece.
+   */
+  mayHandle(object: unknown): boolean {
+    return this.rolePermission.canHandle(object);
+  }
+
+  /**
+   * Writes a value typed into a field of a piece, and carries it to the items sharing an alias with
+   * it, where this reader may change the piece ({@link mayHandle}).
+   */
+  protected writeField(element: DataElement, field: ElementValueField, value: number | string): void {
+    if (this.mayHandle(element)) writeElementField(element, field, value);
+  }
+
   private readonly roomPanels = inject(RoomPanelService);
 
   /**
@@ -740,7 +758,7 @@ export class GameObjectInventoryComponent {
       },
       this.t,
       this.folders.canNestInside(folderPath),
-      this.canEdit()
+      this.folders.mayChangeFolder(folderPath)
     );
     this.contextMenuService.open(
       position,
@@ -877,11 +895,12 @@ export class GameObjectInventoryComponent {
 
   /**
    * Deletes every piece listed on the tab, or only those the search matches, once the user
-   * confirms; does nothing for a seat that may not edit the table.
+   * confirms; does nothing for a seat that may not edit the table, and passes over, and does not
+   * count, every piece it may not change ({@link mayHandle}).
    */
   async cleanInventory(): Promise<void> {
     if (!this.rolePermission.canEditTabletop()) return;
-    const rows = this.filteredRows();
+    const rows = this.filteredRows().filter((row) => this.mayHandle(row.object));
     const message = this.hasQuery()
       ? this.t('feature.inventory.panel.confirmCleanFiltered', { count: rows.length })
       : this.t('feature.inventory.panel.confirmCleanTab', {
@@ -921,7 +940,7 @@ export class GameObjectInventoryComponent {
   }
 
   private cloneGameObject(gameObject: TabletopObject) {
-    if (!this.rolePermission.canEditTabletop() || isWithheldHere(gameObject)) return;
+    if (!this.mayHandle(gameObject) || isWithheldHere(gameObject)) return;
     copyPartsAlong(gameObject, gameObject.clone());
   }
 
@@ -966,7 +985,7 @@ export class GameObjectInventoryComponent {
   }
 
   private deleteGameObject(gameObject: GameObject) {
-    if (!this.rolePermission.canEditTabletop()) return;
+    if (!this.mayHandle(gameObject)) return;
     gameObject.destroy();
   }
 }

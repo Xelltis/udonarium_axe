@@ -18,12 +18,17 @@ export class PictureEffectService {
   private readonly rolePermission = inject(RolePermissionService);
 
   /**
-   * Whether this seat may change the effects on a piece's picture: any seat that may change the
-   * table, the game master's and a player's, but not a guest's. A part takes none of its own, as
-   * it shows its body's. Every way of changing them asks here.
+   * Whether this seat may change the effects on a piece's picture: one that may handle the piece
+   * (`RolePermissionService.canHandle`), the game master and a player, but not a guest, and a player the
+   * room keeps to their own pieces only on their own and those everyone may use. A part takes none of
+   * its own, as it shows its body's. Every way of changing them asks here.
+   *
+   * A line of chat aimed at the piece with `t:` (`reach` of `'aimed'`) may change those of any piece,
+   * for any seat that may change the table, as such a line changes the values and the buffs of any
+   * piece it is aimed at, whoever holds it, and stays in the chat for everyone to read.
    */
   mayChange(piece: GameCharacter): boolean {
-    return this.rolePermission.canEditTabletop() && !piece.isWrittenAsPart;
+    return this.rolePermission.canHandle(piece) && !piece.isWrittenAsPart;
   }
 
   /**

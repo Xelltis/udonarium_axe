@@ -16,6 +16,7 @@ import {
   writePanelLayouts,
 } from '@axe/domain/ui/panel-layout';
 import { StandingRoomPanelName } from '@axe/domain/ui/room-panel';
+import { seatOf } from '@axe/testing/menu-seat';
 
 function frameOf(panels: StandingRoomPanelName[], patch: Partial<PanelLayoutFrame> = {}): PanelLayoutFrame {
   return { left: 10, top: 20, width: 300, height: 200, folded: false, panels, front: 0, ...patch };
@@ -40,10 +41,10 @@ describe('the panels an arrangement may hold', () => {
   });
 
   it('lets a seat open the panels its menus offer it alone', () => {
-    expect(mayOpenLayoutPanel('chatWindow', PeerRole.Player)).toBe(true);
-    expect(mayOpenLayoutPanel('objectList', PeerRole.GameMaster)).toBe(true);
-    expect(mayOpenLayoutPanel('objectList', PeerRole.Player)).toBe(false);
-    expect(mayOpenLayoutPanel('panelLayouts', PeerRole.GameMaster)).toBe(false);
+    expect(mayOpenLayoutPanel('chatWindow', seatOf(PeerRole.Player))).toBe(true);
+    expect(mayOpenLayoutPanel('objectList', seatOf(PeerRole.GameMaster))).toBe(true);
+    expect(mayOpenLayoutPanel('objectList', seatOf(PeerRole.Player))).toBe(false);
+    expect(mayOpenLayoutPanel('panelLayouts', seatOf(PeerRole.GameMaster))).toBe(false);
   });
 });
 

@@ -94,10 +94,11 @@ export class ChatStreamComponent {
   readonly visibleChatTabs = inject(VisibleChatTabsService).tabs;
 
   /**
-   * Who lines here are spoken as, starting as whoever the chat window speaks as. Choosing someone
-   * else here leaves the chat window, and what follows it, as they were.
+   * Who lines here are spoken as, starting as the piece the chat window speaks as where the reader
+   * may still speak as it, else as the reader. Choosing someone else here leaves the chat window,
+   * and what follows it, as they were.
    */
-  readonly sendFrom = signal(inject(ChatSpeakerService).identifier() || (PeerCursor.myCursor?.identifier ?? ''));
+  readonly sendFrom = signal(inject(ChatSpeakerService).current()?.identifier ?? PeerCursor.myCursor?.identifier ?? '');
 
   /** The dice bot lines are read under, the one the chat window has chosen, as the two share it. */
   get gameType(): string {

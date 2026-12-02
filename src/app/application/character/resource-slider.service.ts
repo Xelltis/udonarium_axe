@@ -31,17 +31,20 @@ export class ResourceSliderService {
     return showsResourceSlider(element, this.roomDefault());
   }
 
-  /** Whether this seat may give every resource of the piece a slider or take them all away. */
+  /**
+   * Whether this seat may give every resource of the piece a slider or take them all away: one that may
+   * handle the piece (`RolePermissionService.canHandle`), where it has a resource.
+   */
   maySetAll(character: GameCharacter): boolean {
-    return this.rolePermission.canEditTabletop() && resourceElementsOf(character).length > 0;
+    return this.rolePermission.canHandle(character) && resourceElementsOf(character).length > 0;
   }
 
   /**
    * Gives every resource of the piece a slider, or takes every one away, whatever the room's
-   * default, for a seat that may.
+   * default, for a seat that may handle the piece.
    */
   setAll(character: GameCharacter, shown: boolean): void {
-    if (!this.rolePermission.canEditTabletop()) return;
+    if (!this.rolePermission.canHandle(character)) return;
     for (const element of resourceElementsOf(character)) {
       element.setAttribute(DataElementAttribute.RESOURCE_SLIDER, shown ? 'true' : 'false');
       this.objectChange.notifyChanged(element.identifier);

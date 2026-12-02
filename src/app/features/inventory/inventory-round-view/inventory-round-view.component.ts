@@ -451,9 +451,12 @@ export class InventoryRoundViewComponent {
     return one.companions.map((companion) => this.names.shown(companion)).join(', ');
   }
 
-  /** Hands a piece the turn, where this reader may move the round on and it is not its turn already. */
+  /**
+   * Hands a piece the turn, where this reader may give it the turn
+   * (`InventoryRoundService.mayGiveTurnTo`) and it is not its turn already.
+   */
   protected give(identifier: string): void {
-    if (!this.canEdit()) return;
+    if (!this.turns.mayGiveTurnTo(identifier)) return;
     const one = this.laid().find((laid) => laid.kind === 'piece' && laid.piece.identifier === identifier);
     if (one?.kind === 'piece' && one.current) return;
     this.turns.giveTurnTo(identifier);

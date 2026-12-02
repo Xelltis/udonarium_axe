@@ -12,6 +12,8 @@ export interface ObjectDragHost {
   canMove(): boolean;
   /** Whether a piece dragged out of the panel can be handed to the game master's bar. */
   canHandOver(): boolean;
+  /** Whether this reader may change the piece, as a player the room keeps to their own pieces may not another's. */
+  canHandle(character: GameCharacter): boolean;
   /** The tab on view, which is where the pieces already are and so no place to move them. */
   currentTab(): string;
   /** The pieces that travel with this one, which is the whole selection when it is one of them. */
@@ -96,13 +98,15 @@ export class InventoryObjectDrag {
   /**
    * Whether pressing this piece's row can start a drag of it.
    *
-   * Only a character is dragged, and only when it has somewhere to go: folders to file it into,
-   * other tabs to move it to, or the game master's bar to hand it over to. Arming a drag costs the
-   * click that follows it, so a row with nowhere to drop is never armed.
+   * Only a character this reader may change is dragged, and only when it has somewhere to go: folders
+   * to file it into, other tabs to move it to, or the game master's bar to hand it over to. Arming a
+   * drag costs the click that follows it, so a row with nowhere to drop is never armed.
    */
   canDrag(gameObject: GameObject): gameObject is GameCharacter {
     return (
-      gameObject instanceof GameCharacter && (this.host.canHandOver() || this.host.canFile() || this.host.canMove())
+      gameObject instanceof GameCharacter &&
+      this.host.canHandle(gameObject) &&
+      (this.host.canHandOver() || this.host.canFile() || this.host.canMove())
     );
   }
 

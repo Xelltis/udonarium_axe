@@ -41,7 +41,9 @@ export interface LightSourceContextMenuModel {
  * The entries act on the light directly: following a character, switching it on or off, applying a
  * preset (which also switches it on), altitude, lock, copy and delete. Settings go through
  * `onEdit`, and the skin entry is offered only when `onSkin` is given. The follow list ticks the
- * character the light follows.
+ * character the light follows. Every entry changes the light and is marked with it, so that the menu
+ * offers them only to a reader who may handle it (`ContextMenuAction.writes`): a light laid on the
+ * board as one who may change the board, one following a piece as one who may handle the piece.
  */
 export function buildLightSourceContextMenuModel(
   light: LightSource,
@@ -118,11 +120,13 @@ export function buildLightSourceContextMenuModel(
   });
   const deleteAction = buildDeleteAction(light, t);
 
-  const appearanceActions = [settingsAction, ...(skinAction ? [skinAction] : []), toggleAction, presetAction];
-  const positionActions = [followAction, altitudeAction];
-  const objectActions = [lockAction, copyAction, deleteAction];
+  const writing = (entries: ContextMenuAction[]): ContextMenuAction[] =>
+    entries.map((entry) => (entry === ContextMenuSeparator ? entry : { ...entry, writes: light }));
+  const appearanceActions = writing([settingsAction, ...(skinAction ? [skinAction] : []), toggleAction, presetAction]);
+  const positionActions = writing([followAction, altitudeAction]);
+  const objectActions = writing([lockAction, copyAction, deleteAction]);
   return {
-    actions: [
+    actions: writing([
       settingsAction,
       ...(skinAction ? [skinAction] : []),
       followAction,
@@ -133,7 +137,7 @@ export function buildLightSourceContextMenuModel(
       ContextMenuSeparator,
       copyAction,
       deleteAction,
-    ],
+    ]),
     radialGroups: [
       {
         name: t('feature.light.contextMenu.radialAppearance'),

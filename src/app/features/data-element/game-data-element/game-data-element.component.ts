@@ -164,7 +164,12 @@ export class GameDataElementComponent {
   /** Whether this row is drawn on a full sheet, which gives it ± buttons and an editor of its own. */
   protected readonly inSheet = inject(IN_DATA_ELEMENT_SHEET, { optional: true }) ?? false;
 
-  readonly isReadOnly = computed(() => !this.rolePermission.canEditTabletop());
+  /**
+   * Whether this reader may only read the row: one of a sheet they may not handle
+   * (`RolePermissionService.canHandle`), as a guest may handle none and a player the room keeps to their
+   * own pieces another's. The row stays drawn as it is, with nothing in it to press.
+   */
+  readonly isReadOnly = computed(() => !this.rolePermission.canHandle(this.gameDataElement()));
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly contextMenuService = inject(ContextMenuService);
 

@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { afterNextRender, computed, DestroyRef, inject, Injectable, Injector, signal, Type } from '@angular/core';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { PanelBox, PanelFrame, PanelService } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
@@ -7,7 +8,6 @@ import { Logger } from '@axe/core/logging/logger';
 import { browserLocalStorage, readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { generateUuid } from '@axe/core/util/uuid';
-import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { columnWidthAt, DOCK_COLUMN_LEAST_PX, type DockSide } from '@axe/domain/ui/panel-dock';
 import {
   changePanelLayouts,
@@ -87,6 +87,7 @@ export class PanelLayoutService {
   private readonly viewport = inject(ViewportService);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
+  private readonly rolePermission = inject(RolePermissionService);
 
   private readonly kept = signal<readonly PanelLayout[]>(readPanelLayouts(readLocal(STORAGE_KEYS.panelLayouts)));
   /** The arrangements this browser keeps, in the order they were kept. */
@@ -438,13 +439,13 @@ export class PanelLayoutService {
    */
   private missingOf(layout: PanelLayout): { at: number; name: StandingRoomPanelName }[] {
     const { plan, left } = this.planFor(layout);
-    const role = PeerCursor.myRole;
+    const seat = this.rolePermission.menuSeat();
     const beyond = this.beyondReach();
     const missing: { at: number; name: StandingRoomPanelName }[] = [];
     layout.frames.forEach((frame, at) => {
       if (left[at]) return;
       frame.panels.forEach((name, place) => {
-        if (plan.frames[at][place] !== null || !mayOpenLayoutPanel(name, role)) return;
+        if (plan.frames[at][place] !== null || !mayOpenLayoutPanel(name, seat)) return;
         const there = beyond.get(name) ?? 0;
         if (there > 0) beyond.set(name, there - 1);
         else if (!this.roomPanels.isOpen(name)) missing.push({ at, name });
@@ -461,11 +462,11 @@ export class PanelLayoutService {
    */
   private async fetchMissing(layout: PanelLayout): Promise<Map<StandingRoomPanelName, Type<unknown>>> {
     const { plan } = this.planFor(layout);
-    const role = PeerCursor.myRole;
+    const seat = this.rolePermission.menuSeat();
     const names = [
       ...new Set(
         layout.frames.flatMap((frame, at) =>
-          frame.panels.filter((name, place) => plan.frames[at][place] === null && mayOpenLayoutPanel(name, role))
+          frame.panels.filter((name, place) => plan.frames[at][place] === null && mayOpenLayoutPanel(name, seat))
         )
       ),
     ];

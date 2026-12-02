@@ -94,10 +94,10 @@ export class DataElementEditService {
   /**
    * Makes what a piece and the parts that go with it hold now their defaults, the values a reset puts
    * them back to, and answers how many items came to keep one. Nothing, and 0, for a seat that may
-   * not edit the table.
+   * not handle the piece (`RolePermissionService.canHandle`).
    */
   captureDefaults(piece: GameCharacter): number {
-    if (!this.rolePermission.canEditTabletop()) return 0;
+    if (!this.rolePermission.canHandle(piece)) return 0;
     return captureDefaults(piece);
   }
 
@@ -108,20 +108,20 @@ export class DataElementEditService {
 
   /**
    * Takes every default off a piece and the parts that go with it, and answers how many items had
-   * one. Nothing, and 0, for a seat that may not edit the table.
+   * one. Nothing, and 0, for a seat that may not handle the piece (`RolePermissionService.canHandle`).
    */
   clearDefaults(piece: GameCharacter): number {
-    if (!this.rolePermission.canEditTabletop()) return 0;
+    if (!this.rolePermission.canHandle(piece)) return 0;
     return clearDefaults(piece);
   }
 
   /**
    * Puts one field back to the default it keeps and carries its value to the alias mates that keep
-   * none. False, changing nothing, for a seat that may not edit the table and for a field on no
-   * piece's sheet.
+   * none. False, changing nothing, for a seat that may not handle the piece the field is on
+   * (`RolePermissionService.canHandle`) and for a field on no piece's sheet.
    */
   backToDefault(element: DataElement): boolean {
-    if (!this.rolePermission.canEditTabletop()) return false;
+    if (!this.rolePermission.canHandle(element)) return false;
     const piece = owningCharacterOf(element);
     if (!piece) return false;
     const reset = resetElementToDefaults(piece, element);
@@ -431,11 +431,11 @@ export class DataElementEditService {
   /**
    * Builds a group or section as a table of the shape given (see `applyTableShape`), the same way for
    * the table builder and for the table's own edit. False, changing nothing, for a seat that may not
-   * edit the table, for a group or section that may not be built as one (see `canBuildTable`), and for
-   * a shape that may not be built.
+   * handle the sheet it is on (`RolePermissionService.canHandle`), for a group or section that may not
+   * be built as one (see `canBuildTable`), and for a shape that may not be built.
    */
   buildTable(element: DataElement, shape: TableShape): boolean {
-    if (!this.rolePermission.canEditTabletop() || !canBuildTable(element)) return false;
+    if (!this.rolePermission.canHandle(element) || !canBuildTable(element)) return false;
     if (tableBuildProblems(element, shape).length > 0) return false;
     applyTableShape(element, shape);
     for (const each of [element, ...element.children, ...element.children.flatMap((row) => row.children)]) {
@@ -446,11 +446,11 @@ export class DataElementEditService {
 
   /**
    * Adds a table of the shape given at the end of a group or section, under a name of its own among
-   * the ones beside it. Null where the container cannot hold one, for a seat that may not edit the
-   * table and for a shape that may not be built.
+   * the ones beside it. Null where the container cannot hold one, for a seat that may not handle the
+   * sheet it is on (`RolePermissionService.canHandle`) and for a shape that may not be built.
    */
   addTable(container: DataElement, name: string, shape: TableShape): DataElement | null {
-    if (!this.rolePermission.canEditTabletop() || !this.canAddGroupInside(container)) return null;
+    if (!this.rolePermission.canHandle(container) || !this.canAddGroupInside(container)) return null;
     if (tableShapeProblems(shape).length > 0) return null;
     const table = createShapedTable(DataElement.createUniqueSiblingName(container, name, '', new Set()), shape);
     container.appendChild(table);

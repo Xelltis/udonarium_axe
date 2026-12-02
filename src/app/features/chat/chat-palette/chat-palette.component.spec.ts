@@ -22,6 +22,7 @@ import { CHAT_EDITOR_LOADER, type ChatEditorModule } from '@axe/features/chat/ch
 import { ChatPaletteComponent } from '@axe/features/chat/chat-palette/chat-palette.component';
 import { ChatTickerSelectionService } from '@axe/features/chat/chat-ticker-selection.service';
 import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testing/panel-drag-recovery';
+import { keepPlayersToOwnPieces, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { TranslocoService } from '@jsverse/transloco';
 import GameSystemClass from 'bcdice/lib/game_system';
@@ -101,6 +102,24 @@ describe('ChatPaletteComponent', () => {
     component.onSelectedCharacter(kept.identifier);
 
     expect(component.character()).toBe(open);
+  });
+
+  it('does not switch to a character the room keeps this seat from speaking as', () => {
+    sitAsPlayerInRoom('me');
+    const own = createChar('自分の駒');
+    own.owner = 'me';
+    const theirs = createChar('よその駒');
+    theirs.owner = 'someone';
+    keepPlayersToOwnPieces(true);
+    try {
+      component.onSelectedCharacter(own.identifier);
+
+      component.onSelectedCharacter(theirs.identifier);
+
+      expect(component.character()).toBe(own);
+    } finally {
+      keepPlayersToOwnPieces(false);
+    }
   });
 
   it('lets the panel take the pointer again once the drag ends', async () => {

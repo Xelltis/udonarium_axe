@@ -1,5 +1,5 @@
 import { Network } from '@axe/core/network/network';
-import { serverSupports } from '@axe/core/network/server/protocol-versions';
+import { featureOffered } from '@axe/core/network/server/protocol-versions';
 
 /**
  * Whether a card this seat takes out of another seat's hand may enter a hand still face up, where
@@ -11,7 +11,5 @@ import { serverSupports } from '@axe/core/network/server/protocol-versions';
  * is the one place that answers it for every way a card enters a hand.
  */
 export function keepsFaceUpOutOfAnotherHand(asGameMaster: boolean): boolean {
-  if (asGameMaster || Network.transport !== 'server') return true;
-  const version = Network.serverProtocolVersion;
-  return version !== null && serverSupports('handFaceUpDraw', version);
+  return asGameMaster || featureOffered('handFaceUpDraw', Network.transport, Network.serverProtocolVersion);
 }

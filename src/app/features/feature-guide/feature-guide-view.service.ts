@@ -25,7 +25,7 @@ import {
   firstStepTextKey,
 } from '@axe/domain/ui/first-steps';
 import { KEYBOARD_SHORTCUTS, shortcutKeysText } from '@axe/domain/ui/keyboard-shortcuts';
-import { isAudienceOffered, MenuAudience, MenuCommand, MenuSurface } from '@axe/domain/ui/menu-command';
+import { isAudienceOffered, MenuAudience, MenuCommand, MenuSeat, MenuSurface } from '@axe/domain/ui/menu-command';
 import { menuPlaceOf } from '@axe/domain/ui/menu-layout';
 import { SpotlitPlace } from '@axe/domain/ui/place-spotlight';
 import { MenuCommandService, MenuRunResult } from '@axe/features/menu/menu-command.service';
@@ -95,6 +95,7 @@ const AUDIENCE_KEYS: Readonly<Record<MenuAudience, string | null>> = {
   playing: 'feature.featureGuide.audience.playing',
   player: 'feature.featureGuide.audience.player',
   gameMaster: 'feature.featureGuide.audience.gameMaster',
+  boardEditor: 'feature.featureGuide.audience.playing',
 };
 
 /** The translation key of what a menu is called, which is what the editor of the menus calls it. */
@@ -136,10 +137,10 @@ export class FeatureGuideViewService {
 
   /** Every entry of the catalog, in the order it lists them. */
   readonly entries = computed<FeatureEntryView[]>(() => {
-    const role = this.menuCommands.role();
+    const seat = this.menuCommands.seat();
     return this.texts().map(({ entry, text, folded, sectionName }) => {
       const actions = this.actionsOf(entry);
-      const places = [...this.placesOf(entry, role), ...this.dockPlaceOf(entry, role)];
+      const places = [...this.placesOf(entry, seat.role), ...this.dockPlaceOf(entry, seat)];
       return {
         entry,
         name: text.name,
@@ -147,7 +148,7 @@ export class FeatureGuideViewService {
         way: text.way,
         sectionName,
         folded,
-        offered: isAudienceOffered(entry.audience, role),
+        offered: isAudienceOffered(entry.audience, seat),
         audienceKey: AUDIENCE_KEYS[entry.audience],
         actions,
         places,
@@ -164,14 +165,14 @@ export class FeatureGuideViewService {
   /** The first steps of this seat, in the order they are taken, each with where it is done from. */
   readonly firstSteps = computed<FirstStepView[]>(() => {
     this.language.currentLang();
-    const role = this.menuCommands.role();
+    const menuSeat = this.menuCommands.seat();
     const seat = this.firstStepSeat();
     return FIRST_STEPS[seat].map((step) => ({
       id: step.id,
       key: firstStepKey(seat, step.id),
       title: this.t(firstStepTextKey(seat, step.id, 'title')),
       body: this.t(firstStepTextKey(seat, step.id, 'body')),
-      spot: this.spotOfStep(step, role),
+      spot: this.spotOfStep(step, menuSeat),
     }));
   });
 
@@ -248,10 +249,12 @@ export class FeatureGuideViewService {
 
   /**
    * The tile of the dock of things to place that makes an entry, as a place of its own, for a seat
-   * that may place things. The small-screen layout keeps the tiles in a sheet, so nothing is said.
+   * that may place things and is offered the entry. The small-screen layout keeps the tiles in a
+   * sheet, so nothing is said.
    */
-  private dockPlaceOf(entry: FeatureEntry, role: PeerRole): FeaturePlaceView[] {
-    if (!entry.dock || this.mobile.isActive() || !isAudienceOffered('playing', role)) return [];
+  private dockPlaceOf(entry: FeatureEntry, seat: MenuSeat): FeaturePlaceView[] {
+    if (!entry.dock || this.mobile.isActive() || !isAudienceOffered('playing', seat)) return [];
+    if (!isAudienceOffered(entry.audience, seat)) return [];
     return [{ text: this.t('feature.placeDock.toggle'), spot: { surface: 'dock', item: entry.dock, group: null } }];
   }
 
@@ -261,11 +264,11 @@ export class FeatureGuideViewService {
    * the seat has them arranged. A step done on the table itself, one whose command the seat has
    * taken off its menus, and any step on the small-screen layout have nowhere to light.
    */
-  private spotOfStep(step: FirstStep, role: PeerRole): SpotlitPlace | null {
+  private spotOfStep(step: FirstStep, seat: MenuSeat): SpotlitPlace | null {
     if (this.mobile.isActive()) return null;
-    if (step.dock && isAudienceOffered('playing', role)) return { surface: 'dock', item: step.dock, group: null };
+    if (step.dock && isAudienceOffered('playing', seat)) return { surface: 'dock', item: step.dock, group: null };
     if (!step.command) return null;
-    for (const surface of this.surfacesOf(role)) {
+    for (const surface of this.surfacesOf(seat.role)) {
       const place = menuPlaceOf(this.menuLayouts.layoutOf(surface)(), step.command);
       if (place) return { surface, item: step.command, group: place.group?.id ?? null };
     }

@@ -234,6 +234,63 @@ describe('save and load round trip', () => {
         }
       });
     });
+
+    describe('the limits the room puts on its players and guests', () => {
+      const LIMITS = ['plOwnPiecesOnly', 'boardByMaster', 'plMakesNothing', 'guestReactions'] as const;
+      const ATTRIBUTES = ['_plOwnPiecesOnly', '_boardByMaster', '_plMakesNothing', '_guestReactions'] as const;
+      const limitsOf = (config: Config) => LIMITS.map((limit) => config[limit]);
+
+      it('carries each limit through a save and a load, on and off', () => {
+        for (const limit of LIMITS) {
+          Config.instance[limit] = true;
+          const xml = serializer.toXml(Config.instance);
+          Config.instance[limit] = false;
+
+          serializer.parseXml(xml);
+
+          expect(limitsOf(Config.instance), limit).toEqual(LIMITS.map((each) => each === limit));
+          Config.instance[limit] = false;
+        }
+      });
+
+      it('writes none of them for a room that never set one, as an older version saved it', () => {
+        const xml = serializer.toXml(Config.instance);
+
+        for (const attribute of ATTRIBUTES) expect(xml).not.toContain(attribute);
+      });
+
+      it('reads a room saved before there were limits, and one with them empty or written another way, as none', () => {
+        serializer.parseXml('<config identifier="Config" _defaultDiceBot="DiceBot"></config>');
+        expect(limitsOf(Config.instance)).toEqual([false, false, false, false]);
+
+        for (const written of ['', 'on', 'true', '0', ' 1']) {
+          const attributes = ATTRIBUTES.map((attribute) => `${attribute}="${written}"`).join(' ');
+          serializer.parseXml(`<config identifier="Config" ${attributes}></config>`);
+          expect(limitsOf(Config.instance), JSON.stringify(written)).toEqual([false, false, false, false]);
+        }
+      });
+
+      it('reads none from an older peer that sends the config without them, or with them empty, and keeps them where it sends them back', () => {
+        const config = Config.instance;
+        for (const limit of LIMITS) config[limit] = true;
+        const context = config.toContext();
+        const attributes = context.syncData['attributes'] as Record<string, unknown>;
+        const withoutLimits = Object.fromEntries(
+          Object.entries(attributes).filter(([name]) => !(ATTRIBUTES as readonly string[]).includes(name))
+        );
+        const arrives = (sent: Record<string, unknown>) =>
+          config.apply({ ...config.toContext(), syncData: { ...context.syncData, attributes: sent } });
+
+        arrives({ ...attributes });
+        expect(limitsOf(config)).toEqual([true, true, true, true]);
+        const empty = Object.fromEntries(ATTRIBUTES.map((attribute) => [attribute, '']));
+        const numbers = Object.fromEntries(ATTRIBUTES.map((attribute) => [attribute, 1]));
+        for (const sent of [withoutLimits, { ...withoutLimits, ...empty }, { ...withoutLimits, ...numbers }]) {
+          arrives(sent);
+          expect(limitsOf(config)).toEqual([false, false, false, false]);
+        }
+      });
+    });
   });
 
   describe('a card shown in a hand', () => {

@@ -1,4 +1,5 @@
 import { PROTOCOL_VERSION, SPOKEN_PROTOCOL_VERSIONS } from '@axe/core/network/server/server-protocol';
+import { Transport } from '@axe/core/network/transport';
 
 /**
  * The version to say hello at next after a room server refused the way in with protocol-mismatch,
@@ -28,6 +29,11 @@ export const SERVER_FEATURE_VERSIONS = {
   handFaceUpDraw: 8,
   /** Hands held by characters, whose faces reach the character's owner. */
   characterHands: 8,
+  /**
+   * Stamps a guest puts on lines, where the room lets guests react, and takes back off: an older server
+   * takes back whatever a guest writes but the lines it may say.
+   */
+  guestReactions: 8,
 } as const satisfies Record<string, number>;
 
 /** A feature that needs a room server of some protocol version on. */
@@ -36,10 +42,21 @@ export type ServerFeature = keyof typeof SERVER_FEATURE_VERSIONS;
 /**
  * Whether what holds the room takes a feature, given the version a room server let the seat in at:
  * with none, as among peers or outside any room, every feature; on a room server, those its version
- * reaches.
+ * reaches. Where a deployment holds its rooms on a room server, ask {@link featureOffered} instead,
+ * which knows the version is not known there before the seat is let in.
  */
 export function serverSupports(feature: ServerFeature, serverVersion: number | null): boolean {
   return serverVersion === null || SERVER_FEATURE_VERSIONS[feature] <= serverVersion;
+}
+
+/**
+ * Whether a feature may be offered and written in this deployment: always among peers, and on a room
+ * server only once it has let the seat in at a version that takes the feature, nothing being offered
+ * there while that version is not known. This is the one place every screen and write that needs a
+ * newer room server asks.
+ */
+export function featureOffered(feature: ServerFeature, transport: Transport, serverVersion: number | null): boolean {
+  return transport !== 'server' || (serverVersion !== null && serverSupports(feature, serverVersion));
 }
 
 /**

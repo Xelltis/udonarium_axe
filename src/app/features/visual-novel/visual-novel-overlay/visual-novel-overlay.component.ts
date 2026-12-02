@@ -12,6 +12,7 @@ import { FormsModule } from '@angular/forms';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPaletteHandle, ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-registry.service';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { SystemAvatarKind } from '@axe/application/chat/system-avatar.service';
 import { DiceBotCatalogService } from '@axe/application/dice/dice-bot-catalog.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
@@ -153,6 +154,7 @@ export class VisualNovelOverlayComponent {
   private readonly names = inject(PieceNameService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly chatMessageService = inject(ChatMessageService);
+  private readonly speakers = inject(ChatSpeakerService);
   private readonly turnCommands = inject(TurnChatCommandService);
   private readonly imageService = inject(ImageService);
   private readonly systemAvatarMenu = inject(SystemAvatarMenuService);
@@ -222,10 +224,9 @@ export class VisualNovelOverlayComponent {
   readonly slotIndexes = VN_STAGE_SLOT_INDEXES;
   /** The keys novel mode answers, less those for what this reader's role may not do. */
   readonly shortcutHelpItems = computed(() => {
-    this.objectChange.trackMyCursor();
-    const role = PeerCursor.myRole;
+    const seat = this.rolePermission.menuSeat();
     return keyboardShortcutsOf('visualNovel')
-      .filter((shortcut) => isAudienceOffered(shortcut.audience ?? 'anyone', role))
+      .filter((shortcut) => isAudienceOffered(shortcut.audience ?? 'anyone', seat))
       .map((shortcut) => ({ keys: shortcutKeysText(shortcut), labelKey: shortcut.labelKey }));
   });
 
@@ -242,14 +243,14 @@ export class VisualNovelOverlayComponent {
 
   /**
    * Whoever was chosen to speak, kept while they still can: a character for as long as it is in the
-   * room, and the reader themselves for as long as they are a game master. Anybody else gives way
-   * to the first character that can be spoken as.
+   * room and the room lets the reader speak as it, and the reader themselves for as long as they are
+   * a game master. Anybody else gives way to the first character that can be spoken as.
    */
   private readonly _sendFrom = linkedSignal<{ listed: GameCharacter[]; isGameMaster: boolean }, string>({
     source: () => ({ listed: this.listedCharacters(), isGameMaster: this.isGameMaster() }),
     computation: ({ listed, isGameMaster }, previous) => {
       const current = previous?.value ?? '';
-      if (this.objectStore.get(current) instanceof GameCharacter) return current;
+      if (this.objectStore.get(current) instanceof GameCharacter && this.speakers.maySpeakAs(current)) return current;
       if (isGameMaster && current.length > 0 && current === PeerCursor.myCursor?.identifier) return current;
       return listed[0]?.identifier ?? '';
     },
@@ -365,8 +366,9 @@ export class VisualNovelOverlayComponent {
   }
 
   /**
-   * The characters this seat may speak as. A piece on the table it cannot see is left out, as in
-   * the chat; the one already chosen stays.
+   * The characters this seat may speak as. A piece the room keeps this seat from speaking as is left
+   * out, as in the chat, and so is a piece on the table it cannot see, though the one already chosen
+   * stays.
    */
   readonly gameCharacters = computed(() => this.speakableCharacters(this.sendFrom));
 
@@ -380,7 +382,9 @@ export class VisualNovelOverlayComponent {
     const myPeerId = PeerCursor.myCursor?.peerId ?? '';
     return all.filter(
       (character) =>
-        allowsChat(character, myPeerId) && (character.identifier === chosen || this.vision.mayBeNamed(character))
+        allowsChat(character, myPeerId) &&
+        this.speakers.maySpeakAs(character.identifier) &&
+        (character.identifier === chosen || this.vision.mayBeNamed(character))
     );
   }
 
@@ -809,7 +813,7 @@ export class VisualNovelOverlayComponent {
   private readonly paletteHandle: ChatPaletteHandle = {
     setCharacterById: (identifier: string) => {
       const object = this.objectStore.get(identifier);
-      if (object instanceof GameCharacter) this._sendFrom.set(identifier);
+      if (object instanceof GameCharacter && this.speakers.maySpeakAs(identifier)) this._sendFrom.set(identifier);
     },
   };
 
@@ -952,10 +956,11 @@ export class VisualNovelOverlayComponent {
    *
    * The line goes through the speaker's chat palette first, and an attached sound is played once it
    * is sent. Auto play stops. Nothing is sent without a tab, with an empty line, or when this user
-   * may not speak in the tab; a speaker that no longer exists is replaced by the first character,
-   * or this user's cursor. A scene line plays the transition, and the input and attached sound are
-   * cleared. A round command the line opens with is said first and moves the round, and the rest
-   * is said after it with the staging and the sound (see `TurnChatCommandService.say`).
+   * may not speak in the tab; a speaker that no longer exists, or that the room no longer lets this
+   * user speak as, is replaced by the first character, or this user's cursor. A scene line plays the
+   * transition, and the input and attached sound are cleared. A round command the line opens with is
+   * said first and moves the round, and the rest is said after it with the staging and the sound
+   * (see `TurnChatCommandService.say`).
    */
   send(): void {
     this.stopAutoPlay();
@@ -963,7 +968,7 @@ export class VisualNovelOverlayComponent {
     const text = this.text().trim();
     if (!tab || text.length < 1 || !this.canSpeak()) return;
     let sendFrom = this._sendFrom();
-    if (!this.objectStore.get(sendFrom)) {
+    if (!this.objectStore.get(sendFrom) || !this.speakers.maySpeakAs(sendFrom)) {
       sendFrom = this.gameCharacters()[0]?.identifier ?? PeerCursor.myCursor?.identifier ?? '';
       this._sendFrom.set(sendFrom);
     }

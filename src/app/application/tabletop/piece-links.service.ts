@@ -5,7 +5,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { BondedPiece, bondGroupOf, boundBelow, boundTo } from '@axe/domain/tabletop/move/piece-bonds';
 import { pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
-import { isPartOf } from '@axe/domain/tabletop/ride/ride-rules';
+import { isPartOf, partBodyOf } from '@axe/domain/tabletop/ride/ride-rules';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 
 /**
@@ -49,10 +49,10 @@ export class PieceLinksService {
    * body is on the table; null otherwise. A body need not be a mount.
    */
   bodyOf(piece: GameCharacter): GameCharacter | null {
-    if (!writtenAsPart(piece)) return null;
-    const body = this.objectStore.get<GameCharacter>(piece.ridingOn);
-    // A body is no part itself: parts of parts, and two pieces each a part of the other, make none.
-    return body instanceof GameCharacter && body.isVisibleOnTable && !writtenAsPart(body) ? body : null;
+    return partBodyOf(piece, (identifier) => {
+      const found = this.objectStore.get(identifier);
+      return found instanceof GameCharacter ? found : null;
+    });
   }
 
   /** The pieces on the table that are parts of this one, in the order they were made. */

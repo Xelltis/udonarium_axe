@@ -251,6 +251,18 @@ describe('AgentRoomKinds', () => {
       expect(ObjectStore.instance.getObjects(ChatReaction)).toEqual([]);
     });
 
+    it('puts a stamp on for a guest where the room lets guests react, among peers', () => {
+      const tab = ChatTabList.instance.addChatTab('メイン');
+      const line = tab.addMessage({ from: 'user-b', name: 'Bob', text: 'こんにちは', timestamp: 1000 });
+      Config.instance.guestReactions = true;
+      beSeat(PeerRole.Guest);
+
+      expect(act('chat-reaction', 'toggle', { line: line.identifier, stamp: 'sfx:laugh' })).toMatchObject({
+        on: true,
+      });
+      expect(ObjectStore.instance.getObjects<ChatReaction>(ChatReaction)[0].userId).toBe('ai-user');
+    });
+
     it('refuses a stamp the room denies or does not know, and a line this seat does not read', () => {
       const tab = ChatTabList.instance.addChatTab('メイン');
       const line = tab.addMessage({ from: 'user-b', name: 'Bob', text: 'こんにちは', timestamp: 1000 });

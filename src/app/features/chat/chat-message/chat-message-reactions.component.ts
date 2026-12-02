@@ -26,8 +26,8 @@ export class ChatMessageReactionsComponent {
   /** The line the stamps are on. */
   readonly message = input.required<ChatMessage>();
   /**
-   * Whether the reader may answer the line with stamps at all, by a guest as much as a player, since
-   * it changes nothing on the table.
+   * Whether the line may be answered with stamps at all, whoever the reader is: what the reader may do
+   * with each stamp is asked of `ChatReactionService`.
    */
   readonly mayAnswer = input(false);
 
@@ -59,12 +59,14 @@ export class ChatMessageReactionsComponent {
   });
 
   /**
-   * Whether the reader may press a stamp on the line: to take back their own, always, and to add
-   * theirs, where the room lets that stamp be put on.
+   * Whether the reader may press a stamp on the line: to take back their own, as `ChatReactionService`
+   * lets them whatever the room says now, and to add theirs, where they may react and the room lets
+   * that stamp be put on.
    */
   protected canPress(tally: ReactionTally): boolean {
-    if (!this.mayAnswer() || !this.reactions.mayReact) return false;
-    return tally.mine || this.stampRules.allows('reaction', tally.stampId);
+    if (!this.mayAnswer()) return false;
+    if (tally.mine) return this.reactions.mayTakeBack;
+    return this.reactions.mayReact && this.stampRules.allows('reaction', tally.stampId);
   }
 
   /** Who put a stamp on the line, as the reader's language lists names. */

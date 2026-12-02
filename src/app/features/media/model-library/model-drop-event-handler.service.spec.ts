@@ -64,7 +64,10 @@ describe('ModelDropEventHandlerService', () => {
             },
           },
         },
-        { provide: RolePermissionService, useValue: { canEditTabletop: () => canEditTabletop } },
+        {
+          provide: RolePermissionService,
+          useValue: { canEditTabletop: () => canEditTabletop, canHandle: () => canEditTabletop },
+        },
       ],
     });
     TestBed.inject(ModelStorage).add({

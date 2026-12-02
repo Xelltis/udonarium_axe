@@ -259,11 +259,21 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     manual: 'ruler',
     shortcut: ['tabletop', 'ruler'],
   }),
-  entry('tableObjects', 'terrain', 'terrain', { audience: 'playing', manual: 'terrain', way: true, dock: 'terrain' }),
+  entry('tableObjects', 'terrain', 'terrain', {
+    audience: 'boardEditor',
+    manual: 'terrain',
+    way: true,
+    dock: 'terrain',
+  }),
   entry('tableObjects', 'models', 'view_in_ar', { commands: ['models'], manual: 'models' }),
-  entry('tableObjects', 'mapMask', 'texture', { audience: 'playing', manual: 'map-mask', way: true, dock: 'mask' }),
+  entry('tableObjects', 'mapMask', 'texture', {
+    audience: 'boardEditor',
+    manual: 'map-mask',
+    way: true,
+    dock: 'mask',
+  }),
   entry('tableObjects', 'floorPicture', 'wallpaper', {
-    audience: 'playing',
+    audience: 'boardEditor',
     manual: 'floor-picture',
     way: true,
     dock: 'floorPicture',
@@ -282,7 +292,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     way: true,
   }),
   entry('environment', 'ambience', 'thunderstorm', { manual: 'map-effects#環境エフェクト', way: true }),
-  entry('environment', 'water', 'water', { audience: 'playing', manual: 'water', way: true }),
+  entry('environment', 'water', 'water', { audience: 'boardEditor', manual: 'water', way: true }),
   entry('environment', 'groundBrush', 'landscape', {
     audience: 'gameMaster',
     commands: ['groundBrush'],

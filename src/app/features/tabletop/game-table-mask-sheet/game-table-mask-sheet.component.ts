@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { SaveDataService } from '@axe/application/file/save-data.service';
 import { SaveProgress } from '@axe/application/file/save-progress';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { copyMask } from '@axe/application/tabletop/copy-mask';
@@ -47,6 +48,7 @@ export class GameTableMaskSheetComponent {
   private readonly tabletopService = inject(TabletopService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly objectPanels = inject(ObjectPanelService);
+  private readonly permission = inject(RolePermissionService);
   private readonly t = inject(TRANSLATE_FN);
 
   private readonly _gameTableMask = signal<GameTableMask | null>(null);
@@ -94,7 +96,7 @@ export class GameTableMaskSheetComponent {
   readonly progressPercent = this.saveProgress.percent;
 
   constructor() {
-    closeWhenOffTheTable();
+    closeWhenOffTheTable(() => this.permission.canHandle(this._gameTableMask()));
     this.objectChange.objectDeleted$.subscribe((e) => {
       const mask = this._gameTableMask();
       if (mask && mask.identifier === e.identifier) this.panelService.close();

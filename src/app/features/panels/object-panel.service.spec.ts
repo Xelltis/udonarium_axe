@@ -4,11 +4,13 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { PanelService } from '@axe/application/ui/panel.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { GameCharacterSheetComponent } from '@axe/features/character/game-character-sheet/game-character-sheet.component';
 import { ChatPaletteComponent } from '@axe/features/chat/chat-palette/chat-palette.component';
 import { RemoteControllerComponent } from '@axe/features/controller/remote-controller/remote-controller.component';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
+import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('ObjectPanelService', () => {
@@ -114,6 +116,27 @@ describe('ObjectPanelService', () => {
     expect(remote).toEqual(expect.objectContaining({ width: 700, height: 600, left: 750, top: 525 }));
     await expect(paletteLoad()).resolves.toBe(ChatPaletteComponent);
     await expect(remoteLoad()).resolves.toBe(RemoteControllerComponent);
+  });
+
+  it('opens no chat palette or remote controller, which speak as their piece, for one the reader may not speak as', () => {
+    sitAsPlayerInRoom('me');
+    const own = pieceHeldBy('me', '自分の駒');
+    const theirs = pieceHeldBy('someone', 'よその駒');
+    try {
+      keepPlayersToOwnPieces(true);
+      service.openChatPalette(theirs);
+      service.openRemoteController(theirs);
+      expect(openLazy).not.toHaveBeenCalled();
+
+      service.openChatPalette(own);
+      service.openRemoteController(own);
+      expect(openLazy).toHaveBeenCalledTimes(2);
+    } finally {
+      keepPlayersToOwnPieces(false);
+      own.destroy();
+      theirs.destroy();
+      PeerCursor.myCursor = null!;
+    }
   });
 
   it('opens each panel about its piece, whichever panel it is, so that one gone or out of sight opens nothing', () => {

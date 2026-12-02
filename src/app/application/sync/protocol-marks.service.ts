@@ -24,8 +24,9 @@ export class ProtocolMarksService {
   /**
    * The others linked to the room now whose version does not run a protocol, by the mark its cursor
    * says: a seat that has just come back under the same peer id is counted once, and one that has
-   * left is not. Every notice of seats on an older version, of the ground, of characters' hands or of
-   * the pictures laid on the floor, counts them here. Read in a computed or a template, it follows the
+   * left is not. Every notice of seats on an older version, of the ground, of characters' hands, of
+   * the pictures laid on the floor or of the limits a room puts on its players and guests, counts them
+   * here. Read in a computed or a template, it follows the
    * seats coming and going and what they say.
    */
   seatsWithout(mark: ProtocolMark): PeerCursor[] {

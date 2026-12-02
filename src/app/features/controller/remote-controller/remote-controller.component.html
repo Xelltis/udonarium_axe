@@ -531,7 +531,7 @@
           }
         </div>
         @if (gameObject.rootDataElement && canView(gameObject)) {
-          <div class="grid grid-cols-2 items-end gap-x-2 gap-y-1">
+          <div class="grid grid-cols-2 items-end gap-x-2 gap-y-1" [attr.inert]="mayHandle(gameObject) ? null : ''">
             @for (dataElm of getInventoryTags(gameObject); track dataElm?.identifier ?? $index) {
               <ng-container *ngTemplateOutlet="dataElmTag; context: { dataElm: dataElm }"></ng-container>
             }

@@ -8,6 +8,7 @@ import {
   resolveMessageColor,
   resolvePortraitIndex,
 } from '@axe/application/chat/chat-message-helpers';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { StampRulesService } from '@axe/application/chat/stamp-rules.service';
 import { MyDiceService } from '@axe/application/dice/my-dice.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
@@ -67,6 +68,7 @@ export class ChatMessageService {
   private readonly myDice = inject(MyDiceService);
   private readonly stampRules = inject(StampRulesService);
   private readonly clock = inject(ChatClockService);
+  private readonly speakers = inject(ChatSpeakerService);
 
   gameType: string = 'DiceBot';
 
@@ -244,7 +246,8 @@ export class ChatMessageService {
 
   /**
    * Speaks a notice as whoever this reader last spoke as, with that speaker's portrait where it
-   * still matches.
+   * still matches, or as the reader themselves where they may no longer say lines as that one
+   * ({@link maySendAs}), as a notice of something done is said all the same.
    *
    * It goes to the named tab, or the system tab when none is named or the name is not a tab. A guest
    * on a room server says nothing in a tab guests may not speak in, which the server would take back.
@@ -252,9 +255,8 @@ export class ChatMessageService {
   sendSystemMessageAsLastSpeaker(text: string, chatTabIdentifier?: string) {
     const sysTab = this.resolveChatTab(chatTabIdentifier) ?? this.chatTabList.systemMessageTab!;
     if (PeerCursor.isMyselfKeptOffTable && !sysTab?.guestCanSpeak) return;
-    const sendFrom = PeerCursor.myCursor.lastControlSendFrom
-      ? PeerCursor.myCursor.lastControlSendFrom
-      : PeerCursor.myCursor.identifier;
+    const last = PeerCursor.myCursor.lastControlSendFrom || PeerCursor.myCursor.identifier;
+    const sendFrom = this.maySendAs(last) ? last : PeerCursor.myCursor.identifier;
     let imgIndex = PeerCursor.myCursor.lastControlImageIndex;
     const imageIdentifier = this.findImageIdentifier(sendFrom, imgIndex);
     if (imageIdentifier !== PeerCursor.myCursor.lastControlImageIdentifier) imgIndex = 0;
@@ -287,9 +289,10 @@ export class ChatMessageService {
    *
    * `words` stand in for the stamp wherever it cannot be drawn: in a version that does not know it,
    * in a log, in a video. A stamp that is a picture in the room carries the picture as well, for
-   * those to show. A stamp this version does not know, one the room does not let be sent, or one
-   * from a reader whose role may not speak in the tab, is not sent, and null comes back. A guest on a
-   * room server stands no portrait in the tab's slots, which the server would put back.
+   * those to show. A stamp this version does not know, one the room does not let be sent, one from a
+   * reader whose role may not speak in the tab, or one sent as a piece the reader may not say lines
+   * as ({@link maySendAs}), is not sent, and null comes back. A guest on a room server stands no
+   * portrait in the tab's slots, which the server would put back.
    */
   sendStamp(
     chatTab: ChatTab,
@@ -304,6 +307,7 @@ export class ChatMessageService {
     const stamp = stampOf(stampId);
     if (!stamp || !this.stampRules.allows('line', stampId)) return null;
     if (!canRoleSpeakTab(chatTab, PeerCursor.myRole)) return null;
+    if (!this.maySendAs(sendFrom)) return null;
 
     const imgIndex = resolvePortraitIndex(portraitIndex);
     const chatMessage: ChatMessageContext = {
@@ -371,7 +375,8 @@ export class ChatMessageService {
    * or with the one the reader picked where `targetNumber` is given, in the line and in every copy of
    * it aimed at a target alike. A `{対象数}` nothing else answered is filled in after it, alike in the
    * line and in every copy, with how many pieces the copies go to (see {@link targetCountOf}), nought
-   * for a line aimed at nobody.
+   * for a line aimed at nobody. A line sent as a piece the reader may not say lines as
+   * ({@link maySendAs}) is not sent, nothing is told of it, and null comes back.
    */
   sendMessage(
     chatTab: ChatTab,
@@ -389,7 +394,8 @@ export class ChatMessageService {
     vnEmote?: string,
     stamp?: OutgoingStamp,
     targetNumber?: number
-  ): ChatMessage {
+  ): ChatMessage | null {
+    if (!this.maySendAs(sendFrom)) return null;
     const speaker = this.objectStore.get(sendFrom);
     const toBeat =
       targetNumber != null
@@ -546,8 +552,9 @@ export class ChatMessageService {
    * `1d100` goes out as written however long it is, its last word plays a cut-in as any line's
    * does, and no piece's resources or portrait change. The stamps put in it go out as those of a
    * line said anew. Whispered to the players named, only they and the sender read it. None but the
-   * system speaks where the reader may not speak, nor anyone in the system tab. Said as a piece with
-   * no colour given, it goes out in the piece's first colour and bubbles, as a line typed as it does.
+   * system speaks where the reader may not speak, nor anyone in the system tab, nor a piece the reader
+   * may not say lines as ({@link maySendAs}). Said as a piece with no colour given, it goes out in the
+   * piece's first colour and bubbles, as a line typed as it does.
    */
   sendVerbatim(
     chatTab: ChatTab,
@@ -556,6 +563,7 @@ export class ChatMessageService {
     options: { to?: readonly string[]; color?: string } = {}
   ): ChatMessage | null {
     if (as.kind !== 'system' && !canRoleSpeakTab(chatTab, PeerCursor.myRole)) return null;
+    if (as.kind === 'character' && !this.maySendAs(as.character.identifier)) return null;
     const stamped = this.inlineStampsGoingOut(text);
     const to = (options.to ?? []).filter((identifier) => identifier.length > 0);
     const toNames = to.map((identifier) => this.findObjectName(identifier)).join(', ');
@@ -741,6 +749,37 @@ export class ChatMessageService {
     } finally {
       this.mastersWordsDepth--;
     }
+  }
+
+  /** How deep the sending is in lines the rules of play say for a piece; see {@link asRulesWords}. */
+  private rulesWordsDepth = 0;
+
+  /**
+   * Sends, through `send`, which sends at once, lines the rules of play say for a piece from whichever
+   * seat carries them out, as what a fall does is rolled as the piece that fell: none of them is the
+   * reader's own choice of whom to speak as, so the room's limit on that holds none of them back, as
+   * it holds back none of the master's words ({@link maySendAs}). Nothing marks them.
+   */
+  asRulesWords<T>(send: () => T): T {
+    this.rulesWordsDepth++;
+    try {
+      return send();
+    } finally {
+      this.rulesWordsDepth--;
+    }
+  }
+
+  /**
+   * Whether a line may go out from this seat said as `sendFrom`. Said as the reader, or as anything
+   * that is not a piece, it always may; said as a piece, where the reader may speak as it
+   * (`ChatSpeakerService.maySpeakAs`), or where whom it is said as is not the reader's choice: the
+   * master's words a switch says for whoever presses it ({@link asMastersWords}), and what the rules
+   * of play say for a piece ({@link asRulesWords}). Every way a line is sent asks this before
+   * anything of the line is said or carried out.
+   */
+  maySendAs(sendFrom: string): boolean {
+    if (this.mastersWordsDepth > 0 || this.rulesWordsDepth > 0) return true;
+    return this.speakers.maySpeakAs(sendFrom);
   }
 
   /** How deep the sending is in lines an AI linked to this seat sent; see {@link asAiWords}. */

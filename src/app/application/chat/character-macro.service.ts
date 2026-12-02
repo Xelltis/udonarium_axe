@@ -35,6 +35,12 @@ export interface MacroSendOptions {
    * is, which is marked as the master's words (see `ChatMessageService.asMastersWords`).
    */
   mastersWords?: boolean;
+  /**
+   * Whether the line is one the rules of play say for the piece from whichever seat carries them out,
+   * as what a fall does is, which the room's limit on whom a player speaks as does not hold back (see
+   * `ChatMessageService.asRulesWords`).
+   */
+  rulesWords?: boolean;
   /** A stamp to send under the line. */
   stamp?: OutgoingStamp;
   /** The number the reader picked to fill a `{目標値}` in the line with; absent to fill it with the one found. */
@@ -71,9 +77,10 @@ export class CharacterMacroService {
    *
    * References to the piece's data in the line are filled in and the marked pieces stand in as the
    * targets unless others are given. Answers null, sending nothing, when there is no tab to speak
-   * into. A line that opens with a round command, `&T`, is said as the command, which moves the
-   * round, and then as the rest (see `TurnChatCommandService.say`); the stamp and what the line
-   * answers and quotes go with the last of them said.
+   * into, or where the reader may not say lines as whom it is said as (`ChatMessageService.maySendAs`).
+   * A line that opens with a round command, `&T`, is said as the command, which moves the round, and
+   * then as the rest (see `TurnChatCommandService.say`); the stamp and what the line answers and
+   * quotes go with the last of them said.
    */
   send(character: GameCharacter, line: string, options: MacroSendOptions = {}): ChatMessage | null {
     const tab = this.resolveTab(options.tab);
@@ -89,7 +96,7 @@ export class CharacterMacroService {
   }
 
   /** Says one line as a piece into a tab, as {@link send} tells. */
-  private sayLine(character: GameCharacter, line: string, tab: ChatTab, options: MacroSendOptions): ChatMessage {
+  private sayLine(character: GameCharacter, line: string, tab: ChatTab, options: MacroSendOptions): ChatMessage | null {
     const targets = options.targets ?? this.markedCharacters();
     const message = buildMacroMessage(character, line, targets, this.t('feature.chat.palette.noTarget'));
     const bubbles = this.resolveBubblesOption(character, options);
@@ -118,7 +125,8 @@ export class CharacterMacroService {
    *
    * The system is the one asked for, else the piece's palette's, else the room's default, else
    * whatever chat is set to; the plain bot the piece and the room start with does not count as a
-   * choice. A game system handed in skips the lookup.
+   * choice. A game system handed in skips the lookup. It is said as {@link send} says it, the master's
+   * words and what the rules of play say going out as whichever piece they are said as.
    */
   async sendAsCharacter(
     character: GameCharacter,
@@ -186,9 +194,13 @@ export class CharacterMacroService {
     return this.markedAs(options, () => this.chatMessageService.sendAsNamed(tab, text, gameSystem, name));
   }
 
-  /** Sends at once through `send`, marked as a game master's words where the options say the line is. */
-  private markedAs<T>(options: Pick<MacroSendOptions, 'mastersWords'>, send: () => T): T {
-    return options.mastersWords ? this.chatMessageService.asMastersWords(send) : send();
+  /**
+   * Sends at once through `send`, marked as a game master's words, and said as what the rules of play
+   * say, where the options say the line is.
+   */
+  private markedAs<T>(options: Pick<MacroSendOptions, 'mastersWords' | 'rulesWords'>, send: () => T): T {
+    const marked = options.mastersWords ? () => this.chatMessageService.asMastersWords(send) : send;
+    return options.rulesWords ? this.chatMessageService.asRulesWords(marked) : marked();
   }
 
   /**

@@ -5,14 +5,18 @@ import { Network } from '@axe/core/network/network';
 import { localDispatch } from '@axe/core/network/network-messaging';
 import { SERVER_FEATURE_VERSIONS } from '@axe/core/network/server/protocol-versions';
 import { PROTOCOL_VERSION } from '@axe/core/network/server/server-protocol';
+import { Transport } from '@axe/core/network/transport';
 
 describe('ServerFeaturesService', () => {
   let version: number | null;
+  let transport: Transport;
   let service: ServerFeaturesService;
 
   beforeEach(() => {
     version = null;
+    transport = 'skyway';
     vi.spyOn(Network, 'serverProtocolVersion', 'get').mockImplementation(() => version);
+    vi.spyOn(Network, 'transport', 'get').mockImplementation(() => transport);
     TestBed.configureTestingModule({});
     service = TestBed.inject(ServerFeaturesService);
   });
@@ -31,8 +35,9 @@ describe('ServerFeaturesService', () => {
   });
 
   it('keeps a feature from the reader on a room server too old for it, and offers it once the seat is in at a version that takes it', () => {
+    transport = 'server';
     const offered = computed(() => service.supports('characterHands'));
-    expect(offered()).toBe(true);
+    expect(offered()).toBe(false);
 
     version = SERVER_FEATURE_VERSIONS.characterHands - 1;
     localDispatch('OPEN_NETWORK', { peerId: 'my-seat' });
@@ -45,6 +50,7 @@ describe('ServerFeaturesService', () => {
   });
 
   it('keeps both hand features from the reader on a room server of the version this client speaks now', () => {
+    transport = 'server';
     version = PROTOCOL_VERSION;
     localDispatch('CONNECT_PEER', { peerId: '@authority' });
 

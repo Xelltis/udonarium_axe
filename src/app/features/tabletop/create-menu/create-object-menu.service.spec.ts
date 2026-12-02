@@ -263,8 +263,7 @@ describe('CreateObjectMenuService', () => {
 
     it('asks nothing of a guest, nor on a table that holds as many as it may, which it says', () => {
       seatAs(PeerRole.Guest);
-      layAt({ x: 0, y: 0, z: 0 });
-      expect(pick).not.toHaveBeenCalled();
+      expect(menu.entries().some((entry) => entry.id === 'floorPicture')).toBe(false);
 
       seatAs(PeerRole.Player);
       while (table.floorPictures.length < MAX_FLOOR_PICTURES) table.appendChild(FloorPicture.create('', 'rug', 1, 1));

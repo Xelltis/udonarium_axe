@@ -23,6 +23,7 @@ describe('InventoryMultiSelect', () => {
     ]);
     host = {
       canEdit: vi.fn(() => true),
+      canHandle: vi.fn(() => true),
       listedIdentifiers: vi.fn(() => [goblin.identifier, orc.identifier]),
       objectOf: vi.fn((identifier: string) => pieces.get(identifier)),
       setResourceSliders: vi.fn(),
@@ -97,6 +98,34 @@ describe('InventoryMultiSelect', () => {
     expect(goblin.location.name).toBe('table');
     expect(orc.location.name).toBe('common');
     expect(multi.active()).toBe(false);
+  });
+
+  it('passes over every picked piece the seat may not change, whatever it does to the picks', async () => {
+    goblin.setLocation('common');
+    host.canHandle.mockImplementation((object: unknown) => object !== orc);
+    multi.toggle();
+    multi.pick([goblin.identifier, orc.identifier]);
+
+    multi.move('table');
+    multi.toggle();
+    multi.pick([goblin.identifier, orc.identifier]);
+    multi.setHideInventory(true);
+    multi.toggle();
+    multi.pick([goblin.identifier, orc.identifier]);
+    multi.setResourceSliders(true);
+    multi.moveTo([orc.identifier], 'graveyard');
+
+    expect([orc.location.name, orc.hideInventory]).toEqual(['common', false]);
+    expect([goblin.location.name, goblin.hideInventory]).toEqual(['table', true]);
+    expect(host.setResourceSliders).not.toHaveBeenCalledWith(orc, true);
+
+    multi.pick([goblin.identifier, orc.identifier]);
+    orc.setLocation('graveyard');
+    goblin.setLocation('graveyard');
+    await multi.delete();
+
+    expect(host.delete).not.toHaveBeenCalledWith(orc);
+    expect(host.delete).toHaveBeenCalledWith(goblin);
   });
 
   it('hides the picked pieces from the inventory and tells it so', () => {

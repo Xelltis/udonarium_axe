@@ -130,9 +130,13 @@ export class StatusAilmentService {
     this.objectChange.notifyChanged(character.identifier);
   }
 
-  /** Puts a state on a character or takes it off, as `on` says; nothing for a seat that may not edit the table. */
+  /**
+   * Puts a state on a character or takes it off, as `on` says, from a box ticked by hand; nothing for a
+   * seat that may not handle the character (`RolePermissionService.canHandle`). What the game puts on
+   * by its own rules goes through {@link plant} and {@link pull}, which ask nothing.
+   */
   toggle(character: GameCharacter, ailment: StatusAilment, on: boolean): void {
-    if (!this.rolePermission.canEditTabletop()) return;
+    if (!this.rolePermission.canHandle(character)) return;
     if (on) this.plant(character, ailment);
     else this.pull(character, ailment.name);
   }

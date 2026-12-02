@@ -4,8 +4,6 @@ import { FormsModule } from '@angular/forms';
 import { SaveDataService } from '@axe/application/file/save-data.service';
 import { SaveProgress } from '@axe/application/file/save-progress';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
-import { CutInService } from '@axe/application/media/cut-in.service';
-import { TableBgmService } from '@axe/application/media/table-bgm.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -139,7 +137,11 @@ export class GameTableSettingComponent {
   private readonly rolePermission = inject(RolePermissionService);
   private readonly t = inject(TRANSLATE_FN);
 
-  readonly isReadOnly = computed(() => !this.rolePermission.canEditTabletop());
+  /**
+   * Whether this reader may only read the tables here: a guest, and a player where the room keeps the
+   * board to the game master (`RolePermissionService.canEditBoard`).
+   */
+  readonly isReadOnly = computed(() => !this.rolePermission.canEditBoard());
   /** Whether this reader may see through the picture in front, which only the game master does. */
   readonly canSeeHidden = computed(() => this.rolePermission.canSeeHidden());
   protected readonly foregroundSeeThrough = inject(ForegroundSeeThroughService);
@@ -157,8 +159,6 @@ export class GameTableSettingComponent {
   private readonly modalService = inject(ModalService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly visionService = inject(VisionService);
-  private readonly cutInService = inject(CutInService);
-  private readonly tableBgm = inject(TableBgmService);
   private readonly audioStorage = inject(AudioStorage);
   private readonly destroyRef = inject(DestroyRef);
   private readonly roomPanels = inject(RoomPanelService);
@@ -674,18 +674,15 @@ export class GameTableSettingComponent {
   }
 
   /**
-   * Chosen from the list, which is the one moment a cut-in and the table's music belong.
+   * Chosen from the list, which is the one moment a cut-in and the table's music belong, as
+   * `GameTableService.show` starts them; nothing for a reader who may not change the board.
    * Creating, restoring and loading a room go through selectGameTable() and stay quiet.
    */
   chooseGameTable(identifier: string): void {
-    const wasShowing = this.tableSelecter.viewTableIdentifier;
-    this.selectGameTable(identifier);
-    if (identifier === wasShowing) return;
-
     const table = this.objectStore.get<GameTable>(identifier);
-    if (!table) return;
-    this.cutInService.launchForTable(table);
-    this.tableBgm.playFor(table);
+    if (!table || !this.tables.show(table)) return;
+    this.selectedTable = table;
+    this.selectedTableXml = '';
   }
 
   /**
@@ -793,10 +790,10 @@ export class GameTableSettingComponent {
 
   /**
    * Makes a new table with the default name, no image and its grid shown, and picks it; does
-   * nothing for a reader who may not edit the table.
+   * nothing for a reader who may not change the board.
    */
   createGameTable() {
-    if (!this.rolePermission.canEditTabletop()) return;
+    if (!this.rolePermission.canEditBoard()) return;
     const gameTable = new GameTable();
     gameTable.name = this.t('feature.tabletop.tableSetting.defaultName');
     gameTable.imageIdentifier = ImageFile.Empty.identifier;
@@ -820,10 +817,10 @@ export class GameTableSettingComponent {
 
   /**
    * Copies the picked table, with everything on it, under a name saying it is a copy, and shows the
-   * copy; does nothing for a reader who may not edit the table.
+   * copy; does nothing for a reader who may not change the board.
    */
   duplicate() {
-    if (!this.rolePermission.canEditTabletop() || !this.selectedTable || this.isDeleted) return;
+    if (!this.rolePermission.canEditBoard() || !this.selectedTable || this.isDeleted) return;
     const wanted = this.t('feature.tabletop.tableSetting.copyName', { name: this.selectedTable.name });
     const name = freeTableName(
       wanted,
@@ -850,10 +847,10 @@ export class GameTableSettingComponent {
 
   /**
    * Rebuilds the deleted table from its kept XML and picks it; does nothing for a reader who may
-   * not edit the table or when nothing is kept.
+   * not change the board or when nothing is kept.
    */
   restore() {
-    if (!this.rolePermission.canEditTabletop()) return;
+    if (!this.rolePermission.canEditBoard()) return;
     if (this.selectedTable && this.selectedTableXml) {
       const restored = this.objectSerializer.parseXml(this.selectedTableXml);
       this.selectedTableXml = '';

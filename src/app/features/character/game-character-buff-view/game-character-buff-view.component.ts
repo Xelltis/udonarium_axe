@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { closeWhenOffTheTable } from '@axe/application/ui/close-when-off-the-table';
 import { ModalService } from '@axe/application/ui/modal.service';
@@ -22,6 +23,7 @@ export class GameCharacterBuffViewComponent {
   private readonly modalService = inject(ModalService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly t = inject(TRANSLATE_FN);
+  private readonly rolePermission = inject(RolePermissionService);
 
   constructor() {
     closeWhenOffTheTable();
@@ -29,6 +31,13 @@ export class GameCharacterBuffViewComponent {
 
   readonly character = signal<GameCharacter | null>(null);
   readonly isEdit = signal(false);
+
+  /**
+   * Whether this reader may add buffs to the character: one they may handle
+   * (`RolePermissionService.canHandle`). Its buffs are read all the same, each row holding back what it
+   * may not change.
+   */
+  protected readonly mayChange = computed(() => this.rolePermission.canHandle(this.character()));
 
   /** Follows the children of the buff element. */
   protected readonly buffChildren = computed<DataElement[]>(() => {
@@ -44,11 +53,11 @@ export class GameCharacterBuffViewComponent {
    *
    * The buff starts with the default name and one round, among the buffs the round counts down,
    * and the character is given a buff list first when it has none. Does nothing before a character
-   * is set.
+   * is set, nor for one this reader may not change ({@link mayChange}).
    */
   addBuff() {
     const char = this.character();
-    if (!char) return;
+    if (!char || !this.mayChange()) return;
     char.addBuffDataElement();
     char.buffs.append(this.t('feature.character.buff.defaultName'), 1, '0');
   }

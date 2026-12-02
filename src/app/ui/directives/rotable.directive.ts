@@ -219,8 +219,9 @@ export class RotableDirective {
     this.inTurn.set(false);
   }
 
+  /** Whether this reader may not handle what is turned (`RolePermissionService.canHandle`), as at a drag. */
   private get isReadOnly(): boolean {
-    return !this.rolePermission.canEditTabletop();
+    return !this.rolePermission.canHandle(this.tabletopObject);
   }
 
   /**

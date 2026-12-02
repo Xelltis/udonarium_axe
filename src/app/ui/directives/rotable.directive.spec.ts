@@ -162,7 +162,7 @@ describe('RotableDirective', () => {
       element = fixture.nativeElement.querySelector('div') as HTMLElement;
       pointer = { x: 10, y: 0, z: 0 };
       vi.spyOn(TestBed.inject(PointerDeviceService), 'isDragging', 'get').mockReturnValue(true);
-      vi.spyOn(TestBed.inject(RolePermissionService), 'canEditTabletop').mockReturnValue(true);
+      vi.spyOn(TestBed.inject(RolePermissionService), 'canHandle').mockReturnValue(true);
       const writable = directive as unknown as Record<string, unknown>;
       writable['grabbingElement'] = element;
       writable['turnsOnScreenAbout'] = () => ({ x: 0, y: 0 });

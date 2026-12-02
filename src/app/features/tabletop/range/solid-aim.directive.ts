@@ -61,7 +61,7 @@ export class SolidAimDirective {
     const range = this.range();
     const placed = this.solidRanges.placedOf(range.identifier);
     const button = (e as MouseEvent).button;
-    if (!placed || range.isLock || !this.permission.canEditTabletop() || button === 1 || button === 2) {
+    if (!placed || range.isLock || !this.permission.canHandle(range) || button === 1 || button === 2) {
       this.input.cancel();
       return;
     }

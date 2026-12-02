@@ -69,6 +69,35 @@ describe('buildRangeContextMenuModel', () => {
     ).actions;
   }
 
+  it('marks every entry that changes the range with it, leaving aiming at what it takes in and making unmarked', () => {
+    const range = RangeArea.create('test', 3, 3, 50);
+    range.type = 'CIRCLE';
+    try {
+      const entries = buildRangeContextMenuModel(
+        range,
+        50,
+        { x: 0, y: 0, z: 0 },
+        ObjectStore.instance,
+        { notifyInventoryUpdate: vi.fn() } as unknown as GameObjectInventoryService,
+        { menuAt: vi.fn(() => []) } as CreateObjectMenu,
+        vi.fn(),
+        vi.fn(),
+        t,
+        follow,
+        vi.fn(),
+        vi.fn()
+      ).actions.filter((action) => action.name.length > 0);
+
+      expect(entries.filter((action) => action.writes === undefined).map((action) => action.name)).toEqual([
+        t('feature.tabletop.contextMenu.rangeTargetInside'),
+        t('feature.tabletop.contextMenu.createObject'),
+      ]);
+      expect(entries.every((action) => action.writes === undefined || action.writes === range)).toBe(true);
+    } finally {
+      range.destroy();
+    }
+  });
+
   function shapeMenuOf(range: RangeArea) {
     return menuOf(range).find((action) => action.name === '形状変更');
   }

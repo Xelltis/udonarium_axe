@@ -17,6 +17,7 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { AgentChatTools, type AgentSaid } from '@axe/features/agent-tools/agent-chat-tools.service';
+import { keepPlayersToOwnPieces, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import type GameSystemClass from 'bcdice/lib/game_system';
 
@@ -166,6 +167,33 @@ describe('AgentChatTools', () => {
     );
     await expect(call('send_chat', { text: ':体力-5', as: 'ドラゴン' })).rejects.toThrow(/does not speak as it/);
     expect(said()).toEqual([]);
+  });
+
+  it('speaks and checks as no piece the room keeps a player’s seat from speaking as, but as its own', async () => {
+    sitAsPlayerInRoom('ai-pl-user');
+    vi.spyOn(TestBed.inject(AgentViews), 'sheetOpen').mockReturnValue(true);
+    const theirs = GameCharacter.create('よその戦士', 1, '');
+    theirs.owner = 'someone';
+    theirs.location = { name: 'table', x: 0, y: 0 };
+    theirs.update();
+    const own = GameCharacter.create('自分の戦士', 1, '');
+    own.owner = 'ai-pl-user';
+    own.location = { name: 'table', x: 0, y: 0 };
+    own.update();
+    keepPlayersToOwnPieces(true);
+    try {
+      const refusal =
+        /keeps this seat to speaking as its own pieces and those everyone may use, so it does not speak as よその戦士/;
+      await expect(call('send_chat', { text: 'やあ', as: 'よその戦士' })).rejects.toThrow(refusal);
+      await expect(call('roll_dice', { command: '2d6', as: 'よその戦士' })).rejects.toThrow(refusal);
+      await expect(call('check_chat', { text: 'やあ', as: 'よその戦士' })).rejects.toThrow(refusal);
+      expect(said()).toEqual([]);
+
+      await call('send_chat', { text: 'やあ', as: '自分の戦士' });
+      expect(said().map((line) => line.sendFrom)).toEqual([own.identifier]);
+    } finally {
+      keepPlayersToOwnPieces(false);
+    }
   });
 
   it('returns the dice bot’s answer with a line that rolls', async () => {

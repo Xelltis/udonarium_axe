@@ -117,13 +117,18 @@ export class ModelLibraryComponent {
     return this.assetRemoval.removable('model', this.acted());
   });
 
-  /** The pieces and blocks chosen on the table that a model can be put on. */
+  /**
+   * The pieces and blocks chosen on the table that a model can be put on, and that this seat may handle
+   * (`RolePermissionService.canHandle`): a block only where it may change the board.
+   */
   protected readonly targets = computed(() => {
     const chosen = this.selection.selectedObjects();
     const last = this.selection.selectedObject()?.identifier;
     const identifiers = chosen.size > 0 ? [...chosen] : last ? [last] : [];
     for (const identifier of identifiers) this.objectChange.versionOf(identifier)();
-    return identifiers.map((identifier) => this.objectStore.get(identifier)).filter(takesModel);
+    return identifiers
+      .map((identifier) => this.objectStore.get(identifier))
+      .filter((target) => takesModel(target) && this.rolePermission.canHandle(target));
   });
 
   protected pictureOf(model: ModelFile): string | null {

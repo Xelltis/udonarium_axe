@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -54,6 +55,7 @@ export class ControllerInputComponent {
   private readonly objectChange = inject(ObjectChangeService);
   protected readonly names = inject(PieceNameService);
   private readonly vision = inject(VisionService);
+  private readonly speakers = inject(ChatSpeakerService);
   private readonly panelService = inject(PanelService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly objectStore = inject(ObjectStore);
@@ -153,6 +155,11 @@ export class ControllerInputComponent {
     return image ? image : ImageFile.Empty;
   });
 
+  /**
+   * The characters that may be chosen to speak: those that can be seen from here and that the room
+   * lets this seat speak as, the one chosen staying while it is, and not one whose name is kept from
+   * this seat, which the list would name.
+   */
   readonly gameCharacters = computed(() => {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
     const all = this.objectStore.getObjects<GameCharacter>(GameCharacter);
@@ -160,7 +167,9 @@ export class ControllerInputComponent {
     const chosen = this.sendFrom();
     return all.filter(
       (character) =>
-        this.isVisibleToMe(character) && (character.identifier === chosen || this.vision.mayBeNamed(character))
+        this.isVisibleToMe(character) &&
+        this.speakers.maySpeakAs(character.identifier) &&
+        (character.identifier === chosen || this.vision.mayBeNamed(character))
     );
   });
 
@@ -223,16 +232,13 @@ export class ControllerInputComponent {
       (event) => {
         if (event.identifier !== this.sendFrom()) return;
         const gameCharacter = this.objectStore.get<GameCharacter>(event.identifier);
-        if (gameCharacter && !this.isVisibleToMe(gameCharacter)) {
-          if (0 < this.gameCharacters().length && this.onlyCharacters()) {
-            this.sendFrom.set(this.gameCharacters()[0].identifier);
-          } else {
-            this.sendFrom.set(this.myPeer.identifier);
-          }
-        }
+        if (gameCharacter && !this.isVisibleToMe(gameCharacter)) this.giveWay();
       },
       this.destroyRef
     );
+    this.speakers.followWhoMaySpeak(() => {
+      if (!this.speakers.maySpeakAs(this.sendFrom())) this.giveWay();
+    }, this.destroyRef);
 
     this.objectChange.peerDisconnect$.subscribe((event) => {
       const object = this.objectStore.get(this.sendTo());
@@ -248,6 +254,15 @@ export class ControllerInputComponent {
     this.objectChange.objectDeleted$.subscribe((event) => {
       if (event.identifier === this.sendTo()) this.followWhisperTarget();
     }, this.destroyRef);
+  }
+
+  /**
+   * Lets the one chosen to speak give way, as one that may no longer be spoken as does: to the first
+   * character listed where only characters are, else to this seat itself.
+   */
+  private giveWay(): void {
+    const listed = this.gameCharacters();
+    this.sendFrom.set(this.onlyCharacters() && listed.length > 0 ? listed[0].identifier : this.myPeer.identifier);
   }
 
   /**

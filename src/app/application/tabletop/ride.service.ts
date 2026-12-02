@@ -179,6 +179,17 @@ export class RideService {
   }
 
   /**
+   * Whether this reader may make a move of a piece that makes moves (`moverFor`): one they may handle
+   * (`RolePermissionService.canHandle`), and a mount where the rider steering it from in front is one
+   * they may, as that rider's moves are made by it, whosever the mount is.
+   */
+  mayMove(mover: GameCharacter): boolean {
+    if (this.rolePermission.canHandle(mover)) return true;
+    const rider = this.riderOf(mover);
+    return rider !== null && this.rolePermission.canHandle(rider);
+  }
+
+  /**
    * How high above a mount's base its riders stand, in cells: as written down, and otherwise at the
    * top of its picture where it is given a height, at half its size where not.
    */
@@ -340,10 +351,11 @@ export class RideService {
 
   /**
    * Offers, at the foot of the screen, to get a piece on the mount it stands on, in the first seat it
-   * may take there; or says why it may take none. Nothing for a piece on no mount, or one riding.
+   * may take there; or says why it may take none. Nothing for a piece on no mount, one riding, or one
+   * this reader may not handle (`RolePermissionService.canHandle`).
    */
   offerRide(piece: GameCharacter): void {
-    if (!this.rolePermission.canEditTabletop() || this.mountOf(piece)) return;
+    if (!this.rolePermission.canHandle(piece) || this.mountOf(piece)) return;
     const offers = this.offersFor(piece);
     if (offers.length < 1) return;
     const refusal = this.changeRefusal(piece);
@@ -474,7 +486,9 @@ export class RideService {
     );
     this.settleTwoUp(mount.identifier);
     const damage = this.config()?.fallDamage ?? null;
-    if (damage !== null) void this.macro.sendAsCharacter(piece, damage.replaceAll('{m}', `${metres}`));
+    if (damage !== null) {
+      void this.macro.sendAsCharacter(piece, damage.replaceAll('{m}', `${metres}`), { rulesWords: true });
+    }
   }
 
   /**

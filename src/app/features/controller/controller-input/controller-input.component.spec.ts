@@ -5,6 +5,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ControllerInputComponent } from '@axe/features/controller/controller-input/controller-input.component';
+import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('ControllerInputComponent', () => {
@@ -61,6 +62,46 @@ describe('ControllerInputComponent', () => {
       seen.destroy();
       unseen.destroy();
     }
+  });
+
+  describe('where the room keeps a player to their own pieces', () => {
+    let own: GameCharacter;
+    let theirs: GameCharacter;
+
+    beforeEach(() => {
+      sitAsPlayerInRoom('me');
+      own = pieceHeldBy('me', '自分の駒');
+      theirs = pieceHeldBy('someone', 'よその駒');
+    });
+
+    afterEach(() => {
+      keepPlayersToOwnPieces(false);
+      own.destroy();
+      theirs.destroy();
+    });
+
+    it('leaves out a piece it may not speak as, and speaks as the reader again once the room says so', async () => {
+      component.sendFrom.set(theirs.identifier);
+      expect(component.gameCharacters()).toEqual(expect.arrayContaining([own, theirs]));
+
+      keepPlayersToOwnPieces(true);
+      await Promise.resolve();
+
+      expect(component.gameCharacters()).toContain(own);
+      expect(component.gameCharacters()).not.toContain(theirs);
+      expect(component.sendFrom()).toBe(PeerCursor.myCursor.identifier);
+    });
+
+    it('gives way, where only pieces are listed, to the first it may speak as', async () => {
+      fixture.componentRef.setInput('onlyCharacters', true);
+      component.sendFrom.set(theirs.identifier);
+
+      keepPlayersToOwnPieces(true);
+      await Promise.resolve();
+
+      expect(component.sendFrom()).not.toBe(theirs.identifier);
+      expect(component.sendFrom()).toBe(component.gameCharacters()[0].identifier);
+    });
   });
 
   describe('signal-driven CD', () => {

@@ -1,5 +1,6 @@
 import { inject, Injectable, Injector, ViewContainerRef, WritableSignal } from '@angular/core';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
@@ -43,6 +44,7 @@ interface DetachRequest {
 export class ObjectPanelService {
   private readonly panelService = inject(PanelService);
   private readonly names = inject(PieceNameService);
+  private readonly speakers = inject(ChatSpeakerService);
   private readonly selectionSignalService = inject(SelectionSignalService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly t = inject(TRANSLATE_FN);
@@ -109,11 +111,14 @@ export class ObjectPanelService {
   }
 
   /**
-   * Opens the chat palette of a character, centred on the pointer unless `place` says otherwise.
+   * Opens the chat palette of a character, centred on the pointer unless `place` says otherwise. The
+   * palette speaks as its character, so none is opened for one the room does not let this seat speak
+   * as (`ChatSpeakerService.maySpeakAs`).
    *
    * Like the sheet, it can be moved into a window of its own, and `host` draws it into one.
    */
   openChatPalette(character: GameCharacter, place: ObjectPanelPlace = {}, host?: ViewContainerRef): void {
+    if (!this.speakers.maySpeakAs(character.identifier)) return;
     const load = () =>
       import('@axe/features/chat/chat-palette/chat-palette.component').then((m) => m.ChatPaletteComponent);
     const option = this.option(
@@ -133,11 +138,14 @@ export class ObjectPanelService {
   }
 
   /**
-   * Opens the remote controller for a character, near the pointer unless `place` says otherwise.
+   * Opens the remote controller for a character, near the pointer unless `place` says otherwise. The
+   * controller works for its character and speaks as it, so none is opened for one the room does not
+   * let this seat speak as (`ChatSpeakerService.maySpeakAs`).
    *
    * Like the sheet, it can be moved into a window of its own, and `host` draws it into one.
    */
   openRemoteController(character: GameCharacter, place: ObjectPanelPlace = {}, host?: ViewContainerRef): void {
+    if (!this.speakers.maySpeakAs(character.identifier)) return;
     const load = () =>
       import('@axe/features/controller/remote-controller/remote-controller.component').then(
         (m) => m.RemoteControllerComponent

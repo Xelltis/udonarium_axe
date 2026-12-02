@@ -2,6 +2,7 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import {
   CHAT_TOOLS,
   chatToolOf,
+  isAudienceOffered,
   isMenuCommandOffered,
   MENU_COMMANDS,
   MENU_SURFACES,
@@ -11,6 +12,7 @@ import {
   MenuSurface,
 } from '@axe/domain/ui/menu-command';
 import { ROOM_PANELS } from '@axe/domain/ui/room-panel';
+import { seatOf } from '@axe/testing/menu-seat';
 
 describe('the table of what a menu can do', () => {
   it('gives every command a name of its own', () => {
@@ -59,30 +61,40 @@ describe('the table of what a menu can do', () => {
 
     it('offers what anyone may have to all three roles', () => {
       const chat = commandFor('chat');
-      expect(isMenuCommandOffered(chat, PeerRole.GameMaster)).toBe(true);
-      expect(isMenuCommandOffered(chat, PeerRole.Player)).toBe(true);
-      expect(isMenuCommandOffered(chat, PeerRole.Guest)).toBe(true);
+      expect(isMenuCommandOffered(chat, seatOf(PeerRole.GameMaster))).toBe(true);
+      expect(isMenuCommandOffered(chat, seatOf(PeerRole.Player))).toBe(true);
+      expect(isMenuCommandOffered(chat, seatOf(PeerRole.Guest))).toBe(true);
     });
 
     it("keeps the master's own from everybody else", () => {
       const editor = commandFor('mapEditor');
-      expect(isMenuCommandOffered(editor, PeerRole.GameMaster)).toBe(true);
-      expect(isMenuCommandOffered(editor, PeerRole.Player)).toBe(false);
-      expect(isMenuCommandOffered(editor, PeerRole.Guest)).toBe(false);
+      expect(isMenuCommandOffered(editor, seatOf(PeerRole.GameMaster))).toBe(true);
+      expect(isMenuCommandOffered(editor, seatOf(PeerRole.Player))).toBe(false);
+      expect(isMenuCommandOffered(editor, seatOf(PeerRole.Guest))).toBe(false);
     });
 
     it('keeps what is played with from those only watching', () => {
       const hand = commandFor('handRail');
-      expect(isMenuCommandOffered(hand, PeerRole.GameMaster)).toBe(true);
-      expect(isMenuCommandOffered(hand, PeerRole.Player)).toBe(true);
-      expect(isMenuCommandOffered(hand, PeerRole.Guest)).toBe(false);
+      expect(isMenuCommandOffered(hand, seatOf(PeerRole.GameMaster))).toBe(true);
+      expect(isMenuCommandOffered(hand, seatOf(PeerRole.Player))).toBe(true);
+      expect(isMenuCommandOffered(hand, seatOf(PeerRole.Guest))).toBe(false);
     });
 
     it("offers a player's own bar to the players alone", () => {
       const bar = commandFor('widgetPlToolbar');
-      expect(isMenuCommandOffered(bar, PeerRole.Player)).toBe(true);
-      expect(isMenuCommandOffered(bar, PeerRole.GameMaster)).toBe(false);
-      expect(isMenuCommandOffered(bar, PeerRole.Guest)).toBe(false);
+      expect(isMenuCommandOffered(bar, seatOf(PeerRole.Player))).toBe(true);
+      expect(isMenuCommandOffered(bar, seatOf(PeerRole.GameMaster))).toBe(false);
+      expect(isMenuCommandOffered(bar, seatOf(PeerRole.Guest))).toBe(false);
+    });
+
+    it('offers what changes the board to whoever the room lets change it, whatever the role', () => {
+      const audience = 'boardEditor';
+
+      expect(isAudienceOffered(audience, seatOf(PeerRole.GameMaster))).toBe(true);
+      expect(isAudienceOffered(audience, seatOf(PeerRole.Player))).toBe(true);
+      expect(isAudienceOffered(audience, seatOf(PeerRole.Player, false))).toBe(false);
+      expect(isAudienceOffered(audience, seatOf(PeerRole.Guest))).toBe(false);
+      expect(isAudienceOffered('playing', seatOf(PeerRole.Player, false))).toBe(true);
     });
   });
 
@@ -95,14 +107,14 @@ describe('the table of what a menu can do', () => {
     });
 
     it('offers a menu only what fits it and what the role may have', () => {
-      const offered = menuCommandsFor('plToolbar', PeerRole.Player).map((command) => command.key);
+      const offered = menuCommandsFor('plToolbar', seatOf(PeerRole.Player)).map((command) => command.key);
       expect(offered).toContain('activeCharacter');
       expect(offered).not.toContain('persona');
       expect(offered).not.toContain('mapEditor');
     });
 
     it('offers a guest nothing that acts on the table', () => {
-      const offered = menuCommandsFor('fab', PeerRole.Guest).map((command) => command.key);
+      const offered = menuCommandsFor('fab', seatOf(PeerRole.Guest)).map((command) => command.key);
       expect(offered).toContain('chat');
       expect(offered).not.toContain('zipLoad');
       expect(offered).not.toContain('darkness');
@@ -125,20 +137,20 @@ describe('the table of what a menu can do', () => {
     });
 
     it('keeps the chat tools to the chat, and the rest off it', () => {
-      const onChat = menuCommandsFor('chatTools', PeerRole.Guest);
+      const onChat = menuCommandsFor('chatTools', seatOf(PeerRole.Guest));
       expect(onChat.map((command) => command.key)).toEqual(CHAT_TOOLS.map((tool) => `chat:${tool}`));
       expect(onChat.map(chatToolOf)).toEqual([...CHAT_TOOLS]);
       for (const surface of ['fab', 'gmToolbar', 'plToolbar'] as const) {
-        expect(menuCommandsFor(surface, PeerRole.GameMaster).some((command) => chatToolOf(command) !== null)).toBe(
-          false
-        );
+        expect(
+          menuCommandsFor(surface, seatOf(PeerRole.GameMaster)).some((command) => chatToolOf(command) !== null)
+        ).toBe(false);
       }
       expect(chatToolOf(menuCommandOf('chat')!)).toBeNull();
     });
 
     it('offers every menu something', () => {
       for (const surface of MENU_SURFACES as readonly MenuSurface[]) {
-        expect(menuCommandsFor(surface, PeerRole.GameMaster).length).toBeGreaterThan(0);
+        expect(menuCommandsFor(surface, seatOf(PeerRole.GameMaster)).length).toBeGreaterThan(0);
       }
     });
   });

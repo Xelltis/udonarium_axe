@@ -1,5 +1,4 @@
-import { PeerRole } from '@axe/domain/peer/peer-role';
-import { isAudienceOffered, MenuAudience } from '@axe/domain/ui/menu-command';
+import { isAudienceOffered, MenuAudience, MenuSeat } from '@axe/domain/ui/menu-command';
 
 /** Where a key does what it does: on the table, in the hotbar, inside one of the editors, and so on. */
 export const SHORTCUT_SCOPES = [
@@ -314,7 +313,8 @@ export interface ShortcutSituation {
   openScopes: readonly ShortcutScope[];
   /** The grid of the table being looked at. */
   grid: 'square' | 'hex';
-  role: PeerRole;
+  /** Who is looking, which leaves off the lines for what they are not offered. */
+  seat: MenuSeat;
 }
 
 const ON_THE_TABLE: readonly ShortcutScope[] = ['tabletop', 'selection', 'hotbar', 'chat', 'global'];
@@ -336,7 +336,7 @@ export function shortcutSheetSections(situation: ShortcutSituation): ShortcutShe
       shortcuts: keyboardShortcutsOf(scope).filter(
         (shortcut) =>
           (shortcut.grid == null || shortcut.grid === situation.grid) &&
-          isAudienceOffered(shortcut.audience ?? 'anyone', situation.role)
+          isAudienceOffered(shortcut.audience ?? 'anyone', situation.seat)
       ),
     }))
     .filter((section) => section.shortcuts.length > 0);

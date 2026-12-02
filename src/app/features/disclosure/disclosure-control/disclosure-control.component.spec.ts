@@ -10,6 +10,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { DisclosureControlComponent } from '@axe/features/disclosure/disclosure-control/disclosure-control.component';
+import { keepPlayersToOwnPieces, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('DisclosureControlComponent', () => {
@@ -55,6 +56,20 @@ describe('DisclosureControlComponent', () => {
     made.push(character);
 
     expect(choicesFor(character)).toEqual(['p1', 'acct_p2']);
+  });
+
+  it('offers a player the room keeps to their own pieces only themselves for a piece everyone may use', () => {
+    vi.spyOn(Network.instance, 'authorityPeerId', 'get').mockReturnValue(null);
+    made.push(sitAsPlayerInRoom('p1'));
+    keepPlayersToOwnPieces(true);
+    const character = GameCharacter.create('ヒロ', 1, '');
+    made.push(character);
+
+    try {
+      expect(choicesFor(character)).toEqual(['p1']);
+    } finally {
+      keepPlayersToOwnPieces(false);
+    }
   });
 
   it('offers the owner of a note everyone, whom the server lets it hand the note to', () => {
@@ -105,6 +120,7 @@ describe('DisclosureControlComponent', () => {
   });
 
   it('keeps offering a seat not logged in that is already chosen, so that it can be taken off', () => {
+    PeerCursor.myCursor = { userId: 'p1', name: 'p1', role: PeerRole.GameMaster, isGameMaster: true } as PeerCursor;
     vi.spyOn(PeerCursor, 'findByPeerId').mockReturnValue({
       userId: 'old-account',
       name: 'o',

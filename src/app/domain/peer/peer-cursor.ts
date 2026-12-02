@@ -101,6 +101,13 @@ export class PeerCursor extends GameObject {
    * from a version before that, which shows none of them and leaves them out of a room it saves.
    */
   @SyncVar() floorPictureProtocol = '';
+  /**
+   * `1` once this peer's version keeps to the limits a room puts on its players and guests (see
+   * `readPlayLimits`). Empty on a cursor from a version before that, on whose screen none of them
+   * holds: a player there handles what the room keeps from players, and a guest there is offered no
+   * stamp to put on a line.
+   */
+  @SyncVar() playLimitsProtocol = '';
 
   @SyncVar() voteAnswer = -1; // the index of the option chosen in the vote; -2 for an abstention
   @SyncVar() voteId = -1; // the ID of the vote answered

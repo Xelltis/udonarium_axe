@@ -18,6 +18,8 @@ const t = ((key: string, params?: Record<string, unknown>) => {
   if (params?.count != null) return `${key}(${params.count})`;
   return key;
 }) as Parameters<typeof buildMultiSelectionContextMenu>[1]['t'];
+/** A seat that may handle everything selected, as every seat but a guest may while the room keeps nobody back. */
+const handlesAll = () => true;
 
 function makeObj(id: string, opts: { isLock?: boolean } = {}): TabletopObject {
   const cloneCalls = { x: 0, y: 0 };
@@ -70,13 +72,40 @@ describe('buildMultiSelectionContextMenu', () => {
     const selection = new SelectionSignalService();
     const objs = [makeObj('a'), makeObj('b'), makeObj('c')];
     selection.replaceSelection(['a', 'b', 'c']);
-    const menu = buildMultiSelectionContextMenu(objs, { t, selectionSignalService: selection, gridSize: 50 });
+    const menu = buildMultiSelectionContextMenu(objs, {
+      t,
+      selectionSignalService: selection,
+      gridSize: 50,
+      mayHandle: handlesAll,
+    });
 
     expect(menu[0].name).toContain('countLabel(3)');
     expect(menu[1]).toBe(ContextMenuSeparator);
     expect((menu[2] as ContextMenuAction).name).toContain('copyAll');
     expect((menu[3] as ContextMenuAction).name).toContain('moveAllGraveyard');
     expect((menu[5] as ContextMenuAction).name).toContain('clear');
+  });
+
+  it('copies and puts away only what the seat may handle, and offers neither where it may handle none', () => {
+    const selection = new SelectionSignalService();
+    const mine = makeObj('mine');
+    const theirs = makeObj('theirs');
+    selection.replaceSelection(['mine', 'theirs']);
+    const mayHandle = (object: TabletopObject) => object === mine;
+    const deps = { t, selectionSignalService: selection, gridSize: 50, mayHandle };
+    const putIn = (object: TabletopObject) => (object as unknown as { lastSetLocation?: string }).lastSetLocation;
+
+    (buildMultiSelectionContextMenu([mine, theirs], deps)[2] as ContextMenuAction).action?.();
+    expect([...selection.selectedObjects()]).toEqual(['mine-clone']);
+    (buildMultiSelectionContextMenu([mine, theirs], deps)[3] as ContextMenuAction).action?.();
+    expect([putIn(mine), putIn(theirs)]).toEqual(['graveyard', undefined]);
+
+    const none = buildMultiSelectionContextMenu([theirs, makeObj('also-theirs')], deps);
+    expect(none.map((entry) => entry.name)).toEqual([
+      'feature.tabletop.selection.countLabel(2)',
+      '',
+      'feature.tabletop.selection.clear',
+    ]);
   });
 
   it('clears the selection from the clear action', () => {
@@ -86,6 +115,7 @@ describe('buildMultiSelectionContextMenu', () => {
       t,
       selectionSignalService: selection,
       gridSize: 50,
+      mayHandle: handlesAll,
     });
     const clearAction = menu[5] as ContextMenuAction;
     clearAction.action?.();
@@ -98,7 +128,12 @@ describe('buildMultiSelectionContextMenu', () => {
     (one as unknown as { parent: unknown }).parent = table;
     const selection = new SelectionSignalService();
     selection.replaceSelection(['a']);
-    const menu = buildMultiSelectionContextMenu([one], { t, selectionSignalService: selection, gridSize: 50 });
+    const menu = buildMultiSelectionContextMenu([one], {
+      t,
+      selectionSignalService: selection,
+      gridSize: 50,
+      mayHandle: handlesAll,
+    });
 
     (menu[2] as ContextMenuAction).action?.();
 
@@ -117,7 +152,12 @@ describe('buildMultiSelectionContextMenu', () => {
     copiedByHand(arm);
     const selection = new SelectionSignalService();
     selection.replaceSelection([body.identifier, arm.identifier]);
-    const menu = buildMultiSelectionContextMenu([body, arm], { t, selectionSignalService: selection, gridSize: 50 });
+    const menu = buildMultiSelectionContextMenu([body, arm], {
+      t,
+      selectionSignalService: selection,
+      gridSize: 50,
+      mayHandle: handlesAll,
+    });
 
     (menu[2] as ContextMenuAction).action?.();
 
@@ -134,7 +174,12 @@ describe('buildMultiSelectionContextMenu', () => {
     const a = makeObj('a');
     const b = makeObj('b', { isLock: true });
     selection.replaceSelection(['a', 'b']);
-    const menu = buildMultiSelectionContextMenu([a, b], { t, selectionSignalService: selection, gridSize: 50 });
+    const menu = buildMultiSelectionContextMenu([a, b], {
+      t,
+      selectionSignalService: selection,
+      gridSize: 50,
+      mayHandle: handlesAll,
+    });
     const moveAll = menu[3] as ContextMenuAction;
     moveAll.action?.();
     expect((a as unknown as { lastSetLocation?: string }).lastSetLocation).toBe('graveyard');
@@ -168,6 +213,7 @@ describe('buildMultiSelectionContextMenu', () => {
         t,
         selectionSignalService: selection,
         gridSize: 50,
+        mayHandle: handlesAll,
       });
 
       (menu[3] as ContextMenuAction).action?.();
@@ -188,6 +234,7 @@ describe('buildMultiSelectionContextMenu', () => {
             t,
             selectionSignalService: selection,
             gridSize: 50,
+            mayHandle: handlesAll,
           })[2] as ContextMenuAction
         ).action?.();
 
@@ -210,6 +257,7 @@ describe('buildMultiSelectionContextMenu', () => {
         t,
         selectionSignalService: selection,
         gridSize: 50,
+        mayHandle: handlesAll,
         tellNoRoomForFloorPictures: full,
       });
 
@@ -244,6 +292,7 @@ describe('the dice among a selection', () => {
       t,
       selectionSignalService: selection,
       gridSize: 50,
+      mayHandle: handlesAll,
       rollDice: () => undefined,
     });
 
@@ -258,6 +307,7 @@ describe('the dice among a selection', () => {
       t,
       selectionSignalService: selection,
       gridSize: 50,
+      mayHandle: handlesAll,
       diceOwners: owners,
       storeDice: () => undefined,
     });
@@ -275,6 +325,7 @@ describe('the dice among a selection', () => {
       t,
       selectionSignalService: selection,
       gridSize: 50,
+      mayHandle: handlesAll,
       diceOwners: owners,
       storeDice: (dice, owner) => stored.push({ count: dice.length, owner }),
     });
@@ -299,6 +350,7 @@ describe('the dice among a selection', () => {
         t,
         selectionSignalService: new SelectionSignalService(),
         gridSize: 50,
+        mayHandle: handlesAll,
         rollDice: () => undefined,
         diceOwners: owners,
         storeDice: () => undefined,
@@ -329,6 +381,7 @@ describe('the dice among a selection', () => {
       t,
       selectionSignalService: selection,
       gridSize: 50,
+      mayHandle: handlesAll,
       rollDice: () => undefined,
       diceOwners: owners,
       storeDice: () => undefined,
@@ -345,6 +398,7 @@ describe('the dice among a selection', () => {
       t,
       selectionSignalService: selection,
       gridSize: 50,
+      mayHandle: handlesAll,
       storeDice: () => undefined,
     });
 
@@ -361,7 +415,14 @@ describe('tryBuildMultiSelectionContextMenu', () => {
     const objectStore = ObjectStore.instance;
     const obj = makeObj('a');
     expect(
-      tryBuildMultiSelectionContextMenu({ self: obj, selectionSignalService: selection, objectStore, t, gridSize: 50 })
+      tryBuildMultiSelectionContextMenu({
+        self: obj,
+        selectionSignalService: selection,
+        objectStore,
+        t,
+        gridSize: 50,
+        mayHandle: handlesAll,
+      })
     ).toBeNull();
   });
 
@@ -377,6 +438,7 @@ describe('tryBuildMultiSelectionContextMenu', () => {
         objectStore,
         t,
         gridSize: 50,
+        mayHandle: handlesAll,
       })
     ).toBeNull();
   });

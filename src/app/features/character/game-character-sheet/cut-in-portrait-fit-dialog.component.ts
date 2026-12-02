@@ -220,12 +220,13 @@ export class CutInPortraitFitDialogComponent {
 
   /**
    * Writes every fit changed here onto the character at once, dropping those of portraits it no
-   * longer has, and closes. Nothing is written for a reader who may not change the table.
+   * longer has, and closes. Nothing is written for a reader who may not handle the character
+   * (`RolePermissionService.canHandle`).
    */
   apply(): void {
     const character = this.character();
     const drafts = this.drafts();
-    if (character && drafts.size > 0 && this.rolePermission.canEditTabletop()) {
+    if (character && drafts.size > 0 && this.rolePermission.canHandle(character)) {
       const next = withPortraitFits(character.cutInPortraitFits, drafts, portraitPicturesOf(character));
       if (next !== character.cutInPortraitFits) character.cutInPortraitFits = next;
     }

@@ -1,7 +1,7 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { Network } from '@axe/core/network/network';
 import { networkMessage$ } from '@axe/core/network/network-messaging';
-import { isServerBehind, ServerFeature, serverSupports } from '@axe/core/network/server/protocol-versions';
+import { featureOffered, isServerBehind, ServerFeature } from '@axe/core/network/server/protocol-versions';
 
 /** The events this seat tells itself after which the version a room server let it in at may differ. */
 const LINK_EVENTS: ReadonlySet<string> = new Set([
@@ -40,11 +40,11 @@ export class ServerFeaturesService {
   }
 
   /**
-   * Whether a feature may be offered in this room: always among peers and in no room server's room,
-   * and on a room server where the version it let the seat in at takes the feature. Read in a
-   * template, a computed or an effect, it follows that version.
+   * Whether a feature may be offered in this room: always among peers, and on a room server once the
+   * version it let the seat in at takes the feature, nothing being offered there before it has (see
+   * `featureOffered`). Read in a template, a computed or an effect, it follows that version.
    */
   supports(feature: ServerFeature): boolean {
-    return serverSupports(feature, this.version());
+    return featureOffered(feature, Network.transport, this.protocolVersion());
   }
 }

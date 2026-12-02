@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { closeWhenOffTheTable } from '@axe/application/ui/close-when-off-the-table';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { applyVisionShape, asVisionShape, VISION_SHAPES, VisionShape } from '@axe/domain/tabletop/vision-shape';
 import {
   applyLightPreset,
@@ -33,9 +35,24 @@ type LightTarget = LightConfig & {
 export class LightSettingsComponent {
   private readonly t = inject(TRANSLATE_FN);
   private readonly objectChange = inject(ObjectChangeService);
+  private readonly objectStore = inject(ObjectStore);
+  private readonly permission = inject(RolePermissionService);
 
   constructor() {
-    closeWhenOffTheTable();
+    closeWhenOffTheTable(() => this.mayChange());
+  }
+
+  /**
+   * Whether this seat may still change what the panel sets: every thing it sets, as
+   * `RolePermissionService.canHandle` answers for it, which keeps a light laid on the board to a seat
+   * that may change the board and a piece's sight to one that may handle the piece.
+   */
+  private mayChange(): boolean {
+    const target = this.targetState();
+    const things = target?.identifiers
+      ? target.identifiers.map((identifier) => this.objectStore.get(identifier))
+      : [target];
+    return things.every((thing) => this.permission.canHandle(thing));
   }
 
   private readonly targetState = signal<LightTarget | null>(null);

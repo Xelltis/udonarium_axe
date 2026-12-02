@@ -32,6 +32,7 @@ import {
   writeRoomVolumes,
 } from '@axe/domain/media/room-volumes';
 import { CONFIG_RULE_ANSWERS, withRuleAnswers, zoneRuleAnswersOf } from '@axe/domain/peer/config-rule-answers';
+import { type PlayLimits, readPlayLimits } from '@axe/domain/peer/play-limits';
 import { allowsDiagonal, asDiagonalMove, DiagonalMove } from '@axe/domain/tabletop/move/diagonal-move';
 import { asMoveRounding, MoveRounding } from '@axe/domain/tabletop/move/move-rounding';
 import {
@@ -84,6 +85,13 @@ export class Config extends withRuleAnswers() implements InnerXml {
   @SyncVar('_resourceSliderDefault') private _resourceSliderDefault: string = '';
   @SyncVar('_pieceGaugeNames') private _pieceGaugeNames: string = '';
   @SyncVar('_handReveal') private _handReveal: string = '';
+
+  // What the room keeps its players and guests to. None has a starting value, so a room that never
+  // set one writes none of them, as a room saved before there were any reads.
+  @SyncVar('_plOwnPiecesOnly') private _plOwnPiecesOnly!: string;
+  @SyncVar('_boardByMaster') private _boardByMaster!: string;
+  @SyncVar('_plMakesNothing') private _plMakesNothing!: string;
+  @SyncVar('_guestReactions') private _guestReactions!: string;
 
   // How the round is taken, which is the room's own decision rather than a table's.
   @SyncVar('_turnOrderMode') private _turnOrderMode: string = '';
@@ -480,6 +488,52 @@ export class Config extends withRuleAnswers() implements InnerXml {
   set handReveal(reveal: HandReveal) {
     const known = asHandReveal(reveal);
     this._handReveal = known === DEFAULT_HAND_REVEAL ? '' : known;
+  }
+
+  /**
+   * Whether a player may move, rewrite and speak as only their own pieces and those nobody holds that
+   * are not the game master's. Each of the four limits the room may put on its players and guests
+   * (see `readPlayLimits`) is on only where `1` is written: a room saved before there were any, one
+   * sent by an older version, and an attribute that comes in empty or written another way all read
+   * as off.
+   */
+  get plOwnPiecesOnly(): boolean {
+    return this._plOwnPiecesOnly === '1';
+  }
+  set plOwnPiecesOnly(on: boolean) {
+    this._plOwnPiecesOnly = on ? '1' : '';
+  }
+
+  /** Whether only the game master may change the board: its terrain, masks, ground and the tables themselves. */
+  get boardByMaster(): boolean {
+    return this._boardByMaster === '1';
+  }
+  set boardByMaster(on: boolean) {
+    this._boardByMaster = on ? '1' : '';
+  }
+
+  /** Whether a player is offered nothing to make, past bringing in a character of their own and laying a range. */
+  get plMakesNothing(): boolean {
+    return this._plMakesNothing === '1';
+  }
+  set plMakesNothing(on: boolean) {
+    this._plMakesNothing = on ? '1' : '';
+  }
+
+  /** Whether a guest may put stamps on the lines they are shown, as every other role may. */
+  get guestReactions(): boolean {
+    return this._guestReactions === '1';
+  }
+  set guestReactions(on: boolean) {
+    this._guestReactions = on ? '1' : '';
+  }
+
+  /**
+   * The limits the room puts on its players and guests as they stand, without making a config where
+   * the room has none yet: none, before it has.
+   */
+  static playLimitsInRoom(): PlayLimits {
+    return readPlayLimits(ObjectStore.instance.get<Config>('Config'));
   }
 
   /** How the round decides whose turn it is: by initiative, or side by side; anything unknown reads as the default. */

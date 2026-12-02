@@ -281,8 +281,8 @@ describe('GameCharacterSettingsTabComponent', () => {
       expect(cells()).toBe('7マス');
     });
 
-    it('lets a seat that may not change the table move nothing', () => {
-      vi.spyOn(TestBed.inject(RolePermissionService), 'canEditTabletop').mockReturnValue(false);
+    it('lets a seat that may not handle the piece move nothing', () => {
+      vi.spyOn(TestBed.inject(RolePermissionService), 'canHandle').mockReturnValue(false);
       const { range, number } = controls();
       expect(range.disabled).toBe(true);
       expect(number.disabled).toBe(true);

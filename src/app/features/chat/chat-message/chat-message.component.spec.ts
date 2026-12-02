@@ -2739,6 +2739,28 @@ describe('ChatMessageComponent', () => {
       }
     });
 
+    it('lets a guest put stamps on where the room lets guests react, and take back their own once it stops', async () => {
+      const message = shown();
+      answered(message, 'other', 'あいて', 'seal:ok seal:god');
+      answered(message, 'me', 'わたし', 'seal:god');
+      PeerCursor.myCursor.role = PeerRole.Guest;
+      const react = () => host().querySelector('[data-testid="chat-message-action-react"]');
+      const roomLets = async (on: boolean) => {
+        Config.instance.guestReactions = on;
+        TestBed.inject(ObjectChangeService).notifyChanged('Config');
+        await settle();
+      };
+
+      await roomLets(true);
+      expect([react() !== null, chip('seal:ok')!.disabled, chip('seal:god')!.disabled]).toEqual([true, false, false]);
+
+      await roomLets(false);
+      expect([react() !== null, chip('seal:ok')!.disabled, chip('seal:god')!.disabled]).toEqual([false, true, false]);
+      chip('seal:god')!.click();
+      await settle();
+      expect(count('seal:god')).toBe('1');
+    });
+
     it('draws a line sent as a stamp as the stamp, large, in place of its words, and offers no editing', () => {
       const message = tab.addMessage({
         from: 'me',

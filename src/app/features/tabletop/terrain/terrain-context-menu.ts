@@ -76,6 +76,9 @@ function buildDoorHandEntries(terrain: Terrain, hands: TerrainDoorHands, t: Tran
  * come just before editing it, and entries that move the terrain to another surface close it. A
  * copy is placed one cell down and to the right, unlocked. What a hand may do to a door is offered
  * as `doorHands` says, which `DoorService` answers for this seat (see {@link buildDoorHandEntries}).
+ * Every entry that changes the block is marked with it, so that the menu offers those only to a
+ * reader who may change the board (`ContextMenuAction.writes`); opening a door, the switch and
+ * making something elsewhere are not changing it.
  */
 export function buildTerrainContextMenuModel(
   terrain: Terrain,
@@ -94,24 +97,28 @@ export function buildTerrainContextMenuModel(
   const adjustedWidth = Math.max(0, terrain.width);
   const adjustedDepth = Math.max(0, terrain.depth);
   const slopesTo = drawnSlopeSides(terrain, slopeSides);
+  const writing = (entry: ContextMenuAction): ContextMenuAction => ({ ...entry, writes: terrain });
 
-  const altitudeAction = buildAltitudeAction(terrain, t, {
-    onChanged: () => inventoryService.notifyInventoryUpdate(),
-    extraActions: [
-      buildToggleAction(
-        terrain.isDropShadow,
-        (next) => (terrain.isDropShadow = next),
-        {
-          on: t('feature.tabletop.contextMenu.shadowShowOn'),
-          off: t('feature.tabletop.contextMenu.shadowShowOff'),
-        },
-        () => inventoryService.notifyInventoryUpdate()
-      ),
-    ],
-  });
-  const lockAction = buildLockToggleAction(terrain.isLocked, (next) => (terrain.isLocked = next), t);
+  const altitudeAction = writing(
+    buildAltitudeAction(terrain, t, {
+      onChanged: () => inventoryService.notifyInventoryUpdate(),
+      extraActions: [
+        buildToggleAction(
+          terrain.isDropShadow,
+          (next) => (terrain.isDropShadow = next),
+          {
+            on: t('feature.tabletop.contextMenu.shadowShowOn'),
+            off: t('feature.tabletop.contextMenu.shadowShowOff'),
+          },
+          () => inventoryService.notifyInventoryUpdate()
+        ),
+      ],
+    })
+  );
+  const lockAction = writing(buildLockToggleAction(terrain.isLocked, (next) => (terrain.isLocked = next), t));
   const slopeAction: ContextMenuAction = {
     name: t('feature.tabletop.contextMenu.slope'),
+    writes: terrain,
     action: undefined,
     subActions: [
       {
@@ -137,6 +144,7 @@ export function buildTerrainContextMenuModel(
   const wallAction: ContextMenuAction = terrain.hasWall
     ? {
         name: t('feature.tabletop.contextMenu.wallHide'),
+        writes: terrain,
         action: () => {
           terrain.mode = TerrainViewState.FLOOR;
           if (adjustedDepth * adjustedWidth === 0) {
@@ -147,6 +155,7 @@ export function buildTerrainContextMenuModel(
       }
     : {
         name: t('feature.tabletop.contextMenu.wallShow'),
+        writes: terrain,
         action: () => {
           terrain.mode = TerrainViewState.ALL;
         },
@@ -157,6 +166,7 @@ export function buildTerrainContextMenuModel(
   const glassAction: ContextMenuAction = terrain.hasFaceImage
     ? {
         name: t('feature.tabletop.contextMenu.terrainToGlass'),
+        writes: terrain,
         action: () => {
           terrain.clearFaceImages();
           SoundEffect.play(PresetSound.sweep);
@@ -164,12 +174,14 @@ export function buildTerrainContextMenuModel(
       }
     : {
         name: t('feature.tabletop.contextMenu.terrainDressGlass'),
+        writes: terrain,
         action: () => {
           onEdit(terrain);
         },
       };
   const climbAction: ContextMenuAction = {
     name: (terrain.blocksClimb ? '☑ ' : '☐ ') + t('feature.tabletop.contextMenu.blocksClimb'),
+    writes: terrain,
     action: () => {
       terrain.blocksClimb = !terrain.blocksClimb;
       SoundEffect.play(PresetSound.sweep);
@@ -178,6 +190,7 @@ export function buildTerrainContextMenuModel(
   const doorHandActions = buildDoorHandEntries(terrain, doorHands, t);
   const doorStyleAction: ContextMenuAction = {
     name: t('feature.tabletop.contextMenu.doorStyle'),
+    writes: terrain,
     action: undefined,
     subActions: [
       {
@@ -205,13 +218,16 @@ export function buildTerrainContextMenuModel(
         : []),
     ],
   };
-  const tiledTextureAction = buildToggleAction(terrain.isTiledTexture, (next) => (terrain.isTiledTexture = next), {
-    on: t('feature.tabletop.contextMenu.tiledTextureOff'),
-    off: t('feature.tabletop.contextMenu.tiledTextureOn'),
-  });
+  const tiledTextureAction = writing(
+    buildToggleAction(terrain.isTiledTexture, (next) => (terrain.isTiledTexture = next), {
+      on: t('feature.tabletop.contextMenu.tiledTextureOff'),
+      off: t('feature.tabletop.contextMenu.tiledTextureOn'),
+    })
+  );
   const shadingAction: ContextMenuAction = terrain.isSurfaceShading
     ? {
         name: t('feature.tabletop.contextMenu.surfaceShadingOff'),
+        writes: terrain,
         action: () => {
           terrain.isSurfaceShading = false;
           SoundEffect.play(PresetSound.sweep);
@@ -219,6 +235,7 @@ export function buildTerrainContextMenuModel(
       }
     : {
         name: t('feature.tabletop.contextMenu.surfaceShadingOn'),
+        writes: terrain,
         action: () => {
           terrain.isSurfaceShading = true;
           SoundEffect.play(PresetSound.sweep);
@@ -227,6 +244,7 @@ export function buildTerrainContextMenuModel(
   const shadowAction: ContextMenuAction = terrain.isDropShadow
     ? {
         name: t('feature.tabletop.contextMenu.shadowHide'),
+        writes: terrain,
         action: () => {
           terrain.isDropShadow = false;
           SoundEffect.play(PresetSound.sweep);
@@ -234,6 +252,7 @@ export function buildTerrainContextMenuModel(
       }
     : {
         name: t('feature.tabletop.contextMenu.shadowShow'),
+        writes: terrain,
         action: () => {
           terrain.isDropShadow = true;
           SoundEffect.play(PresetSound.sweep);
@@ -241,6 +260,7 @@ export function buildTerrainContextMenuModel(
       };
   const lightAction: ContextMenuAction = {
     name: t('feature.tabletop.contextMenu.lightSection'),
+    writes: terrain,
     action: undefined,
     subActions: [
       {
@@ -282,6 +302,7 @@ export function buildTerrainContextMenuModel(
   };
   const editAction: ContextMenuAction = {
     name: t('feature.tabletop.contextMenu.terrainEdit'),
+    writes: terrain,
     action: () => {
       onEdit(terrain);
     },

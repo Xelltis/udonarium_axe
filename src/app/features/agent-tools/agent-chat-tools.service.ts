@@ -4,6 +4,7 @@ import type { AgentHandler } from '@axe/application/agent/agent-tool-runner.serv
 import { type AgentChatLine, AgentViews } from '@axe/application/agent/agent-views.service';
 import { ChatLintService } from '@axe/application/chat/chat-lint.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
@@ -71,6 +72,7 @@ export class AgentChatTools {
   private readonly views = inject(AgentViews);
   private readonly chat = inject(ChatMessageService);
   private readonly chatSend = inject(ChatSendService);
+  private readonly speakers = inject(ChatSpeakerService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly objectStore = inject(ObjectStore);
   private readonly lint = inject(ChatLintService);
@@ -211,9 +213,9 @@ export class AgentChatTools {
   }
 
   /**
-   * Who says the line: the seat, or a piece it sees whose sheet it may open. A line said as a piece
-   * reads that piece's sheet where it refers to a value and writes it where it changes a resource, so
-   * a piece whose sheet the seat is not shown is not spoken as.
+   * Who says the line: the seat, or a piece it sees whose sheet it may open and that the room lets it
+   * speak as. A line said as a piece reads that piece's sheet where it refers to a value and writes it
+   * where it changes a resource, so a piece whose sheet the seat is not shown is not spoken as.
    */
   private speakerOf(as: string): string {
     if (as === '' || as.toLowerCase() === 'self') return PeerCursor.myCursor?.identifier ?? '';
@@ -222,6 +224,12 @@ export class AgentChatTools {
       throw new AgentToolError(
         'not_allowed',
         `This seat may not open the sheet of ${this.views.nameOf(piece)}, so it does not speak as it.`
+      );
+    }
+    if (!this.speakers.maySpeakAs(piece.identifier)) {
+      throw new AgentToolError(
+        'not_allowed',
+        `The room keeps this seat to speaking as its own pieces and those everyone may use, so it does not speak as ${this.views.nameOf(piece)}. Speak as self, or as one of those.`
       );
     }
     return piece.identifier;

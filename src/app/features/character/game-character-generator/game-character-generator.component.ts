@@ -74,9 +74,17 @@ export class GameCharacterGeneratorComponent {
     if (PeerCursor.isMyselfGameMaster) character.disclosureMode = DisclosureMode.GameMaster;
     character.update();
   }
-  /** Lays a 5x5 map mask on the table being viewed; nothing happens without one or without edit rights. */
+  /**
+   * Whether this seat may change the board (`RolePermissionService.canEditBoard`), which the button laying
+   * a mask is disabled on: a mask is part of the board, which the room may keep to the game master.
+   */
+  get canEditBoard(): boolean {
+    return this.rolePermission.canEditBoard();
+  }
+
+  /** Lays a 5x5 map mask on the table being viewed; nothing happens without one or where this seat may not change the board. */
   createGameTableMask() {
-    if (!this.canEdit) return;
+    if (!this.canEditBoard) return;
     const viewTable = this.tableSelecter.viewTable;
     if (!viewTable) return;
     const tableMask = GameTableMask.create(this.t('feature.character.generator.defaultMaskName'), 5, 5, 100);

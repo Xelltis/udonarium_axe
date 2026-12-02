@@ -17,6 +17,7 @@ import {
 } from '@axe/domain/ui/menu-command';
 import { menuItemsOf } from '@axe/domain/ui/menu-layout';
 import { encodeMenuLayoutFile, parseMenuLayoutFile } from '@axe/domain/ui/menu-layout-file';
+import { seatOf } from '@axe/testing/menu-seat';
 
 const TOOLBARS: readonly { toolbar: ToolbarSurface; role: PeerRole }[] = [
   { toolbar: 'gmToolbar', role: PeerRole.GameMaster },
@@ -51,8 +52,8 @@ describe('the lineups of a toolbar for the scenes of play', () => {
     expect(menuCommandFits(persona, 'plPlay')).toBe(false);
     expect(menuCommandFits(firstPersonView, 'gmBattle')).toBe(false);
     expect(menuSurfaceTakesGroups('gmStage')).toBe(false);
-    expect(menuCommandsFor('plBattle', PeerRole.Player).map((command) => command.key)).toEqual(
-      menuCommandsFor('plToolbar', PeerRole.Player).map((command) => command.key)
+    expect(menuCommandsFor('plBattle', seatOf(PeerRole.Player)).map((command) => command.key)).toEqual(
+      menuCommandsFor('plToolbar', seatOf(PeerRole.Player)).map((command) => command.key)
     );
   });
 
@@ -64,7 +65,7 @@ describe('the lineups of a toolbar for the scenes of play', () => {
           const command = menuCommandOf(key);
           expect(command, `${surface}: ${key}`).not.toBeNull();
           expect(menuCommandFits(command!, surface), `${surface}: ${key} fits`).toBe(true);
-          expect(isMenuCommandOffered(command!, role), `${surface}: ${key} offered`).toBe(true);
+          expect(isMenuCommandOffered(command!, seatOf(role)), `${surface}: ${key} offered`).toBe(true);
         }
       }
     });
