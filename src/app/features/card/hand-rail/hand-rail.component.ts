@@ -42,7 +42,7 @@ import {
   type HandDropTarget,
   handDropTargetOf,
 } from '@axe/features/card/hand-drop-target';
-import { elementsAt } from '@axe/features/card/hand-rail/elements-at';
+import { elementsAt, pageOf } from '@axe/features/card/hand-rail/elements-at';
 import {
   buildCardReceiverMenu,
   buildHandSortMenu,
@@ -414,7 +414,7 @@ export class HandRailComponent {
       pending.dragging = true;
       this.hovered.set(null);
       this.draggingId.set(pending.card.identifier);
-      this.drag.begin(pending.card, this.holder(), event.clientX, event.clientY);
+      this.drag.begin(pending.card, this.holder(), event.clientX, event.clientY, pageOf(event));
     } else {
       this.drag.move(event.clientX, event.clientY);
     }
@@ -512,19 +512,12 @@ export class HandRailComponent {
     releasePointer(event.currentTarget, event.pointerId);
   }
 
+  /** Moves a card of the hand the rail works into the gap it was let go of in, as `CardHandsService.arrange` arranges it. */
   private reorderTo(card: Card, insertAt: number): void {
     const cards = this.cards();
     const from = cards.findIndex((entry) => entry.identifier === card.identifier);
     if (from < 0) return;
-
-    const reordered = reorderHandCards(cards, from, insertAt);
-    reordered.forEach((entry, index) => {
-      if (entry.handOrder === index) return;
-      entry.handOrder = index;
-      entry.update();
-      this.objectChange.notifyChanged(entry.identifier);
-    });
-    SoundEffect.play(PresetSound.cardPick);
+    this.cardHands.arrange(this.holder(), reorderHandCards(cards, from, insertAt));
   }
 
   private get gridSize(): number {

@@ -32,16 +32,16 @@ export function sameHandTile(a: HandTile, b: HandTile): boolean {
 }
 
 /**
- * How a tile marks a card whose side shown is `side`: face up to everyone, or its front shown to this
- * seat while it lies face down in a hand this seat does not keep (`keptByMe`), which only a seat that
- * sees what is kept back is shown.
+ * How a tile marks a card whose side shown is `side`: face up to everyone, or its front shown to the
+ * reader while it lies face down in a hand the reader does not keep (`keptByReader`), which only one
+ * who sees what is kept back is shown.
  */
 export function handTileMarks(
   card: Pick<Card, 'isFront'>,
   side: 'front' | 'back',
-  keptByMe: boolean
+  keptByReader: boolean
 ): { revealed: boolean; kept: boolean } {
-  return { revealed: card.isFront, kept: side === 'front' && !card.isFront && !keptByMe };
+  return { revealed: card.isFront, kept: side === 'front' && !card.isFront && !keptByReader };
 }
 
 /**

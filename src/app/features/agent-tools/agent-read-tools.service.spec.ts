@@ -117,6 +117,19 @@ describe('AgentReadTools', () => {
     });
   });
 
+  it('tells the game master the hands left behind by those gone, and nobody else', () => {
+    expect(call('get_room')).not.toHaveProperty('absent_hands');
+    const left = Card.create('盾', 'front', 'back');
+    left.toHand('gone-user');
+
+    expect(call('get_room')).toMatchObject({
+      absent_hands: [{ id: 'gone-user', name: 'gone-u', kind: 'seat', cards: 1 }],
+    });
+    PeerCursor.myCursor.role = PeerRole.Player;
+    TestBed.inject(ObjectChangeService).notifyChanged(PeerCursor.myCursor.identifier);
+    expect(call('get_room')).not.toHaveProperty('absent_hands');
+  });
+
   it('lists the pieces with their squares counted from 1, and finds them by name', () => {
     pieceAt('ゴブリン', 3, 4);
     pieceAt('オーク', 1, 1);

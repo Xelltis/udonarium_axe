@@ -31,7 +31,7 @@ import {
   handTileMarks,
   sameHandTile,
 } from '@axe/features/card/hand-overview/hand-overview-tiles';
-import { elementsAt } from '@axe/features/card/hand-rail/elements-at';
+import { elementsAt, pageOf } from '@axe/features/card/hand-rail/elements-at';
 import { buildCardReceiverMenu } from '@axe/features/card/hand-rail/hand-card-context-menu';
 import { HandDragService } from '@axe/features/card/hand-rail/hand-drag.service';
 import { HandSortPreferenceService } from '@axe/features/card/hand-rail/hand-sort-preference.service';
@@ -56,9 +56,11 @@ const TILE_HEIGHT_PX = 62;
  * Everyone's hands at once, one part for each hand the room lists, empty ones too, the seats' and then
  * the characters', each with whose it is, its picture, how many cards it holds and the cards
  * themselves: those of a hand this seat works as it lays its hand out, and the others' in the order
- * their holders arranged them. Each card shows the side this seat is shown, as
- * `CardGameService.shownFaceOf` answers, marked where it lies face up to everyone, or where this seat
- * is shown the front of a card kept from the rest, as the game master is.
+ * their holders arranged them. Each card shows the side the reader is shown, as
+ * `CardGameService.shownFaceOf` answers, marked where it lies face up to everyone, or where the reader
+ * is shown the front of a card kept from the rest, as the game master is. While the game master looks
+ * at the table as another (`CardGameService.cardReader`), the hands listed and the sides shown are
+ * that one's, and what this seat may do with them stays its own.
  *
  * A seat that may hold cards carries a card from one hand to another by dragging it, as the rules of
  * `handDropMove` say: to give it, to draw it, or, for the game master, to move it between two others.
@@ -99,12 +101,15 @@ export class HandOverviewPanelComponent {
   protected readonly gameMasterBadge = roleBadgeClass(PeerRole.GameMaster);
 
   /**
-   * Who this seat is, as which side of a card it is shown turns on: its user and its role, handed on
-   * only as either changes, not as its cursor moves about the table.
+   * Who this seat is, as what it may do and which side of a card it is shown turn on: its user and its
+   * role, and whom the cards are shown as (`CardGameService.cardReader`), another while the game master
+   * looks at the table as them. Handed on only as one of these changes, not as its cursor moves about
+   * the table.
    */
   private readonly seat = computed<string>(() => {
     this.objectChange.trackMyCursor();
-    return `${PeerCursor.myCursor?.userId ?? ''}|${PeerCursor.myRole}`;
+    const reader = this.cardGame.cardReader();
+    return `${PeerCursor.myCursor?.userId ?? ''}|${PeerCursor.myRole}|${reader.userId}|${reader.seesHidden}`;
   });
 
   /** Whether this seat may carry cards between the hands, show its own and draw from the others'. */
@@ -269,14 +274,17 @@ export class HandOverviewPanelComponent {
     capturePointer(event.currentTarget, event.pointerId);
   }
 
-  /** Carries the card held once the pointer has moved far enough, the ghost following it. */
+  /**
+   * Carries the card held once the pointer has moved far enough, the ghost following it over the page
+   * the list stands in, a window's own where it was moved out into one.
+   */
   protected onTilePointerMove(event: PointerEvent): void {
     const pressed = this.pressed;
     if (!pressed || pressed.pointerId !== event.pointerId) return;
     if (!pressed.dragging) {
       if (Math.hypot(event.clientX - pressed.startX, event.clientY - pressed.startY) < DRAG_THRESHOLD_PX) return;
       pressed.dragging = true;
-      this.drag.begin(pressed.tile.card, pressed.from, event.clientX, event.clientY);
+      this.drag.begin(pressed.tile.card, pressed.from, event.clientX, event.clientY, pageOf(event));
       return;
     }
     this.drag.move(event.clientX, event.clientY);
@@ -298,8 +306,7 @@ export class HandOverviewPanelComponent {
       return;
     }
     this.drag.end();
-    const page = event.currentTarget instanceof Element ? event.currentTarget.ownerDocument : document;
-    const target = handDropTargetOf(elementsAt(event.clientX, event.clientY, page));
+    const target = handDropTargetOf(elementsAt(event.clientX, event.clientY, pageOf(event)));
     const move = handDropMove({ kind: 'hand', holder: pressed.from }, target, this.cardHands.carrier());
     carryOutHandDrop(move, pressed.tile.card, this.cardHands);
   }
@@ -353,9 +360,9 @@ export class HandOverviewPanelComponent {
 
   /**
    * How one card shows in the list, read again only as the card, the files, this seat or the character
-   * holding the hand it is in changes. Which side this seat is shown turns on its role, which `seat`
-   * follows, so it is not read again each time this seat's cursor changes for anything else, and on
-   * who owns the character, whose piece is followed for it.
+   * holding the hand it is in changes. Which side the reader is shown turns on this seat's role and
+   * whom it looks at the table as, which `seat` follows, so it is not read again each time this seat's
+   * cursor changes for anything else, and on who owns the character, whose piece is followed for it.
    */
   private tileOf(card: Card): Signal<HandTile> {
     return computed<HandTile>(
@@ -367,11 +374,12 @@ export class HandOverviewPanelComponent {
         const piece = characterOfHolder(handHolderOf(card.location.name) ?? '');
         if (piece !== null) this.objectChange.versionOf(piece)();
         const face = untracked(() => this.cardGame.shownFaceOf(card));
+        const kept = untracked(() => this.cardGame.keepsHandOf(card));
         return {
           card,
           side: face.side,
           imageUrl: this.imageService.getEmptyOr(face.image).url,
-          ...handTileMarks(card, face.side, card.isKeptByMe),
+          ...handTileMarks(card, face.side, kept),
           name: face.side === 'front' ? card.name : '',
         };
       },

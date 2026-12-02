@@ -1459,7 +1459,7 @@
         "olderSeats": "Someone is here on an older version of Axe. On that seat, an owner does not see the hand of their own piece, and a GM sees a character's hand as the hand of somebody who left.",
         "handOver": "Hand over",
         "handOverTo": "Hand over to",
-        "handOverConfirm": "Hand {{from}}'s {{count}} cards over to {{to}}? They move face down."
+        "handOverConfirm": "Hand {{from}}'s {{count}} cards over to {{to}}? They move face down, or face up where the room shows every hand."
       },
       "deckDialog": {
         "hint": "Makes one card per image carrying the tag, gathered into a single deck.",

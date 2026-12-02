@@ -6,6 +6,7 @@ import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { ServerFeaturesService } from '@axe/application/lobby/server-features.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { GUEST_PERSONA, VisionService } from '@axe/application/tabletop/vision.service';
 import { Network } from '@axe/core/network/network';
 import type { IPeerContext } from '@axe/core/network/peer-context';
 import { setPeerContextProvider } from '@axe/core/network/peer-context-source';
@@ -268,6 +269,44 @@ describe('CardGameService', () => {
       theirs.imageDataElement!.removeChild(frontElement);
       expect(sides()).toEqual(['front', 'back']);
       expect(service.showsFront(theirs)).toBe(false);
+    });
+
+    it('shows the game master looking at the table as another the sides that one is shown, leaving what the seat may do as it was', () => {
+      const vision = TestBed.inject(VisionService);
+      const mine = looseCard(CardState.BACK);
+      mine.toHand('me');
+      const theirs = looseCard(CardState.BACK);
+      theirs.toHand('other');
+      const shown = looseCard(CardState.BACK);
+      shown.toHand('other', 0, true);
+      const peekedByThem = looseCard(CardState.BACK, 'other');
+      const sides = () => [mine, theirs, shown, peekedByThem].map((card) => service.shownFaceOf(card).side);
+      const kept = () => [mine, theirs].map((card) => service.keepsHandOf(card));
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      expect(sides()).toEqual(['front', 'front', 'front', 'front']);
+      expect(kept()).toEqual([true, false]);
+
+      vision.previewAsUserId.set('other');
+      expect(service.cardReader()).toEqual({ userId: 'other', seesHidden: false });
+      expect(sides()).toEqual(['back', 'front', 'front', 'front']);
+      expect(kept()).toEqual([false, true]);
+      expect([service.canReadFront(theirs), service.showsFront(theirs)]).toEqual([true, true]);
+
+      vision.previewAsUserId.set(GUEST_PERSONA);
+      expect(sides()).toEqual(['back', 'back', 'front', 'back']);
+      expect(kept()).toEqual([false, false]);
+
+      vision.previewAsUserId.set(null);
+      expect(sides()).toEqual(['front', 'front', 'front', 'front']);
+    });
+
+    it('reads a seat that does not see what is kept back as itself, a preview left standing or not', () => {
+      const theirs = looseCard(CardState.BACK);
+      theirs.toHand('other');
+      TestBed.inject(VisionService).previewAsUserId.set('other');
+
+      expect(service.cardReader()).toEqual({ userId: 'me', seesHidden: false });
+      expect(service.shownFaceOf(theirs).side).toBe('back');
     });
 
     it('opens the sheet of a card only where its disclosure and its front both let the seat', () => {

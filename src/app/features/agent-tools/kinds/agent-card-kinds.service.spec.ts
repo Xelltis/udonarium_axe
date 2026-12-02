@@ -518,6 +518,62 @@ describe('AgentCardKinds', () => {
       expect(() => call('act_on_object', { kind: 'card', action: 'discard_hand' })).toThrow(/holds no card/);
     });
 
+    it('arranges only a hand this seat works, the cards named first and the rest after them as they lay', () => {
+      const first = heldCard('一', 'ai-user', 1);
+      const second = heldCard('二', 'ai-user', 2);
+      const third = heldCard('三', 'ai-user', 3);
+      const theirs = heldCard('槍', 'player-2', 1);
+      const order = () => TestBed.inject(CardGameService).handCardsOf('ai-user');
+      const arrange = (args: Record<string, unknown>) =>
+        call('act_on_object', { kind: 'card', action: 'arrange_hand', args });
+
+      expect(arrange({ order: ['三', first.identifier] })).toEqual({
+        hand: 'AI',
+        cards: [third, first, second].map((card) => ({ id: card.identifier, name: card.name })),
+      });
+      expect(order()).toEqual([third, first, second]);
+
+      expect(() => arrange({ order: ['三', '三'] })).toThrow(/named twice/);
+      expect(() => arrange({ order: [theirs.identifier] })).toThrow(/no card in that hand/);
+      expect(() => arrange({ hand: 'ふたりめ', order: ['槍'] })).toThrow(/does not work that hand/);
+      expect(order()).toEqual([third, first, second]);
+      expect(notice).not.toHaveBeenCalled();
+
+      const pet = characterOf('使い魔', 'ai-user');
+      const petCards = [
+        heldCard('甲', characterHolderOf(pet.identifier), 1),
+        heldCard('乙', characterHolderOf(pet.identifier), 2),
+      ];
+      arrange({ hand: '使い魔', order: ['乙'] });
+      expect(TestBed.inject(CardGameService).handCardsOf(characterHolderOf(pet.identifier))).toEqual([
+        petCards[1],
+        petCards[0],
+      ]);
+    });
+
+    it('hands a hand left behind over to a hand still here for the game master alone, and lists such hands to it', () => {
+      const left = [heldCard('一', 'gone-user', 1), heldCard('二', 'gone-user', 2)];
+      const read = TestBed.inject(AgentCardKinds);
+      const handOver = (args: Record<string, unknown>) =>
+        call('act_on_object', { kind: 'card', action: 'hand_over', args });
+
+      expect(read.absentHands()).toEqual([]);
+      expect(() => handOver({ from: 'gone-user', to: 'ふたりめ' })).toThrow(/game master/);
+      expect(left.map((card) => card.location.name)).toEqual([
+        handLocationOf('gone-user'),
+        handLocationOf('gone-user'),
+      ]);
+
+      seatAs(PeerRole.GameMaster);
+      expect(read.absentHands()).toEqual([{ id: 'gone-user', name: 'gone-u', kind: 'seat', cards: 2 }]);
+      expect(() => handOver({ from: 'gone-user', to: 'だれでもない' })).toThrow(/no hand to hand over to named/);
+      expect(handOver({ from: 'gone-u', to: 'ふたりめ' })).toEqual({ from: 'gone-u', to: 'ふたりめ', cards: 2 });
+      expect(TestBed.inject(CardGameService).handCardsOf('player-2')).toEqual(left);
+      expect(notice).toHaveBeenCalledTimes(1);
+      expect(read.absentHands()).toEqual([]);
+      expect(() => handOver({ from: 'gone-user', to: 'ふたりめ' })).toThrow(/no hand left behind named/);
+    });
+
     it("deals to characters holding a hand by name, and works no character's hand where the room server takes none", () => {
       const pet = characterOf('使い魔', 'ai-user');
       const stack = deckOf(['一', '二', '三', '四']);

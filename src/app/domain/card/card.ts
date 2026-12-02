@@ -227,8 +227,10 @@ export class Card extends OwnedTabletopObject {
    * data. A seat that sees what is kept back always may. Any other may for a card lying on its own
    * that shows it the face and that no other seat is peeking at, and never for a card inside a stack,
    * whose fronts only the game master looks through, as `cardFrontShownTo` answers for a recording too.
+   * The seat is this user unless another user id is given, as for a reader the game master looks at
+   * the table as.
    */
-  isFrontOpenTo(seesHidden: boolean): boolean {
+  isFrontOpenTo(seesHidden: boolean, userId: string = PeerCursor.myUserId): boolean {
     if (seesHidden) return true;
     const shown = cardFrontShownTo({
       loose: this.isLoose,
@@ -236,7 +238,7 @@ export class Card extends OwnedTabletopObject {
       owner: this.owner,
       keeper: keeperOfLocation(this.location.name),
     });
-    return shown === 'everyone' || (PeerCursor.myUserId.length > 0 && shown.includes(PeerCursor.myUserId));
+    return shown === 'everyone' || (userId.length > 0 && shown.includes(userId));
   }
 
   /**

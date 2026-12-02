@@ -7,6 +7,7 @@ import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ServerFeaturesService } from '@axe/application/lobby/server-features.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { GUEST_PERSONA, VisionService } from '@axe/application/tabletop/vision.service';
 import { Network } from '@axe/core/network/network';
 import type { IPeerContext } from '@axe/core/network/peer-context';
 import { resetPeerContextProvider, setPeerContextProvider } from '@axe/core/network/peer-context-source';
@@ -180,6 +181,29 @@ describe('CardHandsService', () => {
       ]);
       seatAs(PeerRole.Guest);
       expect(service.canHoldFor('me')).toBe(false);
+    });
+
+    it('arranges a hand it works, the cards given first and the rest after them as they lay, and no other', () => {
+      peer('other', 'あいて');
+      const [first, second, third] = [card('me'), card('me'), card('me')];
+      [first, second, third].forEach((each, index) => (each.handOrder = index + 10));
+      const theirs = [card('other'), card('other')];
+      theirs.forEach((each, index) => (each.handOrder = index + 1));
+      const hand = () => TestBed.inject(CardGameService).handCardsOf('me');
+
+      expect(service.arrange('me', [third])).toBe(true);
+      expect(hand()).toEqual([third, first, second]);
+
+      expect(service.arrange('me', [second, second])).toBe(false);
+      expect(service.arrange('me', [theirs[0]])).toBe(false);
+      expect(service.arrange('other', [theirs[1]])).toBe(false);
+      expect(hand()).toEqual([third, first, second]);
+      expect(TestBed.inject(CardGameService).handCardsOf('other')).toEqual(theirs);
+
+      seatAs(PeerRole.Guest);
+      expect(service.arrange('me', [second])).toBe(false);
+      expect(hand()).toEqual([third, first, second]);
+      expect(sendSystemNotice).not.toHaveBeenCalled();
     });
 
     it('moves a card between any two hands as the game master alone', () => {
@@ -592,6 +616,29 @@ describe('CardHandsService', () => {
       seatAs(PeerRole.Player);
       expect(listed()).toContain(holderOf(hidden));
       expect(listed()).toContain(holderOf(buried));
+    });
+
+    it('lists to the game master looking at the table as another the hands that one is listed, and all again after', () => {
+      peer('other', 'あいて');
+      peer('third', 'さんにんめ');
+      const theirs = piece('other', { place: CONCEALED_LOCATION });
+      const buried = piece('other', { place: 'graveyard' });
+      const thirds = piece('third', { place: 'graveyard' });
+      const npc = piece('', { place: CONCEALED_LOCATION });
+      const vision = TestBed.inject(VisionService);
+      const listed = () => service.holders().map((hand) => hand.holder);
+      seatAs(PeerRole.GameMaster);
+      const everyHand = ['me', 'other', 'third', ...[theirs, buried, thirds, npc].map(holderOf)];
+      expect(listed()).toEqual(everyHand);
+
+      vision.previewAsUserId.set('other');
+      expect(listed()).toEqual(['me', 'other', 'third', holderOf(theirs), holderOf(buried)]);
+
+      vision.previewAsUserId.set(GUEST_PERSONA);
+      expect(listed()).toEqual(['me', 'other', 'third']);
+
+      vision.previewAsUserId.set(null);
+      expect(listed()).toEqual(everyHand);
     });
 
     it('says nothing in chat of cards going into or out of the hand of a piece the room may not be told of', () => {

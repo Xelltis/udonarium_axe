@@ -36,6 +36,19 @@ describe('HandDragService', () => {
     expect(service.from()).toBe('');
   });
 
+  it('carries a card over the app’s own page unless another page is named, and over none once let go of', () => {
+    expect(service.page()).toBeNull();
+    service.begin(card, 'them', 10, 20);
+    expect(service.page()).toBe(document);
+
+    const page = document.implementation.createHTMLDocument('hands');
+    service.begin(card, 'them', 10, 20, page);
+    expect(service.page()).toBe(page);
+
+    service.end();
+    expect(service.page()).toBeNull();
+  });
+
   it('opens the rail to a card only while one is dragged off the table', () => {
     service.armTableDrag(card);
     expect(service.tableCard()).toBe(card);

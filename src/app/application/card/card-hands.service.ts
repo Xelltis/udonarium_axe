@@ -14,7 +14,6 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { Network } from '@axe/core/network/network';
-import { serverSupports } from '@axe/core/network/server/protocol-versions';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { sameList } from '@axe/core/util/same-list';
 import { Card } from '@axe/domain/card/card';
@@ -115,9 +114,7 @@ export class CardHandsService {
    * computed, it follows the version.
    */
   characterHandsOffered(): boolean {
-    if (Network.transport !== 'server') return true;
-    const version = this.serverFeatures.protocolVersion();
-    return version !== null && serverSupports('characterHands', version);
+    return this.serverFeatures.supports('characterHands');
   }
 
   /** The cards held in each hand of the room, each hand in the order its holder arranged it. */
@@ -475,6 +472,29 @@ export class CardHandsService {
   }
 
   /**
+   * Arranges a hand this seat works by hand, as the rail's drag does: the cards given first, in the
+   * order given, and the rest of the hand after them in the order they were arranged, which every seat
+   * is shown and lays out by unless it sorts its own hand otherwise. Plays the sound of it and says
+   * nothing in chat. False, with nothing done, where this seat may not work the hand, a card given is
+   * not held in it, or one is given twice.
+   */
+  arrange(holder: string, order: readonly Card[]): boolean {
+    if (!this.canHoldFor(holder)) return false;
+    const held = this.cardGame.handCardsOf(holder);
+    const named = new Set(order);
+    if (named.size !== order.length || order.some((card) => !held.includes(card))) return false;
+    const arranged = [...order, ...held.filter((card) => !named.has(card))];
+    arranged.forEach((card, index) => {
+      if (card.handOrder === index) return;
+      card.handOrder = index;
+      card.update();
+      this.objectChange.notifyChanged(card.identifier);
+    });
+    SoundEffect.play(PresetSound.cardPick);
+    return true;
+  }
+
+  /**
    * Lays every card of a hand this seat works on the table as one new stack, face down to everyone and
    * held by nobody, as `CardGameService.layDown` does, and says how many and whose. Null, with nothing
    * done, where this seat may not work the hand or it holds no cards.
@@ -643,14 +663,16 @@ export class CardHandsService {
   }
 
   /**
-   * Whether a character's hand may be listed to this seat: the hand of a piece it owns always; of one
-   * in the graveyard, to the game master alone besides; of any other, as `VisionService.mayBeListed`
-   * lists the piece, so one put out of sight, or lying where this seat does not see it, is not.
+   * Whether a character's hand may be listed to the reader (`CardGameService.cardReader`), this seat or
+   * the one the game master looks at the table as: the hand of a piece they own always; of one in the
+   * graveyard, to one who sees what is kept back alone besides; of any other, as
+   * `VisionService.mayBeListed` lists the piece to them, so one put out of sight, or lying where they
+   * do not see it, is not.
    */
   private mayListPiece(piece: GameCharacter): boolean {
-    const me = this.myHolder();
-    if (me.length > 0 && piece.owner === me) return true;
-    if (piece.location.name === 'graveyard') return this.permission.isGameMaster();
+    const reader = this.cardGame.cardReader();
+    if (reader.userId.length > 0 && piece.owner === reader.userId) return true;
+    if (piece.location.name === 'graveyard') return reader.seesHidden;
     return this.vision.mayBeListed(piece);
   }
 

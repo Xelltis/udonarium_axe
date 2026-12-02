@@ -3,6 +3,7 @@ import { CardHandsService } from '@axe/application/card/card-hands.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ServerFeaturesService } from '@axe/application/lobby/server-features.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { GUEST_PERSONA, VisionService } from '@axe/application/tabletop/vision.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { Network } from '@axe/core/network/network';
@@ -258,6 +259,30 @@ describe('HandOverviewPanelComponent', () => {
       expect(host().textContent).not.toContain('裏の文');
     });
 
+    it('shows the game master looking at the table as another the sides that one is shown, unmarked, and its own again after', () => {
+      seatAs(PeerRole.GameMaster);
+      peer('other', 'あいて');
+      const mine = card('me');
+      const theirs = card('other');
+      render();
+      const sides = () => [mine, theirs].map((each) => tileOf(each).dataset['side']);
+      const keptMarks = () => host().querySelectorAll('[data-testid="hand-overview-kept"]').length;
+      expect([sides(), keptMarks()]).toEqual([['front', 'front'], 1]);
+
+      TestBed.inject(VisionService).previewAsUserId.set('other');
+      fixture.detectChanges();
+      expect([sides(), keptMarks()]).toEqual([['back', 'front'], 0]);
+      expect(tileOf(mine).title).toBe('');
+
+      TestBed.inject(VisionService).previewAsUserId.set(GUEST_PERSONA);
+      fixture.detectChanges();
+      expect([sides(), keptMarks()]).toEqual([['back', 'back'], 0]);
+
+      TestBed.inject(VisionService).previewAsUserId.set(null);
+      fixture.detectChanges();
+      expect([sides(), keptMarks()]).toEqual([['front', 'front'], 1]);
+    });
+
     it('shows the back of a card whose front a room server kept back, to the game master too', () => {
       vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue('@authority');
       seatAs(PeerRole.GameMaster);
@@ -375,6 +400,27 @@ describe('HandOverviewPanelComponent', () => {
       fixture.detectChanges();
       press(tileOf(moved), { dragTo: section('third') });
       expect(moved.location.name).toBe(handLocationOf('third'));
+    });
+
+    it('carries a card over the page of a window the list was moved out into, and lets it go where it lies there', () => {
+      peer('other', 'あいて');
+      const given = card('me');
+      render();
+      const page = document.implementation.createHTMLDocument('hands');
+      page.body.appendChild(host());
+      const drag = TestBed.inject(HandDragService);
+      const tile = tileOf(given);
+      const at = (x: number) => ({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: 20 });
+      pointerOver(host());
+      Object.defineProperty(page, 'elementsFromPoint', { configurable: true, value: () => [section('other')] });
+
+      tile.dispatchEvent(new PointerEvent('pointerdown', at(10)));
+      tile.dispatchEvent(new PointerEvent('pointermove', at(60)));
+      expect(drag.page()).toBe(page);
+      tile.dispatchEvent(new PointerEvent('pointerup', at(60)));
+
+      expect(drag.page()).toBeNull();
+      expect(given.location.name).toBe(handLocationOf('other'));
     });
 
     it('moves nothing where the card has left the hand before it is let go of', () => {

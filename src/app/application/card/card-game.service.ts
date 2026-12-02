@@ -8,6 +8,7 @@ import { DisclosureService } from '@axe/application/permission/disclosure.servic
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import type { ImageFile } from '@axe/core/storage/image-file';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clamp } from '@axe/core/util/clamp';
@@ -21,6 +22,7 @@ import {
   splitPileOffset,
 } from '@axe/domain/card/card-stack-spread';
 import { selectHandCardsOf } from '@axe/domain/card/hand-cards';
+import { isKeptBy } from '@axe/domain/card/hand-keeper';
 import { isCharacterHolder } from '@axe/domain/card/hand-location';
 import { DEFAULT_HAND_REVEAL, entersHandFaceUp, type HandReveal } from '@axe/domain/card/hand-reveal';
 import { findTrumpPairs, selectExtraJokers, trumpRankOf } from '@axe/domain/card/trump-card';
@@ -57,6 +59,15 @@ export interface CardFaceShown {
   readonly image: ImageFile | null;
 }
 
+/**
+ * Whom a place that shows the room's cards and hands shows them as: a user, by their id, and whether
+ * they see what is kept back from the players.
+ */
+export interface CardReader {
+  readonly userId: string;
+  readonly seesHidden: boolean;
+}
+
 /** A hand a stack is dealt into, by whose it is, the name chat gives it, and whether chat may name it. */
 export interface DealReceiver {
   readonly holder: string;
@@ -75,6 +86,7 @@ export class CardGameService {
   private readonly disclosure = inject(DisclosureService);
   private readonly flipCutIn = inject(CardFlipCutInService);
   private readonly tabletop = inject(TabletopService);
+  private readonly vision = inject(VisionService);
 
   /**
    * How the room shows the cards held in hands, followed so that whatever offers to show or hide a
@@ -163,12 +175,40 @@ export class CardGameService {
   }
 
   /**
-   * The side of a card a place that shows it on its own shows this seat, as {@link showsFront}
-   * answers, with the picture of that side, or null where the card has none. The words laid over it
-   * are those `Card.wordsShownOn` picks for that side.
+   * Whom a place that shows the room's cards and hands to the reader shows them as: this seat, or, while
+   * the game master looks at the table as another (`VisionService.previewAsUserId`), that one, a player
+   * or a guest, who sees nothing kept back from the players. A preview only ever narrows what the game
+   * master is shown, so a seat that does not see what is kept back is always read as itself. What this
+   * seat may do with a card or a hand is never asked of it: that stays this seat's own whoever it looks
+   * as. Read in a computed, it follows this seat's role and the preview.
+   */
+  cardReader(): CardReader {
+    const seesHidden = this.permission.canSeeHidden();
+    const preview = this.vision.previewAsUserId();
+    if (seesHidden && preview) return { userId: preview, seesHidden: false };
+    return { userId: this.myUserId(), seesHidden };
+  }
+
+  /**
+   * The side of a card a place that shows it on its own shows the reader (`cardReader`): its front
+   * where the reader may read it as `Card.isFrontOpenTo` answers and the front came, which a room server
+   * keeps from a seat it is not for (`Card.isFaceWithheld`), and its back otherwise, with the picture of
+   * that side, or null where the card has none. The words laid over it are those `Card.wordsShownOn`
+   * picks for that side. Without a preview it answers as {@link showsFront} does.
    */
   shownFaceOf(card: Card): CardFaceShown {
-    return this.showsFront(card) ? { side: 'front', image: card.frontImage } : { side: 'back', image: card.backImage };
+    const reader = this.cardReader();
+    return !card.isFaceWithheld && card.isFrontOpenTo(reader.seesHidden, reader.userId)
+      ? { side: 'front', image: card.frontImage }
+      : { side: 'back', image: card.backImage };
+  }
+
+  /**
+   * Whether the reader (`cardReader`) keeps the hand a card is in, as `keeperOfHolder` answers: the one
+   * shown its front while it lies face down there.
+   */
+  keepsHandOf(card: Card): boolean {
+    return isKeptBy(card.location.name, this.cardReader().userId);
   }
 
   /** Whether this seat may open a card's sheet: its disclosure lets the seat see it, and so does its front. */

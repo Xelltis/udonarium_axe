@@ -144,6 +144,7 @@ export class AgentReadTools {
     const tabs = this.visibleTabs.readableNow();
     const open = this.openTab(tabs);
     const hands = this.cards.hands();
+    const absentHands = this.cards.absentHands();
     return {
       seat: {
         name: PeerCursor.myCursor?.name ?? '',
@@ -175,6 +176,7 @@ export class AgentReadTools {
       dice_system: { id: system, name: DiceBot.diceBotInfos.find((info) => info.id === system)?.name ?? system },
       seats: this.objectStore.getObjects<PeerCursor>(PeerCursor).map((cursor) => cursor.name),
       ...(hands.length > 0 ? { hands } : {}),
+      ...(absentHands.length > 0 ? { absent_hands: absentHands } : {}),
       events_cursor: this.events.cursorNow(),
     };
   }

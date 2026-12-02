@@ -26,6 +26,7 @@ import {
   parseTrumpCardCode,
   TrumpCardLabel,
 } from '@axe/features/card/card-stack-card-list/trump-card-label';
+import { elementsAt, pageOf } from '@axe/features/card/hand-rail/elements-at';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { CardFacePreviewComponent } from '@axe/ui/components/card-face-preview/card-face-preview.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
@@ -195,7 +196,7 @@ export class CardStackCardListComponent {
     if (this.activePointerId !== event.pointerId) return;
     if (this.cardDrag.held() === null) return;
 
-    const found = this.findCardRowUnderPointer(event.clientX, event.clientY);
+    const found = this.findCardRowUnderPointer(event.clientX, event.clientY, pageOf(event));
     if (!found) {
       this.cardDrag.leave();
       return;
@@ -233,10 +234,12 @@ export class CardStackCardListComponent {
     this.cardDrag.cancel();
   }
 
-  private findCardRowUnderPointer(x: number, y: number): { id: string; rect: DOMRect } | null {
-    const elements = document.elementsFromPoint(x, y);
-    for (const el of elements) {
-      if (!(el instanceof HTMLElement)) continue;
+  /**
+   * The row of a card under a point of the page the list stands in, a window's own where it was moved
+   * out into one, as `elementsAt` looks there.
+   */
+  private findCardRowUnderPointer(x: number, y: number, page: Document): { id: string; rect: DOMRect } | null {
+    for (const el of elementsAt(x, y, page)) {
       const row = el.closest<HTMLElement>('[data-card-id]');
       if (row) {
         const id = row.dataset['cardId'];
