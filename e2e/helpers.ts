@@ -636,7 +636,7 @@ export async function panelAtRest(within: Locator) {
  */
 const SUBMENU_LABELS: Readonly<Record<string, readonly string[]>> = {
   table: ['テーブル設定', 'シーン', 'マップエディター', 'マップ生成', '卓上ディスプレイ', 'ノベルモード'],
-  gameResources: ['インベントリ', 'バフマネージャー', '状態異常', 'ダイス表設定', '手札'],
+  gameResources: ['インベントリ', '卓上のキャラクター', 'バフマネージャー', '状態異常', 'ダイス表設定', '手札'],
   media: ['画像', '3Dモデル', 'ジュークボックス', 'カットイン', 'エフェクト', '戦闘カットイン', 'シナリオテキスト'],
 };
 

@@ -16,6 +16,7 @@ import {
   START_GUIDE_TOP,
   startGuidePlace,
 } from '@axe/features/panels/room-panel.service';
+import { CharacterRosterPanelComponent } from '@axe/features/tabletop/character-roster/character-roster-panel.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('RoomPanelService', () => {
@@ -237,6 +238,15 @@ describe('RoomPanelService', () => {
     service.open('targetList');
 
     expect(option().single).toBe('target-list');
+  });
+
+  it('opens the list of the characters on the table as one alone, known by its name, loading it when first asked for', async () => {
+    service.open('characterRoster');
+    service.open('characterRoster');
+
+    expect([option(0).single, option(1).single]).toEqual(['character-roster', 'character-roster']);
+    expect(option().reopenAs).toBe('characterRoster');
+    await expect(openLazy.mock.calls[0][0]()).resolves.toBe(CharacterRosterPanelComponent);
   });
 
   it('opens the table settings again beside one already open, as they keep to no single panel', () => {

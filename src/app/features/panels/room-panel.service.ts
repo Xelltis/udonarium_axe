@@ -391,6 +391,14 @@ export class RoomPanelService {
             ),
           option: { width: 320, height: 480, single: 'target-list' },
         };
+      case 'characterRoster':
+        return {
+          load: () =>
+            import('@axe/features/tabletop/character-roster/character-roster-panel.component').then(
+              (m) => m.CharacterRosterPanelComponent
+            ),
+          option: { width: 360, height: 480, minWidth: 200, minHeight: 160, single: 'character-roster' },
+        };
       case 'partyList':
         return {
           load: () =>

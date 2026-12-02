@@ -30,6 +30,7 @@ describe('the panels an arrangement may hold', () => {
     expect(isPanelLayoutPanel('chatWindow')).toBe(true);
     expect(isPanelLayoutPanel('inventory')).toBe(true);
     expect(isPanelLayoutPanel('aiLink')).toBe(true);
+    expect(isPanelLayoutPanel('characterRoster')).toBe(true);
     expect(isPanelLayoutPanel('panelLayouts')).toBe(false);
     expect(isPanelLayoutPanel('characterImport')).toBe(false);
     expect(isPanelLayoutPanel('aiGm')).toBe(false);

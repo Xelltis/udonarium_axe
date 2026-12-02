@@ -68,6 +68,7 @@
       "characterImport": "캐릭터 가져오기",
       "ownedCharacters": "내 캐릭터 목록",
       "targetList": "타깃 목록",
+      "characterRoster": "테이블 위의 캐릭터",
       "roomSnapshot": "자동 저장",
       "replay": "리플레이",
       "popOut": "별도 창으로 열기",
@@ -3728,6 +3729,14 @@
         "offField": "장에서 빠짐",
         "empty": "타깃으로 삼을 수 있는 말이 없습니다.",
         "emptyHint": "테이블 위에 있는 말이 여기에 나열됩니다."
+      },
+      "characterRoster": {
+        "press": "{{name}}을(를) 선택하고 시점을 옮깁니다",
+        "turn": "차례인 말",
+        "hiddenFromInventory": "인벤토리 숨김",
+        "unnamed": "(이름 없음)",
+        "empty": "테이블 위에 보이는 캐릭터가 없습니다.",
+        "emptyHint": "테이블에 놓은 캐릭터 가운데 내게 보이는 캐릭터가 여기에 나열됩니다."
       },
       "targetBand": {
         "count": "타깃 {{count}}개",
@@ -7877,6 +7886,11 @@
           "summary": "테이블 위와 손에 있는 말을 목록으로 보고 HP를 늘리고 줄이거나 한꺼번에 꺼내고 넣습니다.",
           "keywords": "목록 말 HP 리소스 폴더"
         },
+        "characterRoster": {
+          "name": "테이블 위의 캐릭터",
+          "summary": "테이블 위에 있고 내게 보이는 캐릭터를 그림·이름·리소스 바와 함께 편별로 나열합니다. 누르면 그 말로 시점을 옮깁니다.",
+          "keywords": "캐릭터 목록 말 HP 바 편 진영 시점"
+        },
         "remoteController": {
           "name": "리모컨",
           "summary": "고른 말의 HP 등 리소스를 버튼으로 한꺼번에 늘리고 줄입니다. 버프도 붙일 수 있습니다.",
@@ -8227,6 +8241,7 @@
       "plTools": "PL 도구",
       "ownedCharacters": "내 캐릭터 목록",
       "targetList": "타깃 목록",
+      "characterRoster": "테이블 위의 캐릭터",
       "handCards": "패 열고 닫기",
       "hand": "패",
       "objectList": "오브젝트 목록(GM)",

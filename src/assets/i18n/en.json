@@ -68,6 +68,7 @@
       "characterImport": "Import Character",
       "ownedCharacters": "My characters",
       "targetList": "Targets",
+      "characterRoster": "Characters on the table",
       "roomSnapshot": "Auto Save",
       "replay": "Replay",
       "popOut": "Open in its own window",
@@ -3728,6 +3729,14 @@
         "offField": "Off the field",
         "empty": "No piece can be targeted.",
         "emptyHint": "The pieces on the table are listed here."
+      },
+      "characterRoster": {
+        "press": "Select {{name}} and move the view to it",
+        "turn": "Whose turn it is",
+        "hiddenFromInventory": "Hidden from the inventory",
+        "unnamed": "(unnamed)",
+        "empty": "No character on the table is in view.",
+        "emptyHint": "The characters on the table that you can see are listed here."
       },
       "targetBand": {
         "count": "{{count}} targeted",
@@ -7467,6 +7476,11 @@
           "summary": "Lists the pieces on the table and off it, to change their HP or bring several on and off together.",
           "keywords": "list pieces HP resources folders bench"
         },
+        "characterRoster": {
+          "name": "Characters on the table",
+          "summary": "Lists the characters on the table that you can see, by side, with their pictures, names and resource bars. Press one to move the view to it.",
+          "keywords": "roster list characters pieces HP bars sides view"
+        },
         "remoteController": {
           "name": "Remote controller",
           "summary": "Raises and lowers the HP and other resources of the pieces you select, all at once. It puts buffs on too.",
@@ -7817,6 +7831,7 @@
       "plTools": "PL tools",
       "ownedCharacters": "My characters",
       "targetList": "Targets",
+      "characterRoster": "Characters on the table",
       "handCards": "Toggle my hand",
       "hand": "Hand",
       "objectList": "Object list (GM)",

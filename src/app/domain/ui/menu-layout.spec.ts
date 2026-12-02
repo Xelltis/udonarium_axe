@@ -167,6 +167,19 @@ describe('how a menu is arranged', () => {
       ]);
     });
 
+    it('holds the list of the characters on the table among the game’s resources, after the inventory', () => {
+      const resources = DEFAULT_MENU_LAYOUTS.fab.nodes.find((node) => node.id === 'gameResources') as MenuGroup;
+
+      expect(resources.items.map((item) => item.command)).toEqual([
+        'inventory',
+        'characterRoster',
+        'buffManager',
+        'statusAilment',
+        'diceTableSetting',
+        'handRail',
+      ]);
+    });
+
     it('hands out a copy, so arranging one screen does not arrange every screen', () => {
       const mine = defaultMenuLayout('fab');
       const yours = defaultMenuLayout('fab');

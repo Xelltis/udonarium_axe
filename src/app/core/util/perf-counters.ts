@@ -22,6 +22,8 @@ export const PERF_VISION_VOLUME_PAINT = 'visionVolumePaint';
 export const PERF_RANGE_RENDER = 'rangeRender';
 export const PERF_MAP_EDITOR_DRAW = 'mapEditorDraw';
 export const PERF_HEX_CELL_SCAN = 'hexCellScan';
+export const PERF_CHARACTER_ROSTER = 'characterRoster';
+export const PERF_CHARACTER_ROSTER_CARD = 'characterRosterCard';
 
 class PerfCounters {
   enabled = false;

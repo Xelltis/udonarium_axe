@@ -325,6 +325,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   panel('partyList', 'group_work', 'partyList', 'feature.gmTools.party.title', { audience: 'gameMaster' }),
   panel('ownedCharacters', 'groups', 'ownedCharacters', 'app.fab.ownedCharacters', { audience: 'playing' }),
   panel('targetList', 'my_location', 'targetList', 'app.fab.targetList'),
+  panel('characterRoster', 'recent_actors', 'characterRoster', 'app.fab.characterRoster'),
   panel('characterGenerator', 'person_add_alt', 'characterGenerator', 'common.panel.characterGenerator', {
     audience: 'playing',
   }),

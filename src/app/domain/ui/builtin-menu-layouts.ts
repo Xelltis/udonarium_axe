@@ -40,6 +40,7 @@ const FAB: MenuLayout = {
     ]),
     group('gameResources', 'backpack', 'app.fab.gameResources', [
       'inventory',
+      'characterRoster',
       'buffManager',
       'statusAilment',
       'diceTableSetting',

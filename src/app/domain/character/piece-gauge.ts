@@ -207,7 +207,8 @@ export function selectPieceGauges(root: DataElement | null, roomNames: PieceGaug
   return gauges;
 }
 
-function initialOf(name: string): string {
+/** The first letter of a name, as a bar or a picture without one is marked by; empty for a blank name. */
+export function initialOf(name: string): string {
   const trimmed = name.trim();
   return trimmed.length > 0 ? [...trimmed][0] : '';
 }

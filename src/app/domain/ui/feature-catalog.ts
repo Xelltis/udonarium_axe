@@ -203,6 +203,10 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     way: true,
   }),
   entry('character', 'inventory', 'folder_shared', { commands: ['inventory'], manual: 'inventory' }),
+  entry('character', 'characterRoster', 'recent_actors', {
+    commands: ['characterRoster'],
+    manual: 'character#卓上のキャラクター',
+  }),
   entry('character', 'remoteController', 'settings_remote', {
     audience: 'playing',
     manual: 'character',
