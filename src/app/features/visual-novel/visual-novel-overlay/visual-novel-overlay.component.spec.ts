@@ -16,6 +16,7 @@ import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { GRAVEYARD_LOCATION } from '@axe/domain/character/character-control';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
@@ -27,6 +28,7 @@ import { Jukebox } from '@axe/domain/media/jukebox';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
 import { leftOfSlot, VN_STAGE_SLOT_COUNT } from '@axe/domain/visual-novel/vn-stage-cast';
 import { chatStreamPanelName } from '@axe/features/chat/chat-stream/chat-stream-panel.service';
@@ -1599,6 +1601,95 @@ describe('VisualNovelOverlayComponent', () => {
       expect(component.stageCharacters()).toHaveLength(1);
     });
   });
+  describe('pieces off the table', () => {
+    function speakersOnStage(): string[] {
+      return component.stageCharacters().map((chara) => chara.name);
+    }
+
+    async function moveTo(name: string, place: string): Promise<void> {
+      characterFor(name).setLocation(place);
+      await Promise.resolve();
+      fixture.detectChanges();
+    }
+
+    it('takes a piece put out of sight off the stage, and reads its line in the window as a person’s', async () => {
+      addMessage('こんにちは', 'アリス', addImage());
+      addMessage('……', '闇の魔物', addImage());
+      createComponent();
+      expect(speakersOnStage()).toEqual(['アリス', '闇の魔物']);
+      expect(component.speechLayout()).toBe('bubble');
+
+      await moveTo('闇の魔物', CONCEALED_LOCATION);
+
+      expect(speakersOnStage()).toEqual(['アリス']);
+      expect(component.messages().map((message) => message.text)).toEqual(['こんにちは', '……']);
+      expect(component.currentMessage()?.text).toBe('……');
+      expect(component.speechLayout()).toBe('adv');
+      expect(component.bubbleAnchor()).toBeNull();
+      expect(component.speakerName()).toBe('闇の魔物');
+    });
+
+    it('stands it again once it is brought back to the table', async () => {
+      addMessage('……', '闇の魔物', addImage());
+      createComponent();
+
+      await moveTo('闇の魔物', CONCEALED_LOCATION);
+      expect(speakersOnStage()).toEqual([]);
+
+      await moveTo('闇の魔物', 'table');
+      expect(speakersOnStage()).toEqual(['闇の魔物']);
+      expect(component.activeStageCharacter()?.name).toBe('闇の魔物');
+      expect(component.speechLayout()).toBe('bubble');
+    });
+
+    it('follows the piece itself while it is off the stage, not only the list of pieces', () => {
+      addMessage('……', '闇の魔物', addImage());
+      const lurker = characterFor('闇の魔物');
+      lurker.location.name = CONCEALED_LOCATION;
+      createComponent();
+      expect(speakersOnStage()).toEqual([]);
+
+      lurker.location.name = 'table';
+      TestBed.inject(ObjectChangeService).notifyChanged(lurker.identifier);
+      fixture.detectChanges();
+
+      expect(speakersOnStage()).toEqual(['闇の魔物']);
+    });
+
+    it('takes a piece sent to the graveyard off the stage, its model too, for the game master as for anyone', async () => {
+      addMessage('やあ', 'アリス', addImage());
+      addMessage('ぐふっ', 'ボブ', addImage());
+      characterFor('ボブ').modelIdentifier = 'knight';
+      vi.spyOn(TestBed.inject(ModelStorage), 'get').mockImplementation(
+        (identifier) => (identifier === 'knight' ? { isReady: true, url: 'blob:knight' } : null) as never
+      );
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      createComponent();
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="vn-stage-model"]')).toHaveLength(1);
+
+      await moveTo('ボブ', GRAVEYARD_LOCATION);
+
+      expect(speakersOnStage()).toEqual(['アリス']);
+      expect((fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="vn-stage-model"]')).toHaveLength(0);
+      expect(component.messages().map((message) => message.text)).toContain('ぐふっ');
+
+      await moveTo('ボブ', 'table');
+      expect(speakersOnStage()).toEqual(['アリス', 'ボブ']);
+    });
+
+    it('keeps a piece put away in an inventory on the stage', async () => {
+      addMessage('やあ', 'アリス', addImage());
+      addMessage('どうも', 'ボブ', addImage());
+      createComponent();
+
+      await moveTo('アリス', 'common');
+      await moveTo('ボブ', PeerCursor.myCursor.peerId || 'my-peer');
+
+      expect(speakersOnStage()).toEqual(['アリス', 'ボブ']);
+    });
+  });
+
   describe('what the game master says as themselves', () => {
     function gameMasterSpeaks(text: string): void {
       PeerCursor.myCursor.role = PeerRole.GameMaster;

@@ -2,7 +2,11 @@ import { replayVideoFontFamily, ReplayVideoProduction } from '@axe/application/r
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { PUBLIC_VISIBILITY, type ReplayEvent, ReplayEventKind } from '@axe/domain/replay/replay-event';
 import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
-import { ReplayVideoPacing, ReplayVideoStyle } from '@axe/domain/replay/video/replay-video-timeline';
+import {
+  type ReplayLineSegment,
+  ReplayVideoPacing,
+  ReplayVideoStyle,
+} from '@axe/domain/replay/video/replay-video-timeline';
 import { recorder } from '@axe/testing/canvas-recorder';
 
 const base: ReplayObjectSnapshot[] = [
@@ -135,6 +139,24 @@ describe('ReplayVideoProduction', () => {
     expect(productionOf(events.slice(0, 3)).share().bundledFonts).toBe(true);
 
     expect(productionOf(events.slice(0, 3), { bundledFonts: false }).share().bundledFonts).toBe(false);
+  });
+
+  it('stands a character on the novel stage by where it was as the recording began', () => {
+    const line = said(1, 'やあ');
+    const sayingAsHero = { ...line, detail: { ...line.detail, sendFrom: 'c1', imageIdentifier: 'img-hero' } };
+    const startingIn = (place: string) =>
+      productionOf([sayingAsHero], {
+        base: base.map((one) =>
+          one.identifier === 'c1'
+            ? { ...one, syncData: { attributes: { location: { name: place, x: 0, y: 0 }, posZ: 0 } } }
+            : one
+        ),
+      });
+    const standing = (production: ReplayVideoProduction) =>
+      (production.timeline.segments[0] as ReplayLineSegment).stage.map((figure) => figure.imageIdentifier);
+
+    expect(standing(startingIn('table'))).toEqual(['img-hero']);
+    expect(standing(startingIn('graveyard'))).toEqual([]);
   });
 
   it('is ready at once for a moment with no pictures to wait for', async () => {

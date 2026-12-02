@@ -1,3 +1,5 @@
+import { GRAVEYARD_LOCATION } from '@axe/domain/character/character-control';
+import { isPutOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { VnEmote } from '@axe/domain/visual-novel/vn-emote';
 import { toPortraitSlot } from '@axe/domain/visual-novel/vn-portrait-position';
 
@@ -13,6 +15,12 @@ const LEFT_SPAN = LEFT_MAX - LEFT_MIN;
 
 export const VN_STAGE_MIN_GAP = LEFT_SPAN / (VN_STAGE_SLOT_COUNT - 1);
 
+/** A piece a line was said as, read only for where it is now. */
+export interface VnStagePiece {
+  readonly parent?: unknown;
+  readonly location?: { readonly name?: unknown };
+}
+
 export interface VnStageSource {
   name: string;
   placedAt: number;
@@ -22,9 +30,21 @@ export interface VnStageSource {
   vnPortraitPos: number;
   isSystemMessage: boolean;
   isDicebot: boolean;
-  isGameCharacter: boolean;
+  /** The piece the line was said as, where it is now; null for a line not said as a piece. */
+  speaker: VnStagePiece | null;
   isDiceCommand: boolean;
   emote: VnEmote;
+}
+
+/**
+ * Whether the one a line was said as may stand on the novel stage: a piece, neither in the
+ * graveyard nor put out of sight by the game master. One put away in an inventory stands as one on
+ * the table does, as it is only off the table. Read from where the piece is alone, so every reader
+ * sees the same stage, and a recording, which holds none of the room's objects, may ask it too.
+ */
+export function standsOnNovelStage(speaker: VnStagePiece | null): boolean {
+  if (!speaker) return false;
+  return speaker.location?.name !== GRAVEYARD_LOCATION && !isPutOutOfSight(speaker);
 }
 
 export interface VnStageCharacter {
@@ -140,10 +160,11 @@ export function stageCutFor(resetAt: number, currentPlacedAt: number, isLatest: 
  * Who stands on the novel stage for the last line of `window`, and where.
  *
  * Reading back from that line, it gathers up to six characters with a portrait, one per piece, and
- * stops at a scene change or at `cut`. System lines, dice and dice commands are passed over; a
- * character who left the stage is dropped, unless the current line is the one they leave on. A
- * location or scene line clears the stage. The cast is ordered by slot, spread apart, and the
- * speaker of an ordinary current line is marked active.
+ * stops at a scene change or at `cut`. System lines, dice, dice commands and lines said as no piece
+ * that {@link standsOnNovelStage} are passed over; a character who left the stage is dropped,
+ * unless the current line is the one they leave on. A location or scene line clears the stage. The
+ * cast is ordered by slot, spread apart, and the speaker of an ordinary current line is marked
+ * active.
  */
 export function buildVnStage(
   window: readonly VnStageSource[],
@@ -163,7 +184,7 @@ export function buildVnStage(
     if (source.isSystemMessage || source.isDicebot) continue;
     if (source.isDiceCommand) continue;
     if (source.emote.kind === 'scene') break;
-    if (!source.isGameCharacter) continue;
+    if (!standsOnNovelStage(source.speaker)) continue;
     if (source.name.length < 1 || source.imageIdentifier.length < 1) continue;
     const identity = stageIdentityOf(source);
     if (found.has(identity) || retired.has(identity)) continue;

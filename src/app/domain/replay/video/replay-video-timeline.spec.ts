@@ -176,6 +176,74 @@ describe('laying a recording out as a video', () => {
       expect(line.stage).toEqual([]);
     });
 
+    function stagesOf(timeline: ReturnType<typeof buildReplayVideoTimeline>): string[][] {
+      return timeline.segments
+        .filter((segment): segment is ReplayLineSegment => segment.kind === 'line')
+        .map((line) => line.stage.map((figure) => figure.imageIdentifier));
+    }
+
+    const isCharacter = (identifier: string) => identifier.startsWith('c-');
+
+    it('takes a character off the stage once it is put out of sight, and stands it again as it comes back', () => {
+      const timeline = buildReplayVideoTimeline(
+        [
+          character('c-alice', 'アリス', 'img-a', 'やあ'),
+          character('c-bob', 'ボブ', 'img-b', 'またな'),
+          move('c-bob', [0, 0], [0, 0], 'concealed'),
+          character('c-alice', 'アリス', 'img-a', 'ボブは？'),
+          character('c-bob', 'ボブ', 'img-b', '（声だけ）'),
+          move('c-bob', [0, 0], [0, 0], 'table'),
+          character('c-alice', 'アリス', 'img-a', 'いた'),
+        ],
+        options({ isCharacter })
+      );
+
+      expect(stagesOf(timeline)).toEqual([['img-a'], ['img-a', 'img-b'], ['img-a'], ['img-a'], ['img-a', 'img-b']]);
+      const unseen = timeline.segments.filter((segment) => segment.kind === 'line')[3] as ReplayLineSegment;
+      expect(unseen).toMatchObject({ mode: 'speech', speaker: 'ボブ' });
+      expect(unseen.stage.some((figure) => figure.isActive)).toBe(false);
+    });
+
+    it('takes a character sent to the graveyard off the stage, though the move is kept from the viewer', () => {
+      const timeline = buildReplayVideoTimeline(
+        [
+          character('c-alice', 'アリス', 'img-a', 'やあ'),
+          character('c-bob', 'ボブ', 'img-b', 'ぐふっ'),
+          event(
+            ReplayEventKind.ObjectMove,
+            { from: { name: 'table', x: 0, y: 0, z: 0 }, to: { name: 'graveyard', x: 0, y: 0, z: 0 } },
+            { targetId: 'c-bob', visibility: GM_ONLY_VISIBILITY as ReplayVisibility }
+          ),
+          character('c-alice', 'アリス', 'img-a', 'ボブ……'),
+        ],
+        options({ isCharacter })
+      );
+
+      expect(stagesOf(timeline)).toEqual([['img-a'], ['img-a', 'img-b'], ['img-a']]);
+    });
+
+    it('keeps a character put away in an inventory on the stage', () => {
+      const timeline = buildReplayVideoTimeline(
+        [
+          character('c-alice', 'アリス', 'img-a', 'やあ'),
+          move('c-alice', [0, 0], [0, 0], 'common'),
+          character('c-bob', 'ボブ', 'img-b', 'どうも'),
+        ],
+        options({ isCharacter })
+      );
+
+      expect(stagesOf(timeline).at(-1)).toEqual(['img-a', 'img-b']);
+    });
+
+    it('stands no character that was already in the graveyard as the recording began', () => {
+      const timeline = buildReplayVideoTimeline(
+        [character('c-alice', 'アリス', 'img-a', 'やあ'), character('c-bob', 'ボブ', 'img-b', '……')],
+        options({ isCharacter, placeOf: (identifier) => (identifier === 'c-bob' ? 'graveyard' : 'table') })
+      );
+
+      expect(stagesOf(timeline)).toEqual([['img-a'], ['img-a']]);
+    });
+
     it('sets the scene behind what follows', () => {
       const timeline = buildReplayVideoTimeline(
         [event(ReplayEventKind.VnScene, {}, { targetId: 'bg-forest' }), say('森だ')],

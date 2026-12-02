@@ -1,4 +1,4 @@
-import { GameCharacter } from '@axe/domain/character/game-character';
+import type { GameCharacter } from '@axe/domain/character/game-character';
 
 export const GRAVEYARD_LOCATION = 'graveyard';
 

@@ -86,6 +86,8 @@ export interface ReplayVideoTimelineOptions {
   opening?: { title: string; subtitle: string } | null;
   /** Whether a line was said as a character, so their portrait may stand on the novel stage. */
   isCharacter?: (identifier: string) => boolean;
+  /** The name of the place a character was in as the recording began, such as the table or the graveyard. */
+  placeOf?: (identifier: string) => string;
   /** Where a character stands on the novel stage when the line does not say. */
   stageSlotOf?: (identifier: string) => number | null;
   /** The piece a part belonged to at a point in the recording, so its change shows over the piece. */
@@ -298,6 +300,10 @@ class TimelineBuilder {
   private readonly timeOfSeq = new Map<number, number>();
   private readonly images = new Set<string>();
   private readonly stageWindow: VnStageSource[] = [];
+  /** Each character lines were said as, kept where the recording has moved it by the moment being laid out. */
+  private readonly speakers = new Map<string, { location: { name: string } }>();
+  /** Moves made while a line waited to be laid out, carried on once it is, so it is staged as it was said. */
+  private readonly movesWaiting: { speaker: { location: { name: string } }; place: string }[] = [];
   private readonly pacing: ReplayVideoPacing;
   private readonly speed: number;
   private readonly quietCapMs: number;
@@ -349,6 +355,7 @@ class TimelineBuilder {
   }
 
   private read(event: ReplayEvent, index: number): void {
+    this.followMove(event);
     if (event.kind === ReplayEventKind.MediaSoundEffect) {
       const roll = this.lastRoll;
       if (roll && event.t - roll.t <= DICE_SOUND_WINDOW_MS) this.timeOfSeq.set(event.seq, roll.startMs);
@@ -488,11 +495,46 @@ class TimelineBuilder {
         vnPortraitPos: Number(field('vnPortraitPos') ?? -1),
         isSystemMessage: isSystem,
         isDicebot: isDice,
-        isGameCharacter: sendFrom.length > 0 && (this.options.isCharacter?.(sendFrom) ?? false),
+        speaker: this.isCharacter(sendFrom) ? this.speakerAt(sendFrom) : null,
         isDiceCommand: false,
         emote: vnEmoteOf(code, raw),
       },
     };
+  }
+
+  private isCharacter(identifier: string): boolean {
+    return identifier.length > 0 && (this.options.isCharacter?.(identifier) ?? false);
+  }
+
+  /**
+   * A character as the stage reads it: the one record kept of it, which a move later in the
+   * recording carries on, so the stage of each moment stands it where it is by then.
+   */
+  private speakerAt(identifier: string): { location: { name: string } } {
+    let speaker = this.speakers.get(identifier);
+    if (!speaker) {
+      speaker = { location: { name: this.options.placeOf?.(identifier) ?? '' } };
+      this.speakers.set(identifier, speaker);
+    }
+    return speaker;
+  }
+
+  /**
+   * Carries a character's move to the place it goes, whoever the video is made for: the stage is
+   * the same for everyone, as the novel mode's is, so a piece put out of sight leaves it for all. A
+   * move made while a line waits to be laid out waits with it.
+   */
+  private followMove(event: ReplayEvent): void {
+    if (event.kind !== ReplayEventKind.ObjectMove || !this.isCharacter(event.targetId ?? '')) return;
+    const to = event.detail['to'];
+    const place = to !== null && typeof to === 'object' ? (to as Record<string, unknown>)['name'] : undefined;
+    if (typeof place !== 'string') return;
+    this.movesWaiting.push({ speaker: this.speakerAt(event.targetId ?? ''), place });
+    if (!this.pendingCommand) this.carryMoves();
+  }
+
+  private carryMoves(): void {
+    for (const { speaker, place } of this.movesWaiting.splice(0)) speaker.location = { name: place };
   }
 
   /**
@@ -508,6 +550,7 @@ class TimelineBuilder {
     if (command.event.actorId !== dice.actorId || !sameTab || !soon) return null;
     if (!DICE_COMMAND.test(command.text.split(/\s+/)[0] ?? '')) return null;
     this.pendingCommand = null;
+    this.carryMoves();
     command.source.isDiceCommand = true;
     this.stageWindow.push(command.source);
     return command;
@@ -518,6 +561,7 @@ class TimelineBuilder {
     if (!line) return;
     this.pendingCommand = null;
     this.pushLine(line);
+    this.carryMoves();
   }
 
   private pushLine(line: ChatLine): void {

@@ -156,7 +156,7 @@ export class VnStageViewService {
         vnPortraitPos: message.vnPortraitPos,
         isSystemMessage: message.isSystemMessage,
         isDicebot: message.isDicebot,
-        isGameCharacter: this.isGameCharacterSender(message.sendFrom ?? ''),
+        speaker: this.speakingPieceOf(message.sendFrom ?? ''),
         isDiceCommand: this.playback.isDiceCommandAt(i),
         emote: vnEmoteOf(message.vnEmote, readableMessageText(message, this.t)),
       });
@@ -192,9 +192,16 @@ export class VnStageViewService {
     return toPortraitSlot(source.imagePos) ?? 0;
   }
 
-  private isGameCharacterSender(identifier: string): boolean {
-    if (identifier.length < 1) return false;
-    return this.objectStore.get(identifier) instanceof GameCharacter;
+  /**
+   * The piece a line was said as, followed so the stage changes as it is put out of sight, sent to
+   * the graveyard or brought back; null for a line not said as a piece.
+   */
+  private speakingPieceOf(identifier: string): GameCharacter | null {
+    if (identifier.length < 1) return null;
+    const piece = this.objectStore.get(identifier);
+    if (!(piece instanceof GameCharacter)) return null;
+    this.objectChange.versionOf(piece.identifier)();
+    return piece;
   }
 
   /**

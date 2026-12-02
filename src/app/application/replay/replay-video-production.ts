@@ -315,6 +315,12 @@ function lookupsOf(manifest: ReplayManifest | null, base: readonly ReplayObjectS
 
   return {
     isCharacter: (identifier: string) => characters.has(identifier),
+    placeOf: (identifier: string) => {
+      const character = byIdentifier.get(identifier);
+      if (!character) return '';
+      const location = syncValueOf(character.syncData, 'location') as Record<string, unknown> | undefined;
+      return String(location?.['name'] ?? '');
+    },
     stageSlotOf: (identifier: string) => {
       const character = byIdentifier.get(identifier);
       return character ? toPortraitSlot(syncValueOf(character.syncData, 'vnPortraitPos')) : null;
