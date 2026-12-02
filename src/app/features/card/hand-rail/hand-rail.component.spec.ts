@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { HandRailService } from '@axe/application/card/hand-rail.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -8,6 +9,8 @@ import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { Network } from '@axe/core/network/network';
+import { ImageStorage } from '@axe/core/storage/image-storage';
+import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card, CardState } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
@@ -15,7 +18,9 @@ import { handLocationOf } from '@axe/domain/card/hand-location';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { HandRailComponent } from '@axe/features/card/hand-rail/hand-rail.component';
+import { HandSortPreferenceService } from '@axe/features/card/hand-rail/hand-sort-preference.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { CardFacePreviewComponent } from '@axe/ui/components/card-face-preview/card-face-preview.component';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('HandRailComponent', () => {
@@ -96,6 +101,34 @@ describe('HandRailComponent', () => {
     await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelector('card-face-preview')).toBeTruthy();
+  });
+
+  it('lays the words on the front over a card of your own hand, and never those on its back', async () => {
+    PeerCursor.myCursor.userId = 'back-reader';
+    const front = ImageStorage.instance.add('hand-rail-words-front.png');
+    const card = Card.create('札', front.identifier, 'back.png');
+    card.faceText = '宝の地図';
+    card.backText = '罠';
+    card.toHand('back-reader');
+    TestBed.inject(HandRailService).open();
+
+    try {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const preview = fixture.debugElement.query(By.directive(CardFacePreviewComponent));
+      (preview.componentInstance as unknown as { onImageLoad(image: HTMLImageElement): void }).onImageLoad({
+        naturalWidth: 200,
+        naturalHeight: 300,
+      } as HTMLImageElement);
+      fixture.detectChanges();
+
+      expect(card.isVisible).toBe(true);
+      expect((preview.nativeElement as HTMLElement).textContent).toContain('宝の地図');
+      expect((preview.nativeElement as HTMLElement).textContent).not.toContain('罠');
+    } finally {
+      card.destroy();
+      ImageStorage.instance.delete(front.identifier);
+    }
   });
 
   it('puts a card face up back onto the table and out of the hand', () => {
@@ -369,6 +402,133 @@ describe('HandRailComponent', () => {
       open.mock.calls[0][1][0].action!();
 
       expect(card.location.name).toBe(handLocationOf('other'));
+    });
+  });
+
+  describe('laying the hand out', () => {
+    const made: Card[] = [];
+    let sort: HandSortPreferenceService;
+    const ownElementsFromPoint = Object.getOwnPropertyDescriptor(document, 'elementsFromPoint');
+
+    function trump(code: string, handOrder: number): Card {
+      const card = Card.create(code, `./assets/images/trump/${code}.webp`, 'back.png');
+      card.toHand('sorter', handOrder);
+      made.push(card);
+      return card;
+    }
+
+    async function openTheRail(): Promise<void> {
+      TestBed.inject(HandRailService).open();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    function railedNames(): string[] {
+      return [...fixture.nativeElement.querySelectorAll('.hand-card > div')].map(
+        (face: Element) => face.getAttribute('title') ?? ''
+      );
+    }
+
+    async function dragTheFirstCardToTheEndOfTheRail(): Promise<void> {
+      const rail = fixture.nativeElement.querySelector('.hand-rail') as HTMLElement;
+      Object.defineProperty(document, 'elementsFromPoint', { configurable: true, value: () => [rail] });
+      const element = fixture.nativeElement.querySelector('.hand-card') as HTMLElement;
+      const at = (x: number) => ({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: 50 });
+      element.dispatchEvent(new PointerEvent('pointerdown', at(10)));
+      element.dispatchEvent(new PointerEvent('pointermove', at(5000)));
+      element.dispatchEvent(new PointerEvent('pointerup', at(5000)));
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    beforeEach(() => {
+      localStorage.removeItem(STORAGE_KEYS.handSort);
+      PeerCursor.myCursor.userId = 'sorter';
+      sort = TestBed.inject(HandSortPreferenceService);
+      sort.setSort('manual');
+    });
+
+    afterEach(() => {
+      if (ownElementsFromPoint) Object.defineProperty(document, 'elementsFromPoint', ownElementsFromPoint);
+      else delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
+      for (const card of made.splice(0)) card.destroy();
+      localStorage.removeItem(STORAGE_KEYS.handSort);
+      vi.restoreAllMocks();
+    });
+
+    it('lays the hand out the way picked, and shows the order arranged by hand again when that is picked', async () => {
+      const kingOfSpades = trump('s13', 1);
+      const aceOfClubs = trump('c01', 2);
+      const fiveOfHearts = trump('h05', 3);
+      await openTheRail();
+      expect(railedNames()).toEqual(['s13', 'c01', 'h05']);
+
+      sort.setSort('suit');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(railedNames()).toEqual(['c01', 'h05', 's13']);
+      expect(component.cards()).toEqual([kingOfSpades, aceOfClubs, fiveOfHearts]);
+      expect([kingOfSpades, aceOfClubs, fiveOfHearts].map((card) => card.handOrder)).toEqual([1, 2, 3]);
+
+      sort.setSort('manual');
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(railedNames()).toEqual(['s13', 'c01', 'h05']);
+    });
+
+    it('offers the ways from its button and keeps the one picked in this browser', async () => {
+      trump('s13', 1);
+      trump('c01', 2);
+      const open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
+      await openTheRail();
+
+      (fixture.nativeElement.querySelector('[data-testid="hand-sort"]') as HTMLButtonElement).click();
+      open.mock.calls[0][1][2].action!();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(sort.sort()).toBe('rank');
+      expect(localStorage.getItem(STORAGE_KEYS.handSort)).toBe('rank');
+      expect(railedNames()).toEqual(['c01', 's13']);
+    });
+
+    it('rearranges the hand by a drag along the rail only while it is laid out as arranged by hand', async () => {
+      const kingOfSpades = trump('s13', 1);
+      const aceOfClubs = trump('c01', 2);
+      sort.setSort('suit');
+      await openTheRail();
+
+      await dragTheFirstCardToTheEndOfTheRail();
+
+      expect([kingOfSpades.handOrder, aceOfClubs.handOrder]).toEqual([1, 2]);
+      expect(railedNames()).toEqual(['c01', 's13']);
+
+      sort.setSort('manual');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      await dragTheFirstCardToTheEndOfTheRail();
+
+      expect(component.cards()).toEqual([aceOfClubs, kingOfSpades]);
+    });
+
+    it('plays the card the buttons stand on, wherever the way picked has put it', async () => {
+      const kingOfSpades = trump('s13', 1);
+      const aceOfClubs = trump('c01', 2);
+      vi.spyOn(TestBed.inject(TableFocusService), 'focusOn').mockImplementation(() => undefined);
+      sort.setSort('suit');
+      await openTheRail();
+
+      (fixture.nativeElement.querySelector('.hand-card') as HTMLElement).dispatchEvent(
+        new PointerEvent('pointerenter')
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+      (fixture.nativeElement.querySelector('.hand-card button') as HTMLButtonElement).click();
+
+      expect(aceOfClubs.location.name).toBe('table');
+      expect(kingOfSpades.location.name).toBe(handLocationOf('sorter'));
     });
   });
 

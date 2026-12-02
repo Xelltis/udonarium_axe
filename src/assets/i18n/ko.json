@@ -1285,7 +1285,12 @@
         "discardPairs": "페어 버리기",
         "noPairs": "같은 숫자의 짝이 없습니다",
         "discardHand": "패 전부 버리기",
-        "discardHandConfirm": "패 {{count}}장을 전부 버립니다. 카드는 뒷면인 채로 덱 하나로 모아 내려놓습니다."
+        "discardHandConfirm": "패 {{count}}장을 전부 버립니다. 카드는 뒷면인 채로 덱 하나로 모아 내려놓습니다.",
+        "sortBy": "패 정렬",
+        "sortManual": "직접 놓은 순서",
+        "sortSuit": "무늬 순",
+        "sortRank": "숫자 순",
+        "sortName": "이름 순"
       },
       "title": "카드",
       "settingTitle": "카드 설정",
@@ -1299,7 +1304,9 @@
         "text": "카드 문장",
         "textHint": "루비는 |한자《읽기》, 인용은 줄 맨 앞의 > 로 지정할 수 있습니다.",
         "fontSize": "글자 크기",
-        "fontColor": "글자 색"
+        "fontColor": "글자 색",
+        "backText": "뒷면 문구",
+        "backTextHint": "앞면을 볼 수 없는 사람에게 뒷면 그림 위에 표시됩니다. 모두에게 전달되므로 비밀은 적지 마세요. 글자 크기와 색은 앞면과 같습니다."
       },
       "drawDialog": {
         "title": "카드 뽑기",

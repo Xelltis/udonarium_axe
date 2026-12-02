@@ -18,6 +18,12 @@ export enum CardState {
   BACK,
 }
 
+/**
+ * Which side of a card a place lays the words over: the side this seat sees, or the front or the
+ * back whatever this seat sees, for a place that shows one side alone.
+ */
+export type CardSideShown = 'seen' | 'front' | 'back';
+
 @SyncObject('card')
 export class Card extends OwnedTabletopObject {
   static readonly DEFAULT_FACE_FONT_SIZE = 18;
@@ -54,12 +60,35 @@ export class Card extends OwnedTabletopObject {
   }
   /** Text drawn over the front face. Legacy cards without the element read as empty. */
   get faceText(): string {
-    return this.getCommonValue('text', '');
+    return this.commonNoteOf('text');
   }
   set faceText(value: string) {
-    this.setOrCreateCommonValue('text', value, { type: DataElementType.NOTE, currentValue: value });
-    const element = this.commonDataElement?.getFirstElementByName('text');
-    if (element && element.currentValue !== value) element.currentValue = value;
+    this.setCommonNote('text', value);
+  }
+  /**
+   * Text written over the back, such as the kind of card it is, for telling cards apart while they
+   * lie face down. It is no secret: everyone is handed it, whoever may see the front. Cards made
+   * before there was such text, and cards never given any, read as empty and hold no element for it.
+   */
+  get backText(): string {
+    return this.commonNoteOf('backtext');
+  }
+  set backText(value: string) {
+    if (value.length < 1 && !this.getElement('backtext', this.commonDataElement)) return;
+    this.setCommonNote('backtext', value);
+  }
+  /**
+   * The words a place draws over the card for this seat. Over the side this seat sees, they are the
+   * face text where it sees the front ({@link isVisible}) and the back text where it does not, so the
+   * back text never lies over a front or its words. A place that shows the front alone draws the face
+   * text only where this seat sees the front, and nothing otherwise. A place that shows the back alone,
+   * as it does where this seat may not look at the front there, draws the back text, which is no
+   * secret.
+   */
+  wordsShownOn(side: CardSideShown = 'seen'): string {
+    if (side === 'back') return this.backText;
+    if (this.isVisible) return this.faceText;
+    return side === 'front' ? '' : this.backText;
   }
   /**
    * Font size of the face text, kept between 1 and 120 and rounded to a whole number.
@@ -81,6 +110,15 @@ export class Card extends OwnedTabletopObject {
   }
   set faceFontColor(value: string) {
     this.setOrCreateCommonValue('fontcolor', FACE_FONT_COLOR.test(value) ? value : Card.DEFAULT_FACE_FONT_COLOR);
+  }
+  private commonNoteOf(name: string): string {
+    const value = this.getElement(name, this.commonDataElement)?.value;
+    return value == null ? '' : `${value}`;
+  }
+  private setCommonNote(name: string, value: string): void {
+    this.setOrCreateCommonValue(name, value, { type: DataElementType.NOTE, currentValue: value });
+    const element = this.commonDataElement?.getFirstElementByName(name);
+    if (element && element.currentValue !== value) element.currentValue = value;
   }
   private setOrCreateCommonValue(name: string, value: string | number, attributes: Attributes = {}): void {
     const existing = this.commonDataElement?.getFirstElementByName(name);

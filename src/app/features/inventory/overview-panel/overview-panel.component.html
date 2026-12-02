@@ -78,9 +78,10 @@
   <div class="max-w-62.5 text-[12px]" [ngClass]="pointerEventsStyle" [ngStyle]="{ width: overViewCardWidth + 'px' }">
     @if (hasImage()) {
       <div class="relative">
-        @if (overviewFaceCard; as faceCard) {
+        @if (overviewFace; as face) {
           <card-face-preview
-            [card]="faceCard"
+            [card]="face.card"
+            [side]="face.side"
             [imageUrl]="imageUrl()"
             [frameWidth]="250"
             [frameHeight]="330"
@@ -715,10 +716,11 @@
     @if (faceWhiteBoard; as board) {
       <white-board-face class="size-full" data-testid="enlarged-white-board" [whiteBoard]="board" [padding]="16" />
     } @else {
-      @if (overviewFaceCard; as faceCard) {
+      @if (overviewFace; as face) {
         <card-face-preview
           class="block size-full"
-          [card]="faceCard"
+          [card]="face.card"
+          [side]="face.side"
           [imageUrl]="imageUrl()"
           [padding]="16"
           [framed]="false"

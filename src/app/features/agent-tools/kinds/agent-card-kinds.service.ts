@@ -243,7 +243,7 @@ export class AgentCardKinds {
     return {
       kind: Card.aliasName,
       description:
-        "A card lying loose on the table, or held in this seat's hand. Where its face is not shown to this seat it goes by a plain title, and its name, words and how they are drawn are left out; the game master is shown every face. A card another seat connected now peeks at is theirs: it is not turned over, peeked at or taken into a hand. Cards inside a stack are not listed here: reach them through the card-stack's actions.",
+        "A card lying loose on the table, or held in this seat's hand. Where its face is not shown to this seat it goes by a plain title, and its name, the words on its front and how they are drawn are left out, while the words on its back are read all the same; the game master is shown every face. A card another seat connected now peeks at is theirs: it is not turned over, peeked at or taken into a hand. Cards inside a stack are not listed here: reach them through the card-stack's actions.",
       list: () => this.cards(),
       idOf: (card) => card.identifier,
       nameOf: (card) => (shown(card) ? card.name : this.t('feature.card.title')),
@@ -269,6 +269,18 @@ export class AgentCardKinds {
             face((card) => card.faceText),
             (card, value) => {
               card.faceText = value;
+            }
+          ),
+          refuse: faceSheet,
+        },
+        {
+          ...textField<Card>(
+            'back_text',
+            'The words written over its back, drawn there wherever its face is not shown, such as the kind of card it is. Every seat reads them, the face shown to it or not; they are changed where its face is.',
+            'write',
+            (card) => card.backText,
+            (card, value) => {
+              card.backText = value;
             }
           ),
           refuse: faceSheet,

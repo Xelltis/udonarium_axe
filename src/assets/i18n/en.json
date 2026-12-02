@@ -1285,7 +1285,12 @@
         "discardPairs": "Discard pairs",
         "noPairs": "No matching pair",
         "discardHand": "Discard whole hand",
-        "discardHandConfirm": "Discard all {{count}} cards in your hand? They go to the table face down, as one stack."
+        "discardHandConfirm": "Discard all {{count}} cards in your hand? They go to the table face down, as one stack.",
+        "sortBy": "Sort the hand",
+        "sortManual": "As arranged by hand",
+        "sortSuit": "By suit",
+        "sortRank": "By rank",
+        "sortName": "By name"
       },
       "title": "Card",
       "settingTitle": "Card settings",
@@ -1299,7 +1304,9 @@
         "text": "Card text",
         "textHint": "Use |word《reading》 for ruby text and start a line with > for a quotation.",
         "fontSize": "Font size",
-        "fontColor": "Font colour"
+        "fontColor": "Font colour",
+        "backText": "Back text",
+        "backTextHint": "Shown over the back to anyone who cannot see the front. Everyone receives it, so keep secrets out of it. It takes the same font size and colour as the face."
       },
       "drawDialog": {
         "title": "Draw cards",

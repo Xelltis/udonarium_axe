@@ -301,6 +301,51 @@ describe('CardComponent', () => {
     });
   });
 
+  describe('the words over it, which the canvas draws from a picture taken here', () => {
+    let card: Card;
+
+    const drawn = () => {
+      TestBed.inject(ObjectChangeService).notifyChanged(card.identifier);
+      fixture.detectChanges();
+      const pictured = (fixture.nativeElement as HTMLElement).querySelector('card-face-text');
+      return { pictured: component.picturesFace(), words: pictured?.textContent?.trim() ?? null };
+    };
+
+    beforeEach(() => {
+      beMyself('me');
+      card = Card.create('秘密', 'front', 'back');
+      card.location.name = 'table';
+      card.faceDown();
+      fixture.componentRef.setInput('card', card);
+    });
+
+    afterEach(() => card.destroy());
+
+    it('are the words on its back while this seat does not see its front, and none where there are none', () => {
+      expect(drawn()).toEqual({ pictured: false, words: null });
+
+      card.backText = '罠';
+      card.faceText = '宝の地図';
+      expect(drawn()).toEqual({ pictured: true, words: '罠' });
+
+      card.owner = 'someone-else';
+      expect(drawn()).toEqual({ pictured: true, words: '罠' });
+    });
+
+    it('are the words on its front, and never those on its back, where this seat sees the front', () => {
+      card.backText = '罠';
+      card.faceText = '宝の地図';
+      card.owner = 'me';
+      expect(drawn()).toEqual({ pictured: true, words: '宝の地図' });
+
+      card.faceUp();
+      expect(drawn()).toEqual({ pictured: true, words: '宝の地図' });
+
+      card.faceText = '';
+      expect(drawn()).toEqual({ pictured: false, words: null });
+    });
+  });
+
   it('moves as wide as its size and as deep as the picture the canvas draws it with runs', () => {
     vi.spyOn(TestBed.inject(PictureSizeService), 'sizeOf').mockReturnValue({ width: 200, height: 300 });
     const card = Card.create('テストカード', 'front', 'back');

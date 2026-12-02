@@ -212,14 +212,14 @@ export class CardComponent {
   });
 
   /**
-   * Whether the canvas draws the card's face from a picture taken of it here, as it does of a face
-   * that carries words: the canvas draws only the card's own pictures.
+   * Whether the canvas draws the card from a picture taken of it here, as it does of a card that
+   * carries words over the side this seat sees: the canvas draws only the card's own pictures.
    */
   readonly picturesFace = computed(() => {
     const card = this.card();
     this.objectChange.versionOf(card.identifier)();
     this.objectChange.networkVersion();
-    return card.isVisible && card.faceText.length > 0;
+    return card.wordsShownOn().length > 0;
   });
   private readonly pictured = viewChild<ElementRef<HTMLElement>>('pictured');
 

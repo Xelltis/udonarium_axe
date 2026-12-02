@@ -73,6 +73,56 @@ describe('CardFaceTextComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('private hand');
   });
 
+  it('draws the words on the back of a card face down to this seat, in the size and colour of the face text', () => {
+    card.faceText = 'secret';
+    card.backText = '罠';
+    card.faceFontSize = 21;
+    card.faceFontColor = '#ff8800';
+    card.state = CardState.BACK;
+    objectChange.notifyChanged(card.identifier);
+    fixture.detectChanges();
+
+    const words = fixture.nativeElement.querySelector('div') as HTMLDivElement;
+    expect(words.textContent).toContain('罠');
+    expect(words.textContent).not.toContain('secret');
+    expect(words.style.fontSize).toBe('30px');
+    expect(words.style.color).toBe('#ff8800');
+  });
+
+  it('draws no back text over a front this seat sees: face up, in its hand, or peeked at by it', () => {
+    card.faceText = 'front words';
+    card.backText = '罠';
+    const seen = () => {
+      objectChange.notifyChanged(card.identifier);
+      fixture.detectChanges();
+      return fixture.nativeElement.textContent as string;
+    };
+
+    expect(seen()).toContain('front words');
+    card.state = CardState.BACK;
+    card.owner = 'me';
+    expect(seen()).toContain('front words');
+    card.toHand('me');
+    expect(seen()).toContain('front words');
+    expect(seen()).not.toContain('罠');
+  });
+
+  it('draws over a side named the words of that side alone', () => {
+    card.faceText = 'front words';
+    card.backText = '罠';
+    card.state = CardState.BACK;
+    fixture.componentRef.setInput('side', 'front');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('div')).toBeNull();
+
+    card.state = CardState.FRONT;
+    fixture.componentRef.setInput('side', 'back');
+    objectChange.notifyChanged(card.identifier);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('罠');
+    expect(fixture.nativeElement.textContent).not.toContain('front words');
+  });
+
   it('takes the colour the card was given rather than the theme', () => {
     card.faceText = 'ink';
     card.faceFontColor = '#ff8800';

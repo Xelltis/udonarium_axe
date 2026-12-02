@@ -110,15 +110,15 @@ export class CardStackComponent {
   readonly cardStack = input.required<CardStack>();
 
   /**
-   * Whether the canvas draws the top card from a picture taken of it here, as it does of a face that
-   * carries words: the canvas draws only the card's own picture.
+   * Whether the canvas draws the top card from a picture taken of it here, as it does of a card that
+   * carries words over the side this seat sees: the canvas draws only the card's own picture.
    */
   readonly picturesTop = computed(() => {
     this.objectChange.versionOf(this.cardStack().identifier)();
     this.objectChange.networkVersion();
     const top = this.cardStack().topCard;
     if (top) this.objectChange.versionOf(top.identifier)();
-    return !!top && top.isVisible && top.faceText.length > 0;
+    return !!top && top.wordsShownOn().length > 0;
   });
   private readonly pictured = viewChild<ElementRef<HTMLElement>>('pictured');
 

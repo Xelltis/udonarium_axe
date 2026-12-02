@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { Network } from '@axe/core/network/network';
+import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
@@ -11,6 +13,14 @@ import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { expectClosesForAGuest } from '@axe/testing/closes-for-a-guest';
 import { beMyself } from '@axe/testing/peer-context-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { CardFacePreviewComponent } from '@axe/ui/components/card-face-preview/card-face-preview.component';
+
+/** The previews in a row other than the one of the back shown where the front is kept. */
+function frontPreviewsIn(row: HTMLElement): Element[] {
+  return [...row.querySelectorAll('card-face-preview')].filter(
+    (preview) => !preview.closest('[data-testid="card-list-face-withheld"]')
+  );
+}
 
 describe('CardStackCardListComponent', () => {
   let component: CardStackCardListComponent;
@@ -108,7 +118,7 @@ describe('CardStackCardListComponent', () => {
       fixture.detectChanges();
 
       expect(row(hidden).querySelector('[data-testid="card-list-face-withheld"]')).not.toBeNull();
-      expect(row(hidden).querySelector('card-face-preview')).toBeNull();
+      expect(frontPreviewsIn(row(hidden))).toEqual([]);
       expect(row(hidden).textContent).toContain('表は伏せられています');
       expect(row(hidden).querySelector('input[type="text"]')).toBeNull();
       expect(row(shown).querySelector('[data-testid="card-list-face-withheld"]')).toBeNull();
@@ -141,12 +151,42 @@ describe('CardStackCardListComponent', () => {
       expect(stack.cards[0].isFront).toBe(true);
       for (const card of stack.cards) {
         expect(row(card).querySelector('[data-testid="card-list-face-withheld"]')).not.toBeNull();
-        expect(row(card).querySelector('card-face-preview')).toBeNull();
+        expect(frontPreviewsIn(row(card))).toEqual([]);
         expect(row(card).querySelector('input[type="text"]')).toBeNull();
         expect(row(card).querySelector('[data-testid="card-list-edit"]')).toBeNull();
       }
       expect(text).not.toContain('♠');
       expect(text).not.toContain('山札内の文章');
+    });
+
+    it('lays the words on the back of each card over its back, and never the words on its front', () => {
+      const back = ImageStorage.instance.add('card-list-words-back.png');
+      const [trap, plain] = stack.cards;
+      for (const card of stack.cards) card.imageDataElement!.getFirstElementByName('back')!.value = back.identifier;
+      trap.backText = '罠';
+      trap.faceText = '山札内の文章';
+      trap.faceDown();
+      try {
+        fixture.detectChanges();
+        const backs = [trap, plain].map((card) => {
+          const preview = fixture.debugElement
+            .queryAll(By.directive(CardFacePreviewComponent))
+            .find((found) => row(card).contains(found.nativeElement))!;
+          (preview.componentInstance as unknown as { onImageLoad(image: HTMLImageElement): void }).onImageLoad({
+            naturalWidth: 200,
+            naturalHeight: 300,
+          } as HTMLImageElement);
+          return preview.nativeElement as HTMLElement;
+        });
+        fixture.detectChanges();
+
+        expect(backs.map((preview) => preview.closest('[data-testid="card-list-face-withheld"]'))).not.toContain(null);
+        expect(backs.map((preview) => preview.querySelector('img')?.getAttribute('src'))).toEqual([back.url, back.url]);
+        expect(backs.map((preview) => preview.textContent?.trim())).toEqual(['罠', '']);
+        expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('山札内の文章');
+      } finally {
+        ImageStorage.instance.delete(back.identifier);
+      }
     });
 
     it('takes no name or front picture from a player, and opens no card sheet', async () => {

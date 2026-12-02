@@ -1285,7 +1285,12 @@
         "discardPairs": "ペアを捨てる",
         "noPairs": "同じ数字の組がありません",
         "discardHand": "手札を全部捨てる",
-        "discardHandConfirm": "手札の {{count}} 枚を全部捨てます。カードは裏向きのまま 1 つの山にまとめて場に出ます。"
+        "discardHandConfirm": "手札の {{count}} 枚を全部捨てます。カードは裏向きのまま 1 つの山にまとめて場に出ます。",
+        "sortBy": "並べ方",
+        "sortManual": "手で並べた順",
+        "sortSuit": "スートの順",
+        "sortRank": "数字の順",
+        "sortName": "名前の順"
       },
       "title": "カード",
       "settingTitle": "カード設定",
@@ -1299,7 +1304,9 @@
         "text": "カード文章",
         "textHint": "ルビは |漢字《かんじ》、引用は行頭の > で指定できます。",
         "fontSize": "文字サイズ",
-        "fontColor": "文字色"
+        "fontColor": "文字色",
+        "backText": "裏の文字",
+        "backTextHint": "表の見えない人に、裏の絵の上に出ます。全員に届くので、秘密は書かないでください。文字サイズと文字色は表と同じです。"
       },
       "drawDialog": {
         "title": "カードを引く",

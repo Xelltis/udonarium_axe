@@ -19,7 +19,17 @@
         class="rounded-ui-sm border-ui-border-panel hover:border-ui-accent h-28 w-20 cursor-pointer overflow-hidden border border-solid bg-transparent p-0 transition-[border-color,transform] hover:-translate-y-1"
         (click)="draw(card)"
       >
-        <img class="size-full object-cover" [src]="backImageUrl(card) | safe: 'resourceUrl'" alt="" />
+        <!-- The frame is the button's own box inside its border. -->
+        <card-face-preview
+          class="block size-full"
+          [card]="card"
+          [imageUrl]="backImageUrl(card)"
+          [frameWidth]="78"
+          [frameHeight]="110"
+          [framed]="false"
+          fit="cover"
+          side="back"
+        />
       </button>
     }
   </div>

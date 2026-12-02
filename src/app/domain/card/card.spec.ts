@@ -723,3 +723,236 @@ describe('the colour of a card face', () => {
     }
   });
 });
+
+describe('the words on the back of a card', () => {
+  const seat = (userId: string) =>
+    vi.spyOn(Network.instance, 'peerContext', 'get').mockReturnValue({ userId } as IPeerContext);
+  const made: (Card | CardStack)[] = [];
+  let cursorBefore: PeerCursor;
+
+  function card(state: CardState = CardState.BACK, owner = ''): Card {
+    const made1 = Card.create('札', 'front.png', 'back.png');
+    made1.state = state;
+    made1.owner = owner;
+    made.push(made1);
+    return made1;
+  }
+
+  const backElementOf = (target: Card) => target.commonDataElement!.getFirstElementByName('backtext');
+
+  beforeEach(() => {
+    cursorBefore = PeerCursor.myCursor;
+    PeerCursor.myCursor = null!;
+    seat('me');
+  });
+
+  afterEach(() => {
+    for (const each of made.splice(0)) each.destroy();
+    PeerCursor.myCursor = cursorBefore;
+    vi.restoreAllMocks();
+  });
+
+  it('reads as empty, with nothing kept for it, on a card just made and on one cleared that had none', () => {
+    const fresh = card();
+
+    expect(fresh.backText).toBe('');
+    expect(backElementOf(fresh)).toBeNull();
+
+    fresh.backText = '';
+    expect(backElementOf(fresh)).toBeNull();
+  });
+
+  it('is kept as a note beside the face text, its value and its current value in step', () => {
+    const written = card();
+
+    written.backText = '罠';
+    const element = backElementOf(written)!;
+    expect([element.type, element.identifier, element.value, element.currentValue]).toEqual([
+      'note',
+      `backtext_${written.identifier}`,
+      '罠',
+      '罠',
+    ]);
+
+    written.backText = 'イベント';
+    expect([element.value, element.currentValue]).toEqual(['イベント', 'イベント']);
+
+    written.backText = '';
+    expect(written.backText).toBe('');
+    expect(backElementOf(written)).toBe(element);
+  });
+
+  describe('which words a place draws over the card for this seat', () => {
+    function written(state: CardState, owner = ''): Card {
+      const made1 = card(state, owner);
+      made1.faceText = '表の文';
+      made1.backText = '裏の文';
+      return made1;
+    }
+
+    const shown = (target: Card) => ({
+      seen: target.wordsShownOn(),
+      front: target.wordsShownOn('front'),
+      back: target.wordsShownOn('back'),
+    });
+
+    it('draws the back text, never the face text, over a card whose front this seat does not see', () => {
+      const inTheirHand = written(CardState.BACK);
+      inTheirHand.toHand('them');
+      for (const target of [written(CardState.BACK), written(CardState.BACK, 'them'), inTheirHand]) {
+        expect(target.isVisible).toBe(false);
+        expect(shown(target)).toEqual({ seen: '裏の文', front: '', back: '裏の文' });
+      }
+    });
+
+    it('draws the face text, and no back text over it, where this seat sees the front, though the card lie face down', () => {
+      const inMyHand = written(CardState.BACK);
+      inMyHand.toHand('me');
+      for (const target of [written(CardState.FRONT), written(CardState.BACK, 'me'), inMyHand]) {
+        expect(target.isVisible).toBe(true);
+        expect(shown(target)).toEqual({ seen: '表の文', front: '表の文', back: '裏の文' });
+      }
+    });
+
+    it('draws nothing where there are no words on the side drawn', () => {
+      const plain = card(CardState.BACK);
+      plain.faceText = '表の文';
+
+      expect(shown(plain)).toEqual({ seen: '', front: '', back: '' });
+    });
+  });
+
+  describe('compatibility of saves and of peers of other versions', () => {
+    const legacyXml = `<card state="1">
+        <data name="card">
+          <data name="image">
+            <data name="front" type="image">front.png</data>
+            <data name="back" type="image">back.png</data>
+          </data>
+          <data name="common">
+            <data name="name">古い札</data>
+            <data name="size">2</data>
+            <data name="fontsize">18</data>
+            <data name="text" type="note" currentValue="昔の文">昔の文</data>
+          </data>
+          <data name="detail"></data>
+        </data>
+      </card>`;
+
+    function read(xml: string): Card {
+      const restored = ObjectSerializer.instance.parseXml(xml.replace(/location\.[a-z]+="[^"]*"\s*/g, '')) as Card;
+      made.push(restored);
+      return restored;
+    }
+
+    it('reads a card saved before there was back text as having none, and draws nothing on its back', () => {
+      const restored = read(legacyXml);
+
+      expect(restored.backText).toBe('');
+      expect(backElementOf(restored)).toBeNull();
+      expect(restored.isVisible).toBe(false);
+      expect(restored.wordsShownOn()).toBe('');
+      expect(restored.faceText).toBe('昔の文');
+    });
+
+    it('adds one element to what an older version reads, and changes none of the others', () => {
+      const saved = card(CardState.BACK);
+      saved.faceText = '表の文';
+      const without = saved.toXml();
+
+      saved.backText = '罠';
+      const withText = saved.toXml();
+      const element = backElementOf(saved)!.toXml();
+
+      expect(withText).not.toBe(without);
+      expect(withText.replace(element, '')).toBe(without);
+
+      const restored = read(withText);
+      expect([restored.backText, restored.faceText, restored.name, restored.size, restored.state]).toEqual([
+        '罠',
+        '表の文',
+        '札',
+        2,
+        CardState.BACK,
+      ]);
+    });
+
+    it('reads back text that arrives empty as none, saved or sent by a peer', () => {
+      const restored = read(
+        legacyXml.replace(
+          '</data>\n          </data>\n          <data name="detail">',
+          '</data><data name="backtext" type="note"></data></data><data name="detail">'
+        )
+      );
+      expect(backElementOf(restored)).not.toBeNull();
+      expect(restored.backText).toBe('');
+
+      const sent = card(CardState.BACK);
+      sent.backText = '罠';
+      const element = backElementOf(sent)!;
+      const context = element.toContext();
+      element.apply({
+        ...context,
+        majorVersion: context.majorVersion + 1,
+        syncData: { ...context.syncData, value: '' },
+      });
+      expect(sent.backText).toBe('');
+      expect(sent.wordsShownOn()).toBe('');
+
+      sent.faceText = '表の文';
+      const face = sent.commonDataElement!.getFirstElementByName('text')!;
+      for (const [words, read] of [
+        [element, () => sent.backText],
+        [face, () => sent.faceText],
+      ] as const) {
+        const { value: _left, ...withoutValue } = words.toContext().syncData;
+        for (const syncData of [withoutValue, { ...withoutValue, value: null }]) {
+          words.apply({ ...words.toContext(), majorVersion: words.majorVersion + 1, syncData });
+          expect(read()).toBe('');
+        }
+      }
+    });
+
+    it('keeps the back text when a peer that knows nothing of it writes the card or its common data again', () => {
+      const shared = card(CardState.BACK);
+      const cardAsTheyHaveIt = shared.toContext();
+      const commonAsTheyHaveIt = shared.commonDataElement!.toContext();
+
+      shared.backText = '罠';
+      expect(shared.toContext().syncData).toEqual(cardAsTheyHaveIt.syncData);
+
+      shared.apply({
+        ...cardAsTheyHaveIt,
+        majorVersion: shared.majorVersion + 1,
+        syncData: { ...cardAsTheyHaveIt.syncData, state: CardState.FRONT },
+      });
+      shared.commonDataElement!.apply({
+        ...commonAsTheyHaveIt,
+        majorVersion: shared.commonDataElement!.majorVersion + 1,
+      });
+
+      expect(shared.backText).toBe('罠');
+      expect([shared.name, shared.size, shared.faceText, shared.faceFontSize]).toEqual(['札', 2, '', 18]);
+    });
+  });
+
+  it('goes with the card when it, or the stack it lies in, is copied', () => {
+    const copied = card(CardState.BACK);
+    copied.backText = '罠';
+    const stack = CardStack.create('山札');
+    made.push(stack);
+    const inStack = card(CardState.BACK);
+    inStack.backText = 'イベント';
+    stack.putOnBottom(inStack);
+
+    const copy = ObjectSerializer.instance.parseXml(copied.toXml().replace(/location\.[a-z]+="[^"]*"\s*/g, '')) as Card;
+    const stackCopy = ObjectSerializer.instance.parseXml(
+      stack.toXml().replace(/location\.[a-z]+="[^"]*"\s*/g, '')
+    ) as CardStack;
+    made.push(copy, stackCopy);
+
+    expect(copy.identifier).not.toBe(copied.identifier);
+    expect(copy.backText).toBe('罠');
+    expect(stackCopy.cards.map((each) => each.backText)).toEqual(['イベント']);
+  });
+});

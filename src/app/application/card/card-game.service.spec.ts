@@ -763,4 +763,27 @@ describe('CardGameService', () => {
       expect(sendSystemNotice).not.toHaveBeenCalled();
     });
   });
+
+  describe('the words on the backs of cards', () => {
+    it('stay with the cards gathered into a stack and with a hand laid down as one', () => {
+      const trap = trumpCard('s01');
+      const event = trumpCard('h05');
+      trap.location.name = 'table';
+      event.location.name = 'table';
+      trap.backText = '罠';
+      event.backText = 'イベント';
+
+      const gathered = service.stackUp(trap, [trap, event])!;
+      created.push(gathered);
+      expect(gathered.cards.map((card) => card.backText)).toEqual(['罠', 'イベント']);
+
+      gathered.drawCardAll().forEach((card, index) => card.toHand('me', index));
+      const laid = service.discardHand()!;
+      created.push(laid);
+      expect(laid.cards.map((card) => [card.backText, card.wordsShownOn()])).toEqual([
+        ['罠', '罠'],
+        ['イベント', 'イベント'],
+      ]);
+    });
+  });
 });

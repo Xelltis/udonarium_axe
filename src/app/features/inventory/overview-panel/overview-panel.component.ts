@@ -28,7 +28,7 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clampOr } from '@axe/core/util/clamp';
 import { turnCache } from '@axe/core/util/turn-cache';
-import { Card } from '@axe/domain/card/card'; //
+import { Card, CardSideShown } from '@axe/domain/card/card'; //
 import { CardStack } from '@axe/domain/card/card-stack'; //
 import { writeElementField } from '@axe/domain/character/alias-mate-follow';
 import { GameCharacter } from '@axe/domain/character/game-character'; //
@@ -265,13 +265,18 @@ export class OverviewPanelComponent {
   readonly hasImage = computed(() => this.imageUrl().length > 0);
 
   /**
-   * The card whose face the panel previews: the card itself where this seat may read its front, a
-   * stack's top card as the table shows it, or null for anything else.
+   * The card the panel previews with the words over its picture, and which side of it the picture
+   * is of: the card's front where this seat may read it, its back where the back carries words this
+   * seat is shown, a stack's top card as the table shows it, or null for anything else, which the
+   * panel shows as a plain picture.
    */
-  get overviewFaceCard(): Card | null {
+  get overviewFace(): { card: Card; side: CardSideShown } | null {
     const object = this.tabletopObject;
-    if (object instanceof Card) return this.cardGame.canReadFront(object) ? object : null;
-    if (object instanceof CardStack) return object.topCard;
+    if (object instanceof Card) {
+      if (this.cardGame.canReadFront(object)) return { card: object, side: 'front' };
+      return object.wordsShownOn('back').length > 0 ? { card: object, side: 'back' } : null;
+    }
+    if (object instanceof CardStack) return object.topCard ? { card: object.topCard, side: 'seen' } : null;
     return null;
   }
 

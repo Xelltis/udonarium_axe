@@ -180,14 +180,14 @@ export class GameCharacterSheetComponent {
   /**
    * The piece whose sheet this panel shows.
    *
-   * Setting it first writes out face text still waiting for the previous card, closes every card
-   * opened for editing and returns to the sheet tab.
+   * Setting it first writes out face or back text still waiting for the previous card, closes every
+   * card opened for editing and returns to the sheet tab.
    */
   get tabletopObject(): CharacterSheetTarget | null {
     return this._tabletopObject();
   }
   set tabletopObject(value: CharacterSheetTarget | null) {
-    untracked(() => this.cardForm())?.flushCardOwnFaceText();
+    untracked(() => this.cardForm())?.flushCardOwnText();
     this._tabletopObject.set(value);
     this.editingIds.set(new Set());
     this.activeTab.set('sheet');

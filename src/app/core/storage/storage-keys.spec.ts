@@ -27,6 +27,7 @@ describe('the keys the app keeps settings under in the browser', () => {
       firstPersonPiece: 'ui-first-person-piece',
       foregroundSeeThrough: 'axe.foreground.seeThrough',
       generatedLightMotion: 'axe.generator.lightMotion',
+      handSort: 'ui-hand-sort',
       hotbar: 'ui-hotbar',
       hotbarOwner: 'ui-hotbar-owner',
       iconChosenByHand: 'axe.icon.chosenByHand',

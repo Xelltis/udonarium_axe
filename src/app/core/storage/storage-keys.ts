@@ -30,6 +30,7 @@ export const STORAGE_KEYS = {
   firstPersonPiece: 'ui-first-person-piece',
   foregroundSeeThrough: 'axe.foreground.seeThrough',
   generatedLightMotion: 'axe.generator.lightMotion',
+  handSort: 'ui-hand-sort',
   hotbar: 'ui-hotbar',
   hotbarOwner: 'ui-hotbar-owner',
   iconChosenByHand: 'axe.icon.chosenByHand',

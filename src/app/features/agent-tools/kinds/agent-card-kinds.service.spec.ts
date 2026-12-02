@@ -179,6 +179,30 @@ describe('AgentCardKinds', () => {
       });
     });
 
+    it('reads the words on the back of a card to every seat, and writes them only where the face is shown', () => {
+      const card = cardOf('秘密の鍵');
+      card.faceText = '地下室を開ける';
+      card.faceDown();
+
+      expect(change('card', card.identifier, { back_text: '罠' })).toMatchObject({ back_text: '罠' });
+      expect(card.backText).toBe('罠');
+
+      asPlayer();
+      const read = get('card', card.identifier);
+      expect(read).toMatchObject({ back_text: '罠', face_shown_to_me: false });
+      expect(read).not.toHaveProperty('text');
+      expect(() => change('card', card.identifier, { back_text: 'イベント' })).toThrow(
+        /face of this card is not shown/
+      );
+      expect(card.backText).toBe('罠');
+
+      card.faceUp();
+      expect(change('card', card.identifier, { back_text: '' })).toMatchObject({
+        back_text: '',
+        text: '地下室を開ける',
+      });
+    });
+
     it('shows the game master the face of a card face down, as its sheet does, and lets it change it', () => {
       const card = cardOf('秘密の鍵');
       card.faceText = '地下室を開ける';

@@ -30,11 +30,16 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { clamp } from '@axe/core/util/clamp';
 import { Card } from '@axe/domain/card/card';
 import { isHandCardOf } from '@axe/domain/card/hand-cards';
+import { sortHandCards } from '@axe/domain/card/hand-sort';
 import { findTrumpPairs } from '@axe/domain/card/trump-card';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { elementsAt } from '@axe/features/card/hand-rail/elements-at';
-import { buildCardReceiverMenu, buildPlayDroppedCardMenu } from '@axe/features/card/hand-rail/hand-card-context-menu';
+import {
+  buildCardReceiverMenu,
+  buildHandSortMenu,
+  buildPlayDroppedCardMenu,
+} from '@axe/features/card/hand-rail/hand-card-context-menu';
 import { reorderHandCards, selectHandCards } from '@axe/features/card/hand-rail/hand-cards';
 import { HandDragService } from '@axe/features/card/hand-rail/hand-drag.service';
 import {
@@ -48,6 +53,7 @@ import {
   handFanWidthPx,
   layoutHandFan,
 } from '@axe/features/card/hand-rail/hand-fan';
+import { HandSortPreferenceService } from '@axe/features/card/hand-rail/hand-sort-preference.service';
 import { CardFacePreviewComponent } from '@axe/ui/components/card-face-preview/card-face-preview.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
@@ -79,6 +85,7 @@ export class HandRailComponent {
   private readonly cardGame = inject(CardGameService);
   private readonly contextMenuService = inject(ContextMenuService);
   private readonly confirm = inject(ConfirmService);
+  private readonly handSort = inject(HandSortPreferenceService);
 
   private dragPending: { card: Card; startX: number; startY: number; dragging: boolean } | null = null;
   private activePointerId: number | null = null;
@@ -144,6 +151,21 @@ export class HandRailComponent {
     return selectHandCards(all, userId);
   });
 
+  /** The way this browser lays the hand out. */
+  protected readonly sort = this.handSort.sort;
+
+  /**
+   * The hand as the rail lays it out: in the order arranged by hand, or sorted the way this browser
+   * picked, which leaves that order as it is.
+   */
+  protected readonly shownCards = computed<Card[]>(() => sortHandCards(this.cards(), this.sort()));
+
+  /**
+   * Whether dragging a card along the rail rearranges the hand, which it does only while the hand is
+   * laid out as arranged by hand.
+   */
+  protected readonly reordersByHand = computed(() => this.sort() === 'manual');
+
   protected readonly cardWidthPx = HAND_CARD_WIDTH_PX;
   protected readonly cardHeightPx = HAND_CARD_HEIGHT_PX;
   protected readonly fanHeightPx = HAND_CARD_HEIGHT_PX + HAND_FAN_ARC_PX;
@@ -157,10 +179,10 @@ export class HandRailComponent {
   protected readonly draggingId = signal<string | null>(null);
   private readonly insertAt = signal<number | null>(null);
 
-  private readonly fanLayout = computed(() => layoutHandFan(this.cards().length, this.fanOptions()));
+  private readonly fanLayout = computed(() => layoutHandFan(this.shownCards().length, this.fanOptions()));
 
   private readonly previewIndex = computed(() => {
-    const cards = this.cards();
+    const cards = this.shownCards();
     const dragging = this.draggingId();
     const insertAt = this.insertAt();
     const from = dragging ? cards.findIndex((card) => card.identifier === dragging) : -1;
@@ -244,6 +266,15 @@ export class HandRailComponent {
     this.contextMenuService.open(at, menu, this.t('feature.card.hand.giveTo'));
   }
 
+  /** Opens the choice of how the hand is laid out, under the button that asked for it. */
+  protected openSortMenu(event: MouseEvent): void {
+    event.stopPropagation();
+    const box = event.currentTarget instanceof Element ? event.currentTarget.getBoundingClientRect() : null;
+    const at = box ? { x: box.left, y: box.bottom + 2 } : { x: event.clientX, y: event.clientY };
+    const menu = buildHandSortMenu(this.sort(), (sort) => this.handSort.setSort(sort), this.t);
+    this.contextMenuService.open(at, menu, this.t('feature.card.hand.sortBy'));
+  }
+
   protected openDrawPanel(): void {
     this.panelService.openLazy(
       () => import('@axe/features/card/hand-draw/hand-draw-panel.component').then((m) => m.HandDrawPanelComponent),
@@ -293,7 +324,7 @@ export class HandRailComponent {
 
   private insertIndexAt(clientX: number, clientY: number): number | null {
     const fan = this.fanRef()?.nativeElement;
-    if (!fan) return null;
+    if (!fan || !this.reordersByHand()) return null;
     if (!elementsAt(clientX, clientY).some((element) => element.closest('.hand-rail'))) return null;
     return handFanDropIndex(clientX - fan.getBoundingClientRect().left, this.cards().length, this.fanOptions());
   }

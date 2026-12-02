@@ -4,6 +4,8 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { Network } from '@axe/core/network/network';
+import { ImageFile } from '@axe/core/storage/image-file';
+import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card } from '@axe/domain/card/card';
 import { handLocationOf } from '@axe/domain/card/hand-location';
@@ -19,8 +21,10 @@ describe('HandDrawPanelComponent', () => {
   let component: HandDrawPanelComponent;
   const created: { destroy(): void }[] = [];
 
+  let back: ImageFile;
+
   function card(code: string, userId: string): Card {
-    const object = Card.create('カード', `./assets/images/trump/${code}.webp`, './assets/images/trump/z01.webp');
+    const object = Card.create('カード', `./assets/images/trump/${code}.webp`, back.identifier);
     object.toHand(userId);
     created.push(object);
     return object;
@@ -38,6 +42,7 @@ describe('HandDrawPanelComponent', () => {
   }
 
   beforeEach(() => {
+    back = ImageStorage.instance.add('hand-draw-panel-back.png');
     PeerCursor.createMyCursor();
     PeerCursor.myCursor.userId = 'me';
     PeerCursor.myCursor.name = 'わたし';
@@ -61,6 +66,7 @@ describe('HandDrawPanelComponent', () => {
     for (const cursor of ObjectStore.instance.getObjects<PeerCursor>(PeerCursor)) {
       if (cursor !== PeerCursor.myCursor) ObjectStore.instance.delete(cursor, false);
     }
+    ImageStorage.instance.delete(back.identifier);
   });
 
   it('closes once its seat is made a guest, who may no longer write what it writes', () => {
@@ -126,6 +132,27 @@ describe('HandDrawPanelComponent', () => {
 
     expect(component.cards()).toHaveLength(2);
     expect(fixture.nativeElement.querySelectorAll('img')).toHaveLength(2);
+  });
+
+  it('lays the words on the back of their cards over the backs, and none of the words on the fronts', () => {
+    peer('other', 'あいて');
+    const trap = card('s01', 'other');
+    trap.backText = '罠';
+    trap.faceText = '宝の地図';
+    card('s02', 'other');
+    fixture.detectChanges();
+
+    component.select('other');
+    fixture.detectChanges();
+
+    const previews = [...fixture.nativeElement.querySelectorAll('card-face-preview')] as HTMLElement[];
+    expect(previews).toHaveLength(2);
+    expect(previews.map((preview) => preview.querySelector('img')?.classList.contains('object-cover'))).toEqual([
+      true,
+      true,
+    ]);
+    expect(previews.map((preview) => preview.textContent?.trim())).toEqual(['罠', '']);
+    expect(fixture.nativeElement.textContent).not.toContain('宝の地図');
   });
 
   it('takes a chosen card into your own hand and out of theirs', () => {

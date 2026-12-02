@@ -72,6 +72,19 @@ describe('TabletopActionService', () => {
     });
   });
 
+  describe('createTrump()', () => {
+    it('makes every card with nothing written on its back, and no element kept for it', () => {
+      const stack = service.createTrump({ x: 100, y: 120, z: 0 });
+      try {
+        expect(stack.cards).toHaveLength(54);
+        expect(stack.cards.every((card) => card.backText === '')).toBe(true);
+        expect(stack.cards.some((card) => card.commonDataElement?.getFirstElementByName('backtext'))).toBe(false);
+      } finally {
+        stack.destroy();
+      }
+    });
+  });
+
   describe('createBlankCard()', () => {
     it('creates a standalone card with the blank face at the clicked position', () => {
       const card = service.createBlankCard({ x: 100, y: 120, z: 3 });

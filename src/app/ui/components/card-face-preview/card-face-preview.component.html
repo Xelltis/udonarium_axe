@@ -6,7 +6,9 @@
 >
   @if (imageUrl()) {
     <img
-      class="absolute inset-0 box-border size-full object-contain"
+      class="absolute inset-0 box-border size-full"
+      [class.object-contain]="fit() === 'contain'"
+      [class.object-cover]="fit() === 'cover'"
       [style.padding.px]="padding()"
       [src]="imageUrl() | safe: 'resourceUrl'"
       alt=""
@@ -21,7 +23,7 @@
         [style.width.px]="rect.width"
         [style.height.px]="rect.height"
       >
-        <card-face-text [card]="card()" [scale]="textScale()" />
+        <card-face-text [card]="card()" [scale]="textScale()" [side]="side()" />
       </div>
     }
   }
