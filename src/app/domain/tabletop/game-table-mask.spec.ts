@@ -466,5 +466,53 @@ describe('GameTableMask', () => {
       written.textOutline = true;
       expect(written.textOutline).toBe(true);
     });
+
+    it('draws the words as typed until asked otherwise, and adds nothing to draw none that way', () => {
+      const written = mask();
+
+      written.textFormatted = false;
+      expect(written.textFormatted).toBe(false);
+      expect(written.commonDataElement!.getFirstElementByName('text')).toBeNull();
+
+      written.text = '# 立入禁止';
+      expect(written.textFormatted).toBe(false);
+      written.textFormatted = true;
+      expect(written.commonDataElement!.getFirstElementByName('text')!.isFormatted).toBe(true);
+      expect(written.text).toBe('# 立入禁止');
+    });
+
+    it('adds the empty element for the words when asked to format a mask that has none yet', () => {
+      const written = mask();
+
+      written.textFormatted = true;
+      const element = written.commonDataElement!.getFirstElementByName('text')!;
+      expect([element.identifier, element.isNote, element.isFormatted, written.text]).toEqual([
+        `text_${written.identifier}`,
+        true,
+        true,
+        '',
+      ]);
+
+      written.text = '- 罠';
+      expect(written.textFormatted).toBe(true);
+    });
+
+    it('keeps the mark through a save, and reads a mask saved before there was any as typed', () => {
+      const written = mask();
+      written.text = '# 扉';
+      written.textFormatted = true;
+      const copy = ObjectSerializer.instance.parseXml(
+        written.toXml().replace(/[a-z]+\.[a-z]+="[^"]*"\s*/gi, '')
+      ) as GameTableMask;
+      const older = ObjectSerializer.instance.parseXml(
+        '<table-mask><data name="table-mask"><data name="image"></data>' +
+          '<data name="common"><data name="name">saved</data><data type="note" name="text"># 扉</data></data>' +
+          '<data name="detail"></data></data></table-mask>'
+      ) as GameTableMask;
+      made.push(copy, older);
+
+      expect([copy.text, copy.textFormatted]).toEqual(['# 扉', true]);
+      expect([older.text, older.textFormatted]).toEqual(['# 扉', false]);
+    });
   });
 });

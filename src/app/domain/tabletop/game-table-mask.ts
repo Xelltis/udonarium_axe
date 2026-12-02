@@ -157,6 +157,28 @@ export class GameTableMask extends TabletopObject {
   }
 
   /**
+   * Whether the words are drawn with formatting rather than as typed, kept on the element that holds
+   * them, as an item of a sheet keeps its own (`DataElement.isFormatted`). A mask that never had words
+   * reads as typed; asking for formatting on one adds the empty element for the words to be written
+   * into, and asking for none adds nothing.
+   */
+  get textFormatted(): boolean {
+    return this.getElement('text', this.commonDataElement)?.isFormatted ?? false;
+  }
+  set textFormatted(formatted: boolean) {
+    const element = this.getElement('text', this.commonDataElement);
+    if (element) {
+      element.isFormatted = formatted;
+      return;
+    }
+    const common = this.commonDataElement;
+    if (!common || !formatted) return;
+    const made = DataElement.create('text', '', { type: DataElementType.NOTE }, `text_${this.identifier}`);
+    made.isFormatted = true;
+    common.appendChild(made);
+  }
+
+  /**
    * The size of the words in pixels, a whole number from 8 to 200; the default where none was set or
    * what was set is not a size.
    */

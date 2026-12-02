@@ -169,7 +169,7 @@
         <div
           class="note-formatted text-ui-text wrap-anywhere [word-break:break-word]"
           data-testid="overview-note-formatted"
-          [innerHTML]="formattedNoteHtml(note.text) | safe"
+          [innerHTML]="formattedHtml(note.text) | safe"
         ></div>
       } @else {
         <div class="relative w-full">
@@ -521,7 +521,7 @@
         <div class="col-span-2 box-border max-w-full leading-6">
           <div>
             {{ dataElm.name }}
-            <span [hidden]="!isUrlText(dataElm.value)">
+            <span [hidden]="dataElm.isFormatted || !isUrlText(dataElm.value)">
               &nbsp;&nbsp;{{ 'feature.inventory.overview.urlEdit' | transloco
               }}<input
                 type="checkbox"
@@ -531,30 +531,38 @@
               />
             </span>
           </div>
-          <div class="relative ml-2 text-[1em] leading-[1.8]">
-            <div class="absolute inset-0">
-              <textarea
-                class="text-ui-text hover:bg-ui-hover focus:bg-ui-input box-border size-full resize-none overflow-hidden rounded-xs border-none bg-transparent p-0 font-[inherit] leading-[inherit] wrap-anywhere [word-break:break-word] whitespace-pre-wrap outline-none"
-                name="data-value"
-                [ngModel]="dataElm.value"
-                (ngModelChange)="writeField(dataElm, 'value', $event)"
-                [readonly]="!canEdit"
-                spellcheck="false"
-                (focus)="textFocus(dataElm.myIdentifer)"
-                [hidden]="!isEditUrl(dataElm.myIdentifer) && isUrlText(dataElm.value)"
-              ></textarea>
-              <span
-                class="text-ui-text box-border size-full overflow-hidden rounded-xs border-none bg-transparent p-0 font-[inherit] leading-[inherit] wrap-anywhere [word-break:break-word] whitespace-pre-wrap outline-none"
-                [innerHTML]="escapeHtml(dataElm.value) | linkify"
-                [hidden]="isEditUrl(dataElm.myIdentifer) || !isUrlText(dataElm.value)"
-              ></span>
-            </div>
+          @if (dataElm.isFormatted) {
             <div
-              class="invisible h-auto min-h-6 min-w-12 overflow-hidden wrap-anywhere [word-break:break-word] whitespace-pre-wrap"
-            >
-              {{ dataElm.value }}
+              class="note-formatted text-ui-text ml-2 text-[1em] leading-[1.8] wrap-anywhere [word-break:break-word]"
+              data-testid="overview-long-text-formatted"
+              [innerHTML]="formattedHtml(dataElm.value) | safe"
+            ></div>
+          } @else {
+            <div class="relative ml-2 text-[1em] leading-[1.8]">
+              <div class="absolute inset-0">
+                <textarea
+                  class="text-ui-text hover:bg-ui-hover focus:bg-ui-input box-border size-full resize-none overflow-hidden rounded-xs border-none bg-transparent p-0 font-[inherit] leading-[inherit] wrap-anywhere [word-break:break-word] whitespace-pre-wrap outline-none"
+                  name="data-value"
+                  [ngModel]="dataElm.value"
+                  (ngModelChange)="writeField(dataElm, 'value', $event)"
+                  [readonly]="!canEdit"
+                  spellcheck="false"
+                  (focus)="textFocus(dataElm.myIdentifer)"
+                  [hidden]="!isEditUrl(dataElm.myIdentifer) && isUrlText(dataElm.value)"
+                ></textarea>
+                <span
+                  class="text-ui-text box-border size-full overflow-hidden rounded-xs border-none bg-transparent p-0 font-[inherit] leading-[inherit] wrap-anywhere [word-break:break-word] whitespace-pre-wrap outline-none"
+                  [innerHTML]="escapeHtml(dataElm.value) | linkify"
+                  [hidden]="isEditUrl(dataElm.myIdentifer) || !isUrlText(dataElm.value)"
+                ></span>
+              </div>
+              <div
+                class="invisible h-auto min-h-6 min-w-12 overflow-hidden wrap-anywhere [word-break:break-word] whitespace-pre-wrap"
+              >
+                {{ dataElm.value }}
+              </div>
             </div>
-          </div>
+          }
         </div>
       }
       @case ('markdown') {

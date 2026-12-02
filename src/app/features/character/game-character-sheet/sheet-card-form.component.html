@@ -105,6 +105,11 @@
             ></textarea>
             <span class="text-ui-dim text-[0.72em]">{{ 'feature.card.field.textHint' | transloco }}</span>
           </label>
+          <text-format-switch
+            testId="card-face-format"
+            [formatted]="cardFaceFormatted(c)"
+            (formattedChange)="setCardFaceFormatted(c, $event)"
+          />
           <label class="flex items-center gap-2 text-[0.78em]">
             <span class="text-ui-muted">{{ 'feature.card.field.fontSize' | transloco }}</span>
             <input
@@ -145,6 +150,11 @@
           ></textarea>
           <span class="text-ui-dim text-[0.72em]">{{ 'feature.card.field.backTextHint' | transloco }}</span>
         </label>
+        <text-format-switch
+          testId="card-back-format"
+          [formatted]="cardBackFormatted(c)"
+          (formattedChange)="setCardBackFormatted(c, $event)"
+        />
       </div>
     </div>
   </section>

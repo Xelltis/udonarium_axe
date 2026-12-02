@@ -70,7 +70,7 @@ import { LinkifyPipe } from '@axe/ui/pipes/linkify.pipe';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { edgeDetailAnchor, EdgeDetailSeat } from '@axe/ui/tabletop/edge-detail-layout';
 import { escapeHtml } from '@axe/ui/text-decoration/decorate-chat-text';
-import { formatNoteText } from '@axe/ui/text-decoration/format-note-text';
+import { formattedTextHtml } from '@axe/ui/text-decoration/formatted-text-html';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** How far the mouse may be from where it was as a detail opened and not have moved, in pixels. */
@@ -878,9 +878,12 @@ export class OverviewPanelComponent {
     this.markdown?.changeMarkDownCheckBox((event.target as HTMLElement).id, event.timeStamp);
   }
 
-  /** A shared note's body drawn with formatting, for a note set to be drawn that way. */
-  protected formattedNoteHtml(text: string): string {
-    return formatNoteText(text);
+  /**
+   * Words drawn with formatting, for a shared note's body or a long text item set to be drawn that
+   * way; shown to be read here, and written in the sheet or on the table.
+   */
+  protected formattedHtml(text: string | number): string {
+    return formattedTextHtml(`${text ?? ''}`);
   }
 
   protected editCheckedIds = new Set<string>();

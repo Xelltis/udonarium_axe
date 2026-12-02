@@ -150,6 +150,28 @@ describe('CardFaceTextComponent', () => {
     expect(face.className).not.toContain('text-shadow');
   });
 
+  it('draws each side formatted where the card asks for that side, the words left as typed elsewhere', async () => {
+    card.faceText = '# 宝\n- 金貨 https://example.com';
+    card.backText = '# 罠';
+    card.faceTextFormatted = true;
+    fixture.detectChanges();
+
+    const formatted = () => fixture.nativeElement.querySelector('[data-formatted]') as HTMLElement | null;
+    expect(formatted()!.querySelector('h1')!.textContent).toBe('宝');
+    expect(formatted()!.querySelector('li')!.textContent).toBe('金貨 https://example.com');
+    expect(formatted()!.querySelector('a')).toBeNull();
+    expect((fixture.nativeElement.querySelector('div') as HTMLDivElement).className).not.toContain(
+      'whitespace-pre-line'
+    );
+
+    fixture.componentRef.setInput('side', 'back');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(formatted()).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('# 罠');
+    expect((fixture.nativeElement.querySelector('div') as HTMLDivElement).className).toContain('whitespace-pre-line');
+  });
+
   it('scales the font and padding for a preview without changing the text flow', () => {
     card.faceText = 'preview';
     fixture.componentRef.setInput('scale', 0.5);

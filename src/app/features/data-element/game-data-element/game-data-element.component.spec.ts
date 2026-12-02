@@ -26,6 +26,7 @@ import {
   STEP_COMMIT_MS,
 } from '@axe/features/data-element/game-data-element/game-data-element.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { loadLinkify } from '@axe/ui/text-decoration/linkify-loader';
 
 function createDragEvent(clientY: number = 15): DragEvent {
   return {
@@ -155,6 +156,102 @@ describe('GameDataElementComponent', () => {
 
       expect(textarea.classList).toContain('resize-none');
       expect(textarea.classList.contains('resize-y')).toBe(false);
+    });
+  });
+
+  describe('a long text drawn with formatting', () => {
+    let field: DataElement;
+
+    beforeAll(() => loadLinkify());
+
+    function show(options: { edit?: boolean; locked?: boolean } = {}): HTMLElement {
+      fixture.componentRef.setInput('isEdit', options.edit ?? false);
+      fixture.componentRef.setInput('isValueLocked', options.locked ?? false);
+      fixture.componentRef.setInput('gameDataElement', field);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    const formatted = () => (fixture.nativeElement as HTMLElement).querySelector('[data-testid="long-text-formatted"]');
+    const textarea = () =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>('textarea[name="data-value"]')!;
+
+    beforeEach(() => {
+      field = DataElement.create('効果', '# 強打\n- https://example.com', {
+        [DataElementAttribute.ROLE]: DataElementRole.FIELD,
+        [DataElementAttribute.FIELD_TYPE]: DataElementFieldType.LONG_TEXT,
+      });
+    });
+
+    afterEach(() => field.destroy());
+
+    it('is chosen from a switch over the field being edited, and leaves the words as they were', async () => {
+      const host = show({ edit: true });
+      expect(formatted()).toBeNull();
+
+      host.querySelector<HTMLButtonElement>('[data-testid="long-text-format-formatted"]')!.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect([field.isFormatted, field.value]).toEqual([true, '# 強打\n- https://example.com']);
+      expect(formatted()).toBeNull();
+      expect(textarea().hidden).toBe(false);
+    });
+
+    it('cannot be chosen while the values are locked', () => {
+      const host = show({ edit: true, locked: true });
+      const button = host.querySelector<HTMLButtonElement>('[data-testid="long-text-format-formatted"]')!;
+
+      expect(button.disabled).toBe(true);
+      button.click();
+      expect(field.isFormatted).toBe(false);
+    });
+
+    it('is drawn formatted outside editing, opened to be written in from a press, and drawn so again once left', async () => {
+      field.isFormatted = true;
+      show();
+
+      expect(formatted()!.querySelector('h1')!.textContent).toBe('強打');
+      expect(textarea().hidden).toBe(true);
+
+      const link = formatted()!.querySelector('a')!;
+      link.addEventListener('click', (event) => event.preventDefault());
+      link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+      expect(formatted()).not.toBeNull();
+
+      (formatted() as HTMLElement).click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(formatted()).toBeNull();
+      expect(textarea().hidden).toBe(false);
+      expect(textarea().value).toBe('# 強打\n- https://example.com');
+
+      textarea().dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+      expect(formatted()).not.toBeNull();
+    });
+
+    it('stays drawn formatted for a locked value, and is drawn so for a guest', () => {
+      field.isFormatted = true;
+      show({ locked: true });
+      (formatted() as HTMLElement).click();
+      fixture.detectChanges();
+      expect(formatted()).not.toBeNull();
+
+      PeerCursor.createMyCursor().role = PeerRole.Guest;
+      try {
+        const guest = TestBed.createComponent(GameDataElementComponent);
+        guest.componentRef.setInput('gameDataElement', field);
+        guest.detectChanges();
+        const host = guest.nativeElement as HTMLElement;
+
+        expect(host.querySelector('[data-testid="long-text-formatted"] h1')!.textContent).toBe('強打');
+        expect(host.querySelector('[data-testid="long-text-read-only"]')).toBeNull();
+        guest.destroy();
+      } finally {
+        PeerCursor.myCursor = null!;
+      }
     });
   });
 

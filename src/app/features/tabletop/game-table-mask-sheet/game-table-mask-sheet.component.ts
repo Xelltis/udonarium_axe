@@ -18,6 +18,7 @@ import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { MaskPictureFieldComponent } from '@axe/features/tabletop/game-table-mask-sheet/mask-picture-field.component';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
+import { TextFormatSwitchComponent } from '@axe/ui/components/text-format-switch/text-format-switch.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** What a colour picker can show for a stored colour: a six-digit hex, or the fallback for anything else. */
@@ -35,7 +36,7 @@ const SCRATCHED_COLOR_FALLBACK = '#808080';
   templateUrl: './game-table-mask-sheet.component.html',
   host: { class: 'block box-border h-full overflow-y-auto p-3 text-ui-text bg-ui-panel' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, MaskPictureFieldComponent, TranslocoModule],
+  imports: [FormsModule, MaskPictureFieldComponent, TextFormatSwitchComponent, TranslocoModule],
 })
 export class GameTableMaskSheetComponent {
   private readonly modalService = inject(ModalService);
@@ -168,6 +169,17 @@ export class GameTableMaskSheetComponent {
   set maskText(text: string) {
     const mask = this._gameTableMask();
     if (mask) mask.text = text ?? '';
+  }
+
+  /** Whether the words are drawn with formatting rather than as typed. */
+  get textFormatted(): boolean {
+    return this._gameTableMask()?.textFormatted ?? false;
+  }
+
+  /** Draws the words with formatting or as typed; the words themselves stay as they are. */
+  setTextFormatted(formatted: boolean): void {
+    const mask = this._gameTableMask();
+    if (mask) mask.textFormatted = formatted;
   }
 
   /** The size of the words in pixels. */

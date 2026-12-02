@@ -1,3 +1,4 @@
+import { isFormattedText } from '@axe/domain/data/formatted-text';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { groupReplayChildren, replayElementOfNamed, replayValueOfNamed } from '@axe/domain/replay/replay-data-tree';
 import { syncValueOf } from '@axe/domain/replay/replay-diff';
@@ -47,6 +48,8 @@ export interface ReplayBoardPiece {
   title: string;
   /** The text of a note, the words on a card's face, or the face a die shows. */
   text: string;
+  /** Whether a note's text is drawn with formatting rather than as typed. False for anything else. */
+  formatted: boolean;
   /** How many cards a pile holds. 0 for anything but a pile. */
   count: number;
   /** The cells of a mask scratched open, each as `column:row` within the mask. */
@@ -218,6 +221,7 @@ function readPiece(
     color: '',
     title: '',
     text: '',
+    formatted: false,
     count: 0,
     openCells: [],
     tiled: false,
@@ -294,6 +298,7 @@ function readPiece(
         height: Math.max(0.25, numberOf(common('height'), 1)),
         title: common('title'),
         text: common('text'),
+        formatted: isFormattedText(attribute('textFormat')),
       };
     default:
       return piece;

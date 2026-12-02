@@ -1277,6 +1277,27 @@ describe('OverviewPanelComponent', () => {
       expect(typed.some((field) => field.readOnly)).toBe(false);
       expect(checks.some((check) => check.disabled)).toBe(false);
     });
+
+    it('draws a long text set to be formatted with its formatting in place of its field, and as typed again after', async () => {
+      PeerCursor.myCursor = { role: PeerRole.Player, identifier: 'player-cursor' } as PeerCursor;
+      const note = character.detailDataElement!.getFirstElementByName('所持品')!;
+      note.value = '- ロープ\n- たいまつ';
+      note.isFormatted = true;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const formatted = () => root.querySelector('[data-testid="overview-long-text-formatted"]');
+
+      expect([...formatted()!.querySelectorAll('li')].map((item) => item.textContent)).toEqual(['ロープ', 'たいまつ']);
+      expect(root.querySelector('textarea[name="data-value"]')).toBeNull();
+
+      note.isFormatted = false;
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(formatted()).toBeNull();
+      expect(root.querySelector<HTMLTextAreaElement>('textarea[name="data-value"]')).not.toBeNull();
+    });
   });
 
   describe('keeping track of what is being edited', () => {

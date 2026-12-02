@@ -178,15 +178,22 @@ export type InlineStampMarkup = (stampId: string, label: string) => string | nul
  * inside the line is drawn by the markup given, or else written as its name in brackets.
  */
 export function decorateChatStyleText(text: string, stamps?: InlineStampMarkup): string {
+  return decorateQuoteLines(decorateChatRuns(text, (piece) => rubyAndStampMarkup(piece, stamps)));
+}
+
+/**
+ * Applies the chat's decorations (`**bold**`, `[明朝]…[/]`) to text and hands each piece they leave
+ * to `piece` to be made html, the line breaks kept as they were; quoted lines are left as they are.
+ * For words read in some other way around the decorations, as words drawn with formatting are.
+ */
+export function decorateChatRuns(text: string, piece: (text: string) => string): string {
   const runs = decoratedRunsOf(text);
   askForFonts(runs);
-  return decorateQuoteLines(
-    chatDecorationMarkup(runs, (piece) => markupOfPiece(piece, stamps), leaningPiecesKeepingNotation)
-  );
+  return chatDecorationMarkup(runs, piece, leaningPiecesKeepingNotation);
 }
 
 /** A piece of a line escaped, with its ruby set over its words and each stamp in it drawn. */
-function markupOfPiece(piece: string, stamps?: InlineStampMarkup): string {
+export function rubyAndStampMarkup(piece: string, stamps?: InlineStampMarkup): string {
   const sites = inlineStampSites(piece);
   if (sites.length < 1) return applyRubyMarkup(escapeHtml(piece));
   let html = '';

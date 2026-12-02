@@ -956,3 +956,95 @@ describe('the words on the back of a card', () => {
     expect(stackCopy.cards.map((each) => each.backText)).toEqual(['イベント']);
   });
 });
+
+describe('the words on a card drawn with formatting', () => {
+  const seat = (userId: string) =>
+    vi.spyOn(Network.instance, 'peerContext', 'get').mockReturnValue({ userId } as IPeerContext);
+  const made: Card[] = [];
+  let cursorBefore: PeerCursor;
+
+  function card(state: CardState = CardState.FRONT): Card {
+    const made1 = Card.create('札', 'front.png', 'back.png');
+    made1.state = state;
+    made1.faceText = '# 表';
+    made.push(made1);
+    return made1;
+  }
+
+  const element = (target: Card, name: string) => target.commonDataElement!.getFirstElementByName(name);
+
+  beforeEach(() => {
+    cursorBefore = PeerCursor.myCursor;
+    PeerCursor.myCursor = null!;
+    seat('me');
+  });
+
+  afterEach(() => {
+    for (const each of made.splice(0)) each.destroy();
+    PeerCursor.myCursor = cursorBefore;
+    vi.restoreAllMocks();
+  });
+
+  it('draws the face and the back as typed until each is asked otherwise, the words left as they were', () => {
+    const target = card();
+    expect([target.faceTextFormatted, target.backTextFormatted]).toEqual([false, false]);
+
+    target.faceTextFormatted = true;
+    expect(element(target, 'text')!.isFormatted).toBe(true);
+    expect([target.faceText, target.backTextFormatted]).toEqual(['# 表', false]);
+
+    target.faceTextFormatted = false;
+    expect(target.faceTextFormatted).toBe(false);
+  });
+
+  it('adds nothing to a card with no back text to draw it as typed, and an empty element to draw it formatted', () => {
+    const target = card();
+
+    target.backTextFormatted = false;
+    expect(element(target, 'backtext')).toBeNull();
+
+    target.backTextFormatted = true;
+    expect([element(target, 'backtext')!.isFormatted, target.backText]).toEqual([true, '']);
+
+    target.backText = '- 罠';
+    expect([target.backText, target.backTextFormatted]).toEqual(['- 罠', true]);
+  });
+
+  it('draws the words a side shows as the element they are kept in asks, and nothing where it shows none', () => {
+    const target = card(CardState.BACK);
+    target.backText = '裏';
+    target.backTextFormatted = true;
+    const formatted = (side: 'seen' | 'front' | 'back') => [target.wordsShownOn(side), target.wordsFormattedOn(side)];
+
+    expect(target.isVisible).toBe(false);
+    expect([formatted('seen'), formatted('front'), formatted('back')]).toEqual([
+      ['裏', true],
+      ['', false],
+      ['裏', true],
+    ]);
+
+    target.state = CardState.FRONT;
+    expect([formatted('seen'), formatted('front'), formatted('back')]).toEqual([
+      ['# 表', false],
+      ['# 表', false],
+      ['裏', true],
+    ]);
+  });
+
+  it('keeps each mark through a save and a copy, and reads a card saved before there were any as typed', () => {
+    const target = card();
+    target.faceTextFormatted = true;
+    const copy = ObjectSerializer.instance.parseXml(target.toXml().replace(/location\.[a-z]+="[^"]*"\s*/g, '')) as Card;
+    const older = ObjectSerializer.instance.parseXml(`<card state="0">
+        <data name="card">
+          <data name="image"><data name="front" type="image">front.png</data></data>
+          <data name="common"><data name="text" type="note"># 昔の文</data></data>
+          <data name="detail"></data>
+        </data>
+      </card>`) as Card;
+    made.push(copy, older);
+
+    expect([copy.faceText, copy.faceTextFormatted, copy.backTextFormatted]).toEqual(['# 表', true, false]);
+    expect([older.faceText, older.faceTextFormatted]).toEqual(['# 昔の文', false]);
+  });
+});

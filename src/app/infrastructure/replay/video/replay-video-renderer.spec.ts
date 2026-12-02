@@ -248,6 +248,7 @@ describe('drawing a replay video', () => {
         color: '',
         title: '',
         text: '',
+        formatted: false,
         count: 0,
         openCells: [],
         tiled: false,

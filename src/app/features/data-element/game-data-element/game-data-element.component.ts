@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -9,6 +10,7 @@ import {
   input,
   linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ResourceSliderService } from '@axe/application/character/resource-slider.service';
@@ -89,11 +91,13 @@ import { GameDataElementFieldOptionsComponent } from '@axe/features/data-element
 import { GameDataElementRangeShapeComponent } from '@axe/features/data-element/game-data-element-range-shape/game-data-element-range-shape.component';
 import { TableBuilderLauncher } from '@axe/features/data-element/table-builder/table-builder-launcher.service';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
+import { TextFormatSwitchComponent } from '@axe/ui/components/text-format-switch/text-format-switch.component';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { LinkifyPipe } from '@axe/ui/pipes/linkify.pipe';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { escapeHtml } from '@axe/ui/text-decoration/decorate-chat-text';
+import { formattedTextHtml } from '@axe/ui/text-decoration/formatted-text-html';
 import { TranslocoModule } from '@jsverse/transloco';
 import { NgOptionComponent, NgSelectComponent } from '@ng-select/ng-select';
 
@@ -118,6 +122,7 @@ export const STEP_COMMIT_MS = 450;
     GameDataElementFieldOptionsComponent,
     HeadingIconPickerComponent,
     ElementTemplateMenuComponent,
+    TextFormatSwitchComponent,
   ],
   host: {
     class:
@@ -186,6 +191,41 @@ export class GameDataElementComponent {
    */
   protected get isLongTextEditing(): boolean {
     return this.isEdit() && !this.isImage() && this.gameDataElement().fieldType === DataElementFieldType.LONG_TEXT;
+  }
+
+  /** Whether this row's long text is drawn with formatting, as the item keeps it. */
+  protected readonly longTextFormatted = computed(() => {
+    const element = this.gameDataElement();
+    this.objectChange.versionOf(element.identifier)();
+    return element.isFormatted;
+  });
+  /** The long text drawn with formatting, from what is being typed into it as much as from what is kept. */
+  protected readonly longTextFormattedHtml = computed(() => formattedTextHtml(`${this._value() ?? ''}`));
+  /** Whether a formatted long text is opened to be written in, in place of the words drawn formatted. */
+  protected readonly longTextOpen = signal(false);
+  /** Whether the long text is drawn formatted rather than as the field it is written in. */
+  protected readonly showsLongTextFormatted = computed(
+    () => this.longTextFormatted() && !this.isLongTextEditing && !this.longTextOpen()
+  );
+  private readonly longTextArea = viewChild<ElementRef<HTMLTextAreaElement>>('longTextArea');
+
+  /** Draws the long text with formatting or as typed; the words themselves stay as they are. */
+  protected setLongTextFormatted(formatted: boolean): void {
+    if (this.isValueLocked()) return;
+    this.gameDataElement().isFormatted = formatted;
+  }
+
+  /**
+   * Opens a formatted long text to be written in, from a press on the words drawn formatted or Enter
+   * on them, and puts the caret in its field; the words are drawn formatted again once the field is
+   * left. A press on a link in them follows the link, and a locked value is not opened.
+   */
+  protected openLongText(event: Event): void {
+    if (this.isValueLocked()) return;
+    if (event.target instanceof Element && event.target.closest('a')) return;
+    event.preventDefault();
+    this.longTextOpen.set(true);
+    afterNextRender(() => this.longTextArea()?.nativeElement.focus(), { injector: this.injector });
   }
 
   readonly structureDropPosition = signal<DataElementDropPosition | null>(null);

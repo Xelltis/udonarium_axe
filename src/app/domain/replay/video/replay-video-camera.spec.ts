@@ -20,6 +20,7 @@ function piece(identifier: string, x: number, y: number): ReplayBoardPiece {
     color: '',
     title: '',
     text: '',
+    formatted: false,
     count: 0,
     openCells: [],
     tiled: false,

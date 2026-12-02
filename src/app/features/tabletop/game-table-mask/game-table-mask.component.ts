@@ -54,11 +54,14 @@ import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { HudPlaceDirective } from '@axe/ui/tabletop/hud-place.directive';
 import { pictureForCanvas } from '@axe/ui/tabletop/picture-for-canvas';
 import { setupInputHandler, setupMovableForPiece } from '@axe/ui/tabletop/setup-tabletop-piece';
+import { formattedTextHtml } from '@axe/ui/text-decoration/formatted-text-html';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** Words written across a mask, as they are drawn. */
 interface MaskWriting {
   readonly text: string;
+  /** The words drawn with formatting, as html, or null where they are drawn as typed. */
+  readonly formatted: string | null;
   readonly size: number;
   readonly color: string;
   readonly outline: boolean;
@@ -318,12 +321,19 @@ export class GameTableMaskComponent {
       this.objectChange.versionOf(mask.identifier)();
       const text = mask.text;
       if (text.trim().length < 1) return null;
-      return { text, size: mask.textSize, color: mask.textColor, outline: mask.textOutline };
+      const formatted = mask.textFormatted ? formattedTextHtml(text, { links: false }) : null;
+      return { text, formatted, size: mask.textSize, color: mask.textColor, outline: mask.textOutline };
     },
     {
       equal: (a, b) =>
         a === b ||
-        (!!a && !!b && a.text === b.text && a.size === b.size && a.color === b.color && a.outline === b.outline),
+        (!!a &&
+          !!b &&
+          a.text === b.text &&
+          a.formatted === b.formatted &&
+          a.size === b.size &&
+          a.color === b.color &&
+          a.outline === b.outline),
     }
   );
 

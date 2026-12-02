@@ -8,12 +8,14 @@ import { Card } from '@axe/domain/card/card';
 import { setPopupMaxHeight, setPopupWidth } from '@axe/features/character/game-character-sheet/sheet-popup-size';
 import { SheetSaveButtonsComponent } from '@axe/features/character/game-character-sheet/sheet-save-buttons.component';
 import { GameDataElementComponent } from '@axe/features/data-element/game-data-element/game-data-element.component';
+import { TextFormatSwitchComponent } from '@axe/ui/components/text-format-switch/text-format-switch.component';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
  * The form a card's sheet is made of: its buttons, the pictures of its two faces, its name, size,
- * face text and back text, how large its popup opens, and its game data.
+ * face text and back text, each drawn as typed or with formatting, how large its popup opens, and its
+ * game data.
  *
  * The fields write straight to the card. Its front picture, name, face text and game data are shown
  * and written only while this seat may read the card's front, which another seat can take away while
@@ -26,7 +28,14 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'sheet-card-form',
   templateUrl: './sheet-card-form.component.html',
   host: { class: 'contents' },
-  imports: [FormsModule, GameDataElementComponent, SafePipe, SheetSaveButtonsComponent, TranslocoModule],
+  imports: [
+    FormsModule,
+    GameDataElementComponent,
+    SafePipe,
+    SheetSaveButtonsComponent,
+    TextFormatSwitchComponent,
+    TranslocoModule,
+  ],
 })
 export class SheetCardFormComponent {
   private readonly objectChange = inject(ObjectChangeService);
@@ -133,6 +142,29 @@ export class SheetCardFormComponent {
    */
   setCardOwnBackText(c: Card, event: Event): void {
     this.holdCardText({ card: c, side: 'back', value: (event.target as HTMLTextAreaElement).value });
+  }
+
+  /** Whether the card's face text is drawn with formatting; as typed for a user who may not read the face. */
+  cardFaceFormatted(c: Card): boolean {
+    this.objectChange.versionOf(c.identifier)();
+    return this.canReadCardFace(c) && c.faceTextFormatted;
+  }
+
+  /** Draws the card's face text with formatting or as typed. Ignored for a user who may not read the face. */
+  setCardFaceFormatted(c: Card, formatted: boolean): void {
+    if (!this.canReadCardFace(c)) return;
+    c.faceTextFormatted = formatted;
+  }
+
+  /** Whether the card's back text is drawn with formatting. */
+  cardBackFormatted(c: Card): boolean {
+    this.objectChange.versionOf(c.identifier)();
+    return c.backTextFormatted;
+  }
+
+  /** Draws the card's back text with formatting or as typed. */
+  setCardBackFormatted(c: Card, formatted: boolean): void {
+    c.backTextFormatted = formatted;
   }
 
   private holdCardText(next: { card: Card; side: 'face' | 'back'; value: string }): void {

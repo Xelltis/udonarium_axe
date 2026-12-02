@@ -1402,13 +1402,7 @@
         "width": "Width",
         "height": "Height",
         "fontSize": "Font size",
-        "altitude": "Altitude",
-        "format": "Display"
-      },
-      "format": {
-        "plain": "As typed",
-        "formatted": "Formatted",
-        "hint": "Start a line with # for a heading, - or 1. for a list, > for a quote. Wrap words in ` for code, or put ``` lines around a block of it."
+        "altitude": "Altitude"
       }
     },
     "cardStack": {
@@ -8291,6 +8285,12 @@
   "ui": {
     "placeSpotlight": {
       "here": "It is here"
+    },
+    "textFormat": {
+      "label": "Display",
+      "plain": "As typed",
+      "formatted": "Formatted",
+      "hint": "Start a line with # for a heading, - or 1. for a list, > for a quote. Wrap words in ` for code, or put ``` lines around a block of it. Within a line, the chat's decorations and ruby work as in chat."
     },
     "pieceModel": {
       "model": "3D model",

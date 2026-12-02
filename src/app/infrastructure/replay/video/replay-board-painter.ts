@@ -1,4 +1,5 @@
 import { withAlpha } from '@axe/core/util/hex-color';
+import { type FormattedBlock, formattedBlocksOf } from '@axe/domain/data/formatted-text';
 import {
   footprintOf,
   type ReplayBoardPiece,
@@ -921,14 +922,85 @@ function paintNote(
   ctx.textBaseline = 'top';
   ctx.font = `700 ${grid * 0.3}px sans-serif`;
   ctx.fillText(piece.title, left + pad, top + pad, width - pad * 2);
-  ctx.font = `400 ${grid * 0.22}px sans-serif`;
-  const lines = piece.text.split('\n');
-  for (const [index, line] of lines.entries()) {
-    const y = top + pad + grid * 0.42 + index * grid * 0.3;
+  const lines = piece.formatted
+    ? formattedNoteLines(piece.text)
+    : piece.text.split('\n').map((text) => ({ ...PLAIN_NOTE_LINE, text }));
+  let y = top + pad + grid * 0.42;
+  for (const line of lines) {
+    y += line.gapBefore * grid;
     if (y > top + height) break;
-    ctx.fillText(line, left + pad, y, width - pad * 2);
+    const indent = line.indent * grid;
+    if (line.quoted) {
+      ctx.fillStyle = 'rgba(43, 38, 32, 0.45)';
+      ctx.fillRect(left + pad, y, grid * 0.04, line.size * grid * 1.2);
+      ctx.fillStyle = '#2b2620';
+    }
+    ctx.font = `${line.weight} ${line.size * grid}px ${line.code ? 'monospace' : 'sans-serif'}`;
+    ctx.fillText(line.text, left + pad + indent, y, width - pad * 2 - indent);
+    y += grid * LINE_STEP * (line.size / PLAIN_NOTE_LINE.size);
   }
   ctx.restore();
+}
+
+/** A line of a note's text as the board writes it, its sizes in cells. */
+interface NoteLine {
+  readonly text: string;
+  readonly size: number;
+  readonly weight: 400 | 700;
+  readonly indent: number;
+  readonly quoted: boolean;
+  readonly code: boolean;
+  /** How much room is left above the line, beyond the line before. */
+  readonly gapBefore: number;
+}
+
+const PLAIN_NOTE_LINE: NoteLine = {
+  text: '',
+  size: 0.22,
+  weight: 400,
+  indent: 0,
+  quoted: false,
+  code: false,
+  gapBefore: 0,
+};
+const HEADING_SIZES = { 1: 0.3, 2: 0.27, 3: 0.24 } as const;
+/** How far apart, in cells, the lines of a note's text in its plain size are written. */
+const LINE_STEP = 0.3;
+
+/** How much room, in cells, is left between the blocks of a note drawn with formatting. */
+const BLOCK_GAP = 0.08;
+
+/**
+ * The lines a note drawn with formatting is written in on the board: the shape of each block from the
+ * same reading the table draws it with, a heading larger and heavier, a list's items behind a bullet
+ * or their numbers, a quote behind a bar, code in an even-width face. The words within a line are
+ * written as they were typed, their decorations and ruby with them, as a note drawn as typed is.
+ */
+function formattedNoteLines(text: string): NoteLine[] {
+  return formattedBlocksOf(text).flatMap((block, index) =>
+    linesOfBlock(block).map((line, at) => (index > 0 && at === 0 ? { ...line, gapBefore: BLOCK_GAP } : line))
+  );
+}
+
+function linesOfBlock(block: FormattedBlock): NoteLine[] {
+  switch (block.kind) {
+    case 'heading':
+      return [{ ...PLAIN_NOTE_LINE, text: block.text, size: HEADING_SIZES[block.level], weight: 700 }];
+    case 'paragraph':
+      return block.lines.map((line) => ({ ...PLAIN_NOTE_LINE, text: line }));
+    case 'bullets':
+      return block.items.map((item) => ({ ...PLAIN_NOTE_LINE, text: `• ${item}`, indent: 0.08 }));
+    case 'numbers':
+      return block.items.map((item, at) => ({
+        ...PLAIN_NOTE_LINE,
+        text: `${block.start + at}. ${item}`,
+        indent: 0.08,
+      }));
+    case 'quote':
+      return block.lines.map((line) => ({ ...PLAIN_NOTE_LINE, text: line, indent: 0.14, quoted: true }));
+    case 'code':
+      return block.text.split('\n').map((line) => ({ ...PLAIN_NOTE_LINE, text: line, size: 0.2, code: true }));
+  }
 }
 
 /** A soft ring round the feet of whoever is speaking, breathing as they talk. */

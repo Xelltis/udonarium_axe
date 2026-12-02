@@ -23,6 +23,7 @@ function piece(identifier: string, overrides: Partial<ReplayBoardPiece> = {}): R
     color: '',
     title: '',
     text: '',
+    formatted: false,
     count: 0,
     openCells: [],
     tiled: false,
@@ -167,6 +168,26 @@ describe('drawing the board of a replay video', () => {
     }).texts;
 
     expect(texts.map((text) => text.text)).toContain('覚え書き');
+  });
+
+  it('writes a note set to be formatted in the shape of its blocks, and the words within a line as typed', () => {
+    const text = '# 洞窟\n- たいまつ\n3. **扉**\n> 碑文\n```\nコード\n```';
+    const written = (formatted: boolean) =>
+      paint({
+        scene: scene([piece('n', { shape: 'note', title: '覚え書き', text, formatted, width: 6, height: 6 })]),
+      }).texts.filter((one) => one.text !== '覚え書き');
+
+    const drawn = written(true);
+    expect(drawn.map((one) => one.text)).toEqual(['洞窟', '• たいまつ', '3. **扉**', '碑文', 'コード']);
+    expect(drawn[0].font).toMatch(/^700 /);
+    expect(drawn[4].font).toContain('monospace');
+    expect(drawn[3].x).toBeGreaterThan(drawn[0].x);
+    expect(drawn.map((one) => one.y)).toEqual([...drawn.map((one) => one.y)].sort((a, b) => a - b));
+
+    const plain = written(false);
+    expect(plain.map((one) => one.text)).toEqual(text.split('\n'));
+    expect(new Set(plain.map((one) => one.font)).size).toBe(1);
+    expect(plain[2].y - plain[1].y).toBeCloseTo(plain[1].y - plain[0].y);
   });
 
   it('carries a moving piece along its way through the beat', () => {

@@ -258,6 +258,49 @@ describe('SheetCardFormComponent', () => {
     }
   });
 
+  it('switches the face text and the back text each between as typed and formatted, the words left as they were', () => {
+    const card = Card.create('Formatted', 'front.png', 'back.png');
+    card.faceText = '# 宝';
+    fixture.componentRef.setInput('card', card);
+    const press = (testId: string) => {
+      root().querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)!.click();
+      fixture.detectChanges();
+    };
+
+    try {
+      fixture.detectChanges();
+      press('card-face-format-formatted');
+      expect([card.faceTextFormatted, card.backTextFormatted, card.faceText]).toEqual([true, false, '# 宝']);
+      expect(root().querySelector('[data-testid="card-face-format-formatted"]')!.getAttribute('aria-checked')).toBe(
+        'true'
+      );
+
+      press('card-back-format-formatted');
+      press('card-face-format-plain');
+      expect([card.faceTextFormatted, card.backTextFormatted]).toEqual([false, true]);
+    } finally {
+      card.destroy();
+    }
+  });
+
+  it('keeps the switch for the face text from a seat that may not read the face, and takes no change from it', () => {
+    const card = Card.create('Hidden format', 'front.png', 'back.png');
+    card.state = CardState.BACK;
+    card.owner = 'another-user';
+    fixture.componentRef.setInput('card', card);
+
+    try {
+      fixture.detectChanges();
+      expect(root().querySelector('[data-testid="card-face-format-formatted"]')).toBeNull();
+      expect(root().querySelector('[data-testid="card-back-format-formatted"]')).not.toBeNull();
+
+      component.setCardFaceFormatted(card, true);
+      expect(card.faceTextFormatted).toBe(false);
+    } finally {
+      card.destroy();
+    }
+  });
+
   it('does not put a hidden card face text into the editing DOM', () => {
     const card = Card.create('Hidden card', 'front.png', 'back.png');
     card.faceText = 'secret text';

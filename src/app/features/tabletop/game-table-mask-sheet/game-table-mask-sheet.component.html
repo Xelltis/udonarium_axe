@@ -109,6 +109,13 @@
           [(ngModel)]="maskText"
         ></textarea>
       </div>
+      <div class="mb-2 last:mb-0">
+        <text-format-switch
+          testId="mask-text-format"
+          [formatted]="textFormatted"
+          (formattedChange)="setTextFormatted($event)"
+        />
+      </div>
       <div class="mb-2 flex items-center gap-2 last:mb-0">
         <label class="text-ui-muted min-w-22.5 text-[12px]">{{
           'feature.tabletop.maskSheet.textSize' | transloco

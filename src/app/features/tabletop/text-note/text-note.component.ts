@@ -50,7 +50,7 @@ import { pictureForCanvas } from '@axe/ui/tabletop/picture-for-canvas';
 import { setupInputHandler, setupMovableRotableForPiece } from '@axe/ui/tabletop/setup-tabletop-piece';
 import { TurnFrameComponent, type TurnStand } from '@axe/ui/tabletop/turn-frame/turn-frame.component';
 import { decorateChatStyleText } from '@axe/ui/text-decoration/decorate-chat-text';
-import { formatNoteText } from '@axe/ui/text-decoration/format-note-text';
+import { formattedTextHtml } from '@axe/ui/text-decoration/formatted-text-html';
 
 /**
  * How much of its face a note covers as it is moved: the one point it hangs from, the middle of its
@@ -230,7 +230,7 @@ export class TextNoteComponent {
     this.objectChange.versionOf(note.identifier)();
     return note.isFormatted;
   });
-  readonly formattedHtml = computed(() => (this.formatted() ? formatNoteText(this._text()) : ''));
+  readonly formattedHtml = computed(() => (this.formatted() ? formattedTextHtml(this._text()) : ''));
   readonly maskedHtml = computed(() => {
     const note = this.textNote();
     this.objectChange.versionOf(note.identifier)();

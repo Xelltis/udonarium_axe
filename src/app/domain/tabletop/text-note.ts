@@ -1,5 +1,6 @@
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { DataElement, DataElementType } from '@axe/domain/data/data-element';
+import { FORMATTED_TEXT, isFormattedText } from '@axe/domain/data/formatted-text';
 import { OwnedTabletopObject } from '@axe/domain/tabletop/owned-tabletop-object';
 import { moveToTopmost } from '@axe/domain/tabletop/tabletop-object-util';
 
@@ -26,10 +27,10 @@ export class TextNote extends OwnedTabletopObject {
 
   /** Whether the body is drawn with formatting; anything but `formatted` is drawn as typed. */
   get isFormatted(): boolean {
-    return this.textFormat === 'formatted';
+    return isFormattedText(this.textFormat);
   }
   set isFormatted(formatted: boolean) {
-    this.textFormat = formatted ? 'formatted' : '';
+    this.textFormat = formatted ? FORMATTED_TEXT : '';
   }
 
   /** How many grid cells wide the note is, kept in its common data. */

@@ -85,6 +85,7 @@ describe('buildReplayBoardScene()', () => {
         color: '',
         title: '',
         text: '',
+        formatted: false,
         count: 0,
         openCells: [],
         tiled: false,
@@ -348,6 +349,14 @@ describe('built from real pieces', () => {
       const note = onTable(TextNote.create('memo', 'the door is locked', 16, 3, 2));
 
       expect(pieceOf(note)).toMatchObject({ shape: 'note', title: 'memo', text: 'the door is locked', width: 3 });
+    });
+
+    it('reads whether a note is drawn with formatting, as typed for one that never said', () => {
+      const note = onTable(TextNote.create('memo', '# door', 16, 3, 2));
+      expect(pieceOf(note).formatted).toBe(false);
+
+      note.isFormatted = true;
+      expect(pieceOf(note)).toMatchObject({ shape: 'note', text: '# door', formatted: true });
     });
 
     it('reads a dungeon wall: its picture laid a cell to a tile, how tall it stands, which faces show', () => {

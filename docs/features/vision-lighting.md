@@ -9,7 +9,7 @@
 - **区画ごとの明るさ** — `TableAmbience.brightness`（`AMBIENCE_BRIGHTNESS`＝`none` / `dark` / `dim` / `bright`、`domain/effect/ambience/ambience-brightness`）。`collectBrightAreas()`が`VisionScene.brightAreas`に写し、`lightLevelAt()`の末尾で**明るくするものは床、暗くするものは天井、天井が最後**（`shadedLevel()`）。`isSnuffed()`は暗闇の区画だけを別に答え、`isPointVisibleFrom()`が卓の暗闇と無関係にそこを隠す。ただし`VisionService.isTokenVisible` / `isSeenByParty`は`darknessEnabled || fogEnabled`で先に素通ししているので、**効くのは暗闇か霧が入っている卓だけ**
 - **照明のマス目スナップ** — 照らされた範囲をマス単位（四角 / ヘクス）に量子化。遮蔽の解決後に丸めるため、壁を越えて光が漏れない
 - **ペルソナ** — GMが特定のプレイヤー・見学の視点で卓を確認。見学は全プレイヤーの視界を合成した範囲を見る
-- **マップマスクに文字を書く** — マスクのシートの「文字」で、文章・大きさ・色・「縁取りをつける」を指定すると、マスクの上に中央揃えで描く。値は`commonDataElement`の`text` / `fontsize`（8〜200、既定24）/ `fontcolor`（既定白）/ `textoutline`（既定はあり）で、カードの表面文字と同じ名前を使う。要素は必要になったときだけ足すので、古い版はそのまま素通しする（`domain/tabletop/game-table-mask`）。文字はマスクの層そのものに描くので、削り出したマスでは一緒に欠け、マスクの不透明度にも従う。リプレイの動画には文字を描かない
+- **マップマスクに文字を書く** — マスクのシートの「文字」で、文章・大きさ・色・「縁取りをつける」を指定すると、マスクの上に中央揃えで描く。値は`commonDataElement`の`text` / `fontsize`（8〜200、既定24）/ `fontcolor`（既定白）/ `textoutline`（既定はあり）で、カードの表面文字と同じ名前を使う。要素は必要になったときだけ足すので、古い版はそのまま素通しする（`domain/tabletop/game-table-mask`）。文字はマスクの層そのものに描くので、削り出したマスでは一緒に欠け、マスクの不透明度にも従う。リプレイの動画には文字を描かない。見出しやリストの整形も選べる（[長い文の整形表示](table-objects.md#長い文の整形表示)）
 
 ## 光源
 

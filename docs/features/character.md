@@ -25,6 +25,7 @@
 ## データ要素（ゲームデータ）
 
 - **`RANGE_SHAPE`フィールド型** — 射程シェイプをサムネイル付きで保持
+- **長文の整形表示** — 長文の項目は項目ごとに整形して描ける（`cs-text-format`。[長い文の整形表示](table-objects.md#長い文の整形表示)）
 - **min/maxの分割** — 基準値＋補正に分離し、実効上下限を算出
 - **表示項目の既定はサンプル語彙から切り離した** — `DataSummarySetting`の`dataTag` / `tableDataTag` / `sortTag`の既定は**空**。空のあいだは卓のコマから推定する（`application/inventory/summary-items`の`derivedItemNames`：頭上にバーを出す項目（`cs-piece-gauge`か部屋の`pieceGaugeNames`、判定は`isGaugeShownOnPiece`）を先に、次に多くのコマが共有するリソース、上限8件。表は推定結果の後ろに登録済み状態異常を足すが、推定が空なら表も空＝「表示項目が空です」の案内が出る）。サンプル部屋を作ったときだけ`makeSampleSummaryItems()`がHP/MP＋6能力値と`敏捷度`降順を書き込む。既存の部屋は保存値をそのまま尊重し、推定で上書きしない
 - **表示項目は引用符でパス参照・空白入りの名前を書ける** — `domain/data/summary-tag-list`の`splitSummaryTags`が引用符付きトークンを1項目として切り出し、**引用を外して下流へ渡す**ので`DataElement.findElementByReference`のパス解決がそのまま効く（`"リソース/正気度"` / `"所持金 合計"`）。裸の`/`は従来どおり改行マーカー。改名追従の発火条件は`tagLeafNames`でパス末尾の名前と照合する（途中のグループを改名するとパスは切れる。名前で参照している以上の制約）

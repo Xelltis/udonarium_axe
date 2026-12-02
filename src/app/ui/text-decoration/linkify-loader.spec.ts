@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LinkifyPipe } from '@axe/ui/pipes/linkify.pipe';
-import { formatNoteText } from '@axe/ui/text-decoration/format-note-text';
+import { formattedTextHtml } from '@axe/ui/text-decoration/formatted-text-html';
 import { forgetLinkify, linkifyIfLoaded, loadLinkify } from '@axe/ui/text-decoration/linkify-loader';
 
 @Component({
@@ -20,7 +20,7 @@ describe('linkify fetched on first use', () => {
 
   it('draws text without links until linkify arrives, then draws it again with them', async () => {
     const fixture = TestBed.createComponent(LinkifyHostComponent);
-    const note = computed(() => formatNoteText('https://example.com'));
+    const note = computed(() => formattedTextHtml('https://example.com'));
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('a')).toBeNull();

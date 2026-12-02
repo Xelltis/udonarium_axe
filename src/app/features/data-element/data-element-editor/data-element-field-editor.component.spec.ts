@@ -173,6 +173,28 @@ describe('DataElementFieldEditorComponent', () => {
     expect(host.querySelector('[data-testid="field-editor-popup"]')?.getAttribute('aria-checked')).toBe('true');
   });
 
+  it('switches a long text between as typed and formatted, and offers no such switch for another kind', async () => {
+    const { basic, hp } = sheet();
+    const note = DataElement.create('効果', '# 強打', {
+      [DataElementAttribute.ROLE]: DataElementRole.FIELD,
+      [DataElementAttribute.FIELD_TYPE]: DataElementFieldType.LONG_TEXT,
+    });
+    basic.appendChild(note);
+    const host = open(note);
+
+    press(host, 'field-editor-format-formatted');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect([note.isFormatted, note.value]).toEqual([true, '# 強打']);
+    expect(host.querySelector('[data-testid="field-editor-format-formatted"]')?.getAttribute('aria-checked')).toBe(
+      'true'
+    );
+
+    fixture.componentRef.setInput('element', hp);
+    fixture.detectChanges();
+    expect(host.querySelector('[data-testid="field-editor-format-formatted"]')).toBeNull();
+  });
+
   describe('copying the path of the row', () => {
     afterEach(() => vi.restoreAllMocks());
 

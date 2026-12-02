@@ -86,9 +86,34 @@ export class Card extends OwnedTabletopObject {
    * secret.
    */
   wordsShownOn(side: CardSideShown = 'seen'): string {
-    if (side === 'back') return this.backText;
-    if (this.isVisible) return this.faceText;
-    return side === 'front' ? '' : this.backText;
+    const name = this.wordsElementOn(side);
+    return name ? this.commonNoteOf(name) : '';
+  }
+  /** Whether the words {@link wordsShownOn} picks for a side are drawn with formatting rather than as typed. */
+  wordsFormattedOn(side: CardSideShown = 'seen'): boolean {
+    const name = this.wordsElementOn(side);
+    return name ? this.isNoteFormatted(name) : false;
+  }
+  /**
+   * Whether the face text is drawn with formatting rather than as typed, kept on the element that
+   * holds it, as an item of a sheet keeps its own (`DataElement.isFormatted`).
+   */
+  get faceTextFormatted(): boolean {
+    return this.isNoteFormatted('text');
+  }
+  set faceTextFormatted(formatted: boolean) {
+    this.setNoteFormatted('text', formatted);
+  }
+  /**
+   * Whether the back text is drawn with formatting rather than as typed. A card that never had back
+   * text reads as typed; asking for formatting on one adds the empty element for the words to be
+   * written into, and asking for none adds nothing.
+   */
+  get backTextFormatted(): boolean {
+    return this.isNoteFormatted('backtext');
+  }
+  set backTextFormatted(formatted: boolean) {
+    this.setNoteFormatted('backtext', formatted);
   }
   /**
    * Font size of the face text, kept between 1 and 120 and rounded to a whole number.
@@ -114,6 +139,23 @@ export class Card extends OwnedTabletopObject {
   private commonNoteOf(name: string): string {
     const value = this.getElement(name, this.commonDataElement)?.value;
     return value == null ? '' : `${value}`;
+  }
+  /** The element the words a side shows are kept in, or null where the side shows none. */
+  private wordsElementOn(side: CardSideShown): 'text' | 'backtext' | null {
+    if (side === 'back') return 'backtext';
+    if (this.isVisible) return 'text';
+    return side === 'front' ? null : 'backtext';
+  }
+  private isNoteFormatted(name: string): boolean {
+    return this.getElement(name, this.commonDataElement)?.isFormatted ?? false;
+  }
+  private setNoteFormatted(name: string, formatted: boolean): void {
+    if (!this.getElement(name, this.commonDataElement)) {
+      if (!formatted) return;
+      this.setCommonNote(name, '');
+    }
+    const element = this.getElement(name, this.commonDataElement);
+    if (element) element.isFormatted = formatted;
   }
   private setCommonNote(name: string, value: string): void {
     this.setOrCreateCommonValue(name, value, { type: DataElementType.NOTE, currentValue: value });

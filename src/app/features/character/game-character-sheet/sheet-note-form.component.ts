@@ -7,8 +7,9 @@ import { clamp } from '@axe/core/util/clamp';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { setPopupMaxHeight, setPopupWidth } from '@axe/features/character/game-character-sheet/sheet-popup-size';
 import { SheetSaveButtonsComponent } from '@axe/features/character/game-character-sheet/sheet-save-buttons.component';
+import { TextFormatSwitchComponent } from '@axe/ui/components/text-format-switch/text-format-switch.component';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
-import { formatNoteText } from '@axe/ui/text-decoration/format-note-text';
+import { formattedTextHtml } from '@axe/ui/text-decoration/formatted-text-html';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
@@ -23,7 +24,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'sheet-note-form',
   templateUrl: './sheet-note-form.component.html',
   host: { class: 'contents' },
-  imports: [FormsModule, SafePipe, SheetSaveButtonsComponent, TranslocoModule],
+  imports: [FormsModule, SafePipe, SheetSaveButtonsComponent, TextFormatSwitchComponent, TranslocoModule],
 })
 export class SheetNoteFormComponent {
   private readonly objectChange = inject(ObjectChangeService);
@@ -89,7 +90,7 @@ export class SheetNoteFormComponent {
   /** The note's body drawn with formatting, for the preview under its text area. */
   protected textNoteFormattedHtml(note: TextNote): string {
     this.objectChange.versionOf(note.identifier)();
-    return formatNoteText(note.text);
+    return formattedTextHtml(note.text);
   }
 
   /** The note's width, for its width field. */
