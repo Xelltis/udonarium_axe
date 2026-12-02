@@ -37,7 +37,7 @@ import { Logger } from '@axe/core/logging/logger';
 import { getMyPeerId } from '@axe/core/network/peer-context-source';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
-import { isInStore, ObjectStore } from '@axe/core/sync/object-store';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { watchFalls } from '@axe/domain/battle/battle-falls';
 import { BattleTake } from '@axe/domain/battle/battle-take';
 import { writeElementField } from '@axe/domain/character/alias-mate-follow';
@@ -293,7 +293,7 @@ export class RemoteControllerComponent {
     }, this.destroyRef);
     this.inventoryTypes.set(['table', 'common', getMyPeerId(), 'graveyard']);
     this.destroyRef.onDestroy(() => {
-      if (this.isEdit()) this.toggleEditMode();
+      if (this.isEdit() && !this.panelService.isWithdrawn) this.toggleEditMode();
     });
   }
 
@@ -576,6 +576,7 @@ export class RemoteControllerComponent {
     }
     if (object instanceof GameCharacter) {
       this.character.set(object);
+      this.panelService.about.set(object);
       const gameType = object.remoteController ? object.remoteController.dicebot : '';
       if (0 < gameType.length) {
         this.gameType = gameType;
@@ -949,7 +950,7 @@ export class RemoteControllerComponent {
         import('@axe/features/character/game-character-buff-view/game-character-buff-view.component').then(
           (m) => m.GameCharacterBuffViewComponent
         ),
-      { ...option, stillWanted: () => isInStore(gameCharacter) },
+      { ...option, about: gameCharacter },
       (component) => component.character.set(gameCharacter)
     );
   }

@@ -15,7 +15,7 @@ import { PieceDragGhostService } from '@axe/application/ui/piece-drag-ghost.serv
 import { buildSurfaceSwitchContextMenu } from '@axe/application/ui/surface-switch-context-menu';
 import { buildCopyAction, buildLockToggleAction } from '@axe/application/ui/tabletop-context-menu-actions';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
-import { isInStore, ObjectStore } from '@axe/core/sync/object-store';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -295,7 +295,7 @@ export class GameObjectListPanelComponent {
   }
 
   private openDetail(object: TabletopObject): void {
-    const option: PanelOption = { width: 700, height: 600, left: 100, stillWanted: () => isInStore(object) };
+    const option: PanelOption = { width: 700, height: 600, left: 100, about: object };
     this.panelService.openLazy(
       () =>
         import('@axe/features/character/game-character-sheet/game-character-sheet.component').then(

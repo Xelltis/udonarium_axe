@@ -20,7 +20,7 @@ import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { Network } from '@axe/core/network/network';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
-import { isInStore, ObjectStore } from '@axe/core/sync/object-store';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { clamp } from '@axe/core/util/clamp';
 import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -211,7 +211,7 @@ export class ControllerInputComponent {
           import('@axe/features/chat/chat-color-setting/chat-color-setting.component').then(
             (m) => m.ChatColorSettingComponent
           ),
-        { ...option, stillWanted: () => isInStore(object) },
+        { ...option, about: object },
         (component) => (component.tabletopObject = object)
       );
     }

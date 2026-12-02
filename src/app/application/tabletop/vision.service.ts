@@ -17,7 +17,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { Party } from '@axe/domain/party/party';
 import { partyIdsOwnedBy } from '@axe/domain/party/party-membership';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { CONCEALED_LOCATION, knowsOfOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
 import type { CellRect } from '@axe/domain/tabletop/cell-rectangles';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import {
@@ -1144,11 +1144,11 @@ export class VisionService {
 
   /**
    * Whether this reader knows of a piece the game master has put out of sight: the game master
-   * does, and so does the one who owns it, whose piece it stays while it is away.
+   * does, and so does the one who owns it, whose piece it stays while it is away. The same rule
+   * decides which windows about a thing out of sight stay open (`knowsOfOutOfSight`).
    */
   knowsOfConcealed(character: GameCharacter): boolean {
-    const viewer = this.viewer();
-    return viewer.isGameMaster || (character.owner !== '' && character.owner === viewer.userId);
+    return knowsOfOutOfSight(character, this.viewer());
   }
 
   /**

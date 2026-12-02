@@ -72,7 +72,8 @@
       "roomSnapshot": "Auto Save",
       "replay": "Replay",
       "popOut": "Open in its own window",
-      "soundSettings": "Sound settings"
+      "soundSettings": "Sound settings",
+      "closedOutOfSight": "Closed a panel about something you can no longer see"
     },
     "party": {
       "unnamed": "Unnamed party"

@@ -161,6 +161,7 @@ export class ChatInputColors {
       width: 384,
       height: character ? 300 : 282,
       single: COLOR_SETTING_PANEL,
+      ...(character ? { about: character } : {}),
     };
     const component = this.panelService.open<ChatColorSettingComponent>(ChatColorSettingComponent, option);
     component.tabletopObject = character;

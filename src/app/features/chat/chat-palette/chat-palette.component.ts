@@ -418,7 +418,7 @@ export class ChatPaletteComponent {
     this.destroyRef.onDestroy(() => {
       this.chatPaletteRegistry.unregister(this);
       this.secondClickWindow.cancel();
-      if (this.isEdit()) this.toggleEditMode();
+      if (this.isEdit() && !this.panelService.isWithdrawn) this.toggleEditMode();
       this.editor.destroy();
     });
     effect(() => this.editor.fetchWhileEditing());
@@ -469,6 +469,7 @@ export class ChatPaletteComponent {
     if (this.isEdit()) this.toggleEditMode();
     if (object instanceof GameCharacter) {
       this.character.set(object);
+      this.panelService.about.set(object);
       const char = this.character()!;
       const gameType = char.chatPalette ? char.chatPalette.dicebot : '';
       if (0 < gameType.length) this.gameType = gameType;

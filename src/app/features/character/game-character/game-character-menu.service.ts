@@ -41,7 +41,7 @@ import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { buildSurfaceSwitchContextMenu } from '@axe/application/ui/surface-switch-context-menu';
 import { TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.service';
 import { ModelStorage } from '@axe/core/storage/model-storage';
-import { isInStore, ObjectStore } from '@axe/core/sync/object-store';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { putOnBattleSide, standingBattleSide } from '@axe/domain/battle/battle-side';
 import { type BuffViewMode } from '@axe/domain/character/buff-view-mode';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -556,7 +556,7 @@ export class GameCharacterMenuService {
         width: 320,
         height: 260,
         single: `character-memo:${gameObject.identifier}`,
-        stillWanted: () => isInStore(gameObject),
+        about: gameObject,
       },
       (memo) => memo.target.set(gameObject)
     );
@@ -587,6 +587,7 @@ export class GameCharacterMenuService {
       top: coordinate.y,
       width: 420,
       height: 300,
+      about: gameObject,
     };
     option.title = this.translateFn('feature.character.panel.buffEditWithName', { name: this.names.shown(gameObject) });
     const component = this.panelService.open<GameCharacterBuffViewComponent>(GameCharacterBuffViewComponent, option);
@@ -608,7 +609,7 @@ export class GameCharacterMenuService {
         import('@axe/features/character/battle-placement-panel/battle-placement-panel.component').then(
           (m) => m.BattlePlacementPanelComponent
         ),
-      { ...option, stillWanted: () => isInStore(gameObject) },
+      { ...option, about: gameObject },
       (component) => component.leaderIdentifier.set(gameObject.identifier)
     );
   }
@@ -624,7 +625,7 @@ export class GameCharacterMenuService {
       {
         title: this.translateFn('feature.ride.part.look.title', { name: this.shownName(body) }),
         ...sheetPanelBox(coordinate, 380, 560),
-        stillWanted: () => isInStore(body),
+        about: body,
       },
       (component) => {
         component.bodyIdentifier.set(body.identifier);
@@ -648,7 +649,7 @@ export class GameCharacterMenuService {
         import('@axe/features/character/line-of-fire-panel/line-of-fire-panel.component').then(
           (m) => m.LineOfFirePanelComponent
         ),
-      { ...option, stillWanted: () => isInStore(gameObject) },
+      { ...option, about: gameObject },
       (component) => component.shooterIdentifier.set(gameObject.identifier)
     );
   }
@@ -661,7 +662,7 @@ export class GameCharacterMenuService {
     };
     this.panelService.openLazy(
       () => import('@axe/features/light-settings/light-settings.component').then((m) => m.LightSettingsComponent),
-      { ...option, stillWanted: () => isInStore(gameObject) },
+      { ...option, about: gameObject },
       (component) => {
         component.target = gameObject;
         component.showVision = true;

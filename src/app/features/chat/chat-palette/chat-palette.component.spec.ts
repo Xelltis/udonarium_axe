@@ -465,6 +465,27 @@ describe('ChatPaletteComponent', () => {
       expect(component.isEdit()).toBe(false);
       expect(char.chatPalette!.value).toBe('2d6 攻撃');
     });
+
+    it('writes none of an edit left open once its panel was withdrawn', () => {
+      fixture.detectChanges();
+      component.toggleEditMode();
+      component.editPalette.set('1d100 書き換え');
+      vi.spyOn(TestBed.inject(PanelService), 'isWithdrawn', 'get').mockReturnValue(true);
+
+      fixture.destroy();
+
+      expect(char.chatPalette!.value).toBe('2d6 攻撃');
+    });
+  });
+
+  it('tells its panel it is about the character it is switched to, which the panel is withdrawn for', () => {
+    const first = createChar('勇者');
+    const second = createChar('魔法使い');
+    component.onSelectedCharacter(first.identifier);
+
+    component.onSelectedCharacter(second.identifier);
+
+    expect(TestBed.inject(PanelService).about()).toBe(second);
   });
 
   it('uses the number to beat where any of its lines holds one, a variable or a line under another tab among them', () => {

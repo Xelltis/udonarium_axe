@@ -6,7 +6,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { NpcDragService } from '@axe/application/tabletop/npc-drag.service';
 import { NpcBarService } from '@axe/application/ui/npc-bar.service';
 import { PanelService } from '@axe/application/ui/panel.service';
-import { isInStore, ObjectStore } from '@axe/core/sync/object-store';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { inNpcBarScope, NPC_BAR_SCOPES, NpcBarScope } from '@axe/domain/character/npc-bar-scope';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
@@ -86,7 +86,7 @@ export class NpcBarComponent {
         height: 500,
         left: 120,
         top: 120,
-        stillWanted: () => isInStore(npc),
+        about: npc,
       },
       (component) => component.character.set(npc)
     );

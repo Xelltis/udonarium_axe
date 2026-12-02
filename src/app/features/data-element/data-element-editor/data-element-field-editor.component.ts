@@ -17,6 +17,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { BottomSheetRef } from '@axe/application/ui/bottom-sheet.service';
 import { closeSheetWhenOffTheTable } from '@axe/application/ui/close-sheet-when-off-the-table';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
+import { withdrawnWindow } from '@axe/application/ui/withdrawn-window';
 import { DataElement, DataElementFieldType, type DataElementFieldTypeValue } from '@axe/domain/data/data-element';
 import { DataElementTypeGridComponent } from '@axe/features/data-element/data-element-editor/data-element-type-grid.component';
 import { DataElementEditService } from '@axe/features/data-element/game-data-element/data-element-edit.service';
@@ -108,9 +109,13 @@ export class DataElementFieldEditorComponent {
     afterNextRender(() => {
       if (this.focusName()) this.focusNameBox();
     });
-    // A name left half typed when the sheet goes is still taken, as leaving the box would take it.
+    // A name left half typed when the sheet goes is still taken, as leaving the box would take it,
+    // unless the sheet was withdrawn from a seat that may no longer know of the row.
     const destroyRef = inject(DestroyRef);
-    destroyRef.onDestroy(() => this.commitName());
+    const withdrawn = withdrawnWindow();
+    destroyRef.onDestroy(() => {
+      if (!withdrawn()) this.commitName();
+    });
     // A row deleted by someone else takes its editor with it.
     this.objectChange.objectDeleted$.subscribe((event) => {
       if (event.identifier === this.current().identifier) {

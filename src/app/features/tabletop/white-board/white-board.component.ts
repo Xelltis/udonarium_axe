@@ -20,7 +20,7 @@ import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
-import { isInStore, ObjectStore } from '@axe/core/sync/object-store';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { PERF_DESERIALIZE_SCENE, perfCounters } from '@axe/core/util/perf-counters';
 import { deserializeScene } from '@axe/domain/map-editor/serialize';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
@@ -270,7 +270,7 @@ export class WhiteBoardComponent {
       width: 960,
       height: 640,
       single: `white-board-${board.identifier}`,
-      stillWanted: () => isInStore(board),
+      about: board,
     };
     this.panelService.openLazy(
       () =>

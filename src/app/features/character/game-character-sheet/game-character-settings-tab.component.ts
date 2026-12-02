@@ -4,6 +4,7 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { RideService } from '@axe/application/tabletop/ride.service';
+import { withdrawnWindow } from '@axe/application/ui/withdrawn-window';
 import { getMyPeerId } from '@axe/core/network/peer-context-source';
 import { clampOr } from '@axe/core/util/clamp';
 import { coalesce } from '@axe/core/util/debounce';
@@ -165,7 +166,11 @@ export class GameCharacterSettingsTabComponent {
   });
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.pieceSizeWrite.flush());
+    const withdrawn = withdrawnWindow();
+    inject(DestroyRef).onDestroy(() => {
+      if (withdrawn()) this.pieceSizeWrite.cancel();
+      else this.pieceSizeWrite.flush();
+    });
   }
 
   /**

@@ -4,6 +4,7 @@ import {
   computed,
   inject,
   Injectable,
+  Injector,
   reflectComponentType,
   Signal,
   signal,
@@ -11,11 +12,13 @@ import {
   untracked,
   ViewContainerRef,
 } from '@angular/core';
+import { mayOpenWindowAbout, withdrawWhenOutOfSight } from '@axe/application/ui/out-of-sight-windows';
 import { LOAD_FAILURE_NOTICE, PANEL_FRAME_COMPONENT } from '@axe/application/ui/overlay-components';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { isTabbablePanel } from '@axe/application/ui/panel-drag-helpers';
 import { EventChannel } from '@axe/core/event/event-channel';
 import { Logger } from '@axe/core/logging/logger';
+import { GameObject } from '@axe/core/sync/game-object';
 import { clamp } from '@axe/core/util/clamp';
 import { CardStack } from '@axe/domain/card/card-stack';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
@@ -112,10 +115,12 @@ export interface PanelOption {
   single?: string;
 
   /**
-   * Asked when a panel fetched with `openLazy` arrives: it opens only while this says so, as for
-   * the thing it is about, deleted while the panel was on its way.
+   * The thing in the room the panel is about, as a piece's sheet is about the piece. A panel fetched
+   * with `openLazy` opens only while the thing is still in the room and this seat may know of it, and
+   * a panel about something is withdrawn once this seat may no longer know of it (see
+   * `PanelService.about`).
    */
-  stillWanted?: () => boolean;
+  about?: GameObject;
 
   /**
    * The name the panel can be opened again by, for whatever keeps which panels stand where. Left
@@ -227,6 +232,7 @@ export class PanelService {
   private readonly document = inject(DOCUMENT);
   /** Told when the code of a panel opened by `openLazy` cannot be fetched. */
   private readonly loadFailureNotice = inject(LOAD_FAILURE_NOTICE);
+  private readonly injector = inject(Injector);
   private frame: PanelFrame | null = null;
   private actionRotationDegrees: PanelRotationDegrees = 0;
   private static readonly singles = new Map<string, PanelService>();
@@ -247,6 +253,27 @@ export class PanelService {
   private static readonly standingVersion = signal(0);
   /** The name this panel can be opened again by, empty for one that has none (see `PanelOption.reopenAs`). */
   reopenName = '';
+  /**
+   * The thing in the room this panel is about, or null for one about nothing in particular: set from
+   * `PanelOption.about` as it opens, and by content that comes to show something else, as a palette
+   * switched to another piece does.
+   *
+   * The panel is withdrawn once this seat may no longer know of the thing: the master puts it out of
+   * sight, or puts away what holds it, while this seat is neither the master nor the one who owns it;
+   * the seat stops being the master; or the thing passes to another owner while it is away. A master
+   * looking at the table as a player would keeps theirs. It does not open again once the thing comes
+   * back into sight.
+   */
+  readonly about = signal<GameObject | null>(null);
+  private withdrawnOutOfSight = false;
+  /**
+   * Whether the panel was withdrawn because this seat may no longer know of what it is about (see
+   * `about`). What the content left half typed is then let go of as it goes, rather than written as it
+   * is when the reader closes the panel.
+   */
+  get isWithdrawn(): boolean {
+    return this.withdrawnOutOfSight;
+  }
   private readonly _title = signal('');
   /** The title shown in the panel's title bar. */
   get title(): string {
@@ -477,6 +504,7 @@ export class PanelService {
    * window, and anywhere else on the table. A `single` name closes the panel already holding it
    * first. A rotation set by `runWithInitialRotation` applies when the option names none, and the
    * position is kept inside the viewport. The panel is among `standingPanels` until its content goes.
+   * One opened `about` a thing this seat may not know of is withdrawn at once (see `about`).
    */
   open<T>(childComponent: Type<T>, option?: PanelOption, parentViewContainerRef?: ViewContainerRef): T {
     const windowLayer = parentViewContainerRef ? null : this.windowLayer();
@@ -510,11 +538,21 @@ export class PanelService {
       PanelService.noteSingles();
     }
     childPanelService.reopenName = option?.reopenAs ?? '';
+    childPanelService.about.set(option?.about ?? null);
+    const stopWatchingSight = withdrawWhenOutOfSight(
+      childPanelService.injector,
+      () => {
+        const about = childPanelService.about();
+        return about ? [about] : [];
+      },
+      () => childPanelService.withdraw()
+    );
     PanelService.standing.add(childPanelService);
     PanelService.standingVersion.update((version) => version + 1);
     // Hung on the body rather than on the frame, since a panel may outlive the frame it was
     // opened in without ever having gone away.
     bodyComponentRef.onDestroy(() => {
+      stopWatchingSight();
       childPanelService.frame = null;
       if (PanelService.standing.delete(childPanelService)) {
         PanelService.standingVersion.update((version) => version + 1);
@@ -553,9 +591,9 @@ export class PanelService {
    *
    * A `single` name counts as open while the code is on its way, so `closeSingle` in the meantime
    * stops it opening at all, and asking for it again meanwhile has the latest request open in place
-   * of the earlier. A panel no longer `stillWanted` once it arrives opens nothing. A failed fetch is
-   * logged, opens nothing and goes to `loadFailureNotice`; a panel that arrives but fails to open
-   * is only logged.
+   * of the earlier. A panel `about` a thing gone from the room, or kept from this seat, by the time it
+   * arrives opens nothing. A failed fetch is logged, opens nothing and goes to `loadFailureNotice`; a
+   * panel that arrives but fails to open is only logged.
    */
   openLazy<T>(
     factory: () => Promise<Type<T>>,
@@ -583,7 +621,7 @@ export class PanelService {
             if (!isLatest()) return;
             PanelService.opening.delete(single);
           }
-          if (option?.stillWanted && !option.stillWanted()) return;
+          if (option?.about && !mayOpenWindowAbout(option.about, this.injector)) return;
 
           const instance = this.open(childComponent, inheritedOption, parentViewContainerRef);
           setup?.(instance);
@@ -750,6 +788,12 @@ export class PanelService {
     this.frame = frame;
     // Which frame a panel stands in is part of what `standingPanels` is followed for.
     PanelService.standingVersion.update((version) => version + 1);
+  }
+
+  /** Puts this panel away unwritten, as one about something this seat may no longer know of (see `about`). */
+  private withdraw(): void {
+    this.withdrawnOutOfSight = true;
+    this.close();
   }
 
   /** Puts this panel away through its frame. Does nothing once it is already closed. */

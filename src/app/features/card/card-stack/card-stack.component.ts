@@ -27,7 +27,6 @@ import { SelectionSignalService } from '@axe/application/ui/selection-signal.ser
 import { sheetPanelTitle } from '@axe/application/ui/sheet-panel';
 import { buildSurfaceSwitchContextMenu } from '@axe/application/ui/surface-switch-context-menu';
 import { imageFileEqual } from '@axe/core/storage/image-file';
-import { isInStore } from '@axe/core/sync/object-store';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
 import { copyDetailSchema } from '@axe/domain/card/deck-builder';
@@ -420,7 +419,7 @@ export class CardStackComponent {
         width: 320,
         height: 360,
         single: `card-deal:${stack.identifier}`,
-        stillWanted: () => isInStore(stack),
+        about: stack,
       },
       (panel) => panel.stack.set(stack)
     );

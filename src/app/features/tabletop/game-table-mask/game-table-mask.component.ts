@@ -25,7 +25,6 @@ import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { sheetPanelBox, sheetPanelTitle } from '@axe/application/ui/sheet-panel';
 import { ImageFile, imageFileEqual } from '@axe/core/storage/image-file';
-import { isInStore } from '@axe/core/sync/object-store';
 import { debounce } from '@axe/core/util/debounce';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -820,7 +819,7 @@ export class GameTableMaskComponent {
     const option: PanelOption = {
       title: sheetPanelTitle(this.translateFn('feature.tabletop.panel.mask'), gameObject.name),
       ...sheetPanelBox(this.pointerDeviceService.pointers[0], 500, 600),
-      stillWanted: () => isInStore(gameObject),
+      about: gameObject,
     };
     this.panelService.openLazy(
       () =>

@@ -5,7 +5,6 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { GameObject } from '@axe/core/sync/game-object';
-import { isInStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { CharacterSheetTarget } from '@axe/domain/tabletop/character-sheet-target';
 import { PanelWindowService } from '@axe/features/panels/panel-window.service';
@@ -155,7 +154,10 @@ export class ObjectPanelService {
     else this.panelService.openLazy(load, option, (component) => component.character.set(character));
   }
 
-  /** The panel's options, for one that opens nothing should what it shows be gone by the time it arrives. */
+  /**
+   * The panel's options, for one about what it shows: it opens nothing should that be gone, or kept
+   * from this seat, by the time it arrives, and is withdrawn once this seat may no longer know of it.
+   */
   private option(
     shown: GameObject,
     title: string,
@@ -173,7 +175,7 @@ export class ObjectPanelService {
       top: at.y - offset.y,
       windowed: detach.taken,
       controls: this.popOutControl(size, detach),
-      stillWanted: () => isInStore(shown),
+      about: shown,
     };
     if (place.single) option.single = place.single;
     return option;

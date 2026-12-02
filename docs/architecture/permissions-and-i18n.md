@@ -120,6 +120,7 @@ SkyWayでは、部屋のデータはすべての席に届き、各席の画面�
 - 誰が変えられるか。卓の物と遊びのルールなら`canEditTabletop`、全員の画面に出る設定なら`canEditShared`、持ち主に任せる物なら`StealthService.mayToggle`のようにGMと持ち主を見る。判断はサービスに置き、画面からも消す
 - 誰が見えるか。全員か、中身を公開範囲で絞るか（`disclosureMode`を持たせ`canViewDisclosable`で読む）、卓の上で視界に従うか（`VisionService`）、GMだけか（`canSeeHidden`）
 - 見学に何を出すか。読むだけの面は残し、書く面は閉じる（`closeWhenOffTheTable()`、右クリックメニュー）。卓の上は、PL全員の視界を合わせた範囲が見える
+- 部屋の物を指すパネルか。開くときに`PanelOption.about`へその物を渡すと、消えた物と伏せた物を知らない席では開かず、開いていれば閉じる。閉じるときに書きかけを書き込む中身は`withdrawnWindow()`で確かめる（渡し忘れと確かめ忘れは`testing/panel-about.spec.ts`が拾う）
 - 部屋のサーバーで届けないか。画面で隠すだけで足りなければ、backendの見え方の規則と`visibility.json`の期待値を足し、Axeの側では`isWithheldHere`にその種類を足す。契約の写し方は[プロトコルの版と契約](sync-and-network.md#プロトコルの版と契約)にある
 - 全員に届く文をどう書くか。名前は`PieceNameService.said`で書き、読み手の言語で読ませる文は鍵のまま持つ（[同期する文](#同期する文)）
 

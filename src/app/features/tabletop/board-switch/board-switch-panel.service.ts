@@ -4,7 +4,6 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { BoardSwitchService } from '@axe/application/tabletop/board-switch.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { ObjectNode } from '@axe/core/sync/object-node';
-import { isInStore } from '@axe/core/sync/object-store';
 import { switchOf } from '@axe/domain/tabletop/board-switch/board-switch';
 import { SwitchPressOutcome, SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
 
@@ -45,7 +44,7 @@ export class BoardSwitchPanelService {
         width: 460,
         height: 520,
         single: `board-switch:${target.identifier}`,
-        stillWanted: () => isInStore(target),
+        about: target,
       },
       (editor) => editor.target.set(target)
     );

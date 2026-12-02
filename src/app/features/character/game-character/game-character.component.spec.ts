@@ -130,9 +130,7 @@ describe('GameCharacterComponent', () => {
 
       expect(panel).toBe(LightSettingsComponent);
       expect(settings).toEqual({ target: character, showVision: true });
-      expect(option.stillWanted?.()).toBe(true);
-      character.destroy();
-      expect(option.stillWanted?.()).toBe(false);
+      expect(option.about).toBe(character);
     });
 
     it.each([
@@ -146,8 +144,7 @@ describe('GameCharacterComponent', () => {
       setup({ [field]: given });
 
       expect(given()).toBe(character.identifier);
-      character.destroy();
-      expect(option.stillWanted?.()).toBe(false);
+      expect(option.about).toBe(character);
     });
   });
 

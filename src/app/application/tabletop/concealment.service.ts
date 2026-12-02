@@ -1,12 +1,19 @@
 import { inject, Injectable } from '@angular/core';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { GameObject } from '@axe/core/sync/game-object';
+import { ObjectNode } from '@axe/core/sync/object-node';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { CardStack } from '@axe/domain/card/card-stack';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { Coin } from '@axe/domain/coin/coin';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { findByReference } from '@axe/domain/hotbar/hotbar-reference';
-import { CONCEALED_LOCATION, isPutOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import {
+  CONCEALED_LOCATION,
+  isPutOutOfSight,
+  knowsOfOutOfSight,
+} from '@axe/domain/tabletop/board-switch/concealed-place';
 import { BoardStash, stashOf } from '@axe/domain/tabletop/board-switch/concealment';
 import { SwitchTargetRef } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -15,6 +22,9 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
+
+/** How far up the things a thing is held in are followed for a change, as `outOfSightHolderOf` does. */
+const MOST_HOLDERS_FOLLOWED = 64;
 
 /** The kinds of thing that stand on a table by where they are, rather than by hanging under it. */
 const PLACED_KINDS = [GameCharacter, TextNote, DiceSymbol, Coin, CardStack] as const;
@@ -58,6 +68,23 @@ export class ConcealmentService {
   /** Whether something is out of sight just now. */
   isConcealed(object: TabletopObject): boolean {
     return isPutOutOfSight(object);
+  }
+
+  /**
+   * Whether this seat knows of a thing however the master may have put it out of sight, as a window
+   * about it may stand only where it does (`knowsOfOutOfSight`). Asked of the seat itself: a master
+   * looking at the table as a player would is still the master. Read as a signal, it follows the
+   * thing, what it is held in and this seat.
+   */
+  isKnownHere(object: GameObject): boolean {
+    this.objectChange.trackMyCursor();
+    let held: GameObject | null = object;
+    for (let depth = 0; held && depth < MOST_HOLDERS_FOLLOWED; depth++) {
+      this.objectChange.versionOf(held.identifier)();
+      held = held instanceof ObjectNode ? held.parent : null;
+    }
+    const my = PeerCursor.myCursor;
+    return knowsOfOutOfSight(object, { userId: my?.userId ?? '', isGameMaster: my?.isGameMaster ?? false });
   }
 
   /** The thing a switch names, among the things given. */

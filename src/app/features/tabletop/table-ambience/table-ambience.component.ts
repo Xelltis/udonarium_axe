@@ -11,7 +11,6 @@ import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.service';
 import { panelOptionAt, type PointerPanelBox } from '@axe/application/ui/sheet-panel';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
-import { isInStore } from '@axe/core/sync/object-store';
 import {
   groundAmbienceHasParticles,
   groundSurfaceLayer,
@@ -258,7 +257,7 @@ export class TableAmbienceComponent {
         import('@axe/features/tabletop/table-ambience/table-ambience-settings.component').then(
           (m) => m.TableAmbienceSettingsComponent
         ),
-      { ...option, stillWanted: () => isInStore(area) },
+      { ...option, about: area },
       (component) => (component.target = area)
     );
   }

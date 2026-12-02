@@ -72,7 +72,8 @@
       "roomSnapshot": "自動保存",
       "replay": "リプレイ",
       "popOut": "別のウィンドウで開く",
-      "soundSettings": "音の設定"
+      "soundSettings": "音の設定",
+      "closedOutOfSight": "見えなくなった物のパネルを閉じました"
     },
     "party": {
       "unnamed": "無名のパーティ"

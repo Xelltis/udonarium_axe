@@ -28,6 +28,7 @@ import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
+import { withdrawnWindow } from '@axe/application/ui/withdrawn-window';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -575,7 +576,13 @@ export class GameDataElementComponent {
   }
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.touchDrag?.cancel());
+    const withdrawn = withdrawnWindow();
+    inject(DestroyRef).onDestroy(() => {
+      this.touchDrag?.cancel();
+      if (!withdrawn()) return;
+      this.soon.cancel();
+      this.afterSteps.cancel();
+    });
   }
 
   readonly imageFileUrl = computed(() => {

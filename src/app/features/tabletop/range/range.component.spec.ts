@@ -129,7 +129,7 @@ describe('RangeComponent', () => {
   });
 
   describe('the panel for choosing whom the range follows', () => {
-    it('opens on this range, and opens nothing for a range gone by the time it arrives', () => {
+    it('opens about this range', () => {
       const range = RangeArea.create('テスト範囲', 3, 5, 1);
       fixture.componentRef.setInput('range', range);
       const openLazy = vi.spyOn(TestBed.inject(PanelService), 'openLazy').mockImplementation(() => {});
@@ -140,9 +140,7 @@ describe('RangeComponent', () => {
       const panel = { tabletopObject: null as RangeArea | null };
       setup!(panel as never);
       expect(panel.tabletopObject).toBe(range);
-      expect(option!.stillWanted!()).toBe(true);
-      ObjectStore.instance.remove(range);
-      expect(option!.stillWanted!()).toBe(false);
+      expect(option!.about).toBe(range);
     });
   });
 

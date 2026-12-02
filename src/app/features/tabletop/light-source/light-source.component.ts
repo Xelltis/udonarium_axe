@@ -21,7 +21,7 @@ import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.service';
 import { panelOptionAt, type PointerPanelBox } from '@axe/application/ui/sheet-panel';
 import { ImageStorage } from '@axe/core/storage/image-storage';
-import { isInStore, ObjectStore } from '@axe/core/sync/object-store';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { fileUntaggedImage } from '@axe/domain/media/image-tagging';
 import { LIGHT_IMAGE_TAG, LIGHT_SKIN_ASSET_URLS, LightSkinId } from '@axe/domain/media/light-skins';
@@ -250,7 +250,7 @@ export class LightSourceComponent {
     };
     this.panelService.openLazy(
       () => import('@axe/features/light-settings/light-settings.component').then((m) => m.LightSettingsComponent),
-      { ...option, stillWanted: () => isInStore(light) },
+      { ...option, about: light },
       (component) => {
         component.target = light;
         component.advanced = true;

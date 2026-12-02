@@ -25,3 +25,54 @@ export function isPutOutOfSight(object: {
     typeof parent === 'object' && parent !== null && 'aliasName' in parent && parent.aliasName === BOARD_STASH_ALIAS
   );
 }
+
+/** Something that may be put out of sight, or held in something that is, read from the names alone. */
+export interface PlacedThing {
+  readonly parent?: unknown;
+  readonly location?: { readonly name?: unknown };
+  readonly owner?: unknown;
+}
+
+/** The seat a question about what is out of sight is asked for. */
+export interface SightSeat {
+  readonly userId: string;
+  readonly isGameMaster: boolean;
+}
+
+/** How far up the things a thing is held in are followed, past which a loop is taken to be one. */
+const MOST_HOLDERS = 64;
+
+/** The thing and the things it is held in, the nearest first. */
+function heldIn(object: object): PlacedThing[] {
+  const chain: PlacedThing[] = [];
+  let thing: unknown = object;
+  while (chain.length < MOST_HOLDERS && isPlacedThing(thing)) {
+    chain.push(thing);
+    thing = thing.parent;
+  }
+  return chain;
+}
+
+/**
+ * What keeps a thing out of sight: the thing itself where it is put out of sight, or else the nearest
+ * of the things it is held in that is, as the deck a card lies in or the piece a row of its sheet
+ * belongs to; null where neither it nor anything it is held in is out of sight.
+ */
+export function outOfSightHolderOf(object: object): PlacedThing | null {
+  return heldIn(object).find((thing) => isPutOutOfSight(thing)) ?? null;
+}
+
+/**
+ * Whether a seat knows of a thing, however the master may have put it out of sight: always where
+ * neither it nor anything it is held in is out of sight, and otherwise at the game master's seat, and
+ * at the seat that owns it or anything it is held in, whose it stays while it is away.
+ */
+export function knowsOfOutOfSight(object: object, seat: SightSeat): boolean {
+  const chain = heldIn(object);
+  if (seat.isGameMaster || !chain.some((thing) => isPutOutOfSight(thing))) return true;
+  return seat.userId.length > 0 && chain.some((thing) => thing.owner === seat.userId);
+}
+
+function isPlacedThing(thing: unknown): thing is PlacedThing {
+  return typeof thing === 'object' && thing !== null;
+}

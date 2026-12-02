@@ -8,6 +8,7 @@ import { DisclosureService } from '@axe/application/permission/disclosure.servic
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { PanelService } from '@axe/application/ui/panel.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import {
   piecesDefeated$,
@@ -161,6 +162,30 @@ describe('RemoteControllerComponent', () => {
 
     expect(char.remoteController!.getPalette()).toEqual(['HP-1']);
     PeerCursor.myCursor.role = PeerRole.Player;
+  });
+
+  it('writes nothing back of an edit open when its panel was withdrawn', () => {
+    const char = createChar('テスト');
+    char.remoteController!.setPalette('HP-1');
+    PeerCursor.myCursor.role = PeerRole.Player;
+    component.character.set(char);
+    component.toggleEditMode();
+    component.editPalette = '書き換え';
+    vi.spyOn(TestBed.inject(PanelService), 'isWithdrawn', 'get').mockReturnValue(true);
+
+    fixture.destroy();
+
+    expect(char.remoteController!.getPalette()).toEqual(['HP-1']);
+  });
+
+  it('tells its panel it is about the character it is switched to, which the panel is withdrawn for', () => {
+    const first = createChar('勇者');
+    const second = createChar('魔法使い');
+    component.onSelectedCharacter(first.identifier);
+
+    component.onSelectedCharacter(second.identifier);
+
+    expect(TestBed.inject(PanelService).about()).toBe(second);
   });
 
   it('opens no edit for a guest', () => {

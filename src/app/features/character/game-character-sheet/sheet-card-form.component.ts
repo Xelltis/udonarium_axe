@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, output }
 import { FormsModule } from '@angular/forms';
 import { CardGameService } from '@axe/application/card/card-game.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { withdrawnWindow } from '@axe/application/ui/withdrawn-window';
 import { clamp } from '@axe/core/util/clamp';
 import { debounce } from '@axe/core/util/debounce';
 import { Card } from '@axe/domain/card/card';
@@ -65,7 +66,11 @@ export class SheetCardFormComponent {
   private pendingCardText: { card: Card; side: 'face' | 'back'; value: string } | null = null;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.flushCardOwnText());
+    const withdrawn = withdrawnWindow();
+    inject(DestroyRef).onDestroy(() => {
+      if (withdrawn()) this.dropCardOwnText();
+      else this.flushCardOwnText();
+    });
   }
 
   /** The card as it stands now, so the form is drawn again when the card changes, here or in the room. */
@@ -172,6 +177,12 @@ export class SheetCardFormComponent {
     if (pending && (pending.card !== next.card || pending.side !== next.side)) this.flushCardOwnText();
     this.pendingCardText = next;
     this.writeTextSoon();
+  }
+
+  /** Lets go of face or back text still waiting on its pause, unwritten, as a withdrawn sheet does. */
+  private dropCardOwnText(): void {
+    this.writeTextSoon.cancel();
+    this.pendingCardText = null;
   }
 
   /**

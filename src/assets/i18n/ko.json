@@ -72,7 +72,8 @@
       "roomSnapshot": "자동 저장",
       "replay": "리플레이",
       "popOut": "별도 창으로 열기",
-      "soundSettings": "소리 설정"
+      "soundSettings": "소리 설정",
+      "closedOutOfSight": "볼 수 없게 된 대상의 패널을 닫았습니다"
     },
     "party": {
       "unnamed": "이름 없는 파티"

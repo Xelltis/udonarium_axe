@@ -830,6 +830,7 @@ export class VisualNovelOverlayComponent {
       height: clamp(window.innerHeight - 320, 360, 600),
       layer: Z_VISUAL_NOVEL_PANEL,
       single: VN_SHEET_PANEL,
+      about: object,
     };
     const component = this.panelService.open<GameCharacterSheetComponent>(GameCharacterSheetComponent, option);
     component.tabletopObject = object;

@@ -4,6 +4,7 @@ import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { PanelFrame, PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { Logger } from '@axe/core/logging/logger';
+import { GameObject } from '@axe/core/sync/game-object';
 
 class DummyBodyComponent {}
 
@@ -551,40 +552,32 @@ describe('PanelService', () => {
       expect(service.hasSingle('slot-editor')).toBe(false);
     });
 
-    it('opens nothing for what is no longer wanted once it arrives', async () => {
+    it('opens nothing about a thing gone from the room by the time it arrives', async () => {
       const service = newPanelService();
       const opened = vi.spyOn(service, 'open').mockReturnValue({} as never);
-      let wanted = true;
 
-      service.openLazy(() => Promise.resolve(DummyPanelBodyComponent), { stillWanted: () => wanted });
-      wanted = false;
+      service.openLazy(() => Promise.resolve(DummyPanelBodyComponent), { about: new GameObject() });
       await Promise.resolve();
       await Promise.resolve();
 
       expect(opened).not.toHaveBeenCalled();
     });
 
-    it('lets the name go of what is no longer wanted once it arrives, so the next ask can open', async () => {
+    it('lets the name go of a panel about what is gone once it arrives, so the next ask can open', async () => {
       const service = newPanelService();
       const opened = vi.spyOn(service, 'open').mockReturnValue({} as never);
-      let wanted = true;
 
       service.openLazy(() => Promise.resolve(DummyPanelBodyComponent), {
         single: 'gone-piece',
-        stillWanted: () => wanted,
+        about: new GameObject(),
       });
-      wanted = false;
       await Promise.resolve();
       await Promise.resolve();
 
       expect(opened).not.toHaveBeenCalled();
       expect(service.hasSingle('gone-piece')).toBe(false);
 
-      wanted = true;
-      service.openLazy(() => Promise.resolve(DummyPanelBodyComponent), {
-        single: 'gone-piece',
-        stillWanted: () => wanted,
-      });
+      service.openLazy(() => Promise.resolve(DummyPanelBodyComponent), { single: 'gone-piece' });
       await Promise.resolve();
       await Promise.resolve();
 
