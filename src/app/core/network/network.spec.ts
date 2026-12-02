@@ -100,6 +100,25 @@ describe('Network', () => {
     });
   });
 
+  describe('the protocol version a room server let the seat in at', () => {
+    const connected = (connection: object | null) => {
+      (Network.instance as unknown as { connection: unknown }).connection = connection;
+    };
+
+    afterEach(() => connected(null));
+
+    it('is the connection’s, and none where it says none, as SkyWay’s does not, or without one', () => {
+      connected({ protocolVersion: 7 });
+      expect(Network.serverProtocolVersion).toBe(7);
+
+      connected({ peerIds: [] });
+      expect(Network.serverProtocolVersion).toBeNull();
+
+      connected(null);
+      expect(Network.serverProtocolVersion).toBeNull();
+    });
+  });
+
   describe('playing alone', () => {
     afterEach(() => Network.playAlone(null));
 

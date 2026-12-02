@@ -3,6 +3,7 @@ import { ChatClockService } from '@axe/application/chat/chat-clock.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { LinkDropHistoryService } from '@axe/application/lobby/link-drop-history.service';
 import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
@@ -70,6 +71,7 @@ export class NetworkEventHandlerService {
   private readonly assetHttpStore = inject(AssetHttpStore);
   private readonly roomAssets = inject(RoomAssetSyncService);
   private readonly accountLook = inject(AccountLookService);
+  private readonly linkDrops = inject(LinkDropHistoryService);
 
   /**
    * How often and how slowly it reconnects after a server error, meaning the token backend is out of reach.
@@ -365,7 +367,8 @@ export class NetworkEventHandlerService {
    * stayed down for {@link SERVER_DROP_NOTICE_DELAY_MS}, and a link back before then says nothing of
    * the drop nor of its coming back. Any other link back, as one after the drop was said, is said as it
    * always was, and a link given up is said at once, calling off a word still held back. A screen made
-   * for streaming shows none of it.
+   * for streaming shows none of it. A link back that is said goes down in this seat's own history of
+   * drops, on such a screen too.
    */
   private tellServerLink(state: PeerReconnectState): void {
     if (state === 'retrying') {
@@ -378,7 +381,9 @@ export class NetworkEventHandlerService {
     }
     const backInTime = state !== 'failed' && this.serverDropNotice !== null;
     this.callOffServerDropNotice();
-    if (!backInTime) this.showServerLink(state);
+    if (backInTime) return;
+    this.linkDrops.record();
+    this.showServerLink(state);
   }
 
   private showServerLink(state: PeerReconnectState): void {

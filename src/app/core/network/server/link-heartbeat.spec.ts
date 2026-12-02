@@ -1,11 +1,11 @@
 import {
   LinkHeartbeat,
   PING_INTERVAL_MS,
-  PONG_TIMEOUT_MS,
   SOCKET_OPEN,
   WATCHED_PING_INTERVAL_MS,
   WELCOME_TIMEOUT_MS,
 } from '@axe/core/network/server/link-heartbeat';
+import { ASK_GAP_MS, PONG_TIMEOUT_MS } from '@axe/core/network/server/link-silence';
 import { PING } from '@axe/core/network/server/server-protocol';
 
 describe('LinkHeartbeat', () => {
@@ -176,5 +176,147 @@ describe('LinkHeartbeat', () => {
 
     expect(socket.sent).toEqual([]);
     expect(lost).toEqual([]);
+  });
+
+  it('asks within the 25 seconds the protocol has each seat ping within, and no sooner than a room server answers', () => {
+    expect(PING_INTERVAL_MS).toBeLessThanOrEqual(25_000);
+    expect(PING_INTERVAL_MS).toBeGreaterThanOrEqual(ASK_GAP_MS);
+    expect(WATCHED_PING_INTERVAL_MS).toBeGreaterThan(5_000);
+    expect(PONG_TIMEOUT_MS).toBeGreaterThan(WATCHED_PING_INTERVAL_MS);
+  });
+
+  describe('a check that runs late, as on a device waking from sleep', () => {
+    const HOUR = 60 * 60_000;
+
+    /** Lets the clock run on while every timer waits, as a device asleep or a tab held back holds them. */
+    function holdTimers(ms: number): void {
+      vi.setSystemTime(Date.now() + ms);
+    }
+
+    function sleepAnHour(): void {
+      holdTimers(HOUR);
+    }
+
+    it('asks once more rather than take the link as lost, and takes it as lost when that ask goes unanswered', () => {
+      welcomed = true;
+      const socket = openSocket();
+      current = socket;
+      heartbeat.start(socket);
+      vi.advanceTimersByTime(PING_INTERVAL_MS);
+
+      sleepAnHour();
+      vi.advanceTimersByTime(PONG_TIMEOUT_MS);
+      expect(lost).toEqual([]);
+      expect(socket.sent.length).toBeGreaterThan(1);
+
+      vi.advanceTimersByTime(PONG_TIMEOUT_MS - 1);
+      expect(lost).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(lost).toEqual([{ code: 4001, reason: 'no answer to ping' }]);
+    });
+
+    it('keeps the link when the answer comes in after waking', () => {
+      welcomed = true;
+      const socket = openSocket();
+      current = socket;
+      heartbeat.start(socket);
+      vi.advanceTimersByTime(PING_INTERVAL_MS);
+
+      sleepAnHour();
+      vi.advanceTimersByTime(PONG_TIMEOUT_MS);
+      heartbeat.answered();
+      vi.advanceTimersByTime(PONG_TIMEOUT_MS);
+
+      expect(lost).toEqual([]);
+    });
+
+    it('takes the link as lost in a tab whose timers are held back a minute, once the ask made to make sure goes unanswered', () => {
+      welcomed = true;
+      const socket = openSocket();
+      current = socket;
+      heartbeat.start(socket);
+      vi.advanceTimersByTime(PING_INTERVAL_MS);
+
+      holdTimers(60_000);
+      vi.advanceTimersByTime(PONG_TIMEOUT_MS);
+      expect(lost).toEqual([]);
+      holdTimers(60_000);
+      vi.advanceTimersByTime(PONG_TIMEOUT_MS);
+
+      expect(lost).toEqual([{ code: 4001, reason: 'no answer to ping' }]);
+    });
+  });
+
+  describe('making sure of the link at once, as the page or the network comes back', () => {
+    it('asks at once, and takes the link as lost when nothing comes back to that ask', () => {
+      welcomed = true;
+      const socket = openSocket();
+      current = socket;
+      heartbeat.start(socket);
+      vi.advanceTimersByTime(PING_INTERVAL_MS - ASK_GAP_MS);
+
+      heartbeat.confirm();
+      expect(socket.sent).toEqual([PING]);
+      vi.advanceTimersByTime(PONG_TIMEOUT_MS - 1);
+      expect(lost).toEqual([]);
+      vi.advanceTimersByTime(1);
+
+      expect(lost).toEqual([{ code: 4001, reason: 'no answer to ping' }]);
+    });
+
+    it('keeps a link that answers', () => {
+      welcomed = true;
+      const socket = openSocket();
+      current = socket;
+      heartbeat.start(socket);
+
+      heartbeat.confirm();
+      vi.advanceTimersByTime(40);
+      heartbeat.answered();
+      vi.advanceTimersByTime(PONG_TIMEOUT_MS);
+
+      expect(lost).toEqual([]);
+      expect(heartbeat.roundTripMs).toBe(40);
+    });
+
+    it('waits on an ask a moment ago rather than ask again, as a room server would leave the second unanswered', () => {
+      welcomed = true;
+      const socket = openSocket();
+      current = socket;
+      heartbeat.start(socket);
+      vi.advanceTimersByTime(PING_INTERVAL_MS);
+      vi.advanceTimersByTime(ASK_GAP_MS - 1);
+
+      heartbeat.confirm();
+      expect(socket.sent).toEqual([PING]);
+      vi.advanceTimersByTime(PONG_TIMEOUT_MS - ASK_GAP_MS + 1);
+
+      expect(lost).toEqual([{ code: 4001, reason: 'no answer to ping' }]);
+    });
+
+    it('asks nothing of a link not open yet, nor of one no longer the connection’s', () => {
+      const connecting = { ...openSocket(), readyState: 0 } as unknown as WebSocket & { sent: unknown[] };
+      current = connecting;
+      heartbeat.start(connecting);
+      heartbeat.confirm();
+      expect(connecting.sent).toEqual([]);
+
+      const socket = openSocket();
+      heartbeat.start(socket);
+      heartbeat.confirm();
+      expect(socket.sent).toEqual([]);
+    });
+
+    it('holds no timer once stopped', () => {
+      welcomed = true;
+      const socket = openSocket();
+      current = socket;
+      heartbeat.start(socket);
+      heartbeat.confirm();
+
+      heartbeat.stop();
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 });

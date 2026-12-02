@@ -4197,7 +4197,8 @@
         "inviteFailed": "The room server gave no invitation. Please open this again later.",
         "inviteExpires": "This invitation works until {{date}}. It sets the role of someone logged in on their first visit.",
         "deleteRoom": "Delete room",
-        "deleteRoomHint": "Everyone in the room leaves, and the room is removed from the server. Only a GM of the room can delete it."
+        "deleteRoomHint": "Everyone in the room leaves, and the room is removed from the server. Only a GM of the room can delete it.",
+        "serverBehind": "The room server runs an older version, so some features are unavailable until it is updated."
       },
       "lobby": {
         "title": "Lobby",
@@ -4318,7 +4319,14 @@
         "roomServer": "Room server",
         "relayed": "Via relay server",
         "heardAt": "When the room server last heard from them",
-        "relayedHint": "Some links go through a relay server. Those peers could not connect directly, so they tend to be slower."
+        "relayedHint": "Some links go through a relay server. Those peers could not connect directly, so they tend to be slower.",
+        "drops": {
+          "title": "Disconnections",
+          "line": "{{at}} for {{length}}",
+          "seconds": "{{s}}s",
+          "minutes": "{{m}}m {{s}}s",
+          "hours": "{{h}}h {{m}}m"
+        }
       },
       "peerReconnect": {
         "retrying": "Lost the connection to {{name}}. Reconnecting…",

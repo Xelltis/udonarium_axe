@@ -98,6 +98,11 @@ export interface Connection {
   readonly serverRole?: ServerRole;
   /** The role a room server keeps for this seat logged in, to come back to from watching; none otherwise. */
   readonly keptRole?: ServerRole;
+  /**
+   * The protocol version a room server last let this seat in at, which it speaks with the server
+   * while in the room; none before the server has let it in, and none with SkyWay.
+   */
+  readonly protocolVersion?: number;
   /** Whether a room server connection is holding sends back for seconds, to keep inside the server's limits. */
   readonly sendsPending?: boolean;
   /** How long the room server took to answer the last ping, in milliseconds; 0 before any answer. */

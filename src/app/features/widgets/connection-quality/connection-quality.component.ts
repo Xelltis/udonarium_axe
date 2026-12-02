@@ -1,10 +1,12 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
+import { LinkDropHistoryService } from '@axe/application/lobby/link-drop-history.service';
 import { LinkWatchService } from '@axe/application/lobby/link-watch.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { WIDGET_CONNECTION_QUALITY } from '@axe/application/ui/widget-place';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { Network } from '@axe/core/network/network';
+import { linkDropLengthWords } from '@axe/domain/peer/link-drop';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import {
   isRelayedLink,
@@ -47,6 +49,7 @@ export class ConnectionQualityComponent {
   protected readonly widgets = inject(WidgetVisibilityService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly linkWatch = inject(LinkWatchService);
+  private readonly linkDrops = inject(LinkDropHistoryService);
 
   protected readonly widgetName = WIDGET_CONNECTION_QUALITY;
   protected readonly fallback = topRightFallback(96);
@@ -105,6 +108,11 @@ export class ConnectionQualityComponent {
   protected readonly worst = computed(() => worstLinkQuality(this.links().map((link) => link.quality)));
 
   protected readonly hasRelayedLink = computed(() => this.links().some((link) => link.isRelayed));
+
+  /** This seat's recorded drops of its link to the room server, the newest first, with the words for how long each lasted. */
+  protected readonly drops = computed(() =>
+    this.linkDrops.drops().map((drop) => ({ at: drop.at, length: linkDropLengthWords(drop.ms) }))
+  );
 
   protected readonly icon = computed(() => linkQualityIcon(this.worst()));
   protected readonly colorClass = computed(() => linkQualityColorClass(this.worst()));

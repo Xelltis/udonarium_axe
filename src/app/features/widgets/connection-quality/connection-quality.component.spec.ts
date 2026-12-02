@@ -1,11 +1,14 @@
+import { signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { LinkDropHistoryService } from '@axe/application/lobby/link-drop-history.service';
 import { RESUME_GRACE_MS } from '@axe/application/lobby/link-watch.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { Network } from '@axe/core/network/network';
 import { PeerSessionGrade } from '@axe/core/network/peer-session-state';
 import { pageActivity } from '@axe/core/network/server/page-activity';
+import { LinkDrop } from '@axe/domain/peer/link-drop';
 import { PeerLinkQuality, POOR_SILENCE_MS } from '@axe/domain/peer/peer-link-quality';
 import { ConnectionQualityComponent } from '@axe/features/widgets/connection-quality/connection-quality.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -250,6 +253,50 @@ describe('ConnectionQualityComponent', () => {
     widgets.connectionQuality.set(false);
     fixture.detectChanges();
     expect(watch).toHaveBeenLastCalledWith(false);
+  });
+
+  describe('the history of drops', () => {
+    let drops: WritableSignal<readonly LinkDrop[]>;
+    const at = (hours: number, minutes: number, seconds = 0) =>
+      new Date(2026, 11, 2, hours, minutes, seconds).getTime();
+    const section = (): HTMLElement | null => fixture.nativeElement.querySelector('[data-testid="link-drops"]');
+    const rows = (): string[] =>
+      [...fixture.nativeElement.querySelectorAll('[data-testid="link-drop-row"]')].map((row: Element) =>
+        (row.textContent ?? '').replace('link_off', '').trim()
+      );
+
+    beforeEach(() => {
+      drops = signal<readonly LinkDrop[]>([]);
+      TestBed.overrideProvider(LinkDropHistoryService, { useValue: { drops } });
+      vi.spyOn(Network.instance, 'peerContexts', 'get').mockReturnValue([] as never);
+      vi.spyOn(Network.instance, 'authorityPeerId', 'get').mockReturnValue('@authority');
+      vi.spyOn(Network.instance, 'isAuthorityOpen', 'get').mockReturnValue(true);
+      vi.spyOn(Network.instance, 'watchLink').mockImplementation(() => undefined);
+      vi.spyOn(Network.instance, 'askSeen').mockImplementation(() => undefined);
+    });
+
+    it('adds nothing to the widget while none is recorded', () => {
+      create();
+
+      expect(section()).toBeNull();
+      expect(panel()!.textContent).not.toContain('切断の履歴');
+    });
+
+    it('lists each drop recorded as when it began and how long it lasted, the newest first', () => {
+      drops.set([
+        { at: at(21, 5, 59), ms: 42_000 },
+        { at: at(20, 58, 30), ms: 72_000 },
+      ]);
+      create();
+
+      expect(section()!.textContent).toContain('切断の履歴');
+      expect(rows()).toEqual(['21:05 から 42秒', '20:58 から 1分12秒']);
+
+      drops.update((kept) => [{ at: at(23, 40), ms: 3_720_000 }, ...kept]);
+      fixture.detectChanges();
+
+      expect(rows()).toEqual(['23:40 から 1時間2分', '21:05 から 42秒', '20:58 から 1分12秒']);
+    });
   });
 
   it('falls back to the head of the peer id when the name is unknown', () => {

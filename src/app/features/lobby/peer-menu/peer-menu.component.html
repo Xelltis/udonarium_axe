@@ -238,6 +238,11 @@
           </button>
         </div>
       }
+      @if (serverFeatures.behind()) {
+        <p class="m-0 pt-1 text-[0.7rem] text-(--ui-text-dim)" data-testid="peer-menu-server-behind">
+          {{ 'feature.lobby.peerMenu.serverBehind' | transloco }}
+        </p>
+      }
       @if (isServerTransport() && amGameMaster()) {
         <div class="space-y-1 pt-1">
           <button

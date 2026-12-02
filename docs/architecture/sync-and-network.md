@@ -166,8 +166,8 @@ SkyWayとは次の3点で動きが変わる。
 ### プロトコルの版と契約
 
 `core/network/server/server-protocol`の`PROTOCOL_VERSION`（いまは7）が、Axeとサーバーのやりとりの版である。
-版の違う`hello`はサーバーが`protocol-mismatch`で断るので、版の違うAxeとサーバーはつながらない。
-封筒やイベントの形を変えたら、省略できる欄を足すだけでも版を上げる。
+版の違う`hello`はサーバーが`protocol-mismatch`で断り、断りの`error`にサーバーの版を載せる。Axeは、その版を話せるときだけ入り直す（[古い版のサーバーへの入り直し](#古い版のサーバーへの入り直し)）。
+封筒やイベントの形を変えたら、省略できる欄を足すだけでも版を上げる。サーバーの見せ方や書き換えの規則だけを変えたときも上げる。
 
 契約の持ち主は、backend（`udonarium_axe_backend`）の`apps/cloudflare/contracts`である。
 `node scripts/sync-server-contract.mjs <ref>`が、そのコミットのフィクスチャを`core/network/server/contract/`へ写し、`PROTOCOL_VERSION`を`source.json`に書く。
@@ -181,6 +181,33 @@ SkyWayとは次の3点で動きが変わる。
 | `http.json`                    | HTTPの要求と返事の例                             | `server-protocol.spec.ts`・`server-login.spec.ts`・`server-room-api.spec.ts` |
 | `visibility.json`              | 席ごとの見え方                                   | `application/sync/masked-objects.spec.ts`                                    |
 | `source.json`                  | 写したコミットと版                               | `server-protocol.spec.ts`（`PROTOCOL_VERSION`と比べる）                      |
+
+### 古い版のサーバーへの入り直し
+
+Axeが話せる版は`server-protocol`の`SPOKEN_PROTOCOL_VERSIONS`に新しい順に並べる（いまは7だけ）。
+先頭は`PROTOCOL_VERSION`で、2つ目からは入り直してよい前の版である。
+前の版は、封筒とイベントの形が同じで、サーバーの見せ方と書き換えの規則だけが違うと確かめてから手で足す。版を上げても、前の版は自動では並ばない。
+
+`ServerConnection`は部屋を開くと先頭の版で`hello`を送る。
+`protocol-mismatch`で断られたら、サーバーが名乗った版が並びにあれば、その版で入り直す（`core/network/server/protocol-versions`の`protocolVersionAfterMismatch`）。
+サーバーの版が分からなかったとき（断りの`error`より先に、接続が閉じた知らせを受けたとき）は、まだ断られていない版を新しい順に試す。
+断られた版は入るまで覚え、同じ版は2度送らない。試す版がなくなれば、これまでどおり版が合わないと知らせて終える。
+部屋に入る前の席は断られるとすぐに入り直す。一度入った席はつなぎ直しの次の1回として入り直すので、待つ間隔と10分で諦めることは変わらない。
+
+つなぎ直しでは最後に入れた版で`hello`を送り、部屋を新しく開くときだけ先頭の版から試す。
+サーバーが数分ごとにつなぎ直しを求めるとき（`rotate`）に、そのたびに断られてから入り直すことにならないためである。
+途中でサーバーが新しくなったときは、古い版の`hello`が断られ、サーバーが名乗った新しい版で入り直す。
+
+版を上げるときは、backendの新しい版が出てから契約を写し、`PROTOCOL_VERSION`を上げ、前の版を並びに足すかを決める。
+契約の写しは先頭の版の分だけを持つ。
+
+### 古い版のサーバーで隠す機能
+
+新しい版のサーバーが要る機能は、`protocol-versions`の`SERVER_FEATURE_VERSIONS`に機能の名前と要る版を書く（いまは`handFaceUpDraw`と`characterHands`が8）。
+`serverSupports(機能, 版)`は、部屋のサーバーがないとき（SkyWayと部屋の外）はどの機能も使えると答え、部屋のサーバーでは入った版で決める。
+画面からは`application/lobby/server-features.service`の`ServerFeaturesService`で`supports(機能)`を読む。
+入った版を持つsignalから答えるので、テンプレートや`computed`で読むと、版が変わったときに描き直される。
+入った版が`PROTOCOL_VERSION`より古い間は、「接続」パネルの部屋の欄に一部の機能が使えないことを1行で出す。
 
 ## 再描画と起動の順
 

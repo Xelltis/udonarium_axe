@@ -65,5 +65,23 @@
         {{ 'feature.lobby.linkQuality.relayedHint' | transloco }}
       </p>
     }
+
+    @if (drops().length > 0) {
+      <div class="border-ui-border-panel border-t border-solid p-1" data-testid="link-drops">
+        <p class="text-ui-dim px-1.5 py-0.5 text-[11px]">{{ 'feature.lobby.linkQuality.drops.title' | transloco }}</p>
+        <ul class="max-h-32 overflow-y-auto">
+          @for (drop of drops(); track drop) {
+            <li class="flex items-center gap-2 px-1.5 py-1 text-[12px]" data-testid="link-drop-row">
+              <i class="material-icons text-ui-dim text-[16px]!">link_off</i>
+              <span class="min-w-0 flex-1 truncate tabular-nums">{{
+                'feature.lobby.linkQuality.drops.line'
+                  | transloco
+                    : { at: (drop.at | date: 'HH:mm'), length: (drop.length.key | transloco: drop.length.params) }
+              }}</span>
+            </li>
+          }
+        </ul>
+      </div>
+    }
   </div>
 }

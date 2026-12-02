@@ -4,6 +4,7 @@ import { ChatClockService } from '@axe/application/chat/chat-clock.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { AssetRemovalService } from '@axe/application/file/asset-removal.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { LinkDropHistoryService } from '@axe/application/lobby/link-drop-history.service';
 import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import {
@@ -17,6 +18,7 @@ import { EventChannel } from '@axe/core/event/event-channel';
 import { Network } from '@axe/core/network/network';
 import { setNetworkIsolated } from '@axe/core/network/network-isolation';
 import { localDispatch } from '@axe/core/network/network-messaging';
+import { SERVER_UNREACHABLE } from '@axe/core/network/server/server-errors';
 import { Account } from '@axe/core/network/server/server-protocol';
 import { AssetHttpStore } from '@axe/core/storage/asset-http-store';
 import { ASSET_RETRY_DELAY_MS } from '@axe/core/storage/asset-retries';
@@ -579,6 +581,79 @@ describe('NetworkEventHandlerService', () => {
 
       expect(shown).not.toHaveBeenCalled();
       expect(chatStub.sendSystemNotice).not.toHaveBeenCalled();
+    });
+
+    describe('its own history of drops', () => {
+      const DROPPED_AT = new Date(2026, 11, 2, 21, 5, 0).getTime();
+      const drops = () => TestBed.inject(LinkDropHistoryService).drops();
+
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: DROPPED_AT });
+      });
+
+      it('records when a drop past ten seconds began and how long it lasted, as the link back is said', () => {
+        const sync = TestBed.inject(RoomAssetSyncService);
+        vi.spyOn(sync, 'bringIntoRoom').mockImplementation(() => {});
+        const fetched = vi.spyOn(sync, 'fetchRoomAssets').mockImplementation(() => {});
+        const recorded = vi.spyOn(TestBed.inject(LinkDropHistoryService), 'record');
+
+        link('retrying');
+        vi.advanceTimersByTime(42_000);
+        link('recovered');
+
+        expect(drops()).toEqual([{ at: DROPPED_AT, ms: 42_000 }]);
+        expect(fetched.mock.invocationCallOrder[0]).toBeLessThan(recorded.mock.invocationCallOrder[0]);
+        expect(recorded.mock.invocationCallOrder[0]).toBeLessThan(shown.mock.invocationCallOrder[1]);
+        expect(said()).toEqual([RETRYING, RECOVERED]);
+      });
+
+      it.each(['recovered', 'resumed'] as const)('records nothing of a link %s within ten seconds', (state) => {
+        link('retrying');
+        vi.advanceTimersByTime(9_999);
+        link(state);
+        vi.advanceTimersByTime(60_000);
+
+        expect(drops()).toEqual([]);
+      });
+
+      it('records nothing of a link given up, nor once the seat is back outside the room after trying for long', () => {
+        vi.spyOn(Network, 'transport', 'get').mockReturnValue('server');
+        vi.spyOn(Network, 'openStandby').mockImplementation(() => {});
+
+        link('retrying');
+        vi.advanceTimersByTime(30_000);
+        link('failed');
+        expect(drops()).toEqual([]);
+
+        link('retrying');
+        vi.advanceTimersByTime(10 * 60_000);
+        stubChange.networkError$.emit({ errorType: SERVER_UNREACHABLE, errorMessage: '' });
+        expect(drops()).toEqual([]);
+      });
+
+      it('records a drop on a screen made for streaming too, which shows none of it', () => {
+        vi.spyOn(TestBed.inject(OverlayModeService), 'active').mockReturnValue(true);
+
+        link('retrying');
+        vi.advanceTimersByTime(15_000);
+        link('recovered');
+
+        expect(drops()).toEqual([{ at: DROPPED_AT, ms: 15_000 }]);
+        expect(shown).not.toHaveBeenCalled();
+      });
+
+      it('forgets every drop once the seat opens another session', () => {
+        vi.spyOn(Network, 'peerContext', 'get').mockReturnValue({ peerId: 'p', userId: 'u', isRoom: false } as never);
+        PeerCursor.myCursor = new PeerCursor();
+        link('retrying');
+        vi.advanceTimersByTime(15_000);
+        link('recovered');
+        expect(drops()).toHaveLength(1);
+
+        stubChange.networkOpen$.emit({ peerId: 'p' });
+
+        expect(drops()).toEqual([]);
+      });
     });
   });
 

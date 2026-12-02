@@ -12,6 +12,7 @@ import { Network } from '@axe/core/network/network';
 import { setNetworkIsolated } from '@axe/core/network/network-isolation';
 import { localDispatch } from '@axe/core/network/network-messaging';
 import { pageActivity } from '@axe/core/network/server/page-activity';
+import { PROTOCOL_VERSION } from '@axe/core/network/server/server-protocol';
 import { AssetHttpStore } from '@axe/core/storage/asset-http-store';
 import { hasChosenIconByHand, noteIconChosenByHand } from '@axe/core/storage/icon-chosen-by-hand';
 import { loadIdentity, saveIdentity } from '@axe/core/storage/identity-storage';
@@ -638,6 +639,24 @@ describe('PeerMenuComponent', () => {
 
         expect(comeBack).toHaveBeenCalledTimes(1);
         expect(idleSeat.leftAlone()).toBe(false);
+      });
+
+      it('says some features are kept from the reader only while the room server is behind this client', () => {
+        const version = vi.spyOn(Network, 'serverProtocolVersion', 'get').mockReturnValue(PROTOCOL_VERSION);
+        const word = () =>
+          (fixture.nativeElement as HTMLElement)
+            .querySelector('[data-testid="peer-menu-server-behind"]')
+            ?.textContent?.trim();
+        localDispatch('CONNECT_PEER', { peerId: '@authority' });
+        fixture = TestBed.createComponent(PeerMenuComponent);
+        fixture.detectChanges();
+        expect(word()).toBeUndefined();
+
+        version.mockReturnValue(PROTOCOL_VERSION - 1);
+        localDispatch('PEER_RECONNECT', { peerId: 'my-seat', state: 'recovered' });
+        fixture.detectChanges();
+
+        expect(word()).toBe(TestBed.inject(TRANSLATE_FN)('feature.lobby.peerMenu.serverBehind'));
       });
 
       it('lets a GM delete the room it is in, by its key', async () => {

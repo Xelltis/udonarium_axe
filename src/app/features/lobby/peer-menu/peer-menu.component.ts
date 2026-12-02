@@ -20,6 +20,7 @@ import { leavingLoss, leavingLossText } from '@axe/application/lobby/leaving-los
 import { LinkWatchService } from '@axe/application/lobby/link-watch.service';
 import { PeerLinkService, PeerLinkView, SyncProgressState } from '@axe/application/lobby/peer-link.service';
 import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
+import { ServerFeaturesService } from '@axe/application/lobby/server-features.service';
 import { ReportService } from '@axe/application/moderation/report.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
@@ -214,6 +215,8 @@ export class PeerMenuComponent {
 
   private readonly confirm = inject(ConfirmService);
   protected readonly idleSeat = inject(IdleSeatService);
+  /** What the room server takes, for the word that one behind this client keeps some features from the reader. */
+  protected readonly serverFeatures = inject(ServerFeaturesService);
   private readonly roomArchive = inject(RoomArchiveEventHandlerService);
   /** Whether the page is on its way to reloading into the mode chosen, which takes no second choice. */
   private switchingMode = false;
