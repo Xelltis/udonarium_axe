@@ -7,7 +7,6 @@ import { TableFocusService } from '@axe/application/tabletop/table-focus.service
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
-import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { Network } from '@axe/core/network/network';
 import { ImageStorage } from '@axe/core/storage/image-storage';
@@ -22,6 +21,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { HandRailComponent } from '@axe/features/card/hand-rail/hand-rail.component';
 import { HandSortPreferenceService } from '@axe/features/card/hand-rail/hand-sort-preference.service';
+import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { CardFacePreviewComponent } from '@axe/ui/components/card-face-preview/card-face-preview.component';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -65,7 +65,7 @@ describe('HandRailComponent', () => {
 
   it('opens in the middle across the table beside panels docked at the sides', async () => {
     vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
-    TestBed.inject(PanelDockService).setColumns({ left: 300, right: 200 });
+    dockStandIns({ left: 300, right: 200 });
     TestBed.inject(HandRailService).open();
     fixture.detectChanges();
     await fixture.whenStable();

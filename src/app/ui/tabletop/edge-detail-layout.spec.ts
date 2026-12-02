@@ -6,15 +6,20 @@ import {
   sameEdgeDetailSeats,
 } from '@axe/ui/tabletop/edge-detail-layout';
 
-/** Where the panel ends up once the browser has rotated it about its top left corner. */
+/**
+ * Where the panel ends up once the browser has rotated it about its top left corner, placed against
+ * the edges of an area that size, standing that far across the page.
+ */
 function visualBox(
   seat: EdgeDetailSeat,
   panelWidth: number,
   panelHeight: number,
   viewportWidth: number,
-  viewportHeight: number
+  viewportHeight: number,
+  areaLeft = 0
 ) {
-  const anchor = edgeDetailAnchor(seat, panelWidth, panelHeight, viewportWidth, viewportHeight);
+  const area = { left: areaLeft, top: 0, width: viewportWidth, height: viewportHeight };
+  const anchor = edgeDetailAnchor(seat, panelWidth, panelHeight, area);
   const radians = (seat.rotationDegrees * Math.PI) / 180;
   const cos = Math.round(Math.cos(radians));
   const sin = Math.round(Math.sin(radians));
@@ -115,6 +120,17 @@ describe('edge detail layout', () => {
       expect((nearBox.left + nearBox.right) / 2).toBeCloseTo(1920 * 0.25);
       expect((farBox.left + farBox.right) / 2).toBeCloseTo(1920 * 0.75);
       expect(nearBox.bottom).toBeCloseTo(1080 - EDGE_DETAIL_INSET_PX);
+    });
+
+    it('stands every detail against the edges of the table’s part of the screen, clear of the panels docked beside it', () => {
+      const tableLeft = 300;
+      const left = visualBox(seatOn('left'), panelWidth, panelHeight, viewportWidth, viewportHeight, tableLeft);
+      const right = visualBox(seatOn('right'), panelWidth, panelHeight, viewportWidth, viewportHeight, tableLeft);
+      const bottom = visualBox(seatOn('bottom'), panelWidth, panelHeight, viewportWidth, viewportHeight, tableLeft);
+
+      expect(left.left).toBeCloseTo(tableLeft + EDGE_DETAIL_INSET_PX);
+      expect(right.right).toBeCloseTo(tableLeft + viewportWidth - EDGE_DETAIL_INSET_PX);
+      expect((bottom.left + bottom.right) / 2).toBeCloseTo(tableLeft + viewportWidth / 2);
     });
   });
 

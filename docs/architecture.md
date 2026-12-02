@@ -12,7 +12,7 @@
 | [同期と通信](architecture/sync-and-network.md)               | 同期オブジェクトの版、カタログの交換、送り方、部屋のサーバー、再描画と起動の順   |
 | [保存と素材](architecture/save-and-assets.md)                | 保存データの形、旧データとの互換、素材の識別と共有、新しい種類のファイルの足し方 |
 | [役割・公開範囲・言語](architecture/permissions-and-i18n.md) | 役割、公開範囲と秘匿、新しい機能で決めること、i18n                               |
-| [卓の描画・入力・音](architecture/rendering-and-input.md)    | 床に敷く絵、画質、canvasの卓の押下、重ね順、別ウィンドウ、音の経路               |
+| [卓の描画・入力・音](architecture/rendering-and-input.md)    | 床に敷く絵、卓の範囲、画質、canvasの卓の押下、重ね順、別ウィンドウ、音の経路     |
 
 ## 全体像
 

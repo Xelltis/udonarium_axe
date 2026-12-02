@@ -1,8 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PlacingService, PlacingThing } from '@axe/application/tabletop/placing.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
-import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { PlaceBandComponent } from '@axe/features/tabletop/place-dock/place-band.component';
+import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('PlaceBandComponent', () => {
@@ -124,7 +124,7 @@ describe('PlaceBandComponent', () => {
 
   it('puts the thing down under the middle of the table beside panels docked at the sides', () => {
     vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
-    TestBed.inject(PanelDockService).setColumns({ left: 300, right: 200 });
+    dockStandIns({ left: 300, right: 200 });
     armed();
 
     root.querySelector<HTMLButtonElement>('[data-testid="place-band-center"]')!.click();

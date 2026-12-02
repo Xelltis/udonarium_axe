@@ -1,12 +1,14 @@
 import { DOCUMENT } from '@angular/common';
 import { afterNextRender, computed, DestroyRef, inject, Injectable, Injector, signal, Type } from '@angular/core';
 import { PanelBox, PanelFrame, PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { Logger } from '@axe/core/logging/logger';
 import { browserLocalStorage, readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { generateUuid } from '@axe/core/util/uuid';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { columnWidthAt, DOCK_COLUMN_LEAST_PX, type DockSide } from '@axe/domain/ui/panel-dock';
 import {
   changePanelLayouts,
   fitLayoutFrame,
@@ -15,7 +17,9 @@ import {
   mayOpenLayoutPanel,
   NO_FRONT,
   PanelLayout,
+  PanelLayoutBox,
   PanelLayoutChange,
+  PanelLayoutDock,
   PanelLayoutFrame,
   PanelLayoutPlan,
   planPanelLayout,
@@ -78,6 +82,7 @@ interface Asked {
 @Injectable({ providedIn: 'root' })
 export class PanelLayoutService {
   private readonly panels = inject(PanelService);
+  private readonly dock = inject(PanelDockService);
   private readonly roomPanels = inject(RoomPanelService);
   private readonly viewport = inject(ViewportService);
   private readonly document = inject(DOCUMENT);
@@ -206,7 +211,11 @@ export class PanelLayoutService {
     return standing;
   }
 
-  /** The panels standing now as the frames of an arrangement, from the frame furthest back to the one in front. */
+  /**
+   * The panels standing now as the frames of an arrangement, from the frame furthest back to the one
+   * in front. A frame docked keeps where (see `dockOf`); one that floats keeps nothing of docking, so
+   * an arrangement with nothing docked is written exactly as it was before panels could be docked.
+   */
   private capture(): PanelLayoutFrame[] {
     const names = new Map<PanelService, StandingRoomPanelName>();
     const frames: PanelFrame[] = [];
@@ -220,13 +229,35 @@ export class PanelLayoutService {
       .map(({ frame }) => {
         const held = frame.heldPanels().filter((panel) => names.has(panel));
         const front = frame.frontPanel();
-        return {
+        const kept: PanelLayoutFrame = {
           ...frame.restingBox(),
           folded: frame.isFolded(),
           panels: held.map((panel) => names.get(panel)!),
           front: front ? held.indexOf(front) : NO_FRONT,
         };
+        const dock = this.dockOf(frame);
+        return dock ? { ...kept, dock } : kept;
       });
+  }
+
+  /**
+   * Where a frame stands docked, as an arrangement keeps it: its side and place in the column, the
+   * box it floated at before, and how wide its column is asked to be and shared; null for a frame
+   * that floats.
+   */
+  private dockOf(frame: PanelFrame): PanelLayoutDock | null {
+    const docking = frame.docking();
+    const driver = this.dock.driver();
+    if (!docking || !driver) return null;
+    const { side } = docking.spot;
+    const { left, top, width, height } = docking.before;
+    return {
+      side,
+      slot: driver.placeOf(frame),
+      before: { left, top, width, height },
+      columnWidth: columnWidthAt(this.dock.asked(), side),
+      upperShare: driver.upperShareAt(side),
+    };
   }
 
   /**
@@ -297,6 +328,7 @@ export class PanelLayoutService {
       for (let asked = this.wanted; asked !== null; asked = this.wanted) {
         const layout = asked.layout ?? this.kept().find((kept) => kept.id === asked.id);
         const fetched = layout ? await this.fetchMissing(layout) : null;
+        if (layout?.frames.some((frame) => frame.dock)) await this.dock.load();
         // Asked for again while the code was on its way: that one alone is brought back.
         if (this.wanted !== asked) continue;
         this.wanted = null;
@@ -508,8 +540,13 @@ export class PanelLayoutService {
    * keeps the tab it showed before the others were gathered in. A frame of the arrangement that
    * needs a frame put up and has none, what stands having changed since they were put up, is passed
    * over.
+   *
+   * A frame kept floating comes off any column it stands docked in. Those kept docked are docked
+   * once every one kept floating is stood, so that a column is emptied of what the arrangement
+   * takes out of it before it is filled (see `dockKept`).
    */
   private stand(layout: PanelLayout, putUp: ReadonlyMap<number, PanelFrame>): void {
+    const docked: { home: PanelFrame; kept: PanelLayoutFrame; dock: PanelLayoutDock }[] = [];
     this.homesFor(layout).forEach(({ places, home: found }, at) => {
       const kept = layout.frames[at];
       const home = found === 'new' ? (putUp.get(at) ?? null) : found;
@@ -519,8 +556,39 @@ export class PanelLayoutService {
       for (const panel of here) this.gather(panel, home);
       const front = kept.front === NO_FRONT ? null : places[kept.front];
       home.arrangeTabs(here, front ?? shown);
-      home.standAt(this.boxOf(kept), kept.folded);
+      if (kept.dock) docked.push({ home, kept, dock: kept.dock });
+      else home.standAt(this.boxOf(kept), kept.folded);
     });
+    this.dockKept(docked);
+  }
+
+  /**
+   * Docks the frames an arrangement kept docked, each at its side and place, and has each column
+   * drawn as wide and shared as kept. Each comes off the column it stands in first, so that none is
+   * kept out of a place by one about to be docked elsewhere. Those kept unfolded are docked first and
+   * then those kept folded, each at its place, so that one is folded only beside one that is not, as
+   * the fold of a docked panel allows. A frame that cannot be docked, as on the screen laid over a
+   * stream, where the docking code cannot be had, or in a column already full, floats at the box it
+   * stood at before it was docked.
+   */
+  private dockKept(docked: readonly { home: PanelFrame; kept: PanelLayoutFrame; dock: PanelLayoutDock }[]): void {
+    const driver = this.dock.driver();
+    const columns = new Map<DockSide, PanelLayoutDock>();
+    for (const { home } of docked) home.undock();
+    const inOrder = [...docked].sort(
+      (a, b) => Number(a.kept.folded) - Number(b.kept.folded) || a.dock.slot - b.dock.slot
+    );
+    for (const { home, kept, dock } of inOrder) {
+      const before = this.boxOf(dock.before);
+      if (driver && home.dockAt({ side: dock.side, place: dock.slot }, before, kept.folded)) {
+        if (!columns.has(dock.side) || dock.slot < columns.get(dock.side)!.slot) columns.set(dock.side, dock);
+      } else {
+        home.standAt(before, kept.folded);
+      }
+    }
+    for (const [side, dock] of columns) {
+      driver?.setColumn(side, Math.max(DOCK_COLUMN_LEAST_PX, dock.columnWidth), dock.upperShare);
+    }
   }
 
   /** Takes down the frames put up for an arrangement that hold no panel, and forgets them all. */
@@ -543,7 +611,7 @@ export class PanelLayoutService {
     return [...held.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   }
 
-  private boxOf(kept: PanelLayoutFrame): { left: number; top: number; width: number; height: number } {
+  private boxOf(kept: PanelLayoutBox): { left: number; top: number; width: number; height: number } {
     const view = this.document.defaultView;
     return fitLayoutFrame(kept, { width: view?.innerWidth ?? kept.width, height: view?.innerHeight ?? kept.height });
   }

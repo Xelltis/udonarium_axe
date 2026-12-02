@@ -41,7 +41,8 @@ const WINDOW_SIZE_READERS: Readonly<Record<string, string>> = {
     'stands at the foot of the table on a phone, and opens its editor beside a slot',
   'features/inventory/inventory-round-view/inventory-round-view.component.ts':
     'fits what a panel shows and its pop-ups to the screen',
-  'features/inventory/overview-panel/overview-panel.component.ts': 'places pop-ups of details on the screen',
+  'features/inventory/overview-panel/overview-panel.component.ts':
+    'keeps a detail opened beside the pointer on the screen; stands those at the edges by the range',
   'features/map-editor/editor/texture-crop-dialog.component.ts': 'sizes a dialog to the screen',
   'features/media/cut-in-event-handler.service.ts': 'places cut-ins, which are laid over the whole screen',
   'features/media/cut-in-window/cut-in-window.component.ts': 'places cut-ins, which are laid over the whole screen',
@@ -62,7 +63,6 @@ const WINDOW_SIZE_READERS: Readonly<Record<string, string>> = {
   'ui/components/shortcut-sheet/shortcut-sheet.component.ts': 'opens a sheet over the screen',
   'ui/components/ui-panel/ui-panel.component.ts': 'keeps a floating panel on the screen',
   'ui/directives/text-tooltip.directive.ts': 'keeps a tooltip on the screen',
-  'ui/directives/tooltip.directive.ts': 'keeps a tooltip and its details on the screen',
 };
 
 /** The templates that may stand a fixed box by the window, each for the whole window and why. */

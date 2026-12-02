@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
 import { NO_DOCK_COLUMNS, tableRangeOf } from '@axe/domain/ui/panel-dock';
+import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import {
   bottomMiddleFallback,
@@ -135,7 +135,7 @@ describe('WidgetPlaceDirective', () => {
 
   describe('beside panels docked at the sides', () => {
     async function dock(left: number): Promise<void> {
-      TestBed.inject(PanelDockService).setColumns({ left, right: 0 });
+      dockStandIns({ left });
       TestBed.tick();
       await fixture.whenStable();
     }

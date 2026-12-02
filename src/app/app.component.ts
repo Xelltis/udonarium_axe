@@ -41,6 +41,7 @@ import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import type { PanelOption } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import { PanelDragService } from '@axe/application/ui/panel-drag.service';
 import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { RenderLiteService } from '@axe/application/ui/render-lite.service';
 import { SkinService } from '@axe/application/ui/skin.service';
@@ -144,6 +145,7 @@ import { ConnectionQualityComponent } from '@axe/features/widgets/connection-qua
 import { DigitalClockComponent } from '@axe/features/widgets/digital-clock/digital-clock.component';
 import { GameClockWidgetComponent } from '@axe/features/widgets/game-clock/game-clock-widget.component';
 import { RenderStatsComponent } from '@axe/features/widgets/render-stats/render-stats.component';
+import { PanelDockLayerComponent } from '@axe/ui/components/panel-dock-layer/panel-dock-layer.component';
 import { PieceDragGhostComponent } from '@axe/ui/components/piece-drag-ghost/piece-drag-ghost.component';
 import { UiPlaceSpotlightComponent } from '@axe/ui/components/place-spotlight/place-spotlight.component';
 import { SnackbarComponent } from '@axe/ui/components/snackbar/snackbar.component';
@@ -192,6 +194,7 @@ import { version as APP_VERSION } from '@pkg';
     FabDrawerComponent,
     FeatureSearchComponent,
     UiPlaceSpotlightComponent,
+    PanelDockLayerComponent,
     PlaceDockComponent,
     PlaceBandComponent,
     VisualNovelOverlayComponent,
@@ -269,6 +272,13 @@ export class AppComponent {
   protected readonly featureGuide = inject(FeatureGuideService);
   /** The light on a place, fetched the first time somebody is shown where something is. */
   protected readonly spotlight = inject(PlaceSpotlightService);
+  private readonly dock = inject(PanelDockService);
+  private readonly panelDrag = inject(PanelDragService);
+  /**
+   * Whether what docking panels draws besides them is wanted: a panel is carried by its bar, which
+   * may be docked, or a column of docked panels stands. Its code is fetched the first time it is.
+   */
+  protected readonly dockLayerWanted = computed(() => this.panelDrag.held() !== null || this.dock.docked());
   protected readonly firstPerson = inject(FirstPersonService);
   protected readonly thirdPerson = inject(ThirdPersonService);
 
@@ -348,7 +358,6 @@ export class AppComponent {
     inject(LegacyScratchMaskMigrationService);
     inject(TurnOrderService);
     inject(SkinService);
-    inject(PanelDockService);
 
     this.fileArchiver.onCodeUnavailable = inject(LOAD_FAILURE_NOTICE);
 

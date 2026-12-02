@@ -205,12 +205,13 @@ export class PanelWindowService {
    *
    * The panels are not opened again over there: their views are moved into a frame belonging
    * to that window, so a half-typed line and the place a log was read to go with them, and
-   * come home the same way when the window is shut.
+   * come home the same way when the window is shut. A group docked at a side leaves its column,
+   * and comes home floating, at the box it stood at before it was docked.
    */
   popOutGroup(frame: PanelFrame, panels: PanelService): boolean {
     let abroad: PanelFrame | null = null;
-    const box = frame.frameSize();
-    const home = { ...frame.framePlace(), ...box };
+    const home = frame.docking()?.before ?? { ...frame.framePlace(), ...frame.frameSize() };
+    const box = { width: home.width, height: home.height };
     return this.popOut({
       key: `group:${frame.frameKey}`,
       width: box.width,

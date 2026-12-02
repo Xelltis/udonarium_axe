@@ -23,6 +23,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PieceQuickAction, PieceQuickActionsService } from '@axe/application/tabletop/piece-quick-actions.service';
 import { OverviewMemoPreferenceService } from '@axe/application/ui/overview-memo-preference.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -123,6 +124,7 @@ export class OverviewPanelComponent {
 
   private readonly quickActions = inject(PieceQuickActionsService);
   private readonly overlay = inject(PieceOverlayPreferenceService);
+  private readonly dock = inject(PanelDockService);
 
   /** The mark each thing to do with a piece goes by, in the row at the foot of its detail. */
   protected readonly quickActionIcons: Readonly<Record<PieceQuickAction, string>> = {
@@ -691,7 +693,8 @@ export class OverviewPanelComponent {
   }
 
   /**
-   * Places a pinned detail against its edge.
+   * Places a pinned detail against its edge of the table's part of the screen, clear of the panels
+   * docked beside it.
    *
    * Everything else that moves the panel — the first render, a picture that finished
    * loading, a window resized under it — ends here, so this is the last word on where a
@@ -703,7 +706,7 @@ export class OverviewPanelComponent {
 
     const panel: HTMLElement = this.draggablePanel().nativeElement;
     const view = panel.ownerDocument.defaultView ?? window;
-    const anchor = edgeDetailAnchor(seat, panel.offsetWidth, panel.offsetHeight, view.innerWidth, view.innerHeight);
+    const anchor = edgeDetailAnchor(seat, panel.offsetWidth, panel.offsetHeight, this.dock.tableRangeIn(view));
     panel.style.left = anchor.left + 'px';
     panel.style.top = anchor.top + 'px';
     this.placementListener?.();

@@ -118,6 +118,11 @@
   } @error {
     <ng-container appReloadNotice />
   }
+  @defer (when dockLayerWanted(); prefetch on idle) {
+    <panel-dock-layer />
+  } @error {
+    <ng-container appReloadNotice />
+  }
   <hand-drag-ghost></hand-drag-ghost>
   <ui-piece-drag-ghost></ui-piece-drag-ghost>
   @if (!mobile.isActive()) {

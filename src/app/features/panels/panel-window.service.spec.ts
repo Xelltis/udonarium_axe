@@ -5,6 +5,7 @@ import { PanelFrame, PanelOption } from '@axe/application/ui/panel.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { FileArchiver } from '@axe/core/storage/file-archiver';
 import { AttachedDocuments } from '@axe/domain/ui/attached-documents';
+import type { PanelDocking } from '@axe/domain/ui/panel-dock';
 import { PanelWindowRequest, PanelWindowService } from '@axe/features/panels/panel-window.service';
 
 @Component({
@@ -255,10 +256,11 @@ describe('PanelWindowService', () => {
   });
 
   describe('a group of panels taken out together', () => {
-    /** A stand-in for a frame: it holds panels and hands them over as a whole. */
-    function frameHolding(held: string[]) {
+    /** A stand-in for a frame: it holds panels and hands them over as a whole, docked as it is told. */
+    function frameHolding(held: string[], docking: PanelDocking | null = null) {
       const taken: string[] = [];
       const frame = {
+        docking: () => docking,
         frameKey: 'panel-1',
         openTab: (() => ({})) as never,
         setInitialRotation: () => undefined,
@@ -349,6 +351,29 @@ describe('PanelWindowService', () => {
       vi.advanceTimersByTime(500);
 
       expect(openFrame.mock.calls[1][0]).toEqual({ left: 320, top: 180, width: 900, height: 700 });
+    });
+
+    it('takes a group docked at a side out at the size it floated at, and stands it floating where it stood before', () => {
+      vi.useFakeTimers();
+      const opened = fakeWindow();
+      const open = vi.fn<Window['open']>(() => opened);
+      const windows = setup(open);
+      const abroad = frameHolding([]);
+      const home = frameHolding([]);
+      let made = 0;
+      const openFrame = vi.fn<(option?: PanelOption) => PanelFrame>(() => {
+        made += 1;
+        return made === 1 ? abroad : home;
+      });
+      const before = { left: 140, top: 90, width: 420, height: 380 };
+      const docked = frameHolding(['chat'], { spot: { side: 'left', order: 0 }, before });
+
+      windows.popOutGroup(docked, { openFrame } as unknown as never);
+      (opened as { closed: boolean }).closed = true;
+      vi.advanceTimersByTime(500);
+
+      expect(String(open.mock.calls[0][2])).toContain('width=420,height=380');
+      expect(openFrame.mock.calls[1][0]).toEqual(before);
     });
   });
 

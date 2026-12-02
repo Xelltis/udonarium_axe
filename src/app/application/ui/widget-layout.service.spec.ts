@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { parseWidgetLayout, WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
+import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { refuseLocalStorage } from '@axe/testing/refused-storage';
 
 const STORAGE_KEY = 'ui-widget-layout';
@@ -89,7 +89,7 @@ describe('WidgetLayoutService', () => {
 
   it('pulls a position under panels docked at the sides back onto the table', () => {
     vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
-    TestBed.inject(PanelDockService).setColumns({ left: 300, right: 200 });
+    dockStandIns({ left: 300, right: 200 });
     const service = TestBed.inject(WidgetLayoutService);
 
     expect(service.keepInView({ left: 40, top: 60 }, 100, 40)).toEqual({ left: 308, top: 60 });

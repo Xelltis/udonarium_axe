@@ -15,7 +15,6 @@ import { BackdropFrameService } from '@axe/application/ui/backdrop-frame.service
 import { ContextMenuAction, ContextMenuService, ContextMenuType } from '@axe/application/ui/context-menu.service';
 import { DisplayCalibrationService } from '@axe/application/ui/display-calibration.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
-import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { RotationGuideService } from '@axe/application/ui/rotation-guide.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.service';
@@ -34,6 +33,7 @@ import { Terrain } from '@axe/domain/tabletop/terrain';
 import { GameTableComponent } from '@axe/features/tabletop/game-table/game-table.component';
 import { GridFaceCache } from '@axe/features/tabletop/game-table/grid-face-cache';
 import { TerrainMenuService } from '@axe/features/tabletop/terrain/terrain-menu.service';
+import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 /**
@@ -133,11 +133,10 @@ describe('GameTableComponent', () => {
     vi.spyOn(component.rootElementRef().nativeElement, 'getBoundingClientRect').mockImplementation(
       () => ({ ...box, top: 0, height: 800, x: box.left, y: 0, right: box.left + box.width, bottom: 800 }) as DOMRect
     );
-    const dock = TestBed.inject(PanelDockService);
     const camera = TestBed.inject(TableCameraService);
     const dockAt = async (left: number, right: number) => {
       box = { left, width: 1280 - left - right };
-      dock.setColumns({ left, right });
+      dockStandIns({ left, right });
       TestBed.tick();
       await fixture.whenStable();
     };

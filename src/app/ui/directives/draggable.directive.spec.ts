@@ -325,6 +325,56 @@ describe('DraggableDirective', () => {
     });
   });
 
+  describe('carrying on from another place', () => {
+    let fixture: ComponentFixture<TestHostComponent>;
+    let directive: DraggableDirective;
+    let element: HTMLElement;
+
+    beforeEach(() => {
+      TestBed.configureTestingModule({ imports: [TestHostComponent], providers: [...TEST_PROVIDERS] });
+      fixture = TestBed.createComponent(TestHostComponent);
+      fixture.detectChanges();
+      directive = fixture.debugElement.children[0].injector.get(DraggableDirective);
+      element = fixture.debugElement.children[0].nativeElement;
+      element.style.position = 'absolute';
+      element.style.left = '0px';
+      element.style.top = '0px';
+      vi.spyOn(document.body, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 2000, 2000));
+    });
+
+    afterEach(() => {
+      document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+      vi.restoreAllMocks();
+    });
+
+    const pointer = (type: string, x: number, y: number) =>
+      Object.defineProperties(
+        new MouseEvent(type, { button: 0, clientX: x, clientY: y, bubbles: true, cancelable: true }),
+        {
+          pageX: { value: x },
+          pageY: { value: y },
+        }
+      );
+
+    it('carries the element on from where it was stood in the middle of a drag, as far as the pointer goes from there', () => {
+      element.dispatchEvent(pointer('mousedown', 10, 10));
+      document.dispatchEvent(pointer('mousemove', 30, 20));
+
+      directive.regrab(200, 100);
+      expect(element.style.left).toBe('200px');
+      document.dispatchEvent(pointer('mousemove', 40, 25));
+
+      expect(element.style.left).toBe('210px');
+      expect(element.style.top).toBe('105px');
+    });
+
+    it('stands the element nowhere while no drag is on', () => {
+      directive.regrab(200, 100);
+
+      expect(element.style.left).toBe('0px');
+    });
+  });
+
   describe('bringing what was taken hold of to the front', () => {
     function sibling(zIndex: string, layered = false): HTMLElement {
       const element = document.createElement('div');
@@ -370,6 +420,23 @@ describe('DraggableDirective', () => {
       expect(layered.style.zIndex).toBe('1900001');
       expect(parseInt(host.style.zIndex)).toBeLessThan(1_000_000);
       expect(parseInt(ordinary.style.zIndex)).toBeLessThan(1_000_000);
+    });
+
+    it('numbers the stack from one, keeping every one of it over what is put on the layer under it', () => {
+      const lowest = sibling('3');
+      const higher = sibling('7');
+      const docked = sibling('0', true);
+      const fixture = TestBed.createComponent(StackHostComponent);
+      fixture.componentInstance.zIndex = '5';
+      fixture.detectChanges();
+
+      pressOn(fixture);
+      const host = fixture.debugElement.children[0].nativeElement as HTMLElement;
+
+      expect(lowest.style.zIndex).toBe('1');
+      expect(higher.style.zIndex).toBe('5');
+      expect(host.style.zIndex).toBe('6');
+      expect(docked.style.zIndex).toBe('0');
     });
 
     it('holds still itself when it is the one on its own layer', () => {

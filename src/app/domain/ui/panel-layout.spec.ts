@@ -400,3 +400,70 @@ describe('changePanelLayouts', () => {
     expect(after(changePanelLayouts('{"id":"a"}', { kind: 'forget', id: 'a' }))).toEqual([]);
   });
 });
+
+describe('a frame of an arrangement kept docked at a side', () => {
+  const before = { left: 400, top: 120, width: 360, height: 420 };
+  const dock = { side: 'left' as const, slot: 1, before, columnWidth: 360, upperShare: 0.25 };
+  const docked = frameOf(['chatWindow'], { left: 0, top: 400, width: 360, height: 400, dock });
+  const read = (frame: unknown) =>
+    readPanelLayouts(JSON.stringify([{ id: 'a', name: 'A', frames: [frame] }]))[0]?.frames[0];
+
+  it('reads back where it was docked, the box it floated at before and how its column was drawn', () => {
+    expect(read(JSON.parse(JSON.stringify(docked)))).toEqual(docked);
+  });
+
+  it('writes a frame that floated with nothing of docking, exactly as before panels could be docked', () => {
+    expect(writePanelLayouts([layoutOf([frameOf(['chatWindow'])])])).toBe(
+      '[{"id":"layout-1","name":"戦闘用","frames":[{"left":10,"top":20,"width":300,"height":200,"folded":false,"panels":["chatWindow"],"front":0}]}]'
+    );
+    expect(read(frameOf(['chatWindow']))).not.toHaveProperty('dock');
+  });
+
+  it('reads a frame whose docking cannot be read as one that floated, at the box it stood in', () => {
+    const floating = frameOf(['chatWindow'], { left: 0, top: 400, width: 360, height: 400 });
+    const unreadable = [
+      { ...dock, side: 'top' },
+      { ...dock, slot: 2 },
+      { ...dock, slot: -1 },
+      { ...dock, slot: 0.5 },
+      { ...dock, before: { ...before, width: 0 } },
+      { ...dock, before: { ...before, left: '400' } },
+      { ...dock, before: null },
+      { ...dock, columnWidth: 0 },
+      { ...dock, columnWidth: Number.POSITIVE_INFINITY },
+      { ...dock, upperShare: '0.5' },
+      { ...dock, upperShare: null },
+      'left',
+      null,
+    ];
+
+    for (const bad of unreadable) expect(read({ ...floating, dock: bad })).toEqual(floating);
+  });
+
+  it('reads a share within the whole of the column', () => {
+    expect(read({ ...docked, dock: { ...dock, upperShare: 3 } })?.dock?.upperShare).toBe(1);
+    expect(read({ ...docked, dock: { ...dock, upperShare: -1 } })?.dock?.upperShare).toBe(0);
+  });
+
+  it('reads, to a version that knows nothing of docking, as a frame floating at the box it stood in docked', () => {
+    const written = JSON.parse(writePanelLayouts([layoutOf([docked])])) as { frames: Record<string, unknown>[] }[];
+    const { dock: _known, ...earlierKeys } = written[0].frames[0];
+
+    expect(Object.keys(earlierKeys)).toEqual(['left', 'top', 'width', 'height', 'folded', 'panels', 'front']);
+    expect(read(earlierKeys)).toEqual(frameOf(['chatWindow'], { left: 0, top: 400, width: 360, height: 400 }));
+  });
+
+  it('keeps its docking where an earlier version changes another arrangement or renames this one, and loses it where one keeps this one over', () => {
+    const raw = writePanelLayouts([
+      { id: 'a', name: 'A', frames: [docked] },
+      { id: 'b', name: 'B', frames: [frameOf(['inventory'])] },
+    ]);
+    const after = (change: Parameters<typeof changePanelLayouts>[1]) =>
+      readPanelLayouts(changePanelLayouts(raw, change)).find((layout) => layout.id === 'a')?.frames[0];
+
+    expect(after({ kind: 'frames', id: 'b', frames: [frameOf(['jukebox'])] })).toEqual(docked);
+    expect(after({ kind: 'forget', id: 'b' })).toEqual(docked);
+    expect(after({ kind: 'name', id: 'a', name: 'A2' })).toEqual(docked);
+    expect(after({ kind: 'frames', id: 'a', frames: [frameOf(['chatWindow'])] })).not.toHaveProperty('dock');
+  });
+});

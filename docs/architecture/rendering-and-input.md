@@ -35,6 +35,8 @@ DOMなので地形には隠れず、canvasより常に手前に出る。game-tab
 盤にDOMを重ねる部品（`FloorPlaneDirective`・`table-effect-overlay`・`effect-target-overlay`・`table-altitude-guide-overlay`）は、`TableCameraService`ではなく`TABLE_SCREEN`を注入する。一人称のビューの中に置けば、そのビューの目で写す。
 三人称は`TABLE_SCREEN`を差し替えない。`GameTableGestureService`が`ThirdPersonService.view()`を卓自身の視点の代わりに卓のカメラへ渡すので、HUDも当たり判定もそのまま三人称の視点に合う。
 
+卓がページのどこを占めるか（卓の範囲）は、`PanelDockService.tableRange()`と、ページの根に書く`--axe-table-left`・`--axe-table-right`の1か所で答える。パネルをドッキングした列のぶん卓の層は狭くなるので、卓の上に描く物と卓に収める物は、ウィンドウの大きさでなくここを読む（[画面とUI](../features/ui.md)のパネルのドッキング。番人は`table-range-guard.spec`）。
+
 ## 画質と軽い描き方
 
 「卓の画質」（`Table3dQualityService`、localStorageの`axe.table.quality`）は、engineに渡す描き方の組を選ぶ（`infrastructure/table-3d/table-3d-quality`）。
@@ -125,6 +127,7 @@ canvasも当たり判定も同じ`TablePiecesService`を読むので、コマは
 
 パネルには決まった段が無い。`DraggableDirective`は、押したパネルを一番上の1つ上に置き、一番下が0になるよう全体をずらす。
 `PanelOption.layer`を渡して開いたパネルは`data-z-layer`を持ち、この並べ替えから外れる。ノベルモードの窓やモーダルの上の画像編集がこれを使い、そこから開いたパネルも同じ段に立つ。
+画面の端にドッキングしたパネルは0（`Z_DOCKED_PANEL`）に立ち、`data-z-layer`を持ってこの並べ替えから外れるので、ドッキングしていないパネルはいつもその上に出る。列の縁と上下の境目は1（`Z_DOCK_EDGE`）、ドッキングする場所を示す帯は99（`Z_DOCK_BAND`）に立つ。
 ボトムシートは、開いたパネルが1000以上の段にあればその1つ上に出る（`bottomSheetLayer`）。
 新しい段が要るときは`ui/z-layers.ts`に定数を足し、何より上で何より下かをJSDocに書く。
 

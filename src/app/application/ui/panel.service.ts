@@ -22,6 +22,7 @@ import { GameObject } from '@axe/core/sync/game-object';
 import { clamp } from '@axe/core/util/clamp';
 import { CardStack } from '@axe/domain/card/card-stack';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
+import type { DockPlace, DockSide, PanelDocking } from '@axe/domain/ui/panel-dock';
 
 export type PanelRotationDegrees = 0 | 90 | 180 | 270;
 
@@ -208,6 +209,23 @@ export interface PanelFrame {
   stackOrder: () => number;
   /** Brings the frame in front of the other panels as it is, neither unfolding it nor changing its tab. */
   raise: () => void;
+  /**
+   * Where the frame is docked at a side of the screen, and the box it stood at before, floating;
+   * null while it floats. Read as a signal. A frame comes away from its side by itself once it holds
+   * a panel that may not be docked, as one turned see-through.
+   */
+  docking: () => PanelDocking | null;
+  /**
+   * Docks the frame at a place of a column at a side of the screen, or under the panel docked at a
+   * side where only the side is given, behind every panel that floats: unfolded, or folded to its
+   * bar where `folded` asks and the panel beside it is not. `before` is the box it stands at once it
+   * comes away again: its box at rest, where that is left out. Answers whether it docked: not where
+   * it may not be docked just now, the docking code is not at hand, or the column holds as many
+   * panels as it may.
+   */
+  dockAt: (at: DockSide | DockPlace, before?: PanelBox, folded?: boolean) => boolean;
+  /** Takes the frame off the side it is docked at, back to the box it stood at before, in front of the other panels. */
+  undock: () => void;
 }
 
 type PanelServiceAssignableKey =
@@ -504,7 +522,9 @@ export class PanelService {
    * window, and anywhere else on the table. A `single` name closes the panel already holding it
    * first. A rotation set by `runWithInitialRotation` applies when the option names none, and the
    * position is kept inside the viewport. The panel is among `standingPanels` until its content goes.
-   * One opened `about` a thing this seat may not know of is withdrawn at once (see `about`).
+   * One opened `about` a thing this seat may not know of is withdrawn at once (see `about`). A
+   * `single` panel opened again while the one it replaces stands docked at a side takes that one's
+   * place in its frame, and is brought forward there, docked still.
    */
   open<T>(childComponent: Type<T>, option?: PanelOption, parentViewContainerRef?: ViewContainerRef): T {
     const windowLayer = parentViewContainerRef ? null : this.windowLayer();
@@ -514,7 +534,9 @@ export class PanelService {
     }
     const injector = parentViewContainerRef.injector;
 
-    if (option?.single) PanelService.singles.get(option.single)?.close();
+    const replaced = option?.single ? PanelService.singles.get(option.single) : undefined;
+    const dockedHome = replaced?.frame?.docking() ? replaced.frame : null;
+    if (!dockedHome) replaced?.close();
 
     const panelComponentRef = parentViewContainerRef.createComponent(this.panelFrame(parentViewContainerRef), {
       index: parentViewContainerRef.length,
@@ -563,8 +585,29 @@ export class PanelService {
         PanelService.noteSingles();
       }
     });
+    if (replaced && dockedHome) PanelService.replaceDocked(replaced, dockedHome, childPanelService);
 
     return bodyComponentRef.instance as T;
+  }
+
+  /**
+   * Puts a panel just opened in the place of the one it replaces in a docked frame, and brings it
+   * forward there, then closes the one replaced. A panel that may not stand there, as one opened in
+   * a window of its own, is left in its own frame, and the one replaced is closed all the same.
+   */
+  private static replaceDocked(replaced: PanelService, home: PanelFrame, panel: PanelService): void {
+    const own = panel.frame;
+    if (own && panel.isTabbable && own.frameDocument() === home.frameDocument()) {
+      for (const handoff of own.handOverAll()) home.takeIn(handoff);
+      own.dismissFrame();
+      const order = home
+        .heldPanels()
+        .filter((held) => held !== panel)
+        .map((held) => (held === replaced ? panel : held));
+      home.arrangeTabs(order, panel);
+      home.bringForward(panel);
+    }
+    replaced.close();
   }
 
   /**

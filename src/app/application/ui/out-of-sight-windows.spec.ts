@@ -14,6 +14,7 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { BottomSheetRef, BottomSheetService } from '@axe/application/ui/bottom-sheet.service';
 import { BOTTOM_SHEET_FRAME_COMPONENT, ContentFrame } from '@axe/application/ui/overlay-components';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { withdrawnWindow } from '@axe/application/ui/withdrawn-window';
 import { GameObject } from '@axe/core/sync/game-object';
@@ -31,6 +32,7 @@ import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
+import { DOCKING_PROVIDERS, dockingAtHand } from '@axe/testing/docked-stand-ins';
 import { installPanelLayer } from '@axe/testing/panel-layer';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -100,7 +102,7 @@ describe('the windows about something a seat may lose sight of', () => {
   let standingBefore: Set<PanelService>;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
+    TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS, ...DOCKING_PROVIDERS] });
     table = new GameTable();
     table.width = 10;
     table.height = 10;
@@ -283,6 +285,44 @@ describe('the windows about something a seat may lose sight of', () => {
     expect(withdrawn.isWithdrawn).toBe(true);
     expect(closedByHand.isWithdrawn).toBe(false);
     expect(AboutBodyComponent.writes).toEqual(['half typed']);
+  });
+
+  it('withdraws a panel docked at a side of the screen, and takes its column with it', async () => {
+    const npc = onTable(GameCharacter.create('ゴブリン', 1, ''));
+    const panel = openAbout(npc);
+    await settle();
+    await dockingAtHand();
+    panel.standingFrame!.dockAt('left');
+    await settle();
+    const dock = TestBed.inject(PanelDockService);
+    expect(dock.docked()).toBe(true);
+
+    concealment.conceal(npc);
+    await settle();
+
+    expect(stands(panel)).toBe(false);
+    expect(dock.docked()).toBe(false);
+  });
+
+  it('withdraws one of two panels sharing a column, and leaves the column to the other', async () => {
+    const npc = onTable(GameCharacter.create('ゴブリン', 1, ''));
+    const hero = onTable(GameCharacter.create('勇者', 1, ''));
+    const hidden = openAbout(npc);
+    const seen = openAbout(hero);
+    await settle();
+    await dockingAtHand();
+    seen.standingFrame!.dockAt('left');
+    hidden.standingFrame!.dockAt('left');
+    await settle();
+    const dock = TestBed.inject(PanelDockService);
+    expect(dock.dockedFrames()).toHaveLength(2);
+
+    concealment.conceal(npc);
+    await settle();
+
+    expect(stands(hidden)).toBe(false);
+    expect(dock.dockedFrames().map((held) => held.frame)).toEqual([seen.standingFrame]);
+    expect(seen.standingFrame!.restingBox().height).toBe(window.innerHeight);
   });
 
   it('watches whatever the content comes to show instead', async () => {

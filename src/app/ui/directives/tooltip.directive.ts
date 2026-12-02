@@ -14,6 +14,7 @@ import { type MousePlace, PointerDeviceService } from '@axe/application/input/po
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { ReloadNoticeService } from '@axe/application/ui/reload-notice.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { observeTap, TapGestureHandle, type TapPoint } from '@axe/core/input/tap-gesture';
@@ -94,6 +95,7 @@ export class TooltipDirective {
   private readonly overlays = inject(OverlayLayers);
   private readonly panels = inject(TooltipPanelSource);
   private readonly reloadNotice = inject(ReloadNoticeService);
+  private readonly dock = inject(PanelDockService);
   /**
    * The tooltip of the thing this one's host is drawn inside, as a part's row is drawn inside its
    * body's piece: while the pointer is over this one, that one stands aside.
@@ -411,20 +413,29 @@ export class TooltipDirective {
     TooltipDirective.activeOwner = this;
   }
 
-  /** The seats to fill in the window the detail opens in, or null when the detail belongs beside the piece as it always has. */
+  /**
+   * The seats to fill in the window the detail opens in, along the edges of the table's part of it,
+   * or null when the detail belongs beside the piece as it always has.
+   */
   private edgeSeats(view: Window): EdgeDetailSeat[] | null {
     const display = this.tabletopService.display();
     if (!this.tabletopService.mode2d() || asHoverDetailPlacement(display.hoverDetailPlacement) !== 'screen-edges') {
       return null;
     }
-    return makeEdgeDetailSeats(view.innerWidth, view.innerHeight);
+    return this.seatsIn(view);
+  }
+
+  /** The seats along the edges of the table's part of a window, as many as its shape asks for. */
+  private seatsIn(view: Window): EdgeDetailSeat[] {
+    const range = this.dock.tableRangeIn(view);
+    return makeEdgeDetailSeats(range.width, range.height);
   }
 
   /** A screen that changed shape may want other seats; one that only grew just wants the panels moved. */
   private onViewportChanged(session: TooltipSession): void {
     if (this.tooltipSession !== session || !session.seats) return;
 
-    if (!sameEdgeDetailSeats(session.seats, makeEdgeDetailSeats(session.view.innerWidth, session.view.innerHeight))) {
+    if (!sameEdgeDetailSeats(session.seats, this.seatsIn(session.view))) {
       // Building the seats again clears the timers, so a detail on its way out keeps going.
       const wasClosing = this.closeTooltipTimer !== null;
       this.open(session.at);
@@ -441,7 +452,10 @@ export class TooltipDirective {
 
     const host = this.viewContainerRef.element.nativeElement as Element;
     const piece = host.querySelector('[data-testid="piece-body"]') ?? host;
-    const rect = piece.getBoundingClientRect();
+    const under = host.querySelector('[data-testid="piece-under"]');
+    const rect = under
+      ? unionOf(piece.getBoundingClientRect(), under.getBoundingClientRect())
+      : piece.getBoundingClientRect();
     return multiAngleDegreesFromPoint(pointerX, pointerY, rect.left + rect.width / 2, rect.top + rect.height / 2);
   }
 
@@ -486,4 +500,11 @@ export class TooltipDirective {
  */
 function placeOf(object: TabletopObject): string {
   return `${object.location.x},${object.location.y},${object.posZ}`;
+}
+
+/** The box round two boxes of the page. */
+function unionOf(a: DOMRect, b: DOMRect): { left: number; top: number; width: number; height: number } {
+  const left = Math.min(a.left, b.left);
+  const top = Math.min(a.top, b.top);
+  return { left, top, width: Math.max(a.right, b.right) - left, height: Math.max(a.bottom, b.bottom) - top };
 }

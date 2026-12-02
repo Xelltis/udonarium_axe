@@ -2,7 +2,6 @@ import { ViewContainerRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
-import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { RoomPanelName } from '@axe/domain/ui/room-panel';
 import { DiceTableSettingComponent } from '@axe/features/dice/dice-table-setting/dice-table-setting.component';
@@ -18,6 +17,7 @@ import {
   startGuidePlace,
 } from '@axe/features/panels/room-panel.service';
 import { CharacterRosterPanelComponent } from '@axe/features/tabletop/character-roster/character-roster-panel.component';
+import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('RoomPanelService', () => {
@@ -238,7 +238,7 @@ describe('RoomPanelService', () => {
   it('counts the place of a panel without one of its own from the left of the table, beside panels docked there', () => {
     vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
     service.open('diceTableSetting');
-    TestBed.inject(PanelDockService).setColumns({ left: 300, right: 0 });
+    dockStandIns({ left: 300 });
     service.open('statusAilment');
     service.open('diceTableSetting', { left: 40, top: 50 });
 

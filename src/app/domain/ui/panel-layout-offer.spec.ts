@@ -1,4 +1,5 @@
-import { PanelLayout, PanelLayoutFrame } from '@axe/domain/ui/panel-layout';
+import { writeChatOffer } from '@axe/domain/chat/chat-offer';
+import { isPanelLayoutPanel, PanelLayout, PanelLayoutFrame } from '@axe/domain/ui/panel-layout';
 import {
   MAX_OFFERED_FRAMES,
   MAX_OFFERED_PANELS,
@@ -7,6 +8,7 @@ import {
   readPanelLayoutOffer,
   relocateLayoutFrame,
 } from '@axe/domain/ui/panel-layout-offer';
+import { ROOM_PANELS } from '@axe/domain/ui/room-panel';
 
 describe('an arrangement of the panels handed round the chat', () => {
   const frame = (box: Partial<PanelLayoutFrame> = {}): PanelLayoutFrame => ({
@@ -98,9 +100,36 @@ describe('an arrangement of the panels handed round the chat', () => {
     });
 
     it('keeps whatever else a frame carries, as a later version may add', () => {
-      const carrying = { ...frame(), dock: 'left' } as PanelLayoutFrame;
+      const carrying = { ...frame(), snapped: 'left' } as PanelLayoutFrame;
 
-      expect(relocateLayoutFrame(carrying, null, { width: 1600, height: 900 })).toMatchObject({ dock: 'left' });
+      expect(relocateLayoutFrame(carrying, null, { width: 1600, height: 900 })).toMatchObject({ snapped: 'left' });
+    });
+
+    it('carries a frame docked over with its box before it was docked, and its column as much of the width as it took', () => {
+      const docked = frame({
+        left: 1240,
+        top: 0,
+        width: 360,
+        height: 900,
+        dock: {
+          side: 'right',
+          slot: 0,
+          before: { left: 1200, top: 450, width: 400, height: 300 },
+          columnWidth: 360,
+          upperShare: 0.25,
+        },
+      });
+
+      const moved = relocateLayoutFrame(docked, { width: 1600, height: 900 }, { width: 1000, height: 600 });
+
+      expect(moved.dock).toEqual({
+        side: 'right',
+        slot: 0,
+        before: { left: 600, top: 225, width: 400, height: 300 },
+        columnWidth: 225,
+        upperShare: 0.25,
+      });
+      expect(relocateLayoutFrame(docked, null, { width: 1000, height: 600 }).dock?.columnWidth).toBe(360);
     });
 
     it('makes an arrangement to bring back under the id given', () => {
@@ -109,6 +138,76 @@ describe('an arrangement of the panels handed round the chat', () => {
       const brought = offeredPanelLayout(offer, { width: 1600, height: 900 }, 'from-the-chat');
 
       expect(brought).toEqual({ id: 'from-the-chat', name: '戦闘用', frames: layout.frames });
+    });
+  });
+
+  describe('with frames docked at a side', () => {
+    const dock = {
+      side: 'left' as const,
+      slot: 0,
+      before: { left: 400, top: 120, width: 360, height: 420 },
+      columnWidth: 360,
+      upperShare: 0.5,
+    };
+
+    it('reads where a frame was docked as a kept one is read, and a docking that cannot be read as none', () => {
+      const offer = readPanelLayoutOffer({
+        view: { width: 1600, height: 900 },
+        frames: [
+          frame({ dock }),
+          { ...frame(), dock: { ...dock, side: 'top' } },
+          { ...frame(), dock: { ...dock, slot: 7 } },
+        ],
+      })!;
+
+      expect(offer.frames.map((held) => held.dock)).toEqual([dock, undefined, undefined]);
+    });
+
+    it('reads, to a version that knows nothing of docking, as frames floating at the boxes they stood in docked', () => {
+      const carried = JSON.parse(
+        JSON.stringify(
+          panelLayoutOfferOf({ id: 'a', name: 'A', frames: [frame({ dock })] }, { width: 1600, height: 900 })
+        )
+      ) as { frames: Record<string, unknown>[] };
+      const { dock: _known, ...earlierKeys } = carried.frames[0];
+
+      expect(readPanelLayoutOffer({ ...carried, frames: [earlierKeys] })?.frames).toEqual([frame()]);
+    });
+
+    it('is short enough for a line with as many frames and panels as it may bring, as many docked as the columns hold', () => {
+      const longest = ROOM_PANELS.filter(isPanelLayoutPanel).reduce((a, b) => (b.length > a.length ? b : a));
+      const frames = Array.from({ length: MAX_OFFERED_FRAMES }, (_, at) =>
+        frame({
+          left: 12345.678,
+          top: 12345.678,
+          width: 12345.678,
+          height: 12345.678,
+          panels: Array.from({ length: MAX_OFFERED_PANELS / MAX_OFFERED_FRAMES }, () => longest),
+          front: -1,
+          folded: true,
+          ...(at < 4
+            ? {
+                dock: {
+                  ...dock,
+                  side: at < 2 ? ('left' as const) : ('right' as const),
+                  slot: at % 2,
+                  before: { left: 12345.678, top: 12345.678, width: 12345.678, height: 12345.678 },
+                  columnWidth: 12345.678,
+                  upperShare: 0.123456789,
+                },
+              }
+            : {}),
+        })
+      );
+      const offer = panelLayoutOfferOf(
+        { id: 'a', name: 'x'.repeat(30), frames },
+        { width: 12345.678, height: 12345.678 }
+      );
+
+      expect(writeChatOffer('panelLayout', offer)).not.toBeNull();
+      expect(readPanelLayoutOffer(JSON.parse(writeChatOffer('panelLayout', offer)!).body)?.frames).toHaveLength(
+        MAX_OFFERED_FRAMES
+      );
     });
   });
 });

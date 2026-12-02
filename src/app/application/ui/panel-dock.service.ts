@@ -1,15 +1,24 @@
 import { DOCUMENT } from '@angular/common';
 import { computed, DestroyRef, effect, inject, Injectable, signal } from '@angular/core';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
+import {
+  type DockableFrame,
+  PANEL_DOCK_DRIVER_LOADER,
+  type PanelDockDriver,
+} from '@axe/application/ui/panel-dock-driver';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import {
+  columnWidthAt,
   type DockColumns,
+  type DockSide,
+  type DockSpot,
   fitDockColumns,
   hasDockColumns,
   NO_DOCK_COLUMNS,
   sameDockColumns,
   type TableRange,
   tableRangeOf,
+  withColumnWidth,
 } from '@axe/domain/ui/panel-dock';
 
 /** The style property the width of the left column is written to on the page's root, for styles to read. */
@@ -18,30 +27,79 @@ export const TABLE_LEFT_PROPERTY = '--axe-table-left';
 /** The same for the right column. */
 export const TABLE_RIGHT_PROPERTY = '--axe-table-right';
 
+/** A frame docked, and where. */
+export interface DockedFrame {
+  readonly frame: DockableFrame;
+  readonly spot: DockSpot;
+}
+
 /**
  * The columns of panels docked at the left and the right of the screen, and the part of the screen
  * they leave the table: the one place that says where the table is drawn across the page.
+ *
+ * Which panels are docked, and where, is the frames' own to say: each frame that stands is offered
+ * here, and a column stands at a side for as long as a frame says it is docked there, so a frame
+ * that goes, however it goes, takes its column with it. How wide each column is drawn is kept here,
+ * by the side: made as wide as the panel docked there first, and changed by dragging its edge.
  *
  * What is drawn over the table, or kept to it, reads its range here rather than from the window,
  * from script through `tableRange` and from styles through the two properties written on the
  * page's root. With nothing docked the range is the whole window, and nothing is written.
  *
+ * Docking panels and drawing them in their columns is the work of code fetched the first time it is
+ * wanted (see `load`), so a screen with nothing docked never waits for it.
+ *
  * Panels are docked only on a screen wide enough for it, and never on the screen laid over a
- * stream. Columns asked for while they are not are kept, and drawn again once they are.
+ * stream. Panels docked while they may not be keep their place, and their columns are drawn again
+ * once they may.
  */
 @Injectable({ providedIn: 'root' })
 export class PanelDockService {
   private readonly document = inject(DOCUMENT);
   private readonly viewport = inject(ViewportService);
   private readonly overlayMode = inject(OverlayModeService);
-  private readonly asked = signal<DockColumns>(NO_DOCK_COLUMNS, { equal: sameDockColumns });
-  private readonly screenWidth = signal(this.windowSize().width);
+  private readonly loader = inject(PANEL_DOCK_DRIVER_LOADER);
+  private readonly frames = signal<readonly DockableFrame[]>([]);
+  private readonly widths = signal<DockColumns>(NO_DOCK_COLUMNS, { equal: sameDockColumns });
+  private readonly size = signal(this.windowSize(), {
+    equal: (a, b) => a.width === b.width && a.height === b.height,
+  });
+  private readonly fetched = signal<PanelDockDriver | null>(null);
+  private fetching: Promise<PanelDockDriver | null> | null = null;
+
+  /** The size of the window, followed as it is resized. */
+  readonly screen = this.size.asReadonly();
+
+  /** The docking code, once it has been fetched (see `load`); null until then. */
+  readonly driver = this.fetched.asReadonly();
+
+  /** The frames docked, each with where it is docked, in the order the frames were offered. */
+  readonly dockedFrames = computed<readonly DockedFrame[]>(() =>
+    this.frames().flatMap((frame) => {
+      const spot = frame.docking()?.spot;
+      return spot ? [{ frame, spot }] : [];
+    })
+  );
+
+  /**
+   * How wide the columns are asked to be: as kept for each side a panel is docked at, and none
+   * elsewhere, before they are fitted to the screen.
+   */
+  readonly asked = computed<DockColumns>(
+    () => {
+      const docked = this.dockedFrames();
+      const at = (side: DockSide) =>
+        docked.some((held) => held.spot.side === side) ? columnWidthAt(this.widths(), side) : 0;
+      return { left: at('left'), right: at('right') };
+    },
+    { equal: sameDockColumns }
+  );
 
   /** Whether panels may be docked on this screen. */
   readonly allowed = computed(() => !this.viewport.isCompact() && !this.overlayMode.active());
 
   /** How wide the columns are drawn now, fitted to the screen; none where docking is not allowed. */
-  readonly columns = computed(() => this.columnsOn(this.screenWidth()), { equal: sameDockColumns });
+  readonly columns = computed(() => this.columnsOn(this.size().width), { equal: sameDockColumns });
 
   /** Whether any column is drawn now. */
   readonly docked = computed(() => hasDockColumns(this.columns()));
@@ -50,7 +108,7 @@ export class PanelDockService {
     const destroyRef = inject(DestroyRef);
     const view = this.document.defaultView;
     if (view) {
-      const resized = () => this.screenWidth.set(view.innerWidth);
+      const resized = () => this.size.set(this.windowSize());
       view.addEventListener('resize', resized);
       destroyRef.onDestroy(() => view.removeEventListener('resize', resized));
     }
@@ -59,9 +117,36 @@ export class PanelDockService {
     destroyRef.onDestroy(() => this.writeColumns(NO_DOCK_COLUMNS));
   }
 
-  /** Asks for columns of these widths at the two sides, each drawn as the screen leaves room for it. */
-  setColumns(asked: DockColumns): void {
-    this.asked.set(asked);
+  /** Offers a frame, whose columns are drawn while it says it is docked. Answers the way to take the offer back. */
+  register(frame: DockableFrame): () => void {
+    this.frames.update((frames) => [...frames, frame]);
+    return () => this.frames.update((frames) => frames.filter((offered) => offered !== frame));
+  }
+
+  /** Has the column at a side drawn this wide, fitted to the screen as every column is. */
+  setColumnWidth(side: DockSide, width: number): void {
+    this.widths.update((widths) => withColumnWidth(widths, side, width));
+  }
+
+  /**
+   * Fetches the docking code where it has not been yet, and answers with it: null where it cannot be
+   * had, as where the app hands in no way to fetch it, and a later call tries again.
+   */
+  load(): Promise<PanelDockDriver | null> {
+    const fetched = this.fetched();
+    if (fetched) return Promise.resolve(fetched);
+    if (!this.loader) return Promise.resolve(null);
+    this.fetching ??= this.loader().then(
+      (driver) => {
+        this.fetched.set(driver);
+        return driver;
+      },
+      () => {
+        this.fetching = null;
+        return null;
+      }
+    );
+    return this.fetching;
   }
 
   /**
@@ -72,6 +157,15 @@ export class PanelDockService {
   tableRange(): TableRange {
     const screen = this.windowSize();
     return tableRangeOf(screen, this.columnsOn(screen.width));
+  }
+
+  /**
+   * The part of a window that is the table's: the range of `tableRange` in the app's own window,
+   * and the whole of a window a panel was taken out into, where nothing is docked.
+   */
+  tableRangeIn(view: Window): TableRange {
+    if (view === this.document.defaultView) return this.tableRange();
+    return tableRangeOf({ width: view.innerWidth, height: view.innerHeight }, NO_DOCK_COLUMNS);
   }
 
   private columnsOn(screenWidth: number): DockColumns {

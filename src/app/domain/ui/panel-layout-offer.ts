@@ -2,6 +2,7 @@ import { clamp } from '@axe/core/util/clamp';
 import {
   fitLayoutFrame,
   PanelLayout,
+  PanelLayoutBox,
   PanelLayoutFrame,
   readPanelLayoutFrame,
   trimPanelLayoutName,
@@ -72,14 +73,22 @@ export function readPanelLayoutOffer(body: unknown): PanelLayoutOffer | null {
 /**
  * Where a frame kept in one window stands in another: no larger than the other, and as far across
  * the room left beside it as it stood in the first, so that a frame against an edge stays against
- * it. Kept where it was, inside the other, where the first window is not known. Anything else the
- * frame carries is kept as it is.
+ * it. Kept where it was, inside the other, where the first window is not known. A frame docked at a
+ * side comes away to its box before carried over the same way, and its column takes as much of the
+ * width of the other window as it took of the first. Anything else the frame carries is kept as it is.
  */
 export function relocateLayoutFrame(
   frame: PanelLayoutFrame,
   from: LayoutView | null,
   to: LayoutView
 ): PanelLayoutFrame {
+  const moved = { ...frame, ...relocateBox(frame, from, to) };
+  if (!frame.dock) return moved;
+  const columnWidth = from ? Math.round((frame.dock.columnWidth / from.width) * to.width) : frame.dock.columnWidth;
+  return { ...moved, dock: { ...frame.dock, before: relocateBox(frame.dock.before, from, to), columnWidth } };
+}
+
+function relocateBox(frame: PanelLayoutBox, from: LayoutView | null, to: LayoutView): PanelLayoutBox {
   const width = Math.min(frame.width, to.width);
   const height = Math.min(frame.height, to.height);
   const box = {
@@ -88,7 +97,7 @@ export function relocateLayoutFrame(
     width,
     height,
   };
-  return { ...frame, ...fitLayoutFrame(box, to) };
+  return fitLayoutFrame(box, to);
 }
 
 /** An offered arrangement as one to bring back in a window of a size, under an id of its own. */

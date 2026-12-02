@@ -1,0 +1,171 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import { PanelDragService, PanelDropFrame } from '@axe/application/ui/panel-drag.service';
+import { DOCK_EDGE_PX, DOCK_SLOT_LEAST_PX, type PanelDocking } from '@axe/domain/ui/panel-dock';
+import { DOCKING_PROVIDERS, dockingAtHand, dockStandIns } from '@axe/testing/docked-stand-ins';
+import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { PanelDockLayerComponent } from '@axe/ui/components/panel-dock-layer/panel-dock-layer.component';
+import { Z_DOCK_BAND } from '@axe/ui/z-layers';
+
+/** A frame carried by its bar, as the drag knows it: one that may be docked, taking no panel in. */
+function carriedFrame(): PanelDropFrame {
+  return {
+    frameKey: 'carried',
+    measureDropZone: () => null,
+    mayDock: () => true,
+    frameSize: () => ({ width: 360, height: 420 }),
+  } as unknown as PanelDropFrame;
+}
+
+describe('PanelDockLayerComponent', () => {
+  let fixture: ComponentFixture<PanelDockLayerComponent>;
+  let drag: PanelDragService;
+  let dock: PanelDockService;
+
+  beforeEach(async () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+    TestBed.configureTestingModule({
+      imports: [PanelDockLayerComponent],
+      providers: [...TEST_PROVIDERS, ...DOCKING_PROVIDERS],
+    });
+    drag = TestBed.inject(PanelDragService);
+    dock = TestBed.inject(PanelDockService);
+    await dockingAtHand();
+    fixture = TestBed.createComponent(PanelDockLayerComponent);
+    fixture.detectChanges();
+  });
+
+  /** Two panels docked at the left, sharing the column, each offered to the drag as a frame that takes panels in. */
+  function twoDockedLeft(): PanelDropFrame[] {
+    dock.setColumnWidth('left', 300);
+    return [0, 1].map((order) => {
+      const docking: PanelDocking = {
+        spot: { side: 'left', order },
+        before: { left: 0, top: 0, width: 300, height: 300 },
+      };
+      const frame = {
+        frameKey: `docked-${order}`,
+        docking: () => docking,
+        isFolded: () => false,
+        measureDropZone: () => ({ bar: { left: 0, top: -100, right: 0, bottom: -100 }, strip: null, z: 0 }),
+      } as unknown as PanelDropFrame;
+      dock.register(frame);
+      drag.register(frame);
+      return frame;
+    });
+  }
+
+  function splits(): HTMLElement[] {
+    return [...fixture.nativeElement.querySelectorAll('[data-testid="panel-dock-split"]')] as HTMLElement[];
+  }
+
+  afterEach(() => {
+    drag.cancel();
+    vi.restoreAllMocks();
+  });
+
+  function band(): HTMLElement | null {
+    return fixture.nativeElement.querySelector('[data-testid="panel-dock-band"]');
+  }
+
+  function edges(): HTMLElement[] {
+    return [...fixture.nativeElement.querySelectorAll('[data-testid="panel-dock-edge"]')] as HTMLElement[];
+  }
+
+  it('shows where a panel carried near an edge would be docked, and what it would be, only while it would be', () => {
+    drag.begin(carriedFrame());
+    drag.move(640, 300);
+    fixture.detectChanges();
+    expect(band()).toBeNull();
+
+    drag.move(DOCK_EDGE_PX, 300);
+    fixture.detectChanges();
+    expect(band()?.style.left).toBe('0px');
+    expect(band()?.style.width).toBe('360px');
+    expect(band()?.style.height).toBe('800px');
+    expect(band()?.style.zIndex).toBe(`${Z_DOCK_BAND}`);
+    expect(band()?.textContent?.trim()).toBe('左にドッキング');
+
+    drag.move(1280 - DOCK_EDGE_PX, 300);
+    fixture.detectChanges();
+    expect(band()?.style.left).toBe(`${1280 - 360}px`);
+    expect(band()?.textContent?.trim()).toBe('右にドッキング');
+
+    drag.cancel();
+    fixture.detectChanges();
+    expect(band()).toBeNull();
+  });
+
+  it('shows a panel carried beside a panel docked alone the half it would take', () => {
+    dockStandIns({ left: 300 });
+    drag.begin(carriedFrame());
+
+    drag.move(4, 600);
+    fixture.detectChanges();
+
+    expect(band()?.style.top).toBe('400px');
+    expect(band()?.style.height).toBe('400px');
+    expect(band()?.style.width).toBe('300px');
+    expect(band()?.textContent?.trim()).toBe('左にドッキング');
+  });
+
+  it('marks the panel a panel carried beside a full column would go into, and says it would be gathered as a tab', () => {
+    twoDockedLeft();
+    drag.begin(carriedFrame());
+
+    drag.move(4, 600);
+    fixture.detectChanges();
+
+    expect(band()?.style.top).toBe('400px');
+    expect(band()?.style.height).toBe('400px');
+    expect(band()?.textContent?.trim()).toBe('タブにまとめる');
+  });
+
+  it('draws a line between two panels sharing a column, which shares it as it is dragged', () => {
+    expect(splits()).toEqual([]);
+    twoDockedLeft();
+    fixture.detectChanges();
+    const [line] = splits();
+    expect(line.dataset['side']).toBe('left');
+    expect(line.getAttribute('aria-label')).toBe('ドッキングした列の上下の割り振り');
+    const pointer = (type: string, y: number) =>
+      new PointerEvent(type, { button: 0, pointerId: 1, clientY: y, bubbles: true });
+
+    line.dispatchEvent(pointer('pointerdown', 400));
+    line.dispatchEvent(pointer('pointermove', 60));
+    line.dispatchEvent(pointer('pointerup', 60));
+    fixture.detectChanges();
+
+    expect(splits()[0].getAttribute('aria-valuenow')).toBe(`${DOCK_SLOT_LEAST_PX}`);
+  });
+
+  it('draws an edge where each column meets the table, and none without a column', () => {
+    expect(edges()).toEqual([]);
+
+    dockStandIns({ left: 300, right: 200 });
+    fixture.detectChanges();
+
+    expect(edges().map((edge) => edge.dataset['side'])).toEqual(['left', 'right']);
+    expect(edges()[0].getAttribute('aria-label')).toBe('ドッキングした列の幅');
+  });
+
+  it('makes a column as wide as its edge is dragged, and the table the narrower for it', () => {
+    dockStandIns({ left: 300, right: 200 });
+    fixture.detectChanges();
+    const [left, right] = edges();
+    const pointer = (type: string, x: number) =>
+      new PointerEvent(type, { button: 0, pointerId: 1, clientX: x, bubbles: true });
+
+    left.dispatchEvent(pointer('pointerdown', 300));
+    left.dispatchEvent(pointer('pointermove', 460));
+    left.dispatchEvent(pointer('pointerup', 460));
+    left.dispatchEvent(pointer('pointermove', 600));
+    right.dispatchEvent(pointer('pointerdown', 1080));
+    right.dispatchEvent(pointer('pointermove', 900));
+    right.dispatchEvent(pointer('pointerup', 900));
+
+    expect(dock.columns()).toEqual({ left: 460, right: 380 });
+    expect(dock.tableRange().width).toBe(1280 - 460 - 380);
+  });
+});

@@ -1,0 +1,289 @@
+import { computed, inject, Injectable, signal, untracked } from '@angular/core';
+import type { PanelBox } from '@axe/application/ui/panel.service';
+import { type DockedFrame, PanelDockService } from '@axe/application/ui/panel-dock.service';
+import type { DockableFrame, DockHost, PanelDockDriver } from '@axe/application/ui/panel-dock-driver';
+import {
+  DOCK_COLUMN_MOST,
+  DOCK_SIDES,
+  type DockBox,
+  dockColumnWidthOf,
+  type DockLanding,
+  dockLandingAt,
+  dockOrderFor,
+  type DockPlace,
+  type DockShares,
+  type DockSide,
+  dockSideAt,
+  dockSlotBox,
+  draggedColumnWidth,
+  draggedUpperShare,
+  EVEN_DOCK_SHARES,
+  fitDockColumns,
+  type PanelDocking,
+  pulledOff,
+  pulledOffCorner,
+  shareAt,
+  withColumnWidth,
+  withShare,
+} from '@axe/domain/ui/panel-dock';
+import { Z_LAYER_ATTRIBUTE } from '@axe/ui/directives/draggable.directive';
+import { Z_DOCKED_PANEL } from '@axe/ui/z-layers';
+
+/** A frame docked, as its column draws it: where, and whether it is folded to its bar. */
+interface Stacked extends DockedFrame {
+  readonly folded: boolean;
+}
+
+/**
+ * Docks panels at the sides of the screen and draws them in their columns: the code fetched the
+ * first time a panel is carried by its bar or an arrangement docks one (see `PanelDockDriver`).
+ *
+ * A column holds two panels at the most, one above the other. The upper takes the share of the
+ * column kept for its side, which a panel docked beside another makes even and the line between
+ * them changes; a panel folded to its bar leaves the rest of the column to the other. Which panels
+ * stand in a column and in what order is read from the frames themselves, so one that goes, however
+ * it goes, leaves the column to the one beside it.
+ */
+@Injectable({ providedIn: 'root' })
+export class PanelDocker implements PanelDockDriver {
+  private readonly panelDock = inject(PanelDockService);
+  private readonly shares = signal<DockShares>(EVEN_DOCK_SHARES, {
+    equal: (a, b) => a.left === b.left && a.right === b.right,
+  });
+  /** The docking each frame was last drawn for, which tells a frame that has come off its column by itself. */
+  private readonly drawn = new WeakMap<DockHost, PanelDocking>();
+
+  /** The panels docked at each side, from the top of the column down. */
+  private readonly stacked = computed(() => {
+    const columns: Record<DockSide, Stacked[]> = { left: [], right: [] };
+    for (const held of this.panelDock.dockedFrames()) {
+      columns[held.spot.side].push({ ...held, folded: held.frame.isFolded() });
+    }
+    for (const side of DOCK_SIDES) columns[side].sort((a, b) => a.spot.order - b.spot.order);
+    return columns;
+  });
+
+  /** Where a panel let go of here would land beside a column, as the drag reads it (see `dockLandingAt`). */
+  landingAt(x: number, y: number): DockLanding | null {
+    if (!this.panelDock.allowed()) return null;
+    const screen = this.panelDock.screen();
+    const side = dockSideAt(x, screen.width);
+    if (!side) return null;
+    const column = this.stacked()[side];
+    const upper = column.length > 0 ? (this.boxOf(column[0].frame)?.height ?? 0) : 0;
+    return dockLandingAt({ x, y }, screen, column.length, upper);
+  }
+
+  /** The frame standing at a place of a column, from the top; none where none does. */
+  frameAt(at: DockPlace): DockableFrame | null {
+    return this.stacked()[at.side][at.place]?.frame ?? null;
+  }
+
+  /**
+   * The box a panel carried at this width would be drawn in, landing as told: what docking it there
+   * would leave it, the columns fitted to the screen afresh, or the panel it would go into as a tab.
+   * Read as a signal, it is followed as the columns and the screen change.
+   */
+  previewAt(landing: DockLanding, width: number): DockBox | null {
+    if (!this.panelDock.allowed()) return null;
+    const column = this.stacked()[landing.side];
+    if (landing.join) {
+      const into = column[landing.place]?.frame;
+      return into ? this.boxOf(into) : null;
+    }
+    if (column.length >= DOCK_COLUMN_MOST) return null;
+    const screen = this.panelDock.screen();
+    const columns =
+      column.length > 0
+        ? this.panelDock.columns()
+        : fitDockColumns(
+            withColumnWidth(this.panelDock.asked(), landing.side, dockColumnWidthOf(width, screen.width)),
+            screen.width
+          );
+    const folded = Array.from({ length: column.length + 1 }, () => false);
+    return dockSlotBox(landing, folded, columns, screen);
+  }
+
+  /**
+   * The box a frame docked is drawn in now; none for a frame that floats, or while its column is not
+   * drawn. Read as a signal, it is followed as the columns, the screen and the panel beside it change.
+   */
+  boxOf(frame: DockableFrame): DockBox | null {
+    const spot = frame.docking()?.spot;
+    if (!spot) return null;
+    const column = this.stacked()[spot.side];
+    const place = Math.max(
+      0,
+      column.findIndex((held) => held.frame === frame)
+    );
+    return dockSlotBox(
+      { side: spot.side, place },
+      column.map((held) => held.folded),
+      this.panelDock.columns(),
+      this.panelDock.screen(),
+      shareAt(this.shares(), spot.side)
+    );
+  }
+
+  /**
+   * The line between the two panels of the column at each side that holds two neither of which is
+   * folded, as far down the screen as it is drawn. Read as a signal.
+   */
+  readonly splits = computed(() =>
+    DOCK_SIDES.flatMap((side) => {
+      const column = this.stacked()[side];
+      if (column.length < 2 || column.some((held) => held.folded)) return [];
+      const upper = this.boxOf(column[0].frame);
+      return upper ? [{ side, at: upper.height, left: upper.left, width: upper.width }] : [];
+    })
+  );
+
+  /**
+   * Has the column at a side as wide as its edge beside the table, dragged this far across the
+   * screen, makes it (see `draggedColumnWidth`): the table is left the rest.
+   */
+  dragEdgeTo(side: DockSide, x: number): void {
+    const columns = this.panelDock.columns();
+    const other = side === 'left' ? columns.right : columns.left;
+    this.panelDock.setColumnWidth(side, draggedColumnWidth(side, x, this.panelDock.screen().width, other));
+  }
+
+  /** Shares the column at a side between its two panels as the line between them, dragged this far down, does. */
+  dragSplitTo(side: DockSide, y: number): void {
+    this.shares.update((shares) => withShare(shares, side, draggedUpperShare(y, this.panelDock.screen().height)));
+  }
+
+  /**
+   * Docks a frame at a place of a column, or under what is docked at a side, as `PanelDockDriver.dock`
+   * tells: a column it opens is as wide as the frame floated, and one it is the second panel of is
+   * shared evenly.
+   */
+  dock(host: DockHost, at: DockSide | DockPlace, before: PanelBox, folded = false): boolean {
+    if (!host.mayDock()) return false;
+    const side = typeof at === 'string' ? at : at.side;
+    const column = this.stacked()[side].filter((held) => held.frame !== host);
+    const order = dockOrderFor(
+      typeof at === 'string' ? column.length : at.place,
+      column.map((held) => held.spot.order)
+    );
+    if (order === null) return false;
+    if (column.length < 1) {
+      this.panelDock.setColumnWidth(side, dockColumnWidthOf(before.width, this.panelDock.screen().width));
+    } else {
+      this.shares.update((shares) => withShare(shares, side, 0.5));
+    }
+    if (host.isMinimized()) host.toggleMinimize();
+    host.docking.set({ spot: { side, order }, before });
+    this.stackAsDocked(host, true);
+    this.draw(host);
+    if (folded && this.mayFold(host)) host.toggleMinimize();
+    return true;
+  }
+
+  /** Takes a docked frame off its column to float at a box, in front of the other panels. */
+  undock(host: DockHost, box: PanelBox): void {
+    host.docking.set(null);
+    this.float(host, box);
+  }
+
+  /**
+   * Follows where a frame is docked, from an effect of the frame's: it reads what the frame's box in
+   * its column is made of, and then draws it there, or stands it floating where it came off by itself.
+   */
+  follow(host: DockHost): void {
+    const docking = host.docking();
+    if (docking) {
+      this.boxOf(host);
+      host.isFullScreen();
+    }
+    untracked(() => {
+      if (docking) this.draw(host);
+      else {
+        const left = this.drawn.get(host);
+        if (left) this.float(host, left.before);
+      }
+    });
+  }
+
+  /** Draws a docked frame where its column has it, unless it fills the screen, and notes what it was drawn for. */
+  draw(host: DockHost): void {
+    const docking = host.docking();
+    if (!docking) return;
+    this.drawn.set(host, docking);
+    const box = this.boxOf(host);
+    if (!box || host.isFullScreen()) return;
+    host.applyPanelBox(host.draggablePanel().nativeElement, box.left, box.top, box.width, box.height);
+  }
+
+  /**
+   * Pulls a docked frame off its column once its bar is drawn far enough from where it was taken hold
+   * of, at the size it floated at and under the pointer, turned again as it was turned before, the
+   * drag carrying it on; short of that, it is drawn back where it is docked.
+   */
+  pullOff(host: DockHost, grip: { x: number; y: number }, at: { x: number; y: number }): void {
+    const docking = host.docking();
+    const docked = docking ? this.boxOf(host) : null;
+    if (!docking || !docked || host.isFullScreen() || !pulledOff(grip, at)) {
+      this.draw(host);
+      return;
+    }
+    const corner = pulledOffCorner(grip, at, docked, docking.before, host.rotationDegrees());
+    this.undock(host, { ...corner, width: docking.before.width, height: docking.before.height });
+    host.regrab(host.left, host.top);
+  }
+
+  /** Whether a docked frame may be folded: beside another panel in its column, none of which is folded. */
+  mayFold(host: DockHost): boolean {
+    const side = host.docking()?.spot.side;
+    if (!side) return false;
+    const others = this.stacked()[side].filter((held) => held.frame !== host);
+    return others.length > 0 && others.every((held) => !held.folded);
+  }
+
+  /** How far down its column a docked frame stands, from the top; 0 for one that floats. */
+  placeOf(frame: DockableFrame): number {
+    const side = frame.docking()?.spot.side;
+    return side
+      ? Math.max(
+          0,
+          this.stacked()[side].findIndex((held) => held.frame === frame)
+        )
+      : 0;
+  }
+
+  /** The share of the column at a side the upper of two panels is given. */
+  upperShareAt(side: DockSide): number {
+    return shareAt(this.shares(), side);
+  }
+
+  /** Has the column at a side drawn this wide, and shared so between two panels in it. */
+  setColumn(side: DockSide, width: number, upperShare: number): void {
+    this.panelDock.setColumnWidth(side, width);
+    this.shares.update((shares) => withShare(shares, side, upperShare));
+  }
+
+  /** Stands a frame come off its column at a box, in front of the other panels. */
+  private float(host: DockHost, box: PanelBox): void {
+    this.drawn.delete(host);
+    this.stackAsDocked(host, false);
+    host.floatAt(box);
+  }
+
+  /**
+   * Puts the frame on the layer of docked panels, left out of the numbering the floating ones are
+   * brought forward by, or takes it off that layer and brings it in front of them.
+   */
+  private stackAsDocked(host: DockHost, docked: boolean): void {
+    const panel = host.draggablePanel().nativeElement;
+    if (docked) {
+      panel.setAttribute(Z_LAYER_ATTRIBUTE, `${Z_DOCKED_PANEL}`);
+      panel.style.zIndex = `${Z_DOCKED_PANEL}`;
+      return;
+    }
+    if (host.layer() > 0) return;
+    panel.removeAttribute(Z_LAYER_ATTRIBUTE);
+    if (host.isFullScreen() || host.isCompact()) return;
+    panel.style.zIndex = '';
+    host.raise();
+  }
+}

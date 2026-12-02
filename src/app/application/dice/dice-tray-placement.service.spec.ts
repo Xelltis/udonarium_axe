@@ -6,10 +6,10 @@ import { ConcealmentService } from '@axe/application/tabletop/concealment.servic
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
-import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { Matrix3D } from '@axe/core/transform/matrix-3d';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { dieRadiusOf } from '@axe/domain/dice/dice-3d/polyhedra';
+import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 /** A view of the table turned some way on the screen, about the page's origin. */
@@ -143,7 +143,7 @@ describe('DiceTrayPlacementService', () => {
 
   it('throws the dice in the middle of the table beside panels docked at the sides', () => {
     vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
-    TestBed.inject(PanelDockService).setColumns({ left: 300, right: 200 });
+    dockStandIns({ left: 300, right: 200 });
     const middle = view.toTable({ x: 690, y: window.innerHeight / 2, z: 0 });
 
     const { centre } = laid(service.placementsFor(lineFrom(null), [1])![0].model);

@@ -1,6 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
-import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { AudioFile } from '@axe/core/storage/audio-file';
 import { AudioPlayer } from '@axe/core/storage/audio-player';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
@@ -16,6 +15,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { readDeckOpen } from '@axe/features/media/mini-jukebox/dj-deck-preference';
 import { MiniJukeboxComponent } from '@axe/features/media/mini-jukebox/mini-jukebox.component';
+import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 function addBackgroundSound(identifier: string, name: string): void {
@@ -53,7 +53,7 @@ describe('MiniJukeboxComponent', () => {
   it('stands at the top right of the table, and shrinks to an icon at its foot, beside panels docked at the side', async () => {
     vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
     vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
-    TestBed.inject(PanelDockService).setColumns({ left: 0, right: 300 });
+    dockStandIns({ right: 300 });
     fixture.detectChanges();
     await fixture.whenStable();
     const player = fixture.nativeElement.querySelector('.player') as HTMLElement;

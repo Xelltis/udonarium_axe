@@ -7420,6 +7420,12 @@
           "way": "Drop a title bar on another panel’s title bar to gather the two into tabs. “Open in its own window” on the title bar sends a panel to its own window.",
           "keywords": "window tab pop out minimise dock"
         },
+        "panelDock": {
+          "name": "Docking panels",
+          "summary": "Fixes a panel to the left or right edge of the screen, narrowing the table so the two sit side by side.",
+          "way": "Take a panel by its title bar, carry it to the left or right edge of the screen and let go. To take it off, press “Undock” on its title bar or pull the title bar away.",
+          "keywords": "dock undock edge side sidebar pin column split"
+        },
         "plToolbar": {
           "name": "PL tools",
           "summary": "The bar of tools along the top of a player’s screen: their characters, ranges, the ruler and whose turn it is.",
@@ -8553,7 +8559,13 @@
       "close": "Close",
       "transparency": "Transparency",
       "ghost": "Ghost mode",
-      "tabClose": "Close this panel"
+      "tabClose": "Close this panel",
+      "undock": "Undock",
+      "dockLeft": "Dock left",
+      "dockRight": "Dock right",
+      "dockColumnWidth": "Width of the docked column",
+      "dockColumnSplit": "Split of the docked column",
+      "dockJoin": "Group as tabs"
     },
     "iconPicker": {
       "open": "{{name}} (click to choose a mark)",

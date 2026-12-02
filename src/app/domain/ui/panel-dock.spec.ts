@@ -1,16 +1,34 @@
 import {
+  columnWidthAt,
   DOCK_COLUMN_LEAST_PX,
+  DOCK_COLUMN_MOST,
+  DOCK_EDGE_PX,
+  DOCK_FOLDED_PX,
   DOCK_SCREEN_LEAST_PX,
   DOCK_SLOT_LEAST_PX,
   DOCK_TABLE_LEAST_PX,
+  dockColumnHeights,
   dockColumnWidthOf,
+  dockLandingAt,
+  dockOrderFor,
+  dockSideAt,
+  dockSlotBox,
+  draggedColumnWidth,
+  draggedUpperShare,
   fitDockColumns,
   hasDockColumns,
+  isDockSide,
   keptAcross,
   NO_DOCK_COLUMNS,
+  pulledOff,
+  pulledOffCorner,
+  shareAt,
   splitDockColumn,
   tableRangeCentre,
   tableRangeOf,
+  UNDOCK_PULL_PX,
+  withColumnWidth,
+  withShare,
 } from '@axe/domain/ui/panel-dock';
 
 describe('panel dock', () => {
@@ -87,6 +105,225 @@ describe('panel dock', () => {
 
     it('splits evenly for a share that is no number', () => {
       expect(splitDockColumn(Number.NaN, 600)).toEqual([300, 300]);
+    });
+  });
+
+  describe('dockSideAt()', () => {
+    it('docks at a side whose edge the pointer is let go of near, and nowhere else', () => {
+      expect(dockSideAt(0, 1280)).toBe('left');
+      expect(dockSideAt(DOCK_EDGE_PX, 1280)).toBe('left');
+      expect(dockSideAt(DOCK_EDGE_PX + 1, 1280)).toBeNull();
+      expect(dockSideAt(1280 - DOCK_EDGE_PX - 1, 1280)).toBeNull();
+      expect(dockSideAt(1280 - DOCK_EDGE_PX, 1280)).toBe('right');
+      expect(dockSideAt(1400, 1280)).toBe('right');
+    });
+
+    it('docks nowhere on a screen of no size, or for a pointer at no place', () => {
+      expect(dockSideAt(0, 0)).toBeNull();
+      expect(dockSideAt(Number.NaN, 1280)).toBeNull();
+    });
+  });
+
+  describe('dockSlotBox()', () => {
+    const screen = { width: 1280, height: 800 };
+    const columns = { left: 300, right: 240 };
+
+    it('draws a panel alone in its column down the whole height of it', () => {
+      expect(dockSlotBox({ side: 'left', place: 0 }, [false], columns, screen)).toEqual({
+        left: 0,
+        top: 0,
+        width: 300,
+        height: 800,
+      });
+      expect(dockSlotBox({ side: 'right', place: 0 }, [false], columns, screen)).toEqual({
+        left: 1040,
+        top: 0,
+        width: 240,
+        height: 800,
+      });
+    });
+
+    it('draws two panels sharing a column one above the other, by the share of the upper', () => {
+      expect(dockSlotBox({ side: 'left', place: 0 }, [false, false], columns, screen, 0.25)).toEqual({
+        left: 0,
+        top: 0,
+        width: 300,
+        height: 200,
+      });
+      expect(dockSlotBox({ side: 'left', place: 1 }, [false, false], columns, screen, 0.25)).toEqual({
+        left: 0,
+        top: 200,
+        width: 300,
+        height: 600,
+      });
+    });
+
+    it('draws a panel folded beside another as its bar, and the other down the rest of the column', () => {
+      expect(dockSlotBox({ side: 'left', place: 1 }, [false, true], columns, screen, 0.25)).toEqual({
+        left: 0,
+        top: 800 - DOCK_FOLDED_PX,
+        width: 300,
+        height: DOCK_FOLDED_PX,
+      });
+      expect(dockSlotBox({ side: 'left', place: 0 }, [false, true], columns, screen, 0.25)?.height).toBe(
+        800 - DOCK_FOLDED_PX
+      );
+    });
+
+    it('draws nothing at a side no column is drawn at', () => {
+      expect(dockSlotBox({ side: 'left', place: 0 }, [false], NO_DOCK_COLUMNS, screen)).toBeNull();
+    });
+  });
+
+  describe('dockColumnHeights()', () => {
+    it('shares a column between two unfolded panels by the share of the upper', () => {
+      expect(dockColumnHeights(0.25, 800, false, false)).toEqual([200, 600]);
+    });
+
+    it('gives a folded panel its bar and the other the rest', () => {
+      expect(dockColumnHeights(0.25, 800, true, false)).toEqual([DOCK_FOLDED_PX, 800 - DOCK_FOLDED_PX]);
+      expect(dockColumnHeights(0.25, 800, false, true)).toEqual([800 - DOCK_FOLDED_PX, DOCK_FOLDED_PX]);
+    });
+
+    it('draws two folded panels as their two bars, one under the other', () => {
+      expect(dockColumnHeights(0.5, 800, true, true)).toEqual([DOCK_FOLDED_PX, DOCK_FOLDED_PX]);
+    });
+  });
+
+  describe('dockLandingAt()', () => {
+    const screen = { width: 1280, height: 800 };
+
+    it('lands nowhere away from an edge', () => {
+      expect(dockLandingAt({ x: 640, y: 400 }, screen, 0, 0)).toBeNull();
+    });
+
+    it('lands in an empty column whole, wherever down it', () => {
+      expect(dockLandingAt({ x: 4, y: 700 }, screen, 0, 0)).toEqual({ side: 'left', place: 0, join: false });
+    });
+
+    it('lands beside one panel in the half of the screen the pointer is in', () => {
+      expect(dockLandingAt({ x: 1279, y: 399 }, screen, 1, 800)).toEqual({ side: 'right', place: 0, join: false });
+      expect(dockLandingAt({ x: 1279, y: 400 }, screen, 1, 800)).toEqual({ side: 'right', place: 1, join: false });
+    });
+
+    it('lands beside a full column in the panel drawn under the pointer', () => {
+      expect(dockLandingAt({ x: 4, y: 199 }, screen, DOCK_COLUMN_MOST, 200)).toEqual({
+        side: 'left',
+        place: 0,
+        join: true,
+      });
+      expect(dockLandingAt({ x: 4, y: 200 }, screen, DOCK_COLUMN_MOST, 200)).toEqual({
+        side: 'left',
+        place: 1,
+        join: true,
+      });
+    });
+  });
+
+  describe('dockOrderFor()', () => {
+    it('gives the first panel of a column any order', () => {
+      expect(dockOrderFor(1, [])).toBe(0);
+    });
+
+    it('stands a second panel above or under the one there, as asked', () => {
+      expect(dockOrderFor(0, [3])).toBe(2);
+      expect(dockOrderFor(1, [3])).toBe(4);
+    });
+
+    it('gives no order in a column that holds as many as it may', () => {
+      expect(dockOrderFor(0, [0, 1])).toBeNull();
+    });
+  });
+
+  describe('draggedUpperShare()', () => {
+    it('gives the upper panel the column down to where the line is dragged', () => {
+      expect(draggedUpperShare(200, 800)).toBe(0.25);
+    });
+
+    it('leaves neither half lower than a half is drawn', () => {
+      expect(draggedUpperShare(10, 800)).toBe(DOCK_SLOT_LEAST_PX / 800);
+      expect(draggedUpperShare(790, 800)).toBe((800 - DOCK_SLOT_LEAST_PX) / 800);
+    });
+
+    it('shares evenly on a screen too low for two halves, or for a point at no place', () => {
+      expect(draggedUpperShare(50, DOCK_SLOT_LEAST_PX * 2 - 1)).toBe(0.5);
+      expect(draggedUpperShare(Number.NaN, 800)).toBe(0.5);
+    });
+  });
+
+  describe('shareAt() and withShare()', () => {
+    it('read and change the share at one side, leaving the other', () => {
+      expect(shareAt({ left: 0.25, right: 0.75 }, 'right')).toBe(0.75);
+      expect(withShare({ left: 0.25, right: 0.75 }, 'left', 0.5)).toEqual({ left: 0.5, right: 0.75 });
+    });
+  });
+
+  describe('isDockSide()', () => {
+    it('knows the two sides and nothing else', () => {
+      expect(isDockSide('left')).toBe(true);
+      expect(isDockSide('right')).toBe(true);
+      expect(isDockSide('top')).toBe(false);
+      expect(isDockSide(0)).toBe(false);
+    });
+  });
+
+  describe('columnWidthAt() and withColumnWidth()', () => {
+    it('read and change the column at one side, leaving the other', () => {
+      expect(columnWidthAt({ left: 300, right: 240 }, 'right')).toBe(240);
+      expect(withColumnWidth({ left: 300, right: 240 }, 'left', 420)).toEqual({ left: 420, right: 240 });
+    });
+  });
+
+  describe('draggedColumnWidth()', () => {
+    it('makes a column as wide as its edge is dragged across the screen', () => {
+      expect(draggedColumnWidth('left', 420, 1280, 0)).toBe(420);
+      expect(draggedColumnWidth('right', 1000, 1280, 300)).toBe(280);
+    });
+
+    it('makes it no narrower than a column is drawn, and leaves the table its least beside the other column', () => {
+      expect(draggedColumnWidth('left', 40, 1280, 0)).toBe(DOCK_COLUMN_LEAST_PX);
+      expect(draggedColumnWidth('left', 1200, 1280, 300)).toBe(1280 - DOCK_TABLE_LEAST_PX - 300);
+    });
+  });
+
+  describe('pulling a docked panel off', () => {
+    it('pulls it off once its bar is drawn far enough from where it was taken hold of', () => {
+      expect(pulledOff({ x: 100, y: 10 }, { x: 104, y: 14 })).toBe(false);
+      expect(pulledOff({ x: 100, y: 10 }, { x: 100 + UNDOCK_PULL_PX, y: 10 })).toBe(true);
+    });
+
+    it('stands it under the pointer at the size it floated at, as far across its bar in proportion and as far down', () => {
+      const docked = { left: 0, top: 0, width: 480, height: 800 };
+      const before = { left: 400, top: 120, width: 360, height: 420 };
+
+      expect(pulledOffCorner({ x: 240, y: 10 }, { x: 600, y: 300 }, docked, before)).toEqual({ left: 420, top: 290 });
+      expect(pulledOffCorner({ x: 0, y: 10 }, { x: 50, y: 30 }, docked, before)).toEqual({ left: 50, top: 20 });
+    });
+
+    it('stands a panel that comes away turned with the point of its bar taken hold of under the pointer', () => {
+      const docked = { left: 0, top: 0, width: 480, height: 800 };
+      const before = { left: 400, top: 120, width: 360, height: 420 };
+      const grip = { x: 120, y: 10 };
+      const pointer = { x: 600, y: 300 };
+      const held = { x: (grip.x / docked.width) * before.width, y: grip.y };
+
+      for (const degrees of [0, 90, 180, 270]) {
+        const corner = pulledOffCorner(grip, pointer, docked, before, degrees);
+        const middle = { x: corner.left + before.width / 2, y: corner.top + before.height / 2 };
+        const turn = (degrees * Math.PI) / 180;
+        const from = { x: held.x - before.width / 2, y: held.y - before.height / 2 };
+        const drawn = {
+          x: middle.x + from.x * Math.cos(turn) - from.y * Math.sin(turn),
+          y: middle.y + from.x * Math.sin(turn) + from.y * Math.cos(turn),
+        };
+
+        expect(Math.round(drawn.x)).toBe(pointer.x);
+        expect(Math.round(drawn.y)).toBe(pointer.y);
+      }
+      expect(pulledOffCorner(grip, pointer, docked, before, 90)).toEqual({
+        left: 600 - 200 - 180,
+        top: 300 + 90 - 210,
+      });
     });
   });
 

@@ -1,0 +1,809 @@
+import { ChangeDetectionStrategy, Component, ComponentRef, inject, viewChild, ViewContainerRef } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
+import { PANEL_FRAME_COMPONENT } from '@axe/application/ui/overlay-components';
+import { OverlayLayers } from '@axe/application/ui/overlay-layers';
+import { PanelBox, PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import { ViewportService } from '@axe/application/ui/viewport.service';
+import { DOCK_FOLDED_PX, DOCK_SLOT_LEAST_PX, pulledOffCorner } from '@axe/domain/ui/panel-dock';
+import { DOCKING_PROVIDERS, dockingAtHand } from '@axe/testing/docked-stand-ins';
+import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { PanelDocker } from '@axe/ui/components/panel-dock-layer/panel-docker';
+import { UIPanelComponent } from '@axe/ui/components/ui-panel/ui-panel.component';
+import { ResizableDirective } from '@axe/ui/directives/resizable.directive';
+
+@Component({
+  selector: 'docked-panel-probe',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '<span class="probe"></span>',
+})
+class DockedPanelProbeComponent {
+  readonly panel = inject(PanelService);
+}
+
+@Component({
+  selector: 'panel-dock-test-host',
+  changeDetection: ChangeDetectionStrategy.Eager,
+  template: '<ng-template #layer></ng-template>',
+  providers: [{ provide: PANEL_FRAME_COMPONENT, useValue: UIPanelComponent }],
+})
+class PanelDockTestHostComponent {
+  readonly layer = viewChild.required('layer', { read: ViewContainerRef });
+}
+
+/** What the frame does as its bar is taken hold of, carried and let go of. */
+interface Carried {
+  onFrameDragStart(event: MouseEvent): void;
+  onFrameDragMove(event: MouseEvent): void;
+  onFrameDragEnd(): void;
+  onTabGrabbed(index: number): void;
+  onTabDragged(at: { x: number; y: number }): void;
+  onTabTakenOut(taken: { index: number; x: number; y: number }): void;
+}
+
+const SCREEN = { width: 1280, height: 800 };
+const FLOATING: PanelBox = { left: 400, top: 120, width: 360, height: 420 };
+
+describe('a panel docked at a side of the screen', () => {
+  let host: ComponentFixture<PanelDockTestHostComponent>;
+  let layer: ViewContainerRef;
+  let dock: PanelDockService;
+
+  beforeEach(async () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(SCREEN.width);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(SCREEN.height);
+    await TestBed.configureTestingModule({
+      imports: [PanelDockTestHostComponent, UIPanelComponent],
+      providers: [...TEST_PROVIDERS, ...DOCKING_PROVIDERS],
+    }).compileComponents();
+
+    host = TestBed.createComponent(PanelDockTestHostComponent);
+    host.detectChanges();
+    layer = host.componentInstance.layer();
+    TestBed.inject(OverlayLayers).main = layer;
+    dock = TestBed.inject(PanelDockService);
+    await dockingAtHand();
+  });
+
+  afterEach(() => {
+    host.destroy();
+    vi.restoreAllMocks();
+  });
+
+  function openFrame(title: string, box: PanelBox = FLOATING) {
+    const frame = layer.createComponent(UIPanelComponent, { index: layer.length, injector: layer.injector });
+    const panel = frame.injector.get(PanelService);
+    frame.instance.claimSelf(frame);
+    frame.instance.openTab(DockedPanelProbeComponent, panel);
+    panel.attachTo(frame.instance);
+    frame.setInput('title', title);
+    frame.setInput('left', box.left);
+    frame.setInput('top', box.top);
+    frame.setInput('width', box.width);
+    frame.setInput('height', box.height);
+    settle();
+    return { frame, panel };
+  }
+
+  function settle(): void {
+    host.detectChanges();
+    TestBed.tick();
+  }
+
+  function element(frame: ComponentRef<UIPanelComponent>): HTMLElement {
+    return frame.location.nativeElement.querySelector('[data-testid="ui-panel"]') as HTMLElement;
+  }
+
+  function barOf(frame: ComponentRef<UIPanelComponent>): HTMLElement {
+    return frame.location.nativeElement.querySelector('[data-testid="panel-titlebar"]') as HTMLElement;
+  }
+
+  function drawnAt(frame: ComponentRef<UIPanelComponent>): PanelBox {
+    const style = element(frame).style;
+    return {
+      left: parseFloat(style.left),
+      top: parseFloat(style.top),
+      width: parseFloat(style.width),
+      height: parseFloat(style.height),
+    };
+  }
+
+  /** Takes a frame by what is given, its bar where nothing is, carries it along a path and lets go. */
+  function carry(
+    frame: ComponentRef<UIPanelComponent>,
+    path: readonly { x: number; y: number }[],
+    from: { x: number; y: number; on?: Element } = { x: 500, y: 130 }
+  ): void {
+    const carried = frame.instance as unknown as Carried;
+    carried.onFrameDragStart({
+      target: from.on ?? barOf(frame),
+      clientX: from.x,
+      clientY: from.y,
+    } as unknown as MouseEvent);
+    for (const at of path) carried.onFrameDragMove({ clientX: at.x, clientY: at.y } as MouseEvent);
+    carried.onFrameDragEnd();
+    settle();
+  }
+
+  function dockedLeft(): ReturnType<typeof openFrame> {
+    const opened = openFrame('Chat');
+    carry(opened.frame, [{ x: 8, y: 300 }]);
+    return opened;
+  }
+
+  describe('docking', () => {
+    it('docks a panel whose bar is let go of near the left edge, down the whole height, as wide as it floated', () => {
+      const { frame } = dockedLeft();
+
+      expect(frame.instance.docking()?.spot.side).toBe('left');
+      expect(dock.columns()).toEqual({ left: FLOATING.width, right: 0 });
+      expect(drawnAt(frame)).toEqual({ left: 0, top: 0, width: FLOATING.width, height: SCREEN.height });
+    });
+
+    it('docks panels at both sides at once, the table between them', () => {
+      dockedLeft();
+      const right = openFrame('Sheet', { ...FLOATING, width: 300 });
+
+      carry(right.frame, [{ x: SCREEN.width - 4, y: 300 }]);
+
+      expect(dock.columns()).toEqual({ left: FLOATING.width, right: 300 });
+      expect(dock.tableRange()).toEqual(expect.objectContaining({ left: FLOATING.width, width: 1280 - 360 - 300 }));
+      expect(drawnAt(right.frame).left).toBe(SCREEN.width - 300);
+    });
+
+    it('moves a panel taken by its middle, or let go of short of the edge, as it always has', () => {
+      const byMiddle = openFrame('Chat');
+      const short = openFrame('Sheet');
+      const middle = byMiddle.frame.location.nativeElement.querySelector('.probe') as Element;
+
+      carry(byMiddle.frame, [{ x: 4, y: 300 }], { x: 500, y: 300, on: middle });
+      carry(short.frame, [{ x: 40, y: 300 }]);
+
+      expect(byMiddle.frame.instance.docking()).toBeNull();
+      expect(short.frame.instance.docking()).toBeNull();
+      expect(dock.docked()).toBe(false);
+    });
+
+    it('folds a panel let go of on a bar at the edge into that frame, rather than docking it', () => {
+      const landing = openFrame('Chat', { left: 0, top: 0, width: 360, height: 420 });
+      const carried = openFrame('Sheet');
+      barOf(landing.frame).getBoundingClientRect = () => new DOMRect(0, 0, 360, 28);
+      element(landing.frame).style.zIndex = '1';
+
+      carry(carried.frame, [{ x: 8, y: 14 }]);
+
+      expect(landing.frame.instance.tabCount()).toBe(2);
+      expect(landing.frame.instance.docking()).toBeNull();
+      expect(dock.docked()).toBe(false);
+    });
+
+    it('docks no panel that may not be docked, as one turned see-through', () => {
+      const { frame, panel } = openFrame('Inventory');
+      panel.isGhost.set(true);
+      settle();
+
+      carry(frame, [{ x: 4, y: 300 }]);
+      expect(frame.instance.dockAt('left')).toBe(false);
+      settle();
+
+      expect(frame.instance.docking()).toBeNull();
+      expect(dock.docked()).toBe(false);
+    });
+
+    it('docks a name pulled out of a row and let go of near an edge, at the size it had in the row', () => {
+      const first = openFrame('Chat');
+      const second = openFrame('Sheet', { ...FLOATING, width: 280 });
+      barOf(first.frame).getBoundingClientRect = () => new DOMRect(400, 120, 360, 28);
+      element(first.frame).style.zIndex = '1';
+      carry(second.frame, [{ x: 500, y: 130 }]);
+      expect(first.frame.instance.tabCount()).toBe(2);
+      const row = first.frame.instance as unknown as Carried;
+
+      row.onTabGrabbed(1);
+      row.onTabDragged({ x: SCREEN.width - 2, y: 300 });
+      row.onTabTakenOut({ index: 1, x: SCREEN.width - 2, y: 300 });
+      settle();
+
+      expect(first.frame.instance.tabCount()).toBe(1);
+      expect(second.panel.standingFrame?.docking()?.spot.side).toBe('right');
+      expect(dock.columns().right).toBe(280);
+    });
+  });
+
+  describe('coming off its side', () => {
+    it('stays docked while its bar is only pressed, or drawn short of the pull', () => {
+      const { frame } = dockedLeft();
+
+      carry(frame, [], { x: 100, y: 10 });
+      carry(frame, [{ x: 103, y: 13 }], { x: 100, y: 10 });
+
+      expect(frame.instance.docking()).not.toBeNull();
+      expect(drawnAt(frame)).toEqual({ left: 0, top: 0, width: FLOATING.width, height: SCREEN.height });
+    });
+
+    it('comes off at the size it floated at, under the pointer, once its bar is drawn far enough, and takes its column with it', () => {
+      const { frame } = dockedLeft();
+      dock.setColumnWidth('left', 480);
+      settle();
+
+      carry(frame, [{ x: 600, y: 300 }], { x: 240, y: 10 });
+
+      expect(frame.instance.docking()).toBeNull();
+      expect(drawnAt(frame)).toEqual({ left: 600 - 180, top: 290, width: FLOATING.width, height: FLOATING.height });
+      expect(dock.docked()).toBe(false);
+    });
+
+    it('docks at the other side, pulled off and let go of near its edge, coming back from there to where it floated before', () => {
+      const { frame } = dockedLeft();
+
+      carry(
+        frame,
+        [
+          { x: 300, y: 200 },
+          { x: SCREEN.width - 2, y: 300 },
+        ],
+        { x: 100, y: 10 }
+      );
+      frame.instance.undock();
+      settle();
+
+      expect(dock.columns()).toEqual({ left: 0, right: 0 });
+      expect(drawnAt(frame)).toEqual(FLOATING);
+    });
+
+    it('goes back from the button on its bar to where it floated before it was docked, at that size', () => {
+      const { frame } = dockedLeft();
+      const undock = () => frame.location.nativeElement.querySelector('[data-testid="panel-undock"]') as HTMLElement;
+
+      undock().click();
+      settle();
+
+      expect(frame.instance.docking()).toBeNull();
+      expect(drawnAt(frame)).toEqual(FLOATING);
+      expect(dock.docked()).toBe(false);
+      expect(undock()).toBeNull();
+    });
+
+    it('takes its column with it as it is closed', () => {
+      const { frame } = dockedLeft();
+
+      (frame.location.nativeElement.querySelector('[data-testid="panel-close"]') as HTMLElement).click();
+      settle();
+
+      expect(dock.docked()).toBe(false);
+      expect(dock.tableRange().width).toBe(SCREEN.width);
+    });
+
+    it('comes off its column for an arrangement of panels to stand it elsewhere', () => {
+      const { frame } = dockedLeft();
+
+      frame.instance.standAt({ left: 50, top: 60, width: 300, height: 200 }, false);
+      settle();
+
+      expect(frame.instance.docking()).toBeNull();
+      expect(dock.docked()).toBe(false);
+      expect(drawnAt(frame)).toEqual({ left: 50, top: 60, width: 300, height: 200 });
+    });
+  });
+
+  describe('while docked', () => {
+    it('offers no fold, no fade and no turn, no edge to be resized by, and is drawn whole', () => {
+      TestBed.inject(TabletopDisplayService).set({ panelRotationEnabled: true });
+      const { frame, panel } = dockedLeft();
+      frame.instance.setTransparency(80);
+      settle();
+      const icons = [...frame.location.nativeElement.querySelectorAll('.material-icons')].map((icon) =>
+        (icon as HTMLElement).textContent?.trim()
+      );
+      const resizable = host.debugElement.query(By.directive(ResizableDirective)).injector.get(ResizableDirective);
+
+      expect(icons).not.toContain('remove');
+      expect(icons).not.toContain('rotate_right');
+      expect(icons).toEqual(expect.arrayContaining(['picture_in_picture', 'fullscreen', 'close']));
+      expect(frame.location.nativeElement.querySelector('[data-testid="panel-transparency"]')).toBeNull();
+      expect(resizable.isDisable()).toBe(true);
+      expect(element(frame).style.opacity).toBe('');
+      frame.instance.toggleMinimize();
+      frame.instance.rotatePanelClockwise();
+      expect(panel.isMinimized()).toBe(false);
+      expect(frame.instance.rotationDegrees()).toBe(0);
+    });
+
+    it('fills the screen and comes back to its place in its column', () => {
+      const { frame } = dockedLeft();
+
+      frame.instance.toggleFullScreen();
+      settle();
+      expect(drawnAt(frame)).toEqual({ left: 0, top: 0, width: SCREEN.width, height: SCREEN.height });
+      expect(dock.columns().left).toBe(FLOATING.width);
+
+      frame.instance.toggleFullScreen();
+      settle();
+      expect(drawnAt(frame)).toEqual({ left: 0, top: 0, width: FLOATING.width, height: SCREEN.height });
+    });
+
+    it('stands under every panel that floats, and in front of them once it comes off', () => {
+      const docked = dockedLeft();
+      const floating = openFrame('Sheet');
+
+      docked.panel.bringForward();
+      expect(element(docked.frame).getAttribute('data-z-layer')).toBe('0');
+      expect(Number(element(floating.frame).style.zIndex)).toBeGreaterThan(Number(element(docked.frame).style.zIndex));
+
+      docked.frame.instance.undock();
+      expect(element(docked.frame).hasAttribute('data-z-layer')).toBe(false);
+      expect(Number(element(docked.frame).style.zIndex)).toBeGreaterThan(Number(element(floating.frame).style.zIndex));
+    });
+
+    it('takes a panel dropped on its bar in as a tab, and lets one pulled out of its row float on its own', () => {
+      const docked = dockedLeft();
+      const carried = openFrame('Sheet', { ...FLOATING, width: 280 });
+      barOf(docked.frame).getBoundingClientRect = () => new DOMRect(0, 0, 360, 28);
+
+      carry(carried.frame, [{ x: 100, y: 14 }]);
+      expect(docked.frame.instance.tabCount()).toBe(2);
+      const row = docked.frame.instance as unknown as Carried;
+      row.onTabGrabbed(1);
+      row.onTabDragged({ x: 700, y: 300 });
+      row.onTabTakenOut({ index: 1, x: 700, y: 300 });
+      settle();
+
+      expect(docked.frame.instance.docking()).not.toBeNull();
+      expect(carried.panel.standingFrame?.docking()).toBeNull();
+      expect(carried.panel.standingFrame?.frameSize().width).toBe(280);
+    });
+
+    it('shows its content shrunk where the content asks, in the place its column gives it, and grows to nothing', () => {
+      const { frame, panel } = dockedLeft();
+
+      panel.shrinkRequest$.emit(true);
+      panel.resizeRequest$.emit({ width: 900, height: 700 });
+      settle();
+
+      expect(panel.isShrunk()).toBe(true);
+      expect(frame.instance.contentMinimized).toBe(false);
+      expect(drawnAt(frame)).toEqual({ left: 0, top: 0, width: FLOATING.width, height: SCREEN.height });
+    });
+
+    it('comes off its column, back to where it floated, once its panel is turned see-through', () => {
+      const { frame, panel } = dockedLeft();
+
+      panel.isGhost.set(true);
+      settle();
+
+      expect(frame.instance.docking()).toBeNull();
+      expect(dock.docked()).toBe(false);
+      expect(drawnAt(frame)).toEqual(FLOATING);
+    });
+
+    it('follows the screen as it is resized', () => {
+      const { frame } = dockedLeft();
+
+      vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(600);
+      window.dispatchEvent(new Event('resize'));
+      settle();
+
+      expect(drawnAt(frame).height).toBe(600);
+    });
+
+    it('stays docked on a narrow screen, drawn there as every panel is, and stands in its column again on a wide one', () => {
+      const { frame } = dockedLeft();
+      const compact = (TestBed.inject(ViewportService) as unknown as { _isCompact: { set(value: boolean): void } })
+        ._isCompact;
+
+      compact.set(true);
+      settle();
+      expect(dock.docked()).toBe(false);
+      expect(element(frame).classList.contains('inset-0!')).toBe(true);
+      expect(frame.instance.docking()).not.toBeNull();
+
+      compact.set(false);
+      settle();
+      expect(dock.columns().left).toBe(FLOATING.width);
+      expect(drawnAt(frame)).toEqual({ left: 0, top: 0, width: FLOATING.width, height: SCREEN.height });
+    });
+  });
+
+  describe('two panels in one column', () => {
+    function icons(frame: ComponentRef<UIPanelComponent>): (string | undefined)[] {
+      return [...frame.location.nativeElement.querySelectorAll('.material-icons')].map((icon) =>
+        (icon as HTMLElement).textContent?.trim()
+      );
+    }
+
+    /** Chat docked at the left, and the sheet docked over or under it, let go of at that height. */
+    function sharedLeft(y: number) {
+      const chat = dockedLeft();
+      const sheet = openFrame('Sheet', { ...FLOATING, width: 280 });
+      carry(sheet.frame, [{ x: 8, y }]);
+      return { chat, sheet };
+    }
+
+    it('docks a second panel in the half of the column it is let go of in, the two sharing it evenly, as wide as the first', () => {
+      const over = sharedLeft(100);
+      expect(drawnAt(over.sheet.frame)).toEqual({ left: 0, top: 0, width: FLOATING.width, height: 400 });
+      expect(drawnAt(over.chat.frame)).toEqual({ left: 0, top: 400, width: FLOATING.width, height: 400 });
+      over.sheet.frame.instance.undock();
+      over.chat.frame.instance.undock();
+      settle();
+
+      const under = sharedLeft(700);
+      expect(drawnAt(under.chat.frame)).toEqual({ left: 0, top: 0, width: FLOATING.width, height: 400 });
+      expect(drawnAt(under.sheet.frame)).toEqual({ left: 0, top: 400, width: FLOATING.width, height: 400 });
+      expect(dock.columns().left).toBe(FLOATING.width);
+    });
+
+    it('gathers a third panel let go of beside the column into the panel under the pointer, as a tab, rather than docking it', () => {
+      const { chat, sheet } = sharedLeft(700);
+      const note = openFrame('Note');
+
+      carry(note.frame, [{ x: 8, y: 600 }]);
+
+      expect(sheet.frame.instance.tabCount()).toBe(2);
+      expect(note.panel.standingFrame).toBe(sheet.frame.instance);
+      expect(chat.frame.instance.tabCount()).toBe(1);
+      expect(dock.dockedFrames()).toHaveLength(2);
+    });
+
+    it('leaves the whole column to the panel left as the other is undocked, closed or turned see-through', () => {
+      const undocked = sharedLeft(700);
+      (
+        undocked.sheet.frame.location.nativeElement.querySelector('[data-testid="panel-undock"]') as HTMLElement
+      ).click();
+      settle();
+      expect(drawnAt(undocked.chat.frame)).toEqual({ left: 0, top: 0, width: FLOATING.width, height: SCREEN.height });
+      undocked.chat.frame.instance.undock();
+
+      const closed = sharedLeft(700);
+      (closed.chat.frame.location.nativeElement.querySelector('[data-testid="panel-close"]') as HTMLElement).click();
+      settle();
+      expect(drawnAt(closed.sheet.frame)).toEqual({ left: 0, top: 0, width: FLOATING.width, height: SCREEN.height });
+      closed.sheet.frame.instance.undock();
+
+      const ghost = sharedLeft(700);
+      ghost.sheet.panel.isGhost.set(true);
+      settle();
+      expect(ghost.sheet.frame.instance.docking()).toBeNull();
+      expect(drawnAt(ghost.chat.frame)).toEqual({ left: 0, top: 0, width: FLOATING.width, height: SCREEN.height });
+    });
+
+    it('offers the fold only to a panel sharing its column with one that is not folded, and gives that one the rest', () => {
+      const alone = dockedLeft();
+      expect(icons(alone.frame)).not.toContain('remove');
+      const sheet = openFrame('Sheet');
+      carry(sheet.frame, [{ x: 8, y: 700 }]);
+      expect(icons(alone.frame)).toContain('remove');
+      expect(icons(sheet.frame)).toContain('remove');
+
+      alone.frame.instance.toggleMinimize();
+      settle();
+
+      expect(alone.frame.instance.isFolded()).toBe(true);
+      expect(drawnAt(alone.frame)).toEqual({ left: 0, top: 0, width: FLOATING.width, height: DOCK_FOLDED_PX });
+      expect(drawnAt(sheet.frame)).toEqual({
+        left: 0,
+        top: DOCK_FOLDED_PX,
+        width: FLOATING.width,
+        height: SCREEN.height - DOCK_FOLDED_PX,
+      });
+      expect(icons(sheet.frame)).not.toContain('remove');
+      sheet.frame.instance.toggleMinimize();
+      expect(sheet.frame.instance.isFolded()).toBe(false);
+    });
+
+    it('unfolds a folded panel to fill the column once the one beside it goes', () => {
+      const { chat, sheet } = sharedLeft(700);
+      chat.frame.instance.toggleMinimize();
+      settle();
+
+      sheet.frame.instance.undock();
+      settle();
+
+      expect(chat.frame.instance.isFolded()).toBe(false);
+      expect(drawnAt(chat.frame)).toEqual({ left: 0, top: 0, width: FLOATING.width, height: SCREEN.height });
+      expect(icons(chat.frame)).not.toContain('remove');
+    });
+
+    it('comes off folded, as it is, where it floated before', () => {
+      const { chat } = sharedLeft(700);
+      chat.frame.instance.toggleMinimize();
+      settle();
+
+      chat.frame.instance.undock();
+      settle();
+      expect(chat.frame.instance.isFolded()).toBe(true);
+      expect(drawnAt(chat.frame)).toEqual(expect.objectContaining({ left: FLOATING.left, top: FLOATING.top }));
+
+      chat.frame.instance.toggleMinimize();
+      settle();
+      expect(drawnAt(chat.frame).height).toBe(FLOATING.height);
+    });
+
+    it('fills the screen and comes back to its own half', () => {
+      const { sheet } = sharedLeft(700);
+
+      sheet.frame.instance.toggleFullScreen();
+      settle();
+      expect(drawnAt(sheet.frame)).toEqual({ left: 0, top: 0, width: SCREEN.width, height: SCREEN.height });
+
+      sheet.frame.instance.toggleFullScreen();
+      settle();
+      expect(drawnAt(sheet.frame)).toEqual({ left: 0, top: 400, width: FLOATING.width, height: 400 });
+    });
+
+    it('keeps the share of each half as the screen is made lower, until a half is at its least', () => {
+      const { chat, sheet } = sharedLeft(700);
+      TestBed.inject(PanelDocker).dragSplitTo('left', 200);
+
+      vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(400);
+      window.dispatchEvent(new Event('resize'));
+      settle();
+
+      expect(drawnAt(chat.frame).height).toBe(DOCK_SLOT_LEAST_PX);
+      expect(drawnAt(sheet.frame)).toEqual({
+        left: 0,
+        top: DOCK_SLOT_LEAST_PX,
+        width: FLOATING.width,
+        height: 400 - DOCK_SLOT_LEAST_PX,
+      });
+    });
+
+    it('takes a panel dropped on the bar of either in as a tab, and lets one pulled out of its row float', () => {
+      const { chat, sheet } = sharedLeft(700);
+      const carried = openFrame('Note', { ...FLOATING, width: 280 });
+      barOf(sheet.frame).getBoundingClientRect = () => new DOMRect(0, 400, 360, 28);
+
+      carry(carried.frame, [{ x: 100, y: 414 }]);
+      expect(sheet.frame.instance.tabCount()).toBe(2);
+      const row = sheet.frame.instance as unknown as Carried;
+      row.onTabGrabbed(1);
+      row.onTabDragged({ x: 700, y: 300 });
+      row.onTabTakenOut({ index: 1, x: 700, y: 300 });
+      settle();
+
+      expect(carried.panel.standingFrame?.docking()).toBeNull();
+      expect(drawnAt(chat.frame).height).toBe(400);
+      expect(drawnAt(sheet.frame)).toEqual({ left: 0, top: 400, width: FLOATING.width, height: 400 });
+    });
+
+    it('docks a name pulled out of the row of a panel docked alone in the half it is let go of in', () => {
+      const docked = dockedLeft();
+      const carried = openFrame('Sheet', { ...FLOATING, width: 280 });
+      barOf(docked.frame).getBoundingClientRect = () => new DOMRect(0, 0, 360, 28);
+      carry(carried.frame, [{ x: 100, y: 14 }]);
+      const row = docked.frame.instance as unknown as Carried;
+
+      row.onTabGrabbed(1);
+      row.onTabDragged({ x: 4, y: 100 });
+      row.onTabTakenOut({ index: 1, x: 4, y: 100 });
+      settle();
+
+      expect(carried.panel.standingFrame).not.toBe(docked.frame.instance);
+      expect(carried.panel.standingFrame?.docking()?.spot.side).toBe('left');
+      expect(drawnAt(docked.frame)).toEqual({ left: 0, top: 400, width: FLOATING.width, height: 400 });
+    });
+  });
+
+  describe('what a frame keeps of its own, however it is docked and however it comes off', () => {
+    /** How a frame is drawn, as far as what it keeps of its own shows. */
+    interface Look {
+      readonly rotate: string;
+      readonly opacity: string;
+      readonly shrunk: boolean;
+    }
+
+    const UPRIGHT: Look = { rotate: '0deg', opacity: '', shrunk: false };
+
+    /** Something a frame keeps of its own, set on it as it floats, and how it is drawn with it then. */
+    interface Kept {
+      readonly name: string;
+      readonly set: (opened: ReturnType<typeof openFrame>) => void;
+      readonly floating: Look;
+      /** Whether the frame is at rest with it, which an arrangement stands elsewhere: a frame that is not, it leaves alone. */
+      readonly atRest: boolean;
+    }
+
+    const turned = (quarters: number): Kept => ({
+      name: `${quarters * 90}° of turn`,
+      set: ({ frame }) => {
+        for (let turn = 0; turn < quarters; turn += 1) frame.instance.rotatePanelClockwise();
+      },
+      floating: { ...UPRIGHT, rotate: `${quarters * 90}deg` },
+      atRest: true,
+    });
+
+    const KEPT: readonly Kept[] = [
+      turned(1),
+      turned(2),
+      turned(3),
+      {
+        name: 'a fade',
+        set: ({ frame }) => frame.instance.setTransparency(100),
+        floating: { ...UPRIGHT, opacity: '0.25' },
+        atRest: true,
+      },
+      {
+        name: 'a shrink to its content',
+        set: ({ frame, panel }) => {
+          laidOut(frame);
+          panel.shrinkRequest$.emit(true);
+        },
+        floating: { ...UPRIGHT, shrunk: true },
+        atRest: false,
+      },
+    ];
+
+    /** Has the frame's element measure as large as it is written, as a page laid out would. */
+    function laidOut(frame: ComponentRef<UIPanelComponent>): void {
+      const drawn = element(frame);
+      Object.defineProperty(drawn, 'offsetWidth', { get: () => parseFloat(drawn.style.width) });
+      Object.defineProperty(drawn, 'offsetHeight', { get: () => parseFloat(drawn.style.height) });
+    }
+
+    /** A way a floating frame comes to be docked at the left, having floated at `FLOATING`. */
+    interface Entry {
+      readonly name: string;
+      readonly dock: (opened: ReturnType<typeof openFrame>) => void;
+    }
+
+    const ENTRIES: readonly Entry[] = [
+      { name: 'carried by its bar to the edge', dock: ({ frame }) => carry(frame, [{ x: 8, y: 300 }]) },
+      {
+        name: 'docked by an arrangement',
+        dock: ({ frame }) => frame.instance.dockAt({ side: 'left', place: 0 }, FLOATING),
+      },
+    ];
+
+    const GRIP = { x: 100, y: 10 };
+    const PULLED_TO = { x: 640, y: 420 };
+    const ARRANGED: PanelBox = { left: 50, top: 60, width: 300, height: 200 };
+
+    /** A way a docked frame comes off its column, and the corner it stands at then, turned as it keeps. */
+    interface Exit {
+      readonly name: string;
+      readonly undock: (opened: ReturnType<typeof openFrame>) => void;
+      readonly corner: (turn: number) => { left: number; top: number };
+      /** Whether only a frame at rest comes off this way. */
+      readonly atRestOnly?: boolean;
+    }
+
+    const DOCKED_BOX: PanelBox = { left: 0, top: 0, width: FLOATING.width, height: SCREEN.height };
+
+    const EXITS: readonly Exit[] = [
+      {
+        name: 'pulled off by its bar',
+        undock: ({ frame }) => carry(frame, [PULLED_TO], GRIP),
+        corner: (turn) => pulledOffCorner(GRIP, PULLED_TO, DOCKED_BOX, FLOATING, turn),
+      },
+      {
+        name: 'undocked from the button on its bar',
+        undock: ({ frame }) =>
+          (frame.location.nativeElement.querySelector('[data-testid="panel-undock"]') as HTMLElement).click(),
+        corner: () => ({ left: FLOATING.left, top: FLOATING.top }),
+      },
+      {
+        name: 'turned see-through',
+        undock: ({ panel }) => panel.isGhost.set(true),
+        corner: () => ({ left: FLOATING.left, top: FLOATING.top }),
+      },
+      {
+        name: 'stood floating by an arrangement',
+        undock: ({ frame }) => frame.instance.standAt(ARRANGED, false),
+        corner: () => ({ left: ARRANGED.left, top: ARRANGED.top }),
+        atRestOnly: true,
+      },
+    ];
+
+    function looks(frame: ComponentRef<UIPanelComponent>): Look {
+      return {
+        rotate: element(frame).style.rotate,
+        opacity: element(frame).style.opacity,
+        shrunk: frame.instance.contentMinimized,
+      };
+    }
+
+    for (const kept of KEPT) {
+      for (const entry of ENTRIES) {
+        for (const exit of EXITS.filter((each) => kept.atRest || !each.atRestOnly)) {
+          it(`stands upright and whole in its column with ${kept.name}, ${entry.name}, and keeps it once ${exit.name}`, () => {
+            const opened = openFrame('Chat');
+            kept.set(opened);
+            settle();
+            expect(looks(opened.frame)).toEqual(kept.floating);
+
+            entry.dock(opened);
+            settle();
+            expect(opened.frame.instance.docking()?.spot.side).toBe('left');
+            expect(looks(opened.frame)).toEqual(UPRIGHT);
+            expect(drawnAt(opened.frame)).toEqual(DOCKED_BOX);
+
+            exit.undock(opened);
+            settle();
+            const { left, top } = drawnAt(opened.frame);
+            expect(opened.frame.instance.docking()).toBeNull();
+            expect(dock.docked()).toBe(false);
+            expect(looks(opened.frame)).toEqual(kept.floating);
+            expect({ left, top }).toEqual(exit.corner(opened.frame.instance.rotationDegrees()));
+          });
+        }
+      }
+    }
+
+    it('fills the screen upright from its column, turned as it floated, and stands upright in its column again', () => {
+      const opened = openFrame('Chat');
+      turned(1).set(opened);
+      carry(opened.frame, [{ x: 8, y: 300 }]);
+
+      opened.frame.instance.toggleFullScreen();
+      settle();
+      expect(looks(opened.frame)).toEqual(UPRIGHT);
+      expect(drawnAt(opened.frame)).toEqual({ left: 0, top: 0, width: SCREEN.width, height: SCREEN.height });
+
+      opened.frame.instance.toggleFullScreen();
+      settle();
+      expect(looks(opened.frame)).toEqual(UPRIGHT);
+      expect(drawnAt(opened.frame)).toEqual(DOCKED_BOX);
+    });
+
+    it('leaves a frame not at rest docked where an arrangement would stand it floating, as it leaves one that floats', () => {
+      const opened = openFrame('Inventory');
+      laidOut(opened.frame);
+      opened.panel.shrinkRequest$.emit(true);
+      carry(opened.frame, [{ x: 8, y: 300 }]);
+
+      opened.frame.instance.standAt(ARRANGED, false);
+      settle();
+
+      expect(opened.frame.instance.docking()?.spot.side).toBe('left');
+      expect(drawnAt(opened.frame)).toEqual(DOCKED_BOX);
+    });
+  });
+
+  describe('a panel that stands one at a time, opened again', () => {
+    it('stays docked and is brought forward in its column, which keeps its width', () => {
+      const panels = TestBed.inject(PanelService);
+      panels.open(DockedPanelProbeComponent, { ...FLOATING, title: 'Roster', single: 'roster' });
+      settle();
+      const first = panels.standingPanels().at(-1)!;
+      const frame = first.standingFrame!;
+      frame.dockAt('left');
+      dock.setColumnWidth('left', 420);
+      settle();
+
+      panels.open(DockedPanelProbeComponent, { ...FLOATING, title: 'Roster', single: 'roster' });
+      settle();
+      const again = panels.standingPanels().at(-1)!;
+
+      expect(again).not.toBe(first);
+      expect(first.isShow).toBe(false);
+      expect(again.standingFrame).toBe(frame);
+      expect(frame.frontPanel()).toBe(again);
+      expect(frame.heldPanels()).toEqual([again]);
+      expect(frame.docking()?.spot.side).toBe('left');
+      expect(dock.columns().left).toBe(420);
+      again.close();
+      settle();
+    });
+
+    it('stays in the half of the column it stands in', () => {
+      const chat = dockedLeft();
+      const panels = TestBed.inject(PanelService);
+      panels.open(DockedPanelProbeComponent, { ...FLOATING, title: 'Roster', single: 'roster' });
+      settle();
+      const frame = panels.standingPanels().at(-1)!.standingFrame!;
+      frame.dockAt({ side: 'left', place: 1 });
+      settle();
+
+      panels.open(DockedPanelProbeComponent, { ...FLOATING, title: 'Roster', single: 'roster' });
+      settle();
+
+      expect(panels.standingPanels().at(-1)!.standingFrame).toBe(frame);
+      expect(drawnAt(chat.frame)).toEqual({ left: 0, top: 0, width: FLOATING.width, height: 400 });
+      expect(frame.restingBox()).toEqual({ left: 0, top: 400, width: FLOATING.width, height: 400 });
+      panels.standingPanels().at(-1)!.close();
+      settle();
+    });
+  });
+});

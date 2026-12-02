@@ -111,6 +111,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   entry('basics', 'objects', 'open_with', { manual: 'objects', way: true }),
   entry('basics', 'viewpoint', '3d_rotation', { commands: ['viewMode'], manual: 'tabletop', way: true }),
   entry('basics', 'panels', 'tab', { manual: 'tabletop#panel-tabs', way: true }),
+  entry('basics', 'panelDock', 'view_sidebar', { manual: 'screen#panel-dock', way: true }),
   entry('basics', 'plToolbar', 'person', {
     audience: 'player',
     commands: ['widgetPlToolbar', 'ownedCharacters', 'activeCharacter'],

@@ -8,8 +8,8 @@ const ORIENTATION_SETTLE_MS = 250;
 /** How long the window is left alone before the place it pushed something to is taken as final. */
 const RESIZE_SETTLE_MS = 400;
 
-/** Marks an element whose place in the stack was chosen for it. */
-const Z_LAYER_ATTRIBUTE = 'data-z-layer';
+/** Marks an element whose place in the stack was chosen for it, which bringing others forward leaves alone. */
+export const Z_LAYER_ATTRIBUTE = 'data-z-layer';
 
 /**
  * How far a mouse may travel between pressing and letting go and still have only pressed, in px: a
@@ -113,6 +113,19 @@ export class DraggableDirective {
   cancel() {
     if (this.input) this.input.cancel();
     this.giveUp();
+  }
+
+  /**
+   * Has a drag in progress carry the element on from another place, for an element whose box was
+   * changed under the pointer: stood there now, it follows the pointer from there on as it did from
+   * where it was taken hold of. Nothing while no drag is on.
+   */
+  regrab(left: number, top: number): void {
+    if (!this.begun) return;
+    const element = this.elementRef.nativeElement;
+    element.style.left = `${left}px`;
+    element.style.top = `${top}px`;
+    this.startPosition = { x: left - this.prevTrans.x, y: top - this.prevTrans.y, z: 0 };
   }
 
   /** Ends a drag the host was told of as given up; nothing where no such drag is on. */
@@ -335,7 +348,9 @@ export class DraggableDirective {
    *
    * Anything put on a layer of its own is left out of this on both sides: it was opened above
    * or below the ordinary stack on purpose, so it is neither shuffled down into that stack nor
-   * counted as the top of it, which would carry every other panel up over the modal veil.
+   * counted as the top of it, which would carry every other panel up over the modal veil. The
+   * stack is numbered from one, so that what is put on the layer under it, as a panel docked at a
+   * side is, stays under every one of it.
    */
   bringForward(): void {
     if (this.stackSelector().length < 1) return;
@@ -344,7 +359,7 @@ export class DraggableDirective {
       ...this.elementRef.nativeElement.ownerDocument.querySelectorAll<HTMLElement>(this.stackSelector()),
     ].filter((elm) => !elm.hasAttribute(Z_LAYER_ATTRIBUTE));
     let topZindex: number = 0;
-    let bottomZindex: number = 99999;
+    let bottomZindex: number = Number.POSITIVE_INFINITY;
     stacks.forEach((elm) => {
       const zIndex = parseInt(elm.style.zIndex);
       if (topZindex < zIndex) topZindex = zIndex;
@@ -353,9 +368,10 @@ export class DraggableDirective {
 
     if (topZindex <= parseInt(this.elementRef.nativeElement.style.zIndex)) return;
 
+    const shift = Number.isFinite(bottomZindex) ? 1 - bottomZindex : 0;
     stacks.forEach((elm) => {
-      elm.style.zIndex = parseInt(elm.style.zIndex) - bottomZindex + '';
+      elm.style.zIndex = parseInt(elm.style.zIndex) + shift + '';
     });
-    this.elementRef.nativeElement.style.zIndex = topZindex + 1 + '';
+    this.elementRef.nativeElement.style.zIndex = topZindex + shift + 1 + '';
   }
 }

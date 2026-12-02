@@ -1,11 +1,36 @@
+import { clamp } from '@axe/core/util/clamp';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { isMenuCommandOffered, MENU_COMMANDS, MenuCommand } from '@axe/domain/ui/menu-command';
+import { DOCK_COLUMN_MOST, type DockSide, isDockSide } from '@axe/domain/ui/panel-dock';
 import { ROOM_PANELS, RoomPanelName, roomPanelNamed, StandingRoomPanelName } from '@axe/domain/ui/room-panel';
+
+/** A box on the screen, in px. */
+export interface PanelLayoutBox {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * Where a frame of a kept arrangement stood docked at a side of the screen: the side, its place in
+ * the column there counted from the top, the box it floated at before it was docked, how wide its
+ * column was drawn, and the share of the column the upper of two panels in it was given.
+ */
+export interface PanelLayoutDock {
+  readonly side: DockSide;
+  readonly slot: number;
+  readonly before: PanelLayoutBox;
+  readonly columnWidth: number;
+  readonly upperShare: number;
+}
 
 /**
  * One frame of a kept arrangement of panels: where it stood and how large with nothing done to it,
  * whether it was folded to its bar, the panels it held as tabs by the names they are opened by, and
- * which of them was in front, or {@link NO_FRONT}.
+ * which of them was in front, or {@link NO_FRONT}. A frame docked at a side keeps where in `dock`,
+ * which an arrangement of a frame that floated has none of; its box is the one it stood in docked,
+ * so a version that knows nothing of docking stands it floating there.
  */
 export interface PanelLayoutFrame {
   readonly left: number;
@@ -15,6 +40,7 @@ export interface PanelLayoutFrame {
   readonly folded: boolean;
   readonly panels: readonly StandingRoomPanelName[];
   readonly front: number;
+  readonly dock?: PanelLayoutDock;
 }
 
 /**
@@ -97,17 +123,40 @@ function isCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+/** A box as it was written, or null for one whose corner and size are not numbers, or whose size is none. */
+function readBox(value: unknown): PanelLayoutBox | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { left, top, width, height } = value as Record<string, unknown>;
+  if (!isCount(left) || !isCount(top) || !isCount(width) || !isCount(height)) return null;
+  return width > 0 && height > 0 ? { left, top, width, height } : null;
+}
+
+/**
+ * Where a frame was docked, as it was written, or null for what cannot be read as that: a side that
+ * is neither, a place past the panels a column holds, a box before that cannot be read, a column of
+ * no width, or a share that is no number. A share is read within the whole of the column.
+ */
+function readLayoutDock(value: unknown): PanelLayoutDock | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { side, slot, before, columnWidth, upperShare } = value as Record<string, unknown>;
+  if (!isDockSide(side) || !isCount(slot) || !Number.isInteger(slot)) return null;
+  if (slot < 0 || slot >= DOCK_COLUMN_MOST) return null;
+  const box = readBox(before);
+  if (!box || !isCount(columnWidth) || columnWidth <= 0 || !isCount(upperShare)) return null;
+  return { side, slot, before: box, columnWidth, upperShare: clamp(upperShare, 0, 1) };
+}
+
 /**
  * One frame of an arrangement as it was written, or null for one that cannot be read: a box that is
  * not numbers or is empty, or no panel this version knows. The panels this version does not know are
- * left out of it, and so is anything else it carries that this version does not read.
+ * left out of it, and so is anything else it carries that this version does not read. Where it was
+ * docked is read where it can be, and a frame whose docking cannot be read is read as one that floated.
  */
 export function readPanelLayoutFrame(value: unknown): PanelLayoutFrame | null {
   if (typeof value !== 'object' || value === null) return null;
   const held = value as Record<string, unknown>;
-  const { left, top, width, height } = held;
-  if (!isCount(left) || !isCount(top) || !isCount(width) || !isCount(height)) return null;
-  if (width <= 0 || height <= 0) return null;
+  const box = readBox(held);
+  if (!box) return null;
   const named: unknown[] = Array.isArray(held['panels']) ? held['panels'] : [];
   const known = (name: unknown): name is StandingRoomPanelName => typeof name === 'string' && isPanelLayoutPanel(name);
   const panels = named.filter(known);
@@ -117,7 +166,9 @@ export function readPanelLayoutFrame(value: unknown): PanelLayoutFrame | null {
   const asked = held['front'];
   const readable = isCount(asked) && Number.isInteger(asked) && asked >= 0 && known(named[asked]);
   const front = asked === NO_FRONT ? NO_FRONT : readable ? named.slice(0, asked).filter(known).length : 0;
-  return { left, top, width, height, folded: held['folded'] === true, panels, front };
+  const frame = { ...box, folded: held['folded'] === true, panels, front };
+  const dock = readLayoutDock(held['dock']);
+  return dock ? { ...frame, dock } : frame;
 }
 
 function readLayout(value: unknown): PanelLayout | null {
