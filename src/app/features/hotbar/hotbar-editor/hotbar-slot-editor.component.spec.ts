@@ -264,6 +264,16 @@ describe('HotbarSlotEditorComponent', () => {
       expect(lines).toEqual(['x', 'y', 'z']);
     });
 
+    it('names the lines under a sub-heading by both headings, and offers a square line only where it is said', async () => {
+      const list = await openPalettePicker('■前置き\n◆戦闘\n2d6 振る\n■攻撃\nk20 ダメージ\n ■構え');
+
+      const groups = [...list.querySelectorAll('.ng-optgroup')].map((group) => group.textContent?.trim());
+      const lines = [...list.querySelectorAll('.ng-option')].map((option) => option.textContent?.trim());
+
+      expect(groups).toEqual(['見出しなし', '戦闘', '戦闘 / 攻撃']);
+      expect(lines).toEqual(['■前置き', '2d6 振る', 'k20 ダメージ', '■構え']);
+    });
+
     it('shows the line taken as the one chosen, of two that read the same', async () => {
       vi.spyOn(TestBed.inject(PanelService), 'close').mockImplementation(() => undefined);
       let list = await openPalettePicker('◆攻撃\n2d6\n◆防御\n2d6');

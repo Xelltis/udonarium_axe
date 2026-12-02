@@ -725,6 +725,114 @@ describe('ChatPaletteComponent', () => {
     });
   });
 
+  describe('sub-headings', () => {
+    const root = () => fixture.nativeElement as HTMLElement;
+    const heading = (line: number) =>
+      root().querySelector<HTMLElement>(`[data-testid="palette-heading"][data-line="${line}"]`)!;
+    const drawnLines = () =>
+      [...root().querySelectorAll<HTMLElement>('[data-line]')].map((line) => Number(line.getAttribute('data-line')));
+
+    function speaker(text = '■前置き\n◆戦闘\n2d6 振る\n■攻撃\nk20 ダメージ\n■防御\n2d6 回避\n◆技能\n1d100<=50'): void {
+      const piece = createChar('術者');
+      piece.chatPalette!.setPalette(text);
+      component.character.set(piece);
+      fixture.detectChanges();
+    }
+
+    afterEach(() => localStorage.removeItem(STORAGE_KEYS.paletteFolds));
+
+    it('draws a sub-heading as a heading set in under the one above it, with its own mark', () => {
+      speaker();
+
+      expect(heading(3).hasAttribute('data-subheading')).toBe(true);
+      expect(heading(3).classList).toContain('pl-5!');
+      expect(heading(3).textContent).toContain('■');
+      expect(heading(1).hasAttribute('data-subheading')).toBe(false);
+      expect(heading(1).textContent).toContain('◆');
+    });
+
+    it('draws a square line as a line to say where no heading stands above it', () => {
+      speaker();
+
+      expect(root().querySelector('[data-testid="palette-heading"][data-line="0"]')).toBeNull();
+      expect(root().querySelector('[data-line="0"]')?.textContent).toBe('■前置き');
+
+      speaker('■攻撃\nk20 ダメージ');
+
+      expect(root().querySelector('[data-testid="palette-heading"]')).toBeNull();
+      expect(root().querySelector('[data-line="0"]')?.textContent).toBe('■攻撃');
+    });
+
+    it('folds a sub-heading’s lines alone, and the sub-headings with a heading', () => {
+      speaker();
+
+      heading(3).click();
+      fixture.detectChanges();
+      expect(drawnLines()).toEqual([0, 1, 2, 3, 5, 6, 7, 8]);
+
+      heading(1).click();
+      fixture.detectChanges();
+      expect(drawnLines()).toEqual([0, 1, 7, 8]);
+
+      heading(1).click();
+      fixture.detectChanges();
+      expect(drawnLines()).toEqual([0, 1, 2, 3, 5, 6, 7, 8]);
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.paletteFolds) ?? '[]')).toEqual([['術者', '戦闘#0\n攻撃#0']]);
+    });
+
+    it('opens the heading and the sub-heading folded over a line found by a search', () => {
+      speaker();
+      heading(3).click();
+      heading(1).click();
+      fixture.detectChanges();
+      component.searchQuery.set('ダメージ');
+
+      component.pickSearchResult(component.searchResults()[0]);
+      fixture.detectChanges();
+
+      expect(drawnLines()).toContain(4);
+      expect(component.searchResults()[0].heading).toBe('戦闘 / 攻撃');
+    });
+
+    it('lists the sub-headings in the headings menu and list, set in after their mark', () => {
+      speaker();
+      const open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
+
+      component.indexBtn();
+
+      expect(open.mock.calls[0][1].map((item) => [item.line, item.name])).toEqual([
+        [1, '戦闘'],
+        [3, '　■攻撃'],
+        [5, '　■防御'],
+        [7, '技能'],
+      ]);
+
+      TestBed.inject(PanelService).windowed.set(true);
+      fixture.detectChanges();
+      const list = root().querySelector<HTMLSelectElement>('[data-testid="palette-headings-list"]')!;
+
+      expect([...list.options].map((option) => option.textContent?.replace(/^[ \n]+|[ \n]+$/g, ''))).toEqual([
+        '見出し',
+        '戦闘',
+        '　■攻撃',
+        '　■防御',
+        '技能',
+      ]);
+    });
+
+    it('opens the heading over a sub-heading picked from the headings menu', () => {
+      speaker();
+      heading(1).click();
+      fixture.detectChanges();
+
+      component.japmIndex(5);
+      fixture.detectChanges();
+
+      expect(drawnLines()).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
+      expect(component.selectedLine()).toBe(5);
+    });
+  });
+
   it('turns to the character data from its button, and back to the palette from the one offered there', () => {
     const speaker = createChar('術者');
     speaker.chatPalette!.setPalette('2d6+3 攻撃');

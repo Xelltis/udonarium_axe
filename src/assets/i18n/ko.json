@@ -4667,6 +4667,7 @@
         "indexTitle": "인덱스",
         "noTarget": "대상이 선택되지 않았습니다",
         "headingBullet": "◆",
+        "subheadingBullet": "■",
         "fold": "이 제목 접기",
         "unfold": "이 제목 펼치기",
         "foldAll": "모든 제목 접기",

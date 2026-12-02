@@ -4667,6 +4667,7 @@
         "indexTitle": "インデックス",
         "noTarget": "対象が未選択です",
         "headingBullet": "◆",
+        "subheadingBullet": "■",
         "fold": "この見出しを畳む",
         "unfold": "この見出しを開く",
         "foldAll": "すべての見出しを畳む",

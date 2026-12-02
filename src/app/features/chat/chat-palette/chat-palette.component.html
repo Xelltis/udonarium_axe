@@ -63,7 +63,9 @@
         >
           <option value="">{{ 'feature.chat.palette.indexLabel' | transloco }}</option>
           @for (heading of paletteHeadings(); track heading.lineIndex) {
-            <option [value]="heading.lineIndex">{{ heading.headingName }}</option>
+            <option [value]="heading.lineIndex">
+              {{ headingIndexName(heading, 'feature.chat.palette.subheadingBullet' | transloco) }}
+            </option>
           }
         </select>
       } @else {
@@ -251,10 +253,12 @@
         @let folded = isFolded(row);
         <div
           class="text-ui-accent bg-ui-elevated border-ui-border-panel hover:bg-ui-hover box-border flex cursor-pointer items-center border-t border-solid px-2 pt-1.25 pb-0.5 text-[0.8em] leading-[1.65] font-bold whitespace-pre select-none first:border-t-0"
+          [class.pl-5!]="!!row.parent"
           role="button"
           tabindex="0"
           data-testid="palette-heading"
           [attr.data-line]="row.lineIndex"
+          [attr.data-subheading]="row.parent ? '' : null"
           [attr.aria-expanded]="!folded"
           [title]="(folded ? 'feature.chat.palette.unfold' : 'feature.chat.palette.fold') | transloco"
           (click)="toggleFold(row)"
@@ -265,10 +269,9 @@
           <i class="material-icons mr-0.5 text-[1.3em]! opacity-70" aria-hidden="true">{{
             folded ? 'chevron_right' : 'expand_more'
           }}</i>
-          <span class="mr-0.75 opacity-60">{{ 'feature.chat.palette.headingBullet' | transloco }}</span><span
-            class="min-w-0 truncate"
-            >{{ row.headingName }}</span
-          >
+          <span class="mr-0.75 opacity-60">{{
+            (row.parent ? 'feature.chat.palette.subheadingBullet' : 'feature.chat.palette.headingBullet') | transloco
+          }}</span><span class="min-w-0 truncate">{{ row.headingName }}</span>
         </div>
       } @else if (row.kind === 'variable') {
         <div

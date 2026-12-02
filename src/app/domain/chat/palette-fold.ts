@@ -18,14 +18,17 @@ export interface FoldedHeading {
  *
  * A heading keeps its key through lines added or taken away elsewhere, and through the room being
  * loaded again, so a heading folded stays folded until it is renamed, or another of its name is put
- * before it.
+ * before it. A sub-heading is counted only among those under the same heading, its key the heading's
+ * and its own on a line below it, so a sub-heading never moves the key of a heading, and the keys
+ * kept before there were sub-headings name the same headings.
  */
 export function paletteHeadingKeys(rows: readonly PaletteRow[]): Map<number, string> {
   const keys = new Map<number, string>();
   const seen = new Map<string, number>();
   for (const row of rows) {
     if (row.kind !== 'heading') continue;
-    const name = (row.headingName ?? '').trim();
+    const scope = row.parent ? `${keys.get(row.parent.lineIndex) ?? ''}\n` : '';
+    const name = scope + (row.headingName ?? '').trim();
     const before = seen.get(name) ?? 0;
     seen.set(name, before + 1);
     keys.set(row.lineIndex, `${name}#${before}`);
@@ -35,7 +38,9 @@ export function paletteHeadingKeys(rows: readonly PaletteRow[]): Map<number, str
 
 /**
  * The rows drawn with some headings folded shut: a folded heading stands, and the rows under it are
- * left out, down to the next heading, the next tab or the end of the rows given.
+ * left out, down to the next heading of its level or above, the next tab or the end of the rows
+ * given. A heading folded leaves out the sub-headings under it with their rows; a sub-heading folded
+ * leaves out only its own rows.
  */
 export function rowsUnfolded(
   rows: readonly PaletteRow[],
@@ -43,28 +48,44 @@ export function rowsUnfolded(
   folded: ReadonlySet<string>
 ): PaletteRow[] {
   if (folded.size === 0) return [...rows];
+  const isFolded = (row: PaletteRow) => folded.has(keys.get(row.lineIndex) ?? '');
   const drawn: PaletteRow[] = [];
-  let shut = false;
+  let shutBy: 'heading' | 'subheading' | null = null;
   for (const row of rows) {
-    if (row.kind === 'heading' || row.kind === 'tab') {
-      shut = row.kind === 'heading' && folded.has(keys.get(row.lineIndex) ?? '');
+    if (row.kind === 'tab' || (row.kind === 'heading' && !row.parent)) {
+      shutBy = row.kind === 'heading' && isFolded(row) ? 'heading' : null;
       drawn.push(row);
       continue;
     }
-    if (!shut) drawn.push(row);
+    if (shutBy === 'heading') continue;
+    if (row.kind === 'heading') {
+      shutBy = isFolded(row) ? 'subheading' : null;
+      drawn.push(row);
+      continue;
+    }
+    if (shutBy === null) drawn.push(row);
   }
   return drawn;
 }
 
-/** The heading a line stands under: the nearest heading above it with no tab between, or null. */
-export function headingOverLine(rows: readonly PaletteRow[], lineIndex: number): PaletteRow | null {
-  let over: PaletteRow | null = null;
+/**
+ * The headings a line stands under, the heading first and the sub-heading after it: the nearest of
+ * each above it with no tab between, and none above the first heading. A heading and a tab stand
+ * under none, and a sub-heading under the heading it belongs to alone.
+ */
+export function headingsOverLine(rows: readonly PaletteRow[], lineIndex: number): PaletteRow[] {
+  let open: PaletteRow[] = [];
   for (const row of rows) {
     if (row.lineIndex > lineIndex) break;
-    if (row.kind === 'tab') over = null;
-    else if (row.kind === 'heading' && row.lineIndex < lineIndex) over = row;
+    if (row.lineIndex === lineIndex) {
+      if (row.kind === 'tab') return [];
+      if (row.kind === 'heading') return row.parent ? [row.parent] : [];
+      break;
+    }
+    if (row.kind === 'tab') open = [];
+    else if (row.kind === 'heading') open = row.parent ? [row.parent, row] : [row];
   }
-  return over;
+  return open;
 }
 
 /**

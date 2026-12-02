@@ -44,7 +44,7 @@ import { ChatPalette } from '@axe/domain/chat/chat-palette';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { keptTabOf, tabBeside } from '@axe/domain/chat/chat-tab-cycle';
 import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
-import { headingOverLine, paletteHeadingKeys, rowsUnfolded } from '@axe/domain/chat/palette-fold';
+import { headingsOverLine, paletteHeadingKeys, rowsUnfolded } from '@axe/domain/chat/palette-fold';
 import { PaletteRow, paletteRowsOf, paletteTabsOf } from '@axe/domain/chat/palette-rows';
 import { holdsTargetNumber } from '@axe/domain/chat/target-number';
 import { DataElement } from '@axe/domain/data/data-element';
@@ -189,6 +189,15 @@ export class ChatPaletteComponent {
    * cannot see. A plain list needs nowhere to be put.
    */
   readonly paletteHeadings = computed((): PaletteRow[] => this.shownRows().filter((row) => row.kind === 'heading'));
+
+  /**
+   * A heading's name in the headings menu and list: a sub-heading's set in under the heading it
+   * stands under, after the mark it is drawn with in the palette.
+   */
+  headingIndexName(row: PaletteRow, subheadingBullet: string): string {
+    const name = row.headingName ?? '';
+    return row.parent ? `\u3000${subheadingBullet}${name}` : name;
+  }
 
   /** The tabs the palette is parted into by its `◆◆name` lines; none for a palette with no such line. */
   readonly paletteTabs = computed(() => paletteTabsOf(this.paletteRows()));
@@ -736,12 +745,14 @@ export class ChatPaletteComponent {
   /**
    * Highlights a palette line and scrolls it into view; a heading picked from the headings menu or
    * list lands here, and so does a search result, which may stand in a tab other than the one open:
-   * that tab is opened first, and the line scrolled to once it is drawn.
+   * that tab is opened first, and the line scrolled to once it is drawn. A heading or sub-heading
+   * folded over the line is opened.
    */
   japmIndex(lineNo: number) {
     this.selectedLine.set(lineNo);
-    const over = headingOverLine(this.paletteRows(), lineNo);
-    if (over && this.isFolded(over)) this.toggleFold(over);
+    for (const over of headingsOverLine(this.paletteRows(), lineNo)) {
+      if (this.isFolded(over)) this.toggleFold(over);
+    }
     const tab = this.paletteTabs().findIndex((candidate) => candidate.rows.some((row) => row.lineIndex === lineNo));
     if (tab >= 0 && tab !== this.activeTab()) {
       this.chooseTab(tab);
@@ -787,8 +798,9 @@ export class ChatPaletteComponent {
     position.x = panelBox.left - 8;
     position.y = panelBox.top - 8;
 
+    const bullet = this.t('feature.chat.palette.subheadingBullet');
     const index: ContextMenuAction[] = this.paletteHeadings().map((row) => ({
-      name: row.headingName ?? '',
+      name: this.headingIndexName(row, bullet),
       line: row.lineIndex,
       action: () => {
         if (!this.destroyRef.destroyed) this.japmIndex(row.lineIndex);

@@ -1,6 +1,6 @@
 import { toHalfWidth } from '@axe/core/util/string-util';
 import { matchesSearchText, normalizeSearchText, splitSearchTerms } from '@axe/core/util/text-search';
-import type { PaletteRow } from '@axe/domain/chat/palette-rows';
+import { paletteHeadingLabel, type PaletteRow } from '@axe/domain/chat/palette-rows';
 
 /** A run of a palette line, marked where a word searched for stands in it. */
 export interface PaletteSearchSegment {
@@ -11,7 +11,11 @@ export interface PaletteSearchSegment {
 /** A palette line a search found, with the heading it sits under and where the words stand in it. */
 export interface PaletteSearchResult {
   row: PaletteRow;
-  /** The heading the line is written under, or empty for a line before the first heading. */
+  /**
+   * The heading the line is written under, as {@link paletteHeadingLabel} names it, a sub-heading
+   * after the heading it stands under; the tab where no heading comes after the tab's line, or empty
+   * for a line before the first heading.
+   */
   heading: string;
   segments: PaletteSearchSegment[];
 }
@@ -32,7 +36,7 @@ export function searchPaletteRows(rows: readonly PaletteRow[], query: string): P
   let heading = '';
   for (const row of rows) {
     if (row.kind === 'heading' || row.kind === 'tab') {
-      heading = ((row.kind === 'tab' ? row.tabName : row.headingName) ?? '').trim();
+      heading = row.kind === 'tab' ? (row.tabName ?? '').trim() : paletteHeadingLabel(row);
       continue;
     }
     if (row.kind !== 'command') continue;

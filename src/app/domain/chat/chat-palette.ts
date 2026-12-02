@@ -8,7 +8,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { SAID_HIDDEN_NAME } from '@axe/domain/character/hidden-name';
 import { CHARACTER_REFERENCE, readReferenceName } from '@axe/domain/chat/chat-reference';
 import { withInlineStampsAsSpaces } from '@axe/domain/chat/inline-stamp';
-import { isPaletteTabLine } from '@axe/domain/chat/palette-rows';
+import { paletteRowsOf } from '@axe/domain/chat/palette-rows';
 import { isTargetCountReference } from '@axe/domain/chat/target-count';
 import { isTargetNumberReference } from '@axe/domain/chat/target-number';
 import { DataElement, DataElementFieldType } from '@axe/domain/data/data-element';
@@ -59,51 +59,13 @@ export class ChatPalette extends ObjectNode {
   }
 
   /**
-   * Reads a palette line as a heading, `//---name---` or `◆name`, giving its name and line number,
-   * or null when it is not one.
+   * Every heading in the palette with its line number, sub-headings among them, for jumping to a
+   * part of a long palette; read as the palette's lines are read for drawing (see `paletteRowsOf`).
    */
-  isPaletteIndex(line: string, no: number): PaletteIndex | null {
-    const index: PaletteIndex = {
-      name: '',
-      line: 0,
-    };
-
-    if (isPaletteTabLine(line)) return null;
-
-    // takes the heading out of the form the piece-building sites write
-    const matchRes1 = line.match(/^\/\/--[-]+(.*)$/);
-    const matchRes2 = line.match(/^◆(.*)$/);
-    if (matchRes1) {
-      index.name = matchRes1[1].replace(/-+$/, '');
-      index.line = no;
-      return index;
-    }
-
-    if (matchRes2) {
-      index.name = matchRes2[1];
-      index.line = no;
-      return index;
-    }
-
-    return null;
-  }
-
-  /** Every heading in the palette with its line number, for jumping to a part of a long palette. */
   get paletteIndex(): PaletteIndex[] {
-    let count = 0;
-    let ret;
-    const indexList: PaletteIndex[] = [];
-    const palettString = this.value as string;
-    const palettes = palettString.split('\n');
-
-    for (const line of palettes) {
-      ret = this.isPaletteIndex(line, count);
-      if (ret) {
-        indexList.push(ret);
-      }
-      count++;
-    }
-    return indexList;
+    return paletteRowsOf((this.value as string).split('\n')).flatMap((row) =>
+      row.kind === 'heading' ? [{ name: row.headingName ?? '', line: row.lineIndex }] : []
+    );
   }
 
   /** Every palette line containing the text, variable definitions included, in order. */

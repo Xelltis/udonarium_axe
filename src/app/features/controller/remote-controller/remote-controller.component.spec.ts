@@ -186,6 +186,28 @@ describe('RemoteControllerComponent', () => {
     expect(row(1)).toBe('//回復=3');
   });
 
+  it('draws a square line under a heading as a sub-heading set in under it, and one with no heading above as a line', () => {
+    const char = createChar('テスト');
+    char.remoteController!.setPalette('◆回復\n■ポーション\nHP+5');
+    component.character.set(char);
+    fixture.detectChanges();
+    const row = (line: number) =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(`[data-line="${line}"]`)!;
+
+    expect(row(0).textContent?.trim()).toBe('◆回復');
+    expect(row(1).textContent?.trim()).toBe('■ポーション');
+    expect(row(1).classList).toContain('pl-6!');
+    expect(row(0).classList).not.toContain('pl-6!');
+
+    const without = createChar('別人');
+    without.remoteController!.setPalette('■ポーション\nHP+5');
+    component.character.set(without);
+    fixture.detectChanges();
+
+    expect(row(0).textContent).toBe('■ポーション');
+    expect(row(0).classList).toContain('cursor-pointer');
+  });
+
   describe('the tabs the panel sends its word to', () => {
     afterEach(() => {
       for (const tab of [...ChatTabList.instance.chatTabs]) tab.destroy();

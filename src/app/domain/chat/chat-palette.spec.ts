@@ -158,6 +158,19 @@ describe('ChatPalette', () => {
     expect(palette.paletteIndex.map((index) => index.name)).toEqual(['攻撃', '◆◆飾り']);
   });
 
+  it('lists the sub-headings among the headings, as the palette is drawn', () => {
+    const palette = new ChatPalette();
+    palette.initialize();
+    palette.setPalette('■前\n◆戦闘\n■攻撃\n2d6');
+    expect(palette.paletteIndex).toEqual([
+      { name: '戦闘', line: 1 },
+      { name: '攻撃', line: 2 },
+    ]);
+
+    palette.setPalette('■攻撃\n2d6');
+    expect(palette.paletteIndex).toEqual([]);
+  });
+
   describe('evaluate()', () => {
     it('expands the variables', () => {
       const palette = new ChatPalette();

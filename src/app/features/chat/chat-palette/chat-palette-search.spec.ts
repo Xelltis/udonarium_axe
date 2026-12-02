@@ -56,6 +56,26 @@ describe('searchPaletteRows()', () => {
     expect(searchPaletteRows(palette, '攻撃').map((result) => result.heading)).toEqual(['', '戦闘']);
   });
 
+  it('names a line under a sub-heading by the heading and the sub-heading, and searches no sub-heading', () => {
+    const palette = rows('◆戦闘\n2d6 攻撃\n■攻撃\nk20 攻撃\n◆◆探索\n攻撃 目星');
+
+    expect(searchPaletteRows(palette, '攻撃').map((result) => [result.heading, result.row.text])).toEqual([
+      ['探索', '攻撃 目星'],
+      ['戦闘', '2d6 攻撃'],
+      ['戦闘 / 攻撃', 'k20 攻撃'],
+    ]);
+  });
+
+  it('searches a square line as a line to say where no heading stands above it or it is set in', () => {
+    const palette = rows('■攻撃\nk20 攻撃\n◆戦闘\n ■攻撃 構え');
+
+    expect(searchPaletteRows(palette, '攻撃').map((result) => [result.heading, result.row.text])).toEqual([
+      ['', '■攻撃'],
+      ['戦闘', ' ■攻撃 構え'],
+      ['', 'k20 攻撃'],
+    ]);
+  });
+
   it('marks where each word searched for stands, in the line as it is written', () => {
     const [result] = searchPaletteRows(rows('２Ｄ６＋３ 攻撃'), '2d6 攻撃');
 
