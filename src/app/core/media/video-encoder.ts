@@ -1,7 +1,6 @@
 import { Logger } from '@axe/core/logging/logger';
-import { isMediaRecordingSupported, recordVideo } from '@axe/core/media/media-recorder-encoder';
+import { isVideoEncodingSupported } from '@axe/core/media/video-encoding-support';
 import { delay } from '@axe/core/util/delay';
-import { downloadBlob } from '@axe/core/util/download-blob';
 
 /** What a frame is painted on: the offscreen canvas WebCodecs encodes, or the canvas a MediaRecorder records. */
 export type VideoPaintTarget = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -60,13 +59,6 @@ export const VIDEO_INLINE_INDEX_BUDGET_BYTES = 512 * 1024 * 1024;
 export const VIDEO_ENCODE_QUEUE_LIMIT = 8;
 export const AUDIO_FRAME_SAMPLES = 1024;
 export const AUDIO_BITRATE = 192_000;
-
-/** Whether this browser has the WebCodecs video encoder and OffscreenCanvas for a fast export. */
-export function isVideoEncodingSupported(): boolean {
-  return (
-    typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined' && typeof OffscreenCanvas !== 'undefined'
-  );
-}
 
 /** Whether this browser has the WebCodecs audio encoder; without it a fast export has no sound. */
 function isAudioEncodingSupported(): boolean {
@@ -146,40 +138,6 @@ export function avcCodecFor(width: number, height: number, fps = 30): string {
   const fits = AVC_LEVELS.find(([, rate, size]) => perFrame <= size && perSecond <= rate);
   const level = (fits ?? AVC_LEVELS[AVC_LEVELS.length - 1])[0];
   return `avc1.6400${level.toString(16).padStart(2, '0')}`;
-}
-
-export class VideoEncoderGateway {
-  private static _instance: VideoEncoderGateway;
-  /** The gateway shared by the whole app, created on first use. */
-  static get instance(): VideoEncoderGateway {
-    if (!VideoEncoderGateway._instance) VideoEncoderGateway._instance = new VideoEncoderGateway();
-    return VideoEncoderGateway._instance;
-  }
-
-  /** Whether this browser can export video at all, with WebCodecs or by recording in real time. */
-  get isSupported(): boolean {
-    return isVideoEncodingSupported() || isMediaRecordingSupported();
-  }
-
-  /** A browser without WebCodecs falls back to recording in real time. */
-  get isRealtimeOnly(): boolean {
-    return !isVideoEncodingSupported() && isMediaRecordingSupported();
-  }
-
-  /**
-   * Exports a video with WebCodecs when available and by recording in real time otherwise.
-   *
-   * Null when the export fails or is cancelled.
-   */
-  encode(request: VideoEncodeRequest): Promise<EncodedVideo | null> {
-    return isVideoEncodingSupported() ? encodeVideo(request) : recordVideo(request);
-  }
-
-  /** Downloads an exported video, skipping a null blob, which was already written to a file. */
-  save(blob: Blob | null, fileName: string): void {
-    // Where a destination was given, the file is already written.
-    if (blob) downloadBlob(blob, fileName);
-  }
 }
 
 /**

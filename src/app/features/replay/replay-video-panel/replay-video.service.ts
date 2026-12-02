@@ -8,7 +8,8 @@ import {
 } from '@axe/application/replay/replay-video-studio.service';
 import { encodeReplayVideoInWorker } from '@axe/application/replay/replay-video-worker-client';
 import { Logger } from '@axe/core/logging/logger';
-import { VideoEncoderGateway, type VideoSoundSource } from '@axe/core/media/video-encoder';
+import type { VideoSoundSource } from '@axe/core/media/video-encoder';
+import { VideoEncoderGateway } from '@axe/core/media/video-encoder-gateway';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { replayArchiveName } from '@axe/domain/replay/replay-archive';

@@ -123,7 +123,11 @@
   @if (!mobile.isActive()) {
     <fab-drawer />
   }
-  <shortcut-sheet />
+  @defer (when buttonGuide.shown()) {
+    <shortcut-sheet />
+  } @error {
+    <ng-container appReloadNotice />
+  }
   <room-restore-banner />
   <gpu-notice />
   @defer (when replayStaging.isStaging()) {
@@ -134,7 +138,11 @@
   @defer (when widgets.recording()) {
     <replay-indicator />
   }
-  <replay-board-banner />
+  @defer (when replayPlayback.isBoardMode()) {
+    <replay-board-banner />
+  } @error {
+    <ng-container appReloadNotice />
+  }
   @defer (when visualNovel.active()) {
     @if (visualNovel.active()) {
       <visual-novel-overlay />
@@ -170,8 +178,16 @@
   <ng-container appReloadNotice />
 }
 <switch-notice />
-<move-plan-band />
-<target-band />
+@defer (when movePlanner.isPlanning()) {
+  <move-plan-band />
+} @error {
+  <ng-container appReloadNotice />
+}
+@defer (when targetBandWanted()) {
+  <target-band />
+} @error {
+  <ng-container appReloadNotice />
+}
 @defer (when groundBrush.active()) {
   <ground-brush-band />
 } @error {
@@ -182,6 +198,10 @@
 } @error {
   <ng-container appReloadNotice />
 }
-<interrupt-prompt />
+@defer (when interruptAsked()) {
+  <interrupt-prompt />
+} @error {
+  <ng-container appReloadNotice />
+}
 <ui-snackbar />
 <div #modalLayer></div>

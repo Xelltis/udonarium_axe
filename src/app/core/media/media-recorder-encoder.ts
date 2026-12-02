@@ -1,5 +1,6 @@
 import { Logger } from '@axe/core/logging/logger';
 import type { EncodedVideo, VideoEncodeRequest, VideoSoundSource } from '@axe/core/media/video-encoder';
+import { isMediaRecordingSupported } from '@axe/core/media/video-encoding-support';
 import { delay } from '@axe/core/util/delay';
 
 /**
@@ -16,11 +17,6 @@ const CANDIDATE_TYPES = [
   'video/webm;codecs=vp8,opus',
   'video/webm',
 ] as const;
-
-/** Whether MediaRecorder can export here in real time, the fallback when WebCodecs is missing. */
-export function isMediaRecordingSupported(): boolean {
-  return typeof MediaRecorder !== 'undefined' && typeof HTMLCanvasElement !== 'undefined';
-}
 
 /** The container this browser accepts, or null when none is known. */
 export function mediaRecordingType(): string | null {

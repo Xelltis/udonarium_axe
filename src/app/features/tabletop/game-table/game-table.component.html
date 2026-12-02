@@ -169,7 +169,11 @@
     } @error {
       <ng-container appReloadNotice />
     }
-    <effect-target-overlay class="contents"></effect-target-overlay>
+    @defer (when isPickingEffectTarget()) {
+      <effect-target-overlay class="contents"></effect-target-overlay>
+    } @error {
+      <ng-container appReloadNotice />
+    }
     <table-drop-preview></table-drop-preview>
     <table-altitude-guide-overlay class="contents"></table-altitude-guide-overlay>
     @defer (when measuresAnything()) {

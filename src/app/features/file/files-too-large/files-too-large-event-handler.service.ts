@@ -1,6 +1,7 @@
-import { DestroyRef, inject, Injectable } from '@angular/core';
+import { DestroyRef, inject, Injectable, Injector } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import {
   emitImageDropped,
@@ -11,7 +12,6 @@ import {
 } from '@axe/core/event/domain-events';
 import { MAX_LOADED_IMAGE_BYTES } from '@axe/core/storage/file-archiver';
 import { filesTooLargeMessage } from '@axe/features/file/files-too-large/files-too-large-message';
-import { ImageEditQueue } from '@axe/ui/components/image-editor/image-edit-queue.service';
 
 /** How long the notice stays, a little longer than most, since it names files to go and find. */
 const NOTICE_MS = 8000;
@@ -28,8 +28,9 @@ const NOTICE_MS = 8000;
 @Injectable({ providedIn: 'root' })
 export class FilesTooLargeEventHandlerService {
   private readonly snackbar = inject(SnackbarService);
-  private readonly editQueue = inject(ImageEditQueue);
   private readonly rolePermission = inject(RolePermissionService);
+  private readonly injector = inject(Injector);
+  private readonly loadFailureNotice = inject(LOAD_FAILURE_NOTICE);
   private readonly t = inject(TRANSLATE_FN);
 
   constructor() {
@@ -40,8 +41,16 @@ export class FilesTooLargeEventHandlerService {
     const editable = this.rolePermission.canEditTabletop() ? event.files.filter((entry) => entry.file) : [];
     this.tell(event.files.filter((entry) => !editable.includes(entry)));
     if (editable.length === 0) return;
+    const editQueue = await import('@axe/ui/components/image-editor/image-edit-queue.service').then(
+      (m) => this.injector.get(m.ImageEditQueue),
+      () => null
+    );
+    if (!editQueue) {
+      this.loadFailureNotice();
+      return;
+    }
     const placed: ImageDroppedEvent[] = [];
-    const { oversized } = await this.editQueue.editAll(
+    const { oversized } = await editQueue.editAll(
       editable.map((entry) => entry.file!),
       (file, image) => {
         const dropPoint = editable.find((entry) => entry.file === file)?.dropPoint;

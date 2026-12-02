@@ -53,6 +53,7 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import type { TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
 import { GameCharacterComponent } from '@axe/features/character/game-character/game-character.component';
 import { GameCharacterMenuService } from '@axe/features/character/game-character/game-character-menu.service';
+import { GameCharacterMenuOpenerService } from '@axe/features/character/game-character/game-character-menu-opener.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { MovableDirective } from '@axe/ui/directives/movable.directive';
@@ -68,6 +69,7 @@ describe('GameCharacterComponent', () => {
       imports: [GameCharacterComponent],
       providers: [...TEST_PROVIDERS],
     }).compileComponents();
+    await TestBed.inject(GameCharacterMenuOpenerService).load();
   });
 
   beforeEach(() => {

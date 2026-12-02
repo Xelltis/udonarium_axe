@@ -75,9 +75,9 @@ import { PieceMotionKind } from '@axe/domain/tabletop/world/piece-motions';
 import { BuffBadgeComponent } from '@axe/features/character/buff-badge/buff-badge.component';
 import {
   GameCharacterMenuHost,
-  GameCharacterMenuService,
+  GameCharacterMenuOpenerService,
   screenCentreOf,
-} from '@axe/features/character/game-character/game-character-menu.service';
+} from '@axe/features/character/game-character/game-character-menu-opener.service';
 import { landsOnPiece, opensDetailOnDoubleClick } from '@axe/features/character/game-character/piece-double-click';
 import { PieceMultiAngleOrbit } from '@axe/features/character/game-character/piece-multi-angle-orbit';
 import { PieceResourceChanges } from '@axe/features/character/game-character/piece-resource-changes';
@@ -153,7 +153,7 @@ const ROLL_HANDLE_GAP_PX = 7;
 })
 export class GameCharacterComponent {
   private readonly contextMenuService = inject(ContextMenuService);
-  private readonly menu = inject(GameCharacterMenuService);
+  private readonly menu = inject(GameCharacterMenuOpenerService);
   private readonly roomRules = inject(RoomRulesService);
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly pointerDeviceService = inject(PointerDeviceService);

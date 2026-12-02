@@ -12,21 +12,27 @@ import { HandRailService } from '@axe/application/card/hand-rail.service';
 import { ChatFontService } from '@axe/application/chat/chat-font.service';
 import { SpeechBubbleService } from '@axe/application/chat/speech-bubble.service';
 import { DiceThrowService } from '@axe/application/dice/dice-throw.service';
+import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { AudioAnalysisService } from '@axe/application/media/audio-analysis.service';
 import { CutInService } from '@axe/application/media/cut-in.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { ReplayPlaybackService } from '@axe/application/replay/replay-playback.service';
 import { ReplayStagingService } from '@axe/application/replay/replay-staging.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { GravityService } from '@axe/application/tabletop/gravity.service';
 import { GroundBrushService } from '@axe/application/tabletop/ground-brush.service';
 import { LegacyScratchMaskMigrationService } from '@axe/application/tabletop/legacy-scratch-mask-migration.service';
+import { MoveInterruptService } from '@axe/application/tabletop/move-interrupt.service';
+import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
+import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { PlacingService } from '@axe/application/tabletop/placing.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
+import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { MotionService } from '@axe/application/ui/motion.service';
@@ -205,8 +211,31 @@ export class AppComponent {
   /** The brush that shapes the ground, whose band is fetched the first time it is taken up. */
   protected readonly groundBrush = inject(GroundBrushService);
   protected readonly ruler = inject(RulerService);
+  /** The names written beside every button, whose cheat sheet is fetched the first time they come out. */
+  protected readonly buttonGuide = inject(ButtonGuideService);
+  /** The working out of a move, whose band is fetched the first time a move is worked out. */
+  protected readonly movePlanner = inject(MovePlannerService);
+  private readonly pieceTarget = inject(PieceTargetService);
+  private readonly effectTargeting = inject(EffectTargetingService);
+  /**
+   * Whether the band of aims has anything to say: a piece on the table is aimed at, or an effect is
+   * held ready. Its code is fetched the first time it has.
+   */
+  protected readonly targetBandWanted = computed(
+    () => this.effectTargeting.isPicking() || this.pieceTarget.onTable().length > 0
+  );
+  private readonly interrupts = inject(MoveInterruptService);
+  /**
+   * Whether a move waits on the room to step into it, as this peer's own or as one it may answer or
+   * rule on; the band that asks is fetched the first time one does.
+   */
+  protected readonly interruptAsked = computed(
+    () => this.interrupts.waiting() !== null || this.interrupts.offer() !== null
+  );
   /** The staging of a replay's scene, whose banner is fetched the first time a scene is staged. */
   protected readonly replayStaging = inject(ReplayStagingService);
+  /** The playing of replays, whose banner for the board is fetched the first time one is played on it. */
+  protected readonly replayPlayback = inject(ReplayPlaybackService);
   /** Whether the page was opened from an invitation, which the join is fetched for only then. */
   protected readonly invited = parseInviteLink(location.hash) !== null;
   protected readonly widgets = inject(WidgetVisibilityService);

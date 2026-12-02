@@ -91,6 +91,24 @@ describe('GameTableComponent', () => {
     }
   });
 
+  it('leaves the marks of an effect’s targets out until an effect is held ready, and puts them in when one is', async () => {
+    fixture.detectChanges();
+    const overlay = () => (fixture.nativeElement as HTMLElement).querySelector('effect-target-overlay');
+    expect(overlay()).toBeNull();
+
+    const targeting = TestBed.inject(EffectTargetingService);
+    targeting.begin(new EffectPreset());
+    try {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(overlay()).not.toBeNull();
+    } finally {
+      targeting.cancel();
+    }
+  });
+
   it('holds its camera still while the first-person view is up, and lets it go after', () => {
     fixture.detectChanges();
     const piece = GameCharacter.create('コマ', 1, '');

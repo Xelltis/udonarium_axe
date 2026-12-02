@@ -23,12 +23,7 @@ import { ModelNamesService } from '@axe/application/tabletop/model-names.service
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
 import { hasPartLook, PiecePartsService } from '@axe/application/tabletop/piece-parts.service';
-import {
-  PIECE_QUICK_ACTIONS,
-  PieceQuickAction,
-  PieceQuickActionsPort,
-  PieceQuickActionsService,
-} from '@axe/application/tabletop/piece-quick-actions.service';
+import { PieceQuickAction } from '@axe/application/tabletop/piece-quick-actions.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { RangeShapeInvokeService } from '@axe/application/tabletop/range-shape-invoke.service';
 import { RideMenuModel, RideService } from '@axe/application/tabletop/ride.service';
@@ -61,6 +56,11 @@ import {
   FightMenuEntries,
   type ModelMotionEntry,
 } from '@axe/features/character/game-character/game-character-context-menu';
+import {
+  type GameCharacterMenuHost,
+  GameCharacterMenuOpenerService,
+  screenCentreOf,
+} from '@axe/features/character/game-character/game-character-menu-opener.service';
 import { buildPartContextMenu } from '@axe/features/character/game-character/part-context-menu';
 import {
   doesAnything,
@@ -83,27 +83,6 @@ interface BattleCutInPanelHandle {
   focusOn(identifier: string): void;
 }
 
-/** What a character's menu reads of the piece as it is drawn on the table. */
-export interface GameCharacterMenuHost {
-  /** How the buffs over the piece are drawn, which its menu switches. */
-  buffViewMode(): BuffViewMode;
-  setBuffViewMode(mode: BuffViewMode): void;
-  /** The piece's box on screen, or undefined where it is not drawn. */
-  bounds(): DOMRect | undefined;
-  /** How far from the piece's middle, on screen, a radial menu keeps clear of what is drawn round it. */
-  clearanceRadius(bounds: DOMRect): number;
-}
-
-/** The middle of a box on screen, or the fallback where there is no box. */
-export function screenCentreOf(
-  bounds: DOMRect | undefined,
-  fallback: { x: number; y: number }
-): { x: number; y: number } {
-  return bounds
-    ? { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }
-    : { x: fallback.x, y: fallback.y };
-}
-
 /** How many of a model's own motions the menu of a piece offers to play. */
 const MOST_MODEL_MOTIONS = 24;
 
@@ -112,7 +91,7 @@ const MOST_MODEL_MOTIONS = 24;
  * that the menu opens in turn.
  */
 @Injectable({ providedIn: 'root' })
-export class GameCharacterMenuService implements PieceQuickActionsPort {
+export class GameCharacterMenuService {
   private readonly contextMenuService = inject(ContextMenuService);
   private readonly boardSwitches = inject(BoardSwitchService);
   private readonly concealment = inject(ConcealmentService);
@@ -153,39 +132,15 @@ export class GameCharacterMenuService implements PieceQuickActionsPort {
   private readonly roomPanels = inject(RoomPanelService);
   private readonly pieceReset = inject(PieceResetService);
   private readonly confirm = inject(ConfirmService);
-
-  /** What draws each piece on the table just now, by the piece, which its menu is opened round. */
-  private readonly hosts = new Map<string, GameCharacterMenuHost>();
-
-  constructor() {
-    inject(PieceQuickActionsService).provide(this);
-  }
+  /** What says which pieces are drawn, and what a piece's detail may offer of this menu. */
+  private readonly opener = inject(GameCharacterMenuOpenerService);
 
   /**
-   * Says what draws a piece, so that the piece's menu can be opened from its detail as well as from
-   * a right-click on it. The function returned takes it back, once the piece is drawn no more.
+   * Does one of the things a piece's detail offers of its menu (see
+   * {@link GameCharacterMenuOpenerService.offered}), through what the entry of the menu itself calls.
    */
-  attach(identifier: string, host: GameCharacterMenuHost): () => void {
-    this.hosts.set(identifier, host);
-    return () => {
-      if (this.hosts.get(identifier) === host) this.hosts.delete(identifier);
-    };
-  }
-
-  /**
-   * What a piece's detail may offer of its menu: nothing to a seat the menu does not open for, only
-   * the aiming for a piece the reader may not view, and otherwise the first things the menu lists,
-   * with the menu itself where the piece is drawn for it to open round.
-   */
-  offered(char: GameCharacter): readonly PieceQuickAction[] {
-    if (!this.rolePermission.canEditTabletop()) return [];
-    if (!this.disclosureService.canView(char)) return ['target'];
-    return PIECE_QUICK_ACTIONS.filter((action) => action !== 'menu' || this.hosts.has(char.identifier));
-  }
-
-  /** Does one of them, through what the entry of the menu itself calls. */
   run(char: GameCharacter, action: PieceQuickAction, at: PointerCoordinate): void {
-    if (!this.offered(char).includes(action)) return;
+    if (!this.opener.offered(char).includes(action)) return;
     switch (action) {
       case 'detail':
         return this.showDetail(char);
@@ -198,7 +153,7 @@ export class GameCharacterMenuService implements PieceQuickActionsPort {
       case 'target':
         return this.pieceTarget.toggle(char);
       case 'menu': {
-        const host = this.hosts.get(char.identifier);
+        const host = this.opener.hostOf(char.identifier);
         if (host) this.open(char, host, at);
       }
     }

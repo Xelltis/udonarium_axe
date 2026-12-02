@@ -928,6 +928,10 @@ export class GameTableComponent {
   readonly screenShake = computed(() => this.effectPlaybackService.shake());
 
   readonly isPickingTarget = computed(() => this.cardTargetService.isPicking());
+  /**
+   * Whether an effect is held ready for its targets to be picked, which is when its marks are laid on
+   * the table; their code is fetched the first time one is.
+   */
   readonly isPickingEffectTarget = computed(() => this.effectTargetingService.isPicking());
   /** Whether a move is being worked out, which is when the table says how to work one out. */
   readonly isPlanningMove = this.movePlan.isPlanning;

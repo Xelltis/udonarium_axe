@@ -25,22 +25,15 @@ import { DataElement } from '@axe/domain/data/data-element';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { TabletopDisplaySettings } from '@axe/domain/tabletop/tabletop-display';
+import { GameCharacterMenuService } from '@axe/features/character/game-character/game-character-menu.service';
 import {
   GameCharacterMenuHost,
-  GameCharacterMenuService,
-  screenCentreOf,
-} from '@axe/features/character/game-character/game-character-menu.service';
+  GameCharacterMenuOpenerService,
+} from '@axe/features/character/game-character/game-character-menu-opener.service';
 import type { PieceResetChoice } from '@axe/features/character/game-character/piece-reset-context-menu';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import type { MockInstance } from 'vitest';
-
-describe('screenCentreOf', () => {
-  it('is the middle of the box, or the fallback where there is no box', () => {
-    expect(screenCentreOf(new DOMRect(100, 50, 40, 20), { x: 1, y: 2 })).toEqual({ x: 120, y: 60 });
-    expect(screenCentreOf(undefined, { x: 1, y: 2 })).toEqual({ x: 1, y: 2 });
-  });
-});
 
 describe('GameCharacterMenuService', () => {
   let service: GameCharacterMenuService;
@@ -98,33 +91,40 @@ describe('GameCharacterMenuService', () => {
   });
 
   describe('what a piece’s detail may offer of its menu', () => {
+    let opener: GameCharacterMenuOpenerService;
+
+    beforeEach(async () => {
+      opener = TestBed.inject(GameCharacterMenuOpenerService);
+      await opener.load();
+    });
+
     afterEach(() => {
       PeerCursor.myCursor = null!;
     });
 
     it('is the first things the menu lists, and the menu itself once the piece is drawn for it to open round', () => {
-      expect(service.offered(character)).toEqual(['detail', 'palette', 'remote', 'buff', 'target']);
+      expect(opener.offered(character)).toEqual(['detail', 'palette', 'remote', 'buff', 'target']);
 
-      const takeBack = service.attach(character.identifier, host());
-      expect(service.offered(character)).toEqual(PIECE_QUICK_ACTIONS);
+      const takeBack = opener.attach(character.identifier, host());
+      expect(opener.offered(character)).toEqual(PIECE_QUICK_ACTIONS);
 
       takeBack();
-      expect(service.offered(character)).not.toContain('menu');
+      expect(opener.offered(character)).not.toContain('menu');
     });
 
     it('is nothing for a guest, for whom the menu does not open', () => {
       PeerCursor.myCursor = { role: PeerRole.Guest, identifier: 'guest' } as PeerCursor;
 
-      expect(service.offered(character)).toEqual([]);
-      service.run(character, 'target', at);
+      expect(opener.offered(character)).toEqual([]);
+      opener.run(character, 'target', at);
       expect(character.targeted).toBe(false);
     });
 
     it('is only the aiming for a piece the reader may not view', () => {
       vi.spyOn(TestBed.inject(DisclosureService), 'canView').mockReturnValue(false);
-      service.attach(character.identifier, host());
+      opener.attach(character.identifier, host());
 
-      expect(service.offered(character)).toEqual(['target']);
+      expect(opener.offered(character)).toEqual(['target']);
     });
 
     it('opens the panels the entries of the menu open, and aims as the entry does', () => {
@@ -133,10 +133,10 @@ describe('GameCharacterMenuService', () => {
       const palette = vi.spyOn(panels, 'openChatPalette').mockImplementation(() => undefined as never);
       const remote = vi.spyOn(panels, 'openRemoteController').mockImplementation(() => undefined as never);
 
-      service.run(character, 'detail', at);
-      service.run(character, 'palette', at);
-      service.run(character, 'remote', at);
-      service.run(character, 'target', at);
+      opener.run(character, 'detail', at);
+      opener.run(character, 'palette', at);
+      opener.run(character, 'remote', at);
+      opener.run(character, 'target', at);
 
       expect(sheet).toHaveBeenCalledWith(character, expect.any(String), expect.anything());
       expect(palette).toHaveBeenCalledWith(character);
@@ -147,16 +147,16 @@ describe('GameCharacterMenuService', () => {
 
     it('opens the menu itself where it was asked for, round what draws the piece', () => {
       seeTable(false, 'standard');
-      service.attach(character.identifier, host());
+      opener.attach(character.identifier, host());
 
-      service.run(character, 'menu', at);
+      opener.run(character, 'menu', at);
 
       expect(open).toHaveBeenCalledTimes(1);
       expect(open.mock.calls[0][0]).toBe(at);
     });
 
     it('opens no menu for a piece nothing draws', () => {
-      service.run(character, 'menu', at);
+      opener.run(character, 'menu', at);
 
       expect(open).not.toHaveBeenCalled();
     });

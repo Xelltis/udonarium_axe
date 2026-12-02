@@ -1,5 +1,11 @@
+import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AppComponent } from '@axe/app.component';
+import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
+import { ReplayPlaybackService } from '@axe/application/replay/replay-playback.service';
+import { MoveInterruptService } from '@axe/application/tabletop/move-interrupt.service';
+import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
+import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
@@ -34,11 +40,12 @@ describe('AppComponent', () => {
    * left running past the end of the file is still loading as the next file in the worker begins,
    * and fails it once this file's environment is torn down.
    */
-  async function boot() {
+  async function boot(prepare?: () => void) {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
       providers: [...TEST_PROVIDERS],
     }).compileComponents();
+    prepare?.();
     const openInTurn = vi.spyOn(TestBed.inject(RoomPanelService), 'openInTurn').mockImplementation(() => undefined);
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
@@ -84,6 +91,71 @@ describe('AppComponent', () => {
     await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelector('hotbar')).toBeTruthy();
+  });
+
+  /** Stands a signal of the test's own in for one a service reads out, before the screen reading it is made. */
+  function standIn<T>(service: object, name: string, value: T): WritableSignal<T> {
+    const held = signal(value);
+    Object.defineProperty(service, name, { value: held, configurable: true });
+    return held;
+  }
+
+  it('fetches the cheat sheet the first time the names of the buttons come out', async () => {
+    const { fixture } = await boot();
+    expect(fixture.nativeElement.querySelector('shortcut-sheet')).toBeNull();
+
+    TestBed.inject(ButtonGuideService).show();
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('shortcut-sheet [data-testid="shortcut-sheet"]')).toBeTruthy();
+  });
+
+  it('fetches the band a move is worked out on the first time a move is', async () => {
+    let planning!: WritableSignal<boolean>;
+    const { fixture } = await boot(() => (planning = standIn(TestBed.inject(MovePlannerService), 'isPlanning', false)));
+    expect(fixture.nativeElement.querySelector('move-plan-band')).toBeNull();
+
+    planning.set(true);
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="move-plan-hint"]')).toBeTruthy();
+  });
+
+  it('fetches the band of aims the first time an effect is held ready', async () => {
+    let picking!: WritableSignal<boolean>;
+    const { fixture } = await boot(
+      () => (picking = standIn(TestBed.inject(EffectTargetingService), 'isPicking', false))
+    );
+    expect(fixture.nativeElement.querySelector('target-band')).toBeNull();
+
+    picking.set(true);
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('target-band')?.childElementCount).toBeGreaterThan(0);
+  });
+
+  it('fetches the band that asks the room to step into a move the first time a move waits on it', async () => {
+    let waiting!: WritableSignal<object | null>;
+    const { fixture } = await boot(() => (waiting = standIn(TestBed.inject(MoveInterruptService), 'waiting', null)));
+    expect(fixture.nativeElement.querySelector('interrupt-prompt')).toBeNull();
+
+    waiting.set({});
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="interrupt-waiting"]')).toBeTruthy();
+  });
+
+  it('fetches the banner of a replay played on the board the first time one is', async () => {
+    let boardMode!: WritableSignal<boolean>;
+    const { fixture } = await boot(
+      () => (boardMode = standIn(TestBed.inject(ReplayPlaybackService), 'isBoardMode', false))
+    );
+    expect(fixture.nativeElement.querySelector('replay-board-banner')).toBeNull();
+
+    boardMode.set(true);
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.querySelector('replay-board-banner')?.childElementCount).toBeGreaterThan(0);
   });
 
   it('brings the search for a feature out over the screen once it is asked for', async () => {

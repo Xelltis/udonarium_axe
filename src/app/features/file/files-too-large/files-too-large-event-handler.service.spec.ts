@@ -6,6 +6,7 @@ import { emitFilesTooLarge, imageDropped$, ImageDroppedEvent } from '@axe/core/e
 import { MAX_LOADED_IMAGE_BYTES } from '@axe/core/storage/file-archiver';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { FilesTooLargeEventHandlerService } from '@axe/features/file/files-too-large/files-too-large-event-handler.service';
+import { loadedBy } from '@axe/testing/module-imports';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { ImageAdded, ImageEditQueue } from '@axe/ui/components/image-editor/image-edit-queue.service';
 
@@ -95,6 +96,12 @@ describe('FilesTooLargeEventHandlerService', () => {
 
     closeEditor();
     await vi.waitFor(() => expect(placed).toHaveLength(1));
+  });
+
+  it('fetches the editor with the first picture it opens, rather than with the page', () => {
+    expect(loadedBy('src/app/features/file/files-too-large/files-too-large-event-handler.service.ts')).not.toContain(
+      '@axe/ui/components/image-editor/image-edit-queue.service'
+    );
   });
 
   it('names a picture from inside an archive rather than opening it', () => {

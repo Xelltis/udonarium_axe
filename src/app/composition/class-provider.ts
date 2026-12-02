@@ -1,5 +1,5 @@
 import { Provider } from '@angular/core';
-import { VideoEncoderGateway } from '@axe/core/media/video-encoder';
+import { VideoEncoderGateway } from '@axe/core/media/video-encoder-gateway';
 import { AssetHttpStore } from '@axe/core/storage/asset-http-store';
 import { AudioSharingSystem } from '@axe/core/storage/audio-sharing-system';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
