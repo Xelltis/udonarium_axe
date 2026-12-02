@@ -35,6 +35,37 @@ describe('VisualNovelDisplayPanelComponent', () => {
     expect(TestBed.inject(VisualNovelSettingsService).layout()).toBe('adv');
   });
 
+  describe('where a balloon stands', () => {
+    const places = () => [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>(
+        '[data-testid="vn-balloon-place"] button'
+      ),
+    ];
+
+    it('offers one height and the speaker by name, the speaker chosen until the reader picks the other', () => {
+      expect(places().map((button) => button.textContent?.trim())).toEqual(['決まった高さ', '話し手の頭の上']);
+      expect(places().map((button) => button.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+
+      places()[0].click();
+      fixture.detectChanges();
+
+      expect(TestBed.inject(VisualNovelSettingsService).balloonPlace()).toBe('fixed');
+      expect(places().map((button) => button.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+    });
+
+    it('is left to be chosen only while lines are shown in balloons', () => {
+      component.settings.setLayout('adv');
+      fixture.detectChanges();
+
+      expect(places().every((button) => button.disabled)).toBe(true);
+
+      component.settings.setLayout('bubble');
+      fixture.detectChanges();
+
+      expect(places().some((button) => button.disabled)).toBe(false);
+    });
+  });
+
   it('offers the backdrop to the game master alone', () => {
     expect(component.scene.canDirect()).toBe(false);
   });

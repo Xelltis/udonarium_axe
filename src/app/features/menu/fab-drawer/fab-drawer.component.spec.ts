@@ -330,6 +330,21 @@ describe('FabDrawerComponent', () => {
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
       expect(toggle.getAttribute('aria-label')).toBe('メニューを開く');
     });
+
+    it('stands at the edge of the screen while it is out, as its button always does', () => {
+      const drawer = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="fab-menu"]')!;
+      const nav = drawer.querySelector('nav')!;
+      fixture.componentInstance.fabOpen.set(true);
+      fixture.detectChanges();
+      expect(nav.hasAttribute('data-screen-edge')).toBe(true);
+      expect(drawer.hasAttribute('data-screen-edge')).toBe(true);
+
+      fixture.componentInstance.fabOpen.set(false);
+      fixture.detectChanges();
+
+      expect(nav.hasAttribute('data-screen-edge')).toBe(false);
+      expect(drawer.hasAttribute('data-screen-edge')).toBe(true);
+    });
   });
 
   describe('the drawer asked where one of its entries is', () => {
@@ -608,6 +623,13 @@ describe('FabDrawerComponent', () => {
       standsAt(window.innerHeight - 60);
       await settle();
       expect(sheet()!.style.maxHeight).toBe(`${window.innerHeight - 60 + 48 - 12}px`);
+    });
+
+    it('stands at the edge of the screen while it is out, rather than the column it keeps out of sight', async () => {
+      await drawn({ open: true, narrow: false, pinned: false });
+
+      expect(sheet()!.closest('menu-sheet')!.hasAttribute('data-screen-edge')).toBe(true);
+      expect(root.querySelector('nav')!.hasAttribute('data-screen-edge')).toBe(false);
     });
 
     it('is made the narrow column of marks and back, kept for the next time', async () => {

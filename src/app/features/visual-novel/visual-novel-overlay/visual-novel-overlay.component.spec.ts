@@ -1,3 +1,11 @@
+import {
+  ApplicationRef,
+  ChangeDetectionStrategy,
+  Component,
+  createComponent as createAngularComponent,
+  EnvironmentInjector,
+  signal,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ChatLineEditService } from '@axe/application/chat/chat-line-edit.service';
@@ -11,6 +19,8 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import { ViewportService } from '@axe/application/ui/viewport.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ImageStorage } from '@axe/core/storage/image-storage';
@@ -30,6 +40,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
+import { tableRangeOf } from '@axe/domain/ui/panel-dock';
 import { leftOfSlot, VN_STAGE_SLOT_COUNT } from '@axe/domain/visual-novel/vn-stage-cast';
 import { chatStreamPanelName } from '@axe/features/chat/chat-stream/chat-stream-panel.service';
 import { VisualNovelOverlayComponent } from '@axe/features/visual-novel/visual-novel-overlay/visual-novel-overlay.component';
@@ -49,6 +60,16 @@ import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/tes
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 import GameSystemClass from 'bcdice/lib/game_system';
+
+/** A menu that stands down the edge of the screen once it is brought out, drawn apart from novel mode. */
+@Component({
+  selector: 'vn-spec-standing-menu',
+  template: '@if (out()) {<nav data-screen-edge></nav>}',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class StandingMenuComponent {
+  readonly out = signal(false);
+}
 
 describe('VisualNovelOverlayComponent', () => {
   let component: VisualNovelOverlayComponent;
@@ -516,7 +537,191 @@ describe('VisualNovelOverlayComponent', () => {
     createComponent();
     const anchor = component.bubbleAnchor();
     expect(anchor?.left).toBeCloseTo(leftOfSlot(4), 3);
-    expect(anchor?.bottom).toBe('58vh');
+    expect(anchor?.bottom).toBe('calc(57.4dvh + 12px)');
+  });
+
+  describe('where the reader puts the balloon', () => {
+    const balloon = () => fixture.nativeElement.querySelector('[data-testid="vn-balloon"]') as HTMLElement | null;
+    const style = (name: string) => balloon()?.style.getPropertyValue(name);
+
+    it('stands it on the head of the speaker, one at the very edge too, until the reader puts it at one height', () => {
+      addMessage('こんにちは', 'アリス', addImage(), 0);
+      createComponent();
+
+      expect(component.bubbleAnchor()).toEqual({
+        left: leftOfSlot(0),
+        bottom: 'calc(57.4dvh + 12px)',
+        reach: { side: 0, above: 28, below: 12 },
+      });
+      expect(balloon()?.classList).toContain('vn-balloon');
+      expect(balloon()?.style.left).toBe(`${leftOfSlot(0)}%`);
+      expect(style('--vn-speaker-x')).toBe(`${leftOfSlot(0)}vw`);
+      expect(style('--vn-balloon-foot')).toBe('calc(57.4dvh + 12px)');
+      expect(style('--vn-balloon-reach-below')).toBe('12px');
+    });
+
+    it('stands it at one height, held off the edges of the stage, once the reader puts it there', () => {
+      TestBed.inject(VisualNovelSettingsService).setBalloonPlace('fixed');
+      addMessage('こんにちは', 'アリス', addImage(), 0);
+      createComponent();
+
+      expect(balloon()?.classList).toContain('vn-balloon');
+      expect(balloon()?.style.left).toBe('17%');
+      expect(style('--vn-speaker-x')).toBe('17vw');
+      expect(style('--vn-balloon-foot')).toBe('58vh');
+    });
+
+    it('stands it on the head of a portrait drawn smaller on a compact screen', () => {
+      Object.assign(TestBed.inject(ViewportService), { isCompact: signal(true) });
+      addMessage('こんにちは', 'アリス', addImage(), 4);
+      createComponent();
+
+      expect(component.bubbleAnchor()?.bottom).toBe('calc(47.15dvh + 12px)');
+    });
+  });
+
+  describe('the room the balloon is kept to', () => {
+    const stood: HTMLElement[] = [];
+    const room = (side: string) =>
+      (fixture.nativeElement.querySelector('[data-testid="vn-balloon"]') as HTMLElement).style.getPropertyValue(
+        `--vn-room-${side}`
+      );
+
+    /** Stands something marked as standing at an edge of the screen, drawn in the box given. */
+    function standAtEdge(rect: DOMRect): void {
+      const element = document.createElement('div');
+      element.setAttribute('data-screen-edge', '');
+      vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(rect);
+      document.body.appendChild(element);
+      stood.push(element);
+    }
+
+    afterEach(() => {
+      for (const element of stood.splice(0)) element.remove();
+    });
+
+    it('keeps clear of what stands at the edges of the screen, the menu down the left among them, wherever the balloon is put', () => {
+      standAtEdge(new DOMRect(12, 70, 56, 540));
+      standAtEdge(new DOMRect(300, 8, 400, 44));
+      standAtEdge(new DOMRect(200, window.innerHeight - 95, 600, 83));
+
+      for (const place of ['portrait', 'fixed'] as const) {
+        TestBed.inject(VisualNovelSettingsService).setBalloonPlace(place);
+        addMessage('こんにちは', 'アリス', addImage(), 0);
+        createComponent();
+
+        expect(room('left')).toBe('76px');
+        expect(room('right')).toBe(`${window.innerWidth - 8}px`);
+        expect(room('top')).toBe(`${window.innerHeight - 60}px`);
+        expect(room('bottom')).toBe('103px');
+        fixture.destroy();
+      }
+    });
+
+    it('follows the menu brought out once the balloon is up, as the menu is drawn', () => {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        return this.localName === 'nav' ? new DOMRect(12, 70, 56, 540) : new DOMRect();
+      });
+      addMessage('こんにちは', 'アリス', addImage(), 0);
+      createComponent();
+      const menu = createAngularComponent(StandingMenuComponent, {
+        environmentInjector: TestBed.inject(EnvironmentInjector),
+      });
+      TestBed.inject(ApplicationRef).attachView(menu.hostView);
+      document.body.appendChild(menu.location.nativeElement);
+      TestBed.tick();
+      expect(room('left')).toBe('8px');
+
+      menu.instance.out.set(true);
+      TestBed.tick();
+
+      expect(room('left')).toBe('76px');
+      menu.destroy();
+      menu.location.nativeElement.remove();
+    });
+
+    it('follows the window resized once the balloon is up', () => {
+      addMessage('こんにちは', 'アリス', addImage(), 0);
+      createComponent();
+
+      standAtEdge(new DOMRect(12, 70, 56, 540));
+      window.dispatchEvent(new Event('resize'));
+
+      expect(room('left')).toBe('76px');
+    });
+
+    it('keeps to the table between the panels docked at its sides', () => {
+      const screen = { width: window.innerWidth, height: window.innerHeight };
+      vi.spyOn(TestBed.inject(PanelDockService), 'tableRange').mockReturnValue(
+        tableRangeOf(screen, { left: 300, right: 240 })
+      );
+      addMessage('こんにちは', 'アリス', addImage(), 0);
+      createComponent();
+
+      expect(room('left')).toBe('308px');
+      expect(room('right')).toBe(`${screen.width - 248}px`);
+    });
+
+    it('takes in the bars novel mode itself stands at the edges of the screen, its line to type in among them', () => {
+      createComponent();
+      const host = fixture.nativeElement as HTMLElement;
+      const marked = (element: Element | null | undefined) => element?.closest('[data-screen-edge]') ?? null;
+      const icon = (name: string) => [...host.querySelectorAll('i.material-icons')].find((i) => i.textContent === name);
+
+      expect(marked(icon('history'))).not.toBeNull();
+      expect(marked(icon('close'))).not.toBeNull();
+      expect(marked(host.querySelector('[data-testid="vn-message"]'))).not.toBeNull();
+    });
+  });
+
+  describe('a line too long for its balloon', () => {
+    const text = () => fixture.nativeElement.querySelector('[data-vn-balloon-text]') as HTMLElement;
+
+    /** Has the text of the balloon run this far past what it shows, scrolled down this far. */
+    function overflow(height: number, scrolled: number): void {
+      Object.defineProperty(text(), 'scrollHeight', { configurable: true, value: height + 300 });
+      Object.defineProperty(text(), 'clientHeight', { configurable: true, value: height });
+      Object.defineProperty(text(), 'scrollTop', { configurable: true, writable: true, value: scrolled });
+    }
+
+    function wheel(deltaY: number): WheelEvent {
+      const event = new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true });
+      text().dispatchEvent(event);
+      return event;
+    }
+
+    it('is scrolled under the wheel before the wheel reads on, from either end of it', () => {
+      addMessage('一つ目', 'アリス', addImage(), 0);
+      addMessage('二つ目', 'アリス', addImage(), 0);
+      createComponent();
+      component.advance();
+      fixture.detectChanges();
+
+      overflow(100, 150);
+      expect(wheel(-100).defaultPrevented).toBe(false);
+      expect(component.currentMessage()?.text).toBe('二つ目');
+
+      overflow(100, 0);
+      expect(wheel(-100).defaultPrevented).toBe(true);
+      expect(component.currentMessage()?.text).toBe('一つ目');
+    });
+
+    it('keeps its end in sight while it is typed out, and is left where the reader scrolls it once it is', () => {
+      vi.useFakeTimers();
+      addMessage('あいうえおかきくけこさしすせそ', 'アリス', addImage(), 0);
+      createComponent();
+      overflow(100, 0);
+
+      vi.advanceTimersByTime(60);
+      fixture.detectChanges();
+      expect(text().scrollTop).toBe(400);
+
+      component.advance();
+      fixture.detectChanges();
+      text().scrollTop = 0;
+      fixture.detectChanges();
+      expect(text().scrollTop).toBe(0);
+    });
   });
 
   it('shows a line in the window at the foot of the screen when its speaker is not on stage', () => {

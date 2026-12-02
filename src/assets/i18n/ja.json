@@ -4670,7 +4670,12 @@
         "titleWithTab": "チャットウィンドウ - {{tab}}",
         "noTarget": "対象が未選択です",
         "writingOthers": "他 {{count}} 人 入力中",
-        "titleWithCount": "{{title}}（{{count}}）"
+        "titleWithCount": "{{title}}（{{count}}）",
+        "paletteUnderInput": "入力欄の下のチャットパレット",
+        "showPaletteUnderInput": "パレットを入力欄の下に出す",
+        "hidePaletteUnderInput": "入力欄の下のパレットを隠す",
+        "paletteUnderInputNoSpeaker": "キャラクターとして話すと、そのチャットパレットがここに出ます",
+        "paletteUnderInputEmpty": "このキャラクターのチャットパレットには行がありません"
       },
       "search": {
         "button": "検索",
@@ -4941,7 +4946,9 @@
         "ruby_size_large": "大きめ",
         "rubyHint": "チャット、ノベルモード、共有メモ、書き出すログのルビに効きます。この設定はこの端末だけのものです",
         "richInput": "書式つきの入力欄を使う",
-        "richInputTooltip": "チャットの入力欄で、太字や色、ルビを送ったあとの見た目のまま書き、記法を種類ごとに色分けして、効かない書き方に印を付けます。オフにすると、記法をそのまま打つ入力欄になります。この画面だけの設定です"
+        "richInputTooltip": "チャットの入力欄で、太字や色、ルビを送ったあとの見た目のまま書き、記法を種類ごとに色分けして、効かない書き方に印を付けます。オフにすると、記法をそのまま打つ入力欄になります。この画面だけの設定です",
+        "paletteUnderInput": "話者のチャットパレットを入力欄の下に出す",
+        "paletteUnderInputTooltip": "チャット窓の入力欄の下に、いま話しているキャラクターのチャットパレットを出します。話者を替えるとパレットも替わります。行を押すと入力欄に入り、続けてもう一度押すと送ります。この画面だけの設定です"
       },
       "systemAvatar": {
         "title": "システムちゃん",
@@ -5390,7 +5397,8 @@
         "readability": "文字の読みやすさ",
         "background": "背景（GM）",
         "layout": "表示レイアウト",
-        "asides": "プレイヤーの雑談"
+        "asides": "プレイヤーの雑談",
+        "balloonPlace": "吹き出しの位置"
       },
       "direction": {
         "title": "進行",
@@ -5536,6 +5544,12 @@
         "bubble": "吹き出し",
         "adv": "ADV",
         "nvl": "全画面"
+      },
+      "balloonPlace": {
+        "fixed": "決まった高さ",
+        "fixedHint": "吹き出しを舞台の決まった高さに出します。端に立つ話し手の吹き出しは、画面の内側に寄せます",
+        "portrait": "話し手の頭の上",
+        "portraitHint": "吹き出しを話している立ち絵の頭の上に出し、端に立つ話し手にも尻尾を向けます"
       },
       "bgmTitle": "BGM",
       "bgmStop": "停止",

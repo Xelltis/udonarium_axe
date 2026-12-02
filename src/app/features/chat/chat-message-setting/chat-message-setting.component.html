@@ -355,5 +355,20 @@
         (ngModelChange)="setRichInput($event)"
       />
     </label>
+    <label
+      class="flex cursor-pointer items-center justify-between gap-2 py-1"
+      [title]="'feature.chat.messageSetting.paletteUnderInputTooltip' | transloco"
+    >
+      <span class="text-ui-muted flex-1 text-[12px]">{{
+        'feature.chat.messageSetting.paletteUnderInput' | transloco
+      }}</span>
+      <input
+        type="checkbox"
+        name="chat-palette-under-input"
+        data-testid="chat-palette-under-input-setting"
+        [ngModel]="paletteUnderInput()"
+        (ngModelChange)="setPaletteUnderInput($event)"
+      />
+    </label>
   </section>
 </form>

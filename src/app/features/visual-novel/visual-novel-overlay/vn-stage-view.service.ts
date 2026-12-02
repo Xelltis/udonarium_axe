@@ -4,9 +4,9 @@ import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ViewportService } from '@axe/application/ui/viewport.service';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { clamp } from '@axe/core/util/clamp';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { showsPictureLook } from '@axe/domain/character/picture-look-of';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
@@ -22,8 +22,19 @@ import {
   VnStageSource,
 } from '@axe/domain/visual-novel/vn-stage-cast';
 import { readableMessageName, readableMessageText } from '@axe/features/visual-novel/visual-novel-message';
+import { VnBalloonAnchor, vnBalloonAnchor } from '@axe/features/visual-novel/visual-novel-overlay/vn-balloon-anchor';
 import { VisualNovelPlaybackService } from '@axe/features/visual-novel/visual-novel-playback.service';
 import { VisualNovelSettingsService, VnLayout } from '@axe/features/visual-novel/visual-novel-settings.service';
+
+/**
+ * How tall a portrait stands on the stage, in dvh, with the classes that draw it so - a picture,
+ * and a 3D model in its box - on a compact screen and on any other. A balloon put on the speaker
+ * is put by the same height.
+ */
+const PORTRAIT_SIZES = {
+  compact: { heightDvh: 46, picture: 'h-[46dvh]', model: 'h-[46dvh] w-[30dvh]' },
+  regular: { heightDvh: 56, picture: 'h-[56dvh]', model: 'h-[56dvh] w-[36dvh]' },
+} as const;
 
 const EMOTION_MARK_COLORS: Record<Exclude<VnEmotionMark, 'none'>, string> = {
   surprise: 'text-red-500',
@@ -54,6 +65,7 @@ export class VnStageViewService {
   private readonly language = inject(LanguageService);
   private readonly settings = inject(VisualNovelSettingsService);
   private readonly playback = inject(VisualNovelPlaybackService);
+  private readonly isCompact = inject(ViewportService).isCompact;
 
   private readonly chatTab = this.playback.chatTab;
   private readonly messages = this.playback.messages;
@@ -344,11 +356,23 @@ export class VnStageViewService {
     return layout;
   });
 
-  readonly bubbleAnchor = computed(() => {
+  /** How tall the portraits stand on the stage, and the classes they are drawn with; see `PORTRAIT_SIZES`. */
+  readonly portraitSize = computed(() => PORTRAIT_SIZES[this.isCompact() ? 'compact' : 'regular']);
+
+  /**
+   * Where the balloon of the line being read is drawn, over the speaker's portrait where the reader
+   * has it (see `VisualNovelSettingsService.balloonPlace`); null where the line is in no balloon.
+   */
+  readonly bubbleAnchor = computed((): VnBalloonAnchor | null => {
     if (this.speechLayout() !== 'bubble') return null;
     const active = this.activeStageCharacter();
     if (!active) return null;
-    return { left: clamp(active.left, 17, 83), bottom: '58vh' };
+    return vnBalloonAnchor(
+      this.settings.balloonPlace(),
+      active.left,
+      this.portraitSize().heightDvh,
+      this.currentEmote().shape
+    );
   });
 
   readonly bubbleTextSizeClass = computed(() => {

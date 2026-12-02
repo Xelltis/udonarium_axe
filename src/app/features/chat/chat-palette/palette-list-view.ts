@@ -1,0 +1,102 @@
+import { computed, inject } from '@angular/core';
+import { PaletteFoldService } from '@axe/application/chat/palette-fold.service';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { GameCharacter } from '@axe/domain/character/game-character';
+import { headingsOverLine, paletteHeadingKeys, rowsUnfolded } from '@axe/domain/chat/palette-fold';
+import { PaletteRow, paletteRowsOf, paletteTabsOf } from '@axe/domain/chat/palette-rows';
+import { ChatPaletteTabService } from '@axe/features/chat/chat-palette/chat-palette-tab.service';
+
+/**
+ * What a list of a piece's chat palette shows: the palette's lines read for drawing, the tab of them
+ * open and the headings folded shut, the same wherever the palette is listed - in its own panel, or
+ * under the chat window's input - since the tab open and the folds are kept for the reader rather
+ * than for the list.
+ *
+ * Made where services can be injected, as a field of whatever lists the palette, and handed to the
+ * list that draws it (`ChatPaletteListComponent`).
+ */
+export class PaletteListView {
+  private readonly objectChange = inject(ObjectChangeService);
+  private readonly folds = inject(PaletteFoldService);
+  private readonly tabMemory = inject(ChatPaletteTabService);
+
+  /** @param character The piece whose palette is listed, or null to list nothing. */
+  constructor(readonly character: () => GameCharacter | null) {}
+
+  /** Every line of the palette, read for drawing; none without a piece or a palette. */
+  readonly rows = computed((): PaletteRow[] => {
+    const palette = this.character()?.chatPalette ?? null;
+    if (!palette) return [];
+    this.objectChange.versionOf(palette.identifier)();
+    return paletteRowsOf(palette.getPalette());
+  });
+
+  /** Whether the palette holds anything but blank lines. */
+  readonly holdsLines = computed(() => this.rows().some((row) => row.kind !== 'empty'));
+
+  /** The tabs the palette is parted into by its `◆◆name` lines; none for a palette with no such line. */
+  readonly tabs = computed(() => paletteTabsOf(this.rows()));
+
+  /** The tab open, kept for each piece while the page is; -1 for a palette with no tabs. */
+  readonly activeTab = computed(() => {
+    const tabs = this.tabs();
+    if (tabs.length < 1) return -1;
+    return Math.min(this.tabMemory.tabOf(this.character()?.identifier ?? ''), tabs.length - 1);
+  });
+
+  /** The rows of the tab open, or the whole palette where it has no tabs. */
+  readonly shownRows = computed((): PaletteRow[] => {
+    const at = this.activeTab();
+    return at < 0 ? this.rows() : this.tabs()[at].rows;
+  });
+
+  /** The headings of the tab open, sub-headings among them, in the order they are written. */
+  readonly headings = computed((): PaletteRow[] => this.shownRows().filter((row) => row.kind === 'heading'));
+
+  /** The key each heading of the palette is folded by, by its line, over every tab. */
+  private readonly headingKeys = computed(() => paletteHeadingKeys(this.rows()));
+
+  /** The keys of the headings this reader keeps folded in this piece's palette. */
+  private readonly foldedHeadings = computed(() => this.folds.foldedOf(this.character()?.name ?? ''));
+
+  /** The rows drawn: those of the tab open, with the rows under a folded heading left out. */
+  readonly drawnRows = computed((): PaletteRow[] =>
+    rowsUnfolded(this.shownRows(), this.headingKeys(), this.foldedHeadings())
+  );
+
+  /** Whether a heading of the palette is folded shut. */
+  isFolded(row: PaletteRow): boolean {
+    return this.foldedHeadings().has(this.headingKeys().get(row.lineIndex) ?? '');
+  }
+
+  /** Folds a heading shut, or opens it, for this piece's palette in this browser. */
+  toggleFold(row: PaletteRow): void {
+    const key = this.headingKeys().get(row.lineIndex);
+    if (key === undefined) return;
+    this.folds.setFolded(this.character()?.name ?? '', key, !this.isFolded(row));
+  }
+
+  /** Folds every heading of the palette shut, or opens them all. */
+  foldAll(folded: boolean): void {
+    this.folds.setAllFolded(this.character()?.name ?? '', [...this.headingKeys().values()], folded);
+  }
+
+  /** Opens a tab of the palette, and keeps it open for this piece while the page is. */
+  chooseTab(index: number): void {
+    this.tabMemory.choose(this.character()?.identifier ?? '', index);
+  }
+
+  /**
+   * Brings a line into the rows drawn: the heading and sub-heading folded over it are opened, and the
+   * tab it stands in. True where another tab had to be opened, whose rows are drawn only later.
+   */
+  openTo(lineIndex: number): boolean {
+    for (const over of headingsOverLine(this.rows(), lineIndex)) {
+      if (this.isFolded(over)) this.toggleFold(over);
+    }
+    const tab = this.tabs().findIndex((candidate) => candidate.rows.some((row) => row.lineIndex === lineIndex));
+    if (tab < 0 || tab === this.activeTab()) return false;
+    this.chooseTab(tab);
+    return true;
+  }
+}

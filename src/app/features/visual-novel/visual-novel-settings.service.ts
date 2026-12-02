@@ -16,6 +16,18 @@ export type VnLayout = 'bubble' | 'adv' | 'nvl';
 
 export const VN_LAYOUTS: readonly VnLayout[] = ['bubble', 'adv', 'nvl'];
 
+/**
+ * Where the balloon layout puts a balloon: `portrait` on the speaking portrait's head, its tail on
+ * the speaker wherever they stand, and `fixed` at one height over the stage, its middle kept off the
+ * stage's edges.
+ */
+export type VnBalloonPlace = 'fixed' | 'portrait';
+
+export const VN_BALLOON_PLACES: readonly VnBalloonPlace[] = ['fixed', 'portrait'];
+
+/** Where a balloon is put for a reader who has not chosen: on the speaker. */
+export const DEFAULT_VN_BALLOON_PLACE: VnBalloonPlace = 'portrait';
+
 export const VN_READABILITY_LEVELS: readonly VnReadability[] = [0, 1, 2, 3];
 export const DEFAULT_VN_READABILITY: VnReadability = 0;
 
@@ -38,6 +50,7 @@ interface VnSettingsSnapshot {
   chatTabIdentifier?: unknown;
   readability?: unknown;
   layout?: unknown;
+  balloonPlace?: unknown;
   readPlayerAsides?: unknown;
 }
 
@@ -65,6 +78,7 @@ export class VisualNovelSettingsService {
   private readonly _chatTabIdentifier = signal('');
   private readonly _readability = signal<VnReadability>(DEFAULT_VN_READABILITY);
   private readonly _layout = signal<VnLayout>('bubble');
+  private readonly _balloonPlace = signal<VnBalloonPlace>(DEFAULT_VN_BALLOON_PLACE);
   private readonly _readPlayerAsides = signal(false);
 
   readonly typewriterSpeed = this._typewriterSpeed.asReadonly();
@@ -75,6 +89,8 @@ export class VisualNovelSettingsService {
   readonly chatTabIdentifier = this._chatTabIdentifier.asReadonly();
   readonly readability = this._readability.asReadonly();
   readonly layout = this._layout.asReadonly();
+  /** Where the balloon layout puts a balloon; see {@link VnBalloonPlace}. */
+  readonly balloonPlace = this._balloonPlace.asReadonly();
   /** Whether what the people at the table say to each other is read out as part of the scene. */
   readonly readPlayerAsides = this._readPlayerAsides.asReadonly();
 
@@ -140,6 +156,15 @@ export class VisualNovelSettingsService {
     this.save();
   }
 
+  /**
+   * Sets where the balloon layout puts a balloon, on the speaking portrait's head or at one height
+   * over the stage; saved in this browser. The other layouts draw no balloon, and pay it no heed.
+   */
+  setBalloonPlace(place: VnBalloonPlace): void {
+    this._balloonPlace.set(place);
+    this.save();
+  }
+
   /** Sets whether what the people at the table say to each other is read out too; saved in this browser. */
   setReadPlayerAsides(read: boolean): void {
     this._readPlayerAsides.set(read);
@@ -169,6 +194,7 @@ export class VisualNovelSettingsService {
     this._chatTabIdentifier.set(typeof snapshot.chatTabIdentifier === 'string' ? snapshot.chatTabIdentifier : '');
     this._readability.set(pickReadability(snapshot.readability));
     this._layout.set(pick(snapshot.layout, VN_LAYOUTS, 'bubble'));
+    this._balloonPlace.set(pick(snapshot.balloonPlace, VN_BALLOON_PLACES, DEFAULT_VN_BALLOON_PLACE));
     this._readPlayerAsides.set(snapshot.readPlayerAsides === true);
   }
 
@@ -184,6 +210,7 @@ export class VisualNovelSettingsService {
         chatTabIdentifier: this._chatTabIdentifier(),
         readability: this._readability(),
         layout: this._layout(),
+        balloonPlace: this._balloonPlace(),
         readPlayerAsides: this._readPlayerAsides(),
       })
     );

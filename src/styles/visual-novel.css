@@ -141,6 +141,52 @@
   border-top-color: rgba(255, 255, 255, 0.92);
 }
 
+/* A balloon over the stage, in the balloon layout, kept to the room VnBalloonDirective measures for it:
+   the table's part of the screen less what stands over it at the edges of the screen. --vn-room-left
+   and --vn-room-right stand from the left of the screen, and --vn-room-bottom and --vn-room-top up
+   from its foot; until they are measured, the room is the whole screen.
+   Its box is centred over --vn-speaker-x, where the balloon stands from the left of the screen, and
+   slid along where it would leave the room, what its shape reaches to the sides
+   (--vn-balloon-reach-side) and all. The tail, and the dots of a thought, go back the other way by as
+   much as the box was slid, so they stay where the balloon stands, kept clear of the box's rounded
+   corners. Its foot stands at --vn-balloon-foot, raised where that would leave the room, what its
+   shape reaches below (--vn-balloon-reach-below) and all. */
+.vn-balloon {
+  --vn-room-left: 0px;
+  --vn-room-right: 100vw;
+  --vn-room-bottom: 0px;
+  --vn-room-top: 100dvh;
+  --vn-balloon-bottom: max(var(--vn-balloon-foot), var(--vn-room-bottom) + var(--vn-balloon-reach-below));
+  --vn-balloon-slide: clamp(
+    var(--vn-room-left) + var(--vn-balloon-reach-side) - var(--vn-speaker-x),
+    -50%,
+    var(--vn-room-right) - var(--vn-balloon-reach-side) - var(--vn-speaker-x) - 100%
+  );
+  --vn-tail-x: clamp(1.5rem, -1 * var(--vn-balloon-slide), 100% - 1.5rem);
+  bottom: var(--vn-balloon-bottom);
+  translate: var(--vn-balloon-slide) 0;
+}
+
+/* The box of a balloon: no wider than its room, and no taller than the room leaves it under the
+   room's top, what its shape reaches over it (--vn-balloon-reach-above) and all. The text of a line
+   too long for that scrolls in the box. */
+.vn-balloon-box {
+  max-width: min(26rem, 78vw, var(--vn-room-right) - var(--vn-room-left) - 2 * var(--vn-balloon-reach-side));
+  max-height: max(4.5rem, var(--vn-room-top) - var(--vn-balloon-bottom) - var(--vn-balloon-reach-above));
+}
+
+.vn-balloon .vn-bubble-normal::after {
+  left: var(--vn-tail-x);
+}
+
+.vn-balloon .vn-bubble-thought::before {
+  left: calc(var(--vn-tail-x) - 3px);
+}
+
+.vn-balloon .vn-bubble-thought::after {
+  left: calc(var(--vn-tail-x) - 8px);
+}
+
 .vn-bubble-thought {
   border-radius: 2.5rem;
 }

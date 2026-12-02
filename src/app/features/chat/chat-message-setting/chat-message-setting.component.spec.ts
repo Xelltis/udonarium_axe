@@ -55,6 +55,22 @@ describe('ChatMessageSettingComponent', () => {
     localStorage.removeItem('chat-preferences');
   });
 
+  it('puts the speaker’s palette under the chat window’s input once its box is ticked, and takes it away again', async () => {
+    const box = root().querySelector<HTMLInputElement>('[data-testid="chat-palette-under-input-setting"]')!;
+    await fixture.whenStable();
+    expect(box.checked).toBe(false);
+
+    box.click();
+    fixture.detectChanges();
+
+    expect(TestBed.inject(ChatPreferencesService).paletteUnderInput()).toBe(true);
+
+    box.click();
+    fixture.detectChanges();
+
+    expect(TestBed.inject(ChatPreferencesService).paletteUnderInput()).toBe(false);
+  });
+
   describe('ruby', () => {
     it('changes how this reader has ruby drawn, part by part', () => {
       chooseScope('ruby-align', 'start');

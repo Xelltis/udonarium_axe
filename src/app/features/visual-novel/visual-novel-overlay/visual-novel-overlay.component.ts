@@ -70,6 +70,10 @@ import { VisualNovelDirectorService } from '@axe/features/visual-novel/visual-no
 import { VisualNovelDisplayPanelComponent } from '@axe/features/visual-novel/visual-novel-display-panel/visual-novel-display-panel.component';
 import { VisualNovelEmotePanelComponent } from '@axe/features/visual-novel/visual-novel-emote-panel/visual-novel-emote-panel.component';
 import { VisualNovelEmoteSelectionService } from '@axe/features/visual-novel/visual-novel-emote-selection.service';
+import {
+  VnBalloonDirective,
+  wheelScrollsBalloonText,
+} from '@axe/features/visual-novel/visual-novel-overlay/vn-balloon.directive';
 import { VnStageViewService } from '@axe/features/visual-novel/visual-novel-overlay/vn-stage-view.service';
 import {
   closeVisualNovelPanels,
@@ -136,6 +140,7 @@ type VisualNovelPopover = 'soundBoard' | 'slotGuide' | 'palette' | 'shortcutHelp
     DiceRollStageComponent,
     UiEmptyStateComponent,
     EffectPictureComponent,
+    VnBalloonDirective,
   ],
 })
 export class VisualNovelOverlayComponent {
@@ -325,6 +330,7 @@ export class VisualNovelOverlayComponent {
   readonly speechVisible = this.stage.speechVisible;
   readonly speechLayout = this.stage.speechLayout;
   readonly bubbleAnchor = this.stage.bubbleAnchor;
+  protected readonly portraitSize = this.stage.portraitSize;
   readonly bubbleTextSizeClass = this.stage.bubbleTextSizeClass;
   readonly narrationTextSizeClass = this.stage.narrationTextSizeClass;
   readonly speakClass = this.stage.speakClass;
@@ -877,11 +883,13 @@ export class VisualNovelOverlayComponent {
 
   /**
    * Turns the wheel over the message into reading: up goes back a line, down moves on, at most once
-   * every 160ms.
+   * every 160ms. Over a line too long for its balloon, the wheel scrolls the line first, and reads on
+   * from either end of it.
    */
   onMessageWheel(event: WheelEvent): void {
-    event.preventDefault();
     event.stopPropagation();
+    if (wheelScrollsBalloonText(event)) return;
+    event.preventDefault();
     const now = performance.now();
     if (now - this.lastWheelTime < WHEEL_THROTTLE_MS) return;
     this.lastWheelTime = now;

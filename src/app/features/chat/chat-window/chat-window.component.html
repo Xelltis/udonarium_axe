@@ -187,6 +187,21 @@
               <i class="material-icons align-middle text-base!">tune</i
               >{{ 'feature.chat.window.chatSetting' | transloco }}
             </button>
+            <button
+              type="button"
+              class="text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent m-0 flex w-full cursor-pointer items-center gap-2 rounded-none border-none bg-transparent px-4 py-1.5 text-left text-[12px] shadow-none transition-colors hover:border-transparent hover:shadow-none [&_.material-icons]:text-[15px]! [&_.material-icons]:opacity-80"
+              data-testid="chat-palette-under-input-toggle"
+              [attr.aria-pressed]="paletteUnderInput()"
+              (click)="togglePaletteUnderInput(); chatSettings.open = false"
+            >
+              <i class="material-icons align-middle text-base!">menu_book</i
+              >{{
+                (paletteUnderInput()
+                  ? 'feature.chat.window.hidePaletteUnderInput'
+                  : 'feature.chat.window.showPaletteUnderInput'
+                ) | transloco
+              }}
+            </button>
           </div>
         </details>
       </div>
@@ -222,6 +237,54 @@
       (autoCompleteDo)="takeSuggestion($event)"
       (chat)="sendChat($event)"
     ></chat-input>
+    @if (paletteUnderInput() && canSpeakCurrentTab()) {
+      <section
+        class="border-ui-border-panel bg-ui-panel rounded-b-ui flex max-h-[min(12rem,26dvh)] min-h-0 flex-col overflow-hidden border-t border-solid"
+        data-testid="chat-palette-under-input"
+        [attr.aria-label]="'feature.chat.window.paletteUnderInput' | transloco"
+      >
+        <div class="text-ui-muted flex shrink-0 items-center gap-1 py-0.5 pr-0.5 pl-2 text-[11px] select-none">
+          <i class="material-icons text-[14px]! opacity-70" aria-hidden="true">menu_book</i>
+          @if (paletteSpeaker(); as speaker) {
+            <span
+              class="min-w-0 flex-1 truncate"
+              [title]="
+                (isCompact() ? 'feature.chat.palette.inputHintTouch' : 'feature.chat.palette.inputHint') | transloco
+              "
+              >{{ 'feature.chat.palette.panelTitleWith' | transloco: { name: names.shown(speaker) } }}</span
+            >
+          } @else {
+            <span class="min-w-0 flex-1 truncate">{{
+              'feature.chat.window.paletteUnderInputNoSpeaker' | transloco
+            }}</span>
+          }
+          <button
+            type="button"
+            class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 [&_.material-icons]:text-[14px]!"
+            data-testid="chat-palette-under-input-close"
+            [title]="'feature.chat.window.hidePaletteUnderInput' | transloco"
+            [attr.aria-label]="'feature.chat.window.hidePaletteUnderInput' | transloco"
+            (click)="togglePaletteUnderInput()"
+          >
+            <i class="material-icons">close</i>
+          </button>
+        </div>
+        @if (paletteSpeaker()) {
+          @if (speakerPalette.holdsLines()) {
+            <chat-palette-list
+              [view]="speakerPalette"
+              [selectedLine]="pressedLine()"
+              [fills]="false"
+              (picked)="pressPaletteLine($event)"
+            />
+          } @else {
+            <p class="text-ui-dim m-0 px-2 pb-1 text-[11px]">
+              {{ 'feature.chat.window.paletteUnderInputEmpty' | transloco }}
+            </p>
+          }
+        }
+      </section>
+    }
   </div>
 </div>
 

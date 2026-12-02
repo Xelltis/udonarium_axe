@@ -4670,7 +4670,12 @@
         "titleWithTab": "Chat - {{tab}}",
         "noTarget": "No target selected",
         "writingOthers": "{{count}} more typing",
-        "titleWithCount": "{{title}} ({{count}})"
+        "titleWithCount": "{{title}} ({{count}})",
+        "paletteUnderInput": "Chat palette under the input",
+        "showPaletteUnderInput": "Show the palette under the input",
+        "hidePaletteUnderInput": "Hide the palette under the input",
+        "paletteUnderInputNoSpeaker": "Speak as a character to see its chat palette here",
+        "paletteUnderInputEmpty": "This character's chat palette has no lines"
       },
       "search": {
         "button": "Search",
@@ -4941,7 +4946,9 @@
         "ruby_size_large": "Large",
         "rubyHint": "Applies to ruby in the chat, novel mode, shared notes and saved logs. This setting is for this device only",
         "richInput": "Use the formatted chat input",
-        "richInputTooltip": "Write bold, colours and ruby in the chat input as they will look, with each syntax coloured and what will not work marked. Off, the input takes the syntax as typed. This screen only"
+        "richInputTooltip": "Write bold, colours and ruby in the chat input as they will look, with each syntax coloured and what will not work marked. Off, the input takes the syntax as typed. This screen only",
+        "paletteUnderInput": "Show the speaker's chat palette under the input",
+        "paletteUnderInputTooltip": "Lists the chat palette of the character you are speaking as under the chat window's input. Change the speaker and the palette changes too. Press a line to put it in the input, and press it again to send it. This screen only"
       },
       "systemAvatar": {
         "title": "System-chan",
@@ -5390,7 +5397,8 @@
         "readability": "Readability",
         "background": "Background (GM)",
         "layout": "Layout",
-        "asides": "Table talk"
+        "asides": "Table talk",
+        "balloonPlace": "Balloon position"
       },
       "direction": {
         "title": "Direction",
@@ -5536,6 +5544,12 @@
         "bubble": "Bubble",
         "adv": "ADV",
         "nvl": "Full"
+      },
+      "balloonPlace": {
+        "fixed": "Fixed height",
+        "fixedHint": "Shows the balloon at one height over the stage, moved inwards for a speaker standing at an edge",
+        "portrait": "On the speaker",
+        "portraitHint": "Shows the balloon on the speaking portrait's head, its tail on the speaker even at an edge"
       },
       "bgmTitle": "BGM",
       "bgmStop": "Stop",

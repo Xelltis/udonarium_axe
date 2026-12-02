@@ -15,6 +15,7 @@
 <div class="sr-only" aria-live="polite" aria-atomic="true">{{ announcedLine() }}</div>
 <div
   class="rounded-ui pointer-events-auto absolute top-4 right-16 z-40 flex items-center gap-0.5 border border-solid border-white/25 bg-black/70 px-1.5 py-1 text-white/85 shadow-lg backdrop-blur-md [&_i]:text-[17px]"
+  data-screen-edge
 >
   <button
     type="button"
@@ -131,6 +132,7 @@
 <button
   type="button"
   class="rounded-ui pointer-events-auto absolute top-4 right-4 z-40 flex size-9 cursor-pointer items-center justify-center border border-solid border-white/25 bg-black/70 text-white/85 shadow-lg backdrop-blur-md transition-colors hover:bg-red-500/70 [&_i]:text-[19px]"
+  data-screen-edge
   [title]="'feature.visualNovel.exit' | transloco"
   [attr.aria-label]="'feature.visualNovel.exit' | transloco"
   (click)="exit()"
@@ -141,6 +143,7 @@
 @if (director.isDirected()) {
   <div
     class="rounded-ui pointer-events-auto absolute top-5 right-5 z-40 flex items-center gap-1.5 border border-solid border-white/25 bg-black/70 px-3 py-1 text-xs text-white/90 shadow-lg backdrop-blur-md [&_i]:text-[15px]"
+    data-screen-edge
   >
     <i class="material-icons">co_present</i>
     @if (director.isDirector()) {
@@ -170,6 +173,7 @@
 @if (isSkipping()) {
   <div
     class="vn-auto-badge bg-ui-accent-solid pointer-events-none absolute top-5 left-20 z-40 flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold text-white shadow-lg"
+    data-screen-edge
   >
     <i class="material-icons text-sm!">fast_forward</i>
     {{ 'feature.visualNovel.skipping' | transloco }}
@@ -179,6 +183,7 @@
 @if (autoPlay()) {
   <div
     class="vn-auto-badge bg-ui-accent-solid animate-vn-pulse pointer-events-none absolute top-5 left-20 z-40 flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold text-white shadow-lg"
+    data-screen-edge
   >
     <i class="material-icons text-sm!">play_arrow</i>
     AUTO
@@ -208,7 +213,7 @@
             >
               <model-preview
                 class="block"
-                [class]="isCompact() ? 'h-[46dvh] w-[30dvh]' : 'h-[56dvh] w-[36dvh]'"
+                [class]="portraitSize().model"
                 data-testid="vn-stage-model"
                 [bare]="true"
                 [turnable]="false"
@@ -220,9 +225,7 @@
           } @else {
             <model-preview
               class="block drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
-              [class]="
-                classes(isCompact() ? 'h-[46dvh] w-[30dvh]' : 'h-[56dvh] w-[36dvh]', chara.isActive ? speakClass() : '')
-              "
+              [class]="classes(portraitSize().model, chara.isActive ? speakClass() : '')"
               data-testid="vn-stage-model"
               [bare]="true"
               [turnable]="false"
@@ -239,17 +242,13 @@
             [alt]="chara.name"
             [effects]="effects"
             [moving]="!settings.reduceMotion()"
-            [pictureClass]="classes('w-auto max-w-none', isCompact() ? 'h-[46dvh]' : 'h-[56dvh]')"
+            [pictureClass]="classes('w-auto max-w-none', portraitSize().picture)"
           />
         } @else {
           <img
             class="w-auto max-w-none drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
             [class]="
-              classes(
-                isCompact() ? 'h-[46dvh]' : 'h-[56dvh]',
-                chara.isActive ? speakClass() : '',
-                chara.isFlipped ? '-scale-x-100' : ''
-              )
+              classes(portraitSize().picture, chara.isActive ? speakClass() : '', chara.isFlipped ? '-scale-x-100' : '')
             "
             [src]="chara.url | safe: 'resourceUrl'"
             [alt]="chara.name"
@@ -285,9 +284,10 @@
 
 @if (bubbleAnchor(); as anchor) {
   <div
-    class="pointer-events-auto absolute z-30 -translate-x-1/2 cursor-pointer transition-[left,bottom] duration-300 select-none"
-    [style.left.%]="anchor.left"
-    [style.bottom]="anchor.bottom"
+    class="vn-balloon pointer-events-auto absolute z-30 cursor-pointer transition-[left,bottom] duration-300 select-none"
+    data-testid="vn-balloon"
+    [appVnBalloon]="anchor"
+    [appVnBalloonTyping]="isTyping()"
     [class]="bubbleAnimationClass()"
     [class.animate-vn-leave]="isLeavingLine()"
     (click)="userAdvance()"
@@ -295,7 +295,7 @@
   >
     @for (message of currentMessageList(); track message.identifier) {
       <div
-        class="relative w-max max-w-[min(26rem,78vw)] min-w-32 wrap-break-word text-gray-900"
+        class="vn-balloon-box relative flex w-max min-w-32 flex-col wrap-break-word text-gray-900"
         [class]="classes(bubbleBoxClass(), bubbleEnterClass(), bubbleTextSizeClass())"
       >
         @if (isShoutShape()) {
@@ -308,17 +308,22 @@
             >{{ mark.char }}</span
           >
         }
-        <span class="relative z-10 block">
+        <span class="relative z-10 flex min-h-0 flex-col">
           @if (speakerName().length > 0) {
-            <span class="block text-[11px] font-bold text-gray-500">{{ speakerName() }}</span>
+            <span class="block shrink-0 text-[11px] font-bold text-gray-500">{{ speakerName() }}</span>
           }
-          <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
-          @if (isTyping()) {
-            <span class="animate-blinking">▏</span>
-          }
-          @if (!isTyping() && !isLatest()) {
-            <span class="ml-1 inline-block animate-bounce text-gray-400">▼</span>
-          }
+          <span
+            class="block min-h-0 scrollbar-thin overflow-x-hidden overflow-y-auto overscroll-contain"
+            data-vn-balloon-text
+          >
+            <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
+            @if (isTyping()) {
+              <span class="animate-blinking">▏</span>
+            }
+            @if (!isTyping() && !isLatest()) {
+              <span class="ml-1 inline-block animate-bounce text-gray-400">▼</span>
+            }
+          </span>
         </span>
       </div>
     }
@@ -537,6 +542,7 @@
 
   <div
     class="border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md pointer-events-auto mx-auto mt-2 flex max-w-4xl flex-col gap-1 border border-solid px-2 py-1.5 [backdrop-filter:blur(24px)_saturate(1.5)]"
+    data-screen-edge
   >
     @if (!isCompact() || isControlsOpen()) {
       <div class="flex w-full flex-wrap items-center gap-1">

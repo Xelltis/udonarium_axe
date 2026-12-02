@@ -51,8 +51,11 @@ function middleAcross(element: HTMLElement, range: TableRange): number {
  * It is drawn in the table's part of the screen: with panels docked at the sides it is drawn in
  * from them, and stops at their edge as it is dragged. Only the drawing is moved for them; where it
  * was left is written down only once a hand moves it, so it goes back there when they are gone.
+ *
+ * A widget is marked as standing at the edges of the screen (see `SCREEN_EDGE_ATTRIBUTE`), for what
+ * is read in the middle of the screen to keep clear of.
  */
-@Directive({ selector: '[appWidgetPlace]' })
+@Directive({ selector: '[appWidgetPlace]', host: { 'data-screen-edge': '' } })
 export class WidgetPlaceDirective {
   private readonly layout = inject(WidgetLayoutService);
   private readonly dock = inject(PanelDockService);

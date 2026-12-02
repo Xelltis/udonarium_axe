@@ -4670,7 +4670,12 @@
         "titleWithTab": "채팅 창 - {{tab}}",
         "noTarget": "대상이 선택되지 않았습니다",
         "writingOthers": "외 {{count}}명 입력 중",
-        "titleWithCount": "{{title}} ({{count}})"
+        "titleWithCount": "{{title}} ({{count}})",
+        "paletteUnderInput": "입력란 아래의 채팅 팔레트",
+        "showPaletteUnderInput": "입력란 아래에 팔레트 표시",
+        "hidePaletteUnderInput": "입력란 아래의 팔레트 숨기기",
+        "paletteUnderInputNoSpeaker": "캐릭터로 말하면 그 채팅 팔레트가 여기에 나옵니다",
+        "paletteUnderInputEmpty": "이 캐릭터의 채팅 팔레트에는 줄이 없습니다"
       },
       "search": {
         "button": "검색",
@@ -4941,7 +4946,9 @@
         "ruby_size_large": "크게",
         "rubyHint": "채팅, 노벨 모드, 공유 메모, 내보내는 로그의 루비에 적용됩니다. 이 설정은 이 기기에만 적용됩니다",
         "richInput": "서식 입력란 사용",
-        "richInputTooltip": "채팅 입력란에서 굵은 글씨, 색, 루비를 보낸 뒤의 모습 그대로 쓰고, 표기를 종류별로 색으로 구분하며, 효과가 없는 표기에 표시를 합니다. 끄면 표기를 그대로 입력하는 입력란이 됩니다. 이 화면만의 설정입니다"
+        "richInputTooltip": "채팅 입력란에서 굵은 글씨, 색, 루비를 보낸 뒤의 모습 그대로 쓰고, 표기를 종류별로 색으로 구분하며, 효과가 없는 표기에 표시를 합니다. 끄면 표기를 그대로 입력하는 입력란이 됩니다. 이 화면만의 설정입니다",
+        "paletteUnderInput": "화자의 채팅 팔레트를 입력란 아래에 표시",
+        "paletteUnderInputTooltip": "채팅 창의 입력란 아래에 지금 말하고 있는 캐릭터의 채팅 팔레트를 표시합니다. 화자를 바꾸면 팔레트도 바뀝니다. 줄을 누르면 입력란에 들어가고, 이어서 한 번 더 누르면 보냅니다. 이 화면만의 설정입니다"
       },
       "systemAvatar": {
         "title": "시스템쨩",
@@ -5390,7 +5397,8 @@
         "readability": "글자 가독성",
         "background": "배경(GM)",
         "layout": "표시 레이아웃",
-        "asides": "플레이어의 잡담"
+        "asides": "플레이어의 잡담",
+        "balloonPlace": "말풍선 위치"
       },
       "direction": {
         "title": "진행",
@@ -5536,6 +5544,12 @@
         "bubble": "말풍선",
         "adv": "ADV",
         "nvl": "전체 화면"
+      },
+      "balloonPlace": {
+        "fixed": "고정 높이",
+        "fixedHint": "말풍선을 무대의 정해진 높이에 표시합니다. 가장자리에 선 화자의 말풍선은 화면 안쪽으로 옮깁니다",
+        "portrait": "화자의 머리 위",
+        "portraitHint": "말풍선을 말하고 있는 입화의 머리 위에 표시하고, 가장자리에 선 화자에게도 꼬리를 향합니다"
       },
       "bgmTitle": "BGM",
       "bgmStop": "정지",

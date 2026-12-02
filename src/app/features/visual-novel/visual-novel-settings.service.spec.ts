@@ -59,6 +59,34 @@ describe('VisualNovelSettingsService', () => {
     expect(service.autoPlaySpeed()).toBe(0.5);
   });
 
+  it('puts a balloon on the speaker until the reader puts it at one height, and keeps that', () => {
+    const service = new VisualNovelSettingsService();
+    expect(service.balloonPlace()).toBe('portrait');
+
+    service.setBalloonPlace('fixed');
+
+    expect(new VisualNovelSettingsService().balloonPlace()).toBe('fixed');
+  });
+
+  it('keeps either place the reader saved', () => {
+    localStorage.setItem('vn-settings', JSON.stringify({ balloonPlace: 'fixed' }));
+    expect(new VisualNovelSettingsService().balloonPlace()).toBe('fixed');
+
+    localStorage.setItem('vn-settings', JSON.stringify({ balloonPlace: 'portrait' }));
+    expect(new VisualNovelSettingsService().balloonPlace()).toBe('portrait');
+  });
+
+  it('puts a balloon on the speaker for settings saved before there was a choice, or saved wrong', () => {
+    localStorage.setItem('vn-settings', JSON.stringify({ layout: 'bubble' }));
+    expect(new VisualNovelSettingsService().balloonPlace()).toBe('portrait');
+
+    localStorage.setItem('vn-settings', JSON.stringify({ balloonPlace: 'head' }));
+    expect(new VisualNovelSettingsService().balloonPlace()).toBe('portrait');
+
+    localStorage.setItem('vn-settings', JSON.stringify({ balloonPlace: '' }));
+    expect(new VisualNovelSettingsService().balloonPlace()).toBe('portrait');
+  });
+
   it('starts on the defaults when what was saved is broken', () => {
     localStorage.setItem('vn-settings', '{broken');
     const service = new VisualNovelSettingsService();

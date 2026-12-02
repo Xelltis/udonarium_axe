@@ -18,6 +18,7 @@
     [class.invisible]="sheetStands()"
     [attr.data-button-guide-keep]="guide.shown() ? '' : null"
     [attr.data-shortcut-sheet-avoid]="guide.shown() ? '' : null"
+    [attr.data-screen-edge]="navOut() ? '' : null"
   >
     <ul class="m-0 list-none p-1.5" [ngClass]="guide.shown() ? '' : fabColumns">
       @for (node of fabNodes(); track node.id) {
@@ -119,6 +120,7 @@
     @if (sheetOut()) {
       <menu-sheet
         class="absolute top-0 z-20"
+        data-screen-edge
         [ngClass]="fabSubmenuSide()"
         [class.top-auto]="sheetHangsUp()"
         [class.bottom-0]="sheetHangsUp()"

@@ -69,6 +69,8 @@ interface StoredChatPreferences {
   showMessageCount?: boolean;
   /** Whether lines are typed into the editor that draws them as they will look, or into a plain box. */
   richInput?: boolean;
+  /** Whether the speaker's chat palette stands under a chat window's input. Off unless asked for. */
+  paletteUnderInput?: boolean;
   colors?: string[];
   display?: ChatDisplayPreferences;
   portrait?: ChatScopedSetting;
@@ -135,6 +137,14 @@ export class ChatPreferencesService {
   readonly richInput = computed(() => this.stored().richInput ?? RICH_INPUT_BY_DEFAULT);
 
   /**
+   * Whether a chat window lists the chat palette of the piece it speaks as under its input, for its
+   * lines to be pressed into the input without the palette's own panel open.
+   *
+   * Off by default, as the room it takes is the log's. Kept in this browser only.
+   */
+  readonly paletteUnderInput = computed(() => this.stored().paletteUnderInput === true);
+
+  /**
    * How this reader has ruby drawn: over its word or in brackets after it or not at all, over the
    * middle of the word or from its first letter, spread 1:2:1 or kept together, and how large.
    *
@@ -186,6 +196,11 @@ export class ChatPreferencesService {
   /** Has lines typed into the editor that draws them as they will look, or into a plain box. */
   setRichInput(v: boolean): void {
     this.patch({ richInput: v });
+  }
+
+  /** Has the speaker's chat palette stand under a chat window's input, or not; see {@link paletteUnderInput}. */
+  setPaletteUnderInput(v: boolean): void {
+    this.patch({ paletteUnderInput: v });
   }
 
   /** Sets the chat text size, clamped to the allowed range; anything not a number falls back to the default. */
@@ -303,6 +318,7 @@ function readStored(): StoredChatPreferences {
     if (source['showVnEmoteBadge'] === true) stored.showVnEmoteBadge = true;
     if (source['showMessageCount'] === true) stored.showMessageCount = true;
     if (typeof source['richInput'] === 'boolean') stored.richInput = source['richInput'];
+    if (source['paletteUnderInput'] === true) stored.paletteUnderInput = true;
     const colors = readColors(source['colors']);
     if (colors) stored.colors = colors;
     const display = readDisplay(source['display']);
