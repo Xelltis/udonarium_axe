@@ -111,9 +111,10 @@ export class AssetRemovalService {
 
   /**
    * Removes them from the room, those this seat may, and gives back how many were. What the room is
-   * playing of the sounds, as music, a background sound or the cut-in shown, is stopped first, so that
-   * nothing it plays names one gone. The room's store is asked once more a while later, for bytes a
-   * player's upload under way put there after them.
+   * playing of the sounds, as music, a background sound or the cut-in shown, is stopped first, and a
+   * jingle among them is ended as though it had played out, so that nothing it plays names one gone.
+   * The room's store is asked once more a while later, for bytes a player's upload under way put
+   * there after them.
    */
   remove(kind: AssetRemovalKind, identifiers: readonly string[]): number {
     const targets = this.removable(kind, identifiers);
@@ -221,6 +222,8 @@ export class AssetRemovalService {
   private stopPlaying(identifiers: readonly string[]): void {
     const jukebox = this.objectStore.get<Jukebox>('Jukebox');
     if (jukebox && identifiers.includes(jukebox.audioIdentifier)) jukebox.stop();
+    const jingle = jukebox?.jingle;
+    if (jukebox && jingle && identifiers.includes(jingle.identifier)) jukebox.skipJingle();
     for (const identifier of identifiers) {
       const sound = BackgroundSound.of(identifier);
       if (sound?.isOn) sound.stop();

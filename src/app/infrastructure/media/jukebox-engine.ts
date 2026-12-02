@@ -10,6 +10,7 @@ import { AudioTag } from '@axe/domain/media/audio-tag';
 import { BackgroundSound } from '@axe/domain/media/background-sound';
 import { nextBoundary } from '@axe/domain/media/beat-grid';
 import { type DjEffects, echoDelayS } from '@axe/domain/media/dj-effects';
+import { type Jingle, sameJingle } from '@axe/domain/media/jingle';
 import { Jukebox } from '@axe/domain/media/jukebox';
 import { JukeboxPlayback } from '@axe/domain/media/jukebox-playback';
 import { mixLevelOf, roomMix } from '@axe/domain/media/mix-level';
@@ -60,6 +61,9 @@ export class JukeboxEngine implements JukeboxPlayback {
   private audioUpdateCleanup: (() => void) | null = null;
   private releaseGestures: (() => void) | null = null;
   private playingFrom = 0;
+  /** The jingle sounding on this peer and the player it sounds through, apart from the room's track. */
+  private jingleSounding: { readonly jingle: Jingle; readonly player: AudioPlayer } | null = null;
+  private jingleFileCleanup: (() => void) | null = null;
 
   constructor(private readonly room: Jukebox) {}
 
@@ -68,16 +72,18 @@ export class JukeboxEngine implements JukeboxPlayback {
    *
    * It listens to the user's gestures for as long as it plays, since browsers block playback until
    * the user has interacted with the page. A gesture starts the room's track again only while the
-   * room is playing and the player's latest play was refused for want of a gesture. A track already
-   * sounding, a silent room, a track that failed for another reason such as one that cannot be
-   * loaded, and a track whose file is still arriving are left alone, so a gesture never loads a
-   * track again for nothing.
+   * room is playing and the player's latest play was refused for want of a gesture, and the room's
+   * jingle from its top only while its latest play was refused so. A track already sounding, a
+   * silent room, a track that failed for another reason such as one that cannot be loaded, and a
+   * track whose file is still arriving are left alone, so a gesture never loads a track again for
+   * nothing.
    */
   attach(): void {
     this.releaseGestures?.();
     this.releaseGestures = onFirstUserInteraction(() => {
       if (this.room.isPlaying && this.audioPlayer.isAwaitingGesture && !this.audioUpdateCleanup)
         this.play(this.playingFrom);
+      if (this.jingleSounding?.player.isAwaitingGesture) this.startJingle();
       return false;
     });
     this.room.usePlayback(this);
@@ -87,9 +93,63 @@ export class JukeboxEngine implements JukeboxPlayback {
   dispose(): void {
     this.releaseGestures?.();
     this.releaseGestures = null;
+    this.stopJingle();
     this.stop();
     for (const player of this.sparePlayers.splice(0)) player.stop();
     this.room.dropPlayback(this);
+  }
+
+  /**
+   * Plays the room's jingle once from its top, cutting any jingle sounding: through the music's
+   * channel, so this peer's own and the room's volume for music, the effects and the ducking all come
+   * into it, at the level the room mixes music to, and never going round whatever the repeat mode
+   * says. A jingle whose file has not arrived yet starts once it does, while the room still plays it.
+   * Once it has played to its end here, the room hears of it.
+   */
+  startJingle(): void {
+    this.stopJingle();
+    const jingle = this.room.jingle;
+    if (!jingle) return;
+    const audio = this.room.jingleAudio;
+    if (!audio?.isReady) {
+      this.startJingleOnArrival(jingle);
+      return;
+    }
+    const player = this.sparePlayer();
+    player.volumeType = VolumeType.MASTER;
+    player.followsLoopPoints = false;
+    player.loop = false;
+    player.trim = mixLevelOf(jingle.identifier, 'music');
+    player.fader = 1;
+    player.onEnded = () => this.onJingleEnded(player, jingle);
+    this.jingleSounding = { jingle, player };
+    player.play(audio);
+  }
+
+  /** Cuts the jingle sounding, fading it out over the time given; nothing while none sounds. */
+  stopJingle(fadeMs: number = 0): void {
+    this.jingleFileCleanup?.();
+    this.jingleFileCleanup = null;
+    const sounding = this.jingleSounding;
+    this.jingleSounding = null;
+    if (sounding && !this.retire(sounding.player, fadeMs)) this.keepSpare(sounding.player);
+  }
+
+  private onJingleEnded(player: AudioPlayer, jingle: Jingle): void {
+    if (this.jingleSounding?.player !== player) return;
+    this.jingleSounding = null;
+    this.keepSpare(player);
+    this.room.hearJingleOut(jingle);
+  }
+
+  private startJingleOnArrival(jingle: Jingle): void {
+    this.jingleFileCleanup = updateAudioResource$.subscribe(() => {
+      if (!sameJingle(this.room.jingle, jingle)) {
+        this.stopJingle();
+        return;
+      }
+      if (this.room.jingleAudio?.isReady) this.startJingle();
+    });
   }
 
   /** Where this peer's player is in the track it holds, in seconds. */

@@ -56,6 +56,18 @@ describe('toReplayLogLine()', () => {
     expect(stopped.key).toBe('feature.replay.line.bgsStop');
   });
 
+  it('writes a jingle as one, naming it, apart from a change of track', () => {
+    const jingle = toReplayLogLine(
+      event(ReplayEventKind.MediaBgm, { isPlaying: true, startTime: 0, once: true }, { targetId: 'fanfare' }),
+      { ...names, targetName: (identifier) => (identifier === 'fanfare' ? 'ファンファーレ' : identifier) }
+    );
+    expect(jingle.key).toBe('feature.replay.line.jingle');
+    expect(jingle.params['target']).toBe('ファンファーレ');
+
+    const track = toReplayLogLine(event(ReplayEventKind.MediaBgm, { isPlaying: true, startTime: 42 }), names);
+    expect(track.key).toBe('feature.replay.line.bgmStart');
+  });
+
   it('writes a move as from one place to another', () => {
     const line = toReplayLogLine(
       event(ReplayEventKind.ObjectMove, {

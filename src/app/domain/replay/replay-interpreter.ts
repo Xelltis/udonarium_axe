@@ -1,5 +1,6 @@
 import { hidesNumberOnChange } from '@axe/domain/character/resource-feedback';
 import { backgroundSoundLevel } from '@axe/domain/media/background-sound-level';
+import { liveJingleIn } from '@axe/domain/media/jingle';
 import {
   diffSyncData,
   flattenSyncData,
@@ -380,6 +381,11 @@ function describeVnStage(
   return null;
 }
 
+/**
+ * A change of the room's music: a sound effect played, a jingle come in over the music, which plays
+ * once rather than going round, or the track changed, started or stopped. A jingle over is told by the
+ * music going on after it, or by nothing where the music stays as it was.
+ */
 function describeBgm(
   after: SyncData,
   keys: ReadonlySet<string>
@@ -388,6 +394,14 @@ function describeBgm(
     return {
       kind: ReplayEventKind.MediaSoundEffect,
       detail: { identifier: asString(syncValueOf(after, 'seIdentifier')) },
+    };
+  }
+  const jingle = hasChangedKey(keys, 'jingleCount') ? liveJingleIn((name) => syncValueOf(after, name)) : null;
+  if (jingle) {
+    return {
+      kind: ReplayEventKind.MediaBgm,
+      targetIdentifier: jingle.identifier,
+      detail: { isPlaying: true, startTime: 0, once: true },
     };
   }
   if (!hasChangedKey(keys, 'audioIdentifier') && !hasChangedKey(keys, 'isPlaying')) return null;

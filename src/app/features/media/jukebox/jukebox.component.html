@@ -73,6 +73,49 @@
     }
   </div>
 
+  @if (playback.jingle(); as jingle) {
+    <div
+      class="bg-ui-elevated border-ui-border-panel flex min-w-0 items-center gap-2 border-b border-solid px-3 py-1.5"
+      data-testid="jukebox-jingle"
+    >
+      <i class="material-icons text-ui-accent shrink-0 animate-[pulse_1.4s_ease-in-out_infinite] text-[16px]!"
+        >campaign</i
+      >
+      <div class="flex min-w-0 flex-1 flex-col">
+        <div class="flex min-w-0 items-baseline gap-1.5">
+          <span class="text-ui-accent shrink-0 text-[9px] font-bold tracking-widest uppercase">{{
+            'feature.media.jukebox.jingleHeading' | transloco
+          }}</span>
+          <span
+            class="text-ui-text min-w-0 truncate text-[12px] font-medium"
+            [appTextTooltip]="jingle.name"
+            data-testid="jukebox-jingle-name"
+            >{{ jingle.name || ('feature.media.jukebox.jingleArriving' | transloco) }}</span
+          >
+        </div>
+        <span class="text-ui-dim min-w-0 truncate text-[10px]" data-testid="jukebox-jingle-then">
+          @if (jingle.returnsTo === null) {
+            {{ 'feature.media.jukebox.jingleThenStay' | transloco }}
+          } @else if (jingle.returnsTo) {
+            {{ 'feature.media.jukebox.jingleThenResume' | transloco: { name: jingle.returnsTo } }}
+          } @else {
+            {{ 'feature.media.jukebox.jingleThenResumeUnnamed' | transloco }}
+          }
+        </span>
+      </div>
+      <button
+        type="button"
+        class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 shrink-0 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
+        (click)="playback.skipJingle()"
+        [disabled]="!canOperate()"
+        [title]="'feature.media.jukebox.jingleSkip' | transloco"
+        data-testid="jukebox-jingle-skip"
+      >
+        <i class="material-icons">skip_next</i>
+      </button>
+    </div>
+  }
+
   @if (backgroundSounds.playing().length > 0) {
     <div
       class="bg-ui-elevated border-ui-border-panel flex flex-col gap-1 border-b border-solid px-3 py-1.5"
@@ -394,6 +437,8 @@
           <div class="w-5 shrink-0 text-center">
             @if (audio === nowPlaying) {
               <i class="material-icons text-ui-accent text-base!">library_music</i>
+            } @else if (audio.identifier === playback.jingle()?.identifier) {
+              <i class="material-icons text-ui-accent text-base!">campaign</i>
             } @else if (sePlaying) {
               <i class="material-icons text-ui-accent text-base!">graphic_eq</i>
             } @else if (row.isBackgroundSound && backgroundSounds.isPlaying(audio)) {
@@ -508,6 +553,17 @@
                 [title]="'feature.media.jukebox.stop' | transloco"
               >
                 <i class="material-icons">stop</i>
+              </button>
+            }
+            @if (row.isMusic) {
+              <button
+                class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
+                (click)="playJingle(audio)"
+                [disabled]="!canOperate() || !audio.isReady"
+                [title]="'feature.media.jukebox.playJingle' | transloco"
+                data-testid="jukebox-play-jingle"
+              >
+                <i class="material-icons">campaign</i>
               </button>
             }
             @if (audioTag === 'BGM') {
@@ -662,6 +718,8 @@
           <div class="w-5 shrink-0 text-center">
             @if (audio === nowPlaying) {
               <i class="material-icons text-ui-accent text-base!">library_music</i>
+            } @else if (audio.identifier === playback.jingle()?.identifier) {
+              <i class="material-icons text-ui-accent text-base!">campaign</i>
             } @else {
               <i class="material-icons text-ui-dim text-base! opacity-40">music_note</i>
             }
@@ -706,6 +764,15 @@
                 <i class="material-icons">stop</i>
               </button>
             }
+            <button
+              class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
+              (click)="playJingle(audio)"
+              [disabled]="!canOperate() || !audio.isReady"
+              [title]="'feature.media.jukebox.playJingle' | transloco"
+              data-testid="jukebox-play-jingle"
+            >
+              <i class="material-icons">campaign</i>
+            </button>
             <button
               class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
               (click)="removeFromPlaylist(audio)"

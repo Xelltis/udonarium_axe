@@ -251,7 +251,7 @@ export class BoardSceneService {
     if (!jukebox) return;
     const launcher = this.objectStore.get<CutInLauncher>('CutInLauncher');
     if (bgm.mode === 'stop') {
-      if (jukebox.isPlaying === true || jukebox.audioIdentifier) jukebox.stop();
+      if (jukebox.isSounding || jukebox.audioIdentifier) jukebox.stop();
       return;
     }
     if (bgm.mode === 'track') {

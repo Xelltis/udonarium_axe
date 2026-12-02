@@ -148,6 +148,7 @@ export class AppInitializationService {
     jukebox.initialize();
     this.personalVolumes.applyToChannels();
     this.audioSharing.preferredIdentifiers = () => [
+      ...(jukebox.jingle ? [jukebox.jingle.identifier] : []),
       ...(jukebox.audioIdentifier.length > 0 ? [jukebox.audioIdentifier] : []),
       ...BackgroundSound.playing().map((sound) => sound.audioIdentifier),
     ];

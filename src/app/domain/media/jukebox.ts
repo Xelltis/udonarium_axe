@@ -6,6 +6,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { AUDIO_TAG_BGS, AudioTag } from '@axe/domain/media/audio-tag';
 import { BackgroundSound } from '@axe/domain/media/background-sound';
 import { type DjEffects, readDjEffects, writeDjEffects } from '@axe/domain/media/dj-effects';
+import { type Jingle, jingleCue, jingleOver, liveJingle, sameJingle } from '@axe/domain/media/jingle';
 import { JukeboxPlayback, SILENT_PLAYBACK } from '@axe/domain/media/jukebox-playback';
 import { roomMix } from '@axe/domain/media/mix-level';
 import {
@@ -16,6 +17,7 @@ import {
   trackBefore,
 } from '@axe/domain/media/playback-order';
 import { Playlist } from '@axe/domain/media/playlist';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 
 export type RepeatMode = 'none' | 'all' | 'one';
 
@@ -85,9 +87,45 @@ export class Jukebox extends GameObject {
    */
   @SyncVar() quantizeCount: number | undefined;
 
+  /**
+   * The sound the room plays once over its music as a jingle, by identifier: empty, or unset, while
+   * none sounds. With the three fields after it, it holds the jingle that `jingle` reads, while the
+   * music is held as a pause holds it.
+   *
+   * None of the four is given a starting value, so a jukebox is made without writing them. An older
+   * version knows nothing of them: its peers hear the music held and going on again from the same
+   * place, as for a pause, and nothing of the jingle itself.
+   */
+  @SyncVar() jingleAudioIdentifier: string | undefined;
+
+  /** How many jingles the room has played, telling one from the one before, as the same sound may come twice. */
+  @SyncVar() jingleCount: number | undefined;
+
+  /** The room's track the jingle came in over and holds, by identifier: empty when the room held none. */
+  @SyncVar() jingleOver: string | undefined;
+
+  /** Whether the held track was playing as the jingle came in, and so goes on once it is over. */
+  @SyncVar() jingleResumes: boolean | undefined;
+
   /** The track the room is set to, or null when none is set or its file is not in this peer's storage. */
   get audio(): AudioFile | null {
     return AudioStorage.instance.get(this.audioIdentifier);
+  }
+
+  /** The jingle sounding over the room's music, or null while none does. */
+  get jingle(): Jingle | null {
+    return liveJingle(this);
+  }
+
+  /** The jingle's sound, or null while no jingle sounds or its file is not in this peer's storage. */
+  get jingleAudio(): AudioFile | null {
+    const jingle = this.jingle;
+    return jingle ? AudioStorage.instance.get(jingle.identifier) : null;
+  }
+
+  /** Whether the room hears music: its track playing, or a jingle sounding over the track it holds. */
+  get isSounding(): boolean {
+    return this.isPlaying === true || this.jingle !== null;
   }
 
   /** Whether the room's track is held where it stopped, to go on from there, rather than playing or cleared. */
@@ -132,13 +170,15 @@ export class Jukebox extends GameObject {
   private isInitialSync = true;
   /** Whether the first update from the room came before any playback was attached, to be followed once one is. */
   private initialSyncUnheard = false;
+  /** The jingle this peer last heard to its end or cut, which it does not start again. */
+  private heardJingle: Jingle | null = null;
   /** How far into a track the previous one is taken to mean the top of this one again. */
   private static readonly RESTART_THRESHOLD_S = 3;
 
   /**
    * Plays the room's jukebox on this peer through a playback, as it starts listening: the room's
-   * track at once where the room's first update came before it, and nothing until that update
-   * otherwise.
+   * track, and a jingle sounding over it, at once where the room's first update came before it, and
+   * nothing until that update otherwise.
    */
   usePlayback(playback: JukeboxPlayback): void {
     this.playback = playback;
@@ -152,9 +192,10 @@ export class Jukebox extends GameObject {
     if (this.playback === playback) this.playback = SILENT_PLAYBACK;
   }
 
-  private followInitialSync(): void {
+  private followInitialSync(before: Jingle | null = null): void {
     if (this.isPlaying) this.playback.play();
     else this.playback.applyEffects();
+    this.followJingle(before);
   }
 
   /** How far into the track this peer's playback is, in seconds. */
@@ -257,11 +298,17 @@ export class Jukebox extends GameObject {
 
   /**
    * Goes on with the room's paused track from where it stopped, fading back in over the room's fade
-   * for a pause. Does nothing unless one is paused.
+   * for a pause. A jingle sounding over it is cut, the music coming back at once. Does nothing unless
+   * one is paused.
    */
   resume(): void {
     if (!this.isPaused) return;
-    this.isPlaying = true;
+    const jingle = this.jingle;
+    GameObject.batch(() => {
+      this.isPlaying = true;
+      this.dropJingle();
+    });
+    this.followJingle(jingle);
     this.playback.play(Number(this.startTime) || 0, false, true);
   }
 
@@ -304,8 +351,9 @@ export class Jukebox extends GameObject {
    *
    * A sound tagged SE is played once over the music on every peer, leaving the track alone. One
    * tagged as a background sound starts looping underneath the music, also leaving the track alone.
-   * Anything else becomes the room's track. Nothing happens when the file is missing or not ready
-   * yet. The loop argument is ignored; the repeat mode decides.
+   * Anything else becomes the room's track, cutting a jingle sounding, and the music it held does not
+   * come back. Nothing happens when the file is missing or not ready yet. The loop argument is
+   * ignored; the repeat mode decides.
    */
   play(identifier: string, _isLoop: boolean = false) {
     const audio = AudioStorage.instance.get(identifier);
@@ -321,13 +369,100 @@ export class Jukebox extends GameObject {
       return;
     }
     const waits = this.playback.barWaitMs() > 0;
+    const jingle = this.jingle;
     GameObject.batch(() => {
       this.startTime = 0;
       this.audioIdentifier = identifier;
       this.isPlaying = true;
       if (waits) this.quantizeCount = (Number(this.quantizeCount) || 0) + 1;
+      this.dropJingle();
     });
+    this.followJingle(jingle);
     this.playback.play(0, waits);
+  }
+
+  /**
+   * Plays a sound once for the whole room as a jingle, over the music. The track playing is held
+   * where it is, fading out over the room's fade for a pause, and goes on from there once the jingle
+   * is over; a track held already stays held after it, and with none the room falls silent after it.
+   * Played over a jingle still sounding, it takes that one's place, and the music comes back as it
+   * would have. Background sounds go on. Nothing happens when the file is missing or not ready yet,
+   * or for a background sound, which loops rather than ends.
+   */
+  playJingle(identifier: string): void {
+    const audio = AudioStorage.instance.get(identifier);
+    if (!audio || !audio.isReady || AudioTag.isBackgroundSound(identifier)) return;
+    const before = this.jingle;
+    const holds = this.isPlaying === true;
+    const at = holds ? this.playback.soundingTime : 0;
+    const jingle = jingleOver(this, identifier);
+    GameObject.batch(() => {
+      if (holds) {
+        this.startTime = Number.isFinite(at) && at > 0 ? at : 0;
+        this.isPlaying = false;
+      }
+      this.jingleAudioIdentifier = jingle.identifier;
+      this.jingleCount = jingle.count;
+      this.jingleOver = jingle.over;
+      this.jingleResumes = jingle.resumes;
+    });
+    if (holds) this.playback.stop(this.pauseFadeMs());
+    this.followJingle(before);
+  }
+
+  /**
+   * Ends the room's jingle now, as though it had played to its end: the music held under it goes on
+   * from where it was held if it was playing, and stays as it is otherwise. Does nothing while no
+   * jingle sounds.
+   */
+  skipJingle(): void {
+    const jingle = this.jingle;
+    if (jingle) this.endJingle(jingle);
+  }
+
+  /**
+   * Takes in that this peer has heard a jingle to its end, and moves the room on from it, as every
+   * peer does on its own and to the same end. A jingle the room has moved on from already is let be,
+   * and a seat whose writes a room server takes back, as a guest's, waits for the others to move it.
+   */
+  hearJingleOut(jingle: Jingle): void {
+    this.heardJingle = jingle;
+    if (!sameJingle(this.jingle, jingle) || PeerCursor.isMyselfKeptOffTable) return;
+    this.endJingle(jingle);
+  }
+
+  /** Lets the room's jingle go, with the music held under it going on where it was playing. */
+  private endJingle(jingle: Jingle): void {
+    GameObject.batch(() => {
+      this.jingleAudioIdentifier = '';
+      if (jingle.resumes) this.isPlaying = true;
+    });
+    this.followJingle(jingle);
+    if (jingle.resumes) this.playback.play(Number(this.startTime) || 0, false, true);
+  }
+
+  /** Lets go of a jingle the room no longer hears, as the music starting or stopping does, so none is left behind. */
+  private dropJingle(): void {
+    if (this.jingleAudioIdentifier) this.jingleAudioIdentifier = '';
+  }
+
+  /**
+   * Brings what this peer hears of jingles in line with the room, from the jingle it was to hear
+   * before: a new one starts, one that is over is cut over the room's fade for a pause and not
+   * started again, and one still sounding carries on.
+   */
+  private followJingle(before: Jingle | null): void {
+    switch (jingleCue(before, this.jingle, this.heardJingle)) {
+      case 'start':
+        this.playback.startJingle();
+        return;
+      case 'stop':
+        this.heardJingle = before;
+        this.playback.stopJingle(this.pauseFadeMs());
+        return;
+      case 'keep':
+        return;
+    }
   }
 
   /** Stops a sound effect on this peer and on every other peer. */
@@ -337,10 +472,18 @@ export class Jukebox extends GameObject {
     this.playback.stopSE(identifier);
   }
 
-  /** Stops the room's track, fading it out over the room's fade for a pause, and clears it, for every peer. */
+  /**
+   * Stops the room's track, fading it out over the room's fade for a pause, and clears it, for every
+   * peer. A jingle sounding is cut with it, and nothing comes back after.
+   */
   stop() {
-    this.audioIdentifier = '';
-    this.isPlaying = false;
+    const jingle = this.jingle;
+    GameObject.batch(() => {
+      this.audioIdentifier = '';
+      this.isPlaying = false;
+      this.dropJingle();
+    });
+    this.followJingle(jingle);
     this.playback.stop(this.pauseFadeMs());
   }
 
@@ -458,9 +601,10 @@ export class Jukebox extends GameObject {
 
   /**
    * Takes in an update from another peer and follows it: a sound effect played or stopped, the
-   * track started, changed or stopped, or a seek.
+   * track started, changed or stopped, a seek, or a jingle come in or over.
    *
-   * The first update only starts the track if the room is already playing one.
+   * The first update only starts the track if the room is already playing one, and a jingle if one
+   * sounds, from its top.
    */
   override apply(context: ObjectContext) {
     const audioIdentifier = this.audioIdentifier;
@@ -473,14 +617,16 @@ export class Jukebox extends GameObject {
     const jumpCount = this.jumpCount;
     const quantizeCount = this.quantizeCount;
     const fx = this.fx;
+    const jingle = this.jingle;
     super.apply(context);
     const playback = this.playback;
     if (this.isInitialSync) {
       this.isInitialSync = false;
       if (playback === SILENT_PLAYBACK) this.initialSyncUnheard = true;
-      else this.followInitialSync();
+      else this.followInitialSync(jingle);
       return;
     }
+    this.followJingle(jingle);
     if ((fx ?? '') !== (this.fx ?? '')) playback.applyEffects();
     if (this.seTrigger !== seTrigger && this.seIdentifier) {
       const seAudio = AudioStorage.instance.get(this.seIdentifier);

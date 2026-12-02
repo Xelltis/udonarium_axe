@@ -136,6 +136,74 @@ describe('JukeboxPlaybackService', () => {
     });
   });
 
+  describe('jingles', () => {
+    function addNamed(identifier: string, name: string): void {
+      const audio = AudioFile.createEmpty(identifier, name);
+      const context = (audio as unknown as { context: Record<string, unknown> }).context;
+      context['blob'] = new Blob(['x']);
+      context['url'] = 'blob:x';
+      AudioStorage.instance.add(audio);
+    }
+
+    beforeEach(() => {
+      addNamed('town', 'Town');
+      addNamed('fanfare', 'Fanfare');
+    });
+
+    it('plays a track as a jingle over the music, stopping the cut-ins that have no tag first', () => {
+      jukebox.play('town');
+      const stopCutIns = vi.spyOn(launcher, 'stopBlankTagCutIn').mockImplementation(() => {});
+
+      service.playJingle(AudioStorage.instance.get('fanfare')!);
+
+      expect(stopCutIns).toHaveBeenCalledOnce();
+      expect(jukebox.jingle?.identifier).toBe('fanfare');
+      expect(jukebox.isPaused).toBe(true);
+    });
+
+    it('shows the jingle sounding and the track that goes on after it', async () => {
+      jukebox.play('town');
+
+      service.playJingle(AudioStorage.instance.get('fanfare')!);
+
+      await vi.waitFor(() =>
+        expect(service.jingle()).toEqual({ identifier: 'fanfare', name: 'Fanfare', returnsTo: 'Town' })
+      );
+      expect(service.isSounding()).toBe(true);
+      expect(service.isPlaying()).toBe(false);
+    });
+
+    it('shows a jingle over music that was held as going back to nothing', async () => {
+      jukebox.play('town');
+      jukebox.pause();
+
+      service.playJingle(AudioStorage.instance.get('fanfare')!);
+
+      await vi.waitFor(() => expect(service.jingle()?.returnsTo).toBeNull());
+    });
+
+    it('skips the jingle, the music it held going on', async () => {
+      jukebox.play('town');
+      service.playJingle(AudioStorage.instance.get('fanfare')!);
+
+      service.skipJingle();
+
+      expect(jukebox.isPlaying).toBe(true);
+      await vi.waitFor(() => expect(service.jingle()).toBeNull());
+    });
+
+    it('goes on with the held music on play, cutting the jingle', () => {
+      jukebox.play('town');
+      service.playJingle(AudioStorage.instance.get('fanfare')!);
+
+      service.togglePlayPause();
+
+      expect(jukebox.isPlaying).toBe(true);
+      expect(jukebox.audioIdentifier).toBe('town');
+      expect(jukebox.jingle).toBeNull();
+    });
+  });
+
   describe('moving between playlists', () => {
     it('starts the next playlist, going round to the first after the last', async () => {
       addReady('a', 'x');
@@ -222,6 +290,19 @@ describe('JukeboxPlaybackService', () => {
       expect(jukebox.isPlaying).toBe(true);
       expect(jukebox.audioIdentifier).toBe('a');
       expect(AudioPlayer.prototype.seekTo).not.toHaveBeenCalled();
+    });
+
+    it('lets a guest neither play a jingle nor skip one', () => {
+      addReady('a', 'j');
+      jukebox.play('a');
+      jukebox.playJingle('j');
+      playAs(PeerRole.Guest);
+
+      service.skipJingle();
+      service.playJingle(AudioStorage.instance.get('a')!);
+
+      expect(jukebox.jingle?.identifier).toBe('j');
+      expect(jukebox.isPlaying).toBe(false);
     });
 
     it('lets a player play and stop, but not turn shuffle or repeat', () => {

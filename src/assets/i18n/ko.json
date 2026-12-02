@@ -937,7 +937,14 @@
         "ownVolumeNote": "나에게만 적용되며 이 브라우저에 저장됩니다",
         "roomVolumeHeading": "방 음량",
         "roomVolumeNote": "방에 있는 모두에게 적용되며 GM만 바꿀 수 있습니다",
-        "remove": "방에서 삭제"
+        "remove": "방에서 삭제",
+        "playJingle": "징글로 재생(한 번 재생하고 원래 곡을 멈춘 곳부터 이어서 재생)",
+        "jingleHeading": "징글",
+        "jingleArriving": "수신 중…",
+        "jingleThenResume": "끝나면 \"{{name}}\"을(를) 멈춘 곳부터 이어서 재생합니다",
+        "jingleThenResumeUnnamed": "끝나면 이전 곡을 멈춘 곳부터 이어서 재생합니다",
+        "jingleThenStay": "끝나면 멈춥니다",
+        "jingleSkip": "징글 건너뛰기"
       },
       "miniJukebox": {
         "stopped": "— 정지 중 —",
@@ -5933,6 +5940,7 @@
         "effectFrom": "{{actor}}이(가) {{caster}}에게서 {{targets}}(으)로 〈{{effect}}〉을(를) 날렸습니다",
         "bgmStart": "{{actor}}이(가) BGM을 {{target}}(으)로 바꿨습니다",
         "bgmStop": "{{actor}}이(가) BGM을 멈췄습니다",
+        "jingle": "{{actor}}이(가) {{target}}을(를) 징글로 재생했습니다",
         "bgsStart": "{{actor}}이(가) 환경음 {{target}}을(를) 틀었습니다",
         "bgsStop": "{{actor}}이(가) 환경음 {{target}}을(를) 멈췄습니다",
         "vnScene": "{{actor}}이(가) 장면을 {{target}}(으)로 바꿨습니다",

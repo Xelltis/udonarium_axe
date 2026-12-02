@@ -20,10 +20,10 @@
       class="group/disc border-ui-border-panel bg-ui-elevated text-ui-dim relative flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-solid transition-colors [&_.material-icons]:text-[22px]!"
       [class.w-9.5!]="isMinimized()"
       [class.h-9.5!]="isMinimized()"
-      [class.border-ui-accent!]="isPlaying()"
-      [class.text-ui-accent!]="isPlaying()"
-      [class.shadow-[0_0_0_3px_var(--ui-accent-glow)]]="isPlaying()"
-      [class.animate-disc-spin]="isPlaying() && !artworkUrl()"
+      [class.border-ui-accent!]="isSounding()"
+      [class.text-ui-accent!]="isSounding()"
+      [class.shadow-[0_0_0_3px_var(--ui-accent-glow)]]="isSounding()"
+      [class.animate-disc-spin]="isSounding() && !artworkUrl()"
       [class.cursor-pointer]="isMinimized()"
       (mousedown)="isMinimized() && $event.stopPropagation()"
       (click)="isMinimized() && toggleMinimize()"
@@ -31,7 +31,7 @@
       @if (artworkUrl()) {
         <img class="block size-full rounded-full object-cover" [src]="artworkUrl()" alt="" />
       } @else {
-        <i class="material-icons">{{ isMinimized() && isPlaying() ? 'volume_up' : 'album' }}</i>
+        <i class="material-icons">{{ isMinimized() && isSounding() ? 'volume_up' : 'album' }}</i>
       }
       @if (isMinimized()) {
         <div
@@ -223,6 +223,41 @@
         <i class="material-icons">queue_music</i>
       </button>
     </div>
+
+    @if (playback.jingle(); as jingle) {
+      <div
+        class="border-ui-border-panel flex min-w-0 items-center gap-1.5 border-t border-solid py-1 pr-2 pl-3"
+        [title]="
+          jingle.returnsTo === null
+            ? ('feature.media.jukebox.jingleThenStay' | transloco)
+            : jingle.returnsTo
+              ? ('feature.media.jukebox.jingleThenResume' | transloco: { name: jingle.returnsTo })
+              : ('feature.media.jukebox.jingleThenResumeUnnamed' | transloco)
+        "
+        data-testid="mini-jukebox-jingle"
+      >
+        <i class="material-icons text-ui-accent shrink-0 animate-[pulse_1.4s_ease-in-out_infinite] text-[14px]!"
+          >campaign</i
+        >
+        <span class="text-ui-accent shrink-0 text-[9px] font-bold tracking-widest uppercase">{{
+          'feature.media.jukebox.jingleHeading' | transloco
+        }}</span>
+        <span class="text-ui-muted min-w-0 flex-1 truncate text-[11px]" data-testid="mini-jukebox-jingle-name">{{
+          jingle.name || ('feature.media.jukebox.jingleArriving' | transloco)
+        }}</span>
+        <button
+          type="button"
+          class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors hover:border-transparent hover:shadow-none disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[16px]!"
+          (mousedown)="$event.stopPropagation()"
+          (click)="playback.skipJingle()"
+          [disabled]="!canOperate()"
+          [title]="'feature.media.jukebox.jingleSkip' | transloco"
+          data-testid="mini-jukebox-jingle-skip"
+        >
+          <i class="material-icons">skip_next</i>
+        </button>
+      </div>
+    }
 
     @if (isDeckOpen()) {
       @defer (on immediate) {

@@ -235,7 +235,8 @@ function placeEffect(
 
 /**
  * A piece of music, placed in a stretch running from `from` to `until` seconds, looping from where it
- * had got to and fading in and out at its own ends.
+ * had got to and fading in and out at its own ends. One that plays once, as a jingle, goes on from
+ * where it had got to without going round, and is silent once past its end.
  */
 function placeMusic(
   context: OfflineAudioContext,
@@ -250,9 +251,11 @@ function placeMusic(
   const begin = Math.max(startedAt, from);
   const end = Math.min(endsAt, until);
   if (end <= begin) return;
+  const reached = cue.offsetMs / 1000 + (begin - startedAt);
+  if (cue.once && reached >= buffer.duration) return;
 
-  const { source, gain } = sourceOf(context, output, buffer, cue.gain, true);
-  const position = buffer.duration > 0 ? (cue.offsetMs / 1000 + (begin - startedAt)) % buffer.duration : 0;
+  const { source, gain } = sourceOf(context, output, buffer, cue.gain, !cue.once);
+  const position = cue.once ? reached : buffer.duration > 0 ? reached % buffer.duration : 0;
   source.start(begin - from, position, end - begin);
 
   const fade = Math.min(cue.fadeMs / 1000, (endsAt - startedAt) / 2);

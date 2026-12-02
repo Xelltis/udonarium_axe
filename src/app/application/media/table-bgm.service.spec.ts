@@ -77,6 +77,22 @@ describe('TableBgmService', () => {
     expect(stop).toHaveBeenCalled();
   });
 
+  it('stops a jingle sounding over no music where the table asks it to', () => {
+    const stop = vi.spyOn(jukebox, 'stop').mockImplementation(() => undefined);
+    jukebox.jingleAudioIdentifier = 'track-b';
+    jukebox.jingleCount = 1;
+    jukebox.jingleOver = '';
+    asking('stop');
+
+    try {
+      service.playFor(table);
+    } finally {
+      jukebox.jingleAudioIdentifier = '';
+    }
+
+    expect(stop).toHaveBeenCalled();
+  });
+
   it('leaves the music where the table asks nothing, or names a track the room does not have', () => {
     const play = vi.spyOn(jukebox, 'play').mockImplementation(() => undefined);
     const stop = vi.spyOn(jukebox, 'stop').mockImplementation(() => undefined);

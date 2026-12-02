@@ -937,7 +937,14 @@
         "ownVolumeNote": "自分にだけ効き、このブラウザに保存されます",
         "roomVolumeHeading": "部屋の音量",
         "roomVolumeNote": "部屋の全員に効き、GM だけが変えられます",
-        "remove": "部屋から削除"
+        "remove": "部屋から削除",
+        "playJingle": "ジングルとして流す（1回流して、元の曲の続きに戻る）",
+        "jingleHeading": "ジングル",
+        "jingleArriving": "受信中…",
+        "jingleThenResume": "終わると「{{name}}」の続きに戻ります",
+        "jingleThenResumeUnnamed": "終わると前の曲の続きに戻ります",
+        "jingleThenStay": "終わると止まります",
+        "jingleSkip": "ジングルを飛ばす"
       },
       "miniJukebox": {
         "stopped": "— 停止中 —",
@@ -5933,6 +5940,7 @@
         "effectFrom": "{{actor}} が {{caster}} から {{targets}} へ〈{{effect}}〉を放った",
         "bgmStart": "{{actor}} が BGM を {{target}} に変えた",
         "bgmStop": "{{actor}} が BGM を止めた",
+        "jingle": "{{actor}} がジングル {{target}} を流した",
         "bgsStart": "{{actor}} が環境音 {{target}} を流した",
         "bgsStop": "{{actor}} が環境音 {{target}} を止めた",
         "vnScene": "{{actor}} が場面を {{target}} に切り替えた",

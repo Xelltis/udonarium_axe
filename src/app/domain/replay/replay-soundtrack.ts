@@ -7,6 +7,8 @@ export const REPLAY_BGM_GAIN = 0.45;
 export const REPLAY_BGM_FADE_MS = 600;
 export const REPLAY_BGS_GAIN = 0.45;
 export const REPLAY_BGS_FADE_MS = 1500;
+/** How long a jingle takes to come in and to be cut, short enough to keep its first beat. */
+export const REPLAY_JINGLE_FADE_MS = 60;
 
 export interface ReplaySoundCue {
   audioIdentifier: string;
@@ -18,6 +20,8 @@ export interface ReplaySoundCue {
 export interface ReplayBgmCue extends ReplaySoundCue {
   endMs: number;
   fadeMs: number;
+  /** Whether the piece plays once through and falls silent, as a jingle does, rather than going round. */
+  once?: boolean;
 }
 
 export interface ReplaySoundtrack {
@@ -40,8 +44,10 @@ export const DEFAULT_REPLAY_SOUND_CHOICE: ReplaySoundChoice = { withEffects: tru
  * tells the time of a sequence number and the length of the whole).
  *
  * Events the clock does not reach are passed over. Each change of music ends the track
- * before it, and a track still playing runs to the end. Background sounds go with the music but
- * overlap it and one another, each running from its start to its stop at the room volume it was
+ * before it, and a track still playing runs to the end. A jingle is music that plays once through
+ * from its start and falls silent, cutting the track before it as a change does and cut in turn by
+ * the next, which brings the track back from where it was held. Background sounds go with the music
+ * but overlap it and one another, each running from its start to its stop at the room volume it was
  * started at. Empty when the clock has no length or both kinds of sound are left out.
  */
 export function buildReplaySoundtrack(
@@ -103,13 +109,15 @@ export function buildReplaySoundtrack(
     const audioIdentifier = (event.targetId ?? '').trim();
     if (audioIdentifier.length < 1 || event.detail['isPlaying'] !== true) continue;
 
+    const once = event.detail['once'] === true;
     playing = {
       audioIdentifier,
       startMs,
       offsetMs: Math.max(0, Math.round(Number(event.detail['startTime'] ?? 0) * 1000)),
       gain: REPLAY_BGM_GAIN,
       endMs: storyboard.totalMs,
-      fadeMs: REPLAY_BGM_FADE_MS,
+      fadeMs: once ? REPLAY_JINGLE_FADE_MS : REPLAY_BGM_FADE_MS,
+      ...(once ? { once } : {}),
     };
   }
 

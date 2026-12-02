@@ -189,6 +189,23 @@ describe('BoardSceneService', () => {
       expect(stop).toHaveBeenCalled();
     });
 
+    it('stops a jingle sounding over no music for a scene of silence', () => {
+      const stop = vi.spyOn(jukebox, 'stop').mockImplementation(() => undefined);
+      jukebox.audioIdentifier = '';
+      jukebox.isPlaying = false;
+      jukebox.jingleAudioIdentifier = 'fanfare';
+      jukebox.jingleCount = 1;
+      jukebox.jingleOver = '';
+
+      try {
+        service.apply(scene({ bgm: 'stop' }));
+      } finally {
+        jukebox.jingleAudioIdentifier = '';
+      }
+
+      expect(stop).toHaveBeenCalled();
+    });
+
     it('leaves the music alone where asked to, still changing the look', () => {
       const play = vi.spyOn(jukebox, 'play').mockImplementation(() => undefined);
 

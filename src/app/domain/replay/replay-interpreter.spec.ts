@@ -454,6 +454,54 @@ describe('reading the music', () => {
     });
     expect(draft?.kind).toBe(ReplayEventKind.ObjectUpdate);
   });
+
+  it('reads a jingle coming in over the music as music played once, the track held under it', () => {
+    const draft = interpretObjectChange({
+      aliasName: 'jukebox',
+      identifier: 'jukebox',
+      before: { audioIdentifier: 'town', isPlaying: true, startTime: 0 },
+      after: {
+        audioIdentifier: 'town',
+        isPlaying: false,
+        startTime: 42,
+        jingleAudioIdentifier: 'fanfare',
+        jingleCount: 1,
+        jingleOver: 'town',
+        jingleResumes: true,
+      },
+    });
+    expect(draft?.kind).toBe(ReplayEventKind.MediaBgm);
+    expect(draft?.targetIdentifier).toBe('fanfare');
+    expect(draft?.detail).toEqual({ isPlaying: true, startTime: 0, once: true });
+  });
+
+  it('reads the music going on after a jingle as the track started from where it was held', () => {
+    const draft = interpretObjectChange({
+      aliasName: 'jukebox',
+      identifier: 'jukebox',
+      before: {
+        audioIdentifier: 'town',
+        isPlaying: false,
+        startTime: 42,
+        jingleAudioIdentifier: 'fanfare',
+        jingleCount: 1,
+        jingleOver: 'town',
+        jingleResumes: true,
+      },
+      after: {
+        audioIdentifier: 'town',
+        isPlaying: true,
+        startTime: 42,
+        jingleAudioIdentifier: '',
+        jingleCount: 1,
+        jingleOver: 'town',
+        jingleResumes: true,
+      },
+    });
+    expect(draft?.kind).toBe(ReplayEventKind.MediaBgm);
+    expect(draft?.targetIdentifier).toBe('town');
+    expect(draft?.detail).toEqual({ isPlaying: true, startTime: 42 });
+  });
 });
 
 describe('reading the novel mode', () => {

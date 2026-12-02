@@ -125,6 +125,8 @@ export class MiniJukeboxComponent {
 
   readonly isPlaying = this.playback.isPlaying;
   readonly isPaused = this.playback.isPaused;
+  /** Whether the room hears music, a jingle over its held track included, which the disc shows by turning. */
+  readonly isSounding = this.playback.isSounding;
   readonly isShuffled = this.playback.isShuffled;
   readonly activePlaylist = this.playback.activePlaylist;
   readonly hasManyPlaylists = computed(() => this.playback.playlists().length > 1);
