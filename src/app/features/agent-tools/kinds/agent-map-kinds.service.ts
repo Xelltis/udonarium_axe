@@ -1314,7 +1314,7 @@ export class AgentMapKinds {
     return {
       kind: BoardSwitch.aliasName,
       description:
-        'What happens when somebody presses a terrain block or a stretch of pressed ground on the table in view: lines said, sounds and effects played, things shown or hidden, tables shown, pieces carried. The game master writes and reads it; no other seat lists it.',
+        'What happens when somebody presses a terrain block or a stretch of pressed ground on the table in view: lines said, sounds and effects played, things shown or hidden, doors opened or shut, tables shown, pieces carried. The game master writes and reads it; no other seat lists it.',
       list: () => {
         const table = TableSelecter.instance.viewTable;
         if (!table || !this.permission.isGameMaster()) return [];
@@ -1411,7 +1411,7 @@ export class AgentMapKinds {
           {
             name: 'actions',
             description:
-              'What pressing it does, in order, each waiting delayMs (up to 10000) after the one before. Each is an object with a kind and its parts: say {text}; secret {text, to: presser|master}; sound, effect or cutIn {name}; reveal or conceal {target}; spawn {target, count 1-10, place: host|presser}; removeSelf; battle; showTable {table}; scene {scene, keepBgm}; carry {col, row counted from 0, table}; tableSetting {darkness and fog: keep|on|off, image, bgm, bgmStop}. A target, table, scene, image or bgm is {identifier, name}.',
+              'What pressing it does, in order, each waiting delayMs (up to 10000) after the one before. Each is an object with a kind and its parts: say {text}; secret {text, to: presser|master}; sound, effect or cutIn {name}; reveal or conceal {target}; door {target, move: toggle|open|close, toggle where left out}, which works a door on the table in view even when it is locked, leaving the lock as it is; spawn {target, count 1-10, place: host|presser}; removeSelf; battle; showTable {table}; scene {scene, keepBgm}; carry {col, row counted from 0, table}; tableSetting {darkness and fog: keep|on|off, image, bgm, bgmStop}. A target, table, scene, image or bgm is {identifier, name}.',
             schema: {
               type: 'array',
               maxItems: MAX_SWITCH_ACTIONS,

@@ -160,6 +160,64 @@ describe('DoorService', () => {
     expect(SoundEffect.play).not.toHaveBeenCalled();
   });
 
+  describe('worked by a mechanism', () => {
+    it('opens, shuts and turns a locked door, with the sound a hand makes, and leaves it locked', () => {
+      PeerCursor.createMyCursor().role = PeerRole.Player;
+      const door = doorAt(2, 2);
+      door.isDoorLocked = true;
+
+      expect(doors.setOpenByMechanism(door, true)).toBe(true);
+      expect(door.isDoorOpen).toBe(true);
+      expect(SoundEffect.play).toHaveBeenLastCalledWith(PresetSound.unlock);
+
+      expect(doors.setOpenByMechanism(door, false)).toBe(true);
+      expect(door.isDoorOpen).toBe(false);
+      expect(SoundEffect.play).toHaveBeenLastCalledWith(PresetSound.lock);
+
+      expect(doors.toggleByMechanism(door)).toBe(true);
+      expect(door.isDoorOpen).toBe(true);
+      expect(door.isDoorLocked).toBe(true);
+      expect(doors.refusalOf(door)).toBe('locked');
+    });
+
+    it('works a door whoever sets it going, shown it or not, a guest included', () => {
+      PeerCursor.createMyCursor().role = PeerRole.Guest;
+      const glass = doorAt(2, 2, false);
+      const fogged = doorAt(4, 4);
+      vi.spyOn(TestBed.inject(TablePiecesService), 'isBlockShown').mockReturnValue(false);
+
+      expect(doors.toggleByMechanism(glass)).toBe(true);
+      expect(doors.setOpenByMechanism(fogged, true)).toBe(true);
+      expect([glass.isDoorOpen, fogged.isDoorOpen]).toEqual([true, true]);
+    });
+
+    it('leaves a block that is no door, and a door already standing as asked, as they are and silent', () => {
+      PeerCursor.createMyCursor().role = PeerRole.GameMaster;
+      const wall = doorAt(2, 2);
+      wall.setDoor(DoorStyle.NONE);
+      const open = doorAt(3, 3);
+      open.isDoorOpen = true;
+
+      expect(doors.toggleByMechanism(wall)).toBe(false);
+      expect(doors.setOpenByMechanism(wall, true)).toBe(false);
+      expect(wall.isDoorOpen).toBe(false);
+      expect(doors.setOpenByMechanism(open, true)).toBe(false);
+      expect(open.isDoorOpen).toBe(true);
+      expect(SoundEffect.play).not.toHaveBeenCalled();
+    });
+
+    it('leaves the hand held by the lock after a mechanism has moved the door', () => {
+      PeerCursor.createMyCursor().role = PeerRole.GameMaster;
+      const door = doorAt(2, 2);
+      door.isDoorLocked = true;
+      doors.setOpenByMechanism(door, true);
+
+      expect(doors.toggle(door)).toBe(false);
+      expect(doors.setOpen(door, false)).toBe(false);
+      expect(door.isDoorOpen).toBe(true);
+    });
+  });
+
   it('opens nothing for a guest, nor a block that is no door', () => {
     PeerCursor.createMyCursor().role = PeerRole.Guest;
     const door = doorAt(2, 2);

@@ -6,6 +6,7 @@ import {
   MAX_SWITCH_DELAY_MS,
   newSwitchAction,
   parseSwitchDefinition,
+  readSwitchDoorMove,
   switchDoesAnything,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
 
@@ -35,6 +36,13 @@ describe('switch definitions', () => {
         { kind: 'cutIn' as const, name: 'found', delayMs: 1200, extra: {} },
         { kind: 'reveal' as const, target: { identifier: 'door-1', name: '隠し扉' }, delayMs: 0, extra: {} },
         { kind: 'conceal' as const, target: { identifier: 'wall-1', name: '壁' }, delayMs: 0, extra: {} },
+        {
+          kind: 'door' as const,
+          target: { identifier: 'gate-1', name: '鉄格子' },
+          move: 'open' as const,
+          delayMs: 400,
+          extra: {},
+        },
         { kind: 'removeSelf' as const, delayMs: 0, extra: {} },
         { kind: 'battle' as const, delayMs: 300, extra: {} },
         { kind: 'showTable' as const, table: { identifier: 'cellar', name: '地下室' }, delayMs: 0, extra: {} },
@@ -163,6 +171,119 @@ describe('switch definitions', () => {
     expect(switchDoesAnything({ ...blank, actions: [{ kind: 'sound', name: 'bell', delayMs: 0, extra: {} }] })).toBe(
       true
     );
+  });
+});
+
+describe('a switch that works a door', () => {
+  const gate = { identifier: 'gate-1', name: '鉄格子' };
+
+  it('names no door and turns it until somebody chooses one, and does nothing till then', () => {
+    const fresh = newSwitchAction('door');
+
+    expect(fresh).toEqual({
+      kind: 'door',
+      target: { identifier: '', name: '' },
+      move: 'toggle',
+      delayMs: 0,
+      extra: {},
+    });
+    expect(switchDoesAnything({ ...defaultSwitchDefinition(), actions: [fresh] })).toBe(false);
+    expect(switchDoesAnything({ ...defaultSwitchDefinition(), actions: [{ ...fresh, target: gate }] })).toBe(true);
+    expect(
+      switchDoesAnything({
+        ...defaultSwitchDefinition(),
+        actions: [{ ...fresh, target: { identifier: '', name: '門' } }],
+      })
+    ).toBe(true);
+  });
+
+  it('reads a move left out, left empty or never heard of as turning the door', () => {
+    const moveOf = (move: unknown) =>
+      parseSwitchDefinition(JSON.stringify({ actions: [{ kind: 'door', target: gate, move }] })).actions[0];
+
+    for (const move of [undefined, '', 'smash', 1, null]) expect(moveOf(move)).toMatchObject({ move: 'toggle' });
+    expect(moveOf('open')).toMatchObject({ move: 'open' });
+    expect(moveOf('close')).toMatchObject({ move: 'close' });
+    expect(readSwitchDoorMove('close')).toBe('close');
+    expect(readSwitchDoorMove('CLOSE')).toBe('toggle');
+  });
+
+  it('reads a door with no target, or one it cannot read, as naming none', () => {
+    const read = parseSwitchDefinition(
+      JSON.stringify({
+        actions: [
+          { kind: 'door', move: 'open' },
+          { kind: 'door', target: 'gate-1' },
+        ],
+      })
+    );
+
+    expect(read.actions.map((action) => (action.kind === 'door' ? action.target : null))).toEqual([
+      { identifier: '', name: '' },
+      { identifier: '', name: '' },
+    ]);
+    expect(switchDoesAnything(read)).toBe(false);
+  });
+
+  it('keeps what a newer version wrote beside a door action', () => {
+    const read = parseSwitchDefinition(
+      JSON.stringify({ actions: [{ kind: 'door', target: gate, move: 'close', delayMs: 300, sound: 'creak' }] })
+    );
+
+    expect(read.actions[0]).toEqual({
+      kind: 'door',
+      target: gate,
+      move: 'close',
+      delayMs: 300,
+      extra: { sound: 'creak' },
+    });
+    expect(JSON.parse(encodeSwitchDefinition(read)).actions[0]).toEqual({
+      kind: 'door',
+      target: gate,
+      move: 'close',
+      delayMs: 300,
+      sound: 'creak',
+    });
+  });
+
+  it('reads a switch written before doors could be worked just as it read it then', () => {
+    const older = JSON.stringify({
+      v: 1,
+      label: 'lever',
+      actions: [
+        { kind: 'reveal', target: gate, delayMs: 0 },
+        { kind: 'say', text: 'ガコン', delayMs: 500 },
+      ],
+    });
+
+    expect(parseSwitchDefinition(older).actions).toEqual([
+      { kind: 'reveal', target: gate, delayMs: 0, extra: {} },
+      { kind: 'say', text: 'ガコン', delayMs: 500, extra: {} },
+    ]);
+  });
+
+  it('writes a door as one more action with a kind of its own, which a reader that has never heard of the kind keeps whole and passes over while reading the rest', () => {
+    const written = encodeSwitchDefinition({
+      ...defaultSwitchDefinition(),
+      actions: [
+        { kind: 'say', text: 'before', delayMs: 0, extra: {} },
+        { kind: 'door', target: gate, move: 'open', delayMs: 200, extra: {} },
+        { kind: 'say', text: 'after', delayMs: 0, extra: {} },
+      ],
+    });
+    const stored = JSON.parse(written) as { v: number; actions: Record<string, unknown>[] };
+    expect(stored.v).toBe(1);
+    expect(stored.actions[1]).toEqual({ kind: 'door', target: gate, move: 'open', delayMs: 200 });
+
+    const unheardOf = {
+      ...stored,
+      actions: stored.actions.map((action, at) => (at === 1 ? { ...action, kind: 'door-unheard-of' } : action)),
+    };
+    const read = parseSwitchDefinition(JSON.stringify(unheardOf));
+
+    expect(read.actions.map((action) => action.kind)).toEqual(['say', 'unknown', 'say']);
+    expect(switchDoesAnything({ ...read, actions: [read.actions[1]] })).toBe(false);
+    expect(JSON.parse(encodeSwitchDefinition(read)).actions).toEqual(unheardOf.actions);
   });
 });
 

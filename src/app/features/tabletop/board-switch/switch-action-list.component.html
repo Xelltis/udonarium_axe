@@ -109,6 +109,25 @@
         <p class="text-ui-muted m-0 text-[11px] leading-snug">
           {{ 'feature.boardSwitch.' + action.kind + 'Hint' | transloco }}
         </p>
+      } @else if (action.kind === 'door') {
+        <select
+          switchChoice
+          data-testid="switch-action-target"
+          [choices]="targetsFor(action.kind)"
+          [missingName]="action.target.name"
+          [blankLabel]="'feature.boardSwitch.unchosen' | transloco"
+          [value]="action.target.identifier"
+          (picked)="setTarget(index, $event)"
+        ></select>
+        <select
+          switchChoice
+          data-testid="switch-action-door-move"
+          [keys]="doorMoves"
+          keyLabelPrefix="feature.boardSwitch.doorMove."
+          [value]="action.move"
+          (picked)="setDoorMove(index, $event)"
+        ></select>
+        <p class="text-ui-muted m-0 text-[11px] leading-snug">{{ 'feature.boardSwitch.doorHint' | transloco }}</p>
       } @else if (action.kind === 'spawn') {
         <select
           switchChoice

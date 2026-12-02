@@ -20,6 +20,7 @@ import { LIGHT_SKIN_IDS } from '@axe/domain/media/light-skins';
 import { DUNGEON_PROP_IDS, TEXTURE_IDS, WALL_TEXTURE_IDS } from '@axe/domain/media/texture-catalog';
 import {
   SWITCH_ACTION_KINDS,
+  SWITCH_DOOR_MOVES,
   SWITCH_SECRET_READERS,
   SWITCH_SPAWN_PLACES,
   SWITCH_SPEAKERS,
@@ -132,6 +133,7 @@ const CHOICES: Record<string, readonly string[]> = {
   'feature.boardSwitch.reader.': SWITCH_SECRET_READERS,
   'feature.boardSwitch.spawnPlace.': SWITCH_SPAWN_PLACES,
   'feature.boardSwitch.toggle.': SWITCH_TOGGLES,
+  'feature.boardSwitch.doorMove.': SWITCH_DOOR_MOVES,
   'feature.aiLink.tools.': AGENT_TOOLS.map((tool) => tool.name),
 };
 

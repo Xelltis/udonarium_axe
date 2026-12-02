@@ -6592,6 +6592,7 @@
         "secret": "Secret result",
         "reveal": "Reveal a hidden object",
         "conceal": "Hide an object",
+        "door": "Open or shut a door",
         "removeSelf": "Remove what was pressed",
         "spawn": "Call up pieces",
         "showTable": "Switch the table",
@@ -6692,7 +6693,14 @@
         "off": "Off"
       },
       "battleHint": "Plays a battle cut-in for everyone with the pieces the GM put on the left and right. The attacker is, of the pieces in the lineup, the one whose turn it is, then the presser's piece, then the first on the left.",
-      "sceneHint": "Applies the scene from the screen of whoever presses it, a player as well."
+      "sceneHint": "Applies the scene from the screen of whoever presses it, a player as well.",
+      "doorMove": {
+        "toggle": "Open if shut, shut if open",
+        "open": "Open",
+        "close": "Shut"
+      },
+      "doorHint": "Opens or shuts the chosen door. A locked door moves too, and stays locked. A hidden door does not move, so reveal it first with \"Reveal a hidden object\".",
+      "doorAt": "{{where}}, col {{col}}, row {{row}}"
     },
     "soundSettings": {
       "ownHeading": "Your volume",

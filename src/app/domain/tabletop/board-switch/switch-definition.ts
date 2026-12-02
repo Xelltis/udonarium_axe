@@ -22,6 +22,7 @@ export const SWITCH_ACTION_KINDS = [
   'cutIn',
   'reveal',
   'conceal',
+  'door',
   'removeSelf',
   'spawn',
   'showTable',
@@ -102,6 +103,23 @@ export interface SwitchConceal extends SwitchTargetAction {
 }
 
 export type SwitchShowHide = SwitchReveal | SwitchConceal;
+
+/** What a switch does to a door: opens it, shuts it, or turns it the other way from how it stands. */
+export const SWITCH_DOOR_MOVES = ['toggle', 'open', 'close'] as const;
+
+export type SwitchDoorMove = (typeof SWITCH_DOOR_MOVES)[number];
+
+/** What a switch does to a door where nothing readable says, which is what a lever by a door does. */
+export const DEFAULT_SWITCH_DOOR_MOVE: SwitchDoorMove = 'toggle';
+
+/**
+ * A door on the table opened, shut or turned the other way, as the master's mechanism does it: past
+ * its lock, which it leaves as it is, and whoever presses it, shown the door or not.
+ */
+export interface SwitchDoor extends SwitchTargetAction {
+  kind: 'door';
+  move: SwitchDoorMove;
+}
 
 /** As many copies as one press may set down, so a slip of the keyboard does not fill the table. */
 export const MAX_SWITCH_SPAWN = 10;
@@ -203,6 +221,7 @@ export type SwitchAction =
   | SwitchCue
   | SwitchReveal
   | SwitchConceal
+  | SwitchDoor
   | SwitchRemoveSelf
   | SwitchSpawn
   | SwitchShowTable
@@ -267,6 +286,7 @@ const DEFINITION_KEYS = [
 const SAY_KEYS = ['kind', 'delayMs', 'text'];
 const SECRET_KEYS = ['kind', 'delayMs', 'text', 'to'];
 const TARGET_KEYS = ['kind', 'delayMs', 'target'];
+const DOOR_KEYS = ['kind', 'delayMs', 'target', 'move'];
 const BARE_KEYS = ['kind', 'delayMs'];
 const SPAWN_KEYS = ['kind', 'delayMs', 'target', 'count', 'place'];
 const SHOW_TABLE_KEYS = ['kind', 'delayMs', 'table'];
@@ -342,6 +362,13 @@ function readSecretReader(value: unknown): SwitchSecretReader {
   return value === 'master' ? 'master' : 'presser';
 }
 
+/** What a switch does to a door, read from what was stored; anything it cannot read turns the door. */
+export function readSwitchDoorMove(value: unknown): SwitchDoorMove {
+  return typeof value === 'string' && (SWITCH_DOOR_MOVES as readonly string[]).includes(value)
+    ? (value as SwitchDoorMove)
+    : DEFAULT_SWITCH_DOOR_MOVE;
+}
+
 function readSpeaker(value: unknown): SwitchSpeaker {
   return typeof value === 'string' && (SWITCH_SPEAKERS as readonly string[]).includes(value)
     ? (value as SwitchSpeaker)
@@ -367,6 +394,15 @@ function readAction(raw: unknown): SwitchAction | null {
   }
   if (kind === 'reveal' || kind === 'conceal') {
     return { kind, target: readTarget(raw['target']), delayMs, extra: leftOver(raw, TARGET_KEYS) };
+  }
+  if (kind === 'door') {
+    return {
+      kind,
+      target: readTarget(raw['target']),
+      move: readSwitchDoorMove(raw['move']),
+      delayMs,
+      extra: leftOver(raw, DOOR_KEYS),
+    };
   }
   if (kind === 'removeSelf' || kind === 'battle') return { kind, delayMs, extra: leftOver(raw, BARE_KEYS) };
   if (kind === 'showTable')
@@ -465,6 +501,14 @@ function writeAction(action: SwitchAction): Record<string, unknown> {
     case 'reveal':
     case 'conceal':
       return { ...action.extra, kind: action.kind, delayMs: action.delayMs, target: { ...action.target } };
+    case 'door':
+      return {
+        ...action.extra,
+        kind: action.kind,
+        delayMs: action.delayMs,
+        target: { ...action.target },
+        move: action.move,
+      };
     case 'removeSelf':
     case 'battle':
       return { ...action.extra, kind: action.kind, delayMs: action.delayMs };
@@ -533,6 +577,7 @@ export function encodeSwitchDefinition(definition: SwitchDefinition): string {
 export function newSwitchAction(kind: 'say'): SwitchSay;
 export function newSwitchAction(kind: 'secret'): SwitchSecret;
 export function newSwitchAction(kind: SwitchShowHide['kind']): SwitchShowHide;
+export function newSwitchAction(kind: 'door'): SwitchDoor;
 export function newSwitchAction(kind: 'removeSelf'): SwitchRemoveSelf;
 export function newSwitchAction(kind: 'battle'): SwitchBattle;
 export function newSwitchAction(kind: 'spawn'): SwitchSpawn;
@@ -547,6 +592,9 @@ export function newSwitchAction(kind: SwitchActionKind): SwitchAction {
   if (kind === 'secret') return { kind, text: '', to: 'presser', delayMs: 0, extra: {} };
   if (kind === 'reveal' || kind === 'conceal')
     return { kind, target: { identifier: '', name: '' }, delayMs: 0, extra: {} };
+  if (kind === 'door') {
+    return { kind, target: { identifier: '', name: '' }, move: DEFAULT_SWITCH_DOOR_MOVE, delayMs: 0, extra: {} };
+  }
   if (kind === 'removeSelf' || kind === 'battle') return { kind, delayMs: 0, extra: {} };
   if (kind === 'spawn') {
     return { kind, target: { identifier: '', name: '' }, count: 1, place: 'host', delayMs: 0, extra: {} };
@@ -577,7 +625,9 @@ function names(ref: SwitchTargetRef): boolean {
 export function switchDoesAnything(definition: SwitchDefinition): boolean {
   return definition.actions.some((action) => {
     if (action.kind === 'say' || action.kind === 'secret') return action.text.trim().length > 0;
-    if (action.kind === 'reveal' || action.kind === 'conceal' || action.kind === 'spawn') return names(action.target);
+    if (action.kind === 'reveal' || action.kind === 'conceal' || action.kind === 'door' || action.kind === 'spawn') {
+      return names(action.target);
+    }
     if (action.kind === 'removeSelf' || action.kind === 'carry' || action.kind === 'battle') return true;
     if (action.kind === 'showTable') return names(action.table);
     if (action.kind === 'scene') return names(action.scene);

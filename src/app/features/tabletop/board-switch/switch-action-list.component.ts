@@ -5,6 +5,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import { ObjectNode } from '@axe/core/sync/object-node';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clamp } from '@axe/core/util/clamp';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -13,20 +14,27 @@ import { presetSoundLabelKey, soundFileName } from '@axe/domain/media/preset-sou
 import { isAccountAvatar } from '@axe/domain/peer/account-avatar';
 import { BoardScene } from '@axe/domain/scene/board-scene';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { stashOf } from '@axe/domain/tabletop/board-switch/concealment';
 import {
   clampSwitchDelay,
   clampSwitchSpawn,
   MAX_SWITCH_ACTIONS,
   newSwitchAction,
+  readSwitchDoorMove,
   SWITCH_ACTION_KINDS,
+  SWITCH_DOOR_MOVES,
   SWITCH_SECRET_READERS,
   SWITCH_SPAWN_PLACES,
   SWITCH_TOGGLES,
   SwitchAction,
   SwitchActionKind,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { paintedBlockFootprintOf } from '@axe/domain/tabletop/painted-block-footprint';
+import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+import { Terrain } from '@axe/domain/tabletop/terrain';
 import { listedThingLabel } from '@axe/features/disclosure/concealment-context-menu';
 import {
   SwitchChoice,
@@ -89,20 +97,21 @@ export class SwitchActionListComponent {
   }
 
   /**
-   * What a reveal, a conceal or a spawn can name: what the master has put out of sight, what stands
-   * on the table being looked at, or the pieces of the room, each with the kind of thing it is.
+   * What a reveal, a conceal, a door or a spawn can name: what the master has put out of sight, what
+   * stands on the table being looked at, the doors there, or the pieces of the room, each with the kind
+   * of thing it is or where it is.
    */
-  protected targetsFor(kind: 'reveal' | 'conceal' | 'spawn'): readonly SwitchChoice[] {
-    return kind === 'spawn'
-      ? this.templateChoices()
-      : kind === 'reveal'
-        ? this.concealedChoices()
-        : this.concealableChoices();
+  protected targetsFor(kind: 'reveal' | 'conceal' | 'door' | 'spawn'): readonly SwitchChoice[] {
+    if (kind === 'spawn') return this.templateChoices();
+    if (kind === 'door') return this.doorChoices();
+    return kind === 'reveal' ? this.concealedChoices() : this.concealableChoices();
   }
 
   protected setTarget(index: number, identifier: string): void {
     const held = this.actions()[index];
-    if (held?.kind !== 'reveal' && held?.kind !== 'conceal' && held?.kind !== 'spawn') return;
+    if (held?.kind !== 'reveal' && held?.kind !== 'conceal' && held?.kind !== 'door' && held?.kind !== 'spawn') {
+      return;
+    }
     const found = this.objectStore.get(identifier);
     const name = found instanceof TabletopObject ? found.name : held.target.name;
     this.replace(index, { ...held, target: { identifier, name: identifier.length > 0 ? name : '' } });
@@ -110,6 +119,12 @@ export class SwitchActionListComponent {
 
   protected readonly spawnPlaces = SWITCH_SPAWN_PLACES;
   protected readonly toggles = SWITCH_TOGGLES;
+  protected readonly doorMoves = SWITCH_DOOR_MOVES;
+
+  protected setDoorMove(index: number, move: string): void {
+    const held = this.actions()[index];
+    if (held?.kind === 'door') this.replace(index, { ...held, move: readSwitchDoorMove(move) });
+  }
 
   /** The tables of the room, which a switch can turn everybody's view to or carry a piece onto. */
   protected readonly tables = computed<SwitchChoice[]>(() => {
@@ -208,6 +223,35 @@ export class SwitchActionListComponent {
   );
 
   /**
+   * The doors a switch can work: the ones on the table being looked at, standing there or put out of
+   * sight there, each with where it is kept and the cell it stands on, since a dungeon calls all its
+   * doors by one name. A block made a door, renamed or moved is heard through the table it hangs under,
+   * which the lists of what stands there and what is out of sight follow.
+   */
+  private readonly doorChoices = computed<SwitchChoice[]>(() => {
+    const table = TableSelecter.instance.viewTable;
+    const standing = this.concealment.concealable();
+    const hidden = this.concealment.concealed();
+    if (!table) return [];
+    const grid = gridOf(table);
+    const doorsUnder = (objects: readonly TabletopObject[], keeper: ObjectNode | null, where: 'table' | 'concealed') =>
+      objects
+        .filter(
+          (object): object is Terrain =>
+            object instanceof Terrain && keeper !== null && object.parent === keeper && object.isDoor
+        )
+        .map((door) => ({ value: door.identifier, name: this.doorLabelOf(door, where, grid) }));
+    return [...doorsUnder(standing, table, 'table'), ...doorsUnder(hidden, stashOf(table), 'concealed')];
+  });
+
+  private doorLabelOf(door: Terrain, where: 'table' | 'concealed', grid: CellGrid | null): string {
+    const place = this.t(`feature.boardSwitch.where.${where}`);
+    const cell = grid ? paintedBlockFootprintOf(door, door.width, door.depth, grid)?.rect : null;
+    const note = cell ? this.t('feature.boardSwitch.doorAt', { where: place, col: cell.col, row: cell.row }) : place;
+    return listedThingLabel(door.name, note, this.t);
+  }
+
+  /**
    * The pieces a spawn can copy: every piece in the room, wherever it is kept, each with where that
    * is. Each piece is followed, since moving one to the graveyard changes what it is listed as.
    */
@@ -282,4 +326,10 @@ export class SwitchActionListComponent {
   private replace(index: number, action: SwitchAction): void {
     this.actionsChange.emit(this.actions().map((held, at) => (at === index ? action : held)));
   }
+}
+
+/** The cells of a table, or null for one with no cells to count. */
+function gridOf(table: GameTable): CellGrid | null {
+  if (table.gridSize <= 0 || table.width <= 0 || table.height <= 0) return null;
+  return cellGridOf(table.width, table.height, table.gridSize, table.gridType);
 }

@@ -17,6 +17,9 @@ export type DoorRefusal = 'unreachable' | 'locked';
  * Every hand goes through here, so none of them opens a door a seat may not: a guest none, nobody a door
  * they are not shown, a pane of glass or one the fog lies over whole, whose sound would give it away,
  * and nobody a door locked with a key, the master included, until it is unlocked.
+ *
+ * A mechanism the master set up, such as a switch, works a door through an entry of its own instead
+ * (see {@link setOpenByMechanism}), which none of those hands goes through.
  */
 @Injectable({ providedIn: 'root' })
 export class DoorService {
@@ -52,14 +55,30 @@ export class DoorService {
   /** Opens a door or shuts it by hand, where this seat may, with the sound of it; answers whether it did. */
   setOpen(terrain: Terrain, open: boolean): boolean {
     if (!this.mayWork(terrain)) return false;
-    terrain.isDoorOpen = open;
-    SoundEffect.play(open ? PresetSound.unlock : PresetSound.lock);
+    this.swing(terrain, open);
     return true;
   }
 
   /** Opens a shut door and shuts an open one by hand, where this seat may; answers whether it did. */
   toggle(terrain: Terrain): boolean {
     return this.setOpen(terrain, !terrain.isDoorOpen);
+  }
+
+  /**
+   * Opens a door or shuts it as a mechanism the master set up does, with the same sound as a hand makes;
+   * answers whether it moved. It works a door locked with a key, leaving it locked, and a door this seat
+   * is not shown or whose seat could not work it by hand, since the master built it to. A block that is
+   * no door, and a door already standing as asked, are left as they are, without a sound.
+   */
+  setOpenByMechanism(terrain: Terrain, open: boolean): boolean {
+    if (!terrain.isDoor || terrain.isDoorOpen === open) return false;
+    this.swing(terrain, open);
+    return true;
+  }
+
+  /** Opens a shut door and shuts an open one as a mechanism does (see {@link setOpenByMechanism}). */
+  toggleByMechanism(terrain: Terrain): boolean {
+    return this.setOpenByMechanism(terrain, !terrain.isDoorOpen);
   }
 
   /** Whether this seat may lock and unlock a block with a key: a door, for the master alone. */
@@ -76,5 +95,10 @@ export class DoorService {
     terrain.isDoorLocked = locked;
     SoundEffect.playLocal(locked ? PresetSound.lock : PresetSound.unlock);
     return true;
+  }
+
+  private swing(terrain: Terrain, open: boolean): void {
+    terrain.isDoorOpen = open;
+    SoundEffect.play(open ? PresetSound.unlock : PresetSound.lock);
   }
 }

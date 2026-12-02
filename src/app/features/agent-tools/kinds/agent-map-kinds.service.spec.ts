@@ -345,6 +345,34 @@ describe('AgentMapKinds', () => {
       expect(switchOf(lever)).toBeNull();
     });
 
+    it('writes a door action that opens, shuts or turns a door, a move left out turning it, and reads it back', () => {
+      const lever = Terrain.create('レバー', 1, 1, 1, '', '');
+      table.appendChild(lever);
+      const gate = Terrain.create('鉄格子', 1, 1, 2, '', '');
+      table.appendChild(gate);
+      const target = { identifier: gate.identifier, name: '鉄格子' };
+
+      const made = call('create_object', {
+        kind: 'board-switch',
+        options: { on: 'レバー' },
+        fields: {
+          actions: [
+            { kind: 'door', target, move: 'open', delayMs: 0 },
+            { kind: 'door', target: { identifier: '', name: '鉄格子' }, delayMs: 500 },
+          ],
+        },
+      }) as { actions: unknown[] };
+
+      expect(switchOf(lever)!.def.actions).toEqual([
+        { kind: 'door', target, move: 'open', delayMs: 0, extra: {} },
+        { kind: 'door', target: { identifier: '', name: '鉄格子' }, move: 'toggle', delayMs: 500, extra: {} },
+      ]);
+      expect(made.actions).toEqual([
+        { kind: 'door', target, move: 'open', delayMs: 0 },
+        { kind: 'door', target: { identifier: '', name: '鉄格子' }, move: 'toggle', delayMs: 500 },
+      ]);
+    });
+
     it('shows a seat that is not the master no switch and lets it make none', () => {
       const lever = Terrain.create('レバー', 1, 1, 1, '', '');
       table.appendChild(lever);
