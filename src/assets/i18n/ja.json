@@ -2599,7 +2599,7 @@
         "successNoImage": "キャラコマを生成しました（画像は取得できなかったため、後から設定してください）。",
         "systemUnknown": "取り込みました。倉庫のデータは URL を貼ると、特技表とチャットパレットも一緒に入ります。",
         "sourceAppspot": "キャラクターシート倉庫(character-sheets.appspot.com)：JSONまたはキャラURLを貼り付け（自動取得）",
-        "sourceYtsheet": "ゆとシートⅡ(SW2.5)：キャラURLを貼り付け（自動取得）、または ?mode=json のJSONを貼り付け",
+        "sourceYtsheet": "ゆとシートⅡ(SW2.5・AR2E)：キャラURLを貼り付け（自動取得）、または ?mode=json のJSONを貼り付け",
         "unsupported": "対応していないURLです。ココフォリアのコマJSONを貼り付けてください。",
         "unsupportedCharaxiv": "CharaXivのURL取得には未対応です。CharaXivの「ココフォリア用コピー」で出力したJSONを貼り付けてください。",
         "fetchFailed": "取得に失敗しました。通信エラーかURLが正しくない可能性があります。生JSONの貼り付けもお試しください。",
@@ -2638,7 +2638,7 @@
             "ccfolia": "システム非依存（出力元サービスのシステムに依存）",
             "charasheet": "全ホストシステムを汎用取り込み（★は専用最適化）",
             "appspot": "全ホストシステムを汎用取り込み（★は専用最適化・サイフィク系は特技表）",
-            "ytsheet": "ソード・ワールド2.5 専用取り込み",
+            "ytsheet": "ソード・ワールド2.5・アリアンロッドRPG 2E 専用取り込み",
             "charaxiv": "ココフォリア用コピー経由で取り込み"
           }
         }

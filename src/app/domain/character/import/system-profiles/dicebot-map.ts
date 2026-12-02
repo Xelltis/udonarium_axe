@@ -41,6 +41,7 @@ const APPSPOT_DICEBOT: Record<string, string> = {
   stellar: 'StellarKnights',
   bbt: 'BeastBindTrinity',
   starrydolls: 'StarryDolls',
+  satasupe: 'Satasupe',
 };
 
 /**

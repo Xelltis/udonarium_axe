@@ -2599,7 +2599,7 @@
         "successNoImage": "Character piece created (image could not be fetched; set it manually later).",
         "systemUnknown": "Taken in. A warehouse sheet pasted as its address brings its skill table and palette too.",
         "sourceAppspot": "Character Sheet Vault (character-sheets.appspot.com): paste JSON or the character URL (auto-fetched)",
-        "sourceYtsheet": "Yuto-sheet II (SW2.5): paste the character URL (auto-fetched), or its ?mode=json JSON",
+        "sourceYtsheet": "Yuto-sheet II (SW2.5, AR2E): paste the character URL (auto-fetched), or its ?mode=json JSON",
         "unsupported": "Unsupported URL. Paste a CCFOLIA character JSON instead.",
         "unsupportedCharaxiv": "CharaXiv URL fetching is not supported. Paste the JSON from CharaXiv’s \"Copy for CCFOLIA\" output.",
         "fetchFailed": "Fetch failed. A network error or invalid URL may be the cause. Try pasting the raw JSON instead.",
@@ -2638,7 +2638,7 @@
             "ccfolia": "System-agnostic (depends on the exporting service)",
             "charasheet": "All hosted systems via generic import (★ optimized)",
             "appspot": "All hosted systems via generic import (★ optimized; Saikoro Fiction gets a skill table)",
-            "ytsheet": "Dedicated import for Sword World 2.5",
+            "ytsheet": "Dedicated import for Sword World 2.5 and Arianrhod RPG 2E",
             "charaxiv": "Imported via \"Copy for CCFOLIA\""
           }
         }

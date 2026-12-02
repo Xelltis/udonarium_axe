@@ -2599,7 +2599,7 @@
         "successNoImage": "캐릭터 말을 만들었습니다(이미지를 가져오지 못했으니 나중에 설정해 주세요).",
         "systemUnknown": "가져왔습니다. 창고 데이터는 URL을 붙여넣으면 특기표와 채팅 팔레트도 함께 들어옵니다.",
         "sourceAppspot": "캐릭터 시트 창고(character-sheets.appspot.com): JSON 또는 캐릭터 URL 붙여넣기(자동 취득)",
-        "sourceYtsheet": "유토시트Ⅱ(SW2.5): 캐릭터 URL 붙여넣기(자동 취득), 또는 ?mode=json 의 JSON 붙여넣기",
+        "sourceYtsheet": "유토시트Ⅱ(SW2.5·AR2E): 캐릭터 URL 붙여넣기(자동 취득), 또는 ?mode=json 의 JSON 붙여넣기",
         "unsupported": "지원하지 않는 URL입니다. 코코포리아 말 JSON을 붙여넣어 주세요.",
         "unsupportedCharaxiv": "CharaXiv의 URL 취득은 지원하지 않습니다. CharaXiv의 \"코코포리아용 복사\"로 출력한 JSON을 붙여넣어 주세요.",
         "fetchFailed": "취득에 실패했습니다. 통신 오류이거나 URL이 올바르지 않을 수 있습니다. 원본 JSON 붙여넣기도 시도해 보세요.",
@@ -2638,7 +2638,7 @@
             "ccfolia": "시스템 비의존(출력한 서비스의 시스템에 따름)",
             "charasheet": "모든 호스팅 시스템을 범용 가져오기(★는 전용 최적화)",
             "appspot": "모든 호스팅 시스템을 범용 가져오기(★는 전용 최적화·사이코로 픽션 계열은 특기표)",
-            "ytsheet": "소드 월드 2.5 전용 가져오기",
+            "ytsheet": "소드 월드 2.5·아리안로드 RPG 2E 전용 가져오기",
             "charaxiv": "코코포리아용 복사를 거쳐 가져오기"
           }
         }

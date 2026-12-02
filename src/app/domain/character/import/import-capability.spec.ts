@@ -58,6 +58,11 @@ describe('import-capability registry', () => {
     const charasheetIds = charasheet.systems.map((system) => system.id);
     expect(charasheetIds).toContain('coc7');
     expect(charasheetIds).toContain('dx3');
+
+    const ytsheet = IMPORT_SOURCES.find((source) => source.id === 'ytsheet')!;
+    expect(ytsheet.systems.filter((system) => system.verified).map((system) => system.name)).toEqual([
+      'ソード・ワールド2.5',
+    ]);
   });
 
   it('agrees with how the source is recognised on how it is fetched', () => {
