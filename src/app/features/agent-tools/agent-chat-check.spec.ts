@@ -155,6 +155,7 @@ describe('AgentChatTools check_chat', () => {
     const heard: string[] = [];
     const stopHearing = networkMessage$.subscribe((message) => {
       const about = message.data as { aliasName?: string; identifier?: string } | null;
+      if (about?.identifier === PeerCursor.myCursor.identifier) return;
       heard.push(`${message.eventName} ${about?.aliasName ?? ''} ${about?.identifier ?? ''}`.trim());
     });
     const rolled: string[] = [];
