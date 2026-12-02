@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { CardHandsService } from '@axe/application/card/card-hands.service';
 import { HandRailService } from '@axe/application/card/hand-rail.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -14,8 +15,9 @@ import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card, CardState } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
-import { handLocationOf } from '@axe/domain/card/hand-location';
+import { characterHolderOf, handLocationOf } from '@axe/domain/card/hand-location';
 import type { HandReveal } from '@axe/domain/card/hand-reveal';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -231,7 +233,7 @@ describe('HandRailComponent', () => {
 
     it('follows a participant whose link drops and comes back, with nothing else changing', () => {
       otherPlayer('other', 'あいて');
-      const targets = () => (component as unknown as { giveTargets: () => { userId: string }[] }).giveTargets();
+      const targets = () => (component as unknown as { giveTargets: () => { holder: string }[] }).giveTargets();
       const linked = vi.spyOn(Network, 'peerIds', 'get').mockReturnValue([]);
       const networkVersion = TestBed.inject(ObjectChangeService).networkVersion;
       networkVersion.update((version) => version + 1);
@@ -240,7 +242,7 @@ describe('HandRailComponent', () => {
       linked.mockReturnValue(['peer-other']);
       networkVersion.update((version) => version + 1);
 
-      expect(targets().map((seat) => seat.userId)).toEqual(['other']);
+      expect(targets().map((hand) => hand.holder)).toEqual(['other']);
     });
 
     it('offers the other participants and gives the card to the one picked', async () => {
@@ -344,6 +346,76 @@ describe('HandRailComponent', () => {
       expect(ask).toHaveBeenCalledOnce();
       expect(card.location.name).toBe(handLocationOf('discarder'));
       expect(stacksMade()).toEqual([]);
+    });
+  });
+
+  describe('working the hand of a character', () => {
+    const made: { destroy(): void }[] = [];
+
+    function piece(owner: string): GameCharacter {
+      const goblin = GameCharacter.create('ゴブリン', 1, '');
+      goblin.setLocation('common');
+      goblin.owner = owner;
+      goblin.handHeld = '1';
+      made.push(goblin);
+      return goblin;
+    }
+
+    async function draw(): Promise<void> {
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    function shown(testId: string): HTMLElement | null {
+      return fixture.nativeElement.querySelector(`[data-testid="${testId}"]`);
+    }
+
+    beforeEach(() => {
+      PeerCursor.myCursor.userId = 'railer';
+      vi.spyOn(TestBed.inject(ChatMessageService), 'sendSystemNotice').mockReturnValue(null!);
+    });
+
+    afterEach(() => {
+      for (const object of made.splice(0)) object.destroy();
+      TestBed.inject(CardHandsService).chooseRailHolder('');
+      vi.restoreAllMocks();
+    });
+
+    it('offers no choice of hand while this seat works its own alone', async () => {
+      piece('someone-else');
+      TestBed.inject(HandRailService).open();
+      await draw();
+
+      expect(shown('hand-whose')).toBeNull();
+    });
+
+    it('turns to the hand of a piece this seat owns, named in its title, and shows and lays down that hand', async () => {
+      const goblin = piece('railer');
+      const holder = characterHolderOf(goblin.identifier);
+      const own = makeCard(handLocationOf('railer'));
+      const theirs = makeCard(handLocationOf(holder));
+      theirs.state = CardState.BACK;
+      made.push(own, theirs);
+      const open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
+      TestBed.inject(HandRailService).open();
+      await draw();
+
+      shown('hand-whose')!.click();
+      open.mock.calls[0][1].find((action) => action.name === 'ゴブリン')!.action!();
+      await draw();
+
+      expect(component.cards()).toEqual([theirs]);
+      expect(shown('hand-title-character')!.textContent).toContain('ゴブリン');
+
+      (component as unknown as { revealCard(card: Card): void }).revealCard(theirs);
+      expect(theirs.isFront).toBe(true);
+
+      ask.mockResolvedValue(true);
+      await (component as unknown as { discardHand(): Promise<void> }).discardHand();
+      expect(theirs.location.name).toBe('table');
+      expect(own.location.name).toBe(handLocationOf('railer'));
+      const stack = ObjectStore.instance.getObjects<CardStack>(CardStack).find((each) => each.cards.includes(theirs));
+      if (stack) made.push(stack);
     });
   });
 
@@ -528,6 +600,79 @@ describe('HandRailComponent', () => {
       open.mock.calls[0][1][0].action!();
 
       expect(card.location.name).toBe(handLocationOf('other'));
+    });
+  });
+
+  describe('dragging a card onto the list of everyone’s hands', () => {
+    const made: { destroy(): void }[] = [];
+    let card: Card;
+    let list: HTMLElement;
+    const ownElementFromPoint = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+    const ownElementsFromPoint = Object.getOwnPropertyDescriptor(document, 'elementsFromPoint');
+
+    beforeEach(async () => {
+      for (const cursor of ObjectStore.instance.getObjects<PeerCursor>(PeerCursor)) {
+        if (cursor !== PeerCursor.myCursor && cursor.userId !== 'me') ObjectStore.instance.delete(cursor, false);
+      }
+      const other = new PeerCursor();
+      other.userId = 'other';
+      other.peerId = 'peer-other';
+      other.name = 'あいて';
+      other.role = PeerRole.Player;
+      other.initialize();
+      made.push(other);
+      vi.spyOn(Network, 'peerIds', 'get').mockReturnValue(['peer-other']);
+      vi.spyOn(TestBed.inject(ChatMessageService), 'sendSystemNotice').mockReturnValue(null!);
+      card = makeCard(handLocationOf('me'));
+      made.push(card);
+      list = document.createElement('div');
+      list.setAttribute('data-hand-overview', '');
+      list.innerHTML = '<section data-hand-holder="me"></section><section data-hand-holder="other"></section><p></p>';
+      document.body.appendChild(list);
+      TestBed.inject(HandRailService).open();
+      fixture.detectChanges();
+      await fixture.whenStable();
+    });
+
+    afterEach(() => {
+      if (ownElementFromPoint) Object.defineProperty(document, 'elementFromPoint', ownElementFromPoint);
+      else delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+      if (ownElementsFromPoint) Object.defineProperty(document, 'elementsFromPoint', ownElementsFromPoint);
+      else delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
+      list.remove();
+      for (const object of made.splice(0)) object.destroy();
+      vi.restoreAllMocks();
+    });
+
+    function dropOver(element: Element): void {
+      Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => element });
+      Object.defineProperty(document, 'elementsFromPoint', { configurable: true, value: () => [element] });
+      const tile = fixture.nativeElement.querySelector('.hand-card') as HTMLElement;
+      const at = (x: number) => ({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: 50 });
+      tile.dispatchEvent(new PointerEvent('pointerdown', at(10)));
+      tile.dispatchEvent(new PointerEvent('pointermove', at(60)));
+      tile.dispatchEvent(new PointerEvent('pointerup', at(60)));
+    }
+
+    it('gives the card to the other hand it is let go of over, and asks nothing of how it lies', () => {
+      const open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
+
+      dropOver(list.querySelector('[data-hand-holder="other"]')!);
+
+      expect(card.location.name).toBe(handLocationOf('other'));
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('does nothing let go of over this seat’s own hand, or over the list outside its hands', () => {
+      const open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
+      const faceAt = vi.spyOn(TestBed.inject(TablePickService), 'faceAt');
+
+      dropOver(list.querySelector('[data-hand-holder="me"]')!);
+      dropOver(list.querySelector('p')!);
+
+      expect(card.location.name).toBe(handLocationOf('me'));
+      expect(open).not.toHaveBeenCalled();
+      expect(faceAt).not.toHaveBeenCalled();
     });
   });
 

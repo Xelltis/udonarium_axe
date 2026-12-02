@@ -14,6 +14,18 @@
       class="rounded-t-ui-lg border-ui-border-titlebar bg-ui-titlebar text-ui-titlebar-muted relative box-border h-7 w-full border-b border-solid px-2 text-xs/7 font-medium tracking-[0.02em] select-none"
     >
       <div class="absolute top-0 right-0 flex h-7 items-center gap-0.5 px-1.5">
+        @if (railChoices().length > 0) {
+          <button
+            class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex h-5.5 transform-none items-center justify-center border-none bg-transparent px-1 py-0.5 leading-none shadow-none transition-colors outline-none hover:border-transparent hover:shadow-none"
+            [class.text-ui-accent!]="workedName().length > 0"
+            [title]="'feature.card.hand.whose' | transloco"
+            [attr.aria-label]="'feature.card.hand.whose' | transloco"
+            data-testid="hand-whose"
+            (click)="openRailChoice($event)"
+          >
+            <i class="material-icons text-[14px]!">switch_account</i>
+          </button>
+        }
         <button
           class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex h-5.5 transform-none items-center justify-center border-none bg-transparent px-1 py-0.5 leading-none shadow-none transition-colors outline-none hover:border-transparent hover:shadow-none"
           [class.text-ui-accent!]="!reordersByHand()"
@@ -26,9 +38,10 @@
         </button>
         <button
           class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex h-5.5 transform-none items-center justify-center border-none bg-transparent px-1 py-0.5 leading-none shadow-none transition-colors outline-none hover:border-transparent hover:shadow-none"
-          [title]="'feature.card.hand.drawFromOther' | transloco"
-          [attr.aria-label]="'feature.card.hand.drawFromOther' | transloco"
-          (click)="openDrawPanel()"
+          [title]="'common.panel.handOverview' | transloco"
+          [attr.aria-label]="'common.panel.handOverview' | transloco"
+          data-testid="hand-open-overview"
+          (click)="openHandOverview()"
         >
           <i class="material-icons text-[14px]!">back_hand</i>
         </button>
@@ -86,7 +99,13 @@
         </button>
       </div>
       <div class="block truncate pr-8">
-        {{ 'feature.card.hand.title' | transloco: { count: cards().length } }}
+        @if (workedName().length > 0) {
+          <span data-testid="hand-title-character">{{
+            'feature.card.hand.titleOf' | transloco: { name: workedName(), count: cards().length }
+          }}</span>
+        } @else {
+          {{ 'feature.card.hand.title' | transloco: { count: cards().length } }}
+        }
       </div>
     </div>
 

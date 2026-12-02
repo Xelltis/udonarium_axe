@@ -6,7 +6,7 @@ import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { xml2element } from '@axe/core/util/xml-util';
 import { Card } from '@axe/domain/card/card';
-import { handLocationOf } from '@axe/domain/card/hand-location';
+import { characterHolderOf, handLocationOf } from '@axe/domain/card/hand-location';
 import { HAND_REVEALS } from '@axe/domain/card/hand-reveal';
 import { buffKindMarkOf, buffKindOf } from '@axe/domain/character/buff-kind';
 import { BuffManager } from '@axe/domain/character/buff-manager';
@@ -256,6 +256,126 @@ describe('save and load round trip', () => {
       expect([held.isInAnyHand, held.isFront, held.isVisible]).toEqual([true, false, false]);
       shown.destroy();
       held.destroy();
+    });
+  });
+
+  describe('a character holding a hand of cards', () => {
+    afterEach(() => {
+      for (const card of store.getObjects<Card>(Card)) card.destroy();
+      for (const piece of store.getObjects<GameCharacter>(GameCharacter)) piece.destroy();
+      store.clearDeleteHistory();
+    });
+
+    /** The attributes of a saved element, built by hand: happy-dom will not read a dotted attribute name. */
+    function attributesOf(written: Record<string, string | number>): NamedNodeMap {
+      return Object.entries(written).map(([name, value]) => ({ name, value: `${value}` })) as unknown as NamedNodeMap;
+    }
+
+    function holding(identifier: string): GameCharacter {
+      const piece = new GameCharacter(identifier);
+      piece.initialize();
+      piece.handHeld = '1';
+      return piece;
+    }
+
+    function loadRoom(inner: string): void {
+      const reloadCheck = new ReloadCheck('ReloadCheck');
+      reloadCheck.initialize();
+      reloadCheck.reloadCheckStart(false);
+      serializer.parseXml(`<room>${inner}</room>`);
+    }
+
+    it('writes its identifier with its fields, which a piece holding none leaves out', () => {
+      const held = holding('piece-held');
+      const bare = new GameCharacter('piece-bare');
+      bare.initialize();
+      const card = Card.create('切り札', 'front.webp', 'back.webp');
+      card.toHand(characterHolderOf(held.identifier));
+
+      expect(held.toAttributes()).toMatchObject({ handHeld: '1', identifier: 'piece-held' });
+      expect('identifier' in bare.toAttributes()).toBe(false);
+      expect(serializer.toXml(card)).toContain('location.name="hand:@piece-held"');
+    });
+
+    it('saves a piece on its own without the cards held in its hand', () => {
+      const held = holding('piece-held');
+      Card.create('切り札', 'front.webp', 'back.webp').toHand(characterHolderOf(held.identifier));
+
+      const saved = serializer.toXml(held);
+
+      expect(saved).toContain('identifier="piece-held"');
+      expect(saved).not.toContain('<card');
+    });
+
+    it('adds nothing to what an older version reads of a piece holding no hand but the empty mark', () => {
+      const bare = new GameCharacter('piece-bare');
+      bare.initialize();
+      const before = bare.toAttributes();
+      bare.handHeld = '1';
+      bare.handHeld = '';
+
+      expect(bare.toAttributes()).toEqual(before);
+      expect(before['handHeld']).toBe('');
+    });
+
+    it('comes back from a saved room under the identifier the cards in its hand name it by, read in twice alike', () => {
+      holding('piece-held');
+      const saved = '<character handHeld="1" identifier="piece-held"></character>';
+
+      loadRoom(saved);
+      loadRoom(saved);
+
+      const pieces = store.getObjects<GameCharacter>(GameCharacter);
+      expect(pieces.map((piece) => [piece.identifier, piece.holdsHand])).toEqual([['piece-held', true]]);
+    });
+
+    it('stands beside the piece it was saved from as one of its own, holding no hand, as a copy does', () => {
+      const original = holding('piece-held');
+      const copy = new GameCharacter();
+      const fresh = copy.identifier;
+
+      copy.parseAttributes(attributesOf(original.toAttributes()));
+      copy.initialize();
+
+      expect([copy.identifier, copy.holdsHand]).toEqual([fresh, false]);
+      expect('identifier' in copy.toAttributes()).toBe(false);
+      expect(original.holdsHand).toBe(true);
+    });
+
+    it('holds no hand brought in again after it was taken away here, its old hand left for the game master', () => {
+      holding('piece-held').destroy();
+
+      const again = serializer.parseXml(
+        '<character handHeld="1" identifier="piece-held"></character>'
+      ) as GameCharacter;
+
+      expect([again.identifier === 'piece-held', again.holdsHand]).toEqual([false, false]);
+    });
+
+    it('takes up the identifier of a piece saved alone into a room that has none by it', () => {
+      const brought = serializer.parseXml(
+        '<character handHeld="1" identifier="piece-elsewhere"></character>'
+      ) as GameCharacter;
+
+      expect([brought.identifier, brought.holdsHand]).toEqual(['piece-elsewhere', true]);
+    });
+
+    it('reads a piece saved before there were hands, or one writing an identifier and no hand, as holding none', () => {
+      const old = serializer.parseXml('<character isNpc="true"></character>') as GameCharacter;
+      const stray = serializer.parseXml('<character identifier="piece-stray"></character>') as GameCharacter;
+
+      expect([old.holdsHand, stray.holdsHand, stray.identifier === 'piece-stray']).toEqual([false, false, false]);
+      expect('identifier' in stray.toAttributes()).toBe(false);
+    });
+
+    it('reads holding none from an older peer that sends the piece without the mark', () => {
+      const piece = holding('piece-held');
+      const context = piece.toContext();
+      const { handHeld: _left, ...withoutMark } = context.syncData['attributes'] as Record<string, unknown>;
+
+      piece.apply({ ...context, syncData: { ...context.syncData, attributes: withoutMark } });
+
+      expect(piece.holdsHand).toBe(false);
     });
   });
 

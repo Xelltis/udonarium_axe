@@ -4,6 +4,7 @@ import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { RoomPanelName } from '@axe/domain/ui/room-panel';
+import { HandOverviewPanelComponent } from '@axe/features/card/hand-overview/hand-overview-panel.component';
 import { DiceTableSettingComponent } from '@axe/features/dice/dice-table-setting/dice-table-setting.component';
 import { DungeonGeneratorComponent } from '@axe/features/dungeon-generator/dungeon-generator.component';
 import { MapEditorPanelComponent } from '@axe/features/map-editor/editor/map-editor-panel.component';
@@ -259,6 +260,16 @@ describe('RoomPanelService', () => {
     expect([option(0).single, option(1).single]).toEqual(['character-roster', 'character-roster']);
     expect(option().reopenAs).toBe('characterRoster');
     await expect(openLazy.mock.calls[0][0]()).resolves.toBe(CharacterRosterPanelComponent);
+  });
+
+  it('opens the list of everyone’s hands as one alone, known by its name, loading it when first asked for', async () => {
+    service.open('handOverview');
+    service.open('handOverview');
+
+    expect([option(0).single, option(1).single]).toEqual(['hand-overview', 'hand-overview']);
+    expect(option().reopenAs).toBe('handOverview');
+    expect(option().title).toBe('全員の手札');
+    await expect(openLazy.mock.calls[0][0]()).resolves.toBe(HandOverviewPanelComponent);
   });
 
   it('opens the table settings again beside one already open, as they keep to no single panel', () => {

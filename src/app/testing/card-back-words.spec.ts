@@ -14,6 +14,7 @@ function sourcesIn(directory: string): string[] {
 type BackPlace =
   | { readonly words: 'component'; readonly template: string }
   | { readonly words: 'page picture' }
+  | { readonly words: 'chooser'; readonly method: string }
   | { readonly words: 'none'; readonly why: string };
 
 const PICKER = 'A button that changes the back picture, which shows the picture itself rather than the card.';
@@ -22,7 +23,8 @@ const PICKER = 'A button that changes the back picture, which shows the picture 
  * Every file that reads a card's back picture, and how the words over the back reach the screen: through
  * `card-face-text` (alone or inside `card-face-preview`), whose words `Card.wordsShownOn` picks; through the
  * picture the table's card part takes of itself with those words, which the canvas draws in place of the
- * card's own; or not at all, with why.
+ * card's own; through the places that show the picture a method of it picks, each of which lays them
+ * through `card-face-text`; or not at all, with why.
  */
 const BACK_PLACES: Readonly<Record<string, BackPlace>> = {
   'src/app/features/card/card/card.component.ts': {
@@ -30,10 +32,7 @@ const BACK_PLACES: Readonly<Record<string, BackPlace>> = {
     template: 'src/app/features/card/card/card.component.html',
   },
   'src/app/application/tabletop/piece-drawings/card-drawings.ts': { words: 'page picture' },
-  'src/app/features/card/hand-draw/hand-draw-panel.component.ts': {
-    words: 'component',
-    template: 'src/app/features/card/hand-draw/hand-draw-panel.component.html',
-  },
+  'src/app/application/card/card-game.service.ts': { words: 'chooser', method: 'shownFaceOf' },
   'src/app/features/inventory/overview-panel/overview-panel.component.ts': {
     words: 'component',
     template: 'src/app/features/inventory/overview-panel/overview-panel.component.html',
@@ -66,6 +65,24 @@ describe('the places that show the back of a card', () => {
       }
       if (place.words === 'page picture') {
         expect(readFileSync(path, 'utf8'), path).toMatch(/pagePictureSized\(pictures, card\.identifier\)\s*\?\?/);
+      }
+    }
+  });
+
+  it('lay the words over the picture a method picks wherever that picture is shown', () => {
+    for (const [path, place] of Object.entries(BACK_PLACES)) {
+      if (place.words !== 'chooser') continue;
+      const callers = sourcesIn('src/app').filter(
+        (source) =>
+          source !== path &&
+          source.endsWith('.ts') &&
+          new RegExp(`\\.${place.method}\\(`).test(readFileSync(source, 'utf8'))
+      );
+      expect(callers.length, path).toBeGreaterThan(0);
+      for (const caller of callers) {
+        const template = caller.replace(/\.ts$/, '.html');
+        expect(existsSync(template), caller).toBe(true);
+        expect(readFileSync(template, 'utf8'), caller).toMatch(/<card-face-(text|preview)\b/);
       }
     }
   });

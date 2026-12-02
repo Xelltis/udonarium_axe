@@ -1,16 +1,20 @@
 import { TestBed } from '@angular/core/testing';
 import { CardFlipCutInService } from '@axe/application/card/card-flip-cut-in.service';
 import { CardGameService } from '@axe/application/card/card-game.service';
+import { CardHandsService } from '@axe/application/card/card-hands.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
+import { ServerFeaturesService } from '@axe/application/lobby/server-features.service';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { Network } from '@axe/core/network/network';
 import type { IPeerContext } from '@axe/core/network/peer-context';
 import { setPeerContextProvider } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card, CardState } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
-import { handLocationOf } from '@axe/domain/card/hand-location';
+import { characterHolderOf, handLocationOf } from '@axe/domain/card/hand-location';
 import { HAND_REVEALS, type HandReveal } from '@axe/domain/card/hand-reveal';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -19,6 +23,7 @@ import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('CardGameService', () => {
   let service: CardGameService;
+  let hands: CardHandsService;
   let sendSystemNotice: ReturnType<typeof vi.fn>;
   const created: { destroy(): void }[] = [];
 
@@ -58,6 +63,7 @@ describe('CardGameService', () => {
     linked = [];
     vi.spyOn(Network, 'peerIds', 'get').mockImplementation(() => [...linked]);
     service = TestBed.inject(CardGameService);
+    hands = TestBed.inject(CardHandsService);
     sendSystemNotice = vi
       .spyOn(TestBed.inject(ChatMessageService), 'sendSystemNotice')
       .mockReturnValue(null as unknown as ChatMessage) as unknown as ReturnType<typeof vi.fn>;
@@ -209,172 +215,6 @@ describe('CardGameService', () => {
     });
   });
 
-  describe('drawFromHand()', () => {
-    it('moves a card from another hand into your own', () => {
-      const card = trumpCard('s07');
-      card.toHand('other');
-
-      expect(service.drawFromHand(card, 'あいて')).toBe(true);
-
-      expect(card.location.name).toBe(handLocationOf('me'));
-      expect(service.handCardsOf('other')).toHaveLength(0);
-      expect(sendSystemNotice).toHaveBeenCalledOnce();
-    });
-
-    it('moves nothing for a guest, who holds no cards', () => {
-      PeerCursor.myCursor.role = PeerRole.Guest;
-      const card = trumpCard('s07');
-      card.toHand('other');
-
-      expect(service.drawFromHand(card, 'あいて')).toBe(false);
-
-      expect(card.location.name).toBe(handLocationOf('other'));
-      expect(sendSystemNotice).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('giveFromHand()', () => {
-    it('passes a card face down into the hand of the one it is for, saying so without naming it', () => {
-      const other = peer('other', 'あいて');
-      const card = trumpCard('s07');
-      card.toHand('me');
-
-      expect(service.giveFromHand(card, other.userId)).toBe(true);
-
-      expect(card.location.name).toBe(handLocationOf('other'));
-      expect(card.isFront).toBe(false);
-      expect(service.handCardsOf('me')).toHaveLength(0);
-      expect(sendSystemNotice).toHaveBeenCalledOnce();
-      expect(sendSystemNotice.mock.calls[0][0]).toBe('card');
-      expect(String(sendSystemNotice.mock.calls[0][1])).not.toContain('カード');
-    });
-
-    it('gives nothing that has already left your hand', () => {
-      peer('other', 'あいて');
-      const card = trumpCard('s07');
-      card.toHand('third');
-
-      expect(service.giveFromHand(card, 'other')).toBe(false);
-
-      expect(card.location.name).toBe(handLocationOf('third'));
-      expect(sendSystemNotice).not.toHaveBeenCalled();
-    });
-
-    it('gives nothing to somebody who has left, or who only watches', () => {
-      peer('watcher', 'みるだけ', PeerRole.Guest);
-      const card = trumpCard('s07');
-      card.toHand('me');
-
-      expect(service.giveFromHand(card, 'gone')).toBe(false);
-      expect(service.giveFromHand(card, 'watcher')).toBe(false);
-
-      expect(card.location.name).toBe(handLocationOf('me'));
-    });
-
-    it('gives nothing to yourself', () => {
-      const card = trumpCard('s07');
-      card.toHand('me');
-
-      expect(service.giveFromHand(card, 'me')).toBe(false);
-      expect(sendSystemNotice).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('the hands of people who have left', () => {
-    function spoke(userId: string, name: string, timestamp: number): void {
-      const message = new ChatMessage();
-      message.initialize();
-      message.from = userId;
-      message.to = '';
-      message.tag = '';
-      message.name = name;
-      message.setAttribute('timestamp', String(timestamp));
-      created.push(message);
-    }
-
-    function heldBy(userId: string, ...codes: string[]): Card[] {
-      return codes.map((code, index) => {
-        const card = trumpCard(code);
-        card.toHand(userId, index);
-        return card;
-      });
-    }
-
-    it('finds a hand nobody in the room holds, under the name its holder last spoke under', () => {
-      peer('other', 'あいて', PeerRole.Guest);
-      heldBy('other', 's01');
-      heldBy('me', 's02');
-      heldBy('gone', 's03', 's04');
-      spoke('gone', 'むかしの名前', 1000);
-      spoke('gone', 'さいごの名前', 2000);
-
-      expect(service.absentHands()).toEqual([{ userId: 'gone', name: 'さいごの名前', count: 2 }]);
-    });
-
-    it('counts as absent on a room server a hand held for one there only as a guest, who holds no cards', () => {
-      vi.spyOn(Network, 'transport', 'get').mockReturnValue('server');
-      peer('claimed', 'なりすまし', PeerRole.Guest);
-      heldBy('claimed', 's01');
-
-      expect(service.absentHands().map((hand) => hand.userId)).toEqual(['claimed']);
-    });
-
-    it('looks for the names again as lines are said, and not each time a card moves', () => {
-      heldBy('gone', 's03');
-      spoke('gone', 'まえの名前', 1000);
-      expect(service.absentHands()[0].name).toBe('まえの名前');
-
-      const scans = vi.spyOn(TestBed.inject(ObjectStore), 'getObjects');
-      heldBy('gone', 's04');
-      expect(service.absentHands()[0].count).toBe(2);
-      expect(scans.mock.calls.filter((call) => (call as unknown[])[0] === ChatMessage)).toHaveLength(0);
-
-      spoke('gone', 'あとの名前', 2000);
-      expect(service.absentHands()[0].name).toBe('あとの名前');
-    });
-
-    it('names a holder who never spoke by the start of their user id', () => {
-      heldBy('abcdef123456', 's01');
-
-      expect(service.absentHands()[0].name).toBe('abcdef');
-    });
-
-    it('lets the game master hand one over face down, in the order it was held', () => {
-      PeerCursor.myCursor.role = PeerRole.GameMaster;
-      peer('back', 'もどってきた人');
-      const cards = heldBy('gone', 's01', 's02', 's03');
-
-      expect(service.handOverAbsentHand('gone', 'back')).toBe(3);
-
-      expect(service.handCardsOf('back')).toEqual(cards);
-      expect(cards.every((card) => !card.isFront)).toBe(true);
-      expect(service.absentHands()).toEqual([]);
-      expect(sendSystemNotice).toHaveBeenCalledOnce();
-    });
-
-    it('lets nobody but the game master hand one over', () => {
-      peer('back', 'もどってきた人');
-      heldBy('gone', 's01');
-
-      expect(service.handOverAbsentHand('gone', 'back')).toBe(0);
-      expect(service.handCardsOf('gone')).toHaveLength(1);
-    });
-
-    it('hands nothing over once its holder is back, or to somebody who cannot hold it', () => {
-      PeerCursor.myCursor.role = PeerRole.GameMaster;
-      peer('watcher', 'みるだけ', PeerRole.Guest);
-      heldBy('gone', 's01');
-
-      expect(service.handOverAbsentHand('gone', 'watcher')).toBe(0);
-      peer('gone', 'もどった');
-      peer('back', 'もどってきた人');
-      expect(service.handOverAbsentHand('gone', 'back')).toBe(0);
-
-      expect(service.handCardsOf('gone')).toHaveLength(1);
-      expect(sendSystemNotice).not.toHaveBeenCalled();
-    });
-  });
-
   describe('whose front a seat reads', () => {
     function looseCard(state: CardState, owner = ''): Card {
       const card = Card.create('秘密', 'front.png', 'back.png');
@@ -407,6 +247,27 @@ describe('CardGameService', () => {
         true,
         true,
       ]);
+    });
+
+    it('shows on its own the front of a card the seat reads, and the back of any other or one whose front a room server kept back', () => {
+      const mine = looseCard(CardState.BACK);
+      mine.toHand('me');
+      const theirs = looseCard(CardState.BACK);
+      theirs.toHand('other');
+      const sides = () => [mine, theirs].map((card) => service.shownFaceOf(card).side);
+
+      expect(sides()).toEqual(['front', 'back']);
+      expect(service.shownFaceOf(mine).image).toBe(mine.frontImage);
+      expect(service.shownFaceOf(theirs).image).toBe(theirs.backImage);
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      expect(sides()).toEqual(['front', 'front']);
+
+      vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue('@authority');
+      const frontElement = theirs.imageDataElement!.getFirstElementByName('front')!;
+      ObjectStore.instance.remove(frontElement);
+      theirs.imageDataElement!.removeChild(frontElement);
+      expect(sides()).toEqual(['front', 'back']);
+      expect(service.showsFront(theirs)).toBe(false);
     });
 
     it('opens the sheet of a card only where its disclosure and its front both let the seat', () => {
@@ -668,7 +529,7 @@ describe('CardGameService', () => {
     });
   });
 
-  describe('discardHand()', () => {
+  describe('discarding the whole hand', () => {
     function heldInOrder(...codes: string[]): Card[] {
       return codes.map((code, index) => {
         const card = trumpCard(code);
@@ -688,7 +549,7 @@ describe('CardGameService', () => {
       const inHand = service.handCardsOf('me');
       expect(inHand).toEqual([...cards].reverse());
 
-      const stack = service.discardHand()!;
+      const stack = hands.discardHand('me')!;
       created.push(stack);
 
       expect(stack.cards).toEqual(inHand);
@@ -716,7 +577,7 @@ describe('CardGameService', () => {
         return putOnBottom.call(this, card);
       });
 
-      const stack = service.discardHand()!;
+      const stack = hands.discardHand('me')!;
       created.push(stack);
 
       expect(asItLeft).toEqual([
@@ -732,7 +593,7 @@ describe('CardGameService', () => {
       created.push(discard);
       heldInOrder('s01');
 
-      const stack = service.discardHand()!;
+      const stack = hands.discardHand('me')!;
       created.push(stack);
 
       expect(stack).not.toBe(discard);
@@ -747,7 +608,7 @@ describe('CardGameService', () => {
       trumpCard('s01').toHand('other');
       const before = stacks().length;
 
-      expect(service.discardHand()).toBeNull();
+      expect(hands.discardHand('me')).toBeNull();
 
       expect(stacks()).toHaveLength(before);
       expect(sendSystemNotice).not.toHaveBeenCalled();
@@ -758,7 +619,7 @@ describe('CardGameService', () => {
       PeerCursor.myCursor.role = PeerRole.Guest;
       const before = stacks().length;
 
-      expect(service.discardHand()).toBeNull();
+      expect(hands.discardHand('me')).toBeNull();
 
       expect(service.handCardsOf('me')).toEqual([...cards].reverse());
       expect(stacks()).toHaveLength(before);
@@ -780,7 +641,7 @@ describe('CardGameService', () => {
       expect(gathered.cards.map((card) => card.backText)).toEqual(['罠', 'イベント']);
 
       gathered.drawCardAll().forEach((card, index) => card.toHand('me', index));
-      const laid = service.discardHand()!;
+      const laid = hands.discardHand('me')!;
       created.push(laid);
       expect(laid.cards.map((card) => [card.backText, card.wordsShownOn()])).toEqual([
         ['罠', '罠'],
@@ -828,9 +689,21 @@ describe('CardGameService', () => {
       enter(): Card[];
     }
 
+    /** A piece off the table holding a hand, owned by the user given, or by nobody. */
+    function holdingPiece(owner: string): GameCharacter {
+      const piece = GameCharacter.create('ゴブリン', 1, '');
+      piece.setLocation('common');
+      piece.owner = owner;
+      piece.handHeld = '1';
+      created.push(piece);
+      TestBed.inject(ObjectChangeService).notifyChanged(piece.identifier);
+      return piece;
+    }
+
     /**
-     * Every way a card enters a hand, each starting from cards lying face up, so that one that leaves
-     * the facing alone or decides it anywhere but the one place shows.
+     * Every way a card enters a hand, a seat's or a character's, each starting from cards lying face up,
+     * so that one that leaves the facing alone or decides it anywhere but the one place shows. A way that
+     * refuses gives back no card.
      */
     const WAYS_INTO_A_HAND: readonly WayIntoHand[] = [
       {
@@ -854,9 +727,9 @@ describe('CardGameService', () => {
       {
         name: "drawing from another's hand",
         enter: () => {
+          peer('other', 'あいて');
           const card = faceUpCard(handLocationOf('other'));
-          service.drawFromHand(card, 'あいて');
-          return [card];
+          return hands.draw(card, 'other') ? [card] : [];
         },
       },
       {
@@ -864,8 +737,7 @@ describe('CardGameService', () => {
         enter: () => {
           peer('other', 'あいて');
           const card = faceUpCard(handLocationOf('me'));
-          service.giveFromHand(card, 'other');
-          return [card];
+          return hands.give(card, 'other') ? [card] : [];
         },
       },
       {
@@ -874,18 +746,78 @@ describe('CardGameService', () => {
         enter: () => {
           peer('other', 'あいて');
           const card = faceUpCard(handLocationOf('gone'));
-          service.handOverAbsentHand('gone', 'other');
-          return [card];
+          return hands.handOverAbsentHand('gone', 'other') > 0 ? [card] : [];
+        },
+      },
+      {
+        name: 'being moved between two hands by the game master',
+        gameMaster: true,
+        enter: () => {
+          peer('other', 'あいて');
+          peer('third', 'さんにんめ');
+          const card = faceUpCard(handLocationOf('other'));
+          return hands.move(card, 'other', 'third') ? [card] : [];
+        },
+      },
+      {
+        name: "being put into another's hand off the table",
+        enter: () => {
+          peer('other', 'あいて');
+          const card = faceUpCard('table');
+          return hands.takeFromTable(card, 'other') ? [card] : [];
+        },
+      },
+      {
+        name: "being given into a character's hand",
+        enter: () => {
+          const piece = holdingPiece('other');
+          const card = faceUpCard(handLocationOf('me'));
+          return hands.give(card, characterHolderOf(piece.identifier)) ? [card] : [];
+        },
+      },
+      {
+        name: 'being drawn into the hand of a character this seat owns',
+        enter: () => {
+          peer('other', 'あいて');
+          const piece = holdingPiece('me');
+          const card = faceUpCard(handLocationOf('other'));
+          return hands.draw(card, 'other', characterHolderOf(piece.identifier)) ? [card] : [];
+        },
+      },
+      {
+        name: "being dealt into a character's hand",
+        enter: () => {
+          const piece = holdingPiece('');
+          const stack = faceUpStack('s01', 's02');
+          const cards = [...stack.cards];
+          hands.dealTo(stack, [characterHolderOf(piece.identifier)]);
+          return cards;
+        },
+      },
+      {
+        name: 'being handed the hand of a character taken away',
+        gameMaster: true,
+        enter: () => {
+          peer('other', 'あいて');
+          const card = faceUpCard(handLocationOf(characterHolderOf('taken-away')));
+          return hands.handOverAbsentHand(characterHolderOf('taken-away'), 'other') > 0 ? [card] : [];
         },
       },
     ];
 
     /**
      * How the cards a way put into a hand lie, for each way of showing hands, and the ways that put a
-     * card into a hand anywhere but in enterHand.
+     * card into a hand anywhere but in enterHand. On a room server, the version it let this seat in at
+     * is given.
      */
-    function facesUnder(transport: 'skyway' | 'server'): { faces: Record<string, string[]>; bypassed: string[] } {
+    function facesUnder(
+      transport: 'skyway' | 'server',
+      version: number | null = null
+    ): { faces: Record<string, string[]>; bypassed: string[] } {
       vi.spyOn(Network, 'transport', 'get').mockReturnValue(transport);
+      vi.spyOn(Network, 'serverProtocolVersion', 'get').mockReturnValue(version);
+      const features = TestBed.inject(ServerFeaturesService);
+      vi.spyOn(features, 'protocolVersion').mockReturnValue(version);
       let entering = 0;
       const bypassed: string[] = [];
       const enterHand = service.enterHand.bind(service);
@@ -909,6 +841,7 @@ describe('CardGameService', () => {
         way = each.name;
         faces[way] = HAND_REVEALS.map((reveal) => {
           PeerCursor.myCursor.role = each.gameMaster ? PeerRole.GameMaster : PeerRole.Player;
+          TestBed.inject(ObjectChangeService).notifyChanged(PeerCursor.myCursor.identifier);
           setReveal(reveal);
           const cards = each.enter();
           const inHand = cards.length > 0 && cards.every((card) => card.isInAnyHand);
@@ -917,7 +850,9 @@ describe('CardGameService', () => {
           for (const cursor of ObjectStore.instance.getObjects<PeerCursor>(PeerCursor)) {
             if (cursor !== PeerCursor.myCursor) ObjectStore.instance.delete(cursor, false);
           }
+          for (const left of ObjectStore.instance.getObjects<Card>(Card)) left.destroy();
           linked.length = 0;
+          TestBed.inject(ObjectChangeService).networkVersion.update((value) => value + 1);
           return inHand && sides.size === 1 ? [...sides][0] : 'not entered alike';
         });
       }
@@ -935,31 +870,56 @@ describe('CardGameService', () => {
         "drawing from another's hand": ['down', 'up', 'down'],
         'being given a card from a hand': ['down', 'up', 'down'],
         'being handed the hand of one who left': ['down', 'up', 'down'],
+        'being moved between two hands by the game master': ['down', 'up', 'down'],
+        "being put into another's hand off the table": ['down', 'up', 'down'],
+        "being given into a character's hand": ['down', 'up', 'down'],
+        'being drawn into the hand of a character this seat owns': ['down', 'up', 'down'],
+        "being dealt into a character's hand": ['down', 'up', 'down'],
+        'being handed the hand of a character taken away': ['down', 'up', 'down'],
       });
       expect(bypassed).toEqual([]);
     });
 
-    it("draws a card out of another's hand face down on a room server, but where the game master moves it", () => {
-      const { faces, bypassed } = facesUnder('server');
+    it.each([null, 7])(
+      "draws a card out of another's hand face down on a room server at version %s, which takes no character's hand",
+      (version) => {
+        const notEntered = Array(3).fill('not entered alike');
+        const { faces, bypassed } = facesUnder('server', version);
 
-      expect(faces).toEqual({
-        'taking a card off the table': ['down', 'up', 'down'],
-        'drawing the top card of a stack': ['down', 'up', 'down'],
-        'being dealt a stack': ['down', 'up', 'down'],
-        "drawing from another's hand": ['down', 'down', 'down'],
-        'being given a card from a hand': ['down', 'up', 'down'],
-        'being handed the hand of one who left': ['down', 'up', 'down'],
-      });
+        expect(faces).toEqual({
+          'taking a card off the table': ['down', 'up', 'down'],
+          'drawing the top card of a stack': ['down', 'up', 'down'],
+          'being dealt a stack': ['down', 'up', 'down'],
+          "drawing from another's hand": ['down', 'down', 'down'],
+          'being given a card from a hand': ['down', 'up', 'down'],
+          'being handed the hand of one who left': ['down', 'up', 'down'],
+          'being moved between two hands by the game master': ['down', 'up', 'down'],
+          "being put into another's hand off the table": ['down', 'up', 'down'],
+          "being given into a character's hand": notEntered,
+          'being drawn into the hand of a character this seat owns': notEntered,
+          "being dealt into a character's hand": notEntered,
+          'being handed the hand of a character taken away': ['down', 'up', 'down'],
+        });
+        expect(bypassed).toEqual([]);
+      }
+    );
+
+    it("lets every way into a hand, a character's too, enter as over SkyWay on a room server that takes them", () => {
+      const { faces, bypassed } = facesUnder('server', 8);
+
+      expect(Object.values(faces).every((sides) => sides.join() === 'down,up,down')).toBe(true);
+      expect(Object.keys(faces)).toHaveLength(WAYS_INTO_A_HAND.length);
       expect(bypassed).toEqual([]);
     });
 
     it("writes a draw from another's hand as before: into your own hand, face down, with nobody peeking", () => {
       vi.spyOn(Network, 'transport', 'get').mockReturnValue('server');
       setReveal('all');
+      peer('other', 'あいて');
       const card = faceUpCard(handLocationOf('other'));
       card.owner = 'other';
 
-      service.drawFromHand(card, 'あいて');
+      hands.draw(card, 'other');
 
       expect([card.location.name, card.state, card.owner]).toEqual([handLocationOf('me'), CardState.BACK, '']);
     });
@@ -968,11 +928,11 @@ describe('CardGameService', () => {
       const card = trumpCard('s07');
       card.toHand('me');
 
-      expect(service.revealInHand(card)).toBe(true);
+      expect(hands.revealInHand(card)).toBe(true);
       expect([card.location.name, card.isFront]).toEqual([handLocationOf('me'), true]);
-      expect(service.revealInHand(card)).toBe(false);
+      expect(hands.revealInHand(card)).toBe(false);
 
-      expect(service.hideInHand(card)).toBe(true);
+      expect(hands.hideInHand(card)).toBe(true);
       expect([card.location.name, card.isFront]).toEqual([handLocationOf('me'), false]);
       expect(sendSystemNotice).not.toHaveBeenCalled();
     });
@@ -985,13 +945,13 @@ describe('CardGameService', () => {
       hidden.toHand('me');
 
       setReveal('all');
-      expect(service.hideInHand(shown)).toBe(false);
-      expect(service.hideHand()).toBe(0);
+      expect(hands.hideInHand(shown)).toBe(false);
+      expect(hands.hideHand('me')).toBe(0);
       expect(shown.isFront).toBe(true);
 
       setReveal('none');
-      expect(service.revealInHand(hidden)).toBe(false);
-      expect(service.revealHand()).toBe(0);
+      expect(hands.revealInHand(hidden)).toBe(false);
+      expect(hands.revealHand('me')).toBe(0);
       expect(hidden.isFront).toBe(false);
       expect(sendSystemNotice).not.toHaveBeenCalled();
     });
@@ -999,13 +959,13 @@ describe('CardGameService', () => {
     it("shows or hides nothing of another's hand, nor for a guest", () => {
       const theirs = trumpCard('s07');
       theirs.toHand('other');
-      expect(service.revealInHand(theirs)).toBe(false);
+      expect(hands.revealInHand(theirs)).toBe(false);
 
       const mine = trumpCard('s08');
       mine.toHand('me');
       PeerCursor.myCursor.role = PeerRole.Guest;
-      expect(service.revealInHand(mine)).toBe(false);
-      expect(service.revealHand()).toBe(0);
+      expect(hands.revealInHand(mine)).toBe(false);
+      expect(hands.revealHand('me')).toBe(0);
 
       expect([theirs.isFront, mine.isFront]).toEqual([false, false]);
     });
@@ -1016,11 +976,11 @@ describe('CardGameService', () => {
         card.toHand('me', index);
         return card;
       });
-      service.revealInHand(cards[0]);
+      hands.revealInHand(cards[0]);
 
-      expect(service.revealHand()).toBe(2);
+      expect(hands.revealHand('me')).toBe(2);
       expect(cards.every((card) => card.isFront && card.isInMyHand)).toBe(true);
-      expect(service.hideHand()).toBe(3);
+      expect(hands.hideHand('me')).toBe(3);
       expect(cards.some((card) => card.isFront)).toBe(false);
 
       expect(sendSystemNotice.mock.calls).toEqual([
@@ -1035,7 +995,7 @@ describe('CardGameService', () => {
       expect(service.handReveal()).toBe('each');
       const card = trumpCard('s07');
       card.toHand('me');
-      expect(service.revealInHand(card)).toBe(true);
+      expect(hands.revealInHand(card)).toBe(true);
 
       expect(ObjectStore.instance.get('Config')).toBeFalsy();
     });

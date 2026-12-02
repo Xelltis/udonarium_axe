@@ -11,7 +11,8 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { CardGameService, CardSeat } from '@axe/application/card/card-game.service';
+import { CardGameService } from '@axe/application/card/card-game.service';
+import { CardHandsService, type HandHolder } from '@axe/application/card/card-hands.service';
 import { HandRailService } from '@axe/application/card/hand-rail.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import type { PointerCoordinate } from '@axe/application/input/pointer-device.service';
@@ -23,7 +24,6 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
-import { PanelService } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
@@ -36,12 +36,18 @@ import { mayHideHandCard, mayRevealHandCard } from '@axe/domain/card/hand-reveal
 import { sortHandCards } from '@axe/domain/card/hand-sort';
 import { findTrumpPairs } from '@axe/domain/card/trump-card';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
-import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import {
+  carryOutHandDrop,
+  handDropMove,
+  type HandDropTarget,
+  handDropTargetOf,
+} from '@axe/features/card/hand-drop-target';
 import { elementsAt } from '@axe/features/card/hand-rail/elements-at';
 import {
   buildCardReceiverMenu,
   buildHandSortMenu,
   buildPlayDroppedCardMenu,
+  buildRailHolderMenu,
 } from '@axe/features/card/hand-rail/hand-card-context-menu';
 import { reorderHandCards, selectHandCards } from '@axe/features/card/hand-rail/hand-cards';
 import { HandDragService } from '@axe/features/card/hand-rail/hand-drag.service';
@@ -57,6 +63,7 @@ import {
   layoutHandFan,
 } from '@axe/features/card/hand-rail/hand-fan';
 import { HandSortPreferenceService } from '@axe/features/card/hand-rail/hand-sort-preference.service';
+import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { CardFacePreviewComponent } from '@axe/ui/components/card-face-preview/card-face-preview.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
@@ -93,8 +100,9 @@ export class HandRailComponent {
   protected readonly rail = inject(HandRailService);
   protected readonly drag = inject(HandDragService);
   private readonly t = inject(TRANSLATE_FN);
-  private readonly panelService = inject(PanelService);
+  private readonly roomPanels = inject(RoomPanelService);
   private readonly cardGame = inject(CardGameService);
+  private readonly cardHands = inject(CardHandsService);
   private readonly contextMenuService = inject(ContextMenuService);
   private readonly confirm = inject(ConfirmService);
   private readonly handSort = inject(HandSortPreferenceService);
@@ -155,14 +163,45 @@ export class HandRailComponent {
 
   readonly canHoldCards = computed(() => this.rolePermission.canEditTabletop());
 
+  /** The hand the rail works: this seat's own, or another it may work that was picked on the rail. */
+  protected readonly holder = this.cardHands.railHolder;
+
+  /** The cards of the hand the rail works, read again as any card changes, so a card shown is marked at once. */
   readonly cards = computed<Card[]>(() => {
     this.objectChange.collectionOf(Card.aliasName)();
     this.objectChange.trackMyCursor();
-    const userId = this.cardGame.myUserId();
+    const holder = this.holder();
     const all = this.objectStore.getObjects<Card>(Card);
     for (const card of all) this.objectChange.versionOf(card.identifier)();
-    return selectHandCards(all, userId);
+    return selectHandCards(all, holder);
   });
+
+  /**
+   * The hands the rail may be turned to, by name, the one it works ticked: shown only where this seat
+   * works more than its own, as the owner of a character holding a hand, or the game master.
+   */
+  protected readonly railChoices = computed<readonly HandHolder[]>(() => {
+    const holders = this.cardHands.holders().filter((held) => held.worked);
+    return holders.length > 1 ? holders : [];
+  });
+
+  /** The name of the hand the rail works where it is a character's, and empty for this seat's own. */
+  protected readonly workedName = computed<string>(() => {
+    const holder = this.holder();
+    const held = this.cardHands.holders().find((each) => each.holder === holder);
+    return held && held.kind === 'character' ? held.name : '';
+  });
+
+  /** Opens the choice of which hand the rail works, under the button that asked for it. */
+  protected openRailChoice(event: MouseEvent): void {
+    event.stopPropagation();
+    const box = event.currentTarget instanceof Element ? event.currentTarget.getBoundingClientRect() : null;
+    const at = box ? { x: box.left, y: box.bottom + 2 } : { x: event.clientX, y: event.clientY };
+    const menu = buildRailHolderMenu(this.railChoices(), this.holder(), (holder) =>
+      this.cardHands.chooseRailHolder(holder)
+    );
+    this.contextMenuService.open(at, menu, this.t('feature.card.hand.whose'));
+  }
 
   /** The way this browser lays the hand out. */
   protected readonly sort = this.handSort.sort;
@@ -293,45 +332,37 @@ export class HandRailComponent {
 
   /** Shows one card to everyone, where it stays in the hand. */
   protected revealCard(card: Card): void {
-    this.cardGame.revealInHand(card);
+    this.cardHands.revealInHand(card);
   }
 
   /** Lays one card shown from the hand face down again. */
   protected hideCard(card: Card): void {
-    this.cardGame.hideInHand(card);
+    this.cardHands.hideInHand(card);
   }
 
-  /** Shows every card in the hand to everyone, once the reader confirms it. */
+  /** Shows every card in the hand the rail works to everyone, once the reader confirms it. */
   protected async revealHand(): Promise<void> {
     const count = this.cards().length;
+    const holder = this.holder();
     if (this.revealableCount() < 1) return;
     if (!(await this.confirm.ask(this.t('feature.card.hand.revealHandConfirm', { count })))) return;
-    this.cardGame.revealHand();
+    this.cardHands.revealHand(holder);
   }
 
-  /** Lays every card shown from the hand face down again. */
+  /** Lays every card shown from the hand the rail works face down again. */
   protected hideHand(): void {
-    this.cardGame.hideHand();
+    this.cardHands.hideHand(this.holder());
   }
 
-  /** The other participants a card from this hand can be given to, as they come and go from the room. */
-  protected readonly giveTargets = computed<CardSeat[]>(() => {
-    this.objectChange.networkVersion();
-    this.objectChange.collectionOf(PeerCursor.aliasName)();
-    this.objectChange.trackMyCursor();
-    for (const cursor of this.objectStore.getObjects<PeerCursor>(PeerCursor)) {
-      this.objectChange.versionOf(cursor.identifier)();
-    }
-    const myUserId = this.cardGame.myUserId();
-    return this.cardGame.participants().filter((seat) => seat.userId !== myUserId);
-  });
+  /** The other hands a card from the hand the rail works can be given to, as they come and go from the room. */
+  protected readonly giveTargets = computed<HandHolder[]>(() => this.cardHands.receivers(this.holder()));
 
   /** Opens the choice of who to give the card to, under the button that asked for it. */
   protected openGiveMenu(event: MouseEvent, card: Card): void {
     event.stopPropagation();
     const box = event.currentTarget instanceof Element ? event.currentTarget.getBoundingClientRect() : null;
     const at = box ? { x: box.left, y: box.bottom + 2 } : { x: event.clientX, y: event.clientY };
-    const menu = buildCardReceiverMenu(this.giveTargets(), (userId) => this.cardGame.giveFromHand(card, userId));
+    const menu = buildCardReceiverMenu(this.giveTargets(), (holder) => this.cardHands.give(card, holder));
     this.contextMenuService.open(at, menu, this.t('feature.card.hand.giveTo'));
   }
 
@@ -344,23 +375,22 @@ export class HandRailComponent {
     this.contextMenuService.open(at, menu, this.t('feature.card.hand.sortBy'));
   }
 
-  protected openDrawPanel(): void {
-    this.panelService.openLazy(
-      () => import('@axe/features/card/hand-draw/hand-draw-panel.component').then((m) => m.HandDrawPanelComponent),
-      { title: this.t('feature.card.drawPanel.title'), width: 420, height: 380 }
-    );
+  /** Opens the list of everyone's hands, where cards are drawn from the other hands and given to them. */
+  protected openHandOverview(): void {
+    this.roomPanels.open('handOverview');
   }
 
   protected discardPairs(): void {
-    this.cardGame.discardPairs(this.cards());
+    this.cardHands.discardPairs(this.holder());
   }
 
-  /** Lays the whole hand on the table as one face-down stack, once the reader confirms it. */
+  /** Lays the whole hand the rail works on the table as one face-down stack, once the reader confirms it. */
   protected async discardHand(): Promise<void> {
     const count = this.cards().length;
+    const holder = this.holder();
     if (count < 1) return;
     if (!(await this.confirm.ask(this.t('feature.card.hand.discardHandConfirm', { count })))) return;
-    this.cardGame.discardHand();
+    this.cardHands.discardHand(holder);
   }
 
   protected close(): void {
@@ -384,7 +414,7 @@ export class HandRailComponent {
       pending.dragging = true;
       this.hovered.set(null);
       this.draggingId.set(pending.card.identifier);
-      this.drag.begin(pending.card, event.clientX, event.clientY);
+      this.drag.begin(pending.card, this.holder(), event.clientX, event.clientY);
     } else {
       this.drag.move(event.clientX, event.clientY);
     }
@@ -420,9 +450,13 @@ export class HandRailComponent {
       return;
     }
 
-    const targets = elementsAt(event.clientX, event.clientY);
-    if (targets.some((element) => element.closest('.hand-rail'))) {
+    const target = handDropTargetOf(elementsAt(event.clientX, event.clientY));
+    if (target.kind === 'rail') {
       if (insertAt !== null) this.reorderTo(pending.card, insertAt);
+      return;
+    }
+    if (target.kind !== 'none') {
+      this.dropOnHands(pending.card, target);
       return;
     }
 
@@ -435,13 +469,23 @@ export class HandRailComponent {
   }
 
   /**
+   * Lets a card dragged out of the hand the rail works go over the list of everyone's hands: given to
+   * the hand it was let go of over where that is another, and nothing otherwise. Checked again as it is
+   * given, so a card or a hand gone meanwhile moves nothing.
+   */
+  private dropOnHands(card: Card, target: HandDropTarget): void {
+    const move = handDropMove({ kind: 'hand', holder: this.holder() }, target, this.cardHands.carrier());
+    carryOutHandDrop(move, card, this.cardHands);
+  }
+
+  /**
    * Lays a card dragged out of the hand where it was dropped, face up or face down as was picked.
    *
-   * Nothing is laid once the card has left the hand while the choice was open, as when somebody drew
-   * it.
+   * Nothing is laid once the card has left the hand the rail works while the choice was open, as when
+   * somebody drew it.
    */
   private playAt(card: Card, at: PointerCoordinate, faceUp: boolean): void {
-    if (!isHandCardOf(card, this.cardGame.myUserId())) return;
+    if (!isHandCardOf(card, this.holder())) return;
     card.location.x = at.x - (card.size * this.gridSize) / 2;
     card.location.y = at.y - (card.size * this.gridSize) / 2;
     card.posZ = at.z;

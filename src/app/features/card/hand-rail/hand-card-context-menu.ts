@@ -1,4 +1,4 @@
-import { type CardSeat, seatLabelOf } from '@axe/application/card/card-game.service';
+import type { HandHolder } from '@axe/application/card/card-hands.service';
 import { TranslateFn } from '@axe/application/i18n/translate.token';
 import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import { HAND_SORTS, type HandSort } from '@axe/domain/card/hand-sort';
@@ -23,13 +23,16 @@ export function buildHandSortMenu(
 }
 
 /**
- * The participants cards can go to, as a card given from your hand or a hand handed over, one entry
- * each under the name they sit under, or the start of their user id where they have none.
+ * The hands cards can go to, as a card given from your hand or a hand handed over, one entry each
+ * under the name the hand goes by, picking whose it is.
  */
-export function buildCardReceiverMenu(seats: readonly CardSeat[], pick: (userId: string) => void): ContextMenuAction[] {
-  return seats.map((seat) => ({
-    name: seatLabelOf(seat),
-    action: () => pick(seat.userId),
+export function buildCardReceiverMenu(
+  hands: readonly Pick<HandHolder, 'holder' | 'name'>[],
+  pick: (holder: string) => void
+): ContextMenuAction[] {
+  return hands.map((hand) => ({
+    name: hand.name,
+    action: () => pick(hand.holder),
   }));
 }
 
@@ -42,4 +45,19 @@ export function buildPlayDroppedCardMenu(play: (faceUp: boolean) => void, t: Tra
     { name: t('feature.card.hand.playFaceUp'), action: () => play(true) },
     { name: t('feature.card.hand.playFaceDown'), action: () => play(false) },
   ];
+}
+
+/**
+ * The hands the rail may be turned to, one entry each under the name the hand goes by, the one it
+ * works ticked, picking which it works.
+ */
+export function buildRailHolderMenu(
+  hands: readonly Pick<HandHolder, 'holder' | 'name'>[],
+  current: string,
+  pick: (holder: string) => void
+): ContextMenuAction[] {
+  return hands.map((hand) => ({
+    name: (hand.holder === current ? '✔ ' : '') + hand.name,
+    action: () => pick(hand.holder),
+  }));
 }

@@ -405,6 +405,14 @@ export class RoomPanelService {
             ),
           option: { width: 360, height: 480, minWidth: 200, minHeight: 160, single: 'character-roster' },
         };
+      case 'handOverview':
+        return {
+          load: () =>
+            import('@axe/features/card/hand-overview/hand-overview-panel.component').then(
+              (m) => m.HandOverviewPanelComponent
+            ),
+          option: { width: 480, height: 520, minWidth: 260, minHeight: 200, single: 'hand-overview' },
+        };
       case 'partyList':
         return {
           load: () =>

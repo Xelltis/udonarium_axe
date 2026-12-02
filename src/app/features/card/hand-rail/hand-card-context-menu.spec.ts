@@ -3,17 +3,18 @@ import {
   buildCardReceiverMenu,
   buildHandSortMenu,
   buildPlayDroppedCardMenu,
+  buildRailHolderMenu,
 } from '@axe/features/card/hand-rail/hand-card-context-menu';
 
 const t = ((key: string) => key) as TranslateFn;
 
 describe('the menu of who a hand card goes to', () => {
-  it('names each participant and gives to the one picked', () => {
+  it('names each hand and gives to the one picked', () => {
     const give = vi.fn();
     const menu = buildCardReceiverMenu(
       [
-        { userId: 'user-a', name: 'あいて', isGameMaster: false },
-        { userId: 'user-b', name: 'もうひとり', isGameMaster: true },
+        { holder: 'user-a', name: 'あいて' },
+        { holder: 'user-b', name: 'もうひとり' },
       ],
       give
     );
@@ -21,12 +22,6 @@ describe('the menu of who a hand card goes to', () => {
     expect(menu.map((entry) => entry.name)).toEqual(['あいて', 'もうひとり']);
     menu[1].action!();
     expect(give).toHaveBeenCalledWith('user-b');
-  });
-
-  it('names somebody with no name by the start of their user id', () => {
-    const menu = buildCardReceiverMenu([{ userId: 'abcdef123456', name: '', isGameMaster: false }], vi.fn());
-
-    expect(menu[0].name).toBe('abcdef');
   });
 });
 
@@ -56,5 +51,23 @@ describe('the menu of how the hand is laid out', () => {
     menu[2].action!();
     menu[0].action!();
     expect(pick.mock.calls).toEqual([['rank'], ['manual']]);
+  });
+});
+
+describe('the menu of which hand the rail works', () => {
+  it('names each hand this seat works, ticks the one worked, and turns the rail to the one picked', () => {
+    const pick = vi.fn();
+    const menu = buildRailHolderMenu(
+      [
+        { holder: 'me', name: 'わたし' },
+        { holder: '@piece', name: 'ゴブリン' },
+      ],
+      '@piece',
+      pick
+    );
+
+    expect(menu.map((entry) => entry.name)).toEqual(['わたし', '✔ ゴブリン']);
+    menu[0].action!();
+    expect(pick).toHaveBeenCalledWith('me');
   });
 });

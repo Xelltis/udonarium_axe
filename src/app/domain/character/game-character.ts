@@ -1,8 +1,10 @@
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { takePersistedIdentifierOut, takeUpPersistedIdentifier } from '@axe/core/sync/persisted-identifier';
 import { clamp } from '@axe/core/util/clamp';
 import { generateUuid } from '@axe/core/util/uuid';
 import { BuffManager } from '@axe/domain/character/buff-manager';
@@ -124,6 +126,11 @@ export class GameCharacter extends OwnedTabletopObject {
    * party see it; empty otherwise.
    */
   @SyncVar() stealth: string = '';
+  /**
+   * `1` while the piece holds a hand of cards of its own, the cards in which name it by its identifier
+   * (`hand:@<identifier>`); empty otherwise, as on a piece saved before there were such hands.
+   */
+  @SyncVar() handHeld: string = '';
   /** `1` while the piece is down and cannot act, which keeps it out of every zone; empty otherwise. */
   @SyncVar() downed: string = '';
   /** `1` while the piece is held fast where it stands and cannot move; empty otherwise. */
@@ -517,6 +524,33 @@ export class GameCharacter extends OwnedTabletopObject {
     });
   }
 
+  /** Whether the piece holds a hand of cards of its own. */
+  get holdsHand(): boolean {
+    return this.handHeld === '1';
+  }
+
+  /**
+   * What a save writes of the piece. One holding a hand writes its identifier too, which the cards in
+   * its hand name it by, so that the room read back finds the hand still held by it.
+   */
+  override toAttributes(): Attributes {
+    const attributes = super.toAttributes();
+    return this.holdsHand ? { ...attributes, identifier: this.identifier } : attributes;
+  }
+
+  /**
+   * Reads the piece back from a file. One saved holding a hand takes up the identifier written with
+   * it, as a room read back brings it, unless something here goes by it already or it was taken away
+   * here: then it is a piece of its own, a copy or one brought in again beside itself, and holds no
+   * hand. The identifier of a piece that holds none is not read.
+   */
+  override parseAttributes(attributes: NamedNodeMap): void {
+    super.parseAttributes(attributes);
+    const persisted = takePersistedIdentifierOut(this.attributes);
+    if (!this.holdsHand) return;
+    if (!takeUpPersistedIdentifier(this, persisted, { whenTaken: 'copy' })) this.attributes['handHeld'] = '';
+  }
+
   /** Takes the piece out of the room, and its parts that stood where it stood with it. */
   override destroy(): void {
     const parts = this.partsAlong();
@@ -835,7 +869,8 @@ export class GameCharacter extends OwnedTabletopObject {
 
   /**
    * Copies the piece and names the copy with the next free number, so copying `Goblin` when
-   * `Goblin_2` exists makes `Goblin_3`.
+   * `Goblin_2` exists makes `Goblin_3`. The copy holds no hand, as a piece read back beside the one it
+   * was saved from holds none (see `parseAttributes`).
    *
    * The numbers already taken are counted across every character outside the graveyard.
    */

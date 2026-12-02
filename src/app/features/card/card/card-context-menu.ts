@@ -1,4 +1,5 @@
 import type { CardGameService } from '@axe/application/card/card-game.service';
+import type { HandHolder } from '@axe/application/card/card-hands.service';
 import { TranslateFn } from '@axe/application/i18n/translate.token';
 import { ContextMenuAction, ContextMenuSeparator } from '@axe/application/ui/context-menu.service';
 import { Card } from '@axe/domain/card/card';
@@ -12,12 +13,13 @@ export type CardRules = Pick<
 >;
 
 /**
- * The right-click menu of a card on the table: lock, flip, peek, take into the hand, stack, flip
- * cut-in, target, edit, copy and delete.
+ * The right-click menu of a card on the table: lock, flip, peek, take into the hand, put into another
+ * hand, stack, flip cut-in, target, edit, copy and delete.
  *
- * Turning the card over, peeking at it, taking it into the hand and gathering it into a stack are
- * offered only where `cards` lets this seat handle it, which no seat may for a card another seat
- * connected now peeks at, and the first three are done through it; editing it is open only where this
+ * Turning the card over, peeking at it, taking it into the hand, putting it into another and gathering
+ * it into a stack are offered only where `cards` lets this seat handle it, which no seat may for a card
+ * another seat connected now peeks at, and the first three are done through it; the hands it may be
+ * put into are `otherHands`, which the entry is left out without. Editing it is open only where this
  * seat may open its sheet. Other entries that
  * only touch the card act on it and play their sound here, and anything else that needs a service
  * goes through the callbacks. The lock mark entry appears only while the card is locked, and
@@ -31,13 +33,16 @@ export function buildCardContextMenu(
   callbacks: {
     onCreateStack: () => void;
     onOverlappingToHand: () => void;
+    /** Puts the card into the hand of the holder picked of `otherHands`. */
+    onToHandOf: (holder: string) => void;
     onShowDetail: () => void;
     onAssignCutIn: (cutInIdentifier: string) => void;
     onPickTarget: () => void;
     onClearTarget: () => void;
   },
   cutIns: readonly { identifier: string; name: string }[],
-  t: TranslateFn
+  t: TranslateFn,
+  otherHands: readonly Pick<HandHolder, 'holder' | 'name'>[] = []
 ): ContextMenuAction[] {
   const menuArray: ContextMenuAction[] = [];
 
@@ -94,6 +99,12 @@ export function buildCardContextMenu(
         : { name: t('feature.card.contextMenu.showSelfOnly'), action: () => cards.peek(card) }
     );
     menuArray.push({ name: t('feature.card.contextMenu.toHand'), action: () => cards.takeToHand([card]) });
+    if (otherHands.length > 0) {
+      menuArray.push({
+        name: t('feature.card.contextMenu.toHandOf'),
+        subActions: otherHands.map((hand) => ({ name: hand.name, action: () => callbacks.onToHandOf(hand.holder) })),
+      });
+    }
     menuArray.push(ContextMenuSeparator);
   }
 

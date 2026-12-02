@@ -1,11 +1,19 @@
-@if (drag.card()) {
+@if (drag.card(); as card) {
   <div
     class="border-ui-accent bg-ui-panel shadow-ui-md pointer-events-none fixed z-10000 flex h-28.5 w-19 items-center justify-center overflow-hidden rounded-md border-2 border-solid p-0.5 opacity-90"
+    data-testid="hand-drag-ghost"
+    [attr.data-side]="face()?.side"
     [style.left.px]="drag.x() + 12"
     [style.top.px]="drag.y() + 12"
   >
     @if (imageUrl()) {
-      <img class="size-full rounded-sm object-contain" [src]="imageUrl() | safe: 'resourceUrl'" alt="" />
+      <card-face-preview
+        class="block size-full"
+        [card]="card"
+        [imageUrl]="imageUrl()"
+        [framed]="false"
+        [side]="face()?.side ?? 'back'"
+      />
     } @else {
       <i class="material-icons text-ui-muted text-[22px]!">style</i>
     }

@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { BattleLaunchLoaderService } from '@axe/application/battle/battle-launch-loader.service';
+import { CardHandsService } from '@axe/application/card/card-hands.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { PieceResetService } from '@axe/application/character/piece-reset.service';
 import { ResourceSliderService } from '@axe/application/character/resource-slider.service';
@@ -43,6 +44,7 @@ import { TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.ser
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { putOnBattleSide, standingBattleSide } from '@axe/domain/battle/battle-side';
+import { characterHolderOf } from '@axe/domain/card/hand-location';
 import { type BuffViewMode } from '@axe/domain/character/buff-view-mode';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
@@ -93,6 +95,7 @@ const MOST_MODEL_MOTIONS = 24;
 @Injectable({ providedIn: 'root' })
 export class GameCharacterMenuService {
   private readonly contextMenuService = inject(ContextMenuService);
+  private readonly cardHands = inject(CardHandsService);
   private readonly boardSwitches = inject(BoardSwitchService);
   private readonly concealment = inject(ConcealmentService);
   private readonly pieceContextMenu = inject(PieceContextMenuService);
@@ -249,6 +252,10 @@ export class GameCharacterMenuService {
         resetOffers: this.rolePermission.canEditTabletop()
           ? offeredPieceResets((request) => this.pieceReset.count(this.pieceReset.withParts(char), request))
           : [],
+        onSetHandHeld: this.cardHands.mayHoldHandFor(char)
+          ? (held) => (held ? this.cardHands.holdHand(char) : this.cardHands.releaseHand(char))
+          : undefined,
+        handHasCards: this.cardHands.handOf(characterHolderOf(char.identifier))().length > 0,
       },
       this.translateFn,
       overlapEntries,

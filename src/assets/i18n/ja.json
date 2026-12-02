@@ -69,6 +69,7 @@
       "ownedCharacters": "所有キャラクター一覧",
       "targetList": "ターゲット一覧",
       "characterRoster": "卓上のキャラクター",
+      "handOverview": "全員の手札",
       "roomSnapshot": "自動保存",
       "replay": "リプレイ",
       "popOut": "別のウィンドウで開く",
@@ -1367,13 +1368,14 @@
     "card": {
       "hand": {
         "title": "手札 {{count}}枚",
+        "titleOf": "{{name}}の手札 {{count}}枚",
+        "whose": "どの手札を使うか",
         "unnamed": "（無名）",
         "empty": "手札がありません",
         "playFaceUp": "表向きで場に出す",
         "playFaceDown": "裏向きで場に出す",
         "give": "相手に渡す",
         "giveTo": "渡す相手",
-        "drawFromOther": "相手の手札から引く",
         "discardPairs": "ペアを捨てる",
         "noPairs": "同じ数字の組がありません",
         "discardHand": "手札を全部捨てる",
@@ -1419,6 +1421,7 @@
         "faceDown": "裏にする",
         "showSelfOnly": "自分だけ見る",
         "toHand": "手札に加える",
+        "toHandOf": "…の手札に加える",
         "createStack": "重なったカードで山札を作る",
         "overlappingToHand": "重なったカードを手札に加える",
         "editCard": "カードを編集",
@@ -1436,19 +1439,27 @@
         "discardedPairs": "{{name}} が {{ranks}} のペアを捨てました",
         "discardedHand": "{{name}} が手札を全部捨てました（{{count}} 枚）",
         "revealedHand": "{{name}} が手札を公開しました（{{count}} 枚）",
-        "hidHand": "{{name}} が手札を伏せました"
+        "hidHand": "{{name}} が手札を伏せました",
+        "movedBetweenHands": "{{name}} が {{from}} の手札から {{to}} の手札へカードを1枚移しました",
+        "putIntoHand": "{{name}} が {{to}} の手札にカードを1枚入れました"
       },
-      "drawPanel": {
-        "title": "相手の手札から引く",
-        "pickPlayer": "引く相手を選んでください",
-        "noPlayers": "手札を持っている参加者がいません",
-        "cardCount": "{{count}} 枚",
-        "back": "相手を選び直す",
-        "pickCard": "引くカードを選んでください",
-        "absentHands": "退室した人の手札",
+      "overview": {
+        "hint": "札をほかの人の欄へドラッグすると渡します。ほかの人の札は、押すか自分の欄へドラッグすると引けます。",
+        "gmHint": "GMはほかの人の札を別の人の欄へ移せます。",
+        "readOnly": "見学のあいだは見るだけです。",
+        "noHands": "手札を持てる参加者がいません",
+        "cardCount": "{{count}}枚",
+        "mine": "自分",
+        "kept": "非公開（表はGMと持ち主にだけ見えています）",
+        "draw": "このカードを引く",
+        "absentHands": "退室した人・消えたキャラクターの手札",
+        "character": "コマ",
+        "goneCharacter": "消えたキャラクター",
+        "characterHandsKept": "このサーバーでは、キャラクターの手札の表が持ち主に届きません。表を見られるのはGMだけです。",
+        "olderSeats": "古い版のAxeで入っている席があります。古い版の席では、自分のコマの手札が見えず、GMにはキャラクターの手札が退室した人の手札に見えます。",
         "handOver": "引き継がせる",
         "handOverTo": "引き継ぐ相手",
-        "handOverConfirm": "{{from}} の手札 {{count}} 枚を {{to}} に引き継ぎます。カードは伏せたまま移ります。"
+        "handOverConfirm": "{{from}} の手札{{count}}枚を {{to}} に引き継ぎます。カードは伏せたまま移ります。"
       },
       "deckDialog": {
         "hint": "同じタグを付けた画像 1 枚につきカード 1 枚を作り、1 つの山札にまとめます。",
@@ -2582,6 +2593,9 @@
         "hideNameOn": "☑ 名前を隠す",
         "hideNameOff": "☐ 名前を隠す",
         "hideNameGmOnly": "（GMのみ）",
+        "holdHand": "手札を持たせる",
+        "releaseHand": "手札を外す",
+        "releaseHandEmptyOnly": "（手札が空のときだけ）",
         "hideBuffOn": "☑ バフを隠す",
         "hideBuffOff": "☐ バフを隠す",
         "npcOn": "☑ NPC にする",
@@ -7670,7 +7684,7 @@
           "name": "カード",
           "summary": "トランプや自作のカードの山札を置き、引く・配る・めくる・手札にします。",
           "way": "卓の何もない所を右クリック（スマートフォンは長押し）して「トランプの山札を作成」を選びます。",
-          "keywords": "かーど トランプ とらんぷ 山札 やまふだ 手札 てふだ デッキ TCG 配る"
+          "keywords": "かーど トランプ とらんぷ 山札 やまふだ 手札 てふだ 全員の手札 ぜんいんのてふだ デッキ TCG 配る"
         },
         "dice": {
           "name": "ダイス",
@@ -8011,6 +8025,7 @@
       "ownedCharacters": "所有キャラクター一覧",
       "targetList": "ターゲット一覧",
       "characterRoster": "卓上のキャラクター",
+      "handOverview": "全員の手札",
       "handCards": "手札を開閉",
       "hand": "手札",
       "objectList": "オブジェクト一覧（GM）",

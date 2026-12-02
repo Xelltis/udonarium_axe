@@ -4,6 +4,7 @@ import { ImageFile } from '@axe/core/storage/image-file';
 import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { clamp } from '@axe/core/util/clamp';
+import { isKeptBy, keeperOfLocation } from '@axe/domain/card/hand-keeper';
 import { handLocationOf, isHandLocation, isHandOf } from '@axe/domain/card/hand-location';
 import { DataElement, DataElementType } from '@axe/domain/data/data-element';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -80,18 +81,20 @@ export class Card extends OwnedTabletopObject {
   /**
    * The words a place draws over the card for this seat. Over the side this seat sees, they are the
    * face text where it sees the front ({@link isVisible}) and the back text where it does not, so the
-   * back text never lies over a front or its words. A place that shows the front alone draws the face
-   * text only where this seat sees the front, and nothing otherwise. A place that shows the back alone,
-   * as it does where this seat may not look at the front there, draws the back text, which is no
-   * secret.
+   * back text never lies over a front or its words. A place that shows the front alone, as it does
+   * where this seat may read the front, draws the face text only where the front is open to this
+   * seat as {@link isFrontOpenTo} answers, which it is to a seat that sees what is kept back
+   * (`seesHidden`) whichever way the card lies, and nothing otherwise. A place that shows the back
+   * alone, as it does where this seat may not look at the front there, draws the back text, which is
+   * no secret.
    */
-  wordsShownOn(side: CardSideShown = 'seen'): string {
-    const name = this.wordsElementOn(side);
+  wordsShownOn(side: CardSideShown = 'seen', seesHidden = false): string {
+    const name = this.wordsElementOn(side, seesHidden);
     return name ? this.commonNoteOf(name) : '';
   }
   /** Whether the words {@link wordsShownOn} picks for a side are drawn with formatting rather than as typed. */
-  wordsFormattedOn(side: CardSideShown = 'seen'): boolean {
-    const name = this.wordsElementOn(side);
+  wordsFormattedOn(side: CardSideShown = 'seen', seesHidden = false): boolean {
+    const name = this.wordsElementOn(side, seesHidden);
     return name ? this.isNoteFormatted(name) : false;
   }
   /**
@@ -141,10 +144,10 @@ export class Card extends OwnedTabletopObject {
     return value == null ? '' : `${value}`;
   }
   /** The element the words a side shows are kept in, or null where the side shows none. */
-  private wordsElementOn(side: CardSideShown): 'text' | 'backtext' | null {
+  private wordsElementOn(side: CardSideShown, seesHidden: boolean): 'text' | 'backtext' | null {
     if (side === 'back') return 'backtext';
-    if (this.isVisible) return 'text';
-    return side === 'front' ? null : 'backtext';
+    if (side === 'front') return this.isFrontOpenTo(seesHidden) ? 'text' : null;
+    return this.isVisible ? 'text' : 'backtext';
   }
   private isNoteFormatted(name: string): boolean {
     return this.getElement(name, this.commonDataElement)?.isFormatted ?? false;
@@ -195,17 +198,27 @@ export class Card extends OwnedTabletopObject {
   get isFront(): boolean {
     return this.state === CardState.FRONT;
   }
-  /** Whether the card is in this user's hand; false before a room has been joined. */
+  /** Whether the card is in this seat's own hand, not a character's; false before a room has been joined. */
   get isInMyHand(): boolean {
     return isHandOf(this.location.name, PeerCursor.myUserId);
   }
-  /** Whether the card is in any player's hand rather than on the table. */
+  /**
+   * Whether the card is in a hand this user keeps, as `keeperOfHolder` answers: their own, or that of
+   * a character they own. False before a room has been joined.
+   */
+  get isKeptByMe(): boolean {
+    return isKeptBy(this.location.name, PeerCursor.myUserId);
+  }
+  /** Whether the card is in any hand, a seat's or a character's, rather than on the table. */
   get isInAnyHand(): boolean {
     return isHandLocation(this.location.name);
   }
-  /** Whether this user can see the card's front: it is face up, they are peeking, or it is in their hand. */
+  /**
+   * Whether this user can see the card's front: it is face up, they are peeking, or it is in a hand
+   * they keep.
+   */
   get isVisible(): boolean {
-    return this.isPeeking || this.isFront || this.isInMyHand;
+    return this.isPeeking || this.isFront || this.isKeptByMe;
   }
 
   /**
@@ -251,17 +264,18 @@ export class Card extends OwnedTabletopObject {
   }
 
   /**
-   * Moves the card into a player's hand, ending any peek at it: face down so only that player sees
-   * its front, or face up, shown to everyone, where the room shows hands. The facing and the move are
-   * one write, so a peer or a room server is never handed the one without the other.
+   * Moves the card into a hand, a seat's by its user id or a character's (`characterHolderOf`), ending
+   * any peek at it: face down so only the one keeping the hand sees its front, or face up, shown to
+   * everyone, where the room shows hands. The facing and the move are one write, so a peer or a room
+   * server is never handed the one without the other.
    *
    * The hand is sorted by `handOrder`, which defaults to now so the card joins the end of the hand.
    */
-  toHand(userId: string, handOrder: number = Date.now(), faceUp = false) {
+  toHand(holder: string, handOrder: number = Date.now(), faceUp = false) {
     this.owner = '';
     this.state = faceUp ? CardState.FRONT : CardState.BACK;
     this.handOrder = handOrder;
-    this.setLocation(handLocationOf(userId));
+    this.setLocation(handLocationOf(holder));
   }
 
   /** Puts the card on the table face up, as when playing it from a hand. */

@@ -228,7 +228,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   }),
   entry('tableObjects', 'cards', 'style', {
     audience: 'playing',
-    commands: ['handRail'],
+    commands: ['handRail', 'handOverview'],
     manual: 'cards',
     way: true,
     dock: 'trump',

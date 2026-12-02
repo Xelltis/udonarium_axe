@@ -20,9 +20,10 @@ describe('HandDragService', () => {
     expect(service.tableCard()).toBeNull();
   });
 
-  it('starts a drag from the hand, follows it and lets go at the end', () => {
-    service.begin(card, 10, 20);
+  it('starts a drag from a hand, follows it and lets go at the end', () => {
+    service.begin(card, 'them', 10, 20);
     expect(service.card()).toBe(card);
+    expect(service.from()).toBe('them');
     expect(service.x()).toBe(10);
     expect(service.y()).toBe(20);
 
@@ -32,6 +33,7 @@ describe('HandDragService', () => {
 
     service.end();
     expect(service.card()).toBeNull();
+    expect(service.from()).toBe('');
   });
 
   it('opens the rail to a card only while one is dragged off the table', () => {

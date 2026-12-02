@@ -45,6 +45,7 @@ const FAB: MenuLayout = {
       'statusAilment',
       'diceTableSetting',
       'handRail',
+      'handOverview',
     ]),
     group('media', 'movie', 'app.fab.media', [
       'images',

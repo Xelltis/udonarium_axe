@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CardGameService } from '@axe/application/card/card-game.service';
+import { CardHandsService } from '@axe/application/card/card-hands.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
@@ -8,6 +9,8 @@ import { Network } from '@axe/core/network/network';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
+import { characterHolderOf } from '@axe/domain/card/hand-location';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -106,7 +109,11 @@ describe('CardDealPanelComponent', () => {
 
     const fixture = open();
 
-    expect(fixture.componentInstance.seats()).toEqual(TestBed.inject(CardGameService).participants());
+    expect(fixture.componentInstance.seats().map((seat) => seat.holder)).toEqual(
+      TestBed.inject(CardGameService)
+        .participants()
+        .map((seat) => seat.userId)
+    );
     expect(rows(fixture).map((row) => row.textContent?.replace(/\s+/g, ''))).toEqual([
       'わたし',
       'ジーエムGM',
@@ -116,8 +123,25 @@ describe('CardDealPanelComponent', () => {
     expect(dealButton(fixture).disabled).toBe(false);
   });
 
+  it('lists the characters holding hands after the participants, none of them ticked, and deals to one once ticked', async () => {
+    vi.spyOn(TestBed.inject(PanelService), 'close').mockImplementation(() => undefined);
+    const piece = GameCharacter.create('ゴブリン', 1, '');
+    piece.setLocation('common');
+    piece.handHeld = '1';
+    created.push(piece);
+    const fixture = open();
+
+    expect(rows(fixture).map((row) => row.textContent?.replace(/\s+/g, ''))).toEqual(['わたし', 'ゴブリンコマ']);
+    expect(ticked(fixture)).toEqual([true, false]);
+
+    untick(fixture, 1);
+    await fixture.componentInstance.deal();
+
+    expect(TestBed.inject(CardGameService).handCardsOf(characterHolderOf(piece.identifier))).toHaveLength(3);
+  });
+
   it('cannot deal while nobody is ticked', async () => {
-    const deal = vi.spyOn(TestBed.inject(CardGameService), 'dealAll');
+    const deal = vi.spyOn(TestBed.inject(CardHandsService), 'dealTo');
     peer('other', 'あいて');
     const fixture = open();
 
@@ -131,7 +155,7 @@ describe('CardDealPanelComponent', () => {
   });
 
   it('deals to those ticked alone, as dealing to everyone does, and closes', async () => {
-    const deal = vi.spyOn(TestBed.inject(CardGameService), 'dealAll');
+    const deal = vi.spyOn(TestBed.inject(CardHandsService), 'dealTo');
     const close = vi.spyOn(TestBed.inject(PanelService), 'close').mockImplementation(() => undefined);
     peer('gm', 'ジーエム', PeerRole.GameMaster);
     peer('other', 'あいて');
@@ -194,7 +218,7 @@ describe('CardDealPanelComponent', () => {
   });
 
   it('drops a participant who leaves while it is open, and deals nothing to them', async () => {
-    const deal = vi.spyOn(TestBed.inject(CardGameService), 'dealAll');
+    const deal = vi.spyOn(TestBed.inject(CardHandsService), 'dealTo');
     vi.spyOn(TestBed.inject(PanelService), 'close').mockImplementation(() => undefined);
     const other = peer('other', 'あいて');
     peer('third', 'さんにんめ');

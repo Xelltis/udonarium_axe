@@ -848,6 +848,21 @@ describe('the words on the back of a card', () => {
 
       expect(shown(plain)).toEqual({ seen: '', front: '', back: '' });
     });
+
+    it('draws the face text over the front shown to a seat that sees what is kept back, and never the back text there', () => {
+      const inTheirHand = written(CardState.BACK);
+      inTheirHand.toHand('them');
+      for (const target of [written(CardState.BACK), written(CardState.BACK, 'them'), inTheirHand]) {
+        target.faceTextFormatted = true;
+        expect(target.isVisible).toBe(false);
+        expect({
+          seen: target.wordsShownOn('seen', true),
+          front: target.wordsShownOn('front', true),
+          back: target.wordsShownOn('back', true),
+          frontFormatted: target.wordsFormattedOn('front', true),
+        }).toEqual({ seen: '裏の文', front: '表の文', back: '裏の文', frontFormatted: true });
+      }
+    });
   });
 
   describe('compatibility of saves and of peers of other versions', () => {

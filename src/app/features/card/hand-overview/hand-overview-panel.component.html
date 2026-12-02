@@ -1,0 +1,197 @@
+@if (olderSeats()) {
+  <p
+    class="border-ui-border-panel bg-ui-elevated text-ui-dim rounded-ui m-0 mb-2 border border-solid px-2 py-1.5 text-xs"
+    data-testid="hand-overview-older-seats"
+  >
+    {{ 'feature.card.overview.olderSeats' | transloco }}
+  </p>
+}
+@if (holdsCards()) {
+  <p class="text-ui-dim m-0 mb-2 text-xs" data-testid="hand-overview-hint">
+    {{ 'feature.card.overview.hint' | transloco }}
+    @if (movesBetweenHands()) {
+      {{ 'feature.card.overview.gmHint' | transloco }}
+    }
+  </p>
+} @else {
+  <p class="text-ui-dim m-0 mb-2 text-xs" data-testid="hand-overview-read-only">
+    {{ 'feature.card.overview.readOnly' | transloco }}
+  </p>
+}
+
+@for (section of sections(); track section.hand.holder) {
+  @let hand = section.hand;
+  @let lit = takesCarried(hand);
+  <section
+    class="bg-ui-input rounded-ui mb-2 border border-solid p-2 transition-[border-color,box-shadow]"
+    [class.border-ui-border-panel]="!lit"
+    [class.border-ui-accent]="lit"
+    [class.ring-2]="lit"
+    [class.ring-ui-accent]="lit"
+    [attr.data-hand-holder]="hand.holder"
+    data-testid="hand-overview-section"
+  >
+    <header class="mb-1.5 flex items-center gap-2">
+      @if (section.faceUrl) {
+        <img
+          class="size-6 shrink-0 rounded-full object-cover"
+          [src]="section.faceUrl | safe: 'resourceUrl'"
+          alt=""
+          draggable="false"
+        />
+      } @else {
+        <i class="material-icons text-ui-muted shrink-0 text-[22px]!">account_circle</i>
+      }
+      <span
+        class="min-w-0 flex-1 truncate text-sm font-medium"
+        data-testid="hand-overview-name"
+        [appTextTooltip]="hand.name"
+        >{{ hand.name }}</span
+      >
+      @if (hand.isMine) {
+        <span class="bg-ui-accent-solid shrink-0 rounded-sm px-1.5 py-0.5 text-[0.65rem] font-bold text-white">{{
+          'feature.card.overview.mine' | transloco
+        }}</span>
+      }
+      @if (hand.kind === 'character') {
+        <span
+          class="border-ui-border-panel text-ui-dim shrink-0 rounded-sm border border-solid px-1.5 py-0.5 text-[0.65rem] font-bold"
+          data-testid="hand-overview-character"
+          >{{ 'feature.card.overview.character' | transloco }}</span
+        >
+      }
+      @if (hand.isGameMaster) {
+        <span class="shrink-0 rounded-sm px-1.5 py-0.5 text-[0.65rem] font-bold" [class]="gameMasterBadge">{{
+          'feature.role.gmShort' | transloco
+        }}</span>
+      }
+      <span class="text-ui-dim shrink-0 text-xs" data-testid="hand-overview-count">{{
+        'feature.card.overview.cardCount' | transloco: { count: section.tiles.length }
+      }}</span>
+    </header>
+    @if (hand.kind === 'character' && characterHandsKept()) {
+      <p class="text-ui-dim m-0 mb-1.5 text-xs" data-testid="hand-overview-kept-by-server">
+        {{ 'feature.card.overview.characterHandsKept' | transloco }}
+      </p>
+    }
+
+    @if (section.tiles.length > 0) {
+      <div class="flex flex-wrap gap-1">
+        @for (tile of section.tiles; track tile.card.identifier) {
+          <div
+            class="border-ui-border-panel bg-ui-elevated relative shrink-0 touch-none overflow-hidden rounded-sm border border-solid"
+            [class.cursor-grab]="holdsCards()"
+            [class.opacity-40]="drag.card() === tile.card"
+            [style.width.px]="tileWidthPx"
+            [style.height.px]="tileHeightPx"
+            [attr.title]="tile.name || null"
+            [attr.data-side]="tile.side"
+            data-testid="hand-overview-card"
+            (pointerdown)="onTilePointerDown($event, tile, hand.holder)"
+            (pointermove)="onTilePointerMove($event)"
+            (pointerup)="onTilePointerUp($event)"
+            (pointercancel)="onTilePointerCancel($event)"
+          >
+            <!-- The frame is the tile's own box inside its border. -->
+            <card-face-preview
+              class="block size-full"
+              [card]="tile.card"
+              [imageUrl]="tile.imageUrl"
+              [frameWidth]="tileWidthPx - 2"
+              [frameHeight]="tileHeightPx - 2"
+              [framed]="false"
+              fit="cover"
+              [side]="tile.side"
+            />
+            @if (tile.revealed) {
+              <span
+                class="bg-ui-accent-solid shadow-ui-sm absolute top-0.5 left-0.5 z-2 inline-flex size-4 items-center justify-center rounded-full text-white"
+                [title]="'feature.card.hand.revealed' | transloco"
+                [attr.aria-label]="'feature.card.hand.revealed' | transloco"
+                role="img"
+                data-testid="hand-overview-revealed"
+              >
+                <i class="material-icons text-[11px]!">public</i>
+              </span>
+            } @else if (tile.kept) {
+              <span
+                class="shadow-ui-sm absolute top-0.5 left-0.5 z-2 inline-flex size-4 items-center justify-center rounded-full bg-black/60 text-white"
+                [title]="'feature.card.overview.kept' | transloco"
+                [attr.aria-label]="'feature.card.overview.kept' | transloco"
+                role="img"
+                data-testid="hand-overview-kept"
+              >
+                <i class="material-icons text-[11px]!">lock</i>
+              </span>
+            }
+            @if (hand.worked) {
+              @if (mayReveal(tile)) {
+                <button
+                  type="button"
+                  class="bg-ui-panel/90 text-ui-dim hover:text-ui-text shadow-ui-sm absolute right-0.5 bottom-0.5 z-3 inline-flex size-5 cursor-pointer items-center justify-center rounded-full border-none p-0 transition-colors"
+                  [title]="'feature.card.hand.reveal' | transloco"
+                  [attr.aria-label]="'feature.card.hand.reveal' | transloco"
+                  data-tile-action
+                  data-testid="hand-overview-reveal"
+                  (click)="reveal(tile)"
+                >
+                  <i class="material-icons text-[13px]!">public</i>
+                </button>
+              } @else if (mayHide(tile)) {
+                <button
+                  type="button"
+                  class="bg-ui-panel/90 text-ui-dim hover:text-ui-text shadow-ui-sm absolute right-0.5 bottom-0.5 z-3 inline-flex size-5 cursor-pointer items-center justify-center rounded-full border-none p-0 transition-colors"
+                  [title]="'feature.card.hand.hide' | transloco"
+                  [attr.aria-label]="'feature.card.hand.hide' | transloco"
+                  data-tile-action
+                  data-testid="hand-overview-hide"
+                  (click)="hide(tile)"
+                >
+                  <i class="material-icons text-[13px]!">public_off</i>
+                </button>
+              }
+            } @else if (holdsCards()) {
+              <button
+                type="button"
+                class="focus-visible:ring-ui-accent absolute inset-0 z-1 cursor-pointer border-none bg-transparent p-0 focus-visible:ring-2 focus-visible:outline-none"
+                [attr.aria-label]="'feature.card.overview.draw' | transloco"
+                data-testid="hand-overview-draw"
+                (click)="drawByKey($event, tile, hand.holder)"
+              ></button>
+            }
+          </div>
+        }
+      </div>
+    } @else {
+      <p class="text-ui-dim m-0 text-xs">{{ 'feature.card.hand.empty' | transloco }}</p>
+    }
+  </section>
+} @empty {
+  <ui-empty-state [dense]="true" [message]="'feature.card.overview.noHands' | transloco" />
+}
+
+@if (absentHands().length > 0) {
+  <p class="text-ui-dim m-0 mt-4 mb-2 text-xs">{{ 'feature.card.overview.absentHands' | transloco }}</p>
+  @for (hand of absentHands(); track hand.holder) {
+    <div
+      class="border-ui-border-panel bg-ui-input text-ui-text rounded-ui mb-1 flex w-full items-center gap-2 border border-dashed px-3 py-2 text-sm"
+      data-testid="absent-hand"
+    >
+      @if (hand.kind === 'character') {
+        <i class="material-icons text-ui-muted shrink-0 text-[16px]!">person_off</i>
+      }
+      <span class="min-w-0 flex-1 truncate" [appTextTooltip]="hand.name">{{ hand.name }}</span>
+      <span class="text-ui-dim shrink-0 text-xs">
+        {{ 'feature.card.overview.cardCount' | transloco: { count: hand.count } }}
+      </span>
+      <button
+        type="button"
+        class="border-ui-border-panel text-ui-dim hover:bg-ui-hover hover:text-ui-text rounded-ui shrink-0 cursor-pointer border border-solid bg-transparent px-2 py-1 text-xs transition-[background,color]"
+        data-testid="absent-hand-over"
+        (click)="openHandOverMenu($event, hand)"
+      >
+        {{ 'feature.card.overview.handOver' | transloco }}
+      </button>
+    </div>
+  }
+}

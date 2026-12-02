@@ -1,13 +1,14 @@
 /**
- * Every HTML element under a point in the viewport, topmost first, used to tell whether a card was
- * let go of over the hand rail.
+ * Every element under a point of a page, topmost first, used to tell where a card was let go of. The
+ * page is the one given, this window's unless another is: a list of the hands moved out into a window
+ * of its own is looked through in that window's page, where the pointer that carries the card is.
  *
  * Where `elementsFromPoint` is unavailable only the topmost element is returned.
  */
-export function elementsAt(x: number, y: number): HTMLElement[] {
-  if (typeof document.elementsFromPoint !== 'function') {
-    const single = document.elementFromPoint(x, y);
-    return single instanceof HTMLElement ? [single] : [];
+export function elementsAt(x: number, y: number, page: Document = document): Element[] {
+  if (typeof page.elementsFromPoint !== 'function') {
+    const single = page.elementFromPoint(x, y);
+    return single ? [single] : [];
   }
-  return document.elementsFromPoint(x, y).filter((element): element is HTMLElement => element instanceof HTMLElement);
+  return page.elementsFromPoint(x, y);
 }

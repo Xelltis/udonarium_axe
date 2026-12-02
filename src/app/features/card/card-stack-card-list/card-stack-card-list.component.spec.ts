@@ -72,6 +72,35 @@ describe('CardStackCardListComponent', () => {
     expect(fixture.nativeElement.querySelector('card-face-preview')).toBeTruthy();
   });
 
+  it('lays the words on the front of a card face down over its front for the game master, and never those on its back', () => {
+    const front = ImageStorage.instance.add('card-list-words-front.png');
+    const [trap] = stack.cards;
+    trap.imageDataElement!.getFirstElementByName('front')!.value = front.identifier;
+    trap.backText = '罠';
+    trap.faceText = '山札内の文章';
+    trap.faceDown();
+    try {
+      fixture.detectChanges();
+      const row = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        `[data-card-id="${trap.identifier}"]`
+      )!;
+      const preview = fixture.debugElement
+        .queryAll(By.directive(CardFacePreviewComponent))
+        .find((found) => frontPreviewsIn(row).includes(found.nativeElement))!;
+      (preview.componentInstance as unknown as { onImageLoad(image: HTMLImageElement): void }).onImageLoad({
+        naturalWidth: 200,
+        naturalHeight: 300,
+      } as HTMLImageElement);
+      fixture.detectChanges();
+
+      const element = preview.nativeElement as HTMLElement;
+      expect(element.querySelector('img')?.getAttribute('src')).toBe(front.url);
+      expect(element.textContent?.trim()).toBe('山札内の文章');
+    } finally {
+      ImageStorage.instance.delete(front.identifier);
+    }
+  });
+
   it('returns the name of the card', () => {
     expect(component.cardName(stack.cards[0])).toBe('A');
   });

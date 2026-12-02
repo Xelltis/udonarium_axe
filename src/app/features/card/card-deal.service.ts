@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { CardGameService, DealResult } from '@axe/application/card/card-game.service';
+import { CardHandsService } from '@axe/application/card/card-hands.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { Network } from '@axe/core/network/network';
@@ -16,6 +17,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 @Injectable({ providedIn: 'root' })
 export class CardDealService {
   private readonly cardGame = inject(CardGameService);
+  private readonly cardHands = inject(CardHandsService);
   private readonly confirm = inject(ConfirmService);
   private readonly t = inject(TRANSLATE_FN);
 
@@ -23,8 +25,9 @@ export class CardDealService {
   private leftOutSeats: ReadonlySet<string> = new Set();
 
   /**
-   * Deals the whole stack out, to every participant or, given `to`, to the participants of those user
-   * ids, through {@link CardGameService.dealAll}. Asked first when some cards are face down to this
+   * Deals the whole stack out, to every participant through {@link CardGameService.dealAll} or, given
+   * `to`, to the hands of those holders, participants' and characters', through
+   * {@link CardHandsService.dealTo}. Asked first when some cards are face down to this
    * seat on a room server, as their jokers cannot be told apart and go out with the rest; a player
    * there is pointed to the GM, who holds every face. Null where the question is turned down.
    */
@@ -35,7 +38,7 @@ export class CardDealService {
       const askGm = gameMasterHoldsThem ? this.t('feature.cardStack.message.dealWithheldAskGm') : '';
       if (!(await this.confirm.ask(this.t('feature.cardStack.message.dealWithheld', { askGm })))) return null;
     }
-    return this.cardGame.dealAll(stack, to);
+    return to ? this.cardHands.dealTo(stack, to) : this.cardGame.dealAll(stack);
   }
 
   /** The user ids the last deal picked in the room this browser is in left out; none before one, or in another room. */

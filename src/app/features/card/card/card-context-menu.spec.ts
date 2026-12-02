@@ -44,6 +44,7 @@ const names = (a: { name: string }[]) => a.map((x) => x.name);
 const defaultCallbacks = () => ({
   onCreateStack: vi.fn(),
   onOverlappingToHand: vi.fn(),
+  onToHandOf: vi.fn(),
   onShowDetail: vi.fn(),
   onAssignCutIn: vi.fn(),
   onPickTarget: vi.fn(),
@@ -168,6 +169,34 @@ describe('buildCardContextMenu()', () => {
     expect(names(menu)).not.toContain('自分だけ見る');
     expect(names(menu)).not.toContain('手札に加える');
     expect(names(menu)).not.toContain('重なったカードで山札を作る');
+  });
+
+  it('offers to put the card into each other hand given, by name, and none where none is given or it may not be handled', () => {
+    const card = makeCard();
+    const callbacks = defaultCallbacks();
+    const hands = [
+      { holder: 'other', name: 'あいて' },
+      { holder: '@piece', name: 'ゴブリン' },
+    ];
+    const menu = buildCardContextMenu(card as unknown as Card, 50, rules(), callbacks, noCutIns, t, hands);
+    const entry = menu.find((action) => action.name === '…の手札に加える')!;
+
+    expect(names(entry.subActions!)).toEqual(['あいて', 'ゴブリン']);
+    entry.subActions![1].action!();
+    expect(callbacks.onToHandOf).toHaveBeenCalledWith('@piece');
+
+    const alone = buildCardContextMenu(card as unknown as Card, 50, rules(), defaultCallbacks(), noCutIns, t);
+    const held = buildCardContextMenu(
+      card as unknown as Card,
+      50,
+      rules({ canHandle: vi.fn(() => false) }),
+      defaultCallbacks(),
+      noCutIns,
+      t,
+      hands
+    );
+    expect(names(alone)).not.toContain('…の手札に加える');
+    expect(names(held)).not.toContain('…の手札に加える');
   });
 
   it('leaves editing shut where this seat may not open the sheet', () => {

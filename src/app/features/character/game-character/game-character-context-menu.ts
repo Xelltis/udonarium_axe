@@ -110,6 +110,44 @@ export interface GameCharacterContextMenuCallbacks {
   onResetPiece?: (choice: PieceResetChoice) => void;
   /** The resets that would do something to the piece now; one that would do nothing is not listed. */
   resetOffers?: readonly PieceResetChoice[];
+  /**
+   * Has the piece hold a hand of cards of its own, or let go of it. Left out for a seat that may not:
+   * only the game master and the piece's owner may, and only where characters' hands are offered.
+   */
+  onSetHandHeld?: (held: boolean) => void;
+  /** Whether cards are held in the piece's hand, which keeps it from letting go of the hand. */
+  handHasCards?: boolean;
+}
+
+/**
+ * The entry that has a piece hold a hand of cards, or let go of one, which it may only while no card
+ * is held in it: shown, and not to be picked, while one is.
+ */
+function buildHandHeldAction(
+  char: GameCharacter,
+  callbacks: Pick<GameCharacterContextMenuCallbacks, 'onSetHandHeld' | 'handHasCards'>,
+  t: TranslateFn
+): ContextMenuAction {
+  if (!char.holdsHand) {
+    return {
+      name: t('feature.character.contextMenu.holdHand'),
+      action: () => {
+        callbacks.onSetHandHeld?.(true);
+        SoundEffect.play(PresetSound.sweep);
+      },
+    };
+  }
+  const held = callbacks.handHasCards === true;
+  return {
+    name:
+      t('feature.character.contextMenu.releaseHand') +
+      (held ? t('feature.character.contextMenu.releaseHandEmptyOnly') : ''),
+    enabled: !held,
+    action: () => {
+      callbacks.onSetHandHeld?.(false);
+      SoundEffect.play(PresetSound.sweep);
+    },
+  };
 }
 
 /**
@@ -553,6 +591,7 @@ export function buildGameCharacterContextMenuModel(
             SoundEffect.play(PresetSound.sweep);
           },
         },
+    ...(callbacks.onSetHandHeld ? [buildHandHeldAction(char, callbacks, t)] : []),
     ...(callbacks.onSetResourceSliders
       ? [
           {

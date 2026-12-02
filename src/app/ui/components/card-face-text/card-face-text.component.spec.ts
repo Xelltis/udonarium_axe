@@ -3,6 +3,8 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { Network } from '@axe/core/network/network';
 import { IPeerContext } from '@axe/core/network/peer-context';
 import { Card, CardState } from '@axe/domain/card/card';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { PeerRole } from '@axe/domain/peer/peer-role';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { CardFaceTextComponent } from '@axe/ui/components/card-face-text/card-face-text.component';
 
@@ -121,6 +123,29 @@ describe('CardFaceTextComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('罠');
     expect(fixture.nativeElement.textContent).not.toContain('front words');
+  });
+
+  it('draws the face text, and never the back text, over the front shown to the game master of a card held face down', () => {
+    PeerCursor.createMyCursor();
+    PeerCursor.myCursor.userId = 'me';
+    try {
+      card.faceText = 'front words';
+      card.backText = '罠';
+      card.toHand('them');
+      fixture.componentRef.setInput('side', 'front');
+      const drawn = (role: PeerRole) => {
+        PeerCursor.myCursor.role = role;
+        objectChange.notifyChanged(PeerCursor.myCursor.identifier);
+        fixture.detectChanges();
+        return (fixture.nativeElement.textContent as string).trim();
+      };
+
+      expect(drawn(PeerRole.Player)).toBe('');
+      expect(drawn(PeerRole.GameMaster)).toBe('front words');
+      expect(drawn(PeerRole.Guest)).toBe('');
+    } finally {
+      PeerCursor.myCursor = null!;
+    }
   });
 
   it('takes the colour the card was given rather than the theme', () => {

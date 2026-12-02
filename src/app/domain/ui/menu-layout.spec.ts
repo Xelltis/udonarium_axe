@@ -167,7 +167,7 @@ describe('how a menu is arranged', () => {
       ]);
     });
 
-    it('holds the list of the characters on the table among the game’s resources, after the inventory', () => {
+    it('holds the list of the characters on the table among the game’s resources, after the inventory, and everyone’s hands after the hand', () => {
       const resources = DEFAULT_MENU_LAYOUTS.fab.nodes.find((node) => node.id === 'gameResources') as MenuGroup;
 
       expect(resources.items.map((item) => item.command)).toEqual([
@@ -177,6 +177,7 @@ describe('how a menu is arranged', () => {
         'statusAilment',
         'diceTableSetting',
         'handRail',
+        'handOverview',
       ]);
     });
 

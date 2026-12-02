@@ -121,11 +121,13 @@ export class CardStackCardListComponent {
 
   /**
    * Whether this seat may see and change a card's front from its row: its picture, its name and the
-   * label read off its picture. Only the game master looks through the fronts of a stack's cards, and
-   * nobody those a room server keeps back; anyone else sees the backs.
+   * label read off its picture, as `CardGameService.showsFront` answers. Only the game master looks
+   * through the fronts of a stack's cards, and nobody those a room server keeps back; anyone else
+   * sees the backs.
    */
   readsFront(card: Card): boolean {
-    return !this.isFaceWithheld(card) && this.cardGame.canReadFront(card);
+    this.objectChange.versionOf(card.identifier)();
+    return this.cardGame.showsFront(card);
   }
 
   /** Whether this seat may open a card's own sheet from its row. */

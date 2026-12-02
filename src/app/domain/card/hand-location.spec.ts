@@ -1,4 +1,13 @@
-import { handHolderOf, handLocationOf, isHandLocation, isHandOf } from '@axe/domain/card/hand-location';
+import {
+  characterHolderOf,
+  characterOfHolder,
+  handHolderOf,
+  handLocationOf,
+  isCharacterHolder,
+  isHandLocation,
+  isHandOf,
+  isHeldBy,
+} from '@axe/domain/card/hand-location';
 import { describe, expect, it } from 'vitest';
 
 describe('hand-location', () => {
@@ -32,6 +41,35 @@ describe('hand-location', () => {
   it('is nobodys without a user', () => {
     expect(isHandOf('hand:', '')).toBe(false);
     expect(isHandOf('hand:u1', '')).toBe(false);
+  });
+});
+
+describe('the hand of a character', () => {
+  it('is named by the mark and the character’s identifier', () => {
+    expect(characterHolderOf('piece-1')).toBe('@piece-1');
+    expect(handLocationOf(characterHolderOf('piece-1'))).toBe('hand:@piece-1');
+    expect(handHolderOf('hand:@piece-1')).toBe('@piece-1');
+  });
+
+  it('is told from a seat’s, and gives back the character, never the mark alone', () => {
+    expect([
+      isCharacterHolder('@piece-1'),
+      isCharacterHolder('u1'),
+      isCharacterHolder('@'),
+      isCharacterHolder(''),
+    ]).toEqual([true, false, false, false]);
+    expect([characterOfHolder('@piece-1'), characterOfHolder('u1'), characterOfHolder('@')]).toEqual([
+      'piece-1',
+      null,
+      null,
+    ]);
+  });
+
+  it('is held by its holder, and is no seat’s own hand, a seat going by the mark included', () => {
+    expect(isHeldBy('hand:@piece-1', '@piece-1')).toBe(true);
+    expect(isHeldBy('hand:u1', 'u1')).toBe(true);
+    expect(isHeldBy('hand:u1', '')).toBe(false);
+    expect(isHandOf('hand:@piece-1', '@piece-1')).toBe(false);
   });
 });
 
