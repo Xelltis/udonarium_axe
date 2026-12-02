@@ -2825,4 +2825,121 @@ describe('ChatMessageComponent', () => {
       expect(chip('seal:ok')).toBeNull();
     });
   });
+
+  describe('a line of a few emoji alone', () => {
+    let tab: ChatTab;
+    const host = () => fixture.nativeElement as HTMLElement;
+    const words = () => host().querySelector<HTMLElement>('[data-chat-search-text]')!;
+
+    function said(text: string, more: Record<string, unknown> = {}): ChatMessage {
+      const message = tab.addMessage({ from: 'someone', name: 'アリス', text, timestamp: 1000, ...more });
+      fixture.componentRef.setInput('chatMessage', message);
+      fixture.detectChanges();
+      return message;
+    }
+
+    async function settle(): Promise<void> {
+      await Promise.resolve();
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      beMyself('me');
+      tab = ChatTabList.instance.addChatTab('メイン');
+    });
+
+    afterEach(() => tab.destroy());
+
+    it('draws them as large as a stamp of the app’s own sent on its own, in either layout', () => {
+      for (const compact of [false, true]) {
+        fixture.componentRef.setInput('chatSimpleDispFlag', compact);
+        said('［ゾワッ］', { stamp: 'sfx:creepy' });
+        const stamp = host().querySelector<HTMLElement>('[data-testid="chat-message-stamp"] [data-stamp]')!;
+        const stampSize = stamp.style.height;
+
+        said('👍 🎉\n🎉');
+
+        expect(stampSize).toBe(compact ? '64px' : '96px');
+        expect(words().style.fontSize).toBe(stampSize);
+        expect(words().classList).toContain('leading-tight');
+      }
+    });
+
+    it('counts emoji joined into one, with a skin tone, a flag and a key cap each as one, eight in all', () => {
+      said(
+        '\u{1F468}\u200D\u{1F469}\u200D\u{1F467} \u{1F44D}\u{1F3FD} \u{1F1EF}\u{1F1F5} 1\uFE0F\u20E3 \u2764\uFE0F 🎉🎉🎉'
+      );
+
+      expect(words().style.fontSize).toBe('96px');
+    });
+
+    it('draws up to eight of them large, and more at the size of the chat’s letters', () => {
+      said('🎉'.repeat(8));
+      expect(words().style.fontSize).toBe('96px');
+
+      said('🎉'.repeat(9));
+      expect(words().style.fontSize).toBe('');
+    });
+
+    it('draws a line with anything else in it at the size of the chat’s letters', () => {
+      for (const text of [
+        '👍OK',
+        'いいね👍',
+        '123',
+        '#',
+        '©',
+        '**👍**',
+        '｜👍《いいね》',
+        '👍［了解:seal:ok］',
+        '👍 https://example.com',
+      ]) {
+        said(text);
+        expect(words().style.fontSize, text).toBe('');
+        expect(words().classList, text).not.toContain('leading-tight');
+      }
+    });
+
+    it('draws a line sent with a picture at the size of the chat’s letters', () => {
+      said('👍', { attachmentImageIdentifiers: JSON.stringify(['not-here']) });
+
+      expect(words().style.fontSize).toBe('');
+    });
+
+    it('draws what was said with a stamp at the size of the chat’s letters', () => {
+      said('👍\n［ゾワッ］', { stamp: 'sfx:creepy' });
+
+      const withStamp = host().querySelector<HTMLElement>('[data-testid="chat-message-said-with-stamp"]')!;
+      expect(withStamp.textContent).toBe('👍');
+      expect(withStamp.style.fontSize).toBe('');
+    });
+
+    it('draws a whisper, a secret, a notice and a dice bot’s answer at the size of the chat’s letters', () => {
+      vi.spyOn(TestBed.inject(RolePermissionService), 'canSeeHidden').mockReturnValue(true);
+      const lines: Record<string, Record<string, unknown>> = {
+        whisper: { to: 'me' },
+        secret: { tag: 'secret' },
+        notice: { from: 'System', tag: 'system-message' },
+        answer: { from: 'System-BCDice', name: '<BCDice：アリス>', tag: 'system' },
+      };
+      for (const [kind, more] of Object.entries(lines)) {
+        said('👍', more);
+        expect(words().textContent, kind).toBe('👍');
+        expect(words().style.fontSize, kind).toBe('');
+      }
+    });
+
+    it('follows the line written again, the edited mark kept beside it', async () => {
+      const message = said('了解');
+      expect(words().style.fontSize).toBe('');
+
+      message.edit('👍', '', 2000);
+      await settle();
+      expect(words().style.fontSize).toBe('96px');
+      expect(host().textContent).toContain(TestBed.inject(TRANSLATE_FN)('feature.chat.message.edited'));
+
+      message.edit('👍 了解', '', 3000);
+      await settle();
+      expect(words().style.fontSize).toBe('');
+    });
+  });
 });

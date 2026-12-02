@@ -49,6 +49,7 @@ import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { emojiAloneCount, LARGE_EMOJI_MAX } from '@axe/domain/chat/emoji-alone';
 import { inlineStampsAlone, inlineStampSites } from '@axe/domain/chat/inline-stamp';
 import { IMAGE_STAMP_PREFIX, isPictureStamp, stampOf } from '@axe/domain/chat/stamp-catalog';
 import { saidWithStamp } from '@axe/domain/chat/stamp-line';
@@ -254,8 +255,30 @@ export class ChatMessageComponent {
    */
   protected stampLineSize(stampId: string, compact: boolean): number {
     if (isPictureStamp(stampId)) return compact ? 88 : 128;
+    return this.ownStampLineSize(compact);
+  }
+
+  /** How large a stamp of the app's own is drawn on a line of its own, and so a few emoji standing alone. */
+  private ownStampLineSize(compact: boolean): number {
     return compact ? 64 : 96;
   }
+
+  /**
+   * How large the letters of a line made of a few emoji alone are drawn, in pixels, as large as a
+   * stamp of the app's own sent on its own in either layout; null for any other line, drawn at the
+   * size of the chat's letters. A secret, a whisper, a notice and a dice bot's answer keep that
+   * size, and so does a line sent with a picture. Worked out again only as the line or the layout
+   * changes.
+   */
+  protected readonly emojiLineSize = computed<number | null>(() => {
+    const message = this.chatMessageInput();
+    this.objectChange.versionOf(message.identifier)();
+    if (this.isSecret() || this.isDirect() || message.isSystem || message.isSystemMessage) return null;
+    if (message.attachmentImageIdentifierList.length > 0) return null;
+    const count = emojiAloneCount(vnBodyOf(message.vnEmote, message.text ?? ''));
+    if (count === null || count > LARGE_EMOJI_MAX) return null;
+    return this.ownStampLineSize(this.chatSimpleDispFlag());
+  });
 
   /** The message this row draws, as passed in through the `chatMessage` input. */
   get chatMessage(): ChatMessage {

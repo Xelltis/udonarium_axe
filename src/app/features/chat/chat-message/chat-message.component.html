@@ -465,7 +465,15 @@
       ></span>
     }
   } @else {
-    <span #messageBody data-chat-search-text [innerHTML]="bodyHtml() | linkify | safe"></span>
+    <!-- A line of a few emoji alone is drawn as large as a stamp sent on its own. -->
+    <span
+      #messageBody
+      data-chat-search-text
+      [class.align-middle]="emojiLineSize() !== null"
+      [class.leading-tight]="emojiLineSize() !== null"
+      [style.font-size.px]="emojiLineSize()"
+      [innerHTML]="bodyHtml() | linkify | safe"
+    ></span>
   }
   @for (badge of emoteBadges(); track $index) {
     <span class="rounded-ui bg-ui-accent-bg text-ui-accent ml-1 px-1 align-middle text-[10px] whitespace-nowrap">{{
