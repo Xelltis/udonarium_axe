@@ -6,6 +6,7 @@ import {
   ReplayEventKind,
   type ReplayVisibility,
 } from '@axe/domain/replay/replay-event';
+import { REPLAY_HIDDEN_NUMBER_FLAG } from '@axe/domain/replay/replay-event-category';
 import { REPLAY_PAGE_MIN_MS } from '@axe/domain/replay/video/replay-text-layout';
 import {
   buildReplayVideoTimeline,
@@ -429,6 +430,28 @@ describe('laying a recording out as a video', () => {
       const beat = buildReplayVideoTimeline(events, options({ ownerOf: () => 'p1' })).segments[0] as ReplayBoardSegment;
 
       expect(beat.pops).toEqual([{ targetId: 'p1', label: 'HP', value: '7', delta: -3, startMs: 0 }]);
+    });
+
+    it('raises no number for a change whose field kept it back, and raises the rest', () => {
+      const events = [
+        event(
+          ReplayEventKind.ObjectValue,
+          { name: 'HP', current: { from: '10', to: '7' }, [REPLAY_HIDDEN_NUMBER_FLAG]: true },
+          { targetId: 'hp-1' }
+        ),
+        event(ReplayEventKind.ObjectValue, { name: 'MP', current: { from: '5', to: '3' } }, { targetId: 'mp-1' }),
+        event(
+          ReplayEventKind.ObjectValue,
+          { name: 'SAN', current: { from: '50', to: '45' }, [REPLAY_HIDDEN_NUMBER_FLAG]: 'true' },
+          { targetId: 'san-1' }
+        ),
+      ];
+      const beat = buildReplayVideoTimeline(events, options({ ownerOf: () => 'p1' })).segments[0] as ReplayBoardSegment;
+
+      expect(beat.pops.map((pop) => [pop.label, pop.delta])).toEqual([
+        ['MP', -2],
+        ['SAN', -5],
+      ]);
     });
 
     it('places a sound made with a roll where the roll is played', () => {

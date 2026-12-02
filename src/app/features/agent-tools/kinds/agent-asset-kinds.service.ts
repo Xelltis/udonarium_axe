@@ -27,6 +27,7 @@ import { type ModelFile, modelNameOf } from '@axe/core/storage/model-file';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { PIECE_SIZE_MAX_CELLS, PIECE_SIZE_MIN_CELLS } from '@axe/domain/character/piece-size';
 import type { DataElement } from '@axe/domain/data/data-element';
 import { DisclosureMode, normalizeDisclosureMode } from '@axe/domain/disclosure/disclosure';
 import { fileUnderFolder } from '@axe/domain/folder/folder-path';
@@ -689,7 +690,7 @@ export class AgentAssetKinds {
         'size',
         'How many squares wide it is.',
         'write',
-        { minimum: 0.5, maximum: 20 },
+        { minimum: PIECE_SIZE_MIN_CELLS, maximum: PIECE_SIZE_MAX_CELLS },
         (piece) => piece.size,
         (piece, value) => {
           piece.size = value;

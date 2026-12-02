@@ -35,7 +35,7 @@ describe('normalizeBattleScene()', () => {
         identifier: 'hero',
         name: 'hero',
         image: '',
-        gauges: [{ name: 'MP', before: 10, after: 7, max: 20, inverted: false, color: '' }],
+        gauges: [{ name: 'MP', before: 10, after: 7, max: 20, inverted: false, color: '', hidesNumber: false }],
         defeated: false,
         facing: null,
         model: null,
@@ -111,6 +111,21 @@ describe('normalizeBattleScene()', () => {
     expect(gauges({ color: 'red; background: url(x)' })).toBe('');
   });
 
+  it('keeps the number of a bar back only where the sender said so, as an older version says nothing', () => {
+    const hides = (raw: Record<string, unknown>) =>
+      normalizeBattleScene({
+        key: 'k1',
+        attackerSide: 'left',
+        attacker: fighter('hero', { gauges: [{ name: 'HP', before: 10, after: 7, max: 20, inverted: false, ...raw }] }),
+        defenders: [fighter('goblin')],
+      })!.attacker.gauges[0].hidesNumber;
+
+    expect(hides({ hidesNumber: true })).toBe(true);
+    expect(hides({})).toBe(false);
+    expect(hides({ hidesNumber: 'true' })).toBe(false);
+    expect(hides({ hidesNumber: 1 })).toBe(false);
+  });
+
   it('plays nothing without somebody striking or somebody struck', () => {
     expect(normalizeBattleScene(null)).toBeNull();
     expect(normalizeBattleScene({ defenders: [fighter('goblin')] })).toBeNull();
@@ -134,7 +149,9 @@ describe('normalizeBattleScene()', () => {
 
     expect(scene?.attackerSide).toBe('left');
     expect(scene?.theme).toBe('fantasy-day');
-    expect(scene?.attacker.gauges).toEqual([{ name: 'HP', before: 0, after: 0, max: 0, inverted: false, color: '' }]);
+    expect(scene?.attacker.gauges).toEqual([
+      { name: 'HP', before: 0, after: 0, max: 0, inverted: false, color: '', hidesNumber: false },
+    ]);
     expect(scene?.defenders).toHaveLength(1);
     expect(scene?.effect).toBe('');
     expect(scene?.secret).toBe(false);
@@ -153,14 +170,14 @@ describe('battleGaugeChanges()', () => {
         { name: 'HP', before: 12, after: 4, max: 12, inverted: false },
         { name: 'MP', before: 5, after: 5, max: 5, inverted: false },
         { name: '狂気', before: 1, after: 3, max: 10, inverted: true },
-        { name: '気力', before: 1, after: 3, max: 10, inverted: false },
+        { name: '気力', before: 1, after: 3, max: 10, inverted: false, hidesNumber: true },
       ],
     };
 
     expect(battleGaugeChanges(struck)).toEqual([
-      { name: 'HP', delta: -8, hurt: true },
-      { name: '狂気', delta: 2, hurt: true },
-      { name: '気力', delta: 2, hurt: false },
+      { name: 'HP', delta: -8, hurt: true, hidesNumber: false },
+      { name: '狂気', delta: 2, hurt: true, hidesNumber: false },
+      { name: '気力', delta: 2, hurt: false, hidesNumber: true },
     ]);
   });
 });

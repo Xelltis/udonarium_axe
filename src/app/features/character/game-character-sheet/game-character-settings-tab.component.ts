@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
@@ -6,6 +6,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { RideService } from '@axe/application/tabletop/ride.service';
 import { getMyPeerId } from '@axe/core/network/peer-context-source';
 import { clampOr } from '@axe/core/util/clamp';
+import { coalesce } from '@axe/core/util/debounce';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import {
   clampPieceImageHeight,
@@ -18,6 +19,12 @@ import {
   pieceImageWidthApart,
   widthInProportion,
 } from '@axe/domain/character/piece-image-size';
+import {
+  clampPieceSize,
+  PIECE_SIZE_MAX_CELLS,
+  PIECE_SIZE_MIN_CELLS,
+  PIECE_SIZE_STEP_CELLS,
+} from '@axe/domain/character/piece-size';
 import {
   convertLegacyCheckTableElements,
   countConvertibleCheckTableElements,
@@ -42,6 +49,15 @@ import { GameDataElementComponent } from '@axe/features/data-element/game-data-e
 import { PieceModelFieldsComponent } from '@axe/ui/components/piece-model-fields/piece-model-fields.component';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
+
+/** How often a drag of the size slider reaches the piece, which is how often it reaches everyone else. */
+const PIECE_SIZE_DRAG_WRITE_MS = 66;
+
+/** A size the slider was dragged to, and the piece it was dragged for. */
+interface DraggedPieceSize {
+  readonly character: GameCharacter;
+  readonly size: number;
+}
 
 @Component({
   selector: 'game-character-settings-tab',
@@ -122,6 +138,81 @@ export class GameCharacterSettingsTabComponent {
     this.chosenSeatUnit.set(unit);
     const char = this.character();
     if (readSeatHeight(char.mountSeatHeight)) this.ride.convertSeatHeight(char, unit);
+  }
+
+  protected readonly pieceSizeMin = PIECE_SIZE_MIN_CELLS;
+  protected readonly pieceSizeMax = PIECE_SIZE_MAX_CELLS;
+  protected readonly pieceSizeStep = PIECE_SIZE_STEP_CELLS;
+
+  /** How many cells across the piece stands on the table now, as the size field of its sheet keeps it. */
+  readonly pieceSize = computed(() => {
+    const char = this.character();
+    this.objectChange.versionOf(char.identifier)();
+    return char.size;
+  });
+
+  private readonly draggedPieceSize = signal<DraggedPieceSize | null>(null);
+  private pendingPieceSize: DraggedPieceSize | null = null;
+  private readonly pieceSizeWrite = coalesce(() => this.writePendingPieceSize(), PIECE_SIZE_DRAG_WRITE_MS);
+
+  /**
+   * The size the slider and the number beside it show: where the slider is being dragged to, until it
+   * is let go, and the piece's own size otherwise.
+   */
+  readonly pieceSizeShown = computed(() => {
+    const dragged = this.draggedPieceSize();
+    return dragged && dragged.character === this.character() ? dragged.size : this.pieceSize();
+  });
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.pieceSizeWrite.flush());
+  }
+
+  /**
+   * Follows the size slider as it is dragged, and puts the piece at the size it is at a moment later:
+   * a drag reaches the piece, and the room, a few times a second rather than at every step. Nothing
+   * for a seat that may not change the table.
+   */
+  onPieceSizeInput(event: Event): void {
+    if (this.isReadOnly()) return;
+    const size = clampPieceSize((event.target as HTMLInputElement).valueAsNumber, Number.NaN);
+    if (Number.isNaN(size)) return;
+    const dragged = { character: this.character(), size };
+    this.draggedPieceSize.set(dragged);
+    this.pendingPieceSize = dragged;
+    this.pieceSizeWrite();
+  }
+
+  /**
+   * Puts the piece at once at the size the slider was let go at, or the number typed, held within its
+   * bounds, and shows that size back in the field. A number that cannot be read keeps the size the
+   * piece has; a seat that may not change the table changes nothing.
+   */
+  onPieceSizeChange(event: Event): void {
+    const field = event.target as HTMLInputElement;
+    const character = this.character();
+    this.pieceSizeWrite.cancel();
+    this.pendingPieceSize = null;
+    this.draggedPieceSize.set(null);
+    const size = this.isReadOnly() ? character.size : clampPieceSize(field.valueAsNumber, character.size);
+    this.writePieceSize(character, size);
+    field.value = `${size}`;
+  }
+
+  private writePendingPieceSize(): void {
+    const pending = this.pendingPieceSize;
+    this.pendingPieceSize = null;
+    if (pending) this.writePieceSize(pending.character, pending.size);
+  }
+
+  /**
+   * Writes a size into the size field of a piece's basic information, the field typing a size into
+   * its sheet writes, where it differs from the one there. Nothing for a seat that may not change the
+   * table.
+   */
+  private writePieceSize(character: GameCharacter, size: number): void {
+    if (this.isReadOnly() || character.size === size) return;
+    character.size = size;
   }
 
   protected readonly komaHeightMin = PIECE_IMAGE_HEIGHT_MIN_PX;

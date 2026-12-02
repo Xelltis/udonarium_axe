@@ -110,6 +110,8 @@ interface ChangeEntry {
   kind: string;
   delta: number;
   name: string;
+  /** Whether its number was kept from floating over the piece, which keeps it out of what the piece took. */
+  hidesNumber: boolean;
 }
 
 /**
@@ -348,6 +350,7 @@ function collectLedger(
 
   let counted = false;
   for (const change of changes) {
+    if (change.hidesNumber) continue;
     const amount = Math.abs(change.delta);
     if (!Number.isFinite(amount) || amount === 0) continue;
     // A change is either damage or healing, and reading an unreadable one as healing turns a punishing session into a soothing one.
@@ -449,7 +452,12 @@ function changesOf(raw: unknown): ChangeEntry[] {
     const record = item as Record<string, unknown>;
     const delta = Number(record['delta'] ?? 0);
     if (!Number.isFinite(delta)) continue;
-    entries.push({ kind: asString(record['kind']), delta, name: asString(record['name']) });
+    entries.push({
+      kind: asString(record['kind']),
+      delta,
+      name: asString(record['name']),
+      hidesNumber: record['hidesNumber'] === true,
+    });
   }
   return entries;
 }

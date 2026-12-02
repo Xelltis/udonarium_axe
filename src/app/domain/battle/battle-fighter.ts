@@ -31,6 +31,7 @@ export function fighterBetween(before: FighterReading, after: FighterReading, ru
       max: now.max,
       inverted: now.inverted,
       color: now.color,
+      hidesNumber: now.hidesNumber,
     };
     if (now.bar) gauges.push(gauge);
     else if (gauge.before !== gauge.after) moved.push(gauge);

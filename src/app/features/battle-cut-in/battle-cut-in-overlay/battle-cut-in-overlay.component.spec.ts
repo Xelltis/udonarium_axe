@@ -337,6 +337,33 @@ describe('BattleCutInOverlayComponent', () => {
     expect(root.querySelectorAll('[data-testid="battle-pop"]')).toHaveLength(0);
   });
 
+  it('floats no number for a resource that keeps it back, naming the rest, and tells its bar and its fall as ever', () => {
+    const kept = scene();
+    kept.defenders[0] = {
+      ...kept.defenders[0],
+      gauges: [
+        { name: 'HP', before: 12, after: 0, max: 12, inverted: false, hidesNumber: true },
+        { name: 'MP', before: 6, after: 2, max: 6, inverted: false },
+      ],
+    };
+
+    const root = play(kept);
+
+    expect(textsOf(root, '[data-testid="battle-pop"]')).toEqual(['MP -3', 'MP -4']);
+    expect(textsOf(root, '[data-testid="battle-plate"]')[1]).toContain('0/12');
+    expect(textsOf(root, '[data-testid="battle-defeat-banner"]')[0]).toContain('ゴブリン');
+  });
+
+  it('floats nothing over a fighter all of whose numbers are kept back', () => {
+    const kept = scene();
+    kept.defenders[0] = {
+      ...kept.defenders[0],
+      gauges: [{ name: 'HP', before: 12, after: 0, max: 12, inverted: false, hidesNumber: true }],
+    };
+
+    expect(textsOf(play(kept), '[data-testid="battle-pop"]')).toEqual(['MP -3']);
+  });
+
   describe('a bar kept from the reader', () => {
     const lethal = { name: 'HP', before: 37, after: -3, max: 50, inverted: false, color: '' };
 

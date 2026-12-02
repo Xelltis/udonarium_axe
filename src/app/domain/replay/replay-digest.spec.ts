@@ -261,6 +261,30 @@ describe('buildReplayDigest()', () => {
     expect(digest.ledger[1]).toMatchObject({ targetId: 'char-2', damage: 2 });
   });
 
+  it('leaves out what a piece took where its field kept the number back, change by change', () => {
+    const digest = buildReplayDigest(
+      [
+        change('gm', 'char-1', [
+          { kind: 'damage', delta: -30, name: 'HP', hidesNumber: true },
+          { kind: 'damage', delta: -4, name: 'MP' },
+        ]),
+        change('gm', 'char-1', [{ kind: 'damage', delta: -9, name: 'HP', hidesNumber: 'true' }]),
+        change('gm', 'char-2', [{ kind: 'heal', delta: 50, name: 'HP', hidesNumber: true }]),
+      ],
+      MANIFEST,
+      PLAYER
+    );
+
+    expect(digest.ledger).toHaveLength(1);
+    expect(digest.ledger[0]).toMatchObject({
+      targetId: 'char-1',
+      damage: 13,
+      heal: 0,
+      biggestHit: 9,
+      biggestHitLabel: 'HP',
+    });
+  });
+
   it('counts no change of value that carries no list', () => {
     // One change can be kept two ways, and only the side that carries the list is counted, so it is not counted twice.
     const digest = buildReplayDigest(

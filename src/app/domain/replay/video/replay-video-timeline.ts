@@ -8,7 +8,11 @@ import {
   ReplayEventKind,
   type ReplayViewer,
 } from '@axe/domain/replay/replay-event';
-import { ReplayEventCategory, replayEventCategory } from '@axe/domain/replay/replay-event-category';
+import {
+  REPLAY_HIDDEN_NUMBER_FLAG,
+  ReplayEventCategory,
+  replayEventCategory,
+} from '@axe/domain/replay/replay-event-category';
 import {
   buildReplayRoute,
   distanceBetween,
@@ -731,7 +735,7 @@ class TimelineBuilder {
   }
 
   private popOf(event: ReplayEvent): Omit<ReplayValuePop, 'startMs'> | null {
-    if (event.kind !== ReplayEventKind.ObjectValue) return null;
+    if (event.kind !== ReplayEventKind.ObjectValue || event.detail[REPLAY_HIDDEN_NUMBER_FLAG] === true) return null;
     const change = (event.detail['current'] ?? event.detail['value']) as { from?: unknown; to?: unknown } | undefined;
     if (!change) return null;
     const from = Number(change.from);

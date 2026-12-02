@@ -522,19 +522,64 @@ describe('GameDataElementFieldOptionsComponent', () => {
       expect(select.value).toBe('mech');
     });
 
+    it('floats the number of a change to begin with, and keeps it back from a box beside the effect and the sound', async () => {
+      const element = resourceField();
+      const host = show(element);
+      const box = () => host.querySelector<HTMLInputElement>('input[name="data-change-number-hidden"]')!;
+      const boxes = [...host.querySelectorAll('input[type="checkbox"]')].map((input) => input.getAttribute('name'));
+      const effectAt = boxes.indexOf('data-change-effect');
+
+      expect(boxes.slice(effectAt, effectAt + 3)).toEqual([
+        'data-change-effect',
+        'data-change-sound',
+        'data-change-number-hidden',
+      ]);
+      expect(component.hidesNumberOnChange()).toBe(false);
+      expect(box().checked).toBe(false);
+
+      box().dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(element.getAttribute(DataElementAttribute.CHANGE_NUMBER_HIDDEN)).toBe('true');
+      expect(component.hidesNumberOnChange()).toBe(true);
+      expect(box().checked).toBe(true);
+
+      box().dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(element.getAttribute(DataElementAttribute.CHANGE_NUMBER_HIDDEN)).toBe('false');
+      expect(component.hidesNumberOnChange()).toBe(false);
+      expect(box().checked).toBe(false);
+    });
+
+    it('shows the box unticked for a setting another version left empty or wrote in a way this one does not know', () => {
+      for (const value of ['', 'yes', 'TRUE']) {
+        const element = resourceField();
+        element.setAttribute(DataElementAttribute.CHANGE_NUMBER_HIDDEN, value);
+        const host = show(element);
+
+        expect(host.querySelector<HTMLInputElement>('input[name="data-change-number-hidden"]')!.checked, value).toBe(
+          false
+        );
+      }
+    });
+
     it('leaves anything that is not a resource alone', () => {
       const note = DataElement.create('メモ', 'テキスト');
-      show(note);
+      const host = show(note);
 
       component.toggleChangeSound();
       component.setSoundSetOnChange('mech');
       component.togglePieceGauge();
       component.toggleResourceSlider();
+      component.toggleChangeNumberHidden();
 
       expect(note.getAttribute(DataElementAttribute.CHANGE_SOUND)).toBe('');
       expect(note.getAttribute(DataElementAttribute.CHANGE_SOUND_SET)).toBe('');
       expect(note.getAttribute(DataElementAttribute.PIECE_GAUGE)).toBe('');
       expect(note.getAttribute(DataElementAttribute.RESOURCE_SLIDER)).toBe('');
+      expect(note.getAttribute(DataElementAttribute.CHANGE_NUMBER_HIDDEN)).toBe('');
+      expect(host.querySelector('input[name="data-change-number-hidden"]')).toBeNull();
     });
   });
 });

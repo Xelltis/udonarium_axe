@@ -63,6 +63,13 @@ export const REPLAY_PART_FLAG = 'part';
 export const REPLAY_CAUGHT_UP_FLAG = 'caughtUp';
 
 /**
+ * The detail flag that marks a change of value whose number is kept from floating over its piece, as
+ * the item asked when it was recorded, so the video floats no number for it either. A recording made
+ * before the flag floats every number.
+ */
+export const REPLAY_HIDDEN_NUMBER_FLAG = 'hidesNumber';
+
+/**
  * Where an event belongs when the session is read back or turned into a video.
  *
  * A notice the tool wrote into the chat — a lost connection, a cleared log, the tutorial — is the

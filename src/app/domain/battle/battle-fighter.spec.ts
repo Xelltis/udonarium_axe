@@ -117,11 +117,29 @@ describe('reading a fighter', () => {
 
     expect(readingsDiffer(before, after)).toBe(true);
     expect(fighter.gauges).toEqual([
-      { name: 'HP', before: 12, after: 0, max: 20, inverted: false, color: '' },
-      { name: 'MP', before: 5, after: 5, max: 10, inverted: false, color: '' },
-      { name: '弾', before: 6, after: 5, max: 6, inverted: false, color: '' },
+      { name: 'HP', before: 12, after: 0, max: 20, inverted: false, color: '', hidesNumber: false },
+      { name: 'MP', before: 5, after: 5, max: 10, inverted: false, color: '', hidesNumber: false },
+      { name: '弾', before: 6, after: 5, max: 6, inverted: false, color: '', hidesNumber: false },
     ]);
     expect(fighter.defeated).toBe(true);
+  });
+
+  it('carries onto the stage which resources keep the number of a change back, each for its own field', () => {
+    const hp = resource('HP', 12, 20, true);
+    hp.setAttribute(DataElementAttribute.CHANGE_NUMBER_HIDDEN, 'true');
+    const mp = resource('MP', 5, 10, true);
+    mp.setAttribute(DataElementAttribute.CHANGE_NUMBER_HIDDEN, 'yes');
+    const hero = piece(hp, mp);
+    const before = readFighter(hero);
+    hp.currentValue = 4;
+    mp.currentValue = 2;
+
+    const fighter = fighterBetween(before, readFighter(hero), { enabled: false, resource: '' });
+
+    expect(fighter.gauges.map((gauge) => [gauge.name, gauge.hidesNumber])).toEqual([
+      ['HP', true],
+      ['MP', false],
+    ]);
   });
 
   it('brings nobody down while the room has going down turned off, or by another resource', () => {

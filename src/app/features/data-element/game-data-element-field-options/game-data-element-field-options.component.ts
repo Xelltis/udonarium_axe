@@ -14,6 +14,7 @@ import {
 } from '@axe/domain/character/default-value';
 import { fixedGaugeColor, gaugeColor, gaugeFixedColorOf, isGaugeShownOnPiece } from '@axe/domain/character/piece-gauge';
 import {
+  hidesNumberOnChange,
   playsEffectOnChange,
   playsSoundOnChange,
   RESOURCE_SOUND_SET_OPTIONS,
@@ -395,6 +396,24 @@ export class GameDataElementFieldOptionsComponent {
     if (!this.canShowChangeFeedback()) return;
     const element = this.element();
     element.setAttribute(DataElementAttribute.CHANGE_SOUND, this.playsSoundOnChange() ? 'false' : 'true');
+    this.objectChange.notifyChanged(element.identifier);
+  }
+
+  /** Whether a change to the resource is kept from floating its number over the piece. */
+  hidesNumberOnChange(): boolean {
+    const element = this.element();
+    this.objectChange.versionOf(element.identifier)();
+    return hidesNumberOnChange(element);
+  }
+
+  /**
+   * Keeps the number of a change to the resource from floating over the piece, or lets it float
+   * again. Does nothing for anything but a resource.
+   */
+  toggleChangeNumberHidden(): void {
+    if (!this.canShowChangeFeedback()) return;
+    const element = this.element();
+    element.setAttribute(DataElementAttribute.CHANGE_NUMBER_HIDDEN, this.hidesNumberOnChange() ? 'false' : 'true');
     this.objectChange.notifyChanged(element.identifier);
   }
 

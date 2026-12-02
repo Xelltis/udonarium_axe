@@ -9,6 +9,7 @@ import {
   type PieceGaugeNames,
 } from '@axe/domain/character/piece-gauge';
 import { resourceElementsOf } from '@axe/domain/character/resource-catalog';
+import { hidesNumberOnChange } from '@axe/domain/character/resource-feedback';
 import { shownImageIdentifier } from '@axe/domain/character/shown-image';
 import { DataElement } from '@axe/domain/data/data-element';
 import { Config } from '@axe/domain/peer/config';
@@ -44,6 +45,8 @@ export interface ResourceReading {
   color: string;
   /** Whether the piece shows it as a bar over its head. */
   bar: boolean;
+  /** Whether its field keeps the number of a change from floating over the piece, and so over the stage. */
+  hidesNumber: boolean;
 }
 
 /** A piece and its resources as they read at one moment, keyed by the resource's own identifier. */
@@ -77,6 +80,7 @@ export function readFighter(
       inverted: isGaugeInverted(element),
       color: gaugeFixedColorOf(element),
       bar: isGaugeShownOnPiece(element, gaugeNames),
+      hidesNumber: hidesNumberOnChange(element),
     });
   }
   return {

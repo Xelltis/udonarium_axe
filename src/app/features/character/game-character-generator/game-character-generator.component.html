@@ -42,7 +42,7 @@
               type="range"
               [min]="minSize"
               [max]="maxSize"
-              step="0.5"
+              [step]="sizeStep"
               [(ngModel)]="size"
             />
             <input
@@ -51,7 +51,7 @@
               type="number"
               [min]="minSize"
               [max]="maxSize"
-              step="0.5"
+              [step]="sizeStep"
               [(ngModel)]="size"
             />
           </span>

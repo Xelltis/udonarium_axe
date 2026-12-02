@@ -524,7 +524,8 @@ export class BattleCutInOverlayComponent {
     const step = attackerStep(elapsed, timeline);
     return this.views().flatMap((view) => {
       const changes = battleGaugeChanges(view.fighter);
-      if (changes.length < 1) return [];
+      const floated = changes.filter((change) => !change.hidesNumber);
+      if (floated.length < 1) return [];
       const pop = this.still() ? { scale: 1, rise: 0, opacity: 1 } : popState(elapsed, beatsOf(view, timeline));
       if (pop.opacity <= 0) return [];
       const lift = BATTLE_FIGURE_PX + 8 + pop.rise * BATTLE_CELL_PX;
@@ -538,7 +539,7 @@ export class BattleCutInOverlayComponent {
           transform: standingTransform(view.point, shift, lift, pop.scale),
           opacity: pop.opacity,
           small: view.striking,
-          lines: changes.map((change) => ({
+          lines: floated.map((change) => ({
             text: named ? `${change.name} ${battleChangeLabel(change.delta)}` : battleChangeLabel(change.delta),
             hurt: change.hurt,
           })),

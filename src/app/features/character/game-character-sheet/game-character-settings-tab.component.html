@@ -49,6 +49,52 @@
     >
       <i class="material-icons">person_pin</i>{{ 'feature.inventory.settingsTab.pieceSetting' | transloco }}
     </div>
+    <div
+      class="mb-1 flex flex-col gap-1"
+      [title]="'feature.inventory.settingsTab.pieceSizeHint' | transloco"
+      data-testid="piece-size"
+    >
+      <div class="flex items-center gap-1.5 text-[0.82em]">
+        <span class="text-ui-muted min-w-[6em] shrink-0 text-[0.85em] whitespace-nowrap">{{
+          'feature.inventory.settingsTab.pieceSize' | transloco
+        }}</span>
+        <span
+          class="text-ui-text ml-auto shrink-0 text-[0.85em] whitespace-nowrap tabular-nums"
+          data-testid="piece-size-cells"
+          >{{ 'feature.inventory.settingsTab.pieceSizeCells' | transloco: { cells: pieceSize() } }}</span
+        >
+      </div>
+      <div
+        class="flex items-center gap-1.5 text-[0.82em] [&_input[type=range]]:min-w-0 [&_input[type=range]]:flex-[1_1_0]"
+      >
+        <input
+          type="range"
+          name="pieceSizeRange"
+          [min]="pieceSizeMin"
+          [max]="pieceSizeMax"
+          [step]="pieceSizeStep"
+          [value]="pieceSizeShown()"
+          [disabled]="isReadOnly()"
+          [attr.aria-label]="'feature.inventory.settingsTab.pieceSize' | transloco"
+          (input)="onPieceSizeInput($event)"
+          (change)="onPieceSizeChange($event)"
+          data-testid="piece-size-range"
+        />
+        <input
+          class="bg-ui-input border-ui-border-input text-ui-text rounded-ui-sm w-[4.5em] border border-solid px-1.25 py-0.5 text-right text-[0.82em]"
+          type="number"
+          name="pieceSize"
+          [min]="pieceSizeMin"
+          [max]="pieceSizeMax"
+          [step]="pieceSizeStep"
+          [value]="pieceSizeShown()"
+          [disabled]="isReadOnly()"
+          [attr.aria-label]="'feature.inventory.settingsTab.pieceSize' | transloco"
+          (change)="onPieceSizeChange($event)"
+          data-testid="piece-size-number"
+        />
+      </div>
+    </div>
     <label
       class="text-ui-muted inline-flex cursor-pointer items-center gap-1.25 text-[0.82em] select-none [&_input[type=checkbox]]:cursor-pointer [&_input[type=checkbox]]:[accent-color:var(--ui-accent)]"
     >

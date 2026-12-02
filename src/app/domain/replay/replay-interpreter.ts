@@ -1,3 +1,4 @@
+import { hidesNumberOnChange } from '@axe/domain/character/resource-feedback';
 import { backgroundSoundLevel } from '@axe/domain/media/background-sound-level';
 import {
   diffSyncData,
@@ -13,6 +14,7 @@ import {
   type ReplayPatch,
   type ReplaySignal,
 } from '@axe/domain/replay/replay-event';
+import { REPLAY_HIDDEN_NUMBER_FLAG } from '@axe/domain/replay/replay-event-category';
 
 export interface ReplayDraft {
   kind: ReplayEventKind;
@@ -510,6 +512,9 @@ function describeValue(
   if (hasChangedKey(keys, 'value')) detail['value'] = fromTo(before['value'], after['value']);
   if (hasChangedKey(keys, 'currentValue'))
     detail['current'] = fromTo(syncValueOf(before, 'currentValue'), syncValueOf(after, 'currentValue'));
+  if (hidesNumberOnChange({ getAttribute: (name) => asString(syncValueOf(after, name)) })) {
+    detail[REPLAY_HIDDEN_NUMBER_FLAG] = true;
+  }
   return { kind: ReplayEventKind.ObjectValue, detail };
 }
 

@@ -36,7 +36,18 @@ describe('diffResourceSnapshots()', () => {
         playsEffect: false,
         playsSound: false,
         soundSet: 'flesh',
+        hidesNumber: false,
       },
+    ]);
+  });
+
+  it('carries whether the resource keeps the number back, each change for its own field', () => {
+    const from = before({ hp: { current: 200, max: 200, hidesNumber: true }, mp: { current: 10, max: 10 } });
+    const to = after({ hp: { current: 170, max: 200, hidesNumber: true }, mp: { current: 6, max: 10 } });
+
+    expect(diffResourceSnapshots(from, to, nameOf)).toEqual([
+      expect.objectContaining({ identifier: 'hp', hidesNumber: true }),
+      expect.objectContaining({ identifier: 'mp', hidesNumber: false }),
     ]);
   });
 

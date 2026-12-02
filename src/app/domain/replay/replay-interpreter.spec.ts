@@ -1,4 +1,6 @@
+import { DataElementAttribute } from '@axe/domain/data/data-element';
 import { ReplayDetailLevel, ReplayEventKind } from '@axe/domain/replay/replay-event';
+import { REPLAY_HIDDEN_NUMBER_FLAG } from '@axe/domain/replay/replay-event-category';
 import {
   interpretObjectChange,
   interpretObjectRemove,
@@ -158,6 +160,23 @@ describe('interpretObjectChange()', () => {
     });
     expect(draft?.kind).toBe(ReplayEventKind.ObjectValue);
     expect(draft?.detail).toEqual({ name: 'HP', current: { from: 12, to: 7 } });
+  });
+
+  it('marks a change of resource whose field keeps its number back, as the field stood when it was recorded', () => {
+    const hidden = (setting: Record<string, string>) =>
+      interpretObjectChange({
+        aliasName: 'data',
+        identifier: 'hp1',
+        before: { value: 12, attributes: { name: 'HP', currentValue: 12, ...setting } },
+        after: { value: 12, attributes: { name: 'HP', currentValue: 7, ...setting } },
+      })?.detail[REPLAY_HIDDEN_NUMBER_FLAG];
+
+    const setting = DataElementAttribute.CHANGE_NUMBER_HIDDEN;
+    expect(hidden({ [setting]: 'true' })).toBe(true);
+    expect(hidden({})).toBeUndefined();
+    expect(hidden({ [setting]: '' })).toBeUndefined();
+    expect(hidden({ [setting]: 'yes' })).toBeUndefined();
+    expect(hidden({ [setting]: 'false' })).toBeUndefined();
   });
 
   it('reads a change of owner', () => {

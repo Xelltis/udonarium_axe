@@ -158,6 +158,170 @@ describe('GameCharacterSettingsTabComponent', () => {
     });
   });
 
+  describe("the piece's size in cells", () => {
+    function sizeField(): DataElement {
+      return character.commonDataElement!.getFirstElementByName('size')!;
+    }
+
+    function controls() {
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      return {
+        range: host.querySelector<HTMLInputElement>('[data-testid="piece-size-range"]')!,
+        number: host.querySelector<HTMLInputElement>('[data-testid="piece-size-number"]')!,
+        cells: () => host.querySelector<HTMLElement>('[data-testid="piece-size-cells"]')!.textContent?.trim(),
+      };
+    }
+
+    function drag(range: HTMLInputElement, value: string): void {
+      range.value = value;
+      range.dispatchEvent(new Event('input'));
+    }
+
+    function letGo(field: HTMLInputElement, value: string): void {
+      field.value = value;
+      field.dispatchEvent(new Event('change'));
+    }
+
+    function given(value: number): Event {
+      return { target: { valueAsNumber: value, value: `${value}` } } as unknown as Event;
+    }
+
+    async function settled(): Promise<void> {
+      await Promise.resolve();
+      fixture.detectChanges();
+    }
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('offers half a cell to twenty cells, half a cell at a time, on the slider and the number alike', () => {
+      const { range, number } = controls();
+
+      for (const field of [range, number]) {
+        expect([field.min, field.max, field.step]).toEqual(['0.5', '20', '0.5']);
+      }
+    });
+
+    it('moves the piece as the slider is dragged, a few times a second, and settles it where it is let go', () => {
+      vi.useFakeTimers();
+      const { range } = controls();
+      const written = vi.spyOn(character, 'size', 'set');
+
+      drag(range, '2');
+      drag(range, '2.5');
+      drag(range, '3');
+      expect(character.size).toBe(1);
+
+      vi.advanceTimersByTime(66);
+      expect(character.size).toBe(3);
+      expect(written).toHaveBeenCalledTimes(1);
+
+      drag(range, '4');
+      letGo(range, '4.5');
+      expect(character.size).toBe(4.5);
+
+      vi.advanceTimersByTime(66);
+      expect(character.size).toBe(4.5);
+      expect(written).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows the size dragged to in the number beside the slider, and the size the piece has in cells', async () => {
+      const { range, number, cells } = controls();
+      expect(cells()).toBe('1マス');
+
+      drag(range, '6.5');
+      fixture.detectChanges();
+      expect(number.value).toBe('6.5');
+      expect(range.value).toBe('6.5');
+
+      letGo(range, '6.5');
+      await settled();
+      expect(cells()).toBe('6.5マス');
+      expect(number.value).toBe('6.5');
+    });
+
+    it('holds a size past either end within its bounds, and keeps the size for a number it cannot read', () => {
+      const { number } = controls();
+
+      letGo(number, '50');
+      expect(character.size).toBe(20);
+      expect(number.value).toBe('20');
+
+      letGo(number, '0.1');
+      expect(character.size).toBe(0.5);
+      expect(number.value).toBe('0.5');
+
+      letGo(number, '');
+      expect(character.size).toBe(0.5);
+      expect(number.value).toBe('0.5');
+
+      vi.useFakeTimers();
+      component.onPieceSizeInput(given(-4));
+      vi.advanceTimersByTime(66);
+      expect(character.size).toBe(0.5);
+      component.onPieceSizeInput(given(80));
+      vi.advanceTimersByTime(66);
+      expect(character.size).toBe(20);
+    });
+
+    it('writes the size field of its basic information that typing on the sheet writes, and adds no field', async () => {
+      const { number, range, cells } = controls();
+      const fields = character.commonDataElement!.children.length;
+
+      letGo(number, '3');
+      expect(Number(sizeField().value)).toBe(3);
+      expect(character.commonDataElement!.children).toHaveLength(fields);
+
+      sizeField().value = '7';
+      await settled();
+      expect(number.value).toBe('7');
+      expect(range.value).toBe('7');
+      expect(cells()).toBe('7マス');
+    });
+
+    it('lets a seat that may not change the table move nothing', () => {
+      vi.spyOn(TestBed.inject(RolePermissionService), 'canEditTabletop').mockReturnValue(false);
+      const { range, number } = controls();
+      expect(range.disabled).toBe(true);
+      expect(number.disabled).toBe(true);
+
+      vi.useFakeTimers();
+      component.onPieceSizeInput(given(5));
+      vi.advanceTimersByTime(66);
+      component.onPieceSizeChange(given(6));
+
+      expect(character.size).toBe(1);
+      expect(component.pieceSizeShown()).toBe(1);
+    });
+
+    it('puts the piece the slider was dragged for at its size, though the sheet turns to another first', () => {
+      vi.useFakeTimers();
+      const other = GameCharacter.create('settings-test-other', 1, '');
+      try {
+        component.onPieceSizeInput(given(4));
+        componentRef.setInput('character', other);
+        expect(component.pieceSizeShown()).toBe(1);
+
+        vi.advanceTimersByTime(66);
+        expect(character.size).toBe(4);
+        expect(other.size).toBe(1);
+      } finally {
+        other.destroy();
+      }
+    });
+
+    it('writes a size still waiting when the sheet closes', () => {
+      vi.useFakeTimers();
+      component.onPieceSizeInput(given(6));
+
+      fixture.destroy();
+
+      expect(character.size).toBe(6);
+    });
+  });
+
   it('clamps the piece size, ends the drag and says it changed', () => {
     const objectChange = TestBed.inject(ObjectChangeService);
     const notifySpy = vi.spyOn(objectChange, 'notifyChanged');

@@ -17,6 +17,7 @@ import {
   writeDefault,
 } from '@axe/domain/character/default-value';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { hidesNumberOnChange, playsEffectOnChange } from '@axe/domain/character/resource-feedback';
 import { StatusAccessor } from '@axe/domain/character/status-accessor';
 import { newStatusAilment } from '@axe/domain/character/status-ailment';
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
@@ -556,6 +557,53 @@ describe('save and load round trip', () => {
       expect(restoredNumber?.getAttribute(DataElementAttribute.UNIT)).toBe('点');
       expect(restoredNumber?.getAttribute(DataElementAttribute.MIN)).toBe('0');
       expect(restoredNumber?.getAttribute(DataElementAttribute.MAX)).toBe('100');
+    });
+  });
+
+  describe('a resource that keeps the number of its change back', () => {
+    function hp(): DataElement {
+      return DataElement.create('HP', 20, {
+        type: DataElementType.NUMBER_RESOURCE,
+        currentValue: 12,
+        [DataElementAttribute.CHANGE_EFFECT]: 'true',
+        [DataElementAttribute.CHANGE_SOUND]: 'true',
+      });
+    }
+
+    it('adds one attribute to what an older version reads, and changes none of the others', () => {
+      const element = hp();
+      const without = serializer.toXml(element);
+      element.setAttribute(DataElementAttribute.CHANGE_NUMBER_HIDDEN, 'true');
+      const withSetting = serializer.toXml(element);
+      element.destroy();
+
+      expect(withSetting).not.toBe(without);
+      expect(withSetting.replace(' cs-change-number-hidden="true"', '')).toBe(without);
+    });
+
+    it('reads back kept back from a save that has it, and floated from one before it, one left empty or one another version wrote', () => {
+      const cases: [string | null, boolean][] = [
+        [null, false],
+        ['true', true],
+        ['', false],
+        ['yes', false],
+        ['TRUE', false],
+      ];
+      for (const [value, hides] of cases) {
+        const element = hp();
+        if (value !== null) element.setAttribute(DataElementAttribute.CHANGE_NUMBER_HIDDEN, value);
+        const xml = serializer.toXml(element);
+        element.destroy();
+        store.clearDeleteHistory();
+
+        const restored = serializer.parseXml(xml) as DataElement;
+
+        expect(hidesNumberOnChange(restored), String(value)).toBe(hides);
+        expect(playsEffectOnChange(restored), String(value)).toBe(true);
+        expect(Number(restored.currentValue), String(value)).toBe(12);
+        restored.destroy();
+        store.clearDeleteHistory();
+      }
     });
   });
 

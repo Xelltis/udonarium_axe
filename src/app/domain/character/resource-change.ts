@@ -14,6 +14,8 @@ export interface ResourceSnapshot {
   playsEffect?: boolean;
   playsSound?: boolean;
   soundSet?: ResourceSoundSet;
+  /** Whether the field keeps the number of a change from floating over the piece. */
+  hidesNumber?: boolean;
   /**
    * How often this end has changed that field.
    * A value arriving by load or sync does not count, which is how a real change is told apart.
@@ -33,6 +35,11 @@ export interface ResourceChange {
   playsEffect: boolean;
   playsSound: boolean;
   soundSet: ResourceSoundSet;
+  /**
+   * Whether its number is kept from floating over the piece, as the field asked where the change was
+   * made. A change from a version before the setting leaves it out, which floats the number.
+   */
+  hidesNumber?: boolean;
 }
 
 /**
@@ -98,6 +105,7 @@ export function diffResourceSnapshots(
       playsEffect: next.playsEffect === true,
       playsSound: next.playsSound === true,
       soundSet: next.soundSet ?? 'flesh',
+      hidesNumber: next.hidesNumber === true,
     });
   }
   return changes;

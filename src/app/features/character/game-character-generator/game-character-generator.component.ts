@@ -8,6 +8,7 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { PIECE_SIZE_MAX_CELLS, PIECE_SIZE_MIN_CELLS, PIECE_SIZE_STEP_CELLS } from '@axe/domain/character/piece-size';
 import { DisclosureMode } from '@axe/domain/disclosure/disclosure';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
@@ -41,8 +42,9 @@ export class GameCharacterGeneratorComponent {
   size: number = 1;
   xml: string = '';
 
-  minSize: number = 1;
-  maxSize: number = 20;
+  readonly minSize = PIECE_SIZE_MIN_CELLS;
+  readonly maxSize = PIECE_SIZE_MAX_CELLS;
+  readonly sizeStep = PIECE_SIZE_STEP_CELLS;
 
   readonly tableBackgroundImage = signal<ImageFile>(ImageFile.createEmpty('null'));
 

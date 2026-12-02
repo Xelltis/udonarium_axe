@@ -1,4 +1,9 @@
-import { playsEffectOnChange, playsSoundOnChange, soundSetOnChange } from '@axe/domain/character/resource-feedback';
+import {
+  hidesNumberOnChange,
+  playsEffectOnChange,
+  playsSoundOnChange,
+  soundSetOnChange,
+} from '@axe/domain/character/resource-feedback';
 import { DataElement, DataElementAttribute, DataElementType } from '@axe/domain/data/data-element';
 
 describe('what a resource does when it moves', () => {
@@ -25,6 +30,28 @@ describe('what a resource does when it moves', () => {
     expect(playsSoundOnChange(resource())).toBe(false);
     expect(playsSoundOnChange(resource({ [DataElementAttribute.CHANGE_SOUND]: 'false' }))).toBe(false);
     expect(playsSoundOnChange(resource({ [DataElementAttribute.CHANGE_SOUND]: 'true' }))).toBe(true);
+  });
+
+  it('floats the number of a change unless the field asks, in so many words, to keep it back', () => {
+    expect(hidesNumberOnChange(resource({ [DataElementAttribute.CHANGE_NUMBER_HIDDEN]: 'true' }))).toBe(true);
+
+    expect(hidesNumberOnChange(resource())).toBe(false);
+    expect(hidesNumberOnChange(resource({ [DataElementAttribute.CHANGE_NUMBER_HIDDEN]: '' }))).toBe(false);
+    expect(hidesNumberOnChange(resource({ [DataElementAttribute.CHANGE_NUMBER_HIDDEN]: 'false' }))).toBe(false);
+    for (const unknown of ['TRUE', 'True', '1', 'yes', 'on', ' true', 'hidden']) {
+      expect(hidesNumberOnChange(resource({ [DataElementAttribute.CHANGE_NUMBER_HIDDEN]: unknown })), unknown).toBe(
+        false
+      );
+    }
+  });
+
+  it('reads the setting off anything that reads attributes as an item does, as a recording keeps one', () => {
+    const recorded = (value: string) => ({
+      getAttribute: (name: string) => (name === DataElementAttribute.CHANGE_NUMBER_HIDDEN ? value : ''),
+    });
+
+    expect(hidesNumberOnChange(recorded('true'))).toBe(true);
+    expect(hidesNumberOnChange(recorded(''))).toBe(false);
   });
 
   it('sounds like flesh unless the field says it is a machine', () => {

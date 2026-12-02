@@ -2,6 +2,8 @@ import { DestroyRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { resourceChange$ } from '@axe/core/event/domain-events';
 import { getPeerContext } from '@axe/core/network/peer-context-source';
+import { ObjectSerializer } from '@axe/core/sync/object-serializer';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ResourceChange } from '@axe/domain/character/resource-change';
 import { DataElement, DataElementAttribute, DataElementType } from '@axe/domain/data/data-element';
@@ -59,14 +61,18 @@ describe('PieceResourceChanges', () => {
     const changes = TestBed.runInInjectionContext(() => new PieceResourceChanges(host));
     TestBed.tick();
 
-    /** Moves a resource as this end or as a sync would, and lets the display catch up. */
-    const move = (resource: DataElement, to: number, bySelf = true) => {
-      resource.currentValue = to;
-      if (bySelf) localChanges.set(resource.identifier, (localChanges.get(resource.identifier) ?? 0) + 1);
+    /** Moves resources together, in one change, as this end or as a sync would, and lets the display catch up. */
+    const moveAll = (moves: readonly (readonly [DataElement, number])[], bySelf = true) => {
+      for (const [resource, to] of moves) {
+        resource.currentValue = to;
+        if (bySelf) localChanges.set(resource.identifier, (localChanges.get(resource.identifier) ?? 0) + 1);
+      }
       version.update((now) => now + 1);
       TestBed.tick();
     };
-    return { changes, move, playEffects, shown };
+    /** Moves a resource as this end or as a sync would, and lets the display catch up. */
+    const move = (resource: DataElement, to: number, bySelf = true) => moveAll([[resource, to]], bySelf);
+    return { changes, move, moveAll, playEffects, shown };
   }
 
   const labels = (changes: PieceResourceChanges) => changes.floating().map((change) => change.label);
@@ -167,6 +173,146 @@ describe('PieceResourceChanges', () => {
     });
     resourceChange$.emit({ characterIdentifier: 'another-piece', changes: [change], emittedBy: 'another-peer' });
     expect(labels(changes)).toEqual(['+2']);
+  });
+
+  describe('a field that keeps the number of its change back', () => {
+    const keptBack = { [DataElementAttribute.CHANGE_NUMBER_HIDDEN]: 'true' };
+
+    function keptResource(character: GameCharacter, attributes: Record<string, string> = {}): DataElement {
+      const kept = DataElement.create('HP', 10, {
+        type: DataElementType.NUMBER_RESOURCE,
+        currentValue: 10,
+        ...keptBack,
+        ...attributes,
+      });
+      character.detailDataElement!.appendChild(kept);
+      return kept;
+    }
+
+    function fromAnotherEnd(identifier: string, extra: Record<string, unknown>): ResourceChange {
+      return {
+        identifier,
+        name: 'HP',
+        kind: 'damage',
+        delta: -4,
+        label: '-4',
+        ratio: 0.4,
+        playsEffect: false,
+        playsSound: false,
+        soundSet: 'flesh',
+        ...extra,
+      } as ResourceChange;
+    }
+
+    it('floats no number for it, and flashes, sounds and plays its effect as before', () => {
+      const { character } = pieceWith('本体');
+      const kept = keptResource(character, {
+        [DataElementAttribute.CHANGE_SOUND]: 'true',
+        [DataElementAttribute.CHANGE_EFFECT]: 'true',
+      });
+      const { changes, move, playEffects } = setup(character);
+
+      move(kept, 4);
+
+      expect(changes.floating()).toEqual([]);
+      expect(changes.hitFlash()).toBe('damage');
+      expect(SoundEffect.playLocal).toHaveBeenCalledWith(PresetSound.damageLarge, expect.anything());
+      expect(playEffects).toHaveBeenCalledTimes(1);
+      expect(playEffects.mock.calls[0][1].map((change) => change.identifier)).toEqual([kept.identifier]);
+
+      move(kept, 9);
+      expect(changes.floating()).toEqual([]);
+      expect(changes.hitFlash()).toBe('heal');
+    });
+
+    it('decides for each field when one change moves several at once', () => {
+      const { character, resource } = pieceWith('本体');
+      const kept = keptResource(character);
+      const { changes, moveAll } = setup(character);
+
+      moveAll([
+        [resource, 7],
+        [kept, 2],
+      ]);
+
+      expect(labels(changes)).toEqual(['-3']);
+      expect(changes.hitFlash()).toBe('damage');
+    });
+
+    it('keeps the number of a part that asks back, and floats that of the body', () => {
+      const { character, resource } = pieceWith('本体');
+      const { character: part } = pieceWith('腕');
+      const partKept = keptResource(part);
+      const { changes, moveAll } = setup(character, [part]);
+
+      moveAll([
+        [resource, 8],
+        [partKept, 5],
+      ]);
+
+      expect(labels(changes)).toEqual(['-2']);
+    });
+
+    it('floats the number of a change from another end unless the change itself says to keep it back', () => {
+      const { character, resource } = pieceWith('本体');
+      const { changes } = setup(character);
+      const heard = (extra: Record<string, unknown>) =>
+        resourceChange$.emit({
+          characterIdentifier: character.identifier,
+          changes: [fromAnotherEnd(resource.identifier, extra)],
+          emittedBy: 'another-peer',
+        });
+
+      heard({ hidesNumber: true });
+      expect(changes.floating()).toEqual([]);
+      expect(changes.hitFlash()).toBe('damage');
+
+      heard({});
+      heard({ hidesNumber: 'true' });
+      heard({ hidesNumber: false });
+      expect(labels(changes)).toEqual(['-4', '-4', '-4']);
+    });
+
+    describe('as saves and other versions leave it', () => {
+      function loaded(attributes: Record<string, string>): DataElement {
+        const saved = DataElement.create('HP', 10, {
+          type: DataElementType.NUMBER_RESOURCE,
+          currentValue: 10,
+          ...attributes,
+        });
+        const xml = ObjectSerializer.instance.toXml(saved);
+        saved.destroy();
+        ObjectStore.instance.clearDeleteHistory();
+        return ObjectSerializer.instance.parseXml(xml) as DataElement;
+      }
+
+      function floatsAfterLoad(attributes: Record<string, string>): string[] {
+        const { character } = pieceWith('本体');
+        const restored = loaded(attributes);
+        character.detailDataElement!.appendChild(restored);
+        const { changes, move } = setup(character);
+        move(restored, 6);
+        return labels(changes);
+      }
+
+      it('floats the number of a field saved before the setting, as it always did', () => {
+        expect(floatsAfterLoad({})).toEqual(['-4']);
+      });
+
+      it('keeps the setting through a save, and keeps the number back after the load', () => {
+        expect(floatsAfterLoad(keptBack)).toEqual([]);
+      });
+
+      it('floats the number of a field whose setting came empty', () => {
+        expect(floatsAfterLoad({ [DataElementAttribute.CHANGE_NUMBER_HIDDEN]: '' })).toEqual(['-4']);
+      });
+
+      it('floats the number of a field holding a value another version wrote and this one does not know', () => {
+        for (const unknown of ['yes', 'TRUE', '1', 'false']) {
+          expect(floatsAfterLoad({ [DataElementAttribute.CHANGE_NUMBER_HIDDEN]: unknown }), unknown).toEqual(['-4']);
+        }
+      });
+    });
   });
 
   it('keeps the six newest changes, and takes each away a little after it was drawn', () => {

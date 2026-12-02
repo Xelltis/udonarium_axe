@@ -91,6 +91,7 @@ export const DataElementAttribute = {
   CHANGE_EFFECT: 'cs-change-effect',
   CHANGE_SOUND: 'cs-change-sound',
   CHANGE_SOUND_SET: 'cs-change-sound-set',
+  CHANGE_NUMBER_HIDDEN: 'cs-change-number-hidden',
   BUFF_ICON: 'cs-buff-icon',
   BUFF_COLOR: 'cs-buff-color',
   BUFF_TIMING: 'cs-buff-timing',

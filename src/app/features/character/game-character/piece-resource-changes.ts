@@ -16,6 +16,7 @@ import {
   ResourceSnapshot,
 } from '@axe/domain/character/resource-change';
 import {
+  hidesNumberOnChange,
   playsEffectOnChange,
   playsSoundOnChange,
   ResourceSoundSet,
@@ -101,6 +102,7 @@ export class PieceResourceChanges {
           playsEffect: playsEffectOnChange(element),
           playsSound: playsSoundOnChange(element),
           soundSet: soundSetOnChange(element),
+          hidesNumber: hidesNumberOnChange(element),
           changedBySelf: this.host.localChangeCountOf(element.identifier),
         });
       }
@@ -167,6 +169,8 @@ export class PieceResourceChanges {
 
   /**
    * Draws changes over the piece for a while, with the flash, the sound and the effects they ask for.
+   * The number of each floats up unless its field keeps it back; the flash, the sound and the
+   * effects go with every change all the same.
    *
    * One line is heard, the loudest, and its kind, its size and its voice all come from it: taken
    * apart, a point of damage alongside a large heal would play as a large hurt in the heal's voice.
@@ -177,7 +181,10 @@ export class PieceResourceChanges {
       label: change.part ? `${this.host.partNameOf(change.part)} ${change.label}` : change.label,
       key: ++this.floatingKey,
     }));
-    this.floating.update((current) => [...current, ...entries].slice(-FLOATING_CHANGE_LIMIT));
+    const floated = entries.filter((entry) => entry.hidesNumber !== true);
+    if (floated.length > 0) {
+      this.floating.update((current) => [...current, ...floated].slice(-FLOATING_CHANGE_LIMIT));
+    }
 
     const kind = entries.some((entry) => entry.kind === 'damage') ? 'damage' : 'heal';
     this.hitFlash.show(kind, kind === 'damage' ? HIT_FLASH_MS : HEAL_AURA_MS);

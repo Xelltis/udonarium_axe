@@ -18,6 +18,11 @@ export interface BattleGauge {
   inverted: boolean;
   /** The colour set for its bar, or empty (or missing, from an older version) for that of how full it stands. */
   color?: string;
+  /**
+   * Whether the number of its change is kept off the stage, as its field keeps it from floating over
+   * the piece. Missing, from an older version, the number is shown.
+   */
+  hidesNumber?: boolean;
 }
 
 /**
@@ -90,6 +95,8 @@ export interface BattleGaugeChange {
   delta: number;
   /** Whether it went the bad way: down, or up for a resource that grows worse as it rises. */
   hurt: boolean;
+  /** Whether its number is kept off the stage, as its field asks. */
+  hidesNumber: boolean;
 }
 
 /** The resources of a fighter that moved, in the order it carries them. */
@@ -98,7 +105,12 @@ export function battleGaugeChanges(fighter: BattleFighter): BattleGaugeChange[] 
   for (const gauge of fighter.gauges) {
     const delta = gauge.after - gauge.before;
     if (delta === 0) continue;
-    changes.push({ name: gauge.name, delta, hurt: gauge.inverted ? delta > 0 : delta < 0 });
+    changes.push({
+      name: gauge.name,
+      delta,
+      hurt: gauge.inverted ? delta > 0 : delta < 0,
+      hidesNumber: gauge.hidesNumber === true,
+    });
   }
   return changes;
 }
@@ -208,6 +220,7 @@ function normalizeGauge(raw: unknown): BattleGauge | null {
     max: number(source['max']),
     inverted: source['inverted'] === true,
     color: fixedGaugeColor(source['color']),
+    hidesNumber: source['hidesNumber'] === true,
   };
 }
 
