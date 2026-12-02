@@ -23,7 +23,11 @@ const NOTICE_MS = 8000;
  * added after all, and is placed where it was dropped once the editor has closed: a picture only
  * goes where the table shows under the point, and the editor would stand over it. The rest, sounds
  * and pictures from inside an archive among them, are named at the foot of the screen rather than
- * let vanish without a word, as is a picture still too large once taken as it came.
+ * let vanish without a word, as is a picture still too large once taken as it came. How many
+ * pictures from inside an archive were made smaller to fit is said there with them.
+ *
+ * The editor's code is fetched with the first picture it opens, as most sessions never drop one too
+ * large.
  */
 @Injectable({ providedIn: 'root' })
 export class FilesTooLargeEventHandlerService {
@@ -39,7 +43,10 @@ export class FilesTooLargeEventHandlerService {
 
   private async deal(event: FilesTooLargeEvent): Promise<void> {
     const editable = this.rolePermission.canEditTabletop() ? event.files.filter((entry) => entry.file) : [];
-    this.tell(event.files.filter((entry) => !editable.includes(entry)));
+    this.tell(
+      event.files.filter((entry) => !editable.includes(entry)),
+      event.shrunk
+    );
     if (editable.length === 0) return;
     const editQueue = await import('@axe/ui/components/image-editor/image-edit-queue.service').then(
       (m) => this.injector.get(m.ImageEditQueue),
@@ -61,8 +68,8 @@ export class FilesTooLargeEventHandlerService {
     this.tell(oversized.map((name) => ({ name, kind: 'image', limitBytes: MAX_LOADED_IMAGE_BYTES })));
   }
 
-  private tell(files: readonly FileTooLarge[]): void {
-    const message = filesTooLargeMessage(files, this.t);
+  private tell(files: readonly FileTooLarge[], shrunk: readonly string[] = []): void {
+    const message = filesTooLargeMessage(files, this.t, shrunk);
     if (message) this.snackbar.show(message, { ms: NOTICE_MS });
   }
 }

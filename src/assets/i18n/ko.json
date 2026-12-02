@@ -2414,7 +2414,10 @@
         "audioLimit": "음원은 {{mb}}MB까지",
         "imageLimit": "이미지는 {{mb}}MB까지",
         "modelLimit": "3D 모델은 {{mb}}MB·삼각형 {{triangles}}개까지",
-        "separator": ", "
+        "separator": ", ",
+        "shrunkOne": "zip 안의 너무 큰 이미지 1개를 {{mb}}MB에 맞게 줄여서 불러왔습니다",
+        "shrunkMany": "zip 안의 너무 큰 이미지 {{count}}개를 {{mb}}MB에 맞게 줄여서 불러왔습니다",
+        "sentenceSeparator": ". "
       },
       "removal": {
         "imageTitle": "이미지 삭제",

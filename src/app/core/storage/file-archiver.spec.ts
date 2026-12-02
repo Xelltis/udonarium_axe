@@ -26,6 +26,10 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { useFflateLoader } from '@axe/core/storage/zip-archive';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { loadedBy } from '@axe/testing/module-imports';
+import { movingPngBlob } from '@axe/testing/moving-picture-blob';
+import { standInPictures } from '@axe/testing/picture-stand-ins';
+import { stubUnloadableImages } from '@axe/testing/unloadable-image';
 import { zipSync } from 'fflate';
 import { strToU8, zip } from 'fflate';
 
@@ -881,6 +885,145 @@ describe('FileArchiver', () => {
     });
   });
 
+  describe('a picture over the size limit', () => {
+    const STORED = 'b'.repeat(64);
+    const SAVED = 'a'.repeat(64);
+    const heavy = () => new Uint8Array(MAX_LOADED_IMAGE_BYTES + 1);
+    const halfAByteAPixel = (width: number, height: number) => width * height * 0.5;
+    let announced: FilesTooLargeEvent[];
+    let added: File[];
+    let off: () => void;
+
+    beforeEach(() => {
+      announced = [];
+      added = [];
+      off = filesTooLarge$.subscribe((event) => announced.push(event));
+      vi.spyOn(ImageStorage.instance, 'addAsync').mockImplementation(async (file) => {
+        added.push(file as File);
+        return ImageFile.createEmpty(STORED);
+      });
+    });
+
+    afterEach(() => {
+      off();
+      vi.unstubAllGlobals();
+    });
+
+    async function loadedArchive(entries: Record<string, Uint8Array>, stillWanted?: () => boolean): Promise<string[]> {
+      const xml: string[] = [];
+      const offXml = xmlLoaded$.subscribe((event) => xml.push(event.xmlElement.outerHTML));
+      const archive = new File([zipSync(entries).slice()], 'character.zip', { type: 'application/zip' });
+      try {
+        await FileArchiver.instance.load([archive], undefined, stillWanted ? { stillWanted } : {});
+      } finally {
+        offXml();
+      }
+      return xml;
+    }
+
+    function characterNaming(identifier: string): Uint8Array {
+      return strToU8(`<character><data type="image" name="imageIdentifier">${identifier}</data></character>`);
+    }
+
+    it('fetches the code that makes one smaller when it is wanted, rather than with the page', () => {
+      expect(loadedBy('src/app/core/storage/file-archiver.ts')).not.toContain('@axe/core/storage/image-shrink');
+    });
+
+    it('takes one inside an archive in made smaller to fit, its proportions kept, and says so', async () => {
+      const { written } = standInPictures({ width: 4000, height: 2000 }, halfAByteAPixel);
+      const original = await calcSHA256Async(new Blob([heavy()]));
+
+      const xml = await loadedArchive({ 'character.xml': characterNaming(original), 'scenery.png': heavy() });
+
+      expect(added.map((file) => [file.name, file.type])).toEqual([['scenery.webp', 'image/webp']]);
+      const kept = written[written.length - 1];
+      expect(kept.width / kept.height).toBe(2);
+      expect(halfAByteAPixel(kept.width, kept.height)).toBeLessThanOrEqual(MAX_LOADED_IMAGE_BYTES);
+      expect(xml).toHaveLength(1);
+      expect(xml[0]).toContain(STORED);
+      expect(xml[0]).not.toContain(original);
+      expect(announced).toEqual([{ files: [], shrunk: ['scenery.png'] }]);
+    });
+
+    it('takes one saved under its own id in under a name of its own, and reads the room data under the id it was stored as', async () => {
+      standInPictures({ width: 4000, height: 2000 }, halfAByteAPixel);
+
+      const xml = await loadedArchive({ 'character.xml': characterNaming(SAVED), [`${SAVED}.png`]: heavy() });
+
+      expect(added.map((file) => file.name)).toEqual([`${SAVED}-edited.webp`]);
+      expect(xml[0]).toContain(STORED);
+      expect(xml[0]).not.toContain(SAVED);
+      expect(announced).toEqual([{ files: [], shrunk: [`${SAVED}.png`] }]);
+    });
+
+    it('leaves out one that moves, as before, and says so', async () => {
+      const { written } = standInPictures({ width: 4000, height: 2000 }, halfAByteAPixel);
+      const moving = heavy();
+      moving.set(new Uint8Array(await movingPngBlob().arrayBuffer()));
+
+      await loadedArchive({ 'spinning.png': moving });
+
+      expect(added).toEqual([]);
+      expect(written).toEqual([]);
+      expect(announced).toEqual([
+        { files: [{ name: 'spinning.png', kind: 'image', limitBytes: MAX_LOADED_IMAGE_BYTES }] },
+      ]);
+    });
+
+    it('leaves out one that will not fit at the smallest size tried, and says so', async () => {
+      const { written } = standInPictures({ width: 4000, height: 2000 }, () => MAX_LOADED_IMAGE_BYTES + 1);
+
+      await loadedArchive({ 'scenery.png': heavy() });
+
+      expect(written.length).toBeGreaterThan(1);
+      expect(added).toEqual([]);
+      expect(announced).toEqual([
+        { files: [{ name: 'scenery.png', kind: 'image', limitBytes: MAX_LOADED_IMAGE_BYTES }] },
+      ]);
+    });
+
+    it('stores nothing, says nothing and draws no more once the load is no longer wanted', async () => {
+      let wanted = true;
+      const { written } = standInPictures({ width: 4000, height: 2000 }, (width, height) => {
+        wanted = false;
+        return halfAByteAPixel(width, height);
+      });
+
+      const xml = await loadedArchive(
+        { 'character.xml': characterNaming(SAVED), 'scenery.png': heavy() },
+        () => wanted
+      );
+
+      expect(written).toHaveLength(1);
+      expect(added).toEqual([]);
+      expect(announced).toEqual([]);
+      expect(xml).toEqual([]);
+    });
+
+    it('makes none dropped or chosen on its own smaller, handing it back to be edited as before', async () => {
+      const { written } = standInPictures({ width: 4000, height: 2000 }, halfAByteAPixel);
+      const huge = new File([heavy()], 'huge.png', { type: 'image/png' });
+
+      await FileArchiver.instance.load([huge], { x: 120, y: 80 });
+
+      expect(written).toEqual([]);
+      expect(added).toEqual([]);
+      expect(announced).toEqual([
+        {
+          files: [
+            {
+              name: 'huge.png',
+              kind: 'image',
+              limitBytes: MAX_LOADED_IMAGE_BYTES,
+              file: huge,
+              dropPoint: { x: 120, y: 80 },
+            },
+          ],
+        },
+      ]);
+    });
+  });
+
   describe('loadImages', () => {
     function imageFile(name: string, size = 3): File {
       return new File([new Uint8Array(size)], name, { type: 'image/png' });
@@ -982,7 +1125,10 @@ describe('FileArchiver', () => {
       );
     });
 
-    afterEach(() => off());
+    afterEach(() => {
+      off();
+      vi.unstubAllGlobals();
+    });
 
     it('names the sounds and pictures it left out, together, once the load is done', async () => {
       await FileArchiver.instance.load([
@@ -1019,6 +1165,7 @@ describe('FileArchiver', () => {
     });
 
     it('hands back no picture left out from inside an archive, which belongs to what the archive holds', async () => {
+      stubUnloadableImages();
       const archive = zipSync({ 'scenery.png': new Uint8Array(MAX_LOADED_IMAGE_BYTES + 1) });
       const zipFile = new File([archive.slice()], 'room.zip', { type: 'application/zip' });
 

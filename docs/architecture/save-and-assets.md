@@ -52,6 +52,7 @@ zipはfflateで、workerの`core/storage/zip-archive.worker`が詰めて開き�
 画像は`convertBlobToWebP`でWebP（書けないブラウザではPNG）に変え、小さくなったときだけ変えた方を持つ。GIF・APNG・WebP・SVGは変えない。
 ただし`<64桁の16進>.<拡張子>`の名前の画像は、名前のハッシュを識別子にしてバイトを変えないので、読み込んだ部屋のコマがそのまま画像を見つける。
 zipの中のほかの名前の画像は先に取り込み、変換で識別子が元のバイトのハッシュと変われば控えて、XMLの中のその識別子を置き換えてから読む（`withImagesRenamed`）。
+zipの中の上限を超える画像は、ハッシュの名前の物も先に取り込む。`core/storage/image-shrink`の`shrinkImageToFit`（使うときに`import()`で読む）が、`convertBlobToWebP`で書き直しても収まらなければ`downscaleImageBlob`で縦横比を保って少しずつ縮め、収まった物を別の名前で取り込んで、元の識別子（バイトのハッシュか名前のハッシュ）を新しい識別子に控える。動く画像・SVG・読めない画像と、縮めても収まらない画像は外す。直接落とした画像は縮めず、編集画面へ回す。
 `__data.json`を持つzipはほかのツールの部屋として取り込みへ回す。
 
 XMLをどのクラスで読むかは、ファイル名ではなく根の要素のタグで決まる（`ObjectFactory.create`）。

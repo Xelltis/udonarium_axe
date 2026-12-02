@@ -2414,7 +2414,10 @@
         "audioLimit": "音源は{{mb}}MBまで",
         "imageLimit": "画像は{{mb}}MBまで",
         "modelLimit": "3Dモデルは{{mb}}MB・三角形{{triangles}}個まで",
-        "separator": "、"
+        "separator": "、",
+        "shrunkOne": "zipの中の大きすぎた画像1枚を、{{mb}}MBに収まるよう縮めて読み込みました",
+        "shrunkMany": "zipの中の大きすぎた画像{{count}}枚を、{{mb}}MBに収まるよう縮めて読み込みました",
+        "sentenceSeparator": "。"
       },
       "removal": {
         "imageTitle": "画像を削除",

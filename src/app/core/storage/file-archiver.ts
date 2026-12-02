@@ -101,6 +101,8 @@ export type LoadCheck = 'ask' | 'agreed' | 'quiet';
 /** What one load carries along from file to file. */
 interface LoadRun {
   readonly tooLarge: FileTooLarge[];
+  /** The names of the pictures inside a zip that were over the size limit and were taken in made smaller. */
+  readonly shrunk: string[];
   /** Asked before each file inside a zip; once it answers false, the rest of the load is left. */
   readonly stillWanted: () => boolean;
   dataRead: boolean;
@@ -255,7 +257,9 @@ export class FileArchiver {
    * Images over 2 MB and audio over 10 MB are left out, those inside a zip included, and once the
    * load is done they are announced together, so the reader learns why they did not appear. An
    * image left out that was not inside a zip is announced with the file itself and where it was
-   * dropped, so it can be made smaller and added after all. Given a drop point, each image is
+   * dropped, so it can be made smaller and added after all. An image inside a zip over the limit is
+   * made smaller to fit and taken in instead where it can be, and announced along with the rest as
+   * made smaller; one that cannot be is left out as before. Given a drop point, each image is
    * announced for placing on the table, the next one offset a little from the last. Images inside
    * a zip are not placed, and a zip exported as a CCFOLIA room is handed on whole instead.
    *
@@ -298,6 +302,7 @@ export class FileArchiver {
   ): Promise<LoadResult> {
     const run: LoadRun = {
       tooLarge: [],
+      shrunk: [],
       stillWanted: options.stillWanted ?? (() => true),
       dataRead: false,
       images: [],
@@ -311,7 +316,9 @@ export class FileArchiver {
       Logger.warn('[FileArchiver] parts.xml は data.xml と一緒に読み込んでください');
     }
     await this.loadFiles(loose, dropPoint, true, run, along ?? undefined);
-    if (run.tooLarge.length > 0) emitFilesTooLarge({ files: run.tooLarge });
+    if (run.tooLarge.length > 0 || run.shrunk.length > 0) {
+      emitFilesTooLarge({ files: run.tooLarge, ...(run.shrunk.length > 0 ? { shrunk: run.shrunk } : {}) });
+    }
     return { dataRead: run.dataRead, images: run.images, audios: run.audios, models: run.models };
   }
 
@@ -354,7 +361,15 @@ export class FileArchiver {
    * reader is there to make it so.
    */
   async loadAssets(files: readonly File[]): Promise<LoadResult & { readonly tooLarge: readonly string[] }> {
-    const run: LoadRun = { tooLarge: [], stillWanted: () => true, dataRead: false, images: [], audios: [], models: [] };
+    const run: LoadRun = {
+      tooLarge: [],
+      shrunk: [],
+      stillWanted: () => true,
+      dataRead: false,
+      images: [],
+      audios: [],
+      models: [],
+    };
     for (const file of files) {
       if (file.type.startsWith('image/')) await this.takeImage(file, undefined, run, false);
       await this.handleAudio(file, run);
@@ -560,7 +575,7 @@ export class FileArchiver {
         const name = baseNameOf(entry.name);
         const saved = type.startsWith('image/') && SAVED_IMAGE_NAME.test(name);
         const file = new File([entry.blob], name, { type });
-        if (type.startsWith('image/') && !saved) {
+        if (type.startsWith('image/') && (!saved || file.size > MAX_LOADED_IMAGE_BYTES)) {
           await this.loadArchivedImage(file, renamed, run);
         } else {
           rest.push(file);
@@ -632,18 +647,46 @@ export class FileArchiver {
    * elsewhere may name the picture by the hash of the bytes it came as instead; where the two
    * differ, the one is noted against the other in `renamed`, for that data to be read under the id
    * the picture is kept under.
+   *
+   * A picture over the size limit, one saved under its own id among them, is made smaller to fit
+   * first ({@link fitArchivedImage}) and stored under the id of what it became, noted against the id
+   * the room data names it by: the hash of the bytes it came as, or the one it was saved under. One
+   * that cannot be made to fit is left out as too large, and nothing is stored or said of one whose
+   * load stopped being wanted while it was made smaller.
    */
   private async loadArchivedImage(file: File, renamed: Map<string, string>, run: LoadRun): Promise<void> {
     if (!(this.reloadCheck?.isLoadOk() ?? true)) return;
-    const original = await FileReaderUtil.calcSHA256Async(file);
-    const image = await this.storeImage(file);
+    const original = SAVED_IMAGE_NAME.exec(file.name)?.[1] ?? (await FileReaderUtil.calcSHA256Async(file));
+    let fitting: File | null = file;
+    if (file.size > MAX_LOADED_IMAGE_BYTES) {
+      fitting = await this.fitArchivedImage(file, run);
+      if (!run.stillWanted()) return;
+    }
+    const image = await this.storeImage(fitting ?? file);
     if (image === 'oversized') {
       run.tooLarge.push({ name: file.name, kind: 'image', limitBytes: MAX_LOADED_IMAGE_BYTES });
     } else if (image) {
       run.images.push(image.identifier);
+      if (fitting !== file) run.shrunk.push(file.name);
       if (image.identifier !== original) renamed.set(original, image.identifier);
     }
     emitFileLoaded();
+  }
+
+  /**
+   * A picture from an archive that is over the size limit, written out again smaller to fit under a
+   * name of its own, or null for one that cannot be made to fit (see `shrinkFileToFit`) or whose code
+   * for it could not be fetched. The code is fetched the first time it is wanted, and the drawing
+   * stops once the load is no longer wanted.
+   */
+  private async fitArchivedImage(file: File, run: LoadRun): Promise<File | null> {
+    try {
+      const { shrinkFileToFit } = await fetchImageShrink();
+      return await shrinkFileToFit(file, MAX_LOADED_IMAGE_BYTES, { stillWanted: run.stillWanted });
+    } catch (reason) {
+      Logger.warn('[FileArchiver] 画像を縮められませんでした', file.name, reason);
+      return null;
+    }
   }
 
   /** Unpacks a zip into its entries, in a worker where one can be used. */
@@ -713,7 +756,15 @@ function baseNameOf(name: string): string {
 const ROOM_HEAD_BYTES = 4096;
 
 /** The name a picture is saved under in a room's archive: the hash it is known by, then its extension. */
-const SAVED_IMAGE_NAME = /^[0-9a-f]{64}\./;
+const SAVED_IMAGE_NAME = /^([0-9a-f]{64})\./;
+
+/**
+ * The code that makes a picture smaller to fit the size limit, fetched only when an archive holds a
+ * picture over it, as nothing needs it at start.
+ */
+function fetchImageShrink(): Promise<typeof import('@axe/core/storage/image-shrink')> {
+  return import('@axe/core/storage/image-shrink');
+}
 
 /** A picture's id, as a run of 64 hex digits standing on its own. */
 const IMAGE_ID = /(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/g;

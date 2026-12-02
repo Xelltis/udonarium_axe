@@ -1,7 +1,6 @@
 import {
   centeredRect,
   clampRect,
-  editedName,
   flipPoint,
   flipRect,
   movedRect,
@@ -121,19 +120,6 @@ describe('image-edit', () => {
     it('scales by a share, never down to nothing', () => {
       expect(scaledSize(size, 50)).toEqual({ width: 20, height: 15 });
       expect(scaledSize(size, 0)).toEqual({ width: 1, height: 1 });
-    });
-  });
-
-  describe('the name it is stored under', () => {
-    it('keeps its own name with the extension of the type it came out as', () => {
-      expect(editedName('portrait.jpg')).toBe('portrait.png');
-      expect(editedName('portrait.jpg', 'image/webp')).toBe('portrait.webp');
-      expect(editedName('.png')).toBe('image.png');
-    });
-
-    it('never takes the hash of the picture it came from', () => {
-      const hash = 'a'.repeat(64);
-      expect(editedName(`${hash}.webp`)).toBe(`${hash}-edited.png`);
     });
   });
 });

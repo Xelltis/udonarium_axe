@@ -17,10 +17,10 @@ import { canvasToBlob } from '@axe/core/storage/canvas-blob';
 import { FileArchiver, MAX_LOADED_IMAGE_BYTES } from '@axe/core/storage/file-archiver';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { clamp } from '@axe/core/util/clamp';
+import { editedName } from '@axe/core/util/file-name';
 import { ConnectedColorEraser } from '@axe/domain/media/erase-connected-color';
 import {
   centeredRect,
-  editedName,
   EditOrientation,
   EditPoint,
   EditRect,

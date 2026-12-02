@@ -121,6 +121,11 @@ export interface FileTooLarge {
 
 export interface FilesTooLargeEvent {
   files: FileTooLarge[];
+  /**
+   * The names of the pictures inside an archive that were over the limit and were made smaller to
+   * fit, and so were taken in after all; left out where there were none.
+   */
+  shrunk?: readonly string[];
 }
 
 export interface LoadConfigEvent {

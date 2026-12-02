@@ -111,6 +111,15 @@ describe('FilesTooLargeEventHandlerService', () => {
     expect(shown()).toContain('scenery.png');
   });
 
+  it('says how many pictures from inside an archive were made smaller to fit, opening nothing', () => {
+    const t = TestBed.inject(TRANSLATE_FN);
+
+    emitFilesTooLarge({ files: [], shrunk: ['a.png', 'b.png'] });
+
+    expect(editAll).not.toHaveBeenCalled();
+    expect(shown()).toBe(t('feature.file.tooLarge.shrunkMany', { count: 2, mb: 2 }));
+  });
+
   it('opens nothing for a seat that may not edit the table, and names the picture instead', () => {
     canEdit = false;
 

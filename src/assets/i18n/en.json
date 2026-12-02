@@ -2414,7 +2414,10 @@
         "audioLimit": "sounds up to {{mb}} MB",
         "imageLimit": "images up to {{mb}} MB",
         "modelLimit": "3D models up to {{mb}} MB and {{triangles}} triangles",
-        "separator": ", "
+        "separator": ", ",
+        "shrunkOne": "1 image in the zip was too large and was made smaller to fit {{mb}} MB",
+        "shrunkMany": "{{count}} images in the zip were too large and were made smaller to fit {{mb}} MB",
+        "sentenceSeparator": ". "
       },
       "removal": {
         "imageTitle": "Delete images",
