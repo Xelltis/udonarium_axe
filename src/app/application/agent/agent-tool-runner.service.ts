@@ -1,4 +1,5 @@
 import { inject, Injectable, signal } from '@angular/core';
+import { AgentActivity } from '@axe/application/agent/agent-activity.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { type AgentOutcome, outcomeOfError } from '@axe/core/agent/agent-error';
 import type { AgentError, AgentScope } from '@axe/core/agent/agent-protocol';
@@ -84,11 +85,14 @@ function fileNoteOf(value: unknown): string | null {
  * tool's input is checked against its definition and the seat's leave before it runs, what it throws
  * is turned into an answer, and the calls that change something, the room or what the person keeps,
  * are kept for the seat to look over, told apart from reading by the same test its leave is
- * (`isReadOnlyTool`, see {@link refusalOf}).
+ * (`isReadOnlyTool`, see {@link refusalOf}). Every call of a tool it knows is counted, as it runs, to
+ * what the AI is doing (`AgentActivity`), as one that may change the room where its tool does not
+ * only read and the seat lets it.
  */
 @Injectable({ providedIn: 'root' })
 export class AgentToolRunner {
   private readonly permission = inject(RolePermissionService);
+  private readonly activity = inject(AgentActivity);
   private readonly handlers = new Map<string, AgentHandler>();
 
   /** The calls that changed, or tried to change, the room or what the person keeps, newest first. */
@@ -113,9 +117,25 @@ export class AgentToolRunner {
   ): Promise<AgentOutcome> {
     const definition = agentToolOf(tool);
     if (!definition) return { ok: false, error: { code: 'unknown_tool', message: `There is no tool named ${tool}.` } };
+    const refusal = refusalOf(definition, scope, this.permission.role());
+    const done = this.activity.begin(definition, refusal === null && definition.access !== 'read');
+    try {
+      return await this.runAllowed(definition, args, refusal, signal);
+    } finally {
+      done();
+    }
+  }
+
+  /** Runs a tool whose leave has been weighed, once its input is found to fit. */
+  private async runAllowed(
+    definition: AgentToolDefinition,
+    args: Readonly<Record<string, unknown>>,
+    refusal: AgentError | null,
+    signal: AbortSignal
+  ): Promise<AgentOutcome> {
+    const tool = definition.name;
     const problems = checkAgentInput(tabInputOf(definition), args);
     if (problems.length > 0) return { ok: false, error: { code: 'invalid_input', message: problems.join('; ') } };
-    const refusal = refusalOf(definition, scope, this.permission.role());
     const handler = this.handlers.get(tool);
     let outcome: AgentOutcome;
     if (refusal) outcome = { ok: false, error: refusal };

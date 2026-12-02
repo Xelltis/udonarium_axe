@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { AgentActivity } from '@axe/application/agent/agent-activity.service';
 import { AgentToolRunner, refusalOf } from '@axe/application/agent/agent-tool-runner.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
@@ -121,6 +122,34 @@ describe('AgentToolRunner', () => {
 
     runner.clearHistory();
     expect(runner.history()).toEqual([]);
+  });
+
+  it('counts every call of a tool it knows to what the AI does, as changing the room only where the tool may and the seat lets it', async () => {
+    const activity = TestBed.inject(AgentActivity);
+    const begin = vi.spyOn(activity, 'begin');
+    let release = () => undefined as unknown;
+    runner.provide({
+      send_chat: () => new Promise((resolve) => (release = () => resolve({ id: 'm1' }))),
+      read_chat: () => [],
+    });
+
+    const saying = runner.run('send_chat', { text: 'こんにちは' }, 'write', signal);
+    expect(activity.state()).toMatchObject({ kind: 'working', tool: 'send_chat', changing: true });
+    release();
+    await saying;
+    await runner.run('read_chat', {}, 'write', signal);
+    await runner.run('send_chat', { text: 'x' }, 'read', signal);
+    role = PeerRole.Guest;
+    await runner.run('send_chat', { text: 'x' }, 'write', signal);
+    await runner.run('fly', {}, 'write', signal);
+
+    expect(begin.mock.calls.map(([tool, changes]) => [tool.name, changes])).toEqual([
+      ['send_chat', true],
+      ['read_chat', false],
+      ['send_chat', false],
+      ['send_chat', false],
+    ]);
+    activity.reset();
   });
 
   it('keeps the calls that keep something for the person by the same test as their leave, a file noted by name and size', async () => {

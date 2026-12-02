@@ -19,6 +19,7 @@ import { AgentToolError } from '@axe/core/agent/agent-error';
 import type { AgentObjectSchema, AgentSchema } from '@axe/core/agent/agent-schema';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ModelStorage } from '@axe/core/storage/model-storage';
+import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clamp, clamp01 } from '@axe/core/util/clamp';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -34,6 +35,7 @@ import {
 } from '@axe/domain/tabletop/background-scroll';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
+import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { MAX_MODEL_SCALE, MIN_MODEL_SCALE, modelScaleOf, modelTurnOf } from '@axe/domain/tabletop/piece-model';
 import type { RulerEnd, RulerLine } from '@axe/domain/tabletop/ruler/ruler-line';
@@ -78,6 +80,16 @@ import {
   objectInput,
   textField,
 } from '@axe/features/agent-tools/kinds/agent-kind';
+import {
+  maskTileCount,
+  maskTilesOver,
+  MAX_TILED_MASKS,
+  nextMaskNumber,
+  rectsOverlap,
+  type SquareStretch,
+  stretchBetween,
+  type TableRect,
+} from '@axe/features/agent-tools/kinds/agent-mask-tiles';
 import { type ModelSetup, modelSetupFields } from '@axe/features/agent-tools/kinds/agent-model-setup-fields';
 import { AgentSquares, SQUARE_SCHEMA } from '@axe/features/agent-tools/kinds/agent-squares.service';
 
@@ -85,6 +97,15 @@ import { AgentSquares, SQUARE_SCHEMA } from '@axe/features/agent-tools/kinds/age
 const AT: AgentSchema = {
   ...SQUARE_SCHEMA,
   description: 'The square to lay its north-west corner in. Leave out for the middle of the table.',
+};
+
+/** The two squares at the corners of a stretch of the table an action on masks is given. */
+const MASK_STRETCH: Readonly<Record<string, AgentSchema>> = {
+  from: { ...SQUARE_SCHEMA, description: 'The square at one corner of the stretch, as its north-west one.' },
+  to: {
+    ...SQUARE_SCHEMA,
+    description: 'The square at the opposite corner, as its south-east one; it is in the stretch too.',
+  },
 };
 
 /** One end of a ruler, as the AI gives and is given it. */
@@ -954,7 +975,140 @@ export class AgentBoardKinds {
         },
       },
       remove: { access: 'write', take: (mask) => mask.destroy() },
+      wideActions: [
+        {
+          name: 'tile',
+          description: `Covers a stretch of squares of the table in view with masks, each size squares a side and smaller along the east and south edges where the stretch runs out, as making each from the menu does. They are named the name given followed by a number, counting on from the masks of that name already there, so they can be cleared by name later. At most ${MAX_TILED_MASKS} masks at once. Not on a table of hexes. Answers how many were laid and the first and last names.`,
+          access: 'write',
+          input: objectInput(
+            {
+              ...MASK_STRETCH,
+              size: {
+                type: 'integer',
+                minimum: 1,
+                maximum: 100,
+                description: 'How many squares a side each mask covers, 1 if left out.',
+              },
+              name: {
+                type: 'string',
+                maxLength: 100,
+                description: "What the masks are named before their numbers. Leave out for a new mask's name.",
+              },
+            },
+            ['from', 'to']
+          ),
+          run: (args) => this.tileMasks(args),
+        },
+        {
+          name: 'clear',
+          description:
+            'Takes away every mask on the table in view that lies over any square of a stretch, as deleting each from its menu does, or only those whose name starts with the name given. Not on a table of hexes. Answers how many were taken away.',
+          access: 'write',
+          destructive: true,
+          input: objectInput(
+            {
+              ...MASK_STRETCH,
+              name: {
+                type: 'string',
+                maxLength: 100,
+                description: 'Only the masks whose name starts with this.',
+              },
+            },
+            ['from', 'to']
+          ),
+          run: (args) => this.clearMasks(args),
+        },
+      ],
     };
+  }
+
+  /**
+   * Covers a stretch of the table in view with masks a number of squares a side, each made as the menu
+   * makes one and then laid and sized, numbered on from the masks already named alike.
+   */
+  private tileMasks(args: AgentArgs): unknown {
+    const stretch = this.maskStretch(args);
+    const size = typeof args['size'] === 'number' ? args['size'] : 1;
+    const count = maskTileCount(stretch, size);
+    if (count > MAX_TILED_MASKS) {
+      throw new AgentToolError(
+        'invalid_input',
+        `That would lay ${count} masks, more than the ${MAX_TILED_MASKS} laid at once: give a larger size, or cover the stretch a part at a time.`
+      );
+    }
+    const table = this.tabletop.currentTable;
+    const square = this.views.grid(table).sizePx;
+    const cell = this.grid();
+    const given = typeof args['name'] === 'string' ? args['name'].trim() : '';
+    const taken = this.tabletop.tableMasks.map((mask) => mask.name);
+    return GameObject.batch(() => {
+      const made = maskTilesOver(stretch, size).map((tile) => {
+        const left = (tile.col - 1) * square;
+        const top = (tile.row - 1) * square;
+        const mask = this.laidAt(this.actions.createGameTableMask({ x: left, y: top, z: 0 }), { x: left, y: top });
+        mask.width = Math.round((Math.min(left + tile.cols * square, table.width * cell) - left) / cell);
+        mask.height = Math.round((Math.min(top + tile.rows * square, table.height * cell) - top) / cell);
+        return mask;
+      });
+      const prefix = given || made[0].name;
+      const first = nextMaskNumber(prefix, taken);
+      made.forEach((mask, place) => {
+        mask.name = `${prefix}${first + place}`;
+      });
+      return { made: made.length, first: made[0].name, last: made[made.length - 1].name };
+    });
+  }
+
+  /**
+   * Takes away the masks on the table in view lying over any square of a stretch, those whose name
+   * starts with the name given where one is, as the menu deletes each.
+   */
+  private clearMasks(args: AgentArgs): unknown {
+    const stretch = this.maskStretch(args);
+    const table = this.tabletop.currentTable;
+    const square = this.views.grid(table).sizePx;
+    const cell = this.grid();
+    const over: TableRect = {
+      left: (stretch.west - 1) * square,
+      top: (stretch.north - 1) * square,
+      right: Math.min(stretch.east * square, table.width * cell),
+      bottom: Math.min(stretch.south * square, table.height * cell),
+    };
+    const prefix = typeof args['name'] === 'string' ? args['name'].trim() : '';
+    const cleared = this.tabletop.tableMasks.filter(
+      (mask) =>
+        mask.name.startsWith(prefix) &&
+        rectsOverlap(over, {
+          left: mask.location.x,
+          top: mask.location.y,
+          right: mask.location.x + mask.width * cell,
+          bottom: mask.location.y + mask.height * cell,
+        })
+    );
+    GameObject.batch(() => {
+      for (const mask of cleared) mask.destroy();
+    });
+    return { removed: cleared.length };
+  }
+
+  /**
+   * The stretch of squares an action on masks is given, on the table in view, refused off the table
+   * and on a table of hexes, whose cells a mask's rectangle does not lay over a square at a time.
+   */
+  private maskStretch(args: AgentArgs): SquareStretch {
+    if (isHexGrid(this.tabletop.currentTable.gridType)) {
+      throw new AgentToolError(
+        'invalid_input',
+        'Masks are laid over a stretch a square at a time on a table of squares only; this one is of hexes.'
+      );
+    }
+    const ends = [args['from'], args['to']] as AgentSquare[];
+    for (const end of ends) {
+      if (this.views.cellOf(end) < 0) {
+        throw new AgentToolError('invalid_input', `There is no square ${end.col},${end.row} on the table in view.`);
+      }
+    }
+    return stretchBetween(ends[0], ends[1]);
   }
 
   private whiteBoard(): AgentKind<WhiteBoard> {

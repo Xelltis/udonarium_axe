@@ -275,6 +275,15 @@
       "disconnect": "切る",
       "port": "ブリッジの番号",
       "waiting": "ブリッジが動き出すまで、数秒ごとに探し続けます。",
+      "activity": {
+        "working": "動いています（{{tool}}）",
+        "workingQuiet": "動いています",
+        "waiting": "待っています"
+      },
+      "typing": {
+        "label": "AIが動いている間、チャットに「入力中」を出す",
+        "hint": "AIが発言やコマの移動などをしている間、部屋の全員のチャットに、AIが話す名前で「入力中」が出ます。この設定はこのブラウザにだけ覚えます"
+      },
       "state": {
         "idle": "つないでいません",
         "connecting": "ブリッジを探しています…",
@@ -337,7 +346,26 @@
         "apply_scene": "シーンを適用する",
         "send_scenario_text": "シナリオテキストを送る",
         "place_range": "射程を置く",
-        "remove_range": "射程を消す"
+        "remove_range": "射程を消す",
+        "check_chat": "送る前に確かめる",
+        "list_music": "音楽の一覧",
+        "list_room_snapshots": "スナップショットの一覧",
+        "save_room": "部屋を保存する",
+        "save_room_snapshot": "スナップショットを取る",
+        "describe_kinds": "物の種類を読む",
+        "list_objects": "物の一覧",
+        "get_object": "物を読む",
+        "set_piece_picture": "コマの絵を選ぶ",
+        "set_turn_order": "行動順を並べる",
+        "create_object": "物を作る",
+        "change_object": "物を書き換える",
+        "remove_object": "物を消す",
+        "act_on_object": "物を操作する",
+        "import_asset": "素材を取り込む",
+        "import_character": "キャラクターを取り込む",
+        "load_room": "部屋を読み込む",
+        "play_music": "BGMを流す",
+        "generate_map": "マップを作る"
       },
       "notice": {
         "startedRead": "{{name}} がAI連携をはじめました（読むだけ）",

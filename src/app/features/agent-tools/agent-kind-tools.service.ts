@@ -6,7 +6,12 @@ import { checkAgentInput } from '@axe/core/agent/agent-schema';
 import type { AgentAccess } from '@axe/core/agent/agent-tools';
 import { GameObject } from '@axe/core/sync/game-object';
 import { filterByName, findOne, textArg } from '@axe/features/agent-tools/agent-lookup';
-import type { AgentArgs, AgentKindField, AnyAgentKind } from '@axe/features/agent-tools/kinds/agent-kind';
+import type {
+  AgentArgs,
+  AgentKindField,
+  AgentKindWideAction,
+  AnyAgentKind,
+} from '@axe/features/agent-tools/kinds/agent-kind';
 import { AgentKinds } from '@axe/features/agent-tools/kinds/agent-kinds.service';
 
 /** How many things a list answers with when the AI names no limit. */
@@ -56,13 +61,23 @@ export class AgentKindTools {
         ? { create: { by: kind.create.access, description: kind.create.description, options: kind.create.input } }
         : {}),
       ...(kind.remove ? { remove: { by: kind.remove.access } } : {}),
-      actions: (kind.actions ?? []).map((action) => ({
-        name: action.name,
-        description: action.description,
-        by: action.access,
-        args: action.input,
-        ...(action.destructive ? { destructive: true } : {}),
-      })),
+      actions: [
+        ...(kind.actions ?? []).map((action) => ({
+          name: action.name,
+          description: action.description,
+          by: action.access,
+          args: action.input,
+          ...(action.destructive ? { destructive: true } : {}),
+        })),
+        ...(kind.wideActions ?? []).map((action) => ({
+          name: action.name,
+          description: action.description,
+          by: action.access,
+          args: action.input,
+          whole_kind: true,
+          ...(action.destructive ? { destructive: true } : {}),
+        })),
+      ],
     }));
   }
 
@@ -204,9 +219,11 @@ export class AgentKindTools {
   private act(args: AgentArgs): unknown {
     const kind = this.kind(args);
     const wanted = textArg(args, 'action');
+    const wide = (kind.wideActions ?? []).find((each) => each.name === wanted);
+    if (wide) return this.actOnKind(kind, wide, args);
     const action = (kind.actions ?? []).find((each) => each.name === wanted);
     if (!action) {
-      const known = (kind.actions ?? []).map((each) => each.name);
+      const known = [...(kind.actions ?? []), ...(kind.wideActions ?? [])].map((each) => each.name);
       throw new AgentToolError(
         'invalid_input',
         `A ${kind.kind} has no action called ${wanted}${known.length ? ` (it has ${known.join(', ')})` : ''}.`
@@ -216,6 +233,20 @@ export class AgentKindTools {
     const actionArgs = this.record(args['args']);
     this.check(action.input, actionArgs, 'args');
     return action.run(this.changeable(kind, textArg(args, 'id')), actionArgs);
+  }
+
+  /** Does an action to the things of a kind as a whole, which names none of them. */
+  private actOnKind(kind: AnyAgentKind, action: AgentKindWideAction, args: AgentArgs): unknown {
+    if (textArg(args, 'id')) {
+      throw new AgentToolError(
+        'invalid_input',
+        `${action.name} is done to the ${kind.kind}s as a whole, not to one of them: give no id.`
+      );
+    }
+    this.allow(action.access, `${action.name} ${kind.kind}s`);
+    const actionArgs = this.record(args['args']);
+    this.check(action.input, actionArgs, 'args');
+    return action.run(actionArgs);
   }
 
   /** The thing an id names, where this seat may change it as the screen lets it (see `AgentKind.refuse`). */

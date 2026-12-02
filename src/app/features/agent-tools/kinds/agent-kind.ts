@@ -64,6 +64,21 @@ export interface AgentKindAction<T> {
 }
 
 /**
+ * Something done to the things of a kind as a whole rather than to one of them, as a stretch of the
+ * table is covered with masks or cleared of them at once, which the screen does a thing at a time:
+ * who may, what it takes, and the doing, which answers what came of it. It names no thing, so it is
+ * done where the kind has none yet.
+ */
+export interface AgentKindWideAction {
+  readonly name: string;
+  readonly description: string;
+  readonly access: AgentAccess;
+  readonly input: AgentObjectSchema;
+  readonly destructive?: boolean;
+  run(args: AgentArgs): unknown;
+}
+
+/**
  * A kind of thing in the room as the AI link's generic tools offer it: what it is, its fields, the
  * things of it this seat may come across, and whether and how one is made, taken away or acted on.
  * Each kind goes by the rules the screen holds it to, and does what it does through the services the
@@ -92,6 +107,8 @@ export interface AgentKind<T> {
   readonly create?: AgentKindCreate<T>;
   readonly remove?: AgentKindRemove<T>;
   readonly actions?: readonly AgentKindAction<T>[];
+  /** What is done to the things of the kind as a whole, listed among its actions as taking no id. */
+  readonly wideActions?: readonly AgentKindWideAction[];
 }
 
 /** A kind of any thing, as the tools hold them side by side. */

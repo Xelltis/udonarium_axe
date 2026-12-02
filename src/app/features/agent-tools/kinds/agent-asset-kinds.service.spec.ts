@@ -327,6 +327,29 @@ describe('AgentAssetKinds', () => {
       expect(goblin.location.name).toBe('graveyard');
     });
 
+    it('tips a piece over and stands it up again as the handle beside its picture does, within the turn the handle makes', () => {
+      const goblin = pieceAt('ゴブリン', 2, 2);
+
+      expect(change('character', goblin.identifier, { roll: 90 })).toMatchObject({ roll: 90, rotation: 0 });
+      expect(goblin.roll).toBe(90);
+      expect(change('character', goblin.identifier, { roll: -345 })).toMatchObject({ roll: -345 });
+      expect(change('character', goblin.identifier, { roll: 0 })).toMatchObject({ roll: 0 });
+      expect(() => change('character', goblin.identifier, { roll: 400 })).toThrow('fields.roll must be at most 360');
+      expect(goblin.roll).toBe(0);
+    });
+
+    it('neither reads nor tips a piece this seat may not open', () => {
+      playAs(PeerRole.Player);
+      const dragon = pieceAt('ドラゴン', 4, 4);
+      dragon.owner = 'gm-user';
+      dragon.disclosureMode = 'gm';
+      dragon.roll = 30;
+
+      expect(get('character', dragon.identifier)).not.toHaveProperty('roll');
+      expect(() => change('character', dragon.identifier, { roll: 90 })).toThrow(/may not open this piece/);
+      expect(dragon.roll).toBe(30);
+    });
+
     it('turns a light on with a lamp kind, and sets how far the piece sees', () => {
       const goblin = pieceAt('ゴブリン', 2, 2);
 

@@ -275,6 +275,15 @@
       "disconnect": "끊기",
       "port": "브리지 번호",
       "waiting": "브리지가 시작될 때까지 몇 초마다 계속 찾습니다.",
+      "activity": {
+        "working": "움직이고 있습니다 ({{tool}})",
+        "workingQuiet": "움직이고 있습니다",
+        "waiting": "기다리고 있습니다"
+      },
+      "typing": {
+        "label": "AI가 움직이는 동안 채팅에 \"입력 중\" 표시",
+        "hint": "AI가 발언하거나 말을 옮기는 등의 동안, 방 전원의 채팅에 AI가 말하는 이름으로 \"입력 중\"이 표시됩니다. 이 설정은 이 브라우저에만 기억합니다"
+      },
       "state": {
         "idle": "연결되어 있지 않습니다",
         "connecting": "브리지를 찾는 중…",
@@ -337,7 +346,26 @@
         "apply_scene": "장면 적용",
         "send_scenario_text": "시나리오 텍스트 보내기",
         "place_range": "사거리 놓기",
-        "remove_range": "사거리 지우기"
+        "remove_range": "사거리 지우기",
+        "check_chat": "보내기 전에 확인하기",
+        "list_music": "음악 목록",
+        "list_room_snapshots": "스냅숏 목록",
+        "save_room": "방 저장하기",
+        "save_room_snapshot": "스냅숏 찍기",
+        "describe_kinds": "물건 종류 읽기",
+        "list_objects": "물건 목록",
+        "get_object": "물건 읽기",
+        "set_piece_picture": "말 그림 고르기",
+        "set_turn_order": "행동 순서 정렬",
+        "create_object": "물건 만들기",
+        "change_object": "물건 바꾸기",
+        "remove_object": "물건 지우기",
+        "act_on_object": "물건 조작하기",
+        "import_asset": "소재 가져오기",
+        "import_character": "캐릭터 가져오기",
+        "load_room": "방 불러오기",
+        "play_music": "BGM 틀기",
+        "generate_map": "맵 만들기"
       },
       "notice": {
         "startedRead": "{{name}} 님이 AI 연동을 시작했습니다(읽기만)",

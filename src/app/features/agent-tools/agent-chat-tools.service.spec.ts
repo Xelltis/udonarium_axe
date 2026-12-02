@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { AgentActivity } from '@axe/application/agent/agent-activity.service';
 import { AgentViews } from '@axe/application/agent/agent-views.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { diceRolled$ } from '@axe/core/event/domain-events';
@@ -105,6 +106,21 @@ describe('AgentChatTools', () => {
 
     expect(result.lines[0]).toMatchObject({ speaker: expect.stringContaining('ゴブリン'), to: ['AI GM'] });
     expect(said()[0].sendTo).toEqual(['ai-gm-user']);
+  });
+
+  it('is shown typing next in the tab and as the speaker of its own last line, not of one a tool says for it', async () => {
+    const activity = TestBed.inject(AgentActivity);
+    const goblin = GameCharacter.create('ゴブリン', 1, '');
+    goblin.location = { name: 'table', x: 0, y: 0 };
+    goblin.update();
+
+    await call('send_chat', { text: 'ギギッ', as: 'ゴブリン' });
+    expect(activity.voice()).toEqual({ tab: main.identifier, speaker: goblin.identifier });
+    await tools.say('補足です', '', '', '');
+    expect(activity.voice()).toEqual({ tab: main.identifier, speaker: goblin.identifier });
+    await call('send_chat', { text: 'ようこそ' });
+    expect(activity.voice()).toEqual({ tab: main.identifier, speaker: PeerCursor.myCursor.identifier });
+    activity.reset();
   });
 
   it('whispers to the seat that owns a piece named, and refuses a piece no seat here owns', async () => {

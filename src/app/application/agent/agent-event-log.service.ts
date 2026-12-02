@@ -1,5 +1,6 @@
 import { DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { type AgentChatLine, type AgentSquare, AgentViews } from '@axe/application/agent/agent-views.service';
+import { type SeatLinkNews, SeatLinkWatch } from '@axe/application/agent/seat-link-watch';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
@@ -10,6 +11,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { PeerRole } from '@axe/domain/peer/peer-role';
 
 /** Something that happened in the room, as the AI is told it. */
 export type AgentEvent =
@@ -29,6 +31,7 @@ export type AgentEvent =
     }
   | { readonly kind: 'table_switched'; readonly table: { readonly id: string; readonly name: string } }
   | { readonly kind: 'seat_joined' | 'seat_left'; readonly seat: string }
+  | SeatLinkNews
   | { readonly kind: 'seat_role_changed'; readonly role: AgentSeatRole; readonly was: AgentSeatRole };
 
 /** What a wait returns: what happened, and the cursor to carry on from. */
@@ -51,12 +54,24 @@ interface Known {
   readonly altitude: number;
 }
 
+/** A seat in the room as it was last heard: its name, and whether it watches the room. */
+interface SeatHere {
+  readonly name: string;
+  readonly watching: boolean;
+}
+
 /**
  * What has happened in the room since an AI was linked, kept to be waited for and read in order:
  * chat lines this seat may read, turns and rounds moving on, pieces this seat sees coming, going and
  * moving (a move is told once the piece has settled, at the square it ended on), the table switching,
- * seats coming and going, and this seat's own role changing within a room. Nothing is kept before the
- * log is started, nor after it is stopped.
+ * seats coming and going, the links of the seats that play dropping and coming back (see
+ * {@link SeatLinkWatch}), and this seat's own role changing within a room. Nothing is kept before the
+ * log is started, nor after it is stopped, and nothing is timed meanwhile.
+ *
+ * A seat is a person, told apart by the user it stands for: a seat is in the room while this tab holds
+ * a cursor of that person's, as it does on a room server while the server lists them and among peers
+ * while this tab reaches them, each for a while after (the cursor's own wait for a peer gone). Its
+ * comings and goings and its link are heard from that one reading, the seat of this tab left out.
  */
 @Injectable({ providedIn: 'root' })
 export class AgentEventLog {
@@ -72,7 +87,10 @@ export class AgentEventLog {
   private readonly waiters = new Set<() => void>();
   private readonly settling = new Map<string, ReturnType<typeof setTimeout>>();
   private known = new Map<string, Known>();
-  private seats = new Map<string, string>();
+  private seats = new Map<string, SeatHere>();
+  private readonly links = new SeatLinkWatch((news) => this.push(news));
+  /** The room the seats' links are watched in, empty outside any. */
+  private linksRoom = '';
   private stops: (() => void)[] = [];
   private seq = 0;
   /** What this run of the log is told apart by in its cursors, so that a cursor from before a restart is known. */
@@ -128,7 +146,10 @@ export class AgentEventLog {
     if (this.running()) return;
     this.run = Date.now().toString(36);
     this.known = new Map(this.views.visiblePieces().map((piece) => [piece.identifier, this.knownOf(piece)]));
-    this.seats = this.seatNames();
+    this.seats = this.seatsHere();
+    this.links.forget();
+    this.linksRoom = roomOfMySeat();
+    if (this.linksRoom !== '') for (const [key, seat] of this.seats) this.links.cameIn(key, seat.name);
     const progress = this.turns.progress();
     this.turnKey = `${progress.round}|${progress.phase}|${progress.currentIdentifier}`;
     this.tableId = this.tabletop.currentTable.identifier;
@@ -137,7 +158,9 @@ export class AgentEventLog {
     this.stops = [
       this.objectChange.messageAdded$.subscribe(({ messageIdentifier }) => this.heardLine(messageIdentifier)),
       this.objectChange.onObjectChangedForAlias([GameCharacter.aliasName], ({ identifier }) => this.settle(identifier)),
-      this.objectChange.objectRemoved$.subscribe(({ identifier }) => this.settle(identifier)),
+      this.objectChange.objectRemoved$.subscribe(({ identifier, aliasName }) =>
+        aliasName === PeerCursor.aliasName ? this.heardSeats() : this.settle(identifier)
+      ),
       this.objectChange.onObjectChangedForAlias([PeerCursor.aliasName], () => this.heardSeats()),
     ];
     this.running.set(true);
@@ -149,6 +172,7 @@ export class AgentEventLog {
     this.stops = [];
     for (const timer of this.settling.values()) clearTimeout(timer);
     this.settling.clear();
+    this.links.forget();
     this.events.length = 0;
     this.running.set(false);
     for (const wake of this.waiters) wake();
@@ -268,10 +292,29 @@ export class AgentEventLog {
     };
   }
 
+  /**
+   * Tells the seats that came into the room and went out of it since last heard, and hands the same to
+   * the watch on their links, within the room this seat is in: in another room, or outside any, the
+   * seats of the room before are watched no more.
+   */
   private heardSeats(): void {
-    const now = this.seatNames();
-    for (const [id, name] of now) if (!this.seats.has(id)) this.push({ kind: 'seat_joined', seat: name });
-    for (const [id, name] of this.seats) if (!now.has(id)) this.push({ kind: 'seat_left', seat: name });
+    const now = this.seatsHere();
+    const room = roomOfMySeat();
+    if (room !== this.linksRoom) {
+      this.links.forget();
+      this.linksRoom = room;
+    }
+    const watched = room !== '';
+    for (const [key, seat] of now) {
+      if (this.seats.has(key)) continue;
+      this.push({ kind: 'seat_joined', seat: seat.name });
+      if (watched) this.links.cameIn(key, seat.name);
+    }
+    for (const [key, seat] of this.seats) {
+      if (now.has(key)) continue;
+      this.push({ kind: 'seat_left', seat: seat.name });
+      if (watched) this.links.wentOut(key, seat.name, seat.watching);
+    }
     this.seats = now;
   }
 
@@ -289,14 +332,24 @@ export class AgentEventLog {
     if (changed) this.push({ kind: 'seat_role_changed', role, was });
   }
 
-  private seatNames(): Map<string, string> {
-    const mine = PeerCursor.myCursor?.identifier;
-    return new Map(
-      this.objectStore
-        .getObjects<PeerCursor>(PeerCursor)
-        .filter((cursor) => cursor.identifier !== mine)
-        .map((cursor) => [cursor.identifier, cursor.name])
-    );
+  /**
+   * The seats in the room now, as this tab holds their cursors: one for each person, by the user it
+   * stands for (by the cursor, for one that stands for none), the latest cursor's name and role for a
+   * person whose cursor from before the page was opened again is still held. This seat is left out,
+   * by its cursor and by its user.
+   */
+  private seatsHere(): Map<string, SeatHere> {
+    const mine = PeerCursor.myCursor;
+    const seats = new Map<string, SeatHere>();
+    for (const cursor of this.objectStore.getObjects<PeerCursor>(PeerCursor)) {
+      if (cursor.identifier === mine?.identifier) continue;
+      if (cursor.userId !== '' && cursor.userId === mine?.userId) continue;
+      seats.set(cursor.userId || cursor.identifier, {
+        name: cursor.name,
+        watching: cursor.role === PeerRole.Guest,
+      });
+    }
+    return seats;
   }
 }
 

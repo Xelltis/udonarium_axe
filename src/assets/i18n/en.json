@@ -275,6 +275,15 @@
       "disconnect": "Disconnect",
       "port": "Bridge port",
       "waiting": "Looking for the bridge every few seconds until it starts.",
+      "activity": {
+        "working": "At work ({{tool}})",
+        "workingQuiet": "At work",
+        "waiting": "Waiting"
+      },
+      "typing": {
+        "label": "Show the AI typing in the chat while it is at work",
+        "hint": "While the AI speaks, moves pieces and so on, everyone in the room sees the name it speaks as typing in the chat. Kept in this browser only"
+      },
       "state": {
         "idle": "Not connected",
         "connecting": "Looking for the bridge…",
@@ -337,7 +346,26 @@
         "apply_scene": "Set a scene",
         "send_scenario_text": "Send a scenario text",
         "place_range": "Place a range",
-        "remove_range": "Remove a range"
+        "remove_range": "Remove a range",
+        "check_chat": "Check chat lines before sending",
+        "list_music": "List the music",
+        "list_room_snapshots": "List the room snapshots",
+        "save_room": "Save the room to a file",
+        "save_room_snapshot": "Take a room snapshot",
+        "describe_kinds": "Describe the kinds of things",
+        "list_objects": "List the things of a kind",
+        "get_object": "Read a thing",
+        "set_piece_picture": "Switch the picture a piece shows",
+        "set_turn_order": "Put the turn order in order",
+        "create_object": "Make a thing",
+        "change_object": "Change a thing",
+        "remove_object": "Take a thing away",
+        "act_on_object": "Act on a thing",
+        "import_asset": "Take in a picture, sound or model",
+        "import_character": "Take in a character sheet",
+        "load_room": "Load a room",
+        "play_music": "Put music on",
+        "generate_map": "Make a map"
       },
       "notice": {
         "startedRead": "{{name}} linked an AI (read only)",

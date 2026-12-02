@@ -1,10 +1,15 @@
 import { TestBed } from '@angular/core/testing';
+import { AGENT_AT_WORK_MS, AgentActivity } from '@axe/application/agent/agent-activity.service';
 import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { WRITING_NOTICE_REST_MS, WRITING_NOTICE_SEND } from '@axe/application/chat/writing-notice';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
-import { AGENT_PROTOCOL_VERSION } from '@axe/core/agent/agent-protocol';
-import { agentToolsDigest } from '@axe/core/agent/agent-tools';
+import { AGENT_PROTOCOL_VERSION, type GmRun } from '@axe/core/agent/agent-protocol';
+import { agentToolOf, agentToolsDigest } from '@axe/core/agent/agent-tools';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { ChatTab } from '@axe/domain/chat/chat-tab';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { AiLinkService } from '@axe/features/ai-link/ai-link.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
@@ -59,6 +64,9 @@ describe('AiLinkService', () => {
   let notices: string[];
   let openPanel: ReturnType<typeof vi.fn>;
   let panelStands: boolean;
+  /** The typing notices sent, as the tab, whom alone, and the speaker. */
+  let typed: [string, string | undefined, string | undefined][];
+  let tabs: ChatTab[];
 
   function make(): AiLinkService {
     TestBed.configureTestingModule({
@@ -76,9 +84,18 @@ describe('AiLinkService', () => {
         },
         {
           provide: ChatMessageService,
-          useValue: { sendSystemNotice: (_kind: string, text: string) => notices.push(text) },
+          useValue: {
+            sendSystemNotice: (_kind: string, text: string) => notices.push(text),
+            get chatTabs() {
+              return tabs;
+            },
+          },
         },
         { provide: RoomPanelService, useValue: { open: openPanel, isOpen: () => panelStands } },
+        {
+          provide: WRITING_NOTICE_SEND,
+          useValue: (tab: string, to?: string, speaker?: string) => typed.push([tab, to, speaker]),
+        },
       ],
     });
     return TestBed.inject(AiLinkService);
@@ -87,6 +104,8 @@ describe('AiLinkService', () => {
   beforeEach(() => {
     sockets.length = 0;
     notices = [];
+    typed = [];
+    tabs = [];
     openPanel = vi.fn();
     panelStands = false;
     role = PeerRole.GameMaster;
@@ -122,6 +141,7 @@ describe('AiLinkService', () => {
       port: 47610,
       scope: 'write',
       lentFrom: null,
+      typing: true,
     });
   });
 
@@ -330,5 +350,154 @@ describe('AiLinkService', () => {
     link.connect();
 
     expect(sockets[0].url).toBe('ws://127.0.0.1:5001/axe');
+  });
+  describe('what the AI does, and showing it typing', () => {
+    let activity: AgentActivity;
+    let tab: ChatTab;
+
+    /** A link to a bridge handing an AI app's calls on, with a chat tab in the room. */
+    function linked(): AiLinkService {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+      PeerCursor.createMyCursor();
+      PeerCursor.myCursor.role = role;
+      tab = new ChatTab();
+      tab.name = 'メイン';
+      tab.initialize();
+      tabs = [tab];
+      const link = make();
+      activity = TestBed.inject(AgentActivity);
+      link.connect();
+      sockets[0].greet();
+      TestBed.tick();
+      return link;
+    }
+
+    function tellRun(run: GmRun): void {
+      const status = { run, model: '', spentUsd: 0, budgetUsd: 0, contextTokens: 0, kept: true, starts: 1 };
+      sockets[0].onmessage?.({ data: JSON.stringify({ type: 'gm.status', status }) });
+      TestBed.tick();
+    }
+
+    function call(tool: string, changes: boolean): () => void {
+      const done = activity.begin(agentToolOf(tool)!, changes);
+      TestBed.tick();
+      return () => {
+        done();
+        TestBed.tick();
+      };
+    }
+
+    /** How many timers wait, once the screen's own redraw, due at once, has run. */
+    function waiting(): number {
+      vi.advanceTimersByTime(0);
+      return vi.getTimerCount();
+    }
+
+    afterEach(() => {
+      TestBed.inject(AiLinkService).disconnect();
+      PeerCursor.myCursor = null!;
+      for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+    });
+
+    it('shows everyone the AI typing, in the tab and as the speaker it spoke in last, while at work on the room', () => {
+      const link = linked();
+      activity.spoke({ tab: tab.identifier, speaker: 'goblin' });
+      const said = call('send_chat', true);
+
+      expect(link.activity()).toEqual({ kind: 'working', tool: 'send_chat', changing: true });
+      expect(typed).toEqual([[tab.identifier, undefined, 'goblin']]);
+      vi.advanceTimersByTime(WRITING_NOTICE_REST_MS * 10);
+      expect(typed.length).toBeGreaterThanOrEqual(10);
+      expect(new Set(typed.map((notice) => notice.join('|')))).toEqual(new Set([`${tab.identifier}||goblin`]));
+
+      said();
+      vi.advanceTimersByTime(AGENT_AT_WORK_MS);
+      TestBed.tick();
+      const told = typed.length;
+      vi.advanceTimersByTime(5_000);
+      expect(typed).toHaveLength(told);
+      expect(link.activity().kind).toBe('idle');
+    });
+
+    it('shows the seat itself typing in the tab it would speak in, before the AI has spoken', () => {
+      linked();
+      call('move_piece', true);
+
+      expect(typed).toEqual([[tab.identifier, undefined, PeerCursor.myCursor.identifier]]);
+    });
+
+    it('tells the AI reading or waiting without showing it typing', () => {
+      const link = linked();
+      const read = call('read_chat', false);
+      expect(link.activity()).toEqual({ kind: 'working', tool: 'read_chat', changing: false });
+      read();
+      call('wait_for_events', false);
+      expect(link.activity()).toEqual({ kind: 'waiting', tool: null, changing: false });
+
+      vi.advanceTimersByTime(60_000);
+      expect(typed).toEqual([]);
+    });
+
+    it('goes by how a running game master stands, and shows nothing at work once its turn is over', () => {
+      const link = linked();
+      tellRun('thinking');
+      expect(link.activity()).toEqual({ kind: 'working', tool: null, changing: false });
+      call('send_chat', true)();
+      expect(link.activity()).toEqual({ kind: 'working', tool: 'send_chat', changing: true });
+      expect(typed.length).toBe(1);
+
+      tellRun('waiting');
+      expect(link.activity()).toEqual({ kind: 'waiting', tool: null, changing: false });
+      vi.advanceTimersByTime(5_000);
+      expect(typed.length).toBe(1);
+
+      tellRun('thinking');
+      expect(link.activity()).toEqual({ kind: 'working', tool: null, changing: false });
+      tellRun('off');
+      expect(link.activity()).toEqual({ kind: 'idle', tool: null, changing: false });
+    });
+
+    it('shows no typing once turned off, and keeps that in this browser', () => {
+      const link = linked();
+      link.setTyping(false);
+      call('send_chat', true);
+
+      expect(typed).toEqual([]);
+      expect(link.activity().kind).toBe('working');
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.aiLink)!)).toMatchObject({ typing: false });
+      TestBed.resetTestingModule();
+      expect(make().typing()).toBe(false);
+    });
+
+    it('shows no typing in a tab the seat may not speak in, as the chat box shows none, a watching seat’s among them', () => {
+      role = PeerRole.Guest;
+      linked();
+      call('send_chat', true);
+      expect(typed).toEqual([]);
+
+      TestBed.inject(AiLinkService).disconnect();
+      PeerCursor.myCursor.role = PeerRole.Player;
+      tab.plCanSpeak = false;
+      TestBed.inject(AiLinkService).connect();
+      sockets.at(-1)!.greet();
+      TestBed.tick();
+      call('send_chat', true);
+      expect(typed).toEqual([]);
+    });
+
+    it('lets go of every timer, and of what the AI was doing, once the link ends', () => {
+      const link = linked();
+      const before = waiting();
+      call('send_chat', true)();
+      expect(waiting()).toBeGreaterThan(before);
+
+      link.disconnect();
+      TestBed.tick();
+      expect(link.activity().kind).toBe('idle');
+      expect(waiting()).toBe(before);
+      const told = typed.length;
+      vi.advanceTimersByTime(60_000);
+      expect(typed).toHaveLength(told);
+    });
   });
 });

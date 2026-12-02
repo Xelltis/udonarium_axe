@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 import { MAP_KINDS } from '@axe/application/tabletop/map-generation/map-settings';
+import { AGENT_TOOLS } from '@axe/core/agent/agent-tools';
 import { CHAT_SOUND_TYPES } from '@axe/domain/chat/chat-sound';
 import { AILMENT_LOOKS } from '@axe/domain/effect/ailment-looks';
 import { AMBIENCE_BRIGHTNESS } from '@axe/domain/effect/ambience/ambience-brightness';
@@ -131,6 +132,7 @@ const CHOICES: Record<string, readonly string[]> = {
   'feature.boardSwitch.reader.': SWITCH_SECRET_READERS,
   'feature.boardSwitch.spawnPlace.': SWITCH_SPAWN_PLACES,
   'feature.boardSwitch.toggle.': SWITCH_TOGGLES,
+  'feature.aiLink.tools.': AGENT_TOOLS.map((tool) => tool.name),
 };
 
 function dictionary(language: string): Record<string, unknown> {

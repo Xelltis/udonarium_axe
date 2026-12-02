@@ -2,6 +2,8 @@ import { inject, Injectable } from '@angular/core';
 import type { AgentHandler } from '@axe/application/agent/agent-tool-runner.service';
 import { AgentViews } from '@axe/application/agent/agent-views.service';
 import { ImageTagLockService } from '@axe/application/file/image-tag-lock.service';
+import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
+import { toSortableValue } from '@axe/application/inventory/game-object-inventory-helpers';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { PieceStepService } from '@axe/application/tabletop/piece-step.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
@@ -10,15 +12,21 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
+import { GameObject } from '@axe/core/sync/game-object';
+import { delay } from '@axe/core/util/delay';
+import { takesSharedValue, writeElementField } from '@axe/domain/character/alias-mate-follow';
 import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { findImageIdentifierByName } from '@axe/domain/chat/chat-portrait-command';
 import { DataElement } from '@axe/domain/data/data-element';
+import { SortOrder } from '@axe/domain/data/data-summary-setting';
+import { findReferencedElement } from '@axe/domain/data/element-reference';
 import { ImageTag } from '@axe/domain/media/image-tag';
 import { cellCenterOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { AgentChatTools } from '@axe/features/agent-tools/agent-chat-tools.service';
 import { findOne, numberArg, textArg } from '@axe/features/agent-tools/agent-lookup';
 import { AgentReadTools } from '@axe/features/agent-tools/agent-read-tools.service';
+import { turnSortValuesFor } from '@axe/features/agent-tools/agent-turn-values';
 
 /** How long a resource change said in chat is waited for before the value is read as it stands. */
 const CHANGE_WAIT_MS = 3000;
@@ -41,6 +49,7 @@ export class AgentPieceTools {
   private readonly actions = inject(TabletopActionService);
   private readonly targets = inject(PieceTargetService);
   private readonly turns = inject(TurnOrderService);
+  private readonly inventory = inject(GameObjectInventoryService);
   private readonly permission = inject(RolePermissionService);
   private readonly tagLock = inject(ImageTagLockService);
 
@@ -70,6 +79,7 @@ export class AgentPieceTools {
       return { targets: aimed.map((piece) => ({ id: piece.identifier, name: this.views.nameOf(piece) })) };
     },
     advance_turn: (args) => this.advanceTurn(textArg(args, 'action'), textArg(args, 'piece')),
+    set_turn_order: (args) => this.setTurnOrder((args['pieces'] as string[] | undefined) ?? []),
     create_piece: (args) => this.create(args),
     remove_piece: (args) => {
       const piece = this.read.piece(textArg(args, 'piece'));
@@ -229,6 +239,99 @@ export class AgentPieceTools {
     return this.read.handlers['get_turn_order']({}, { signal: new AbortController().signal });
   }
 
+  /**
+   * Puts pieces of the turn order in the order given by writing the sheet item the order is sorted by
+   * on their sheets, as a value typed into the inventory is written (see {@link turnSortValuesFor}),
+   * and answers what was written and the order as it then stands. Taken side by side, the sides keep
+   * their places, and the answer says so where that leaves the pieces otherwise than given. A seat
+   * puts the order in order where it may move the turn on (`TurnOrderService.canTakeTurns`), and
+   * writes only on the sheets it may open, as the inventory's own cells.
+   */
+  private async setTurnOrder(references: readonly string[]): Promise<unknown> {
+    if (!this.turns.canTakeTurns) {
+      throw new AgentToolError('not_allowed', 'This seat watches the room and may not change it.');
+    }
+    const item = this.inventory.sortTag.trim();
+    if (!item) {
+      throw new AgentToolError(
+        'invalid_input',
+        'The turn order follows the order the pieces were put on the table, sorted by no sheet item, so there is no value to write: name the item first, in the sort of summary-setting (change_object).'
+      );
+    }
+    const descending = this.inventory.sortOrder === SortOrder.DESC;
+    const order = this.turns.orderedCharacters();
+    const given = references.map((reference) => this.read.piece(reference));
+    for (const [place, piece] of given.entries()) {
+      if (!order.includes(piece)) {
+        throw new AgentToolError('not_found', `${this.views.nameOf(piece)} is not in the turn order.`);
+      }
+      if (given.indexOf(piece) !== place) {
+        throw new AgentToolError('invalid_input', `${this.views.nameOf(piece)} is given more than once.`);
+      }
+    }
+    const items = given.map((piece) => this.turnItem(this.sheetOpen(piece), item));
+    const values = turnSortValuesFor(
+      items.map((element) => toSortableValue(element)),
+      order
+        .filter((piece) => !given.includes(piece))
+        .map((piece) => {
+          const found = sortedItemOf(piece, item);
+          return found ? toSortableValue(found) : null;
+        }),
+      descending
+    );
+    const written: { piece: string; before: number | string; after: number }[] = [];
+    GameObject.batch(() => {
+      given.forEach((piece, place) => {
+        const element = items[place];
+        const before = toSortableValue(element);
+        if (before === values[place]) return;
+        writeElementField(element, element.isNumberResource ? 'currentValue' : 'value', values[place]);
+        written.push({ piece: this.views.nameOf(piece), before, after: values[place] });
+      });
+    });
+    await delay();
+    const now = this.turns.orderedCharacters();
+    const asGiven =
+      this.turns.turnOrderMode === 'faction'
+        ? now.filter((piece) => given.includes(piece)).every((piece, place) => piece === given[place])
+        : given.every((piece, place) => now[place] === piece);
+    return {
+      item,
+      written,
+      ...(this.read.handlers['get_turn_order']({}, { signal: new AbortController().signal }) as object),
+      ...(asGiven ? {} : { note: this.notAsGiven() }),
+    };
+  }
+
+  /** Why the order came out otherwise than given, as the answer tells it. */
+  private notAsGiven(): string {
+    return this.turns.turnOrderMode === 'faction'
+      ? 'Turns go side by side here: the pieces of each side go in the order given, and the sides keep the order the room takes them in.'
+      : 'Some pieces did not come out in the order given, as a later step of the sort decided between values it could not tell apart. Read get_turn_order.';
+  }
+
+  /**
+   * The item of a piece's sheet the turn order is sorted by, found as the inventory finds it, or a
+   * refusal for a piece without one or one worked out from other values, which cannot be written.
+   */
+  private turnItem(piece: GameCharacter, item: string): DataElement {
+    const found = sortedItemOf(piece, item);
+    if (!found) {
+      throw new AgentToolError(
+        'not_found',
+        `${this.views.nameOf(piece)} has no sheet item named ${item}, which the turn order is sorted by.`
+      );
+    }
+    if (!takesSharedValue(found)) {
+      throw new AgentToolError(
+        'invalid_input',
+        `${item} on the sheet of ${this.views.nameOf(piece)} cannot be written, as it is worked out from other values or takes no typed value.`
+      );
+    }
+    return found;
+  }
+
   private async create(args: Readonly<Record<string, unknown>>): Promise<unknown> {
     const table = this.tabletop.currentTable;
     const cell = this.cellAt(args);
@@ -261,6 +364,11 @@ export class AgentPieceTools {
     await this.steps.step(piece, table, grid, cell, true);
     return { ...this.views.piece(piece), ...(unknown.length > 0 ? { unknown_items: unknown } : {}) };
   }
+}
+
+/** The item of a piece's sheet a sort by that name reads, as the inventory sorts pieces; null for one without. */
+function sortedItemOf(piece: GameCharacter, item: string): DataElement | null {
+  return piece.rootDataElement ? findReferencedElement(piece.rootDataElement, item) : null;
 }
 
 /**

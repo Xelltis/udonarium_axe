@@ -715,6 +715,16 @@ export class AgentAssetKinds {
           piece.rotate = value;
         }
       ),
+      numberField<GameCharacter>(
+        'roll',
+        'How far it is tipped over forward or back, in degrees, as the handle beside its picture tips it: 0 stands it upright, 90 or -90 lays it down.',
+        'write',
+        { minimum: -360, maximum: 360 },
+        this.onSheet((piece) => piece.roll),
+        (piece, value) => {
+          piece.roll = value;
+        }
+      ),
       {
         ...textField<GameCharacter>(
           'image',

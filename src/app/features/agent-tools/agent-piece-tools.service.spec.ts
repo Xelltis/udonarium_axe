@@ -1,17 +1,24 @@
 import { TestBed } from '@angular/core/testing';
 import { AgentEventLog } from '@axe/application/agent/agent-event-log.service';
+import { refusalOf } from '@axe/application/agent/agent-tool-runner.service';
 import { AgentViews } from '@axe/application/agent/agent-views.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
+import { agentToolOf } from '@axe/core/agent/agent-tools';
 import type { IPeerContext } from '@axe/core/network/peer-context';
 import { resetPeerContextProvider, setPeerContextProvider } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { delay } from '@axe/core/util/delay';
 import { setPortraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
+import { DataSummarySetting, SortOrder } from '@axe/domain/data/data-summary-setting';
+import { DisclosureMode } from '@axe/domain/disclosure/disclosure';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
+import { Party } from '@axe/domain/party/party';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -296,6 +303,169 @@ describe('AgentPieceTools', () => {
     await call('advance_turn', { action: 'next_round' });
     expect(advance).toHaveBeenCalledWith({ ask: false });
     await expect(call('advance_turn', { action: 'to_piece' })).rejects.toThrow('to_piece needs a piece.');
+  });
+
+  describe('set_turn_order', () => {
+    let turns: TurnOrderService;
+
+    function quickness(piece: GameCharacter, value: number | string, attributes: Record<string, number | string> = {}) {
+      const item = DataElement.create('先制値', value, attributes);
+      piece.detailDataElement!.appendChild(item);
+      return item;
+    }
+
+    function order(): string[] {
+      return turns.orderedCharacters().map((piece) => piece.name);
+    }
+
+    beforeEach(() => {
+      turns = TestBed.inject(TurnOrderService);
+      Config.instance.turnOrderMode = 'initiative';
+      DataSummarySetting.instance.sortTag = '先制値';
+      DataSummarySetting.instance.sortOrder = SortOrder.DESC;
+    });
+
+    afterEach(() => Config.forget());
+
+    it('puts the pieces given first, handing round the values they hold, and leaves the rest after them as they were', async () => {
+      quickness(pieceAt('ゴブリン', 1, 1), 12);
+      quickness(pieceAt('アリス', 2, 1), 10);
+      quickness(pieceAt('ボブ', 3, 1), 8);
+      const cart = quickness(pieceAt('荷車', 4, 1), 5);
+      await delay();
+      expect(order()).toEqual(['ゴブリン', 'アリス', 'ボブ', '荷車']);
+
+      const answer = (await call('set_turn_order', { pieces: ['ボブ', 'ゴブリン', 'アリス'] })) as {
+        order: { name: string }[];
+      };
+
+      expect(order()).toEqual(['ボブ', 'ゴブリン', 'アリス', '荷車']);
+      expect(answer).toMatchObject({
+        item: '先制値',
+        written: [
+          { piece: 'ボブ', before: 8, after: 12 },
+          { piece: 'ゴブリン', before: 12, after: 10 },
+          { piece: 'アリス', before: 10, after: 8 },
+        ],
+      });
+      expect(answer.order.map((piece) => piece.name)).toEqual(['ボブ', 'ゴブリン', 'アリス', '荷車']);
+      expect(answer).not.toHaveProperty('note');
+      expect(cart.value).toBe(5);
+    });
+
+    it('numbers the pieces given anew past the pieces left out where the values tie, up from them where the smaller acts first', async () => {
+      quickness(pieceAt('ゴブリン', 1, 1), 10);
+      quickness(pieceAt('アリス', 2, 1), 10);
+      quickness(pieceAt('荷車', 3, 1), 10);
+
+      const down = (await call('set_turn_order', { pieces: ['アリス', 'ゴブリン'] })) as Record<string, unknown>;
+      expect(down['written']).toEqual([
+        { piece: 'アリス', before: 10, after: 12 },
+        { piece: 'ゴブリン', before: 10, after: 11 },
+      ]);
+      expect(order()).toEqual(['アリス', 'ゴブリン', '荷車']);
+
+      DataSummarySetting.instance.sortOrder = SortOrder.ASC;
+      await call('set_turn_order', { pieces: ['荷車', 'ゴブリン'] });
+      expect(order()).toEqual(['荷車', 'ゴブリン', 'アリス']);
+    });
+
+    it('writes a value as one typed into the inventory is written, to every item the order’s alias stands for', async () => {
+      DataSummarySetting.instance.aliases = [{ name: 'イニシアティブ', candidates: ['先制値', '行動値'] }];
+      DataSummarySetting.instance.sortTag = 'イニシアティブ';
+      const goblin = pieceAt('ゴブリン', 1, 1);
+      const goblinQuickness = quickness(goblin, 5);
+      const goblinAction = DataElement.create('行動値', 5, {});
+      goblin.detailDataElement!.appendChild(goblinAction);
+      const bob = quickness(pieceAt('ボブ', 2, 1), 20, { type: 'numberResource', currentValue: 7 });
+      quickness(pieceAt('アリス', 3, 1), 9);
+
+      await call('set_turn_order', { pieces: ['ボブ', 'ゴブリン', 'アリス'] });
+
+      expect(order()).toEqual(['ボブ', 'ゴブリン', 'アリス']);
+      expect(bob.currentValue).toBe(9);
+      expect(bob.value).toBe(20);
+      expect([goblinQuickness.value, goblinAction.value]).toEqual([7, 7]);
+    });
+
+    it('refuses an order by no sheet item, a piece out of the turn order or given twice, and an item it cannot write, writing nothing', async () => {
+      const goblin = quickness(pieceAt('ゴブリン', 1, 1), 3);
+      const cart = pieceAt('荷車', 2, 1);
+      quickness(cart, 1);
+      cart.noTurn = true;
+      pieceAt('アリス', 3, 1);
+      const golem = pieceAt('ゴーレム', 4, 1);
+      quickness(golem, '{筋力}*2', { fieldType: 'calc' });
+
+      await expect(call('set_turn_order', { pieces: ['荷車', 'ゴブリン'] })).rejects.toThrow(
+        '荷車 is not in the turn order.'
+      );
+      await expect(call('set_turn_order', { pieces: ['ゴブリン', 'ゴブリン'] })).rejects.toThrow(
+        'ゴブリン is given more than once.'
+      );
+      await expect(call('set_turn_order', { pieces: ['アリス', 'ゴブリン'] })).rejects.toThrow(
+        'アリス has no sheet item named 先制値, which the turn order is sorted by.'
+      );
+      await expect(call('set_turn_order', { pieces: ['ゴーレム', 'ゴブリン'] })).rejects.toThrow(/cannot be written/);
+      DataSummarySetting.instance.sortTag = '';
+      await expect(call('set_turn_order', { pieces: ['ゴブリン'] })).rejects.toThrow(/sorted by no sheet item/);
+      expect(goblin.value).toBe(3);
+    });
+
+    it('puts the pieces of each side in the order given where turns go side by side, saying the sides keep their places', async () => {
+      Config.instance.turnOrderMode = 'faction';
+      const enemies = new Party();
+      enemies.name = '敵';
+      enemies.initialize();
+      const goblin = pieceAt('ゴブリン', 1, 1);
+      goblin.partyIdentifier = enemies.identifier;
+      quickness(goblin, 12);
+      const orc = pieceAt('オーク', 2, 1);
+      orc.partyIdentifier = enemies.identifier;
+      quickness(orc, 10);
+      quickness(pieceAt('アリス', 3, 1), 8);
+
+      const answer = (await call('set_turn_order', { pieces: ['アリス', 'オーク', 'ゴブリン'] })) as Record<
+        string,
+        unknown
+      >;
+
+      expect(order()).toEqual(['オーク', 'ゴブリン', 'アリス']);
+      expect(answer['note']).toMatch(/sides keep the order the room takes them in/);
+    });
+
+    it('is let to the seats that may move the turn on, a player’s among them, and refused a watching seat', async () => {
+      PeerCursor.myCursor.role = PeerRole.Player;
+      const goblin = quickness(pieceAt('ゴブリン', 1, 1), 12);
+      quickness(pieceAt('アリス', 2, 1), 10);
+      await delay();
+      const tool = agentToolOf('set_turn_order')!;
+      expect(tool.access).toBe(agentToolOf('advance_turn')!.access);
+      expect(refusalOf(tool, 'write', PeerRole.Player)).toBeNull();
+      expect(refusalOf(tool, 'write', PeerRole.Guest)?.code).toBe('not_allowed');
+
+      await call('set_turn_order', { pieces: ['アリス', 'ゴブリン'] });
+      expect(order()).toEqual(['アリス', 'ゴブリン']);
+
+      PeerCursor.myCursor.role = PeerRole.Guest;
+      await expect(call('set_turn_order', { pieces: ['ゴブリン', 'アリス'] })).rejects.toThrow(
+        'This seat watches the room and may not change it.'
+      );
+      expect(goblin.value).toBe(10);
+    });
+
+    it('refuses a player’s seat a piece whose sheet it may not open, as the inventory keeps its cells, writing nothing', async () => {
+      PeerCursor.myCursor.role = PeerRole.Player;
+      const goblin = pieceAt('ゴブリン', 1, 1);
+      goblin.disclosureMode = DisclosureMode.GameMaster;
+      const kept = quickness(goblin, 12);
+      const alice = quickness(pieceAt('アリス', 2, 1), 10);
+
+      await expect(call('set_turn_order', { pieces: ['アリス', 'ゴブリン'] })).rejects.toThrow(
+        'This seat may not open the sheet of ゴブリン.'
+      );
+      expect([kept.value, alice.value]).toEqual([12, 10]);
+    });
   });
 
   it('puts a new piece at a square, writing its sheet and naming the items it does not have', async () => {

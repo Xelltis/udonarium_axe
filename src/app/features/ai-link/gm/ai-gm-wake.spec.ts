@@ -60,4 +60,10 @@ describe('aiGmWakeOf', () => {
     expect(aiGmWakeOf(line({ seat: 'プレイヤー' }), answering)).toBe('line');
     expect(aiGmWakeOf({ kind: 'seat_joined', seat: 'ボブ' }, answering)).toBeUndefined();
   });
+
+  it('is called by no seat’s link dropping or coming back, which reaches it with the next turn', () => {
+    expect(aiGmWakeOf({ kind: 'seat_link_trouble', seat: 'ボブ', reason: 'away' }, answering)).toBeUndefined();
+    expect(aiGmWakeOf({ kind: 'seat_link_trouble', seat: 'ボブ', reason: 'unstable' }, answering)).toBeUndefined();
+    expect(aiGmWakeOf({ kind: 'seat_link_back', seat: 'ボブ' }, answering)).toBeUndefined();
+  });
 });

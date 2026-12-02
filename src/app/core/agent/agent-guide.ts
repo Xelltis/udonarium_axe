@@ -40,6 +40,10 @@ The tools act through the seat you are connected to.
 5. Never decide what the players' characters do. Ask them, and wait for their answer with wait_for_events.
 6. When wait_for_events tells seat_role_changed, the seat now holds another role. Do not ask about it: carry on with
    what the new role may do, and call get_room if you need to see whether the seat may still change the room.
+7. Before you send a line whose syntax you are not sure of, or write lines into a chat palette, check them with
+   check_chat: it tells what would not work and what each reference comes to, and sends nothing.
+8. When wait_for_events tells seat_link_trouble, that person's link has dropped. Do not move on with anything that
+   needs their turn or their decision: wait, and tell everyone in a word. Carry on when told seat_link_back.
 
 The chat syntax is at ${CHAT_SYNTAX_GUIDE_URI}.`;
 

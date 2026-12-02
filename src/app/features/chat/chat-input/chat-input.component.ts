@@ -25,6 +25,7 @@ import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.s
 import { StampPackService } from '@axe/application/chat/stamp-pack.service';
 import { StampRulesService } from '@axe/application/chat/stamp-rules.service';
 import { stampLabel, stampWords } from '@axe/application/chat/stamp-words';
+import { WRITING_NOTICE_SEND, WritingNotice } from '@axe/application/chat/writing-notice';
 import { DiceBotCatalogService } from '@axe/application/dice/dice-bot-catalog.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -37,13 +38,12 @@ import { BatchService } from '@axe/application/ui/batch.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
-import { callWritingAMessage } from '@axe/core/event/domain-events';
 import { Logger } from '@axe/core/logging/logger';
 import { PeerContext } from '@axe/core/network/peer-context';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { coalesce, debounce } from '@axe/core/util/debounce';
+import { coalesce } from '@axe/core/util/debounce';
 import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { withoutChatDecoration } from '@axe/domain/chat/chat-decoration';
@@ -711,7 +711,6 @@ export class ChatInputComponent {
     }, this.destroyRef);
     this.destroyRef.onDestroy(() => {
       this.batchService.remove(this);
-      this.writingNoticeRest.cancel();
       this.kickCalcFitHeight.cancel();
     });
     effect(() => {
@@ -964,8 +963,8 @@ export class ChatInputComponent {
     return !isPutOutOfSight(character) || this.vision.mayBeListed(character);
   }
 
-  /** The 200ms after a typing notice in which no other goes out. */
-  private readonly writingNoticeRest = debounce(() => {}, 200);
+  /** This box's typing notices, which rest a while after each (`WRITING_NOTICE_REST_MS`). */
+  private readonly writingNotice = new WritingNotice(inject(WRITING_NOTICE_SEND));
   private previousWritingLength: number = 0;
 
   private readonly diceBotCatalog = inject(DiceBotCatalogService);
@@ -1009,7 +1008,7 @@ export class ChatInputComponent {
    */
   onInput() {
     this.openUp();
-    if (!this.writingNoticeRest.pending() && this.previousWritingLength <= this.text.length) {
+    if (!this.writingNotice.resting && this.previousWritingLength <= this.text.length) {
       let sendTo: string | undefined;
       if (this.isDirect) {
         const object = this.objectStore.get(this.sendTo);
@@ -1018,8 +1017,7 @@ export class ChatInputComponent {
           if (peer) sendTo = peer.peerId;
         }
       }
-      callWritingAMessage(this.chatTabidentifier(), sendTo, this.sendFrom);
-      this.writingNoticeRest();
+      this.writingNotice.tell(this.chatTabidentifier(), sendTo, this.sendFrom);
     }
     this.previousWritingLength = this.text.length;
     this.calcFitHeight();

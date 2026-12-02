@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import type { AgentActivityState } from '@axe/application/agent/agent-activity.service';
 import { AgentToolRunner } from '@axe/application/agent/agent-tool-runner.service';
 import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
@@ -18,9 +19,16 @@ describe('AiLinkPanelComponent', () => {
   let role: PeerRole;
   const state = signal<AgentLinkState>({ kind: 'idle' });
   const scope = signal<AgentScope>('read');
+  const activity = signal<AgentActivityState>({ kind: 'idle', tool: null, changing: false });
+  const gmRuns = signal(false);
+  const typing = signal(true);
   const link = {
     state,
     scope,
+    activity,
+    gmRuns,
+    typing,
+    setTyping: vi.fn((on: boolean) => typing.set(on)),
     port: signal(47610),
     seat: () => ({ name: 'AI GM', role, scope: role === PeerRole.Guest ? 'read' : scope() }),
     connect: vi.fn(),
@@ -33,6 +41,9 @@ describe('AiLinkPanelComponent', () => {
     role = PeerRole.GameMaster;
     state.set({ kind: 'idle' });
     scope.set('read');
+    activity.set({ kind: 'idle', tool: null, changing: false });
+    gmRuns.set(false);
+    typing.set(true);
     TestBed.configureTestingModule({
       imports: [AiLinkPanelComponent],
       providers: [
@@ -140,6 +151,52 @@ describe('AiLinkPanelComponent', () => {
     host = await panel();
     expect(host.querySelector<HTMLInputElement>('[data-testid="ai-link-scope-write"]')!.disabled).toBe(true);
     expect(text(host, 'ai-link-scope')).toContain('見学の席では、AIは読むだけです');
+  });
+
+  it('says what the AI does: at work with the tool it called last, or waiting, and nothing while it does neither', async () => {
+    state.set({ kind: 'connected', bridge: '1.80.0', mode: 'mcp', models: [] });
+    const fixture = TestBed.createComponent(AiLinkPanelComponent);
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    const line = () => host.querySelector<HTMLElement>('[data-testid="ai-link-activity"]');
+    expect(line()).toBeNull();
+
+    activity.set({ kind: 'working', tool: 'send_chat', changing: true });
+    await fixture.whenStable();
+    expect(line()?.textContent?.trim()).toBe('動いています（発言する）');
+    expect(line()?.dataset['state']).toBe('working');
+
+    activity.set({ kind: 'working', tool: null, changing: false });
+    await fixture.whenStable();
+    expect(line()?.textContent?.trim()).toBe('動いています');
+
+    activity.set({ kind: 'waiting', tool: null, changing: false });
+    await fixture.whenStable();
+    expect(line()?.textContent?.trim()).toBe('待っています');
+  });
+
+  it('leaves the game master’s half to say how a running game master stands, saying it on the link’s half only', async () => {
+    activity.set({ kind: 'waiting', tool: null, changing: false });
+    gmRuns.set(true);
+    TestBed.inject(AiLinkViewService).show('gm');
+    const fixture = TestBed.createComponent(AiLinkPanelComponent);
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[data-testid="ai-link-activity"]')).toBeNull();
+
+    TestBed.inject(AiLinkViewService).show('link');
+    await fixture.whenStable();
+    expect(text(host, 'ai-link-activity')).toBe('待っています');
+  });
+
+  it('lets the person turn the AI typing in the chat off and on', async () => {
+    const host = await panel();
+    const toggle = host.querySelector<HTMLInputElement>('[data-testid="ai-link-typing-toggle"]')!;
+    expect(toggle.checked).toBe(true);
+    expect(text(host, 'ai-link-typing')).toContain('入力中');
+
+    toggle.click();
+    expect(link.setTyping).toHaveBeenCalledWith(false);
   });
 
   it('lists what the AI did, marking what was refused', async () => {

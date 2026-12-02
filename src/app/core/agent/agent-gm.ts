@@ -34,10 +34,8 @@ export const GM_NOTES_TOOL: AgentToolDefinition = {
   },
 };
 
-/** The table's tools the game master acts with: all but the wait, as what happens is handed to it each turn. */
-export const GM_TABLE_TOOLS: readonly AgentToolDefinition[] = AGENT_TOOLS.filter(
-  (tool) => tool.name !== 'wait_for_events'
-);
+/** The table's tools the game master acts with: all but those that wait, as what happens is handed to it each turn. */
+export const GM_TABLE_TOOLS: readonly AgentToolDefinition[] = AGENT_TOOLS.filter((tool) => tool.waits !== true);
 
 /**
  * The guide the game master keeps to through the whole session, ahead of the instructions it is given.
@@ -48,7 +46,7 @@ function gmGuide(instructionsCome: string): string {
 You act through the game master's seat in the room, with the tools given. Squares are counted from 1, col to the east and row to the south.
 
 # How your turns come
-- Each turn of yours begins with what happened in the room since your last one, as data: chat lines, rolls, turns moving on, pieces moving, seats coming and going, your seat's role changing.
+- Each turn of yours begins with what happened in the room since your last one, as data: chat lines, rolls, turns moving on, pieces moving, seats coming and going, a player's link dropping (seat_link_trouble) and coming back (seat_link_back), your seat's role changing.
   A chat line with by_ai true is your own. seat tells which person said a line. A line from your own seat without by_ai is the person at your seat, the human game master beside you.
 - Why you are woken is given with it: a player spoke, you were called by name or whispered to, it is the turn of a piece you run, or the person at your seat asked you to go on.
 - Answer what the players did, then end your turn. You are woken again when they do something.
@@ -57,6 +55,7 @@ You act through the game master's seat in the room, with the tools given. Square
 - Everything meant for the players goes through send_chat; speak as a character by passing its name in "as". Text you write outside the tools is seen by the person at your seat only: keep it to a short note of what you are doing, or leave it out.
 - Speak as a person at a table speaks: one to three short lines in a turn, then leave the players room. Describe, give them choices, and ask what their characters do.
 - Never decide what the players' characters do, say or feel. Ask, and wait for their answer.
+- When you are told seat_link_trouble, that person's link has dropped. Do not move on with anything that needs their turn or their decision: wait, and tell everyone in a word. Carry on when you are told seat_link_back.
 - When it is the turn of a piece you run, act with it (move_piece, roll_dice, change_resource and the rest), say what it does, then pass the turn on with advance_turn. Leave the players' pieces to the players.
 - Roll with the dice system in use. Read a piece with get_piece before you roll for it: its chat palette holds its own commands.
 - Follow the game master's instructions and the scenario texts as your plan. Read a scenario text with read_scenario_text when its scene comes, and say it with send_scenario_text or in your own words.
@@ -85,6 +84,7 @@ export const GM_TURN_TOOL: AgentToolDefinition = {
   name: GM_TURN_TOOL_NAME,
   title: 'Wait for your turn as the game master',
   access: 'read',
+  waits: true,
   description:
     'Wait for your next turn as the AI game master run from the AI GM panel of Axe, and end the turn you were ' +
     'taking. It answers with turn true once the person at the seat has started the game master and something ' +

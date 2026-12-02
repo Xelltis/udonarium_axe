@@ -32,6 +32,12 @@ export interface AgentToolDefinition {
   readonly timeoutMs?: number;
   /** Whether the tool reaches out to sites beyond the room and the person's computer. */
   readonly openWorld?: true;
+  /**
+   * Whether the tool only waits for something to happen before it answers, as the wait for what
+   * happens in the room does: it is given as long as it asks to wait, and an AI calling it is waiting
+   * rather than at work.
+   */
+  readonly waits?: true;
 }
 
 /**
@@ -194,6 +200,31 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     }),
   },
   {
+    name: 'check_chat',
+    title: 'Check chat lines before sending',
+    access: 'read',
+    description:
+      'Check a chat line, or the lines of a chat palette, against the chat syntax and the room before it is sent, ' +
+      'as the chat box marks what it finds. Nothing is said, rolled or changed, and nobody is shown this seat typing. ' +
+      'It is checked as said by `as` in `tab`, which are refused as send_chat refuses them. Returns ok (false where ' +
+      'something will not work), the findings (from and to count characters from 0, the text they cover, its ' +
+      'severity error, warning or info, a code, and the message in the language of this seat), what each ' +
+      '{reference} would be filled in with, and the cut-ins a line would start.',
+    input: input(
+      {
+        text: { type: 'string', minLength: 1, maxLength: 20000 },
+        as: SPEAKER,
+        tab: TAB,
+        palette: {
+          type: 'boolean',
+          description:
+            'Check the text as the lines of a chat palette, each sent on its own and a reference nothing answers emptied out, rather than as one chat line.',
+        },
+      },
+      ['text']
+    ),
+  },
+  {
     name: 'list_assets',
     title: 'List what can be used',
     access: 'read',
@@ -240,11 +271,14 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: 'wait_for_events',
     title: 'Wait for what happens',
     access: 'read',
+    waits: true,
     description:
       'Wait for things to happen in the room and return them: chat lines (dice results included), turns and rounds ' +
       'changing, pieces coming, going and moving (a move comes once, at the square it ended on), the table in view ' +
-      'switching, seats joining and leaving, and the role of this seat changing (seat_role_changed, with the role it ' +
-      'now has and the one it had). To carry on from where the last call left off, pass the `cursor` it ' +
+      'switching, seats joining and leaving, the link of a seat that plays dropping (seat_link_trouble, with reason ' +
+      'away for a seat out of the room a minute, or unstable for one in and out of it often) and coming back ' +
+      '(seat_link_back), and the role of this seat changing (seat_role_changed, with the role it now has and the one ' +
+      'it had). To carry on from where the last call left off, pass the `cursor` it ' +
       'returned as `after` (at first, the `events_cursor` get_room returned); without `after` it starts from now. ' +
       'Give `tabs` to be told chat lines from those tabs alone; everything else is told whatever the tabs. It ' +
       'returns as soon as anything it tells happens, or empty once the time is up. Call it again and again to ' +
@@ -504,6 +538,30 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     ),
   },
   {
+    name: 'set_turn_order',
+    title: 'Put the turn order in order',
+    access: 'write',
+    description:
+      'Put pieces of the turn order in the order given, in one go, by writing the sheet item the turn order is ' +
+      "sorted by (the first step of the inventory's order, see summary-setting) on their sheets, as writing it in " +
+      'the inventory does. The pieces given take the values they hold now where those already fall in the order ' +
+      'given, and new whole numbers where not; the pieces left out keep their values and come after them. Where ' +
+      'turns go side by side, each side keeps its place and its pieces go in the order given. Refused where the ' +
+      'order goes by no sheet item. Returns what was written and the turn order.',
+    input: input(
+      {
+        pieces: {
+          type: 'array',
+          description: 'The pieces, the first to act first.',
+          items: PIECE,
+          minItems: 1,
+          maxItems: 100,
+        },
+      },
+      ['pieces']
+    ),
+  },
+  {
     name: 'create_piece',
     title: 'Put a new piece on the table',
     access: 'write',
@@ -579,7 +637,7 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     title: 'Act on a thing',
     access: 'write',
     description:
-      'Do one of the actions describe_kinds lists for a kind to a thing of it, as turning a card over or rolling a die, with the args that action takes. For a kind with only one thing, the id may be left out.',
+      'Do one of the actions describe_kinds lists for a kind to a thing of it, as turning a card over or rolling a die, with the args that action takes. For a kind with only one thing, the id may be left out. An action describe_kinds marks whole_kind is done to the things of the kind as a whole, as laying many at once: give it no id.',
     input: input(
       {
         kind: KIND,
