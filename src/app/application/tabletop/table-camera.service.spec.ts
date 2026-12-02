@@ -57,6 +57,15 @@ describe('TableCameraService', () => {
     expect(camera.version()).toBe(start + 3);
   });
 
+  it('counts the width the board is framed across, which panels docked beside the table change', () => {
+    camera.setLayout(layout);
+    const start = camera.layoutVersion();
+    camera.setLayout({ ...layout, frameWidth: 1600 });
+    expect(camera.layoutVersion()).toBe(start + 1);
+    camera.setLayout({ ...layout, frameWidth: 1600 });
+    expect(camera.layoutVersion()).toBe(start + 1);
+  });
+
   it('carries a point of the board onto the screen of the table, against its corner, at the scale the board is drawn there', () => {
     expect(camera.screenOf()).toBeNull();
     camera.setLayout(layout);

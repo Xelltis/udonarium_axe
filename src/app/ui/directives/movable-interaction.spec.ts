@@ -1,4 +1,10 @@
-import { handleInputMove, handleInputStart, MovableInteractionContext } from '@axe/ui/directives/movable-interaction';
+import { NO_DOCK_COLUMNS, tableRangeOf } from '@axe/domain/ui/panel-dock';
+import {
+  dragPointer2d,
+  handleInputMove,
+  handleInputStart,
+  MovableInteractionContext,
+} from '@axe/ui/directives/movable-interaction';
 
 describe('movable interaction', () => {
   /** An element laid out at a size. */
@@ -23,6 +29,7 @@ describe('movable interaction', () => {
         drawnScaleOnFace: (point: { y: number }) => scale(point.y),
         convertFromFace: (point: { x: number; y: number; z: number }) => point,
       },
+      tableRange: () => tableRangeOf({ width: 1280, height: 800 }, NO_DOCK_COLUMNS),
       nativeElement: elementOf(80, 37),
       currentSurface: () => 'floor',
       footprintNow: () => null,
@@ -72,6 +79,25 @@ describe('movable interaction', () => {
 
     expect(piece.ratio).toBe(1);
     expect(piece.posX).toBe(395);
+  });
+
+  it('carries a piece only as far as just inside the window', () => {
+    const piece = heldPiece(() => 1, 1);
+    piece.input!.pointer = { x: 1400, y: -40, z: 0 };
+
+    expect(dragPointer2d(piece)).toEqual({ x: 1280 - 0.1, y: 0.1, z: 0 });
+  });
+
+  it('stops a piece carried over panels docked at the sides at their edge', () => {
+    const piece = heldPiece(() => 1, 1);
+    piece.tableRange = () => tableRangeOf({ width: 1280, height: 800 }, { left: 300, right: 200 });
+
+    piece.input!.pointer = { x: 120, y: 300, z: 0 };
+    expect(dragPointer2d(piece).x).toBe(300.1);
+    piece.input!.pointer = { x: 1200, y: 300, z: 0 };
+    expect(dragPointer2d(piece).x).toBe(1080 - 0.1);
+    piece.input!.pointer = { x: 600, y: 300, z: 0 };
+    expect(dragPointer2d(piece).x).toBe(620);
   });
 
   it('takes the size of a piece from its element when it is pressed', () => {

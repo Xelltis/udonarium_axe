@@ -88,4 +88,11 @@ describe('the view a first table opens with', () => {
     expect(leftmost(table, layoutOf(table, 1280, 720), false)).toBeLessThan(START_PANEL_LEFT + PEER_MENU_WIDTH);
     expect(leftmost(table, layoutOf(table, 900, 720), true)).toBeLessThan(START_PANEL_LEFT + PEER_MENU_WIDTH);
   });
+
+  it('keeps what it frames inside a table that starts right of where the connection panel reaches', () => {
+    const table = firstTable();
+    const layout = { ...layoutOf(table, 800, 1400), left: 600, frameWidth: 1400 };
+
+    expect(leftmost(table, layout, true)).toBeGreaterThanOrEqual(layout.left);
+  });
 });

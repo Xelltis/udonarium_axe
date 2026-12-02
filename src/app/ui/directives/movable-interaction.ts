@@ -1,6 +1,7 @@
 import { CoordinateService } from '@axe/application/input/coordinate.service';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { clamp } from '@axe/core/util/clamp';
+import type { TableRange } from '@axe/domain/ui/panel-dock';
 import { resolveMovableLocalCoordinate } from '@axe/ui/directives/movable-helpers';
 
 export interface MovableInteractionContext {
@@ -17,6 +18,8 @@ export interface MovableInteractionContext {
   } | null;
   pointerDeviceService: PointerDeviceService;
   coordinateService: CoordinateService;
+  /** The part of the screen the table is drawn in now, which a held piece is not carried out of. */
+  tableRange(): TableRange;
   nativeElement: HTMLElement;
   /** The face the piece stands on, named as its location names it. */
   currentSurface(): string;
@@ -165,13 +168,15 @@ export function handleInputMove(context: MovableInteractionContext, e: MouseEven
 
 /**
  * The screen point the middle of a held piece follows: the pointer plus the offset it was
- * grabbed at, kept just inside the window.
+ * grabbed at, kept just inside the table's part of the screen, so a piece stops at the edge of a
+ * column of docked panels rather than being carried under it.
  */
 export function dragPointer2d(context: MovableInteractionContext): { x: number; y: number; z: number } {
   const pointer = context.input?.pointer ?? { x: 0, y: 0, z: 0 };
+  const range = context.tableRange();
   return {
-    x: clamp(pointer.x + context.pointerOffset2d.x * context.ratio, 0.1, window.innerWidth - 0.1),
-    y: clamp(pointer.y + context.pointerOffset2d.y * context.ratio, 0.1, window.innerHeight - 0.1),
+    x: clamp(pointer.x + context.pointerOffset2d.x * context.ratio, range.left + 0.1, range.right - 0.1),
+    y: clamp(pointer.y + context.pointerOffset2d.y * context.ratio, range.top + 0.1, range.bottom - 0.1),
     z: 0,
   };
 }

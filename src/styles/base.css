@@ -234,6 +234,25 @@ body {
   color-scheme: dark light;
 }
 
+/* The part of the screen the table is drawn in, across the page: what the panels docked at its sides leave it.
+   The app writes the widths of the two columns into --axe-table-left and --axe-table-right on the root, and
+   leaves them out while nothing is docked. */
+:root {
+  --axe-table-width: calc(100vw - var(--axe-table-left, 0px) - var(--axe-table-right, 0px));
+}
+
+/* Spans a box across the table's part of the screen. */
+@utility table-inset-x {
+  left: var(--axe-table-left, 0px);
+  right: var(--axe-table-right, 0px);
+}
+
+/* Puts a box's left edge at the middle of the table's part of the screen, for a box drawn centred on it with
+   -translate-x-1/2. */
+@utility table-centre-x {
+  left: calc(50% + (var(--axe-table-left, 0px) - var(--axe-table-right, 0px)) / 2);
+}
+
 /* The screen laid over a stream. The background is taken out, and the loading display is kept off the
    stream as well. While the root element keeps a background, the canvas is painted in that colour even with
    body alone made transparent. */

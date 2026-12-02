@@ -21,6 +21,7 @@ import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { HotbarPreferenceService } from '@axe/application/ui/hotbar-preference.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { transientSignal } from '@axe/application/ui/transient-signal';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
@@ -56,7 +57,7 @@ import { hotbarKeyDown, isApplePlatform, isTypingTarget, pressEmptiesSlot } from
 import { MenuCommandService } from '@axe/features/menu/menu-command.service';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
-import { WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
+import { bottomMiddleFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { spotBeside } from '@axe/ui/panel-spot';
 import { hotbarPanelLayer, Z_CONTEXT_MENU_PINNED, Z_HOTBAR, Z_HOTBAR_MOBILE, Z_HOTBAR_PINNED } from '@axe/ui/z-layers';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -84,10 +85,8 @@ export class HotbarBarComponent {
   private readonly runner = inject(HotbarRunnerService);
   private readonly layout = inject(WidgetLayoutService);
   protected readonly widgetName = WIDGET_HOTBAR;
-  protected readonly fallback = (el: HTMLElement) => ({
-    left: Math.max(8, (window.innerWidth - el.offsetWidth) / 2),
-    top: Math.max(8, window.innerHeight - el.offsetHeight - 16),
-  });
+  protected readonly fallback = bottomMiddleFallback(16);
+  private readonly dock = inject(PanelDockService);
   private readonly panelService = inject(PanelService);
   private readonly contextMenuService = inject(ContextMenuService);
   private readonly hotbarService = inject(HotbarService);
@@ -429,7 +428,7 @@ export class HotbarBarComponent {
     this.layout.forget(WIDGET_HOTBAR);
     const element = this.barRef()?.nativeElement;
     if (!element) return;
-    const { left, top } = this.fallback(element);
+    const { left, top } = this.fallback(element, this.dock.tableRange());
     element.style.left = `${left}px`;
     element.style.top = `${top}px`;
     this.place()?.remember();

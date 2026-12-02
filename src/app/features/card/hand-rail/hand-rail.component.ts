@@ -8,6 +8,7 @@ import {
   ElementRef,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { CardGameService, CardSeat } from '@axe/application/card/card-game.service';
@@ -23,6 +24,7 @@ import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
@@ -57,16 +59,25 @@ import { HandSortPreferenceService } from '@axe/features/card/hand-rail/hand-sor
 import { CardFacePreviewComponent } from '@axe/ui/components/card-face-preview/card-face-preview.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { TableBoundDirective } from '@axe/ui/directives/table-bound.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'hand-rail',
   templateUrl: './hand-rail.component.html',
-  imports: [DraggableDirective, NgClass, TranslocoModule, CardFacePreviewComponent, UiEmptyStateComponent],
+  imports: [
+    DraggableDirective,
+    TableBoundDirective,
+    NgClass,
+    TranslocoModule,
+    CardFacePreviewComponent,
+    UiEmptyStateComponent,
+  ],
 })
 export class HandRailComponent {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly dock = inject(PanelDockService);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly viewport = inject(ViewportService);
   private readonly mobileLayout = inject(MobileLayoutService);
@@ -99,7 +110,7 @@ export class HandRailComponent {
     effect((onCleanup) => {
       const el = this.railRef()?.nativeElement;
       if (!el) return;
-      const { width: viewportWidth, height: viewportHeight } = this.viewportSize();
+      const { height: viewportHeight } = this.viewportSize();
       const isMobile = this.mobileLayout.isActive();
       const bottom = isMobile ? viewportHeight * this.mobileLayout.tableRatio() : viewportHeight;
 
@@ -109,8 +120,9 @@ export class HandRailComponent {
           el.style.top = this.savedTop;
           return;
         }
-        const centered = (viewportWidth - el.offsetWidth) / 2;
-        el.style.left = `${clamp(centered, 0, Math.max(0, viewportWidth - el.offsetWidth))}px`;
+        const range = untracked(() => this.dock.tableRange());
+        const centered = range.left + (range.width - el.offsetWidth) / 2;
+        el.style.left = `${clamp(centered, range.left, Math.max(range.left, range.right - el.offsetWidth))}px`;
         el.style.top = `${Math.max(8, bottom - el.offsetHeight - 8)}px`;
       };
 
@@ -172,7 +184,11 @@ export class HandRailComponent {
 
   private readonly viewportSize = signal({ width: window.innerWidth, height: window.innerHeight });
 
-  private readonly fanOptions = computed<HandFanOptions>(() => fitHandFanOptions(this.viewportSize().width));
+  /** How the hand is fanned out, fitted to the table's part of the screen. */
+  private readonly fanOptions = computed<HandFanOptions>(() => {
+    const columns = this.dock.columns();
+    return fitHandFanOptions(this.viewportSize().width - columns.left - columns.right);
+  });
   protected readonly fanWidthPx = computed(() => handFanWidthPx(this.fanOptions()));
 
   protected readonly hovered = signal<string | null>(null);

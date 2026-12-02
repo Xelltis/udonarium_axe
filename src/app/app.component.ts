@@ -40,6 +40,7 @@ import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import type { PanelOption } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { RenderLiteService } from '@axe/application/ui/render-lite.service';
 import { SkinService } from '@axe/application/ui/skin.service';
@@ -347,6 +348,7 @@ export class AppComponent {
     inject(LegacyScratchMaskMigrationService);
     inject(TurnOrderService);
     inject(SkinService);
+    inject(PanelDockService);
 
     this.fileArchiver.onCodeUnavailable = inject(LOAD_FAILURE_NOTICE);
 

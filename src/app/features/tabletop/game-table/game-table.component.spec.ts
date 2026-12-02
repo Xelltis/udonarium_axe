@@ -15,6 +15,7 @@ import { BackdropFrameService } from '@axe/application/ui/backdrop-frame.service
 import { ContextMenuAction, ContextMenuService, ContextMenuType } from '@axe/application/ui/context-menu.service';
 import { DisplayCalibrationService } from '@axe/application/ui/display-calibration.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { RotationGuideService } from '@axe/application/ui/rotation-guide.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.service';
@@ -122,6 +123,34 @@ describe('GameTableComponent', () => {
     firstPerson.exitSeat();
     TestBed.tick();
     expect(component.gestureService.suspended).toBe(false);
+  });
+
+  it('lays the camera out again as panels are docked beside it, framing the board as across the whole screen', async () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    let box = { left: 0, width: 1280 };
+    vi.spyOn(component.rootElementRef().nativeElement, 'getBoundingClientRect').mockImplementation(
+      () => ({ ...box, top: 0, height: 800, x: box.left, y: 0, right: box.left + box.width, bottom: 800 }) as DOMRect
+    );
+    const dock = TestBed.inject(PanelDockService);
+    const camera = TestBed.inject(TableCameraService);
+    const dockAt = async (left: number, right: number) => {
+      box = { left, width: 1280 - left - right };
+      dock.setColumns({ left, right });
+      TestBed.tick();
+      await fixture.whenStable();
+    };
+
+    await dockAt(300, 200);
+    expect(camera.layout).toEqual(expect.objectContaining({ left: 300, width: 780, frameWidth: 1280 }));
+
+    await dockAt(200, 300);
+    expect(camera.layout).toEqual(expect.objectContaining({ left: 200, width: 780, frameWidth: 1280 }));
+
+    await dockAt(0, 0);
+    expect(camera.layout).toEqual(expect.objectContaining({ left: 0, width: 1280 }));
+    expect(camera.layout?.frameWidth).toBeUndefined();
   });
 
   it('says why the table is not drawn, where the table would be, once the canvas can be drawn through neither interface', () => {

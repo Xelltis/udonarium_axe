@@ -4,6 +4,7 @@ import { ConcealmentService } from '@axe/application/tabletop/concealment.servic
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clamp } from '@axe/core/util/clamp';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -11,6 +12,7 @@ import { dieRadiusOf } from '@axe/domain/dice/dice-3d/polyhedra';
 import { Tray } from '@axe/domain/dice/dice-3d/throw-validation';
 import { trayFor } from '@axe/domain/dice/dice-3d/tray-size';
 import { pieceCentreOf } from '@axe/domain/tabletop/move/piece-on-grid';
+import { tableRangeCentre } from '@axe/domain/ui/panel-dock';
 
 /** Where on the table a throw lands, and how its tray lies there. */
 export interface TablePlacement {
@@ -40,7 +42,7 @@ const D6_EDGE = (2 * dieRadiusOf('d6')) / Math.sqrt(3);
  * Finds where on the table a roll's dice are thrown for this reader.
  *
  * In front of the piece that rolled, when it is on the table and in this reader's sight, so the
- * dice come down before it; otherwise in the middle of the screen. The tray lies square to the
+ * dice come down before it; otherwise in the middle of the table's part of the screen. The tray lies square to the
  * reader's screen wherever the table is turned, so the dice come in from the left as in a frame
  * and their numbers read upright, and it stands on the floor the piece stands on.
  */
@@ -52,6 +54,7 @@ export class DiceTrayPlacementService {
   private readonly vision = inject(VisionService);
   private readonly concealment = inject(ConcealmentService);
   private readonly objectStore = inject(ObjectStore);
+  private readonly dock = inject(PanelDockService);
 
   /**
    * Where a roll's trays, each with so many dice, said by a piece, are thrown: side by side across
@@ -128,9 +131,10 @@ export class DiceTrayPlacementService {
     return [centre.x, centre.y, piece.posZ];
   }
 
-  /** The point of the table under the middle of the screen. */
+  /** The point of the table under the middle of the table's part of the screen. */
   private middleOfScreen(): [number, number, number] {
-    const local = this.coordinates.floorPointOf(window.innerWidth / 2, window.innerHeight / 2);
+    const middle = tableRangeCentre(this.dock.tableRange());
+    const local = this.coordinates.floorPointOf(middle.x, middle.y);
     return [local.x, local.y, 0];
   }
 

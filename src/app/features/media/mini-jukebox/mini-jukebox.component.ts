@@ -15,10 +15,11 @@ import {
 import { FormsModule } from '@angular/forms';
 import { PersonalVolumeService } from '@axe/application/media/personal-volume.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import { keepInRange } from '@axe/application/ui/widget-layout.service';
 import { AudioFile } from '@axe/core/storage/audio-file';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { clamp } from '@axe/core/util/clamp';
 import { observeSize } from '@axe/core/util/observe-size';
 import { AudioProfile } from '@axe/domain/media/audio-profile';
 import { AudioTag } from '@axe/domain/media/audio-tag';
@@ -30,6 +31,7 @@ import { DjDeckComponent } from '@axe/features/media/mini-jukebox/dj-deck/dj-dec
 import { readDeckOpen, writeDeckOpen } from '@axe/features/media/mini-jukebox/dj-deck-preference';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { TableBoundDirective } from '@axe/ui/directives/table-bound.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -42,6 +44,7 @@ import { TranslocoModule } from '@jsverse/transloco';
     TextTooltipDirective,
     FormsModule,
     DraggableDirective,
+    TableBoundDirective,
     TranslocoModule,
     DjDeckComponent,
     UiEmptyStateComponent,
@@ -52,6 +55,7 @@ export class MiniJukeboxComponent {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly audioStorage = inject(AudioStorage);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly dock = inject(PanelDockService);
   protected readonly playback = inject(JukeboxPlaybackService);
   protected readonly backgroundSounds = inject(BackgroundSoundPlaybackService);
   private readonly personalVolumes = inject(PersonalVolumeService);
@@ -89,7 +93,7 @@ export class MiniJukeboxComponent {
   constructor() {
     afterNextRender(() => {
       const el = this.playerEl().nativeElement;
-      el.style.left = `${window.innerWidth - el.offsetWidth - 37}px`;
+      el.style.left = `${this.dock.tableRange().right - el.offsetWidth - 37}px`;
       el.style.top = '3px';
       this.initialLeft = el.style.left;
       this.initialTop = el.style.top;
@@ -241,24 +245,28 @@ export class MiniJukeboxComponent {
   }
 
   /**
-   * Shrinks the player to an icon near the bottom-right corner, or brings it back to where it first
-   * stood, kept inside the window.
+   * Shrinks the player to an icon near the bottom-right corner of the table's part of the screen,
+   * or brings it back to where it first stood, kept inside that part.
    */
   toggleMinimize() {
     const willMinimize = !this.isMinimized();
     this.isMinimized.set(willMinimize);
     const el = this.playerEl().nativeElement;
+    const range = this.dock.tableRange();
     if (willMinimize) {
-      el.style.left = `${window.innerWidth - 64}px`;
-      el.style.top = `${window.innerHeight - 64}px`;
+      el.style.left = `${range.right - 64}px`;
+      el.style.top = `${range.bottom - 64}px`;
     } else {
       const margin = 3;
-      const maxLeft = Math.max(margin, window.innerWidth - this.expandedWidth - margin);
-      const maxTop = Math.max(margin, window.innerHeight - this.expandedHeight - margin);
-      const left = clamp(parseFloat(this.initialLeft) || 0, margin, maxLeft);
-      const top = clamp(parseFloat(this.initialTop) || 0, margin, maxTop);
-      el.style.left = `${left}px`;
-      el.style.top = `${top}px`;
+      const kept = keepInRange(
+        { left: parseFloat(this.initialLeft) || 0, top: parseFloat(this.initialTop) || 0 },
+        this.expandedWidth,
+        this.expandedHeight,
+        range,
+        margin
+      );
+      el.style.left = `${kept.left}px`;
+      el.style.top = `${kept.top}px`;
     }
   }
 

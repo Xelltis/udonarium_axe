@@ -8,7 +8,7 @@ import { PeerFace, peerFaceOf } from '@axe/domain/peer/peer-face';
 import { Vote } from '@axe/domain/vote/vote';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
-import { WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
+import { bottomMiddleFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -23,10 +23,7 @@ export class VoteWidgetComponent {
   private readonly objectStore = inject(ObjectStore);
   private readonly objectChange = inject(ObjectChangeService);
   protected readonly widgetName = WIDGET_VOTE;
-  protected readonly fallback = (el: HTMLElement) => ({
-    left: Math.max(8, (window.innerWidth - el.offsetWidth) / 2),
-    top: Math.max(8, window.innerHeight - el.offsetHeight - 96),
-  });
+  protected readonly fallback = bottomMiddleFallback(96);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly isCollapsed = signal(false);

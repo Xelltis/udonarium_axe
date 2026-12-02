@@ -4,6 +4,7 @@ import { EFFECT_LIBRARY_MIN_SIZE, readEffectLibrarySize } from '@axe/application
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { Logger } from '@axe/core/logging/logger';
 import { browserLocalStorage } from '@axe/core/storage/local-preference';
 import {
@@ -97,6 +98,7 @@ export class RoomPanelService {
   private readonly injector = inject(Injector);
   private readonly aiLinkView = inject(AiLinkViewService);
   private readonly loadFailureNotice = inject(LOAD_FAILURE_NOTICE);
+  private readonly dock = inject(PanelDockService);
 
   private opened = 0;
 
@@ -203,7 +205,11 @@ export class RoomPanelService {
     else this.panelService.openLazy(load, option);
   }
 
-  /** What one of the room's panels is opened with, however its code comes: its title, its place, and what its bar offers. */
+  /**
+   * What one of the room's panels is opened with, however its code comes: its title, its place, and
+   * what its bar offers. A panel given no place opens a step down and across from the last, counted
+   * from the top left of the table's part of the screen.
+   */
   private optionFor<T>(
     name: StandingRoomPanelName,
     extra: PanelOption,
@@ -217,7 +223,7 @@ export class RoomPanelService {
       controls: host ? [] : this.popOutControl(name, extra, setup),
       ...panel.option,
       top: FIRST_PANEL_TOP + (this.opened % 10) * 20,
-      left: 100 + ((this.opened % 20) + 1) * 5,
+      left: this.dock.tableRange().left + 100 + ((this.opened % 20) + 1) * 5,
       ...extra,
       ...(setup === undefined && asksOnlyForPlace(extra) ? { reopenAs: name } : {}),
     };

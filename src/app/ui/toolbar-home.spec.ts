@@ -1,24 +1,39 @@
+import { NO_DOCK_COLUMNS, type TableRange, tableRangeOf } from '@axe/domain/ui/panel-dock';
 import { BUTTON_NAME_MARK } from '@axe/ui/components/icon-button/icon-button.component';
 import { ToolbarHome, toolbarLeft, toolbarRoom } from '@axe/ui/toolbar-home';
 
+/** A window 1440 wide with nothing docked beside the table. */
+const WHOLE = { left: 0, right: 1440 };
+
+/** The table's part of the window as it is, with nothing docked. */
+const wholeWindow = (): TableRange =>
+  tableRangeOf({ width: window.innerWidth, height: window.innerHeight }, NO_DOCK_COLUMNS);
+
 describe('toolbarLeft', () => {
   it('leaves a toolbar that fits where it was put', () => {
-    expect(toolbarLeft(206, 1000, 1440)).toBe(206);
+    expect(toolbarLeft(206, 1000, WHOLE)).toBe(206);
   });
 
   it('moves one too wide for where it was put in by as little as leaves a gap at the side', () => {
-    expect(toolbarLeft(206, 1300, 1440)).toBe(132);
-    expect(toolbarLeft(1141, 300, 1440)).toBe(1132);
+    expect(toolbarLeft(206, 1300, WHOLE)).toBe(132);
+    expect(toolbarLeft(1141, 300, WHOLE)).toBe(1132);
   });
 
   it('keeps the same gap for one put against the very edge', () => {
-    expect(toolbarLeft(0, 300, 1440)).toBe(8);
-    expect(toolbarLeft(1140, 300, 1440)).toBe(1132);
+    expect(toolbarLeft(0, 300, WHOLE)).toBe(8);
+    expect(toolbarLeft(1140, 300, WHOLE)).toBe(1132);
   });
 
   it('keeps a gap from the left edge for one as wide as the window allows, or put off the left', () => {
-    expect(toolbarLeft(206, 1424, 1440)).toBe(8);
-    expect(toolbarLeft(-40, 300, 1440)).toBe(8);
+    expect(toolbarLeft(206, 1424, WHOLE)).toBe(8);
+    expect(toolbarLeft(-40, 300, WHOLE)).toBe(8);
+  });
+
+  it('keeps the same gaps from panels docked at the sides', () => {
+    const docked = { left: 300, right: 1140 };
+    expect(toolbarLeft(100, 300, docked)).toBe(308);
+    expect(toolbarLeft(1000, 300, docked)).toBe(832);
+    expect(toolbarLeft(500, 300, docked)).toBe(500);
   });
 });
 
@@ -55,7 +70,7 @@ describe('ToolbarHome', () => {
 
   /** A bar `width` wide that a hand has put at `left`. */
   function put(left: number, width: number): { home: ToolbarHome; element: HTMLElement } {
-    const home = new ToolbarHome();
+    const home = new ToolbarHome(wholeWindow);
     const element = bar(width);
     home.settle(element);
     drag(home, element, left);
@@ -71,7 +86,7 @@ describe('ToolbarHome', () => {
   });
 
   it('puts a toolbar nobody has moved in the middle of the window, and keeps it where that was as it grows', () => {
-    const home = new ToolbarHome();
+    const home = new ToolbarHome(wholeWindow);
     const element = bar(1000);
 
     home.settle(element);
@@ -112,6 +127,53 @@ describe('ToolbarHome', () => {
     drag(home, element, 0);
 
     expect(element.style.left).toBe('8px');
+  });
+
+  describe('beside panels docked at the sides', () => {
+    let columns = NO_DOCK_COLUMNS;
+    const docked = (): TableRange => tableRangeOf({ width: window.innerWidth, height: window.innerHeight }, columns);
+
+    afterEach(() => (columns = NO_DOCK_COLUMNS));
+
+    it('puts a toolbar nobody has moved in the middle of the table', () => {
+      columns = { left: 300, right: 0 };
+      const home = new ToolbarHome(docked);
+      const element = bar(300);
+
+      home.settle(element);
+
+      expect(element.style.left).toBe('720px');
+    });
+
+    it('draws a toolbar in from panels docked over where it was put, and back there once they are gone', () => {
+      const home = new ToolbarHome(docked);
+      const element = bar(300);
+      home.settle(element);
+      drag(home, element, 100);
+
+      columns = { left: 300, right: 0 };
+      home.settle(element);
+      expect(element.style.left).toBe('308px');
+
+      columns = NO_DOCK_COLUMNS;
+      home.settle(element);
+      expect(element.style.left).toBe('100px');
+    });
+
+    it('writes only the names that fit in the table, rather than in the window', () => {
+      columns = { left: 400, right: 400 };
+      const home = new ToolbarHome(docked);
+      const element = bar(700);
+      const name = document.createElement('span');
+      name.setAttribute(BUTTON_NAME_MARK, '');
+      name.getBoundingClientRect = () => ({ width: 90 }) as DOMRect;
+      element.appendChild(name);
+      element.getBoundingClientRect = () => ({ width: 700 }) as DOMRect;
+
+      home.settle(element);
+
+      expect(name.hidden).toBe(true);
+    });
   });
 
   it.each([0, 1, -3])(
@@ -328,13 +390,13 @@ describe('ToolbarHome', () => {
         icon.style.fontSize = '20px';
         icon.style.fontFamily = "'Material Icons'";
 
-        follow(new ToolbarHome(), element);
+        follow(new ToolbarHome(wholeWindow), element);
 
         expect(asked.at(-1)).toMatch(/^20px ['"]Material Icons['"]$/);
       });
 
       it('fits and places a toolbar a hand has moved again as the font arrives, where the hand put it', () => {
-        const home = new ToolbarHome();
+        const home = new ToolbarHome(wholeWindow);
         const element = withIcon(1400, 1000);
         follow(home, element);
         drag(home, element, 300);
@@ -346,7 +408,7 @@ describe('ToolbarHome', () => {
       });
 
       it('puts a toolbar nobody has moved in the middle again once the font has arrived', () => {
-        const home = new ToolbarHome();
+        const home = new ToolbarHome(wholeWindow);
         const element = withIcon(1400, 1000);
         follow(home, element);
         expect(element.style.left).toBe('20px');
@@ -357,7 +419,7 @@ describe('ToolbarHome', () => {
       });
 
       it('leaves a toolbar a hand has moved since where the hand put it', () => {
-        const home = new ToolbarHome();
+        const home = new ToolbarHome(wholeWindow);
         const element = withIcon(1400, 1000);
         follow(home, element);
         drag(home, element, 12);
@@ -369,7 +431,7 @@ describe('ToolbarHome', () => {
 
       it('leaves a toolbar first measured with the font there where it is, when some other font arrives', () => {
         arrived = true;
-        const home = new ToolbarHome();
+        const home = new ToolbarHome(wholeWindow);
         const element = withIcon(1000, 1000);
         follow(home, element);
         widen(element, 1100);
@@ -380,7 +442,7 @@ describe('ToolbarHome', () => {
       });
 
       it('no longer listens for fonts once it is told to stop', () => {
-        const home = new ToolbarHome();
+        const home = new ToolbarHome(wholeWindow);
         const element = withIcon(1400, 1000);
         follow(home, element)();
 

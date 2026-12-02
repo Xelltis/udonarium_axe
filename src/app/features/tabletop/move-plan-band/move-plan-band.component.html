@@ -5,7 +5,7 @@
 -->
 @if (isPlanning()) {
   <div
-    class="bg-ui-panel shadow-ui-md text-ui-text pointer-events-none fixed bottom-28 left-1/2 flex max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 text-sm opacity-95"
+    class="bg-ui-panel shadow-ui-md text-ui-text table-centre-x pointer-events-none fixed bottom-28 flex max-w-[min(92vw,var(--axe-table-width))] -translate-x-1/2 items-center gap-3 rounded-full py-1.5 pr-4 pl-1.5 text-sm opacity-95"
     data-testid="move-plan-hint"
     appTableTool
     [style.zIndex]="zIndex"

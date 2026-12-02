@@ -5,7 +5,7 @@
 } @else {
   <div
     id="app-table-layer"
-    class="absolute isolate w-full overflow-hidden"
+    class="table-inset-x absolute isolate overflow-hidden"
     [class.h-full]="!isTableSplit()"
     [class.hidden]="firstPerson.showing()"
     [style.height]="isTableSplit() ? mobile.tableRatio() * 100 + '%' : null"
@@ -24,7 +24,7 @@
   @if (firstPerson.showing()) {
     <div
       id="app-first-person-layer"
-      class="absolute isolate w-full overflow-hidden"
+      class="table-inset-x absolute isolate overflow-hidden"
       [class.h-full]="!isTableSplit()"
       [style.height]="isTableSplit() ? mobile.tableRatio() * 100 + '%' : null"
     >

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { parseWidgetLayout, WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
 import { refuseLocalStorage } from '@axe/testing/refused-storage';
 
@@ -84,6 +85,16 @@ describe('WidgetLayoutService', () => {
       left: 40,
       top: 60,
     });
+  });
+
+  it('pulls a position under panels docked at the sides back onto the table', () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    TestBed.inject(PanelDockService).setColumns({ left: 300, right: 200 });
+    const service = TestBed.inject(WidgetLayoutService);
+
+    expect(service.keepInView({ left: 40, top: 60 }, 100, 40)).toEqual({ left: 308, top: 60 });
+    expect(service.keepInView({ left: 1100, top: 60 }, 100, 40)).toEqual({ left: 972, top: 60 });
+    vi.restoreAllMocks();
   });
 
   it('still moves a widget where the browser refuses to keep where it was left', () => {

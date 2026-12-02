@@ -53,6 +53,7 @@ import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { MotionService } from '@axe/application/ui/motion.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.service';
 import { RenderLiteService } from '@axe/application/ui/render-lite.service';
 import { RotationGuideService } from '@axe/application/ui/rotation-guide.service';
@@ -79,6 +80,7 @@ import { tableForegroundOf } from '@axe/domain/tabletop/table-foreground';
 import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { boardShapeOf } from '@axe/domain/tabletop/world/table-world';
+import { hasDockColumns } from '@axe/domain/ui/panel-dock';
 import { CardComponent } from '@axe/features/card/card/card.component';
 import { CardStackComponent } from '@axe/features/card/card-stack/card-stack.component';
 import { GameCharacterComponent } from '@axe/features/character/game-character/game-character.component';
@@ -263,6 +265,7 @@ export class GameTableComponent {
   private readonly effectTargetingService = inject(EffectTargetingService);
   private readonly movePlan = inject(MovePlannerService);
   private readonly viewport = inject(ViewportService);
+  private readonly dock = inject(PanelDockService);
   private readonly effectPlaybackService = inject(EffectPlaybackService);
   private readonly effectFieldService = inject(EffectFieldService);
   private readonly mobileLayout = inject(MobileLayoutService);
@@ -306,6 +309,7 @@ export class GameTableComponent {
     this.followDeviceSettings();
     this.followRenderLite();
     this.followStartupLoading();
+    this.followDockedColumns();
     this.destroyRef.onDestroy(() => {
       if (this.glideTimer !== null) clearTimeout(this.glideTimer);
       this.glideTimer = null;
@@ -504,6 +508,19 @@ export class GameTableComponent {
         this.syncViewLock();
         this.snapToRealSize();
       });
+    });
+  }
+
+  /**
+   * Lays the camera out again once the columns docked beside the table are drawn anew. A column
+   * coming at one side as one as wide goes at the other moves the table across the page at the same
+   * size, which watching its size does not see.
+   */
+  private followDockedColumns(): void {
+    effect((onCleanup) => {
+      this.dock.columns();
+      const pending = afterNextRender(() => this.updateCameraLayout(), { injector: this.injector });
+      onCleanup(() => pending.destroy());
     });
   }
 
@@ -1072,11 +1089,13 @@ export class GameTableComponent {
 
   /**
    * Tells the camera where the table sits on the page and how big its board is, once the table has
-   * been set up, whenever the box it is seen through changes size, and whenever the board does.
+   * been set up, whenever the box it is seen through changes size or place, and whenever the board
+   * does. Beside docked panels the board is laid out as across the box they leave room for.
    */
   private updateCameraLayout(): void {
     if (!this._initialized) return;
     const rect = this.rootElementRef().nativeElement.getBoundingClientRect();
+    const columns = untracked(() => this.dock.columns());
     this.tableCamera.setLayout({
       left: rect.left,
       top: rect.top,
@@ -1084,6 +1103,7 @@ export class GameTableComponent {
       height: rect.height,
       boardWidth: this.boardPx.width,
       boardHeight: this.boardPx.height,
+      ...(hasDockColumns(columns) ? { frameWidth: rect.width + columns.left + columns.right } : {}),
     });
   }
 

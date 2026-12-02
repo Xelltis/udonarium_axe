@@ -2,6 +2,7 @@ import { ViewContainerRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { RoomPanelName } from '@axe/domain/ui/room-panel';
 import { DiceTableSettingComponent } from '@axe/features/dice/dice-table-setting/dice-table-setting.component';
@@ -232,6 +233,17 @@ describe('RoomPanelService', () => {
     service.open('statusAilment');
 
     expect(openLazy.mock.calls.map(([, given]) => (given as PanelOption).top)).toEqual([64, 84]);
+  });
+
+  it('counts the place of a panel without one of its own from the left of the table, beside panels docked there', () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    service.open('diceTableSetting');
+    TestBed.inject(PanelDockService).setColumns({ left: 300, right: 0 });
+    service.open('statusAilment');
+    service.open('diceTableSetting', { left: 40, top: 50 });
+
+    expect(openLazy.mock.calls.map(([, given]) => (given as PanelOption).left)).toEqual([105, 410, 40]);
+    vi.restoreAllMocks();
   });
 
   it('opens the list of pieces to aim at as one alone, however often it is asked for', () => {

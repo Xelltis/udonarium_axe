@@ -7,6 +7,7 @@ import { TableFocusService } from '@axe/application/tabletop/table-focus.service
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { Network } from '@axe/core/network/network';
 import { ImageStorage } from '@axe/core/storage/image-storage';
@@ -58,6 +59,18 @@ describe('HandRailComponent', () => {
     makeCard('table');
 
     expect(component.cards()).toEqual([mine]);
+  });
+
+  it('opens in the middle across the table beside panels docked at the sides', async () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    TestBed.inject(PanelDockService).setColumns({ left: 300, right: 200 });
+    TestBed.inject(HandRailService).open();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const rail = fixture.nativeElement.querySelector('.hand-rail') as HTMLElement;
+
+    expect(rail.style.left).toBe(`${300 + (780 - rail.offsetWidth) / 2}px`);
+    vi.restoreAllMocks();
   });
 
   it('leaves a card owned but left on the table out of the hand', () => {

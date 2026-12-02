@@ -20,6 +20,7 @@ import { TableSurfaceService } from '@axe/application/tabletop/table-surface.ser
 import { TransientPlacementService } from '@axe/application/tabletop/transient-placement.service';
 import { BatchService } from '@axe/application/ui/batch.service';
 import { MovableLike, MultiMovableService } from '@axe/application/ui/multi-movable.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { PieceFootprint, TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.service';
 import { perfCounters, perfTimed } from '@axe/core/util/perf-counters';
@@ -39,6 +40,7 @@ import { gridSnapPosition } from '@axe/domain/tabletop/grid-snap';
 import { clearRunAlong, MoveBlock } from '@axe/domain/tabletop/move/blocked-path';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { boardSurfaceOf, surfaceKeyOf, surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+import type { TableRange } from '@axe/domain/ui/panel-dock';
 import { InputHandler, isTouchPress } from '@axe/ui/directives/input-handler';
 import {
   applyPointerEvents,
@@ -120,6 +122,7 @@ export class MovableDirective implements MovableInteractionContext {
   private readonly tableSurfaces = inject(TableSurfaceService);
   private readonly transient = inject(TransientPlacementService);
   private readonly rolePermission = inject(RolePermissionService);
+  private readonly dock = inject(PanelDockService);
   private readonly destroyRef = inject(DestroyRef);
 
   private registeredOverlapId: string | null = null;
@@ -179,6 +182,11 @@ export class MovableDirective implements MovableInteractionContext {
   /** The element the piece is drawn in, which the directive moves by its transform. */
   get nativeElement(): HTMLElement {
     return this.elementRef.nativeElement;
+  }
+
+  /** The part of the screen the table is drawn in now, which a held piece is not carried out of. */
+  tableRange(): TableRange {
+    return this.dock.tableRange();
   }
 
   private _posX: number = 0;

@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { AudioFile } from '@axe/core/storage/audio-file';
 import { AudioPlayer } from '@axe/core/storage/audio-player';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
@@ -47,6 +48,21 @@ describe('MiniJukeboxComponent', () => {
   afterEach(() => {
     AudioStorage.instance.audios.forEach((audio) => AudioStorage.instance.delete(audio.identifier));
     vi.restoreAllMocks();
+  });
+
+  it('stands at the top right of the table, and shrinks to an icon at its foot, beside panels docked at the side', async () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+    TestBed.inject(PanelDockService).setColumns({ left: 0, right: 300 });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const player = fixture.nativeElement.querySelector('.player') as HTMLElement;
+
+    expect(player.style.left).toBe(`${980 - player.offsetWidth - 37}px`);
+
+    fixture.componentInstance.toggleMinimize();
+    expect(player.style.left).toBe('916px');
+    expect(player.style.top).toBe('736px');
   });
 
   it('keeps the last sound played picked out once the jukebox stops', async () => {

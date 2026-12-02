@@ -6,7 +6,7 @@ import { WIDGET_ROOM_RESTORE } from '@axe/application/ui/widget-place';
 import { formatSnapshotSavedAt } from '@axe/core/util/snapshot-format';
 import { RoomRestoreOfferService } from '@axe/features/room-archive/room-restore-banner/room-restore-offer.service';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
-import { WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
+import { topMiddleFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
 const TOP_MARGIN = 12;
@@ -21,10 +21,7 @@ export class RoomRestoreBannerComponent {
   private readonly roomSnapshot = inject(RoomSnapshotService);
   private readonly offer = inject(RoomRestoreOfferService);
   protected readonly widgetName = WIDGET_ROOM_RESTORE;
-  protected readonly fallback = (el: HTMLElement) => ({
-    left: Math.max(8, (window.innerWidth - el.offsetWidth) / 2),
-    top: TOP_MARGIN,
-  });
+  protected readonly fallback = topMiddleFallback(TOP_MARGIN);
   protected readonly isCompact = inject(ViewportService).isCompact;
 
   protected readonly latest = this.offer.latest;

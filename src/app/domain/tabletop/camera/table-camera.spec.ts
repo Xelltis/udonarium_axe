@@ -189,4 +189,52 @@ describe('table camera', () => {
       expect(back.y).toBeCloseTo(y, 6);
     }
   });
+
+  describe('beside panels docked at the sides', () => {
+    const wide: TableLayout = { left: 0, top: 0, width: 1280, height: 800, boardWidth: 3000, boardHeight: 750 };
+    const narrow: TableLayout = { ...wide, boardWidth: 1000 };
+    const views = [
+      DEFAULT_TABLE_CAMERA_VIEW,
+      { ...DEFAULT_TABLE_CAMERA_VIEW, positionX: -420, positionZ: -900, rotateZ: 37 },
+      { ...DEFAULT_TABLE_CAMERA_VIEW, rotateX: 0, rotateZ: 0, orthographic: true },
+    ];
+
+    it('shows in the middle of the narrowed box what was in the middle of the whole one, turned and zoomed as it was', () => {
+      for (const whole of [wide, narrow]) {
+        for (const [left, right] of [
+          [300, 0],
+          [0, 420],
+          [260, 340],
+        ]) {
+          const docked = { ...whole, left, width: whole.width - left - right, frameWidth: whole.width };
+          const shift = left + docked.width / 2 - whole.width / 2;
+          for (const view of views) {
+            const before = tableSceneMatrix(view, whole);
+            const after = tableSceneMatrix(view, docked);
+            for (const [x, y, z] of [
+              [0, 0, 0],
+              [500, 375, 0],
+              [2400, 700, 120],
+            ]) {
+              const was = pageOfTablePoint(before, x, y, z);
+              const now = pageOfTablePoint(after, x, y, z);
+              expect(now.x - was.x).toBeCloseTo(shift, 6);
+              expect(now.y).toBeCloseTo(was.y, 6);
+            }
+          }
+        }
+      }
+    });
+
+    it('lays the board out as before where the box is as wide as it is framed', () => {
+      for (const whole of [wide, narrow]) {
+        for (const view of views) {
+          expect(matrixColumns(tableSceneMatrix(view, { ...whole, frameWidth: whole.width }))).toEqual(
+            matrixColumns(tableSceneMatrix(view, whole))
+          );
+        }
+      }
+      expect(boardOffset({ ...wide, width: 780, frameWidth: 1280 })).toEqual(boardOffset(wide));
+    });
+  });
 });

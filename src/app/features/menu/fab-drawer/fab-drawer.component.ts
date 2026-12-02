@@ -44,7 +44,7 @@ import { UiFabSubmenuComponent } from '@axe/ui/components/fab-submenu/fab-submen
 import { UiFabSubmenuButtonComponent } from '@axe/ui/components/fab-submenu/fab-submenu-button.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
-import { WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
+import { topLeftFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import {
   FAB_COLUMN_CLASSES,
   FAB_GUIDE_DRAWER_CLASSES,
@@ -140,7 +140,7 @@ export class FabDrawerComponent {
   protected readonly sheetLabel = (node: MenuNodeView): string => this.fabNodeLabel(node);
 
   protected readonly fabWidget = WIDGET_FAB;
-  protected readonly fabFallback = () => ({ left: FAB_MARGIN_PX, top: FAB_MARGIN_PX });
+  protected readonly fabFallback = topLeftFallback(FAB_MARGIN_PX, FAB_MARGIN_PX);
   private readonly fabMenuRef = viewChild<ElementRef<HTMLElement>>('fabMenu');
   private readonly fabSide = signal<FabDrawerSide>({ up: false, left: false });
   /** How tall the sheet may be where the button now stands, in px; null until the button has been measured. */
