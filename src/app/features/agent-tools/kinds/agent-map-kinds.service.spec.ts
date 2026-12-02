@@ -24,6 +24,7 @@ import { TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { PLAIN_TOP_DOWN_LOOK, TOP_DOWN_ADVICE_ATTRIBUTE, topDownAdviceOf } from '@axe/domain/tabletop/top-down-look';
 import { zonesOn } from '@axe/domain/tabletop/zone/engagement-zone';
 import { AgentKindTools } from '@axe/features/agent-tools/agent-kind-tools.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -174,6 +175,32 @@ describe('AgentMapKinds', () => {
         call('change_object', { kind: 'game-table', id: table.identifier, fields: { image_billboard: true } })
       ).toThrow(/Only the game master's seat may write the image_billboard/);
       expect([table.mode2d, table.imageBillboard]).toEqual([true, false]);
+    });
+
+    it('has the master advise how the table is seen from straight above, and take the advice back', () => {
+      expect(
+        call('change_object', {
+          kind: 'game-table',
+          id: table.identifier,
+          fields: { top_down_advice: ['north_up', 'labels_below'] },
+        })
+      ).toMatchObject({ advises_top_down_look: true, top_down_advice: ['north_up', 'labels_below'] });
+      expect(topDownAdviceOf(table)).toEqual({ northUp: true, bare: false, labelsBelow: true });
+
+      call('change_object', { kind: 'game-table', id: table.identifier, fields: { advises_top_down_look: false } });
+      expect(TOP_DOWN_ADVICE_ATTRIBUTE in table.toAttributes()).toBe(false);
+
+      call('change_object', { kind: 'game-table', id: table.identifier, fields: { advises_top_down_look: true } });
+      expect(topDownAdviceOf(table)).toEqual(PLAIN_TOP_DOWN_LOOK);
+    });
+
+    it('keeps the advice for a table seen from straight above to the master', () => {
+      seat(PeerRole.Player);
+
+      expect(() =>
+        call('change_object', { kind: 'game-table', id: table.identifier, fields: { top_down_advice: ['bare'] } })
+      ).toThrow(/Only the game master's seat may write the top_down_advice/);
+      expect(topDownAdviceOf(table)).toBeNull();
     });
 
     it('puts cells together into squares on a grid of squares alone, and takes only a colour as a colour', () => {

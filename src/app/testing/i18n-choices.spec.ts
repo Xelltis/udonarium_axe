@@ -61,7 +61,7 @@ import { PIECE_PASSAGE_MODES } from '@axe/domain/tabletop/move/piece-passage';
 import { HOSTILITY_BY, ZOC_MODES } from '@axe/domain/tabletop/move/zone-of-control';
 import { SHOWN_TO } from '@axe/domain/tabletop/shown-to';
 import { TABLE_FACING_MARKS } from '@axe/domain/tabletop/table-facing-mark';
-import { TOP_DOWN_LOOK_KEYS } from '@axe/domain/tabletop/top-down-look';
+import { TOP_DOWN_ADVICE_TREATMENTS, TOP_DOWN_LOOK_KEYS } from '@axe/domain/tabletop/top-down-look';
 import { TRAP_KINDS } from '@axe/domain/tabletop/trap-presets';
 import { TRIGGER_MOMENTS, TRIGGER_REPEATS, TRIGGER_TARGETS } from '@axe/domain/tabletop/trigger-event';
 import { FACTION_PHASE_MODES, TURN_ORDER_MODES } from '@axe/domain/tabletop/turn-order-mode';
@@ -158,6 +158,8 @@ const CHOICES: Record<string, readonly string[]> = {
   'feature.media.cutInEditor.letterExits.': LETTER_EXITS,
   'feature.tabletop.displaySetting.viewMode_': VIEW_MODES,
   'feature.tabletop.displaySetting.topDown_': TOP_DOWN_LOOK_KEYS,
+  'feature.tabletop.topDownLook.short_': TOP_DOWN_LOOK_KEYS,
+  'feature.tabletop.topDownLook.treatment_': TOP_DOWN_ADVICE_TREATMENTS,
   'feature.boardSwitch.kind.': SWITCH_ACTION_KINDS,
   'feature.boardSwitch.speakerOption.': SWITCH_SPEAKERS,
   'feature.boardSwitch.refused.': [...SWITCH_REFUSALS, 'busy'],

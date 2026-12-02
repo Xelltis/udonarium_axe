@@ -11,6 +11,7 @@ import { guardPressedGround } from '@axe/application/tabletop/functional-paint.s
 import { GameTableService } from '@axe/application/tabletop/game-table.service';
 import { TableTriggerService } from '@axe/application/tabletop/table-trigger.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
 import type { AgentObjectSchema, AgentSchema } from '@axe/core/agent/agent-schema';
@@ -58,6 +59,13 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { tableSkyKindOf } from '@axe/domain/tabletop/table-sky';
 import { TableTrigger, triggerEffectLine, triggersOn } from '@axe/domain/tabletop/table-trigger';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import {
+  PLAIN_TOP_DOWN_LOOK,
+  TOP_DOWN_LOOK_KEYS,
+  topDownAdviceOf,
+  TopDownLook,
+  TopDownLookKey,
+} from '@axe/domain/tabletop/top-down-look';
 import {
   isPressMoment,
   readSpentBy,
@@ -153,6 +161,16 @@ const FILTER_OF: Readonly<Record<(typeof FILTERS)[number], FilterType>> = {
 
 /** What a table shows past its board, as the AI names it. */
 const SKIES = ['picture', 'clock'] as const;
+
+/** Each choice of the look a table advises those who look down on it flat, as the AI names it. */
+const TOP_DOWN_ADVICE_WORD: Readonly<Record<TopDownLookKey, string>> = {
+  northUp: 'north_up',
+  bare: 'bare',
+  labelsBelow: 'labels_below',
+};
+
+/** Every name the AI may give a choice of the advised look, in the order the screen lists them. */
+const TOP_DOWN_ADVICE_WORDS = TOP_DOWN_LOOK_KEYS.map((key) => TOP_DOWN_ADVICE_WORD[key]);
 
 /** The weather over a whole table, as the AI names it. */
 const WEATHERS = ['none', ...SKY_AMBIENCE_KINDS] as const;
@@ -295,6 +313,7 @@ export class AgentMapKinds {
   private readonly switches = inject(BoardSwitchService);
   private readonly concealment = inject(ConcealmentService);
   private readonly zones = inject(EngagementZoneService);
+  private readonly topDownLook = inject(TopDownLookService);
   private readonly t = inject(TRANSLATE_FN);
 
   readonly kinds: readonly AnyAgentKind[] = [
@@ -601,6 +620,41 @@ export class AgentMapKinds {
             redraw(table);
           }
         ),
+        flagField<GameTable>(
+          'advises_top_down_look',
+          'Whether the table advises those who look down on it flat how to see it, as top_down_advice says. Each reader chooses whether to follow the advice, which does nothing for a reader looking in perspective. Setting it on advises the look already in top_down_advice, none of the three if there was none; setting it off takes the advice back. The game master alone may, as on the screen.',
+          'gm',
+          (table) => topDownAdviceOf(table) !== null,
+          (table, value) => {
+            this.topDownLook.advise(value ? (topDownAdviceOf(table) ?? PLAIN_TOP_DOWN_LOOK) : null, table);
+          }
+        ),
+        {
+          name: 'top_down_advice',
+          description:
+            'What the table advises those who look down on it flat: north_up holds the board with north at the top, bare leaves out the rings under the pieces and the shadows they cast, labels_below hangs the names and bars under the pieces. Writing it has the table advise exactly those, an empty list advising none of the three; read empty where the table advises nothing, as advises_top_down_look tells. The game master alone may, as on the screen.',
+          schema: {
+            type: 'array',
+            items: { type: 'string', enum: TOP_DOWN_ADVICE_WORDS },
+            maxItems: TOP_DOWN_ADVICE_WORDS.length,
+          },
+          access: 'gm',
+          read: (table) => {
+            const advice = topDownAdviceOf(table);
+            return advice
+              ? TOP_DOWN_LOOK_KEYS.filter((key) => advice[key]).map((key) => TOP_DOWN_ADVICE_WORD[key])
+              : [];
+          },
+          put: (table, value) => {
+            const said = new Set(value as readonly string[]);
+            const look: TopDownLook = {
+              northUp: said.has(TOP_DOWN_ADVICE_WORD.northUp),
+              bare: said.has(TOP_DOWN_ADVICE_WORD.bare),
+              labelsBelow: said.has(TOP_DOWN_ADVICE_WORD.labelsBelow),
+            };
+            this.topDownLook.advise(look, table);
+          },
+        },
         flagField<GameTable>(
           'image_billboard',
           "Whether a piece's picture keeps facing the reader in 3D. The game master's to set, as the room settings have it.",

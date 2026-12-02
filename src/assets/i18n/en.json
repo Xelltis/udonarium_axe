@@ -3909,6 +3909,27 @@
         "topDown_labelsBelow": "Show names and bars under pieces",
         "topDownHint": "Applies only while you look straight down, and is kept on this screen alone. It does nothing in first or third person. Hiding pedestals keeps the target and facing marks."
       },
+      "topDownLook": {
+        "advise": "Advise a look for this table",
+        "adviseHint": "Applies only to those looking straight down, and may be set even where the recommended view is 3D. Each reader chooses whether to follow it under \"Table advice\" in \"Tabletop display\".",
+        "adviceHere": "This table advises: {{look}}",
+        "adviceNone": "This table advises no look",
+        "following": "Following the advice",
+        "notFollowing": "Using your own look",
+        "follow": "Follow on this table",
+        "stopFollowing": "Stop following",
+        "treatment": "Table advice",
+        "treatment_ask": "Ask each time",
+        "treatment_always": "Always follow",
+        "treatment_never": "Never follow",
+        "treatmentHint": "With \"Ask each time\", looking straight down on a table that advises a look asks at the bottom of the screen whether to follow it. Following lasts while you are on that table, and ends when the page is reloaded.",
+        "plain": "none of the three",
+        "short_northUp": "north at the top",
+        "short_bare": "no pedestals or shadows",
+        "short_labelsBelow": "names and bars below",
+        "askNotice": "Looking straight down, this table advises: {{look}}.",
+        "changedNotice": "This table now advises: {{look}}. You are following it."
+      },
       "trigger": {
         "unnamed": "Trap",
         "took": "lost",

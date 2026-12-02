@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -45,8 +46,17 @@ import {
   TabletopDisplaySettings,
 } from '@axe/domain/tabletop/tabletop-display';
 import { TABLETOP_MENU_STYLES, TabletopMenuStyle } from '@axe/domain/tabletop/tabletop-menu-style';
-import { TOP_DOWN_LOOK_KEYS, TopDownLookKey } from '@axe/domain/tabletop/top-down-look';
+import {
+  asTopDownAdviceTreatment,
+  DEFAULT_TOP_DOWN_ADVICE_TREATMENT,
+  TOP_DOWN_ADVICE_TREATMENTS,
+  TOP_DOWN_LOOK_KEYS,
+  TopDownAdviceTreatment,
+  TopDownLookKey,
+} from '@axe/domain/tabletop/top-down-look';
 import { VIEW_MODES, ViewMode } from '@axe/domain/ui/view-mode';
+import { TopDownAdviceFieldComponent } from '@axe/features/tabletop/top-down-look/top-down-advice-field.component';
+import { summarizeTopDownLook } from '@axe/features/tabletop/top-down-look/top-down-look-summary';
 import { DisplayCalibrationComponent } from '@axe/ui/components/display-calibration/display-calibration.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -64,7 +74,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'tabletop-display-setting',
   templateUrl: './tabletop-display-setting.component.html',
   host: { class: 'block' },
-  imports: [FormsModule, TranslocoModule],
+  imports: [FormsModule, TranslocoModule, TopDownAdviceFieldComponent],
 })
 export class TabletopDisplaySettingComponent {
   private readonly objectStore = inject(ObjectStore);
@@ -83,6 +93,7 @@ export class TabletopDisplaySettingComponent {
   private readonly viewLock = inject(ViewLockService);
   private readonly topDownLook = inject(TopDownLookService);
   private readonly topDownPreference = inject(TopDownLookPreferenceService);
+  private readonly language = inject(LanguageService);
   private readonly t = inject(TRANSLATE_FN);
 
   protected readonly viewModes = VIEW_MODES;
@@ -118,14 +129,48 @@ export class TabletopDisplaySettingComponent {
   }
 
   protected readonly topDownKeys = TOP_DOWN_LOOK_KEYS;
+  protected readonly adviceTreatments = TOP_DOWN_ADVICE_TREATMENTS;
   /** The look this seat is shown a table by while it looks straight down on it, the advice it follows included. */
   protected readonly topDownChosen = this.topDownLook.chosen;
   /** Whether that look is in effect now, which it is only while this seat looks straight down. */
   protected readonly lookingStraightDown = this.topDownLook.lookingStraightDown;
+  /** The look the table in view advises, or null where it advises none. */
+  protected readonly topDownAdvice = this.topDownLook.advice;
+  /** Whether this seat follows the advice of the table in view rather than its own look. */
+  protected readonly followsTopDownAdvice = this.topDownLook.followsAdvice;
+  /** How this seat takes the advice of the table it looks at. */
+  protected readonly adviceTreatment = this.topDownPreference.treatment;
+
+  /** The table in view, whose advice the master writes here; null while there is none. */
+  protected readonly tableInView = computed(() => {
+    const table = this.tabletop.currentTableVersion();
+    return this.tableSelecter.viewTable === table ? table : null;
+  });
+
+  /** The advice of the table in view named in a line, in the reader's language; empty where it advises none. */
+  protected readonly topDownAdviceSummary = computed(() => {
+    const advice = this.topDownAdvice();
+    return advice ? summarizeTopDownLook(advice, this.t, this.language.currentLang()) : '';
+  });
 
   /** Takes one choice of how a table looked at from straight above is shown on this screen, or lets go of it. */
   chooseTopDown(key: TopDownLookKey, taken: boolean): void {
     this.topDownLook.choose(key, taken);
+  }
+
+  /** Chooses how this seat takes the advice of the table it looks at, remembered in this browser. */
+  chooseAdviceTreatment(treatment: TopDownAdviceTreatment): void {
+    this.topDownPreference.setTreatment(asTopDownAdviceTreatment(treatment) ?? DEFAULT_TOP_DOWN_ADVICE_TREATMENT);
+  }
+
+  /** Follows the advice of the table in view, until the page is opened again. */
+  followTopDownAdvice(): void {
+    this.topDownLook.followAdviceHere();
+  }
+
+  /** Goes back to this seat's own look on the table in view, until the table advises otherwise. */
+  declineTopDownAdvice(): void {
+    this.topDownLook.declineAdviceHere();
   }
 
   /**

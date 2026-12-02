@@ -160,7 +160,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   }),
   entry('basics', 'topDownLook', 'north', {
     commands: ['topDownNorthUp', 'topDownBare', 'topDownLabelsBelow'],
-    manual: 'tabletop#tabletop-display',
+    manual: 'tabletop#top-down-look',
     way: true,
   }),
   entry('basics', 'mobile', 'smartphone', { commands: ['useMobileLayout'], manual: 'mobile', way: true }),

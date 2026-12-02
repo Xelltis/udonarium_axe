@@ -134,6 +134,7 @@ import { RulerBandComponent } from '@axe/features/tabletop/ruler/ruler-band.comp
 import { MovePlanEventHandlerService } from '@axe/features/tabletop/table-move-range-overlay/move-plan-event-handler.service';
 import { TargetBandComponent } from '@axe/features/tabletop/target-band/target-band.component';
 import { TargetReleaseEventHandlerService } from '@axe/features/tabletop/target-release/target-release-event-handler.service';
+import { TopDownLookEventHandlerService } from '@axe/features/tabletop/top-down-look/top-down-look-event-handler.service';
 import { TurnFocusEventHandlerService } from '@axe/features/tabletop/turn-focus/turn-focus-event-handler.service';
 import { ViewGatherEventHandlerService } from '@axe/features/tabletop/view-gather/view-gather-event-handler.service';
 import { VisualNovelEventHandlerService } from '@axe/features/visual-novel/visual-novel-event-handler.service';
@@ -326,6 +327,7 @@ export class AppComponent {
     inject(TurnFocusEventHandlerService);
     inject(ViewGatherEventHandlerService);
     inject(TargetReleaseEventHandlerService);
+    inject(TopDownLookEventHandlerService);
     inject(EffectChatEventHandlerService);
     inject(StatusAilmentEffectEventHandlerService);
     inject(ResetUndoEventHandlerService);

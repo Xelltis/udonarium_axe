@@ -218,7 +218,14 @@ export class TablePiecesService {
 
   /** How big a cell is, and whether the characters' models are drawn throwing no shadow, as the characters are. */
   private readonly modelLook = computed<ModelLook>(
-    () => ({ gridSize: this.gridLook().gridSize, bare: this.topDownLook.bare() }),
+    () => {
+      const followed = this.eyes.followed();
+      return {
+        gridSize: this.gridLook().gridSize,
+        lookedThrough: followed?.near ? followed.owner : '',
+        bare: this.topDownLook.bare(),
+      };
+    },
     { equal: sameFields }
   );
 

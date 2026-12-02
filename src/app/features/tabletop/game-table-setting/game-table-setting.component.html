@@ -478,6 +478,8 @@
             'feature.tabletop.tableSetting.recommendedViewHint' | transloco
           }}</span>
 
+          <top-down-advice-field [table]="isEditable ? selectedTable : null" />
+
           <label class="text-ui-text flex cursor-pointer items-center gap-1.5 text-[13px] select-none">
             <input
               type="checkbox"

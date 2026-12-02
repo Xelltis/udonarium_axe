@@ -80,6 +80,7 @@
         {{ 'feature.tabletop.displaySetting.tableRecommendsFlat' | transloco }}
       </label>
       <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.tabletop.tableSetting.recommendedViewHint' | transloco }}</p>
+      <top-down-advice-field [table]="tableInView()" />
     </div>
 
     <div class="flex flex-col gap-1.5">
@@ -131,6 +132,64 @@
       </label>
     }
     <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.tabletop.displaySetting.topDownHint' | transloco }}</p>
+
+    <!-- What the table in view advises, whether this seat follows it, and how it takes such advice. -->
+    <div class="border-ui-border-panel flex flex-col gap-1.5 border-t border-solid pt-2.5">
+      <span class="text-ui-text text-[13px]" data-testid="top-down-advice-here">
+        @if (topDownAdvice()) {
+          {{ 'feature.tabletop.topDownLook.adviceHere' | transloco: { look: topDownAdviceSummary() } }}
+        } @else {
+          {{ 'feature.tabletop.topDownLook.adviceNone' | transloco }}
+        }
+      </span>
+      @if (topDownAdvice() && adviceTreatment() !== 'never') {
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span class="text-ui-accent text-[12px]">
+            @if (followsTopDownAdvice()) {
+              {{ 'feature.tabletop.topDownLook.following' | transloco }}
+            } @else {
+              {{ 'feature.tabletop.topDownLook.notFollowing' | transloco }}
+            }
+          </span>
+          @if (followsTopDownAdvice()) {
+            <button
+              class="rounded-ui-sm border-ui-border-panel hover:bg-ui-hover text-ui-text border border-solid px-2 py-0.5 text-[12px]"
+              type="button"
+              data-testid="top-down-decline"
+              (click)="declineTopDownAdvice()"
+            >
+              {{ 'feature.tabletop.topDownLook.stopFollowing' | transloco }}
+            </button>
+          } @else {
+            <button
+              class="rounded-ui-sm border-ui-border-panel hover:bg-ui-hover text-ui-text border border-solid px-2 py-0.5 text-[12px]"
+              type="button"
+              data-testid="top-down-follow"
+              (click)="followTopDownAdvice()"
+            >
+              {{ 'feature.tabletop.topDownLook.follow' | transloco }}
+            </button>
+          }
+        </div>
+      }
+      <label class="text-ui-text flex items-center gap-1.5 text-[13px] select-none">
+        <span class="flex-1">{{ 'feature.tabletop.topDownLook.treatment' | transloco }}</span>
+        <select
+          class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1 py-0.5 text-[13px]"
+          [ngModel]="adviceTreatment()"
+          (ngModelChange)="chooseAdviceTreatment($event)"
+          name="topDownAdviceTreatment"
+          data-testid="top-down-advice-treatment"
+        >
+          @for (treatment of adviceTreatments; track treatment) {
+            <option [ngValue]="treatment">
+              {{ 'feature.tabletop.topDownLook.treatment_' + treatment | transloco }}
+            </option>
+          }
+        </select>
+      </label>
+      <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.tabletop.topDownLook.treatmentHint' | transloco }}</p>
+    </div>
   </div>
 
   <!-- What a piece gives away about itself, which the room and the table answer for. -->

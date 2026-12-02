@@ -194,5 +194,29 @@ describe('TopDownLookService', () => {
       service.advise(null);
       expect(TOP_DOWN_ADVICE_ATTRIBUTE in here.toAttributes()).toBe(false);
     });
+
+    it('writes on the table it is given, out of view, which the master is not asked about once it comes into view', async () => {
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      TestBed.inject(ViewModePreferenceService).choose('flat');
+
+      expect(service.advise(ALL, there)).toBe(true);
+      expect(there.getAttribute(TOP_DOWN_ADVICE_ATTRIBUTE)).toBe('north bare below');
+      expect(here.getAttribute(TOP_DOWN_ADVICE_ATTRIBUTE)).toBe('');
+
+      await lookAt(there);
+      await waitFor(() => service.advice() !== null, { description: 'the advice to reach the seat' });
+      expect(service.asksAboutAdvice()).toBe(false);
+      expect(service.adviceWrittenHere()).toBe(true);
+    });
+
+    it('knows advice as written here only while the table advises what this seat wrote', async () => {
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      service.advise(NORTH);
+      await waitFor(() => service.advice() !== null, { description: 'the advice to reach the seat' });
+      expect(service.adviceWrittenHere()).toBe(true);
+
+      await advise(here, ALL);
+      expect(service.adviceWrittenHere()).toBe(false);
+    });
   });
 });

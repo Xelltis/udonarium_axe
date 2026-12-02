@@ -15,6 +15,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { FilterType, GameTable, GridSnapStyle, GridType } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { PLAIN_TOP_DOWN_LOOK, topDownAdviceOf } from '@axe/domain/tabletop/top-down-look';
 import { GameTableSettingComponent } from '@axe/features/tabletop/game-table-setting/game-table-setting.component';
 import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testing/panel-drag-recovery';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -286,6 +287,42 @@ describe('GameTableSettingComponent', () => {
       expect(table.gridSnap).toBe(true);
       expect(table.gridSnapStyle).toBe(GridSnapStyle.CENTER);
       expect(table.mode2d).toBe(false);
+    });
+  });
+
+  describe('the look the picked table advises those looking straight down', () => {
+    let table: GameTable;
+
+    beforeEach(async () => {
+      PeerCursor.createMyCursor();
+      table = new GameTable();
+      table.initialize();
+      component.selectGameTable(table.identifier);
+      fixture.detectChanges();
+      await fixture.whenStable();
+    });
+
+    afterEach(() => {
+      table.destroy();
+    });
+
+    const advising = () =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('[data-testid="top-down-advice"]')!;
+
+    it('is written on the picked table by the master', () => {
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      fixture.detectChanges();
+
+      advising().click();
+
+      expect(topDownAdviceOf(table)).toEqual(PLAIN_TOP_DOWN_LOOK);
+    });
+
+    it('is out of reach of a player, who may change the rest of the table', () => {
+      PeerCursor.myCursor.role = PeerRole.Player;
+      fixture.detectChanges();
+
+      expect(advising().disabled).toBe(true);
     });
   });
 

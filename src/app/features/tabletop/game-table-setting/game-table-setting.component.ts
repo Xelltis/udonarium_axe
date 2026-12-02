@@ -55,6 +55,7 @@ import {
   MapImageGridAdjusterComponent,
   MapImageGridAdjusterResult,
 } from '@axe/features/tabletop/map-image-grid-adjuster/map-image-grid-adjuster.component';
+import { TopDownAdviceFieldComponent } from '@axe/features/tabletop/top-down-look/top-down-advice-field.component';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
@@ -125,6 +126,7 @@ const WALLS: readonly WallField[] = [
     NgOptionComponent,
     NgSelectWindowDirective,
     TableBackgroundLayersComponent,
+    TopDownAdviceFieldComponent,
     UiImagePickerTileComponent,
     UiRangeNumberFieldComponent,
     UiEmptyStateComponent,

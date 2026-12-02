@@ -3,6 +3,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TopDownLookPreferenceService } from '@axe/application/ui/top-down-look-preference.service';
+import { GameTable } from '@axe/domain/tabletop/game-table';
 import {
   adviseTopDownLook,
   asksAboutTopDownAdvice,
@@ -37,16 +38,26 @@ export class TopDownLookService {
   /** What this seat answered about the advice of each table, by the table, for as long as the page is open. */
   private readonly answers = signal<ReadonlyMap<string, TopDownAdviceAnswer>>(new Map());
 
+  /** The advice this seat last wrote on each table, as its words, by the table, for as long as the page is open. */
+  private readonly written = signal<ReadonlyMap<string, string>>(new Map());
+
   /** Whether this seat looks at the table from straight above now, with no eye among the pieces nor following one. */
   readonly lookingStraightDown = computed(
     () => this.tabletop.mode2d() && this.eyes.eye() === null && this.eyes.followed() === null
   );
 
-  private readonly tableInView = computed(() => this.tabletop.currentTableVersion().identifier);
+  /** The identifier of the table in view, which this seat's answers about advice are kept by. */
+  readonly tableInView = computed(() => this.tabletop.currentTableVersion().identifier);
 
   /** The look the table in view advises, or null where it advises none. */
   readonly advice = computed<TopDownLook | null>(() => topDownAdviceOf(this.tabletop.currentTableVersion()), {
     equal: (a, b) => a === b || (!!a && !!b && sameTopDownLook(a, b)),
+  });
+
+  /** Whether the advice of the table in view is the one this seat wrote there last, so is no news to it. */
+  readonly adviceWrittenHere = computed(() => {
+    const advice = this.advice();
+    return advice !== null && this.written().get(this.tableInView()) === wordsOfTopDownLook(advice);
   });
 
   private readonly answerHere = computed(() => this.answers().get(this.tableInView()));
@@ -103,22 +114,29 @@ export class TopDownLookService {
   }
 
   /**
-   * Has the table in view advise a look, or advise none for null; only the master may. A seat that
-   * asks each time is not asked about advice it wrote itself, and follows it.
+   * Has a table advise a look, or advise none for null: the table given, or the one in view. Only the
+   * master may. A seat that asks each time is not asked about advice it wrote itself, and follows it;
+   * no seat is told of advice it wrote itself.
    */
-  advise(look: TopDownLook | null): boolean {
-    const table = this.tabletop.tableSelecter.viewTable;
+  advise(look: TopDownLook | null, table: GameTable | null = this.tabletop.tableSelecter.viewTable): boolean {
     if (!table || !this.roles.isGameMaster()) return false;
     adviseTopDownLook(table, look);
-    if (look !== null && this.preference.treatment() === 'ask') this.answer(true);
+    const words = look ? wordsOfTopDownLook(look) : '';
+    const written = new Map(this.written());
+    written.set(table.identifier, words);
+    this.written.set(written);
+    if (look !== null && this.preference.treatment() === 'ask') this.answerFor(table.identifier, true, words);
     return true;
   }
 
   private answer(follows: boolean): void {
     const advice = this.advice();
-    const table = this.tableInView();
+    this.answerFor(this.tableInView(), follows, advice ? wordsOfTopDownLook(advice) : '');
+  }
+
+  private answerFor(table: string, follows: boolean, advice: string): void {
     const answers = new Map(this.answers());
-    answers.set(table, { follows, advice: advice ? wordsOfTopDownLook(advice) : '' });
+    answers.set(table, { follows, advice });
     this.answers.set(answers);
   }
 }
