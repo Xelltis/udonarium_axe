@@ -3,6 +3,7 @@ import { buildOverlapContextMenu } from '@axe/application/ui/overlap-context-men
 import { TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 

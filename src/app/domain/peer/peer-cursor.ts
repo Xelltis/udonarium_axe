@@ -90,6 +90,17 @@ export class PeerCursor extends GameObject {
    * countdown of its opening given back as it waited. Empty on a cursor from a version before that.
    */
   @SyncVar() turnProtocol = '';
+  /**
+   * `1` once this peer's version knows the hands characters hold, and shows the cards in a hand of a
+   * piece it owns as its own. Empty on a cursor from a version before that, to which such a hand is
+   * the hand of somebody who has left.
+   */
+  @SyncVar() handProtocol = '';
+  /**
+   * `1` once this peer's version knows the pictures laid on the floor of a table. Empty on a cursor
+   * from a version before that, which shows none of them and leaves them out of a room it saves.
+   */
+  @SyncVar() floorPictureProtocol = '';
 
   @SyncVar() voteAnswer = -1; // the index of the option chosen in the vote; -2 for an abstention
   @SyncVar() voteId = -1; // the ID of the vote answered

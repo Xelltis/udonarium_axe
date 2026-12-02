@@ -111,9 +111,9 @@ export class MovingPictures {
 
   /**
    * Moves the picture a texture wears, read from a URL, where it moves, until the texture is let go
-   * of; nothing where it stands still. How it is worn is told as for {@link wear}.
+   * of; nothing where it stands still. How it is worn, and painted where it is, is told as for {@link wear}.
    */
-  follow(url: string, picture: Texture, how: Omit<PictureWearer, 'texture' | 'paint'> = {}): void {
+  follow(url: string, picture: Texture, how: Omit<PictureWearer, 'texture'> = {}): void {
     const callOff = this.wear(url, { ...how, texture: picture });
     picture.addEventListener('dispose', callOff);
   }

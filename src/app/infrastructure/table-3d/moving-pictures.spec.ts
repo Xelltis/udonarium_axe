@@ -331,6 +331,25 @@ describe('MovingPictures', () => {
     expect(face.image).not.toBe(sprite.image);
   });
 
+  it('paints a texture followed with a painting of its own from each frame, and lets the picture go with the texture', async () => {
+    const moving = source(2, Infinity);
+    const pictures = new MovingPictures(
+      () => undefined,
+      async () => moving
+    );
+    const floor = new Texture();
+    const painted: HTMLCanvasElement[] = [];
+
+    pictures.follow('blob:apng', floor, { paint: (frame) => painted.push(frame) });
+    await settled();
+    await advanceThrough(pictures, [0, 100]);
+
+    expect(painted).toHaveLength(2);
+    expect(floor.image).toBeNull();
+    floor.dispose();
+    expect(moving.closed).toBe(true);
+  });
+
   it('lets go of a picture once nothing wears it, and moves none that stands still', async () => {
     const moving = source(3, Infinity);
     const pictures = new MovingPictures(

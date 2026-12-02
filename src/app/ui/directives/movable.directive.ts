@@ -99,6 +99,12 @@ export interface MovableOption {
    * table snaps to, as a range set to be placed freely. Read each time the piece is let go.
    */
   readonly freeOfGrid?: () => boolean;
+  /**
+   * Whether the piece lies on the floor alone, as a picture laid on it: it is moved over the floor and
+   * never onto a block, a board or a wall, has no height of its own, is not lifted by the wheel nor
+   * said to be in hand, and is put down where it is let go of, off the grid, while Alt is held.
+   */
+  readonly floorOnly?: boolean;
 }
 
 @Directive({
@@ -159,6 +165,9 @@ export class MovableDirective implements MovableInteractionContext {
   private snapOrigin: { x: number; y: number } | undefined;
   private snapStyle: GridSnapStyle | undefined;
   private snapToSquare: MovableOption['snapToSquare'];
+  private floorOnly = false;
+  /** Whether the press that lets the piece go is made with Alt held, which puts a piece on the floor alone down off the grid. */
+  private letGoFree = false;
 
   readonly option = input.required<MovableOption>({ alias: 'movable.option' });
 
@@ -250,6 +259,7 @@ export class MovableDirective implements MovableInteractionContext {
     // A board is not ruled into squares. What is stuck to one keeps the spot it was put on
     // it, the way a sticker does, rather than jumping to the nearest line of the table.
     if (this.tabletopObject && boardSurfaceOf(this.tabletopObject)) return false;
+    if (this.floorOnly && this.letGoFree) return false;
     if (this.option().freeOfGrid?.() && !this.leadsGroup()) return false;
     return this.tableSelecter.viewTable?.gridSnap ?? true;
   }
@@ -270,6 +280,7 @@ export class MovableDirective implements MovableInteractionContext {
       this.snapOrigin = opt.snapOrigin;
       this.snapStyle = opt.snapStyle;
       this.snapToSquare = opt.snapToSquare;
+      this.floorOnly = opt.floorOnly === true;
       this.refreshOverlapRegistration();
       this.refreshObjectChangeListener();
       this.refreshMultiMovableRegistration();
@@ -377,6 +388,7 @@ export class MovableDirective implements MovableInteractionContext {
    * level found is remembered, so turning the wheel steps up or down from there.
    */
   contactSupportZ(centerX: number, centerY: number): number {
+    if (this.floorOnly) return 0;
     if (this.contactProbe === null) this.contactProbe = this.buildContactProbe();
     const self = this.tabletopObject;
     if (!self) return findContactSupportZ(this.contactProbe, centerX, centerY);
@@ -610,8 +622,10 @@ export class MovableDirective implements MovableInteractionContext {
     if (this.collidableElements.length < 1) this.findCollidableElements();
 
     if (this._multiAdapter) this.multiMovableService.beginDrag(this._multiAdapter);
-    window.addEventListener('wheel', this.onWheelWhileGrabbed, { capture: true, passive: false });
-    this.takeUpPiece();
+    if (!this.floorOnly) {
+      window.addEventListener('wheel', this.onWheelWhileGrabbed, { capture: true, passive: false });
+      this.takeUpPiece();
+    }
     handleInputStart(this, e);
     if (this.input?.isGrabbing) takePress(e);
   }
@@ -633,6 +647,10 @@ export class MovableDirective implements MovableInteractionContext {
   }
 
   private moveWhileHeld(e: MouseEvent | TouchEvent) {
+    if (this.floorOnly) {
+      perfTimed('collide', () => handleInputMove(this, e));
+      return;
+    }
     const pointerSurface = this.surfaceUnderPointer();
     const overDifferentSurface = pointerSurface !== null && pointerSurface !== this.currentSurface();
     if (overDifferentSurface && this.input?.isDragging && this.input.pointer) {
@@ -727,7 +745,8 @@ export class MovableDirective implements MovableInteractionContext {
    * including the snap to the grid, and the selection's shared drag is finished.
    */
   onInputEnd(e: MouseEvent | TouchEvent) {
-    if (this.input?.isDragging && !this.isScratchOwner()) {
+    this.letGoFree = e.altKey === true;
+    if (this.input?.isDragging && !this.isScratchOwner() && !this.floorOnly) {
       this.maybeSwitchSurfaceOnDrop();
     }
     this.clearDragPreview();
@@ -795,6 +814,7 @@ export class MovableDirective implements MovableInteractionContext {
 
   /** Called when a context menu is opened while the piece is pressed; ends the drag first. */
   onContextMenu(e: MouseEvent | TouchEvent) {
+    this.letGoFree = e.altKey === true;
     handleContextMenu(this, e);
   }
 

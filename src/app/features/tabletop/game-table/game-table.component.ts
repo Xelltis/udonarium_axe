@@ -29,6 +29,7 @@ import { AmbienceService } from '@axe/application/tabletop/ambience.service';
 import { BoardSwitchService } from '@axe/application/tabletop/board-switch.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
+import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { GroundService } from '@axe/application/tabletop/ground.service';
 import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
 import { HudFrameService } from '@axe/application/tabletop/hud-frame.service';
@@ -71,6 +72,7 @@ import { observeSize } from '@axe/core/util/observe-size';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { glideToCentre } from '@axe/domain/tabletop/camera/camera-glide';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { FilterType, GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { computeHexMaskGeometry } from '@axe/domain/tabletop/hex-mask-geometry';
 import { squareSpanOf } from '@axe/domain/tabletop/move/move-grid';
@@ -93,6 +95,8 @@ import { PeerCursorComponent } from '@axe/features/lobby/peer-cursor/peer-cursor
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { ReplayRouteOverlayComponent } from '@axe/features/replay/replay-route-overlay/replay-route-overlay.component';
 import { CreateObjectMenuService } from '@axe/features/tabletop/create-menu/create-object-menu.service';
+import { FloorPictureComponent } from '@axe/features/tabletop/floor-picture/floor-picture.component';
+import { FloorPictureMenuService } from '@axe/features/tabletop/floor-picture/floor-picture-menu.service';
 import { TableFogAirOverlayComponent } from '@axe/features/tabletop/fog-of-war/table-fog-air-overlay.component';
 import {
   BackdropLayerView,
@@ -199,6 +203,7 @@ const CHARACTER_GENERATOR_PANEL = { width: 460, height: 420 };
     TranslocoModule,
     LightSourceComponent,
     TableAmbienceComponent,
+    FloorPictureComponent,
     TableWeatherOverlayComponent,
     TableForegroundOverlayComponent,
     ReloadNoticeDirective,
@@ -218,6 +223,8 @@ const CHARACTER_GENERATOR_PANEL = { width: 460, height: 420 };
 })
 export class GameTableComponent {
   private readonly createMenu = inject(CreateObjectMenuService);
+  private readonly floorPictureRules = inject(FloorPictureService);
+  private readonly floorPictureMenus = inject(FloorPictureMenuService);
   private readonly pieceContextMenu = inject(PieceContextMenuService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly tableCamera = inject(TableCameraService);
@@ -781,6 +788,18 @@ export class GameTableComponent {
     return this.tabletopService.terrains;
   });
   readonly ambiences = computed(() => this.ambienceService.shown());
+  /**
+   * The pictures laid on the floor this seat may take hold of, laid on the screen over the canvas; any
+   * other is pressed as the bare table is, and has nothing on the screen.
+   */
+  readonly floorPictures = computed(() => {
+    this.objectChangeService.collectionOf(FloorPicture.aliasName)();
+    this.tabletopService.currentTableVersion();
+    return this.tabletopService.floorPictures.filter((picture) => {
+      this.objectChangeService.versionOf(picture.identifier)();
+      return this.floorPictureRules.canTake(picture);
+    });
+  });
   readonly textNotes = computed(() => {
     this.objectChangeService.collectionOf('text-note')();
     return this.tabletopService.textNotes;
@@ -840,18 +859,20 @@ export class GameTableComponent {
 
   /**
    * The table's right-click menu for a point on the table, both as a plain list and as the groups of
-   * the rotating menu, as `buildGameTableContextMenu` builds it from the table and the reader now.
+   * the rotating menu, as `buildGameTableContextMenu` builds it from the table and the reader now; with
+   * the point of the page it was opened at, the locked pictures laid on the floor there as well.
    */
-  buildContextMenuModel(objectPosition: PointerCoordinate): GameTableMenu {
+  buildContextMenuModel(objectPosition: PointerCoordinate, menuPosition?: PointerCoordinate): GameTableMenu {
     const canEditSwitches = this.boardSwitches.canEdit();
     return buildGameTableContextMenu(
       {
+        lockedFloorPictures: menuPosition ? this.floorPictureMenus.lockedMenuAt(menuPosition.x, menuPosition.y) : [],
         create: this.createMenu.tableMenuGroupsAt(objectPosition),
         party: this.createMenu.gatherPartyMenuAt(objectPosition),
         canEditSwitches,
         concealed: this.concealment.concealed().map((object) => ({
           label: listedThingLabel(object.name, this.t(`feature.boardSwitch.thing.${object.aliasName}`), this.t),
-          reveal: () => this.concealment.reveal(object),
+          reveal: () => this.concealment.revealByHand(object),
         })),
         pressedGround: this.boardSwitches.pressedGround().map((ground) => ({
           label: listedThingLabel(
@@ -906,7 +927,7 @@ export class GameTableComponent {
    * style chosen it opens as the rotating menu; otherwise as a plain list.
    */
   openTableContextMenu(menuPosition: PointerCoordinate, objectPosition: PointerCoordinate): void {
-    const menu = this.buildContextMenuModel(objectPosition);
+    const menu = this.buildContextMenuModel(objectPosition, menuPosition);
     this.pieceContextMenu.openPieceMenu(
       menuPosition,
       { actions: menu.actions, radialGroups: menu.rotatingGroups },

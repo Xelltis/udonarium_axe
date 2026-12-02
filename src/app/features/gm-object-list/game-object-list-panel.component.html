@@ -248,19 +248,21 @@
             <div
               class="border-ui-border-panel mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-solid pt-1.5 pl-10 text-[11px]"
             >
-              <label class="text-ui-muted inline-flex items-center gap-1">
-                {{ 'feature.gmObjectList.surface' | transloco }}
-                <select
-                  class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1.5 py-0.75 text-[11px] outline-none"
-                  [ngModel]="row.surface"
-                  (ngModelChange)="setSurface(row.object, $event)"
-                  [name]="'surface-' + row.identifier"
-                >
-                  @for (s of availableSurfaces(); track s) {
-                    <option [value]="s">{{ surfaceLabelKey(s) | transloco }}</option>
-                  }
-                </select>
-              </label>
+              @if (row.typeKey !== 'floor-picture') {
+                <label class="text-ui-muted inline-flex items-center gap-1">
+                  {{ 'feature.gmObjectList.surface' | transloco }}
+                  <select
+                    class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1.5 py-0.75 text-[11px] outline-none"
+                    [ngModel]="row.surface"
+                    (ngModelChange)="setSurface(row.object, $event)"
+                    [name]="'surface-' + row.identifier"
+                  >
+                    @for (s of availableSurfaces(); track s) {
+                      <option [value]="s">{{ surfaceLabelKey(s) | transloco }}</option>
+                    }
+                  </select>
+                </label>
+              }
               <label class="text-ui-muted inline-flex items-center gap-1">
                 X
                 <input

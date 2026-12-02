@@ -4,9 +4,11 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
+import { panelOptionAt, PointerPanelBox, sheetPanelTitle } from '@axe/application/ui/sheet-panel';
 import { GameObject } from '@axe/core/sync/game-object';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { CharacterSheetTarget } from '@axe/domain/tabletop/character-sheet-target';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { PanelWindowService } from '@axe/features/panels/panel-window.service';
 
 export interface ObjectPanelSize {
@@ -25,6 +27,8 @@ const CHARACTER_SHEET_OFFSET = { x: 800, y: 300 };
 const CHAT_PALETTE_SIZE: ObjectPanelSize = { width: 760, height: 500 };
 const REMOTE_CONTROLLER_SIZE: ObjectPanelSize = { width: 700, height: 600 };
 const REMOTE_CONTROLLER_OFFSET = { x: 250, y: 175 };
+/** The sheet of a picture laid on the floor, opened by the pointer. */
+const FLOOR_PICTURE_SHEET: PointerPanelBox = { width: 360, height: 520, reachLeft: 180, reachUp: 120 };
 
 /** What one of these panels needs said about it to be able to leave for a window of its own. */
 interface DetachRequest {
@@ -152,6 +156,23 @@ export class ObjectPanelService {
     );
     if (host) this.panelService.openLazy(load, option, (component) => component.character.set(character), host);
     else this.panelService.openLazy(load, option, (component) => component.character.set(character));
+  }
+
+  /**
+   * Opens the sheet of a picture laid on the floor around the pointer, about the picture: from the
+   * picture's own menu, from the table's menu over a locked one, and from the master's list of objects.
+   */
+  openFloorPictureSheet(picture: FloorPicture): void {
+    const load = () =>
+      import('@axe/features/tabletop/floor-picture/floor-picture-sheet.component').then(
+        (m) => m.FloorPictureSheetComponent
+      );
+    const option: PanelOption = {
+      title: sheetPanelTitle(this.t('feature.floorPicture.sheet.title'), picture.name),
+      ...panelOptionAt(this.pointerDeviceService.pointers[0], FLOOR_PICTURE_SHEET),
+      about: picture,
+    };
+    this.panelService.openLazy(load, option, (component) => (component.picture = picture));
   }
 
   /**

@@ -257,6 +257,12 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   entry('tableObjects', 'terrain', 'terrain', { audience: 'playing', manual: 'terrain', way: true, dock: 'terrain' }),
   entry('tableObjects', 'models', 'view_in_ar', { commands: ['models'], manual: 'models' }),
   entry('tableObjects', 'mapMask', 'texture', { audience: 'playing', manual: 'map-mask', way: true, dock: 'mask' }),
+  entry('tableObjects', 'floorPicture', 'wallpaper', {
+    audience: 'playing',
+    manual: 'floor-picture',
+    way: true,
+    dock: 'floorPicture',
+  }),
   entry('tableObjects', 'whiteBoard', 'draw', {
     audience: 'playing',
     manual: 'white-board',

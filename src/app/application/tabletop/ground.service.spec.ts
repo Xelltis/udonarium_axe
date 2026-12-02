@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { GroundService } from '@axe/application/tabletop/ground.service';
+import type { IPeerContext } from '@axe/core/network/peer-context';
+import { setPeerContextProvider } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -53,7 +55,13 @@ describe('GroundService', () => {
     expect(ground.lowestPxIn(1 * GRID, 1 * GRID, 6 * GRID, 6 * GRID)).toBe(0);
   });
 
-  it('says on this peer’s cursor that it knows the ground, and names the others who do not', () => {
+  it('says on this peer’s cursor that it knows the ground, and names the others linked now who do not', () => {
+    setPeerContextProvider({
+      peerContext: { userId: 'ground-spec' } as IPeerContext,
+      peerContexts: [],
+      peerIds: ['peer-b', 'peer-c'],
+      peerId: 'peer-a',
+    });
     PeerCursor.createMyCursor();
     PeerCursor.myCursor.peerId = 'peer-a';
     const older = new PeerCursor('older-cursor');
@@ -63,6 +71,9 @@ describe('GroundService', () => {
     newer.initialize();
     newer.peerId = 'peer-c';
     newer.groundProtocol = '1';
+    const gone = new PeerCursor('gone-cursor');
+    gone.initialize();
+    gone.peerId = 'peer-gone';
 
     TestBed.tick();
 

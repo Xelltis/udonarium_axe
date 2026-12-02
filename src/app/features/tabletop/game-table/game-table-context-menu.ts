@@ -37,6 +37,11 @@ export interface GameTableMenuState {
   readonly viewLocked: boolean;
   /** Whether the view can be put back on real size: the screen is measured and drawn without perspective. */
   readonly canSnapToRealSize: boolean;
+  /**
+   * The entries for the pictures laid on the floor and locked in place at the point, which a press there
+   * passes through to the table: empty for a seat that may not change them, and where none lies.
+   */
+  readonly lockedFloorPictures?: readonly ContextMenuAction[];
 }
 
 /** What the table's menu does once an entry is chosen. */
@@ -56,7 +61,9 @@ export interface GameTableMenuHands {
  *
  * It offers making objects there, making a deck, gathering a party for the game master, bringing back
  * what is out of sight and setting pressed ground back, the table's settings and, in 2D, holding the
- * view still. The rotating menu shows the same entries in groups, so the two answer alike.
+ * view still. Over a picture laid on the floor and locked in place, the ways to let it go and to open
+ * it come first, as a press on it reaches the table alone. The rotating menu shows the same entries in
+ * groups, so the two answer alike.
  */
 export function buildGameTableContextMenu(
   state: GameTableMenuState,
@@ -81,8 +88,10 @@ export function buildGameTableContextMenu(
   // does is what keeps the two menus answering alike.
   const revealActions = buildRevealMenu(state.canEditSwitches, state.concealed, t);
   const pressedActions = buildPressedGroundMenu(state.canEditSwitches, state.pressedGround, t);
+  const floorPictureActions = [...(state.lockedFloorPictures ?? [])];
   return {
     actions: [
+      ...(floorPictureActions.length > 0 ? [...floorPictureActions, ContextMenuSeparator] : []),
       ...primaryCreateActions,
       ContextMenuSeparator,
       ...secondaryCreateActions,
@@ -93,6 +102,15 @@ export function buildGameTableContextMenu(
       ...tableSettingActions,
     ],
     rotatingGroups: [
+      ...(floorPictureActions.length > 0
+        ? [
+            {
+              name: t('feature.tabletop.contextMenu.aliasFloorPicture'),
+              icon: 'wallpaper',
+              actions: floorPictureActions,
+            },
+          ]
+        : []),
       { name: t('feature.tabletop.contextMenu.createObject1'), icon: 'add_circle', actions: primaryCreateActions },
       { name: t('feature.tabletop.contextMenu.createObject2'), icon: 'add_box', actions: secondaryCreateActions },
       ...(partyActions.length > 0

@@ -4,6 +4,7 @@ import {
   type FloorPull,
   LAID_OVER_FACES,
   LAYERS_OVER_BOARD,
+  PICTURES_OVER_BOARD,
   SHEETS_OVER_FACES,
   withoutSlant,
 } from '@axe/infrastructure/table-3d/floor-order';
@@ -23,6 +24,12 @@ function expectEachAhead(order: readonly FloorPull[]): void {
 describe('what is drawn ahead of what on the floor', () => {
   it('draws each of the board’s layers, the faces of the blocks, the sheets, the grid and the floor’s canvases ahead of the one before', () => {
     expectEachAhead([LAYERS_OVER_BOARD, FACES_OVER_FLOOR, SHEETS_OVER_FACES, LAID_OVER_FACES, CANVASES_OVER_ALL]);
+  });
+
+  it('draws a picture laid on the floor over a shape of its own ahead of the board, by the slant as well, and behind the faces of the blocks', () => {
+    expectEachAhead([PICTURES_OVER_BOARD, FACES_OVER_FLOOR, SHEETS_OVER_FACES, LAID_OVER_FACES, CANVASES_OVER_ALL]);
+    expect(PICTURES_OVER_BOARD.polygonOffsetFactor).toBeLessThan(0);
+    expect(PICTURES_OVER_BOARD.polygonOffsetFactor).toBeGreaterThan(FACES_OVER_FLOOR.polygonOffsetFactor);
   });
 
   it('keeps the faces of the blocks clear of the floor, the sheets stood against them and what is laid over them in the same order, by the steps alone', () => {

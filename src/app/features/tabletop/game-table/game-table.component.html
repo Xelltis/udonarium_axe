@@ -87,6 +87,13 @@
         <ng-container appReloadNotice />
       }
     }
+    @for (picture of floorPictures(); track picture.identifier) {
+      @defer (on immediate) {
+        <floor-picture class="block" [picture]="picture" [appHudPlace]="{ owner: picture.identifier }"></floor-picture>
+      } @error {
+        <ng-container appReloadNotice />
+      }
+    }
     <div class="pointer-events-none" data-testid="table-floor-plane" appFloorPlane>
       <ng-container [ngTemplateOutlet]="floorMarks"></ng-container>
       <table-marquee-overlay class="contents"></table-marquee-overlay>

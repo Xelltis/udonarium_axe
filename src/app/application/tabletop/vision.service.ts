@@ -30,6 +30,7 @@ import {
   forEachCellInBox,
   sameCellGrid,
 } from '@axe/domain/tabletop/fog/cell-grid';
+import { isTurnedBoxUnexplored, isUnexploredAt } from '@axe/domain/tabletop/fog/fog-cover';
 import { fogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
 import {
   DEFAULT_FOG_COLOR,
@@ -672,6 +673,25 @@ export class VisionService {
   }
 
   /**
+   * Whether the fog lies over the whole of a box laid on the floor and turned about its middle, as a
+   * picture laid there is, which is then not drawn for this seat at all: no cell whose middle it covers
+   * is ground the party has walked to, nor, for a box covering the middle of none, the ground under its
+   * own middle, as `isTurnedBoxUnexplored` judges it for the video of a recording too. The box is given
+   * by its corner at the north-west and its size before it was turned, in table pixels. Never for the
+   * game master, nor where there is no fog.
+   */
+  isFloorBoxHiddenByFog(
+    box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number },
+    rotateDeg: number
+  ): boolean {
+    if (this.viewer().isGameMaster) return false;
+    const explored = this.exploredCells();
+    const cells = this.visionCells();
+    if (!explored || !cells) return false;
+    return isTurnedBoxUnexplored({ grid: cells.grid, explored }, box, rotateDeg);
+  }
+
+  /**
    * Whether this seat is shown what lies on a cell of a grid of the table in view: anywhere for the game
    * master, and for the rest anywhere but ground nobody has walked to yet while the fog is on, read at
    * the middle of the cell. What is painted on the ground itself answers to it, so that the shape of
@@ -859,9 +879,7 @@ export class VisionService {
     const explored = this.exploredCells();
     const cells = this.visionCells();
     if (!explored || !cells) return false;
-    const index = cellIndexAt(cells.grid, x, y);
-    if (index < 0) return false;
-    return !explored.get(index);
+    return isUnexploredAt({ grid: cells.grid, explored }, x, y);
   }
 
   /**

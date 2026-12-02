@@ -53,6 +53,7 @@ describe('buildCreateObjectMenuGroups', () => {
       select: vi.fn(),
       makeManyDice: vi.fn(),
       makeDeck: vi.fn(),
+      makeFloorPicture: vi.fn(),
     };
   });
 
@@ -64,6 +65,7 @@ describe('buildCreateObjectMenuGroups', () => {
     expect(first.map(nameOf)).toEqual([
       'feature.tabletop.action.createCharacter',
       'feature.tabletop.action.createMask',
+      'feature.tabletop.action.createFloorPicture',
       'feature.tabletop.action.createTerrain',
       'feature.tabletop.action.createNote',
       'feature.tabletop.action.createBlankCard',
@@ -135,6 +137,15 @@ describe('buildCreateObjectMenuGroups', () => {
     expect(hands.makeManyDice).toHaveBeenCalledWith(position);
   });
 
+  it('asks which picture to lay on the floor at the point, leaving the sound to the laying', () => {
+    const [first] = buildCreateObjectMenuGroups(position, hands);
+
+    first.find((entry) => entry.name.endsWith('createFloorPicture'))?.action?.();
+
+    expect(hands.makeFloorPicture).toHaveBeenCalledWith(position);
+    expect(SoundEffect.play).not.toHaveBeenCalled();
+  });
+
   it('offers each kind of ground ambience and makes it at the point', () => {
     const [, second] = buildCreateObjectMenuGroups(position, hands);
     const ambience = second.find((entry) => entry.name.endsWith('createAmbience'))!.subActions!;
@@ -162,6 +173,7 @@ describe('what the table can have made on it', () => {
       select: vi.fn(),
       makeManyDice: vi.fn(),
       makeDeck: vi.fn(),
+      makeFloorPicture: vi.fn(),
     };
   });
 
@@ -184,6 +196,7 @@ describe('what the table can have made on it', () => {
     ).toEqual([
       'character',
       'mask',
+      'floorPicture',
       'terrain',
       'note',
       'blankCard',

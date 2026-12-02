@@ -21,7 +21,12 @@ import type {
 } from '@axe/domain/tabletop/world/table-world';
 import { BackdropRing } from '@axe/infrastructure/table-3d/backdrop-ring';
 import { BoardLayers } from '@axe/infrastructure/table-3d/board-layers';
-import { canvasOfPicture, fitReadPicture, retakeCanvasPicture } from '@axe/infrastructure/table-3d/canvas-picture';
+import {
+  canvasOfPicture,
+  fitReadPicture,
+  retakeCanvasPicture,
+  wearFittedFrame,
+} from '@axe/infrastructure/table-3d/canvas-picture';
 import { CoinLayer } from '@axe/infrastructure/table-3d/coin-layer';
 import { ConeLamp } from '@axe/infrastructure/table-3d/cone-lamp';
 import { DrawnKinds } from '@axe/infrastructure/table-3d/drawn-kinds';
@@ -53,6 +58,7 @@ import {
 import { type FaceLook, faceMaterialOf, lookOf, pictureOfLook } from '@axe/infrastructure/table-3d/face-materials';
 import { FloorCanvasLayer } from '@axe/infrastructure/table-3d/floor-canvas-layer';
 import { LAID_OVER_FACES } from '@axe/infrastructure/table-3d/floor-order';
+import { FloorPictureLayer } from '@axe/infrastructure/table-3d/floor-picture-layer';
 import { FogAirLayer } from '@axe/infrastructure/table-3d/fog-air-layer';
 import { ModelLayer } from '@axe/infrastructure/table-3d/model-layer';
 import { MovingPictures, type PictureWearer } from '@axe/infrastructure/table-3d/moving-pictures';
@@ -75,7 +81,7 @@ import type {
   Table3dVeil,
   Table3dWeatherFall,
 } from '@axe/infrastructure/table-3d/table-3d-port';
-import { FRAME_SLACK_MS, SLOW_MOTION_FRAME_MS } from '@axe/infrastructure/table-3d/table-3d-port';
+import { FRAME_SLACK_MS, LONGEST_PICTURE_PX, SLOW_MOTION_FRAME_MS } from '@axe/infrastructure/table-3d/table-3d-port';
 import { TABLE_3D_QUALITY, type Table3dQualityPlan } from '@axe/infrastructure/table-3d/table-3d-quality';
 import { TableDiceLayer } from '@axe/infrastructure/table-3d/table-dice-layer';
 import { TablePost } from '@axe/infrastructure/table-3d/table-post';
@@ -382,6 +388,10 @@ class ThreeTableEngine implements Table3dEngine {
     (url) => this.sharedPicture(url, true),
     (material) => this.veil.cover(material, 'lit', true)
   );
+  private readonly floorPictures = new FloorPictureLayer(
+    (url, longestPx, came) => this.picture(url, came, {}, longestPx),
+    (material) => this.veil.cover(material, 'lit', true)
+  );
   private readonly coins = new CoinLayer(
     () => {
       this.changed = true;
@@ -404,6 +414,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.scene.add(this.floorCanvases.group);
     this.scene.add(this.solids.group);
     this.scene.add(this.layers.group);
+    this.scene.add(this.floorPictures.group);
     this.scene.add(this.water.group);
     this.scene.add(this.fogAir.group);
     this.scene.add(this.weather.group);
@@ -439,6 +450,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.plan = plan;
     this.models.setDetail(plan.modelDetail);
     this.models.setStanding(plan.standingMotion);
+    this.floorPictures.setLongest(plan.floorPicturePx);
     const slots = Math.min(SHADOW_LIGHTS, plan.shadowedLights);
     if (slots === this.lampSlots && this.sun.castShadow === plan.skyShadows) return;
     this.lampSlots = slots;
@@ -671,6 +683,7 @@ class ThreeTableEngine implements Table3dEngine {
       floorCanvases: this.floorCanvases.group.children.length,
       solids: this.solids.count,
       layers: this.layers.shown,
+      floorPictures: this.floorPictures.shown,
       waterParts: this.water.shown,
       fogAirSheets: this.fogAir.shown,
       weatherDrops: this.weather.shown,
@@ -709,6 +722,7 @@ class ThreeTableEngine implements Table3dEngine {
     const shape = board ? () => (board.ground ? groundGeometry(board.ground) : boardGeometry(board)) : null;
     const shapeKey = `${this.boardShape}|${this.groundGeneration}`;
     this.layers.place(world.layers, board, shape, shapeKey);
+    this.floorPictures.place(world.floorPictures, board, shapeKey);
     if (world.walls !== this.laidWalls || world.caps !== this.laidCaps) {
       this.laidWalls = world.walls;
       this.laidCaps = world.caps;
@@ -1047,18 +1061,19 @@ class ThreeTableEngine implements Table3dEngine {
   }
 
   /**
-   * Takes up what the layers drifting past the board and behind it, the water, the fog in the air and
-   * the models built or moved, which wants drawing.
+   * Takes up what the layers drifting past the board and behind it, the pictures laid on its floor, the
+   * water, the fog in the air and the models built or moved, which wants drawing.
    */
   private takeChanges(): void {
     const drifted = this.layers.takeChanged();
+    const laid = this.floorPictures.takeChanged();
     const flowed = this.water.takeChanged();
     const hung = this.fogAir.takeChanged() || this.weather.takeChanged();
     const stood = this.backdrops.takeChanged();
     const modelled = this.models.takeChanged();
     const thrown = this.dice.takeChanged();
     const played = this.effects.takeChanged();
-    if (drifted || flowed || hung || stood || modelled || thrown || played) this.changed = true;
+    if (drifted || laid || flowed || hung || stood || modelled || thrown || played) this.changed = true;
   }
 
   dispose(): void {
@@ -1070,6 +1085,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.floorCanvases.dispose();
     this.solids.dispose();
     this.layers.dispose();
+    this.floorPictures.dispose();
     this.water.dispose();
     this.fogAir.dispose();
     this.weather.dispose();
@@ -1335,17 +1351,19 @@ class ThreeTableEngine implements Table3dEngine {
   /**
    * A picture to draw, which asks for a frame once it has come, and has the shadows drawn again: a
    * board throwing a piece's shadow is cut to the picture it wears. What wears it is told as well. A
-   * moving picture, an APNG or a GIF, is moved frame by frame (see `MovingPictures`).
+   * moving picture, an APNG or a GIF, is moved frame by frame (see `MovingPictures`). It is brought
+   * down to the longest side the card takes, or to a shorter one given, still and moving alike.
    */
   private picture(
     url: string,
     came: () => void = () => undefined,
-    how: Omit<PictureWearer, 'texture' | 'paint'> = {}
+    how: Omit<PictureWearer, 'texture' | 'paint'> = {},
+    longestPx = LONGEST_PICTURE_PX
   ): Texture {
     this.loading++;
     const settle = () => {
       this.loading--;
-      fitReadPicture(picture);
+      fitReadPicture(picture, longestPx);
       this.movingPictures.redress(picture);
       came();
       this.changed = true;
@@ -1355,7 +1373,12 @@ class ThreeTableEngine implements Table3dEngine {
     const picture = this.pictures.load(url, settle, undefined, settle);
     picture.colorSpace = SRGBColorSpace;
     picture.anisotropy = Math.min(PICTURE_ANISOTROPY, this.renderer.getMaxAnisotropy());
-    this.movingPictures.follow(url, picture, how);
+    const fitted = longestPx < LONGEST_PICTURE_PX;
+    this.movingPictures.follow(
+      url,
+      picture,
+      fitted ? { ...how, paint: (frame) => wearFittedFrame(picture, frame, longestPx) } : how
+    );
     return picture;
   }
 }

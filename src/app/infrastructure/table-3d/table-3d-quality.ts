@@ -26,6 +26,11 @@ export interface Table3dQualityPlan {
   readonly modelDetail: 'full' | 'plain';
   /** Whether a model plays the motion it stands in, rather than holds its first pose. */
   readonly standingMotion: boolean;
+  /**
+   * The longest side a picture laid on the floor is drawn at, in pixels: one larger is drawn brought
+   * down to it, its file left as it is.
+   */
+  readonly floorPicturePx: number;
 }
 
 export const TABLE_3D_QUALITY: Readonly<Record<Table3dQuality, Table3dQualityPlan>> = {
@@ -36,6 +41,7 @@ export const TABLE_3D_QUALITY: Readonly<Record<Table3dQuality, Table3dQualityPla
     bloom: true,
     modelDetail: 'full',
     standingMotion: true,
+    floorPicturePx: 4096,
   },
   standard: {
     shadowedLights: 2,
@@ -44,6 +50,7 @@ export const TABLE_3D_QUALITY: Readonly<Record<Table3dQuality, Table3dQualityPla
     bloom: true,
     modelDetail: 'full',
     standingMotion: true,
+    floorPicturePx: 4096,
   },
   light: {
     shadowedLights: 0,
@@ -52,6 +59,7 @@ export const TABLE_3D_QUALITY: Readonly<Record<Table3dQuality, Table3dQualityPla
     bloom: false,
     modelDetail: 'plain',
     standingMotion: false,
+    floorPicturePx: 2048,
   },
 };
 

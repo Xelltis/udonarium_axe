@@ -1,20 +1,30 @@
 /**
  * How far ahead of the board the things lying on the floor are drawn, where they lie in its plane and
  * would otherwise flicker against it and against each other: the board itself not at all, then the
- * pictures a table lays over its board, then the faces of the blocks, so a block made as high as
- * nothing is drawn over the floor it stands on, then the faces of a block with no thickness, a sheet
- * stood against the face of another or laid on its top, then the grid and what is laid over a face,
- * a sheet's among them, and last the canvases laid on the floor, as where a piece may move, which
- * show over all of them.
+ * pictures a table lays over its board and the pictures laid on its floor, then the faces of the
+ * blocks, so a block made as high as nothing is drawn over the floor it stands on, then the faces of
+ * a block with no thickness, a sheet stood against the face of another or laid on its top, then the
+ * grid and what is laid over a face, a sheet's among them, and last the canvases laid on the floor,
+ * as where a piece may move, which show over all of them.
  *
  * A pull ahead is told in the depth's own steps, and in steps of how steeply the face is seen. The
  * pictures over the board are laid on the board's own shape and need no more than one step; the
  * faces of the blocks are other shapes, told apart from the floor by the slant as well. Only a face
  * lying level in the floor's plane or on another level face is, as a sheet's flat face and the top
  * of a block sunk to the floor do; every other face of a block is pulled by the steps alone, as
- * {@link withoutSlant} gives its pull.
+ * {@link withoutSlant} gives its pull. A picture laid on the floor lies on the board's own shape where
+ * the board has more than one piece to it, and on a shape of its own over a flat square board, which
+ * {@link PICTURES_OVER_BOARD} pulls.
  */
 export const LAYERS_OVER_BOARD = { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -1 } as const;
+
+/**
+ * A picture laid on the floor over a shape of its own rather than the board's: a step and half the
+ * slant ahead of the board, so it does not flicker against a board it does not share its corners
+ * with however steeply it is seen, and still a step and half the slant behind the faces of the blocks
+ * lying level on the floor, which are pulled by the whole slant and two steps; see {@link LAYERS_OVER_BOARD}.
+ */
+export const PICTURES_OVER_BOARD = { polygonOffset: true, polygonOffsetFactor: -0.5, polygonOffsetUnits: -1 } as const;
 
 /** How far ahead of what lies behind it in the same plane a material is drawn; see {@link LAYERS_OVER_BOARD}. */
 export interface FloorPull {

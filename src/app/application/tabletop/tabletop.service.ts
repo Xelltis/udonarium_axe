@@ -1,5 +1,6 @@
 import { computed, DestroyRef, inject, Injectable, Injector, Signal } from '@angular/core';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
@@ -16,6 +17,7 @@ import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { isCarriedAway } from '@axe/domain/tabletop/carried-away';
+import { FloorPicture, laidFloorPicturesOf } from '@axe/domain/tabletop/floor-picture';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { LightSource } from '@axe/domain/tabletop/light-source';
@@ -40,6 +42,7 @@ const TABLE_CHILD_ALIASES = [
   TableAmbience.aliasName,
   LightSource.aliasName,
   WhiteBoard.aliasName,
+  FloorPicture.aliasName,
 ];
 
 /** The kinds of thing that may follow a piece, and are on the table only while it is. */
@@ -51,8 +54,8 @@ type LocationName = string;
 @Injectable({ providedIn: 'root' })
 export class TabletopService {
   /**
-   * Fetches what picking needs only when a piece is dropped: picking reads the table through this
-   * service, so it cannot be asked for while this one is being made.
+   * Fetches what picking and laying pictures on the floor need only when a piece is dropped: picking
+   * reads the table through this service, so it cannot be asked for while this one is being made.
    */
   private readonly injector = inject(Injector);
   private readonly objectStore = inject(ObjectStore);
@@ -152,6 +155,10 @@ export class TabletopService {
     const viewTable = this.tableSelecter.viewTable;
     return viewTable ? viewTable.ambiences : [];
   });
+  private floorPictureCache = new TabletopCache<FloorPicture>(() => {
+    const viewTable = this.tableSelecter.viewTable;
+    return viewTable ? viewTable.floorPictures : [];
+  });
   private textNoteCache = new TabletopCache<TextNote>(() =>
     this.objectStore.getObjects(TextNote).filter((obj) => obj.isVisibleOnTable)
   );
@@ -197,6 +204,17 @@ export class TabletopService {
   /** The ground effects on the table in view. */
   get ambiences(): TableAmbience[] {
     return this.ambienceCache.objects;
+  }
+  /**
+   * The pictures the table in view lays on its floor (`laidFloorPicturesOf`): every one under it, but
+   * where more came to lie there than a table may hold, those in front alone. What draws them, what a
+   * press takes hold of, what a drawn box takes in and what the AI is shown all read them here. Read in
+   * a computed, it follows the order each says it lies in, as one from behind may come forward.
+   */
+  get floorPictures(): FloorPicture[] {
+    const pictures = this.floorPictureCache.objects;
+    for (const picture of pictures) this.objectChange.versionOf(picture.identifier)();
+    return laidFloorPicturesOf(pictures);
   }
   /** The notes out on the table rather than put out of sight or sent to the graveyard. */
   get textNotes(): TextNote[] {
@@ -296,7 +314,9 @@ export class TabletopService {
 
       const gameObject = this.objectSerializer.parseXml(xmlElement);
 
-      if (gameObject instanceof TabletopObject) {
+      if (gameObject instanceof FloorPicture && !this.injector.get(FloorPictureService).hasRoomOn(this.currentTable)) {
+        gameObject.destroy();
+      } else if (gameObject instanceof TabletopObject) {
         const pick = this.injector.get(TablePickService);
         const pointer = event.dropPoint
           ? pick.landingAt(event.dropPoint.x, event.dropPoint.y)
@@ -394,6 +414,8 @@ export class TabletopService {
         return this.terrainCache;
       case TableAmbience.aliasName:
         return this.ambienceCache;
+      case FloorPicture.aliasName:
+        return this.floorPictureCache;
       case TextNote.aliasName:
         return this.textNoteCache;
       case DiceSymbol.aliasName:
@@ -428,6 +450,7 @@ export class TabletopService {
     this.whiteBoardCache.refresh();
     this.terrainCache.refresh();
     this.ambienceCache.refresh();
+    this.floorPictureCache.refresh();
     this.textNoteCache.refresh();
     this.diceSymbolCache.refresh();
     this.coinCache.refresh();
@@ -467,6 +490,9 @@ export class TabletopService {
       // falls through
       case TableAmbience.aliasName:
         if (gameObject instanceof TableAmbience) gameObject.isLock = false;
+      // falls through
+      case FloorPicture.aliasName:
+        if (gameObject instanceof FloorPicture) gameObject.isLock = false;
         if (!this.tableSelecter || !this.tableSelecter.viewTable) return;
         this.tableSelecter.viewTable.appendChild(gameObject);
         break;

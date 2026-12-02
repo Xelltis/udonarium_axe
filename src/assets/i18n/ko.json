@@ -857,7 +857,8 @@
         "delete": "삭제하기"
       },
       "typeLight": "광원",
-      "typeAmbience": "환경 효과"
+      "typeAmbience": "환경 효과",
+      "typeFloorPicture": "바닥 그림"
     },
     "media": {
       "jukebox": {
@@ -2973,6 +2974,7 @@
       "action": {
         "createCharacter": "캐릭터 만들기",
         "createMask": "맵 마스크 만들기",
+        "createFloorPicture": "바닥 그림 만들기",
         "createTerrain": "지형 만들기",
         "createNote": "공유 메모 만들기",
         "createBlankCard": "빈 카드 만들기",
@@ -3149,6 +3151,7 @@
         "aliasTerrain": "지형",
         "aliasCharacter": "캐릭터",
         "aliasMask": "마스크",
+        "aliasFloorPicture": "바닥 그림",
         "aliasTextNote": "메모",
         "aliasRange": "사거리",
         "aliasDiceSymbol": "주사위",
@@ -7236,7 +7239,8 @@
         "text-note": "공유 메모",
         "dice-symbol": "주사위",
         "coin": "코인",
-        "card-stack": "덱"
+        "card-stack": "덱",
+        "floor-picture": "바닥 그림"
       },
       "spawnCount": "수",
       "spawnPlace": {
@@ -7688,6 +7692,35 @@
       "leaveHint": "이 자를 테이블에 두어 모두에게 보이게 남기기",
       "letGoOfPieces": "말과의 연결 끊기"
     },
+    "floorPicture": {
+      "full": "바닥 그림은 테이블 하나에 {{count}}장까지입니다. 놓지 못했습니다",
+      "unaware": "바닥 그림을 모르는 버전의 참가자가 {{count}}명 있습니다. 그 화면에는 바닥 그림이 보이지 않고, 그 사람이 방을 다시 저장하면 바닥 그림은 사라집니다.",
+      "menu": {
+        "edit": "바닥 그림 편집",
+        "changePicture": "그림 바꾸기",
+        "radialLook": "모양·겹침 순서"
+      },
+      "sheet": {
+        "title": "바닥 그림",
+        "basicSection": "기본",
+        "name": "이름",
+        "picture": "그림",
+        "pictureAlt": "바닥 그림의 그림",
+        "changePicture": "그림 바꾸기",
+        "sizeSection": "크기",
+        "width": "너비(칸)",
+        "height": "높이(칸)",
+        "keepProportion": "가로세로 비율 유지",
+        "fromPicture": "그림 크기로 정하기",
+        "pixelsPerCell": "1칸의 픽셀 수",
+        "sizeUnknown": "그림 크기를 아직 알 수 없습니다",
+        "lookSection": "모양",
+        "rotate": "회전(도)",
+        "opacity": "불투명도(%)",
+        "lock": "고정",
+        "order": "겹침 순서"
+      }
+    },
     "placeDock": {
       "title": "놓기",
       "sheetHint": "놓을 것을 고른 뒤 테이블에서 놓을 곳을 누릅니다",
@@ -7715,7 +7748,8 @@
         "light": "광원",
         "whiteBoard": "화이트보드",
         "ambience": "환경 이펙트",
-        "deck": "이미지로 덱"
+        "deck": "이미지로 덱",
+        "floorPicture": "바닥 그림"
       }
     },
     "featureGuide": {
@@ -8087,6 +8121,12 @@
           "summary": "테이블의 일부를 덮어 가려 두고 필요할 때 긁어내어 보여 줍니다.",
           "way": "테이블의 빈 곳을 우클릭(스마트폰은 길게 누르기)하고 「맵 마스크 만들기」을(를) 고릅니다.",
           "keywords": "마스크 가리개 숨기기 스크래치 덮기"
+        },
+        "floorPicture": {
+          "name": "바닥 그림",
+          "summary": "테이블 바닥에 원하는 크기와 방향으로 그림을 깝니다. 방 하나의 지도나 깔개에 쓸 수 있습니다.",
+          "way": "테이블의 빈 곳을 우클릭(스마트폰은 길게 누르기)하고 「바닥 그림 만들기」를 고른 뒤 그림을 고릅니다. 「놓기」 독에서도 놓을 수 있습니다.",
+          "keywords": "바닥 그림 지도 맵 평면도 깔개 이미지 床画像"
         },
         "whiteBoard": {
           "name": "화이트보드",

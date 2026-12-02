@@ -5,6 +5,14 @@ import { HUD_CONTROLS } from '@axe/ui/tabletop/hud-controls';
 const HUD = '[data-testid="table-hud"]';
 
 /**
+ * The box of a sheet laid on the floor under everything on it, as a picture laid on the floor, which
+ * reaches under what is drawn over it: a press on it that picking says lands on something drawn with
+ * no element of its own, as a block drawn together with others, is the table's, as it is where the box
+ * is not.
+ */
+const SHEET_BOX = '[data-hud-sheet]';
+
+/**
  * The presses a block drawn on the canvas is handed, as the page would have handed them to it: a
  * click among them, as a door is opened and a switch pressed by one, and the pointer going down
  * before it, which tells a click from the end of a turn of the table.
@@ -41,7 +49,8 @@ export interface CanvasPressRoutes {
  * it lands on, or to the table where it lands on nothing. A press on a label of the piece that lands
  * on something else drawn, as a name hanging over the piece behind, is handed to that; one that lands
  * on nothing is the piece's own, as is a press on a control of it and one a script sends to it, which
- * is aimed at it rather than at a point.
+ * is aimed at it rather than at a point. A press on the box of a sheet laid on the floor that lands on
+ * a block drawn with others is handed to the table too (see {@link SHEET_BOX}).
  */
 export function handCanvasPressesOn(root: HTMLElement, routes: CanvasPressRoutes): () => void {
   const handed = new WeakSet<Event>();
@@ -67,7 +76,10 @@ export function handCanvasPressesOn(root: HTMLElement, routes: CanvasPressRoutes
       return;
     }
     if (!entry.element) {
-      if (event.type !== 'contextmenu' || !entry.openMenu) return;
+      if (event.type !== 'contextmenu' || !entry.openMenu) {
+        if (boxed?.closest(SHEET_BOX)) handTo(event, root);
+        return;
+      }
       event.stopPropagation();
       event.preventDefault();
       entry.openMenu();

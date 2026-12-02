@@ -252,7 +252,7 @@ export class SwitchPressService {
         return;
       case 'reveal': {
         const found = this.concealment.find(action.target, this.concealment.concealed());
-        if (found) this.concealment.reveal(found);
+        if (found) this.concealment.revealByHand(found);
         return;
       }
       case 'conceal': {

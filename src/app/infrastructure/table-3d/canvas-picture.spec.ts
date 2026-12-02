@@ -1,4 +1,9 @@
-import { canvasOfPicture, fitReadPicture, retakeCanvasPicture } from '@axe/infrastructure/table-3d/canvas-picture';
+import {
+  canvasOfPicture,
+  fitReadPicture,
+  retakeCanvasPicture,
+  wearFittedFrame,
+} from '@axe/infrastructure/table-3d/canvas-picture';
 import { LONGEST_PICTURE_PX } from '@axe/infrastructure/table-3d/table-3d-port';
 import { CanvasTexture, Texture } from 'three/webgpu';
 
@@ -82,6 +87,15 @@ describe('a picture read from a file', () => {
     expect(bitmap.close).toHaveBeenCalledTimes(1);
   });
 
+  it('is brought down to a shorter side where one is given', () => {
+    const picture = new Texture(canvasOf(5000, 2500));
+
+    fitReadPicture(picture, 2048);
+
+    const image = picture.image as HTMLCanvasElement;
+    expect([image.width, image.height]).toEqual([2048, 1024]);
+  });
+
   it('is left as it is where it was read whole, or not read at all', () => {
     const whole = canvasOf(1600, 1000);
     const picture = new Texture(whole);
@@ -90,5 +104,27 @@ describe('a picture read from a file', () => {
 
     const unread = new Texture();
     expect(() => fitReadPicture(unread)).not.toThrow();
+  });
+});
+
+describe('a frame of a moving picture worn no longer than a side', () => {
+  it('is worn as it is where it is no longer than the side', () => {
+    const picture = new Texture();
+    const frame = canvasOf(800, 600);
+
+    wearFittedFrame(picture, frame, 2048);
+
+    expect(picture.image).toBe(frame);
+  });
+
+  it('is brought down to the side on a canvas of the picture’s own, kept for every frame after', () => {
+    const picture = new Texture();
+
+    wearFittedFrame(picture, canvasOf(6000, 3000), 4096);
+    const first = picture.image as HTMLCanvasElement;
+    wearFittedFrame(picture, canvasOf(6000, 3000), 4096);
+
+    expect([first.width, first.height]).toEqual([4096, 2048]);
+    expect(picture.image).toBe(first);
   });
 });

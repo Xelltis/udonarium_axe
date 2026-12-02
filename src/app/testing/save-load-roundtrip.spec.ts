@@ -46,6 +46,7 @@ import { Config } from '@axe/domain/peer/config';
 import { CONFIG_RULE_ANSWERS } from '@axe/domain/peer/config-rule-answers';
 import { ReloadCheck } from '@axe/domain/peer/reload-check';
 import { Room } from '@axe/domain/peer/room';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCount, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { ensureFogMemoryOn, fogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
@@ -57,6 +58,7 @@ import { ensureGroundFieldOn, groundFieldOn } from '@axe/domain/tabletop/ground/
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
 import { moveCostsOn, TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
 import { DoorStyle, Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
+import { floorPicturesOf } from '@axe/domain/tabletop/world/floor-pictures';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { waitFor } from '@axe/testing/wait-for';
 
@@ -535,6 +537,137 @@ describe('save and load round trip', () => {
     });
   });
 
+  describe('a picture laid on the floor', () => {
+    /** The attributes of a saved element, built by hand: happy-dom will not read a dotted attribute name. */
+    function attributesOf(written: Record<string, string>): NamedNodeMap {
+      return Object.entries(written).map(([name, value]) => ({ name, value })) as unknown as NamedNodeMap;
+    }
+
+    function laid(): FloorPicture {
+      const picture = FloorPicture.create('地下牢', 'map-picture', 6, 3);
+      picture.location = { name: 'table', x: 150, y: 250 };
+      picture.rotate = 30;
+      picture.zindex = 4;
+      picture.isLock = true;
+      picture.opacityPercent = 60;
+      return picture;
+    }
+
+    it('registers with the object factory', () => {
+      const made = ObjectFactory.instance.create('floor-picture');
+      expect(made).toBeInstanceOf(FloorPicture);
+      made?.destroy();
+    });
+
+    it('writes where it lies, its turn, its order, its lock and its picture, size and opacity', () => {
+      const xml = serializer.toXml(laid());
+
+      for (const written of [
+        '<floor-picture',
+        'location.x="150"',
+        'location.y="250"',
+        'rotate="30"',
+        'zindex="4"',
+        'isLock="true"',
+        '>地下牢</data>',
+        '>map-picture</data>',
+      ]) {
+        expect(xml).toContain(written);
+      }
+      expect(xml).toMatch(/<data[^>]*type="image"[^>]*name="imageIdentifier"[^>]*>map-picture<\/data>/);
+    });
+
+    it('reads its turn, its order and its lock back', () => {
+      const read = FloorPicture.create('地下牢', 'map-picture', 6, 3);
+
+      read.parseAttributes(attributesOf({ rotate: '30', zindex: '4', isLock: 'true', 'location.name': 'table' }));
+
+      expect([read.rotate, read.zindex, read.isLock]).toEqual([30, 4, true]);
+    });
+
+    it('goes with its table through a save and a load, the table that lays it saved and read back alone', () => {
+      const table = new GameTable('table-with-a-picture');
+      table.initialize();
+      const picture = FloorPicture.create('地下牢', 'map-picture', 6, 3);
+      picture.opacityPercent = 60;
+      table.appendChild(picture);
+
+      const xml = serializer.toXml(table).replace(/ location\.\w+="[^"]*"/g, '');
+      table.destroy();
+      const restored = serializer.parseXml(xml) as GameTable;
+
+      expect(restored.floorPictures).toHaveLength(1);
+      const read = restored.floorPictures[0];
+      expect([read.name, read.imageIdentifier, read.width, read.height, read.opacityPercent]).toEqual([
+        '地下牢',
+        'map-picture',
+        6,
+        3,
+        60,
+      ]);
+      restored.destroy();
+    });
+
+    it('reads a table saved before there were pictures on the floor with none', () => {
+      const restored = serializer.parseXml('<game-table identifier="older-table" name="卓"></game-table>') as GameTable;
+
+      expect(restored.floorPictures).toEqual([]);
+      restored.destroy();
+    });
+
+    it('leaves the rest of the table as it was for a version that does not know the kind, which passes it over', () => {
+      const table = new GameTable('table-for-an-older-version');
+      table.initialize();
+      table.appendChild(Terrain.create('丘', 2, 2, 1, '', ''));
+      table.appendChild(FloorPicture.create('地下牢', 'map-picture', 6, 3));
+
+      const older = serializer
+        .toXml(table)
+        .replace(/ location\.\w+="[^"]*"/g, '')
+        .replace(/(<\/?)floor-picture\b/g, '$1unknown-picture');
+      table.destroy();
+      const restored = serializer.parseXml(older) as GameTable;
+
+      expect(restored.floorPictures).toEqual([]);
+      expect(restored.terrains.map((terrain) => terrain.name)).toEqual(['丘']);
+      restored.destroy();
+    });
+
+    it('reads a size and an opacity written empty as one cell and wholly opaque, never as nought', () => {
+      const picture = FloorPicture.create('地下牢', 'map-picture', 6, 3);
+      for (const name of ['width', 'height']) {
+        picture.commonDataElement!.getFirstElementByName(name)!.value = '';
+      }
+      picture.commonDataElement!.getFirstElementByName('opacity')!.currentValue = '';
+
+      expect([picture.width, picture.height, picture.opacity]).toEqual([1, 1, 1]);
+      picture.destroy();
+    });
+
+    it('lays a picture sent with its turn and its order empty unturned and at the bottom, and draws none sent with no place', () => {
+      const sent = laid();
+      const other = laid();
+      other.zindex = 1;
+      const context = sent.toContext();
+      const attributes = context.syncData['attributes'] as Record<string, unknown>;
+      const pictureOf = (identifier: string) => `blob:${identifier}`;
+
+      sent.apply({
+        ...sent.toContext(),
+        syncData: { ...context.syncData, attributes: { ...attributes, rotate: '', zindex: '' } },
+      });
+      expect(floorPicturesOf([other, sent], 50, pictureOf).map((each) => [each.id, each.rotateDeg])).toEqual([
+        [sent.identifier, 0],
+        [other.identifier, 30],
+      ]);
+
+      sent.apply({ ...sent.toContext(), syncData: { ...context.syncData, attributes: {} } });
+      expect(floorPicturesOf([sent], 50, pictureOf)).toEqual([]);
+      sent.destroy();
+      other.destroy();
+    });
+  });
+
   describe('shared tabletop-display table settings', () => {
     it('keeps the view the table recommends in the room data', () => {
       const table = new GameTable('shared-tabletop-settings');
@@ -572,6 +705,110 @@ describe('save and load round trip', () => {
       expect(back[0].opacity).toBe(0.6);
       expect(back[0].scale).toBe(1.5);
       expect(back[0].placedOver).toBe(true);
+    });
+  });
+
+  describe('the finer settings of a cut-in layer’s letters', () => {
+    const DETAIL = writeLetterDetail('', { order: 'center', tilt: 12, exit: 'back', fromY: 2, curve: 'inCubic' });
+
+    function textLayer(fields: Partial<CutInLayer> = {}): CutInLayer {
+      const layer = new CutInLayer();
+      layer.initialize();
+      Object.assign(layer, { kind: 'text', text: 'ACCESS\n許可', ...fields });
+      return layer;
+    }
+
+    function readBack(xml: string): CutInLayer {
+      return serializer.parseXml(xml) as CutInLayer;
+    }
+
+    function forget(...layers: CutInLayer[]): void {
+      for (const layer of layers) layer.destroy();
+      store.clearDeleteHistory();
+    }
+
+    it('writes nothing of them for a layer nobody set them on, saved or sent, whatever kind of layer it is', () => {
+      for (const kind of ['text', 'image', 'fill'] as const) {
+        const layer = textLayer({ kind, letterMotion: 'pop' });
+
+        expect(serializer.toXml(layer), kind).not.toContain('letterDetail');
+        expect(Object.keys(layer.toContext().syncData['attributes'] as object), kind).not.toContain('letterDetail');
+        forget(layer);
+      }
+    });
+
+    it('goes through a save and a load, and the letters move as they did', () => {
+      const layer = textLayer({ letterMotion: 'custom', letterStaggerMs: 80, letterDetail: DETAIL });
+      const xml = serializer.toXml(layer);
+      forget(layer);
+
+      const read = readBack(xml);
+
+      expect(xml).toContain('letterDetail="{&quot;order&quot;:&quot;center&quot;');
+      expect(letterSpecOf(read)).toEqual(
+        letterSpecOf({ letterMotion: 'custom', letterStaggerMs: 80, letterDurationMs: 0, letterDetail: DETAIL })
+      );
+      forget(read);
+    });
+
+    it('reads a layer saved before there were finer settings as it always was, and saves it back without them', () => {
+      const read = readBack(
+        '<cut-in-layer kind="text" text="ドン" letterMotion="slide" letterStaggerMs="0" letterDurationMs="0"></cut-in-layer>'
+      );
+
+      expect(letterSpecOf(read).detail).toEqual(LETTER_DETAIL_DEFAULTS);
+      expect(letterSpecOf(read).motion).toBe('slide');
+      expect(serializer.toXml(read)).not.toContain('letterDetail');
+      forget(read);
+    });
+
+    it('keeps a setting and a field it does not know through a save and a load, as a version before it keeps these', () => {
+      const read = readBack(
+        '<cut-in-layer kind="text" text="ドン" letterMotion="ripple"' +
+          ' letterDetail="{&quot;glyphs&quot;:&quot;runes&quot;,&quot;tilt&quot;:5}" letterGlyphSet="kana"></cut-in-layer>'
+      );
+
+      expect(letterSpecOf(read).motion).toBeNull();
+      expect(letterSpecOf(read).detail.tilt).toBe(5);
+      const written = serializer.toXml(read);
+      expect(written).toContain('letterMotion="ripple"');
+      expect(written).toContain('letterGlyphSet="kana"');
+      expect(written).toContain('&quot;glyphs&quot;:&quot;runes&quot;');
+      forget(read);
+    });
+
+    it('reads an empty, unreadable or out-of-range setting as its default, never as 0', () => {
+      for (const written of ['', '{', '{&quot;fromY&quot;:&quot;&quot;}', '{&quot;fromY&quot;:-99}', '[]']) {
+        const read = readBack(`<cut-in-layer kind="text" text="ドン" letterDetail="${written}"></cut-in-layer>`);
+
+        expect(readLetterDetail(read.letterDetail).fromY, written).toBe(-3);
+        forget(read);
+      }
+    });
+
+    it('reads a layer from a seat of an older version, sent without them or with them empty, as it always was', () => {
+      const layer = textLayer({ letterMotion: 'pop', letterDetail: DETAIL });
+      const context = layer.toContext();
+      const { letterDetail: _left, ...without } = context.syncData['attributes'] as Record<string, unknown>;
+
+      for (const attributes of [without, { ...without, letterDetail: '' }, { ...without, letterDetail: null }]) {
+        layer.apply({ ...layer.toContext(), syncData: { ...context.syncData, attributes } });
+        expect(letterSpecOf(layer).detail).toEqual(LETTER_DETAIL_DEFAULTS);
+      }
+      forget(layer);
+    });
+
+    it('keeps them when a seat of an older version changes the words and sends the layer back', () => {
+      const layer = textLayer({ letterMotion: 'custom', letterDetail: DETAIL });
+      const wanted = letterSpecOf(layer);
+      const context = layer.toContext();
+      const attributes = { ...(context.syncData['attributes'] as Record<string, unknown>), text: '許可' };
+
+      layer.apply({ ...context, syncData: { ...context.syncData, attributes } });
+
+      expect(layer.text).toBe('許可');
+      expect(letterSpecOf(layer)).toEqual(wanted);
+      forget(layer);
     });
   });
 

@@ -25,6 +25,7 @@ import { ReloadCheck } from '@axe/domain/peer/reload-check';
 import { markLoadedWithheld } from '@axe/domain/peer/withheld-table';
 import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
 import { BoardScene } from '@axe/domain/scene/board-scene';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { GameTableScratchMask } from '@axe/domain/tabletop/game-table-scratch-mask';
@@ -133,6 +134,7 @@ export class Room extends GameObject implements InnerXml {
       ...ObjectStore.instance.getObjects(GameTableScratchMask),
       ...ObjectStore.instance.getObjects(Terrain),
       ...ObjectStore.instance.getObjects(TableAmbience),
+      ...ObjectStore.instance.getObjects(FloorPicture),
       ...ObjectStore.instance.getObjects(Party),
       ...ObjectStore.instance.getObjects(GameCharacter),
       ...ObjectStore.instance.getObjects(RangeArea),

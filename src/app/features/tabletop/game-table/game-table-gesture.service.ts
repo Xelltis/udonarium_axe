@@ -2,6 +2,7 @@ import { inject, Injectable, linkedSignal } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { CoordinateService } from '@axe/application/input/coordinate.service';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
+import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
@@ -103,6 +104,7 @@ const ORBIT_DEG_PER_PX = 0.25;
 export class GameTableGestureService {
   private readonly contextMenuService = inject(ContextMenuService);
   private readonly pieces = inject(TablePiecesService);
+  private readonly floorPictureRules = inject(FloorPictureService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly uiSignalService = inject(UiSignalService);
   private readonly backdropFrame = inject(BackdropFrameService);
@@ -594,7 +596,8 @@ export class GameTableGestureService {
   /**
    * What a drawn box takes in: of the pieces, those this reader is shown as the canvas draws them for
    * this seat (`TablePiecesService.isShown`), not one kept from sight in the dark, under the fog or in
-   * stealth, nor a part, which is drawn as its body, nor a block of glass the seat is not shown.
+   * stealth, nor a part, which is drawn as its body, nor a block of glass the seat is not shown; and of
+   * the pictures laid on the floor, those this seat may take hold of (`FloorPictureService.canTake`).
    */
   private collectSelectableObjects(): TabletopObject[] {
     return [
@@ -605,6 +608,7 @@ export class GameTableGestureService {
       ...this.tabletopService.textNotes,
       ...this.tabletopService.cards,
       ...this.tabletopService.cardStacks,
+      ...this.tabletopService.floorPictures.filter((picture) => this.floorPictureRules.canTake(picture)),
     ].filter((object) => this.pieces.isShown(object));
   }
 

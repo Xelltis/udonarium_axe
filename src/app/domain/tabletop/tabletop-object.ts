@@ -4,6 +4,7 @@ import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { markForChanged } from '@axe/core/sync/object-event-extension';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { clamp01 } from '@axe/core/util/clamp';
 import { DataElement } from '@axe/domain/data/data-element';
 
 export interface TabletopLocation {
@@ -236,6 +237,32 @@ export class TabletopObject extends ObjectNode {
     const element = this.getElement('opacity', this.commonDataElement);
     const num = element ? (element.currentValue as number) / (element.value as number) : 1;
     return Number.isNaN(num) ? 1 : num;
+  }
+
+  /**
+   * Writes how opaque the object is, from 0 to 100, as that share of its opacity element's maximum,
+   * held to the range, into the element's current value. Something that is no number, or an object
+   * without an opacity element, is left alone.
+   */
+  protected writeOpacityPercent(percent: number): void {
+    if (!Number.isFinite(percent)) return;
+    const element = this.getElement('opacity', this.commonDataElement);
+    if (!element) return;
+    const maximum = Number(element.value);
+    const full = Number.isFinite(maximum) && maximum > 0 ? maximum : 100;
+    element.currentValue = Math.round(clamp01(percent / 100) * full);
+  }
+
+  /** The identifier of the object's own picture as its image data holds it, trimmed; empty for none. */
+  protected readImageIdentifier(): string {
+    const element = this.imageDataElement?.getFirstElementByName('imageIdentifier');
+    return element ? `${element.value}`.trim() : '';
+  }
+
+  /** Writes the identifier of the object's own picture into its image data; nothing for an object without the element. */
+  protected writeImageIdentifier(identifier: string): void {
+    const element = this.imageDataElement?.getFirstElementByName('imageIdentifier');
+    if (element) element.value = identifier;
   }
 
   /**

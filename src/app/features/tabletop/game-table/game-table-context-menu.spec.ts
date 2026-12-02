@@ -123,4 +123,14 @@ describe('the table’s right-click menu', () => {
 
     expect(names(grouped)).toEqual(names(menu.actions).filter((name) => name !== '---'));
   });
+
+  it('puts the locked pictures laid on the floor at the point first, where there are any, in both menus', () => {
+    const locked = { name: 'feature.tabletop.contextMenu.aliasFloorPicture: map', action: undefined, subActions: [] };
+
+    const menu = buildGameTableContextMenu(state({ lockedFloorPictures: [locked] }), hands(), t);
+
+    expect(names(menu.actions).slice(0, 3)).toEqual([locked.name, '---', 'make A']);
+    expect(menu.rotatingGroups[0]).toMatchObject({ icon: 'wallpaper', actions: [locked] });
+    expect(names(buildGameTableContextMenu(state({ lockedFloorPictures: [] }), hands(), t).actions)[0]).toBe('make A');
+  });
 });

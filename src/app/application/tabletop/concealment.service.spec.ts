@@ -1,12 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { ObjectFactory } from '@axe/core/sync/object-factory';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { BoardStash, stashOf } from '@axe/domain/tabletop/board-switch/concealment';
+import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -56,6 +59,50 @@ describe('ConcealmentService', () => {
     expect(table.terrains).toContain(wall);
     expect(wall.location.x).toBe(100);
     expect(concealment.concealed()).not.toContain(wall);
+  });
+
+  it('lists a block, a cover and a picture laid on the floor in that order, and puts each into the stash and back', () => {
+    const picture = FloorPicture.create('地図', 'map', 4, 3);
+    table.appendChild(picture);
+    const mask = GameTableMask.create('覆い', 2, 2, 100);
+    table.appendChild(mask);
+    const wall = wallOnTable();
+
+    expect(concealment.concealable()).toEqual([wall, mask, picture]);
+    for (const hanging of [wall, mask, picture]) {
+      expect(concealment.conceal(hanging)).toBe(true);
+      expect(hanging.parent).toBeInstanceOf(BoardStash);
+      expect(table.children).not.toContain(hanging);
+      expect(concealment.concealed()).toContain(hanging);
+    }
+    expect(table.floorPictures).toEqual([]);
+
+    expect(concealment.reveal(picture)).toBe(true);
+    expect(table.floorPictures).toEqual([picture]);
+  });
+
+  it('brings a picture laid on the floor back only onto a table that lays fewer than it may, telling a person why', () => {
+    const snackbar = TestBed.inject(SnackbarService);
+    const kept = FloorPicture.create('伏せた地図', 'map', 4, 3);
+    table.appendChild(kept);
+    concealment.conceal(kept);
+    while (table.floorPictures.length < MAX_FLOOR_PICTURES) table.appendChild(FloorPicture.create('敷物', 'rug', 1, 1));
+    const wall = wallOnTable();
+    concealment.conceal(wall);
+
+    expect([concealment.hasRoomToReveal(kept), concealment.hasRoomToReveal(wall)]).toEqual([false, true]);
+    expect(concealment.reveal(kept)).toBe(false);
+    expect(snackbar.current()).toBeNull();
+    expect(concealment.revealByHand(kept)).toBe(false);
+    expect(snackbar.current()?.message).toContain(String(MAX_FLOOR_PICTURES));
+    expect(kept.parent).toBeInstanceOf(BoardStash);
+    expect(table.floorPictures).toHaveLength(MAX_FLOOR_PICTURES);
+    expect(concealment.revealByHand(wall)).toBe(true);
+
+    table.floorPictures[0].destroy();
+    expect(concealment.hasRoomToReveal(kept)).toBe(true);
+    expect(concealment.reveal(kept)).toBe(true);
+    expect(table.floorPictures).toContain(kept);
   });
 
   it('moves a piece to the concealed place where it stands, and back onto the table', () => {

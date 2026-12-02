@@ -14,6 +14,7 @@ const ALIAS_LABEL_KEY: Record<string, string> = {
   coin: 'feature.tabletop.contextMenu.aliasCoin',
   card: 'feature.tabletop.contextMenu.aliasCard',
   'card-stack': 'feature.tabletop.contextMenu.aliasCardStack',
+  'floor-picture': 'feature.tabletop.contextMenu.aliasFloorPicture',
 };
 
 function describeObject(obj: TabletopObject, t: TranslateFn): string {

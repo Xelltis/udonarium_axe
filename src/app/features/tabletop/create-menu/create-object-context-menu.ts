@@ -27,6 +27,8 @@ export interface CreateMenuHands {
   readonly makeManyDice: (position: PointerCoordinate) => void;
   /** Asks which pictures to make a deck of, then makes it. */
   readonly makeDeck: (position: PointerCoordinate) => void;
+  /** Asks which picture to lay on the floor, then lays it with its middle at the point. */
+  readonly makeFloorPicture: (position: PointerCoordinate) => void;
 }
 
 /**
@@ -88,6 +90,12 @@ export function createEntryGroups(hands: CreateMenuHands): [CreateEntry[], Creat
       made('mask', 'texture', 'feature.tabletop.action.createMask', PresetSound.cardPut, (at) =>
         actions.createGameTableMask(at)
       ),
+      {
+        id: 'floorPicture',
+        icon: 'wallpaper',
+        name: t('feature.tabletop.action.createFloorPicture'),
+        make: (position) => hands.makeFloorPicture(position),
+      },
       made('terrain', 'terrain', 'feature.tabletop.action.createTerrain', PresetSound.blockPut, (at) =>
         actions.createTerrain(at)
       ),

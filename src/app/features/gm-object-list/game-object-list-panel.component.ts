@@ -6,6 +6,7 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { NpcDragService } from '@axe/application/tabletop/npc-drag.service';
 import { TableFocusService } from '@axe/application/tabletop/table-focus.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
@@ -18,8 +19,10 @@ import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture'
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
+import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { CharacterSheetTarget } from '@axe/domain/tabletop/character-sheet-target';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { TableSurface, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { bulkVisionTarget, disagreeingVisionFields } from '@axe/domain/tabletop/vision-bulk';
 import { buildDisclosureContextMenu } from '@axe/features/disclosure/disclosure-context-menu';
@@ -31,6 +34,7 @@ import {
   ObjectRow,
 } from '@axe/features/gm-object-list/game-object-list-row';
 import { LightSettingsComponent } from '@axe/features/light-settings/light-settings.component';
+import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { KeepTouchDirective } from '@axe/ui/directives/keep-touch.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
@@ -56,6 +60,8 @@ export class GameObjectListPanelComponent {
   private readonly pieceGhost = inject(PieceDragGhostService);
   private readonly disclosure = inject(DisclosureService);
   private readonly diceRoll = inject(DiceRollService);
+  private readonly floorPictures = inject(FloorPictureService);
+  private readonly objectPanels = inject(ObjectPanelService);
   protected readonly t = inject(TRANSLATE_FN);
 
   private dragPending: { row: ObjectRow; startX: number; startY: number; dragging: boolean } | null = null;
@@ -313,6 +319,7 @@ export class GameObjectListPanelComponent {
 
   private buildRowMenu(row: ObjectRow): ContextMenuAction[] {
     const object = row.object;
+    if (object instanceof FloorPicture) return this.buildFloorPictureRowMenu(row, object);
     const gridSize = this.tabletopService.gridSize();
     const actions: ContextMenuAction[] = [];
 
@@ -347,6 +354,32 @@ export class GameObjectListPanelComponent {
       action: () => object.destroy(),
     });
     return actions;
+  }
+
+  /**
+   * The menu of a picture laid on the floor in the list: finding it on the table, its sheet, its lock, a
+   * copy of it beside it and deleting it. It lies on its table alone, so it is sent nowhere else.
+   */
+  private buildFloorPictureRowMenu(row: ObjectRow, picture: FloorPicture): ContextMenuAction[] {
+    return [
+      ...(row.locationKind === 'table'
+        ? [{ name: this.t('feature.gmObjectList.menu.focus'), action: () => this.focusRow(row) }]
+        : []),
+      {
+        name: this.t('feature.floorPicture.menu.edit'),
+        action: () => this.objectPanels.openFloorPictureSheet(picture),
+      },
+      ContextMenuSeparator,
+      buildLockToggleAction(picture.isLock, (next) => (picture.isLock = next), this.t),
+      {
+        name: this.t('feature.tabletop.contextMenu.copy'),
+        action: () => {
+          if (this.floorPictures.copy(picture)) SoundEffect.play(PresetSound.cardPut);
+        },
+      },
+      ContextMenuSeparator,
+      { name: this.t('feature.gmObjectList.menu.delete'), action: () => picture.destroy() },
+    ];
   }
 
   private isLocked(object: TabletopObject): boolean {

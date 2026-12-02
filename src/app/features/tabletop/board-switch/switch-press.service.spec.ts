@@ -9,6 +9,7 @@ import { TableBgmService } from '@axe/application/media/table-bgm.service';
 import { BoardSceneService } from '@axe/application/tabletop/board-scene.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { Network } from '@axe/core/network/network';
 import { IPeerContext } from '@axe/core/network/peer-context';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
@@ -29,6 +30,7 @@ import {
   SwitchDefinition,
   SwitchDoorMove,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCount, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
@@ -351,6 +353,26 @@ describe('SwitchPressService', () => {
 
       expect(table.terrains).toContain(door);
       expect(concealment.isConcealed(goblin)).toBe(true);
+    });
+
+    it('leaves a picture laid on the floor out of sight on a table that lays as many as it may, and tells the presser', async () => {
+      const concealment = TestBed.inject(ConcealmentService);
+      const map = FloorPicture.create('隠し部屋', 'map', 4, 4);
+      table.appendChild(map);
+      concealment.conceal(map);
+      while (table.floorPictures.length < MAX_FLOOR_PICTURES)
+        table.appendChild(FloorPicture.create('敷物', 'rug', 1, 1));
+
+      await presses.press(
+        switchWith({
+          actions: [
+            { kind: 'reveal', target: { identifier: map.identifier, name: '隠し部屋' }, delayMs: 0, extra: {} },
+          ],
+        })
+      );
+
+      expect(concealment.isConcealed(map)).toBe(true);
+      expect(TestBed.inject(SnackbarService).current()?.message).toContain(String(MAX_FLOOR_PICTURES));
     });
 
     it('takes away the block it sits on once everything else is done, but not on a trial', async () => {

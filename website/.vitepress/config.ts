@@ -257,6 +257,7 @@ export default defineConfig({
             { text: '地形', link: '/manual/terrain' },
             { text: '3Dモデル', link: '/manual/models' },
             { text: 'マップマスク', link: '/manual/map-mask' },
+            { text: '敷き絵', link: '/manual/floor-picture' },
             { text: 'ホワイトボード', link: '/manual/white-board' },
           ],
         },

@@ -19,6 +19,7 @@ import { Room } from '@axe/domain/peer/room';
 import { isTableWithheld } from '@axe/domain/peer/withheld-table';
 import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
 import { BoardScene } from '@axe/domain/scene/board-scene';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { TableRuler } from '@axe/domain/tabletop/table-ruler';
@@ -115,6 +116,22 @@ describe('Room', () => {
       loadRoom('<game-table><light-source name="燭台"></light-source></game-table>');
 
       expect(store.getObjects(LightSource)).toHaveLength(1);
+    });
+
+    it('reads a saved table back with the pictures laid on its floor', () => {
+      loadRoom('<game-table name="卓"><floor-picture rotate="45" zindex="2"></floor-picture></game-table>');
+
+      const [table] = store.getObjects(GameTable);
+      expect(table.floorPictures.map((picture) => [picture.rotate, picture.zindex])).toEqual([[45, 2]]);
+    });
+
+    it('takes away a picture laid on the floor of no table before reading a room in', () => {
+      const astray = FloorPicture.create('迷子', 'picture', 2, 2);
+
+      loadRoom('<game-table name="卓"></game-table>');
+
+      expect(store.get(astray.identifier)).toBeNull();
+      expect(store.getObjects(FloorPicture)).toEqual([]);
     });
   });
 

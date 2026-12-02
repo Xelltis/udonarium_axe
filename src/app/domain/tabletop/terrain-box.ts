@@ -1,6 +1,6 @@
 import { type CellGrid, forEachCellInBox } from '@axe/domain/tabletop/fog/cell-grid';
 import { rectangleSegments } from '@axe/domain/tabletop/los/segments';
-import { Terrain } from '@axe/domain/tabletop/terrain';
+import type { Terrain } from '@axe/domain/tabletop/terrain';
 
 export interface TerrainBox {
   minX: number;
@@ -17,13 +17,21 @@ export interface TerrainBox {
  * cell too many is answered for rather than missed.
  */
 export function terrainBoxOf(terrain: Terrain, gridSize: number): TerrainBox {
-  const edges = rectangleSegments(
+  return turnedBoxBounds(
     terrain.location.x,
     terrain.location.y,
     terrain.width * gridSize,
     terrain.depth * gridSize,
     terrain.rotate
   );
+}
+
+/**
+ * The box a box turned about its middle reaches, squared up to the table: the box given by its corner
+ * at the north-west and its size before it was turned, in table pixels, and its turn in degrees.
+ */
+export function turnedBoxBounds(x: number, y: number, width: number, height: number, rotateDeg: number): TerrainBox {
+  const edges = rectangleSegments(x, y, width, height, rotateDeg);
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -96,6 +104,23 @@ export function terrainCovers(terrain: Terrain, gridSize: number, x: number, y: 
   const top = terrain.location.y;
   const box = { minX: left, minY: top, maxX: left + terrain.width * gridSize, maxY: top + terrain.depth * gridSize };
   return turnedBoxCovers(box, terrain.rotate, x, y);
+}
+
+/**
+ * Calls back for every cell whose middle a box turned about its middle covers: the cell and its middle.
+ * The box is given by its corner at the north-west and its size before it was turned, in table pixels.
+ */
+export function forEachCellUnderTurnedBox(
+  grid: CellGrid,
+  box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number },
+  rotateDeg: number,
+  visit: (index: number, cx: number, cy: number) => void
+): void {
+  const bounds = turnedBoxBounds(box.x, box.y, box.width, box.height, rotateDeg);
+  const unturned = { minX: box.x, minY: box.y, maxX: box.x + box.width, maxY: box.y + box.height };
+  forEachCellInBox(grid, bounds.minX, bounds.minY, bounds.maxX, bounds.maxY, (index, cx, cy) => {
+    if (turnedBoxCovers(unturned, rotateDeg, cx, cy)) visit(index, cx, cy);
+  });
 }
 
 /** Calls back for every cell whose middle a block covers, as the ground under it is read: the cell and its middle. */

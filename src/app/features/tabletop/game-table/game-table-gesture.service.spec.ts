@@ -13,6 +13,7 @@ import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { orthographicScale } from '@axe/domain/tabletop/camera/table-camera';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TABLE_PERSPECTIVE_PX } from '@axe/domain/tabletop/physical-scale';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
@@ -290,6 +291,31 @@ describe('GameTableGestureService', () => {
         expect(taken()).toEqual([]);
       } finally {
         for (const thing of [...things, table]) thing.destroy();
+        TableSelecter.instance.viewTableIdentifier = viewed;
+        PeerCursor.myCursor = null!;
+      }
+    });
+
+    it('takes into a drawn box the pictures laid on the floor this seat may take hold of, and no other', () => {
+      const viewed = TableSelecter.instance.viewTableIdentifier;
+      const table = new GameTable();
+      table.initialize();
+      TableSelecter.instance.viewTableIdentifier = table.identifier;
+      const loose = FloorPicture.create('地図', 'map', 2, 2);
+      const locked = FloorPicture.create('床', 'floor', 2, 2);
+      locked.isLock = true;
+      for (const picture of [loose, locked]) table.appendChild(picture);
+      PeerCursor.createMyCursor().role = PeerRole.Player;
+      const taken = () =>
+        (service as unknown as { collectSelectableObjects(): TabletopObject[] }).collectSelectableObjects();
+      try {
+        expect(taken()).toContain(loose);
+        expect(taken()).not.toContain(locked);
+
+        PeerCursor.myCursor.role = PeerRole.Guest;
+        expect(taken()).not.toContain(loose);
+      } finally {
+        table.destroy();
         TableSelecter.instance.viewTableIdentifier = viewed;
         PeerCursor.myCursor = null!;
       }

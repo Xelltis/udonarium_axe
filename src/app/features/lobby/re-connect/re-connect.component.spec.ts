@@ -9,6 +9,9 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { ObjectSynchronizer } from '@axe/core/sync/object-synchronizer';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
+import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
+import { Terrain } from '@axe/domain/tabletop/terrain';
 import {
   createExpectedPeerIdSet,
   isReconnectCompleted,
@@ -243,6 +246,19 @@ describe('ReConnectComponent', () => {
 
       expect(ObjectStore.instance.get(character.identifier)).toBeNull();
       expect(character.location.name).toBe('graveyard');
+    });
+
+    it('takes away the blocks, the covers and the pictures laid on the floor with the pieces', () => {
+      vi.spyOn(Network.instance, 'transport', 'get').mockReturnValue('skyway');
+      const hanging = [
+        Terrain.create('壁', 1, 1, 1, '', ''),
+        GameTableMask.create('覆い', 1, 1, 100),
+        FloorPicture.create('地図', 'map', 2, 2),
+      ];
+
+      component.deleteObject();
+
+      for (const thing of hanging) expect(ObjectStore.instance.get(thing.identifier), thing.aliasName).toBeNull();
     });
   });
 });

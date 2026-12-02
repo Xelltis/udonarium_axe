@@ -857,7 +857,8 @@
         "delete": "Delete"
       },
       "typeLight": "Lights",
-      "typeAmbience": "Ambience"
+      "typeAmbience": "Ambience",
+      "typeFloorPicture": "Floor picture"
     },
     "media": {
       "jukebox": {
@@ -2973,6 +2974,7 @@
       "action": {
         "createCharacter": "Create character",
         "createMask": "Create map mask",
+        "createFloorPicture": "Create floor picture",
         "createTerrain": "Create terrain",
         "createNote": "Create shared note",
         "createBlankCard": "Create blank card",
@@ -3149,6 +3151,7 @@
         "aliasTerrain": "Terrain",
         "aliasCharacter": "Character",
         "aliasMask": "Mask",
+        "aliasFloorPicture": "Floor picture",
         "aliasTextNote": "Note",
         "aliasRange": "Range",
         "aliasDiceSymbol": "Dice",
@@ -6826,7 +6829,8 @@
         "text-note": "Shared note",
         "dice-symbol": "Dice",
         "coin": "Coin",
-        "card-stack": "Deck"
+        "card-stack": "Deck",
+        "floor-picture": "Floor picture"
       },
       "spawnCount": "Count",
       "spawnPlace": {
@@ -7278,6 +7282,35 @@
       "leaveHint": "Leave this ruler lying on the table for everyone",
       "letGoOfPieces": "Let go of the pieces"
     },
+    "floorPicture": {
+      "full": "A table holds no more than {{count}} floor pictures, so none was laid",
+      "unaware": "{{count}} in the room are on a version that knows nothing of floor pictures; their screens show none, and a room one of them saves again loses them.",
+      "menu": {
+        "edit": "Edit floor picture",
+        "changePicture": "Change picture",
+        "radialLook": "Look and order"
+      },
+      "sheet": {
+        "title": "Floor picture",
+        "basicSection": "Basics",
+        "name": "Name",
+        "picture": "Picture",
+        "pictureAlt": "The floor picture’s picture",
+        "changePicture": "Change picture",
+        "sizeSection": "Size",
+        "width": "Width (cells)",
+        "height": "Height (cells)",
+        "keepProportion": "Keep proportions",
+        "fromPicture": "Size from the picture",
+        "pixelsPerCell": "Pixels per cell",
+        "sizeUnknown": "The picture’s size is not known yet",
+        "lookSection": "Look",
+        "rotate": "Rotation (°)",
+        "opacity": "Opacity (%)",
+        "lock": "Lock in place",
+        "order": "Order"
+      }
+    },
     "placeDock": {
       "title": "Place",
       "sheetHint": "Choose what to place, then press the spot on the table",
@@ -7305,7 +7338,8 @@
         "light": "Light source",
         "whiteBoard": "Whiteboard",
         "ambience": "Ambient effect",
-        "deck": "Deck from images"
+        "deck": "Deck from images",
+        "floorPicture": "Floor picture"
       }
     },
     "featureGuide": {
@@ -7677,6 +7711,12 @@
           "summary": "Covers part of the table, to be scratched away when it is time to show it.",
           "way": "Right-click an empty spot on the table (long-press on a phone) and choose “Create map mask”.",
           "keywords": "mask cover hide scratch reveal"
+        },
+        "floorPicture": {
+          "name": "Floor pictures",
+          "summary": "Lays a picture on the table’s floor at any size and angle, such as a map of one room or a rug.",
+          "way": "Right-click an empty spot on the table (long-press on a phone), choose “Create floor picture” and pick a picture. You can also place one from the Place dock.",
+          "keywords": "floor picture image map room plan rug decal 床画像"
         },
         "whiteBoard": {
           "name": "Whiteboard",

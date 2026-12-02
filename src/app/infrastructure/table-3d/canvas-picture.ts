@@ -46,22 +46,51 @@ function sentOf(picture: Texture, canvas: HTMLCanvasElement): HTMLCanvasElement 
 
 /**
  * Brings a picture read from a file, as the page's picture of a piece or a board's picture, down to
- * the longest side the card takes, where it is longer: a white board as wide as a table of large
- * cells, pictured at the screen's pixel ratio, is read larger than the card takes, and refused there
- * with every frame after. The pixels it was read into are closed where they can be, as a decoded
- * bitmap's, once the copy stands in for them. One read whole, or not read at all, is left as it is.
+ * the longest side the card takes, or to a shorter side given, where it is longer: a white board as
+ * wide as a table of large cells, pictured at the screen's pixel ratio, is read larger than the card
+ * takes, and refused there with every frame after. The pixels it was read into are closed where they
+ * can be, as a decoded bitmap's, once the copy stands in for them. One read whole, or not read at
+ * all, is left as it is.
  */
-export function fitReadPicture(picture: Texture): void {
+export function fitReadPicture(picture: Texture, longestPx = LONGEST_PICTURE_PX): void {
   const image = picture.image as { width?: number; height?: number } | null | undefined;
-  const width = image?.width ?? 0;
-  const height = image?.height ?? 0;
-  const scale = Math.min(1, LONGEST_PICTURE_PX / Math.max(1, width, height));
-  if (scale === 1) return;
-  const copy = document.createElement('canvas');
-  copy.width = clamp(Math.round(width * scale), 1, LONGEST_PICTURE_PX);
-  copy.height = clamp(Math.round(height * scale), 1, LONGEST_PICTURE_PX);
-  copy.getContext('2d')?.drawImage(image as CanvasImageSource, 0, 0, copy.width, copy.height);
+  const copy = fittedCopyOf(image, longestPx);
+  if (!copy) return;
   picture.image = copy;
   picture.needsUpdate = true;
   closeReadPixels(image);
+}
+
+/**
+ * Has a picture wear a frame of a moving picture, brought down to a longest side where it is longer,
+ * on a canvas of the picture's own kept for every frame after; the frame itself where it is not.
+ */
+export function wearFittedFrame(picture: Texture, frame: HTMLCanvasElement, longestPx: number): void {
+  const scale = Math.min(1, longestPx / Math.max(1, frame.width, frame.height));
+  if (scale === 1) {
+    picture.image = frame;
+    return;
+  }
+  const copy = (picture.userData[COPY] as HTMLCanvasElement | undefined) ?? document.createElement('canvas');
+  picture.userData[COPY] = copy;
+  copy.width = clamp(Math.round(frame.width * scale), 1, longestPx);
+  copy.height = clamp(Math.round(frame.height * scale), 1, longestPx);
+  copy.getContext('2d')?.drawImage(frame, 0, 0, copy.width, copy.height);
+  picture.image = copy;
+}
+
+/** A copy of a picture brought down to a longest side, or null for one no longer than that, or not read at all. */
+function fittedCopyOf(
+  image: { width?: number; height?: number } | null | undefined,
+  longestPx: number
+): HTMLCanvasElement | null {
+  const width = image?.width ?? 0;
+  const height = image?.height ?? 0;
+  const scale = Math.min(1, longestPx / Math.max(1, width, height));
+  if (scale === 1) return null;
+  const copy = document.createElement('canvas');
+  copy.width = clamp(Math.round(width * scale), 1, longestPx);
+  copy.height = clamp(Math.round(height * scale), 1, longestPx);
+  copy.getContext('2d')?.drawImage(image as CanvasImageSource, 0, 0, copy.width, copy.height);
+  return copy;
 }

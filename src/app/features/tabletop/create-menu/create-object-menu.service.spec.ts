@@ -4,11 +4,16 @@ import { TabletopActionService } from '@axe/application/tabletop/tabletop-action
 import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
+import type { IPeerContext } from '@axe/core/network/peer-context';
+import { setPeerContextProvider } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
@@ -17,6 +22,7 @@ import {
   DECK_BUILDER_DIALOG_LOADER,
   DICE_CREATE_DIALOG_LOADER,
 } from '@axe/features/tabletop/create-menu/create-object-menu.service';
+import { FloorPicturePickerService } from '@axe/features/tabletop/floor-picture/floor-picture-picker.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 /** An entry of a menu by its name, at its top or one group down. */
@@ -38,6 +44,7 @@ describe('CreateObjectMenuService', () => {
     expect(listed.map((entry) => entry.name)).toEqual([
       'キャラクターを作成',
       'マップマスクを作成',
+      '敷き絵を作成',
       '地形を作成',
       '共有メモを作成',
       'ブランクカードを作成',
@@ -184,6 +191,115 @@ describe('CreateObjectMenuService', () => {
 
       await vi.waitFor(() => expect(open).toHaveBeenCalled());
       expect(createDeck).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('laying a picture on the floor', () => {
+    const wasMe = PeerCursor.myCursor;
+    const source = { identifier: 'map', name: '地図', size: { width: 400, height: 200 } };
+    let table: GameTable;
+    let answer: (picked: typeof source | null) => void;
+    let pick: ReturnType<typeof vi.fn>;
+
+    function seatAs(role: PeerRole): void {
+      PeerCursor.myCursor = { userId: 'me', role, isGameMaster: role === PeerRole.GameMaster } as PeerCursor;
+    }
+
+    beforeEach(() => {
+      pick = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        providers: [...TEST_PROVIDERS, { provide: FloorPicturePickerService, useValue: { pick } }],
+      });
+      menu = TestBed.inject(CreateObjectMenuService);
+      vi.spyOn(SoundEffect, 'play').mockImplementation(() => undefined);
+      table = new GameTable();
+      table.gridSize = 50;
+      table.initialize();
+      TableSelecter.instance.viewTableIdentifier = table.identifier;
+      seatAs(PeerRole.Player);
+    });
+
+    afterEach(() => {
+      PeerCursor.myCursor = wasMe;
+      table.destroy();
+      vi.restoreAllMocks();
+    });
+
+    const layAt = (at: { x: number; y: number; z: number }) =>
+      menu.entries().find((entry) => entry.id === 'floorPicture')!.make!(at);
+
+    it('asks which picture, and lays it with its middle at the point once it is told, with a sound', async () => {
+      layAt({ x: 300, y: 200, z: 0 });
+      answer(source);
+
+      await vi.waitFor(() => expect(table.floorPictures).toHaveLength(1));
+      const [laid] = table.floorPictures;
+      expect([laid.name, laid.width, laid.height, laid.location.x, laid.location.y]).toEqual(['地図', 4, 2, 200, 150]);
+      expect(SoundEffect.play).toHaveBeenCalledWith(PresetSound.cardPut);
+    });
+
+    it('lays nothing where the asking is dropped, or where the table in view or the seat changes meanwhile', async () => {
+      layAt({ x: 300, y: 200, z: 0 });
+      answer(null);
+      await Promise.resolve();
+
+      layAt({ x: 300, y: 200, z: 0 });
+      const other = new GameTable();
+      other.initialize();
+      TableSelecter.instance.viewTableIdentifier = other.identifier;
+      answer(source);
+      await vi.waitFor(() => expect(pick).toHaveBeenCalledTimes(2));
+
+      TableSelecter.instance.viewTableIdentifier = table.identifier;
+      layAt({ x: 300, y: 200, z: 0 });
+      seatAs(PeerRole.Guest);
+      answer(source);
+      await new Promise((resolve) => setTimeout(resolve));
+
+      expect([table.floorPictures.length, other.floorPictures.length]).toEqual([0, 0]);
+      other.destroy();
+    });
+
+    it('asks nothing of a guest, nor on a table that holds as many as it may, which it says', () => {
+      seatAs(PeerRole.Guest);
+      layAt({ x: 0, y: 0, z: 0 });
+      expect(pick).not.toHaveBeenCalled();
+
+      seatAs(PeerRole.Player);
+      while (table.floorPictures.length < MAX_FLOOR_PICTURES) table.appendChild(FloorPicture.create('', 'rug', 1, 1));
+      layAt({ x: 0, y: 0, z: 0 });
+
+      expect(pick).not.toHaveBeenCalled();
+      expect(TestBed.inject(SnackbarService).current()).not.toBeNull();
+    });
+
+    it('says so where the table has come to hold as many as it may while it asked', async () => {
+      layAt({ x: 0, y: 0, z: 0 });
+      while (table.floorPictures.length < MAX_FLOOR_PICTURES) table.appendChild(FloorPicture.create('', 'rug', 1, 1));
+      answer(source);
+
+      await vi.waitFor(() => expect(TestBed.inject(SnackbarService).current()).not.toBeNull());
+      expect(table.floorPictures).toHaveLength(MAX_FLOOR_PICTURES);
+    });
+
+    it('tells this seat, once it is laid, how many in the room run a version that knows nothing of it', async () => {
+      setPeerContextProvider({
+        peerContext: { userId: 'me' } as IPeerContext,
+        peerContexts: [],
+        peerIds: ['older-peer'],
+        peerId: 'my-peer',
+      });
+      const older = new PeerCursor('create-menu-spec-older');
+      older.initialize();
+      older.peerId = 'older-peer';
+
+      layAt({ x: 300, y: 200, z: 0 });
+      answer(source);
+
+      await vi.waitFor(() => expect(table.floorPictures).toHaveLength(1));
+      expect(TestBed.inject(SnackbarService).current()?.message).toContain('1');
+      older.destroy();
     });
   });
 

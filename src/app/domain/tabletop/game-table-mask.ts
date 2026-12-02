@@ -2,7 +2,7 @@ import { getPeerContext, getPeerContexts } from '@axe/core/network/peer-context-
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
-import { clamp, clamp01 } from '@axe/core/util/clamp';
+import { clamp } from '@axe/core/util/clamp';
 import { DataElement, DataElementType } from '@axe/domain/data/data-element';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { appendPieceDataElements } from '@axe/domain/tabletop/piece-data-elements';
@@ -49,12 +49,10 @@ export class GameTableMask extends TabletopObject {
    * without the element.
    */
   get imageIdentifier(): string {
-    const element = this.imageDataElement?.getFirstElementByName('imageIdentifier');
-    return element ? `${element.value}`.trim() : '';
+    return this.readImageIdentifier();
   }
   set imageIdentifier(identifier: string) {
-    const element = this.imageDataElement?.getFirstElementByName('imageIdentifier');
-    if (element) element.value = identifier;
+    this.writeImageIdentifier(identifier);
   }
 
   /**
@@ -68,12 +66,7 @@ export class GameTableMask extends TabletopObject {
     return Math.round(this.opacity * 100);
   }
   set opacityPercent(percent: number) {
-    if (!Number.isFinite(percent)) return;
-    const element = this.getElement('opacity', this.commonDataElement);
-    if (!element) return;
-    const maximum = Number(element.value);
-    const full = Number.isFinite(maximum) && maximum > 0 ? maximum : 100;
-    element.currentValue = Math.round(clamp01(percent / 100) * full);
+    this.writeOpacityPercent(percent);
   }
 
   /**

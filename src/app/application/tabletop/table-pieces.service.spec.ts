@@ -21,6 +21,7 @@ import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import type { EffectJolt } from '@axe/domain/effect/effect-reaction';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { LightSource } from '@axe/domain/tabletop/light-source';
@@ -441,6 +442,20 @@ describe('TablePiecesService', () => {
       ]);
       const drawn = new Set(pieces.sprites().map((sprite) => sprite.owner));
       expect([drawn.has(shownDie.identifier), drawn.has(foggedDie.identifier)]).toEqual([true, false]);
+    });
+
+    it('shows a picture laid on the floor but where the fog lies over the whole of it, as it is turned', () => {
+      const picture = FloorPicture.create('地図', 'map', 4, 2);
+      picture.location = { name: 'table', x: 100, y: 150 };
+      picture.rotate = 30;
+      const asked = vi.spyOn(TestBed.inject(VisionService), 'isFloorBoxHiddenByFog').mockReturnValue(false);
+
+      expect(pieces.isShown(picture)).toBe(true);
+      expect(asked).toHaveBeenCalledWith({ x: 100, y: 150, width: 200, height: 100 }, 30);
+
+      asked.mockReturnValue(true);
+      expect(pieces.isShown(picture)).toBe(false);
+      picture.destroy();
     });
   });
 

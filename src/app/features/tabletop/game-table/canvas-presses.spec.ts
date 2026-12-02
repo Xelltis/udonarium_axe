@@ -332,5 +332,49 @@ describe('handing presses on the canvas to the blocks drawn there', () => {
       label.appendChild(button);
       expect(pressOn(button).reached).toEqual(['root:mousedown']);
     });
+
+    describe('as a sheet laid on the floor, under what is drawn over it', () => {
+      const openMenu = vi.fn();
+
+      beforeEach(() => {
+        part.setAttribute('data-hud-sheet', '');
+        entries['a-block'] = { object: {} as TabletopObject, element: null, openMenu };
+      });
+
+      /** The elements a press dispatched on the part reached the table's root at. */
+      function targetsAtRoot(type: string): EventTarget[] {
+        const reached: EventTarget[] = [];
+        const onRoot = (event: Event) => reached.push(event.target!);
+        root.addEventListener(type, onRoot);
+        part.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }));
+        root.removeEventListener(type, onRoot);
+        return reached;
+      }
+
+      it('hands a press that lands on a block drawn with others to the table, as where the sheet is not', () => {
+        expect(targetsAtRoot('mousedown')).toEqual([root]);
+        expect(targetsAtRoot('click')).toEqual([root]);
+      });
+
+      it('opens that block’s menu on a right click, as anywhere', () => {
+        expect(targetsAtRoot('contextmenu')).toEqual([]);
+        expect(openMenu).toHaveBeenCalled();
+      });
+
+      it('keeps a press that lands on itself', () => {
+        picked = 'a-die';
+        expect(targetsAtRoot('mousedown')).toEqual([part]);
+      });
+    });
+
+    it('leaves a press on any other box that lands on a block drawn with others to that box', () => {
+      entries['a-block'] = { object: {} as TabletopObject, element: null };
+      const reached: EventTarget[] = [];
+      const onRoot = (event: Event) => reached.push(event.target!);
+      root.addEventListener('mousedown', onRoot);
+      part.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      root.removeEventListener('mousedown', onRoot);
+      expect(reached).toEqual([part]);
+    });
   });
 });

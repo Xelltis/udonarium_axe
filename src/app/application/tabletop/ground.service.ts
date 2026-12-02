@@ -2,7 +2,6 @@ import { computed, inject, Injectable, untracked } from '@angular/core';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ProtocolMarksService } from '@axe/application/sync/protocol-marks.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
-import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { applyGroundDab, GroundDab } from '@axe/domain/tabletop/ground/ground-brush';
 import { GROUND_SAMPLES_PER_CELL, GroundChunkData } from '@axe/domain/tabletop/ground/ground-chunk-data';
@@ -23,7 +22,6 @@ import {
 export class GroundService {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly tabletop = inject(TabletopService);
-  private readonly objectStore = inject(ObjectStore);
 
   /** The ground of the table in view; flat where it keeps none. Follows every change to its chunks. */
   readonly surface = computed<GroundSurface>(() => {
@@ -37,21 +35,15 @@ export class GroundService {
     return groundSurfaceOf(field.readChunks());
   });
 
-  /**
-   * The others in the room whose version knows nothing of the ground, to whom the table is flat and
-   * what stands on it stands on the board.
-   */
-  readonly unawarePeers = computed<readonly PeerCursor[]>(() => {
-    this.objectChange.collectionOf(PeerCursor.aliasName)();
-    const mine = PeerCursor.myCursor;
-    return this.objectStore.getObjects<PeerCursor>(PeerCursor).filter((cursor) => {
-      this.objectChange.versionOf(cursor.identifier)();
-      return cursor !== mine && cursor.peerId.length > 0 && cursor.groundProtocol !== '1';
-    });
-  });
-
   /** Made here so this seat says it knows the ground from the moment its cursor is here, and a master shaping it knows whom it reaches. */
   private readonly protocolMarks = inject(ProtocolMarksService);
+
+  /**
+   * The others linked to the room now whose version knows nothing of the ground, to whom the table is
+   * flat and what stands on it stands on the board, counted as every such notice counts them
+   * (`ProtocolMarksService.seatsWithout`).
+   */
+  readonly unawarePeers = computed<readonly PeerCursor[]>(() => this.protocolMarks.seatsWithout('groundProtocol'));
 
   /** How high the ground stands at a point of the board, in table pixels. */
   heightPxAt(x: number, y: number): number {

@@ -9,6 +9,8 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
+import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { beMyself } from '@axe/testing/peer-context-stub';
 
@@ -137,6 +139,86 @@ describe('buildMultiSelectionContextMenu', () => {
     moveAll.action?.();
     expect((a as unknown as { lastSetLocation?: string }).lastSetLocation).toBe('graveyard');
     expect((b as unknown as { lastSetLocation?: string }).lastSetLocation).toBeUndefined();
+  });
+
+  describe('a picture laid on the floor among the selection', () => {
+    let table: GameTable;
+
+    beforeEach(() => {
+      table = new GameTable();
+      table.initialize();
+    });
+
+    afterEach(() => table.destroy());
+
+    /** A picture on the table, copied by hand as a piece is: happy-dom refuses the dotted names a copy is made through. */
+    function laidOnTable(name: string): FloorPicture {
+      const picture = FloorPicture.create(name, 'map', 2, 2);
+      table.appendChild(picture);
+      vi.spyOn(picture, 'clone').mockImplementation(() => FloorPicture.create(name, 'map', 2, 2) as never);
+      return picture;
+    }
+
+    it('stays where it lies as the rest go to the graveyard', () => {
+      const picture = laidOnTable('地図');
+      const piece = makeObj('a');
+      const selection = new SelectionSignalService();
+      selection.replaceSelection([picture.identifier, 'a']);
+      const menu = buildMultiSelectionContextMenu([picture, piece], {
+        t,
+        selectionSignalService: selection,
+        gridSize: 50,
+      });
+
+      (menu[3] as ContextMenuAction).action?.();
+
+      expect(picture.location.name).toBe('table');
+      expect((piece as unknown as { lastSetLocation?: string }).lastSetLocation).toBe('graveyard');
+    });
+
+    it('is copied while its table has room for one more, and not once the table holds as many as it may', () => {
+      const picture = laidOnTable('地図');
+      for (let more = 1; more < MAX_FLOOR_PICTURES - 1; more++)
+        table.appendChild(FloorPicture.create('敷物', 'rug', 1, 1));
+      const selection = new SelectionSignalService();
+      selection.replaceSelection([picture.identifier]);
+      const copyAll = () =>
+        (
+          buildMultiSelectionContextMenu([picture], {
+            t,
+            selectionSignalService: selection,
+            gridSize: 50,
+          })[2] as ContextMenuAction
+        ).action?.();
+
+      copyAll();
+      expect(table.floorPictures).toHaveLength(MAX_FLOOR_PICTURES);
+
+      copyAll();
+      expect(table.floorPictures).toHaveLength(MAX_FLOOR_PICTURES);
+    });
+
+    it('copies several one after another while their table has room, and says once that the rest were left out', () => {
+      const pictures = [laidOnTable('東'), laidOnTable('西'), laidOnTable('南')];
+      while (table.floorPictures.length < MAX_FLOOR_PICTURES - 1)
+        table.appendChild(FloorPicture.create('敷物', 'rug', 1, 1));
+      const piece = makeObj('a');
+      const selection = new SelectionSignalService();
+      selection.replaceSelection([...pictures.map((picture) => picture.identifier), 'a']);
+      const full = vi.fn();
+      const menu = buildMultiSelectionContextMenu([...pictures, piece], {
+        t,
+        selectionSignalService: selection,
+        gridSize: 50,
+        tellNoRoomForFloorPictures: full,
+      });
+
+      (menu[2] as ContextMenuAction).action?.();
+
+      expect(table.floorPictures).toHaveLength(MAX_FLOOR_PICTURES);
+      expect(selection.selectedObjects().has('a-clone')).toBe(true);
+      expect(full).toHaveBeenCalledTimes(1);
+    });
   });
 });
 

@@ -95,6 +95,8 @@ zipでは画像を取り込む前に、`data.xml`の頭4096バイトから`<room
 | 古い席から物が届く            | `syncData`が丸ごと置き換わり、無い欄は`undefined`になる        | [同期する物を足すとき](sync-and-network.md#同期する物を足すとき) |
 | 版の混ざった卓で古い席が書く  | 古い席は知っている欄だけを読んで書き換える                     | 古い席が読む欄も一緒に書く                                       |
 
+敷き絵（`floor-picture`、テーブルの子）は、知らない版では読み飛ばされて描かれず、その版で保存し直した部屋・自動保存・テーブルの複製から消える。席の版は`PeerCursor.floorPictureProtocol`で見分け、敷き絵を置くときとシートで人数を知らせる（[テーブルに置く物](../features/table-objects.md#敷き絵)）。
+
 保存して読み戻す往復と「…より前に保存した部屋」を読む場合は、`testing/save-load-roundtrip.spec.ts`で固定している。
 本家のUdonariumの保存データを読むspecやフィクスチャは無い。
 属性名は保存データの一部なので、`@SyncVar('followingCharctorIdentifier')`・`@SyncVar('imageCharactorName')`のように綴りの違うキーも残す。

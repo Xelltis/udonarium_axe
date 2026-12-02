@@ -31,6 +31,7 @@ import { DEFAULT_GAME_CLOCK } from '@axe/domain/game-clock/game-clock';
 import { ModelTag } from '@axe/domain/media/model-tag';
 import { Config } from '@axe/domain/peer/config';
 import { DEFAULT_TABLE_CAMERA_VIEW } from '@axe/domain/tabletop/camera/table-camera';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { cellCenterOf, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
@@ -272,6 +273,7 @@ class FakeEngine implements Table3dEngine {
       floorCanvases: 0,
       solids: 0,
       layers: 0,
+      floorPictures: 0,
       waterParts: 0,
       fogAirSheets: 0,
       weatherDrops: 0,
@@ -1106,6 +1108,37 @@ describe('Table3dService', () => {
       vi.restoreAllMocks();
       blank.destroy();
       table.destroy();
+    }
+  });
+
+  it('lays on the floor the pictures of the table in view this seat is shown, back to front, and none of another table', () => {
+    const scene = service();
+    const table = new GameTable();
+    table.initialize();
+    const other = new GameTable();
+    other.initialize();
+    TableSelecter.instance.viewTableIdentifier = table.identifier;
+    vi.spyOn(TestBed.inject(ImageService), 'getEmptyOr').mockImplementation(
+      (identifier) => ({ url: identifier ? `blob:${String(identifier)}` : '' }) as never
+    );
+    const front = FloorPicture.create('前', 'front', 2, 2);
+    front.zindex = 2;
+    const back = FloorPicture.create('奥', 'back', 2, 2);
+    back.zindex = 1;
+    const fogged = FloorPicture.create('霧', 'fogged', 2, 2);
+    for (const picture of [front, back, fogged]) table.appendChild(picture);
+    other.appendChild(FloorPicture.create('別', 'elsewhere', 2, 2));
+    vi.spyOn(TestBed.inject(TablePiecesService), 'isShown').mockImplementation((thing) => thing !== fogged);
+
+    try {
+      expect(scene.world().floorPictures.map((picture) => [picture.id, picture.pictureUrl])).toEqual([
+        [back.identifier, 'blob:back'],
+        [front.identifier, 'blob:front'],
+      ]);
+    } finally {
+      vi.restoreAllMocks();
+      table.destroy();
+      other.destroy();
     }
   });
 

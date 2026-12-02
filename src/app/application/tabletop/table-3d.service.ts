@@ -32,6 +32,7 @@ import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TableVeilService } from '@axe/application/tabletop/table-veil.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { TransientPlacementService } from '@axe/application/tabletop/transient-placement.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { WaterService } from '@axe/application/tabletop/water.service';
 import { MotionService } from '@axe/application/ui/motion.service';
@@ -45,6 +46,7 @@ import { EMPTY_EFFECT_FRAME } from '@axe/domain/effect/scene/effect-scene';
 import { dayFractionOf } from '@axe/domain/game-clock/game-clock';
 import { matrixColumns, tableEyeMatrix } from '@axe/domain/tabletop/camera/table-camera';
 import { type DoorMotion, movedByDoor, openDoorMotion } from '@axe/domain/tabletop/door-motion';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { type CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { groundLiftOfBlock } from '@axe/domain/tabletop/ground/ground-surface';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
@@ -65,6 +67,7 @@ import {
 } from '@axe/domain/tabletop/water/water-falls';
 import { waterShoreOf } from '@axe/domain/tabletop/water/water-shore';
 import { waterSidesOf } from '@axe/domain/tabletop/water/water-sides';
+import { floorPicturesOf } from '@axe/domain/tabletop/world/floor-pictures';
 import { skyDomeAt } from '@axe/domain/tabletop/world/sky-dome';
 import { skyLightAt } from '@axe/domain/tabletop/world/sky-light';
 import { tableBackdropsOf, tableLayersOf } from '@axe/domain/tabletop/world/table-layers';
@@ -164,6 +167,7 @@ export class Table3dService {
   private readonly motion = inject(MotionService);
   private readonly waterCells = inject(WaterService);
   private readonly ambience = inject(AmbienceService);
+  private readonly transient = inject(TransientPlacementService);
 
   /**
    * The light of the sky over the table at the story's hour, as the room's clock tells it, in the
@@ -273,6 +277,7 @@ export class Table3dService {
         sprites: seen(this.pieces.sprites()),
         coins: this.pieces.coins(),
         layers: this.layers(),
+        floorPictures: this.floorPictures(),
         water: this.water(),
         backdrops: this.backdrops(),
         models: seen([...this.pieces.models(), ...this.terrainModelsInWater()]),
@@ -508,6 +513,42 @@ export class Table3dService {
   private readonly layers = computed(() =>
     tableLayersOf(this.layeredTable(), (identifier) => this.images.getEmptyOr(identifier).url, this.motion.enabled())
   );
+
+  /**
+   * The pictures laid on the floor of the table in view that this seat is shown (see
+   * `TablePiecesService.isShown`), back to front, each with its picture read from where this browser
+   * keeps it, and one this seat is dragging where it is held. One put out of sight hangs under its
+   * table no more, and is not among them.
+   */
+  private readonly floorPictures = computed(
+    () => {
+      this.transient.version();
+      const { shown, gridSize } = this.shownFloorPictures();
+      return floorPicturesOf(
+        shown,
+        gridSize,
+        (identifier) => this.images.getEmptyOr(identifier).url,
+        (picture) => this.transient.placementOf(picture.identifier)
+      );
+    },
+    { equal: sameEntries }
+  );
+
+  /**
+   * The pictures laid on the floor of the table in view that this seat is shown, and how large a cell
+   * of the table is, read again as any of them or their pictures change; apart from where a dragged
+   * one is held, which changes far more often and asks nothing of what this seat is shown.
+   */
+  private readonly shownFloorPictures = computed(() => {
+    this.objectChange.fileVersion();
+    this.objectChange.collectionOf(FloorPicture.aliasName)();
+    const table = this.tabletop.currentTableVersion();
+    const shown = this.tabletop.floorPictures.filter((picture) => {
+      this.objectChange.versionOf(picture.identifier)();
+      return this.pieces.isShown(picture);
+    });
+    return { shown, gridSize: table.gridSize > 0 ? table.gridSize : 50 };
+  });
 
   /** The pictures the table in view lays behind everything, drifting where things may move. */
   private readonly backdrops = computed(() =>

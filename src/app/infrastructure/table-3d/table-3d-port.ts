@@ -155,6 +155,8 @@ export interface Table3dStats {
   readonly solids: number;
   /** The pictures drawn drifting under and over the board, which is those whose pictures have come. */
   readonly layers: number;
+  /** The pictures laid on the floor drawn, which is those whose pictures have come and that lie on the board. */
+  readonly floorPictures: number;
   /** The parts of the water drawn: its surfaces, floors, sides and shore, each where there is any. */
   readonly waterParts: number;
   /** The sheets of fog hanging in the air. */

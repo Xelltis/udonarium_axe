@@ -4,6 +4,7 @@ import { CharacterDiceService } from '@axe/application/dice/character-dice.servi
 import { DiceRollService } from '@axe/application/dice/dice-roll.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerCoordinate } from '@axe/application/input/pointer-device.service';
+import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import {
@@ -42,6 +43,7 @@ export class PieceContextMenuService {
   private readonly names = inject(PieceNameService);
   private readonly vision = inject(VisionService);
   private readonly tabletopService = inject(TabletopService);
+  private readonly floorPictures = inject(FloorPictureService);
 
   /** True when the bulk menu was opened. The caller stops there. */
   openForSelection(self: TabletopObject, gridSize: number, position: PointerCoordinate): boolean {
@@ -58,6 +60,7 @@ export class PieceContextMenuService {
         .filter((character) => !this.names.isKept(character))
         .map((character) => ({ identifier: character.identifier, name: character.name })),
       storeDice: (dice, ownerIdentifier) => this.storeDice(dice, ownerIdentifier),
+      tellNoRoomForFloorPictures: () => this.floorPictures.tellTableFull(),
     });
     if (!multi) return false;
 

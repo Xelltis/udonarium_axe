@@ -53,6 +53,7 @@ import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import type { EffectJolt } from '@axe/domain/effect/effect-reaction';
 import type { ModelMotionFile } from '@axe/domain/media/model-motion-files';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { FloorPicture, floorPictureBoxOf } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { pieceGroundLiftAt, standingTopPxAt } from '@axe/domain/tabletop/ground/piece-ground-lift';
@@ -352,11 +353,13 @@ export class TablePiecesService {
    * Whether this seat is shown a thing on the table in view, as the canvas draws it for this seat: what
    * a box drawn over the table may take in. A block is shown as {@link isBlockShown} says, a character
    * where this seat can see it and it is drawn as itself rather than as part of a body, a thing lying on
-   * the floor where the fog does not keep the ground under it from this seat, and a mask or a range
-   * wherever it lies. Nothing of any other kind is.
+   * the floor where the fog does not keep the ground under it from this seat, a picture laid on the floor
+   * where the fog does not lie over the whole of it, and a mask or a range wherever it lies. Nothing of
+   * any other kind is.
    */
   isShown(object: TabletopObject): boolean {
     if (object instanceof Terrain) return this.isBlockShown(object);
+    if (object instanceof FloorPicture) return this.floorPictureShown(object);
     if (object instanceof GameCharacter) return this.characterShown(object);
     if (object instanceof DiceSymbol) return this.dieShown(object);
     if (object instanceof Card) return this.cardShown(object);
@@ -394,6 +397,12 @@ export class TablePiecesService {
     if (!model) return false;
     this.objectChange.fileVersion();
     return this.modelUrlOf(model.identifier) !== '';
+  }
+
+  /** Whether this seat is shown a picture laid on the floor: anywhere but wholly where the fog keeps the ground from it. */
+  private floorPictureShown(picture: FloorPicture): boolean {
+    const box = floorPictureBoxOf(picture, this.tableShape().gridSize);
+    return !this.vision.isFloorBoxHiddenByFog(box, Number(picture.rotate) || 0);
   }
 
   /** Whether this seat is shown a character: one it can see, drawn as itself rather than as part of a body. */

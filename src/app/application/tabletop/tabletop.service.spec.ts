@@ -1,5 +1,6 @@
 import { inject, TestBed } from '@angular/core/testing';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { emitXmlLoaded } from '@axe/core/event/domain-events';
@@ -13,6 +14,7 @@ import { ModelTag } from '@axe/domain/media/model-tag';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { RangeArea } from '@axe/domain/tabletop/range';
@@ -246,6 +248,61 @@ describe('TabletopService', () => {
 
       here.destroy();
       there.destroy();
+    });
+  });
+
+  describe('the pictures laid on the floor', () => {
+    it('brings those of the table being looked at, and leaves the other table its own', async () => {
+      const service = TestBed.inject(TabletopService);
+      const here = new GameTable();
+      here.initialize();
+      const there = new GameTable();
+      there.initialize();
+      const picture = FloorPicture.create('地図', 'map', 4, 3);
+      there.appendChild(picture);
+      TableSelecter.instance.viewTableIdentifier = here.identifier;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(service.floorPictures).toEqual([]);
+
+      TableSelecter.instance.viewTableIdentifier = there.identifier;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(service.floorPictures.map((laid) => laid.identifier)).toEqual([picture.identifier]);
+
+      here.destroy();
+      there.destroy();
+    });
+
+    it('lays one brought in from a file on the table in view, not held where it was saved held', async () => {
+      TestBed.inject(TabletopService);
+      const table = new GameTable();
+      table.initialize();
+      TableSelecter.instance.viewTableIdentifier = table.identifier;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      emitXmlLoaded({ xmlElement: xml2element('<floor-picture isLock="true" rotate="15"></floor-picture>')! });
+
+      expect(table.floorPictures.map((laid) => [laid.isLock, laid.rotate])).toEqual([[false, 15]]);
+      table.destroy();
+    });
+
+    it('lays none brought in from a file on a table that holds as many as it may, and says why', async () => {
+      TestBed.inject(TabletopService);
+      const table = new GameTable();
+      table.initialize();
+      TableSelecter.instance.viewTableIdentifier = table.identifier;
+      while (table.floorPictures.length < MAX_FLOOR_PICTURES)
+        table.appendChild(FloorPicture.create('敷物', 'rug', 1, 1));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      const before = ObjectStore.instance.getObjects(FloorPicture).length;
+
+      emitXmlLoaded({ xmlElement: xml2element('<floor-picture rotate="15"></floor-picture>')! });
+
+      expect(table.floorPictures).toHaveLength(MAX_FLOOR_PICTURES);
+      expect(ObjectStore.instance.getObjects(FloorPicture)).toHaveLength(before);
+      expect(TestBed.inject(SnackbarService).current()?.message).toContain(String(MAX_FLOOR_PICTURES));
+      table.destroy();
     });
   });
 

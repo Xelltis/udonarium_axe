@@ -857,7 +857,8 @@
         "delete": "削除する"
       },
       "typeLight": "光源",
-      "typeAmbience": "環境エフェクト"
+      "typeAmbience": "環境エフェクト",
+      "typeFloorPicture": "敷き絵"
     },
     "media": {
       "jukebox": {
@@ -2973,6 +2974,7 @@
       "action": {
         "createCharacter": "キャラクターを作成",
         "createMask": "マップマスクを作成",
+        "createFloorPicture": "敷き絵を作成",
         "createTerrain": "地形を作成",
         "createNote": "共有メモを作成",
         "createBlankCard": "ブランクカードを作成",
@@ -3149,6 +3151,7 @@
         "aliasTerrain": "地形",
         "aliasCharacter": "キャラクター",
         "aliasMask": "マスク",
+        "aliasFloorPicture": "敷き絵",
         "aliasTextNote": "メモ",
         "aliasRange": "射程",
         "aliasDiceSymbol": "ダイス",
@@ -6826,7 +6829,8 @@
         "text-note": "共有メモ",
         "dice-symbol": "ダイス",
         "coin": "コイン",
-        "card-stack": "山札"
+        "card-stack": "山札",
+        "floor-picture": "敷き絵"
       },
       "spawnCount": "数",
       "spawnPlace": {
@@ -7278,6 +7282,35 @@
       "leaveHint": "この物差しを卓に置いて、全員に見えるように残す",
       "letGoOfPieces": "コマとのつなぎを外す"
     },
+    "floorPicture": {
+      "full": "敷き絵は1つのテーブルに{{count}}枚までです。置けませんでした",
+      "unaware": "敷き絵を知らない版の参加者が{{count}}人います。その画面には敷き絵が映らず、その人が部屋を保存し直すと敷き絵は失われます。",
+      "menu": {
+        "edit": "敷き絵を編集",
+        "changePicture": "画像を替える",
+        "radialLook": "見た目・重なり"
+      },
+      "sheet": {
+        "title": "敷き絵",
+        "basicSection": "基本",
+        "name": "名前",
+        "picture": "画像",
+        "pictureAlt": "敷き絵の画像",
+        "changePicture": "画像を替える",
+        "sizeSection": "大きさ",
+        "width": "幅（マス）",
+        "height": "高さ（マス）",
+        "keepProportion": "縦横比を保つ",
+        "fromPicture": "画像の大きさから決める",
+        "pixelsPerCell": "1マスの画素数",
+        "sizeUnknown": "画像の大きさがまだ分かりません",
+        "lookSection": "見た目",
+        "rotate": "回転（度）",
+        "opacity": "不透明度（%）",
+        "lock": "固定する",
+        "order": "重なり順"
+      }
+    },
     "placeDock": {
       "title": "置く",
       "sheetHint": "置く物を選んでから、卓の置きたい所を押します",
@@ -7305,7 +7338,8 @@
         "light": "光源",
         "whiteBoard": "ホワイトボード",
         "ambience": "環境エフェクト",
-        "deck": "画像から山札"
+        "deck": "画像から山札",
+        "floorPicture": "敷き絵"
       }
     },
     "featureGuide": {
@@ -7677,6 +7711,12 @@
           "summary": "卓の一部を覆って隠し、必要なときに削って見せます。",
           "way": "卓の何もない所を右クリック（スマートフォンは長押し）して「マップマスクを作成」を選びます。",
           "keywords": "ますく 目隠し めかくし 隠す かくす スクラッチ 覆う おおう"
+        },
+        "floorPicture": {
+          "name": "敷き絵",
+          "summary": "卓の床に、好きな大きさと向きで画像を敷きます。部屋ひとつの地図や敷物に使えます。",
+          "way": "卓の何もない所を右クリック（スマートフォンは長押し）して「敷き絵を作成」を選び、画像を選びます。「置く」ドックからも置けます。",
+          "keywords": "しきえ 床画像 ゆかがぞう 地図 ちず マップ 見取り図 みとりず 敷物 しきもの 画像 がぞう"
         },
         "whiteBoard": {
           "name": "ホワイトボード",
