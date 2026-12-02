@@ -27,7 +27,8 @@ interface OpenPicker {
  * is made when asked for rather than kept by every line. It offers the room's own sets with the
  * stamps that come with the app, leaving out those the room does not let be used that way, and
  * closes on a pick, on a press outside it, on Escape, and on a request to manage the sets, which
- * opens the panel for them.
+ * opens the panel for them. An Escape that only puts away a word still being composed in its search
+ * leaves it open.
  */
 @Injectable({ providedIn: 'root' })
 export class StampPickerService {
@@ -102,7 +103,7 @@ export class StampPickerService {
       this.close();
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || event.isComposing) return;
       event.stopPropagation();
       this.close();
     };

@@ -4899,6 +4899,7 @@
         },
         "ref": {
           "targetNumberNone": "No roll in this tab yet to fill {目標値} with, so it is sent as typed",
+          "targetCountNone": "This line is aimed at no target, so {対象数} comes to 0",
           "unknownKept": "\"{{name}}\" is on neither the sheet nor the palette, so it is sent as typed",
           "unknownEmptied": "\"{{name}}\" is on neither the sheet nor the palette, so it comes out empty",
           "noSpeaker": "The speaker is no piece, so references are not filled in"
@@ -8951,7 +8952,9 @@
       "picture": "Stamp",
       "standIn": "[{{words}}]",
       "unnamedPack": "(unnamed)",
-      "manage": "Manage stamp sets"
+      "manage": "Manage stamp sets",
+      "searchPlaceholder": "Search by name",
+      "noMatch": "No stamp matches"
     }
   },
   "error": {}

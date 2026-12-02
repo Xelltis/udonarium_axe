@@ -82,6 +82,8 @@ Change the speaker's sheet values by name.
   from the same dice, and the line's \`t:\` resource commands are worked out for each with the same dice too.
 - \`{目標値}\` is replaced by the number the speaker is to beat, as the chat box fills it in: a result pinned in the tab
   or the latest rolled at the speaker's piece, or else the latest rolled at nobody or a number the game master gave.
+- \`{対象数}\` is replaced by how many targets the line goes to, the same in every result line of a \`t:\` or
+  \`t:範囲\` line, and 0 in a line aimed at nobody. Use it in sums: \`:MP-{対象数}*2\`, \`2d6+{対象数} t:範囲\`.
 
 ## Effects and cut-ins
 - \`《name》\` fires an effect from the speaker at the targets: \`2d6+3 t:HP-10 《爆炎》\`.

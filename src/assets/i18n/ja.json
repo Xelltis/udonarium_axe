@@ -4899,6 +4899,7 @@
         },
         "ref": {
           "targetNumberNone": "{目標値}に入れるダイスの結果がこのタブにまだないため、そのまま送られます",
+          "targetCountNone": "この行はターゲットに向けていないため、{対象数}は0になります",
           "unknownKept": "「{{name}}」はシートにもパレットにもないため、そのまま送られます",
           "unknownEmptied": "「{{name}}」はシートにもパレットにもないため、空になります",
           "noSpeaker": "発言者がコマではないため、参照は埋まりません"
@@ -8951,7 +8952,9 @@
       "picture": "スタンプ",
       "standIn": "［{{words}}］",
       "unnamedPack": "（名前なし）",
-      "manage": "スタンプのセットを管理"
+      "manage": "スタンプのセットを管理",
+      "searchPlaceholder": "名前で探す",
+      "noMatch": "一致するスタンプがありません"
     }
   },
   "error": {}

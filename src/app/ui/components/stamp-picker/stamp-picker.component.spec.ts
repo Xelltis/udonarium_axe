@@ -141,6 +141,117 @@ describe('StampPickerComponent', () => {
     expect(root.querySelector('[data-testid="stamp-picker-choice-image:cat-a"]')!.className).toContain('h-19');
   });
 
+  describe('searching by name', () => {
+    function search(root: HTMLElement, words: string): void {
+      const box = root.querySelector<HTMLInputElement>('[data-testid="stamp-picker-search"]')!;
+      box.value = words;
+      box.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    }
+
+    function openTabOf(root: HTMLElement): string[] {
+      return [...root.querySelectorAll<HTMLElement>('[role="tab"][aria-selected="true"]')].map((tab) =>
+        tab.dataset['testid']!.replace('stamp-picker-tab-', '')
+      );
+    }
+
+    it('shows in one list the stamps named with the words from every tab and the room’s sets', () => {
+      const root = open();
+      fixture.componentRef.setInput('packs', [
+        {
+          identifier: 'pack-1',
+          name: 'ねこ',
+          stamps: [
+            { stampId: 'image:cat-a', name: 'こわいネコ' },
+            { stampId: 'image:cat-b', name: '眠いネコ' },
+          ],
+        },
+      ]);
+      fixture.detectChanges();
+
+      search(root, 'コワイ');
+
+      expect(choices(root)).toEqual(['sfx:creepy', 'seal:fear', 'feel:scared', 'image:cat-a']);
+      expect(openTabOf(root)).toEqual([]);
+      expect(root.querySelector('[data-testid="stamp-picker-choice-feel:scared"]')!.className).toContain('h-13');
+    });
+
+    it('finds a stamp by the words written on it as well as by its name', () => {
+      const root = open();
+
+      search(root, 'きゅん');
+
+      expect(choices(root)).toEqual(['sfx:heart']);
+    });
+
+    it('shows the tab that was open again once the words are cleared', () => {
+      const root = open();
+      (root.querySelector('[data-testid="stamp-picker-tab-seal"]') as HTMLElement).click();
+      fixture.detectChanges();
+
+      search(root, 'ひらめ');
+      expect(choices(root)).toEqual(['sfx:idea', 'explore:idea']);
+
+      search(root, '');
+      expect(openTabOf(root)).toEqual(['seal']);
+      expect(choices(root)).toEqual(stampsOfFamily('seal').map((each) => each.id));
+    });
+
+    it('ends the search when a tab is pressed, and opens that tab', async () => {
+      const root = open();
+      search(root, 'ひらめ');
+
+      (root.querySelector('[data-testid="stamp-picker-tab-feel"]') as HTMLElement).click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(openTabOf(root)).toEqual(['feel']);
+      expect(choices(root)).toEqual(stampsOfFamily('feel').map((each) => each.id));
+      expect(root.querySelector<HTMLInputElement>('[data-testid="stamp-picker-search"]')!.value).toBe('');
+    });
+
+    it('says which was picked from what the search finds, as a pick from its tab does', () => {
+      const root = open();
+      const picked: string[] = [];
+      fixture.componentInstance.picked.subscribe((id) => picked.push(id));
+      search(root, 'ひらめ');
+
+      (root.querySelector('[data-testid="stamp-picker-choice-explore:idea"]') as HTMLElement).click();
+
+      expect(picked).toEqual(['explore:idea']);
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.recentStamps)!)).toEqual(['explore:idea']);
+    });
+
+    it('says that no stamp matches where none is named with the words', () => {
+      const root = open();
+
+      search(root, 'どらごん');
+
+      expect(choices(root)).toEqual([]);
+      expect(root.querySelector('[data-testid="stamp-picker-no-match"]')!.textContent!.trim()).toBe(
+        TestBed.inject(TRANSLATE_FN)('ui.stamp.noMatch')
+      );
+    });
+
+    it('leaves out of what the search finds a stamp it may not offer', () => {
+      TestBed.configureTestingModule({ imports: [StampPickerComponent], providers: [...TEST_PROVIDERS] });
+      fixture = TestBed.createComponent(StampPickerComponent);
+      fixture.componentRef.setInput('allows', (id: string) => id !== 'seal:fear');
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+
+      search(root, 'こわい');
+
+      expect(choices(root)).toEqual(['sfx:creepy', 'feel:scared']);
+    });
+
+    it('names the box for a reader who cannot see its hint', () => {
+      const box = open().querySelector<HTMLInputElement>('[data-testid="stamp-picker-search"]')!;
+
+      expect(box.getAttribute('aria-label')).toBe(TestBed.inject(TRANSLATE_FN)('ui.stamp.searchPlaceholder'));
+    });
+  });
+
   it('offers to manage the sets only to whoever may', () => {
     const root = open();
     expect(root.querySelector('[data-testid="stamp-picker-manage"]')).toBeNull();

@@ -3,14 +3,29 @@ import {
   Component,
   computed,
   ElementRef,
+  inject,
   input,
   output,
   signal,
   viewChild,
 } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { LanguageService } from '@axe/application/i18n/language.service';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
-import { isArtStampFamily, STAMP_FAMILIES, StampFamily, stampOf, stampsOfFamily } from '@axe/domain/chat/stamp-catalog';
+import {
+  type BuiltinStamp,
+  isArtStampFamily,
+  STAMP_FAMILIES,
+  StampFamily,
+  stampLabelKey,
+  stampNameKey,
+  stampOf,
+  stampsOfFamily,
+  writesWords,
+} from '@axe/domain/chat/stamp-catalog';
+import { searchStamps } from '@axe/domain/chat/stamp-search';
 import { StampComponent } from '@axe/ui/components/stamp/stamp.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -18,11 +33,11 @@ const RECENT_LIMIT = 16;
 
 type StampTab = 'recent' | StampFamily | `pack:${string}`;
 
-/** A room's own set of stamps, as the picker offers it. */
+/** A room's own set of stamps, as the picker offers it, each stamp under the name the set gives it. */
 export interface StampPickerPack {
   readonly identifier: string;
   readonly name: string;
-  readonly stamps: readonly { readonly stampId: string }[];
+  readonly stamps: readonly { readonly stampId: string; readonly name: string }[];
 }
 
 /** Whether a tab holds pictures: one of the character's families, or one of the room's sets. */
@@ -55,6 +70,11 @@ function writeRecent(ids: readonly string[]): void {
  * is drawn as a popover of a fixed height, which whoever opens it places, so moving between tabs
  * does not move it. For a reader who may change the sets, a button at the end of the first row asks
  * for them to be managed.
+ *
+ * A search over the tabs finds stamps by name from every tab at once, the names the reader's
+ * language gives the ones that come with the app and the names the room's sets give theirs, and
+ * shows them in one list, laid out as the recent ones are, in place of the open tab's. Pressing a tab
+ * ends the search and opens it; emptying the search shows the tab that was open again.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -66,9 +86,12 @@ function writeRecent(ids: readonly string[]): void {
       'rounded-ui-lg border-ui-border-menu bg-ui-menu text-ui-text shadow-ui-lg fixed inset-auto m-0 flex h-80 flex-col overflow-hidden border border-solid p-0 [backdrop-filter:blur(12px)]',
     'data-testid': 'stamp-picker',
   },
-  imports: [StampComponent, TranslocoModule],
+  imports: [FormsModule, StampComponent, TranslocoModule],
 })
 export class StampPickerComponent {
+  private readonly t = inject(TRANSLATE_FN);
+  private readonly language = inject(LanguageService);
+
   /** The room's own sets of stamps. */
   readonly packs = input<readonly StampPickerPack[]>([]);
   /** Whether the reader may change the room's sets, which puts the button to manage them at the end. */
@@ -99,19 +122,65 @@ export class StampPickerComponent {
     return offered.includes(chosen) ? chosen : (offered[0] ?? chosen);
   });
 
-  protected readonly stamps = computed<readonly string[]>(() => this.offeredIn(this.tab()));
+  /** What is typed into the search, as it was typed. */
+  protected readonly query = signal('');
 
-  /** Whether the stamps of the open tab are pictures, which are offered larger. */
-  protected readonly large = computed(() => isPictureTab(this.tab()));
+  /**
+   * The stamps the search finds, those that may not be offered left out, or null while nothing is
+   * searched for and the open tab's stamps are shown.
+   */
+  protected readonly found = computed<readonly string[] | null>(() => {
+    this.language.currentLang();
+    const found = searchStamps(
+      this.query(),
+      (stamp) => this.searchedWordsOf(stamp),
+      this.packs().flatMap((pack) => pack.stamps)
+    );
+    if (found === null) return null;
+    const allows = this.allows();
+    return found.filter((id) => allows(id));
+  });
 
-  /** Whether the open tab is laid out in narrow cells, which only the round seals fit. */
-  protected readonly narrow = computed(() => this.tab() === 'seal');
+  /**
+   * What a search reads of a stamp that comes with the app: its name, and the words written on it
+   * where it is drawn with any, as a reader looks for a stamp by what they see on it.
+   */
+  private searchedWordsOf(stamp: BuiltinStamp): string {
+    const name = this.t(stampNameKey(stamp));
+    return writesWords(stamp) ? `${name} ${this.t(stampLabelKey(stamp))}` : name;
+  }
+
+  /** The tab whose stamps are shown: the open one, or none while what a search finds is shown instead. */
+  protected readonly shownTab = computed<StampTab | null>(() => (this.found() === null ? this.tab() : null));
+
+  /** The stamps shown: the open tab's, or what the search finds. */
+  protected readonly stamps = computed<readonly string[]>(() => this.found() ?? this.offeredIn(this.tab()));
+
+  /** Whether the stamps shown are a tab of pictures, which are offered larger. */
+  protected readonly large = computed(() => {
+    const tab = this.shownTab();
+    return tab !== null && isPictureTab(tab);
+  });
+
+  /** Whether the stamps shown are laid out in narrow cells, which only the round seals fit. */
+  protected readonly narrow = computed(() => this.shownTab() === 'seal');
 
   private readonly list = viewChild<ElementRef<HTMLElement>>('list');
 
-  /** Opens a tab at the top of its stamps. */
+  /** Opens a tab at the top of its stamps, ending any search. */
   protected openTab(tab: StampTab): void {
+    this.query.set('');
     this.chosenTab.set(tab);
+    this.showFromTop();
+  }
+
+  /** Searches the stamps for what was typed, showing what it finds from the top. */
+  protected search(words: string): void {
+    this.query.set(words);
+    this.showFromTop();
+  }
+
+  private showFromTop(): void {
     const list = this.list()?.nativeElement;
     if (list) list.scrollTop = 0;
   }

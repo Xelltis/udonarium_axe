@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
+import { emitDiceBotCatalogLoaded } from '@axe/core/event/domain-events';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { DiceTable } from '@axe/domain/dice/dice-table';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -7,6 +9,7 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { DiceTableSettingComponent } from '@axe/features/dice/dice-table-setting/dice-table-setting.component';
 import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testing/panel-drag-recovery';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { NgSelectComponent } from '@ng-select/ng-select';
 
 describe('DiceTableSettingComponent', () => {
   let component: DiceTableSettingComponent;
@@ -386,6 +389,78 @@ describe('DiceTableSettingComponent', () => {
       expect(host.textContent).not.toContain('編集中');
       expect(host.querySelector('textarea[name="dice-table-palette"]')).toBeNull();
       expect(buttonNamed(host, '編集')).toBeDefined();
+    });
+  });
+
+  describe('the game system selector', () => {
+    const known = DiceBot.diceBotInfos;
+
+    function system(id: string, name: string, sortKey: string) {
+      return { id, name, className: id, superClassName: 'Base', sortKey, locale: 'ja_jp' };
+    }
+
+    beforeEach(() => {
+      PeerCursor.myCursor = { role: PeerRole.Player, identifier: 'seat-cursor' } as PeerCursor;
+      DiceBot.diceBotInfos = [
+        system('DiceBot', 'DiceBot', '*たいすほつと'),
+        system('SwordWorld2.0', 'ソード・ワールド2.0', 'そおとわあると2.0'),
+        system('SwordWorld2.5', 'ソード・ワールド2.5', 'そおとわあると2.5'),
+        system('Cthulhu7th', '新クトゥルフ神話TRPG', 'しんくとうるふしんわTRPG'),
+      ];
+      emitDiceBotCatalogLoaded();
+      component.createDiceTable();
+    });
+
+    afterEach(() => {
+      for (const panel of document.querySelectorAll('.ng-dropdown-panel')) panel.remove();
+      for (const table of component.tables()) table.destroy();
+      DiceBot.diceBotInfos = known;
+    });
+
+    /** Opens the selector, types into it, and reads the names of the game systems it still offers. */
+    async function typed(words: string): Promise<string[]> {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const select = fixture.debugElement.query(By.directive(NgSelectComponent)).componentInstance as NgSelectComponent;
+      select.open();
+      const box = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('.sys-select input')!;
+      box.value = words;
+      box.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return [...document.querySelectorAll('.ng-dropdown-panel .ng-option')].map(
+        (option) => option.textContent?.trim() ?? ''
+      );
+    }
+
+    it('offers every game system in the catalog order while nothing is typed', async () => {
+      expect(await typed('')).toEqual([
+        'DiceBot',
+        'ソード・ワールド2.0',
+        'ソード・ワールド2.5',
+        '新クトゥルフ神話TRPG',
+      ]);
+    });
+
+    it('narrows the game systems to those whose name, id, capitals or reading hold what is typed', async () => {
+      expect(await typed('そーどわーるど')).toEqual(['ソード・ワールド2.0', 'ソード・ワールド2.5']);
+      expect(await typed('cthulhu')).toEqual(['新クトゥルフ神話TRPG']);
+      expect(await typed('ＳＷ２．５')).toEqual(['ソード・ワールド2.5']);
+      expect(await typed('だいす')).toEqual(['DiceBot']);
+    });
+
+    it('writes the id of the one picked from those left onto the table, and shows it by its name', async () => {
+      const fetching = vi.spyOn(DiceBot, 'getHelpMessage').mockResolvedValue('');
+      await typed('sw2.5');
+
+      document.querySelector<HTMLElement>('.ng-dropdown-panel .ng-option')!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.gameType()).toBe('SwordWorld2.5');
+      const shown = (fixture.nativeElement as HTMLElement).querySelector('.sys-select .ng-value-label');
+      expect(shown?.textContent?.trim()).toBe('ソード・ワールド2.5');
+      fetching.mockRestore();
     });
   });
 });

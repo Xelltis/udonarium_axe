@@ -12,16 +12,16 @@
     <div class="flex flex-col gap-1.5" [class.opacity-50]="isSharedReadOnly()">
       <ng-select
         class="ud-select w-full"
-        (change)="loadDiceBot($event)"
+        (change)="loadDiceBot($event.id)"
         [(ngModel)]="defaultDiceBot.value"
         [ngModelOptions]="{ standalone: true }"
         [clearable]="false"
         [readonly]="isSharedReadOnly()"
-      >
-        @for (diceBotInfo of diceBotInfos; track diceBotInfo) {
-          <ng-option [value]="diceBotInfo.id">{{ diceBotInfo.name }}</ng-option>
-        }
-      </ng-select>
+        [items]="diceBotInfos"
+        bindLabel="name"
+        bindValue="id"
+        [searchFn]="searchDiceBot"
+      ></ng-select>
       <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
         {{ 'feature.roomSettings.diceBotHint' | transloco }}
       </p>

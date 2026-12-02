@@ -803,6 +803,115 @@ describe('ChatMessageService', () => {
     });
   });
 
+  describe('a line holding the count of pieces it goes to', () => {
+    let service: ChatMessageService;
+    let chatTab: ChatTab;
+    let speaker: GameCharacter;
+    let pieces: GameCharacter[];
+
+    beforeEach(() => {
+      service = TestBed.inject(ChatMessageService);
+      PeerCursor.createMyCursor();
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      chatTab = new ChatTab();
+      chatTab.initialize();
+      ObjectStore.instance.add(chatTab);
+      speaker = GameCharacter.create('術者', 1, '');
+      pieces = ['ゴブリンA', 'ゴブリンB', 'ゴブリンC'].map((name) => GameCharacter.create(name, 1, ''));
+    });
+
+    afterEach(() => {
+      for (const piece of [speaker, ...pieces]) piece.destroy();
+      chatTab.destroy();
+      PeerCursor.myCursor = null!;
+    });
+
+    function heard(say: () => ChatMessage): { message: ChatMessage; rolled: string[] } {
+      const rolled: string[] = [];
+      const off = sendMessage$.subscribe((event) => {
+        const target = event.messageTarget;
+        rolled.push(target?.text ?? '', ...(target?.alike ?? []).map((alike) => alike.text));
+      });
+      try {
+        return { message: say(), rolled };
+      } finally {
+        off();
+      }
+    }
+
+    it('fills it with nought in a line aimed at nobody, or said with no copies at all', () => {
+      const aimedAtNobody = heard(() =>
+        service.sendMessage(chatTab, ':MP-{対象数}*2', null, speaker.identifier, undefined, 0, '', [
+          { text: ':MP-{対象数}*2', object: null },
+        ])
+      );
+      expect(aimedAtNobody.message.text).toBe(':MP-0*2');
+      expect(aimedAtNobody.rolled).toEqual([':MP-0*2']);
+
+      expect(service.sendMessage(chatTab, '2d6+{対象数}', null, speaker.identifier).text).toBe('2d6+0');
+      expect(service.sendAsNamed(chatTab, '2d6+{対象数} 扉', null, '扉').text).toBe('2d6+0 扉');
+    });
+
+    it('fills it with every piece a line aimed at them one at a time goes to, in the line and every copy', () => {
+      const [first, second] = pieces;
+      const { message, rolled } = heard(() =>
+        service.sendMessage(
+          chatTab,
+          '2d6+{対象数} :MP-{対象数} [ゴブリンA]\n2d6+{対象数} [ゴブリンB]',
+          null,
+          speaker.identifier,
+          undefined,
+          0,
+          '',
+          [
+            { text: '2d6+{対象数} :MP-{対象数}', object: first },
+            { text: '2d6+{対象数}', object: second },
+          ]
+        )
+      );
+
+      expect(message.text).toBe('2d6+2 :MP-2 [ゴブリンA]\n2d6+2 [ゴブリンB]');
+      expect(rolled).toEqual(['2d6+2 :MP-2', '2d6+2']);
+    });
+
+    it('fills it alike in every line a line aimed at them all at once comes to, with how many they are all told', () => {
+      const together = pieces.map((piece) => piece.name);
+      const { message, rolled } = heard(() =>
+        service.sendMessage(
+          chatTab,
+          '2d6+{対象数}+t{防護} [ゴブリンA、ゴブリンB、ゴブリンC]',
+          null,
+          speaker.identifier,
+          undefined,
+          0,
+          '',
+          pieces.map((piece, index) => ({ text: `2d6+{対象数}+${index}`, object: piece, together }))
+        )
+      );
+
+      expect(message.text).toBe('2d6+3+t{防護} [ゴブリンA、ゴブリンB、ゴブリンC]');
+      expect(rolled).toEqual(['2d6+3+0', '2d6+3+0', '2d6+3+1', '2d6+3+2']);
+    });
+
+    it('fills it after the number to beat, leaving that as it would be', () => {
+      chatTab.addMessage({
+        from: 'System-BCDice',
+        originFrom: 'gm',
+        name: '<BCDice：ゴブリンA>',
+        text: 'DiceBot : (2D6+5) → 9[4,5]+5 → 14',
+        tag: 'system',
+        timestamp: 1001,
+      });
+
+      const said = service.sendMessage(chatTab, '2d6+{対象数}>={目標値}', null, speaker.identifier, undefined, 0, '', [
+        { text: '2d6+{対象数}>={目標値}', object: pieces[0] },
+      ]);
+
+      expect(said.text).toBe('2d6+1>=14');
+      expect(said.answersTargetNumber).toBe('1');
+    });
+  });
+
   describe('prepared words said as they were written', () => {
     let service: ChatMessageService;
     let chatTab: ChatTab;

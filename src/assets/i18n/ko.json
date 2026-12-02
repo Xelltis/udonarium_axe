@@ -4899,6 +4899,7 @@
         },
         "ref": {
           "targetNumberNone": "{目標値}에 넣을 주사위 결과가 이 탭에 아직 없어서 그대로 보내집니다",
+          "targetCountNone": "이 줄은 타깃을 향하지 않으므로 {対象数}은(는) 0이 됩니다",
           "unknownKept": "\"{{name}}\"은(는) 시트에도 팔레트에도 없으므로 그대로 보내집니다",
           "unknownEmptied": "\"{{name}}\"은(는) 시트에도 팔레트에도 없으므로 비게 됩니다",
           "noSpeaker": "발언자가 말이 아니므로 참조가 채워지지 않습니다"
@@ -8953,7 +8954,9 @@
       "picture": "스탬프",
       "standIn": "[{{words}}]",
       "unnamedPack": "(이름 없음)",
-      "manage": "스탬프 세트 관리"
+      "manage": "스탬프 세트 관리",
+      "searchPlaceholder": "이름으로 검색",
+      "noMatch": "일치하는 스탬프가 없습니다"
     }
   }
 }

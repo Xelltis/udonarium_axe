@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ChatLintService } from '@axe/application/chat/chat-lint.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -389,6 +390,17 @@ describe('ChatInputComponent', () => {
       expect(component.sendTo).toBe('');
       expect(find('ng-select[name="send-to"] .ng-value-label')?.textContent?.trim()).toBe('全員');
     });
+  });
+
+  it('reads ahead the dice bot of the game system picked from the list, by its id', () => {
+    const load = vi.spyOn(component, 'loadDiceBot');
+    fixture.detectChanges();
+
+    fixture.debugElement
+      .query(By.css('ng-select[name="game-type"]'))
+      .triggerEventHandler('change', { id: 'Cthulhu7th', name: 'クトゥルフ神話TRPG 第7版' });
+
+    expect(load).toHaveBeenCalledWith('Cthulhu7th');
   });
 
   it('checks a line against the room’s default dice bot as the room changes it', () => {

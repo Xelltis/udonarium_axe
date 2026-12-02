@@ -141,6 +141,42 @@ describe('lintChatSyntax', () => {
       expect(codes('{HP}', { speaker: null })).toEqual(['ref.noSpeaker']);
     });
 
+    it('never takes the count of pieces aimed at for a name nothing answers, from chat or a palette', () => {
+      const unknown = ['ref.unknownKept', 'ref.unknownEmptied', 'ref.noSpeaker'];
+      const told = [
+        codes('2d6+{対象数} t:', { targets: [target] }),
+        codes('2d6+{対象数} t:範囲', { targets: [target], path: 'palette' }),
+        codes('2d+10{対象数} t:', { targets: [target] }),
+        codes(':MP-{対象数}*2'),
+        codes(':MP-{対象数}*2', { path: 'palette' }),
+        codes('{対象数}', { speaker: null }),
+      ].flat();
+
+      expect(told.filter((code) => unknown.includes(code))).toEqual([]);
+    });
+
+    it('says nothing of the count of pieces in a line aimed at them, only of there being none to aim at', () => {
+      expect(codes('2d6+{対象数} t:', { targets: [target] })).toEqual([]);
+      expect(codes('2d6>=t{防護} {対象数}体', { targets: [target], referenceValue: () => '3' })).toEqual([]);
+      expect(codes(':MP-{対象数} t:HP-1', { targets: [target], referenceValue: () => '1' })).toEqual([]);
+      expect(codes('2d6+{対象数} t:')).toEqual(['target.none']);
+      expect(codes('2d6+{対象数} t:', { path: 'palette', sentLater: true })).toEqual([]);
+    });
+
+    it('tells that the count of pieces comes to nought in a line aimed at nobody, as for a number to beat with nothing to fill it', () => {
+      expect(lint(':MP-{対象数}*2')).toEqual([
+        expect.objectContaining({ severity: 'info', code: 'ref.targetCountNone', from: 4, to: 9 }),
+      ]);
+      expect(codes(':MP-{対象数}*2', { path: 'palette', referenceValue: () => '0' })).toEqual(['ref.targetCountNone']);
+      expect(codes('{対象数}体', { speaker: null })).toEqual(['ref.targetCountNone']);
+    });
+
+    it("leaves the count to the speaker's own item of that name, as any reference it answers", () => {
+      const speakerFilled = (text: string) => text.replace('{対象数}', '5');
+
+      expect(codes(':MP-{対象数}*2', { speakerFilled, referenceValue: () => '5' })).toEqual([]);
+    });
+
     it('finds one that aims the line at targets through what it is filled in with, as sending does', () => {
       const speakerFilled = (text: string) => text.replace('{攻撃}', '2d6+t{防御}');
       const answered = { speakerFilled, referenceValue: () => '2d6+t{防御}' };

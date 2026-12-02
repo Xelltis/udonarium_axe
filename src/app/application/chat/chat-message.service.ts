@@ -41,6 +41,7 @@ import { inlineStampSites } from '@axe/domain/chat/inline-stamp';
 import { stampOf } from '@axe/domain/chat/stamp-catalog';
 import { joinStampLine, standInForStamp } from '@axe/domain/chat/stamp-line';
 import { DEFAULT_NOTICE_PLACE, NOTICE_OFF, noticeRouteOf, SystemNoticeKind } from '@axe/domain/chat/system-notices';
+import { fillTargetCount, targetCountOf } from '@axe/domain/chat/target-count';
 import { fillTargetNumber, holdsTargetNumber, targetNumberOnce } from '@axe/domain/chat/target-number';
 import { DataElement } from '@axe/domain/data/data-element';
 import { encodeDiceLook } from '@axe/domain/dice/dice-3d/dice-look';
@@ -343,7 +344,9 @@ export class ChatMessageService {
    * the piece's alone. On a room server a guest's portrait also stands in none of the tab's slots. A `{目標値}` nothing else answered is filled in with
    * the number the speaker has to beat, found among the tab's rolls (see {@link findTargetNumber}),
    * or with the one the reader picked where `targetNumber` is given, in the line and in every copy of
-   * it aimed at a target alike.
+   * it aimed at a target alike. A `{対象数}` nothing else answered is filled in after it, alike in the
+   * line and in every copy, with how many pieces the copies go to (see {@link targetCountOf}), nought
+   * for a line aimed at nobody.
    */
   sendMessage(
     chatTab: ChatTab,
@@ -373,10 +376,11 @@ export class ChatMessageService {
           });
     const answers =
       holdsTargetNumber(text) || (messageTargetContext ?? []).some((context) => holdsTargetNumber(context.text));
-    text = fillTargetNumber(text, toBeat);
+    const targetCount = targetCountOf(messageTargetContext);
+    text = fillTargetCount(fillTargetNumber(text, toBeat), () => targetCount);
     messageTargetContext = messageTargetContext?.map((context) => ({
       ...context,
-      text: fillTargetNumber(context.text, toBeat),
+      text: fillTargetCount(fillTargetNumber(context.text, toBeat), () => targetCount),
     }));
     const resolvedMessage = liftImageReferences(
       text,
@@ -471,7 +475,8 @@ export class ChatMessageService {
    * are rolled for it, and the result comes back under the same name. It leaves alone who this
    * reader last spoke as, since the reader did not say it, and nothing in the line reaches a
    * piece's resources, since no piece is speaking. Its stamps go out as those of a line said anew.
-   * A `{目標値}` in it is filled in with the number to beat for that name, as for a piece.
+   * A `{目標値}` in it is filled in with the number to beat for that name, as for a piece, and a
+   * `{対象数}` with nought, as it is aimed at nobody.
    */
   sendAsNamed(
     chatTab: ChatTab,
@@ -482,7 +487,7 @@ export class ChatMessageService {
   ): ChatMessage {
     const toBeat = targetNumberOnce(chatTab, { identifier: '', name });
     const answers = holdsTargetNumber(text) && toBeat() != null;
-    text = fillTargetNumber(text, toBeat);
+    text = fillTargetCount(fillTargetNumber(text, toBeat), () => targetCountOf(null));
     const stamped = this.inlineStampsGoingOut(text);
     text = stamped.text;
     const dicebot = this.objectStore.get<DiceBot>('DiceBot')!;

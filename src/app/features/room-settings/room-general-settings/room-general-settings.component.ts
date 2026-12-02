@@ -14,10 +14,11 @@ import { type ResourceCatalogEntry, resourceCatalogOf } from '@axe/domain/charac
 import { DataSummarySetting } from '@axe/domain/data/data-summary-setting';
 import { DICE_STAGES, DiceStage } from '@axe/domain/dice/dice-3d/dice-stage';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
+import { matchesDiceBotSearch } from '@axe/domain/dice/dice-bot-search';
 import { RoomSettingsAccessService } from '@axe/features/room-settings/room-settings-access.service';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { TranslocoModule } from '@jsverse/transloco';
-import { NgOptionComponent, NgSelectComponent } from '@ng-select/ng-select';
+import { NgSelectComponent } from '@ng-select/ng-select';
 
 /**
  * The general part of the room settings: the dice the room rolls with and where they tumble, the
@@ -28,7 +29,7 @@ import { NgOptionComponent, NgSelectComponent } from '@ng-select/ng-select';
   selector: 'room-general-settings',
   templateUrl: './room-general-settings.component.html',
   host: { class: 'contents' },
-  imports: [FormsModule, NgSelectComponent, NgOptionComponent, NgSelectWindowDirective, TranslocoModule],
+  imports: [FormsModule, NgSelectComponent, NgSelectWindowDirective, TranslocoModule],
 })
 export class RoomGeneralSettingsComponent {
   private readonly access = inject(RoomSettingsAccessService);
@@ -43,6 +44,9 @@ export class RoomGeneralSettingsComponent {
   get diceBotInfos() {
     return this.diceBotCatalog.infos();
   }
+
+  /** How the dice bot selector finds a game system from what is typed into it. */
+  readonly searchDiceBot = matchesDiceBotSearch;
 
   /** The dice bot everyone joining the room starts on. */
   readonly defaultDiceBot = this.access.setting('defaultDiceBot');

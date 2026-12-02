@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -39,6 +40,17 @@ describe('RoomGeneralSettingsComponent', () => {
 
     expect(component.isSharedReadOnly()).toBe(true);
     expect(component.defaultDiceBot.value).not.toBe('Cthulhu7th');
+  });
+
+  it('reads ahead the dice bot of the game system picked as the room default, by its id', () => {
+    const load = vi.spyOn(component, 'loadDiceBot');
+    fixture.detectChanges();
+
+    fixture.debugElement
+      .query(By.css('ng-select'))
+      .triggerEventHandler('change', { id: 'Cthulhu7th', name: 'クトゥルフ神話TRPG 第7版' });
+
+    expect(load).toHaveBeenCalledWith('Cthulhu7th');
   });
 
   it('lets the master choose where the room has its rolls tumble, and shows a player only what was chosen', async () => {

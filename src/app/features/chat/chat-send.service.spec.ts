@@ -243,4 +243,33 @@ describe('ChatSendService', () => {
       expect(TurnState.instance.round).toBe(0);
     });
   });
+
+  describe('a line typed counting the pieces it goes to', () => {
+    beforeEach(() => {
+      sendMessage.mockRestore();
+    });
+
+    const said = () => tab.chatMessages.map((message) => message.text);
+
+    it('comes to the marked pieces in every line of one aimed at them, said as a piece or as the reader', () => {
+      const speaker = piece('術者');
+      marked('相手A');
+      marked('相手B');
+
+      service.send(tab, line({ text: '2d6+{対象数} t:範囲', sendFrom: speaker.identifier }));
+      service.send(tab, line({ text: '{対象数}体に攻撃 t:HP-5' }));
+
+      expect(said()).toEqual(['2d6+2 [相手A、相手B]', '2体に攻撃 t:HP-5 [相手A]\n2体に攻撃 t:HP-5 [相手B]']);
+    });
+
+    it('comes to nought in a line aimed at nobody, said as a piece or as the reader', () => {
+      const speaker = piece('術者');
+      marked('相手A');
+
+      service.send(tab, line({ text: ':MP-{対象数}*2', sendFrom: speaker.identifier }));
+      service.send(tab, line({ text: '{対象数}体' }));
+
+      expect(said()).toEqual([':MP-0*2', '0体']);
+    });
+  });
 });

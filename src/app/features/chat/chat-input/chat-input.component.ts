@@ -57,6 +57,7 @@ import { holdsTargetNumber, mayPinTargetNumber } from '@axe/domain/chat/target-n
 import type { ChatDiagnostic } from '@axe/domain/chat-syntax/chat-lint';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
+import { matchesDiceBotSearch } from '@axe/domain/dice/dice-bot-search';
 import { gameTypeRolled } from '@axe/domain/dice/room-game-type';
 import { mayBeChosen } from '@axe/domain/peer/chosen-seat';
 import { Config } from '@axe/domain/peer/config';
@@ -973,6 +974,8 @@ export class ChatInputComponent {
   get diceBotInfos() {
     return this.diceBotCatalog.infos();
   }
+  /** How the dice bot selector finds a game system from what is typed into it. */
+  readonly searchDiceBot = matchesDiceBotSearch;
   /** This seat's own peer cursor. */
   get myPeer(): PeerCursor {
     return PeerCursor.myCursor;

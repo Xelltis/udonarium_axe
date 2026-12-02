@@ -209,6 +209,87 @@ describe('ChatLintService', () => {
     });
   });
 
+  describe('the count of pieces a line goes to', () => {
+    const made: GameCharacter[] = [];
+
+    function marked(name: string): GameCharacter {
+      const piece = GameCharacter.create(name, 1, '');
+      piece.location.name = 'table';
+      piece.targeted = true;
+      made.push(piece);
+      return piece;
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      for (const piece of made.splice(0)) piece.destroy();
+    });
+
+    it('shows the pieces marked for a line aimed at them, and says nothing of it', () => {
+      marked('ゴブリンA');
+      marked('ゴブリンB');
+
+      const { session } = watch('2d6+{対象数} t:範囲');
+
+      expect(session.annotations()).toEqual([{ kind: 'value', label: '2', from: 4, to: 9 }]);
+      expect(codesOf(session)).toEqual([]);
+    });
+
+    it('shows nought for a line aimed at nobody, and tells that it comes to nought', () => {
+      marked('ゴブリンA');
+
+      const { session } = watch(':MP-{対象数}*2');
+
+      expect(session.annotations()).toEqual([{ kind: 'value', label: '0', from: 4, to: 9 }]);
+      expect(codesOf(session)).toEqual(['ref.targetCountNone']);
+    });
+
+    it('counts each line of a palette by whether that line is aimed', () => {
+      marked('ゴブリンA');
+      marked('ゴブリンB');
+      marked('ゴブリンC');
+
+      const { session } = watch('2d6+{対象数} t:\n:MP-{対象数}', { path: 'palette', mode: 'palette' });
+
+      expect(session.annotations().map((annotation) => annotation.label)).toEqual(['3', '0']);
+      expect(codesOf(session)).toEqual(['ref.targetCountNone']);
+    });
+
+    it('rolls a line with the count filled in, as it is sent', () => {
+      const roll = vi.fn((command: string) => ({ text: `(${command}) ＞ 7` }));
+      const system = { ID: 'FakeSystem', COMMAND_PATTERN: null, eval: roll };
+      vi.spyOn(DiceBot, 'loadedGameSystem').mockReturnValue(
+        system as unknown as ReturnType<typeof DiceBot.loadedGameSystem>
+      );
+      marked('ゴブリンA');
+      marked('ゴブリンB');
+
+      const { session } = watch('2d6+{対象数} t:');
+      session.rolls();
+
+      expect(roll.mock.calls.map(([command]) => command.split(/\s/)[0])).toEqual(['2d6+2']);
+    });
+
+    it('counts for a line said as no piece too, as sending it does', () => {
+      marked('ゴブリンA');
+
+      const { session } = watch('{対象数}体 t:', { sendFrom: signal('someone-else') });
+
+      expect(session.annotations()).toEqual([{ kind: 'value', label: '1', from: 0, to: 5 }]);
+      expect(codesOf(session)).toEqual([]);
+    });
+
+    it("shows the speaker's own item of that name instead, and says nothing of it", () => {
+      marked('ゴブリンA');
+      speaker.rootDataElement?.appendChild(DataElement.create('対象数', 7, {}, '対象数_' + speaker.identifier));
+
+      const { session } = watch(':MP-{対象数}');
+
+      expect(session.annotations()).toEqual([{ kind: 'value', label: '7', from: 4, to: 9 }]);
+      expect(codesOf(session)).toEqual([]);
+    });
+  });
+
   it('checks a roll once the game system has arrived', async () => {
     const notHereYet = vi.spyOn(DiceBot, 'loadedGameSystem').mockReturnValue(null);
     try {

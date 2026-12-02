@@ -21,10 +21,11 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
-import { evaluateReferences, type PaletteVariable } from '@axe/domain/chat/chat-palette';
+import { evaluateReferences, type PaletteVariable, textTargetsCharacter } from '@axe/domain/chat/chat-palette';
 import type { ImageNameEntry } from '@axe/domain/chat/chat-portrait-command';
 import type { ReferenceSite } from '@axe/domain/chat/chat-reference';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
+import { fillTargetCount, isTargetCountReference } from '@axe/domain/chat/target-count';
 import {
   fillTargetNumber,
   findTargetNumberSource,
@@ -248,7 +249,9 @@ export class ChatLintService {
    * are followed too, and the round where the text holds a command of it.
    * Whether the seat is kept off the table turns on the room server too, which no signal tells, so
    * it is read as each text is checked. A palette's line is rolled as it goes out, each `\n` written
-   * in it broken into a line of its own.
+   * in it broken into a line of its own. A `{対象数}` in a line comes to the pieces marked where the
+   * line, as typed or once the speaker's references are filled in, is aimed at them, and to nought
+   * where it is not, as sending it would make it.
    */
   private contextOf(
     source: ChatLintSource,
@@ -281,14 +284,27 @@ export class ChatLintService {
     const gameType = source.gameType();
     const path = typeof source.path === 'function' ? source.path() : source.path;
 
+    const countFor = (line: string) => () =>
+      textTargetsCharacter(line) || textTargetsCharacter(this.filled(line, speaker, undefined, variables, 'always'))
+        ? targets.length
+        : 0;
     const fill = (text: string, target?: GameCharacter): string => {
       // A line said as no piece has no sheet to fill in from, but the number to beat is the tab's.
-      if (path === 'chatWindow' && !speaker && !target) return fillTargetNumber(text, () => toBeat());
-      return this.filled(text, speaker, target, variables, path === 'chatWindow', toBeat);
+      if (path === 'chatWindow' && !speaker && !target) {
+        return fillTargetCount(
+          fillTargetNumber(text, () => toBeat()),
+          countFor(text)
+        );
+      }
+      return this.filled(text, speaker, target, variables, path === 'chatWindow', toBeat, countFor(text));
     };
     const sent = (message: TextRange): string => {
       const line = scan().text.slice(message.from, message.to);
       return source.mode === 'palette' ? line.replace(/\\n/g, '\n') : line;
+    };
+    const countAt = (site: ReferenceSite) => {
+      const message = scan().messages.find((range) => range.from <= site.from && site.to <= range.to);
+      return countFor(message ? sent(message) : '');
     };
 
     return {
@@ -308,11 +324,14 @@ export class ChatLintService {
         const typed = scan().text.slice(site.from, site.to);
         if (site.targeted && targets.length < 1) return null;
         if (!site.targeted && !speaker && path === 'chatWindow') {
-          if (!isTargetNumberReference(site.name)) return null;
-          const filled = fillTargetNumber(typed, () => toBeat());
+          if (!isTargetNumberReference(site.name) && !isTargetCountReference(site.name)) return null;
+          const filled = fillTargetCount(
+            fillTargetNumber(typed, () => toBeat()),
+            countAt(site)
+          );
           return filled === typed ? null : filled;
         }
-        const value = this.filled(typed, speaker, targets[0], variables, true, toBeat);
+        const value = this.filled(typed, speaker, targets[0], variables, true, toBeat, countAt(site));
         return value === typed ? null : value;
       },
       speakerFilled: (text: string) => this.filled(text, speaker, undefined, variables, 'always'),
@@ -376,7 +395,9 @@ export class ChatLintService {
    * A text with its references filled in from the speaker, a target and the palette's variables,
    * those written into a palette being edited where given. One nothing answers is kept as typed
    * when `keepUnfilled`, as chat keeps it, or emptied out, as a palette does; `always` keeps every
-   * one, a `t{}` joined onto a roll among them.
+   * one, a `t{}` joined onto a roll among them. A `{目標値}` left is filled in with the number to
+   * beat where `toBeat` is given, and then a `{対象数}` left with how many pieces the line goes to
+   * where `count` is.
    */
   private filled(
     text: string,
@@ -384,11 +405,13 @@ export class ChatLintService {
     target: GameCharacter | undefined,
     variables: readonly PaletteVariable[] | null,
     keepUnfilled: boolean | 'always',
-    toBeat?: Signal<number | null>
+    toBeat?: Signal<number | null>,
+    count?: () => number
   ): string {
     const own = variables ?? speaker?.chatPalette?.paletteVariables ?? [];
     const evaluated = evaluateReferences(text, own, speaker?.rootDataElement ?? undefined, target, true, keepUnfilled);
-    return toBeat ? fillTargetNumber(evaluated.text, () => toBeat()) : evaluated.text;
+    const numbered = toBeat ? fillTargetNumber(evaluated.text, () => toBeat()) : evaluated.text;
+    return count ? fillTargetCount(numbered, count) : numbered;
   }
 
   /**

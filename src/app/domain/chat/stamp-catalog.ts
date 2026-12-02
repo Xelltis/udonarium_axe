@@ -276,6 +276,11 @@ export function isPictureStamp(id: string): boolean {
   return ref !== null && (ref.kind === 'image' || isArtStampFamily(ref.stamp.family));
 }
 
+/** Whether a stamp is drawn with words written on it, as a sound drawn out or a seal is, rather than as a face or a picture. */
+export function writesWords(stamp: BuiltinStamp): boolean {
+  return stamp.family === 'sfx' || stamp.family === 'seal';
+}
+
 /** The translation key for the words written on a stamp, for the families that write any. */
 export function stampLabelKey(stamp: BuiltinStamp): string {
   return `ui.stamp.items.${stamp.family}.${stamp.key}.label`;

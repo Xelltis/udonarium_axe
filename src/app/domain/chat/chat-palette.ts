@@ -9,6 +9,7 @@ import { SAID_HIDDEN_NAME } from '@axe/domain/character/hidden-name';
 import { CHARACTER_REFERENCE, readReferenceName } from '@axe/domain/chat/chat-reference';
 import { withInlineStampsAsSpaces } from '@axe/domain/chat/inline-stamp';
 import { isPaletteTabLine } from '@axe/domain/chat/palette-rows';
+import { isTargetCountReference } from '@axe/domain/chat/target-count';
 import { isTargetNumberReference } from '@axe/domain/chat/target-number';
 import { DataElement, DataElementFieldType } from '@axe/domain/data/data-element';
 import { createCalcPass, evaluateCalcElement } from '@axe/domain/data/data-element-calc-env';
@@ -378,8 +379,7 @@ export function evaluateReferences(
       const { name, useMax } = readReferenceName(raw);
       const filled = fillReference(match, name, useMax, formulaPlace(line, offset));
       if (filled == null) {
-        // The number to beat is filled in as the line is sent, from the rolls in its tab.
-        if (!/^[tTｔＴ]/.test(match) && isTargetNumberReference(name)) return match;
+        if (isFilledAsSent(match, name)) return match;
         return keepUnfilled === 'always' || (keepUnfilled && !dropsUnanswered(line, offset)) ? match : '';
       }
       // Only a reference that was answered can bring more of them in, so only that keeps the pass going.
@@ -389,6 +389,15 @@ export function evaluateReferences(
     if (limit < loop) isContinue = false;
   }
   return { text: evaluate, attachmentImageIdentifiers };
+}
+
+/**
+ * Whether a reference the speaker's sheet and palette leave unanswered is one the line is filled in
+ * with as it is sent, and so is kept as typed until then: the number to beat, from the rolls in the
+ * line's tab, and how many pieces the line goes to. A `t{}` one reads the target's own item.
+ */
+function isFilledAsSent(match: string, name: string): boolean {
+  return !/^[tTｔＴ]/.test(match) && (isTargetNumberReference(name) || isTargetCountReference(name));
 }
 
 /**

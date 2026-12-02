@@ -23,6 +23,7 @@ import {
 } from '@axe/domain/chat/chat-portrait-command';
 import type { ReferenceSite } from '@axe/domain/chat/chat-reference';
 import { stampOf } from '@axe/domain/chat/stamp-catalog';
+import { holdsTargetCount, isTargetCountReference } from '@axe/domain/chat/target-count';
 import { isTargetNumberReference } from '@axe/domain/chat/target-number';
 import type { ChatSyntaxScan, SyntaxSpan, TextRange } from '@axe/domain/chat-syntax/chat-syntax';
 import {
@@ -67,6 +68,7 @@ export const CHAT_LINT_CODES = [
   'target.none',
   'ref.unknownKept',
   'ref.targetNumberNone',
+  'ref.targetCountNone',
   'ref.unknownEmptied',
   'ref.noSpeaker',
   'edit.noSpeaker',
@@ -260,7 +262,9 @@ function decorationHidesCommand(text: string): boolean {
  * Checks one message. A text written to be sent later, as a palette's lines are, is aimed at the
  * targets and the pieces an effect plays on as each line is sent, so nothing in it that turns on
  * the pieces picked out now is found at fault where none are, nor is a round command for where the
- * round stands now. What follows a round command is rolled as the line of its own it is said as.
+ * round stands now. What follows a round command is rolled as the line of its own it is said as. A
+ * `{対象数}` the speaker's own data leaves is filled in as the line is sent, so it is no unknown name;
+ * that it comes to nought in a line aimed at nobody is told, as a `{目標値}` with nothing to fill it is.
  */
 function lintMessage(
   text: string,
@@ -274,6 +278,10 @@ function lintMessage(
   const noTarget = targeting && context.targets.length < 1;
   const aimsThrough = (site: ReferenceSite) =>
     textTargetsCharacter(speakerFilled(text.slice(site.from - message.from, site.to - message.from)));
+  const countsTargets = (site: ReferenceSite) =>
+    !site.targeted &&
+    isTargetCountReference(site.name) &&
+    holdsTargetCount(speakerFilled(text.slice(site.from - message.from, site.to - message.from)));
   const later = context.sentLater === true;
   const nameOf = (piece: GameCharacter) => context.nameOf?.(piece) ?? piece.name;
   const add = (span: TextRange, severity: ChatDiagnosticSeverity, code: ChatLintCode, extra = {}) =>
@@ -308,7 +316,8 @@ function lintMessage(
           !context.speaker &&
           !targeting &&
           context.path === 'chatWindow' &&
-          !isTargetNumberReference(span.site.name)
+          !isTargetNumberReference(span.site.name) &&
+          !isTargetCountReference(span.site.name)
         )
           add(span, 'warning', 'ref.noSpeaker');
         else if (
@@ -317,7 +326,9 @@ function lintMessage(
           isTargetNumberReference(span.site.name)
         )
           add(span, 'info', 'ref.targetNumberNone');
-        else if (context.referenceValue(span.site) == null) {
+        else if (countsTargets(span.site)) {
+          if (!targeting) add(span, 'info', 'ref.targetCountNone');
+        } else if (context.referenceValue(span.site) == null) {
           const emptied = context.path === 'palette' || emptiesUnanswered(text, span.site.from - message.from);
           add(span, 'warning', emptied ? 'ref.unknownEmptied' : 'ref.unknownKept', {
             params: { name: span.site.name },
