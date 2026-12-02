@@ -1,4 +1,5 @@
 import { computed, inject } from '@angular/core';
+import { PieceGaugeNamesService } from '@axe/application/character/piece-gauge-names.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
@@ -115,6 +116,7 @@ export class PieceRidingLabels {
   private readonly ride = inject(RideService);
   private readonly parts = inject(PiecePartsService);
   private readonly overlay = inject(PieceOverlayPreferenceService);
+  private readonly gaugeNames = inject(PieceGaugeNamesService);
   private readonly names = inject(PieceNameService);
   private readonly disclosureService = inject(DisclosureService);
   private readonly effectTargeting = inject(EffectTargetingService);
@@ -235,7 +237,7 @@ export class PieceRidingLabels {
     const readable = this.disclosureService.canView(piece);
     const gauges =
       detail && this.host.followedTree(detail) !== null
-        ? selectPieceGauges(detail).map((gauge) => shownGauge(gauge, readable))
+        ? selectPieceGauges(detail, this.gaugeNames.roomNames()).map((gauge) => shownGauge(gauge, readable))
         : [];
     const buffs = this.overlay.buffs() && !piece.hideBuff ? (piece.buffDataElement ?? null) : null;
     const mode = this.host.buffViewMode();

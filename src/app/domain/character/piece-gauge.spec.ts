@@ -5,9 +5,12 @@ import {
   HIDDEN_GAUGE_COLOR,
   HIDDEN_GAUGE_NUMBERS,
   isGaugeInverted,
+  isGaugeShownOnPiece,
   isGaugeSpent,
   isResourceSpentAt,
+  NO_PIECE_GAUGE_NAMES,
   type PieceGauge,
+  readPieceGaugeNames,
   selectPieceGauges,
   shownGauge,
 } from '@axe/domain/character/piece-gauge';
@@ -67,7 +70,7 @@ describe('selectPieceGauges()', () => {
     section.appendChild(resource('MP', 30, 40, true));
     section.appendChild(resource('所持金', 1500, 9999, false));
 
-    const gauges = selectPieceGauges(root);
+    const gauges = selectPieceGauges(root, NO_PIECE_GAUGE_NAMES);
 
     expect(gauges.map((gauge) => gauge.name)).toEqual(['HP', 'MP']);
     expect(gauges[0]).toMatchObject({ initial: 'H', current: 50, max: 200, ratio: 0.25 });
@@ -80,7 +83,7 @@ describe('selectPieceGauges()', () => {
     const madness = resource('狂気度', 150, 200, true, true);
     root.appendChild(madness);
 
-    const [gauge] = selectPieceGauges(root);
+    const [gauge] = selectPieceGauges(root, NO_PIECE_GAUGE_NAMES);
 
     expect(isGaugeInverted(madness)).toBe(true);
     expect(gauge).toMatchObject({ ratio: 0.75, inverted: true });
@@ -97,7 +100,7 @@ describe('selectPieceGauges()', () => {
     madness.setAttribute(DataElementAttribute.GAUGE_COLOR, '#3949ab');
     root.appendChild(madness);
 
-    const [hpGauge, madnessGauge] = selectPieceGauges(root);
+    const [hpGauge, madnessGauge] = selectPieceGauges(root, NO_PIECE_GAUGE_NAMES);
 
     expect(hpGauge.color).toBe('#e53935');
     expect(madnessGauge).toMatchObject({ color: '#3949ab', inverted: true });
@@ -114,7 +117,7 @@ describe('selectPieceGauges()', () => {
     root.appendChild(empty);
     root.appendChild(wrong);
 
-    expect(selectPieceGauges(root).map((gauge) => gauge.color)).toEqual([
+    expect(selectPieceGauges(root, NO_PIECE_GAUGE_NAMES).map((gauge) => gauge.color)).toEqual([
       gaugeColor(0.75),
       gaugeColor(0.75),
       gaugeColor(0.75),
@@ -130,11 +133,112 @@ describe('selectPieceGauges()', () => {
     created.push(note);
     root.appendChild(note);
 
-    expect(selectPieceGauges(root)).toEqual([]);
+    expect(selectPieceGauges(root, NO_PIECE_GAUGE_NAMES)).toEqual([]);
   });
 
   it('returns nothing when it is unset', () => {
-    expect(selectPieceGauges(null)).toEqual([]);
+    expect(selectPieceGauges(null, NO_PIECE_GAUGE_NAMES)).toEqual([]);
+  });
+
+  it('adds the resources the room names, in the order the sheet reads, and leaves out one its sheet takes off', () => {
+    const root = DataElement.create('detail', '', {});
+    created.push(root);
+    const mp = resource('MP', 30, 40, false);
+    const san = resource('SAN', 50, 99, false);
+    san.setAttribute(DataElementAttribute.PIECE_GAUGE, 'false');
+    root.appendChild(resource('所持金', 1500, 9999, false));
+    root.appendChild(mp);
+    root.appendChild(resource('HP', 50, 200, true));
+    root.appendChild(san);
+    root.appendChild(resource('弾数', 6, 6, true));
+
+    const gauges = selectPieceGauges(root, readPieceGaugeNames('HP,MP,SAN'));
+
+    expect(gauges.map((gauge) => gauge.name)).toEqual(['MP', 'HP', '弾数']);
+    expect(selectPieceGauges(root, NO_PIECE_GAUGE_NAMES).map((gauge) => gauge.name)).toEqual(['HP', '弾数']);
+  });
+});
+
+describe('readPieceGaugeNames()', () => {
+  it('splits the names at commas, each trimmed, and drops the blank ones', () => {
+    const names = readPieceGaugeNames(' HP , MP,,　SAN　, ');
+
+    expect([...names]).toEqual(['HP', 'MP', 'SAN']);
+    expect(names.has('')).toBe(false);
+  });
+
+  it('also holds a name written in full-width letters in half-width ones, as typed with an input method', () => {
+    const names = readPieceGaugeNames('ＨＰ,正気度');
+
+    expect([...names]).toEqual(['ＨＰ', 'HP', '正気度']);
+  });
+
+  it('names nothing for a room that wrote nothing, or nothing but blanks and commas', () => {
+    for (const written of ['', '   ', ',', ' , ,', null, undefined]) {
+      expect(readPieceGaugeNames(written).size, `${written}`).toBe(0);
+    }
+  });
+
+  it('reads whatever another version wrote as the text it is', () => {
+    expect([...readPieceGaugeNames(42)]).toEqual(['42']);
+    expect(() => readPieceGaugeNames({ HP: true })).not.toThrow();
+  });
+});
+
+describe('isGaugeShownOnPiece()', () => {
+  const created: DataElement[] = [];
+
+  function resource(name: string, own: string | null): DataElement {
+    const element = DataElement.create(name, 20, { type: DataElementType.NUMBER_RESOURCE, currentValue: 10 });
+    if (own !== null) element.setAttribute(DataElementAttribute.PIECE_GAUGE, own);
+    created.push(element);
+    return element;
+  }
+
+  afterEach(() => {
+    for (const element of created.splice(0)) element.destroy();
+  });
+
+  const named = readPieceGaugeNames('HP,MP');
+
+  it('shows a resource set to show, whether the room names it or not', () => {
+    expect(isGaugeShownOnPiece(resource('HP', 'true'), named)).toBe(true);
+    expect(isGaugeShownOnPiece(resource('SAN', 'true'), named)).toBe(true);
+    expect(isGaugeShownOnPiece(resource('SAN', 'true'), NO_PIECE_GAUGE_NAMES)).toBe(true);
+  });
+
+  it('keeps off a resource set not to show, though the room names it', () => {
+    expect(isGaugeShownOnPiece(resource('HP', 'false'), named)).toBe(false);
+    expect(isGaugeShownOnPiece(resource('HP', 'false'), NO_PIECE_GAUGE_NAMES)).toBe(false);
+  });
+
+  it('shows a resource that says nothing where the room names it, and only there', () => {
+    expect(isGaugeShownOnPiece(resource('MP', null), named)).toBe(true);
+    expect(isGaugeShownOnPiece(resource('MP', ''), named)).toBe(true);
+    expect(isGaugeShownOnPiece(resource('SAN', null), named)).toBe(false);
+    expect(isGaugeShownOnPiece(resource('MP', null), NO_PIECE_GAUGE_NAMES)).toBe(false);
+  });
+
+  it('takes a value it does not know for saying nothing', () => {
+    expect(isGaugeShownOnPiece(resource('HP', 'yes'), named)).toBe(true);
+    expect(isGaugeShownOnPiece(resource('SAN', 'yes'), named)).toBe(false);
+  });
+
+  it('finds a resource by its name trimmed, and by a name the room wrote in full-width letters', () => {
+    expect(isGaugeShownOnPiece(resource(' HP ', null), named)).toBe(true);
+    expect(isGaugeShownOnPiece(resource('HP', null), readPieceGaugeNames('ＨＰ'))).toBe(true);
+    expect(isGaugeShownOnPiece(resource('ＨＰ', null), readPieceGaugeNames('ＨＰ'))).toBe(true);
+  });
+
+  it('shows nothing by its name that is not a resource, nor one of the sheet’s own workings', () => {
+    const text = DataElement.create('HP', 20, {});
+    const note = DataElement.create('MP', 'テキスト', { type: DataElementType.NOTE });
+    created.push(text, note);
+
+    expect(isGaugeShownOnPiece(text, named)).toBe(false);
+    expect(isGaugeShownOnPiece(note, named)).toBe(false);
+    expect(isGaugeShownOnPiece(resource('ICON', null), readPieceGaugeNames('ICON,POS'))).toBe(false);
+    expect(isGaugeShownOnPiece(resource('POS', null), readPieceGaugeNames('ICON,POS'))).toBe(false);
   });
 });
 

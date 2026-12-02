@@ -14,6 +14,7 @@ import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
 import { MovePlanService } from '@axe/application/tabletop/move-plan.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
 import { PieceMotionsService } from '@axe/application/tabletop/piece-motions.service';
+import { PiecePartPickService } from '@axe/application/tabletop/piece-part-pick.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
@@ -52,6 +53,7 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import type { TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
 import { GameCharacterComponent } from '@axe/features/character/game-character/game-character.component';
 import { GameCharacterMenuService } from '@axe/features/character/game-character/game-character-menu.service';
+import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { MovableDirective } from '@axe/ui/directives/movable.directive';
 import { RotableDirective } from '@axe/ui/directives/rotable.directive';
@@ -1091,6 +1093,120 @@ describe('GameCharacterComponent', () => {
     expect(() => fixture.detectChanges()).not.toThrow();
   });
 
+  describe('a double click on the piece', () => {
+    let character: GameCharacter;
+    let openSheet: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      character = GameCharacter.create('ダブルクリック', 1, '');
+      fixture.componentRef.setInput('gameCharacter', character);
+      fixture.detectChanges();
+      vi.spyOn(TestBed.inject(RolePermissionService), 'canEditTabletop').mockReturnValue(true);
+      openSheet = vi.spyOn(TestBed.inject(ObjectPanelService), 'openSheet').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => character.destroy());
+
+    const host = () => fixture.nativeElement as HTMLElement;
+    const pedestal = () => host().querySelector('[data-part="pedestal"] [data-hud-box]') as HTMLElement;
+
+    /** Presses the element with a pointer of the kind given and lets go where it pressed, twice, as a double click does. */
+    function doubleClick(target: Element, pointerType = 'mouse', init: MouseEventInit = {}): void {
+      for (let press = 0; press < 2; press++) {
+        target.dispatchEvent(
+          new PointerEvent('pointerdown', { bubbles: true, pointerType, clientX: 120, clientY: 160 })
+        );
+        TestBed.inject(PointerDeviceService).primeForContextMenu(120, 160);
+      }
+      target.dispatchEvent(
+        new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: 120, clientY: 160, ...init })
+      );
+    }
+
+    it('opens the detail of the piece, as the entry of its menu does', () => {
+      const run = vi.spyOn(TestBed.inject(GameCharacterMenuService), 'run');
+
+      doubleClick(pedestal());
+
+      expect(run).toHaveBeenCalledWith(character, 'detail', expect.anything());
+      expect(openSheet).toHaveBeenCalledTimes(1);
+      expect(openSheet.mock.calls[0][0]).toBe(character);
+    });
+
+    it('opens it from the box the canvas hands a press on what it draws of the piece to', () => {
+      doubleClick(component.rootElementRef()!.nativeElement);
+
+      expect(openSheet).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens it with a pen, which passes over the piece as a mouse does', () => {
+      doubleClick(pedestal(), 'pen');
+
+      expect(openSheet).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not open it on a finger’s double tap', () => {
+      doubleClick(pedestal(), 'touch');
+
+      expect(openSheet).not.toHaveBeenCalled();
+    });
+
+    it('does not open it on a handle, nor on a label hung over the piece', () => {
+      const ring = host().querySelector('[data-testid="turn-ring"]');
+      const bar = host().querySelector('[data-testid="piece-gauge"]');
+      expect(ring).toBeTruthy();
+      expect(bar).toBeTruthy();
+
+      doubleClick(ring!);
+      doubleClick(bar!);
+
+      expect(openSheet).not.toHaveBeenCalled();
+    });
+
+    it('does not open it at the end of a drag, nor with a key held', () => {
+      doubleClick(pedestal(), 'mouse', { altKey: true });
+      doubleClick(pedestal(), 'mouse', { ctrlKey: true });
+      doubleClick(pedestal(), 'mouse', { shiftKey: true });
+      vi.spyOn(TestBed.inject(PointerDeviceService), 'isAllowedToOpenContextMenu', 'get').mockReturnValue(false);
+      doubleClick(pedestal());
+
+      expect(openSheet).not.toHaveBeenCalled();
+    });
+
+    it('does not open it while presses on pieces pick the targets of an effect', () => {
+      const targeting = TestBed.inject(EffectTargetingService);
+      vi.spyOn(targeting, 'isPicking').mockReturnValue(true);
+
+      doubleClick(pedestal());
+
+      expect(openSheet).not.toHaveBeenCalled();
+    });
+
+    it('does not open it for a piece kept from the reader, nor for a seat that only watches, as its menu would not', () => {
+      const canView = vi.spyOn(TestBed.inject(DisclosureService), 'canView').mockReturnValue(false);
+      doubleClick(pedestal());
+      canView.mockReturnValue(true);
+      vi.spyOn(TestBed.inject(RolePermissionService), 'canEditTabletop').mockReturnValue(false);
+      doubleClick(pedestal());
+
+      expect(openSheet).not.toHaveBeenCalled();
+    });
+
+    it('opens the detail of a part drawn on the picture where the press lands on it, as its menu would', () => {
+      const part = GameCharacter.create('頭', 1, '');
+      vi.spyOn(TestBed.inject(PiecePartPickService), 'partAt').mockReturnValue(part);
+
+      try {
+        doubleClick(pedestal());
+
+        expect(openSheet).toHaveBeenCalledTimes(1);
+        expect(openSheet.mock.calls[0][0]).toBe(part);
+      } finally {
+        part.destroy();
+      }
+    });
+  });
+
   describe('character context menu display', () => {
     function pointerEvent(type: string, x: number, y: number): PointerEvent {
       return new PointerEvent(type, {
@@ -1582,6 +1698,53 @@ describe('GameCharacterComponent', () => {
 
         expect(component.pieceGauges().map((gauge) => gauge.name)).toEqual(['MP']);
       } finally {
+        character.destroy();
+      }
+    });
+
+    it('shows the resources the room names, leaves off one its sheet takes off, and follows the room', async () => {
+      const character = GameCharacter.create('部屋のバー', 1, '');
+      const hp = DataElement.findElementByReference(character.rootDataElement!, 'HP')!;
+      const mp = DataElement.findElementByReference(character.rootDataElement!, 'MP')!;
+      hp.removeAttribute(DataElementAttribute.PIECE_GAUGE);
+      mp.setAttribute(DataElementAttribute.PIECE_GAUGE, 'false');
+      const san = DataElement.create('SAN', 60, { type: DataElementType.NUMBER_RESOURCE, currentValue: 45 });
+      (hp.parent as DataElement).appendChild(san);
+      fixture.componentRef.setInput('gameCharacter', character);
+
+      try {
+        expect(component.pieceGauges()).toEqual([]);
+
+        Config.instance.pieceGaugeNames = 'HP,MP,SAN';
+        await fixture.whenStable();
+        expect(component.pieceGauges().map((gauge) => gauge.name)).toEqual(['HP', 'SAN']);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelectorAll('[data-testid="piece-gauge"]')).toHaveLength(2);
+
+        Config.instance.pieceGaugeNames = '';
+        await fixture.whenStable();
+        expect(component.pieceGauges()).toEqual([]);
+      } finally {
+        Config.instance.pieceGaugeNames = '';
+        character.destroy();
+      }
+    });
+
+    it('keeps the numbers of a bar the room names from a reader who may not read the piece', async () => {
+      const character = GameCharacter.create('伏せたバー', 1, '');
+      const hp = DataElement.findElementByReference(character.rootDataElement!, 'HP')!;
+      hp.removeAttribute(DataElementAttribute.PIECE_GAUGE);
+      vi.spyOn(TestBed.inject(DisclosureService), 'canView').mockReturnValue(false);
+      fixture.componentRef.setInput('gameCharacter', character);
+
+      try {
+        Config.instance.pieceGaugeNames = 'HP';
+        await fixture.whenStable();
+
+        const hpRow = component.gaugeRows().find((row) => row.gauge.name === 'HP');
+        expect(hpRow).toMatchObject({ numbers: '???/???', kept: true });
+      } finally {
+        Config.instance.pieceGaugeNames = '';
         character.destroy();
       }
     });

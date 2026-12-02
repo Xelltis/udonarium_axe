@@ -304,6 +304,20 @@ describe('ObjectChangeService', () => {
   });
 
   describe('collectionOf()', () => {
+    it('takes the word of an object first made in the middle of a computation, for whatever else follows its kind', () => {
+      const followed = service.collectionOf('made-while-reading');
+      const counted = computed(() => followed() * 10);
+      const making = computed(() => {
+        objectAdded$.emit({ identifier: 'made-1', aliasName: 'made-while-reading' });
+        return 'made';
+      });
+      expect(counted()).toBe(0);
+
+      expect(() => making()).not.toThrow();
+
+      expect(counted()).toBe(10);
+    });
+
     it('exposes the method', () => {
       expect(typeof service.collectionOf).toBe('function');
     });

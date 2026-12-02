@@ -7,6 +7,7 @@ import {
   DataElementType,
   DataElementViewMode,
 } from '@axe/domain/data/data-element';
+import { Config } from '@axe/domain/peer/config';
 import { GameDataElementFieldOptionsComponent } from '@axe/features/data-element/game-data-element-field-options/game-data-element-field-options.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -333,6 +334,77 @@ describe('GameDataElementFieldOptionsComponent', () => {
       const host = show(DataElement.create('メモ', 'テキスト'));
 
       expect(host.querySelector('input[name="data-gauge-color"]')).toBeNull();
+    });
+  });
+
+  describe('the bar a resource shows on its piece', () => {
+    /** Whether a version that knew nothing of the room's names would draw the bar: only for `true`. */
+    const olderVersionDraws = (element: DataElement) =>
+      element.getAttribute(DataElementAttribute.PIECE_GAUGE) === 'true';
+
+    function resource(name: string, own?: string): DataElement {
+      return DataElement.create(name, 20, {
+        type: DataElementType.NUMBER_RESOURCE,
+        currentValue: 20,
+        [DataElementAttribute.FIELD_TYPE]: DataElementFieldType.RESOURCE,
+        ...(own === undefined ? {} : { [DataElementAttribute.PIECE_GAUGE]: own }),
+      });
+    }
+
+    const box = (host: HTMLElement) => host.querySelector('input[name="data-piece-gauge"]') as HTMLInputElement;
+
+    afterEach(() => {
+      Config.instance.pieceGaugeNames = '';
+    });
+
+    it('is ticked for a resource the room names, and unticking it keeps this one resource off, in any version', () => {
+      Config.instance.pieceGaugeNames = 'HP,MP';
+      const element = resource('HP');
+      const host = show(element);
+      expect(box(host).checked).toBe(true);
+
+      box(host).click();
+      fixture.detectChanges();
+
+      expect(element.getAttribute(DataElementAttribute.PIECE_GAUGE)).toBe('false');
+      expect(box(host).checked).toBe(false);
+      expect(olderVersionDraws(element)).toBe(false);
+
+      box(host).click();
+      fixture.detectChanges();
+
+      expect(element.getAttribute(DataElementAttribute.PIECE_GAUGE)).toBe('true');
+      expect(box(host).checked).toBe(true);
+    });
+
+    it('writes the choice down either way where the room names nothing, as it always drew it', () => {
+      const element = resource('SAN', 'true');
+      const host = show(element);
+      expect(box(host).checked).toBe(true);
+
+      box(host).click();
+      fixture.detectChanges();
+
+      expect(element.getAttribute(DataElementAttribute.PIECE_GAUGE)).toBe('false');
+      expect(box(host).checked).toBe(false);
+      expect(olderVersionDraws(element)).toBe(false);
+    });
+
+    it('follows the room naming the resource and taking it off again', async () => {
+      Config.instance.pieceGaugeNames = '';
+      const element = resource('MP');
+      const host = show(element);
+      expect(box(host).checked).toBe(false);
+
+      Config.instance.pieceGaugeNames = 'MP';
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(box(host).checked).toBe(true);
+
+      Config.instance.pieceGaugeNames = '';
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(box(host).checked).toBe(false);
     });
   });
 

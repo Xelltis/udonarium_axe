@@ -1,4 +1,5 @@
 import { computed, effect, inject, Injectable, InjectionToken, type Signal, signal, untracked } from '@angular/core';
+import { PieceGaugeNamesService } from '@axe/application/character/piece-gauge-names.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
@@ -80,6 +81,7 @@ export class PiecePartPicturesService {
   private readonly images = inject(ImageService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly objectStore = inject(ObjectStore);
+  private readonly gaugeNames = inject(PieceGaugeNamesService);
   private readonly draw = inject(PART_PICTURE_DRAWER);
   private readonly drawn = new Map<string, Drawn>();
   /** Moves on as each picture is made, for whatever drew a piece before its picture came. */
@@ -239,7 +241,7 @@ export class PiecePartPicturesService {
       layer: partLayerOf(part.partLayer),
       mask: partMaskOf(part.partMask),
       maskWritten: part.partMask,
-      lost: isPartLost(part),
+      lost: isPartLost(part, this.gaugeNames.roomNames()),
     };
   }
 

@@ -2301,7 +2301,8 @@
           "snap": "While turning a piece, snap to 45° (30° on hexes)",
           "turnHandle": "Turn a piece by the knob on the ring round its pedestal",
           "rollHandle": "Tip a piece forward or back by the handle right of its picture",
-          "standUpright": "Stand a tipped piece upright by its tipping handle"
+          "standUpright": "Stand a tipped piece upright by its tipping handle",
+          "openSheet": "Open a piece's details (its character sheet)"
         },
         "hotbar": {
           "fire": "Fire the slot with that number",
@@ -3903,6 +3904,10 @@
       "sectionSheet": "Character sheets",
       "resourceSliderByDefault": "Give number resources a slider by default",
       "resourceSliderByDefaultHint": "A resource set to show or not show its own slider keeps to that. A piece's menu can switch every resource of the piece at once, under Display and handling.",
+      "sectionPieceBars": "Bars over pieces",
+      "pieceGaugeNames": "Resources every piece shows as a bar",
+      "pieceGaugeNamesPlaceholder": "e.g. HP,MP,SAN",
+      "pieceGaugeNamesHint": "Name resources separated by commas, and every piece shows those it has as bars over its head. A resource whose \"Show a bar on the piece\" is unticked in its sheet stays off. Left empty, each resource keeps to its own setting.",
       "tickerHint": "Runs a line sent with the ticker button in the chat input around the four edges of the screen.",
       "sectionMeasure": "Measuring this screen",
       "measureHint": "Measures this screen against an ID-1 card. What is measured stays on this screen for this session alone.",
@@ -7348,7 +7353,7 @@
         "sheet": {
           "name": "Character sheet",
           "summary": "Holds a piece’s abilities, resources and notes, with lines whose kind and order you arrange yourself.",
-          "way": "Right-click the piece and choose “Show details”.",
+          "way": "Right-click the piece and choose “Show details”, or double-click the piece with the mouse.",
           "keywords": "details stats abilities HP MP status data elements check table template"
         },
         "characterImport": {

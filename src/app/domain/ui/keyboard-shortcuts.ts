@@ -120,6 +120,7 @@ export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcut[] = [
   line('selection', 'turnHandle', [], { audience: 'playing', pointer: 'drag' }),
   line('selection', 'rollHandle', [], { audience: 'playing', pointer: 'drag' }),
   line('selection', 'standUpright', [], { audience: 'playing', pointer: 'doubleClick' }),
+  line('selection', 'openSheet', [], { audience: 'playing', pointer: 'doubleClick' }),
 
   line('hotbar', 'fire', [['1〜0']], {
     audience: 'playing',

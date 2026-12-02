@@ -1085,4 +1085,113 @@ describe('Config', () => {
       expect(Config.instance.isSystemAvatarVisible).toBe(true);
     });
   });
+
+  /**
+   * The four ways a room reaches a version that knows the names, or leaves one: a room saved before
+   * the names, a room saved with them read by an older version, an attribute that comes in empty, and
+   * a value a version this one does not know wrote.
+   */
+  describe('the names of the resources every piece shows as bars', () => {
+    const attributesOf = (syncData: unknown) => (syncData as { attributes: Record<string, unknown> }).attributes;
+
+    afterEach(() => {
+      Config.instance.pieceGaugeNames = '';
+    });
+
+    it('names none in a room that never named any, and reads back what it is given', () => {
+      expect(Config.instance.pieceGaugeNames).toBe('');
+      expect(Config.instance.pieceGaugeNameSet.size).toBe(0);
+
+      Config.instance.pieceGaugeNames = 'HP, MP,SAN';
+
+      expect(Config.instance.pieceGaugeNames).toBe('HP, MP,SAN');
+      expect([...Config.instance.pieceGaugeNameSet]).toEqual(['HP', 'MP', 'SAN']);
+      expect(Config.instance.getAttribute('_pieceGaugeNames')).toBe('HP, MP,SAN');
+    });
+
+    it('reads the names once, handing back the same set until the room writes others', () => {
+      Config.instance.pieceGaugeNames = 'HP';
+      const read = Config.instance.pieceGaugeNameSet;
+      Config.instance.isSpeakerAvatarVisible = true;
+
+      expect(Config.instance.pieceGaugeNameSet).toBe(read);
+
+      Config.instance.pieceGaugeNames = 'HP,MP';
+      expect(Config.instance.pieceGaugeNameSet).not.toBe(read);
+      Config.instance.isSpeakerAvatarVisible = false;
+    });
+
+    it('names none for the config.xml of a room saved before there were names', () => {
+      Config.instance.pieceGaugeNames = 'HP';
+
+      ObjectSerializer.instance.parseXml('<config identifier="Config" _defaultDiceBot="DiceBot"></config>');
+
+      expect(Config.instance.pieceGaugeNames).toBe('');
+      expect(Config.instance.pieceGaugeNameSet.size).toBe(0);
+    });
+
+    it('names none when an older peer sends the config without the attribute', () => {
+      Config.instance.pieceGaugeNames = 'HP';
+      const context = Config.instance.toContext();
+      delete attributesOf(context.syncData)['_pieceGaugeNames'];
+      context.majorVersion += 1;
+
+      Config.instance.apply(context);
+
+      expect(Config.instance.pieceGaugeNames).toBe('');
+      expect(Config.instance.pieceGaugeNameSet.size).toBe(0);
+    });
+
+    it('carries the names through a save and a load', () => {
+      Config.instance.pieceGaugeNames = 'HP,SAN';
+      const xml = ObjectSerializer.instance.toXml(Config.instance);
+      Config.instance.pieceGaugeNames = '';
+
+      ObjectSerializer.instance.parseXml(xml);
+
+      expect([...Config.instance.pieceGaugeNameSet]).toEqual(['HP', 'SAN']);
+    });
+
+    it('adds one attribute of its own for an older version to pass over, and changes no other', () => {
+      const before = { ...attributesOf(Config.instance.toContext().syncData) };
+
+      Config.instance.pieceGaugeNames = 'HP,MP';
+
+      const after = attributesOf(Config.instance.toContext().syncData);
+      const changed = Object.keys(after).filter((name) => after[name] !== before[name]);
+      expect(changed).toEqual(['_pieceGaugeNames']);
+      expect(Config.instance.toXml()).toContain('_pieceGaugeNames="HP,MP"');
+    });
+
+    it('names none for an attribute that comes in empty, or holding nothing but commas and blanks', () => {
+      for (const written of ['', ' , ,', '　']) {
+        Config.instance.pieceGaugeNames = 'HP';
+        const context = Config.instance.toContext();
+        attributesOf(context.syncData)['_pieceGaugeNames'] = written;
+        context.majorVersion += 1;
+
+        Config.instance.apply(context);
+
+        expect(Config.instance.pieceGaugeNameSet.size, JSON.stringify(written)).toBe(0);
+        expect(Config.instance.pieceGaugeNameSet.has(''), JSON.stringify(written)).toBe(false);
+      }
+    });
+
+    it('reads whatever a version it does not know wrote as the text it is', () => {
+      for (const [written, names] of [
+        [42, ['42']],
+        ['HP;MP', ['HP;MP']],
+        ['ＨＰ,MP', ['ＨＰ', 'HP', 'MP']],
+      ] as const) {
+        const context = Config.instance.toContext();
+        attributesOf(context.syncData)['_pieceGaugeNames'] = written;
+        context.majorVersion += 1;
+
+        Config.instance.apply(context);
+
+        expect(Config.instance.pieceGaugeNames, `${written}`).toBe(`${written}`);
+        expect([...Config.instance.pieceGaugeNameSet], `${written}`).toEqual(names);
+      }
+    });
+  });
 });

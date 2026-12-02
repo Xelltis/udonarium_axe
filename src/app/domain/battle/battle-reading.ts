@@ -2,10 +2,16 @@ import { battleFighterModelOf } from '@axe/domain/battle/battle-fighter-model';
 import { asBattleSide, BattleSide } from '@axe/domain/battle/battle-lineup';
 import type { BattleFighterModel } from '@axe/domain/battle/battle-scene';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
-import { gaugeFixedColorOf, isGaugeInverted, isGaugeShownOnPiece } from '@axe/domain/character/piece-gauge';
+import {
+  gaugeFixedColorOf,
+  isGaugeInverted,
+  isGaugeShownOnPiece,
+  type PieceGaugeNames,
+} from '@axe/domain/character/piece-gauge';
 import { resourceElementsOf } from '@axe/domain/character/resource-catalog';
 import { shownImageIdentifier } from '@axe/domain/character/shown-image';
 import { DataElement } from '@axe/domain/data/data-element';
+import { Config } from '@axe/domain/peer/config';
 
 /** Only what reading a fighter needs of a piece, so a spec need not build one. */
 export interface FighterSource {
@@ -52,8 +58,14 @@ export interface FighterReading {
   resources: ReadonlyMap<string, ResourceReading>;
 }
 
-/** Reads a piece and every resource it carries, as they stand now, and the picture it shows on the table. */
-export function readFighter(source: FighterSource): FighterReading {
+/**
+ * Reads a piece and every resource it carries, as they stand now, and the picture it shows on the table.
+ * Which of them are bars is read by the names the room shows as bars, its own unless others are handed in.
+ */
+export function readFighter(
+  source: FighterSource,
+  gaugeNames: PieceGaugeNames = Config.pieceGaugeNamesInRoom()
+): FighterReading {
   const resources = new Map<string, ResourceReading>();
   for (const element of resourceElementsOf(source)) {
     const current = Number(element.currentValue);
@@ -64,7 +76,7 @@ export function readFighter(source: FighterSource): FighterReading {
       max: Number.isFinite(max) ? max : 0,
       inverted: isGaugeInverted(element),
       color: gaugeFixedColorOf(element),
-      bar: isGaugeShownOnPiece(element),
+      bar: isGaugeShownOnPiece(element, gaugeNames),
     });
   }
   return {

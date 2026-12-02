@@ -1,4 +1,5 @@
 import { computed, inject } from '@angular/core';
+import { PieceGaugeNamesService } from '@axe/application/character/piece-gauge-names.service';
 import { StatusAilmentService } from '@axe/application/character/status-ailment.service';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
 import { tableItemNames } from '@axe/application/inventory/summary-items';
@@ -33,6 +34,7 @@ export class InventoryTableView {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly ailmentService = inject(StatusAilmentService);
   private readonly inventoryService = inject(GameObjectInventoryService);
+  private readonly gaugeNames = inject(PieceGaugeNamesService);
 
   constructor(private readonly host: InventoryTableViewHost) {}
 
@@ -51,6 +53,7 @@ export class InventoryTableView {
     const tags = tableItemNames(
       this.inventoryService.tableDataTags,
       objects,
+      this.gaugeNames.roomNames(),
       ailments.map((ailment) => ailment.name)
     );
     return buildInventoryTable(

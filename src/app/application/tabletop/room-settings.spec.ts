@@ -66,6 +66,18 @@ describe('ROOM_SETTINGS', () => {
     expect([ROOM_SETTINGS.moveStrict.source, ROOM_SETTINGS.moveStrict.read(from)]).toEqual(['config', true]);
   });
 
+  it('keeps the resources every piece shows as bars in the room, for the master to write as typed', () => {
+    const from = sources();
+
+    ROOM_SETTINGS.pieceGaugeNames.write(from, 'HP, MP');
+
+    expect([
+      ROOM_SETTINGS.pieceGaugeNames.writer,
+      ROOM_SETTINGS.pieceGaugeNames.source,
+      ROOM_SETTINGS.pieceGaugeNames.read(from),
+    ]).toEqual(['shared', 'config', 'HP, MP']);
+  });
+
   it('starts a table turned over to cells again at one cell a cell', () => {
     const from = sources();
     ROOM_SETTINGS.cellDistanceUnit.write(from, 'metre');

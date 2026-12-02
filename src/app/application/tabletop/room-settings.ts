@@ -261,6 +261,7 @@ export const ROOM_SETTINGS = {
   }),
   pieceImageInCell: rule('pieceImageInCell', { writer: 'shared' }),
   resourceSliderByDefault: held('resourceSliderByDefault', 'shared'),
+  pieceGaugeNames: held('pieceGaugeNames', 'shared'),
 } satisfies { readonly [K in keyof Config]?: RoomSetting<K, unknown> };
 
 /** The config fields the room settings keep in {@link ROOM_SETTINGS}. */

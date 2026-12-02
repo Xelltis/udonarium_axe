@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { PieceGaugeNamesService } from '@axe/application/character/piece-gauge-names.service';
 import { ResourceSliderService } from '@axe/application/character/resource-slider.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -11,7 +12,7 @@ import {
   readDefault,
   writeDefault,
 } from '@axe/domain/character/default-value';
-import { fixedGaugeColor, gaugeColor, gaugeFixedColorOf } from '@axe/domain/character/piece-gauge';
+import { fixedGaugeColor, gaugeColor, gaugeFixedColorOf, isGaugeShownOnPiece } from '@axe/domain/character/piece-gauge';
 import {
   playsEffectOnChange,
   playsSoundOnChange,
@@ -54,6 +55,7 @@ const SHEET_CLASSES =
 export class GameDataElementFieldOptionsComponent {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly resourceSliders = inject(ResourceSliderService);
+  private readonly gaugeNames = inject(PieceGaugeNamesService);
   private readonly t = inject(TRANSLATE_FN);
 
   readonly element = input.required<DataElement>();
@@ -271,14 +273,22 @@ export class GameDataElementFieldOptionsComponent {
     return this.element().isNumberResource;
   }
 
-  /** Whether the resource is shown as a bar on the piece on the table. */
+  /** Whether the resource is shown as a bar on the piece on the table, by its own choice or the room's names. */
   isPieceGauge(): boolean {
-    return this.hasFlag(DataElementAttribute.PIECE_GAUGE);
+    const element = this.element();
+    this.objectChange.versionOf(element.identifier)();
+    return isGaugeShownOnPiece(element, this.gaugeNames.roomNames());
   }
 
-  /** Shows the resource as a bar on the piece, or takes the bar away. */
+  /**
+   * Shows the resource as a bar on the piece, or takes the bar away. The choice is written down either
+   * way, so a resource taken off the room's names stays off.
+   */
   togglePieceGauge(): void {
-    if (this.canShowPieceGauge()) this.toggleFlag(DataElementAttribute.PIECE_GAUGE);
+    if (!this.canShowPieceGauge()) return;
+    const element = this.element();
+    element.setAttribute(DataElementAttribute.PIECE_GAUGE, this.isPieceGauge() ? 'false' : 'true');
+    this.objectChange.notifyChanged(element.identifier);
   }
 
   /** Whether the resource grows worse as it rises, so the bar on the piece reads the other way round. */

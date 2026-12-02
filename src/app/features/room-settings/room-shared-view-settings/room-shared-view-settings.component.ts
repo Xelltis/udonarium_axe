@@ -6,9 +6,9 @@ import { RoomSettingsAccessService } from '@axe/features/room-settings/room-sett
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
- * What the room shows everyone: how a piece shows which way it faces, whether its picture keeps to
- * its cell seen from above or faces the reader in 3D, and whether number resources carry sliders.
- * Only the master changes any of it.
+ * What the room shows everyone: how a piece shows which way it faces, which resources every piece
+ * shows as bars over its head, whether its picture keeps to its cell seen from above or faces the
+ * reader in 3D, and whether number resources carry sliders. Only the master changes any of it.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,4 +46,7 @@ export class RoomSharedViewSettingsComponent {
 
   /** Whether a number resource that says nothing of its own slider shows one, for the whole room. */
   readonly resourceSliderByDefault = this.access.setting('resourceSliderByDefault');
+
+  /** The names of the resources every piece shows as a bar over its head, as the room writes them. */
+  readonly pieceGaugeNames = this.access.setting('pieceGaugeNames');
 }

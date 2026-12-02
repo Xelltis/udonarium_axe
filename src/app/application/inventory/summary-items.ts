@@ -1,4 +1,4 @@
-import { isGaugeShownOnPiece } from '@axe/domain/character/piece-gauge';
+import { isGaugeShownOnPiece, type PieceGaugeNames } from '@axe/domain/character/piece-gauge';
 import { resourceElementsOf } from '@axe/domain/character/resource-catalog';
 import { DataElement } from '@axe/domain/data/data-element';
 
@@ -12,12 +12,13 @@ interface Sheeted {
 /**
  * What to show of everybody where the room has not said what matters to it.
  *
- * The resources a sheet marks to show on its piece come first: somebody has already chosen to
- * watch those. After them come the ones the most pieces share, which is what a table has in
- * common. A room that names its own items is left alone, and this is never written back into
- * the room's own setting - it is only what to show while that setting is empty.
+ * The resources shown as bars on their pieces, by the sheet's own say or the names the room shows
+ * as bars, come first: somebody has already chosen to watch those. After them come the ones the
+ * most pieces share, which is what a table has in common. A room that names its own items is left
+ * alone, and this is never written back into the room's own setting - it is only what to show
+ * while that setting is empty.
  */
-export function derivedItemNames(pieces: readonly Sheeted[]): string[] {
+export function derivedItemNames(pieces: readonly Sheeted[], gaugeNames: PieceGaugeNames): string[] {
   const marked: string[] = [];
   const timesCarried = new Map<string, number>();
 
@@ -26,7 +27,7 @@ export function derivedItemNames(pieces: readonly Sheeted[]): string[] {
       const name = element.name.trim();
       if (name.length < 1) continue;
       timesCarried.set(name, (timesCarried.get(name) ?? 0) + 1);
-      if (isGaugeShownOnPiece(element) && !marked.includes(name)) marked.push(name);
+      if (isGaugeShownOnPiece(element, gaugeNames) && !marked.includes(name)) marked.push(name);
     }
   }
 
@@ -39,8 +40,12 @@ export function derivedItemNames(pieces: readonly Sheeted[]): string[] {
 }
 
 /** The items of the full view: what the room named, or what its pieces carry while it has named none. */
-export function displayItemNames(tags: readonly string[], pieces: readonly Sheeted[]): string[] {
-  return tags.length > 0 ? [...tags] : derivedItemNames(pieces);
+export function displayItemNames(
+  tags: readonly string[],
+  pieces: readonly Sheeted[],
+  gaugeNames: PieceGaugeNames
+): string[] {
+  return tags.length > 0 ? [...tags] : derivedItemNames(pieces, gaugeNames);
 }
 
 /**
@@ -51,10 +56,11 @@ export function displayItemNames(tags: readonly string[], pieces: readonly Sheet
 export function tableItemNames(
   tags: readonly string[],
   pieces: readonly Sheeted[],
+  gaugeNames: PieceGaugeNames,
   ailmentNames: readonly string[] = []
 ): string[] {
   if (tags.length > 0) return [...tags];
-  const derived = derivedItemNames(pieces);
+  const derived = derivedItemNames(pieces, gaugeNames);
   // The states alone would be a row of empty boxes under a table with nothing to put in them.
   if (derived.length < 1) return [];
   return [...derived, ...ailmentNames.filter((name) => !derived.includes(name))];

@@ -8,7 +8,8 @@ import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay
 import { BuffBadge } from '@axe/domain/character/buff-badge';
 import { BuffViewMode } from '@axe/domain/character/buff-view-mode';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { DataElement, DataElementType } from '@axe/domain/data/data-element';
+import { DataElement, DataElementAttribute, DataElementType } from '@axe/domain/data/data-element';
+import { Config } from '@axe/domain/peer/config';
 import {
   PieceRidingLabels,
   PieceRidingLabelsHost,
@@ -137,6 +138,28 @@ describe('PieceRidingLabels', () => {
     expect(names(labels.ridingLabels())).toEqual(['騎手', '同乗者', '荷物']);
     expect(labels.ridingLabels().map((one) => one.icon)).toEqual(['upgrade', 'group', 'backpack']);
     expect(labels.ridingLabels().every((one) => !one.part && one.aboard === 0)).toBe(true);
+  });
+
+  it('hangs on each rider the bars the room names, and none its sheet takes off', () => {
+    const horse = piece('馬', { mountable: '1' });
+    const rider = piece('騎手', { ridingOn: horse.identifier, rideSeat: 'rider' });
+    const hp = DataElement.findElementByReference(rider.rootDataElement!, 'HP')!;
+    const mp = DataElement.findElementByReference(rider.rootDataElement!, 'MP')!;
+    hp.removeAttribute(DataElementAttribute.PIECE_GAUGE);
+    mp.setAttribute(DataElementAttribute.PIECE_GAUGE, 'false');
+    const bars = () =>
+      setup(horse)
+        .labels.ridingLabels()[0]
+        .gauges.map((row) => row.gauge.name);
+
+    try {
+      expect(bars()).toEqual([]);
+      Config.instance.pieceGaugeNames = 'HP,MP';
+      TestBed.inject(ObjectChangeService).notifyChanged('Config');
+      expect(bars()).toEqual(['HP']);
+    } finally {
+      Config.instance.pieceGaugeNames = '';
+    }
   });
 
   it('counts nobody aboard a piece that is not a mount', () => {

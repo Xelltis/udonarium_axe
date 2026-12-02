@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { PieceGaugeNamesService } from '@axe/application/character/piece-gauge-names.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -46,6 +47,7 @@ export class TargetListPanelComponent {
   private readonly pieceTarget = inject(PieceTargetService);
   private readonly names = inject(PieceNameService);
   private readonly disclosure = inject(DisclosureService);
+  private readonly gaugeNames = inject(PieceGaugeNamesService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly uiSignal = inject(UiSignalService);
 
@@ -72,7 +74,7 @@ export class TargetListPanelComponent {
   }
 
   private rowOf(piece: GameCharacter): TargetRow {
-    const [first] = selectPieceGauges(piece.detailDataElement ?? null);
+    const [first] = selectPieceGauges(piece.detailDataElement ?? null, this.gaugeNames.roomNames());
     const shown = first ? shownGauge(first, this.disclosure.canView(piece)) : null;
     return {
       piece,

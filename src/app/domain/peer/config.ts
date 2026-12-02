@@ -8,6 +8,7 @@ import {
   readControllerResourcePick,
   writeControllerResourcePick,
 } from '@axe/domain/character/controller-resource-pick';
+import { NO_PIECE_GAUGE_NAMES, PieceGaugeNames, readPieceGaugeNames } from '@axe/domain/character/piece-gauge';
 import { readStampRules, StampRules, writeStampRules } from '@axe/domain/chat/stamp-rules';
 import { readSystemNotices, SystemNoticeRoutes, writeSystemNotices } from '@axe/domain/chat/system-notices';
 import { asDiceStage, DiceStage } from '@axe/domain/dice/dice-3d/dice-stage';
@@ -80,6 +81,7 @@ export class Config extends withRuleAnswers() implements InnerXml {
   @SyncVar('_turnSignal') private _turnSignal: string = '';
   @SyncVar('_turnTick') private _turnTick: string = '';
   @SyncVar('_resourceSliderDefault') private _resourceSliderDefault: string = '';
+  @SyncVar('_pieceGaugeNames') private _pieceGaugeNames: string = '';
 
   // How the round is taken, which is the room's own decision rather than a table's.
   @SyncVar('_turnOrderMode') private _turnOrderMode: string = '';
@@ -428,6 +430,40 @@ export class Config extends withRuleAnswers() implements InnerXml {
   }
   set resourceSliderByDefault(shown: boolean) {
     this._resourceSliderDefault = shown ? '1' : '';
+  }
+
+  /**
+   * The names of the resources every piece shows as a bar over its head, separated by commas as the
+   * room writes them, or empty where it names none and each sheet says for itself.
+   *
+   * A room saved before it could name any, and an attribute that comes in empty, read as empty.
+   * Whatever another version wrote is read as the text it is.
+   */
+  get pieceGaugeNames(): string {
+    return `${this._pieceGaugeNames ?? ''}`;
+  }
+  set pieceGaugeNames(names: string) {
+    this._pieceGaugeNames = `${names ?? ''}`;
+  }
+
+  private _pieceGaugeNamesRead: string | undefined;
+  private _pieceGaugeNameSet: PieceGaugeNames | undefined;
+  /** The same names, read once and kept until the room writes others, for every piece to look its resources up in. */
+  get pieceGaugeNameSet(): PieceGaugeNames {
+    const written = this.pieceGaugeNames;
+    if (this._pieceGaugeNameSet === undefined || this._pieceGaugeNamesRead !== written) {
+      this._pieceGaugeNamesRead = written;
+      this._pieceGaugeNameSet = readPieceGaugeNames(written);
+    }
+    return this._pieceGaugeNameSet;
+  }
+
+  /**
+   * The names the room shows as bars over every piece, as it stands, without making a config where
+   * the room has none yet.
+   */
+  static pieceGaugeNamesInRoom(): PieceGaugeNames {
+    return ObjectStore.instance.get<Config>('Config')?.pieceGaugeNameSet ?? NO_PIECE_GAUGE_NAMES;
   }
 
   /** How the round decides whose turn it is: by initiative, or side by side; anything unknown reads as the default. */

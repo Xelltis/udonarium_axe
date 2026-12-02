@@ -15,6 +15,7 @@ import { DataElement, DataElementAttribute, DataElementType } from '@axe/domain/
 import { DisclosureMode } from '@axe/domain/disclosure/disclosure';
 import { effectBlowsOf } from '@axe/domain/effect/effect-blows';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
@@ -1101,6 +1102,27 @@ describe('FirstPersonViewComponent', () => {
       expect(billboard.querySelectorAll('[data-testid="first-person-gauge"]')).toHaveLength(
         MAX_MULTI_ANGLE_RESOURCE_GAUGES
       );
+    });
+
+    it('hangs on it the bars the room names, as the table does, and none its sheet takes off', () => {
+      const enemy = pieceAt(4, 4);
+      const san = DataElement.create('SAN', 10, { type: DataElementType.NUMBER_RESOURCE }, '10');
+      enemy.detailDataElement!.appendChild(san);
+      const mp = DataElement.findElementByReference(enemy.rootDataElement!, 'MP')!;
+      mp.setAttribute(DataElementAttribute.PIECE_GAUGE, 'false');
+      Config.instance.pieceGaugeNames = 'MP,SAN';
+
+      try {
+        lookOutOf(pieceAt(4, 7));
+        const billboard = element(mount()).querySelector<HTMLElement>(`[data-piece="${enemy.identifier}"]`)!;
+        const names = [...billboard.querySelectorAll('[data-testid="first-person-gauge"]')].map((gauge) =>
+          gauge.getAttribute('title')
+        );
+
+        expect(names).toEqual(['HP', 'SAN']);
+      } finally {
+        Config.instance.pieceGaugeNames = '';
+      }
     });
 
     it('stands its marks in one row and counts the rest off on a chip', () => {

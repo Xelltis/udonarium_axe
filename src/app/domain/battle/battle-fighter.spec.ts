@@ -1,6 +1,8 @@
 import { fighterBetween } from '@axe/domain/battle/battle-fighter';
 import { FighterSource, readFighter, readingsDiffer } from '@axe/domain/battle/battle-reading';
+import { readPieceGaugeNames } from '@axe/domain/character/piece-gauge';
 import { DataElement, DataElementAttribute, DataElementType } from '@axe/domain/data/data-element';
+import { Config } from '@axe/domain/peer/config';
 
 describe('reading a fighter', () => {
   const created: DataElement[] = [];
@@ -47,6 +49,25 @@ describe('reading a fighter', () => {
       ['HP', 12, 20, true],
       ['所持金', 300, 9999, false],
     ]);
+  });
+
+  it('reads as bars the resources the room shows over every piece, its own names unless others are given', () => {
+    const san = resource('SAN', 40, 99, false);
+    const hp = resource('HP', 12, 20, false);
+    hp.setAttribute(DataElementAttribute.PIECE_GAUGE, 'false');
+    const hero = piece(resource('MP', 3, 9, false), san, hp);
+    const bars = (gaugeNames?: ReturnType<typeof readPieceGaugeNames>) =>
+      [...readFighter(hero, gaugeNames).resources.values()].filter((entry) => entry.bar).map((entry) => entry.name);
+
+    expect(bars(readPieceGaugeNames('MP,SAN,HP'))).toEqual(['MP', 'SAN']);
+
+    try {
+      Config.instance.pieceGaugeNames = 'SAN';
+      expect(bars()).toEqual(['SAN']);
+    } finally {
+      Config.instance.pieceGaugeNames = '';
+    }
+    expect(bars()).toEqual([]);
   });
 
   it('reads the picture the piece shows on the table, as the ICON of the sheet picks it', () => {

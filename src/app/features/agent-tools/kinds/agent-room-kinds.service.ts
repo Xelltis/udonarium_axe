@@ -1443,6 +1443,12 @@ export class AgentRoomKinds {
           refuse: (_config, value) => refusalOf(() => this.diceSystem(`${value}`)),
         },
         this.settingField(
+          'pieceGaugeNames',
+          'piece_bars',
+          'The names of the resources every piece shows as bars over its head, separated by commas, such as HP,MP,SAN; empty leaves it to each sheet. A resource whose sheet says not to show its bar keeps to that.',
+          { type: 'string', maxLength: 500 }
+        ),
+        this.settingField(
           'turnOrderMode',
           'turn_order',
           'How the round decides whose turn it is: by initiative, or side by side (faction).',

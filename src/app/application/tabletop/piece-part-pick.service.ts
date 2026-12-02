@@ -1,4 +1,5 @@
 import { inject, Injectable, untracked } from '@angular/core';
+import { PieceGaugeNamesService } from '@axe/application/character/piece-gauge-names.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { PictureSizeService } from '@axe/application/storage/picture-size.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
@@ -31,16 +32,20 @@ export class PiecePartPickService {
   private readonly sizes = inject(PictureSizeService);
   private readonly objectStore = inject(ObjectStore);
   private readonly table3d = inject(Table3dService);
+  private readonly gaugeNames = inject(PieceGaugeNamesService);
 
   /** The part of a body a press at a point of the page lands on, or null where it lands on none of them. */
   partAt(body: GameCharacter, pageX: number, pageY: number): GameCharacter | null {
     return untracked(() => {
       const parts = this.links.partsOf(body);
       if (parts.length < 1) return null;
+      const gaugeNames = this.gaugeNames.roomNames();
       const face = this.table3d.modelFaceAt(pageX, pageY);
       if (face && face.owner === body.identifier) {
         return (
-          parts.find((part) => !isPartLost(part) && partFacesOn(part, body).get(face.mesh)?.has(face.triangle)) ?? null
+          parts.find(
+            (part) => !isPartLost(part, gaugeNames) && partFacesOn(part, body).get(face.mesh)?.has(face.triangle)
+          ) ?? null
         );
       }
       const hit = this.pick.pressedAt(pageX, pageY);
@@ -70,7 +75,7 @@ export class PiecePartPickService {
             layer: partLayerOf(part.partLayer),
             aspect: size && size.width > 0 ? size.height / size.width : 1,
             mask: partMaskOf(part.partMask),
-            lost: isPartLost(part),
+            lost: isPartLost(part, gaugeNames),
             bodyAspect,
           };
         }),

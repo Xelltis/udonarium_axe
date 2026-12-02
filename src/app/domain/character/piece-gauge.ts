@@ -1,5 +1,8 @@
 import { clamp } from '@axe/core/util/clamp';
+import { toHalfWidth } from '@axe/core/util/string-util';
+import { isInternalResource } from '@axe/domain/character/internal-resource';
 import { DataElement, DataElementAttribute } from '@axe/domain/data/data-element';
+import { parseItemNames } from '@axe/domain/data/item-names';
 
 export interface PieceGauge {
   identifier: string;
@@ -123,9 +126,43 @@ export function gaugeFixedColorOf(element: DataElement): string {
   return fixedGaugeColor(element.getAttribute(DataElementAttribute.GAUGE_COLOR));
 }
 
-/** Whether the resource is set to show as a bar on its piece. */
-export function isGaugeShownOnPiece(element: DataElement): boolean {
-  return element.getAttribute(DataElementAttribute.PIECE_GAUGE) === 'true';
+/**
+ * The names of the resources a room shows as bars over every piece, read once for all of them: each
+ * name as written and in half-width characters, as a name typed with the input method's full-width
+ * letters is meant. Empty for a room that names none.
+ */
+export type PieceGaugeNames = ReadonlySet<string>;
+
+/** No names, as a room that lists none has: every resource keeps to what its own sheet says. */
+export const NO_PIECE_GAUGE_NAMES: PieceGaugeNames = new Set<string>();
+
+/**
+ * Reads the names a room lists, separated by commas as the room's other lists of item names are.
+ *
+ * Whatever a version this one does not know wrote is read as text, and text with no name in it, an
+ * empty attribute included, names nothing.
+ */
+export function readPieceGaugeNames(written: unknown): PieceGaugeNames {
+  const names = parseItemNames(`${written ?? ''}`);
+  if (names.length < 1) return NO_PIECE_GAUGE_NAMES;
+  return new Set(names.flatMap((name) => [name, toHalfWidth(name)]));
+}
+
+/**
+ * Whether a resource shows as a bar on its piece.
+ *
+ * A resource that says `true` or `false` of its own has its way, whatever the room names; an older
+ * version reads anything but `true` as no bar, so one taken off stays off there too. One that says
+ * nothing, as every resource is that was never marked, shows where the room names it, by its name
+ * trimmed. Only a resource a player tracks is shown by its name, never one of the sheet's own
+ * workings, and nothing that is not a resource shows at all.
+ */
+export function isGaugeShownOnPiece(element: DataElement, roomNames: PieceGaugeNames): boolean {
+  if (!element.isNumberResource) return false;
+  const own = element.getAttribute(DataElementAttribute.PIECE_GAUGE);
+  if (own === 'true') return true;
+  if (own === 'false') return false;
+  return roomNames.size > 0 && !isInternalResource(element) && roomNames.has(element.name.trim());
 }
 
 /** A resource that grows worse as it rises, such as madness or contamination. */
@@ -133,8 +170,11 @@ export function isGaugeInverted(element: DataElement): boolean {
   return element.getAttribute(DataElementAttribute.GAUGE_INVERTED) === 'true';
 }
 
-/** Picks up the resources set to show on the piece, from the top down. */
-export function selectPieceGauges(root: DataElement | null): PieceGauge[] {
+/**
+ * Picks up the resources that show on the piece, from the top down, by their own say or the room's
+ * names (see {@link isGaugeShownOnPiece}).
+ */
+export function selectPieceGauges(root: DataElement | null, roomNames: PieceGaugeNames): PieceGauge[] {
   if (!root) return [];
 
   const gauges: PieceGauge[] = [];
@@ -145,7 +185,7 @@ export function selectPieceGauges(root: DataElement | null): PieceGauge[] {
         walk(data);
         continue;
       }
-      if (!data.isNumberResource || !isGaugeShownOnPiece(data)) continue;
+      if (!isGaugeShownOnPiece(data, roomNames)) continue;
 
       const current = Number(data.currentValue);
       const max = Number(data.value);

@@ -140,4 +140,37 @@ describe('RoomSharedViewSettingsComponent', () => {
 
     expect(Config.instance.resourceSliderByDefault).toBe(false);
   });
+
+  describe('the resources every piece shows as bars', () => {
+    it('starts empty, and writes what is typed for the whole room as it is typed', async () => {
+      const box = (await drawn()).querySelector('[data-testid="piece-gauge-names"]') as HTMLInputElement;
+      expect(box).toBeTruthy();
+      expect(box.value).toBe('');
+
+      box.value = 'HP,MP, SAN';
+      box.dispatchEvent(new Event('input'));
+      await drawn();
+
+      expect(component.pieceGaugeNames.value).toBe('HP,MP, SAN');
+      expect([...Config.instance.pieceGaugeNameSet]).toEqual(['HP', 'MP', 'SAN']);
+    });
+
+    it('shows what the room holds, written by another seat', async () => {
+      Config.instance.pieceGaugeNames = 'HP,正気度';
+
+      const box = (await drawn()).querySelector('[data-testid="piece-gauge-names"]') as HTMLInputElement;
+
+      expect(box.value).toBe('HP,正気度');
+    });
+
+    it('leaves them to the master', async () => {
+      PeerCursor.myCursor.role = PeerRole.Player;
+
+      component.pieceGaugeNames.value = 'HP';
+
+      expect(Config.instance.pieceGaugeNames).toBe('');
+      const box = (await drawn()).querySelector('[data-testid="piece-gauge-names"]') as HTMLInputElement;
+      expect(box.disabled).toBe(true);
+    });
+  });
 });

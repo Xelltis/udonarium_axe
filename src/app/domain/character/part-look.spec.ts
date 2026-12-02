@@ -15,6 +15,7 @@ import {
   writePartLayer,
   writePartMask,
 } from '@axe/domain/character/part-look';
+import { NO_PIECE_GAUGE_NAMES, readPieceGaugeNames } from '@axe/domain/character/piece-gauge';
 import { DataElement, DataElementAttribute, DataElementType } from '@axe/domain/data/data-element';
 import { describe, expect, it } from 'vitest';
 
@@ -113,12 +114,25 @@ describe('the look of a part over its body', () => {
     detail.appendChild(hp);
     const part = { detailDataElement: detail, downed: '' };
 
-    expect(isPartLost(part)).toBe(false);
+    expect(isPartLost(part, NO_PIECE_GAUGE_NAMES)).toBe(false);
     hp.currentValue = 0;
-    expect(isPartLost(part)).toBe(true);
+    expect(isPartLost(part, NO_PIECE_GAUGE_NAMES)).toBe(true);
     hp.currentValue = 4;
-    expect(isPartLost({ ...part, downed: '1' })).toBe(true);
-    expect(isPartLost({ detailDataElement: null, downed: '' })).toBe(false);
+    expect(isPartLost({ ...part, downed: '1' }, NO_PIECE_GAUGE_NAMES)).toBe(true);
+    expect(isPartLost({ detailDataElement: null, downed: '' }, NO_PIECE_GAUGE_NAMES)).toBe(false);
+    detail.destroy();
+  });
+
+  it('reads its life from the first resource the room shows as a bar, where its sheet marks none', () => {
+    const detail = DataElement.create('detail', '', {});
+    const hp = DataElement.create('HP', 10, { type: DataElementType.NUMBER_RESOURCE, currentValue: 0 });
+    detail.appendChild(hp);
+    const part = { detailDataElement: detail, downed: '' };
+
+    expect(isPartLost(part, NO_PIECE_GAUGE_NAMES)).toBe(false);
+    expect(isPartLost(part, readPieceGaugeNames('HP'))).toBe(true);
+    hp.setAttribute(DataElementAttribute.PIECE_GAUGE, 'false');
+    expect(isPartLost(part, readPieceGaugeNames('HP'))).toBe(false);
     detail.destroy();
   });
 

@@ -640,6 +640,7 @@ describe('AgentRoomKinds', () => {
     /** The room settings the AI's config offers, by field, and the config field each is kept in. */
     const OFFERED: Readonly<Record<string, RoomSettingKey>> = {
       dice_system: 'defaultDiceBot',
+      piece_bars: 'pieceGaugeNames',
       turn_order: 'turnOrderMode',
       faction_phase: 'factionPhaseMode',
       faction_skip_unassigned: 'factionSkipUnassigned',
@@ -657,6 +658,7 @@ describe('AgentRoomKinds', () => {
     /** What the AI writes into each, which is not what the room starts with. */
     const WRITTEN: Readonly<Record<string, unknown>> = {
       dice_system: 'DiceBot',
+      piece_bars: 'HP,MP,SAN',
       turn_order: 'faction',
       faction_phase: 'initiative',
       faction_skip_unassigned: true,
@@ -696,11 +698,13 @@ describe('AgentRoomKinds', () => {
 
       expect(reads.filter(([, read]) => read.mock.calls.length < 1).map(([key]) => key)).toEqual([]);
       expect(writes.filter(([, write]) => write.mock.calls.length < 1).map(([key]) => key)).toEqual([]);
-      expect([Config.instance.moveStrict, Config.instance.zocMode, Config.instance.jumpCells]).toEqual([
-        true,
-        'stop',
-        2,
-      ]);
+      expect([
+        Config.instance.moveStrict,
+        Config.instance.zocMode,
+        Config.instance.jumpCells,
+        Config.instance.moveRounding,
+      ]).toEqual([true, 'stop', 2, 'up']);
+      expect([...Config.instance.pieceGaugeNameSet]).toEqual(['HP', 'MP', 'SAN']);
     });
   });
 

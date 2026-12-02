@@ -5,6 +5,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DataSummarySetting, SortOrder } from '@axe/domain/data/data-summary-setting';
 import { findReferencedElement } from '@axe/domain/data/element-reference';
+import { Config } from '@axe/domain/peer/config';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 
 type ObjectIdentifier = string;
@@ -59,7 +60,7 @@ export class ObjectInventory {
 
   /** What the room named, or what its pieces carry while it has named none. */
   get dataTags(): string[] {
-    return displayItemNames(this.summarySetting.dataTags, this.pieces());
+    return displayItemNames(this.summarySetting.dataTags, this.pieces(), Config.pieceGaugeNamesInRoom());
   }
 
   private _tabletopObjects: TabletopObject[] = [];

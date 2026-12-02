@@ -1,4 +1,4 @@
-import { DestroyRef, inject, Injectable, Signal, signal, WritableSignal } from '@angular/core';
+import { DestroyRef, inject, Injectable, Signal, signal, untracked, WritableSignal } from '@angular/core';
 import {
   type CoinFlipEvent,
   type CursorMoveEvent,
@@ -338,8 +338,11 @@ export class ObjectChangeService {
       this._versions.get(e.identifier)?.update((v) => v + 1);
     }, this.destroyRef);
 
+    // An object may first be made by whatever reads it, as the room's config is, and so in the
+    // middle of a computation; the word that it came is taken there too, apart from what that
+    // computation follows, so that whatever else follows the collection is worked out again.
     objectAdded$.subscribe((e) => {
-      this._collections.get(e.aliasName)?.update((v) => v + 1);
+      untracked(() => this._collections.get(e.aliasName)?.update((v) => v + 1));
     }, this.destroyRef);
 
     // A removal bumps the collection and the object's own version, then drops the version entry.

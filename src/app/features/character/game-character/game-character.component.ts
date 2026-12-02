@@ -14,6 +14,8 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { CardTargetService } from '@axe/application/card/card-target.service';
+import { PieceGaugeNamesService } from '@axe/application/character/piece-gauge-names.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { SpeechBubbleService } from '@axe/application/chat/speech-bubble.service';
 import { EffectAutoPlayService } from '@axe/application/effect/effect-auto-play.service';
@@ -76,6 +78,7 @@ import {
   GameCharacterMenuService,
   screenCentreOf,
 } from '@axe/features/character/game-character/game-character-menu.service';
+import { landsOnPiece, opensDetailOnDoubleClick } from '@axe/features/character/game-character/piece-double-click';
 import { PieceMultiAngleOrbit } from '@axe/features/character/game-character/piece-multi-angle-orbit';
 import { PieceResourceChanges } from '@axe/features/character/game-character/piece-resource-changes';
 import { PieceRidingLabels } from '@axe/features/character/game-character/piece-riding-labels';
@@ -145,6 +148,7 @@ const ROLL_HANDLE_GAP_PX = 7;
     '[attr.data-object-id]': 'gameCharacter()?.identifier ?? null',
     '(dragstart)': 'onDragstart($event)',
     '(contextmenu)': 'onContextMenu($event)',
+    '(dblclick)': 'onDoubleClick($event)',
   },
 })
 export class GameCharacterComponent {
@@ -156,10 +160,12 @@ export class GameCharacterComponent {
   private readonly objectStore = inject(ObjectStore);
   private readonly selectionSignalService = inject(SelectionSignalService);
   private readonly effectTargeting = inject(EffectTargetingService);
+  private readonly cardTarget = inject(CardTargetService);
   private readonly uiSignalService = inject(UiSignalService);
   private readonly pieceTarget = inject(PieceTargetService);
   private readonly buffViewPreference = inject(BuffViewPreferenceService);
   private readonly overlay = inject(PieceOverlayPreferenceService);
+  private readonly gaugeNames = inject(PieceGaugeNamesService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly tabletopService = inject(TabletopService);
   private readonly destroyRef = inject(DestroyRef);
@@ -699,7 +705,7 @@ export class GameCharacterComponent {
       if (!this.overlay.resourceBars()) return [];
       const detail = this.gameCharacter()?.detailDataElement ?? null;
       if (this.followedTree(detail) === null || !detail) return [];
-      return selectPieceGauges(detail);
+      return selectPieceGauges(detail, this.gaugeNames.roomNames());
     },
     { equal: sameEntries }
   );
@@ -940,7 +946,11 @@ export class GameCharacterComponent {
     },
   });
 
+  /** The kind of pointer that last pressed the piece, which tells a double click from a finger's double tap. */
+  private pressedBy = '';
+
   protected onPiecePointerDown(event: PointerEvent): void {
+    this.pressedBy = event.pointerType;
     this.checkKey(event);
     this.rightDrag.down(event);
   }
@@ -978,6 +988,27 @@ export class GameCharacterComponent {
       return;
     }
     this.menu.open(char, this.menuHost, this.pointerDeviceService.pointers[0]);
+  }
+
+  /**
+   * Opens the piece's detail on a double click, through what the entry of its menu calls, so a seat
+   * and a piece the menu would not open it for are not opened it for here either. A part drawn on the
+   * picture opens its own, as its menu would. Only a plain double click of a pointer that can hover,
+   * on the piece itself and not at the end of a drag, opens it (see {@link opensDetailOnDoubleClick}).
+   */
+  onDoubleClick(event: MouseEvent): void {
+    const char = this.gameCharacter();
+    if (!char) return;
+    const opens = opensDetailOnDoubleClick({
+      pressedBy: this.pressedBy,
+      withKey: event.altKey || event.ctrlKey || event.metaKey || event.shiftKey,
+      onPiece: landsOnPiece(event.target, this.rootElementRef()?.nativeElement ?? null),
+      moved: !this.pointerDeviceService.isAllowedToOpenContextMenu,
+      picking: this.effectTargeting.isPicking() || this.cardTarget.isPicking(),
+    });
+    if (!opens) return;
+    event.stopPropagation();
+    this.menu.run(this.partPressed(event) ?? char, 'detail', this.pointerDeviceService.pointers[0]);
   }
 
   private contextMenuClearanceRadius(rootBounds: DOMRect): number {

@@ -11,6 +11,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { PieceGaugeNamesService } from '@axe/application/character/piece-gauge-names.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { EffectPlaybackService } from '@axe/application/effect/effect-playback.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
@@ -254,6 +255,7 @@ export class FirstPersonViewComponent {
   private readonly water = inject(WaterService);
   private readonly ambience = inject(AmbienceService);
   private readonly disclosure = inject(DisclosureService);
+  private readonly gaugeNames = inject(PieceGaugeNamesService);
   private readonly pieceTarget = inject(PieceTargetService);
   private readonly effectTargeting = inject(EffectTargetingService);
   private readonly selection = inject(SelectionSignalService);
@@ -657,7 +659,7 @@ export class FirstPersonViewComponent {
     if (!detail) return [];
     this.trackTree(detail);
     const readable = this.disclosure.canView(piece);
-    return selectPieceGauges(detail)
+    return selectPieceGauges(detail, this.gaugeNames.roomNames())
       .slice(0, MAX_MULTI_ANGLE_RESOURCE_GAUGES)
       .map((gauge) => {
         const shown = shownGauge(gauge, readable);
