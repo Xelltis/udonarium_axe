@@ -448,6 +448,61 @@ describe('ChatMessageComponent', () => {
     }
   });
 
+  describe('the effects the speaker’s picture showed as the line was said', () => {
+    const identifier = 'effects-icon-image';
+
+    beforeEach(() => {
+      ImageStorage.instance.add({
+        identifier,
+        name: 'hero.png',
+        type: '',
+        blob: null,
+        url: 'hero-face.png',
+        thumbnail: { type: '', blob: null, url: '' },
+      });
+    });
+
+    afterEach(() => ImageStorage.instance.delete(identifier));
+
+    /** The box the icon of a line is drawn in, once whatever draws it has been loaded. */
+    async function said(pictureEffects?: string): Promise<HTMLElement> {
+      const message = new ChatMessage();
+      message.initialize();
+      message.from = 'test-user';
+      message.to = '';
+      message.name = 'ヒロ';
+      message.tag = '';
+      message.imageIdentifier = identifier;
+      message.messColor = '#000000';
+      message.text = '行くぞ';
+      if (pictureEffects !== undefined) message.pictureEffects = pictureEffects;
+      fixture.componentRef.setInput('chatMessage', message);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement.querySelector('.message > div') as HTMLElement;
+    }
+
+    it('draw its icon with them, holding still', async () => {
+      const icon = (await said('color:mono motion:hop glow:yellow')).querySelector('ui-effect-picture');
+
+      expect(icon).not.toBeNull();
+      expect(icon!.querySelector('img')?.getAttribute('src')).toBe('hero-face.png');
+      expect(icon!.querySelector('img')?.style.filter).toBe('grayscale(1)');
+      expect(icon!.firstElementChild?.getAttribute('style') ?? '').not.toContain('transform');
+      expect(icon!.querySelector('[data-testid="effect-picture-ring"]')).not.toBeNull();
+    });
+
+    it('leave the icon of a line that kept none as it always was, the picture alone in its box', async () => {
+      for (const kept of [undefined, '', 'aura:spin']) {
+        const box = await said(kept);
+        expect(box.children).toHaveLength(1);
+        expect(box.firstElementChild?.tagName).toBe('IMG');
+        expect(box.querySelector('ui-effect-picture')).toBeNull();
+      }
+    });
+  });
+
   describe('taking a reset back from the line that reported it (acceptance 17)', () => {
     const originalCursor = PeerCursor.myCursor;
     let tab: ChatTab;

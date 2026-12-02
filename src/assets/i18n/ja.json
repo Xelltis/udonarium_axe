@@ -2778,6 +2778,57 @@
         "title": "{{name}} のメモ",
         "placeholder": "持ち物やフラグなど、このコマについて書いておくこと",
         "hint": "コマにポインタを乗せたときのカードでも、ステータスと切り替えて読めます。"
+      },
+      "pictureEffect": {
+        "menu": "画像効果",
+        "chooseInDetail": "詳しく選ぶ…",
+        "clear": "外す",
+        "family": {
+          "color": "色",
+          "glow": "縁",
+          "fade": "透け",
+          "motion": "動き",
+          "blink": "明滅"
+        },
+        "kind": {
+          "tint": "色を重ねる",
+          "mono": "白黒",
+          "sepia": "セピア",
+          "silhouette": "影",
+          "dark": "暗く",
+          "invert": "反転",
+          "glow": "光る縁",
+          "ghost": "透ける",
+          "tremble": "震える",
+          "sway": "揺れる",
+          "float": "浮く",
+          "pulse": "脈打つ",
+          "wobble": "ふらつく",
+          "hop": "弾む",
+          "blink": "点滅",
+          "flash": "色の明滅",
+          "shine": "縁の明滅"
+        },
+        "preset": {
+          "poison": "毒",
+          "bleeding": "出血",
+          "burning": "燃焼",
+          "paralysis": "麻痺",
+          "sleep": "睡眠",
+          "petrified": "石化",
+          "confusion": "混乱",
+          "charm": "魅了",
+          "fear": "恐怖",
+          "blind": "暗闇",
+          "silence": "沈黙",
+          "slow": "鈍足",
+          "dying": "瀕死",
+          "invisible": "透明化",
+          "excited": "興奮",
+          "floating": "浮遊",
+          "unidentified": "正体不明",
+          "blessed": "祝福"
+        }
       }
     },
     "light": {

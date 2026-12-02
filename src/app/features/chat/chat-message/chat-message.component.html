@@ -24,7 +24,15 @@
               (contextmenu)="onSystemAvatarContextMenu($event, avatar.kind)"
             />
           } @else if (!isSystemMessage && imageFile().url) {
-            <img [src]="imageFile().url | safe: 'resourceUrl'" />
+            @if (iconEffects(); as effects) {
+              @defer (on immediate) {
+                <ui-effect-picture framing="icon" [src]="imageFile().url" [effects]="effects" />
+              } @placeholder {
+                <img [src]="imageFile().url | safe: 'resourceUrl'" />
+              }
+            } @else {
+              <img [src]="imageFile().url | safe: 'resourceUrl'" />
+            }
           }
         </div>
         <div

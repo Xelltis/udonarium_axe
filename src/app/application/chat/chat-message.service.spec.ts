@@ -578,6 +578,51 @@ describe('ChatMessageService', () => {
     });
   });
 
+  describe('the effects a line said as a piece keeps a copy of', () => {
+    const BURNING = 'color:tint/orange glow:orange motion:tremble';
+    let service: ChatMessageService;
+    let chatTab: ChatTab;
+    let hero: GameCharacter;
+
+    beforeEach(() => {
+      service = TestBed.inject(ChatMessageService);
+      PeerCursor.createMyCursor();
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      chatTab = new ChatTab();
+      chatTab.initialize();
+      ObjectStore.instance.add(chatTab);
+      hero = GameCharacter.create('ヒロ', 1, '');
+      hero.pictureEffects = BURNING;
+    });
+
+    afterEach(() => {
+      hero.destroy();
+      chatTab.destroy();
+      PeerCursor.myCursor = null!;
+    });
+
+    it('is kept by every line the service says as the piece', () => {
+      const lines = [
+        service.sendMessage(chatTab, '行くぞ', null, hero.identifier),
+        service.sendStamp(chatTab, 'seal:ok', '［了解］', hero.identifier)!,
+        service.sendVerbatim(chatTab, '覚悟しろ', { kind: 'character', character: hero })!,
+      ];
+
+      expect(lines.map((line) => line.pictureEffects)).toEqual([BURNING, BURNING, BURNING]);
+    });
+
+    it('is kept by no line said as the seat itself, under a name of its own, or as the room', () => {
+      const lines = [
+        service.sendMessage(chatTab, 'では', null, PeerCursor.myCursor.identifier),
+        service.sendAsNamed(chatTab, 'ギィ', null, '扉'),
+        service.sendVerbatim(chatTab, '夜が来た', { kind: 'system' })!,
+        service.sendSystemMessageToTab(chatTab, 'お知らせ'),
+      ];
+
+      expect(lines.map((line) => line.pictureEffects ?? '')).toEqual(['', '', '', '']);
+    });
+  });
+
   describe('how the speaker’s dice look', () => {
     function said(role?: PeerRole): ChatMessage {
       const service = TestBed.inject(ChatMessageService);

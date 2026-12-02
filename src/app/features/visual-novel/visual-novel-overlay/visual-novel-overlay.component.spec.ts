@@ -46,6 +46,7 @@ import { VisualNovelSettingsService } from '@axe/features/visual-novel/visual-no
 import { VisualNovelSoundBoardComponent } from '@axe/features/visual-novel/visual-novel-sound-board/visual-novel-sound-board.component';
 import { installPanelLayer } from '@axe/testing/panel-layer';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 import GameSystemClass from 'bcdice/lib/game_system';
 
 describe('VisualNovelOverlayComponent', () => {
@@ -404,6 +405,73 @@ describe('VisualNovelOverlayComponent', () => {
     expect(stage.querySelectorAll('[data-testid="vn-stage-model"]')).toHaveLength(1);
     expect(stage.querySelectorAll('img[alt="アリス"]')).toHaveLength(0);
     expect(stage.querySelectorAll('img[alt="ボブ"]')).toHaveLength(1);
+  });
+
+  describe('the effects a portrait on the stage is drawn with', () => {
+    const effectPictures = () =>
+      fixture.debugElement.queryAll(By.directive(EffectPictureComponent)).map((drawn) => ({
+        element: drawn.nativeElement as HTMLElement,
+        picture: drawn.componentInstance as EffectPictureComponent,
+      }));
+
+    it('are those of the line it stands for, moving until the staging is turned down; the rest stand as they were', () => {
+      characterFor('アリス').pictureEffects = 'color:mono motion:float';
+      addMessage('こんにちは', 'アリス', addImage());
+      addMessage('やあ', 'ボブ', addImage());
+      createComponent();
+      characterFor('アリス').pictureEffects = '';
+      fixture.detectChanges();
+
+      const [alice] = effectPictures();
+      expect(effectPictures()).toHaveLength(1);
+      expect([alice.picture.effects(), alice.picture.moving(), alice.picture.alt()]).toEqual([
+        'color:mono motion:float',
+        true,
+        'アリス',
+      ]);
+      expect((fixture.nativeElement as HTMLElement).querySelector('img[alt="ボブ"]')?.parentElement?.tagName).toBe(
+        'DIV'
+      );
+
+      TestBed.inject(VisualNovelSettingsService).setReduceMotion(true);
+      fixture.detectChanges();
+      expect(alice.picture.moving()).toBe(false);
+    });
+
+    it('lie inside the flip and the emphasis, which go on as they did', () => {
+      tab.addMessage({
+        from: 'test-user',
+        name: 'アリス',
+        text: 'ふふ',
+        timestamp: nextTimestamp++,
+        imageIdentifier: addImage(),
+        sendFrom: characterFor('アリス').identifier,
+        vnEmote: 'flip',
+        pictureEffects: 'blink:flash/green',
+      });
+      createComponent();
+      fixture.detectChanges();
+
+      const [alice] = effectPictures();
+      expect(alice.element.classList).toContain('-scale-x-100');
+      expect(alice.element.parentElement?.parentElement?.classList).toContain('scale-105');
+    });
+
+    it('colour the canvas of a speaker standing as a model, the model inside the picture', () => {
+      characterFor('アリス').pictureEffects = 'color:tint/blue';
+      addMessage('こんにちは', 'アリス', addImage());
+      characterFor('アリス').modelIdentifier = 'knight';
+      vi.spyOn(TestBed.inject(ModelStorage), 'get').mockImplementation(
+        (identifier) => (identifier === 'knight' ? { isReady: true, url: 'blob:knight' } : null) as never
+      );
+      createComponent();
+      fixture.detectChanges();
+
+      const [alice] = effectPictures();
+      expect(alice.picture.effects()).toBe('color:tint/blue');
+      expect(alice.element.querySelectorAll('[data-testid="vn-stage-model"]')).toHaveLength(1);
+      expect(alice.element.querySelector('img')).toBeNull();
+    });
   });
 
   it('keeps a player off it', () => {

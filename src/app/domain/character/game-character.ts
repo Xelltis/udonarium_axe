@@ -227,6 +227,12 @@ export class GameCharacter extends OwnedTabletopObject {
   @SyncVar() modelMotions: string = '';
   /** What its model does with the shapes it can be blended towards, as `writeModelFace` writes it; empty for the model's own. */
   @SyncVar() modelFace: string = '';
+  /**
+   * The effects kept on the piece's picture, as `writePictureEffects` writes them; empty for none,
+   * which draws the picture as it is. Read it through `readPictureEffects`, as a peer of a version
+   * that has never heard of them sends the piece without it. A part shows its body's.
+   */
+  @SyncVar() pictureEffects: string = '';
 
   @SyncVar() chatColorCode: string[] = [...DEFAULT_CHAT_COLOR_CODES];
   /** The bubble each colour is shown on, per theme. An empty entry is worked out instead. */

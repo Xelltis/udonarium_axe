@@ -4,6 +4,8 @@ import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { InnerXml, ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { GameCharacter } from '@axe/domain/character/game-character';
+import { pictureLookOf } from '@axe/domain/character/picture-look-of';
 import { ChatLogExporter } from '@axe/domain/chat/chat-log-exporter';
 import { ChatMessage, ChatMessageContext } from '@axe/domain/chat/chat-message';
 import { SYSTEM_CHAT_TAB_IDENTIFIER } from '@axe/domain/chat/constants';
@@ -15,6 +17,17 @@ const DEFAULT_IMAGE_IDENTIFIERS: readonly string[] = ['a', 'b', 'c', 'd', 'e', '
 /** Who said it and when, as one key, joined on a character no name of anybody can hold. */
 function speakerMomentKey(from: string, timestamp: number): string {
   return `${timestamp}\0${from}`;
+}
+
+/**
+ * The effects a line keeps a copy of: those the picture of the piece it is said as shows as it is
+ * said. None for a notice from the tool, a dice bot's answer among them, and none for a line said as
+ * no piece, as by somebody under their own name.
+ */
+function pictureLookSaidIn(line: ChatMessage): string {
+  if (line.isSystem || line.isSystemMessage) return '';
+  const speaker = ObjectStore.instance.get(`${line.sendFrom ?? ''}`);
+  return speaker instanceof GameCharacter ? pictureLookOf(speaker) : '';
 }
 
 @SyncObject('chat-tab')
@@ -314,6 +327,10 @@ export class ChatTab extends ObjectNode implements InnerXml {
    * A line built from a message context, not yet in the store nor in this tab: for a line somebody
    * else will place, such as the room server rolling its dice. Fields left empty are not copied,
    * and the portrait slot is left for addMessage to fill.
+   *
+   * Every line is made here, whatever said it, so here a line said as a piece takes a copy of the
+   * effects its picture shows (see `pictureLookSaidIn`). A context that names the effects itself, as
+   * a line copied from another tab does, keeps those, an empty one keeping none.
    */
   createMessage(message: ChatMessageContext): ChatMessage {
     const chat = new ChatMessage();
@@ -332,6 +349,10 @@ export class ChatTab extends ObjectNode implements InnerXml {
       } else {
         (chat as unknown as Record<string, unknown>)[key] = value;
       }
+    }
+    if (!Object.hasOwn(message, 'pictureEffects')) {
+      const look = pictureLookSaidIn(chat);
+      if (look) chat.pictureEffects = look;
     }
     return chat;
   }

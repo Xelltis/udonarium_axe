@@ -62,7 +62,14 @@
         (contextmenu)="onEntryContextMenu($event, entry)"
       >
         <span class="rounded-ui-sm bg-ui-elevated size-9 shrink-0 overflow-hidden">
-          @if (entry.imageUrl.length > 0) {
+          @if (entry.imageUrl.length > 0 && entry.pictureEffects) {
+            <ui-effect-picture
+              framing="icon"
+              pictureClass="size-full object-cover object-top"
+              [src]="entry.imageUrl"
+              [effects]="entry.pictureEffects"
+            />
+          } @else if (entry.imageUrl.length > 0) {
             <img class="size-full object-cover object-top" [src]="entry.imageUrl | safe: 'resourceUrl'" alt="" />
           }
         </span>

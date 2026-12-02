@@ -8,6 +8,7 @@ import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clamp } from '@axe/core/util/clamp';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { showsPictureLook } from '@axe/domain/character/picture-look-of';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
@@ -159,6 +160,7 @@ export class VnStageViewService {
         speaker: this.speakingPieceOf(message.sendFrom ?? ''),
         isDiceCommand: this.playback.isDiceCommandAt(i),
         emote: vnEmoteOf(message.vnEmote, readableMessageText(message, this.t)),
+        pictureEffects: `${message.pictureEffects ?? ''}`,
       });
     }
     return buildVnStage(
@@ -219,6 +221,19 @@ export class VnStageViewService {
       if (model && this.modelStorage.get(model.identifier)?.isReady) modelled.set(character.id, piece);
     }
     return modelled;
+  });
+
+  /**
+   * The effects the portraits on the stage are drawn with, by the piece's identifier: those the line
+   * each stands for kept. One drawn with none is left out, and stands as it did before there were
+   * effects.
+   */
+  readonly stageLooks = computed<ReadonlyMap<string, string>>(() => {
+    const looks = new Map<string, string>();
+    for (const character of this.stageCharacters()) {
+      if (showsPictureLook(character.pictureEffects)) looks.set(character.id, character.pictureEffects);
+    }
+    return looks;
   });
 
   readonly activeStageCharacter = computed(

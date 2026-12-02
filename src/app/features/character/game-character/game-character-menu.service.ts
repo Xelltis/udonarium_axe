@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { BattleLaunchLoaderService } from '@axe/application/battle/battle-launch-loader.service';
 import { CardHandsService } from '@axe/application/card/card-hands.service';
+import { PictureEffectService } from '@axe/application/character/picture-effect.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { PieceResetService } from '@axe/application/character/piece-reset.service';
 import { ResourceSliderService } from '@axe/application/character/resource-slider.service';
@@ -64,6 +65,7 @@ import {
   screenCentreOf,
 } from '@axe/features/character/game-character/game-character-menu-opener.service';
 import { buildPartContextMenu } from '@axe/features/character/game-character/part-context-menu';
+import { PICTURE_EFFECTS_OFFERED } from '@axe/features/character/game-character/picture-effect-context-menu';
 import {
   doesAnything,
   offeredPieceResets,
@@ -129,6 +131,7 @@ export class GameCharacterMenuService {
   private readonly ride = inject(RideService);
   private readonly parts = inject(PiecePartsService);
   private readonly stealth = inject(StealthService);
+  private readonly pictureEffects = inject(PictureEffectService);
   private readonly resourceSliders = inject(ResourceSliderService);
   private readonly disclosureService = inject(DisclosureService);
   private readonly battle = inject(BattleLaunchLoaderService);
@@ -256,6 +259,7 @@ export class GameCharacterMenuService {
           ? (held) => (held ? this.cardHands.holdHand(char) : this.cardHands.releaseHand(char))
           : undefined,
         handHasCards: this.cardHands.handOf(characterHolderOf(char.identifier))().length > 0,
+        pictureEffects: PICTURE_EFFECTS_OFFERED ? this.pictureEffects : undefined,
       },
       this.translateFn,
       overlapEntries,

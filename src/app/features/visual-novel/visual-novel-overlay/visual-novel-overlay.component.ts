@@ -93,6 +93,7 @@ import {
   VisualNovelSoundBoardComponent,
 } from '@axe/features/visual-novel/visual-novel-sound-board/visual-novel-sound-board.component';
 import { DiceRollStageComponent } from '@axe/ui/components/dice-roll-stage/dice-roll-stage.component';
+import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { ModelPreviewComponent } from '@axe/ui/components/piece-model-fields/model-preview.component';
 import { RubyTextComponent } from '@axe/ui/components/ruby-text/ruby-text.component';
@@ -133,6 +134,7 @@ type VisualNovelPopover = 'soundBoard' | 'slotGuide' | 'palette' | 'shortcutHelp
     ModelPreviewComponent,
     DiceRollStageComponent,
     UiEmptyStateComponent,
+    EffectPictureComponent,
   ],
 })
 export class VisualNovelOverlayComponent {
@@ -313,6 +315,8 @@ export class VisualNovelOverlayComponent {
   protected readonly stageModels = this.stage.stageModels;
   /** How far a model on the stage is turned from facing the reader, in degrees, and the other way once it is flipped. */
   protected readonly modelTurnDeg = 18;
+  /** The effects the portraits on the stage are drawn with, by the piece's identifier, for those drawn with any. */
+  protected readonly stageLooks = this.stage.stageLooks;
   readonly activeStageCharacter = this.stage.activeStageCharacter;
   readonly diceCommand = this.stage.diceCommand;
   readonly systemSpeaker = this.stage.systemSpeaker;

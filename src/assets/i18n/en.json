@@ -2778,6 +2778,57 @@
         "title": "Memo: {{name}}",
         "placeholder": "What to keep with this piece: belongings, flags and the like",
         "hint": "It can also be read on the card that opens on the piece, switched with the status."
+      },
+      "pictureEffect": {
+        "menu": "Picture effects",
+        "chooseInDetail": "Choose one by one…",
+        "clear": "Remove",
+        "family": {
+          "color": "Colour",
+          "glow": "Edge",
+          "fade": "Fade",
+          "motion": "Motion",
+          "blink": "Blink"
+        },
+        "kind": {
+          "tint": "Tint",
+          "mono": "Black and white",
+          "sepia": "Sepia",
+          "silhouette": "Silhouette",
+          "dark": "Darken",
+          "invert": "Invert",
+          "glow": "Glowing edge",
+          "ghost": "See-through",
+          "tremble": "Tremble",
+          "sway": "Sway",
+          "float": "Float",
+          "pulse": "Pulse",
+          "wobble": "Stagger",
+          "hop": "Bounce",
+          "blink": "Blink",
+          "flash": "Colour flash",
+          "shine": "Edge flash"
+        },
+        "preset": {
+          "poison": "Poison",
+          "bleeding": "Bleeding",
+          "burning": "Burning",
+          "paralysis": "Paralysis",
+          "sleep": "Sleep",
+          "petrified": "Petrified",
+          "confusion": "Confusion",
+          "charm": "Charm",
+          "fear": "Fear",
+          "blind": "Blind",
+          "silence": "Silence",
+          "slow": "Slow",
+          "dying": "Dying",
+          "invisible": "Invisible",
+          "excited": "Excited",
+          "floating": "Floating",
+          "unidentified": "Unidentified",
+          "blessed": "Blessed"
+        }
       }
     },
     "light": {

@@ -45,6 +45,7 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { SAID_HIDDEN_NAME } from '@axe/domain/character/hidden-name';
+import { showsPictureLook } from '@axe/domain/character/picture-look-of';
 import { ChatBookmarkKind } from '@axe/domain/chat/chat-bookmark';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { chatOfferShown } from '@axe/domain/chat/chat-offer';
@@ -86,6 +87,7 @@ import { ChatTickerSelectionService } from '@axe/features/chat/chat-ticker-selec
 import { StampPickerService } from '@axe/features/chat/stamp/stamp-picker.service';
 import { SystemAvatarMenuService } from '@axe/features/chat/system-avatar-menu.service';
 import { DiceRollStageComponent } from '@axe/ui/components/dice-roll-stage/dice-roll-stage.component';
+import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 import { StampComponent } from '@axe/ui/components/stamp/stamp.component';
 import { roomStampViewSource, stampMarkup, stampViewOf } from '@axe/ui/components/stamp/stamp-view';
 import { ChatColorStylePipe } from '@axe/ui/pipes/chat-color-style.pipe';
@@ -141,6 +143,7 @@ interface ChatToolButton {
     TranslocoModule,
     DiceRollStageComponent,
     ChatLineEditorComponent,
+    EffectPictureComponent,
   ],
 })
 export class ChatMessageComponent {
@@ -779,6 +782,16 @@ export class ChatMessageComponent {
     this.objectChange.versionOf(chatMessage.identifier)();
     this.objectChange.fileVersion();
     return chatMessage.image ?? ImageFile.Empty;
+  });
+  /**
+   * The effects the speaker's picture showed as the line was said, which its icon is drawn with,
+   * holding still; empty for a line that kept none, whose icon is drawn as it is.
+   */
+  protected readonly iconEffects = computed(() => {
+    const chatMessage = this.chatMessageInput();
+    this.objectChange.versionOf(chatMessage.identifier)();
+    const effects = `${chatMessage.pictureEffects ?? ''}`;
+    return showsPictureLook(effects) ? effects : '';
   });
   readonly attachmentImageFiles = computed(() => {
     const chatMessage = this.chatMessageInput();

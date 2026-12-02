@@ -1,4 +1,4 @@
-import { NgStyle } from '@angular/common';
+import { NgStyle, NgTemplateOutlet } from '@angular/common';
 import {
   afterEveryRender,
   afterNextRender,
@@ -18,8 +18,11 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { showsPictureLook } from '@axe/domain/character/picture-look-of';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
+import { portraitSlotLooks } from '@axe/domain/chat/portrait-slot-looks';
+import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 
 const PORTRAIT_COUNT = 12;
@@ -33,13 +36,15 @@ export interface PortraitSlot {
   readonly zIndex: number;
   readonly opacity: number;
   readonly height: number;
+  /** The effects the picture is drawn with, those of the line that stood it there; empty for none. */
+  readonly effects: string;
 }
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'chat-portrait-img',
   templateUrl: './chat-portrait-img.component.html',
-  imports: [NgStyle, SafePipe],
+  imports: [NgStyle, NgTemplateOutlet, SafePipe, EffectPictureComponent],
 })
 export class ChatPortraitImageComponent {
   chatMessageService = inject(ChatMessageService);
@@ -113,7 +118,7 @@ export class ChatPortraitImageComponent {
     this.fileVer();
     const chatTab = this.chatTab;
     const chatTabList = this.chatTabList;
-    const slots: PortraitSlot[] = [];
+    const slots: Omit<PortraitSlot, 'effects'>[] = [];
 
     for (let pos = 0; pos < PORTRAIT_COUNT; pos++) {
       const imageIdentifier = chatTab?.imageIdentifier?.[pos] ?? '';
@@ -131,8 +136,26 @@ export class ChatPortraitImageComponent {
 
       slots.push({ pos, imageFileUrl, zIndex, opacity, height });
     }
-    return slots;
+    const standing = slots.filter((slot) => slot.imageFileUrl).map((slot) => slot.pos);
+    const looks = chatTab ? portraitSlotLooks(chatTab, standing) : [];
+    return slots.map((slot) => {
+      const effects = looks[slot.pos] ?? '';
+      return { ...slot, effects: showsPictureLook(effects) ? effects : '' };
+    });
   });
+
+  /** Where a slot's picture stands along the band and up from its foot, as the transform that puts it there. */
+  protected slotPlace(slot: PortraitSlot): string {
+    return (
+      'translateX( calc( (' +
+      this.portraitAreaWidth() +
+      'px - 100% ) / 11 * ' +
+      slot.pos +
+      ' ) ) translateY(' +
+      this.portraitYPos() +
+      'px)'
+    );
+  }
 
   readonly bandHeight = computed<number>(() => {
     if (!this.isPortraitInWindow() || this.vnMode.active()) return 0;

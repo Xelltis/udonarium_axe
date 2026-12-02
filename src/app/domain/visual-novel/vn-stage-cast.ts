@@ -34,6 +34,11 @@ export interface VnStageSource {
   speaker: VnStagePiece | null;
   isDiceCommand: boolean;
   emote: VnEmote;
+  /**
+   * The effects the speaker's picture showed as the line was said, as the line kept them; none
+   * where it kept none, as a line of an older version, or one of a recording that holds no copy.
+   */
+  pictureEffects?: string;
 }
 
 /**
@@ -58,6 +63,11 @@ export interface VnStageCharacter {
   isFlipped: boolean;
   /** Standing for the last time: the line being read is the one they leave on. */
   isLeaving: boolean;
+  /**
+   * The effects the portrait is drawn with: those of the line it stands for, the one it was said
+   * with, as the line kept them; empty for none.
+   */
+  pictureEffects: string;
 }
 
 /** The same span the chat portraits use, so slot 0 and slot 11 land on the same edges. */
@@ -164,7 +174,7 @@ export function stageCutFor(resetAt: number, currentPlacedAt: number, isLatest: 
  * that {@link standsOnNovelStage} are passed over; a character who left the stage is dropped,
  * unless the current line is the one they leave on. A location or scene line clears the stage. The
  * cast is ordered by slot, spread apart, and the speaker of an ordinary current line is marked
- * active.
+ * active. Each stands with the picture and the effects of the line it stands for.
  */
 export function buildVnStage(
   window: readonly VnStageSource[],
@@ -176,7 +186,10 @@ export function buildVnStage(
   if (!current) return [];
   if (current.emote.kind === 'location' || current.emote.kind === 'scene') return [];
 
-  const found = new Map<string, { name: string; url: string; slot: number; isFlipped: boolean; isLeaving: boolean }>();
+  const found = new Map<
+    string,
+    { name: string; url: string; slot: number; isFlipped: boolean; isLeaving: boolean; pictureEffects: string }
+  >();
   const retired = new Set<string>();
   for (let i = window.length - 1; i >= 0 && found.size < VN_STAGE_MAX; i--) {
     const source = window[i];
@@ -201,6 +214,7 @@ export function buildVnStage(
         slot: slotOf(resolveSlot(source)),
         isFlipped: source.emote.flipped,
         isLeaving: true,
+        pictureEffects: source.pictureEffects ?? '',
       });
       continue;
     }
@@ -212,6 +226,7 @@ export function buildVnStage(
       slot: slotOf(resolveSlot(source)),
       isFlipped: source.emote.flipped,
       isLeaving: false,
+      pictureEffects: source.pictureEffects ?? '',
     });
   }
   if (found.size < 1) return [];
@@ -237,5 +252,6 @@ export function buildVnStage(
     isActive: id === activeIdentity,
     isFlipped: info.isFlipped,
     isLeaving: info.isLeaving,
+    pictureEffects: info.pictureEffects,
   }));
 }

@@ -199,17 +199,47 @@
     >
       <div [class]="portraitAnimationClass()">
         @if (stageModels().get(chara.id); as piece) {
-          <model-preview
-            class="block drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
-            [class]="
-              classes(isCompact() ? 'h-[46dvh] w-[30dvh]' : 'h-[56dvh] w-[36dvh]', chara.isActive ? speakClass() : '')
-            "
-            data-testid="vn-stage-model"
-            [bare]="true"
-            [turnable]="false"
-            [turned]="chara.isFlipped ? modelTurnDeg : -modelTurnDeg"
-            [speaking]="chara.isActive && isTyping()"
-            [target]="$any(piece)"
+          @if (stageLooks().get(chara.id); as effects) {
+            <ui-effect-picture
+              class="drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
+              [class]="chara.isActive ? speakClass() : ''"
+              [effects]="effects"
+              [moving]="!settings.reduceMotion()"
+            >
+              <model-preview
+                class="block"
+                [class]="isCompact() ? 'h-[46dvh] w-[30dvh]' : 'h-[56dvh] w-[36dvh]'"
+                data-testid="vn-stage-model"
+                [bare]="true"
+                [turnable]="false"
+                [turned]="chara.isFlipped ? modelTurnDeg : -modelTurnDeg"
+                [speaking]="chara.isActive && isTyping()"
+                [target]="$any(piece)"
+              />
+            </ui-effect-picture>
+          } @else {
+            <model-preview
+              class="block drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
+              [class]="
+                classes(isCompact() ? 'h-[46dvh] w-[30dvh]' : 'h-[56dvh] w-[36dvh]', chara.isActive ? speakClass() : '')
+              "
+              data-testid="vn-stage-model"
+              [bare]="true"
+              [turnable]="false"
+              [turned]="chara.isFlipped ? modelTurnDeg : -modelTurnDeg"
+              [speaking]="chara.isActive && isTyping()"
+              [target]="$any(piece)"
+            />
+          }
+        } @else if (stageLooks().get(chara.id); as effects) {
+          <ui-effect-picture
+            class="drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
+            [class]="classes(chara.isActive ? speakClass() : '', chara.isFlipped ? '-scale-x-100' : '')"
+            [src]="chara.url"
+            [alt]="chara.name"
+            [effects]="effects"
+            [moving]="!settings.reduceMotion()"
+            [pictureClass]="classes('w-auto max-w-none', isCompact() ? 'h-[46dvh]' : 'h-[56dvh]')"
           />
         } @else {
           <img

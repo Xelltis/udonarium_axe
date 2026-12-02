@@ -5,25 +5,23 @@
         @if (chatTab.portraitDisplayFlag) {
           @if (isPortraitDispMode()) {
             @for (slot of portraitSlots(); track slot.pos) {
-              @if (slot.imageFileUrl) {
-                <img
-                  class="pos absolute z-1 h-62.5 p-0 align-bottom"
-                  [src]="slot.imageFileUrl | safe: 'resourceUrl'"
-                  [ngStyle]="{
-                    transform:
-                      'translateX( calc( (' +
-                      portraitAreaWidth() +
-                      'px - 100% ) / 11 * ' +
-                      slot.pos +
-                      ' ) ) translateY(' +
-                      portraitYPos() +
-                      'px)',
-                    'z-index': slot.zIndex,
-                    opacity: slot.opacity,
-                    height: slot.height + 'px',
-                  }"
-                  (mousedown)="portraitClick(slot.pos)"
-                />
+              @if (slot.imageFileUrl && slot.effects) {
+                @defer (on immediate) {
+                  <ui-effect-picture
+                    class="pos absolute z-1 p-0"
+                    pictureClass="max-w-none"
+                    [src]="slot.imageFileUrl"
+                    [effects]="slot.effects"
+                    [moving]="true"
+                    [pictureHeightPx]="slot.height"
+                    [ngStyle]="{ transform: slotPlace(slot), 'z-index': slot.zIndex, opacity: slot.opacity }"
+                    (mousedown)="portraitClick(slot.pos)"
+                  />
+                } @placeholder {
+                  <ng-container [ngTemplateOutlet]="plainPortrait" [ngTemplateOutletContext]="{ $implicit: slot }" />
+                }
+              } @else if (slot.imageFileUrl) {
+                <ng-container [ngTemplateOutlet]="plainPortrait" [ngTemplateOutletContext]="{ $implicit: slot }" />
               }
             }
           }
@@ -32,3 +30,17 @@
     </div>
   </div>
 </div>
+
+<ng-template #plainPortrait let-slot>
+  <img
+    class="pos absolute z-1 h-62.5 p-0 align-bottom"
+    [src]="slot.imageFileUrl | safe: 'resourceUrl'"
+    [ngStyle]="{
+      transform: slotPlace(slot),
+      'z-index': slot.zIndex,
+      opacity: slot.opacity,
+      height: slot.height + 'px',
+    }"
+    (mousedown)="portraitClick(slot.pos)"
+  />
+</ng-template>

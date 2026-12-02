@@ -3,6 +3,11 @@ import { readFileSync } from 'node:fs';
 import { CHAT_OFFER_SEND_REFUSALS } from '@axe/application/chat/chat-offer.service';
 import { MAP_KINDS } from '@axe/application/tabletop/map-generation/map-settings';
 import { AGENT_TOOLS } from '@axe/core/agent/agent-tools';
+import {
+  PICTURE_EFFECT_FAMILIES,
+  PICTURE_EFFECT_KINDS,
+  PICTURE_EFFECT_PRESETS,
+} from '@axe/domain/character/picture-effect';
 import { CHAT_OFFER_KINDS, CHAT_OFFER_REFUSALS } from '@axe/domain/chat/chat-offer';
 import { CHAT_SOUND_TYPES } from '@axe/domain/chat/chat-sound';
 import { AILMENT_LOOKS } from '@axe/domain/effect/ailment-looks';
@@ -116,6 +121,9 @@ const CHOICES: Record<string, readonly string[]> = {
   'feature.ambience.brightness_': AMBIENCE_BRIGHTNESS,
   'feature.tabletop.shownTo_': SHOWN_TO,
   'feature.character.moveMode_': MOVE_MODES,
+  'feature.character.pictureEffect.family.': PICTURE_EFFECT_FAMILIES,
+  'feature.character.pictureEffect.kind.': PICTURE_EFFECT_KINDS,
+  'feature.character.pictureEffect.preset.': PICTURE_EFFECT_PRESETS.map((preset) => preset.id),
   'feature.mapEditor.function.role_': MAP_FUNCTION_ROLES,
   'feature.mapEditor.function.triggerMoment_': TRIGGER_MOMENTS,
   'feature.mapEditor.function.triggerRepeat_': TRIGGER_REPEATS,

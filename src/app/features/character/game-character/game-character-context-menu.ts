@@ -25,6 +25,10 @@ import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { asMoveMode, MOVE_MODES } from '@axe/domain/tabletop/move/move-mode';
 import {
+  buildPictureEffectMenu,
+  type PictureEffectChanger,
+} from '@axe/features/character/game-character/picture-effect-context-menu';
+import {
   buildPieceResetMenu,
   type PieceResetChoice,
 } from '@axe/features/character/game-character/piece-reset-context-menu';
@@ -117,6 +121,11 @@ export interface GameCharacterContextMenuCallbacks {
   onSetHandHeld?: (held: boolean) => void;
   /** Whether cards are held in the piece's hand, which keeps it from letting go of the hand. */
   handHasCards?: boolean;
+  /**
+   * Changes the effects on the piece's picture, offered among the buffs where it may change the
+   * piece's (see {@link buildPictureEffectMenu}). Left out where they are not offered.
+   */
+  pictureEffects?: PictureEffectChanger;
 }
 
 /**
@@ -376,6 +385,7 @@ export function buildGameCharacterContextMenuModel(
           },
         ]
       : []),
+    ...(callbacks.pictureEffects ? buildPictureEffectMenu([char], callbacks.pictureEffects, t) : []),
     ...(registeredShapes.length > 0 && callbacks.onInvokeRangeShape
       ? [
           {

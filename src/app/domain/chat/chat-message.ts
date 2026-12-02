@@ -77,6 +77,7 @@ export interface ChatMessageContext {
   mastersWords?: string;
   via?: string;
   offer?: string;
+  pictureEffects?: string;
 }
 
 @SyncObject('chat')
@@ -172,6 +173,14 @@ export class ChatMessage extends ObjectNode implements ChatMessageContext {
    * and one of a room or a version that never wrote it, reads back empty.
    */
   @SyncVar() offer: string;
+  /**
+   * The effects the speaker's picture showed as the line was said, as `pictureLookOf` read them off
+   * the piece: a copy, so the line's icon and portrait go on showing them however the piece is
+   * changed afterwards. Read it through `readPictureEffects`. Left without an initialiser, as `offer`
+   * is: only a line said as a piece showing effects writes it, and every other line, and one of a
+   * room or a version that never wrote it, reads back empty, its picture drawn as it is.
+   */
+  @SyncVar() pictureEffects: string;
   @SyncVar() messColor: string;
   /** The bubble the sender asked for on each theme. Empty is worked out from the colour. */
   @SyncVar() messBubbleLight: string = '';

@@ -62,6 +62,34 @@ describe('buildVnStage()', () => {
     expect(stage[0].url).toBe('url://image-alice');
   });
 
+  it('stands each with the effects of the line it stands for, and none for a line that kept none', () => {
+    const stage = buildVnStage(
+      [
+        source({ name: 'ボブ', imageIdentifier: 'image-bob', imagePos: 6, pictureEffects: 'color:mono' }),
+        source({ name: 'アリス', imagePos: 0, pictureEffects: 'blink:flash/green' }),
+        source({ name: 'ボブ', imageIdentifier: 'image-bob', imagePos: 6 }),
+      ],
+      resolveUrl
+    );
+
+    expect(stage.map((chara) => [chara.name, chara.pictureEffects])).toEqual([
+      ['アリス', 'blink:flash/green'],
+      ['ボブ', ''],
+    ]);
+  });
+
+  it('stands the one leaving on the line they leave on with that line’s effects', () => {
+    const stage = buildVnStage(
+      [
+        source({ pictureEffects: 'color:mono' }),
+        source({ pictureEffects: 'fade:ghost', emote: emote({ exited: true }) }),
+      ],
+      resolveUrl
+    );
+
+    expect(stage.map((chara) => [chara.isLeaving, chara.pictureEffects])).toEqual([[true, 'fade:ghost']]);
+  });
+
   it('orders them by their place and keeps only the latest line of a name', () => {
     const stage = buildVnStage(
       [

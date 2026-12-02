@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
@@ -11,6 +12,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { VisualNovelBacklogComponent } from '@axe/features/visual-novel/visual-novel-backlog/visual-novel-backlog.component';
 import { VisualNovelPlaybackService } from '@axe/features/visual-novel/visual-novel-playback.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 
 describe('VisualNovelBacklogComponent', () => {
   let component: VisualNovelBacklogComponent;
@@ -71,6 +73,25 @@ describe('VisualNovelBacklogComponent', () => {
     const entry = component.entries()[0];
     expect(entry.text).toBe('やあ');
     expect(entry.suffix).toBe('〔叫び・ゆれ〕');
+  });
+
+  it('draws the icon of a line with the effects it kept, holding still, and that of one that kept none as it was', () => {
+    addMessage('燃える', 'アリス', { imageIdentifier: addImage(), pictureEffects: 'color:tint/orange motion:tremble' });
+    addMessage('やあ', 'ボブ', { imageIdentifier: addImage() });
+    addMessage('お知らせ', 'System', { from: 'System', imageIdentifier: addImage(), pictureEffects: 'color:mono' });
+    createComponent();
+
+    expect(component.entries().map((entry) => entry.pictureEffects)).toEqual([
+      'color:tint/orange motion:tremble',
+      '',
+      '',
+    ]);
+    const icons = fixture.debugElement.queryAll(By.directive(EffectPictureComponent));
+    expect(icons).toHaveLength(1);
+    const icon = icons[0].componentInstance as EffectPictureComponent;
+    expect([icon.framing(), icon.moving()]).toEqual(['icon', false]);
+    const plain = (fixture.nativeElement as HTMLElement).querySelectorAll('[data-vn-log-id] > span:first-child > img');
+    expect(plain).toHaveLength(1);
   });
 
   it('narrows by a word in the body or the name', () => {

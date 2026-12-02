@@ -1,0 +1,46 @@
+<span
+  #figure
+  class="relative block origin-bottom"
+  [class]="isIcon() ? '@container-size size-full' : ''"
+  [style.transform]="figureTransform()"
+  [style.opacity]="figureOpacity()"
+  [style.filter]="figureFilter()"
+>
+  @if (src()) {
+    <img
+      class="block"
+      [class]="pictureClass()"
+      [src]="src() | safe: 'resourceUrl'"
+      [alt]="alt()"
+      [style.filter]="pictureFilter()"
+      [style.height.px]="pictureHeightPx()"
+    />
+    @if (tinted()) {
+      <span
+        #tint
+        class="pointer-events-none absolute inset-0 block mask-no-repeat"
+        data-testid="effect-picture-tint"
+        [style.background-color]="tintColour()"
+        [style.opacity]="tintOpacity()"
+        [style.mask-image]="maskImage()"
+        [style.mask-size]="isIcon() ? 'cover' : '100% 100%'"
+        [style.mask-position]="isIcon() ? '50% 0%' : '50% 50%'"
+      ></span>
+    }
+  } @else {
+    <ng-content />
+    <svg class="pointer-events-none absolute size-0" aria-hidden="true">
+      <filter color-interpolation-filters="sRGB" [attr.id]="filterId">
+        <feColorMatrix type="matrix" [attr.values]="matrices()[0]" />
+        <feColorMatrix type="matrix" [attr.values]="matrices()[1]" />
+      </filter>
+    </svg>
+  }
+  @if (ring(); as ring) {
+    <span
+      class="pointer-events-none absolute inset-0 block"
+      data-testid="effect-picture-ring"
+      [style.box-shadow]="ring"
+    ></span>
+  }
+</span>

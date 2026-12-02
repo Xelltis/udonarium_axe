@@ -36,6 +36,7 @@ describe('copiedMessageContext()', () => {
     message.vnEmote = 'shape:shout bubble:shake';
     message.diceLook = '{"material":"metal"}';
     message.diceImageIdentifier = 'ab'.repeat(32);
+    message.pictureEffects = 'color:mono glow:yellow';
 
     expect(copiedMessageContext(message, 4200)).toEqual({
       originFrom: 'user-1',
@@ -49,6 +50,7 @@ describe('copiedMessageContext()', () => {
       imageIdentifier: 'portrait-1',
       attachmentImageIdentifiers: 'shot-1 shot-2',
       imagePos: 3,
+      pictureEffects: 'color:mono glow:yellow',
       vnEmote: 'shape:shout bubble:shake',
       messColor: '#ff0000',
       messBubbleLight: '#fff',
@@ -57,6 +59,10 @@ describe('copiedMessageContext()', () => {
       diceLook: '{"material":"metal"}',
       diceImageIdentifier: 'ab'.repeat(32),
     });
+  });
+
+  it('says the line showed no effects where it kept none, so the copy takes none from the piece as it is now', () => {
+    expect(copiedMessageContext(line(), 4200)).toHaveProperty('pictureEffects', '');
   });
 
   it('carries over the stamp a line was sent with, and writes none for a line without one', () => {

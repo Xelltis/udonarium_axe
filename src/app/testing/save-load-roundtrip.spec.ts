@@ -20,6 +20,7 @@ import {
   writeDefault,
 } from '@axe/domain/character/default-value';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { pictureEffectPresetOf, readPictureEffects } from '@axe/domain/character/picture-effect';
 import { hidesNumberOnChange, playsEffectOnChange } from '@axe/domain/character/resource-feedback';
 import { StatusAccessor } from '@axe/domain/character/status-accessor';
 import { newStatusAilment } from '@axe/domain/character/status-ailment';
@@ -1125,6 +1126,184 @@ describe('save and load round trip', () => {
 
       expect(restoredSection.getAttribute('cs-colspan')).toBe('full');
       expect(restoredSection.getAttribute(DataElementAttribute.POPUP)).toBe('true');
+    });
+  });
+
+  describe('the effects on a piece’s picture', () => {
+    const BURNING = 'color:tint/orange glow:orange motion:tremble';
+
+    afterEach(() => {
+      for (const piece of store.getObjects<GameCharacter>(GameCharacter)) piece.destroy();
+      store.clearDeleteHistory();
+    });
+
+    function bare(identifier: string): GameCharacter {
+      const piece = new GameCharacter(identifier);
+      piece.initialize();
+      return piece;
+    }
+
+    const sentAttributes = (piece: GameCharacter) =>
+      piece.toContext().syncData['attributes'] as Record<string, unknown>;
+
+    it('writes the field empty for a piece carrying none, saved or sent, as stealth is written', () => {
+      const piece = bare('piece-bare');
+
+      expect(piece.toAttributes()).toMatchObject({ pictureEffects: '', stealth: '' });
+      expect(sentAttributes(piece)).toMatchObject({ pictureEffects: '', stealth: '' });
+      expect(serializer.toXml(piece)).toContain('pictureEffects=""');
+    });
+
+    it('goes through a save and a load, and the piece shows what it showed', () => {
+      const piece = bare('piece-burning');
+      piece.pictureEffects = BURNING;
+      const xml = serializer.toXml(piece);
+
+      const read = serializer.parseXml(`<character pictureEffects="${BURNING}"></character>`) as GameCharacter;
+
+      expect(xml).toContain(`pictureEffects="${BURNING}"`);
+      expect(read.pictureEffects).toBe(BURNING);
+      expect(pictureEffectPresetOf(read.pictureEffects)).toBe('burning');
+    });
+
+    it('reads a piece saved before there were effects as carrying none, and writes it back empty', () => {
+      const old = serializer.parseXml('<character isNpc="true"></character>') as GameCharacter;
+
+      expect(old.pictureEffects).toBe('');
+      expect(readPictureEffects(old.pictureEffects)).toEqual([]);
+      expect(serializer.toXml(old)).toContain('pictureEffects=""');
+    });
+
+    it('changes nothing else of what is saved of a piece', () => {
+      const piece = bare('piece-older');
+      const without = serializer.toXml(piece);
+      piece.pictureEffects = BURNING;
+
+      expect(serializer.toXml(piece).replace(`pictureEffects="${BURNING}"`, 'pictureEffects=""')).toBe(without);
+    });
+
+    it('is kept through a save and a load by a version that does not know it, as this one keeps a field it does not know', () => {
+      const read = serializer.parseXml(
+        `<character pictureEffects="${BURNING} aura:spin" laterField="kept"></character>`
+      ) as GameCharacter;
+      const written = serializer.toXml(read);
+
+      expect(written).toContain('laterField="kept"');
+      expect(written).toContain(`pictureEffects="${BURNING} aura:spin"`);
+      expect(readPictureEffects(read.pictureEffects)).toEqual(readPictureEffects(BURNING));
+    });
+
+    it('reads a piece from a peer of an older version, sent without the field, as carrying none', () => {
+      const piece = bare('piece-sent');
+      piece.pictureEffects = BURNING;
+      const { pictureEffects: _left, ...without } = sentAttributes(piece);
+
+      piece.apply({ ...piece.toContext(), syncData: { ...piece.toContext().syncData, attributes: without } });
+
+      expect(piece.pictureEffects).toBe('');
+      expect(readPictureEffects(piece.pictureEffects)).toEqual([]);
+    });
+
+    it('keeps them when a peer of an older version turns the piece and sends it back', () => {
+      const piece = bare('piece-turned');
+      piece.pictureEffects = BURNING;
+      const context = piece.toContext();
+      const attributes = { ...(context.syncData['attributes'] as Record<string, unknown>), rotate: 90 };
+
+      piece.apply({ ...context, syncData: { ...context.syncData, attributes } });
+
+      expect(piece.rotate).toBe(90);
+      expect(piece.pictureEffects).toBe(BURNING);
+    });
+  });
+
+  describe('the effects a line of chat keeps a copy of', () => {
+    const BURNING = 'color:tint/orange glow:orange motion:tremble';
+    const made: ChatMessage[] = [];
+
+    afterEach(() => {
+      for (const message of made.splice(0)) message.destroy();
+      store.clearDeleteHistory();
+    });
+
+    function line(effects?: string): ChatMessage {
+      const message = new ChatMessage();
+      message.initialize();
+      message.value = '燃えろ';
+      if (effects !== undefined) message.pictureEffects = effects;
+      made.push(message);
+      return message;
+    }
+
+    function read(xml: string): ChatMessage {
+      const message = serializer.parseXml(xml) as ChatMessage;
+      made.push(message);
+      return message;
+    }
+
+    const sentAttributes = (message: ChatMessage) =>
+      message.toContext().syncData['attributes'] as Record<string, unknown>;
+
+    it('writes nothing of them on a line that kept none, saved or sent', () => {
+      const plain = line();
+
+      expect(Object.hasOwn(plain.toAttributes(), 'pictureEffects')).toBe(false);
+      expect(Object.hasOwn(sentAttributes(plain), 'pictureEffects')).toBe(false);
+      expect(serializer.toXml(plain)).not.toContain('pictureEffects');
+    });
+
+    it('goes through a save and a load with the line, which shows what it showed', () => {
+      const said = line(BURNING);
+      const xml = serializer.toXml(said);
+      said.destroy();
+      store.clearDeleteHistory();
+
+      const back = read(xml);
+
+      expect(xml).toContain(`pictureEffects="${BURNING}"`);
+      expect(back.pictureEffects).toBe(BURNING);
+      expect(pictureEffectPresetOf(back.pictureEffects)).toBe('burning');
+    });
+
+    it('is written with its line where the tab saves its lines, and only there', () => {
+      const tab = ChatTabList.instance.addChatTab('効果の写し');
+      try {
+        tab.addMessage({ from: 'gm', name: 'ヒロ', text: '燃えろ', timestamp: 1000, pictureEffects: BURNING });
+        tab.addMessage({ from: 'gm', name: 'ヒロ', text: 'まだだ', timestamp: 1001 });
+
+        const saved = tab.innerXml();
+
+        expect(saved.match(/pictureEffects="[^"]*"/g)).toEqual([`pictureEffects="${BURNING}"`]);
+      } finally {
+        tab.destroy();
+      }
+    });
+
+    it('reads a line saved before there were copies as keeping none, and saves it back without them', () => {
+      const old = read('<chat name="ヒロ" imageIdentifier="hero-face" sendFrom="hero">燃えろ</chat>');
+
+      expect(old.pictureEffects ?? '').toBe('');
+      expect(readPictureEffects(old.pictureEffects)).toEqual([]);
+      expect(serializer.toXml(old)).not.toContain('pictureEffects');
+    });
+
+    it('is kept through a save and a load by a version that does not know it, as this one keeps a field it does not know', () => {
+      const back = read(`<chat pictureEffects="${BURNING} aura:spin" laterField="kept">燃えろ</chat>`);
+      const written = serializer.toXml(back);
+
+      expect(written).toContain('laterField="kept"');
+      expect(written).toContain(`pictureEffects="${BURNING} aura:spin"`);
+      expect(readPictureEffects(back.pictureEffects)).toEqual(readPictureEffects(BURNING));
+    });
+
+    it('reads a line from a peer of an older version, sent without the copy, as keeping none', () => {
+      const sent = line(BURNING);
+      const { pictureEffects: _left, ...without } = sentAttributes(sent);
+
+      sent.apply({ ...sent.toContext(), syncData: { ...sent.toContext().syncData, attributes: without } });
+
+      expect(sent.pictureEffects ?? '').toBe('');
+      expect(readPictureEffects(sent.pictureEffects)).toEqual([]);
     });
   });
 

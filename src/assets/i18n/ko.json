@@ -2778,6 +2778,57 @@
         "title": "{{name}}의 메모",
         "placeholder": "소지품이나 플래그 등 이 말에 대해 적어 둘 것",
         "hint": "말에 포인터를 올렸을 때 나오는 카드에서도 스테이터스와 바꿔 가며 읽을 수 있습니다."
+      },
+      "pictureEffect": {
+        "menu": "이미지 효과",
+        "chooseInDetail": "자세히 고르기…",
+        "clear": "해제",
+        "family": {
+          "color": "색",
+          "glow": "테두리",
+          "fade": "투명",
+          "motion": "움직임",
+          "blink": "깜빡임"
+        },
+        "kind": {
+          "tint": "색 입히기",
+          "mono": "흑백",
+          "sepia": "세피아",
+          "silhouette": "그림자",
+          "dark": "어둡게",
+          "invert": "반전",
+          "glow": "빛나는 테두리",
+          "ghost": "비치게",
+          "tremble": "떨림",
+          "sway": "흔들림",
+          "float": "떠오름",
+          "pulse": "맥동",
+          "wobble": "비틀거림",
+          "hop": "통통 튀기",
+          "blink": "깜빡임",
+          "flash": "색 깜빡임",
+          "shine": "테두리 깜빡임"
+        },
+        "preset": {
+          "poison": "독",
+          "bleeding": "출혈",
+          "burning": "연소",
+          "paralysis": "마비",
+          "sleep": "수면",
+          "petrified": "석화",
+          "confusion": "혼란",
+          "charm": "매료",
+          "fear": "공포",
+          "blind": "암흑",
+          "silence": "침묵",
+          "slow": "둔화",
+          "dying": "빈사",
+          "invisible": "투명화",
+          "excited": "흥분",
+          "floating": "부유",
+          "unidentified": "정체불명",
+          "blessed": "축복"
+        }
       }
     },
     "light": {
