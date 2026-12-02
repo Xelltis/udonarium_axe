@@ -279,6 +279,16 @@
         }
       </span>
     }
+    @if (offerButton(); as offer) {
+      <button
+        type="button"
+        class="rounded-ui-sm border-ui-accent bg-ui-accent-bg text-ui-accent ml-1 inline-flex cursor-pointer items-center gap-1 border border-solid px-1.5 py-0.5 align-middle text-[0.9em] [&_.material-icons]:text-[14px]!"
+        data-testid="chat-offer-open"
+        (click)="openOffer()"
+      >
+        <i class="material-icons" aria-hidden="true">{{ offer.icon }}</i>{{ offer.labelKey | transloco }}
+      </button>
+    }
   } @else {
     <span>{{ 'feature.chat.message.secretDice' | transloco }}</span>
   }

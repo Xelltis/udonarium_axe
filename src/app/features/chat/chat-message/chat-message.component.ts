@@ -33,6 +33,7 @@ import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-displ
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
+import { PanelService } from '@axe/application/ui/panel.service';
 import { SkinService } from '@axe/application/ui/skin.service';
 import { ThemeService } from '@axe/application/ui/theme.service';
 import { transientSignal } from '@axe/application/ui/transient-signal';
@@ -46,6 +47,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { SAID_HIDDEN_NAME } from '@axe/domain/character/hidden-name';
 import { ChatBookmarkKind } from '@axe/domain/chat/chat-bookmark';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
+import { chatOfferShown } from '@axe/domain/chat/chat-offer';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
@@ -78,6 +80,7 @@ import {
 } from '@axe/features/chat/chat-message/chat-message-context-menu';
 import { ChatMessageReactionsComponent } from '@axe/features/chat/chat-message/chat-message-reactions.component';
 import { isChatTextHidden, readableChatText } from '@axe/features/chat/chat-message/chat-readable-text';
+import { CHAT_OFFER_BUTTONS, openChatOffer } from '@axe/features/chat/chat-offer/open-chat-offer';
 import { formatChatTickerMessage } from '@axe/features/chat/chat-ticker/chat-ticker-layout';
 import { ChatTickerSelectionService } from '@axe/features/chat/chat-ticker-selection.service';
 import { StampPickerService } from '@axe/features/chat/stamp/stamp-picker.service';
@@ -186,6 +189,7 @@ export class ChatMessageComponent {
   private readonly confirm = inject(ConfirmService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly viewport = inject(ViewportService);
+  private readonly panels = inject(PanelService);
 
   protected get canRevealSecret(): boolean {
     return this.rolePermission.canSeeHidden();
@@ -821,6 +825,24 @@ export class ChatMessageComponent {
   undoReset(): void {
     if (!this.canUndoReset()) return;
     this.pieceReset.takeBack(this.chatMessage);
+  }
+
+  /**
+   * The button a line handing a setting round shows: its mark and words, by what it hands round as
+   * `chatOfferShown` settles it for this reader; null for any other line, and in a window that only
+   * shows lines going past.
+   */
+  protected readonly offerButton = computed(() => {
+    const message = this.chatMessageInput();
+    this.objectChange.versionOf(message.identifier)();
+    if (this.readOnly()) return null;
+    const shown = chatOfferShown(message.offer, message.senderRole, this.rolePermission.role());
+    return shown ? CHAT_OFFER_BUTTONS[shown] : null;
+  });
+
+  /** Opens what the line hands round, to be looked at and taken with a press. */
+  protected openOffer(): void {
+    openChatOffer(this.panels, this.chatMessage.identifier, this.t('feature.chatOffer.title'));
   }
 
   readonly editDraft = signal<string | null>(null);

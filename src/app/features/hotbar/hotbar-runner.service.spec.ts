@@ -110,7 +110,7 @@ describe('HotbarRunnerService', () => {
     it('sends a chat macro as the character', () => {
       const macro = TestBed.inject(CharacterMacroService);
       const send = vi.spyOn(macro, 'sendAsCharacter').mockResolvedValue(null);
-      vi.spyOn(macro, 'currentTab').mockReturnValue({} as never);
+      vi.spyOn(macro, 'currentTab').mockReturnValue({ plCanSpeak: true } as never);
 
       expect(run(slotOf('chat', '2d6+3 攻撃'), character)).toEqual({ ok: true });
       expect(send.mock.calls[0][0]).toBe(character);
@@ -121,6 +121,18 @@ describe('HotbarRunnerService', () => {
       vi.spyOn(TestBed.inject(CharacterMacroService), 'currentTab').mockReturnValue(null);
 
       expect(run(slotOf('chat', '2d6'), character)).toEqual({ ok: false, reason: 'noTab' });
+    });
+
+    it('speaks into no tab the reader’s role may not speak in, whoever set the slot up', () => {
+      const macro = TestBed.inject(CharacterMacroService);
+      const send = vi.spyOn(macro, 'sendAsCharacter').mockResolvedValue(null);
+      vi.spyOn(macro, 'currentTab').mockReturnValue({ plCanSpeak: false } as never);
+      PeerCursor.createMyCursor().role = PeerRole.Player;
+
+      expect(
+        run(slotOf('chat', '2d6', { kind: 'chat', tab: 'gm-only', gameType: '', colorIndex: 0 }), character)
+      ).toEqual({ ok: false, reason: 'notAllowed' });
+      expect(send).not.toHaveBeenCalled();
     });
 
     it('calls for an effect by the name it was given', () => {

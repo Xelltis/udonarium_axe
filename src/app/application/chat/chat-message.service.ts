@@ -329,6 +329,31 @@ export class ChatMessageService {
   }
 
   /**
+   * Hands a setting of this reader's own round a tab, as `writeChatOffer` wrote it, on a line said as
+   * the reader themselves rather than as a piece, with `words` saying what it is wherever it cannot
+   * be taken. Nothing is read out of the words: no dice, no resources, no portrait command. The line
+   * is kept out of the script novel mode reads. Null, sending nothing, where the reader has no
+   * cursor yet or their role may not speak in the tab.
+   */
+  sendOffer(chatTab: ChatTab, words: string, offer: string): ChatMessage | null {
+    const cursor = PeerCursor.myCursor;
+    if (!cursor || !canRoleSpeakTab(chatTab, PeerCursor.myRole)) return null;
+    return chatTab.addMessage({
+      from: Network.instance.peerContext.userId,
+      name: this.makeMessageName(cursor.identifier),
+      imageIdentifier: this.findImageIdentifier(cursor.identifier, 0),
+      timestamp: this.calcTimeStamp(chatTab),
+      tag: OUT_OF_STORY_TAG,
+      text: words,
+      messColor: resolveMessageColor(cursor.chatColorCode[0], '#000000'),
+      sendFrom: cursor.identifier,
+      senderRole: PeerCursor.myRole,
+      ...this.speakerMarks(),
+      offer,
+    });
+  }
+
+  /**
    * Speaks a line into a tab as a piece or a peer, and tells the dice table and resource edits
    * about it.
    *

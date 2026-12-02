@@ -1,12 +1,15 @@
 import { readFileSync } from 'node:fs';
 
+import { CHAT_OFFER_SEND_REFUSALS } from '@axe/application/chat/chat-offer.service';
 import { MAP_KINDS } from '@axe/application/tabletop/map-generation/map-settings';
 import { AGENT_TOOLS } from '@axe/core/agent/agent-tools';
+import { CHAT_OFFER_KINDS, CHAT_OFFER_REFUSALS } from '@axe/domain/chat/chat-offer';
 import { CHAT_SOUND_TYPES } from '@axe/domain/chat/chat-sound';
 import { AILMENT_LOOKS } from '@axe/domain/effect/ailment-looks';
 import { AMBIENCE_BRIGHTNESS } from '@axe/domain/effect/ambience/ambience-brightness';
 import { BEAM_LOOKS } from '@axe/domain/effect/beam-looks';
 import { EFFECT_MOTE_OPTIONS } from '@axe/domain/effect/effect-motes';
+import { OFFERED_SLOT_REFUSALS } from '@axe/domain/hotbar/hotbar-page-offer';
 import { HOTBAR_SLOT_KINDS } from '@axe/domain/hotbar/hotbar-slot-kind';
 import { CUT_IN_EASING_NAMES } from '@axe/domain/media/cubic-bezier';
 import { CUT_IN_ENTRANCES, CUT_IN_EXITS } from '@axe/domain/media/cut-in-animation-presets';
@@ -117,6 +120,11 @@ const CHOICES: Record<string, readonly string[]> = {
   'feature.hotbar.mode.': ['cast', 'field', 'preview'],
   'feature.hotbar.panelName.': ['chatPalette', 'sheet', 'remoteController'],
   'feature.hotbar.turnAction.': ['next', 'prev', 'reset'],
+  'feature.chatOffer.open.': [...CHAT_OFFER_KINDS, 'unreadable'],
+  'feature.chatOffer.words.': CHAT_OFFER_KINDS,
+  'feature.chatOffer.refused.': [...CHAT_OFFER_REFUSALS, 'notAllowed', 'noBar', 'nothing'],
+  'feature.chatOffer.sendRefused.': CHAT_OFFER_SEND_REFUSALS,
+  'feature.chatOffer.hotbar.refused.': OFFERED_SLOT_REFUSALS,
   'feature.media.cutInEditor.clip': CUT_IN_CLIPS,
   'feature.media.cutInEditor.wipe': CUT_IN_WIPES,
   'feature.media.cutInEditor.effect': CUT_IN_EFFECTS,

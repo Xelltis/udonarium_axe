@@ -658,7 +658,8 @@
         "load": "Read a hotbar in",
         "undoRead": "Put back the bar the file replaced",
         "showHint": "Show what the keys do",
-        "fillFromHere": "Put it on the hotbar"
+        "fillFromHere": "Put it on the hotbar",
+        "share": "Share this page in chat"
       },
       "editor": {
         "title": "Slot",
@@ -6558,7 +6559,69 @@
       "keepOver": "Overwrite with the panels open now",
       "rename": "Rename",
       "askForget": "Delete this layout?",
-      "askKeepOver": "Overwrite it with the panels open now?"
+      "askKeepOver": "Overwrite it with the panels open now?",
+      "handRound": "Share in chat",
+      "handed": "Shared \"{{name}}\" in chat"
+    },
+    "chatOffer": {
+      "title": "Shared setting",
+      "from": "Shared by {{name}}",
+      "gone": "This line is no longer here",
+      "open": {
+        "hotbarPage": "View hotbar page",
+        "panelLayout": "View window layout",
+        "unreadable": "Check contents"
+      },
+      "words": {
+        "hotbarPage": "Sharing page {{page}} of my hotbar ({{count}} slots)",
+        "panelLayout": "Sharing the window layout \"{{name}}\" ({{count}} panels)"
+      },
+      "refused": {
+        "tooLarge": "Too large to read",
+        "unreadable": "The contents are broken and cannot be read",
+        "unknownKind": "This version cannot take this kind of setting",
+        "laterForm": "Written in a newer version's form and cannot be read",
+        "notAllowed": "Your current role cannot take this",
+        "noBar": "The hotbar could not be prepared",
+        "nothing": "There are no slots to take"
+      },
+      "sendRefused": {
+        "notAllowed": "Your current role cannot share this",
+        "noTab": "There is no chat tab you can speak in",
+        "tooLarge": "Too large to share",
+        "empty": "There are no slots to share"
+      },
+      "hotbar": {
+        "title": "Hotbar page",
+        "titleOfPage": "Hotbar page {{page}}",
+        "steps": "{{count}} steps",
+        "actsAs": "as {{name}}",
+        "actsAsSpeaker": "as the character you speak as",
+        "slotOf": "Slot {{key}}: ",
+        "refused": {
+          "broken": "not taken, as it is broken",
+          "unknownKind": "not taken, as this version has no such action",
+          "tooLarge": "not taken, as its contents are too long",
+          "twice": "the same slot appears twice, so the later one is not taken",
+          "overflow": "Entries beyond the slots of one page are not taken"
+        },
+        "pick": "Page to take it to",
+        "pageUsed": "{{count}} used",
+        "pageEmpty": "Empty",
+        "pickFirst": "Choose a page to replace",
+        "replace": "Replace page {{page}} with it",
+        "take": "Take it to page {{page}}",
+        "taken": "Put {{count}} slots on page {{page}}",
+        "putBack": "Restore the bar as it was"
+      },
+      "layout": {
+        "untitled": "Unnamed layout",
+        "unread": "{{count}} panels this version cannot open are skipped",
+        "closes": "Room panels not in this layout will close. You can go back to your previous layout later.",
+        "take": "Use this layout",
+        "taken": "Switched to this layout",
+        "putBack": "Restore the previous layout"
+      }
     },
     "menuEditor": {
       "title": "Arrange the menus",

@@ -10,8 +10,10 @@ import {
 } from '@angular/core';
 import { ActiveCharacterService } from '@axe/application/character/active-character.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
+import { ChatOfferSendRefusal } from '@axe/application/chat/chat-offer.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { SaveDataService } from '@axe/application/file/save-data.service';
+import { HotbarOfferService } from '@axe/application/hotbar/hotbar-offer.service';
 import { HotbarStoreService } from '@axe/application/hotbar/hotbar-store.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -31,6 +33,7 @@ import { FileArchiver } from '@axe/core/storage/file-archiver';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { selectControllableCharacters } from '@axe/domain/character/owned-characters';
+import { mayHandRound } from '@axe/domain/chat/chat-offer';
 import { Hotbar } from '@axe/domain/hotbar/hotbar';
 import { draftOfSlot, emptyHotbarSlotDraft, HotbarSlotDraft } from '@axe/domain/hotbar/hotbar-draft';
 import { findByReference } from '@axe/domain/hotbar/hotbar-reference';
@@ -89,6 +92,7 @@ export class HotbarBarComponent {
   private readonly contextMenuService = inject(ContextMenuService);
   private readonly hotbarService = inject(HotbarService);
   private readonly hotbarStore = inject(HotbarStoreService);
+  private readonly hotbarOffers = inject(HotbarOfferService);
   private readonly saveDataService = inject(SaveDataService);
   private readonly fileArchiver = inject(FileArchiver);
   private readonly chatSpeaker = inject(ChatSpeakerService);
@@ -109,6 +113,8 @@ export class HotbarBarComponent {
   private readonly carrying = signal<number | null>(null);
   /** Why the last slot pressed would not run, said in the strip above the bar. */
   protected readonly failure = transientSignal<HotbarFailure | null>(null, REASON_MS);
+  /** Why the page in view was not handed round the chat, said in the same strip. */
+  protected readonly shareRefusal = transientSignal<ChatOfferSendRefusal | null>(null, REASON_MS);
 
   readonly pages = Array.from({ length: HOTBAR_PAGES }, (_, page) => page);
 
@@ -309,6 +315,7 @@ export class HotbarBarComponent {
           onTogglePin: () => this.preference.setPinned(!this.preference.pinned()),
           onResetPlace: () => this.resetPlace(),
           onLoad: () => this.pickFile(),
+          onShare: this.maySharePage() ? () => this.sharePage() : undefined,
           onUndo: removed ? () => this.undoRemoved() : undefined,
           onUndoRead: this.hotbar()?.hasDisplaced ? () => this.undoRead() : undefined,
           onHide: () => this.widgets.hotbar.set(false),
@@ -318,6 +325,18 @@ export class HotbarBarComponent {
       this.t('feature.hotbar.toggle'),
       this.menuLayer()
     );
+  }
+
+  /** Whether the page in view may be handed round the chat: it holds a slot, and the reader's role may hand one round. */
+  private maySharePage(): boolean {
+    const filled = (this.hotbar()?.slotsOn(this.preference.page()).length ?? 0) > 0;
+    return filled && mayHandRound('hotbarPage', PeerCursor.myRole);
+  }
+
+  /** Hands the page in view round the chat, saying in the strip why where it went nowhere. */
+  private sharePage(): void {
+    const result = this.hotbarOffers.sharePage(this.preference.page());
+    if ('refused' in result) this.shareRefusal.show(result.refused);
   }
 
   private edit(cell: HotbarCellView): void {

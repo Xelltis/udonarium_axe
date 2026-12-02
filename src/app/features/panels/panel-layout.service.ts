@@ -24,6 +24,12 @@ import {
   trimPanelLayoutName,
   writePanelLayouts,
 } from '@axe/domain/ui/panel-layout';
+import {
+  LayoutView,
+  offeredPanelLayout,
+  PanelLayoutOffer,
+  panelLayoutOfferOf,
+} from '@axe/domain/ui/panel-layout-offer';
 import { StandingRoomPanelName } from '@axe/domain/ui/room-panel';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 
@@ -32,9 +38,13 @@ interface Standing extends StandingLayoutPanel<PanelService, PanelFrame> {
   readonly atRest: boolean;
 }
 
-/** What is asked for when an arrangement is brought back: which one, and what to do once it stands. */
+/**
+ * What is asked for when an arrangement is brought back: which one, the arrangement itself where it
+ * is none this browser keeps, and what to do once it stands.
+ */
 interface Asked {
   readonly id: string;
+  readonly layout?: PanelLayout;
   readonly done?: () => void;
 }
 
@@ -61,6 +71,9 @@ interface Asked {
  * arrangement does not reach, as in a window of its own, is left there, and holds the place of its
  * name: no second one is opened on the table for it.
  * Nothing is brought back on a narrow screen, where every panel fills the window.
+ *
+ * An arrangement handed round the chat is brought back the same way, the panels this seat's role may
+ * not open left out, once the panels standing are kept to be put back as they were.
  */
 @Injectable({ providedIn: 'root' })
 export class PanelLayoutService {
@@ -84,6 +97,11 @@ export class PanelLayoutService {
   private readonly underWay = signal<string | null>(null);
   /** The arrangement being brought back, by its id, from when it is asked for until it stands; null otherwise. */
   readonly applying = this.underWay.asReadonly();
+
+  /** The panels that stood before an arrangement was taken from the chat, kept for as long as the page is open. */
+  private readonly setAside = signal<PanelLayout | null>(null);
+  /** Whether the panels that stood before an arrangement was taken from the chat can be brought back. */
+  readonly canPutBack = computed(() => this.setAside() !== null);
   /** Whether the browser refused the last write, so that what it holds is older than what this page does. */
   private unwritten = false;
   /** What was asked for last and has not been brought back yet. */
@@ -218,12 +236,53 @@ export class PanelLayoutService {
    */
   apply(id: string, done?: () => void): void {
     if (!this.canApply() || !this.kept().some((layout) => layout.id === id)) return;
-    this.wanted = { id, done };
+    this.ask({ id, done });
+  }
+
+  /**
+   * Brings back an arrangement handed round the chat, as one kept is brought back, and keeps the
+   * panels standing first for `putBack`; answers false where none can be brought back on this
+   * screen. What is kept is what stood before the first arrangement taken, so that taking a second
+   * one still puts back the screen the reader made.
+   */
+  takeOffered(layout: PanelLayout, done?: () => void): boolean {
+    if (!this.canApply()) return false;
+    if (this.setAside() === null) this.setAside.set({ id: generateUuid(), name: '', frames: this.capture() });
+    this.ask({ id: layout.id, layout, done });
+    return true;
+  }
+
+  /** Takes an arrangement read from a line, each of its frames carried over to this window (see `takeOffered`). */
+  takeOffer(offer: PanelLayoutOffer, done?: () => void): boolean {
+    return this.takeOffered(offeredPanelLayout(offer, this.viewSize(), generateUuid()), done);
+  }
+
+  /** An arrangement kept here as it is handed round the chat, with the size of this window. */
+  offerOf(layout: PanelLayout): ReturnType<typeof panelLayoutOfferOf> {
+    return panelLayoutOfferOf(layout, this.viewSize());
+  }
+
+  private viewSize(): LayoutView {
+    const view = this.document.defaultView;
+    return { width: view?.innerWidth ?? 0, height: view?.innerHeight ?? 0 };
+  }
+
+  /** Brings back the panels that stood before an arrangement was taken from the chat, and answers whether it could. */
+  putBack(done?: () => void): boolean {
+    const held = this.setAside();
+    if (!held || !this.canApply()) return false;
+    this.setAside.set(null);
+    this.ask({ id: held.id, layout: held, done });
+    return true;
+  }
+
+  private ask(asked: Asked): void {
+    this.wanted = asked;
     if (this.underWay() !== null) {
-      this.underWay.set(id);
+      this.underWay.set(asked.id);
       return;
     }
-    this.underWay.set(id);
+    this.underWay.set(asked.id);
     void this.bringBack();
   }
 
@@ -236,7 +295,7 @@ export class PanelLayoutService {
     let putUp = new Map<number, PanelFrame>();
     try {
       for (let asked = this.wanted; asked !== null; asked = this.wanted) {
-        const layout = this.kept().find((kept) => kept.id === asked.id);
+        const layout = asked.layout ?? this.kept().find((kept) => kept.id === asked.id);
         const fetched = layout ? await this.fetchMissing(layout) : null;
         // Asked for again while the code was on its way: that one alone is brought back.
         if (this.wanted !== asked) continue;

@@ -658,7 +658,8 @@
         "load": "핫바 불러오기",
         "undoRead": "불러오기 전 핫바로 되돌리기",
         "showHint": "단축키 설명 표시",
-        "fillFromHere": "핫바에 넣기"
+        "fillFromHere": "핫바에 넣기",
+        "share": "이 페이지를 채팅으로 배포"
       },
       "editor": {
         "title": "칸 설정",
@@ -6968,7 +6969,69 @@
       "keepOver": "지금 배치로 덮어쓰기",
       "rename": "이름 바꾸기",
       "askForget": "이 배치를 삭제할까요?",
-      "askKeepOver": "지금 배치로 덮어쓸까요?"
+      "askKeepOver": "지금 배치로 덮어쓸까요?",
+      "handRound": "채팅으로 배포",
+      "handed": "「{{name}}」을(를) 채팅으로 배포했습니다"
+    },
+    "chatOffer": {
+      "title": "배포된 설정",
+      "from": "{{name}} 님이 배포했습니다",
+      "gone": "이 행을 찾을 수 없습니다",
+      "open": {
+        "hotbarPage": "핫바 페이지 보기",
+        "panelLayout": "창 배치 보기",
+        "unreadable": "내용 확인"
+      },
+      "words": {
+        "hotbarPage": "핫바 {{page}}페이지를 배포합니다({{count}}칸)",
+        "panelLayout": "창 배치 「{{name}}」을(를) 배포합니다(패널 {{count}}개)"
+      },
+      "refused": {
+        "tooLarge": "너무 커서 읽지 않습니다",
+        "unreadable": "내용이 손상되어 읽을 수 없습니다",
+        "unknownKind": "이 버전에서는 가져올 수 없는 종류의 설정입니다",
+        "laterForm": "새 버전의 형식으로 작성되어 읽을 수 없습니다",
+        "notAllowed": "현재 역할로는 가져올 수 없습니다",
+        "noBar": "핫바를 준비하지 못했습니다",
+        "nothing": "가져올 칸이 없습니다"
+      },
+      "sendRefused": {
+        "notAllowed": "현재 역할로는 배포할 수 없습니다",
+        "noTab": "발언할 수 있는 채팅 탭이 없습니다",
+        "tooLarge": "너무 커서 배포할 수 없습니다",
+        "empty": "배포할 칸이 없습니다"
+      },
+      "hotbar": {
+        "title": "핫바 페이지",
+        "titleOfPage": "핫바 {{page}}페이지",
+        "steps": "{{count}}단계",
+        "actsAs": "{{name}}(으)로",
+        "actsAsSpeaker": "발언 중인 캐릭터로",
+        "slotOf": "{{key}}번 칸: ",
+        "refused": {
+          "broken": "형식이 손상되어 가져오지 않습니다",
+          "unknownKind": "이 버전에 없는 동작이라 가져오지 않습니다",
+          "tooLarge": "내용이 너무 길어 가져오지 않습니다",
+          "twice": "같은 칸이 겹쳐서 뒤의 것은 가져오지 않습니다",
+          "overflow": "한 페이지의 칸 수를 넘는 부분은 가져오지 않습니다"
+        },
+        "pick": "가져올 페이지",
+        "pageUsed": "{{count}}칸",
+        "pageEmpty": "비어 있음",
+        "pickFirst": "교체할 페이지를 선택하세요",
+        "replace": "{{page}}페이지를 교체해 가져오기",
+        "take": "{{page}}페이지로 가져오기",
+        "taken": "{{page}}페이지에 {{count}}칸을 넣었습니다",
+        "putBack": "가져오기 전의 핫바로 되돌리기"
+      },
+      "layout": {
+        "untitled": "이름 없는 배치",
+        "unread": "이 버전에서 열 수 없는 패널 {{count}}개는 건너뜁니다",
+        "closes": "가져오면 이 배치에 없는 방의 패널은 닫힙니다. 나중에 원래 배치로 되돌릴 수 있습니다",
+        "take": "이 배치로 하기",
+        "taken": "이 배치로 바꿨습니다",
+        "putBack": "받기 전의 배치로 되돌리기"
+      }
     },
     "menuEditor": {
       "title": "메뉴 편집",

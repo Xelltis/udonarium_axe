@@ -5,7 +5,7 @@ import { ViewportService } from '@axe/application/ui/viewport.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
-import { MAX_PANEL_LAYOUTS, readPanelLayouts } from '@axe/domain/ui/panel-layout';
+import { MAX_PANEL_LAYOUTS, PanelLayout, readPanelLayouts } from '@axe/domain/ui/panel-layout';
 import { PanelLayoutService } from '@axe/features/panels/panel-layout.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { refuseLocalStorage } from '@axe/testing/refused-storage';
@@ -1094,6 +1094,80 @@ describe('PanelLayoutService', () => {
 
       expect([chat.closed, extra.closed]).toEqual([false, false]);
       expect(service().applying()).toBeNull();
+    });
+  });
+
+  describe('an arrangement taken from the chat', () => {
+    const offered: PanelLayout = {
+      id: 'offered',
+      name: '戦闘用',
+      frames: [
+        { left: 40, top: 40, width: 300, height: 200, folded: false, panels: ['jukebox'], front: 0 },
+        { left: 900, top: 100, width: 300, height: 200, folded: false, panels: ['objectList'], front: 0 },
+      ],
+    };
+
+    it('is brought back as a kept one is, though this browser keeps none, and keeps nothing of it', async () => {
+      const chat = open('chatWindow');
+
+      expect(service().takeOffered(offered)).toBe(true);
+      await broughtBack();
+
+      expect(chat.closed).toBe(true);
+      expect(opened.map((panel) => panel.reopenName)).toEqual(['jukebox', 'objectList']);
+      expect(service().layouts()).toEqual([]);
+    });
+
+    it('opens no panel this seat’s role may not open', async () => {
+      PeerCursor.myCursor.role = PeerRole.Player;
+
+      service().takeOffered(offered);
+      await broughtBack();
+
+      expect(opened.map((panel) => panel.reopenName)).toEqual(['jukebox']);
+      expect(fetched).not.toContain('objectList');
+    });
+
+    it('puts back the panels that stood before it was taken, once', async () => {
+      const chatFrame = new FakeFrame({ left: 100, top: 100, width: 400, height: 300 });
+      const chat = open('chatWindow', chatFrame);
+      service().takeOffered(offered);
+      await broughtBack();
+      expect(service().canPutBack()).toBe(true);
+
+      expect(service().putBack()).toBe(true);
+      await broughtBack();
+
+      const reopened = standing.find((panel) => panel.reopenName === 'chatWindow' && !panel.closed)!;
+      expect(chat.closed).toBe(true);
+      expect(reopened.frame?.box).toEqual({ left: 100, top: 100, width: 400, height: 300 });
+      expect(opened.filter((panel) => !panel.closed).map((panel) => panel.reopenName)).toEqual(['chatWindow']);
+      expect(service().canPutBack()).toBe(false);
+      expect(service().putBack()).toBe(false);
+    });
+
+    it('puts back what the reader made, not what an arrangement taken earlier put up', async () => {
+      open('chatWindow');
+      service().takeOffered(offered);
+      await broughtBack();
+      service().takeOffered({ ...offered, id: 'second', frames: [offered.frames[0]] });
+      await broughtBack();
+
+      service().putBack();
+      await broughtBack();
+
+      expect(standing.filter((panel) => !panel.closed).map((panel) => panel.reopenName)).toEqual(['chatWindow']);
+    });
+
+    it('is not taken on a narrow screen, and keeps nothing to put back', async () => {
+      open('chatWindow');
+      compact.set(true);
+
+      expect(service().takeOffered(offered)).toBe(false);
+      await broughtBack();
+
+      expect(opened).toEqual([]);
+      expect(service().canPutBack()).toBe(false);
     });
   });
 });

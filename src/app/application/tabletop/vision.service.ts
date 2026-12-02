@@ -1130,6 +1130,19 @@ export class VisionService {
   }
 
   /**
+   * Whether a character may be named in what one seat hands round to the whole room, whoever hands
+   * it: its name is not hidden, and the players between them may list it, as one off the table that
+   * is not put out of sight, or one on the table the party sees (see {@link isSeenByParty}). The game
+   * master who hands it round sees the whole board, so their own view cannot answer.
+   */
+  mayBeNamedToRoom(character: GameCharacter): boolean {
+    if (this.names.said(character) !== character.name) return false;
+    const place = character.location.name;
+    if (place === CONCEALED_LOCATION) return false;
+    return place !== 'table' || this.isSeenByParty(character);
+  }
+
+  /**
    * Whether this reader knows of a piece the game master has put out of sight: the game master
    * does, and so does the one who owns it, whose piece it stays while it is away.
    */

@@ -658,7 +658,8 @@
         "load": "ホットバーを読み込む",
         "undoRead": "読み込む前のバーに戻す",
         "showHint": "ショートカットの説明を表示",
-        "fillFromHere": "ホットバーに入れる"
+        "fillFromHere": "ホットバーに入れる",
+        "share": "このページをチャットで配る"
       },
       "editor": {
         "title": "スロットの設定",
@@ -6558,7 +6559,69 @@
       "keepOver": "今の配置で上書き",
       "rename": "名前を変える",
       "askForget": "この配置を削除しますか？",
-      "askKeepOver": "今の配置で上書きしますか？"
+      "askKeepOver": "今の配置で上書きしますか？",
+      "handRound": "チャットで配る",
+      "handed": "「{{name}}」をチャットで配りました"
+    },
+    "chatOffer": {
+      "title": "配られた設定",
+      "from": "{{name}}が配りました",
+      "gone": "この行は見つかりません",
+      "open": {
+        "hotbarPage": "ホットバーのページを見る",
+        "panelLayout": "ウィンドウ配置を見る",
+        "unreadable": "中身を確かめる"
+      },
+      "words": {
+        "hotbarPage": "ホットバーの{{page}}ページ目を配ります（{{count}}枠）",
+        "panelLayout": "ウィンドウ配置「{{name}}」を配ります（パネル{{count}}枚）"
+      },
+      "refused": {
+        "tooLarge": "大きすぎるため読みません",
+        "unreadable": "中身が壊れているため読めません",
+        "unknownKind": "この版では取り込めない種類の設定です",
+        "laterForm": "新しい版の形で書かれているため読めません",
+        "notAllowed": "今の役割では取り込めません",
+        "noBar": "ホットバーを用意できませんでした",
+        "nothing": "取り込める枠がありません"
+      },
+      "sendRefused": {
+        "notAllowed": "今の役割では配れません",
+        "noTab": "発言できるチャットタブがありません",
+        "tooLarge": "大きすぎるため配れません",
+        "empty": "配る枠がありません"
+      },
+      "hotbar": {
+        "title": "ホットバーのページ",
+        "titleOfPage": "ホットバーの{{page}}ページ目",
+        "steps": "{{count}}手順",
+        "actsAs": "{{name}}として",
+        "actsAsSpeaker": "話しているキャラクターとして",
+        "slotOf": "枠{{key}}：",
+        "refused": {
+          "broken": "形が壊れているため取り込みません",
+          "unknownKind": "この版にない動作のため取り込みません",
+          "tooLarge": "中身が長すぎるため取り込みません",
+          "twice": "同じ枠が重なっているため、後のほうは取り込みません",
+          "overflow": "1ページの枠数を超えた分は取り込みません"
+        },
+        "pick": "取り込むページ",
+        "pageUsed": "{{count}}枠",
+        "pageEmpty": "空き",
+        "pickFirst": "置き換えるページを選んでください",
+        "replace": "{{page}}ページ目を置き換えて取り込む",
+        "take": "{{page}}ページ目に取り込む",
+        "taken": "{{page}}ページ目に{{count}}枠入れました",
+        "putBack": "取り込む前のバーに戻す"
+      },
+      "layout": {
+        "untitled": "名前のない配置",
+        "unread": "この版で開けないパネル{{count}}枚は飛ばします",
+        "closes": "取り込むと、この配置にない部屋のパネルは閉じます。あとで元の並びに戻せます",
+        "take": "この並びにする",
+        "taken": "この並びにしました",
+        "putBack": "受け取る前の並びに戻す"
+      }
     },
     "menuEditor": {
       "title": "メニューの編集",

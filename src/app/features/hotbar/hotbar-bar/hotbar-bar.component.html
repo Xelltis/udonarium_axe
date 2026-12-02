@@ -24,6 +24,12 @@
           class="text-ui-danger pointer-events-none min-w-0 flex-1 truncate text-[10px]/tight font-semibold"
           >{{ 'feature.hotbar.failure.' + reason | transloco }}</span
         >
+      } @else if (shareRefusal(); as refusal) {
+        <span
+          data-testid="hotbar-share-refused"
+          class="text-ui-danger pointer-events-none min-w-0 flex-1 truncate text-[10px]/tight font-semibold"
+          >{{ 'feature.chatOffer.sendRefused.' + refusal | transloco }}</span
+        >
       } @else if (preference.showsHint() && !mobile.isActive()) {
         <span
           data-testid="hotbar-hint"

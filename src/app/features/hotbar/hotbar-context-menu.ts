@@ -14,6 +14,8 @@ export interface HotbarBarMenuCallbacks {
   onTogglePin: () => void;
   onResetPlace: () => void;
   onLoad: () => void;
+  /** Hands the page in view round the chat; left out where it may not be, as for an empty page. */
+  onShare?: () => void;
   onUndo?: () => void;
   onUndoRead?: () => void;
   onHide: () => void;
@@ -49,9 +51,9 @@ export function buildHotbarSlotContextMenu(
 
 /**
  * Builds the right-click menu for the bar itself: showing labels and key hints, pinning it, putting
- * it back in its place, loading a bar, undoing and hiding it.
+ * it back in its place, loading a bar, handing the page in view round the chat, undoing and hiding it.
  *
- * The two undo entries appear only where their callbacks are given.
+ * Handing the page round and the two undo entries appear only where their callbacks are given.
  */
 export function buildHotbarBarContextMenu(
   state: { showsLabel: boolean; showsHint: boolean; pinned: boolean },
@@ -72,6 +74,9 @@ export function buildHotbarBarContextMenu(
   ];
   actions.push(ContextMenuSeparator);
   actions.push({ name: t('feature.hotbar.menu.load'), action: () => callbacks.onLoad() });
+  if (callbacks.onShare) {
+    actions.push({ name: t('feature.hotbar.menu.share'), action: () => callbacks.onShare?.() });
+  }
   if (callbacks.onUndo || callbacks.onUndoRead) {
     actions.push(ContextMenuSeparator);
   }

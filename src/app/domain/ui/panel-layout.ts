@@ -97,7 +97,12 @@ function isCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-function readFrame(value: unknown): PanelLayoutFrame | null {
+/**
+ * One frame of an arrangement as it was written, or null for one that cannot be read: a box that is
+ * not numbers or is empty, or no panel this version knows. The panels this version does not know are
+ * left out of it, and so is anything else it carries that this version does not read.
+ */
+export function readPanelLayoutFrame(value: unknown): PanelLayoutFrame | null {
   if (typeof value !== 'object' || value === null) return null;
   const held = value as Record<string, unknown>;
   const { left, top, width, height } = held;
@@ -122,7 +127,7 @@ function readLayout(value: unknown): PanelLayout | null {
   const name = typeof held['name'] === 'string' ? trimPanelLayoutName(held['name']) : '';
   if (name.length < 1) return null;
   const frames = (Array.isArray(held['frames']) ? held['frames'] : [])
-    .map(readFrame)
+    .map(readPanelLayoutFrame)
     .filter((frame): frame is PanelLayoutFrame => frame !== null);
   return { id: held['id'], name, frames };
 }

@@ -21,6 +21,7 @@ import { Logger } from '@axe/core/logging/logger';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
 import { decodeRangeShapeField } from '@axe/domain/data/range-shape-field';
 import { EffectField } from '@axe/domain/effect/effect-field';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
@@ -165,6 +166,10 @@ export class HotbarRunnerService {
     }
   }
 
+  /**
+   * Speaks the slot's line as the piece, into the tab the slot names or the one being read. A tab the
+   * reader's role may not speak in is refused as the chat input refuses it, whoever set the slot up.
+   */
   private runChat(slot: HotbarSlot, character: GameCharacter): HotbarRunResult {
     const line = slot.argument;
     if (!line.trim()) return failed('empty');
@@ -172,6 +177,7 @@ export class HotbarRunnerService {
     const options = slot.options;
     const tab = this.macro.currentTab(options.kind === 'chat' ? options.tab : '');
     if (!tab) return failed('noTab');
+    if (!canRoleSpeakTab(tab, PeerCursor.myRole)) return failed('notAllowed');
 
     this.macro
       .sendAsCharacter(character, line.replace(/\\n/g, '\n'), {
@@ -481,10 +487,7 @@ export class HotbarRunnerService {
 
   /** The slot a step names, by the slot itself and then by where it sat. */
   private stepSlot(hotbar: Hotbar, step: HotbarStep): HotbarSlot | null {
-    const named = step.slotIdentifier
-      ? (hotbar.slots.find((slot) => slot.identifier === step.slotIdentifier) ?? null)
-      : null;
-    const held = named ?? hotbar.slotAt(step.page, step.slotIndex);
+    const held = hotbar.slotOfStep(step);
     return held && held.slotKind !== 'group' ? held : null;
   }
 

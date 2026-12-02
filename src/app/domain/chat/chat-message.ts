@@ -76,6 +76,7 @@ export interface ChatMessageContext {
   rolledAt?: string;
   mastersWords?: string;
   via?: string;
+  offer?: string;
 }
 
 @SyncObject('chat')
@@ -164,6 +165,13 @@ export class ChatMessage extends ObjectNode implements ChatMessageContext {
    * a version that never wrote it, reads back empty.
    */
   @SyncVar() via: string;
+  /**
+   * A setting of the speaker's own handed round with the line for the others to take, as
+   * `writeChatOffer` writes it; the words say what it is wherever it cannot be taken. Left without an
+   * initialiser, as `via` is: only a line handing a setting round writes it, and every other line,
+   * and one of a room or a version that never wrote it, reads back empty.
+   */
+  @SyncVar() offer: string;
   @SyncVar() messColor: string;
   /** The bubble the sender asked for on each theme. Empty is worked out from the colour. */
   @SyncVar() messBubbleLight: string = '';
