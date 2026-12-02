@@ -580,6 +580,49 @@ describe('lintChatSyntax', () => {
       expect(codes('《爆炎》《動き:Wave》《雷》', { hasEffect: () => true })).toEqual(['effect.extra']);
     });
 
+    describe('a token asking a picture for a look', () => {
+      it('says nothing of a state named in any language, of having none, or of a code it lays whole', () => {
+        for (const text of [
+          '《見た目:毒》',
+          '《look:Poison》',
+          '《외형:독》',
+          '《見た目:なし》',
+          '《look:color:mono motion:sway》',
+        ]) {
+          expect(codes(text), text).toEqual([]);
+        }
+      });
+
+      it('counts as no effect, and lays only the first of a line', () => {
+        expect(codes('《見た目:毒》《爆炎》《雷》', { hasEffect: () => true })).toEqual(['effect.extra']);
+        expect(lint('《見た目:毒》《見た目:麻痺》')).toEqual([
+          expect.objectContaining({ code: 'look.extra', severity: 'info', from: 7 }),
+        ]);
+      });
+
+      it('finds words that name no state, no having none and no effect', () => {
+        expect(lint('《見た目:猛毒》')).toEqual([
+          expect.objectContaining({ code: 'look.unknown', severity: 'warning', params: { name: '猛毒' } }),
+        ]);
+      });
+
+      it('finds the words of a code it passes over, and a second of a family, which would flash with the first', () => {
+        expect(lint('《look:blink:blink aura:spin blink:flash/red》')).toEqual([
+          expect.objectContaining({ code: 'look.dropped', params: { words: 'aura:spin' } }),
+          expect.objectContaining({ code: 'look.sameFamily', params: { words: 'blink:flash/red' } }),
+        ]);
+      });
+
+      it('finds a look with no piece to go on, but not in a line aimed at targets', () => {
+        expect(codes('《見た目:毒》', { speaker: null })).toEqual(['look.noPiece']);
+        expect(codes('t: 《見た目:毒》', { speaker: null, targets: [target] })).toEqual([]);
+      });
+
+      it('tells a seat whose commands are not carried out that it lays nothing', () => {
+        expect(codes('《見た目:毒》', { keptOffTable: true })).toEqual(['edit.keptOffTable']);
+      });
+    });
+
     it('finds an effect with no piece targeted or selected to play on, but not in a line aimed at targets', () => {
       const known = { hasEffect: () => true };
       expect(lint('《爆炎》', { ...known, hasEffectTarget: false })).toEqual([

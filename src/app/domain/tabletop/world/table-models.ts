@@ -68,6 +68,16 @@ export interface TableWorldModel {
    */
   readonly throwsNoShadow?: boolean;
   /**
+   * For a piece's model, the effects laid on the piece's picture, which its model shows as the picture
+   * would: their code as `writePictureEffects` writes it, never empty. Drawn as it is where not given.
+   */
+  readonly pictureEffects?: string;
+  /**
+   * How opaque a piece's model is drawn apart from those effects, as less for a piece in stealth, the
+   * same as its picture would be; whole where not given.
+   */
+  readonly opacity?: number;
+  /**
    * For a door: whether it stands open, and where its opening has taken it from where it stands shut,
    * on the board, as its faces are taken. A model whose leaves swing on hinges of their own opens by
    * them instead.

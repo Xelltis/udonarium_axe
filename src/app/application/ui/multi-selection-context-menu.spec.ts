@@ -3,9 +3,11 @@ import {
   buildMultiSelectionContextMenu,
   tryBuildMultiSelectionContextMenu,
 } from '@axe/application/ui/multi-selection-context-menu';
+import { type PictureEffectChanger } from '@axe/application/ui/picture-effect-context-menu';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { PICTURE_EFFECT_PRESETS } from '@axe/domain/character/picture-effect';
 import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -405,6 +407,107 @@ describe('the dice among a selection', () => {
     expect(menu.map((entry) => (entry as ContextMenuAction).name)).not.toContain(
       'feature.tabletop.selection.storeAllDice(1)'
     );
+  });
+});
+
+describe('the effects on the pictures of the characters among a selection', () => {
+  const created: GameCharacter[] = [];
+  const PICTURE_EFFECTS = 'feature.character.pictureEffect.menu';
+
+  function character(name: string, pictureEffects = ''): GameCharacter {
+    const made = GameCharacter.create(name, 1, '');
+    made.pictureEffects = pictureEffects;
+    created.push(made);
+    return made;
+  }
+
+  /** A changer that lets the pieces given be changed, writing a state's code and taking every effect off as the service does. */
+  function changer(mayChange: (piece: GameCharacter) => boolean): PictureEffectChanger {
+    return {
+      mayChange,
+      applyPreset: (piece, preset) => {
+        piece.pictureEffects = PICTURE_EFFECT_PRESETS.find((one) => one.id === preset)!.code;
+      },
+      clear: (piece) => (piece.pictureEffects = ''),
+    };
+  }
+
+  function menuOf(objects: TabletopObject[], pictureEffects?: PictureEffectChanger): ContextMenuAction[] {
+    return buildMultiSelectionContextMenu(objects, {
+      t,
+      selectionSignalService: new SelectionSignalService(),
+      gridSize: 50,
+      mayHandle: handlesAll,
+      pictureEffects,
+    });
+  }
+
+  const entryOf = (menu: ContextMenuAction[], name: string) =>
+    menu.find((entry) => (entry as ContextMenuAction).name === name) as ContextMenuAction | undefined;
+
+  afterEach(() => {
+    for (const one of created.splice(0)) one.destroy();
+  });
+
+  it('lays a state on every character that may be changed, passing over the rest and what is no character', () => {
+    const [hero, part, villain] = [character('勇者'), character('頭'), character('魔王', 'color:mono')];
+    const menu = menuOf(
+      [hero, part, villain, makeObj('a')].map((one) => one as unknown as TabletopObject),
+      changer((one) => one !== part)
+    );
+
+    entryOf(entryOf(menu, PICTURE_EFFECTS)!.subActions!, 'feature.character.pictureEffect.preset.poison')!.action!();
+
+    expect([hero, part, villain].map((one) => one.pictureEffects)).toEqual([
+      'blink:flash/green',
+      '',
+      'blink:flash/green',
+    ]);
+  });
+
+  it('takes the effects off every character that may be changed', () => {
+    const [hero, kept] = [character('勇者', 'glow:yellow'), character('他人のコマ', 'motion:sway')];
+    const menu = menuOf(
+      [hero, kept] as unknown as TabletopObject[],
+      changer((one) => one === hero)
+    );
+
+    entryOf(entryOf(menu, PICTURE_EFFECTS)!.subActions!, 'feature.character.pictureEffect.clear')!.action!();
+
+    expect([hero.pictureEffects, kept.pictureEffects]).toEqual(['', 'motion:sway']);
+  });
+
+  it('offers it apart from the rest of the menu, and before copying the selection', () => {
+    const names = menuOf(
+      [character('勇者'), character('魔王')] as unknown as TabletopObject[],
+      changer(() => true)
+    ).map((entry) => (entry as ContextMenuAction).name);
+
+    expect(names.indexOf(PICTURE_EFFECTS)).toBeGreaterThan(-1);
+    expect(names.indexOf(PICTURE_EFFECTS)).toBeLessThan(names.indexOf('feature.tabletop.selection.copyAll'));
+  });
+
+  it('offers nothing where no character among them may be changed, none is among them, or they are not offered', () => {
+    const pieces = [character('勇者'), character('魔王')] as unknown as TabletopObject[];
+    const names = (menu: ContextMenuAction[]) => menu.map((entry) => (entry as ContextMenuAction).name);
+
+    expect(
+      names(
+        menuOf(
+          pieces,
+          changer(() => false)
+        )
+      )
+    ).not.toContain(PICTURE_EFFECTS);
+    expect(
+      names(
+        menuOf(
+          [makeObj('a'), makeObj('b')],
+          changer(() => true)
+        )
+      )
+    ).not.toContain(PICTURE_EFFECTS);
+    expect(names(menuOf(pieces))).not.toContain(PICTURE_EFFECTS);
   });
 });
 

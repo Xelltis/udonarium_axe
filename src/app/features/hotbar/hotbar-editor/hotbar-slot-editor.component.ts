@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { pictureEffectsSaid } from '@axe/application/character/picture-effect-label';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
@@ -17,6 +18,14 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { clampOr } from '@axe/core/util/clamp';
 import { BUFF_COLORS } from '@axe/domain/character/buff-appearance';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import {
+  PICTURE_EFFECT_PRESETS,
+  pictureEffectPresetCode,
+  type PictureEffectPresetId,
+  pictureEffectPresetOf,
+  readPictureEffects,
+  writePictureEffects,
+} from '@axe/domain/character/picture-effect';
 import { PaletteCommandGroup, paletteCommandGroups } from '@axe/domain/chat/palette-rows';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { presetGlyphSvg } from '@axe/domain/effect/effect-shapes';
@@ -32,6 +41,7 @@ import {
   KEEP_SIZE,
   MAX_STEP_DELAY_MS,
   parseHotbarPayload,
+  pictureEffectChangeOf,
   sameHotbarStep,
   TURN_ACTIONS,
 } from '@axe/domain/hotbar/hotbar-payload';
@@ -638,6 +648,46 @@ export class HotbarSlotEditorComponent {
 
   protected patchAppearanceSize(value: number): void {
     this.patchOptions({ size: Number.isFinite(value) && value > 0 ? Math.floor(value) : KEEP_SIZE });
+  }
+
+  protected readonly pictureEffectPresets = PICTURE_EFFECT_PRESETS;
+
+  /**
+   * What the slot does to the effects on the piece's picture, as the list offers it: leaves them,
+   * takes them off, lays a state's, or lays a combination of its own, told in a few words.
+   */
+  protected readonly pictureEffectChoice = computed<{ value: string; combination: string }>(() => {
+    const change = pictureEffectChangeOf(this.options());
+    if (!change) return { value: 'keep', combination: '' };
+    if (change.kind === 'clear') return { value: 'clear', combination: '' };
+    const preset = pictureEffectPresetOf(change.code);
+    return preset
+      ? { value: preset, combination: '' }
+      : { value: 'own', combination: pictureEffectsSaid(change.code, this.t) };
+  });
+
+  /** The effects laid by hand on the piece the slot acts as while it is written, to be taken as they are; empty for none. */
+  protected readonly actorPictureEffects = computed<string>(() => {
+    const actor = this.actingCharacter();
+    if (!actor) return '';
+    this.objectChange.versionOf(actor.identifier)();
+    return writePictureEffects(readPictureEffects(actor.pictureEffects));
+  });
+
+  /** Has the slot leave the effects alone, take them off, or lay a state's; the combination it lays already stays. */
+  protected setPictureEffectChoice(value: string): void {
+    if (value === 'keep' || value === 'clear') {
+      this.patchOptions({ pictureEffect: value, pictureEffectCode: '' });
+      return;
+    }
+    const code = pictureEffectPresetCode(value as PictureEffectPresetId);
+    if (code) this.patchOptions({ pictureEffect: 'lay', pictureEffectCode: code });
+  }
+
+  /** Has the slot lay the effects laid by hand on the piece it acts as, as they are now. */
+  protected takePieceEffects(): void {
+    const code = this.actorPictureEffects();
+    if (code) this.patchOptions({ pictureEffect: 'lay', pictureEffectCode: code });
   }
 
   /** An empty box means "as the shape comes", which is what a size of none stands for. */

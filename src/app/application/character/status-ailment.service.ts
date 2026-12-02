@@ -9,7 +9,7 @@ import {
   StatusAilment,
 } from '@axe/domain/character/status-ailment';
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
-import { plantStatusAilment } from '@axe/domain/character/status-ailment-plant';
+import { plantStatusAilment, wearsStatusAilment } from '@axe/domain/character/status-ailment-plant';
 
 /** Why a state may not be added under a name: none given, not one word without a colon, or one already listed. */
 export type StatusAilmentNameRefusal = 'empty' | 'notOneWord' | 'taken';
@@ -44,6 +44,31 @@ export class StatusAilmentService {
   setPlaysEffectOnPlant(plays: boolean): void {
     if (!this.rolePermission.canEditTabletop()) return;
     this.catalog.playsEffectOnPlant = plays;
+    this.objectChange.notifyChanged(this.catalog.identifier);
+  }
+
+  /**
+   * Whether the picture of a piece wearing a state shows the look the state is given; off unless
+   * the room asked.
+   */
+  readonly showsLooksOnPictures = computed<boolean>(() => {
+    this.objectChange.versionOf(this.catalog.identifier)();
+    return this.catalog.showsLooksOnPictures;
+  });
+
+  /**
+   * Whether this seat may ask the pictures to show the states' looks, or not to: only the game
+   * master's, as it changes what every screen shows. Every way of asking goes through
+   * {@link setShowsLooksOnPictures}, which asks here.
+   */
+  mayChangeLooksOnPictures(): boolean {
+    return this.rolePermission.canEditShared();
+  }
+
+  /** Asks the pictures to show the states' looks, or not to; nothing for a seat {@link mayChangeLooksOnPictures} refuses. */
+  setShowsLooksOnPictures(shows: boolean): void {
+    if (!this.mayChangeLooksOnPictures()) return;
+    this.catalog.showsLooksOnPictures = shows;
     this.objectChange.notifyChanged(this.catalog.identifier);
   }
 
@@ -113,9 +138,9 @@ export class StatusAilmentService {
     this.save(list);
   }
 
-  /** Whether a character is wearing a buff by this name. */
+  /** Whether a character is wearing a buff by this name; see {@link wearsStatusAilment}. */
   isOn(character: GameCharacter, name: string): boolean {
-    return character.buffs.find(name) != null;
+    return wearsStatusAilment(character, name);
   }
 
   /** Puts the state on, as the catalogue describes it; see {@link plantStatusAilment}. */

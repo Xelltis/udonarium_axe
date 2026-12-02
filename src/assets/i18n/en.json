@@ -359,6 +359,7 @@
         "list_objects": "List the things of a kind",
         "get_object": "Read a thing",
         "set_piece_picture": "Switch the picture a piece shows",
+        "set_piece_effects": "Change the effects on a piece's picture",
         "set_turn_order": "Put the turn order in order",
         "create_object": "Make a thing",
         "change_object": "Change a thing",
@@ -718,6 +719,9 @@
         "appearanceSize": "Size",
         "appearanceKeep": "Leave",
         "appearanceHint": "A box left empty is left alone. The picture and the portrait are numbered from one, in the order the character carries them. The size is in cells. The portrait reaches this screen alone.",
+        "pictureEffect": "Picture effects",
+        "pictureEffectOwn": "Combination: {{look}}",
+        "pictureEffectFromPiece": "Take the piece's effects",
         "menuCommand": "Entry",
         "scene": "Scene"
       },
@@ -2828,6 +2832,27 @@
           "floating": "Floating",
           "unidentified": "Unidentified",
           "blessed": "Blessed"
+        },
+        "partFollowsBody": "A part is drawn with its body's picture effects",
+        "colour": {
+          "red": "Red",
+          "orange": "Orange",
+          "yellow": "Yellow",
+          "green": "Green",
+          "blue": "Blue",
+          "purple": "Purple",
+          "pink": "Pink",
+          "gray": "Grey",
+          "white": "White",
+          "black": "Black"
+        },
+        "panel": {
+          "presets": "Start from a state",
+          "none": "None",
+          "colour": "Colour",
+          "ownColour": "Pick another colour",
+          "noPicture": "This piece has no picture",
+          "fromAilments": "Also showing the looks of"
         }
       }
     },
@@ -4117,6 +4142,9 @@
       "sectionScreenAndWindows": "The screen and its windows",
       "sectionView3d": "Seen along the table",
       "imageBillboard": "Keep piece images facing the reader",
+      "sectionAilmentLooks": "Looks of status ailments",
+      "ailmentLooksOnPictures": "Show status ailments on piece pictures",
+      "ailmentLooksOnPicturesHint": "While a piece wears a status ailment that the list of status ailments gives a look, its picture shows that picture effect. A picture effect of the same family laid on the piece by hand is shown instead. Pieces that hide their buffs show none.",
       "sectionSheet": "Character sheets",
       "resourceSliderByDefault": "Give number resources a slider by default",
       "resourceSliderByDefaultHint": "A resource set to show or not show its own slider keeps to that. A piece's menu can switch every resource of the piece at once, under Display and handling.",
@@ -5243,6 +5271,13 @@
           "unknown": "The effect \"{{name}}\" is not in the library",
           "extra": "One effect plays per line; the rest are not read",
           "noTarget": "No piece is targeted or selected, so the effect “{{name}}” does not play"
+        },
+        "look": {
+          "unknown": "\"{{name}}\" is not the name of a state, nor None or Remove, nor a code of picture effects",
+          "dropped": "\"{{words}}\" in the code cannot be read, so it is not laid",
+          "sameFamily": "A picture takes one effect of each family; the later \"{{words}}\" is not laid",
+          "extra": "One look per line; the rest are not read",
+          "noPiece": "The speaker is no piece, so no look is laid. Speak as a piece, or aim the line with t:"
         },
         "battle": {
           "noSpeaker": "The speaker is no piece, so no battle cut-in plays",
@@ -6693,7 +6728,11 @@
       "stat": "Status it moves",
       "statPlaceholder": "Speed",
       "statHint": "Name a status on the sheet and the state moves it while it is worn, giving back exactly that much when it comes off. A : before the name (:HP) leaves it moved when the state comes off. Empty moves nothing",
-      "kindHint": "The kind of the buff it puts on, which removing only buffs or only debuffs goes by. A debuff unless changed"
+      "kindHint": "The kind of the buff it puts on, which removing only buffs or only debuffs goes by. A debuff unless changed",
+      "look": "Look",
+      "lookHint": "The picture effect shown on the picture of a piece while it wears this state. Shown only while the room settings show status ailments on pictures",
+      "lookDefaultMark": " (default)",
+      "lookOwn": "Another combination"
     },
     "seatDisplay": {
       "title": "Display on this device",
@@ -6771,6 +6810,7 @@
         "steps": "{{count}} steps",
         "actsAs": "as {{name}}",
         "actsAsSpeaker": "as the character you speak as",
+        "pictureEffects": "picture effects: {{look}}",
         "slotOf": "Slot {{key}}: ",
         "refused": {
           "broken": "not taken, as it is broken",

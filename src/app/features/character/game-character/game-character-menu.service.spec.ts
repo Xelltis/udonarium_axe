@@ -31,6 +31,7 @@ import {
   GameCharacterMenuOpenerService,
 } from '@axe/features/character/game-character/game-character-menu-opener.service';
 import type { PieceResetChoice } from '@axe/features/character/game-character/piece-reset-context-menu';
+import { PictureEffectPanelOpenerService } from '@axe/features/character/picture-effect-panel/picture-effect-panel-opener.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import type { MockInstance } from 'vitest';
@@ -345,6 +346,25 @@ describe('GameCharacterMenuService', () => {
       beSeat(PeerRole.Guest);
 
       expect(resetsIn(buffGroup())).toEqual([]);
+    });
+
+    it('offers the effects on the piece’s picture with the buffs to a player and the game master, and not to a guest', () => {
+      expect(buffGroup()).toContain('画像効果');
+      beSeat(PeerRole.GameMaster);
+      expect(buffGroup()).toContain('画像効果');
+      beSeat(PeerRole.Guest);
+      expect(buffGroup()).not.toContain('画像効果');
+    });
+
+    it('opens the panel the effects on the piece’s picture are chosen in one by one, beside the states', () => {
+      const panel = vi.spyOn(TestBed.inject(PictureEffectPanelOpenerService), 'open').mockImplementation(() => {});
+      buffGroup();
+      const group = open.mock.calls[0][1].find((action) => action.name === 'バフ・演出');
+      const effects = group?.subActions?.find((action) => action.name === '画像効果');
+
+      effects?.subActions?.find((action) => action.name === '詳しく選ぶ…')?.action?.();
+
+      expect(panel).toHaveBeenCalledWith(character);
     });
 
     it('asks first, saying what it reaches, and does nothing where the reader thinks better of it', async () => {

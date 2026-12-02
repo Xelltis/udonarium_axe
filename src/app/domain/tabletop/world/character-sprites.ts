@@ -1,3 +1,11 @@
+import {
+  type PictureEffect,
+  pictureEffectAt,
+  pictureEffectFamilyOf,
+  pictureOpacity,
+  readPictureEffects,
+  writePictureEffects,
+} from '@axe/domain/character/picture-effect';
 import { SurfaceFrame, Vec3 } from '@axe/domain/tabletop/surface-space';
 import { SurfaceLean } from '@axe/domain/tabletop/terrain-slope-surface';
 import {
@@ -65,6 +73,13 @@ export interface CharacterLayout {
   readonly turnsWithPiece?: boolean;
   /** How opaque its picture is drawn, as less for a piece in stealth. */
   readonly opacity: number;
+  /** The effects laid on its picture, as a code `readPictureEffects` reads; none where empty or not given. */
+  readonly pictureEffects?: string;
+  /**
+   * Whether the table is seen from straight above, where its picture standing up on the floor is
+   * seen lying flat, and its effects move it as a picture lying on its face.
+   */
+  readonly seenFromAbove?: boolean;
 }
 
 /**
@@ -128,6 +143,25 @@ function leaned(axes: { across: Vec3; down: Vec3; out: Vec3 }, lean: SurfaceLean
 const SHADOW_OPACITY = 0.7;
 
 /**
+ * The effects laid on a character's picture, as its picture sprite carries them, or none: lying where
+ * the picture lies on a wall or a board, or where the table is seen from straight above.
+ */
+function pictureEffectsOf(character: CharacterLayout, effects: readonly PictureEffect[]) {
+  if (effects.length === 0) return {};
+  const lying = !character.onFloor || character.seenFromAbove === true;
+  return { pictureEffects: { code: writePictureEffects(effects), lying } };
+}
+
+/**
+ * How clear the shadow a character casts on its face is drawn under the effects on its picture: it
+ * fades as the picture does, and takes none of the rest, so it stays where it lies and as dark.
+ */
+function shadowOpacityUnder(effects: readonly PictureEffect[]): number {
+  const fades = effects.filter((effect) => pictureEffectFamilyOf(effect.kind) === 'fade');
+  return pictureOpacity(pictureEffectAt(fades, 0), SHADOW_OPACITY);
+}
+
+/**
  * Where the shadow of a character's picture lies within its cell, and how big it is, in table
  * pixels across and down the cell from its corner: the picture squashed to half its height, as the
  * page squashes it. A picture held inside its cell is squashed over the far half of the cell; one
@@ -167,7 +201,8 @@ function reachesPast(pedestal: PagePicture, size: number): boolean {
  * or a board it lies on the face inside the pedestal, as a poster does. Nothing is drawn of a
  * character whose pedestal the page does not hand over, as while the page draws the piece itself.
  * A picture of the pedestal reaching past the cell, as for the mark of which way the piece faces,
- * lies as far off the cell's middle as it reaches, turned with the piece.
+ * lies as far off the cell's middle as it reaches, turned with the piece. The picture carries the
+ * effects laid on it, and the shadow fades as they fade the picture, taking none of the rest.
  */
 export function characterSprites(character: CharacterLayout): TableWorldSprite[] {
   const pedestal = character.pedestal;
@@ -203,6 +238,7 @@ export function characterSprites(character: CharacterLayout): TableWorldSprite[]
   ];
   const picture = character.picture;
   if (!picture || !(picture.width > 0) || !(picture.height > 0)) return sprites;
+  const effects = readPictureEffects(character.pictureEffects);
   if (character.dropShadow && !character.bare) {
     const shadow = shadowOf(character, picture.width, picture.height);
     const middle = pointOnFace(character.frame, middleAcross, middleDown, out);
@@ -225,7 +261,7 @@ export function characterSprites(character: CharacterLayout): TableWorldSprite[]
       facing: { across: ground.across, down: ground.down },
       look: { kind: 'picture', url: picture.url },
       brightness: 0,
-      opacity: SHADOW_OPACITY,
+      opacity: shadowOpacityUnder(effects),
       twoSided: false,
       order: out + ORDER_OVER_LYING,
     });
@@ -243,6 +279,7 @@ export function characterSprites(character: CharacterLayout): TableWorldSprite[]
     twoSided: true,
     seeThrough: true,
     ...(character.bare ? { throwsNoShadow: true } : {}),
+    ...pictureEffectsOf(character, effects),
   };
   if (character.onFloor) {
     const normal = character.frame.normal;

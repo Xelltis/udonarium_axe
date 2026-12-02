@@ -830,5 +830,27 @@ describe('AgentRoomKinds', () => {
         ['毒', '', ''],
       ]);
     });
+
+    it('gives a state the look it shows on the pictures, and lets the game master alone have the room show them', () => {
+      beSeat(PeerRole.Player);
+      act('status-ailment-catalog', 'add', { name: '毒', look: 'motion:sway blink:flash/green' });
+
+      expect((view('status-ailment-catalog').ailments as { look?: string }[])[0].look).toBe(
+        'motion:sway blink:flash/green'
+      );
+      expect(() => act('status-ailment-catalog', 'change', { name: '毒', look: 'blink:blink blink:flash' })).toThrow(
+        /blink:flash cannot be laid/
+      );
+      act('status-ailment-catalog', 'change', { name: '毒', look: '' });
+      expect(StatusAilmentCatalog.instance.value).toBe('毒');
+      expect(() => call('change_object', { kind: 'status-ailment-catalog', fields: { shows_looks: true } })).toThrow();
+
+      beSeat(PeerRole.GameMaster);
+      call('change_object', { kind: 'status-ailment-catalog', fields: { shows_looks: true } });
+      expect([StatusAilmentCatalog.instance.showsLooksOnPictures, view('status-ailment-catalog').shows_looks]).toEqual([
+        true,
+        true,
+      ]);
+    });
   });
 });

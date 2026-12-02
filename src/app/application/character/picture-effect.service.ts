@@ -7,6 +7,13 @@ import {
   readPictureEffects,
   writePictureEffects,
 } from '@axe/domain/character/picture-effect';
+import type { PictureEffectChange } from '@axe/domain/character/picture-effect-words';
+
+/**
+ * How a seat comes to change the effects on a piece's picture: by its own hand on the piece, through
+ * a menu, the panel, a hotbar slot or an AI, or by a line of chat aimed at the piece with `t:`.
+ */
+export type PictureEffectReach = 'hand' | 'aimed';
 
 /**
  * Lays effects on a piece's picture and takes them off again.
@@ -27,7 +34,8 @@ export class PictureEffectService {
    * for any seat that may change the table, as such a line changes the values and the buffs of any
    * piece it is aimed at, whoever holds it, and stays in the chat for everyone to read.
    */
-  mayChange(piece: GameCharacter): boolean {
+  mayChange(piece: GameCharacter, reach: PictureEffectReach = 'hand'): boolean {
+    if (reach === 'aimed') return this.rolePermission.canEditTabletop() && !piece.isWrittenAsPart;
     return this.rolePermission.canHandle(piece) && !piece.isWrittenAsPart;
   }
 
@@ -35,10 +43,19 @@ export class PictureEffectService {
    * Lays the effects a code names on the piece in place of those it had, for a seat that may. What
    * a later version laid on it that this one does not know is kept.
    */
-  set(piece: GameCharacter, code: string): void {
-    if (!this.mayChange(piece)) return;
+  set(piece: GameCharacter, code: string, reach: PictureEffectReach = 'hand'): void {
+    if (!this.mayChange(piece, reach)) return;
     const next = writePictureEffects(readPictureEffects(code), piece.pictureEffects);
     if (next !== (piece.pictureEffects ?? '')) piece.pictureEffects = next;
+  }
+
+  /**
+   * Makes a change asked of the piece's effects, for a seat that may: lays those of a code in place
+   * of those it had, or takes every one off.
+   */
+  apply(piece: GameCharacter, change: PictureEffectChange, reach: PictureEffectReach = 'hand'): void {
+    if (change.kind === 'clear') this.clear(piece, reach);
+    else this.set(piece, change.code, reach);
   }
 
   /** Shows the piece in one of the states named in {@link PICTURE_EFFECT_PRESETS}, for a seat that may. */
@@ -48,8 +65,8 @@ export class PictureEffectService {
   }
 
   /** Takes every effect off the piece's picture, those of a later version too, for a seat that may. */
-  clear(piece: GameCharacter): void {
-    if (!this.mayChange(piece) || !piece.pictureEffects) return;
+  clear(piece: GameCharacter, reach: PictureEffectReach = 'hand'): void {
+    if (!this.mayChange(piece, reach) || !piece.pictureEffects) return;
     piece.pictureEffects = '';
   }
 }

@@ -6,6 +6,8 @@ import { formatStatusAilments, parseStatusAilments, StatusAilment } from '@axe/d
 const CATALOG_IDENTIFIER = 'StatusAilmentCatalog';
 /** The attribute that says whether putting a state on a piece plays the effect of the same name. */
 const PLANT_EFFECT_ATTRIBUTE = 'plantEffect';
+/** The attribute that says whether the pictures of the pieces wearing a state show the look it is given. */
+const PICTURE_LOOK_ATTRIBUTE = 'pictureLook';
 
 /**
  * The states a room keeps on hand, written one to a line.
@@ -50,6 +52,15 @@ export class StatusAilmentCatalog extends ObjectNode {
   }
 
   /**
+   * The room's catalog where the store holds one, and null where it holds none, without making one:
+   * what is read where nothing may be made, as while a piece's picture is worked out.
+   */
+  static inRoom(): StatusAilmentCatalog | null {
+    const stored = ObjectStore.instance.get(CATALOG_IDENTIFIER);
+    return stored instanceof StatusAilmentCatalog ? stored : null;
+  }
+
+  /**
    * The states the catalog holds, read from its one-to-a-line text. Assigning a list rewrites that
    * text, which travels with the room.
    */
@@ -86,6 +97,23 @@ export class StatusAilmentCatalog extends ObjectNode {
   }
 
   /**
+   * Whether the picture of a piece wearing a state shows the look the state is given, beneath the
+   * effects laid on it by hand.
+   *
+   * Off unless the room has asked for it, so that a room saved before this could be asked, and one a
+   * peer of an older version sends, shows every picture as it did. It travels and is saved with the
+   * catalog, as an attribute of it.
+   */
+  get showsLooksOnPictures(): boolean {
+    return this.getAttribute(PICTURE_LOOK_ATTRIBUTE) === 'true';
+  }
+
+  set showsLooksOnPictures(shows: boolean) {
+    if (shows === this.showsLooksOnPictures) return;
+    this.setAttribute(PICTURE_LOOK_ATTRIBUTE, shows ? 'true' : 'false');
+  }
+
+  /**
    * Reads a catalog from room data into the room's existing catalog and destroys the copy that was
    * loaded, so there is only ever one.
    */
@@ -97,6 +125,7 @@ export class StatusAilmentCatalog extends ObjectNode {
     if (catalog === this) return;
     catalog.value = this.value;
     catalog.playsEffectOnPlant = this.playsEffectOnPlant;
+    catalog.showsLooksOnPictures = this.showsLooksOnPictures;
     catalog.update();
     this.destroy();
   }

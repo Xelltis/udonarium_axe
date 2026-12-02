@@ -7,6 +7,7 @@ import {
   ContextMenuSeparator,
   ContextMenuType,
 } from '@axe/application/ui/context-menu.service';
+import { buildPictureEffectMenu, type PictureEffectChanger } from '@axe/application/ui/picture-effect-context-menu';
 import {
   buildAltitudeAction,
   buildCopyAction,
@@ -24,10 +25,6 @@ import { decodeRangeShapeField, RangeShapeFieldValue } from '@axe/domain/data/ra
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { asMoveMode, MOVE_MODES } from '@axe/domain/tabletop/move/move-mode';
-import {
-  buildPictureEffectMenu,
-  type PictureEffectChanger,
-} from '@axe/features/character/game-character/picture-effect-context-menu';
 import {
   buildPieceResetMenu,
   type PieceResetChoice,
@@ -126,6 +123,8 @@ export interface GameCharacterContextMenuCallbacks {
    * piece's (see {@link buildPictureEffectMenu}). Left out where they are not offered.
    */
   pictureEffects?: PictureEffectChanger;
+  /** Opens the panel the effects on the piece's picture are chosen one by one in, offered beside the states. */
+  onChoosePictureEffectsInDetail?: () => void;
 }
 
 /**
@@ -385,7 +384,9 @@ export function buildGameCharacterContextMenuModel(
           },
         ]
       : []),
-    ...(callbacks.pictureEffects ? buildPictureEffectMenu([char], callbacks.pictureEffects, t) : []),
+    ...(callbacks.pictureEffects
+      ? buildPictureEffectMenu([char], callbacks.pictureEffects, t, callbacks.onChoosePictureEffectsInDetail)
+      : []),
     ...(registeredShapes.length > 0 && callbacks.onInvokeRangeShape
       ? [
           {

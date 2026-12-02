@@ -48,6 +48,9 @@
               @if (row.steps !== null) {
                 ・{{ 'feature.chatOffer.hotbar.steps' | transloco: { count: row.steps } }}
               }
+              @if (row.pictureEffects) {
+                ・{{ 'feature.chatOffer.hotbar.pictureEffects' | transloco: { look: row.pictureEffects } }}
+              }
               @if (row.actor) {
                 ・{{ 'feature.chatOffer.hotbar.actsAs' | transloco: { name: row.actor } }}
               } @else if (row.speaker) {

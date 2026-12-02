@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { PictureEffectService } from '@axe/application/character/picture-effect.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { CharacterDiceService } from '@axe/application/dice/character-dice.service';
 import { DiceRollService } from '@axe/application/dice/dice-roll.service';
@@ -14,6 +15,7 @@ import {
   ContextMenuService,
 } from '@axe/application/ui/context-menu.service';
 import { tryBuildMultiSelectionContextMenu } from '@axe/application/ui/multi-selection-context-menu';
+import { PICTURE_EFFECTS_OFFERED } from '@axe/application/ui/picture-effect-context-menu';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -45,6 +47,7 @@ export class PieceContextMenuService {
   private readonly vision = inject(VisionService);
   private readonly tabletopService = inject(TabletopService);
   private readonly floorPictures = inject(FloorPictureService);
+  private readonly pictureEffects = inject(PictureEffectService);
   private readonly permissions = inject(RolePermissionService);
 
   /** True when the bulk menu was opened. The caller stops there. */
@@ -64,6 +67,7 @@ export class PieceContextMenuService {
         .map((character) => ({ identifier: character.identifier, name: character.name })),
       storeDice: (dice, ownerIdentifier) => this.storeDice(dice, ownerIdentifier),
       tellNoRoomForFloorPictures: () => this.floorPictures.tellTableFull(),
+      pictureEffects: PICTURE_EFFECTS_OFFERED ? this.pictureEffects : undefined,
     });
     if (!multi) return false;
 

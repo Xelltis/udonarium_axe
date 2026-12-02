@@ -1,4 +1,5 @@
 import { DestroyRef, inject, Injectable } from '@angular/core';
+import { PictureEffectService } from '@axe/application/character/picture-effect.service';
 import { CharacterMacroService } from '@axe/application/chat/character-macro.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { CharacterDiceService } from '@axe/application/dice/character-dice.service';
@@ -28,7 +29,13 @@ import { decodeRangeShapeField } from '@axe/domain/data/range-shape-field';
 import { EffectField } from '@axe/domain/effect/effect-field';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { Hotbar } from '@axe/domain/hotbar/hotbar';
-import { HotbarStep, KEEP_INDEX, KEEP_SIZE, RangeSlotOptions } from '@axe/domain/hotbar/hotbar-payload';
+import {
+  HotbarStep,
+  KEEP_INDEX,
+  KEEP_SIZE,
+  pictureEffectChangeOf,
+  RangeSlotOptions,
+} from '@axe/domain/hotbar/hotbar-payload';
 import { findByReference } from '@axe/domain/hotbar/hotbar-reference';
 import { HotbarCell } from '@axe/domain/hotbar/hotbar-size';
 import { HotbarSlot } from '@axe/domain/hotbar/hotbar-slot';
@@ -75,6 +82,7 @@ export class HotbarRunnerService {
   private readonly macro = inject(CharacterMacroService);
   private readonly speakers = inject(ChatSpeakerService);
   private readonly permissions = inject(RolePermissionService);
+  private readonly pictureEffects = inject(PictureEffectService);
   private readonly effectLibrary = inject(EffectLibraryService);
   private readonly effectCast = inject(EffectCastService);
   private readonly effectTargeting = inject(EffectTargetingService);
@@ -509,11 +517,14 @@ export class HotbarRunnerService {
   }
 
   /**
-   * A piece changing what it looks like: its picture, the portrait it speaks with, its size.
+   * A piece changing what it looks like: its picture, the portrait it speaks with, its size, and the
+   * effects on its picture.
    *
    * Each part is left alone unless the slot names one, so a slot that only grows the piece
    * leaves the picture as the reader last set it. Put in a multi-action beside an effect, this
-   * is a transformation.
+   * is a transformation. The effects change only where the reader may change them
+   * (`PictureEffectService.mayChange`); the other parts change all the same, and the slot says it was
+   * not allowed.
    */
   private runAppearance(slot: HotbarSlot, character: GameCharacter): HotbarRunResult {
     const options = slot.options;
@@ -523,7 +534,8 @@ export class HotbarRunnerService {
     const wantsPicture = options.image > KEEP_INDEX && pictures > 0;
     const wantsPortrait = options.portrait > KEEP_INDEX && pictures > 0;
     const wantsSize = options.size > KEEP_SIZE;
-    if (!wantsPicture && !wantsPortrait && !wantsSize) return failed('empty');
+    const effects = pictureEffectChangeOf(options);
+    if (!wantsPicture && !wantsPortrait && !wantsSize && !effects) return failed('empty');
 
     // The picture is the only part that can be missing, and the rest of the slot has nothing to
     // do with it. Asking first means a piece that cannot change its face still changes its size.
@@ -531,9 +543,12 @@ export class HotbarRunnerService {
     // The portrait a reader speaks with is theirs alone, so this one reaches no further.
     if (wantsPortrait) character.selectedPortraitIndex = options.portrait;
     if (wantsSize) character.size = options.size;
+    const refusedEffects = effects !== null && !this.pictureEffects.mayChange(character);
+    if (effects && !refusedEffects) this.pictureEffects.apply(character, effects);
 
     character.update();
-    return missedPicture ? failed('notFound') : OK;
+    if (missedPicture) return failed('notFound');
+    return refusedEffects ? failed('notAllowed') : OK;
   }
 
   private runTurn(slot: HotbarSlot): HotbarRunResult {

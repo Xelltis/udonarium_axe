@@ -40,6 +40,7 @@ import {
   objectChanged$,
   type ObjectChangeEvent,
 } from '@axe/core/sync/object-event-extension';
+import type { ObjectNode } from '@axe/core/sync/object-node';
 import { objectAdded$, objectRemoved$, type ObjectStoreEvent } from '@axe/core/sync/object-store-events';
 import { debounce } from '@axe/core/util/debounce';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -102,6 +103,15 @@ export class ObjectChangeService {
       this._versions.set(identifier, sig);
     }
     return sig.asReadonly();
+  }
+
+  /**
+   * Follows a node and everything under it, so that a computation hears any of it change: a node
+   * added or taken away under it changes the node it hangs from, and each node its own fields.
+   */
+  followTree(root: ObjectNode): void {
+    this.versionOf(root.identifier)();
+    for (const child of root.children) this.followTree(child);
   }
 
   /** A coin you flipped starts spinning here, without waiting for the round trip. */

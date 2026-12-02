@@ -359,6 +359,7 @@
         "list_objects": "物の一覧",
         "get_object": "物を読む",
         "set_piece_picture": "コマの絵を選ぶ",
+        "set_piece_effects": "コマの画像効果を変える",
         "set_turn_order": "行動順を並べる",
         "create_object": "物を作る",
         "change_object": "物を書き換える",
@@ -718,6 +719,9 @@
         "appearanceSize": "大きさ",
         "appearanceKeep": "変えない",
         "appearanceHint": "空欄の項目はそのままです。コマ画像と立ち絵はキャラクターが持つ画像の番号で、1 から数えます。大きさはマス数です。立ち絵は自分の画面だけに効きます。",
+        "pictureEffect": "画像効果",
+        "pictureEffectOwn": "組み合わせ：{{look}}",
+        "pictureEffectFromPiece": "コマの今の効果を写す",
         "menuCommand": "項目",
         "scene": "シーン"
       },
@@ -2828,6 +2832,27 @@
           "floating": "浮遊",
           "unidentified": "正体不明",
           "blessed": "祝福"
+        },
+        "partFollowsBody": "部位は本体の画像効果で描かれます",
+        "colour": {
+          "red": "赤",
+          "orange": "橙",
+          "yellow": "黄",
+          "green": "緑",
+          "blue": "青",
+          "purple": "紫",
+          "pink": "桃",
+          "gray": "灰",
+          "white": "白",
+          "black": "黒"
+        },
+        "panel": {
+          "presets": "状態から選ぶ",
+          "none": "なし",
+          "colour": "色",
+          "ownColour": "ほかの色を選ぶ",
+          "noPicture": "コマに画像がありません",
+          "fromAilments": "状態異常の見た目も重ねています"
         }
       }
     },
@@ -4117,6 +4142,9 @@
       "sectionScreenAndWindows": "画面とウィンドウ",
       "sectionView3d": "3D表示",
       "imageBillboard": "コマ画像を常にカメラに向ける",
+      "sectionAilmentLooks": "状態異常の見た目",
+      "ailmentLooksOnPictures": "状態異常を絵に映す",
+      "ailmentLooksOnPicturesHint": "状態異常の一覧で見た目を決めた状態がコマに付いている間、その画像効果をコマの絵に出します。同じ系統の画像効果を手で付けてあれば、そちらを出します。バフを隠したコマには出しません。",
       "sectionSheet": "キャラクターシート",
       "resourceSliderByDefault": "数値リソースにスライダーを既定で出す",
       "resourceSliderByDefaultHint": "項目ごとに出す・出さないを選んだリソースは、その選択に従います。コマのメニューの「表示と扱い」から、そのコマのリソースをまとめて切り替えられます。",
@@ -5243,6 +5271,13 @@
           "unknown": "演出「{{name}}」はライブラリにありません",
           "extra": "演出は1行に1つです。2つ目からは読まれません",
           "noTarget": "対象のコマがいないため、演出「{{name}}」は起きません。コマをターゲットにするか選んでください"
+        },
+        "look": {
+          "unknown": "見た目「{{name}}」は、状態の名前でも、なし・外すでも、画像効果のコードでもありません",
+          "dropped": "画像効果のコードの「{{words}}」は読めないため付きません",
+          "sameFamily": "画像効果は系統ごとに1つです。同じ系統の後の「{{words}}」は付きません",
+          "extra": "見た目は1行に1つです。2つ目からは読まれません",
+          "noPiece": "発言者がコマではないため、見た目は付きません。コマとして話すか、t: で相手に向けてください"
         },
         "battle": {
           "noSpeaker": "発言者がコマではないため、戦闘カットインは起きません",
@@ -6693,7 +6728,11 @@
       "stat": "動かす項目",
       "statPlaceholder": "移動",
       "statHint": "シートの項目名を書くと、付いている間その値を動かし、外すと動かした分だけ戻します。名前の前に:を付けると（:HP）、外しても戻しません。空欄なら何も動かしません",
-      "kindHint": "付けたバフの区分です。「バフだけ外す」「デバフだけ外す」がこれで見分けます。既定はデバフです"
+      "kindHint": "付けたバフの区分です。「バフだけ外す」「デバフだけ外す」がこれで見分けます。既定はデバフです",
+      "look": "見た目",
+      "lookHint": "この状態異常が付いている間、コマの絵に出す画像効果です。部屋設定の「状態異常を絵に映す」を入れたときだけ出ます",
+      "lookDefaultMark": "（既定）",
+      "lookOwn": "そのほかの組み合わせ"
     },
     "seatDisplay": {
       "title": "この端末の表示",
@@ -6771,6 +6810,7 @@
         "steps": "{{count}}手順",
         "actsAs": "{{name}}として",
         "actsAsSpeaker": "話しているキャラクターとして",
+        "pictureEffects": "画像効果：{{look}}",
         "slotOf": "枠{{key}}：",
         "refused": {
           "broken": "形が壊れているため取り込みません",

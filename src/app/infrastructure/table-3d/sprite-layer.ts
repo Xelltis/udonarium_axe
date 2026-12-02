@@ -1,4 +1,5 @@
 import { clamp } from '@axe/core/util/clamp';
+import type { PictureEffectSample } from '@axe/domain/character/picture-effect';
 import type { GridType } from '@axe/domain/tabletop/grid-type';
 import type { GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { GroundCells } from '@axe/domain/tabletop/world/ground-cells';
@@ -6,11 +7,17 @@ import { lyingDrawOrder } from '@axe/domain/tabletop/world/lying-order';
 import {
   type EyeAxes,
   spriteAxes,
+  type SpritePictureEffects,
   type TableWorldLook,
   type TableWorldSprite,
 } from '@axe/domain/tabletop/world/table-sprites';
 import { boxOverGround } from '@axe/infrastructure/table-3d/face-geometry';
 import { LAID_OVER_FACES } from '@axe/infrastructure/table-3d/floor-order';
+import {
+  PictureEffectNodes,
+  type PictureGlowDetail,
+  type WrittenPictureEffect,
+} from '@axe/infrastructure/table-3d/picture-effect-nodes';
 import { sceneDirection } from '@axe/infrastructure/three-kit/board-space';
 import { colourNode } from '@axe/infrastructure/three-kit/colour-node';
 import { forgetDrawn } from '@axe/infrastructure/three-kit/dispose';
@@ -42,14 +49,14 @@ const FRAME_MAX_PX = 1024;
  * it, and what lies under that edge drawn after it would leave the board unchanged there, as a rim
  * round the picture.
  */
-const STANDING_ORDER = 3;
+export const STANDING_ORDER = 3;
 
 /**
  * Where the sprites lying flat on a face come in the order things are drawn: after the board, the
  * blocks, the grid and the standing sprites, one after another from the lowest, so a card laid over
  * another is drawn over it however close the two lie.
  */
-const FIRST_LYING = 10;
+export const FIRST_LYING = 10;
 
 /**
  * The layer the boards a standing picture throws its shadow with are kept on, which the shadows are
@@ -101,6 +108,21 @@ interface Drawn {
   readonly look: string;
   /** The mesh it lies on over the raised ground, and what it was made for, while it follows the ground. */
   draped?: { readonly key: string; readonly geometry: BufferGeometry };
+  /** The halo its glowing edge is drawn on round it, under it, where the effects on its picture make the edge glow. */
+  readonly halo?: Mesh;
+}
+
+/** The effects laid on the picture a material draws, and the material of the halo round it where its edge glows. */
+interface Effected {
+  readonly nodes: PictureEffectNodes;
+  readonly halo: MeshBasicNodeMaterial | null;
+  /** What the pictures whose effects do alike at every moment share: the effects, and whether they lie flat. */
+  readonly alike: string;
+}
+
+/** The effects a sprite's picture is drawn with: those it carries, where it shows a picture laid as a square. */
+function effectsOf(sprite: TableWorldSprite): SpritePictureEffects | null {
+  return sprite.look.kind === 'picture' && !sprite.drapes ? (sprite.pictureEffects ?? null) : null;
 }
 
 /**
@@ -108,6 +130,11 @@ interface Drawn {
  * where it lies. A sprite turned to the eye is turned again each time the camera turns. Sprites
  * showing the same thing the same way share one material. A sprite of one colour is drawn in it at
  * its own opacity, with no picture: as the back of a white board.
+ *
+ * A piece's picture with effects laid on it is drawn with a material of its own kind, which the effects
+ * colour, fade and move as they do at the moment (see {@link PictureEffectNodes}), and with a halo
+ * round it where its edge glows. Only the picture moves: the boards it throws its shadow with, and
+ * where it is picked, stay where it stands.
  */
 export class SpriteLayer {
   readonly group = new Group();
@@ -125,6 +152,18 @@ export class SpriteLayer {
   /** The floor's raised ground cell by cell, as the sprites that follow it are laid over it. */
   private groundCells: GroundCells | null = null;
   private groundGeneration = 0;
+  /** The pictures drawn with effects laid on them, by the look their material is shared by. */
+  private readonly effected = new Map<string, Effected>();
+  /** Whether the effects may move the pictures, or hold each still, as for a reader who asks for less motion. */
+  private effectsMove = true;
+  /** How the effects are drawn, as the quality the table is drawn at has them. */
+  private effectDetail: PictureGlowDetail = 'full';
+  /** The moment the effects were last moved to, in milliseconds, which a picture laid since starts at. */
+  private effectsAtMs = 0;
+  /** The sprites laid last, laid again as the way the effects are drawn changes. */
+  private laid: readonly TableWorldSprite[] = [];
+  /** How many shown pictures are drawn with effects, and whether any of those effects move. */
+  private shownEffected = { count: 0, moving: false };
 
   constructor(
     private readonly pictureOf: (url: string) => Texture,
@@ -161,6 +200,65 @@ export class SpriteLayer {
   picturesCame(): void {
     for (const material of this.materials.values()) showOnceCome(material);
     for (const material of this.casterMaterials.values()) showOnceCome(material);
+    for (const { halo } of this.effected.values()) if (halo) showOnceCome(halo);
+  }
+
+  /** How many pictures shown are drawn with effects laid on them. */
+  get effectedCount(): number {
+    return this.shownEffected.count;
+  }
+
+  /** What the effects on a sprite's picture are drawn with now, or null for a sprite drawn without any. */
+  effectsWrittenFor(id: string): WrittenPictureEffect | null {
+    const drawn = this.drawn.get(id);
+    return (drawn && this.effected.get(drawn.look)?.nodes.written) ?? null;
+  }
+
+  /**
+   * Moves the effects laid on the pictures to where they are at a moment, in milliseconds, and answers
+   * whether any shown picture's effects move, so that the next frame is drawn too: with every frame,
+   * or thirty times a second where the table is drawn lightly. A table with no effect that moves on it,
+   * or one asked for less motion, is not drawn again for them.
+   */
+  advance(timeMs: number): boolean | 'slowly' {
+    this.effectsAtMs = timeMs;
+    if (!this.effectsMove || !this.shownEffected.moving) return false;
+    this.writeEffects();
+    return this.effectDetail === 'light' ? 'slowly' : true;
+  }
+
+  /**
+   * Lets the effects laid on the pictures move them, or holds each in its still look, which keeps what
+   * it says: a floating piece still floats. Answers whether that changed, which wants drawing.
+   */
+  setEffectsMoving(moving: boolean): boolean {
+    if (moving === this.effectsMove) return false;
+    this.effectsMove = moving;
+    this.writeEffects();
+    return true;
+  }
+
+  /**
+   * Draws the effects laid on the pictures as finely as a quality of the table asks: the glowing edges
+   * read from more points or from fewer, which has those pictures' materials made again.
+   */
+  setEffectDetail(detail: PictureGlowDetail): void {
+    if (detail === this.effectDetail) return;
+    this.effectDetail = detail;
+    this.set(this.laid);
+  }
+
+  /** Writes what the effects of every picture drawn with them do at the moment they were last moved to. */
+  private writeEffects(): void {
+    const samples = new Map<string, PictureEffectSample>();
+    for (const { nodes, alike } of this.effected.values()) {
+      let sample = samples.get(alike);
+      if (!sample) {
+        sample = nodes.sampleAt(this.effectsAtMs, !this.effectsMove);
+        samples.set(alike, sample);
+      }
+      nodes.write(sample);
+    }
   }
 
   /**
@@ -171,18 +269,19 @@ export class SpriteLayer {
    * sprites stand in the scene all the while, and the graphics card is readied for them as they come.
    */
   set(sprites: readonly TableWorldSprite[]): void {
+    this.laid = sprites;
     const wanted = new Set<string>();
     const facingEye: { mesh: Mesh; sprite: TableWorldSprite }[] = [];
     for (const sprite of sprites) {
       wanted.add(sprite.id);
-      const look = lookKey(sprite);
+      const look = lookKey(sprite, this.effectDetail);
       let drawn = this.drawn.get(sprite.id);
       if (drawn && drawn.look !== look) {
         this.forget(drawn);
         drawn = undefined;
       }
       if (!drawn) {
-        drawn = { mesh: new Mesh(this.square, this.material(look, sprite)), look };
+        drawn = this.made(look, sprite);
         this.drawn.set(sprite.id, drawn);
         this.group.add(drawn.mesh);
       }
@@ -210,6 +309,43 @@ export class SpriteLayer {
     this.facingEye = facingEye;
     this.stackLying(sprites);
     this.forgetUnused();
+    this.tallyEffected();
+  }
+
+  /**
+   * A sprite's mesh, made afresh, with the halo its glowing edge is drawn on where its picture's
+   * effects make the edge glow: made first, so that of the two, at one distance and in one place in
+   * the order, the halo is drawn first and the picture over it. A picture the effects move is drawn
+   * however near the edge of the view it stands, as they may carry it past the square it stands on.
+   */
+  private made(look: string, sprite: TableWorldSprite): Drawn {
+    const material = this.material(look, sprite);
+    const effected = this.effected.get(look);
+    const halo = effected?.halo ? new Mesh(this.square, effected.halo) : undefined;
+    const mesh = new Mesh(this.square, material);
+    if (effected) mesh.frustumCulled = false;
+    if (halo) {
+      halo.frustumCulled = false;
+      mesh.add(halo);
+    }
+    return { mesh, look, ...(halo ? { halo } : {}) };
+  }
+
+  /**
+   * Counts the pictures shown with effects laid on them, and whether any of those effects move, and
+   * draws each halo at the picture's place in the order.
+   */
+  private tallyEffected(): void {
+    let count = 0;
+    let moving = false;
+    for (const drawn of this.drawn.values()) {
+      if (drawn.halo) drawn.halo.renderOrder = drawn.mesh.renderOrder;
+      const effected = this.effected.get(drawn.look);
+      if (!effected || !drawn.mesh.visible) continue;
+      count++;
+      moving ||= effected.nodes.moves;
+    }
+    this.shownEffected = { count, moving };
   }
 
   /**
@@ -343,8 +479,10 @@ export class SpriteLayer {
     this.casters.clear();
     for (const material of this.materials.values()) material.dispose();
     for (const frame of this.frames.values()) frame.dispose();
+    for (const { halo } of this.effected.values()) halo?.dispose();
     this.materials.clear();
     this.frames.clear();
+    this.effected.clear();
     for (const drawn of this.drawn.values()) drawn.draped?.geometry.dispose();
     this.drawn.clear();
   }
@@ -352,6 +490,12 @@ export class SpriteLayer {
   private material(key: string, sprite: TableWorldSprite): MeshBasicNodeMaterial {
     let material = this.materials.get(key);
     if (material) return material;
+    const effects = effectsOf(sprite);
+    if (effects && sprite.look.kind === 'picture') {
+      material = this.effectedMaterial(key, sprite, sprite.look.url, effects);
+      this.materials.set(key, material);
+      return material;
+    }
     const lying = sprite.order !== undefined;
     material = new MeshBasicNodeMaterial({
       transparent: true,
@@ -373,6 +517,55 @@ export class SpriteLayer {
     return material;
   }
 
+  /**
+   * The material of a picture drawn with effects laid on it, which take its colour, its opacity and
+   * where its corners go from what they do at the moment, written into it each frame (see
+   * {@link advance}); with the material of the halo round it where its edge glows, which neither writes
+   * how near it lies, so that what lies behind the glow is still drawn there, nor is lit by the scene.
+   */
+  private effectedMaterial(
+    key: string,
+    sprite: TableWorldSprite,
+    url: string,
+    effects: SpritePictureEffects
+  ): MeshBasicNodeMaterial {
+    const lying = sprite.order !== undefined;
+    const nodes = new PictureEffectNodes(effects.code, effects.lying, sprite.opacity ?? 1);
+    const picture = this.pictureOf(url);
+    const side = sprite.twoSided ? DoubleSide : FrontSide;
+    const material = new MeshBasicNodeMaterial({
+      transparent: true,
+      alphaTest: 0.01,
+      depthWrite: !lying,
+      side,
+      ...(lying ? LAID_OVER_FACES : {}),
+    });
+    material.map = picture;
+    material.colorNode = nodes.colour(picture, PICTURE_SHARPNESS, sprite.brightness);
+    material.opacityNode = nodes.opacity;
+    material.positionNode = nodes.placed(false);
+    this.dress(material);
+    showOnceCome(material);
+    let halo: MeshBasicNodeMaterial | null = null;
+    if (nodes.glows) {
+      halo = new MeshBasicNodeMaterial({
+        transparent: true,
+        depthWrite: false,
+        side,
+        ...(lying ? LAID_OVER_FACES : {}),
+      });
+      halo.map = picture;
+      halo.colorNode = nodes.halo(picture, this.effectDetail);
+      halo.opacityNode = nodes.opacity;
+      halo.positionNode = nodes.placed(true);
+      this.dress(halo);
+      showOnceCome(halo);
+    }
+    nodes.write(nodes.sampleAt(this.effectsAtMs, !this.effectsMove));
+    this.effected.set(key, { nodes, halo, alike: `${effects.lying}|${effects.code}` });
+    return material;
+  }
+
   private texture(look: PicturedLook, width: number, height: number): Texture {
     if (look.kind === 'picture') return this.pictureOf(look.url);
     const key = frameKey(look, width, height);
@@ -391,6 +584,8 @@ export class SpriteLayer {
     for (const [key, material] of this.materials) {
       if (looks.has(key)) continue;
       material.dispose();
+      this.effected.get(key)?.halo?.dispose();
+      this.effected.delete(key);
       this.materials.delete(key);
     }
     const frames = new Set(
@@ -437,8 +632,12 @@ function showOnceCome(material: MeshBasicNodeMaterial): void {
   material.visible = !map || map instanceof CanvasTexture || map.image != null;
 }
 
-/** What sprites sharing a material have alike: what they show, how bright and how clear, from which sides, and whether they lie flat. */
-function lookKey(sprite: TableWorldSprite): string {
+/**
+ * What sprites sharing a material have alike: what they show, how bright and how clear, from which
+ * sides, and whether they lie flat; and for a picture with effects laid on it, the effects, how they
+ * move it and how finely they are drawn. A picture with none shares the material it always did.
+ */
+function lookKey(sprite: TableWorldSprite, effectDetail: PictureGlowDetail): string {
   const look = sprite.look;
   const shown =
     look.kind === 'picture'
@@ -446,7 +645,9 @@ function lookKey(sprite: TableWorldSprite): string {
       : look.kind === 'colour'
         ? `colour:${look.colour}`
         : frameKey(look, sprite.widthPx, sprite.heightPx);
-  return `${shown}|${sprite.brightness}|${sprite.opacity ?? 1}|${sprite.twoSided}|${sprite.order !== undefined}|${!!sprite.drapes}`;
+  const key = `${shown}|${sprite.brightness}|${sprite.opacity ?? 1}|${sprite.twoSided}|${sprite.order !== undefined}|${!!sprite.drapes}`;
+  const effects = effectsOf(sprite);
+  return effects ? `${key}|effects:${effects.code}|${effects.lying}|${effectDetail}` : key;
 }
 
 function frameKey(look: Extract<TableWorldLook, { kind: 'frame' }>, width: number, height: number): string {

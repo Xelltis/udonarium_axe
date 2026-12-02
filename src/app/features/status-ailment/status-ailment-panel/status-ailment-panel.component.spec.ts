@@ -240,6 +240,58 @@ describe('StatusAilmentPanelComponent', () => {
     });
   });
 
+  describe('the look each state shows on a picture', () => {
+    const select = (name: string) =>
+      fixture.nativeElement.querySelector(`[data-testid="ailment-look-${name}"]`) as HTMLSelectElement;
+    const shown = (name: string) => {
+      const box = select(name);
+      return box.options[box.selectedIndex]?.textContent?.trim() ?? '';
+    };
+
+    it("offers every state the picture effects name, marks the one a room starts the state with, and shows the state's own", async () => {
+      service.save([{ ...newStatusAilment('毒'), look: 'blink:flash/green' }, newStatusAilment('呪い')]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(select('毒').options).toHaveLength(1 + 18);
+      expect(shown('毒')).toBe('毒（既定）');
+      expect(shown('呪い')).toBe('なし');
+      const marked = [...select('呪い').options].filter((option) => option.textContent?.includes('（既定）'));
+      expect(marked).toEqual([]);
+    });
+
+    it('gives a state the look chosen, and takes it away for none', () => {
+      service.add('呪い');
+
+      component.setLook(service.ailments()[0], 'color:silhouette/black');
+      expect(service.ailments()[0].look).toBe('color:silhouette/black');
+
+      component.setLook(service.ailments()[0], '');
+      expect(service.ailments()[0].look ?? '').toBe('');
+    });
+
+    it('offers a look none of the states names as one of its own, and keeps what a later version wrote of it', async () => {
+      service.save([{ ...newStatusAilment('呪い'), look: 'color:invert aura:spin' }]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.hasOwnLook(service.ailments()[0])).toBe(true);
+      expect(shown('呪い')).toBe('そのほかの組み合わせ');
+
+      component.setLook(service.ailments()[0], 'color:mono');
+      expect(service.ailments()[0].look).toBe('color:mono aura:spin');
+    });
+
+    it('lets nobody who cannot edit the table change it', () => {
+      service.save([{ ...newStatusAilment('毒'), look: 'blink:flash/green' }]);
+      vi.spyOn(TestBed.inject(RolePermissionService), 'canEditTabletop').mockReturnValue(false);
+
+      component.setLook(service.ailments()[0], 'color:mono');
+
+      expect(service.ailments()[0].look).toBe('blink:flash/green');
+    });
+  });
+
   it('lets nobody who cannot edit the table change the list', () => {
     service.add('毒');
     vi.spyOn(TestBed.inject(RolePermissionService), 'canEditTabletop').mockReturnValue(false);

@@ -68,6 +68,7 @@ import { CardEventHandlerService } from '@axe/features/card/card-event-handler.s
 import { HandDragGhostComponent } from '@axe/features/card/hand-rail/hand-drag-ghost.component';
 import { HandRailComponent } from '@axe/features/card/hand-rail/hand-rail.component';
 import { CcfoliaRoomImportEventHandlerService } from '@axe/features/ccfolia-room-import/ccfolia-room-import-event-handler.service';
+import { PictureEffectChatEventHandlerService } from '@axe/features/character/picture-effect-chat/picture-effect-chat-event-handler.service';
 import { ResetUndoEventHandlerService } from '@axe/features/character/reset-undo/reset-undo-event-handler.service';
 import { ChatSettingsEventHandlerService } from '@axe/features/chat/chat-settings-event-handler.service';
 import { ChatSoundEventHandlerService } from '@axe/features/chat/chat-sound-event-handler.service';
@@ -329,6 +330,7 @@ export class AppComponent {
     inject(TargetReleaseEventHandlerService);
     inject(TopDownLookEventHandlerService);
     inject(EffectChatEventHandlerService);
+    inject(PictureEffectChatEventHandlerService);
     inject(StatusAilmentEffectEventHandlerService);
     inject(ResetUndoEventHandlerService);
     inject(BattleCutInEventHandlerService);

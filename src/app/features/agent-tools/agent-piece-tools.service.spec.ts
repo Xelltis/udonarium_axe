@@ -13,6 +13,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { delay } from '@axe/core/util/delay';
 import { setPortraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { PICTURE_EFFECT_PRESETS } from '@axe/domain/character/picture-effect';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DataSummarySetting, SortOrder } from '@axe/domain/data/data-summary-setting';
 import { DisclosureMode } from '@axe/domain/disclosure/disclosure';
@@ -235,6 +236,69 @@ describe('AgentPieceTools', () => {
         'This seat may not open the sheet of ドラゴン.'
       );
       expect(dragon.shownPicture).toBe(0);
+    });
+  });
+
+  describe('the effects on a piece’s picture', () => {
+    it('offers the states the picture effects name, and no other', () => {
+      const preset = agentToolOf('set_piece_effects')!.input.properties['preset'];
+
+      expect(preset.type === 'string' ? preset.enum : null).toEqual(PICTURE_EFFECT_PRESETS.map((each) => each.id));
+    });
+
+    it('lays a state, or the effects a code names, in place of those before, and takes them all off', async () => {
+      const goblin = pieceAt('ゴブリン', 1, 1);
+      const say = vi.spyOn(TestBed.inject(AgentChatTools), 'say');
+
+      expect(await call('set_piece_effects', { piece: 'ゴブリン', preset: 'poison' })).toEqual({
+        piece: 'ゴブリン',
+        picture_effects: 'blink:flash/green',
+      });
+      await call('set_piece_effects', { piece: 'ゴブリン', effects: 'motion:sway COLOR:MONO' });
+      expect(goblin.pictureEffects).toBe('color:mono motion:sway');
+      await call('set_piece_effects', { piece: 'ゴブリン', effects: '' });
+      expect(goblin.pictureEffects).toBe('');
+      expect(say).not.toHaveBeenCalled();
+    });
+
+    it('refuses a code it cannot lay whole, and a call that names the effects both ways or neither', async () => {
+      const goblin = pieceAt('ゴブリン', 1, 1);
+      goblin.pictureEffects = 'glow:pink';
+
+      await expect(call('set_piece_effects', { piece: 'ゴブリン', effects: 'color:mono poison' })).rejects.toThrow(
+        'These words name no effect: poison.'
+      );
+      await expect(
+        call('set_piece_effects', { piece: 'ゴブリン', effects: 'blink:blink blink:flash' })
+      ).rejects.toThrow('these repeat a family: blink:flash.');
+      await expect(call('set_piece_effects', { piece: 'ゴブリン', preset: 'sleep', effects: '' })).rejects.toThrow(
+        'Give either preset or effects.'
+      );
+      await expect(call('set_piece_effects', { piece: 'ゴブリン' })).rejects.toThrow('Give either preset or effects.');
+      expect(goblin.pictureEffects).toBe('glow:pink');
+    });
+
+    it('lays none on a part, nor for a seat that may not change the piece', async () => {
+      const dragon = pieceAt('ドラゴン', 1, 1);
+      const head = pieceAt('竜の頭', 2, 1);
+      head.ridingOn = dragon.identifier;
+      head.rideSeat = 'part';
+
+      await expect(call('set_piece_effects', { piece: '竜の頭', preset: 'charm' })).rejects.toThrow(
+        '竜の頭 is a part, which shows its body’s effects.'
+      );
+      PeerCursor.myCursor.role = PeerRole.Guest;
+      await expect(call('set_piece_effects', { piece: 'ドラゴン', preset: 'charm' })).rejects.toThrow(
+        'This seat may not change the effects on ドラゴン.'
+      );
+      expect([dragon.pictureEffects, head.pictureEffects]).toEqual(['', '']);
+    });
+
+    it('tells, in reading a piece, the effects laid on it and those it shows', () => {
+      const goblin = pieceAt('ゴブリン', 1, 1);
+      goblin.pictureEffects = 'motion:hop aura:spin';
+
+      expect(views.pictureEffects(goblin)).toEqual({ picture_effects: 'motion:hop' });
     });
   });
 

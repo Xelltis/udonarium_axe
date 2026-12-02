@@ -1,5 +1,6 @@
 import { TranslateFn } from '@axe/application/i18n/translate.token';
 import { ContextMenuAction, ContextMenuSeparator } from '@axe/application/ui/context-menu.service';
+import { buildPictureEffectMenu, type PictureEffectChanger } from '@axe/application/ui/picture-effect-context-menu';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { copyBeside } from '@axe/application/ui/tabletop-context-menu-actions';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -26,6 +27,11 @@ export interface MultiSelectionContextDeps {
   readonly storeDice?: (dice: DiceSymbol[], ownerIdentifier: string) => void;
   /** Tells this seat that pictures laid on the floor were left out of the copies, their table holding as many as it may. */
   readonly tellNoRoomForFloorPictures?: () => void;
+  /**
+   * Changes the effects on the pictures of the pieces among the selection, those it lets this seat
+   * change, all together (see {@link buildPictureEffectMenu}). Left out where they are not offered.
+   */
+  readonly pictureEffects?: PictureEffectChanger;
 }
 
 /**
@@ -36,8 +42,9 @@ export interface MultiSelectionContextDeps {
  * A picture laid on the floor is copied while its table has room for it, counted again after each
  * copy, and is never sent to the graveyard: it lies on the map rather than standing on it, and is taken
  * away by deleting it. Where the caller supplies the means, it says once that pictures were left out,
- * and throws or stores the dice among them whose faces this seat may read, as
- * {@link DiceSymbol.isOpenTo} says.
+ * throws or stores the dice among them whose faces this seat may read, as {@link DiceSymbol.isOpenTo}
+ * says, and lays a state on the pictures of the characters among them or takes their effects off,
+ * passing over the characters whose effects this seat may not change.
  */
 export function buildMultiSelectionContextMenu(
   objects: readonly TabletopObject[],
@@ -49,6 +56,14 @@ export function buildMultiSelectionContextMenu(
   const movable = handled.filter((o) => !isLockedInPlace(o));
   const seesHidden = canRoleSeeHidden(PeerCursor.myRole);
   const dice = objects.filter((o): o is DiceSymbol => o instanceof DiceSymbol && o.isOpenTo(seesHidden));
+  const pictureEffects = deps.pictureEffects
+    ? buildPictureEffectMenu(
+        objects.filter((o): o is GameCharacter => o instanceof GameCharacter),
+        deps.pictureEffects,
+        t
+      )
+    : [];
+
   const putAway: ContextMenuAction[] =
     handled.length < 1
       ? []
@@ -112,6 +127,7 @@ export function buildMultiSelectionContextMenu(
         ]
       : []),
     ...(rollDice && dice.length > 0 ? [ContextMenuSeparator] : []),
+    ...(pictureEffects.length > 0 ? [...pictureEffects, ContextMenuSeparator] : []),
     ...putAway,
     {
       name: t('feature.tabletop.selection.clear'),
@@ -137,6 +153,7 @@ export interface TryBuildMultiSelectionContextMenuOptions {
   readonly diceOwners?: { identifier: string; name: string }[];
   readonly storeDice?: (dice: DiceSymbol[], ownerIdentifier: string) => void;
   readonly tellNoRoomForFloorPictures?: () => void;
+  readonly pictureEffects?: PictureEffectChanger;
 }
 
 /**
@@ -160,6 +177,7 @@ export function tryBuildMultiSelectionContextMenu(
     diceOwners,
     storeDice,
     tellNoRoomForFloorPictures,
+    pictureEffects,
   } = options;
   if (selectionSignalService.selectionSize() <= 1) return null;
   const selected = selectionSignalService.selectedObjects();
@@ -179,5 +197,6 @@ export function tryBuildMultiSelectionContextMenu(
     diceOwners,
     storeDice,
     tellNoRoomForFloorPictures,
+    pictureEffects,
   });
 }

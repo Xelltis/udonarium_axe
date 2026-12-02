@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import type { AgentHandler } from '@axe/application/agent/agent-tool-runner.service';
 import { AgentViews } from '@axe/application/agent/agent-views.service';
+import { PictureEffectService } from '@axe/application/character/picture-effect.service';
 import { ImageTagLockService } from '@axe/application/file/image-tag-lock.service';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
 import { toSortableValue } from '@axe/application/inventory/game-object-inventory-helpers';
@@ -17,6 +18,8 @@ import { delay } from '@axe/core/util/delay';
 import { takesSharedValue, writeElementField } from '@axe/domain/character/alias-mate-follow';
 import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { pictureEffectPresetCode, type PictureEffectPresetId } from '@axe/domain/character/picture-effect';
+import { type PictureEffectChange, readPictureEffectCode } from '@axe/domain/character/picture-effect-words';
 import { findImageIdentifierByName } from '@axe/domain/chat/chat-portrait-command';
 import { DataElement } from '@axe/domain/data/data-element';
 import { SortOrder } from '@axe/domain/data/data-summary-setting';
@@ -52,12 +55,14 @@ export class AgentPieceTools {
   private readonly inventory = inject(GameObjectInventoryService);
   private readonly permission = inject(RolePermissionService);
   private readonly tagLock = inject(ImageTagLockService);
+  private readonly pictureEffects = inject(PictureEffectService);
 
   readonly handlers: Readonly<Record<string, AgentHandler>> = {
     move_piece: (args) => this.move(this.read.piece(textArg(args, 'piece')), args),
     change_resource: (args, { signal }) => this.changeResource(args, signal),
     set_sheet_value: (args) => this.setSheetValue(args),
     set_piece_picture: (args) => this.setPicture(args),
+    set_piece_effects: (args) => this.setEffects(args),
     add_buff: (args) => {
       const piece = this.buffsOpen(this.read.piece(textArg(args, 'piece')));
       piece.buffs.addRound(textArg(args, 'name').trim(), textArg(args, 'note'), numberArg(args, 'rounds', 3));
@@ -171,6 +176,46 @@ export class AgentPieceTools {
       throw new AgentToolError('not_found', `${this.views.nameOf(piece)} has no picture ${name || number}.`);
     }
     return { piece: this.views.nameOf(piece), pictures: this.views.pictures(piece) };
+  }
+
+  /**
+   * Lays effects on the picture a piece shows in place of those laid before, a state's by its id or
+   * those a code names, or takes them all off for an empty code, as the piece's menu does, saying
+   * nothing in chat. A code with a word it cannot read, or two of one family, is refused whole rather
+   * than laid in part, and so is a piece the seat may not change the effects of, and a part.
+   */
+  private setEffects(args: Readonly<Record<string, unknown>>): unknown {
+    const piece = this.read.piece(textArg(args, 'piece'));
+    const preset = textArg(args, 'preset');
+    const effects = args['effects'];
+    if ((preset === '') === (typeof effects !== 'string')) {
+      throw new AgentToolError('invalid_input', 'Give either preset or effects.');
+    }
+    if (piece.isWrittenAsPart) {
+      throw new AgentToolError('not_allowed', `${this.views.nameOf(piece)} is a part, which shows its body’s effects.`);
+    }
+    if (!this.pictureEffects.mayChange(piece)) {
+      throw new AgentToolError('not_allowed', `This seat may not change the effects on ${this.views.nameOf(piece)}.`);
+    }
+    this.pictureEffects.apply(piece, this.effectChange(preset, typeof effects === 'string' ? effects : ''));
+    return { piece: this.views.nameOf(piece), ...this.views.pictureEffects(piece) };
+  }
+
+  /** The change a preset or a code asks of a picture's effects, or a refusal naming the words it cannot lay. */
+  private effectChange(preset: string, effects: string): PictureEffectChange {
+    if (preset !== '') return { kind: 'lay', code: pictureEffectPresetCode(preset as PictureEffectPresetId) };
+    if (effects.trim() === '') return { kind: 'clear' };
+    const reading = readPictureEffectCode(effects);
+    if (reading.unread.length > 0) {
+      throw new AgentToolError('invalid_input', `These words name no effect: ${reading.unread.join(' ')}.`);
+    }
+    if (reading.repeated.length > 0) {
+      throw new AgentToolError(
+        'invalid_input',
+        `A picture takes one effect of each family, and these repeat a family: ${reading.repeated.join(' ')}.`
+      );
+    }
+    return { kind: 'lay', code: reading.code };
   }
 
   private setSheetValue(args: Readonly<Record<string, unknown>>): unknown {

@@ -42,6 +42,7 @@ import { HAND_REVEALS } from '@axe/domain/card/hand-reveal';
 import { BUFF_KINDS, type BuffKind, statusAilmentKindOf, withStatusAilmentKind } from '@axe/domain/character/buff-kind';
 import { BUFF_TIMINGS, type BuffTiming } from '@axe/domain/character/buff-timing';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { readPictureEffectCode } from '@axe/domain/character/picture-effect-words';
 import {
   isStatusAilmentWritable,
   newStatusAilment,
@@ -209,6 +210,10 @@ const AILMENT_PARTS: Readonly<Record<string, AgentSchema>> = {
     description:
       'Whether the buff it puts on is a debuff, which hinders, or a buff, which helps; what removing only buffs or only debuffs goes by. A new state is a debuff unless told otherwise.',
   },
+  look: text(
+    'The effects shown on the picture of a piece wearing it, where the room shows them (shows_looks): a code as set_piece_effects takes it; empty for none.',
+    200
+  ),
 };
 
 /**
@@ -548,10 +553,12 @@ export class AgentRoomKinds {
   private toggleReaction(lineId: string, stampId: string): unknown {
     const message = this.lineRead(lineId);
     if (!message) throw new AgentToolError('not_found', `There is no line with the id ${lineId} that this seat reads.`);
-    if (!this.reactions.mayReact) throw new AgentToolError('not_allowed', 'This seat may not put stamps on lines.');
     const isOn = this.myRecords().some(
       (record) => record.messageIdentifier === message.identifier && record.has(stampId)
     );
+    if (!(isOn ? this.reactions.mayTakeBack : this.reactions.mayReact)) {
+      throw new AgentToolError('not_allowed', 'This seat may not put stamps on lines.');
+    }
     if (!isOn && !this.offeredStamps().includes(stampId)) {
       const known = BUILTIN_STAMPS.some((stamp) => stamp.id === stampId) || this.packedStamp(stampId);
       throw new AgentToolError(
@@ -1709,6 +1716,13 @@ export class AgentRoomKinds {
           () => this.ailments.playsEffectOnPlant(),
           (_catalog, value) => this.ailments.setPlaysEffectOnPlant(value)
         ),
+        flagField<StatusAilmentCatalog>(
+          'shows_looks',
+          'Whether the picture of a piece wearing a state shows the look the state is given, beneath the effects laid on it by hand. Off unless the game master turns it on; the game master alone may.',
+          'gm',
+          () => this.ailments.showsLooksOnPictures(),
+          (_catalog, value) => this.ailments.setShowsLooksOnPictures(value)
+        ),
       ],
       actions: [
         {
@@ -1821,6 +1835,22 @@ export class AgentRoomKinds {
     if (typeof args['op'] === 'string') next.op = args['op'];
     if (typeof args['amount'] === 'string') next.amount = args['amount'];
     if (typeof args['kind'] === 'string') next = withStatusAilmentKind(next, args['kind'] as BuffKind);
+    if (typeof args['look'] === 'string') next.look = ailmentLookOf(args['look']);
     return next;
   }
+}
+
+/**
+ * The look a state is given, as a code `readPictureEffects` reads, or a refusal for a code with a word
+ * it cannot read or two of one family, which is not written in part; empty for none.
+ */
+function ailmentLookOf(code: string): string {
+  const reading = readPictureEffectCode(code);
+  if (reading.unread.length > 0 || reading.repeated.length > 0) {
+    throw new AgentToolError(
+      'invalid_input',
+      `A look takes one known effect of each family: ${[...reading.unread, ...reading.repeated].join(' ')} cannot be laid.`
+    );
+  }
+  return reading.code;
 }

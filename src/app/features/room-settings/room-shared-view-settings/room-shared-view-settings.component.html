@@ -103,6 +103,31 @@
   <div class="flex flex-col gap-2">
     <div class="border-ui-accent border-l-2 border-solid pl-2">
       <span class="text-ui-text text-[12px] font-semibold tracking-wide">{{
+        'feature.roomSettings.sectionAilmentLooks' | transloco
+      }}</span>
+    </div>
+    <label
+      class="text-ui-text flex items-center gap-1.5 text-[13px] select-none"
+      [class.cursor-pointer]="!isSharedReadOnly()"
+      [class.opacity-50]="isSharedReadOnly()"
+    >
+      <input
+        type="checkbox"
+        class="size-3.5 [accent-color:var(--ui-accent)] disabled:cursor-not-allowed"
+        [class.cursor-pointer]="!isSharedReadOnly()"
+        [(ngModel)]="ailmentLooksOnPictures.value"
+        name="ailmentLooksOnPictures"
+        data-testid="ailment-looks-on-pictures"
+        [disabled]="isSharedReadOnly()"
+      />
+      {{ 'feature.roomSettings.ailmentLooksOnPictures' | transloco }}
+    </label>
+    <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.roomSettings.ailmentLooksOnPicturesHint' | transloco }}</p>
+  </div>
+
+  <div class="flex flex-col gap-2">
+    <div class="border-ui-accent border-l-2 border-solid pl-2">
+      <span class="text-ui-text text-[12px] font-semibold tracking-wide">{{
         'feature.roomSettings.sectionSheet' | transloco
       }}</span>
     </div>

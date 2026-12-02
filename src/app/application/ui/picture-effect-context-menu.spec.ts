@@ -1,12 +1,9 @@
 import { ContextMenuAction, ContextMenuType } from '@axe/application/ui/context-menu.service';
+import { buildPictureEffectMenu, type PictureEffectChanger } from '@axe/application/ui/picture-effect-context-menu';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PICTURE_EFFECT_PRESETS, type PictureEffectPresetId } from '@axe/domain/character/picture-effect';
 import { SoundEffect } from '@axe/domain/media/sound-effect';
-import {
-  buildPictureEffectMenu,
-  type PictureEffectChanger,
-} from '@axe/features/character/game-character/picture-effect-context-menu';
 import { createSyncTranslate } from '@axe/testing/transloco-testing';
 
 const t = createSyncTranslate('ja');

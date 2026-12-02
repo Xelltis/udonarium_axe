@@ -451,6 +451,8 @@ class ThreeTableEngine implements Table3dEngine {
     this.models.setDetail(plan.modelDetail);
     this.models.setStanding(plan.standingMotion);
     this.floorPictures.setLongest(plan.floorPicturePx);
+    this.sprites.setEffectDetail(plan.pictureEffects);
+    this.models.setPictureEffects(plan.pictureEffects);
     const slots = Math.min(SHADOW_LIGHTS, plan.shadowedLights);
     if (slots === this.lampSlots && this.sun.castShadow === plan.skyShadows) return;
     this.lampSlots = slots;
@@ -699,6 +701,7 @@ class ThreeTableEngine implements Table3dEngine {
       shadowLights: this.laidLamps.length,
       glowRevision: this.veil.glowRevision,
       shadowCasters: this.sprites.casterCount,
+      pictureEffects: this.sprites.effectedCount + this.models.effectedCount,
       draws: this.draws,
       drawCalls: this.drawCalls,
     };
@@ -882,10 +885,12 @@ class ThreeTableEngine implements Table3dEngine {
     const modelled = this.models.advance(timeMs);
     const falling = this.weather.advance(timeMs, this.camera);
     const pictureDue = this.movingPictures.advance(timeMs);
+    const posed = this.sprites.advance(timeMs);
+    if (posed !== false) this.changed = true;
     this.strike(timeMs);
     this.takeChanges();
-    if (modelled === true || falling) return true;
-    const slowly = drifting || flowing || hanging || passing || modelled === 'slowly';
+    if (modelled === true || falling || posed === true) return true;
+    const slowly = drifting || flowing || hanging || passing || modelled === 'slowly' || posed === 'slowly';
     if (pictureDue === null) return slowly ? 'slowly' : false;
     return slowly ? Math.min(pictureDue, timeMs + SLOW_MOTION_FRAME_MS) : pictureDue;
   }
@@ -927,6 +932,7 @@ class ThreeTableEngine implements Table3dEngine {
   setModelMotion(moving: boolean): void {
     this.models.setTurning(moving);
     this.movingPictures.setTurning(moving);
+    if (this.sprites.setEffectsMoving(moving)) this.changed = true;
     this.takeChanges();
   }
 

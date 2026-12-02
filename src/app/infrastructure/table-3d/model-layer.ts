@@ -1,5 +1,6 @@
 import { isAppModel } from '@axe/core/storage/bundled-models';
 import { partFacesOf } from '@axe/domain/character/part-look';
+import type { PictureEffectSample } from '@axe/domain/character/picture-effect';
 import { type ModelMotionFile, modelMotionFilesOf } from '@axe/domain/media/model-motion-files';
 import { materialLookIn, MODEL_AS_MADE, type ModelLook } from '@axe/domain/tabletop/model-look';
 import { actHolds, samePose } from '@axe/domain/tabletop/model-motion-poses';
@@ -10,6 +11,7 @@ import type { WaterSpout } from '@axe/domain/tabletop/water/water-falls';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
 import type { WallJoinCell } from '@axe/domain/tabletop/world/wall-joins';
 import { type ActorPace, ModelActor, posedPlacement } from '@axe/infrastructure/table-3d/model-actor';
+import { ModelEffectNodes, type ModelShown, modelShownOf } from '@axe/infrastructure/table-3d/model-effect-nodes';
 import {
   drawnPicturesOf,
   type MadeMaterial,
@@ -17,7 +19,10 @@ import {
   type ModelDetail,
   type ModelSceneMaterial,
   sceneMaterialFor,
+  wearPictureEffects,
 } from '@axe/infrastructure/table-3d/model-materials';
+import type { PictureGlowDetail } from '@axe/infrastructure/table-3d/picture-effect-nodes';
+import { FIRST_LYING, STANDING_ORDER } from '@axe/infrastructure/table-3d/sprite-layer';
 import { UnusedSince } from '@axe/infrastructure/table-3d/unused-since';
 import { disposeObject, forgetDrawn } from '@axe/infrastructure/three-kit/dispose';
 import { HeldModelReader } from '@axe/infrastructure/three-kit/held-model-reader';
@@ -35,6 +40,7 @@ import {
   Matrix4,
   Mesh,
   type Object3D,
+  SkinnedMesh,
   type Texture,
   Vector3,
   type WebGPURenderer,
@@ -102,6 +108,16 @@ interface LoadedModel {
    * way the model's south does.
    */
   readonly spouts?: readonly Vector3[];
+  /**
+   * For a copy read for a piece drawn with the effects on its picture, or drawn less than whole, as
+   * one in stealth: what its materials are drawn with of them, written each frame (see `ModelEffectNodes`).
+   */
+  readonly effects?: ModelEffectNodes;
+  /**
+   * For such a copy that may be drawn less than whole: for each of its materials, the one each mesh
+   * wearing it is first drawn with, to say where it lies (see `depthFirstFor`).
+   */
+  readonly depths?: ReadonlyMap<Material, Material>;
 }
 
 /**
@@ -186,15 +202,32 @@ interface StoodModel {
   readonly actor: ModelActor;
   /** Where it is placed for its piece, before a hand moves it. */
   readonly placed: Matrix4;
+  /** The frame it is placed in, before it is scaled as it was made (see `placementPartsOf`), which the effects on its piece's picture move it in. */
+  readonly frame: Matrix4;
   /** Its piece's foot in the scene, which a hand moves it about. */
   readonly foot: Vector3;
   /** The way across the floor to the other in its act, or the way it faces, of unit length in the scene. */
   readonly toward: Vector3;
   /** How wide its piece is, in table pixels, which a hand moves it by. */
   widthPx: number;
+  /** How tall the box it is fitted inside is, in table pixels, which the effects on its piece's picture lift it by. */
+  heightPx: number;
   /** How fast it wanted drawing when it was last moved on. */
   pace: ActorPace;
+  /** What it is drawn with of the effects on its piece's picture, written as it is placed; null for none. */
+  readonly effects: ModelEffectNodes | null;
 }
+
+/**
+ * Where a model drawn less than whole comes in the order things are drawn: once the pictures standing
+ * up are drawn, so those behind it show through it, and before those lying on a face; first where
+ * each of its points lies, then its colours where they lie nearest.
+ */
+const FADED_DEPTH_ORDER = STANDING_ORDER + (FIRST_LYING - STANDING_ORDER) / 3;
+const FADED_ORDER = STANDING_ORDER + ((FIRST_LYING - STANDING_ORDER) * 2) / 3;
+
+/** What marks a mesh drawn only to say where a model drawn less than whole lies, among the model's own. */
+const DEPTH_FIRST = 'depthFirst';
 
 /** How many radians a degree is. */
 const RADIANS = Math.PI / 180;
@@ -226,6 +259,12 @@ export const UNUSED_MODEL_KEEP_MS = 120_000;
  * only once a model that needs them comes. The pixels its pictures were read into are let go of once
  * the graphics card holds them, and a model laid on the table no longer is let go of altogether once
  * it has gone unused for `UNUSED_MODEL_KEEP_MS`, to be read again if it is laid again.
+ *
+ * A piece's model is drawn with the effects laid on its piece's picture as the picture would be: its
+ * copy wears materials of its own, coloured, glowing and faded as the effects are at each moment (see
+ * `ModelEffectNodes`), and it is moved whole as they move the picture, about its foot. One drawn less
+ * than whole, as a piece in stealth is, is drawn see-through, only what of it lies nearest the eye
+ * coloured, so its own far side does not show through it. Such a model stands as a copy of its own.
  */
 export class ModelLayer {
   readonly group = new Group();
@@ -266,6 +305,9 @@ export class ModelLayer {
   private detail: ModelDetail = 'full';
   /** Which reading of the models this is: one more each time all read are let go of, so one read for an earlier is told. */
   private reading = 0;
+  /** How fast the models moved by the effects on their pieces' pictures want drawing: every frame, or now and then. */
+  private effectPace: Exclude<ActorPace, 'still'> = 'fast';
+  private readonly effectPlace = new Matrix4();
 
   constructor(
     private readonly dress: (material: ModelSceneMaterial, moonlit: boolean) => void,
@@ -283,13 +325,31 @@ export class ModelLayer {
     return copies;
   }
 
-  /** How many meshes the models are drawn with, each instanced mesh counted once however many copies it draws. */
+  /**
+   * How many meshes the models are drawn with, each instanced mesh counted once however many copies it
+   * draws, and none drawn only to say where a model drawn less than whole lies.
+   */
   get meshes(): number {
     let meshes = 0;
     for (const herd of this.herds.values()) meshes += herd.copies > 0 ? herd.parts.length : 0;
     for (const stood of this.stood.values())
-      stood.root.traverse((object) => (meshes += object instanceof Mesh ? 1 : 0));
+      stood.root.traverse((object) => (meshes += object instanceof Mesh && !object.userData[DEPTH_FIRST] ? 1 : 0));
     return meshes;
+  }
+
+  /** How many pieces' models are drawn with effects laid on their pictures. */
+  get effectedCount(): number {
+    let count = 0;
+    for (const stood of this.stood.values()) count += (stood.effects?.effects.length ?? 0) > 0 ? 1 : 0;
+    return count;
+  }
+
+  /**
+   * Has the models the effects on their pieces' pictures move drawn as a quality of the table asks:
+   * with every frame, or thirty times a second where the table is drawn lightly.
+   */
+  setPictureEffects(detail: PictureGlowDetail): void {
+    this.effectPace = detail === 'light' ? 'slow' : 'fast';
   }
 
   /** Whether the model laid for a piece or block has been read, and so is drawn. */
@@ -329,9 +389,10 @@ export class ModelLayer {
 
   /**
    * Moves the models on to a moment, in milliseconds: their motions, their faces and what a hand
-   * moves of them, and the parts made to turn to where they stand at it. Answers whether any model
-   * is walking or acting, or `'slowly'` where models only stand in their motions or parts only turn,
-   * which a frame every so often draws well enough.
+   * moves of them, what the effects on their pieces' pictures do to them, and the parts made to turn
+   * to where they stand at it. Answers whether any model is walking, acting or moved by its effects,
+   * or `'slowly'` where models only stand in their motions, parts only turn or the table is drawn
+   * lightly, which a frame every so often draws well enough.
    */
   advance(timeMs: number): boolean | 'slowly' {
     this.movedToMs = timeMs;
@@ -341,8 +402,10 @@ export class ModelLayer {
     for (const stood of this.stood.values()) {
       const before = stood.pace;
       const posed = stood.actor.pose;
-      stood.pace = stood.actor.advance(moment);
-      if (!samePose(stood.actor.pose, posed)) this.place(stood);
+      const acted = stood.actor.advance(moment);
+      const effected = this.turns && stood.effects?.moves === true;
+      if (effected || !samePose(stood.actor.pose, posed)) this.place(stood);
+      stood.pace = effected ? fasterOf(acted, this.effectPace) : acted;
       if (stood.pace !== 'still' || before !== 'still') this.changed = true;
       if (stood.pace === 'fast' || (stood.pace === 'slow' && fastest === 'still')) fastest = stood.pace;
       const over = stood.actor.finishedAct;
@@ -496,7 +559,8 @@ export class ModelLayer {
           { url: model.url, motions: motionsOfModel(model) },
           isAppModel(model.model.identifier),
           moonlitFor(model),
-          lookOf(model.model)
+          lookOf(model.model),
+          modelShownOf(model)
         );
         loaded = this.loaded.get(key);
       }
@@ -525,11 +589,12 @@ export class ModelLayer {
   /**
    * Whether a model is stood as a copy of its own rather than drawn with the other copies of it: one
    * that plays a motion or can be blended towards shapes, one a part of its piece is painted over,
-   * one down, which stays as its going down left it, and one a hand is moving now, walking or
-   * acting, until the act is through, whether or not it is still asked for.
+   * one drawn with the effects on its piece's picture or less than whole, one down, which stays as its
+   * going down left it, and one a hand is moving now, walking or acting, until the act is through,
+   * whether or not it is still asked for.
    */
   private standsApart(model: TableWorldModel, loaded: LoadedModel): boolean {
-    if (loaded.animated || loaded.shaped || model.ownCopy) return true;
+    if (loaded.animated || loaded.shaped || model.ownCopy || loaded.effects) return true;
     if (!motionsOf(model.model).made) return false;
     if (model.act && actHolds(model.act)) return true;
     if (!this.turns) return false;
@@ -585,8 +650,10 @@ export class ModelLayer {
    * read of the same bytes, which shares them, is still held (see {@link variantOf}).
    */
   private letGoOf(key: string, loaded: LoadedModel): void {
-    if (this.twinOf(key, 'loaded')) disposeMaterialsOf(loaded.gltf.scene);
-    else letGoOfWhole(loaded);
+    if (this.twinOf(key, 'loaded')) {
+      disposeMaterialsOf(loaded.gltf.scene);
+      letGoOfDepths(loaded);
+    } else letGoOfWhole(loaded);
   }
 
   /** The key of another copy held, or being read, of the same bytes as the one kept by `key`. */
@@ -609,10 +676,13 @@ export class ModelLayer {
     }
     const inner = stood.root.children[0];
     inner.position.set(-loaded.foot.x, -loaded.foot.y, -loaded.foot.z);
-    stood.placed.copy(placementOf(model, loaded));
+    const { frame, scaling } = placementPartsOf(model, loaded);
+    stood.frame.copy(frame);
+    stood.placed.copy(frame).multiply(scaling);
     stood.foot.set(model.foot.x, model.foot.z + model.altitudePx, model.foot.y);
     towardOf(model, stood.placed, stood.toward);
     stood.widthPx = Math.max(1, model.footprintPx);
+    stood.heightPx = Math.max(0, model.heightPx);
     const moment = this.moment();
     stood.actor.cast(model.model);
     stood.actor.walk(model.walking, moment.timeMs);
@@ -622,10 +692,22 @@ export class ModelLayer {
     this.place(stood);
   }
 
-  /** Puts a model stood where it is placed for its piece, moved from there as a hand moves it now. */
+  /**
+   * Puts a model stood where it is placed for its piece, moved first as the effects on its piece's
+   * picture move the picture at the moment, then from there as a hand moves it now. What the effects do
+   * at the moment is written for its materials as well: each in its still look where nothing may move.
+   */
   private place(stood: StoodModel): void {
+    let placed = stood.placed;
+    if (stood.effects) {
+      const sample = stood.effects.sampleAt(this.moment().timeMs, !this.turns);
+      stood.effects.write(sample);
+      placed = effectMotionOf(sample, stood.frame, stood.widthPx, stood.heightPx, this.effectPlace).multiply(
+        stood.placed
+      );
+    }
     stood.root.matrix.copy(
-      posedPlacement(stood.placed, stood.foot, stood.toward, stood.actor.pose, stood.widthPx, this.posedPlace)
+      posedPlacement(placed, stood.foot, stood.toward, stood.actor.pose, stood.widthPx, this.posedPlace)
     );
     stood.root.updateMatrixWorld(true);
   }
@@ -687,6 +769,11 @@ export class ModelLayer {
     }
   }
 
+  /**
+   * A copy of a model of its own, for a piece: its meshes told by their order in the model, the faces
+   * of the piece's lost parts cut out, and, for a model drawn less than whole, each mesh drawn first to
+   * say where it lies, once all that moves it has taken its meshes (see {@link drawDepthFirst}).
+   */
   private instanceOf(model: TableWorldModel, loaded: LoadedModel): StoodModel {
     const inner = cloneSkinned(loaded.gltf.scene) as Object3D;
     const root = new Group();
@@ -695,49 +782,64 @@ export class ModelLayer {
     root.userData['owner'] = model.owner;
     const cut = partFacesOf(model.cutFaces ?? '');
     const shadowless = !!model.throwsNoShadow;
-    meshesOf(inner).forEach((mesh, index) => {
+    const meshes = meshesOf(inner);
+    meshes.forEach((mesh, index) => {
       mesh.userData['partMesh'] = index;
       if (shadowless) mesh.castShadow = false;
       const triangles = cut.get(index);
       if (triangles) mesh.geometry = cutGeometry(mesh.geometry, triangles);
     });
+    const actor = new ModelActor(inner, loaded.gltf.animations, model.owner, loaded.rig ?? null);
+    const depths = loaded.depths;
+    if (depths) for (const mesh of meshes) drawDepthFirst(mesh as unknown as Mesh, depths);
     return {
       owner: model.owner,
       key: modelReadKeyOf(model),
       cut: model.cutFaces ?? '',
       shadowless,
       root,
-      actor: new ModelActor(inner, loaded.gltf.animations, model.owner, loaded.rig ?? null),
+      actor,
       placed: new Matrix4(),
+      frame: new Matrix4(),
       foot: new Vector3(),
       toward: new Vector3(0, 0, 1),
       widthPx: 1,
+      heightPx: 0,
       pace: 'still',
+      effects: loaded.effects ?? null,
     };
   }
 
   /**
    * Reads a model from bytes held here, its materials made over for the scene as its piece has them
-   * drawn (`look`), and asks for a frame once it is read, kept by `key` (see `modelReadKeyOf`). The
+   * drawn (`look`), and with the effects on its piece's picture and as opaque as it is drawn
+   * (`shown`), and asks for a frame once it is read, kept by `key` (see `modelReadKeyOf`). The
    * glow it was made with is kept only for one of the app's own (`ownGlow`), and it is greyed by the
    * world's moonlight only as a block (`moonlit`). Bytes another copy is held of, for a piece where
    * this is for a block or drawn another way, are not read again: the copy is made of the other (see
    * {@link variantOf}), and one waits for the other being read. A model that comes after all read were
    * let go of is let go of as it comes.
    */
-  private read(key: string, source: ModelSource, ownGlow: boolean, moonlit: boolean, look: ModelLook): void {
+  private read(
+    key: string,
+    source: ModelSource,
+    ownGlow: boolean,
+    moonlit: boolean,
+    look: ModelLook,
+    shown: ModelShown | null = null
+  ): void {
     if (this.loading.has(key)) return;
     this.readUrls.set(key, `${source.url}${motionsReadOf(source.motions)}`);
     const twin = this.twinOf(key, 'loaded');
     if (twin) {
-      this.loaded.set(key, this.variantOf(this.loaded.get(twin)!, moonlit, look));
+      this.loaded.set(key, this.variantOf(this.loaded.get(twin)!, moonlit, look, shown));
       return;
     }
     if (this.twinOf(key, 'loading')) return;
     this.loading.add(key);
     const reading = this.reading;
     const stale = () => this.disposed || reading !== this.reading;
-    this.parse(source, ownGlow, moonlit, look, this.detail).then(
+    this.parse(source, ownGlow, moonlit, look, this.detail, shown).then(
       (loaded) => {
         if (stale()) {
           if (loaded) letGoOfWhole(loaded);
@@ -760,7 +862,8 @@ export class ModelLayer {
     ownGlow: boolean,
     moonlit: boolean,
     look: ModelLook,
-    detail: ModelDetail
+    detail: ModelDetail,
+    shown: ModelShown | null
   ): Promise<LoadedModel | null> {
     const read = await this.reader.read(source.url);
     if (!read) return null;
@@ -779,8 +882,9 @@ export class ModelLayer {
     releaseReadPictures(drawn, undrawn);
     for (const picture of undrawn) picture.dispose();
     for (const material of worn) material.dispose();
-    this.wear(gltf.scene, made, look, moonlit, ownGlow, detail);
-    return { ...measured(gltf), made, ownGlow, ...(read.rig ? { rig: read.rig } : {}) };
+    const effects = shown ? new ModelEffectNodes(shown) : null;
+    const depths = this.wear(gltf.scene, made, look, moonlit, ownGlow, detail, effects);
+    return { ...measured(gltf), made, ownGlow, ...(read.rig ? { rig: read.rig } : {}), ...shownWith(effects, depths) };
   }
 
   /**
@@ -805,13 +909,20 @@ export class ModelLayer {
    * a block or drawn another way: its meshes' shapes, its pictures and its motions shared with the
    * other, its materials its own, made as this copy has them drawn (`look`) and covered for the
    * moonlight as it is drawn (`moonlit`), and its measure the other's (see {@link measuredAs}). What
-   * a VRM is rigged with goes with every copy, however the copy is measured.
+   * a VRM is rigged with goes with every copy, however the copy is measured; what the other is drawn
+   * with of the effects on a piece's picture goes with none, each copy drawn with its own (`shown`).
    */
-  private variantOf(other: LoadedModel, moonlit: boolean, look: ModelLook = MODEL_AS_MADE): LoadedModel {
+  private variantOf(
+    other: LoadedModel,
+    moonlit: boolean,
+    look: ModelLook = MODEL_AS_MADE,
+    shown: ModelShown | null = null
+  ): LoadedModel {
     const scene = cloneSkinned(other.gltf.scene) as Group;
-    this.wear(scene, other.made, look, moonlit, other.ownGlow, this.detail);
-    const variant = measuredAs(other, scene);
-    return other.rig ? { ...variant, rig: other.rig } : variant;
+    const effects = shown ? new ModelEffectNodes(shown) : null;
+    const depths = this.wear(scene, other.made, look, moonlit, other.ownGlow, this.detail, effects);
+    const { effects: _theirs, depths: _theirDepths, ...variant } = measuredAs(other, scene);
+    return { ...variant, ...(other.rig ? { rig: other.rig } : {}), ...shownWith(effects, depths) };
   }
 
   private settle(key: string): void {
@@ -823,8 +934,10 @@ export class ModelLayer {
   /**
    * Gives the meshes of a model's scene the scene's own materials, made of what theirs were made of as
    * the model's piece has them drawn: lit as the board is, veiled and darkened with it, throwing
-   * shadows. Meshes made of the same material share the one made for it, and a mesh whose one
-   * material is left undrawn is not drawn at all.
+   * shadows, and drawn with the effects on the piece's picture where it is drawn with any (`effects`).
+   * Meshes made of the same material share the one made for it, and a mesh whose one material is left
+   * undrawn is not drawn at all. Answers, for a model that may be drawn less than whole, the material
+   * each mesh wearing each of them is first drawn with (see `wearPictureEffects`), or null.
    */
   private wear(
     scene: Object3D,
@@ -832,14 +945,18 @@ export class ModelLayer {
     look: ModelLook,
     moonlit: boolean,
     ownGlow: boolean,
-    detail: ModelDetail
-  ): void {
+    detail: ModelDetail,
+    effects: ModelEffectNodes | null = null
+  ): ReadonlyMap<Material, Material> | null {
     const dressed = new Map<MadeMaterial, ModelSceneMaterial>();
+    const depths = new Map<Material, Material>();
     const wornFor = (one: MadeMaterial) => {
       let material = dressed.get(one);
       if (!material) {
         material = sceneMaterialFor(one, materialLookIn(look, one.key), look.finish, detail, ownGlow);
         this.dress(material, moonlit);
+        const depth = effects ? wearPictureEffects(material, effects) : null;
+        if (depth) depths.set(material, depth);
         dressed.set(one, material);
       }
       return material;
@@ -853,11 +970,78 @@ export class ModelLayer {
       mesh.material = isSeveral(of) ? of.map(wornFor) : wornFor(of);
       mesh.visible = isSeveral(of) || !materialLookIn(look, of.key).hidden;
     });
+    return effects?.fades ? depths : null;
   }
 }
 
 function isSeveral(of: MadeOfMesh): of is readonly MadeMaterial[] {
   return Array.isArray(of);
+}
+
+/** What a copy read for a piece is drawn with of the effects on its picture, to be laid on it; nothing for none. */
+function shownWith(
+  effects: ModelEffectNodes | null,
+  depths: ReadonlyMap<Material, Material> | null
+): Pick<LoadedModel, 'effects' | 'depths'> {
+  return { ...(effects ? { effects } : {}), ...(depths ? { depths } : {}) };
+}
+
+/** The faster of two paces a model wants drawing at. */
+function fasterOf(a: ActorPace, b: ActorPace): ActorPace {
+  if (a === 'fast' || b === 'fast') return 'fast';
+  return a === 'slow' || b === 'slow' ? 'slow' : 'still';
+}
+
+/**
+ * Has a mesh of a copy of a model drawn less than whole drawn first to say where it lies (see
+ * `depthFirstFor`), by a mesh of the same shape hung from it, bent by the same bones and blended
+ * towards the same shapes, which throws no shadow and is never picked, and colours drawn after it,
+ * once its own and those of the pictures standing up are drawn.
+ */
+function drawDepthFirst(mesh: Mesh, depths: ReadonlyMap<Material, Material>): void {
+  const worn = mesh.material;
+  const depth = Array.isArray(worn) ? worn.map((one) => depths.get(one)) : depths.get(worn);
+  if (!depth || (Array.isArray(depth) && depth.some((one) => !one))) return;
+  const first = depth as Material | Material[];
+  const twin = mesh instanceof SkinnedMesh ? new SkinnedMesh(mesh.geometry, first) : new Mesh(mesh.geometry, first);
+  if (mesh instanceof SkinnedMesh && twin instanceof SkinnedMesh) {
+    twin.bindMode = mesh.bindMode;
+    twin.bind(mesh.skeleton, mesh.bindMatrix);
+  }
+  twin.morphTargetInfluences = mesh.morphTargetInfluences;
+  twin.morphTargetDictionary = mesh.morphTargetDictionary;
+  twin.castShadow = false;
+  twin.receiveShadow = false;
+  twin.raycast = () => undefined;
+  twin.renderOrder = FADED_DEPTH_ORDER;
+  twin.userData[DEPTH_FIRST] = true;
+  mesh.renderOrder = FADED_ORDER;
+  mesh.add(twin);
+}
+
+const EFFECT_STEP = new Matrix4();
+const EFFECT_BACK = new Matrix4();
+
+/**
+ * How the effects on a piece's picture move its model at a moment, as they move the picture standing
+ * up, before anything else moves it, in the frame its model stands in for its piece (`frame`, as
+ * `placementPartsOf` gives it: at its foot, its up its own up, tipped over with the piece, and facing
+ * the way the model faces): grown about its foot, turned clockwise as one looking at it from the front
+ * sees it, and moved to the right of that one by so many of the width of its box (`widthPx`) and up by
+ * so many of its height (`heightPx`). Written into `into`, in the scene, to be laid over where it is
+ * placed.
+ */
+export function effectMotionOf(
+  sample: Pick<PictureEffectSample, 'dx' | 'dy' | 'scale' | 'turn'>,
+  frame: Matrix4,
+  widthPx: number,
+  heightPx: number,
+  into = new Matrix4()
+): Matrix4 {
+  into.copy(frame).multiply(EFFECT_STEP.makeTranslation(sample.dx * widthPx, sample.dy * heightPx, 0));
+  into.multiply(EFFECT_STEP.makeRotationZ(-sample.turn * RADIANS));
+  into.multiply(EFFECT_STEP.makeScale(sample.scale, sample.scale, sample.scale));
+  return into.multiply(EFFECT_BACK.copy(frame).invert());
 }
 
 /**
@@ -908,6 +1092,12 @@ export function materialIndexIn(read: Partial<Pick<GLTF, 'parser'>>): (material:
 function letGoOfWhole(loaded: LoadedModel): void {
   disposeObject(loaded.gltf.scene);
   for (const one of loaded.made.flat()) for (const picture of one.pictures) picture.dispose();
+  letGoOfDepths(loaded);
+}
+
+/** Lets go of the materials a copy drawn less than whole is first drawn with, which no mesh of its own scene wears. */
+function letGoOfDepths(loaded: LoadedModel): void {
+  for (const depth of loaded.depths?.values() ?? []) depth.dispose();
 }
 
 /** Lets go of the materials of a model's meshes alone, leaving their shapes and pictures to a copy that shares them. */
@@ -986,12 +1176,15 @@ function motionsOfModel(model: TableWorldModel): readonly ModelMotionFile[] {
 /**
  * What a read model is kept by: where its bytes are, for a piece apart from a block, since the two
  * are made over differently for the moonlight (see `moonlitFor`) and one model may be drawn as both,
- * and by how its piece has its materials drawn, where that is not as it was made.
+ * by how its piece has its materials drawn, where that is not as it was made, and by the effects on
+ * its piece's picture and how opaque it is drawn, where it is drawn with any or less than whole.
  */
 export function modelReadKeyOf(model: TableWorldModel): string {
   const look = lookKeyOf(model.model);
   const motions = motionsReadOf(motionsOfModel(model));
-  return `${model.url}${moonlitFor(model) ? '' : PIECE_READ}${look ? `${LOOK_READ}${look}` : ''}${motions}`;
+  const shown = modelShownOf(model);
+  const effects = shown ? `${SHOWN_READ}${shown.code}|${shown.others}` : '';
+  return `${model.url}${moonlitFor(model) ? '' : PIECE_READ}${look ? `${LOOK_READ}${look}` : ''}${motions}${effects}`;
 }
 
 /** Where a model's bytes are read from, and the motions for VRM models it is given. */
@@ -1016,6 +1209,8 @@ const PIECE_READ = '#piece';
 const MOTIONS_READ = '#motions=';
 /** What is added, before the look itself, to the key a model drawn another way than it was made is kept by. */
 const LOOK_READ = '#look=';
+/** What is added, before the effects and how opaque it is drawn, to the key of a model drawn with them. */
+const SHOWN_READ = '#shown=';
 
 /**
  * The way across the floor a model acts, of unit length in the scene, written into `into`: towards

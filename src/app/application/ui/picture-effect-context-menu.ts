@@ -8,10 +8,11 @@ import {
 } from '@axe/domain/character/picture-effect';
 
 /**
- * Whether a piece's menu offers the effects on its picture yet. They are offered once the table
- * draws them, so that no entry is given that changes nothing to be seen.
+ * Whether the menus of the pieces offer the effects on their pictures yet, a piece's own and that of
+ * several chosen together. They are offered once the table draws them, so that no entry is given
+ * that changes nothing to be seen.
  */
-export const PICTURE_EFFECTS_OFFERED = false;
+export const PICTURE_EFFECTS_OFFERED = true;
 
 /** What the menu asks of whatever changes the effects on a piece's picture, as `PictureEffectService` does. */
 export interface PictureEffectChanger {
@@ -24,8 +25,9 @@ export interface PictureEffectChanger {
  * The entry that lays effects on the pictures of the pieces, gathered under one entry: the states
  * they may be shown in by name, the one all of them show ticked, then taking every effect off, to
  * be picked while any of them carries one. Where a way to choose them one by one is given, it comes
- * before taking them off. It changes those of the pieces the changer lets it, and is left out
- * where it lets it change none.
+ * before taking them off. It changes those of the pieces the changer lets it, passing over the rest,
+ * and is left out where it lets it change none. A piece's own menu and the menu of several pieces
+ * chosen together both build it here.
  *
  * No entry names a piece, so the menu says nothing of a piece whose name is kept back.
  */

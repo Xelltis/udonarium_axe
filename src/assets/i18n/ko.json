@@ -359,6 +359,7 @@
         "list_objects": "물건 목록",
         "get_object": "물건 읽기",
         "set_piece_picture": "말 그림 고르기",
+        "set_piece_effects": "말 이미지 효과 바꾸기",
         "set_turn_order": "행동 순서 정렬",
         "create_object": "물건 만들기",
         "change_object": "물건 바꾸기",
@@ -718,6 +719,9 @@
         "appearanceSize": "크기",
         "appearanceKeep": "그대로",
         "appearanceHint": "비워 둔 항목은 그대로입니다. 말 그림과 서 있는 그림은 캐릭터가 가진 이미지의 번호이며 1부터 셉니다. 크기는 칸 수입니다. 서 있는 그림은 이 화면에만 적용됩니다.",
+        "pictureEffect": "이미지 효과",
+        "pictureEffectOwn": "조합: {{look}}",
+        "pictureEffectFromPiece": "말의 지금 효과 가져오기",
         "menuCommand": "항목",
         "scene": "장면"
       },
@@ -2828,6 +2832,27 @@
           "floating": "부유",
           "unidentified": "정체불명",
           "blessed": "축복"
+        },
+        "partFollowsBody": "부위는 본체의 이미지 효과로 그려집니다",
+        "colour": {
+          "red": "빨강",
+          "orange": "주황",
+          "yellow": "노랑",
+          "green": "초록",
+          "blue": "파랑",
+          "purple": "보라",
+          "pink": "분홍",
+          "gray": "회색",
+          "white": "하양",
+          "black": "검정"
+        },
+        "panel": {
+          "presets": "상태에서 고르기",
+          "none": "없음",
+          "colour": "색",
+          "ownColour": "다른 색 고르기",
+          "noPicture": "말에 이미지가 없습니다",
+          "fromAilments": "상태 이상의 외형도 겹쳐 표시 중"
         }
       }
     },
@@ -4117,6 +4142,9 @@
       "sectionScreenAndWindows": "화면과 창",
       "sectionView3d": "3D 표시",
       "imageBillboard": "말 이미지를 항상 카메라 쪽으로",
+      "sectionAilmentLooks": "상태 이상의 외형",
+      "ailmentLooksOnPictures": "상태 이상을 그림에 표시",
+      "ailmentLooksOnPicturesHint": "상태 이상 목록에서 외형을 정한 상태가 말에 붙어 있는 동안 그 이미지 효과를 말 그림에 표시합니다. 같은 계통의 이미지 효과를 직접 붙여 두었다면 그쪽을 표시합니다. 버프를 숨긴 말에는 표시하지 않습니다.",
       "sectionSheet": "캐릭터 시트",
       "resourceSliderByDefault": "수치 리소스에 슬라이더를 기본으로 표시",
       "resourceSliderByDefaultHint": "항목마다 표시 여부를 고른 리소스는 그 선택을 따릅니다. 말 메뉴의 「표시와 취급」에서 그 말의 리소스를 한꺼번에 바꿀 수 있습니다.",
@@ -5243,6 +5271,13 @@
           "unknown": "연출 \"{{name}}\"은(는) 라이브러리에 없습니다",
           "extra": "연출은 한 줄에 하나입니다. 두 번째부터는 읽히지 않습니다",
           "noTarget": "대상 말이 없어 연출 「{{name}}」이(가) 일어나지 않습니다. 말을 타깃으로 하거나 선택하세요"
+        },
+        "look": {
+          "unknown": "\"{{name}}\"은(는) 상태 이름도, 없음·해제도, 이미지 효과 코드도 아닙니다",
+          "dropped": "코드의 \"{{words}}\"은(는) 읽을 수 없어 적용되지 않습니다",
+          "sameFamily": "이미지 효과는 계통마다 하나입니다. 같은 계통의 뒤쪽 \"{{words}}\"은(는) 적용되지 않습니다",
+          "extra": "외형은 한 줄에 하나입니다. 두 번째부터는 읽히지 않습니다",
+          "noPiece": "발언자가 말이 아니므로 외형이 적용되지 않습니다. 말로 발언하거나 t:로 상대를 향하세요"
         },
         "battle": {
           "noSpeaker": "발언자가 말이 아니므로 전투 컷인이 일어나지 않습니다",
@@ -7103,7 +7138,11 @@
       "stat": "변경할 항목",
       "statPlaceholder": "이동",
       "statHint": "시트의 항목 이름을 쓰면 붙어 있는 동안 그 값을 움직이고, 떼면 움직인 만큼 되돌립니다. 이름 앞에 :를 붙이면(:HP) 떼어도 되돌리지 않습니다. 비워 두면 아무것도 움직이지 않습니다",
-      "kindHint": "붙인 버프의 구분입니다. 「버프만 해제」「디버프만 해제」가 이것으로 구분합니다. 기본은 디버프입니다"
+      "kindHint": "붙인 버프의 구분입니다. 「버프만 해제」「디버프만 해제」가 이것으로 구분합니다. 기본은 디버프입니다",
+      "look": "외형",
+      "lookHint": "이 상태 이상이 붙어 있는 동안 말 그림에 표시할 이미지 효과입니다. 방 설정의 「상태 이상을 그림에 표시」를 켰을 때만 표시됩니다",
+      "lookDefaultMark": " (기본)",
+      "lookOwn": "그 밖의 조합"
     },
     "seatDisplay": {
       "title": "이 기기의 표시",
@@ -7181,6 +7220,7 @@
         "steps": "{{count}}단계",
         "actsAs": "{{name}}(으)로",
         "actsAsSpeaker": "발언 중인 캐릭터로",
+        "pictureEffects": "이미지 효과: {{look}}",
         "slotOf": "{{key}}번 칸: ",
         "refused": {
           "broken": "형식이 손상되어 가져오지 않습니다",

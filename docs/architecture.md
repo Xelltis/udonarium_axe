@@ -212,7 +212,7 @@ this.objectChange.onObjectChangedForAlias(
 として純関数で実装する。コンポーネント本体は短く保ち、メニュー構築はspecを書いて挙動を固定する。
 複数のfeatureが使う項目の組み立ては`application/ui/`に置く。ロック・オンオフ・高さの項目（`tabletop-context-menu-actions.ts`）、
 壁のある卓で別の面へ移す項目（`surface-switch-context-menu.ts`）、一覧の行の並べ替え（`reorder-context-menu.ts`）、
-重なったコマ（`overlap-context-menu.ts`）、複数選択（`multi-selection-context-menu.ts`）がある。
+重なったコマ（`overlap-context-menu.ts`）、複数選択（`multi-selection-context-menu.ts`）、コマの絵の画像効果（`picture-effect-context-menu.ts`。コマ1つのメニューと複数選択が使う）がある。
 
 ```typescript
 export function buildXxxContextMenu(

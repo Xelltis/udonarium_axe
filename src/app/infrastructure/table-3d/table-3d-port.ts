@@ -187,6 +187,8 @@ export interface Table3dStats {
   readonly glowRevision: number;
   /** How many standing pictures throw a shadow with boards of their own. */
   readonly shadowCasters: number;
+  /** How many pieces' pictures shown, and pieces' models, are drawn with effects laid on the pictures. */
+  readonly pictureEffects: number;
   /** How many times the scene has been drawn, which a table nothing changes on leaves where it is. */
   readonly draws: number;
   /** How many draw calls the last drawing took, its shadows and finishing among them. */
@@ -223,8 +225,9 @@ export interface Table3dEngine {
    */
   onSpouts(heard: (spouts: readonly WaterSpout[]) => void): void;
   /**
-   * Lets the parts of the models made to turn, as the sails of a windmill are, turn, or stands them as
-   * they were made, as for a reader who asks for less motion.
+   * Lets the parts of the models made to turn, as the sails of a windmill are, turn, and the effects
+   * laid on the pieces' pictures move them, or stands the parts as they were made and holds each
+   * effect in its still look, as for a reader who asks for less motion.
    */
   setModelMotion(moving: boolean): void;
   /** Hangs the sheets of fog in the air, drifting where things may move, or takes them away with none. */

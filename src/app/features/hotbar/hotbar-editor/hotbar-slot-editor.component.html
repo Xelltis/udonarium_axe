@@ -557,6 +557,45 @@
           />
         </label>
       </div>
+      <div class="flex items-center gap-2">
+        <label class="flex min-w-0 flex-1 items-center gap-2">
+          <span class="text-ui-muted w-20 shrink-0">{{ 'feature.hotbar.editor.pictureEffect' | transloco }}</span>
+          <select
+            data-testid="hotbar-editor-picture-effect"
+            class="border-ui-border-panel bg-ui-elevated text-ui-text min-w-0 flex-1 rounded-[3px] border border-solid px-1.5 py-1"
+            (change)="setPictureEffectChoice(textOf($event))"
+          >
+            <option value="keep" [selected]="pictureEffectChoice().value === 'keep'">
+              {{ 'feature.hotbar.editor.appearanceKeep' | transloco }}
+            </option>
+            <option value="clear" [selected]="pictureEffectChoice().value === 'clear'">
+              {{ 'feature.character.pictureEffect.clear' | transloco }}
+            </option>
+            <optgroup [label]="'feature.character.pictureEffect.panel.presets' | transloco">
+              @for (preset of pictureEffectPresets; track preset.id) {
+                <option [value]="preset.id" [selected]="pictureEffectChoice().value === preset.id">
+                  {{ 'feature.character.pictureEffect.preset.' + preset.id | transloco }}
+                </option>
+              }
+            </optgroup>
+            @if (pictureEffectChoice().combination) {
+              <option value="own" [selected]="true">
+                {{ 'feature.hotbar.editor.pictureEffectOwn' | transloco: { look: pictureEffectChoice().combination } }}
+              </option>
+            }
+          </select>
+        </label>
+        @if (actorPictureEffects()) {
+          <button
+            type="button"
+            data-testid="hotbar-editor-picture-effect-from-piece"
+            class="border-ui-border-panel bg-ui-elevated text-ui-text shrink-0 cursor-pointer rounded-[3px] border border-solid px-1.5 py-1 text-[11px]"
+            (click)="takePieceEffects()"
+          >
+            {{ 'feature.hotbar.editor.pictureEffectFromPiece' | transloco }}
+          </button>
+        }
+      </div>
       <p class="text-ui-muted m-0 text-[11px]">{{ 'feature.hotbar.editor.appearanceHint' | transloco }}</p>
     </div>
   }

@@ -110,9 +110,12 @@ export interface TableTestHooks {
   surfaceSizeOf(surface: string): { width: number; height: number } | null;
   /**
    * The sprites a piece is drawn with, each named as its part and as large as it is drawn, in table
-   * pixels, with the address of the picture it shows, or null for one drawn in a colour or a frame.
+   * pixels, with the address of the picture it shows, or null for one drawn in a colour or a frame,
+   * and the code of the effects laid on its picture, empty for none.
    */
-  spritesOf(identifier: string): { part: string; widthPx: number; heightPx: number; picture: string | null }[];
+  spritesOf(
+    identifier: string
+  ): { part: string; widthPx: number; heightPx: number; picture: string | null; effects: string }[];
   /** Keeps the dice at rest on the table on show until let go, however slowly frames are drawn. */
   keepDiceResting(on: boolean): void;
   /** Whether the table holds dice and every one of them has come to rest. */
@@ -277,6 +280,7 @@ export function installTableTestHooks(win: Window, sources: TableTestHookSources
           widthPx: sprite.widthPx,
           heightPx: sprite.heightPx,
           picture: sprite.look.kind === 'picture' ? sprite.look.url : null,
+          effects: sprite.pictureEffects?.code ?? '',
         })),
     sceneBoard: () => {
       const board = scene.world().board;

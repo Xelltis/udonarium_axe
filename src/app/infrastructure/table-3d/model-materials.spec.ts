@@ -1,12 +1,17 @@
 import { AS_MADE } from '@axe/domain/tabletop/model-look';
+import { ModelEffectNodes } from '@axe/infrastructure/table-3d/model-effect-nodes';
 import {
   drawnPicturesOf,
   isMToon,
   madeMaterialOf,
   sceneMaterialFor,
+  wearPictureEffects,
 } from '@axe/infrastructure/table-3d/model-materials';
+import { materialEmissive } from 'three/tsl';
 import {
+  DoubleSide,
   MeshBasicMaterial,
+  MeshBasicNodeMaterial,
   MeshLambertNodeMaterial,
   MeshStandardMaterial,
   MeshStandardNodeMaterial,
@@ -235,5 +240,72 @@ describe('sceneMaterialFor', () => {
       expect(isMToon(node)).toBe(true);
       expect(isMToon(new MeshStandardMaterial())).toBe(false);
     });
+  });
+});
+
+describe('wearPictureEffects', () => {
+  /** A material of a model as the scene makes it, its colour taken from the corners of its shapes. */
+  function made(fields: ConstructorParameters<typeof MeshStandardNodeMaterial>[0] = {}): MeshStandardNodeMaterial {
+    return new MeshStandardNodeMaterial({ vertexColors: true, ...fields });
+  }
+
+  it('changes its colour, the corners’ with it, and leaves it solid where nothing may fade it', () => {
+    const material = made();
+
+    const depth = wearPictureEffects(material, new ModelEffectNodes({ code: 'color:mono motion:hop', others: 1 }));
+
+    expect(depth).toBeNull();
+    expect(material.colorNode).not.toBeNull();
+    expect(material.vertexColors).toBe(false);
+    expect([material.transparent, material.opacityNode, material.alphaTestNode]).toEqual([false, null, null]);
+    expect(material.emissiveNode).toBeNull();
+  });
+
+  it('draws one that may fade see-through, first drawn by a material that says where it lies and gives no colour', () => {
+    const material = made({ side: DoubleSide });
+
+    const depth = wearPictureEffects(material, new ModelEffectNodes({ code: '', others: 0.5 }))!;
+
+    expect(material.transparent).toBe(true);
+    expect(material.opacityNode).not.toBeNull();
+    expect(material.depthWrite).toBe(true);
+    expect(depth).toBeInstanceOf(MeshBasicNodeMaterial);
+    expect(depth).toMatchObject({
+      colorWrite: false,
+      depthWrite: true,
+      transparent: true,
+      side: DoubleSide,
+      visible: true,
+    });
+    expect(depth.polygonOffsetFactor).toBeGreaterThan(0);
+  });
+
+  it('keeps a part cut out where its picture is clear cut out there however faint it is drawn, and says so of where it lies', () => {
+    const picture = new Texture();
+    const material = made({ map: picture, alphaTest: 0.5 });
+
+    const depth = wearPictureEffects(material, new ModelEffectNodes({ code: 'fade:ghost', others: 1 }))!;
+
+    expect(material.alphaTestNode).not.toBeNull();
+    expect(depth).toMatchObject({ map: picture, alphaTest: 0.5 });
+  });
+
+  it('says nothing of where a part made to let light through lies, so what lies behind it shows through it still', () => {
+    const material = made({ transparent: true, opacity: 0.4 });
+
+    const depth = wearPictureEffects(material, new ModelEffectNodes({ code: 'blink:blink', others: 1 }))!;
+
+    expect(depth.visible).toBe(false);
+  });
+
+  it('adds a glow of its own for an edge that glows, to what it gave off already', () => {
+    const material = made();
+    const given = materialEmissive.mul(2);
+    material.emissiveNode = given;
+
+    wearPictureEffects(material, new ModelEffectNodes({ code: 'glow:yellow', others: 1 }));
+
+    expect(material.emissiveNode).not.toBe(given);
+    expect(material.emissiveNode).not.toBeNull();
   });
 });

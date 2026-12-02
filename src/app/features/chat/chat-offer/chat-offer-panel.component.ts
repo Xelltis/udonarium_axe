@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { pictureEffectsSaid } from '@axe/application/character/picture-effect-label';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { HotbarOfferService, HotbarPageTaken } from '@axe/application/hotbar/hotbar-offer.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -13,6 +14,7 @@ import { Hotbar } from '@axe/domain/hotbar/hotbar';
 import { hotbarSlotColor, hotbarSlotIcon, hotbarSlotLabel } from '@axe/domain/hotbar/hotbar-appearance';
 import { HotbarSlotDraft } from '@axe/domain/hotbar/hotbar-draft';
 import { readHotbarPageOffer } from '@axe/domain/hotbar/hotbar-page-offer';
+import { pictureEffectChangeOf } from '@axe/domain/hotbar/hotbar-payload';
 import { HOTBAR_PAGES, HOTBAR_SLOTS_PER_PAGE } from '@axe/domain/hotbar/hotbar-size';
 import { HotbarSlot } from '@axe/domain/hotbar/hotbar-slot';
 import { hotbarSlotNeedsCharacter } from '@axe/domain/hotbar/hotbar-slot-kind';
@@ -35,6 +37,8 @@ interface OfferedSlotRow {
   readonly actor: string;
   readonly speaker: boolean;
   readonly steps: number | null;
+  /** What the slot does to the effects on the piece's picture, told in a few words; empty where it leaves them alone. */
+  readonly pictureEffects: string;
 }
 
 /**
@@ -185,7 +189,16 @@ export class ChatOfferPanelComponent {
       actor: actor ? this.names.shown(actor) : '',
       speaker: !actor && hotbarSlotNeedsCharacter(draft.kind),
       steps: payload.kind === 'group' ? payload.steps.length : null,
+      pictureEffects: this.pictureEffectsDone(draft),
     };
+  }
+
+  /** What a slot does to the effects on its piece's picture, told in a few words; empty where it leaves them alone. */
+  private pictureEffectsDone(draft: HotbarSlotDraft): string {
+    const change = pictureEffectChangeOf(draft.payload);
+    if (!change) return '';
+    if (change.kind === 'clear') return this.t('feature.character.pictureEffect.clear');
+    return pictureEffectsSaid(change.code, this.t);
   }
 
   /** What a slot points at, by the name it was handed round with. */

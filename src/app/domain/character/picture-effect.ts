@@ -276,6 +276,29 @@ export function withPictureEffect(effects: readonly PictureEffect[], effect: Pic
   return inFamilyOrder([...effects.filter((one) => familyOf(one) !== familyOf(effect)), effect]);
 }
 
+/**
+ * The effects a picture shows of a code of its own and of looks laid beneath it, as a code: each
+ * family shows the code's own effect where it has one, and else the first look's that has one.
+ * Where nothing beneath shows through, the code comes back as it is written, words a later version
+ * wrote and all; otherwise each family is written once, with the code's words of a family this
+ * version does not know after them.
+ */
+export function pictureLookWith(own: string, beneath: readonly string[]): string {
+  const effects = readPictureEffects(own);
+  const ownCount = effects.length;
+  for (const look of beneath) {
+    for (const effect of readPictureEffects(look)) {
+      if (!effects.some((one) => familyOf(one) === familyOf(effect))) effects.push(effect);
+    }
+  }
+  return effects.length === ownCount ? own.trim() : writePictureEffects(effects, own);
+}
+
+/** The code of the effects one of the states named in {@link PICTURE_EFFECT_PRESETS} shows a piece in. */
+export function pictureEffectPresetCode(preset: PictureEffectPresetId): string {
+  return PICTURE_EFFECT_PRESETS.find((one) => one.id === preset)?.code ?? '';
+}
+
 /** The state the effects a code names show a piece in, where they are exactly one's; null otherwise. */
 export function pictureEffectPresetOf(code: unknown): PictureEffectPresetId | null {
   const known = writePictureEffects(readPictureEffects(code));

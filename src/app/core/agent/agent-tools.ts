@@ -174,8 +174,10 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     access: 'read',
     description:
       "Read one piece in full: its sheet as a tree of named values, its buffs, its chat palette (the piece's " +
-      'own dice commands and lines, which are worth using when it acts), and its pictures: the names given to ' +
-      'them in order, empty for one with none, and which it shows on the table, counted from 1.',
+      'own dice commands and lines, which are worth using when it acts), its pictures: the names given to ' +
+      'them in order, empty for one with none, and which it shows on the table, counted from 1, and the effects ' +
+      'laid on its picture (picture_effects, as set_piece_effects takes them), with picture_effects_shown where ' +
+      'the states it wears add theirs.',
     input: input({ piece: PIECE }, ['piece']),
   },
   {
@@ -483,6 +485,52 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
         piece: PIECE,
         number: { type: 'integer', description: 'Which picture, counted from 1.', minimum: 1 },
         name: { type: 'string', description: 'The name given to the picture.', minLength: 1 },
+      },
+      ['piece']
+    ),
+  },
+  {
+    name: 'set_piece_effects',
+    title: "Change the effects on a piece's picture",
+    access: 'write',
+    description:
+      'Lay effects on the picture a piece shows, in place of those laid on it before, or take them all off, saying ' +
+      'nothing in chat; the table, the chat icon and the stage show them. Give either `preset`, a state shown by ' +
+      'name, or `effects`, a code of words parted by spaces, one of each family at most: color:tint/<colour>, ' +
+      'color:mono, color:sepia, color:silhouette/<colour>, color:dark, color:invert, glow:<colour>, fade:ghost, ' +
+      'motion:tremble, motion:sway, motion:float, motion:pulse, motion:wobble, motion:hop, blink:blink, ' +
+      'blink:flash/<colour>, blink:shine/<colour>. A colour is red, orange, yellow, green, blue, purple, pink, gray, ' +
+      'white, black or #rrggbb, and may be left out with its slash. An empty `effects` takes every effect off. ' +
+      'Refused for a code with a word it cannot read or two of one family, for a piece this seat may not change, ' +
+      'and for a part, which shows its body’s. Returns the effects laid, and those shown.',
+    input: input(
+      {
+        piece: PIECE,
+        preset: {
+          type: 'string',
+          enum: [
+            'poison',
+            'bleeding',
+            'burning',
+            'paralysis',
+            'sleep',
+            'petrified',
+            'confusion',
+            'charm',
+            'fear',
+            'blind',
+            'silence',
+            'slow',
+            'dying',
+            'invisible',
+            'excited',
+            'floating',
+            'unidentified',
+            'blessed',
+          ],
+          description: 'A state the picture shows.',
+        },
+        effects: { type: 'string', maxLength: 200, description: 'A code of effects; empty takes them all off.' },
       },
       ['piece']
     ),

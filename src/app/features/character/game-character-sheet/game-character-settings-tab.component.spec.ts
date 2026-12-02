@@ -1,8 +1,10 @@
 import { ComponentRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { PictureEffectService } from '@axe/application/character/picture-effect.service';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { PanelService } from '@axe/application/ui/panel.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import {
   DataElement,
@@ -14,6 +16,7 @@ import {
 } from '@axe/domain/data/data-element';
 import { saveElementTemplate } from '@axe/domain/data/data-element-templates';
 import { GameCharacterSettingsTabComponent } from '@axe/features/character/game-character-sheet/game-character-settings-tab.component';
+import { PictureEffectPanelOpenerService } from '@axe/features/character/picture-effect-panel/picture-effect-panel-opener.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('GameCharacterSettingsTabComponent', () => {
@@ -460,5 +463,79 @@ describe('GameCharacterSettingsTabComponent', () => {
 
     expect(character.rotate).toBe(0);
     expect(character.roll).toBe(0);
+  });
+
+  describe('the effects on the piece’s picture', () => {
+    const host = () => fixture.nativeElement as HTMLElement;
+    const card = () => host().querySelector('[data-testid="settings-picture-effects"]')!;
+    const listed = () =>
+      [...card().querySelectorAll('[data-testid="settings-picture-effect-list"] li')].map((item) => [
+        item.textContent?.trim(),
+        item.getAttribute('title') ?? '',
+      ]);
+    const openButton = () =>
+      card().querySelector<HTMLButtonElement>('[data-testid="settings-picture-effect-open"]') ?? null;
+
+    async function shown(): Promise<void> {
+      TestBed.inject(ObjectChangeService).notifyChanged(character.identifier);
+      await fixture.whenStable();
+    }
+
+    it('tells each effect with its colour, after the state they are exactly', async () => {
+      character.pictureEffects = 'motion:wobble blink:flash/red';
+      await shown();
+
+      expect(listed()).toEqual([
+        ['瀕死', ''],
+        ['ふらつく', ''],
+        ['色の明滅', '赤'],
+      ]);
+    });
+
+    it('tells a colour with no name of its own as it is written, and none where the picture has none', async () => {
+      character.pictureEffects = 'glow:#12ab34';
+      await shown();
+      expect(listed()).toEqual([['光る縁', '#12ab34']]);
+
+      character.pictureEffects = '';
+      await shown();
+      expect(listed()).toEqual([]);
+      expect(card().querySelector('[data-testid="settings-picture-effect-none"]')?.textContent).toContain('なし');
+    });
+
+    it('opens the panel the effects are chosen in beside the settings', async () => {
+      const open = vi.spyOn(TestBed.inject(PictureEffectPanelOpenerService), 'open').mockImplementation(() => {});
+      await shown();
+
+      openButton()!.click();
+
+      expect(open).toHaveBeenCalledWith(character, TestBed.inject(PanelService));
+    });
+
+    it('offers the panel to no seat that may not change the effects', async () => {
+      vi.spyOn(TestBed.inject(PictureEffectService), 'mayChange').mockReturnValue(false);
+      await shown();
+
+      expect(openButton()).toBeNull();
+    });
+
+    it('tells a part the effects of its body, which it shows, and offers it no panel', async () => {
+      const body = GameCharacter.create('竜', 1, '');
+      body.pictureEffects = 'color:mono';
+      character.ridingOn = body.identifier;
+      character.rideSeat = 'part';
+      try {
+        await shown();
+
+        expect(listed()).toEqual([
+          ['石化', ''],
+          ['白黒', ''],
+        ]);
+        expect(card().textContent).toContain('部位は本体の画像効果で描かれます');
+        expect(openButton()).toBeNull();
+      } finally {
+        body.destroy();
+      }
+    });
   });
 });

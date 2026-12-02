@@ -44,6 +44,32 @@ describe('drawCharacter', () => {
     expect(drawn[2].opacity).toBeUndefined();
   });
 
+  it('draws the effects its picture shows on the picture, moving it as one lying flat on a table seen from above', () => {
+    const one = hero();
+    const from = { pedestal, picture, lean: null, modelled: false, pictureLook: 'motion:hop' };
+
+    const standingUp = drawCharacter(one, floorPlace(0, 0), look, from)[2];
+    const seenFromAbove = drawCharacter(one, floorPlace(0, 0), { ...look, mode2d: true }, from)[2];
+
+    expect(standingUp.pictureEffects).toEqual({ code: 'motion:hop', lying: false });
+    expect(seenFromAbove.pictureEffects).toEqual({ code: 'motion:hop', lying: true });
+  });
+
+  it('draws no effects on the picture of a piece drawn as a model, which is left undrawn', () => {
+    const one = hero();
+
+    const drawn = drawCharacter(one, floorPlace(0, 0), look, {
+      pedestal,
+      picture,
+      lean: null,
+      modelled: true,
+      pictureLook: 'glow:red',
+    });
+
+    expect(drawn.filter((sprite) => sprite.hidden).every((sprite) => sprite.pictureEffects === undefined)).toBe(true);
+    expect(drawn.some((sprite) => sprite.hidden)).toBe(true);
+  });
+
   it('draws a piece in stealth half clear, and the one the camera looks through fainter still', () => {
     const one = hero();
     one.stealth = '1';

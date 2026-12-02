@@ -882,6 +882,7 @@ export function vnMessageInput(page: Page): Locator {
 export const MENU_GROUP_OF: Readonly<Record<string, string>> = {
   バフ編集: 'バフ・演出',
   バフの表示: 'バフ・演出',
+  画像効果: 'バフ・演出',
   登録済み射程を出す: 'バフ・演出',
   演出を発動: 'バフ・演出',
   モデルの動き: 'バフ・演出',
@@ -907,6 +908,7 @@ export const MENU_GROUP_OF: Readonly<Record<string, string>> = {
   インベントリ非表示: '表示と扱い',
   手番をもたない: '表示と扱い',
   発言しない: '表示と扱い',
+  手札を持たせる: '表示と扱い',
   高度設定: '表示と扱い',
   リソースのスライダー: '表示と扱い',
   公開範囲: '公開とオーナー',

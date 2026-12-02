@@ -1,0 +1,134 @@
+@let shown = panelPiece();
+<div class="box-border flex h-full flex-col gap-3 overflow-y-auto p-2.5 text-[13px]" data-testid="picture-effect-panel">
+  @if (shown.piece) {
+    <div
+      class="bg-ui-surface border-ui-border-panel rounded-ui flex h-44 shrink-0 items-end justify-center overflow-hidden border border-solid p-4"
+      data-testid="picture-effect-preview"
+    >
+      @if (shown.pictureUrl) {
+        <ui-effect-picture
+          pictureClass="h-36 w-auto max-w-none"
+          [src]="shown.pictureUrl"
+          [effects]="shown.look"
+          [moving]="true"
+        />
+      } @else {
+        <span class="text-ui-muted self-center text-[0.9em]">{{
+          'feature.character.pictureEffect.panel.noPicture' | transloco
+        }}</span>
+      }
+    </div>
+    @if (shown.ailments.length > 0) {
+      <div
+        class="text-ui-muted flex flex-wrap items-center gap-1 text-[0.85em]"
+        data-testid="picture-effect-from-ailments"
+      >
+        <span>{{ 'feature.character.pictureEffect.panel.fromAilments' | transloco }}</span>
+        @for (name of shown.ailments; track name) {
+          <span class="border-ui-border-panel text-ui-text rounded-full border border-solid px-2 py-px">{{
+            name
+          }}</span>
+        }
+      </div>
+    }
+
+    <section class="flex flex-col gap-1.5" data-testid="picture-effect-presets">
+      <h3 class="text-ui-muted m-0 text-[0.85em] font-semibold">
+        {{ 'feature.character.pictureEffect.panel.presets' | transloco }}
+      </h3>
+      <div class="flex flex-wrap gap-1">
+        @for (preset of presets; track preset.id) {
+          <button
+            type="button"
+            class="border-ui-border-panel text-ui-text hover:bg-ui-hover m-0 h-6.5 cursor-pointer rounded-full border border-solid bg-transparent px-2.5 text-[0.9em] transition-colors"
+            [class.border-ui-accent!]="chosenPreset() === preset.id"
+            [class.text-ui-accent!]="chosenPreset() === preset.id"
+            [class.bg-ui-accent-bg]="chosenPreset() === preset.id"
+            [attr.aria-pressed]="chosenPreset() === preset.id"
+            (click)="choosePreset(preset.id)"
+          >
+            {{ 'feature.character.pictureEffect.preset.' + preset.id | transloco }}
+          </button>
+        }
+      </div>
+    </section>
+
+    @for (row of rows(); track row.family) {
+      <section class="flex flex-col gap-1.5" [attr.data-testid]="'picture-effect-family-' + row.family">
+        <h3 class="text-ui-muted m-0 text-[0.85em] font-semibold">
+          {{ 'feature.character.pictureEffect.family.' + row.family | transloco }}
+        </h3>
+        <div class="flex flex-wrap gap-1" [attr.data-testid]="'picture-effect-kinds-' + row.family">
+          <button
+            type="button"
+            class="border-ui-border-panel text-ui-muted hover:bg-ui-hover m-0 h-6.5 cursor-pointer rounded-full border border-solid bg-transparent px-2.5 text-[0.9em] transition-colors"
+            [class.border-ui-accent!]="row.chosen === null"
+            [class.text-ui-accent!]="row.chosen === null"
+            [class.bg-ui-accent-bg]="row.chosen === null"
+            [attr.aria-pressed]="row.chosen === null"
+            (click)="chooseKind(row.family, null)"
+          >
+            {{ 'feature.character.pictureEffect.panel.none' | transloco }}
+          </button>
+          @for (kind of row.kinds; track kind) {
+            <button
+              type="button"
+              class="border-ui-border-panel text-ui-text hover:bg-ui-hover m-0 h-6.5 cursor-pointer rounded-full border border-solid bg-transparent px-2.5 text-[0.9em] transition-colors"
+              [class.border-ui-accent!]="row.chosen?.kind === kind"
+              [class.text-ui-accent!]="row.chosen?.kind === kind"
+              [class.bg-ui-accent-bg]="row.chosen?.kind === kind"
+              [attr.aria-pressed]="row.chosen?.kind === kind"
+              (click)="chooseKind(row.family, kind)"
+            >
+              {{ 'feature.character.pictureEffect.kind.' + kind | transloco }}
+            </button>
+          }
+        </div>
+        @if (row.chosen; as chosen) {
+          @if (row.colours.length > 0) {
+            <div
+              class="flex flex-wrap items-center gap-1"
+              role="group"
+              [attr.aria-label]="'feature.character.pictureEffect.panel.colour' | transloco"
+              [attr.data-testid]="'picture-effect-colours-' + row.family"
+            >
+              @for (colour of row.colours; track colour.word) {
+                <button
+                  type="button"
+                  class="border-ui-border-panel hover:border-ui-accent m-0 size-6 cursor-pointer rounded-full border-2 border-solid p-0"
+                  [class.border-ui-accent!]="colour.chosen"
+                  [class.ring-2]="colour.chosen"
+                  [class.ring-ui-accent]="colour.chosen"
+                  [style.background]="colour.css"
+                  [attr.aria-pressed]="colour.chosen"
+                  [title]="'feature.character.pictureEffect.colour.' + colour.word | transloco"
+                  [attr.aria-label]="'feature.character.pictureEffect.colour.' + colour.word | transloco"
+                  (click)="chooseColour(chosen.kind, colour.word)"
+                ></button>
+              }
+              <input
+                type="color"
+                class="border-ui-border-panel m-0 h-6 w-9 cursor-pointer rounded-sm border-2 border-solid bg-transparent p-0"
+                [class.border-ui-accent!]="row.ownColourChosen"
+                [value]="row.ownColour"
+                [title]="'feature.character.pictureEffect.panel.ownColour' | transloco"
+                [attr.aria-label]="'feature.character.pictureEffect.panel.ownColour' | transloco"
+                (change)="onOwnColour(chosen.kind, $event)"
+              />
+            </div>
+          }
+        }
+      </section>
+    }
+
+    <button
+      type="button"
+      class="border-ui-border-panel text-ui-text hover:border-ui-accent hover:text-ui-accent mt-auto inline-flex cursor-pointer items-center justify-center gap-1 self-end rounded-xs border border-solid bg-transparent px-3 py-1 text-[0.9em] disabled:cursor-default disabled:opacity-40"
+      [disabled]="shown.code === ''"
+      (click)="clear()"
+      data-testid="picture-effect-clear"
+    >
+      {{ 'feature.character.pictureEffect.clear' | transloco }}
+    </button>
+  }
+</div>

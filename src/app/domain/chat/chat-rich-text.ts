@@ -181,7 +181,7 @@ function parseMessage(message: string, options: ChatRichParseOptions): PlacedLin
     take(site.from, site.to, { kind: 'reference', name: site.name, targeted: site.targeted, useMax: site.useMax, raw });
   }
   for (const site of effectTokenSites(message)) {
-    if (site.name.length < 1 || site.motion !== undefined) continue;
+    if (site.name.length < 1 || site.motion !== undefined || site.look !== undefined) continue;
     take(site.from, site.to, {
       kind: 'effect',
       name: site.name,

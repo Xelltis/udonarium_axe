@@ -37,6 +37,7 @@ import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { buildOverlapContextMenu } from '@axe/application/ui/overlap-context-menu';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
+import { PICTURE_EFFECTS_OFFERED } from '@axe/application/ui/picture-effect-context-menu';
 import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.service';
 import { sheetPanelBox, sheetPanelTitle } from '@axe/application/ui/sheet-panel';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
@@ -65,7 +66,6 @@ import {
   screenCentreOf,
 } from '@axe/features/character/game-character/game-character-menu-opener.service';
 import { buildPartContextMenu } from '@axe/features/character/game-character/part-context-menu';
-import { PICTURE_EFFECTS_OFFERED } from '@axe/features/character/game-character/picture-effect-context-menu';
 import {
   doesAnything,
   offeredPieceResets,
@@ -79,6 +79,7 @@ import {
   buildZoneManageContextMenu,
 } from '@axe/features/character/game-character/zone-context-menu';
 import { GameCharacterBuffViewComponent } from '@axe/features/character/game-character-buff-view/game-character-buff-view.component';
+import { PictureEffectPanelOpenerService } from '@axe/features/character/picture-effect-panel/picture-effect-panel-opener.service';
 import { buildConcealMenu } from '@axe/features/disclosure/concealment-context-menu';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
@@ -133,6 +134,7 @@ export class GameCharacterMenuService {
   private readonly parts = inject(PiecePartsService);
   private readonly stealth = inject(StealthService);
   private readonly pictureEffects = inject(PictureEffectService);
+  private readonly pictureEffectPanel = inject(PictureEffectPanelOpenerService);
   private readonly resourceSliders = inject(ResourceSliderService);
   private readonly disclosureService = inject(DisclosureService);
   private readonly battle = inject(BattleLaunchLoaderService);
@@ -265,6 +267,7 @@ export class GameCharacterMenuService {
           : undefined,
         handHasCards: this.cardHands.handOf(characterHolderOf(char.identifier))().length > 0,
         pictureEffects: PICTURE_EFFECTS_OFFERED ? this.pictureEffects : undefined,
+        onChoosePictureEffectsInDetail: () => this.pictureEffectPanel.open(char),
       },
       this.translateFn,
       overlapEntries,

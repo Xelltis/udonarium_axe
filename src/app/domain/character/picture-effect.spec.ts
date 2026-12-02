@@ -11,11 +11,13 @@ import {
   pictureEffectCycleMs,
   pictureEffectFamilyOf,
   pictureEffectPeriodMs,
+  pictureEffectPresetCode,
   pictureEffectPresetOf,
   pictureEffectRgb,
   type PictureEffectSample,
   pictureEffectsMove,
   pictureEffectTakesColour,
+  pictureLookWith,
   pictureOpacity,
   type PictureRgb,
   readPictureEffects,
@@ -557,5 +559,36 @@ describe('how fast a picture flashes', () => {
     }
 
     expect(differs).toEqual([]);
+  });
+});
+
+describe('pictureEffectPresetCode()', () => {
+  it('gives the code of each state the picture effects name, as the list writes it', () => {
+    for (const preset of PICTURE_EFFECT_PRESETS)
+      expect(pictureEffectPresetCode(preset.id), preset.id).toBe(preset.code);
+  });
+});
+
+describe('pictureLookWith()', () => {
+  const BURNING = 'color:tint/orange glow:orange motion:tremble';
+
+  it('shows a family laid by hand over the looks beneath it, and the first look of a family none above has', () => {
+    expect(pictureLookWith('color:mono', [BURNING, 'motion:sway blink:flash/green'])).toBe(
+      'color:mono glow:orange motion:tremble blink:flash/green'
+    );
+  });
+
+  it('takes the first look of a family over the later ones', () => {
+    expect(pictureLookWith('', ['motion:sway', 'motion:tremble color:dark'])).toBe('color:dark motion:sway');
+  });
+
+  it('gives back the code laid by hand as it is written where nothing beneath shows through', () => {
+    expect(pictureLookWith(` ${BURNING} aura:spin `, [])).toBe(`${BURNING} aura:spin`);
+    expect(pictureLookWith(`${BURNING} aura:spin`, ['color:mono', 'motion:sway'])).toBe(`${BURNING} aura:spin`);
+    expect(pictureLookWith('', ['', 'aura:spin color:rainbow'])).toBe('');
+  });
+
+  it('keeps the words of a family a later version knows once a look shows through', () => {
+    expect(pictureLookWith('aura:spin color:mono', ['motion:sway'])).toBe('color:mono motion:sway aura:spin');
   });
 });

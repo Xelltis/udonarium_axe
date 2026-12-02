@@ -12,6 +12,7 @@ import { isBuffEffectTimingField, resolveBuffEffectTiming } from '@axe/domain/ch
 import { countDefaults, type DefaultPick, holdsItemNamed } from '@axe/domain/character/default-value';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { type BuffRequestOutcome, buffRequestOutcome } from '@axe/domain/character/item-landing';
+import { pictureEffectAskedBy } from '@axe/domain/character/picture-effect-words';
 import { findStatusAilment } from '@axe/domain/character/status-ailment';
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
 import { decoratedRunsOf } from '@axe/domain/chat/chat-decoration';
@@ -130,6 +131,11 @@ export const CHAT_LINT_CODES = [
   'battle.noSpeaker',
   'battle.noTarget',
   'effect.noTarget',
+  'look.unknown',
+  'look.dropped',
+  'look.sameFamily',
+  'look.extra',
+  'look.noPiece',
   'diceToken.unknown',
   'diceToken.keptOffTable',
   'deco.unpaired',
@@ -291,6 +297,7 @@ function lintMessage(
   const portrait = spans.find((span) => span.kind === 'portrait');
   const portraitFound = portrait?.kind === 'portrait' && portraitResolves(portrait.command, context);
   let effectsStopped = false;
+  let looksBefore = 0;
   let hidesCommandFound = false;
   let hidesCommand: boolean | undefined;
 
@@ -382,6 +389,8 @@ function lintMessage(
           if (!effectsStopped) add(span, 'warning', 'edit.keptOffTable');
         } else if (span.motion !== undefined) {
           break;
+        } else if (span.look !== undefined) {
+          lintLook(span, span.look, looksBefore++ > 0, !targeting && !context.speaker, add);
         } else if (span.battle) {
           if (!context.speaker) add(span, 'info', 'battle.noSpeaker');
           else if (!later && !targeting && context.hasBattleDefender === false) add(span, 'warning', 'battle.noTarget');
@@ -661,6 +670,24 @@ function lintEffectTiming(fields: readonly string[], movesAtCounts: boolean, spa
   if (written.length < 1) return;
   if (written.some((field) => resolveBuffEffectTiming(field) === null)) add(span, 'error', 'buff.badEffectTiming');
   else if (!movesAtCounts) add(span, 'info', 'buff.idleEffectTiming');
+}
+
+/**
+ * Checks a token asking a piece's picture for a look the way the line lays it: a line lays its first
+ * alone, on the pieces it is aimed at, or else on the piece that speaks. Words that name nothing it
+ * lays are told, and so are the words of a code it passes over: those naming nothing it knows, and a
+ * second of a family, which is what keeps two blinks off one picture.
+ */
+function lintLook(span: TextRange, words: string, later: boolean, noPiece: boolean, add: Report): void {
+  if (later) return add(span, 'info', 'look.extra');
+  const asked = pictureEffectAskedBy(words);
+  if (asked.kind === 'unknown') return add(span, 'warning', 'look.unknown', { params: { name: words } });
+  if (noPiece) return add(span, 'warning', 'look.noPiece');
+  if (asked.kind !== 'lay') return;
+  if (asked.unread.length > 0) add(span, 'warning', 'look.dropped', { params: { words: asked.unread.join('・') } });
+  if (asked.repeated.length > 0) {
+    add(span, 'warning', 'look.sameFamily', { params: { words: asked.repeated.join('・') } });
+  }
 }
 
 /** Whether an `@name` no portrait answers plays the sound of the cut-in of that name instead, as it is meant to. */

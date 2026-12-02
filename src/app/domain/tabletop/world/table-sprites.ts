@@ -106,6 +106,19 @@ export interface TableWorldSprite {
    * ground is flat.
    */
   readonly drapes?: { readonly liftPx: number };
+  /**
+   * For a piece's picture, the effects laid on it: their code, as `readPictureEffects` reads it and
+   * `writePictureEffects` writes it, never empty, and whether they move it as a picture lying flat,
+   * which swells and turns about its middle, rather than as one standing, which rises and turns about
+   * its foot. Drawn as it is where not given.
+   */
+  readonly pictureEffects?: SpritePictureEffects;
+}
+
+/** The effects laid on a sprite's picture, as {@link TableWorldSprite.pictureEffects} gives them. */
+export interface SpritePictureEffects {
+  readonly code: string;
+  readonly lying: boolean;
 }
 
 /** Which way the eye's right and the eye's up run in the board's space. */

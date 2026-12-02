@@ -120,4 +120,41 @@ describe('PictureEffectService', () => {
       expect(piece.pictureEffects, preset.id).toBe(preset.code);
     }
   });
+
+  describe('changed by a line of chat aimed at the piece', () => {
+    let seat: PeerCursor;
+
+    afterEach(() => {
+      keepPlayersToOwnPieces(false);
+      seat.destroy();
+    });
+
+    it('changes another’s piece for a player the room keeps to their own pieces, which their own hand may not', () => {
+      seat = sitAsPlayerInRoom('me');
+      keepPlayersToOwnPieces(true);
+      const theirs = pieceHeldBy('someone');
+
+      expect([effects.mayChange(theirs), effects.mayChange(theirs, 'aimed')]).toEqual([false, true]);
+      effects.set(theirs, 'color:mono');
+      expect(theirs.pictureEffects).toBe('');
+
+      effects.apply(theirs, { kind: 'lay', code: 'blink:flash/green' }, 'aimed');
+      expect(theirs.pictureEffects).toBe('blink:flash/green');
+      effects.apply(theirs, { kind: 'clear' }, 'aimed');
+      expect(theirs.pictureEffects).toBe('');
+    });
+
+    it('changes nothing for a guest, nor on a part', () => {
+      seat = sitAsPlayerInRoom('me');
+      const body = pieceHeldBy('me', '竜');
+      const head = pieceHeldBy('me', '頭');
+      head.ridingOn = body.identifier;
+      head.rideSeat = 'part';
+      expect(effects.mayChange(head, 'aimed')).toBe(false);
+
+      seat.role = PeerRole.Guest;
+      effects.apply(body, { kind: 'lay', code: 'color:mono' }, 'aimed');
+      expect(body.pictureEffects).toBe('');
+    });
+  });
 });

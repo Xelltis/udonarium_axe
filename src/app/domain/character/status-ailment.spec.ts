@@ -279,3 +279,90 @@ describe('the kind a state is registered as, written down and read back', () => 
     expect(parseStatusAilments(formatStatusAilments(list)).map(statusAilmentKindOf)).toEqual(['buff', 'debuff']);
   });
 });
+
+describe('the look a state shows on a picture, written down and read back', () => {
+  /** The prefixes every released version before the look reads a field of a state by. */
+  const FIELDS_READ_BEFORE_THE_LOOK = [
+    'color:',
+    'icon:',
+    'rounds:',
+    'timing:',
+    'stat:',
+    'op:',
+    'amount:',
+    'kind:',
+    'effect:',
+  ];
+  const BURNING = 'color:tint/orange glow:orange motion:tremble';
+  const burning = (): StatusAilment => ({
+    ...withRounds(newStatusAilment('燃焼'), 2),
+    color: 'orange',
+    effect: '手番終了に HP-4',
+    look: BURNING,
+  });
+  const lookless = (state: StatusAilment): StatusAilment => {
+    const { look: _look, ...rest } = state;
+    return rest;
+  };
+
+  it('writes the look as one word, its effects parted by commas, before the effect, and reads it back', () => {
+    const line = encodeStatusAilment(burning());
+
+    expect(line).toBe(
+      '燃焼 color:orange rounds:2 look:color:tint/orange,glow:orange,motion:tremble effect:手番終了に HP-4'
+    );
+    expect(decodeStatusAilment(line)).toEqual(burning());
+  });
+
+  it('writes each family once, in its order, whatever order the look was given in', () => {
+    const line = encodeStatusAilment({ ...newStatusAilment('燃焼'), look: ' motion:tremble  color:tint/orange ' });
+
+    expect(line).toBe('燃焼 look:color:tint/orange,motion:tremble');
+  });
+
+  it('writes a state with no look exactly as before there was one, not a letter more', () => {
+    for (const look of [undefined, '', '  ', 'color:rainbow']) {
+      expect(encodeStatusAilment({ ...burning(), look }), `${look}`).toBe(encodeStatusAilment(lookless(burning())));
+    }
+  });
+
+  it('keeps the words of a family a later version knows', () => {
+    const line = encodeStatusAilment({ ...newStatusAilment('燃焼'), look: `${BURNING} aura:spin` });
+
+    expect(line).toBe('燃焼 look:color:tint/orange,glow:orange,motion:tremble,aura:spin');
+    expect(decodeStatusAilment(line)!.look).toBe(`${BURNING} aura:spin`);
+  });
+
+  it('reads a state written before there was a look as having none (old saves, route 1)', () => {
+    for (const line of [
+      '毒',
+      '毒 color:green rounds:3',
+      '加護 rounds:3 kind:buff effect:守り',
+      '燃焼 look: effect:熱い',
+    ]) {
+      expect(decodeStatusAilment(line), line).not.toHaveProperty('look');
+    }
+  });
+
+  it('leaves a state with a look readable to an older version, which passes the look over as a word unheard of (route 2)', () => {
+    const line = encodeStatusAilment(burning());
+    const words = line.split(' ');
+    const look = words.findIndex((word) => word.startsWith('look:'));
+
+    expect(look).toBeGreaterThan(0);
+    expect(look).toBeLessThan(words.findIndex((word) => word.startsWith('effect:')));
+    expect(FIELDS_READ_BEFORE_THE_LOOK.some((prefix) => words[look].startsWith(prefix))).toBe(false);
+    expect(words.filter((_, at) => at !== look).join(' ')).toBe(encodeStatusAilment(lookless(burning())));
+    expect(decodeStatusAilment(line.replace('look:', 'unheard:'))).toEqual(lookless(burning()));
+  });
+
+  it('keeps the look of each state through a list written and read back', () => {
+    const list = [burning(), newStatusAilment('毒'), { ...newStatusAilment('魅了'), look: 'glow:pink motion:pulse' }];
+
+    expect(parseStatusAilments(formatStatusAilments(list)).map((state) => state.look ?? '')).toEqual([
+      BURNING,
+      '',
+      'glow:pink motion:pulse',
+    ]);
+  });
+});

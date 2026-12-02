@@ -1,4 +1,6 @@
 import { clamp } from '@axe/core/util/clamp';
+import { readPictureEffects, writePictureEffects } from '@axe/domain/character/picture-effect';
+import type { PictureEffectChange } from '@axe/domain/character/picture-effect-words';
 import { holdsHotbarCell, HotbarCell } from '@axe/domain/hotbar/hotbar-size';
 import { HotbarSlotKind } from '@axe/domain/hotbar/hotbar-slot-kind';
 import {
@@ -11,6 +13,8 @@ import { CharacterPanelName, DEFAULT_CHARACTER_PANEL, toCharacterPanelName } fro
 
 export type EffectCastMode = 'cast' | 'field' | 'preview';
 export type TurnAction = 'next' | 'prev' | 'reset';
+/** What a slot that changes a piece's look does to the effects on its picture: leaves them, lays its own, or takes them off. */
+export type PictureEffectAction = 'keep' | 'lay' | 'clear';
 
 export type RangeSlotOptions = Extract<HotbarPayload, { kind: 'range' }>;
 
@@ -67,8 +71,19 @@ export type HotbarPayload =
   /** The scene, by identifier and by the name it went by, and whether the music is left as it is. */
   | { kind: 'scene'; scene: string; sceneName: string; keepBgm: boolean }
   | { kind: 'turn'; action: TurnAction }
-  /** A piece changing what it looks like. A part left at its "leave it" value is not touched. */
-  | { kind: 'appearance'; image: number; portrait: number; size: number }
+  /**
+   * A piece changing what it looks like. A part left at its "leave it" value is not touched: the
+   * effects on its picture are left alone unless `pictureEffect` lays those `pictureEffectCode`
+   * names in place of the ones laid before, or takes every one off.
+   */
+  | {
+      kind: 'appearance';
+      image: number;
+      portrait: number;
+      size: number;
+      pictureEffect: PictureEffectAction;
+      pictureEffectCode: string;
+    }
   | { kind: 'group'; steps: HotbarStep[] }
   | { kind: 'plain' };
 
@@ -94,6 +109,20 @@ export const KEEP_SIZE = 0;
 
 export const EFFECT_MODES: readonly EffectCastMode[] = ['cast', 'field', 'preview'];
 export const TURN_ACTIONS: readonly TurnAction[] = ['next', 'prev', 'reset'];
+export const PICTURE_EFFECT_ACTIONS: readonly PictureEffectAction[] = ['keep', 'lay', 'clear'];
+
+/**
+ * What a slot that changes a piece's look does to the effects on its picture: null where it leaves
+ * them, as every other kind of slot does, and one that lays a code naming no effect this version
+ * knows does too.
+ */
+export function pictureEffectChangeOf(payload: HotbarPayload): PictureEffectChange | null {
+  if (payload.kind !== 'appearance') return null;
+  if (payload.pictureEffect === 'clear') return { kind: 'clear' };
+  if (payload.pictureEffect !== 'lay') return null;
+  const code = writePictureEffects(readPictureEffects(payload.pictureEffectCode));
+  return code !== '' ? { kind: 'lay', code } : null;
+}
 
 /** The options a new slot of this kind starts with. Kinds that take no options get a plain payload. */
 export function defaultHotbarPayload(kind: HotbarSlotKind): HotbarPayload {
@@ -135,7 +164,14 @@ export function defaultHotbarPayload(kind: HotbarSlotKind): HotbarPayload {
     case 'turn':
       return { kind: 'turn', action: 'next' };
     case 'appearance':
-      return { kind: 'appearance', image: KEEP_INDEX, portrait: KEEP_INDEX, size: KEEP_SIZE };
+      return {
+        kind: 'appearance',
+        image: KEEP_INDEX,
+        portrait: KEEP_INDEX,
+        size: KEEP_SIZE,
+        pictureEffect: 'keep',
+        pictureEffectCode: '',
+      };
     case 'group':
       return { kind: 'group', steps: [] };
     default:
@@ -212,6 +248,8 @@ export function parseHotbarPayload(kind: HotbarSlotKind, raw: unknown): HotbarPa
         image: readChoice(held.image, fallback.image),
         portrait: readChoice(held.portrait, fallback.portrait),
         size: readIndex(held.size, fallback.size),
+        pictureEffect: readOneOf(held.pictureEffect, PICTURE_EFFECT_ACTIONS, fallback.pictureEffect),
+        pictureEffectCode: readString(held.pictureEffectCode, fallback.pictureEffectCode),
       };
     case 'group':
       // A group written before each step had a wait of its own kept one wait for the lot;

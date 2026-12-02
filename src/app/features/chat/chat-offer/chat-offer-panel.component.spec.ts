@@ -74,6 +74,29 @@ describe('ChatOfferPanelComponent', () => {
       expect(host.querySelector('img')).toBeNull();
     });
 
+    it('tells what a slot changing a piece’s look does to the effects on its picture', () => {
+      const look = (pictureEffect: string, pictureEffectCode = '') => ({
+        kind: 'appearance',
+        payload: { pictureEffect, pictureEffectCode },
+      });
+      const host = shown(
+        page(
+          { slotIndex: 0, ...look('lay', 'blink:flash/green') },
+          { slotIndex: 1, ...look('clear') },
+          { slotIndex: 2, ...look('keep', 'blink:flash/green') }
+        )
+      );
+
+      const rows = all(host, 'chat-offer-slot').map((row) => row.textContent ?? '');
+      expect(rows[0]).toContain(
+        said('feature.chatOffer.hotbar.pictureEffects', { look: said('feature.character.pictureEffect.preset.poison') })
+      );
+      expect(rows[1]).toContain(
+        said('feature.chatOffer.hotbar.pictureEffects', { look: said('feature.character.pictureEffect.clear') })
+      );
+      expect(rows[2]).not.toContain(said('feature.chatOffer.hotbar.pictureEffects', { look: '' }).trim());
+    });
+
     it('tells which slots it would not take, and why', () => {
       const host = shown(page({ slotIndex: 0, kind: 'formatDisk', value: 'x' }, { slotIndex: 1, kind: 'chat' }));
 

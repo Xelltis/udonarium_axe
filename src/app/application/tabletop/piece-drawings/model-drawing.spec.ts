@@ -1,14 +1,21 @@
-import { drawModel, type ModelSources } from '@axe/application/tabletop/piece-drawings/model-drawing';
+import { drawCharacter } from '@axe/application/tabletop/piece-drawings/character-drawing';
+import {
+  drawModel,
+  type ModelDrawLook,
+  type ModelSources,
+} from '@axe/application/tabletop/piece-drawings/model-drawing';
 import { floorPlace, wallPlace } from '@axe/application/tabletop/piece-drawings/piece-drawing-fixtures';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 
 describe('drawModel', () => {
   const made: GameCharacter[] = [];
+  const look: ModelDrawLook = { gridSize: 50, lookedThrough: '' };
   const held: ModelSources = {
     modelUrlOf: (identifier) => (identifier === 'knight-model' ? 'blob:knight' : ''),
     partFacesOf: () => ({}),
     motionsOf: () => [],
+    pictureLookOf: () => '',
   };
 
   function knight(model = 'knight-model'): GameCharacter {
@@ -26,7 +33,7 @@ describe('drawModel', () => {
   it('stands the model held here at the middle of the footprint, walking while it is moved', () => {
     const one = knight();
 
-    const drawn = drawModel(one, floorPlace(100, 200), true, 50, held);
+    const drawn = drawModel(one, floorPlace(100, 200), true, look, held);
 
     expect(drawn).toEqual([
       expect.objectContaining({
@@ -45,7 +52,7 @@ describe('drawModel', () => {
   it('carries the motions its model is given, which are part of how it is read', () => {
     const wave = { identifier: 'wave', name: 'Wave', url: 'blob:wave' };
 
-    const drawn = drawModel(knight(), floorPlace(100, 200), false, 50, { ...held, motionsOf: () => [wave] });
+    const drawn = drawModel(knight(), floorPlace(100, 200), false, look, { ...held, motionsOf: () => [wave] });
 
     expect(drawn[0].motions).toEqual([wave]);
   });
@@ -57,7 +64,7 @@ describe('drawModel', () => {
     one.roll = 90;
     one.altitude = 1;
 
-    expect(drawModel(one, floorPlace(0, 0), false, 50, held)[0]).toMatchObject({
+    expect(drawModel(one, floorPlace(0, 0), false, look, held)[0]).toMatchObject({
       footprintPx: 125,
       heightPx: 250,
       rollDeg: 90,
@@ -71,12 +78,57 @@ describe('drawModel', () => {
     const one = knight();
     const painted: ModelSources = { ...held, partFacesOf: () => ({ ownCopy: true, cutFaces: 'arm' }) };
 
-    expect(drawModel(one, floorPlace(0, 0), false, 50, painted)[0]).toMatchObject({ ownCopy: true, cutFaces: 'arm' });
+    expect(drawModel(one, floorPlace(0, 0), false, look, painted)[0]).toMatchObject({ ownCopy: true, cutFaces: 'arm' });
+  });
+
+  it('carries the effects its picture shows this seat, written family by family, and none where it shows none', () => {
+    const one = knight();
+    const shown = (code: string) =>
+      drawModel(one, floorPlace(0, 0), false, look, { ...held, pictureLookOf: () => code })[0];
+
+    expect(shown('MOTION:SWAY color:mono').pictureEffects).toBe('color:mono motion:sway');
+    expect(shown('aura:gold')).not.toHaveProperty('pictureEffects');
+    expect(shown('')).not.toHaveProperty('pictureEffects');
+  });
+
+  it('is drawn as faint as its picture would be, in stealth and looked through, and whole otherwise', () => {
+    const one = knight();
+    const pictureOf = (lookedThrough: string) =>
+      drawCharacter(
+        one,
+        floorPlace(0, 0),
+        {
+          gridSize: 50,
+          mode2d: false,
+          facesEye: false,
+          fitsInCell: false,
+          turnsWithPiece: false,
+          lookedThrough,
+          bare: false,
+        },
+        {
+          pedestal: { url: 'blob:pedestal', widthPx: 50, heightPx: 50, offsetX: 0, offsetY: 0 },
+          picture: { url: 'blob:knight', width: 50, height: 100 },
+          lean: null,
+          modelled: false,
+        }
+      ).find((sprite) => sprite.id.endsWith('#picture'))?.opacity;
+    const modelOf = (lookedThrough: string) =>
+      drawModel(one, floorPlace(0, 0), false, { ...look, lookedThrough }, held)[0].opacity;
+
+    expect(modelOf('')).toBeUndefined();
+    one.stealth = '1';
+    expect(modelOf('')).toBe(0.5);
+    expect(modelOf(one.identifier)).toBeCloseTo(0.15, 9);
+    for (const lookedThrough of ['', one.identifier]) expect(modelOf(lookedThrough)).toBe(pictureOf(lookedThrough));
+    one.stealth = '';
+    expect(modelOf(one.identifier)).toBe(0.3);
+    expect(modelOf(one.identifier)).toBe(pictureOf(one.identifier));
   });
 
   it('draws nothing for a model not held here, for no model, or off the floor', () => {
-    expect(drawModel(knight('other-model'), floorPlace(0, 0), false, 50, held)).toEqual([]);
-    expect(drawModel(knight(''), floorPlace(0, 0), false, 50, held)).toEqual([]);
-    expect(drawModel(knight(), wallPlace(0, 0), false, 50, held)).toEqual([]);
+    expect(drawModel(knight('other-model'), floorPlace(0, 0), false, look, held)).toEqual([]);
+    expect(drawModel(knight(''), floorPlace(0, 0), false, look, held)).toEqual([]);
+    expect(drawModel(knight(), wallPlace(0, 0), false, look, held)).toEqual([]);
   });
 });

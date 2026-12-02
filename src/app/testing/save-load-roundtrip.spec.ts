@@ -21,10 +21,12 @@ import {
 } from '@axe/domain/character/default-value';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { pictureEffectPresetOf, readPictureEffects } from '@axe/domain/character/picture-effect';
+import { pictureLookOf } from '@axe/domain/character/picture-look-of';
 import { hidesNumberOnChange, playsEffectOnChange } from '@axe/domain/character/resource-feedback';
 import { StatusAccessor } from '@axe/domain/character/status-accessor';
-import { newStatusAilment } from '@axe/domain/character/status-ailment';
+import { decodeStatusAilment, newStatusAilment, withRounds } from '@axe/domain/character/status-ailment';
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
+import { plantStatusAilment } from '@axe/domain/character/status-ailment-plant';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatReaction } from '@axe/domain/chat/chat-reaction';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
@@ -1361,6 +1363,86 @@ describe('save and load round trip', () => {
 
       expect(sent.pictureEffects ?? '').toBe('');
       expect(readPictureEffects(sent.pictureEffects)).toEqual([]);
+    });
+  });
+
+  describe('the looks the states of the room show on pictures', () => {
+    const POISON_LINE = '毒 color:green rounds:3 look:blink:flash/green effect:毎ラウンド HP-2';
+    const poison = () => ({
+      ...withRounds({ ...newStatusAilment('毒'), color: 'green', effect: '毎ラウンド HP-2' }, 3),
+      look: 'blink:flash/green',
+    });
+
+    afterEach(() => {
+      StatusAilmentCatalog.instance.ailments = [];
+      StatusAilmentCatalog.instance.showsLooksOnPictures = false;
+      for (const piece of store.getObjects<GameCharacter>(GameCharacter)) piece.destroy();
+      store.clearDeleteHistory();
+    });
+
+    const loadedAs = (xml: string) =>
+      serializer.parseXml(xml.replace('identifier="StatusAilmentCatalog"', 'identifier="LoadedCatalog"'));
+
+    it('go through a save and a load of the room, and so does whether the pictures show them', () => {
+      StatusAilmentCatalog.instance.ailments = [poison()];
+      StatusAilmentCatalog.instance.showsLooksOnPictures = true;
+      const xml = serializer.toXml(StatusAilmentCatalog.instance);
+      StatusAilmentCatalog.instance.ailments = [];
+      StatusAilmentCatalog.instance.showsLooksOnPictures = false;
+
+      loadedAs(xml);
+
+      expect(xml).toContain('pictureLook="true"');
+      expect(xml).toContain(POISON_LINE);
+      expect(StatusAilmentCatalog.instance.showsLooksOnPictures).toBe(true);
+      expect(StatusAilmentCatalog.instance.ailments).toEqual([poison()]);
+    });
+
+    it('read a room saved before there were any as showing none, and write it back without them (route 1)', () => {
+      StatusAilmentCatalog.instance.showsLooksOnPictures = true;
+
+      serializer.parseXml(
+        '<status-ailment-catalog identifier="LoadedCatalog">毒 color:green rounds:3 effect:毎ラウンド HP-2</status-ailment-catalog>'
+      );
+      const written = serializer.toXml(StatusAilmentCatalog.instance);
+
+      expect(StatusAilmentCatalog.instance.showsLooksOnPictures).toBe(false);
+      expect(StatusAilmentCatalog.instance.ailments[0]).not.toHaveProperty('look');
+      expect(written).not.toContain('look:');
+      expect(written).not.toContain('pictureLook="true"');
+    });
+
+    it('are saved in the text of the list as a word of their own, which a version that does not know them reads past (route 2)', () => {
+      StatusAilmentCatalog.instance.ailments = [poison()];
+      const xml = serializer.toXml(StatusAilmentCatalog.instance);
+      const { look: _look, ...lookless } = poison();
+
+      expect(xml).toContain(POISON_LINE);
+      expect(decodeStatusAilment(POISON_LINE.replace('look:', 'unheard:'))).toEqual(lookless);
+    });
+
+    it('keep whether the pictures show them when a peer of an older version sends the list back, and lose a look it writes anew (route 3)', () => {
+      const room = StatusAilmentCatalog.instance;
+      room.ailments = [poison()];
+      room.showsLooksOnPictures = true;
+      const context = room.toContext();
+      const olderLine = '毒 color:red rounds:3 effect:毎ラウンド HP-2';
+
+      room.apply({ ...context, syncData: { ...context.syncData, value: olderLine } });
+
+      expect(room.showsLooksOnPictures).toBe(true);
+      expect(room.ailments[0]).not.toHaveProperty('look');
+    });
+
+    it('are not written on a piece wearing a state, which keeps only the effects laid on it by hand', () => {
+      StatusAilmentCatalog.instance.ailments = [poison()];
+      StatusAilmentCatalog.instance.showsLooksOnPictures = true;
+      const piece = GameCharacter.create('毒を受けた', 1, '');
+      plantStatusAilment(piece, poison());
+      piece.pictureEffects = 'glow:white';
+
+      expect(pictureLookOf(piece)).toBe('glow:white blink:flash/green');
+      expect(piece.toAttributes()).toMatchObject({ pictureEffects: 'glow:white' });
     });
   });
 

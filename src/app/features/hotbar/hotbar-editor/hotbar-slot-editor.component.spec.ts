@@ -627,4 +627,48 @@ describe('HotbarSlotEditorComponent', () => {
       expect(root().querySelector('[data-testid="hotbar-editor-effect-on-self"]')).toBeNull();
     });
   });
+
+  describe('the effects a slot changing a piece’s look lays on its picture', () => {
+    function effectChoice(): HTMLSelectElement {
+      return root().querySelector<HTMLSelectElement>('[data-testid="hotbar-editor-picture-effect"]')!;
+    }
+
+    function choose(value: string): void {
+      const select = effectChoice();
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      TestBed.inject(ChatSpeakerService).set(character.identifier);
+      component.setFrom({ page: 1, slotIndex: 3 }, emptyHotbarSlotDraft('appearance'));
+      fixture.detectChanges();
+    });
+
+    it('leaves them alone at first, then lays a state chosen, or takes them all off', () => {
+      expect(effectChoice().value).toBe('keep');
+
+      choose('burning');
+      expect(component.draft().payload).toMatchObject({
+        pictureEffect: 'lay',
+        pictureEffectCode: 'color:tint/orange glow:orange motion:tremble',
+      });
+
+      choose('clear');
+      expect(component.draft().payload).toMatchObject({ pictureEffect: 'clear', pictureEffectCode: '' });
+    });
+
+    it('takes the effects laid on the piece it acts as, and shows a combination no state is by what it holds', () => {
+      expect(root().querySelector('[data-testid="hotbar-editor-picture-effect-from-piece"]')).toBeNull();
+
+      character.pictureEffects = 'motion:hop aura:spin';
+      TestBed.inject(ObjectChangeService).notifyChanged(character.identifier);
+      fixture.detectChanges();
+      click('hotbar-editor-picture-effect-from-piece');
+
+      expect(component.draft().payload).toMatchObject({ pictureEffect: 'lay', pictureEffectCode: 'motion:hop' });
+      expect(effectChoice().value).toBe('own');
+    });
+  });
 });

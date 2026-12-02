@@ -114,6 +114,82 @@ describe('StatusAilmentCatalog', () => {
     });
   });
 
+  describe('whether the pictures show the looks of the states', () => {
+    afterEach(() => {
+      StatusAilmentCatalog.instance.showsLooksOnPictures = false;
+    });
+
+    it('is off in a room just started, and writes nothing of itself', () => {
+      expect(StatusAilmentCatalog.instance.showsLooksOnPictures).toBe(false);
+      expect(ObjectSerializer.instance.toXml(StatusAilmentCatalog.instance)).not.toContain('pictureLook');
+    });
+
+    it('reads as off from a room saved before it could be asked for, even over a room that had asked', () => {
+      const room = StatusAilmentCatalog.instance;
+      room.showsLooksOnPictures = true;
+
+      ObjectSerializer.instance.parseXml(
+        '<status-ailment-catalog identifier="LoadedCatalog">毒</status-ailment-catalog>'
+      );
+
+      expect(StatusAilmentCatalog.instance).toBe(room);
+      expect(room.showsLooksOnPictures).toBe(false);
+    });
+
+    it('comes back as it was saved, on and off, with the looks of the states', () => {
+      for (const asked of [true, false]) {
+        StatusAilmentCatalog.instance.ailments = [{ ...newStatusAilment('毒'), look: 'blink:flash/green' }];
+        StatusAilmentCatalog.instance.showsLooksOnPictures = asked;
+        const xml = ObjectSerializer.instance.toXml(StatusAilmentCatalog.instance);
+        StatusAilmentCatalog.instance.showsLooksOnPictures = !asked;
+        StatusAilmentCatalog.instance.ailments = [];
+
+        ObjectSerializer.instance.parseXml(xml.replace('identifier="StatusAilmentCatalog"', 'identifier="Loaded"'));
+
+        expect(StatusAilmentCatalog.instance.showsLooksOnPictures, `${asked}`).toBe(asked);
+        expect(StatusAilmentCatalog.instance.ailments.map((entry) => entry.look)).toEqual(['blink:flash/green']);
+      }
+    });
+
+    it('reads anything but a plain yes as off: no value, an empty one, a number or a word', () => {
+      for (const written of ['', 'pictureLook=""', 'pictureLook="1"', 'pictureLook="on"', 'pictureLook="TRUE"']) {
+        StatusAilmentCatalog.instance.showsLooksOnPictures = true;
+
+        ObjectSerializer.instance.parseXml(
+          `<status-ailment-catalog identifier="LoadedCatalog" ${written}>毒</status-ailment-catalog>`
+        );
+
+        expect(StatusAilmentCatalog.instance.showsLooksOnPictures, written).toBe(false);
+      }
+    });
+
+    it('is told to the room only when it changes, and leaves the effect played on putting a state on alone', () => {
+      const room = StatusAilmentCatalog.instance;
+      const update = vi.spyOn(room, 'update');
+
+      room.showsLooksOnPictures = false;
+      expect(update).not.toHaveBeenCalled();
+      room.showsLooksOnPictures = true;
+      expect(update).toHaveBeenCalledTimes(1);
+      expect(room.playsEffectOnPlant).toBe(false);
+      update.mockRestore();
+    });
+  });
+
+  describe('the catalog the room holds, read where none may be made', () => {
+    it('is the one in the store, and none before there is one, which reading it does not make', () => {
+      const held = ObjectStore.instance.get<StatusAilmentCatalog>('StatusAilmentCatalog');
+      if (held) ObjectStore.instance.remove(held);
+
+      expect(StatusAilmentCatalog.inRoom()).toBeNull();
+      expect(ObjectStore.instance.get('StatusAilmentCatalog')).toBeNull();
+
+      const made = StatusAilmentCatalog.instance;
+
+      expect(StatusAilmentCatalog.inRoom()).toBe(made);
+    });
+  });
+
   describe('the kind each state is registered as', () => {
     it('travels with the list and comes back from saved data', () => {
       StatusAilmentCatalog.instance.ailments = [{ ...newStatusAilment('加護'), kind: 'buff' }, newStatusAilment('毒')];

@@ -289,6 +289,7 @@ class FakeEngine implements Table3dEngine {
       shadowLights: 0,
       glowRevision: 0,
       shadowCasters: 0,
+      pictureEffects: 0,
       draws: this.drawn,
       drawCalls: 0,
     };
