@@ -4,6 +4,7 @@ import { ImageFile } from '@axe/core/storage/image-file';
 import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { clamp } from '@axe/core/util/clamp';
+import { cardFrontShownTo } from '@axe/domain/card/card-front';
 import { isKeptBy, keeperOfLocation } from '@axe/domain/card/hand-keeper';
 import { handLocationOf, isHandLocation, isHandOf } from '@axe/domain/card/hand-location';
 import { DataElement, DataElementType } from '@axe/domain/data/data-element';
@@ -225,11 +226,17 @@ export class Card extends OwnedTabletopObject {
    * Whether a seat may see and change the card's front: its picture, its name, its words and its
    * data. A seat that sees what is kept back always may. Any other may for a card lying on its own
    * that shows it the face and that no other seat is peeking at, and never for a card inside a stack,
-   * whose fronts only the game master looks through.
+   * whose fronts only the game master looks through, as `cardFrontShownTo` answers for a recording too.
    */
   isFrontOpenTo(seesHidden: boolean): boolean {
     if (seesHidden) return true;
-    return this.isLoose && this.isVisible && !(this.hasOwner && !this.isMine);
+    const shown = cardFrontShownTo({
+      loose: this.isLoose,
+      faceUp: this.isFront,
+      owner: this.owner,
+      keeper: keeperOfLocation(this.location.name),
+    });
+    return shown === 'everyone' || (PeerCursor.myUserId.length > 0 && shown.includes(PeerCursor.myUserId));
   }
 
   /**

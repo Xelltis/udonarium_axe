@@ -161,12 +161,20 @@ export function isIncidentalReplayEvent(kind: ReplayEventKind): boolean {
  * its recipients and its sender.
  */
 export function canViewReplayEvent(event: ReplayEvent, viewer: ReplayViewer): boolean {
-  const visibility = event.visibility;
+  if (isReplayVisibilityOpenTo(event.visibility, viewer)) return true;
+  return event.visibility.kind === 'direct' && event.actorId === viewer.userId;
+}
+
+/**
+ * Whether a visibility lets a viewer see, whoever did what it is told of: anyone what is public, the
+ * game master everything, the players what is for them, and those listed what is sent to them.
+ */
+export function isReplayVisibilityOpenTo(visibility: ReplayVisibility, viewer: ReplayViewer): boolean {
   if (visibility.kind === 'public') return true;
   if (viewer.role === PeerRole.GameMaster) return true;
   if (visibility.kind === 'gm-only') return false;
   if (visibility.kind === 'players') return viewer.role !== PeerRole.Guest;
-  return visibility.to.includes(viewer.userId) || event.actorId === viewer.userId;
+  return visibility.to.includes(viewer.userId);
 }
 
 /**

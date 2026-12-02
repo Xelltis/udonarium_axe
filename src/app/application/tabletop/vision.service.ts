@@ -67,12 +67,15 @@ import {
   computeWallLights,
   computeWallSilhouettes,
   darknessAlphaFor,
+  isOwnEye,
+  isPartyEye,
   isPointVisible,
   type LightBeam,
   type LightGlow,
   objectBrightnessFor,
   type OverlayVision,
   ownedSources,
+  partyEyeOwners,
   type SceneLight,
   type SceneViewer,
   type SceneVisionSource,
@@ -88,7 +91,6 @@ import {
   collectLights,
   collectSegments,
 } from '@axe/domain/tabletop/vision-scene-assembly';
-import { VisionType } from '@axe/domain/tabletop/vision-types';
 
 const GEOMETRY_THROTTLE_MS = 40;
 
@@ -322,17 +324,9 @@ export class VisionService {
     { equal: sameViewer }
   );
 
-  /**
-   * Whose eyes make up the party's map.
-   *
-   * The players at the table, so that what the game master keeps aside stays theirs to know.
-   * With no player at the table at all every piece counts instead, which is a room being set
-   * up or run by one person: there is nobody for the master to be keeping anything from.
-   */
+  /** Whose eyes make up the party's map (see `partyEyeOwners`). */
   private partyOwnerIds(sources: readonly SceneVisionSource[]): Set<string> {
-    const players = this.playerVisionOwnerIds();
-    if (players.length > 0) return new Set(players);
-    return new Set(sources.map((source) => source.owner).filter((owner) => owner.length > 0));
+    return partyEyeOwners(this.playerVisionOwnerIds(), sources);
   }
 
   private shownVisionIds(): Set<string> {
@@ -500,24 +494,16 @@ export class VisionService {
         const players = this.partyOwnerIds(scene.visionSources);
         const viewer = this.viewer();
         const shown = this.shownVisionIds();
-        // Sight belongs to the piece standing on the table. A piece nobody has claimed is the
-        // party's eyes all the same — user ids change between connections, and nothing on the
-        // piece says whose it is. A piece marked as the game master's is theirs to keep aside,
-        // claimed or not: a monster set out on the board is not one of the party's eyes.
         for (const source of scene.visionSources) {
-          const communal = source.owner === '' && !source.isNpc;
-          const wanted =
-            communal ||
-            players.has(source.owner) ||
-            shown.has(source.sourceId) ||
-            viewerShares(viewer, source.owner, source.partyId);
+          const party = isPartyEye(source, players);
+          const wanted = party || shown.has(source.sourceId) || viewerShares(viewer, source.owner, source.partyId);
           if (!wanted) continue;
           const cells = this.cellsMemo.recall(source.sourceId, visionSourceKey(source), surroundings, () => {
             perfCounters.bump(PERF_VISION_CELLS_MISS);
             return computeVisibleCellsFor(source, options);
           });
           perSource.set(source.sourceId, cells);
-          if (communal || players.has(source.owner)) shared.or(cells);
+          if (party) shared.or(cells);
         }
         this.cellsMemo.keepOnly(new Set(scene.visionSources.map((source) => source.sourceId)));
         return { grid, perSource, shared };
@@ -537,8 +523,7 @@ export class VisionService {
       const mine = new CellBits(cellCount(cells.grid));
       let any = false;
       for (const source of scene.visionSources) {
-        if (source.type === VisionType.BLIND) continue;
-        if (source.owner !== '' && !viewerShares(viewer, source.owner, source.partyId)) continue;
+        if (!isOwnEye(viewer, source)) continue;
         const own = cells.perSource.get(source.sourceId);
         if (!own) continue;
         mine.or(own);

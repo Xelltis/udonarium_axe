@@ -6179,7 +6179,12 @@
         "west-wall": "西の壁"
       },
       "place": {
-        "table": "テーブル"
+        "table": "テーブル",
+        "hand": "手札",
+        "handOf": "{{holder}}の手札"
+      },
+      "target": {
+        "unseenCard": "カード"
       },
       "staging": {
         "title": "収録中 — {{count}} 件",

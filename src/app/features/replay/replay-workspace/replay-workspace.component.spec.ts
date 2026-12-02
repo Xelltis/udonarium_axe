@@ -103,6 +103,7 @@ describe('ReplayWorkspaceComponent', () => {
             isAtEnd: signal(false).asReadonly(),
             currentEvent: signal<ReplayEvent | null>(events[0]).asReadonly(),
             cast: signal<readonly ReplayCastMember[]>(cast).asReadonly(),
+            startBoard: signal([]).asReadonly(),
             open,
             close: vi.fn().mockResolvedValue(undefined),
             seekTo: vi.fn().mockResolvedValue(undefined),

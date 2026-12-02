@@ -6179,7 +6179,12 @@
         "west-wall": "west wall"
       },
       "place": {
-        "table": "the table"
+        "table": "the table",
+        "hand": "a hand",
+        "handOf": "{{holder}}'s hand"
+      },
+      "target": {
+        "unseenCard": "a card"
       },
       "staging": {
         "title": "Staging — {{count}} entries",

@@ -1419,6 +1419,22 @@ describe('VisionService', () => {
       expect(service.isTerrainHiddenByFog(terrainAt(650, 650, 2, true))).toBe(false);
     });
 
+    it('hides from a player a box laid on the floor the fog lies over whole, as turned, and not one the party has reached part of', () => {
+      tableRememberingCell('normal', NPC_CELL);
+      makeMyCursor('p1', PeerRole.Player);
+      const strip = { x: 75, y: 350, width: 300, height: 20 };
+
+      expect(service.isFloorBoxHiddenByFog({ x: 500, y: 500, width: 100, height: 100 }, 0)).toBe(true);
+      expect(service.isFloorBoxHiddenByFog({ x: 150, y: 150, width: 100, height: 100 }, 0)).toBe(false);
+      expect(service.isFloorBoxHiddenByFog({ x: 220, y: 220, width: 10, height: 10 }, 0)).toBe(false);
+      expect(service.isFloorBoxHiddenByFog({ x: 520, y: 520, width: 10, height: 10 }, 0)).toBe(true);
+      expect(service.isFloorBoxHiddenByFog(strip, 0)).toBe(true);
+      expect(service.isFloorBoxHiddenByFog(strip, 90)).toBe(false);
+
+      makeMyCursor('gm', PeerRole.GameMaster);
+      expect(service.isFloorBoxHiddenByFog({ x: 500, y: 500, width: 100, height: 100 }, 0)).toBe(false);
+    });
+
     function terrainAt(x: number, y: number, cells: number, blocksSight: boolean, deep = cells): Terrain {
       const terrain = Terrain.create('block', cells, deep, 1, '', '');
       terrain.mode = TerrainViewState.ALL;

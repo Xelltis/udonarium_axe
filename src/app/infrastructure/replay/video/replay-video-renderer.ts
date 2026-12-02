@@ -1,7 +1,7 @@
 import { clamp } from '@axe/core/util/clamp';
 import type { ReplayBoardScene } from '@axe/domain/replay/replay-board-view';
 import { containRect, coverRect } from '@axe/domain/replay/replay-picture-fit';
-import { easeInOut } from '@axe/domain/replay/replay-route';
+import { easeInOut, type ReplayRoutePoint } from '@axe/domain/replay/replay-route';
 import { replayPageAt, replayRevealCount } from '@axe/domain/replay/video/replay-page-typing';
 import { replayPlateColor, replayRingColor } from '@axe/domain/replay/video/replay-speaker-color';
 import { stageFigureRect, stageFiguresAt } from '@axe/domain/replay/video/replay-stage';
@@ -14,6 +14,8 @@ import {
 } from '@axe/domain/replay/video/replay-video-camera';
 import { replaySubtitleFont, type ReplayVideoLayout } from '@axe/domain/replay/video/replay-video-layout';
 import {
+  type ReplayBannerSegment,
+  type ReplayBoardSegment,
   type ReplayCutInSegment,
   type ReplayDiceSegment,
   type ReplayLineSegment,
@@ -168,7 +170,7 @@ export class ReplayVideoRenderer {
     if (layout.style === ReplayVideoStyle.Novel) this.paintStage(ctx, index, localMs);
     this.paintWords(ctx, index, localMs);
     if (segment.kind === 'dice') this.paintDice(ctx, segment, localMs);
-    if (segment.kind === 'banner') this.paintBanner(ctx, segment.text, localMs, segment.durationMs);
+    if (segment.kind === 'banner') this.paintBanner(ctx, this.bannerTextOf(segment), localMs, segment.durationMs);
     if (segment.kind === 'cut-in') this.paintCutIn(ctx, segment, localMs);
     if (segment.kind === 'chapter') this.paintChapter(ctx, segment, localMs, index);
 
@@ -314,11 +316,21 @@ export class ReplayVideoRenderer {
     } else {
       const shot: ReplayCameraShot =
         segment.kind === 'board' ? 'action' : segment.focus.length > 0 ? 'speaker' : 'wide';
-      const points = segment.kind === 'board' ? segment.motions.flatMap((motion) => [...motion.route.slice(0, 1)]) : [];
+      const points = segment.kind === 'board' ? this.shownRouteStarts(segment, scene) : [];
       frame = replayCameraTarget(scene, segment.focus, aspect, shot, points);
     }
     this.cameras.set(index, frame);
     return frame;
+  }
+
+  /**
+   * Where each move of a beat sets out from, for the pieces the board draws as the beat begins or as it
+   * ends: a piece the board keeps from the viewer does not draw the camera to where it went.
+   */
+  private shownRouteStarts(segment: ReplayBoardSegment, scene: ReplayBoardScene): ReplayRoutePoint[] {
+    const shown = new Set(scene.pieces.map((piece) => piece.identifier));
+    for (const piece of this.sceneAt(segment.boardFrom)?.pieces ?? []) shown.add(piece.identifier);
+    return segment.motions.filter((motion) => shown.has(motion.targetId)).flatMap((motion) => motion.route.slice(0, 1));
   }
 
   private sceneAt(applied: number): ReplayBoardScene | null {
@@ -626,7 +638,19 @@ export class ReplayVideoRenderer {
 
   // Banners, chapters, cut-ins ------------------------------------------------------------------
 
+  /**
+   * What a banner says over the board it is shown with: the piece it is about named only where that
+   * board may tell the viewer of it by name, as the table names whose turn it is (see `named`).
+   */
+  private bannerTextOf(segment: ReplayBannerSegment): string {
+    const subject = segment.subject;
+    if (!subject) return segment.text;
+    const scene = this.sceneAt(segment.boardTo);
+    return scene?.named.has(subject.identifier) ? segment.text : subject.nameless;
+  }
+
   private paintBanner(ctx: ReplayFrameCanvas, text: string, localMs: number, durationMs: number): void {
+    if (text.length < 1) return;
     const { layout } = this.source;
     const { banner } = layout;
     const enter = easeInOut(localMs / 320);

@@ -14,6 +14,7 @@ import type { ReplayVideoRect } from '@axe/domain/replay/video/replay-video-layo
 import type { ReplayBoardSegment, ReplayMotion } from '@axe/domain/replay/video/replay-video-timeline';
 import { calcHexFlowerParams } from '@axe/domain/tabletop/hex-flower-geometry';
 import {
+  HEX_CUT_OVERLAP_PX,
   hexCellCenter,
   hexCircumradius,
   hexSpacing,
@@ -71,14 +72,17 @@ const LAYER_OF_SHAPE: Readonly<Record<string, number>> = {
 };
 
 /**
- * What lies on the ground and is darkened with it: the terrain, masks, notes and cards. Figures,
- * dice, coins and lights stand above the dark, as the table shows them.
+ * What is darkened with the ground, as the table darkens it: the terrain, masks, notes, cards, dice,
+ * coins and lights. Figures stand above the dark, as the board draws only those the seat sees.
  */
 const GROUND_SHAPES: ReadonlySet<string> = new Set([
   ReplayPieceShape.Terrain,
   ReplayPieceShape.Mask,
   ReplayPieceShape.Note,
   ReplayPieceShape.Card,
+  ReplayPieceShape.Die,
+  ReplayPieceShape.Coin,
+  ReplayPieceShape.Light,
 ]);
 
 interface PlacedPiece {
@@ -91,8 +95,9 @@ interface PlacedPiece {
 /**
  * Draws the board as the camera sees it into an area of the frame.
  *
- * The room's background lies behind, the table with its picture and grid on it, then the
- * darkness, then the pieces by kind and height, each as it stands at that moment of the beat.
+ * The room's background lies behind, the table with its picture on it, the pictures laid on its floor
+ * and its grid over them, then what lies on the ground, then the darkness and the fog, then the
+ * figures, each as it stands at that moment of the beat.
  * Names are written under the figures, values rise over their pieces, effects are drawn from
  * caster to target, and the speaker is ringed where they stand.
  */
@@ -121,7 +126,9 @@ export function paintReplayBoard(
   ctx.save();
   ctx.translate(area.x - camera.x * scale, area.y - camera.y * scale);
   ctx.scale(scale, scale);
-  paintTable(ctx, scene, assets, scale, camera);
+  paintTable(ctx, scene, assets);
+  paintFloorPictures(ctx, scene, assets, camera);
+  paintGrid(ctx, scene, scale, camera);
 
   const placed = placePieces(paint);
   const ground = placed.filter((one) => GROUND_SHAPES.has(one.piece.shape));
@@ -141,6 +148,7 @@ export function paintReplayBoard(
       darknessLayerOf
     );
   }
+  if (scene.fog) paintFog(ctx, scene.fog);
   if (paint.highlight) paintHighlight(ctx, standing, scene.gridSize, paint.highlight);
   for (const one of standing) paintPiece(ctx, one, scene.gridSize, scene.gridType, assets, scale);
   ctx.restore();
@@ -172,6 +180,20 @@ export function paintReplayBoard(
     ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(1, paint.dim)})`;
     ctx.fillRect(area.x, area.y, area.width, area.height);
   }
+  ctx.restore();
+}
+
+/** The fog over the ground nobody has walked to, laid whole over what lies there, as the table lays it. */
+function paintFog(ctx: ReplayFrameCanvas, fog: NonNullable<ReplayBoardScene['fog']>): void {
+  if (fog.shapes.length < 1) return;
+  ctx.save();
+  ctx.fillStyle = fog.color;
+  ctx.beginPath();
+  for (const shape of fog.shapes) {
+    shape.forEach((point, index) => (index === 0 ? ctx.moveTo(point.x, point.y) : ctx.lineTo(point.x, point.y)));
+    ctx.closePath();
+  }
+  ctx.fill();
   ctx.restore();
 }
 
@@ -215,13 +237,8 @@ function ambientOf(picture: CanvasImageSource & { width: number; height: number 
   return canvas;
 }
 
-function paintTable(
-  ctx: ReplayFrameCanvas,
-  scene: ReplayBoardScene,
-  assets: ReplayFrameAssets,
-  scale: number,
-  camera: ReplayCameraFrame
-) {
+/** The table itself, with its picture stretched over it. */
+function paintTable(ctx: ReplayFrameCanvas, scene: ReplayBoardScene, assets: ReplayFrameAssets): void {
   const width = scene.width * scene.gridSize;
   const height = scene.height * scene.gridSize;
   const surface = assets.imageOf(scene.imageIdentifier);
@@ -233,7 +250,49 @@ function paintTable(
   ctx.fillRect(0, 0, width, height);
   ctx.restore();
   if (surface) ctx.drawImage(surface, 0, 0, width, height);
+}
+
+/**
+ * The pictures laid on the floor, back to front, each as large, turned about its middle and opaque as
+ * it says, cut to the board: to the table as it is drawn, and on a table of hexes to its hexes, as the
+ * table cuts them. One whose picture is not to hand is left out.
+ */
+function paintFloorPictures(
+  ctx: ReplayFrameCanvas,
+  scene: ReplayBoardScene,
+  assets: ReplayFrameAssets,
+  camera: ReplayCameraFrame
+): void {
+  if (scene.floorPictures.length < 1) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, scene.width * scene.gridSize, scene.height * scene.gridSize);
+  ctx.clip();
+  if (isHexGrid(scene.gridType)) {
+    ctx.beginPath();
+    traceBoardHexes(ctx, scene, camera);
+    ctx.clip();
+  }
+  for (const picture of scene.floorPictures) {
+    const drawn = assets.imageOf(picture.imageIdentifier);
+    if (!drawn || !(picture.opacity > 0)) continue;
+    const width = picture.width * scene.gridSize;
+    const height = picture.height * scene.gridSize;
+    ctx.save();
+    ctx.globalAlpha *= picture.opacity;
+    ctx.translate(picture.x + width / 2, picture.y + height / 2);
+    ctx.rotate((picture.rotate * Math.PI) / 180);
+    ctx.drawImage(drawn, -width / 2, -height / 2, width, height);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/** The grid over the table, where the table shows it. */
+function paintGrid(ctx: ReplayFrameCanvas, scene: ReplayBoardScene, scale: number, camera: ReplayCameraFrame): void {
   if (!scene.gridShow) return;
+  const width = scene.width * scene.gridSize;
+  const height = scene.height * scene.gridSize;
 
   ctx.save();
   ctx.beginPath();
@@ -275,6 +334,27 @@ function traceHexGrid(ctx: ReplayFrameCanvas, scene: ReplayBoardScene, camera: R
     Math.ceil((scene.height * scene.gridSize) / rowSpacing) + 1,
     Math.ceil((camera.y + camera.height) / rowSpacing) + 1
   );
+  for (let row = firstRow; row <= lastRow; row += 1) {
+    for (let column = firstColumn; column <= lastColumn; column += 1) {
+      const centre = hexCellCenter(column, row, colSpacing, rowSpacing, isFlatTop);
+      traceHexPath(ctx, centre.x, centre.y, radius, start);
+    }
+  }
+}
+
+/**
+ * The hexes of the board the camera can see, each as the table cuts the board's ground to it: a hair
+ * wider than the hex, so the hexes meet without a seam (`HEX_CUT_OVERLAP_PX`).
+ */
+function traceBoardHexes(ctx: ReplayFrameCanvas, scene: ReplayBoardScene, camera: ReplayCameraFrame): void {
+  const isFlatTop = isFlatTopGrid(scene.gridType);
+  const radius = hexCircumradius(scene.gridSize) + HEX_CUT_OVERLAP_PX;
+  const { colSpacing, rowSpacing } = hexSpacing(scene.gridSize, isFlatTop);
+  const start = hexStartAngle(isFlatTop);
+  const firstColumn = Math.max(0, Math.floor(camera.x / colSpacing) - 1);
+  const lastColumn = Math.min(scene.width - 1, Math.ceil((camera.x + camera.width) / colSpacing) + 1);
+  const firstRow = Math.max(0, Math.floor(camera.y / rowSpacing) - 1);
+  const lastRow = Math.min(scene.height - 1, Math.ceil((camera.y + camera.height) / rowSpacing) + 1);
   for (let row = firstRow; row <= lastRow; row += 1) {
     for (let column = firstColumn; column <= lastColumn; column += 1) {
       const centre = hexCellCenter(column, row, colSpacing, rowSpacing, isFlatTop);

@@ -1,4 +1,7 @@
-import { collectReplayCast, replayCastOnTable } from '@axe/domain/replay/replay-cast';
+import { PeerRole } from '@axe/domain/peer/peer-role';
+import { replayCharactersNamedTo } from '@axe/domain/replay/replay-board-view';
+import { collectReplayCast, replayCastOnTable, replayPhotoCast } from '@axe/domain/replay/replay-cast';
+import type { ReplayViewer } from '@axe/domain/replay/replay-event';
 import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
 
 function character(identifier: string, colors: string[] = ['#112233']): ReplayObjectSnapshot {
@@ -107,5 +110,80 @@ describe('replayCastOnTable()', () => {
 
   it('returns them all when none was', () => {
     expect(replayCastOnTable([off])).toEqual([off]);
+  });
+});
+
+describe('who the keepsake photo shows', () => {
+  const GUEST = { userId: '', role: PeerRole.Guest };
+  const MASTER = { userId: 'gm', role: PeerRole.GameMaster };
+  const cursor = (userId: string, role: string): ReplayObjectSnapshot => ({
+    identifier: `cursor-${userId}`,
+    aliasName: 'PeerCursor',
+    syncData: { userId, role },
+  });
+  const room = (table: Record<string, unknown> = {}): ReplayObjectSnapshot[] => [
+    {
+      identifier: 't1',
+      aliasName: 'game-table',
+      syncData: { attributes: { width: 20, height: 20, gridSize: 50, ...table } },
+    },
+    cursor('gm', PeerRole.GameMaster),
+    cursor('alice', PeerRole.Player),
+  ];
+  const villain = (attributes: Record<string, unknown>): ReplayObjectSnapshot[] => {
+    const [piece, ...sheet] = characterTree('villain', '黒幕', 'img-v');
+    const own = piece.syncData['attributes'] as Record<string, unknown>;
+    return [{ ...piece, syncData: { ...piece.syncData, attributes: { ...own, ...attributes } } }, ...sheet];
+  };
+  const photographed = (board: ReplayObjectSnapshot[], viewer: ReplayViewer): string[] =>
+    replayPhotoCast(collectReplayCast(board), replayCharactersNamedTo(board, viewer)).map(
+      (member) => member.identifier
+    );
+
+  /** Every way the table keeps a piece from a guest, as the board at the start of the recording stands. */
+  const KEPT: Readonly<Record<string, ReplayObjectSnapshot[]>> = {
+    'kept to the game master': [...room(), ...villain({ disclosureMode: 'gm' })],
+    'in stealth': [...room(), ...villain({ owner: 'gm', stealth: '1' })],
+    'in the dark': [...room({ darknessEnabled: true, darknessLevel: 1 }), ...villain({ owner: 'gm' })],
+    'under the fog': [...room({ fogEnabled: true, fogMode: 'hard' }), ...villain({ owner: 'gm' })],
+    'put out of sight': [...room(), ...villain({ location: { name: 'concealed', x: 0, y: 0 } })],
+  };
+
+  it('shows a piece out on the board, by the picture it shows there', () => {
+    expect(photographed([...room(), ...villain({})], GUEST)).toEqual(['villain']);
+  });
+
+  it.each(Object.entries(KEPT))('leaves a piece %s out for a guest, and in for the game master', (_way, board) => {
+    expect(photographed(board, GUEST)).not.toContain('villain');
+    expect(photographed(board, MASTER)).toEqual(['villain']);
+  });
+});
+
+describe('the picture a member of the cast shows', () => {
+  it('is the one the ICON on its sheet picks, as the table shows it', () => {
+    const snapshots: ReplayObjectSnapshot[] = [
+      ...characterTree('c1', '盗賊', 'img-1'),
+      {
+        ...data('c1-img-2', 'c1-image', 'imageIdentifier', 'img-2'),
+        syncData: {
+          value: 'img-2',
+          parentIdentifier: 'c1-image',
+          majorIndex: 1,
+          attributes: { name: 'imageIdentifier' },
+        },
+      },
+      data('c1-detail', 'c1-root', 'detail'),
+      {
+        identifier: 'c1-icon',
+        aliasName: 'data',
+        syncData: {
+          value: 2,
+          parentIdentifier: 'c1-detail',
+          attributes: { name: 'ICON', type: 'numberResource', currentValue: 1 },
+        },
+      },
+    ];
+
+    expect(collectReplayCast(snapshots)[0].imageIdentifier).toBe('img-2');
   });
 });

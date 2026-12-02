@@ -272,6 +272,37 @@ describe('ReplayLibraryService', () => {
     expect(events[0].visibility.kind).toBe(kind);
   });
 
+  it('keeps what happened to a piece in stealth to those who see through it, however the recording kept it', async () => {
+    const id = (await store.createRecording({ roomName: '第一夜', startedAt: manifest.startedAt }))!;
+    const move: ReplayEvent = {
+      ...event(1),
+      kind: ReplayEventKind.ObjectMove,
+      targetId: 'scout',
+      detail: { from: { name: 'table', x: 0, y: 0 }, to: { name: 'table', x: 50, y: 0 } },
+    };
+    await store.appendChunk({
+      recordingId: id,
+      index: 0,
+      seqStart: 1,
+      seqEnd: 1,
+      eventCount: 1,
+      bytes: encodeReplayEvents([move]),
+    });
+    const board = encodeReplayKeyframe([
+      {
+        identifier: 'scout',
+        aliasName: 'character',
+        syncData: { attributes: { owner: 'bob', stealth: '1', location: { name: 'table', x: 0, y: 0 } } },
+      },
+    ]);
+    await store.putKeyframe({ recordingId: id, seq: 0, at: manifest.startedAt, blob: new Blob([board as BlobPart]) });
+    await store.updateRecording(id, { manifest: encodeReplayManifest(manifest) });
+
+    const { events } = await service.load(id);
+
+    expect(events[0].visibility).toEqual({ kind: 'direct', to: ['bob'] });
+  });
+
   it('returns the nearest keyframe at or before a point', async () => {
     const meta = await seedRecording();
     expect(await firstIdentifierOf((await service.keyframeBefore(meta.id, 1))?.blob)).toBe('a');

@@ -1,4 +1,5 @@
 import { type DiceRollOutcome, parseDiceRollDetail } from '@axe/domain/dice/dice-roll-detail';
+import { canRoleSeeHidden } from '@axe/domain/peer/peer-role';
 import { isReplayBoardPieceAlias } from '@axe/domain/replay/replay-board-view';
 import type { ReplayCutInScene } from '@axe/domain/replay/replay-cut-in-scene';
 import { expandSyncPaths, syncValueOf } from '@axe/domain/replay/replay-diff';
@@ -176,6 +177,13 @@ export interface ReplayChapterSegment extends ReplaySegmentBase {
 export interface ReplayBannerSegment extends ReplaySegmentBase {
   kind: 'banner';
   text: string;
+  /**
+   * The piece the notice names, and what it says without the name, which is said instead where the
+   * board of that moment may not tell the viewer of the piece by name: one on the table it does not draw
+   * for them, or one off it that the table keeps from them (`ReplayBoardScene.named`). Absent where it
+   * names nobody, or the video is made for one who sees what is kept back.
+   */
+  subject?: { identifier: string; nameless: string };
 }
 
 /** A cut-in played across the screen. */
@@ -428,10 +436,21 @@ class TimelineBuilder {
         return;
       }
       case ReplayEventKind.TurnChange: {
-        const text = this.turnText(event);
+        const round = Number(event.detail['round'] ?? 0);
+        const name = event.targetId ? (this.options.nameOf?.(event.targetId, event.seq) ?? '').trim() : '';
+        const text = this.turnText(round, name);
         if (text.length < 1) return;
         const focus = event.targetId ? [event.targetId] : [];
-        this.push({ ...this.base(event.seq, index + 1, REPLAY_BANNER_MS, focus), kind: 'banner', text });
+        const subject =
+          event.targetId && name.length > 0 && !canRoleSeeHidden(this.options.viewer.role)
+            ? { identifier: event.targetId, nameless: this.turnText(round, '') }
+            : null;
+        this.push({
+          ...this.base(event.seq, index + 1, REPLAY_BANNER_MS, focus),
+          kind: 'banner',
+          text,
+          ...(subject ? { subject } : {}),
+        });
         return;
       }
       case ReplayEventKind.MediaCutIn: {
@@ -455,9 +474,7 @@ class TimelineBuilder {
     }
   }
 
-  private turnText(event: ReplayEvent): string {
-    const round = Number(event.detail['round'] ?? 0);
-    const name = event.targetId ? (this.options.nameOf?.(event.targetId, event.seq) ?? '').trim() : '';
+  private turnText(round: number, name: string): string {
     const { t } = this.options.text;
     if (name.length > 0 && round > 0) return t('feature.replay.video.roundTurn', { round, name });
     if (name.length > 0) return t('feature.replay.video.turn', { name });

@@ -1,4 +1,11 @@
-import { PUBLIC_VISIBILITY, type ReplayEvent, ReplayEventKind } from '@axe/domain/replay/replay-event';
+import { PeerRole } from '@axe/domain/peer/peer-role';
+import {
+  PUBLIC_VISIBILITY,
+  type ReplayEvent,
+  ReplayEventKind,
+  type ReplayViewer,
+} from '@axe/domain/replay/replay-event';
+import { REPLAY_FRONT_SEEN_BY } from '@axe/domain/replay/replay-visibility';
 import {
   formatReplayElapsed,
   renderReplayLogLine,
@@ -139,6 +146,61 @@ describe('toReplayLogLine()', () => {
       names
     );
     expect(line.params['toPlace']).toBe('unknown-stack');
+  });
+
+  describe('a hand', () => {
+    const holders: ReplayNameLookup = {
+      ...names,
+      holderName: (holder) => ({ alice: 'アリス', '@c1': '盗賊' })[holder] ?? '',
+    };
+    const into = (place: string) =>
+      toReplayLogLine(
+        event(ReplayEventKind.ObjectMove, {
+          from: { name: 'table', x: 0, y: 0, z: 0 },
+          to: { name: place, x: 0, y: 0, z: 0 },
+        }),
+        holders
+      );
+    const t = (key: string, params: Record<string, unknown> = {}) => `${key}(${JSON.stringify(params)})`;
+
+    it('is called the hand of whoever holds it, a seat or a character, and never by its code', () => {
+      expect(replayLineParams(into('hand:alice'), t, 'ja')['toPlace']).toBe(
+        t('feature.replay.place.handOf', { holder: 'アリス' })
+      );
+      expect(replayLineParams(into('hand:@c1'), t, 'ja')['toPlace']).toBe(
+        t('feature.replay.place.handOf', { holder: '盗賊' })
+      );
+    });
+
+    it('is called a hand where the recording knows its holder by no name', () => {
+      for (const place of ['hand:u-0f3a', 'hand:@gone']) {
+        const line = into(place);
+        expect(line.paramKeys?.['toPlace']).toBe('feature.replay.place.hand');
+        expect(JSON.stringify(line.params)).not.toContain(place.slice('hand:'.length));
+      }
+    });
+  });
+
+  describe('a card whose front a reader was not shown', () => {
+    const facedDown = event(
+      ReplayEventKind.ObjectValue,
+      { name: 'name', value: { from: 'ace', to: 'king' }, [REPLAY_FRONT_SEEN_BY]: { kind: 'direct', to: ['bob'] } },
+      { targetId: 'c1' }
+    );
+    const t = (key: string) => key;
+
+    it('is called a card to them, by the name it goes by to those shown its front and the game master', () => {
+      const shownTo = (viewer: ReplayViewer) => replayLineParams(toReplayLogLine(facedDown, names, viewer), t, 'ja');
+
+      expect(shownTo({ userId: 'alice', role: PeerRole.Player })['target']).toBe('feature.replay.target.unseenCard');
+      expect(shownTo({ userId: '', role: PeerRole.Guest })['target']).toBe('feature.replay.target.unseenCard');
+      expect(shownTo({ userId: 'bob', role: PeerRole.Player })['target']).toBe('盗賊');
+      expect(shownTo({ userId: 'gm', role: PeerRole.GameMaster })['target']).toBe('盗賊');
+    });
+
+    it('is called a card where no reader is given', () => {
+      expect(toReplayLogLine(facedDown, { ...names, ownerName: () => '盗賊' }).params['target']).not.toBe('盗賊');
+    });
   });
 
   it('writes a line as its speaker and its words', () => {

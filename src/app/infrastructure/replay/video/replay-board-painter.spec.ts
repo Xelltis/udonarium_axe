@@ -1,6 +1,7 @@
 import type { ReplayBoardPiece, ReplayBoardScene } from '@axe/domain/replay/replay-board-view';
 import type { ReplayBoardSegment, ReplayMotion } from '@axe/domain/replay/video/replay-video-timeline';
 import type { ReplayFrameAssets } from '@axe/infrastructure/replay/replay-canvas';
+import type { LayerFactory } from '@axe/infrastructure/replay/replay-darkness-painter';
 import { paintReplayBoard, type ReplayBoardPaint } from '@axe/infrastructure/replay/video/replay-board-painter';
 import { image, recorder } from '@axe/testing/canvas-recorder';
 
@@ -31,11 +32,12 @@ function piece(identifier: string, overrides: Partial<ReplayBoardPiece> = {}): R
     view: 3,
     door: null,
     sideImageIdentifier: '',
+    opacity: 1,
     ...overrides,
   };
 }
 
-function scene(pieces: ReplayBoardPiece[]): ReplayBoardScene {
+function scene(pieces: ReplayBoardPiece[], floorPictures: ReplayBoardPiece[] = []): ReplayBoardScene {
   return {
     width: 20,
     height: 20,
@@ -46,7 +48,10 @@ function scene(pieces: ReplayBoardPiece[]): ReplayBoardScene {
     imageIdentifier: 'table',
     backgroundImageIdentifier: '',
     pieces,
+    floorPictures,
     overlay: null,
+    fog: null,
+    named: new Set(),
   };
 }
 
@@ -308,6 +313,103 @@ describe('drawing the board of a replay video', () => {
     expect(at(true).x).not.toBeCloseTo(at(false).x, 1);
   });
 
+  describe('in the dark', () => {
+    const dark = (pieces: ReplayBoardPiece[]): ReplayBoardScene => ({
+      ...scene(pieces),
+      overlay: {
+        darknessAlpha: 1,
+        darknessColor: '#000000',
+        baseRevealAlpha: 0,
+        reveals: [],
+        glows: [],
+        shadows: [],
+      },
+    });
+    const shroud = image(1, 1);
+    const layer = Object.assign(recorder().ctx, { canvas: shroud });
+    const orderOf = (pieces: ReplayBoardPiece[]) => {
+      const canvas = recorder();
+      const order: string[] = [];
+      const drawImage = canvas.ctx.drawImage.bind(canvas.ctx);
+      canvas.ctx.drawImage = ((picture: unknown, ...rest: number[]) => {
+        order.push(picture === shroud ? 'darkness' : picture === torch ? 'piece' : 'other');
+        return (drawImage as (...args: unknown[]) => void)(picture, ...rest);
+      }) as typeof canvas.ctx.drawImage;
+      paintReplayBoard(
+        canvas.ctx,
+        {
+          scene: dark(pieces),
+          before: null,
+          camera: { x: 0, y: 0, width: 1000, height: 1000 },
+          area: { x: 0, y: 0, width: 1000, height: 1000 },
+          beat: null,
+          highlight: null,
+          dim: 0,
+          labelSize: 20,
+          popSize: 40,
+          fontFamily: 'sans-serif',
+        },
+        assets,
+        () => layer as unknown as ReturnType<LayerFactory>
+      );
+      return order.filter((one) => one !== 'other');
+    };
+
+    it.each([
+      ['die', { shape: 'die', aliasName: 'dice-symbol' }],
+      ['coin', { shape: 'coin', aliasName: 'coin' }],
+      ['light', { shape: 'light', aliasName: 'light-source' }],
+    ] as const)('darkens a %s with the ground, as the table does', (_kind, overrides) => {
+      expect(orderOf([piece('k', { ...overrides, imageIdentifier: 'torch' })])).toEqual(['piece', 'darkness']);
+    });
+
+    it('stands a figure above it, as the board draws only those the seat sees', () => {
+      expect(orderOf([piece('k', { imageIdentifier: 'torch' })])).toEqual(['darkness', 'piece']);
+    });
+  });
+
+  it('lays the fog over the ground nobody has walked to, under the figures', () => {
+    const fogged: ReplayBoardScene = {
+      ...scene([]),
+      fog: {
+        color: '#8899aa',
+        shapes: [
+          [
+            { x: 0, y: 0 },
+            { x: 100, y: 0 },
+            { x: 100, y: 50 },
+            { x: 0, y: 50 },
+          ],
+        ],
+      },
+    };
+    const canvas = recorder();
+    const fills: unknown[] = [];
+    const fill = canvas.ctx.fill.bind(canvas.ctx);
+    canvas.ctx.fill = ((...args: unknown[]) => {
+      fills.push(canvas.ctx.fillStyle);
+      return (fill as (...rest: unknown[]) => void)(...args);
+    }) as typeof canvas.ctx.fill;
+    paintReplayBoard(
+      canvas.ctx,
+      {
+        scene: fogged,
+        before: null,
+        camera: { x: 0, y: 0, width: 1000, height: 1000 },
+        area: { x: 0, y: 0, width: 1000, height: 1000 },
+        beat: null,
+        highlight: null,
+        dim: 0,
+        labelSize: 20,
+        popSize: 40,
+        fontFamily: 'sans-serif',
+      },
+      assets
+    );
+
+    expect(fills).toContain('#8899aa');
+  });
+
   it('stands a light in its picture over the table', () => {
     const drawn = paint({
       scene: scene([piece('l', { shape: 'light', imageIdentifier: 'torch', color: '#ffaa33' })]),
@@ -376,5 +478,181 @@ describe('drawing the board of a replay video', () => {
       { a: 50 / 64, d: 50 / 64, e: -100, f: -25 },
     ]);
     vi.unstubAllGlobals();
+  });
+
+  describe('a picture laid on the floor', () => {
+    const rug = image(300, 200);
+    const laid = (overrides: Partial<ReplayBoardPiece> = {}) =>
+      piece('rug', {
+        aliasName: 'floor-picture',
+        shape: 'floor-picture',
+        imageIdentifier: 'rug',
+        x: 100,
+        y: 50,
+        width: 6,
+        height: 4,
+        showsName: false,
+        ...overrides,
+      });
+    const withRug: ReplayFrameAssets = {
+      imageOf: (identifier) => (identifier === 'rug' ? rug : assets.imageOf(identifier)),
+    };
+    const shroud = image(1, 1);
+
+    /** What the board draws, in order, among the table's picture, the rug, the grid, a mask, the dark and a figure. */
+    function orderOf(board: ReplayBoardScene): string[] {
+      const canvas = recorder();
+      const order: string[] = [];
+      const drawImage = canvas.ctx.drawImage.bind(canvas.ctx);
+      canvas.ctx.drawImage = ((picture: unknown, ...rest: number[]) => {
+        const named = new Map<unknown, string>([
+          [surface, 'table'],
+          [rug, 'rug'],
+          [shroud, 'darkness'],
+          [paving, 'mask'],
+          [figure, 'figure'],
+        ]);
+        order.push(named.get(picture) ?? 'other');
+        return (drawImage as (...args: unknown[]) => void)(picture, ...rest);
+      }) as typeof canvas.ctx.drawImage;
+      const stroke = canvas.ctx.stroke.bind(canvas.ctx);
+      canvas.ctx.stroke = ((...args: unknown[]) => {
+        order.push('grid');
+        return (stroke as (...rest: unknown[]) => void)(...args);
+      }) as typeof canvas.ctx.stroke;
+      paintReplayBoard(
+        canvas.ctx,
+        {
+          scene: board,
+          before: null,
+          camera: { x: 0, y: 0, width: 1000, height: 1000 },
+          area: { x: 0, y: 0, width: 1000, height: 1000 },
+          beat: null,
+          highlight: null,
+          dim: 0,
+          labelSize: 20,
+          popSize: 40,
+          fontFamily: 'sans-serif',
+        },
+        withRug,
+        () => Object.assign(recorder().ctx, { canvas: shroud }) as unknown as ReturnType<LayerFactory>
+      );
+      return order.filter((one) => one !== 'other');
+    }
+
+    function drawnWith(board: ReplayBoardScene) {
+      const canvas = recorder();
+      const drawn: { alpha: number; turn: number; x: number; y: number; width: number; height: number }[] = [];
+      const drawImage = canvas.ctx.drawImage.bind(canvas.ctx);
+      canvas.ctx.drawImage = ((picture: unknown, x: number, y: number, width: number, height: number) => {
+        if (picture === rug) {
+          const { a, b, e, f } = canvas.ctx.getTransform();
+          drawn.push({
+            alpha: canvas.ctx.globalAlpha,
+            turn: (Math.atan2(b, a) * 180) / Math.PI,
+            x: e + x * a - y * b,
+            y: f + x * b + y * a,
+            width,
+            height,
+          });
+        }
+        return (drawImage as (...args: unknown[]) => void)(picture, x, y, width, height);
+      }) as typeof canvas.ctx.drawImage;
+      paintReplayBoard(
+        canvas.ctx,
+        {
+          scene: board,
+          before: null,
+          camera: { x: 0, y: 0, width: 1000, height: 1000 },
+          area: { x: 0, y: 0, width: 1000, height: 1000 },
+          beat: null,
+          highlight: null,
+          dim: 0,
+          labelSize: 20,
+          popSize: 40,
+          fontFamily: 'sans-serif',
+        },
+        withRug
+      );
+      return { drawn, clips: canvas.counts().clips };
+    }
+
+    it('lies over the table picture and under the grid, what lies on the ground, the dark and the figures', () => {
+      const board: ReplayBoardScene = {
+        ...scene(
+          [
+            piece('mask', { shape: 'mask', aliasName: 'table-mask', imageIdentifier: 'paving' }),
+            piece('hero', { imageIdentifier: 'fig' }),
+          ],
+          [laid()]
+        ),
+        gridShow: true,
+        overlay: {
+          darknessAlpha: 1,
+          darknessColor: '#000000',
+          baseRevealAlpha: 0,
+          reveals: [],
+          glows: [],
+          shadows: [],
+        },
+      };
+
+      expect(orderOf(board)).toEqual(['table', 'rug', 'grid', 'mask', 'darkness', 'figure']);
+    });
+
+    it('is drawn as large, as turned about its middle and as opaque as it says', () => {
+      const { drawn } = drawnWith(scene([], [laid({ rotate: 90, opacity: 0.4 })]));
+
+      expect(drawn).toHaveLength(1);
+      expect(drawn[0].alpha).toBeCloseTo(0.4, 5);
+      expect(drawn[0].turn).toBeCloseTo(90, 5);
+      expect(drawn[0]).toMatchObject({ width: 300, height: 200 });
+      expect(drawn[0].x).toBeCloseTo(100 + 150 + 100, 5);
+      expect(drawn[0].y).toBeCloseTo(50 + 100 - 150, 5);
+    });
+
+    it('is drawn back to front, in the order the board holds them', () => {
+      const back = image(10, 10);
+      const order: string[] = [];
+      const canvas = recorder();
+      const drawImage = canvas.ctx.drawImage.bind(canvas.ctx);
+      canvas.ctx.drawImage = ((picture: unknown, ...rest: number[]) => {
+        if (picture === rug) order.push('front');
+        if (picture === back) order.push('back');
+        return (drawImage as (...args: unknown[]) => void)(picture, ...rest);
+      }) as typeof canvas.ctx.drawImage;
+      paintReplayBoard(
+        canvas.ctx,
+        {
+          scene: scene([], [laid({ identifier: 'map', imageIdentifier: 'map' }), laid()]),
+          before: null,
+          camera: { x: 0, y: 0, width: 1000, height: 1000 },
+          area: { x: 0, y: 0, width: 1000, height: 1000 },
+          beat: null,
+          highlight: null,
+          dim: 0,
+          labelSize: 20,
+          popSize: 40,
+          fontFamily: 'sans-serif',
+        },
+        { imageOf: (identifier) => (identifier === 'map' ? back : withRug.imageOf(identifier)) }
+      );
+
+      expect(order).toEqual(['back', 'front']);
+    });
+
+    it('is cut to the board, and to its hexes on a table of hexes', () => {
+      const square = drawnWith(scene([], [laid()]));
+      const hexes = drawnWith({ ...scene([], [laid()]), gridType: 2 });
+      const none = drawnWith(scene([]));
+
+      expect(square.clips - none.clips).toBe(1);
+      expect(hexes.clips - none.clips).toBe(2);
+      expect(hexes.drawn).toHaveLength(1);
+    });
+
+    it('leaves out one whose picture is not to hand, and one seen wholly through', () => {
+      expect(drawnWith(scene([], [laid({ imageIdentifier: 'gone' }), laid({ opacity: 0 })])).drawn).toEqual([]);
+    });
   });
 });

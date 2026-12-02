@@ -244,22 +244,28 @@ export class ReplayEntryListComponent {
     return this.t('feature.replay.editor.insertAfter', { time: formatReplayElapsed(before.t) });
   });
 
-  private readonly views = new WeakMap<ReplayEvent, { lang: string; dictionary: object; view: ReplayEntryView }>();
+  private readonly views = new WeakMap<
+    ReplayEvent,
+    { lang: string; dictionary: object; viewer: object; view: ReplayEntryView }
+  >();
 
   /**
-   * What a row shows, in the reader's language.
+   * What a row shows, in the reader's language, as told to this reader.
    *
-   * Kept per event, which an edit hands on unchanged, and worked out again only when the language
-   * or the recording's names change.
+   * Kept per event, which an edit hands on unchanged, and worked out again only when the language,
+   * the recording's names or the reader change.
    */
   protected view(row: ReplayEntryRow): ReplayEntryView {
     const lang = this.language.currentLang();
     const dictionary = this.playback.manifest() ?? EMPTY_REPLAY_DICTIONARY;
+    const viewer = this.viewer();
     const cached = this.views.get(row.event);
-    if (cached && cached.lang === lang && cached.dictionary === dictionary) return cached.view;
+    if (cached && cached.lang === lang && cached.dictionary === dictionary && cached.viewer === viewer) {
+      return cached.view;
+    }
 
     const names = replayNamesAt(dictionary, row.event.seq);
-    const line = toReplayLogLine(row.event, names);
+    const line = toReplayLogLine(row.event, names, viewer);
     const style = replayRowStyle(row.event);
     const detail = row.event.detail;
     const spoken = style === 'speech' || style === 'dice';
@@ -278,7 +284,7 @@ export class ReplayEntryListComponent {
             ? decodeI18nMessage(String(detail['text'] ?? ''), this.t)
             : renderReplayLogLine(style === 'board' ? briefReplayLogLine(line) : line, this.t, lang),
     };
-    this.views.set(row.event, { lang, dictionary, view });
+    this.views.set(row.event, { lang, dictionary, viewer, view });
     return view;
   }
 

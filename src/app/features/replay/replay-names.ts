@@ -1,4 +1,5 @@
 import { AUTHORITY_PEER_ID } from '@axe/core/network/server/server-protocol';
+import { characterOfHolder } from '@axe/domain/card/hand-location';
 import { type ReplayManifest, resolveSnapshotOrFirst } from '@axe/domain/replay/replay-event';
 import type { ReplayNameLookup } from '@axe/features/replay/replay-log-line';
 
@@ -52,12 +53,17 @@ function indexOf(dictionary: ReplayDictionary): DictionaryIndex {
 export function replayNamesAt(dictionary: ReplayDictionary, seq: number): ReplayNameLookup {
   const index = indexOf(dictionary);
   const targetAt = (identifier: string) => resolveSnapshotOrFirst(index.targets.get(identifier) ?? [], seq);
+  const actorAt = (userId: string) => resolveSnapshotOrFirst(index.actors.get(userId) ?? [], seq);
   return {
-    actorName: (userId) => resolveSnapshotOrFirst(index.actors.get(userId) ?? [], seq)?.name || userId,
+    actorName: (userId) => actorAt(userId)?.name || userId,
     targetName: (identifier) => targetAt(identifier)?.name || identifier,
     ownerName: (identifier) => {
       const owner = targetAt(identifier)?.ownerIdentifier;
       return owner ? targetAt(owner)?.name || '' : '';
+    },
+    holderName: (holder) => {
+      const character = characterOfHolder(holder);
+      return (character === null ? actorAt(holder)?.name : targetAt(character)?.name) || '';
     },
   };
 }

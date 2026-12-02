@@ -91,6 +91,7 @@ export class ReplayPlaybackService {
   private readonly _autoPlay = signal(false);
   private readonly _routeTrail = signal<ReplayRouteTrail | null>(null);
   private readonly _cast = signal<readonly ReplayCastMember[]>([]);
+  private readonly _startBoard = signal<readonly ReplayObjectSnapshot[]>([]);
 
   readonly recordingId = this._recordingId.asReadonly();
   readonly manifest = this._manifest.asReadonly();
@@ -103,6 +104,8 @@ export class ReplayPlaybackService {
   readonly autoPlay = this._autoPlay.asReadonly();
   readonly routeTrail = this._routeTrail.asReadonly();
   readonly cast = this._cast.asReadonly();
+  /** The board as it stood when the recording opens, which the cast is read from. Empty where none was saved. */
+  readonly startBoard = this._startBoard.asReadonly();
 
   readonly isOpen = computed(() => this._recordingId() !== null);
   readonly currentEvent = computed(() => this._events()[this._cursor()] ?? null);
@@ -172,6 +175,7 @@ export class ReplayPlaybackService {
     this._events.set([]);
     this._cursor.set(-1);
     this._cast.set([]);
+    this._startBoard.set([]);
   }
 
   private async loadCast(id: number, events: readonly ReplayEvent[]): Promise<void> {
@@ -179,6 +183,7 @@ export class ReplayPlaybackService {
       const keyframe = await this.library.keyframeBefore(id, events[0]?.seq ?? 0);
       if (!keyframe) return;
       const snapshots = decodeReplayKeyframe(await readKeyframeBytes(keyframe.blob));
+      this._startBoard.set(snapshots);
       this._cast.set(collectReplayCast(snapshots));
     } catch (reason) {
       Logger.warn('[ReplayPlayback] 登場人物を読めませんでした', reason);

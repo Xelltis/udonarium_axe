@@ -1,11 +1,12 @@
 import { DataElementAttribute } from '@axe/domain/data/data-element';
 import { ReplayDetailLevel, ReplayEventKind } from '@axe/domain/replay/replay-event';
-import { REPLAY_HIDDEN_NUMBER_FLAG } from '@axe/domain/replay/replay-event-category';
+import { REPLAY_CAUGHT_UP_FLAG, REPLAY_HIDDEN_NUMBER_FLAG } from '@axe/domain/replay/replay-event-category';
 import {
   interpretObjectChange,
   interpretObjectRemove,
   interpretSignal,
   isIgnoredReplayEvent,
+  isRecordableDraft,
   isRecordableKind,
   shouldDiffObjectChange,
 } from '@axe/domain/replay/replay-interpreter';
@@ -47,6 +48,21 @@ describe('isRecordableKind()', () => {
 
   it('keeps everything at the widest', () => {
     expect(isRecordableKind(ReplayEventKind.ObjectUpdate, ReplayDetailLevel.Full)).toBe(true);
+  });
+});
+
+describe('isRecordableDraft()', () => {
+  const update = (detail: Record<string, unknown>) => ({ kind: ReplayEventKind.ObjectUpdate, detail });
+  const boardOnly = update({ [REPLAY_CAUGHT_UP_FLAG]: true });
+
+  it('keeps a bare change flagged as the board alone at the middle setting', () => {
+    expect(isRecordableDraft(boardOnly, ReplayDetailLevel.Notable)).toBe(true);
+    expect(isRecordableDraft(update({}), ReplayDetailLevel.Notable)).toBe(false);
+  });
+
+  it('keeps it nowhere the narrowest setting would not, and everything at the widest', () => {
+    expect(isRecordableDraft(boardOnly, ReplayDetailLevel.ChatOnly)).toBe(false);
+    expect(isRecordableDraft(update({}), ReplayDetailLevel.Full)).toBe(true);
   });
 });
 
@@ -210,6 +226,40 @@ describe('interpretObjectChange()', () => {
     });
     expect(draft?.kind).toBe(ReplayEventKind.ObjectCreate);
     expect(draft?.detail).toEqual({ aliasName: 'character' });
+  });
+
+  it.each([
+    ['laid', null, { location: { name: 'table', x: 0, y: 0 } }, ReplayEventKind.ObjectCreate],
+    [
+      'moved',
+      { location: { name: 'table', x: 0, y: 0 } },
+      { location: { name: 'table', x: 50, y: 0 } },
+      ReplayEventKind.ObjectMove,
+    ],
+    ['turned', { rotate: 0 }, { rotate: 45 }, ReplayEventKind.ObjectRotate],
+    ['locked', { isLock: false }, { isLock: true }, ReplayEventKind.ObjectLock],
+  ])('reads a picture laid on the floor being %s by the rules every piece is read by', (_how, before, after, kind) => {
+    const draft = interpretObjectChange({
+      aliasName: 'floor-picture',
+      identifier: 'rug',
+      before: before ? { attributes: before } : null,
+      after: { attributes: after },
+    });
+
+    expect(draft?.kind).toBe(kind);
+  });
+
+  it('names the characters whose hands a move takes a card out of or puts it in, and no seat', () => {
+    const moved = (from: string, to: string) =>
+      interpretObjectChange({
+        aliasName: 'card',
+        identifier: 'k',
+        before: { attributes: { location: { name: from, x: 0, y: 0 } } },
+        after: { attributes: { location: { name: to, x: 0, y: 0 } } },
+      });
+
+    expect(moved('hand:@hero', 'hand:@villain')?.relatedIdentifiers).toEqual(['hero', 'villain']);
+    expect(moved('hand:alice', 'table')?.relatedIdentifiers).toBeUndefined();
   });
 
   it('tells a secret roll made public as a line, then', () => {

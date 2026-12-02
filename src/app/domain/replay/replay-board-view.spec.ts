@@ -1,18 +1,33 @@
+import { readFileSync } from 'node:fs';
+
 import type { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card, CardState } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { shownImageIdentifier } from '@axe/domain/character/shown-image';
 import { Coin } from '@axe/domain/coin/coin';
+import { DataElement } from '@axe/domain/data/data-element';
 import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import { PeerRole } from '@axe/domain/peer/peer-role';
-import { buildReplayBoardScene, collectBoardAssetIds } from '@axe/domain/replay/replay-board-view';
+import {
+  buildReplayBoardScene,
+  collectBoardAssetIds,
+  isReplayBoardSourceAlias,
+  replayBoardKinds,
+  replayCharactersNamedTo,
+} from '@axe/domain/replay/replay-board-view';
+import { ReplayDetailLevel, type ReplayViewer } from '@axe/domain/replay/replay-event';
+import { interpretObjectChange, isRecordableDraft } from '@axe/domain/replay/replay-interpreter';
 import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
+import { replayPartiesIn } from '@axe/domain/replay/replay-visibility';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { DoorStyle, Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
+import { VisionType } from '@axe/domain/tabletop/vision-types';
 
 function table(identifier: string, overrides: Record<string, unknown> = {}): ReplayObjectSnapshot {
   return {
@@ -93,6 +108,7 @@ describe('buildReplayBoardScene()', () => {
         view: 3,
         door: null,
         sideImageIdentifier: '',
+        opacity: 1,
       },
     ]);
   });
@@ -389,6 +405,32 @@ describe('built from real pieces', () => {
       expect(pieceOf(light)).toMatchObject({ shape: 'light', imageIdentifier: 'torch-img', color: '#ffaa33' });
     });
 
+    it('leaves a real piece in stealth, and a real part of it, off the board a guest sees', () => {
+      const body = onTable(GameCharacter.create('boss', 1, 'img-boss'));
+      body.owner = 'gm-user';
+      body.stealth = '1';
+      const arm = onTable(GameCharacter.create('arm', 1, 'img-arm'));
+      arm.ridingOn = body.identifier;
+      arm.rideSeat = 'part';
+      const drawn = () => buildReplayBoardScene(snapshotStore(body), guest)!.pieces.map((one) => one.identifier);
+
+      expect(drawn()).toEqual([]);
+      body.stealth = '';
+      expect(drawn().sort()).toEqual([arm.identifier, body.identifier].sort());
+    });
+
+    it('leaves a real block of glass off the board a guest sees, and draws it for the game master', () => {
+      const wall = onTable(Terrain.create('wall', 1, 1, 1, 'bricks', 'cobbles'));
+      const drawnFor = (viewer: ReplayViewer) =>
+        buildReplayBoardScene(snapshotStore(wall), viewer)!.pieces.map((one) => one.identifier);
+      expect(drawnFor(guest)).toEqual([wall.identifier]);
+
+      wall.clearFaceImages();
+      expect(wall.hasFaceImage).toBe(false);
+      expect(drawnFor(guest)).toEqual([]);
+      expect(drawnFor({ userId: 'gm', role: PeerRole.GameMaster })).toEqual([wall.identifier]);
+    });
+
     it('leaves a piece kept to the game master off the board a guest sees', () => {
       const character = onTable(GameCharacter.create('boss', 1, 'img-boss'));
       character.disclosureMode = 'gm';
@@ -399,6 +441,50 @@ describe('built from real pieces', () => {
     });
   });
 
+  it('draws a real figure by the very picture the table shows it by', () => {
+    ObjectStore.instance.add(keep(new GameTable('board-view-icon')), false);
+    const character = keep(GameCharacter.create('盗賊', 1, 'img-1'));
+    character.imageDataElement!.appendChild(keep(DataElement.create('imageIdentifier', 'img-2')));
+    character.imageDataElement!.appendChild(keep(DataElement.create('imageIdentifier', 'img-3')));
+    expect(character.showPicture(1)).toBe(true);
+
+    const shown = shownImageIdentifier(character.imageDataElement, character.detailDataElement);
+    const scene = buildReplayBoardScene(snapshotStore(character))!;
+
+    expect(shown).toBe('img-2');
+    expect(scene.pieces.find((one) => one.identifier === character.identifier)?.imageIdentifier).toBe(shown);
+  });
+
+  it('stops the sight of a real piece at a real wall in the dark, as the table does', () => {
+    const table = keep(new GameTable('board-view-dark'));
+    table.width = 20;
+    table.height = 10;
+    table.gridSize = 50;
+    table.darknessEnabled = true;
+    table.darknessLevel = 1;
+    ObjectStore.instance.add(table, false);
+    const wall = keep(Terrain.create('wall', 1, 10, 3, 'bricks', 'cobbles'));
+    wall.location.name = 'table';
+    wall.location.x = 500;
+    wall.location.y = 0;
+    const scout = keep(GameCharacter.create('scout', 1, ''));
+    scout.owner = 'alice';
+    scout.visionType = VisionType.DARKVISION;
+    scout.visionRange = 20;
+    scout.location.x = 100;
+    scout.location.y = 250;
+    const monster = keep(GameCharacter.create('monster', 1, ''));
+    monster.owner = 'gm-user';
+    monster.location.x = 800;
+    monster.location.y = 250;
+    const board = [...snapshotStore(table), cursor('alice', PeerRole.Player), cursor('gm-user', PeerRole.GameMaster)];
+
+    const alice = drawnFor(board, { userId: 'alice', role: PeerRole.Player });
+    expect(alice).toContain(scout.identifier);
+    expect(alice).not.toContain(monster.identifier);
+    expect(drawnFor(board, THE_GM)).toContain(monster.identifier);
+  });
+
   it('leaves a real character that is put away off the board', () => {
     ObjectStore.instance.add(keep(new GameTable('board-view-empty')), false);
     const character = keep(GameCharacter.create('盗賊', 1, 'img-1'));
@@ -406,6 +492,520 @@ describe('built from real pieces', () => {
 
     const scene = buildReplayBoardScene(snapshotStore(character))!;
     expect(scene.pieces.some((one) => one.identifier === character.identifier)).toBe(false);
+  });
+
+  it('lays real pictures on the floor apart from the pieces, back to front, as large, turned and opaque as each says', () => {
+    const table = keep(new GameTable('board-view-floor'));
+    table.gridSize = 50;
+    ObjectStore.instance.add(table, false);
+    const rug = keep(FloorPicture.create('rug', 'rug-img', 3, 2));
+    rug.location.x = 100;
+    rug.location.y = 50;
+    rug.rotate = 30;
+    rug.zindex = 2;
+    rug.opacityPercent = 40;
+    const map = keep(FloorPicture.create('map', 'map-img', 20, 20));
+    map.zindex = 1;
+    table.appendChild(rug);
+    table.appendChild(map);
+
+    const scene = buildReplayBoardScene(snapshotStore(table))!;
+
+    expect(scene.pieces).toEqual([]);
+    expect(scene.floorPictures.map((one) => one.identifier)).toEqual([map.identifier, rug.identifier]);
+    expect(scene.floorPictures[1]).toMatchObject({
+      shape: 'floor-picture',
+      imageIdentifier: 'rug-img',
+      x: 100,
+      y: 50,
+      width: rug.width,
+      height: rug.height,
+      rotate: 30,
+      opacity: rug.opacity,
+    });
+    expect(rug.opacity).toBeCloseTo(0.4, 5);
+    expect(collectBoardAssetIds(scene)).toEqual(expect.arrayContaining(['rug-img', 'map-img']));
+  });
+});
+
+describe('the pictures laid on the floor', () => {
+  const rug = (identifier: string, attributes: Record<string, unknown> = {}): ReplayObjectSnapshot[] => [
+    under(piece(identifier, 'floor-picture', attributes), 't1'),
+    data(`${identifier}-common`, identifier, 'common', ''),
+    data(`${identifier}-width`, `${identifier}-common`, 'width', 6),
+    data(`${identifier}-height`, `${identifier}-common`, 'height', 2),
+    data(`${identifier}-img`, identifier, 'image', ''),
+    data(`${identifier}-pic`, `${identifier}-img`, 'imageIdentifier', `${identifier}-pic`),
+  ];
+
+  it('draws one that reaches ground the party sees for a guest, and not one wholly under the fog', () => {
+    const board = (x: number) => [
+      table('t1', { fogEnabled: true, fogMode: 'hard', width: 20, height: 20 }),
+      selecter('t1'),
+      cursor('alice', PeerRole.Player),
+      piece('scout', 'character', {
+        owner: 'alice',
+        visionRange: 2,
+        location: { name: 'table', x: 40, y: 40, surface: 'floor' },
+      }),
+      ...rug('rug', { location: { name: 'table', x, y: 0 } }),
+    ];
+
+    expect(drawnFor(board(80), A_GUEST)).toContain('rug');
+    expect(drawnFor(board(600), A_GUEST)).not.toContain('rug');
+    expect(drawnFor(board(600), THE_GM)).toContain('rug');
+  });
+
+  it('lays no more than a table lays, those in front kept, and draws none of them that shows nothing', () => {
+    const many = Array.from({ length: 66 }, (_, at) => rug(`r${String(at).padStart(2, '0')}`)).flat();
+    const unseen = [...rug('clear', { zindex: 1 }), resource('clear-opacity', 'clear-common', 'opacity', 0)];
+
+    const laid = buildReplayBoardScene([table('t1'), selecter('t1'), ...many, ...unseen])!.floorPictures;
+
+    expect(laid).toHaveLength(63);
+    expect(laid[0].identifier).toBe('r03');
+    expect(laid.map((one) => one.identifier)).not.toContain('clear');
+  });
+});
+
+function cursor(userId: string, role: string): ReplayObjectSnapshot {
+  return { identifier: `cursor-${userId}`, aliasName: 'PeerCursor', syncData: { userId, role } };
+}
+
+function under(snapshot: ReplayObjectSnapshot, parentIdentifier: string): ReplayObjectSnapshot {
+  return { ...snapshot, syncData: { ...snapshot.syncData, parentIdentifier } };
+}
+
+function ordered(snapshot: ReplayObjectSnapshot, majorIndex: number): ReplayObjectSnapshot {
+  return { ...snapshot, syncData: { ...snapshot.syncData, majorIndex } };
+}
+
+function resource(identifier: string, parent: string, name: string, currentValue: unknown): ReplayObjectSnapshot {
+  return {
+    identifier,
+    aliasName: 'data',
+    syncData: { value: 9, parentIdentifier: parent, attributes: { name, type: 'numberResource', currentValue } },
+  };
+}
+
+/** What the board draws for a seat: the pieces standing on it, and the pictures laid on its floor. */
+function drawnFor(board: readonly ReplayObjectSnapshot[], viewer: ReplayViewer): string[] {
+  const scene = buildReplayBoardScene(board, viewer)!;
+  return [...scene.pieces, ...scene.floorPictures].map((one) => one.identifier);
+}
+
+const A_GUEST: ReplayViewer = { userId: '', role: PeerRole.Guest };
+const THE_GM: ReplayViewer = { userId: 'gm-user', role: PeerRole.GameMaster };
+
+describe('what the board keeps from whoever the video is for', () => {
+  /** A table in view with the game master and two players in the room. */
+  const room = (overrides: Record<string, unknown> = {}) => [
+    table('t1', overrides),
+    selecter('t1'),
+    cursor('gm-user', PeerRole.GameMaster),
+    cursor('alice', PeerRole.Player),
+    cursor('bob', PeerRole.Player),
+  ];
+
+  /** A piece `k` of a kind out on the table, shown to anyone, with what else it needs to be: a block its picture. */
+  const shown = (kind: string, attributes: Record<string, unknown> = {}): ReplayObjectSnapshot[] => {
+    const placed = piece('k', kind, attributes);
+    switch (kind) {
+      case 'terrain':
+        return [under(placed, 't1'), data('k-img', 'k', 'image', ''), data('k-wall', 'k-img', 'wall', 'bricks')];
+      case 'table-mask':
+      case 'light-source':
+        return [under(placed, 't1')];
+      case 'floor-picture':
+        return [under(placed, 't1'), data('k-img', 'k', 'image', ''), data('k-pic', 'k-img', 'imageIdentifier', 'rug')];
+      default:
+        return [placed];
+    }
+  };
+
+  /** A way the table keeps a piece of a kind from a guest: the board with `k` kept so, and the same board without. */
+  interface Kept {
+    readonly kept: readonly ReplayObjectSnapshot[];
+    readonly shown: readonly ReplayObjectSnapshot[];
+  }
+
+  const putAway = (kind: string): Kept => ({
+    kept: [...room(), ...shown(kind, { location: { name: 'graveyard', x: 100, y: 200 } })],
+    shown: [...room(), ...shown(kind)],
+  });
+  const putOutOfSight = (kind: string): Kept => ({
+    kept: [...room(), ...shown(kind, { location: { name: 'concealed', x: 100, y: 200 } })],
+    shown: [...room(), ...shown(kind)],
+  });
+  const keptToTheMaster = (kind: string): Kept => ({
+    kept: [...room(), ...shown(kind, { disclosureMode: 'gm' })],
+    shown: [...room(), ...shown(kind)],
+  });
+  const keptInTheStash = (kind: string): Kept => ({
+    kept: [...room(), ...shown(kind).map((one) => (one.identifier === 'k' ? under(one, 'stash-of-t1') : one))],
+    shown: [...room(), ...shown(kind)],
+  });
+  const underTheFog = (kind: string, attributes: Record<string, unknown> = {}): Kept => ({
+    kept: [...room({ fogEnabled: true, fogMode: 'hard' }), ...shown(kind, attributes)],
+    shown: [...room(), ...shown(kind, attributes)],
+  });
+  const following = (place: string): Kept => ({
+    kept: [
+      ...room(),
+      ...shown('light-source', { followingCharacterIdentifier: 'c1' }),
+      piece('c1', 'character', { location: { name: place, x: 100, y: 200 } }),
+    ],
+    shown: [...room(), ...shown('light-source', { followingCharacterIdentifier: 'c1' }), piece('c1', 'character')],
+  });
+
+  /** Every way the table keeps each kind the board draws from a guest. A kind the board draws must be here. */
+  const KEPT_FROM_A_GUEST: Readonly<Record<string, Readonly<Record<string, Kept>>>> = {
+    character: {
+      'put away': putAway('character'),
+      'put out of sight': putOutOfSight('character'),
+      'kept to the game master': keptToTheMaster('character'),
+      'in stealth': {
+        kept: [...room(), ...shown('character', { owner: 'gm-user', stealth: '1' })],
+        shown: [...room(), ...shown('character', { owner: 'gm-user' })],
+      },
+      'a part of a body in stealth': {
+        kept: [
+          ...room(),
+          ...shown('character', { ridingOn: 'body', rideSeat: 'part' }),
+          piece('body', 'character', { owner: 'gm-user', stealth: '1' }),
+        ],
+        shown: [
+          ...room(),
+          ...shown('character', { ridingOn: 'body', rideSeat: 'part' }),
+          piece('body', 'character', { owner: 'gm-user' }),
+        ],
+      },
+      'in the dark': {
+        kept: [...room({ darknessEnabled: true, darknessLevel: 1 }), ...shown('character')],
+        shown: [...room(), ...shown('character')],
+      },
+      'under the fog': underTheFog('character', { owner: 'gm-user' }),
+    },
+    card: {
+      'put away': putAway('card'),
+      'put out of sight': putOutOfSight('card'),
+      'kept to the game master': keptToTheMaster('card'),
+      'held in a pile on the table': {
+        kept: [
+          ...room(),
+          piece('deck', 'card-stack'),
+          {
+            identifier: 'root',
+            aliasName: 'data',
+            syncData: { parentIdentifier: 'deck', attributes: { name: 'cardRoot' } },
+          },
+          under(piece('k', 'card'), 'root'),
+        ],
+        shown: [...room(), piece('k', 'card')],
+      },
+      'under the fog': underTheFog('card'),
+    },
+    'card-stack': {
+      'put away': putAway('card-stack'),
+      'put out of sight': putOutOfSight('card-stack'),
+      'under the fog': underTheFog('card-stack'),
+    },
+    terrain: {
+      'put out of sight': putOutOfSight('terrain'),
+      'kept where its table keeps what is out of sight': keptInTheStash('terrain'),
+      'of glass': {
+        kept: [...room(), ...shown('terrain').filter((one) => one.identifier !== 'k-wall')],
+        shown: [...room(), ...shown('terrain')],
+      },
+      'under the fog': underTheFog('terrain'),
+    },
+    'table-mask': {
+      'put out of sight': putOutOfSight('table-mask'),
+      'kept where its table keeps what is out of sight': keptInTheStash('table-mask'),
+    },
+    'text-note': {
+      'put away': putAway('text-note'),
+      'put out of sight': putOutOfSight('text-note'),
+      'kept to the game master': keptToTheMaster('text-note'),
+      'under the fog': underTheFog('text-note'),
+    },
+    'dice-symbol': {
+      'put away': putAway('dice-symbol'),
+      'put out of sight': putOutOfSight('dice-symbol'),
+      'kept to the game master': keptToTheMaster('dice-symbol'),
+      'under the fog': underTheFog('dice-symbol'),
+    },
+    coin: {
+      'put away': putAway('coin'),
+      'put out of sight': putOutOfSight('coin'),
+      'under the fog': underTheFog('coin'),
+    },
+    'light-source': {
+      'put out of sight': putOutOfSight('light-source'),
+      'kept where its table keeps what is out of sight': keptInTheStash('light-source'),
+      'following a piece put away': following('graveyard'),
+      'following a piece put out of sight': following('concealed'),
+      'under the fog': underTheFog('light-source'),
+    },
+    'floor-picture': {
+      'put out of sight': putOutOfSight('floor-picture'),
+      'kept where its table keeps what is out of sight': keptInTheStash('floor-picture'),
+      'under the fog': underTheFog('floor-picture'),
+    },
+  };
+
+  /** The ways that take a piece off the board for everyone, the game master too, as it is not out on the table in view. */
+  const OFF_THE_BOARD_FOR_ALL: ReadonlySet<string> = new Set([
+    'put away',
+    'put out of sight',
+    'kept where its table keeps what is out of sight',
+    'held in a pile on the table',
+    'following a piece put away',
+    'following a piece put out of sight',
+  ]);
+
+  it('says how the table keeps each kind the board draws', () => {
+    expect(Object.keys(KEPT_FROM_A_GUEST).sort()).toEqual([...replayBoardKinds()].sort());
+  });
+
+  const ways = Object.entries(KEPT_FROM_A_GUEST).flatMap(([kind, kept]) =>
+    Object.entries(kept).map(([reason, boards]) => [kind, reason, boards] as const)
+  );
+
+  it.each(ways)('leaves a %s %s off the board a guest sees', (_kind, _reason, boards) => {
+    expect(drawnFor(boards.shown, A_GUEST)).toContain('k');
+    expect(drawnFor(boards.kept, A_GUEST)).not.toContain('k');
+  });
+
+  const keptBySeat = ways.filter(([, reason]) => !OFF_THE_BOARD_FOR_ALL.has(reason));
+
+  it.each(keptBySeat)('draws a %s %s for the game master, as ever', (_kind, _reason, boards) => {
+    expect(drawnFor(boards.kept, THE_GM)).toContain('k');
+  });
+
+  const keptCharacters = ways.filter(([kind]) => kind === 'character');
+
+  it.each(keptCharacters)(
+    'does not name a %s %s to a guest, unless it is off the table and kept by nothing else',
+    (_kind, reason, boards) => {
+      const named = buildReplayBoardScene(boards.kept, A_GUEST)!.named;
+      expect(named.has('k')).toBe(reason === 'put away');
+      expect(buildReplayBoardScene(boards.shown, A_GUEST)!.named.has('k')).toBe(true);
+      expect(buildReplayBoardScene(boards.kept, THE_GM)!.named.has('k')).toBe(true);
+    }
+  );
+});
+
+describe('the characters a seat may be told of by name', () => {
+  const board = (attributes: Record<string, unknown>) => [
+    table('t1'),
+    selecter('t1'),
+    cursor('gm-user', PeerRole.GameMaster),
+    cursor('alice', PeerRole.Player),
+    piece('k', 'character', attributes),
+  ];
+
+  it('names one in the graveyard or a tab of its own to anyone, as the table lists it', () => {
+    for (const place of ['graveyard', 'inventory', 'useless']) {
+      expect(buildReplayBoardScene(board({ location: { name: place, x: 0, y: 0 } }), A_GUEST)!.named.has('k')).toBe(
+        true
+      );
+    }
+  });
+
+  it('names one off the table that is kept to the game master to nobody else', () => {
+    const kept = board({ location: { name: 'graveyard', x: 0, y: 0 }, disclosureMode: 'gm' });
+
+    expect(buildReplayBoardScene(kept, A_GUEST)!.named.has('k')).toBe(false);
+    expect(buildReplayBoardScene(kept, { userId: 'alice', role: PeerRole.Player })!.named.has('k')).toBe(false);
+  });
+
+  it('names one on another table to nobody but the game master', () => {
+    const elsewhere = [...board({}), table('t2')].map((one) => (one.identifier === 'k' ? under(one, 't2') : one));
+
+    expect(buildReplayBoardScene(elsewhere, A_GUEST)!.named.has('k')).toBe(false);
+    expect(buildReplayBoardScene(elsewhere, THE_GM)!.named.has('k')).toBe(true);
+  });
+
+  it('is read without a table as off the table', () => {
+    const away = board({ location: { name: 'graveyard', x: 0, y: 0 } }).filter((one) => one.aliasName !== 'game-table');
+
+    expect(replayCharactersNamedTo(away, A_GUEST).has('k')).toBe(true);
+  });
+});
+
+describe('a light in the dark', () => {
+  const lamp = (x: number) =>
+    under(
+      piece('lamp', 'light-source', { location: { name: 'table', x, y: 400 }, lightEnabled: true, lightDimRadius: 2 }),
+      't1'
+    );
+  const dark = (x: number) => [
+    table('t1', { darknessEnabled: true, darknessLevel: 1 }),
+    selecter('t1'),
+    cursor('alice', PeerRole.Player),
+    piece('scout', 'character', { owner: 'alice', location: { name: 'table', x: 40, y: 400 } }),
+    under(
+      piece('wall', 'terrain', { location: { name: 'table', x: 400, y: 0 }, hasWall: true, blocksSight: true }),
+      't1'
+    ),
+    data('wall-common', 'wall', 'common', ''),
+    data('wall-depth', 'wall-common', 'depth', 20),
+    data('wall-height', 'wall-common', 'height', 5),
+    data('wall-img', 'wall', 'image', ''),
+    data('wall-bricks', 'wall-img', 'wall', 'bricks'),
+    lamp(x),
+  ];
+  const alice = { userId: 'alice', role: PeerRole.Player };
+  const lampOf = (board: readonly ReplayObjectSnapshot[], viewer: ReplayViewer) =>
+    buildReplayBoardScene(board, viewer)!.pieces.find((one) => one.identifier === 'lamp');
+
+  it('glows for a seat that sees it, and for the game master wherever it is', () => {
+    expect(lampOf(dark(200), alice)?.isConcealed).toBe(false);
+    expect(lampOf(dark(800), THE_GM)?.isConcealed).toBe(false);
+  });
+
+  it('casts no glow for a seat that does not see it', () => {
+    expect(lampOf(dark(800), alice)?.isConcealed).toBe(true);
+  });
+});
+
+describe('the fog over the board', () => {
+  const foggy = [
+    table('t1', { fogEnabled: true, fogMode: 'hard', fogColor: '#8899aa', width: 4, height: 2 }),
+    selecter('t1'),
+    cursor('gm-user', PeerRole.GameMaster),
+    cursor('alice', PeerRole.Player),
+  ];
+
+  it('lies over every cell nobody has walked to, for anyone but the game master', () => {
+    const fog = buildReplayBoardScene(foggy, A_GUEST)!.fog!;
+
+    expect(fog.color).toBe('#8899aa');
+    expect(fog.shapes).toHaveLength(2);
+    expect(fog.shapes[0]).toEqual([
+      { x: 0, y: 0 },
+      { x: 160, y: 0 },
+      { x: 160, y: 40 },
+      { x: 0, y: 40 },
+    ]);
+    expect(buildReplayBoardScene(foggy, THE_GM)!.fog).toBeNull();
+  });
+
+  it('is not worked out for a pass that only counts the pictures', () => {
+    expect(buildReplayBoardScene(foggy, A_GUEST, { withOverlay: false })!.fog).toBeNull();
+  });
+});
+
+describe('a piece in stealth', () => {
+  const board = [
+    table('t1'),
+    selecter('t1'),
+    cursor('gm-user', PeerRole.GameMaster),
+    cursor('alice', PeerRole.Player),
+    cursor('bob', PeerRole.Player),
+    piece('monster', 'character', { owner: 'gm-user', stealth: '1' }),
+    piece('scout', 'character', { owner: 'alice', stealth: '1' }),
+    piece('ally', 'character', { owner: 'gm-user', stealth: '1', partyIdentifier: 'p1' }),
+    piece('knight', 'character', { owner: 'bob', partyIdentifier: 'p1' }),
+  ];
+
+  it('is drawn for the game master', () => {
+    expect(drawnFor(board, THE_GM)).toEqual(expect.arrayContaining(['monster', 'scout', 'ally']));
+  });
+
+  it('is drawn for its owner and its party, and for no other player', () => {
+    expect(drawnFor(board, { userId: 'alice', role: PeerRole.Player })).toEqual(['scout', 'knight']);
+    expect(drawnFor(board, { userId: 'bob', role: PeerRole.Player })).toEqual(['ally', 'knight']);
+  });
+
+  it("is drawn for a guest where a player in the room owns it, and never where it is the game master's", () => {
+    expect(drawnFor(board, A_GUEST)).toEqual(['scout', 'knight']);
+  });
+
+  it('is drawn for no guest where nobody in the room is known to be a player', () => {
+    const alone = board.filter((one) => one.aliasName !== 'PeerCursor');
+
+    expect(drawnFor(alone, A_GUEST)).toEqual(['knight']);
+  });
+});
+
+describe('the picture a figure shows', () => {
+  const figure = (icon: unknown) => [
+    table('t1'),
+    piece('c1', 'character'),
+    data('img', 'c1', 'image', ''),
+    ordered(data('img-0', 'img', 'imageIdentifier', 'pic-a'), 0),
+    ordered(data('img-2', 'img', 'imageIdentifier', 'pic-c'), 2),
+    ordered(data('img-1', 'img', 'imageIdentifier', 'pic-b'), 1),
+    data('detail', 'c1', 'detail', ''),
+    data('group', 'detail', 'ステータス', ''),
+    ...(icon === undefined ? [] : [resource('icon', 'group', 'ICON', icon)]),
+  ];
+
+  it('is the one the ICON on its sheet picks, counted in the order its pictures are kept', () => {
+    expect(buildReplayBoardScene(figure(1))!.pieces[0].imageIdentifier).toBe('pic-b');
+    expect(buildReplayBoardScene(figure(2))!.pieces[0].imageIdentifier).toBe('pic-c');
+  });
+
+  it('is held to the last picture, and is none for an ICON below the first', () => {
+    expect(buildReplayBoardScene(figure(9))!.pieces[0].imageIdentifier).toBe('pic-c');
+    expect(buildReplayBoardScene(figure(-1))!.pieces[0].imageIdentifier).toBe('');
+  });
+
+  it('is its first picture where the sheet has no ICON', () => {
+    expect(buildReplayBoardScene(figure(undefined))!.pieces[0].imageIdentifier).toBe('pic-a');
+  });
+
+  it('is among the pictures the board asks for', () => {
+    expect(collectBoardAssetIds(buildReplayBoardScene(figure(1)))).toContain('pic-b');
+  });
+});
+
+describe('a card lying face down', () => {
+  const card = (state: number) => [
+    table('t1'),
+    piece('k', 'card', { state }),
+    data('k-common', 'k', 'common', ''),
+    data('k-name', 'k-common', 'name', 'ace of spades'),
+    data('k-text', 'k-common', 'text', 'trump'),
+    data('k-image', 'k', 'image', ''),
+    data('k-front', 'k-image', 'front', 'front-1'),
+  ];
+
+  it('shows nothing of its front: no picture, no name and no words', () => {
+    expect(buildReplayBoardScene(card(1), A_GUEST)!.pieces[0]).toMatchObject({
+      imageIdentifier: '',
+      name: '',
+      text: '',
+    });
+  });
+
+  it('shows its front, its name and its words once turned up', () => {
+    expect(buildReplayBoardScene(card(0), A_GUEST)!.pieces[0]).toMatchObject({
+      imageIdentifier: 'front-1',
+      name: 'ace of spades',
+      text: 'trump',
+    });
+  });
+
+  it('leaves a pile its own name, whichever way its top card lies', () => {
+    const pile = [
+      table('t1'),
+      piece('deck', 'card-stack'),
+      data('deck-common', 'deck', 'common', ''),
+      data('deck-name', 'deck-common', 'name', 'trumps'),
+      {
+        identifier: 'root',
+        aliasName: 'data',
+        syncData: { parentIdentifier: 'deck', attributes: { name: 'cardRoot' } },
+      },
+      under(piece('k', 'card', { state: 1 }), 'root'),
+      data('k-common', 'k', 'common', ''),
+      data('k-name', 'k-common', 'name', 'ace of spades'),
+    ];
+
+    expect(buildReplayBoardScene(pile, A_GUEST)!.pieces[0]).toMatchObject({ identifier: 'deck', name: 'trumps' });
   });
 });
 
@@ -417,5 +1017,47 @@ describe('building without working the darkness out', () => {
 
     expect(buildReplayBoardScene(snapshots, viewer)?.overlay).not.toBeNull();
     expect(buildReplayBoardScene(snapshots, viewer, { withOverlay: false })?.overlay).toBeNull();
+  });
+});
+
+describe('the kinds a recorded board is rebuilt from', () => {
+  /** What the board is drawn and seen by, whose kinds it names. */
+  const READERS = ['src/app/domain/replay/replay-board-view.ts', 'src/app/domain/replay/replay-vision-scene.ts'];
+  /** Kinds the board reads whose changes come as events of their own, which carry their patches. */
+  const KEPT_AS_EVENTS_OF_THEIR_OWN: ReadonlySet<string> = new Set(['PeerCursor', 'TableSelecter']);
+
+  const named = READERS.flatMap((file) =>
+    [...readFileSync(file, 'utf8').matchAll(/const \w+_ALIAS = '([^']+)'/g)].map((match) => match[1])
+  );
+  const seatedBy = ['character', 'party', 'data', 'game-table', 'PeerCursor'].filter((aliasName) => {
+    const read = replayPartiesIn([
+      { identifier: 'x', aliasName, syncData: { attributes: { owner: 'u', partyIdentifier: 'p', players: 'u' } } },
+    ]);
+    return read.members.length + read.parties.length > 0;
+  });
+
+  it.each([...new Set([...named, ...seatedBy, ...replayBoardKinds()])])(
+    'keeps every change to %s, by the board alone or as an event of its own',
+    (aliasName) => {
+      expect(isReplayBoardSourceAlias(aliasName) || KEPT_AS_EVENTS_OF_THEIR_OWN.has(aliasName)).toBe(true);
+    }
+  );
+
+  it('keeps the role of a cursor and the table in view as events of their own, with their patches', () => {
+    const role = interpretObjectChange({
+      aliasName: 'PeerCursor',
+      identifier: 'c',
+      before: { attributes: { role: 'pl' } },
+      after: { attributes: { role: 'gm' } },
+    });
+    const table = interpretObjectChange({
+      aliasName: 'TableSelecter',
+      identifier: 's',
+      before: { attributes: { viewTableIdentifier: 't1' } },
+      after: { attributes: { viewTableIdentifier: 't2' } },
+    });
+
+    expect(isRecordableDraft(role!, ReplayDetailLevel.Notable) && role!.patch !== undefined).toBe(true);
+    expect(isRecordableDraft(table!, ReplayDetailLevel.Notable) && table!.patch !== undefined).toBe(true);
   });
 });

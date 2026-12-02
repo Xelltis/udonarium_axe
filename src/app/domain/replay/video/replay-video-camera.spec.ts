@@ -1,4 +1,9 @@
-import type { ReplayBoardPiece, ReplayBoardScene } from '@axe/domain/replay/replay-board-view';
+import {
+  buildReplayBoardScene,
+  type ReplayBoardPiece,
+  type ReplayBoardScene,
+} from '@axe/domain/replay/replay-board-view';
+import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
 import { blendReplayCamera, easeInOutCubic, replayCameraTarget } from '@axe/domain/replay/video/replay-video-camera';
 
 function piece(identifier: string, x: number, y: number): ReplayBoardPiece {
@@ -28,6 +33,7 @@ function piece(identifier: string, x: number, y: number): ReplayBoardPiece {
     view: 3,
     door: null,
     sideImageIdentifier: '',
+    opacity: 1,
   };
 }
 
@@ -42,7 +48,10 @@ function scene(pieces: ReplayBoardPiece[], cells = 60): ReplayBoardScene {
     imageIdentifier: '',
     backgroundImageIdentifier: '',
     pieces,
+    floorPictures: [],
     overlay: null,
+    fog: null,
+    named: new Set(),
   };
 }
 
@@ -92,6 +101,59 @@ describe('where the camera comes to rest', () => {
 
     expect(frame.x + frame.width / 2).toBeCloseTo(100, 5);
     expect(frame.y + frame.height / 2).toBeCloseTo(100, 5);
+  });
+
+  it('frames the pieces of a recorded board in a wide shot, however large a picture laid on its floor', () => {
+    const recorded = (withRug: boolean): ReplayObjectSnapshot[] => [
+      { identifier: 't1', aliasName: 'game-table', syncData: { attributes: { width: 60, height: 60, gridSize: 50 } } },
+      {
+        identifier: 'a',
+        aliasName: 'character',
+        syncData: { attributes: { location: { name: 'table', x: 1000, y: 1000 } } },
+      },
+      ...(withRug
+        ? [
+            {
+              identifier: 'rug',
+              aliasName: 'floor-picture',
+              syncData: { parentIdentifier: 't1', attributes: { location: { name: 'table', x: 0, y: 0 } } },
+            },
+            {
+              identifier: 'c',
+              aliasName: 'data',
+              syncData: { parentIdentifier: 'rug', attributes: { name: 'common' } },
+            },
+            {
+              identifier: 'w',
+              aliasName: 'data',
+              syncData: { value: 60, parentIdentifier: 'c', attributes: { name: 'width' } },
+            },
+            {
+              identifier: 'h',
+              aliasName: 'data',
+              syncData: { value: 60, parentIdentifier: 'c', attributes: { name: 'height' } },
+            },
+            {
+              identifier: 'i',
+              aliasName: 'data',
+              syncData: { parentIdentifier: 'rug', attributes: { name: 'image' } },
+            },
+            {
+              identifier: 'p',
+              aliasName: 'data',
+              syncData: { value: 'map', parentIdentifier: 'i', attributes: { name: 'imageIdentifier', type: 'image' } },
+            },
+          ]
+        : []),
+    ];
+    const withRug = buildReplayBoardScene(recorded(true))!;
+    const without = buildReplayBoardScene(recorded(false))!;
+
+    expect(withRug.floorPictures.map((one) => one.identifier)).toEqual(['rug']);
+    expect(replayCameraTarget(withRug, [], wide, 'wide')).toEqual(replayCameraTarget(without, [], wide, 'wide'));
+    expect(replayCameraTarget(withRug, ['rug'], wide, 'speaker')).toEqual(
+      replayCameraTarget(without, [], wide, 'wide')
+    );
   });
 });
 

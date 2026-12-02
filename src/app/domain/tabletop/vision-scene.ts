@@ -35,7 +35,15 @@ export type {
   WallSilhouette,
 } from '@axe/domain/tabletop/vision-scene/scene-model';
 export { EYE_HEIGHT_CELLS, eyeHeightPx } from '@axe/domain/tabletop/vision-scene/scene-model';
-export { ownedSources, viewerOwns, viewerShares } from '@axe/domain/tabletop/vision-scene/viewer';
+export {
+  isOwnEye,
+  isPartyEye,
+  ownedSources,
+  partyEyeOwners,
+  playerSeatOf,
+  viewerOwns,
+  viewerShares,
+} from '@axe/domain/tabletop/vision-scene/viewer';
 export {
   darknessAlphaFor,
   isPointVisible,

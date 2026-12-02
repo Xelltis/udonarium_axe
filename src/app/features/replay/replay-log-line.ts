@@ -1,14 +1,21 @@
-import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
+import { decodeI18nMessage, encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import type { TranslateFn } from '@axe/application/i18n/translate.token';
 import { joinList } from '@axe/core/util/join-list';
+import { handHolderOf } from '@axe/domain/card/hand-location';
 import { PeerRole, roleLabelKey } from '@axe/domain/peer/peer-role';
-import { type ReplayEvent, ReplayEventKind } from '@axe/domain/replay/replay-event';
+import { type ReplayEvent, ReplayEventKind, type ReplayViewer } from '@axe/domain/replay/replay-event';
+import { mayNameReplayTarget } from '@axe/domain/replay/replay-visibility';
 
 export interface ReplayNameLookup {
   actorName(userId: string): string;
   targetName(identifier: string): string;
   /** The name of the piece an object is part of, or empty when it belongs to none. */
   ownerName?(identifier: string): string;
+  /**
+   * The name of whoever holds a hand, as its place names them after `hand:`: a seat by the name its
+   * user went by, a character by its own; empty where the recording knows none.
+   */
+  holderName?(holder: string): string;
 }
 
 export interface ReplayLogLine {
@@ -74,6 +81,8 @@ export function renderReplayLogLine(line: ReplayLogLine, t: TranslateFn, lang: s
 
 const TABLE_PLACE = 'table';
 const DEFAULT_SURFACE = 'floor';
+/** What a card is called to a reader it was not shown the front of. */
+const UNSEEN_CARD = encodeI18nMessage('feature.replay.target.unseenCard');
 
 const ICONS: Record<string, string> = {
   [ReplayEventKind.ChatMessage]: 'chat_bubble',
@@ -116,13 +125,16 @@ export { replayScriptElapsed as formatReplayElapsed } from '@axe/domain/replay/r
  * Turns a replay event into a line of the replay log: a translation key with its parameters, an
  * icon, and whether it was secret.
  *
- * Actor and target names are looked up as they were when the event happened. A move says whether
- * the piece changed place, surface or height, and an event of an unknown kind reads as a plain
- * update.
+ * Actor and target names are looked up as they were when the event happened. A card is named only to
+ * a viewer it was shown the front of just then (`mayNameReplayTarget`), and is called a card to anyone
+ * else, and to everyone where no viewer is given. A hand is called the hand of whoever holds it, or a
+ * hand where the recording knows them by no name. A move says whether the piece changed place, surface
+ * or height, and an event of an unknown kind reads as a plain update.
  */
-export function toReplayLogLine(event: ReplayEvent, names: ReplayNameLookup): ReplayLogLine {
+export function toReplayLogLine(event: ReplayEvent, names: ReplayNameLookup, viewer?: ReplayViewer): ReplayLogLine {
   const actor = names.actorName(event.actorId);
-  const target = event.targetId ? names.targetName(event.targetId) : '';
+  const named = mayNameReplayTarget(event, viewer);
+  const target = !event.targetId ? '' : named ? names.targetName(event.targetId) : UNSEEN_CARD;
   const detail = event.detail;
   const isSecret = event.visibility.kind !== 'public';
   const icon = ICONS[event.kind] ?? 'radio_button_unchecked';
@@ -157,7 +169,7 @@ export function toReplayLogLine(event: ReplayEvent, names: ReplayNameLookup): Re
       return line('shuffle');
     case ReplayEventKind.ObjectValue:
       return line('value', {
-        target: (event.targetId && names.ownerName?.(event.targetId)) || target,
+        target: (named && event.targetId && names.ownerName?.(event.targetId)) || target,
         name: text(detail['name']),
         from: text(pick(detail['current'] ?? detail['value'], 'from')),
         to: text(pick(detail['current'] ?? detail['value'], 'to')),
@@ -288,6 +300,13 @@ function assignPlace(
 ): void {
   if (place === TABLE_PLACE) {
     paramKeys[name] = 'feature.replay.place.table';
+    return;
+  }
+  const holder = handHolderOf(place);
+  if (holder !== null) {
+    const holderName = names.holderName?.(holder) ?? '';
+    if (holderName.length > 0) params[name] = encodeI18nMessage('feature.replay.place.handOf', { holder: holderName });
+    else paramKeys[name] = 'feature.replay.place.hand';
     return;
   }
   params[name] = names.targetName(place) || place;

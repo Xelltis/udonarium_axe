@@ -14,8 +14,9 @@ import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
  * - `story`: what was said and staged — lines, dice, chapters, scenes, music, cut-ins, turns, votes
  * - `board`: what happened to the pieces — moves, arrivals, removals, flips, rolls, values, effects
  * - `system`: the running of the room — joins, roles, owners, locks, looks, bare edits
- * - `hidden`: what only rebuilds the board — the parts of a piece arriving with it, and the cue
- *   for a change of value that is already recorded as that change
+ * - `hidden`: what only rebuilds the board — the parts of a piece arriving with it, the cue for a
+ *   change of value that is already recorded as that change, and whatever is flagged as the board's
+ *   alone (`REPLAY_CAUGHT_UP_FLAG`)
  */
 export const ReplayEventCategory = {
   Story: 'story',
@@ -58,7 +59,10 @@ export const REPLAY_PART_FLAG = 'part';
 /**
  * The detail flag that marks what belongs to the board, not the story: a chat line said before
  * recording began, or told already, handed over only later, as a room server does with a tab that
- * comes into view, and what a room server takes away of its own accord.
+ * comes into view; what a room server takes away of its own accord; and a bare change to what the
+ * board is drawn from, which the standard detail keeps only so the board can be rebuilt with it, such
+ * as a piece going into stealth. Every version that reads format 4 knows the flag and lists nothing
+ * flagged with it, so a recording carrying such changes reads the same in a version older than them.
  */
 export const REPLAY_CAUGHT_UP_FLAG = 'caughtUp';
 

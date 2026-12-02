@@ -5,7 +5,7 @@ import { ReplayPlaybackService } from '@axe/application/replay/replay-playback.s
 import { downloadBlob } from '@axe/core/util/download-blob';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { replayArchiveName } from '@axe/domain/replay/replay-archive';
-import type { ReplayEvent } from '@axe/domain/replay/replay-event';
+import type { ReplayEvent, ReplayViewer } from '@axe/domain/replay/replay-event';
 import {
   buildReplayScriptLines,
   buildReplayScriptMarkdown,
@@ -81,14 +81,19 @@ export class ReplayScriptPanelComponent {
       pacing: ReplayShotPacing.Reading,
       // The movements on the board would turn the reading into an operation log, so they go in only when asked for.
       scope: this.withBoard() ? ReplayShotScope.Everything : ReplayShotScope.Lines,
-      viewer: { userId: PeerCursor.myCursor?.userId ?? '', role: PeerCursor.myRole },
+      viewer: this.reader(),
       caption: (event: ReplayEvent) => this.captionOf(event),
     });
   }
 
+  /** Who the reading is written for: this seat, as it stands. */
+  private reader(): ReplayViewer {
+    return { userId: PeerCursor.myCursor?.userId ?? '', role: PeerCursor.myRole };
+  }
+
   private captionOf(event: ReplayEvent): string {
     const dictionary = this.playback.manifest() ?? EMPTY_REPLAY_DICTIONARY;
-    const line = toReplayLogLine(event, replayNamesAt(dictionary, event.seq));
+    const line = toReplayLogLine(event, replayNamesAt(dictionary, event.seq), this.reader());
     return renderReplayLogLine(line, this.t, this.language.currentLang());
   }
 

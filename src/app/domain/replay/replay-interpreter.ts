@@ -1,3 +1,4 @@
+import { characterOfHolder, handHolderOf } from '@axe/domain/card/hand-location';
 import { hidesNumberOnChange } from '@axe/domain/character/resource-feedback';
 import { backgroundSoundLevel } from '@axe/domain/media/background-sound-level';
 import { liveJingleIn } from '@axe/domain/media/jingle';
@@ -15,7 +16,7 @@ import {
   type ReplayPatch,
   type ReplaySignal,
 } from '@axe/domain/replay/replay-event';
-import { REPLAY_HIDDEN_NUMBER_FLAG } from '@axe/domain/replay/replay-event-category';
+import { REPLAY_CAUGHT_UP_FLAG, REPLAY_HIDDEN_NUMBER_FLAG } from '@axe/domain/replay/replay-event-category';
 
 export interface ReplayDraft {
   kind: ReplayEventKind;
@@ -126,6 +127,20 @@ export function isRecordableKind(kind: ReplayEventKind, level: ReplayDetailLevel
 }
 
 /**
+ * Whether a draft is kept at the given level of detail: its kind is (see {@link isRecordableKind}),
+ * or, at the notable level, it is a bare object update flagged as belonging to the board alone, which
+ * is kept so the board can be rebuilt with it and is told as no event of its own.
+ */
+export function isRecordableDraft(draft: Pick<ReplayDraft, 'kind' | 'detail'>, level: ReplayDetailLevel): boolean {
+  if (isRecordableKind(draft.kind, level)) return true;
+  return (
+    level === ReplayDetailLevel.Notable &&
+    draft.kind === ReplayEventKind.ObjectUpdate &&
+    draft.detail[REPLAY_CAUGHT_UP_FLAG] === true
+  );
+}
+
+/**
  * Turns a change to an object into a draft event, carrying a patch of just the fields that
  * changed, attribute by attribute.
  *
@@ -217,7 +232,7 @@ export function interpretSignal(eventName: string, data: unknown): ReplayDraft |
 function describeChange(
   input: ObjectChangeInput,
   diff: SyncDataDiff
-): { kind: ReplayEventKind; detail: Record<string, unknown>; targetIdentifier?: string } {
+): Pick<ReplayDraft, 'kind' | 'detail' | 'targetIdentifier' | 'relatedIdentifiers'> {
   const { aliasName, before, after } = input;
   const keys = new Set(diff.keys);
 
@@ -494,10 +509,20 @@ function describeTableChange(
   return { kind: ReplayEventKind.TableChange, targetIdentifier: to, detail: { from, to } };
 }
 
-function describeMove(before: SyncData, after: SyncData): { kind: ReplayEventKind; detail: Record<string, unknown> } {
+/**
+ * A move from one place to another, with the characters whose hands it takes a card out of or puts one
+ * in, so the recording knows them by name.
+ */
+function describeMove(before: SyncData, after: SyncData): Pick<ReplayDraft, 'kind' | 'detail' | 'relatedIdentifiers'> {
+  const from = positionOf(before);
+  const to = positionOf(after);
+  const holders = [from, to]
+    .map((place) => characterOfHolder(handHolderOf(asString(place['name'])) ?? ''))
+    .filter((identifier): identifier is string => identifier !== null);
   return {
     kind: ReplayEventKind.ObjectMove,
-    detail: { from: positionOf(before), to: positionOf(after) },
+    detail: { from, to },
+    ...(holders.length > 0 ? { relatedIdentifiers: holders } : {}),
   };
 }
 

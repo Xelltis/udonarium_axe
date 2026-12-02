@@ -5,7 +5,8 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { downloadBlob } from '@axe/core/util/download-blob';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { replayArchiveName } from '@axe/domain/replay/replay-archive';
-import { replayCastOnTable } from '@axe/domain/replay/replay-cast';
+import { replayCharactersNamedTo } from '@axe/domain/replay/replay-board-view';
+import { replayPhotoCast } from '@axe/domain/replay/replay-cast';
 import {
   buildReplayDigest,
   buildReplayDigestMarkdown,
@@ -66,7 +67,15 @@ export class ReplayDigestPanelComponent {
   protected readonly isSavingPhoto = signal(false);
   protected readonly photoOmitted = signal(0);
   protected readonly photoFailed = signal(false);
-  protected readonly photoCast = computed(() => replayCastOnTable(this.playback.cast()));
+  /**
+   * Who the keepsake photo shows to whoever reads the recording: what the board at its start may tell
+   * them of by name, as the video's board for them would, so nothing the table kept from them is in it.
+   */
+  protected readonly photoCast = computed(() => {
+    this.objectChange.trackMyCursor();
+    const reader = { userId: PeerCursor.myCursor?.userId ?? '', role: PeerCursor.myRole };
+    return replayPhotoCast(this.playback.cast(), replayCharactersNamedTo(this.playback.startBoard(), reader));
+  });
 
   protected elapsed(ms: number): string {
     return replayScriptElapsed(ms);

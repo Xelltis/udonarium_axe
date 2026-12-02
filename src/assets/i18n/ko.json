@@ -6181,7 +6181,12 @@
         "west-wall": "서쪽 벽"
       },
       "place": {
-        "table": "테이블"
+        "table": "테이블",
+        "hand": "패",
+        "handOf": "{{holder}}의 패"
+      },
+      "target": {
+        "unseenCard": "카드"
       },
       "staging": {
         "title": "수록 중 — {{count}}건",

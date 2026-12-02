@@ -1,6 +1,7 @@
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
-import { buildReplayVisionScene, replayOverlayPlan, replaySceneViewer } from '@axe/domain/replay/replay-vision-scene';
+import { buildReplayVisionScene, replaySeatOf, replaySightOf } from '@axe/domain/replay/replay-vision-scene';
+import { CellBits, encodeCellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { isPointVisible } from '@axe/domain/tabletop/vision-scene';
 import { VisionType } from '@axe/domain/tabletop/vision-types';
 
@@ -56,19 +57,22 @@ describe('buildReplayVisionScene()', () => {
     expect(buildReplayVisionScene(snapshots)?.widthPx).toBe(500);
   });
 
-  it('takes sight from a piece that has an owner', () => {
+  it('takes sight from every piece standing on the floor, as the table does, and none put away', () => {
     const snapshots = [
       table(),
       character('c1', { owner: 'alice', visionType: VisionType.DARKVISION, visionRange: 6 }),
-      // A piece with no owner is nobody's eyes.
       character('c2', { visionType: VisionType.DARKVISION, visionRange: 6 }),
-      // One put away does not count either.
-      character('c3', { owner: 'bob', location: { name: 'inventory', x: 0, y: 0 } }),
+      character('c3', { isNpc: true }),
+      character('c4', { owner: 'bob', location: { name: 'inventory', x: 0, y: 0 } }),
     ];
 
     const sources = buildReplayVisionScene(snapshots)!.visionSources;
-    expect(sources).toHaveLength(1);
-    expect(sources[0]).toMatchObject({ owner: 'alice', rangePx: 300 });
+    expect(sources.map((source) => [source.sourceId, source.owner, source.isNpc])).toEqual([
+      ['c1', 'alice', false],
+      ['c2', '', false],
+      ['c3', '', true],
+    ]);
+    expect(sources[0]).toMatchObject({ rangePx: 300 });
   });
 
   it('counts a piece carrying a light, and a light source, as light', () => {
@@ -127,6 +131,22 @@ describe('buildReplayVisionScene()', () => {
     expect(light.y).toBe(325);
   });
 
+  it.each(['concealed', 'graveyard'])(
+    'puts out a following light while its piece is off the table, %s, where the piece last stood',
+    (place) => {
+      const light = snapshot('l1', 'light-source', {
+        location: { name: 'table', x: 700, y: 300, surface: 'floor' },
+        lightEnabled: true,
+        lightDimRadius: 2,
+        followingCharacterIdentifier: 'c1',
+      });
+      const away = character('c1', { location: { name: place, x: 700, y: 300, surface: 'floor' } });
+
+      expect(buildReplayVisionScene([table(), away, light])!.lights).toEqual([]);
+      expect(buildReplayVisionScene([table(), light])!.lights).toHaveLength(1);
+    }
+  );
+
   it('blocks sight with terrain that stands as a wall', () => {
     const wall = snapshot('t1', 'terrain', {
       location: { name: 'table', x: 600, y: 0, surface: 'floor' },
@@ -181,48 +201,74 @@ describe('buildReplayVisionScene()', () => {
   });
 });
 
-describe('replaySceneViewer()', () => {
+describe('replaySeatOf()', () => {
+  const cursor = (userId: string, role: string) => snapshot(`cursor-${userId}`, 'PeerCursor', { userId, role });
   const snapshots = [
     table(),
     character('c1', { owner: 'alice', partyIdentifier: 'party-1' }),
-    character('c2', { owner: 'bob', partyIdentifier: 'party-2' }),
+    character('c2', { owner: 'gm' }),
+    character('c3', { owner: 'alice', partyIdentifier: 'party-3', location: { name: 'graveyard', x: 0, y: 0 } }),
+    snapshot('party-2', 'party', { players: 'alice' }),
+    cursor('gm', PeerRole.GameMaster),
+    cursor('alice', PeerRole.Player),
+    cursor('carol', PeerRole.Player),
+    cursor('watcher', PeerRole.Guest),
   ];
 
   it('lets the game master see everything', () => {
-    expect(replaySceneViewer(snapshots, { userId: 'gm', role: PeerRole.GameMaster })).toEqual({
+    expect(replaySeatOf(snapshots, { userId: 'gm', role: PeerRole.GameMaster })).toEqual({
       userId: 'gm',
       isGameMaster: true,
     });
   });
 
-  it('gives a player their own companions alone', () => {
-    expect(replaySceneViewer(snapshots, { userId: 'alice', role: PeerRole.Player })).toEqual({
-      userId: 'alice',
+  it('seats a player in the parties of their characters wherever they are, and in those that name them', () => {
+    const seat = replaySeatOf(snapshots, { userId: 'alice', role: PeerRole.Player });
+
+    expect(seat).toMatchObject({ userId: 'alice', isGameMaster: false });
+    expect([...(seat.partyIds ?? [])].sort()).toEqual(['party-1', 'party-2', 'party-3']);
+  });
+
+  it('seats a spectator with the players in the room, and not with whatever the game master owns', () => {
+    expect(replaySeatOf(snapshots, { userId: '', role: PeerRole.Guest })).toEqual({
+      userId: '',
       isGameMaster: false,
-      partyIds: ['party-1'],
+      visionOwnerIds: ['alice', 'carol'],
     });
   });
 
-  it('lends a spectator the sight of the players at the table', () => {
-    const viewer = replaySceneViewer(snapshots, { userId: 'watcher', role: PeerRole.Guest });
+  it("lends a spectator's darkness the sight of the players in the room alone", () => {
+    const dark = [
+      table(),
+      cursor('gm', PeerRole.GameMaster),
+      cursor('alice', PeerRole.Player),
+      character('watchman', {
+        owner: 'gm',
+        visionType: VisionType.DARKVISION,
+        visionRange: 6,
+        location: { name: 'table', x: 200, y: 200, surface: 'floor' },
+      }),
+    ];
 
-    expect(viewer.isGameMaster).toBe(false);
-    expect([...(viewer.visionOwnerIds ?? [])].sort()).toEqual(['alice', 'bob']);
+    const guest = replaySightOf(dark, { userId: '', role: PeerRole.Guest });
+
+    expect(guest.plan!.reveals).toEqual([]);
+    expect(guest.sees(225, 225, 0)).toBe(false);
   });
 });
 
-describe('replayOverlayPlan()', () => {
+describe('replaySightOf()', () => {
   const gm = { userId: 'gm', role: PeerRole.GameMaster };
 
-  it('draws nothing for a table that uses no darkness', () => {
-    expect(replayOverlayPlan([table({ darknessEnabled: false })], gm)).toBeNull();
+  it('draws no darkness for a table that uses none', () => {
+    expect(replaySightOf([table({ darknessEnabled: false })], gm).plan).toBeNull();
   });
 
   it('returns the darkness and the lights for one that does', () => {
-    const plan = replayOverlayPlan(
+    const plan = replaySightOf(
       [table(), character('c1', { lightEnabled: true, lightBrightRadius: 2, lightDimRadius: 4 })],
       gm
-    )!;
+    ).plan!;
 
     expect(plan.darknessAlpha).toBeGreaterThan(0);
     expect(plan.reveals.length).toBeGreaterThan(0);
@@ -240,10 +286,116 @@ describe('replayOverlayPlan()', () => {
       }),
     ];
 
-    // The eyes of your own pieces are yours alone, and nobody borrows another's sight uninvited.
-    const alice = replayOverlayPlan(snapshots, { userId: 'alice', role: PeerRole.Player })!;
-    const bob = replayOverlayPlan(snapshots, { userId: 'bob', role: PeerRole.Player })!;
+    const alice = replaySightOf(snapshots, { userId: 'alice', role: PeerRole.Player }).plan!;
+    const bob = replaySightOf(snapshots, { userId: 'bob', role: PeerRole.Player }).plan!;
 
     expect(alice.reveals.length).toBeGreaterThan(bob.reveals.length);
+  });
+
+  describe('a light the seat does not see', () => {
+    const lamp = (x: number) =>
+      snapshot('lamp', 'light-source', {
+        location: { name: 'table', x, y: 500, surface: 'floor' },
+        parentIdentifier: 'table-1',
+        lightEnabled: true,
+        lightBrightRadius: 1,
+        lightDimRadius: 2,
+      });
+    const wall = snapshot('wall', 'terrain', {
+      location: { name: 'table', x: 600, y: 0, surface: 'floor' },
+      parentIdentifier: 'table-1',
+      width: 1,
+      depth: 20,
+      height: 5,
+      hasWall: true,
+      blocksSight: true,
+    });
+    const scout = character('scout', {
+      owner: 'alice',
+      visionType: VisionType.NORMAL,
+      location: { name: 'table', x: 100, y: 500, surface: 'floor' },
+    });
+    const alice = { userId: 'alice', role: PeerRole.Player };
+
+    it('casts no pool and no glow for the seat, behind a wall from its eyes', () => {
+      const sight = replaySightOf([table(), wall, scout, lamp(900)], alice);
+
+      expect(sight.plan!.glows).toEqual([]);
+      expect(sight.shines('lamp')).toBe(false);
+    });
+
+    it('shines for the seat where its eyes reach it, and always for the game master', () => {
+      expect(replaySightOf([table(), wall, scout, lamp(300)], alice).shines('lamp')).toBe(true);
+      expect(replaySightOf([table(), wall, scout, lamp(900)], gm).shines('lamp')).toBe(true);
+      expect(replaySightOf([table(), wall, scout, lamp(900)], gm).plan!.glows).toHaveLength(1);
+    });
+
+    it('shines for everyone where the table is not dark', () => {
+      expect(replaySightOf([table({ darknessEnabled: false }), wall, scout, lamp(900)], alice).shines('lamp')).toBe(
+        true
+      );
+    });
+  });
+});
+
+describe('the fog over a recorded board', () => {
+  const cursor = (userId: string, role: string) => snapshot(`cursor-${userId}`, 'PeerCursor', { userId, role });
+  const foggy = (overrides: Record<string, unknown> = {}) =>
+    table({ darknessEnabled: false, fogEnabled: true, fogMode: 'hard', fogColor: '#778899', ...overrides });
+  const scout = character('scout', {
+    owner: 'alice',
+    visionRange: 2,
+    location: { name: 'table', x: 100, y: 100, surface: 'floor' },
+  });
+  const room = [cursor('gm', PeerRole.GameMaster), cursor('alice', PeerRole.Player)];
+
+  it('keeps nothing from the game master', () => {
+    expect(replaySightOf([foggy(), scout, ...room], { userId: 'gm', role: PeerRole.GameMaster }).fog).toBeNull();
+  });
+
+  it('keeps nothing where the fog is off', () => {
+    expect(replaySightOf([table(), scout, ...room], { userId: '', role: PeerRole.Guest }).fog).toBeNull();
+  });
+
+  it("clears the ground the party's eyes reach now, and leaves the rest under the fog", () => {
+    const fog = replaySightOf([foggy(), scout, ...room], { userId: '', role: PeerRole.Guest }).fog!;
+
+    expect(fog.color).toBe('#778899');
+    expect(fog.explored.get(fog.grid.cols * 2 + 2)).toBe(true);
+    expect(fog.explored.get(fog.grid.cols * 15 + 15)).toBe(false);
+  });
+
+  it("does not clear the ground the game master's own pieces see", () => {
+    const watchman = character('watchman', {
+      owner: 'gm',
+      visionRange: 2,
+      location: { name: 'table', x: 800, y: 800, surface: 'floor' },
+    });
+    const fog = replaySightOf([foggy(), scout, watchman, ...room], { userId: '', role: PeerRole.Guest }).fog!;
+
+    expect(fog.explored.get(fog.grid.cols * 16 + 16)).toBe(false);
+  });
+
+  it('clears the ground the record of where the party has been holds, on a table that keeps it', () => {
+    const far = 20 * 15 + 15;
+    const walked = new CellBits(400);
+    walked.set(far);
+    const memory = snapshot('fog-memory_table-1', 'fog-memory', {
+      parentIdentifier: 'table-1',
+      cols: 20,
+      rows: 20,
+      gridType: 0,
+      bits: encodeCellBits(walked),
+      found: 'monster',
+    });
+    const guest = { userId: '', role: PeerRole.Guest };
+
+    const remembered = replaySightOf([foggy({ fogMode: 'easy' }), scout, memory, ...room], guest).fog!;
+    const forgotten = replaySightOf([foggy({ fogMode: 'hard' }), scout, memory, ...room], guest).fog!;
+
+    expect(remembered.explored.get(far)).toBe(true);
+    expect(remembered.found.has('monster')).toBe(true);
+    expect(forgotten.explored.get(far)).toBe(false);
+    expect(forgotten.found.size).toBe(0);
   });
 });

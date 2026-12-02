@@ -47,6 +47,51 @@ export function replayElementOfNamed(
   return scope;
 }
 
+/** A recorded data element read as the element it copies, its children in the order the sheet keeps them. */
+export interface ReplayDataElement {
+  readonly name: string;
+  readonly type: string;
+  readonly value: unknown;
+  readonly currentValue: unknown;
+  readonly children: readonly ReplayDataElement[];
+}
+
+/**
+ * A recorded data element as the element it copies, for what reads a sheet the way the room does,
+ * such as the picture a piece shows. Its children are read the first time they are asked for.
+ */
+export function replayDataElementOf(
+  childrenOf: Map<string, ReplayObjectSnapshot[]>,
+  snapshot: ReplayObjectSnapshot
+): ReplayDataElement {
+  let children: ReplayDataElement[] | null = null;
+  return {
+    name: String(syncValueOf(snapshot.syncData, 'name') ?? ''),
+    type: String(syncValueOf(snapshot.syncData, 'type') ?? ''),
+    value: syncValueOf(snapshot.syncData, 'value'),
+    currentValue: syncValueOf(snapshot.syncData, 'currentValue'),
+    get children() {
+      children ??= [...(childrenOf.get(snapshot.identifier) ?? [])]
+        .sort((a, b) => replayIndexOf(a) - replayIndexOf(b))
+        .map((child) => replayDataElementOf(childrenOf, child));
+      return children;
+    },
+  };
+}
+
+/** Where a recorded node stands among its siblings, as the room orders a node's children. */
+export function replayIndexOf(snapshot: ReplayObjectSnapshot): number {
+  return (
+    numberOrZero(syncValueOf(snapshot.syncData, 'majorIndex')) +
+    numberOrZero(syncValueOf(snapshot.syncData, 'minorIndex'))
+  );
+}
+
+function numberOrZero(value: unknown): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 function findDescendant(
   childrenOf: Map<string, ReplayObjectSnapshot[]>,
   parentIdentifier: string,

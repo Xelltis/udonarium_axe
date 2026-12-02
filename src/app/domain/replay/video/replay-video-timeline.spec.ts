@@ -349,6 +349,28 @@ describe('laying a recording out as a video', () => {
       });
     });
 
+    it('keeps what a turn says without the name, for a board that does not draw the piece', () => {
+      const turns = [
+        event(ReplayEventKind.TurnChange, { round: 2 }, { targetId: 'c-ninja' }),
+        event(ReplayEventKind.TurnChange, { round: 0 }, { targetId: 'c-ninja' }),
+      ];
+      const timeline = buildReplayVideoTimeline(turns, options({ nameOf: () => '忍者' }));
+
+      expect(timeline.segments.map((segment) => (segment.kind === 'banner' ? segment.subject : null))).toEqual([
+        { identifier: 'c-ninja', nameless: 'feature.replay.video.round{"round":2}' },
+        { identifier: 'c-ninja', nameless: '' },
+      ]);
+    });
+
+    it('names every piece in a video made for the game master', () => {
+      const timeline = buildReplayVideoTimeline(
+        [event(ReplayEventKind.TurnChange, { round: 2 }, { targetId: 'c-ninja' })],
+        options({ viewer: { userId: 'gm', role: PeerRole.GameMaster }, nameOf: () => '忍者' })
+      );
+
+      expect(timeline.segments[0]).not.toHaveProperty('subject');
+    });
+
     it('plays a cut-in that shows a picture', () => {
       const timeline = buildReplayVideoTimeline(
         [event(ReplayEventKind.MediaCutIn, { isStart: true, soundOnly: false }, { targetId: 'cut-1' })],

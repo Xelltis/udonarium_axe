@@ -30,6 +30,7 @@ describe('ReplayEventBuilder', () => {
       authorityPeerId: () => '@server',
       selfPeerId: () => 'me',
       detailLevel: () => detailLevel,
+      parties: () => ({ members: [], parties: [] }),
     };
     builder = new ReplayEventBuilder(room);
     builder.begin(START, []);
@@ -81,6 +82,30 @@ describe('ReplayEventBuilder', () => {
       touched: true,
       step: null,
     });
+  });
+
+  it('keeps a bare change to a kind the board is drawn from at the standard detail, flagged as the board alone', () => {
+    detailLevel = ReplayDetailLevel.Notable;
+    builder.take('UPDATE_GAME_OBJECT', at(0), 'peer-a', START);
+    const later = START + REPLAY_BASELINE_GRACE_MS;
+
+    const step = builder.take(
+      'UPDATE_GAME_OBJECT',
+      update('c1', { location: { name: 'table', x: 0, y: 0 }, posZ: 0, stealth: '1' }),
+      'peer-a',
+      later
+    ).step!;
+
+    expect(step.event.kind).toBe(ReplayEventKind.ObjectUpdate);
+    expect(step.event.detail[REPLAY_CAUGHT_UP_FLAG]).toBe(true);
+  });
+
+  it('leaves a bare change to any other kind out of the standard detail', () => {
+    detailLevel = ReplayDetailLevel.Notable;
+    const tab = (name: string): ObjectContext => ({ ...update('tab-1', { name }), aliasName: 'chat-tab' });
+    builder.take('UPDATE_GAME_OBJECT', tab('main'), 'peer-a', START);
+
+    expect(builder.take('UPDATE_GAME_OBJECT', tab('雑談'), 'peer-a', START + REPLAY_BASELINE_GRACE_MS).step).toBeNull();
   });
 
   it('names whoever did something by their id when no cursor stands for them', () => {

@@ -1,7 +1,10 @@
 import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { ObjectNode } from '@axe/core/sync/object-node';
+import { DataElementType, type DataElementTypeValue } from '@axe/domain/data/data-element-type';
 import { FORMATTED_TEXT, isFormattedText } from '@axe/domain/data/formatted-text';
+
+export { DataElementType, type DataElementTypeValue } from '@axe/domain/data/data-element-type';
 
 const SAN_PATTERN = /^[SsＳｓ][AaＡａ][NnＮn]$/i;
 const SANITY_PATTERN = /^正気度$/i;
@@ -14,18 +17,6 @@ const SAN_WARNING_COLOR = '#D22';
  * reader's theme had chosen, and a dark theme would be handed a dark grey on a dark panel.
  */
 const NO_VALUE_COLOR = '';
-
-export const DataElementType = {
-  NUMBER_RESOURCE: 'numberResource',
-  TEXT: '',
-  NOTE: 'note',
-  CHECK_TABLE: 'checktable',
-  MARKDOWN: 'markdown',
-  CHECK: 'check',
-  IMAGE: 'image',
-} as const;
-
-export type DataElementTypeValue = (typeof DataElementType)[keyof typeof DataElementType];
 
 export const DataElementRole = {
   SECTION: 'section',
