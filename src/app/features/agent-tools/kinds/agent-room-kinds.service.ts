@@ -36,7 +36,9 @@ import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Alarm } from '@axe/domain/alarm/alarm';
 import { asBattleSide, BATTLE_SIDES } from '@axe/domain/battle/battle-lineup';
+import { Card } from '@axe/domain/card/card';
 import { isHandLocation } from '@axe/domain/card/hand-location';
+import { HAND_REVEALS } from '@axe/domain/card/hand-reveal';
 import { BUFF_KINDS, type BuffKind, statusAilmentKindOf, withStatusAilmentKind } from '@axe/domain/character/buff-kind';
 import { BUFF_TIMINGS, type BuffTiming } from '@axe/domain/character/buff-timing';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -1379,6 +1381,7 @@ export class AgentRoomKinds {
     config: () => Config.instance,
     rules: () => this.rules(),
     zone: () => this.roomRules.zoneRules(),
+    cards: () => this.objectStore.getObjects<Card>(Card),
   };
 
   /**
@@ -1524,6 +1527,12 @@ export class AgentRoomKinds {
         this.settingField('zoneEnabled', 'engagement_zones', 'Whether the room plays engagement zones.', {
           type: 'boolean',
         }),
+        this.settingField(
+          'handReveal',
+          'hand_reveal',
+          'How the room shows the cards held in hands: each, where each holder shows or hides their cards one by one; all, where every card in every hand lies face up for everyone; none, where every card is face down to all but its holder. Changing it turns every card already held to match at once.',
+          { type: 'string', enum: HAND_REVEALS }
+        ),
       ],
       actions: [
         {

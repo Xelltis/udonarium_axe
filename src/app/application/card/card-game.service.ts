@@ -1,5 +1,6 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { CardFlipCutInService } from '@axe/application/card/card-flip-cut-in.service';
+import { keepsFaceUpOutOfAnotherHand } from '@axe/application/card/face-up-draw';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -21,9 +22,17 @@ import {
 } from '@axe/domain/card/card-stack-spread';
 import { selectHandCardsOf } from '@axe/domain/card/hand-cards';
 import { handHolderOf, isHandOf } from '@axe/domain/card/hand-location';
+import {
+  DEFAULT_HAND_REVEAL,
+  entersHandFaceUp,
+  type HandReveal,
+  mayHideHandCard,
+  mayRevealHandCard,
+} from '@axe/domain/card/hand-reveal';
 import { findTrumpPairs, selectExtraJokers, trumpRankOf } from '@axe/domain/card/trump-card';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { canRoleEdit, canRoleEditShared } from '@axe/domain/peer/peer-role';
 
@@ -83,9 +92,118 @@ export class CardGameService {
     return new Map([...latest].map(([userId, message]) => [userId, message.name]));
   });
 
+  /**
+   * How the room shows the cards held in hands, followed so that whatever offers to show or hide a
+   * card offers it again when the game master changes it. Read without making the room's config where
+   * there is none yet: each holder chooses until there is.
+   */
+  readonly handReveal = computed<HandReveal>(() => {
+    this.objectChange.collectionOf('config')();
+    this.objectChange.versionOf('Config')();
+    return this.handRevealNow();
+  });
+
   /** Your own user id. Outside a room it is not on the cursor yet, so the peer context answers instead. */
   myUserId(): string {
     return PeerCursor.myUserId;
+  }
+
+  /**
+   * Puts cards into a hand, in the order given after what the hand already holds, ending any peek at
+   * them. This is the one way every card enters a hand, and the one place that decides its facing:
+   * face up, shown to everyone, where the room shows every hand, unless it comes out of another
+   * seat's hand where that may not stay face up; face down, shown to the one holding it alone,
+   * otherwise. `holder` is whose hand it is. It asks nobody's leave: whoever calls it has.
+   */
+  enterHand(cards: readonly Card[], holder: string): void {
+    const reveal = this.handRevealNow();
+    const keepsFaceUp = keepsFaceUpOutOfAnotherHand(PeerCursor.isMyselfGameMaster);
+    const baseOrder = Date.now();
+    cards.forEach((card, index) => {
+      const outOfAnotherHand = card.isInAnyHand && !card.isInMyHand;
+      card.toHand(holder, baseOrder + index, entersHandFaceUp(reveal, outOfAnotherHand, keepsFaceUp));
+    });
+  }
+
+  /**
+   * Shows a card in this seat's hand to everyone, face up where it stays in the hand, and plays its
+   * sound, saying nothing in chat. False, with nothing done, where the card is not in this seat's
+   * hand, the seat may not change the table, or the room's way of showing hands does not let it.
+   */
+  revealInHand(card: Card): boolean {
+    if (!this.holdsInMyHand(card) || !mayRevealHandCard(this.handRevealNow(), card)) return false;
+    card.faceUp();
+    SoundEffect.play(PresetSound.cardDraw);
+    return true;
+  }
+
+  /**
+   * Lays a card shown in this seat's hand face down again, so only this seat sees its face, and plays
+   * its sound, saying nothing in chat. False, with nothing done, where the card is not in this seat's
+   * hand, the seat may not change the table, or the room's way of showing hands does not let it.
+   */
+  hideInHand(card: Card): boolean {
+    if (!this.holdsInMyHand(card) || !mayHideHandCard(this.handRevealNow(), card)) return false;
+    card.faceDown();
+    SoundEffect.play(PresetSound.cardDraw);
+    return true;
+  }
+
+  /**
+   * Shows every card in this seat's hand to everyone, as the room's way of showing hands lets it, and
+   * says in chat who did and how many cards the hand holds, naming none of them. Gives back how many
+   * it turned; none, with nothing said, where it turned none.
+   */
+  revealHand(): number {
+    const reveal = this.handRevealNow();
+    const cards = this.myHeldHand();
+    const turned = cards.filter((card) => mayRevealHandCard(reveal, card));
+    if (turned.length < 1) return 0;
+    for (const card of turned) card.faceUp();
+    SoundEffect.play(PresetSound.cardDraw);
+    this.chatMessageService.sendSystemNotice(
+      'card',
+      encodeI18nMessage('feature.card.message.revealedHand', {
+        name: PeerCursor.myCursor?.name ?? '',
+        count: cards.length,
+      })
+    );
+    return turned.length;
+  }
+
+  /**
+   * Lays every card shown in this seat's hand face down again, as the room's way of showing hands lets
+   * it, and says in chat who did, and nothing more. Gives back how many it turned; none, with nothing
+   * said, where it turned none.
+   */
+  hideHand(): number {
+    const reveal = this.handRevealNow();
+    const turned = this.myHeldHand().filter((card) => mayHideHandCard(reveal, card));
+    if (turned.length < 1) return 0;
+    for (const card of turned) card.faceDown();
+    SoundEffect.play(PresetSound.cardDraw);
+    this.chatMessageService.sendSystemNotice(
+      'card',
+      encodeI18nMessage('feature.card.message.hidHand', { name: PeerCursor.myCursor?.name ?? '' })
+    );
+    return turned.length;
+  }
+
+  /** The room's way of showing hands as it stands this moment, for a change made now. */
+  private handRevealNow(): HandReveal {
+    return this.objectStore.get<Config>('Config')?.handReveal ?? DEFAULT_HAND_REVEAL;
+  }
+
+  /** Whether a card is in this seat's hand, and this seat may change the table, which holding cards takes. */
+  private holdsInMyHand(card: Card): boolean {
+    return this.permission.canEditTabletop() && isHandOf(card.location.name, this.myUserId());
+  }
+
+  /** The cards in this seat's hand, in its order; none where this seat may not change the table. */
+  private myHeldHand(): Card[] {
+    const myUserId = this.myUserId();
+    if (myUserId.length < 1 || !this.permission.canEditTabletop()) return [];
+    return this.handCardsOf(myUserId);
   }
 
   /**
@@ -184,7 +302,7 @@ export class CardGameService {
     const myUserId = this.myUserId();
     if (myUserId.length < 1) return [];
     const taken = cards.filter((card) => this.canHandle(card));
-    for (const card of taken) card.toHand(myUserId);
+    this.enterHand(taken, myUserId);
     if (taken.length > 0) SoundEffect.play(PresetSound.cardDraw);
     return taken;
   }
@@ -258,7 +376,7 @@ export class CardGameService {
     const myUserId = this.myUserId();
     if (myUserId.length < 1) return null;
     const card = this.drawCard(stack);
-    card?.toHand(myUserId);
+    if (card) this.enterHand([card], myUserId);
     return card;
   }
 
@@ -346,11 +464,11 @@ export class CardGameService {
     if (cards.length < 1) return { dealt: 0, participants: seats.length };
 
     const plan = planDeal(cards.length, seats.length);
-    const baseOrder = Date.now();
     seats.forEach((seat, seatIndex) => {
-      plan.indexes[seatIndex].forEach((cardIndex, order) => {
-        cards[cardIndex].toHand(seat.userId, baseOrder + order);
-      });
+      this.enterHand(
+        plan.indexes[seatIndex].map((cardIndex) => cards[cardIndex]),
+        seat.userId
+      );
     });
 
     SoundEffect.play(PresetSound.cardDraw);
@@ -375,7 +493,7 @@ export class CardGameService {
     const myUserId = this.myUserId();
     if (myUserId.length < 1 || !canRoleEdit(PeerCursor.myRole)) return false;
 
-    card.toHand(myUserId);
+    this.enterHand([card], myUserId);
     SoundEffect.play(PresetSound.cardDraw);
     this.chatMessageService.sendSystemNotice(
       'card',
@@ -385,8 +503,9 @@ export class CardGameService {
   }
 
   /**
-   * Passes a card from your hand into another participant's, face down so only they see its face, and
-   * says in chat who gave a card to whom without saying which.
+   * Passes a card from your hand into another participant's, face down so only they see its face, even
+   * one you had shown, unless the room shows every hand, and says in chat who gave a card to whom
+   * without saying which.
    *
    * It is all checked again as it is done, since the hand and the room may have changed while the
    * choice was open: nothing moves, and false comes back, when the card has left your hand, you may
@@ -399,7 +518,7 @@ export class CardGameService {
     const receiver = this.participants().find((seat) => seat.userId === toUserId);
     if (!receiver) return false;
 
-    card.toHand(receiver.userId);
+    this.enterHand([card], receiver.userId);
     SoundEffect.play(PresetSound.cardPut);
     this.chatMessageService.sendSystemNotice(
       'card',
@@ -440,8 +559,9 @@ export class CardGameService {
   }
 
   /**
-   * Hands every card in an absent user's hand to a participant, face down and in the order they were
-   * held, and says so in chat without saying which cards. Only the game master may.
+   * Hands every card in an absent user's hand to a participant, in the order they were held and faced
+   * as a card entering a hand is, and says so in chat without saying which cards. Only the game master
+   * may.
    *
    * Checked again as it is done: nothing moves, and 0 comes back, when the one the hand was held for
    * has come back, or the one it is for is not a participant who can hold cards. Otherwise it is the
@@ -454,8 +574,7 @@ export class CardGameService {
     if (!absent || !receiver) return 0;
 
     const cards = this.handCardsOf(fromUserId);
-    const baseOrder = Date.now();
-    cards.forEach((card, index) => card.toHand(receiver.userId, baseOrder + index));
+    this.enterHand(cards, receiver.userId);
 
     SoundEffect.play(PresetSound.cardDraw);
     this.chatMessageService.sendSystemNotice(

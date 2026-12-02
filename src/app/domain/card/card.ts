@@ -251,13 +251,15 @@ export class Card extends OwnedTabletopObject {
   }
 
   /**
-   * Moves the card into a player's hand, face down so only that player sees its front.
+   * Moves the card into a player's hand, ending any peek at it: face down so only that player sees
+   * its front, or face up, shown to everyone, where the room shows hands. The facing and the move are
+   * one write, so a peer or a room server is never handed the one without the other.
    *
    * The hand is sorted by `handOrder`, which defaults to now so the card joins the end of the hand.
    */
-  toHand(userId: string, handOrder: number = Date.now()) {
+  toHand(userId: string, handOrder: number = Date.now(), faceUp = false) {
     this.owner = '';
-    this.state = CardState.BACK;
+    this.state = faceUp ? CardState.FRONT : CardState.BACK;
     this.handOrder = handOrder;
     this.setLocation(handLocationOf(userId));
   }

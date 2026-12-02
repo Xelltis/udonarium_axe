@@ -1328,7 +1328,15 @@
         "sortManual": "手で並べた順",
         "sortSuit": "スートの順",
         "sortRank": "数字の順",
-        "sortName": "名前の順"
+        "sortName": "名前の順",
+        "reveal": "公開する",
+        "hide": "伏せる",
+        "revealed": "公開中",
+        "revealHand": "手札を公開する",
+        "hideHand": "手札を伏せる",
+        "noneToReveal": "伏せている札がありません",
+        "noneToHide": "公開中の札がありません",
+        "revealHandConfirm": "手札の{{count}}枚を全員に公開します。"
       },
       "title": "カード",
       "settingTitle": "カード設定",
@@ -1372,7 +1380,9 @@
         "gaveFromHand": "{{from}} が {{to}} に手札を 1 枚渡しました",
         "handedOver": "{{name}} が {{from}} の手札 {{count}} 枚を {{to}} に引き継ぎました",
         "discardedPairs": "{{name}} が {{ranks}} のペアを捨てました",
-        "discardedHand": "{{name}} が手札を全部捨てました（{{count}} 枚）"
+        "discardedHand": "{{name}} が手札を全部捨てました（{{count}} 枚）",
+        "revealedHand": "{{name}} が手札を公開しました（{{count}} 枚）",
+        "hidHand": "{{name}} が手札を伏せました"
       },
       "drawPanel": {
         "title": "相手の手札から引く",
@@ -3883,6 +3893,12 @@
       "turnTick": "ほかの人の手番でティックを鳴らす",
       "turnTickHint": "ほかの人のキャラクターやNPCの手番が始まると、ほかの全員の画面で控えめに一音鳴ります。",
       "speechBubblesHint": "卓上のキャラクターとして話した公開の行が、そのコマの上に数秒出ます。「」があればその中だけを出します。秘話・シークレット・ダイスやコマンドの行は出ません。各自はツールバーで自分の画面だけ隠せます",
+      "sectionHandReveal": "手札の公開",
+      "handReveal": "手札を見せる方式",
+      "handReveal_each": "各自で選ぶ",
+      "handReveal_all": "全員公開",
+      "handReveal_none": "公開しない",
+      "handRevealHint": "「各自で選ぶ」では、持ち主が手札の札を1枚ずつ公開したり伏せたりできます。「全員公開」では全員の手札がいつも表になり、「公開しない」では誰も公開できません。変えると、今ある手札もすぐにそろいます",
       "sectionControllerResources": "リモコンに出す数値とリソース",
       "controllerResourcesShowAll": "すべて出す",
       "controllerResourcesHideAll": "すべて外す",

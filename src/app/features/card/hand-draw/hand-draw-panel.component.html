@@ -23,12 +23,12 @@
         <card-face-preview
           class="block size-full"
           [card]="card"
-          [imageUrl]="backImageUrl(card)"
+          [imageUrl]="shownImageUrl(card)"
           [frameWidth]="78"
           [frameHeight]="110"
           [framed]="false"
           fit="cover"
-          side="back"
+          [side]="shownSide(card)"
         />
       </button>
     }

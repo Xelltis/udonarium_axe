@@ -10,7 +10,9 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card, CardState } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
 import { handLocationOf } from '@axe/domain/card/hand-location';
+import { HAND_REVEALS, type HandReveal } from '@axe/domain/card/hand-reveal';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -784,6 +786,258 @@ describe('CardGameService', () => {
         ['罠', '罠'],
         ['イベント', 'イベント'],
       ]);
+    });
+  });
+
+  describe("the room's way of showing hands", () => {
+    function setReveal(reveal: HandReveal): void {
+      Config.instance.handReveal = reveal;
+    }
+
+    afterEach(() => {
+      const config = ObjectStore.instance.get('Config');
+      if (config) ObjectStore.instance.remove(config);
+      Config.forget();
+    });
+
+    /** A card lying face up where it is, so that a way into a hand that leaves its facing alone shows. */
+    function faceUpCard(location: string): Card {
+      const card = trumpCard('s07');
+      card.setLocation(location);
+      card.state = CardState.FRONT;
+      return card;
+    }
+
+    /** A stack on the table holding face-up cards, the first on top. */
+    function faceUpStack(...codes: string[]): CardStack {
+      const stack = CardStack.create('山札');
+      stack.location.name = 'table';
+      created.push(stack);
+      for (const code of codes) {
+        const card = trumpCard(code);
+        card.state = CardState.FRONT;
+        stack.putOnBottom(card);
+      }
+      return stack;
+    }
+
+    interface WayIntoHand {
+      readonly name: string;
+      readonly gameMaster?: boolean;
+      /** Puts cards into a hand the way it does, and gives back the cards it put in. */
+      enter(): Card[];
+    }
+
+    /**
+     * Every way a card enters a hand, each starting from cards lying face up, so that one that leaves
+     * the facing alone or decides it anywhere but the one place shows.
+     */
+    const WAYS_INTO_A_HAND: readonly WayIntoHand[] = [
+      {
+        name: 'taking a card off the table',
+        enter: () => service.takeToHand([faceUpCard('table')]),
+      },
+      {
+        name: 'drawing the top card of a stack',
+        enter: () => [service.drawToHand(faceUpStack('s01'))!],
+      },
+      {
+        name: 'being dealt a stack',
+        enter: () => {
+          peer('other', 'あいて');
+          const stack = faceUpStack('s01', 's02', 's03', 's04');
+          const cards = [...stack.cards];
+          service.dealAll(stack);
+          return cards;
+        },
+      },
+      {
+        name: "drawing from another's hand",
+        enter: () => {
+          const card = faceUpCard(handLocationOf('other'));
+          service.drawFromHand(card, 'あいて');
+          return [card];
+        },
+      },
+      {
+        name: 'being given a card from a hand',
+        enter: () => {
+          peer('other', 'あいて');
+          const card = faceUpCard(handLocationOf('me'));
+          service.giveFromHand(card, 'other');
+          return [card];
+        },
+      },
+      {
+        name: 'being handed the hand of one who left',
+        gameMaster: true,
+        enter: () => {
+          peer('other', 'あいて');
+          const card = faceUpCard(handLocationOf('gone'));
+          service.handOverAbsentHand('gone', 'other');
+          return [card];
+        },
+      },
+    ];
+
+    /**
+     * How the cards a way put into a hand lie, for each way of showing hands, and the ways that put a
+     * card into a hand anywhere but in enterHand.
+     */
+    function facesUnder(transport: 'skyway' | 'server'): { faces: Record<string, string[]>; bypassed: string[] } {
+      vi.spyOn(Network, 'transport', 'get').mockReturnValue(transport);
+      let entering = 0;
+      const bypassed: string[] = [];
+      const enterHand = service.enterHand.bind(service);
+      vi.spyOn(service, 'enterHand').mockImplementation((cards, holder) => {
+        entering++;
+        try {
+          enterHand(cards, holder);
+        } finally {
+          entering--;
+        }
+      });
+      const toHand = Card.prototype.toHand;
+      let way = '';
+      vi.spyOn(Card.prototype, 'toHand').mockImplementation(function (this: Card, ...args) {
+        if (entering < 1) bypassed.push(way);
+        toHand.apply(this, args);
+      });
+
+      const faces: Record<string, string[]> = {};
+      for (const each of WAYS_INTO_A_HAND) {
+        way = each.name;
+        faces[way] = HAND_REVEALS.map((reveal) => {
+          PeerCursor.myCursor.role = each.gameMaster ? PeerRole.GameMaster : PeerRole.Player;
+          setReveal(reveal);
+          const cards = each.enter();
+          const inHand = cards.length > 0 && cards.every((card) => card.isInAnyHand);
+          const sides = new Set(cards.map((card) => (card.isFront ? 'up' : 'down')));
+          for (const object of created.splice(0)) object.destroy();
+          for (const cursor of ObjectStore.instance.getObjects<PeerCursor>(PeerCursor)) {
+            if (cursor !== PeerCursor.myCursor) ObjectStore.instance.delete(cursor, false);
+          }
+          linked.length = 0;
+          return inHand && sides.size === 1 ? [...sides][0] : 'not entered alike';
+        });
+      }
+      return { faces, bypassed };
+    }
+
+    it('lets every way into a hand enter face down but where every hand is shown, over SkyWay', () => {
+      const { faces, bypassed } = facesUnder('skyway');
+
+      expect(HAND_REVEALS).toEqual(['each', 'all', 'none']);
+      expect(faces).toEqual({
+        'taking a card off the table': ['down', 'up', 'down'],
+        'drawing the top card of a stack': ['down', 'up', 'down'],
+        'being dealt a stack': ['down', 'up', 'down'],
+        "drawing from another's hand": ['down', 'up', 'down'],
+        'being given a card from a hand': ['down', 'up', 'down'],
+        'being handed the hand of one who left': ['down', 'up', 'down'],
+      });
+      expect(bypassed).toEqual([]);
+    });
+
+    it("draws a card out of another's hand face down on a room server, but where the game master moves it", () => {
+      const { faces, bypassed } = facesUnder('server');
+
+      expect(faces).toEqual({
+        'taking a card off the table': ['down', 'up', 'down'],
+        'drawing the top card of a stack': ['down', 'up', 'down'],
+        'being dealt a stack': ['down', 'up', 'down'],
+        "drawing from another's hand": ['down', 'down', 'down'],
+        'being given a card from a hand': ['down', 'up', 'down'],
+        'being handed the hand of one who left': ['down', 'up', 'down'],
+      });
+      expect(bypassed).toEqual([]);
+    });
+
+    it("writes a draw from another's hand as before: into your own hand, face down, with nobody peeking", () => {
+      vi.spyOn(Network, 'transport', 'get').mockReturnValue('server');
+      setReveal('all');
+      const card = faceUpCard(handLocationOf('other'));
+      card.owner = 'other';
+
+      service.drawFromHand(card, 'あいて');
+
+      expect([card.location.name, card.state, card.owner]).toEqual([handLocationOf('me'), CardState.BACK, '']);
+    });
+
+    it('shows one card of your hand where it stays, and hides it again, saying nothing in chat', () => {
+      const card = trumpCard('s07');
+      card.toHand('me');
+
+      expect(service.revealInHand(card)).toBe(true);
+      expect([card.location.name, card.isFront]).toEqual([handLocationOf('me'), true]);
+      expect(service.revealInHand(card)).toBe(false);
+
+      expect(service.hideInHand(card)).toBe(true);
+      expect([card.location.name, card.isFront]).toEqual([handLocationOf('me'), false]);
+      expect(sendSystemNotice).not.toHaveBeenCalled();
+    });
+
+    it('lets nobody hide a card where every hand is shown, nor show one where none is, the game master least of all', () => {
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      const shown = trumpCard('s07');
+      shown.toHand('me', 0, true);
+      const hidden = trumpCard('s08');
+      hidden.toHand('me');
+
+      setReveal('all');
+      expect(service.hideInHand(shown)).toBe(false);
+      expect(service.hideHand()).toBe(0);
+      expect(shown.isFront).toBe(true);
+
+      setReveal('none');
+      expect(service.revealInHand(hidden)).toBe(false);
+      expect(service.revealHand()).toBe(0);
+      expect(hidden.isFront).toBe(false);
+      expect(sendSystemNotice).not.toHaveBeenCalled();
+    });
+
+    it("shows or hides nothing of another's hand, nor for a guest", () => {
+      const theirs = trumpCard('s07');
+      theirs.toHand('other');
+      expect(service.revealInHand(theirs)).toBe(false);
+
+      const mine = trumpCard('s08');
+      mine.toHand('me');
+      PeerCursor.myCursor.role = PeerRole.Guest;
+      expect(service.revealInHand(mine)).toBe(false);
+      expect(service.revealHand()).toBe(0);
+
+      expect([theirs.isFront, mine.isFront]).toEqual([false, false]);
+    });
+
+    it('shows the whole hand, saying who and how many cards it holds, and hides it saying only who', () => {
+      const cards = ['s01', 's02', 's03'].map((code, index) => {
+        const card = trumpCard(code);
+        card.toHand('me', index);
+        return card;
+      });
+      service.revealInHand(cards[0]);
+
+      expect(service.revealHand()).toBe(2);
+      expect(cards.every((card) => card.isFront && card.isInMyHand)).toBe(true);
+      expect(service.hideHand()).toBe(3);
+      expect(cards.some((card) => card.isFront)).toBe(false);
+
+      expect(sendSystemNotice.mock.calls).toEqual([
+        ['card', encodeI18nMessage('feature.card.message.revealedHand', { name: 'わたし', count: 3 })],
+        ['card', encodeI18nMessage('feature.card.message.hidHand', { name: 'わたし' })],
+      ]);
+    });
+
+    it('reads each holder choosing in a room with no config yet, and makes none', () => {
+      expect(ObjectStore.instance.get('Config')).toBeFalsy();
+
+      expect(service.handReveal()).toBe('each');
+      const card = trumpCard('s07');
+      card.toHand('me');
+      expect(service.revealInHand(card)).toBe(true);
+
+      expect(ObjectStore.instance.get('Config')).toBeFalsy();
     });
   });
 });

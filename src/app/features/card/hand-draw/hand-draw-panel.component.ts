@@ -8,7 +8,7 @@ import { closeWhenOffTheTable } from '@axe/application/ui/close-when-off-the-tab
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { Card } from '@axe/domain/card/card';
+import { Card, type CardSideShown } from '@axe/domain/card/card';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { buildCardReceiverMenu } from '@axe/features/card/hand-rail/hand-card-context-menu';
 import { CardFacePreviewComponent } from '@axe/ui/components/card-face-preview/card-face-preview.component';
@@ -117,12 +117,17 @@ export class HandDrawPanelComponent {
   }
 
   /**
-   * The URL of a card's back, which is all of another player's hand that is shown; the empty image
-   * when the card has no back.
+   * The URL of the side of a card in another player's hand that is shown: its front where its holder
+   * has shown it to everyone, its back otherwise; the empty image where the card has no such side.
    */
-  backImageUrl(card: Card): string {
+  shownImageUrl(card: Card): string {
     this.objectChange.fileVersion();
-    return this.imageService.getEmptyOr(card.backImage).url;
+    return this.imageService.getEmptyOr(card.isFront ? card.frontImage : card.backImage).url;
+  }
+
+  /** The side of a card in another player's hand that is shown, which decides the words laid over it. */
+  shownSide(card: Card): CardSideShown {
+    return card.isFront ? 'front' : 'back';
   }
 
   /** Opens the hand of the player the user picked from the list. */

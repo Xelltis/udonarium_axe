@@ -5,6 +5,9 @@ import { ObjectFactory } from '@axe/core/sync/object-factory';
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { xml2element } from '@axe/core/util/xml-util';
+import { Card } from '@axe/domain/card/card';
+import { handLocationOf } from '@axe/domain/card/hand-location';
+import { HAND_REVEALS } from '@axe/domain/card/hand-reveal';
 import { buffKindMarkOf, buffKindOf } from '@axe/domain/character/buff-kind';
 import { BuffManager } from '@axe/domain/character/buff-manager';
 import { buffEffectTimingOf, buffTimingOf, writeBuffEffectTiming } from '@axe/domain/character/buff-timing';
@@ -169,6 +172,85 @@ describe('save and load round trip', () => {
       expect(Config.instance.roomRuleAnswers.zocMode).toBeNull();
       expect(Config.instance.roomRuleAnswers.cellDistance).toBeNull();
       expect(Config.instance.roomRuleAnswers.moveRangeEnabled).toBeNull();
+    });
+
+    describe('how the room shows the cards held in hands', () => {
+      it('carries each way through a save and a load', () => {
+        for (const reveal of HAND_REVEALS) {
+          Config.instance.handReveal = reveal;
+          const xml = serializer.toXml(Config.instance);
+          Config.instance.handReveal = reveal === 'none' ? 'all' : 'none';
+
+          serializer.parseXml(xml);
+
+          expect(Config.instance.handReveal, reveal).toBe(reveal);
+        }
+      });
+
+      it('reads a room saved before there was a way, and one with a word it does not know, as each holder choosing', () => {
+        serializer.parseXml('<config identifier="Config" _defaultDiceBot="DiceBot"></config>');
+        expect(Config.instance.handReveal).toBe('each');
+
+        serializer.parseXml('<config identifier="Config" _handReveal="some"></config>');
+        expect(Config.instance.handReveal).toBe('each');
+      });
+
+      it('adds one attribute to what an older version reads, and changes none of the others', () => {
+        const config = Config.instance;
+        const chosen = serializer.toXml(config);
+        config.handReveal = 'all';
+        const shown = serializer.toXml(config);
+
+        expect(chosen).toContain('_handReveal=""');
+        expect(shown).not.toBe(chosen);
+        expect(shown.replace(' _handReveal="all"', '')).toBe(chosen.replace(' _handReveal=""', ''));
+      });
+
+      it('reads each holder choosing from an older peer that sends the config without the way, or with it empty', () => {
+        const config = Config.instance;
+        config.handReveal = 'none';
+        const context = config.toContext();
+        const { _handReveal: _left, ...withoutWay } = context.syncData['attributes'] as Record<string, unknown>;
+        const arrives = (attributes: Record<string, unknown>) =>
+          config.apply({ ...config.toContext(), syncData: { ...context.syncData, attributes } });
+
+        arrives({ ...withoutWay, _handReveal: 'none' });
+        expect(config.handReveal).toBe('none');
+        for (const attributes of [withoutWay, { ...withoutWay, _handReveal: '' }, { ...withoutWay, _handReveal: 1 }]) {
+          arrives(attributes);
+          expect(config.handReveal).toBe('each');
+        }
+      });
+    });
+  });
+
+  describe('a card shown in a hand', () => {
+    /** The attributes of a saved element, built by hand: happy-dom will not read a dotted attribute name. */
+    function attributesOf(written: Record<string, string>): NamedNodeMap {
+      return Object.entries(written).map(([name, value]) => ({ name, value })) as unknown as NamedNodeMap;
+    }
+
+    it('is saved face up in the hand it is held in, as an older version saves any card', () => {
+      const card = Card.create('切り札', 'front.webp', 'back.webp');
+      card.toHand('me', 1, true);
+
+      const xml = serializer.toXml(card);
+      card.destroy();
+
+      expect(xml).toContain(`location.name="${handLocationOf('me')}"`);
+      expect(xml).toContain('state="0"');
+    });
+
+    it('reads back shown where it was saved shown, and face down where it was saved before there was showing', () => {
+      const shown = Card.create('切り札', 'front.webp', 'back.webp');
+      shown.parseAttributes(attributesOf({ state: '0', owner: '', 'location.name': handLocationOf('other') }));
+      const held = Card.create('伏せ札', 'front.webp', 'back.webp');
+      held.parseAttributes(attributesOf({ state: '1', owner: '', 'location.name': handLocationOf('other') }));
+
+      expect([shown.isInAnyHand, shown.isFront, shown.isVisible]).toEqual([true, true, true]);
+      expect([held.isInAnyHand, held.isFront, held.isVisible]).toEqual([true, false, false]);
+      shown.destroy();
+      held.destroy();
     });
   });
 

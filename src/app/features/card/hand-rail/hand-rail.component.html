@@ -32,6 +32,32 @@
         >
           <i class="material-icons text-[14px]!">back_hand</i>
         </button>
+        @if (revealOffered()) {
+          <button
+            class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex h-5.5 transform-none items-center justify-center border-none bg-transparent px-1 py-0.5 leading-none shadow-none transition-colors outline-none hover:border-transparent hover:shadow-none disabled:cursor-default disabled:opacity-40"
+            [title]="
+              (revealableCount() > 0 ? 'feature.card.hand.revealHand' : 'feature.card.hand.noneToReveal') | transloco
+            "
+            [attr.aria-label]="'feature.card.hand.revealHand' | transloco"
+            data-testid="hand-reveal-all"
+            [disabled]="revealableCount() < 1"
+            (click)="revealHand()"
+          >
+            <i class="material-icons text-[14px]!">public</i>
+          </button>
+        }
+        @if (hideOffered()) {
+          <button
+            class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex h-5.5 transform-none items-center justify-center border-none bg-transparent px-1 py-0.5 leading-none shadow-none transition-colors outline-none hover:border-transparent hover:shadow-none disabled:cursor-default disabled:opacity-40"
+            [title]="(hideableCount() > 0 ? 'feature.card.hand.hideHand' : 'feature.card.hand.noneToHide') | transloco"
+            [attr.aria-label]="'feature.card.hand.hideHand' | transloco"
+            data-testid="hand-hide-all"
+            [disabled]="hideableCount() < 1"
+            (click)="hideHand()"
+          >
+            <i class="material-icons text-[14px]!">public_off</i>
+          </button>
+        }
         <button
           class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex h-5.5 transform-none items-center justify-center border-none bg-transparent px-1 py-0.5 leading-none shadow-none transition-colors outline-none hover:border-transparent hover:shadow-none disabled:cursor-default disabled:opacity-40"
           [title]="(pairCount() > 0 ? 'feature.card.hand.discardPairs' : 'feature.card.hand.noPairs') | transloco"
@@ -93,6 +119,17 @@
                   [frameHeight]="cardHeightPx"
                   side="front"
                 />
+                @if (card.isFront) {
+                  <span
+                    class="bg-ui-accent-solid shadow-ui-sm absolute top-0.5 left-0.5 z-2 inline-flex size-4 items-center justify-center rounded-full text-white"
+                    [title]="'feature.card.hand.revealed' | transloco"
+                    [attr.aria-label]="'feature.card.hand.revealed' | transloco"
+                    role="img"
+                    data-testid="hand-card-revealed"
+                  >
+                    <i class="material-icons text-[11px]!">public</i>
+                  </span>
+                }
               </div>
 
               @if (hovered() === card.identifier) {
@@ -119,6 +156,30 @@
                       >visibility_off</i
                     >
                   </button>
+
+                  @if (mayReveal(card)) {
+                    <button
+                      class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex h-5 transform-none cursor-pointer items-center justify-center border-none bg-transparent px-1 leading-none shadow-none transition-colors outline-none hover:border-transparent hover:shadow-none"
+                      [ngClass]="isTouch() ? 'h-8! px-3!' : ''"
+                      [title]="'feature.card.hand.reveal' | transloco"
+                      [attr.aria-label]="'feature.card.hand.reveal' | transloco"
+                      data-testid="hand-card-reveal"
+                      (click)="revealCard(card)"
+                    >
+                      <i class="material-icons text-[13px]!" [ngClass]="isTouch() ? 'text-[18px]!' : ''">public</i>
+                    </button>
+                  } @else if (mayHide(card)) {
+                    <button
+                      class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex h-5 transform-none cursor-pointer items-center justify-center border-none bg-transparent px-1 leading-none shadow-none transition-colors outline-none hover:border-transparent hover:shadow-none"
+                      [ngClass]="isTouch() ? 'h-8! px-3!' : ''"
+                      [title]="'feature.card.hand.hide' | transloco"
+                      [attr.aria-label]="'feature.card.hand.hide' | transloco"
+                      data-testid="hand-card-hide"
+                      (click)="hideCard(card)"
+                    >
+                      <i class="material-icons text-[13px]!" [ngClass]="isTouch() ? 'text-[18px]!' : ''">public_off</i>
+                    </button>
+                  }
 
                   @if (giveTargets().length > 0) {
                     <button

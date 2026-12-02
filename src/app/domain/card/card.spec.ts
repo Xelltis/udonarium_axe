@@ -319,6 +319,21 @@ describe('Card', () => {
       expect(card.owner).toBe('');
     });
 
+    it('moves a card into a hand face up, shown to everyone, where asked, and still out of its owners keeping', () => {
+      const card = new Card();
+      card.state = CardState.BACK;
+      card.owner = 'me';
+
+      card.toHand('other', 7, true);
+
+      expect([card.location.name, card.state, card.owner, card.handOrder]).toEqual([
+        'hand:other',
+        CardState.FRONT,
+        '',
+        7,
+      ]);
+    });
+
     it('puts a card played face up back on the table', () => {
       const card = new Card();
       card.toHand('me');
@@ -391,6 +406,19 @@ describe('Card', () => {
       expect(card.isInMyHand).toBe(false);
       expect(card.isInAnyHand).toBe(true);
       expect(card.isVisible).toBe(false);
+    });
+
+    it('one shown from somebody elses hand can, its front and its words alike', () => {
+      const card = Card.create('切り札', 'front.webp', 'back.webp');
+      card.faceText = '表の文字';
+      card.backText = '裏の文字';
+
+      vi.spyOn(Network.instance, 'peerContext', 'get').mockReturnValue({ userId: 'me' } as IPeerContext);
+      card.toHand('other', 1, true);
+
+      expect([card.isInMyHand, card.isVisible]).toEqual([false, true]);
+      expect([card.wordsShownOn(), card.wordsShownOn('front')]).toEqual(['表の文字', '表の文字']);
+      card.destroy();
     });
 
     it('should not be visible when face down and not in hand', () => {

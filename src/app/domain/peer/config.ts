@@ -3,6 +3,7 @@ import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { InnerXml } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { BattleSettings, readBattleSettings, writeBattleSettings } from '@axe/domain/battle/battle-settings';
+import { asHandReveal, DEFAULT_HAND_REVEAL, type HandReveal } from '@axe/domain/card/hand-reveal';
 import {
   ControllerResourcePick,
   readControllerResourcePick,
@@ -82,6 +83,7 @@ export class Config extends withRuleAnswers() implements InnerXml {
   @SyncVar('_turnTick') private _turnTick: string = '';
   @SyncVar('_resourceSliderDefault') private _resourceSliderDefault: string = '';
   @SyncVar('_pieceGaugeNames') private _pieceGaugeNames: string = '';
+  @SyncVar('_handReveal') private _handReveal: string = '';
 
   // How the round is taken, which is the room's own decision rather than a table's.
   @SyncVar('_turnOrderMode') private _turnOrderMode: string = '';
@@ -464,6 +466,20 @@ export class Config extends withRuleAnswers() implements InnerXml {
    */
   static pieceGaugeNamesInRoom(): PieceGaugeNames {
     return ObjectStore.instance.get<Config>('Config')?.pieceGaugeNameSet ?? NO_PIECE_GAUGE_NAMES;
+  }
+
+  /**
+   * How the room shows the cards held in hands: each holder choosing card by card, every card shown,
+   * or none. Each holder chooses in a room saved before there was a choice, in one sent by an older
+   * version that knows nothing of it, and for a word some other version wrote that this one does not
+   * know. That way is kept as nothing written, which every version reads alike.
+   */
+  get handReveal(): HandReveal {
+    return asHandReveal(this._handReveal);
+  }
+  set handReveal(reveal: HandReveal) {
+    const known = asHandReveal(reveal);
+    this._handReveal = known === DEFAULT_HAND_REVEAL ? '' : known;
   }
 
   /** How the round decides whose turn it is: by initiative, or side by side; anything unknown reads as the default. */

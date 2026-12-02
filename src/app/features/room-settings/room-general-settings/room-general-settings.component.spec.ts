@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { Card } from '@axe/domain/card/card';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement, DataElementAttribute, DataElementRole, DataElementType } from '@axe/domain/data/data-element';
 import { Config } from '@axe/domain/peer/config';
@@ -74,6 +75,30 @@ describe('RoomGeneralSettingsComponent', () => {
     await fixture.whenStable();
 
     expect(Config.instance.diceStage).toBe('frame');
+    expect(select.disabled).toBe(true);
+  });
+
+  it('lets the master choose how the room shows hands, turning the cards already held, and leaves it to the master', async () => {
+    const held = Card.create('カード', 'front.webp', 'back.webp');
+    held.toHand('somebody');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector('[data-testid="hand-reveal"]');
+    expect([select.options.length, select.selectedIndex, select.disabled]).toEqual([3, 0, false]);
+
+    select.selectedIndex = 1;
+    select.dispatchEvent(new Event('change'));
+    expect([Config.instance.handReveal, held.isFront]).toEqual(['all', true]);
+
+    PeerCursor.myCursor.role = PeerRole.Player;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    component.handReveal.value = 'none';
+    // A model-bound control takes its disabled state a turn after the binding changes.
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect([Config.instance.handReveal, held.isFront]).toEqual(['all', true]);
     expect(select.disabled).toBe(true);
   });
 

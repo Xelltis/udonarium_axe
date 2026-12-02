@@ -16,6 +16,8 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card, CardState } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
 import { handLocationOf } from '@axe/domain/card/hand-location';
+import type { HandReveal } from '@axe/domain/card/hand-reveal';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { HandRailComponent } from '@axe/features/card/hand-rail/hand-rail.component';
@@ -342,6 +344,117 @@ describe('HandRailComponent', () => {
       expect(ask).toHaveBeenCalledOnce();
       expect(card.location.name).toBe(handLocationOf('discarder'));
       expect(stacksMade()).toEqual([]);
+    });
+  });
+
+  describe('showing the hand to everyone', () => {
+    const made: { destroy(): void }[] = [];
+
+    function held(state: CardState, handOrder: number): Card {
+      const card = makeCard(handLocationOf('revealer'));
+      card.state = state;
+      card.handOrder = handOrder;
+      made.push(card);
+      return card;
+    }
+
+    async function draw(): Promise<void> {
+      fixture.detectChanges();
+      await fixture.whenStable();
+    }
+
+    async function openTheRail(): Promise<void> {
+      TestBed.inject(HandRailService).open();
+      await draw();
+    }
+
+    async function roomShows(reveal: HandReveal): Promise<void> {
+      Config.instance.handReveal = reveal;
+      TestBed.inject(ObjectChangeService).notifyChanged('Config');
+      await draw();
+    }
+
+    async function hover(card: Card | null): Promise<void> {
+      (component as unknown as { setHovered(card: Card | null): void }).setHovered(card);
+      await draw();
+    }
+
+    function shown(testId: string): HTMLButtonElement | null {
+      return fixture.nativeElement.querySelector(`[data-testid="${testId}"]`);
+    }
+
+    beforeEach(() => {
+      // A hand of its own, as cards earlier tests left in the hand of 'me' would count in it.
+      PeerCursor.myCursor.userId = 'revealer';
+      vi.spyOn(TestBed.inject(ChatMessageService), 'sendSystemNotice').mockReturnValue(null!);
+    });
+
+    afterEach(() => {
+      for (const object of made.splice(0)) object.destroy();
+      const config = ObjectStore.instance.get('Config');
+      if (config) ObjectStore.instance.remove(config);
+      Config.forget();
+      vi.restoreAllMocks();
+    });
+
+    it('marks a card shown from the hand, and offers to hide it again and to show one still hidden', async () => {
+      const open = held(CardState.FRONT, 1);
+      const closed = held(CardState.BACK, 2);
+      await openTheRail();
+
+      expect(fixture.nativeElement.querySelectorAll('[data-testid="hand-card-revealed"]')).toHaveLength(1);
+      await hover(open);
+      expect([shown('hand-card-reveal'), shown('hand-card-hide')]).toEqual([null, expect.anything()]);
+
+      shown('hand-card-hide')!.click();
+      await draw();
+      expect(open.isFront).toBe(false);
+      expect(fixture.nativeElement.querySelector('[data-testid="hand-card-revealed"]')).toBeNull();
+
+      await hover(closed);
+      shown('hand-card-reveal')!.click();
+      await draw();
+      expect([closed.isFront, closed.location.name]).toEqual([true, handLocationOf('revealer')]);
+    });
+
+    it('offers no hiding where every hand is shown, and no showing where none is', async () => {
+      const card = held(CardState.FRONT, 1);
+      await openTheRail();
+      expect([shown('hand-reveal-all'), shown('hand-hide-all')]).toEqual([expect.anything(), expect.anything()]);
+
+      await roomShows('all');
+      expect([shown('hand-reveal-all'), shown('hand-hide-all')]).toEqual([expect.anything(), null]);
+      await hover(card);
+      expect([shown('hand-card-reveal'), shown('hand-card-hide')]).toEqual([null, null]);
+
+      card.state = CardState.BACK;
+      TestBed.inject(ObjectChangeService).notifyChanged(card.identifier);
+      await roomShows('none');
+      expect([shown('hand-reveal-all'), shown('hand-hide-all')]).toEqual([null, null]);
+      expect([shown('hand-card-reveal'), shown('hand-card-hide')]).toEqual([null, null]);
+    });
+
+    it('asks before showing the whole hand, and shows nothing when the reader thinks better of it', async () => {
+      const cards = [held(CardState.BACK, 1), held(CardState.BACK, 2)];
+      await openTheRail();
+
+      shown('hand-reveal-all')!.click();
+      await fixture.whenStable();
+      expect(ask).toHaveBeenCalledOnce();
+      expect(String(ask.mock.calls[0][0])).toContain('2');
+      expect(cards.some((card) => card.isFront)).toBe(false);
+
+      ask.mockResolvedValue(true);
+      shown('hand-reveal-all')!.click();
+      await fixture.whenStable();
+      await draw();
+      expect(cards.every((card) => card.isFront)).toBe(true);
+      expect(shown('hand-reveal-all')!.disabled).toBe(true);
+
+      shown('hand-hide-all')!.click();
+      await draw();
+      expect(cards.some((card) => card.isFront)).toBe(false);
+      expect(ask).toHaveBeenCalledTimes(2);
     });
   });
 

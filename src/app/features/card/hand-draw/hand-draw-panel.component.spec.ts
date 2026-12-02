@@ -155,6 +155,30 @@ describe('HandDrawPanelComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('宝の地図');
   });
 
+  it('lays a card its holder has shown face up, its front and the words on it, and the rest face down', () => {
+    peer('other', 'あいて');
+    const front = ImageStorage.instance.add('hand-draw-panel-front.png');
+    try {
+      const open = Card.create('カード', front.identifier, back.identifier);
+      created.push(open);
+      open.faceText = '宝の地図';
+      open.backText = '罠';
+      open.toHand('other', 1, true);
+      const closed = card('s02', 'other');
+      closed.backText = '裏の印';
+      fixture.detectChanges();
+
+      component.select('other');
+      fixture.detectChanges();
+
+      const previews = [...fixture.nativeElement.querySelectorAll('card-face-preview')] as HTMLElement[];
+      expect(previews.map((preview) => preview.textContent?.trim())).toEqual(['宝の地図', '裏の印']);
+      expect(fixture.nativeElement.textContent).not.toContain('罠');
+    } finally {
+      ImageStorage.instance.delete(front.identifier);
+    }
+  });
+
   it('takes a chosen card into your own hand and out of theirs', () => {
     peer('other', 'あいて');
     const drawn = card('s01', 'other');

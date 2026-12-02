@@ -1328,7 +1328,15 @@
         "sortManual": "As arranged by hand",
         "sortSuit": "By suit",
         "sortRank": "By rank",
-        "sortName": "By name"
+        "sortName": "By name",
+        "reveal": "Show to everyone",
+        "hide": "Hide again",
+        "revealed": "Shown to everyone",
+        "revealHand": "Show your hand",
+        "hideHand": "Hide your hand",
+        "noneToReveal": "No card is hidden",
+        "noneToHide": "No card is shown",
+        "revealHandConfirm": "Show all {{count}} cards in your hand to everyone?"
       },
       "title": "Card",
       "settingTitle": "Card settings",
@@ -1372,7 +1380,9 @@
         "gaveFromHand": "{{from}} gave a card to {{to}}",
         "handedOver": "{{name}} handed {{from}}'s {{count}} cards over to {{to}}",
         "discardedPairs": "{{name}} discarded pairs of {{ranks}}",
-        "discardedHand": "{{name}} discarded their whole hand ({{count}} cards)"
+        "discardedHand": "{{name}} discarded their whole hand ({{count}} cards)",
+        "revealedHand": "{{name}} showed their hand to everyone ({{count}} cards)",
+        "hidHand": "{{name}} hid their hand"
       },
       "drawPanel": {
         "title": "Draw from a hand",
@@ -3883,6 +3893,12 @@
       "turnTick": "Play a tick on other turns",
       "turnTickHint": "When another player's character or an NPC begins its turn, a quiet single note plays on everyone else's screen.",
       "speechBubblesHint": "A public line said as a character on the table shows over its piece for a few seconds, only the words in 「」 where there are any. Whispers, secret lines, and dice or command lines do not show. Each person can hide them on their own screen from the toolbar",
+      "sectionHandReveal": "Showing hands",
+      "handReveal": "How hands are shown",
+      "handReveal_each": "Each player chooses",
+      "handReveal_all": "Every hand shown",
+      "handReveal_none": "No hand shown",
+      "handRevealHint": "Where each player chooses, a holder shows or hides the cards in their hand one by one. Every hand shown keeps every hand face up, and no hand shown lets nobody show a card. Changing it turns the cards already held to match at once",
       "sectionControllerResources": "Values and resources on the remote",
       "controllerResourcesShowAll": "Show all",
       "controllerResourcesHideAll": "Hide all",

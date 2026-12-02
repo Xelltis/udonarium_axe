@@ -1328,7 +1328,15 @@
         "sortManual": "직접 놓은 순서",
         "sortSuit": "무늬 순",
         "sortRank": "숫자 순",
-        "sortName": "이름 순"
+        "sortName": "이름 순",
+        "reveal": "공개하기",
+        "hide": "엎어 두기",
+        "revealed": "공개 중",
+        "revealHand": "패 공개하기",
+        "hideHand": "패 엎어 두기",
+        "noneToReveal": "엎어 둔 카드가 없습니다",
+        "noneToHide": "공개 중인 카드가 없습니다",
+        "revealHandConfirm": "패 {{count}}장을 모두에게 공개합니다."
       },
       "title": "카드",
       "settingTitle": "카드 설정",
@@ -1372,7 +1380,9 @@
         "gaveFromHand": "{{from}}이(가) {{to}}에게 패를 1장 건넸습니다",
         "handedOver": "{{name}}이(가) {{from}}의 패 {{count}}장을 {{to}}에게 넘겼습니다",
         "discardedPairs": "{{name}}이(가) {{ranks}} 페어를 버렸습니다",
-        "discardedHand": "{{name}}이(가) 패를 전부 버렸습니다({{count}}장)"
+        "discardedHand": "{{name}}이(가) 패를 전부 버렸습니다({{count}}장)",
+        "revealedHand": "{{name}}이(가) 패를 공개했습니다({{count}}장)",
+        "hidHand": "{{name}}이(가) 패를 엎어 두었습니다"
       },
       "drawPanel": {
         "title": "상대의 패에서 뽑기",
@@ -3883,6 +3893,12 @@
       "turnTick": "다른 사람의 차례에 틱 울리기",
       "turnTickHint": "다른 사람의 캐릭터나 NPC의 차례가 시작되면 나머지 모두의 화면에서 작게 한 번 울립니다.",
       "speechBubblesHint": "테이블 위 캐릭터로 말한 공개 발언이 그 말 위에 몇 초간 표시됩니다. 「」가 있으면 그 안만 표시합니다. 귓속말·시크릿·주사위나 명령 발언은 표시되지 않습니다. 각자 툴바에서 자기 화면에서만 숨길 수 있습니다",
+      "sectionHandReveal": "패 공개",
+      "handReveal": "패를 보여주는 방식",
+      "handReveal_each": "각자 선택",
+      "handReveal_all": "모두 공개",
+      "handReveal_none": "공개 안 함",
+      "handRevealHint": "각자 선택에서는 주인이 패의 카드를 한 장씩 공개하거나 엎어 둘 수 있습니다. 모두 공개에서는 모든 사람의 패가 늘 앞면이 되고, 공개 안 함에서는 아무도 공개할 수 없습니다. 바꾸면 지금 있는 패도 바로 맞춰집니다",
       "sectionControllerResources": "리모컨에 표시할 수치와 리소스",
       "controllerResourcesShowAll": "모두 표시",
       "controllerResourcesHideAll": "모두 끄기",

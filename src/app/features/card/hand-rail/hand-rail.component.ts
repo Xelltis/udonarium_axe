@@ -32,6 +32,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { clamp } from '@axe/core/util/clamp';
 import { Card } from '@axe/domain/card/card';
 import { isHandCardOf } from '@axe/domain/card/hand-cards';
+import { mayHideHandCard, mayRevealHandCard } from '@axe/domain/card/hand-reveal';
 import { sortHandCards } from '@axe/domain/card/hand-sort';
 import { findTrumpPairs } from '@axe/domain/card/trump-card';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
@@ -260,6 +261,58 @@ export class HandRailComponent {
   }
 
   protected readonly pairCount = computed(() => findTrumpPairs(this.cards()).length);
+
+  /** How the room shows the cards held in hands, which decides what this hand may show or hide. */
+  private readonly handReveal = this.cardGame.handReveal;
+
+  /** Whether the room lets anybody show a card from their hand at all. */
+  protected readonly revealOffered = computed(() => this.handReveal() !== 'none');
+
+  /** Whether the room lets a card shown from a hand be laid face down again. */
+  protected readonly hideOffered = computed(() => this.handReveal() === 'each');
+
+  /** How many cards in this hand could be shown just now. */
+  protected readonly revealableCount = computed(
+    () => this.cards().filter((card) => mayRevealHandCard(this.handReveal(), card)).length
+  );
+
+  /** How many cards shown from this hand could be laid face down again just now. */
+  protected readonly hideableCount = computed(
+    () => this.cards().filter((card) => mayHideHandCard(this.handReveal(), card)).length
+  );
+
+  /** Whether this card could be shown to everyone just now. */
+  protected mayReveal(card: Card): boolean {
+    return mayRevealHandCard(this.handReveal(), card);
+  }
+
+  /** Whether this card, shown to everyone, could be laid face down again just now. */
+  protected mayHide(card: Card): boolean {
+    return mayHideHandCard(this.handReveal(), card);
+  }
+
+  /** Shows one card to everyone, where it stays in the hand. */
+  protected revealCard(card: Card): void {
+    this.cardGame.revealInHand(card);
+  }
+
+  /** Lays one card shown from the hand face down again. */
+  protected hideCard(card: Card): void {
+    this.cardGame.hideInHand(card);
+  }
+
+  /** Shows every card in the hand to everyone, once the reader confirms it. */
+  protected async revealHand(): Promise<void> {
+    const count = this.cards().length;
+    if (this.revealableCount() < 1) return;
+    if (!(await this.confirm.ask(this.t('feature.card.hand.revealHandConfirm', { count })))) return;
+    this.cardGame.revealHand();
+  }
+
+  /** Lays every card shown from the hand face down again. */
+  protected hideHand(): void {
+    this.cardGame.hideHand();
+  }
 
   /** The other participants a card from this hand can be given to, as they come and go from the room. */
   protected readonly giveTargets = computed<CardSeat[]>(() => {

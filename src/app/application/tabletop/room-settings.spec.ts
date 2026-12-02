@@ -1,5 +1,7 @@
 import { ROOM_SETTINGS, type RoomSettingSources } from '@axe/application/tabletop/room-settings';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { Card, CardState } from '@axe/domain/card/card';
+import { handLocationOf } from '@axe/domain/card/hand-location';
 import { Config } from '@axe/domain/peer/config';
 import {
   resolveRoomRules,
@@ -16,6 +18,7 @@ describe('ROOM_SETTINGS', () => {
       config: () => Config.instance,
       rules: (): RoomRules => resolveRoomRules(Config.instance.roomRuleAnswers, { zocRange: 3 }),
       zone: () => resolveZoneRules(Config.instance.zoneRuleAnswers),
+      cards: () => ObjectStore.instance.getObjects<Card>(Card),
     };
   }
 
@@ -86,5 +89,35 @@ describe('ROOM_SETTINGS', () => {
     ROOM_SETTINGS.cellDistanceUnit.write(from, 'cell');
 
     expect([Config.instance.cellDistanceUnit, Config.instance.cellDistance]).toEqual(['cell', 1]);
+  });
+
+  describe('how the room shows the cards held in hands', () => {
+    function cardAt(location: string, state: CardState): Card {
+      const card = Card.create('カード', 'front.webp', 'back.webp');
+      card.setLocation(location);
+      card.state = state;
+      return card;
+    }
+
+    it('is the master’s to change, and each holder chooses until the room says otherwise', () => {
+      expect([ROOM_SETTINGS.handReveal.writer, ROOM_SETTINGS.handReveal.read(sources())]).toEqual(['shared', 'each']);
+    });
+
+    it('turns every card already held to match the way taken, and leaves the table alone', () => {
+      const from = sources();
+      const mine = cardAt(handLocationOf('me'), CardState.BACK);
+      const shown = cardAt(handLocationOf('other'), CardState.FRONT);
+      const onTable = cardAt('table', CardState.BACK);
+      const faces = () => [mine.isFront, shown.isFront, onTable.isFront];
+
+      ROOM_SETTINGS.handReveal.write(from, 'all');
+      expect([ROOM_SETTINGS.handReveal.read(from), ...faces()]).toEqual(['all', true, true, false]);
+
+      ROOM_SETTINGS.handReveal.write(from, 'each');
+      expect([ROOM_SETTINGS.handReveal.read(from), ...faces()]).toEqual(['each', true, true, false]);
+
+      ROOM_SETTINGS.handReveal.write(from, 'none');
+      expect([ROOM_SETTINGS.handReveal.read(from), ...faces()]).toEqual(['none', false, false, false]);
+    });
   });
 });

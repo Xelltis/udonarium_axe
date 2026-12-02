@@ -632,6 +632,10 @@ describe('AgentRoomKinds', () => {
       expect(() => call('change_object', { kind: 'config', fields: { dice_system: 'DiceBot' } })).toThrow(
         /Only the game master's seat may write the dice_system/
       );
+      expect(() => call('change_object', { kind: 'config', fields: { hand_reveal: 'all' } })).toThrow(
+        /Only the game master's seat may write the hand_reveal/
+      );
+      expect(Config.instance.handReveal).toBe('each');
       expect(call('change_object', { kind: 'config', fields: { jump_squares: 2 } })).toMatchObject({ jump_squares: 2 });
     });
   });
@@ -653,6 +657,7 @@ describe('AgentRoomKinds', () => {
       zone_of_control: 'zocMode',
       zone_of_control_reach: 'zocRange',
       engagement_zones: 'zoneEnabled',
+      hand_reveal: 'handReveal',
     };
 
     /** What the AI writes into each, which is not what the room starts with. */
@@ -671,6 +676,7 @@ describe('AgentRoomKinds', () => {
       zone_of_control: 'stop',
       zone_of_control_reach: 2,
       engagement_zones: true,
+      hand_reveal: 'none',
     };
 
     const entry = (key: RoomSettingKey) => ROOM_SETTINGS[key] as RoomSetting<RoomSettingKey, unknown>;

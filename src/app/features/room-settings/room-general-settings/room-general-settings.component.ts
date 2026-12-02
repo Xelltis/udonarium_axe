@@ -4,6 +4,7 @@ import { DiceBotCatalogService } from '@axe/application/dice/dice-bot-catalog.se
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { HAND_REVEALS, type HandReveal } from '@axe/domain/card/hand-reveal';
 import {
   ControllerResourcePick,
   controllerShowsResource,
@@ -22,7 +23,8 @@ import { NgSelectComponent } from '@ng-select/ng-select';
 
 /**
  * The general part of the room settings: the dice the room rolls with and where they tumble, the
- * bubbles over the pieces, and the items the remotes show. Only the master changes any of them.
+ * bubbles over the pieces, how the cards held in hands are shown, and the items the remotes show.
+ * Only the master changes any of them.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,6 +69,12 @@ export class RoomGeneralSettingsComponent {
 
   /** Whether what a character says shows in a bubble over its piece. */
   readonly speechBubbles = this.access.setting('speechBubblesEnabled');
+
+  /** The ways the room can show the cards held in hands. */
+  readonly handReveals: readonly HandReveal[] = HAND_REVEALS;
+
+  /** How the room shows the cards held in hands; taking another way turns every card held to match. */
+  readonly handReveal = this.access.setting('handReveal');
 
   /**
    * Every value and resource the pieces in the room carry, by name, which is what a remote could

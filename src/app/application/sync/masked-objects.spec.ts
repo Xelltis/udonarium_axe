@@ -148,6 +148,26 @@ describe('objects a room server hands over with parts kept back', () => {
     expect(card.isVisible).toBe(false);
   });
 
+  it("shows a player the face of a card shown in another's hand, which every seat is handed whole", () => {
+    const shown = (visibility.rooms.handCard as ObjectContext[]).map((context) =>
+      context.aliasName === 'card'
+        ? {
+            ...context,
+            syncData: {
+              ...context.syncData,
+              attributes: { ...(context.syncData['attributes'] as Record<string, unknown>), state: 0 },
+            },
+          }
+        : context
+    );
+    for (const context of shown) localDispatch('UPDATE_GAME_OBJECT', context, AUTHORITY_PEER_ID);
+    const card = ObjectStore.instance.get<Card>('card1')!;
+
+    expect([card.isInAnyHand, card.isInMyHand]).toEqual([true, false]);
+    expect(card.isFaceWithheld).toBe(false);
+    expect(card.isVisible).toBe(true);
+  });
+
   it('keeps a secret line it was handed emptied as a secret', () => {
     for (const context of handedTo('chat', 'player')) {
       localDispatch('UPDATE_GAME_OBJECT', context, AUTHORITY_PEER_ID);
