@@ -71,6 +71,20 @@
           </span>
           <span class="min-w-0 flex-1 truncate font-semibold" [appTextTooltip]="ailment.name">{{ ailment.name }}</span>
           @if (canEdit()) {
+            <i class="material-icons text-ui-dim shrink-0 text-[13px]! leading-none" aria-hidden="true">swap_vert</i>
+            <select
+              class="text-ui-muted hover:bg-ui-hover focus:bg-ui-input rounded-ui-sm shrink-0 cursor-pointer border-none bg-transparent p-0.5 text-[11px] outline-none"
+              [attr.name]="'ailment-kind-' + ailment.name"
+              [attr.data-testid]="'ailment-kind-' + ailment.name"
+              [ngModel]="kindOf(ailment)"
+              (ngModelChange)="setKind(ailment, $event)"
+              [title]="'feature.statusAilment.kindHint' | transloco"
+              [attr.aria-label]="'feature.character.buff.kind' | transloco"
+            >
+              @for (choice of kinds; track choice) {
+                <option [ngValue]="choice">{{ 'feature.character.buff.kind_' + choice | transloco }}</option>
+              }
+            </select>
             <button
               class="text-ui-muted hover:bg-ui-hover hover:text-ui-text flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent p-0 disabled:cursor-default disabled:opacity-30 [&_.material-icons]:text-[14px]!"
               type="button"

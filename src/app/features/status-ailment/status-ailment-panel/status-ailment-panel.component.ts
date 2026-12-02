@@ -6,6 +6,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { ModalService } from '@axe/application/ui/modal.service';
 import { BUFF_COLORS, resolveBuffColor } from '@axe/domain/character/buff-appearance';
 import { buffIconUrlOf } from '@axe/domain/character/buff-badge';
+import { BUFF_KINDS, type BuffKind, statusAilmentKindOf, withStatusAilmentKind } from '@axe/domain/character/buff-kind';
 import { BUFF_TIMINGS, BuffTiming } from '@axe/domain/character/buff-timing';
 import { StatusAilment, withRounds } from '@axe/domain/character/status-ailment';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
@@ -38,6 +39,7 @@ export class StatusAilmentPanelComponent {
   readonly ailments = this.ailmentService.ailments;
   readonly timings = BUFF_TIMINGS;
   readonly colors = BUFF_COLORS;
+  readonly kinds = BUFF_KINDS;
 
   readonly newName = signal('');
 
@@ -124,6 +126,17 @@ export class StatusAilmentPanelComponent {
   setTiming(ailment: StatusAilment, timing: string): void {
     if (!(BUFF_TIMINGS as readonly string[]).includes(timing)) return;
     this.replace(ailment, { ...ailment, timing: timing as BuffTiming });
+  }
+
+  /** The kind a buff laid from a state is, as the state is registered. */
+  kindOf(ailment: StatusAilment): BuffKind {
+    return statusAilmentKindOf(ailment);
+  }
+
+  /** Registers a state as a buff or a debuff; a value that is neither is ignored. */
+  setKind(ailment: StatusAilment, kind: string): void {
+    if (!(BUFF_KINDS as readonly string[]).includes(kind)) return;
+    this.replace(ailment, withStatusAilmentKind(ailment, kind as BuffKind));
   }
 
   /** Sets the effect text written onto a character when the state is ticked. */

@@ -230,12 +230,23 @@
               [placeholder]="'feature.controller.remote.buffInputPlaceholder' | transloco"
               (keydown.enter)="sendBuffChat($any($event))"
             ></textarea>
-            <button
-              class="bg-ui-accent-bg border-ui-accent text-ui-accent hover:bg-ui-accent-solid rounded-ui-sm inline-flex cursor-pointer items-center gap-0.75 border border-solid px-2.5 py-1 text-[12px] font-semibold whitespace-nowrap transition-[background,border-color] select-none hover:text-white [&_.material-icons]:text-[14px]!"
-              (click)="sendBuffChat(null)"
-            >
-              {{ 'feature.controller.remote.grant' | transloco }}
-            </button>
+            <div class="flex shrink-0 flex-col gap-1">
+              <button
+                class="bg-ui-accent-bg border-ui-accent text-ui-accent hover:bg-ui-accent-solid rounded-ui-sm inline-flex cursor-pointer items-center justify-center gap-0.75 border border-solid px-2.5 py-1 text-[12px] font-semibold whitespace-nowrap transition-[background,border-color] select-none hover:text-white [&_.material-icons]:text-[14px]!"
+                (click)="sendBuffChat(null)"
+              >
+                {{ 'feature.controller.remote.grant' | transloco }}
+              </button>
+              <button
+                class="text-ui-muted border-ui-border-panel hover:bg-ui-danger-bg hover:border-ui-danger hover:text-ui-danger rounded-ui-sm inline-flex cursor-pointer items-center justify-center gap-0.75 border border-solid bg-transparent px-2.5 py-1 text-[12px] whitespace-nowrap transition-[background,border-color] select-none [&_.material-icons]:text-[14px]!"
+                type="button"
+                data-testid="remote-buff-remove"
+                [title]="'feature.controller.remote.removeHint' | transloco"
+                (click)="removeBuffChat()"
+              >
+                {{ 'feature.controller.remote.remove' | transloco }}
+              </button>
+            </div>
           </div>
 
           <div

@@ -37,6 +37,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { Alarm } from '@axe/domain/alarm/alarm';
 import { asBattleSide, BATTLE_SIDES } from '@axe/domain/battle/battle-lineup';
 import { isHandLocation } from '@axe/domain/card/hand-location';
+import { BUFF_KINDS, type BuffKind, statusAilmentKindOf, withStatusAilmentKind } from '@axe/domain/character/buff-kind';
 import { BUFF_TIMINGS, type BuffTiming } from '@axe/domain/character/buff-timing';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import {
@@ -200,6 +201,12 @@ const AILMENT_PARTS: Readonly<Record<string, AgentSchema>> = {
   stat: text('The one-word status it moves while worn, as 移動; empty for none.', 50),
   op: { type: 'string', enum: STAT_OPS, description: 'How it moves the status: = holds it at, + adds, - takes off.' },
   amount: text('How far it moves the status, or what it holds it at.', 50),
+  kind: {
+    type: 'string',
+    enum: BUFF_KINDS,
+    description:
+      'Whether the buff it puts on is a debuff, which hinders, or a buff, which helps; what removing only buffs or only debuffs goes by. A new state is a debuff unless told otherwise.',
+  },
 };
 
 /**
@@ -1684,7 +1691,7 @@ export class AgentRoomKinds {
           'The states, in the order the inventory shows them as columns.',
           null,
           { type: 'object', properties: { name: { type: 'string' }, ...AILMENT_PARTS }, additionalProperties: false },
-          () => this.ailments.ailments().map((ailment) => ({ ...ailment }))
+          () => this.ailments.ailments().map((ailment) => ({ ...ailment, kind: statusAilmentKindOf(ailment) }))
         ),
         flagField<StatusAilmentCatalog>(
           'plays_effect',
@@ -1804,6 +1811,7 @@ export class AgentRoomKinds {
     }
     if (typeof args['op'] === 'string') next.op = args['op'];
     if (typeof args['amount'] === 'string') next.amount = args['amount'];
+    if (typeof args['kind'] === 'string') next = withStatusAilmentKind(next, args['kind'] as BuffKind);
     return next;
   }
 }

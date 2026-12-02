@@ -214,6 +214,13 @@ describe('sweeping buffs off the table', () => {
       expect(buffNames(knight)).toEqual(['毒', '加速', '毒霧', '祝福']);
     });
 
+    it('reads a buff with no mark named after a state the room registers as a buff as a buff', () => {
+      const blessed = [{ ...newStatusAilment('毒'), kind: 'buff' as const }];
+
+      expect(removeBuffsAcross([knight], { kind: 'debuffs' }, blessed)).toEqual({ characters: 1, buffs: 1 });
+      expect(buffNames(knight)).toEqual(['毒', '加速', '祝福']);
+    });
+
     it('reads every buff with no mark as a buff where the room keeps no states', () => {
       expect(removeBuffsAcross([knight], { kind: 'debuffs' })).toEqual({ characters: 1, buffs: 1 });
       expect(buffNames(knight)).toEqual(['毒', '加速', '祝福']);

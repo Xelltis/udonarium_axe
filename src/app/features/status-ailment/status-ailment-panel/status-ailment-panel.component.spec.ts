@@ -122,6 +122,58 @@ describe('StatusAilmentPanelComponent', () => {
     expect(service.ailments().map((entry) => entry.name)).toEqual(['毒']);
   });
 
+  describe('the kind each state is registered as', () => {
+    const choice = (name: string) =>
+      fixture.nativeElement.querySelector(`[data-testid="ailment-kind-${name}"]`) as HTMLSelectElement;
+    const pick = async (name: string, label: string) => {
+      const select = choice(name);
+      select.selectedIndex = [...select.options].findIndex((option) => option.textContent?.trim() === label);
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+
+    it('starts as a debuff, and is chosen row by row on the panel', async () => {
+      service.add('加護');
+      service.add('毒');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(choice('加護').selectedOptions[0].textContent?.trim()).toBe('デバフ');
+
+      await pick('加護', 'バフ');
+
+      expect(service.ailments().map((entry) => [entry.name, entry.kind])).toEqual([
+        ['加護', 'buff'],
+        ['毒', undefined],
+      ]);
+      expect(StatusAilmentCatalog.instance.value).toBe('加護 kind:buff\n毒');
+      expect(choice('加護').selectedOptions[0].textContent?.trim()).toBe('バフ');
+
+      await pick('加護', 'デバフ');
+      expect(StatusAilmentCatalog.instance.value).toBe('加護\n毒');
+    });
+
+    it('leaves a kind it does not know alone', () => {
+      service.add('加護');
+
+      component.setKind(service.ailments()[0], 'curse');
+
+      expect(service.ailments()[0]).not.toHaveProperty('kind');
+    });
+
+    it('offers no choice to one who cannot edit the table, nor takes one from them', () => {
+      service.add('加護');
+      vi.spyOn(TestBed.inject(RolePermissionService), 'canEditTabletop').mockReturnValue(false);
+      fixture.detectChanges();
+
+      component.setKind(service.ailments()[0], 'buff');
+
+      expect(choice('加護')).toBeNull();
+      expect(service.ailments()[0]).not.toHaveProperty('kind');
+      vi.restoreAllMocks();
+    });
+  });
+
   describe('the mark it wears', () => {
     afterEach(() => vi.restoreAllMocks());
 

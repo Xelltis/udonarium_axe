@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { newStatusAilment } from '@axe/domain/character/status-ailment';
+import { statusAilmentKindOf } from '@axe/domain/character/buff-kind';
+import { formatStatusAilments, newStatusAilment } from '@axe/domain/character/status-ailment';
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
 
 describe('StatusAilmentCatalog', () => {
@@ -110,6 +111,30 @@ describe('StatusAilmentCatalog', () => {
       room.playsEffectOnPlant = true;
       expect(update).toHaveBeenCalledTimes(1);
       update.mockRestore();
+    });
+  });
+
+  describe('the kind each state is registered as', () => {
+    it('travels with the list and comes back from saved data', () => {
+      StatusAilmentCatalog.instance.ailments = [{ ...newStatusAilment('加護'), kind: 'buff' }, newStatusAilment('毒')];
+      const xml = ObjectSerializer.instance.toXml(StatusAilmentCatalog.instance);
+      StatusAilmentCatalog.instance.ailments = [];
+
+      ObjectSerializer.instance.parseXml(xml.replace('identifier="StatusAilmentCatalog"', 'identifier="Loaded"'));
+
+      expect(xml).toContain('加護 kind:buff\n毒');
+      expect(StatusAilmentCatalog.instance.ailments.map(statusAilmentKindOf)).toEqual(['buff', 'debuff']);
+    });
+
+    it('is lost, back to a debuff, once a peer on an older version, which reads every field but the kind, writes the list again (route 4)', () => {
+      const room = StatusAilmentCatalog.instance;
+      room.ailments = [{ ...newStatusAilment('加護'), kind: 'buff', color: 'blue' }];
+
+      const readByOlder = room.ailments.map(({ kind: _kind, ...known }) => known);
+      room.value = formatStatusAilments([{ ...readByOlder[0], color: 'green' }]);
+
+      expect(`${room.value}`).toBe('加護 color:green');
+      expect(room.ailments.map(statusAilmentKindOf)).toEqual(['debuff']);
     });
   });
 

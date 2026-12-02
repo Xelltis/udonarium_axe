@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BattleLaunchService } from '@axe/application/battle/battle-launch.service';
 import { StatusAilmentService } from '@axe/application/character/status-ailment.service';
+import { CharacterMacroService } from '@axe/application/chat/character-macro.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
@@ -8,19 +9,29 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
-import { piecesDefeated$, type PiecesDefeatedEvent } from '@axe/core/event/domain-events';
+import {
+  piecesDefeated$,
+  type PiecesDefeatedEvent,
+  resourceEditMessage$,
+  type ResourceEditMessageEvent,
+} from '@axe/core/event/domain-events';
 import { Logger } from '@axe/core/logging/logger';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { buffKindOf } from '@axe/domain/character/buff-kind';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { newStatusAilment } from '@axe/domain/character/status-ailment';
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
+import { ChatMessage, ChatMessageTargetContext } from '@axe/domain/chat/chat-message';
+import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { DataElement, DataElementAttribute, DataElementRole, DataElementType } from '@axe/domain/data/data-element';
+import { applyBuffEdit } from '@axe/domain/data/resource-edit-helpers';
+import { ResourceEditProcessor } from '@axe/domain/data/resource-edit-processor';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { ChatSendService } from '@axe/features/chat/chat-send.service';
 import { RemoteControllerComponent } from '@axe/features/controller/remote-controller/remote-controller.component';
 import { expectClosesForAGuest } from '@axe/testing/closes-for-a-guest';
 import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testing/panel-drag-recovery';
@@ -274,6 +285,176 @@ describe('RemoteControllerComponent', () => {
       component.sendBuffChat(null);
 
       expect(target.buffs.find('盾')!.getAttribute(DataElementAttribute.BUFF_KIND)).toBe('debuff');
+    });
+  });
+
+  describe('taking a buff off from the buff field', () => {
+    let tab: ChatTab;
+    let first: GameCharacter;
+    let second: GameCharacter;
+    let speaker: GameCharacter;
+    let edits: ResourceEditMessageEvent[];
+    let stopListening: () => void;
+
+    const hpOf = (piece: GameCharacter) => Number(piece.detailDataElement!.getFirstElementByName('HP')!.currentValue);
+    const lay = (piece: GameCharacter, command: string) =>
+      applyBuffEdit({ command, object: piece, targeted: false }, piece);
+
+    /**
+     * Carries out the commands of every line sent since the last call, as the chat's dice bot does
+     * on hearing of them, and answers the system lines the tab holds.
+     */
+    async function carryOut(): Promise<string[]> {
+      const processor = new ResourceEditProcessor(
+        async () => ({ id: null, result: '', isSecret: false }),
+        async () => ({ ID: 'DiceBot' }) as never
+      );
+      const heard = edits.splice(0);
+      for (const edit of heard) {
+        await processor.checkResourceEditCommand(
+          ObjectStore.instance.get<ChatMessage>(edit.messageIdentifier)!,
+          (edit.messageTargetContext ?? []) as ChatMessageTargetContext[]
+        );
+      }
+      return tab.chatMessages.filter((message) => message.from === 'System').map((message) => message.text);
+    }
+
+    /** Says a line in the chat window as the speaker, aimed at the pieces marked on the table. */
+    function sayInChat(line: string): void {
+      TestBed.inject(ChatSendService).send(tab, {
+        text: line,
+        gameSystem: null,
+        sendFrom: speaker.identifier,
+        sendTo: '',
+        portraitIndex: 0,
+        messColor: '#000000',
+        replyTo: '',
+        quoteOf: '',
+        toTicker: false,
+      });
+    }
+
+    function clearTab(): void {
+      for (const message of [...tab.chatMessages]) message.destroy();
+    }
+
+    beforeEach(() => {
+      if (!ObjectStore.instance.get<DiceBot>('DiceBot')) new DiceBot('DiceBot').initialize();
+      tab = ChatTabList.instance.addChatTab('メイン');
+      fixture = TestBed.createComponent(RemoteControllerComponent);
+      component = fixture.componentInstance;
+      speaker = createChar('術者');
+      first = createChar('相手A');
+      second = createChar('相手B');
+      for (const piece of [first, second]) {
+        piece.setLocation('table');
+        piece.targeted = true;
+      }
+      component.character.set(speaker);
+      component.selectTab.set('table');
+      component.chatTabidentifier.set(tab.identifier);
+      fixture.detectChanges();
+      edits = [];
+      stopListening = resourceEditMessage$.subscribe((event) => edits.push(event));
+    });
+
+    afterEach(() => {
+      stopListening();
+      first.targeted = false;
+      second.targeted = false;
+      vi.restoreAllMocks();
+      for (const each of [...ChatTabList.instance.chatTabs]) each.destroy();
+    });
+
+    it('takes it off every ticked target by the chat’s own command, giving back what it moved and saying what the chat says', async () => {
+      const hpBefore = hpOf(first);
+      lay(first, '&!衰弱/HP/-/2/3');
+      lay(second, '&!衰弱/HP/-/2/3');
+      expect(hpOf(first)).toBe(hpBefore - 2);
+
+      component.text.set('衰弱 HP-2 3');
+      component.removeBuffChat();
+
+      expect(
+        edits.map((edit) => (edit.messageTargetContext as ChatMessageTargetContext[]).map((aimed) => aimed.text))
+      ).toEqual([['t&衰弱-', 't&衰弱-']]);
+      const fromPanel = await carryOut();
+      expect(first.buffs.find('衰弱')).toBeNull();
+      expect(second.buffs.find('衰弱')).toBeNull();
+      expect(hpOf(first)).toBe(hpBefore);
+      expect(hpOf(second)).toBe(hpBefore);
+      expect(fromPanel).toEqual(['[相手A] 衰弱を消去    [相手B] 衰弱を消去']);
+      expect(component.text()).toBe('');
+
+      clearTab();
+      lay(first, '&!衰弱/HP/-/2/3');
+      lay(second, '&!衰弱/HP/-/2/3');
+      sayInChat('t&衰弱-');
+      expect(await carryOut()).toEqual(fromPanel);
+    });
+
+    it('says what the chat says when no target wears a buff of the name, and takes nothing off', async () => {
+      first.buffs.addRound('毒', '継続', 3);
+      component.text.set('麻痺');
+      component.removeBuffChat();
+      const fromPanel = await carryOut();
+      const linesFromPanel = tab.chatMessages.map((message) => message.text);
+
+      clearTab();
+      sayInChat('t&麻痺-');
+
+      expect(await carryOut()).toEqual(fromPanel);
+      expect(tab.chatMessages.map((message) => message.text)).toEqual(linesFromPanel);
+      expect(fromPanel.join('')).not.toContain('消去');
+      expect(first.buffs.find('毒')).not.toBeNull();
+    });
+
+    it('may be pressed as the add button may: nothing for no name, the same error for no target', () => {
+      const send = vi.spyOn(TestBed.inject(CharacterMacroService), 'send');
+      first.buffs.addRound('毒', '継続', 3);
+
+      component.text.set('   ');
+      component.removeBuffChat();
+      component.sendBuffChat(null);
+      expect(component.errorMessageBuff).toBe('');
+
+      first.targeted = false;
+      second.targeted = false;
+      component.text.set('毒');
+      component.removeBuffChat();
+      const removing = component.errorMessageBuff;
+      component.errorMessageBuff = '';
+      component.sendBuffChat(null);
+
+      expect(removing).not.toBe('');
+      expect(removing).toBe(component.errorMessageBuff);
+      expect(send).not.toHaveBeenCalled();
+      expect(first.buffs.find('毒')).not.toBeNull();
+    });
+
+    it('sends nothing for a name the chat reads as another command, and says why', () => {
+      const send = vi.spyOn(TestBed.inject(CharacterMacroService), 'send');
+
+      for (const name of ['リセット', '*', 'R']) {
+        component.text.set(name);
+        component.removeBuffChat();
+
+        expect(component.errorMessageBuff, name).toContain(name);
+      }
+      expect(send).not.toHaveBeenCalled();
+      expect(component.text()).toBe('R');
+    });
+
+    it('offers the remove button beside the add button', () => {
+      const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '[data-testid="remote-buff-remove"]'
+      )!;
+      const removed = vi.spyOn(component, 'removeBuffChat');
+
+      button.click();
+
+      expect(button.textContent).toContain('外す');
+      expect(removed).toHaveBeenCalledOnce();
     });
   });
 

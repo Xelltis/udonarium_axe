@@ -6439,7 +6439,8 @@
       "pickIconImage": "Pick a picture",
       "stat": "Status it moves",
       "statPlaceholder": "Speed",
-      "statHint": "Name a status on the sheet and the state moves it while it is worn, giving back exactly that much when it comes off. A : before the name (:HP) leaves it moved when the state comes off. Empty moves nothing"
+      "statHint": "Name a status on the sheet and the state moves it while it is worn, giving back exactly that much when it comes off. A : before the name (:HP) leaves it moved when the state comes off. Empty moves nothing",
+      "kindHint": "The kind of the buff it puts on, which removing only buffs or only debuffs goes by. A debuff unless changed"
     },
     "seatDisplay": {
       "title": "Display on this device",
@@ -7830,6 +7831,9 @@
       "buffColorDefault": "Default",
       "buffInputPlaceholder": "Buff name [info] [rounds] [colour]",
       "grant": "Apply",
+      "remove": "Remove",
+      "removeHint": "Removes the buff of the typed name from the selected targets, as “&name-” does in chat",
+      "removeNotAName": "“{{name}}” reads as another command in chat, so it cannot be removed by name",
       "roundManagement": "Round controls",
       "roundDecrease": "Decrease R",
       "roundZeroClear": "Clear 0R",

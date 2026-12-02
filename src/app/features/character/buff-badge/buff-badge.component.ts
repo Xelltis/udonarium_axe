@@ -22,7 +22,7 @@ export class BuffBadgeComponent {
 
   readonly badge = input.required<BuffBadge>();
 
-  /** Whether the buff is a debuff: marked one, or unmarked and going by the name of a state the room keeps. */
+  /** Whether the buff is a debuff: marked one, or unmarked and going by the name of a state the room keeps registered as one. */
   protected readonly isDebuff = computed(() => {
     const badge = this.badge();
     return buffKindFrom(badge.kindMark, badge.name, this.statusAilments.ailments()) === 'debuff';

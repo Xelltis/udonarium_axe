@@ -748,6 +748,32 @@ describe('AgentRoomKinds', () => {
   });
 
   describe('status-ailment-catalog', () => {
+    it('lists the kind of every state, and registers it as a buff or a debuff, a debuff where it is left out', () => {
+      act('status-ailment-catalog', 'add', { name: '毒' });
+      act('status-ailment-catalog', 'add', { name: '加護', kind: 'buff', rounds: 3 });
+      const kinds = () =>
+        (view('status-ailment-catalog').ailments as { name: string; kind: string }[]).map((each) => [
+          each.name,
+          each.kind,
+        ]);
+
+      expect(kinds()).toEqual([
+        ['毒', 'debuff'],
+        ['加護', 'buff'],
+      ]);
+      expect(StatusAilmentCatalog.instance.value).toBe('毒\n加護 rounds:3 kind:buff');
+
+      act('status-ailment-catalog', 'change', { name: '加護', kind: 'debuff' });
+      act('status-ailment-catalog', 'change', { name: '毒', kind: 'buff' });
+      act('status-ailment-catalog', 'change', { name: '毒', rounds: 2 });
+
+      expect(kinds()).toEqual([
+        ['毒', 'buff'],
+        ['加護', 'debuff'],
+      ]);
+      expect(StatusAilmentCatalog.instance.value).toBe('毒 rounds:2 kind:buff\n加護 rounds:3');
+    });
+
     it('adds, changes, moves and removes states as the status ailment panel does', () => {
       beSeat(PeerRole.Player);
 

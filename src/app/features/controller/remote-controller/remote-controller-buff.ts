@@ -1,10 +1,18 @@
 import { BuffAppearance, parseBuffAppearance } from '@axe/domain/character/buff-appearance';
-import { splitBuffRounds } from '@axe/domain/character/buff-command';
+import { isPieceResetCommand, parseBuffClearanceCommand } from '@axe/domain/character/buff-bulk-removal';
+import {
+  buffCommandKind,
+  halfWidthBuffCommand,
+  readBuffStacking,
+  removedBuffName,
+  splitBuffRounds,
+} from '@axe/domain/character/buff-command';
 import { type BuffKind, buffKindMarkPicked } from '@axe/domain/character/buff-kind';
 import { BuffPileOn } from '@axe/domain/character/buff-stack';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
 import type { StatusAilment } from '@axe/domain/character/status-ailment';
+import { resourceCommandSites } from '@axe/domain/data/resource-command-words';
 import type { ResourceSlot } from '@axe/domain/data/resource-slot';
 
 export interface RemoteControllerSelect {
@@ -72,6 +80,26 @@ export function chosenKindMark(
   ailments: readonly StatusAilment[]
 ): BuffKind | null {
   return appearance.kind === undefined ? buffKindMarkPicked(picked, name, ailments) : null;
+}
+
+/**
+ * The chat line that takes the buff of this name off the pieces it is aimed at, `t&name-`, to be
+ * said aimed at them so that the chat's own command does the taking off and the telling.
+ *
+ * Null where the chat would read that line as anything but taking that one buff off, by the readers
+ * the chat carries a line out with: `&R-` counts every buff down, `&*-` and `&*デバフ-` clear the
+ * pieces, `&リセット-` resets them, and a colon or an ampersand in the name splits the line into
+ * other commands.
+ */
+export function buffRemovalLineOf(name: string): string | null {
+  const line = `t&${name}-`;
+  const words = resourceCommandSites(line);
+  if (words.sweeps.length > 0 || words.resources.length > 0 || words.buffs.length !== 1) return null;
+  const command = halfWidthBuffCommand(words.buffs[0].command);
+  if (isPieceResetCommand(command) || parseBuffClearanceCommand(command)) return null;
+  const read = readBuffStacking(command);
+  if (read.piles !== 'none' || buffCommandKind(read.command) !== 'remove') return null;
+  return removedBuffName(read.command) === name ? line : null;
 }
 
 /**

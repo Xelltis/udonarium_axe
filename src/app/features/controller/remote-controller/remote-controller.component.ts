@@ -64,10 +64,12 @@ import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { ControllerInputComponent } from '@axe/features/controller/controller-input/controller-input.component';
 import {
   addBuffRound,
+  buffRemovalLineOf,
   chosenKindMark,
   decreaseBuffRound,
   deleteZeroRoundBuffs,
   parseBuffInput,
+  type ParsedBuffInput,
   pileBuffRound,
   RemoteControllerSelect,
 } from '@axe/features/controller/remote-controller/remote-controller-buff';
@@ -363,8 +365,8 @@ export class RemoteControllerComponent {
   readonly buffKindPicked = signal<BuffKind | null>(null);
   /**
    * The kind the choice shows: the one picked by hand, or, left as it came, the kind the name typed
-   * makes the buff, a debuff for a state the room keeps and a buff for anything else. A kind written
-   * on the line itself still wins over it.
+   * makes the buff, the kind a state the room keeps is registered as and a buff for anything else
+   * (see `buffKindFrom`). A kind written on the line itself still wins over it.
    */
   readonly buffKind = computed<BuffKind>(() => {
     const name = parseBuffInput(this.text().trim())?.buffname ?? '';
@@ -421,15 +423,9 @@ export class RemoteControllerComponent {
    */
   sendBuffChat(event: KeyboardEvent | null): void {
     if (event) event.preventDefault();
-    const textVal = this.text().trim();
-    if (!textVal) return;
-    const parsed = parseBuffInput(textVal);
-    if (!parsed) return;
-    const gameCharacters = this.getTargetCharacters(true);
-    if (gameCharacters.length <= 0) {
-      this.errorMessageBuff = this.t('feature.controller.remote.noTarget');
-      return;
-    }
+    const typed = this.typedBuffAndTargets();
+    if (!typed) return;
+    const { parsed, targets: gameCharacters } = typed;
     const ci = this.controllerInputComponent();
     const parts = gameCharacters.map((o) => `[${saidNameOf(o)}]`).join('');
     const appearance = { ...parsed.appearance };
@@ -455,6 +451,59 @@ export class RemoteControllerComponent {
     });
     this.errorMessageBuff = '';
     this.text.set('');
+  }
+
+  /**
+   * Takes the buff named in the buff field off every ticked target, from the remove button.
+   *
+   * The panel's character says `t&name-` aimed at the targets, into the panel's tab, through the
+   * same sending a palette line goes through, so the chat's own command takes the buff off, puts
+   * back what it moved and reports it, a name none of them wears included, just as the command typed
+   * into the chat does. The name is the first word of the field, read as the add button reads
+   * it; a name the chat would read as another command (see {@link buffRemovalLineOf}) is refused
+   * with the reason shown. The button may be pressed as the add button may: empty text does
+   * nothing, and with no ticked target an error is shown instead.
+   */
+  removeBuffChat(): void {
+    const typed = this.typedBuffAndTargets();
+    if (!typed) return;
+    const name = typed.parsed.buffname;
+    const line = buffRemovalLineOf(name);
+    if (!line) {
+      this.errorMessageBuff = this.t('feature.controller.remote.removeNotAName', { name });
+      return;
+    }
+    const tab = this.sendableChatTabs().find((candidate) => candidate.identifier === this.chatTabidentifier());
+    const speaker = this.character();
+    if (!tab || !speaker) return;
+    const ci = this.controllerInputComponent();
+    this.characterMacro.send(speaker, line, {
+      tab,
+      gameSystem: this._gameSystem,
+      sendFrom: this.sendFrom,
+      portraitIndex: ci.portraitIndex(),
+      color: ci.selectChatColor,
+      bubbles: null,
+      targets: typed.targets,
+    });
+    this.errorMessageBuff = '';
+    this.text.set('');
+  }
+
+  /**
+   * The line typed into the buff field, read as a buff, and the ticked targets the add and remove
+   * buttons act on; null where there is nothing to act with, having shown an error where it is the
+   * targets that are missing.
+   */
+  private typedBuffAndTargets(): { parsed: ParsedBuffInput; targets: GameCharacter[] } | null {
+    const parsed = parseBuffInput(this.text().trim());
+    if (!parsed) return null;
+    const targets = this.getTargetCharacters(true);
+    if (targets.length <= 0) {
+      this.errorMessageBuff = this.t('feature.controller.remote.noTarget');
+      return null;
+    }
+    return { parsed, targets };
   }
 
   /**

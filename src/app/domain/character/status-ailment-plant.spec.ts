@@ -5,7 +5,7 @@ import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catal
 import { plantStatusAilment } from '@axe/domain/character/status-ailment-plant';
 import { applyBuffEdit } from '@axe/domain/data/resource-edit-helpers';
 
-describe('putting a state on a piece marks the buff a debuff (acceptance 2)', () => {
+describe('putting a state on a piece marks the buff the kind the state is registered as, a debuff unless said', () => {
   const poison = { ...newStatusAilment('毒'), effect: '毎R2点' };
   let character: GameCharacter;
 
@@ -45,6 +45,38 @@ describe('putting a state on a piece marks the buff a debuff (acceptance 2)', ()
     edit('&毒/薬になる毒/3/バフ');
 
     expect(buffKindMarkOf(character.buffs.find('毒')!)).toBe('buff');
+  });
+
+  describe('a state registered as a buff', () => {
+    const blessing = { ...newStatusAilment('加護'), effect: '防御+1', kind: 'buff' as const };
+
+    beforeEach(() => {
+      StatusAilmentCatalog.instance.ailments = [poison, blessing];
+    });
+
+    it('is marked a buff when it is ticked on, and when a buff command names it', () => {
+      plantStatusAilment(character, blessing);
+      expect(buffKindMarkOf(character.buffs.find('加護')!)).toBe('buff');
+
+      character.buffs.delete('加護');
+      edit('&加護');
+      expect(buffKindMarkOf(character.buffs.find('加護')!)).toBe('buff');
+    });
+
+    it('stays a buff once the room registers the state as a debuff again, or takes it off the list', () => {
+      plantStatusAilment(character, blessing);
+
+      StatusAilmentCatalog.instance.ailments = [poison, newStatusAilment('加護')];
+      expect(buffKindOf(character.buffs.find('加護')!, StatusAilmentCatalog.instance.ailments)).toBe('buff');
+      StatusAilmentCatalog.instance.ailments = [];
+      expect(buffKindOf(character.buffs.find('加護')!, StatusAilmentCatalog.instance.ailments)).toBe('buff');
+    });
+
+    it('is marked a debuff where the command putting it on says so', () => {
+      edit('&加護/呪われた加護/3/デバフ');
+
+      expect(buffKindMarkOf(character.buffs.find('加護')!)).toBe('debuff');
+    });
   });
 
   it('keeps the mark as the state is piled on and started over', () => {
