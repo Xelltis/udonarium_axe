@@ -10,7 +10,7 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
-import { PanelService } from '@axe/application/ui/panel.service';
+import { PanelFrame, PanelService } from '@axe/application/ui/panel.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { Network } from '@axe/core/network/network';
@@ -2076,7 +2076,8 @@ describe('GameObjectInventoryComponent', () => {
       it('stays on its list when folded to its bar, the turn order being a way of showing it apart from that', () => {
         fixture.detectChanges();
 
-        TestBed.inject(PanelService).isMinimized.set(true);
+        TestBed.inject(PanelService).attachTo({ isFolded: () => true } as unknown as PanelFrame);
+        expect(TestBed.inject(PanelService).isMinimized()).toBe(true);
 
         expect(component.isRoundView()).toBe(false);
 

@@ -56,8 +56,11 @@ export interface PanelFrameControl {
   icon: string;
   label: string;
   press: (panel: PanelService) => void;
-  /** Whether it is drawn just now; always, where this is left out. Read as a signal, so it can come and go. */
-  shown?: () => boolean;
+  /**
+   * Whether it is drawn just now on the panel its frame is showing, which it is handed; always, where
+   * this is left out. Read as a signal, so it can come and go.
+   */
+  shown?: (panel: PanelService) => boolean;
 }
 
 /** A panel's size in pixels. */
@@ -138,6 +141,17 @@ export interface PanelBox {
   readonly height: number;
 }
 
+/**
+ * How a frame stands floating on the table, which the panels it holds take with them where they are
+ * moved out to another window: the box it floats at, whether it is folded to its bar, and its
+ * quarter-turn. Panels coming back stand in a frame posed as the one they left (see `PanelFrame.pose`).
+ */
+export interface PanelPose {
+  readonly box: PanelBox;
+  readonly folded: boolean;
+  readonly rotation: PanelRotationDegrees;
+}
+
 /** A panel on its way from one frame to another. What it holds belongs to the frame. */
 export interface PanelHandoff {
   panel: PanelService;
@@ -167,8 +181,6 @@ export interface PanelFrame {
   panelCount: () => number;
   /** How big the frame is standing right now, which a panel's own remembered size is not. */
   frameSize: () => { width: number; height: number };
-  /** Where the frame is standing right now, read off the screen rather than off the panel. */
-  framePlace: () => { left: number; top: number };
   /** The document the frame is drawn in, which is another window's once it has been taken out. */
   frameDocument: () => Document;
   /** The frame goes, whatever it is holding. */
@@ -196,7 +208,13 @@ export interface PanelFrame {
   isAtRest: () => boolean;
   /** Where the frame stands and how large it is at rest, whatever way it shows its panel just now. */
   restingBox: () => PanelBox;
-  /** Whether it is folded to its bar. */
+  /**
+   * How the frame stands floating, whatever way it shows its panels just now: at the box it stood at
+   * before it was docked, while it is docked, and at the box it comes back to, while it fills the
+   * screen or is shrunk to its content; folded or not, and turned as it keeps.
+   */
+  pose: () => PanelPose;
+  /** Whether it is folded to its bar, read as a signal. */
   isFolded: () => boolean;
   /**
    * Stands a frame at rest at a box, folded to its bar or not, in front of the other panels: kept
@@ -251,7 +269,14 @@ export class PanelService {
   /** Told when the code of a panel opened by `openLazy` cannot be fetched. */
   private readonly loadFailureNotice = inject(LOAD_FAILURE_NOTICE);
   private readonly injector = inject(Injector);
-  private frame: PanelFrame | null = null;
+  /** The frame this panel stands in, followed as it moves from one frame to another; null once it is closed. */
+  private readonly heldIn = signal<PanelFrame | null>(null);
+  private get frame(): PanelFrame | null {
+    return this.heldIn();
+  }
+  private set frame(frame: PanelFrame | null) {
+    this.heldIn.set(frame);
+  }
   private actionRotationDegrees: PanelRotationDegrees = 0;
   private static readonly singles = new Map<string, PanelService>();
   /** The single names asked for and not arrived yet, each with the latest request for it. */
@@ -269,6 +294,8 @@ export class PanelService {
   private static readonly standing = new Set<PanelService>();
   /** Bumped whenever a panel comes to stand or goes, so that `standingPanels` can be followed. */
   private static readonly standingVersion = signal(0);
+  /** The frames put up in each layer, in the order they were put up, each until it goes (see `framesIn`). */
+  private static readonly framesByLayer = new Map<ViewContainerRef, Set<PanelFrame>>();
   /** The name this panel can be opened again by, empty for one that has none (see `PanelOption.reopenAs`). */
   reopenName = '';
   /**
@@ -330,8 +357,12 @@ export class PanelService {
   frameless: boolean = false;
   /** The least size the panel's content needs, as {@link PanelOption.leastSize} gives it; null for none. */
   leastSize: (() => PanelSize | null) | null = null;
-  /** Whether the panel is folded to its title bar. */
-  readonly isMinimized = signal(false);
+  /**
+   * Whether the panel is folded to its title bar: whether the frame it stands in is, read from that
+   * frame as it folds and unfolds, by whatever way, and as the panel moves from one frame to another.
+   * False while it stands in none.
+   */
+  readonly isMinimized: Signal<boolean> = computed(() => this.heldIn()?.isFolded() ?? false);
   /** Whether the panel is shrunk to its content, which the content asks for with `shrinkRequest$`. */
   readonly isShrunk = signal(false);
   /**
@@ -543,6 +574,7 @@ export class PanelService {
       injector,
     });
     panelComponentRef.instance.claimSelf(panelComponentRef);
+    PanelService.holdInLayer(parentViewContainerRef, panelComponentRef);
 
     const childPanelService: PanelService = panelComponentRef.injector.get(PanelService);
     childPanelService.frame = panelComponentRef.instance;
@@ -623,10 +655,31 @@ export class PanelService {
       injector: parent.injector,
     });
     panelComponentRef.instance.claimSelf(panelComponentRef);
+    PanelService.holdInLayer(parent, panelComponentRef);
     if (option) {
       this.applyPanelOption(panelComponentRef, panelComponentRef.injector.get(PanelService), option);
     }
     return panelComponentRef.instance;
+  }
+
+  /**
+   * The frames standing in a layer, in the order they were put up there; none for a layer that holds
+   * none. A window of its own draws its panels in the one frame of a layer of its own, which is how
+   * that frame is found to take more panels in.
+   */
+  framesIn(layer: ViewContainerRef): readonly PanelFrame[] {
+    return [...(PanelService.framesByLayer.get(layer) ?? [])];
+  }
+
+  /** Counts a frame among those standing in the layer it was put up in, until it goes. */
+  private static holdInLayer(layer: ViewContainerRef, ref: ComponentRef<PanelFrame>): void {
+    const held = PanelService.framesByLayer.get(layer) ?? new Set<PanelFrame>();
+    held.add(ref.instance);
+    PanelService.framesByLayer.set(layer, held);
+    ref.onDestroy(() => {
+      held.delete(ref.instance);
+      if (held.size === 0 && PanelService.framesByLayer.get(layer) === held) PanelService.framesByLayer.delete(layer);
+    });
   }
 
   /**

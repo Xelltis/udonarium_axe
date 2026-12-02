@@ -22,6 +22,7 @@ export const STORAGE_KEYS = {
   chatPersonalBookmarks: 'chat-personal-bookmarks',
   chatPreferences: 'chat-preferences',
   compassFace: 'axe.compass.face',
+  denseLayout: 'ui-dense-layout',
   djDeckOpen: 'mini-jukebox-dj-deck',
   effectAutoPlay: 'axe.effect.autoPlay',
   effectLibrarySize: 'axe.effect.librarySize',

@@ -22,6 +22,14 @@ export const Z_HOTBAR_MOBILE = 155;
 export const Z_DOCKED_PANEL = 0;
 
 /**
+ * A panel filling the screen, as one does on a narrow screen or once the reader asks for it: over the
+ * toolbars, the bands and the menu, and counted among the panels that float as they are brought
+ * forward, so a panel brought forward after it is drawn over it. It goes back to where it stood among
+ * them once it no longer fills the screen.
+ */
+export const Z_FILLED_PANEL = 201;
+
+/**
  * The edge of a column of docked panels, taken hold of to make the column wider or narrower: over
  * the panels docked in it, and under every floating panel, which is drawn after it at the least of
  * their numbers.

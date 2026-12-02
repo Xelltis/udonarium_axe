@@ -36,6 +36,7 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { BatchService } from '@axe/application/ui/batch.service';
+import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
@@ -128,9 +129,10 @@ const LIST_ROOM = 240;
 export class ChatInputComponent {
   protected readonly isCompact = inject(ViewportService).isCompact;
   private readonly mobileLayout = inject(MobileLayoutService);
+  private readonly denseLayout = inject(DenseLayoutService);
   protected readonly barButtonClass = CHAT_INPUT_BAR_BUTTON_CLASS;
   protected readonly barWordButtonClass =
-    'text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm m-0 flex h-7 min-w-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent px-1 py-0 text-[12px] font-semibold transition-colors hover:shadow-none pointer-coarse:h-8 pointer-coarse:min-w-8';
+    'text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm m-0 flex h-7 min-w-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent px-1 py-0 text-[12px] font-semibold transition-colors hover:shadow-none pointer-coarse:h-8 pointer-coarse:min-w-8 dense:pointer-fine:h-5.5';
   protected readonly ruleClass = 'bg-ui-border-panel h-4 w-px shrink-0 @max-[420px]:hidden';
   protected readonly findingsChipClass =
     'border-ui-border-panel bg-ui-elevated text-ui-muted shadow-ui-sm data-[severity=error]:text-ui-danger data-[severity=warning]:text-ui-warning data-[severity=info]:text-ui-accent absolute right-5 bottom-1 z-1 m-0 flex h-4.5 min-h-4.5! cursor-pointer after:absolute after:-inset-x-1 after:-inset-y-2 items-center gap-0.5 rounded-full border border-solid px-1.5 text-[11px] leading-none font-semibold hover:shadow-none [&_i]:text-[13px]!';
@@ -139,7 +141,7 @@ export class ChatInputComponent {
    * the room it keeps for one does not change as it fills.
    */
   protected readonly targetNumberBandClass =
-    'border-ui-border-panel text-ui-text rounded-ui-sm mb-1.5 box-border flex min-h-7 min-w-0 items-center gap-2 border border-solid px-2 py-0 text-[11px]';
+    'border-ui-border-panel text-ui-text rounded-ui-sm mb-1.5 box-border flex min-h-7 min-w-0 items-center gap-2 border border-solid px-2 py-0 text-[11px] dense:mb-1';
   protected readonly findingRowClass =
     'text-ui-text hover:bg-ui-hover data-[severity=error]:[&_i]:text-ui-danger data-[severity=warning]:[&_i]:text-ui-warning data-[severity=info]:[&_i]:text-ui-accent rounded-ui-sm m-0 flex w-full cursor-pointer items-start gap-2 border-none bg-transparent px-2 py-1 text-left text-[12px] leading-snug [&_i]:mt-px [&_i]:text-[15px]!';
 
@@ -716,6 +718,7 @@ export class ChatInputComponent {
       if (this.canSpeak() && this.chatPreferences.richInput()) untracked(() => this.requestEditor());
     });
     effect(() => this.editor.follow());
+    this.refitAcrossLayouts();
     // Written on the box itself rather than bound, so that letting go of it leaves a height the
     // reader gave the box by its corner as it is: a height on the box other than the one last written
     // there was given it by hand, as the browser writes one as the corner is dragged.
@@ -1220,6 +1223,20 @@ export class ChatInputComponent {
   calcFitHeight() {
     if (this.dense() && this.putIn() && this.text.length > 0) return;
     this.textField()?.refit();
+  }
+
+  /**
+   * Fits the box to its line again as the dense layout is turned on or off. The height the plain box
+   * was fitted to is written on the box itself, and would hold it at the height of the layout it was
+   * fitted in until something is typed. The box is left as it is when the input is first drawn.
+   */
+  private refitAcrossLayouts(): void {
+    let wasDense: boolean | null = null;
+    effect(() => {
+      const dense = this.denseLayout.active();
+      if (wasDense !== null && wasDense !== dense) untracked(() => this.kickCalcFitHeight());
+      wasDense = dense;
+    });
   }
 
   /**

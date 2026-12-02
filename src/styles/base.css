@@ -253,6 +253,10 @@ body {
   left: calc(50% + (var(--axe-table-left, 0px) - var(--axe-table-right, 0px)) / 2);
 }
 
+/* The dense layout a reader may choose on a wide screen: DenseLayoutService marks the root of every document
+   the app draws into with data-dense while it is on, and a class under dense: is what a part draws then. */
+@custom-variant dense (&:where([data-dense] *));
+
 /* The screen laid over a stream. The background is taken out, and the loading display is kept off the
    stream as well. While the root element keeps a background, the canvas is painted in that colour even with
    body alone made transparent. */

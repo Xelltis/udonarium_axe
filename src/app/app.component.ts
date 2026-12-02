@@ -33,6 +33,7 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
+import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
 import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { MotionService } from '@axe/application/ui/motion.service';
@@ -208,6 +209,7 @@ export class AppComponent {
   // Built with the shell, whether or not anything shows them: each dresses the page in this
   // seat's setting as it starts, before the first screen is drawn.
   private readonly theme = inject(ThemeService);
+  private readonly dense = inject(DenseLayoutService);
   private readonly motion = inject(MotionService);
   private readonly renderLite = inject(RenderLiteService);
   private readonly language = inject(LanguageService);

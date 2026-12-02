@@ -1,7 +1,7 @@
 import { type ElementRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
-import type { PanelBox } from '@axe/application/ui/panel.service';
+import type { PanelBox, PanelSize } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import type { DockHost } from '@axe/application/ui/panel-dock-driver';
 import { ViewportService } from '@axe/application/ui/viewport.service';
@@ -12,10 +12,9 @@ import {
   DOCK_SLOT_LEAST_PX,
   fitDockColumns,
   type PanelDocking,
+  pulledOffCorner,
 } from '@axe/domain/ui/panel-dock';
 import { PanelDocker } from '@axe/ui/components/panel-dock-layer/panel-docker';
-import { Z_LAYER_ATTRIBUTE } from '@axe/ui/directives/draggable.directive';
-import { Z_DOCKED_PANEL } from '@axe/ui/z-layers';
 
 const SCREEN = { width: 1280, height: 800 };
 
@@ -24,25 +23,23 @@ class FakeHost implements DockHost {
   readonly docking = signal<PanelDocking | null>(null);
   readonly isFullScreen = signal(false);
   readonly isMinimized = signal(false);
-  readonly isCompact = signal(false);
   readonly rotationDegrees = signal(0);
   left = 0;
   top = 0;
   /** The box last written onto it, as it is drawn. */
   drawn: PanelBox | null = null;
+  /** How large it is laid out once drawn, where that is not the box written onto it, as a frame shrunk to its content is. */
+  laidOutAt: PanelSize | null = null;
   floated: PanelBox[] = [];
   raised = 0;
   regrabbed: { left: number; top: number } | null = null;
   docks = true;
-  private readonly element = document.createElement('div');
+  private docked = false;
 
   constructor(private readonly docker: () => PanelDocker) {}
 
   draggablePanel(): ElementRef<HTMLElement> {
-    return { nativeElement: this.element };
-  }
-  layer(): number {
-    return 0;
+    return { nativeElement: document.createElement('div') };
   }
   mayDock(): boolean {
     return this.docks && !this.isFullScreen();
@@ -61,17 +58,30 @@ class FakeHost implements DockHost {
   }
   floatAt(box: PanelBox): void {
     this.floated.push(box);
-    this.applyPanelBox(this.element, box.left, box.top, box.width, box.height);
+    this.applyPanelBox(this.draggablePanel().nativeElement, box.left, box.top, box.width, box.height);
   }
-  raise(): void {
-    this.raised += 1;
+  restingBox(): PanelBox {
+    return this.drawn ?? { left: this.left, top: this.top, width: 0, height: 0 };
+  }
+  drawnSize(): PanelSize {
+    return this.laidOutAt ?? { width: this.drawn?.width ?? 0, height: this.drawn?.height ?? 0 };
+  }
+  /** Stands on the layer of docked panels while docked, and is brought in front once it comes off. */
+  restack(): void {
+    const docked = this.docking() !== null;
+    if (docked === this.docked) return;
+    this.docked = docked;
+    if (!docked) this.raised += 1;
   }
   regrab(left: number, top: number): void {
     this.regrabbed = { left, top };
+    if (this.drawn) this.drawn = { ...this.drawn, left, top };
+    this.left = left;
+    this.top = top;
   }
   /** Whether it stands on the layer of docked panels. */
   onDockedLayer(): boolean {
-    return this.element.getAttribute(Z_LAYER_ATTRIBUTE) === `${Z_DOCKED_PANEL}`;
+    return this.docked;
   }
 }
 
@@ -360,6 +370,41 @@ describe('PanelDocker', () => {
       docker.pullOff(frame, { x: 180, y: 10 }, { x: 600, y: 300 });
 
       expect(frame.drawn).toEqual({ left: 600 - 200 - 180, top: 300 - 210, width: 360, height: 420 });
+    });
+
+    it('puts the point of its bar it was pulled by under the pointer again once it is drawn at another size, wherever the pointer has carried it', () => {
+      const frame = docked('left');
+      frame.rotationDegrees.set(90);
+      const grip = { x: 270, y: 10 };
+      const pointer = { x: 600, y: 300 };
+      docker.pullOff(frame, grip, pointer);
+      const floated = frame.drawn!;
+      frame.laidOutAt = { width: 128, height: 200 };
+      frame.regrab(floated.left + 30, floated.top + 40);
+
+      TestBed.tick();
+
+      const docked360 = { left: 0, top: 0, width: 360, height: SCREEN.height };
+      const kept = pulledOffCorner(grip, pointer, docked360, frame.laidOutAt, 90);
+      const assumed = pulledOffCorner(grip, pointer, docked360, floated, 90);
+      expect(frame.regrabbed).toEqual({
+        left: floated.left + 30 + kept.left - assumed.left,
+        top: floated.top + 40 + kept.top - assumed.top,
+      });
+    });
+
+    it('leaves a panel pulled off where it is drawn once it is drawn at the size it floated at, or docked again', () => {
+      const asFloated = docked('left');
+      docker.pullOff(asFloated, { x: 270, y: 10 }, { x: 600, y: 300 });
+      const again = docked('right');
+      docker.pullOff(again, { x: 1100, y: 10 }, { x: 600, y: 300 });
+      again.laidOutAt = { width: 128, height: 200 };
+      docker.dock(again, 'right', again.docking()?.before ?? { left: 0, top: 0, width: 360, height: 420 });
+      const regrabbed = [asFloated.regrabbed, again.regrabbed];
+
+      TestBed.tick();
+
+      expect([asFloated.regrabbed, again.regrabbed]).toEqual(regrabbed);
     });
 
     it('draws a panel filling the screen nowhere in its column, and back in its place once it comes out', () => {

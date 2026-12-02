@@ -21,7 +21,7 @@ export const CHAT_COLOR_SLOTS = [0, 1, 2] as const;
 
 /** The class of a button in the bar over a chat input's box, which its popovers' buttons share. */
 export const CHAT_INPUT_BAR_BUTTON_CLASS =
-  'text-ui-muted hover:bg-ui-hover hover:text-ui-text aria-pressed:bg-ui-accent-bg aria-pressed:text-ui-accent aria-expanded:bg-ui-hover rounded-ui-sm m-0 flex h-7 min-w-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 transition-colors hover:shadow-none [&_.material-icons]:text-[17px]! pointer-coarse:h-8 pointer-coarse:min-w-8';
+  'text-ui-muted hover:bg-ui-hover hover:text-ui-text aria-pressed:bg-ui-accent-bg aria-pressed:text-ui-accent aria-expanded:bg-ui-hover rounded-ui-sm m-0 flex h-7 min-w-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 transition-colors hover:shadow-none [&_.material-icons]:text-[17px]! pointer-coarse:h-8 pointer-coarse:min-w-8 dense:pointer-fine:h-6';
 
 /** What the colours of a chat input's lines are read from. */
 export interface ChatInputColorsHost {

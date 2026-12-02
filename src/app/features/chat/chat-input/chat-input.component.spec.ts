@@ -6,6 +6,7 @@ import { DisclosureService } from '@axe/application/permission/disclosure.servic
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
@@ -561,6 +562,100 @@ describe('ChatInputComponent', () => {
       const slider = find('[data-testid="chat-input-portraits"]');
       expect(slider?.closest('[data-testid="chat-input-selects"]')).not.toBeNull();
       expect(slider?.closest('[data-testid="chat-input-edits"]')).toBeNull();
+    });
+  });
+
+  describe('in the dense layout', () => {
+    const root = () => fixture.nativeElement as HTMLElement;
+    const find = (selector: string) => root().querySelector(selector);
+    const classesOf = (selector: string) => [...(find(selector)?.classList ?? [])];
+
+    async function drawnWithToolbar(narrow: boolean): Promise<void> {
+      fixture.componentRef.setInput('canSpeak', true);
+      fixture.componentRef.setInput('narrow', narrow);
+      fixture.detectChanges();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(find('[data-testid="chat-toolbar"]')).not.toBeNull();
+      });
+    }
+
+    it.each([
+      ['beside a portrait', false],
+      ['in a narrow window', true],
+    ])(
+      'draws every button along the bar shorter where a mouse points, and leaves a finger its size (%s)',
+      async (_where, narrow) => {
+        await drawnWithToolbar(narrow);
+        const buttons = [
+          ...root().querySelectorAll(
+            '[data-testid="chat-input-edits"] button, [data-testid="chat-input-line-tools"] button'
+          ),
+        ];
+
+        expect(buttons.length).toBeGreaterThan(4);
+        for (const button of buttons) {
+          expect(button.classList).toContain('dense:pointer-fine:h-6');
+          expect([...button.classList].filter((name) => /^dense:(min-)?h-/.test(name))).toEqual([]);
+        }
+      }
+    );
+
+    it('draws the selects over the box and the button beside them as short as each other', () => {
+      fixture.detectChanges();
+      const selects = find('[data-testid="chat-input-selects"]')!;
+      const help = [...selects.querySelectorAll('button')].find((button) => button.textContent?.trim() === '?')!;
+
+      expect([...selects.classList]).toEqual(
+        expect.arrayContaining([
+          'dense:[&_.ng-select]:min-h-5.5!',
+          'dense:[&_.ng-select-container]:h-5.5!',
+          'dense:[&_.ng-select-container]:min-h-5.5!',
+        ])
+      );
+      expect(help.classList).toContain('dense:pointer-fine:h-5.5');
+    });
+
+    it('starts the box a line high, which grows with what is written, beside a smaller send button', () => {
+      fixture.componentRef.setInput('canSpeak', true);
+      fixture.detectChanges();
+
+      expect(classesOf('textarea[name="chat-input-text"]')).toEqual(
+        expect.arrayContaining(['dense:h-8', 'dense:min-h-8'])
+      );
+      expect(classesOf('[data-testid="chat-input-send"]')).toContain('dense:size-8');
+    });
+
+    it('narrows the portrait beside the box as a narrower window has it, but not a palette’s, which is picked by', () => {
+      fixture.detectChanges();
+      const grid = find('[data-testid="chat-input-selects"]')!.parentElement!;
+      expect(grid.classList).toContain('dense:@min-[420px]:grid-cols-[64px_minmax(0,1fr)]');
+      expect(grid.classList).not.toContain('grid-cols-[80px_minmax(0,1fr)]!');
+
+      fixture.componentRef.setInput('dense', true);
+      fixture.detectChanges();
+
+      expect(grid.classList).toContain('grid-cols-[80px_minmax(0,1fr)]!');
+    });
+
+    it('fits the box to its line again as the dense layout is turned on or off, but not as it is first drawn', () => {
+      const layout = TestBed.inject(DenseLayoutService);
+      fixture.detectChanges();
+      expect(component.kickCalcFitHeight.pending()).toBe(false);
+
+      try {
+        layout.set(true);
+        fixture.detectChanges();
+        expect(component.kickCalcFitHeight.pending()).toBe(true);
+
+        component.kickCalcFitHeight.cancel();
+        layout.set(false);
+        fixture.detectChanges();
+        expect(component.kickCalcFitHeight.pending()).toBe(true);
+      } finally {
+        component.kickCalcFitHeight.cancel();
+        layout.set(false);
+      }
     });
   });
 
@@ -1288,6 +1383,45 @@ describe('ChatInputComponent fetching the editor', () => {
     TestBed.tick();
 
     expect(field.refreshSoon).toHaveBeenCalled();
+  });
+
+  it('starts the rich box as low in the dense layout as the plain box it takes the place of', async () => {
+    let arrive!: (module: ChatEditorModule | null) => void;
+    loader.mockImplementation(
+      () =>
+        new Promise<ChatEditorModule | null>((resolve) => {
+          arrive = resolve;
+        })
+    );
+    const field = {
+      parent: null,
+      text: () => '',
+      selection: () => ({ from: 0, to: 0 }),
+      refresh: vi.fn(),
+      refreshSoon: vi.fn(),
+      followRoot: vi.fn(),
+      destroy: vi.fn(),
+      focus: vi.fn(),
+      hasFocus: () => false,
+      activeMarks: () => null,
+      setText: vi.fn(),
+      reconfigure: vi.fn(),
+      rich: true,
+    };
+    const fixture = TestBed.createComponent(ChatInputComponent);
+    fixture.componentRef.setInput('canSpeak', true);
+    fixture.detectChanges();
+    const box = () => (fixture.nativeElement as HTMLElement).querySelector('[data-chat-input-box]')!;
+    const lowest = (element: Element) => [...element.classList].filter((name) => /^dense:min-h-/.test(name));
+    const plain = lowest(box());
+    box().dispatchEvent(new FocusEvent('focus'));
+    arrive({ mountChatEditor: () => field } as unknown as ChatEditorModule);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(box().getAttribute('data-chat-input-mode')).toBe('rich');
+    expect(plain).toEqual(['dense:min-h-8']);
+    expect(lowest(box())).toEqual(plain);
   });
 
   it('fetches it at once as the box is first touched, without waiting for the page to have time to spare', () => {

@@ -232,9 +232,10 @@ export class RoomPanelService {
   }
 
   /**
-   * The button that sends a panel to a window of its own.
+   * The button that sends a panel to a window of its own, and the one that puts it into a window
+   * already out as a tab (`PanelWindowService.joinControl`).
    *
-   * It is offered only on a panel standing on the table: one already in a window has the
+   * They are offered only on a panel standing on the table: one already in a window has the
    * operating system's own frame to close, and closing it brings the panel back here.
    */
   private popOutControl<T>(
@@ -261,12 +262,14 @@ export class RoomPanelService {
             // title of its own or something to set up keeps all of it on the way out and back.
             open: (host) => this.open(name, { ...extra, left: 0, top: 0 }, setup, host),
             restore: () => this.open(name, extra, setup),
+            pose: frame?.pose(),
           });
           // Closed only once the window is really there: one the browser refuses would
           // otherwise take the panel with it.
           if (went) owner.close();
         },
       },
+      windows.joinControl(),
     ];
   }
 

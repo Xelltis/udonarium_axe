@@ -1,5 +1,5 @@
 import { type ElementRef, InjectionToken, type Signal, type WritableSignal } from '@angular/core';
-import type { PanelBox } from '@axe/application/ui/panel.service';
+import type { PanelBox, PanelSize } from '@axe/application/ui/panel.service';
 import type { DockLanding, DockPlace, DockSide, PanelDocking } from '@axe/domain/ui/panel-dock';
 
 /** A frame panels stand in, as the columns read it: where it is docked, if anywhere, and whether it is folded to its bar. */
@@ -21,16 +21,12 @@ export interface DockHost extends DockableFrame {
   readonly isFullScreen: Signal<boolean>;
   /** Whether the frame is folded to its bar. */
   readonly isMinimized: Signal<boolean>;
-  /** Whether the screen is one where every panel fills it. */
-  readonly isCompact: Signal<boolean>;
   /** The quarter-turn the frame keeps, clockwise in degrees: drawn upright while docked, and turned so once it floats. */
   readonly rotationDegrees: Signal<number>;
   /** Where the frame's corner stands, as last written. */
   readonly left: number;
   readonly top: number;
   draggablePanel(): ElementRef<HTMLElement>;
-  /** The shelf the frame was opened on, where it was opened on one of its own; 0 otherwise. */
-  layer(): number;
   /** Whether the panels the frame holds may be docked just now. */
   mayDock(): boolean;
   /** Folds the frame to its bar, or unfolds it, where it may be. */
@@ -39,9 +35,16 @@ export interface DockHost extends DockableFrame {
   applyPanelBox(panel: HTMLElement, left: number, top: number, width: number, height: number): void;
   /** Stands the frame floating at a box, as a frame come off its column does. */
   floatAt(box: PanelBox): void;
-  /** Brings the frame in front of the other panels. */
-  raise(): void;
-  /** Has the drag under way carry the frame on from where it stands now. */
+  /** Where the frame stands and how large it is at rest; its corner as it is drawn, for one that floats. */
+  restingBox(): PanelBox;
+  /** How large the frame is laid out as it is drawn now, before it is turned; nothing for a page not laid out. */
+  drawnSize(): PanelSize;
+  /**
+   * Stands the frame where its state puts it among the panels: on the layer of docked panels while it
+   * is docked, and in front of the panels that float once it comes off.
+   */
+  restack(): void;
+  /** Stands the frame's corner here and has the drag under way, if any, carry it on from there. */
   regrab(left: number, top: number): void;
 }
 
@@ -79,8 +82,9 @@ export interface PanelDockDriver {
   draw(host: DockHost): void;
   /**
    * Pulls a docked frame off its column once its bar, taken hold of at `grip`, has been drawn far
-   * enough: it comes away at the size it had before it was docked, under the pointer. Short of that
-   * it is drawn back where it is docked.
+   * enough: it comes away at the size it had before it was docked, with the point of its bar it was
+   * taken hold of by under the pointer as it is drawn, shrunk, folded or turned. Short of that it is
+   * drawn back where it is docked.
    */
   pullOff(host: DockHost, grip: { x: number; y: number }, at: { x: number; y: number }): void;
   /** Whether a docked frame may be folded to its bar: where it shares its column with a panel that is not folded. */

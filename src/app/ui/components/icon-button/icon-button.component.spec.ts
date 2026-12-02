@@ -35,6 +35,17 @@ describe('UiIconButtonComponent', () => {
     expect(button().querySelector('i')!.textContent?.trim()).toBe('schedule');
   });
 
+  it('stands lower in the dense layout, and narrower only while it is its mark alone', () => {
+    expect(button().classList).toContain('dense:h-7');
+    expect(button().classList).toContain('dense:w-7');
+
+    fixture.componentRef.setInput('text', 'Clock');
+    fixture.detectChanges();
+
+    expect(button().classList).toContain('dense:h-7');
+    expect(button().classList).not.toContain('dense:w-7');
+  });
+
   it('says it was pressed', () => {
     const pressed: MouseEvent[] = [];
     fixture.componentInstance.press.subscribe((event) => pressed.push(event));

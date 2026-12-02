@@ -177,6 +177,7 @@ describe('UIPanelComponent', () => {
 
   describe('the minimise button', () => {
     it('folds a panel to its bar, and tells the content so', () => {
+      component.panelService.attachTo(component);
       fixture.detectChanges();
 
       component.toggleMinimize();
@@ -184,6 +185,8 @@ describe('UIPanelComponent', () => {
       expect(component.isMinimized()).toBe(true);
       expect(component.panelService.isMinimized()).toBe(true);
       expect(component.contentMinimized).toBe(false);
+      component.toggleMinimize();
+      expect(component.panelService.isMinimized()).toBe(false);
     });
 
     it('lets a panel shrunk to its content out again rather than folding it', () => {

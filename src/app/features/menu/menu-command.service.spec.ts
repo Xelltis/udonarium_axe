@@ -4,6 +4,7 @@ import { StartRoomService } from '@axe/application/file/start-room.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
 import { MenuRecentService } from '@axe/application/ui/menu-recent.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
@@ -408,6 +409,28 @@ describe('MenuCommandService', () => {
       commands.run(commandOf('topDownNorthUp'));
       commands.run(commandOf('topDownBare'));
       expect(preference.own()).toEqual({ northUp: true, bare: false, labelsBelow: false });
+    });
+
+    it('switches the dense layout for anybody from the display menu, writing it down, and offers it on no small screen', () => {
+      localStorage.removeItem(STORAGE_KEYS.denseLayout);
+      seatAs(PeerRole.Guest);
+      const dense = commandOf('denseLayout');
+      const display = defaultMenuLayout('fab').nodes.find((node) => node.id === 'display');
+
+      expect(menuItemsOf({ nodes: [display!] }).map((held) => held.command)).toContain('denseLayout');
+      expect(commands.litOf(dense)).toBe(false);
+      expect(commands.labelKeyOf(dense)).toBe('app.fab.denseOff');
+      expect(commands.run(dense)).toBe('done');
+      expect(TestBed.inject(DenseLayoutService).chosen()).toBe(true);
+      expect(commands.litOf(dense)).toBe(true);
+      expect(commands.labelKeyOf(dense)).toBe('app.fab.denseOn');
+      expect(commands.iconOf(dense)).toBe('density_small');
+      expect(localStorage.getItem(STORAGE_KEYS.denseLayout)).toBe('1');
+      commands.run(dense);
+      expect(localStorage.getItem(STORAGE_KEYS.denseLayout)).toBeNull();
+
+      vi.spyOn(TestBed.inject(MobileLayoutService), 'isActive').mockReturnValue(true);
+      expect(commands.isAvailable(dense)).toBe(false);
     });
 
     it('leaves the choices of how a table seen from straight above is shown off every menu from the start', () => {

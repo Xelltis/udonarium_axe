@@ -73,6 +73,8 @@
       "roomSnapshot": "Auto Save",
       "replay": "Replay",
       "popOut": "Open in its own window",
+      "joinWindow": "Add to a window already open, as a tab",
+      "joinWindowChoose": "Window to add it to",
       "soundSettings": "Sound settings",
       "closedOutOfSight": "Closed a panel about something you can no longer see"
     },
@@ -7662,8 +7664,8 @@
         "panels": {
           "name": "Handling panels",
           "summary": "Gathering panels into tabs, sending one to a window of its own, folding one away.",
-          "way": "Drop a title bar on another panel’s title bar to gather the two into tabs. “Open in its own window” on the title bar sends a panel to its own window.",
-          "keywords": "window tab pop out minimise dock"
+          "way": "Drop a title bar on another panel’s title bar to gather the two into tabs. “Open in its own window” on the title bar sends a panel to its own window. Once one is out, “Add to a window already open, as a tab” on a panel on the table adds that panel to it as a tab.",
+          "keywords": "window tab pop out minimise dock join add later"
         },
         "panelDock": {
           "name": "Docking panels",
@@ -7707,6 +7709,11 @@
           "name": "Theme and skin",
           "summary": "Light or dark, the colours of the panels (the skin), and whether effects move.",
           "keywords": "dark mode light colours colors palette animation reduced motion background"
+        },
+        "denseLayout": {
+          "name": "Dense layout",
+          "summary": "Makes the menu column, the buttons of the GM and PL tools and the faces in the chat log smaller, so more of the table shows. Kept in this browser alone.",
+          "keywords": "dense compact tight small smaller buttons padding density space"
         },
         "rendering": {
           "name": "Lighter drawing and quality",
@@ -8226,6 +8233,8 @@
       "sceneHint": "Turns the toolbar to the tools of a scene of play",
       "sceneFollowsOn": "Toolbar scene: follows the turn order (click to turn by hand only)",
       "sceneFollowsOff": "Toolbar scene: by hand only (click to follow the turn order)",
+      "denseOn": "Dense layout: on (click to turn off)",
+      "denseOff": "Dense layout: off (click to turn on)",
       "sheetSearch": "Search for a feature",
       "sheetRecent": "Used lately",
       "sheetFavorites": "Favourites",

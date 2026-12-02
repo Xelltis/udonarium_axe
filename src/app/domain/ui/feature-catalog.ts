@@ -149,6 +149,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   }),
   entry('basics', 'theme', 'palette', { commands: ['theme', 'skin', 'motion'], manual: 'theme' }),
   entry('basics', 'rendering', 'speed', { commands: ['renderLite', 'tableQuality'], manual: 'screen' }),
+  entry('basics', 'denseLayout', 'density_small', { commands: ['denseLayout'], manual: 'screen#dense-layout' }),
   entry('basics', 'language', 'translate', { commands: ['language'], manual: 'screen' }),
   entry('basics', 'pieceOverlays', 'label', {
     commands: ['nameLabels', 'resourceBars', 'buffs', 'speechBubbles', 'pieceActions', 'buffView', 'buffIconSize'],

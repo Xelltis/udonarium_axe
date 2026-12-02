@@ -20,9 +20,7 @@
   [style.transform-origin]="'center center'"
   [style.max-width]="isFullScreen() && isSideways ? 'none' : null"
   [style.max-height]="isFullScreen() && isSideways ? 'none' : null"
-  [style.zIndex]="isFullScreen() || isCompact() ? '201' : layer() > 0 ? layer() : null"
   [attr.data-panel-rotation]="drawnRotation()"
-  [attr.data-z-layer]="layer() > 0 ? layer() : null"
   [style.opacity]="panelOpacity() < 1 ? panelOpacity() : null"
   tabindex="-1"
   (focusin)="onFocusIn()"
@@ -104,7 +102,7 @@
         }
         <div class="contents" data-panel-frame-controls>
           @for (control of activePanel().panelControls(); track control.icon) {
-            @if (control.shown?.() ?? true) {
+            @if (control.shown?.(activePanel()) ?? true) {
               <panel-bar-button
                 [icon]="control.icon"
                 [label]="control.label"

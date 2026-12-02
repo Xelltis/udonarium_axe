@@ -60,11 +60,11 @@ describe('ObjectPanelService', () => {
     expect(sheet.activeTab()).toBe('settings');
   });
 
-  it('offers to send the panel to a window of its own', () => {
+  it('offers to send the panel to a window of its own, or into one already out as a tab', () => {
     service.openSheet(terrain, 'Terrain - Hill', { width: 600, height: 300 });
 
     const [, option] = openLazy.mock.calls[0];
-    expect(option.controls?.map((control: { icon: string }) => control.icon)).toEqual(['open_in_new']);
+    expect(option.controls?.map((control: { icon: string }) => control.icon)).toEqual(['open_in_new', 'add_to_queue']);
   });
 
   it('tells a panel drawn into a window that it is in one, and offers it no way out again', () => {

@@ -1,5 +1,7 @@
+<!-- The dense layout draws the input as a window narrower than 420px has it, with shorter selects, buttons and box.
+     A palette keeps its wider portrait, which a name is picked by along its foot. -->
 <div
-  class="bg-ui-elevated border-ui-border-panel rounded-b-ui @container box-border grid w-full min-w-0 grid-cols-[80px_minmax(0,1fr)] items-stretch gap-x-2 gap-y-1.5 border-t border-solid p-2 @max-[420px]:grid-cols-[64px_minmax(0,1fr)] @max-[420px]:gap-x-1.5 @max-[420px]:p-1.5 @max-xs:grid-cols-[56px_minmax(0,1fr)]"
+  class="bg-ui-elevated border-ui-border-panel rounded-b-ui dense:gap-x-1.5 dense:gap-y-1 dense:p-1.5 dense:@min-[420px]:grid-cols-[64px_minmax(0,1fr)] @container box-border grid w-full min-w-0 grid-cols-[80px_minmax(0,1fr)] items-stretch gap-x-2 gap-y-1.5 border-t border-solid p-2 @max-[420px]:grid-cols-[64px_minmax(0,1fr)] @max-[420px]:gap-x-1.5 @max-[420px]:p-1.5 @max-xs:grid-cols-[56px_minmax(0,1fr)]"
   [ngClass]="{ 'border-ui-accent bg-ui-accent-bg text-ui-text border-t border-solid': isDirect }"
   [class.grid-cols-[80px_minmax(0,1fr)]!]="dense() && !boxFullWidth()"
   [class.grid-cols-1!]="boxFullWidth()"
@@ -7,7 +9,7 @@
   [class.p-1.5!]="dense() || boxFullWidth()"
 >
   <div
-    class="col-span-full flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
+    class="dense:[&_.ng-select]:min-h-5.5! dense:[&_.ng-select-container]:h-5.5! dense:[&_.ng-select-container]:min-h-5.5! col-span-full flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
     [class.flex-nowrap!]="onPhone()"
     [class.gap-x-1!]="onPhone()"
     data-testid="chat-input-selects"
@@ -19,7 +21,7 @@
     >
       @if (boxFullWidth()) {
         <div
-          class="rounded-ui-sm border-ui-border-panel bg-ui-input flex size-6 flex-none items-center justify-center overflow-hidden border border-solid"
+          class="rounded-ui-sm border-ui-border-panel bg-ui-input dense:size-5.5 flex size-6 flex-none items-center justify-center overflow-hidden border border-solid"
           data-testid="chat-input-avatar"
           aria-hidden="true"
         >
@@ -150,10 +152,10 @@
     </div>
   }
 
-  <div class="flex min-w-0 flex-col gap-1.5">
+  <div class="dense:gap-1 flex min-w-0 flex-col gap-1.5">
     @if (replyTarget(); as target) {
       <div
-        class="border-ui-accent bg-ui-accent-bg text-ui-text rounded-ui-sm mb-1.5 flex items-center gap-2 border border-l-4 border-solid px-2 py-1 text-[12px]"
+        class="border-ui-accent bg-ui-accent-bg text-ui-text rounded-ui-sm dense:mb-1 mb-1.5 flex items-center gap-2 border border-l-4 border-solid px-2 py-1 text-[12px]"
       >
         <i class="material-icons text-ui-accent text-[14px]!">reply</i>
         <div class="flex min-w-0 flex-1 flex-col">
@@ -178,7 +180,7 @@
 
     @if (quoteTarget(); as target) {
       <div
-        class="rounded-ui-sm mb-1.5 flex items-center gap-2 border border-l-4 border-solid border-(--ui-quote-border) bg-(--ui-quote-bg) px-2 py-1 text-[12px] text-(--ui-quote-text)"
+        class="rounded-ui-sm dense:mb-1 mb-1.5 flex items-center gap-2 border border-l-4 border-solid border-(--ui-quote-border) bg-(--ui-quote-bg) px-2 py-1 text-[12px] text-(--ui-quote-text)"
       >
         <i class="material-icons text-[14px]! text-(--ui-quote-name)">format_quote</i>
         <div class="flex min-w-0 flex-1 flex-col">
@@ -307,7 +309,7 @@
                   (edited)="takeFieldText()"
                 />
               } @placeholder {
-                <div class="h-7 w-66" aria-hidden="true"></div>
+                <div class="dense:h-6 h-7 w-66" aria-hidden="true"></div>
               }
               @if (!narrow()) {
                 <span [class]="ruleClass" aria-hidden="true"></span>
@@ -333,7 +335,7 @@
                 [class.pb-5]="findings().length > 0 && !dense()"
                 [class.pr-16]="dense() && hasText()"
                 [class.min-h-15!]="onPhone() && !dense()"
-                class="panel-no-drag bg-ui-input text-ui-text box-border flex max-h-60 min-h-10 w-full min-w-0 grow resize-y flex-col overflow-y-auto"
+                class="panel-no-drag bg-ui-input text-ui-text dense:min-h-8 box-border flex max-h-60 min-h-10 w-full min-w-0 grow resize-y flex-col overflow-y-auto"
                 (pointerdown)="onRichBoxPointerDown($event)"
                 #richBox
               >
@@ -349,7 +351,7 @@
                 [ngStyle]="lineLook()"
                 [attr.rows]="dense() || narrow() ? 1 : onPhone() ? 2 : null"
                 [class.pr-16]="dense() && hasText()"
-                class="chat-input bg-ui-input text-ui-text m-0 box-border block max-h-60 min-h-10 w-full min-w-0 grow resize-y border-none px-2 py-1.5 font-[inherit] text-[13px] leading-[1.4] placeholder:text-current/65 focus:outline-none"
+                class="chat-input bg-ui-input text-ui-text dense:h-8 dense:min-h-8 m-0 box-border block max-h-60 min-h-10 w-full min-w-0 grow resize-y border-none px-2 py-1.5 font-[inherit] text-[13px] leading-[1.4] placeholder:text-current/65 focus:outline-none"
                 [placeholder]="placeholderText()"
                 [(ngModel)]="text"
                 [ngModelOptions]="{ standalone: true }"
@@ -383,7 +385,7 @@
             }
           } @else {
             <div
-              class="text-ui-dim m-0 flex min-h-10 w-full grow items-center gap-1.5 px-2 py-1.5 text-[12px] [&_.material-icons]:text-[16px]!"
+              class="text-ui-dim dense:min-h-8 m-0 flex min-h-10 w-full grow items-center gap-1.5 px-2 py-1.5 text-[12px] [&_.material-icons]:text-[16px]!"
             >
               <i class="material-icons">visibility</i>
               {{ 'feature.chat.input.viewOnly' | transloco }}
@@ -496,7 +498,7 @@
   <button
     type="submit"
     data-testid="chat-input-send"
-    class="border-ui-accent bg-ui-accent-solid hover:border-ui-accent hover:bg-ui-accent-solid m-0 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-solid p-0 text-[12px] font-semibold text-white transition-[background,border-color,filter] hover:text-white hover:shadow-none hover:brightness-110 [&_i]:text-[18px] [&_i]:leading-none"
+    class="border-ui-accent bg-ui-accent-solid hover:border-ui-accent hover:bg-ui-accent-solid dense:size-8 dense:[&_i]:text-[16px] m-0 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-solid p-0 text-[12px] font-semibold text-white transition-[background,border-color,filter] hover:text-white hover:shadow-none hover:brightness-110 [&_i]:text-[18px] [&_i]:leading-none"
     [class.size-8!]="oneRowBar()"
     [class.min-h-8!]="oneRowBar()"
     [ngClass]="{ '[&_i]:text-[16px]': oneRowBar() }"

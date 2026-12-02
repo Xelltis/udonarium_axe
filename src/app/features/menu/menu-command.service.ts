@@ -18,6 +18,7 @@ import { BuffViewPreferenceService } from '@axe/application/ui/buff-view-prefere
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
 import { MenuRecentService } from '@axe/application/ui/menu-recent.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { MotionService, MotionSetting } from '@axe/application/ui/motion.service';
@@ -168,6 +169,7 @@ export class MenuCommandService {
   private readonly groundBrush = inject(GroundBrushService);
   private readonly ruler = inject(RulerService);
   private readonly topDownLook = inject(TopDownLookService);
+  private readonly dense = inject(DenseLayoutService);
 
   private readonly roomFiles = inject(RoomFilesService);
   private filePicker: (() => void) | null = null;
@@ -329,6 +331,8 @@ export class MenuCommandService {
           return this.overlay.buffs() ? 'auto_fix_high' : 'auto_fix_off';
         case 'speechBubbles':
           return this.overlay.speech() ? 'chat_bubble' : 'speaker_notes_off';
+        case 'denseLayout':
+          return this.dense.chosen() ? 'density_small' : 'density_medium';
         default:
           return command.icon;
       }
@@ -384,6 +388,8 @@ export class MenuCommandService {
           return this.toolbarScenes.follows() ? 'app.fab.sceneFollowsOn' : 'app.fab.sceneFollowsOff';
         case 'viewGather':
           return this.turnFocus.followsGathering() ? 'feature.turnFocus.gatherOn' : 'feature.turnFocus.gatherOff';
+        case 'denseLayout':
+          return this.dense.chosen() ? 'app.fab.denseOn' : 'app.fab.denseOff';
         default:
           return command.labelKey;
       }
@@ -445,6 +451,8 @@ export class MenuCommandService {
         return this.topDownLook.chosen().bare;
       case 'topDownLabelsBelow':
         return this.topDownLook.chosen().labelsBelow;
+      case 'denseLayout':
+        return this.dense.chosen();
       case 'widgetPlToolbar':
         return this.widgets.plToolbar();
       case 'widgetGmToolbar':
@@ -608,6 +616,9 @@ export class MenuCommandService {
         return;
       case 'topDownLabelsBelow':
         this.topDownLook.choose('labelsBelow', !this.topDownLook.chosen().labelsBelow);
+        return;
+      case 'denseLayout':
+        this.dense.toggle();
         return;
       case 'widgetPlToolbar':
         this.widgets.togglePlToolbar();

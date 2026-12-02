@@ -30,6 +30,7 @@ function setupOpenMocks(initialChildState?: Partial<PanelService>) {
   const setInitialRotation = vi.fn();
   const destroy = vi.fn();
   let destroyCallback: (() => void) | undefined;
+  const frameGone: (() => void)[] = [];
   let self: { destroy: () => void } | null = null;
 
   const panelComponentRef = {
@@ -52,6 +53,7 @@ function setupOpenMocks(initialChildState?: Partial<PanelService>) {
     },
     setInput,
     destroy,
+    onDestroy: (callback: () => void) => frameGone.push(callback),
   } as unknown as ComponentRef<{ openTab: () => ComponentRef<DummyBodyComponent> }>;
 
   const parentViewContainerRef = {
@@ -70,6 +72,7 @@ function setupOpenMocks(initialChildState?: Partial<PanelService>) {
     destroy,
     bodyInstance,
     runDestroyCallback: () => destroyCallback?.(),
+    takeFrameDown: () => frameGone.splice(0).forEach((gone) => gone()),
   };
 }
 
@@ -307,6 +310,29 @@ describe('PanelService', () => {
       childPanelService.attachTo(elsewhere);
       expect(frames()).toContain(elsewhere);
       runDestroyCallback();
+    });
+  });
+
+  describe('the frames standing in a layer', () => {
+    it('finds the frame a panel was opened in, in the layer it was put up in, until the frame goes', () => {
+      const { service, panelComponentRef, parentViewContainerRef, takeFrameDown } = setupOpenMocks();
+
+      service.open(DummyBodyComponent, undefined, parentViewContainerRef);
+
+      expect(service.framesIn(parentViewContainerRef)).toEqual([panelComponentRef.instance]);
+      takeFrameDown();
+      expect(service.framesIn(parentViewContainerRef)).toEqual([]);
+    });
+
+    it('finds a frame put up with nothing in it, and none in a layer it was not put up in', () => {
+      const { service, panelComponentRef, parentViewContainerRef, takeFrameDown } = setupOpenMocks();
+      const elsewhere = { length: 0 } as unknown as ViewContainerRef;
+
+      service.openFrame(undefined, parentViewContainerRef);
+
+      expect(service.framesIn(parentViewContainerRef)).toEqual([panelComponentRef.instance]);
+      expect(service.framesIn(elsewhere)).toEqual([]);
+      takeFrameDown();
     });
   });
 

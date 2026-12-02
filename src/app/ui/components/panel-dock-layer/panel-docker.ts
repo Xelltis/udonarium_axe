@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal, untracked } from '@angular/core';
+import { afterNextRender, computed, inject, Injectable, Injector, signal, untracked } from '@angular/core';
 import type { PanelBox } from '@axe/application/ui/panel.service';
 import { type DockedFrame, PanelDockService } from '@axe/application/ui/panel-dock.service';
 import type { DockableFrame, DockHost, PanelDockDriver } from '@axe/application/ui/panel-dock-driver';
@@ -26,8 +26,6 @@ import {
   withColumnWidth,
   withShare,
 } from '@axe/domain/ui/panel-dock';
-import { Z_LAYER_ATTRIBUTE } from '@axe/ui/directives/draggable.directive';
-import { Z_DOCKED_PANEL } from '@axe/ui/z-layers';
 
 /** A frame docked, as its column draws it: where, and whether it is folded to its bar. */
 interface Stacked extends DockedFrame {
@@ -47,6 +45,7 @@ interface Stacked extends DockedFrame {
 @Injectable({ providedIn: 'root' })
 export class PanelDocker implements PanelDockDriver {
   private readonly panelDock = inject(PanelDockService);
+  private readonly injector = inject(Injector);
   private readonly shares = signal<DockShares>(EVEN_DOCK_SHARES, {
     equal: (a, b) => a.left === b.left && a.right === b.right,
   });
@@ -174,7 +173,7 @@ export class PanelDocker implements PanelDockDriver {
     }
     if (host.isMinimized()) host.toggleMinimize();
     host.docking.set({ spot: { side, order }, before });
-    this.stackAsDocked(host, true);
+    host.restack();
     this.draw(host);
     if (folded && this.mayFold(host)) host.toggleMinimize();
     return true;
@@ -219,6 +218,11 @@ export class PanelDocker implements PanelDockDriver {
    * Pulls a docked frame off its column once its bar is drawn far enough from where it was taken hold
    * of, at the size it floated at and under the pointer, turned again as it was turned before, the
    * drag carrying it on; short of that, it is drawn back where it is docked.
+   *
+   * The point of its bar it was taken hold of by is put under the pointer as the frame floats at the
+   * size it had, and again once it is drawn: shrunk to its content or folded to its bar, it is laid
+   * out at another size than that, which only drawing it tells (see `pulledOffCorner`). It is moved
+   * by as much as the two differ, so it is carried on from where the pointer has taken it meanwhile.
    */
   pullOff(host: DockHost, grip: { x: number; y: number }, at: { x: number; y: number }): void {
     const docking = host.docking();
@@ -227,9 +231,26 @@ export class PanelDocker implements PanelDockDriver {
       this.draw(host);
       return;
     }
-    const corner = pulledOffCorner(grip, at, docked, docking.before, host.rotationDegrees());
-    this.undock(host, { ...corner, width: docking.before.width, height: docking.before.height });
+    const { before } = docking;
+    const degrees = host.rotationDegrees();
+    const column: DockBox = docked;
+    const corner = pulledOffCorner(grip, at, column, before, degrees);
+    this.undock(host, { ...corner, width: before.width, height: before.height });
     host.regrab(host.left, host.top);
+    afterNextRender(
+      {
+        earlyRead: () => (host.docking() ? null : host.drawnSize()),
+        write: (drawn) => {
+          if (!drawn || !(drawn.width > 0) || !(drawn.height > 0)) return;
+          const kept = pulledOffCorner(grip, at, column, drawn, degrees);
+          const shift = { x: kept.left - corner.left, y: kept.top - corner.top };
+          if (shift.x === 0 && shift.y === 0) return;
+          const now = host.restingBox();
+          host.regrab(now.left + shift.x, now.top + shift.y);
+        },
+      },
+      { injector: this.injector }
+    );
   }
 
   /** Whether a docked frame may be folded: beside another panel in its column, none of which is folded. */
@@ -265,25 +286,7 @@ export class PanelDocker implements PanelDockDriver {
   /** Stands a frame come off its column at a box, in front of the other panels. */
   private float(host: DockHost, box: PanelBox): void {
     this.drawn.delete(host);
-    this.stackAsDocked(host, false);
+    host.restack();
     host.floatAt(box);
-  }
-
-  /**
-   * Puts the frame on the layer of docked panels, left out of the numbering the floating ones are
-   * brought forward by, or takes it off that layer and brings it in front of them.
-   */
-  private stackAsDocked(host: DockHost, docked: boolean): void {
-    const panel = host.draggablePanel().nativeElement;
-    if (docked) {
-      panel.setAttribute(Z_LAYER_ATTRIBUTE, `${Z_DOCKED_PANEL}`);
-      panel.style.zIndex = `${Z_DOCKED_PANEL}`;
-      return;
-    }
-    if (host.layer() > 0) return;
-    panel.removeAttribute(Z_LAYER_ATTRIBUTE);
-    if (host.isFullScreen() || host.isCompact()) return;
-    panel.style.zIndex = '';
-    host.raise();
   }
 }

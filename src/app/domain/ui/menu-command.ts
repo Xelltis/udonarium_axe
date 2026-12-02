@@ -114,6 +114,7 @@ export const MENU_TOGGLES = [
   'topDownNorthUp',
   'topDownBare',
   'topDownLabelsBelow',
+  'denseLayout',
   'widgetPlToolbar',
   'widgetGmToolbar',
   'widgetClock',
@@ -389,6 +390,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   toggle('topDownLabelsBelow', 'vertical_align_bottom', 'feature.tabletop.displaySetting.topDown_labelsBelow', {
     dims: true,
   }),
+  toggle('denseLayout', 'density_medium', 'app.fab.denseOff', { testId: 'seat-dense-layout', stays: true }),
   widget('widgetPlToolbar', 'person', 'app.fab.plTools', { audience: 'player', testId: 'seat-widget-plToolbar' }),
   widget('widgetGmToolbar', 'shield', 'app.fab.gmTools', {
     audience: 'gameMaster',
@@ -547,7 +549,8 @@ export function menuLabelWithoutAside(label: string): string {
 /**
  * The commands for things the small-screen layout does not draw: the widgets that stand over the
  * table of a wide screen, the toolbars, the shelf in the master's toolbar, and the settings of
- * those. There they would switch something that is not there, so the menus do not offer them.
+ * those, the dense layout of a wide screen among them. There they would switch something that is
+ * not there, so the menus do not offer them.
  */
 export const SMALL_SCREEN_ABSENT: ReadonlySet<string> = new Set([
   'widgetPlToolbar',
@@ -561,4 +564,5 @@ export const SMALL_SCREEN_ABSENT: ReadonlySet<string> = new Set([
   'npcBar',
   'toolbarFollowsTurn',
   'panelLayouts',
+  'denseLayout',
 ]);

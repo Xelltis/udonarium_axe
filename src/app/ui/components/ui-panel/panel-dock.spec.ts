@@ -110,6 +110,33 @@ describe('a panel docked at a side of the screen', () => {
     };
   }
 
+  /** How large what a frame shrunk to its content holds is laid out, where its width or height is left to the content. */
+  const CONTENT = { width: 220, height: 240 };
+
+  /**
+   * Has the frame's element measure as large as it is written, as a page laid out would, and as large
+   * as `CONTENT` where it is left to its content.
+   */
+  function laidOut(frame: ComponentRef<UIPanelComponent>): void {
+    const drawn = element(frame);
+    const measured = (written: string, content: number) =>
+      Number.isFinite(parseFloat(written)) ? parseFloat(written) : content;
+    Object.defineProperty(drawn, 'offsetWidth', {
+      configurable: true,
+      get: () => measured(drawn.style.width, CONTENT.width),
+    });
+    Object.defineProperty(drawn, 'offsetHeight', {
+      configurable: true,
+      get: () => measured(drawn.style.height, CONTENT.height),
+    });
+    Object.defineProperty(drawn, 'offsetLeft', { configurable: true, get: () => parseFloat(drawn.style.left) || 0 });
+    Object.defineProperty(drawn, 'offsetTop', { configurable: true, get: () => parseFloat(drawn.style.top) || 0 });
+  }
+
+  function zOf(frame: ComponentRef<UIPanelComponent>): string {
+    return element(frame).style.zIndex;
+  }
+
   /** Takes a frame by what is given, its bar where nothing is, carries it along a path and lets go. */
   function carry(
     frame: ComponentRef<UIPanelComponent>,
@@ -235,6 +262,27 @@ describe('a panel docked at a side of the screen', () => {
       expect(dock.docked()).toBe(false);
     });
 
+    it('comes off shrunk to its content with the point of its bar it was pulled by under the pointer, as it is drawn', () => {
+      const { frame, panel } = openFrame('Inventory');
+      laidOut(frame);
+      panel.shrinkRequest$.emit(true);
+      settle();
+      carry(frame, [{ x: 8, y: 300 }]);
+      const docked = { left: 0, top: 0, width: FLOATING.width, height: SCREEN.height };
+      const grip = { x: 340, y: 10 };
+      const pointer = { x: 640, y: 420 };
+
+      carry(frame, [pointer], grip);
+
+      const drawn = { width: element(frame).offsetWidth, height: element(frame).offsetHeight };
+      expect(frame.instance.contentMinimized).toBe(true);
+      expect(drawn.width).toBeLessThan(FLOATING.width);
+      const { left, top } = drawnAt(frame);
+      expect({ left, top }).toEqual(pulledOffCorner(grip, pointer, docked, drawn));
+      expect(pointer.x).toBeGreaterThanOrEqual(left);
+      expect(pointer.x).toBeLessThanOrEqual(left + drawn.width);
+    });
+
     it('docks at the other side, pulled off and let go of near its edge, coming back from there to where it floated before', () => {
       const { frame } = dockedLeft();
 
@@ -322,6 +370,24 @@ describe('a panel docked at a side of the screen', () => {
       frame.instance.toggleFullScreen();
       settle();
       expect(drawnAt(frame)).toEqual({ left: 0, top: 0, width: FLOATING.width, height: SCREEN.height });
+    });
+
+    it('stands on the layer of docked panels again, under every panel that floats, once it comes back from filling the screen', () => {
+      const docked = dockedLeft();
+      const floating = openFrame('Sheet');
+
+      docked.frame.instance.toggleFullScreen();
+      settle();
+      expect(zOf(docked.frame)).toBe('201');
+      expect(element(docked.frame).getAttribute('data-z-layer')).toBe('0');
+      floating.panel.bringForward();
+      expect(Number(zOf(floating.frame))).toBeLessThan(201);
+      docked.frame.instance.toggleFullScreen();
+      settle();
+
+      expect(zOf(docked.frame)).toBe('0');
+      expect(element(docked.frame).getAttribute('data-z-layer')).toBe('0');
+      expect(Number(zOf(floating.frame))).toBeGreaterThan(0);
     });
 
     it('stands under every panel that floats, and in front of them once it comes off', () => {
@@ -506,6 +572,34 @@ describe('a panel docked at a side of the screen', () => {
       expect(icons(chat.frame)).not.toContain('remove');
     });
 
+    it('has every panel it holds say it is unfolded as it unfolds to fill the column, however the one beside it goes', () => {
+      const leaving: readonly ((other: ReturnType<typeof openFrame>) => void)[] = [
+        ({ frame }) => frame.instance.undock(),
+        ({ frame }) => frame.instance.close(),
+        ({ panel }) => panel.isGhost.set(true),
+        ({ frame }) => frame.instance.standAt({ left: 50, top: 60, width: 300, height: 200 }, false),
+      ];
+      for (const leave of leaving) {
+        const { chat, sheet } = sharedLeft(700);
+        const note = openFrame('Note');
+        barOf(chat.frame).getBoundingClientRect = () => new DOMRect(0, 0, 360, 28);
+        carry(note.frame, [{ x: 100, y: 14 }]);
+        expect(chat.frame.instance.heldPanels()).toEqual([chat.panel, note.panel]);
+        chat.frame.instance.toggleMinimize();
+        settle();
+        expect([chat.panel.isMinimized(), note.panel.isMinimized()]).toEqual([true, true]);
+
+        leave(sheet);
+        settle();
+
+        expect(chat.frame.instance.isFolded()).toBe(false);
+        expect([chat.panel.isMinimized(), note.panel.isMinimized()]).toEqual([false, false]);
+        chat.frame.instance.close();
+        sheet.frame.instance.close();
+        settle();
+      }
+    });
+
     it('comes off folded, as it is, where it floated before', () => {
       const { chat } = sharedLeft(700);
       chat.frame.instance.toggleMinimize();
@@ -626,21 +720,20 @@ describe('a panel docked at a side of the screen', () => {
       },
       {
         name: 'a shrink to its content',
-        set: ({ frame, panel }) => {
-          laidOut(frame);
-          panel.shrinkRequest$.emit(true);
-        },
+        set: ({ panel }) => panel.shrinkRequest$.emit(true),
         floating: { ...UPRIGHT, shrunk: true },
         atRest: false,
       },
+      {
+        name: 'a shrink to its content and a quarter of turn',
+        set: (opened) => {
+          turned(1).set(opened);
+          opened.panel.shrinkRequest$.emit(true);
+        },
+        floating: { ...UPRIGHT, rotate: '90deg', shrunk: true },
+        atRest: false,
+      },
     ];
-
-    /** Has the frame's element measure as large as it is written, as a page laid out would. */
-    function laidOut(frame: ComponentRef<UIPanelComponent>): void {
-      const drawn = element(frame);
-      Object.defineProperty(drawn, 'offsetWidth', { get: () => parseFloat(drawn.style.width) });
-      Object.defineProperty(drawn, 'offsetHeight', { get: () => parseFloat(drawn.style.height) });
-    }
 
     /** A way a floating frame comes to be docked at the left, having floated at `FLOATING`. */
     interface Entry {
@@ -660,11 +753,14 @@ describe('a panel docked at a side of the screen', () => {
     const PULLED_TO = { x: 640, y: 420 };
     const ARRANGED: PanelBox = { left: 50, top: 60, width: 300, height: 200 };
 
-    /** A way a docked frame comes off its column, and the corner it stands at then, turned as it keeps. */
+    /**
+     * A way a docked frame comes off its column, and the corner it stands at then, turned as it keeps
+     * and laid out at the size it is drawn at.
+     */
     interface Exit {
       readonly name: string;
       readonly undock: (opened: ReturnType<typeof openFrame>) => void;
-      readonly corner: (turn: number) => { left: number; top: number };
+      readonly corner: (turn: number, drawn: { width: number; height: number }) => { left: number; top: number };
       /** Whether only a frame at rest comes off this way. */
       readonly atRestOnly?: boolean;
     }
@@ -675,7 +771,7 @@ describe('a panel docked at a side of the screen', () => {
       {
         name: 'pulled off by its bar',
         undock: ({ frame }) => carry(frame, [PULLED_TO], GRIP),
-        corner: (turn) => pulledOffCorner(GRIP, PULLED_TO, DOCKED_BOX, FLOATING, turn),
+        corner: (turn, drawn) => pulledOffCorner(GRIP, PULLED_TO, DOCKED_BOX, drawn, turn),
       },
       {
         name: 'undocked from the button on its bar',
@@ -709,6 +805,7 @@ describe('a panel docked at a side of the screen', () => {
         for (const exit of EXITS.filter((each) => kept.atRest || !each.atRestOnly)) {
           it(`stands upright and whole in its column with ${kept.name}, ${entry.name}, and keeps it once ${exit.name}`, () => {
             const opened = openFrame('Chat');
+            laidOut(opened.frame);
             kept.set(opened);
             settle();
             expect(looks(opened.frame)).toEqual(kept.floating);
@@ -725,11 +822,37 @@ describe('a panel docked at a side of the screen', () => {
             expect(opened.frame.instance.docking()).toBeNull();
             expect(dock.docked()).toBe(false);
             expect(looks(opened.frame)).toEqual(kept.floating);
-            expect({ left, top }).toEqual(exit.corner(opened.frame.instance.rotationDegrees()));
+            const drawn = { width: element(opened.frame).offsetWidth, height: element(opened.frame).offsetHeight };
+            expect({ left, top }).toEqual(exit.corner(opened.frame.instance.rotationDegrees(), drawn));
           });
         }
       }
     }
+
+    it('says how it stands floating however it shows itself: at the box it floats at, folded or not, and turned as it keeps', () => {
+      const opened = openFrame('Chat');
+      laidOut(opened.frame);
+      turned(1).set(opened);
+      settle();
+      const floating = { box: FLOATING, folded: false, rotation: 90 };
+      expect(opened.frame.instance.pose()).toEqual(floating);
+
+      opened.frame.instance.toggleFullScreen();
+      settle();
+      expect(opened.frame.instance.pose()).toEqual(floating);
+      opened.frame.instance.toggleFullScreen();
+      settle();
+
+      carry(opened.frame, [{ x: 8, y: 300 }]);
+      expect(opened.frame.instance.docking()).not.toBeNull();
+      expect(opened.frame.instance.pose()).toEqual(floating);
+      opened.frame.instance.undock();
+      settle();
+
+      opened.frame.instance.toggleMinimize();
+      settle();
+      expect(opened.frame.instance.pose()).toEqual({ ...floating, folded: true });
+    });
 
     it('fills the screen upright from its column, turned as it floated, and stands upright in its column again', () => {
       const opened = openFrame('Chat');
@@ -758,6 +881,50 @@ describe('a panel docked at a side of the screen', () => {
 
       expect(opened.frame.instance.docking()?.spot.side).toBe('left');
       expect(drawnAt(opened.frame)).toEqual(DOCKED_BOX);
+    });
+  });
+
+  describe('where a frame stands among the panels as it fills the screen and comes back', () => {
+    function compact(narrow: boolean): void {
+      (TestBed.inject(ViewportService) as unknown as { _isCompact: { set(value: boolean): void } })._isCompact.set(
+        narrow
+      );
+      settle();
+    }
+
+    it('comes back from filling the screen where it stood among the panels that float, over the docked ones', () => {
+      const docked = dockedLeft();
+      const behind = openFrame('Sheet');
+      const front = openFrame('Note');
+      front.panel.bringForward();
+      const before = Number(zOf(front.frame));
+      expect(before).toBeGreaterThan(Number(zOf(behind.frame)));
+
+      front.frame.instance.toggleFullScreen();
+      settle();
+      expect(zOf(front.frame)).toBe('201');
+      front.frame.instance.toggleFullScreen();
+      settle();
+
+      expect(Number(zOf(front.frame))).toBe(before);
+      expect(Number(zOf(front.frame))).toBeGreaterThan(Number(zOf(behind.frame)));
+      expect(zOf(docked.frame)).toBe('0');
+    });
+
+    it('keeps the panels where they stood among each other, and the docked ones on their layer, through a narrow screen', () => {
+      const docked = dockedLeft();
+      const first = openFrame('Sheet');
+      const second = openFrame('Note');
+      first.panel.bringForward();
+      const order = [zOf(docked.frame), zOf(first.frame), zOf(second.frame)];
+      expect(Number(order[1])).toBeGreaterThan(Number(order[2]));
+
+      compact(true);
+      expect([zOf(docked.frame), zOf(first.frame), zOf(second.frame)]).toEqual(['201', '201', '201']);
+      compact(false);
+
+      expect([zOf(docked.frame), zOf(first.frame), zOf(second.frame)]).toEqual(order);
+      expect(element(docked.frame).getAttribute('data-z-layer')).toBe('0');
     });
   });
 

@@ -87,10 +87,10 @@ describe('RoomPanelService', () => {
     expect(view.tab()).toBe('gm');
   });
 
-  it('offers to send a panel on the table to a window of its own', () => {
+  it('offers to send a panel on the table to a window of its own, or into one already out as a tab', () => {
     service.open('cutInList');
 
-    expect(option().controls?.map((control) => control.icon)).toEqual(['open_in_new']);
+    expect(option().controls?.map((control) => control.icon)).toEqual(['open_in_new', 'add_to_queue']);
     expect(option().windowed).toBe(false);
   });
 
@@ -98,11 +98,12 @@ describe('RoomPanelService', () => {
     const supported = vi.spyOn(TestBed.inject(PanelWindowService), 'isSupported', 'get').mockReturnValue(false);
     service.open('cutInList');
     const control = option().controls![0];
-    expect(control.shown?.()).toBe(false);
+    const panel = {} as PanelService;
+    expect(control.shown?.(panel)).toBe(false);
 
     supported.mockReturnValue(true);
 
-    expect(control.shown?.()).toBe(true);
+    expect(control.shown?.(panel)).toBe(true);
   });
 
   it('does nothing when the button travelled to a window with the panel it was made for', () => {
@@ -219,7 +220,7 @@ describe('RoomPanelService', () => {
       expect(opened).toBe(DiceTableSettingComponent);
       expect(given).toMatchObject({ left: 300, top: 200, width: 500, height: 400, reopenAs: 'diceTableSetting' });
       expect(given.title).toBeTruthy();
-      expect(given.controls).toHaveLength(1);
+      expect(given.controls?.map((control) => control.icon)).toEqual(['open_in_new', 'add_to_queue']);
     });
   });
 

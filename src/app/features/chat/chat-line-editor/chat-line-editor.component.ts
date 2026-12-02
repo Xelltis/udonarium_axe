@@ -99,7 +99,7 @@ export class ChatLineEditorComponent {
   readonly abandoned = output<void>();
 
   protected readonly stampButtonClass =
-    'text-(--chat-toolbar-ink) hover:bg-(--chat-toolbar-hover) hover:text-(--chat-toolbar-ink-hover) rounded-ui-sm m-0 flex h-7 min-w-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 transition-colors hover:shadow-none [&_.material-icons]:text-[17px]!';
+    'text-(--chat-toolbar-ink) hover:bg-(--chat-toolbar-hover) hover:text-(--chat-toolbar-ink-hover) rounded-ui-sm m-0 flex h-7 min-w-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 transition-colors hover:shadow-none [&_.material-icons]:text-[17px]! dense:pointer-fine:h-6';
 
   private readonly module = signal<ChatEditorModule | null>(null);
   /** Whether the line is edited in the editor rather than in the plain box. */

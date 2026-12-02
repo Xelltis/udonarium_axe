@@ -220,21 +220,23 @@ export function pulledOff(from: { x: number; y: number }, to: { x: number; y: nu
 }
 
 /**
- * Where a panel pulled off its column stands, at the size it had before it was docked, under the
- * pointer that pulls it: the pointer as far across its bar, in proportion, and as far down it as
- * where the docked bar was taken hold of. A panel turned by `degrees` clockwise comes away turned,
- * about its middle, so the pointer is on that point of its bar where the turn carries it.
+ * Where the corner of a panel pulled off its column stands, drawn at this size once it floats, under
+ * the pointer that pulls it: the pointer as far across its bar, in proportion, and as far down it as
+ * where the docked bar was taken hold of. The size is the one the panel is laid out at, which is not
+ * the size it floats at where it is drawn shrunk to its content or folded to its bar. A panel turned
+ * by `degrees` clockwise comes away turned, about its middle, so the pointer is on that point of its
+ * bar where the turn carries it.
  */
 export function pulledOffCorner(
   grip: { x: number; y: number },
   pointer: { x: number; y: number },
   docked: DockBox,
-  before: DockBox,
+  drawn: { readonly width: number; readonly height: number },
   degrees = 0
 ): { left: number; top: number } {
   const across = docked.width > 0 ? clamp((grip.x - docked.left) / docked.width, 0, 1) : 0.5;
-  const half = { x: before.width / 2, y: before.height / 2 };
-  const held = { x: across * before.width - half.x, y: grip.y - docked.top - half.y };
+  const half = { x: drawn.width / 2, y: drawn.height / 2 };
+  const held = { x: across * drawn.width - half.x, y: grip.y - docked.top - half.y };
   const turn = (degrees * Math.PI) / 180;
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
   return {

@@ -211,7 +211,8 @@ export class ObjectPanelService {
   }
 
   /**
-   * The button that sends this panel to a window of its own.
+   * The button that sends this panel to a window of its own, and the one that puts it into a window
+   * already out as a tab (`PanelWindowService.joinControl`).
    *
    * Offered only on a panel standing on the table: one already in a window has the operating
    * system's frame to close, and closing that brings the panel back here.
@@ -237,10 +238,12 @@ export class ObjectPanelService {
             height: size.height,
             open: detach.open,
             restore: detach.restore,
+            pose: frame?.pose(),
           });
           if (went) owner.close();
         },
       },
+      windows.joinControl(),
     ];
   }
 }

@@ -101,6 +101,7 @@ const FAB: MenuLayout = {
         'renderLite',
         'tableQuality',
         'language',
+        'denseLayout',
         'menuEditor',
         'panelLayouts',
         'useMobileLayout',

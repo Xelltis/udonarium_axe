@@ -1,7 +1,8 @@
 <button
   type="button"
-  class="rounded-ui-sm text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent flex h-8 cursor-pointer items-center justify-center border-none bg-transparent transition-colors [&_i]:text-[20px]!"
+  class="rounded-ui-sm text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent dense:h-7 dense:[&_i]:text-[18px]! flex h-8 cursor-pointer items-center justify-center border-none bg-transparent transition-colors [&_i]:text-[20px]!"
   [class.w-8]="!text()"
+  [class.dense:w-7]="!text()"
   [class.gap-1]="text()"
   [class.px-1.5]="text()"
   [class.text-ui-accent]="active()"

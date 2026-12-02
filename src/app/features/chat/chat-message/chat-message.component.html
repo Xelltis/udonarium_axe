@@ -5,7 +5,7 @@
   >
     @if (!chatSimpleDispFlag()) {
       <div
-        class="message border-ui-border-panel hover:bg-ui-hover box-border flex w-full flex-nowrap border-b border-solid px-2 py-1.5 wrap-break-word transition-colors"
+        class="message border-ui-border-panel hover:bg-ui-hover dense:py-1 box-border flex w-full flex-nowrap border-b border-solid px-2 py-1.5 wrap-break-word transition-colors"
         [ngClass]="{
           'border-l-ui-accent bg-ui-accent-bg hover:bg-ui-accent-glow border-l-[3px] pl-1.25':
             (isDirect() || isSecret()) && !chatMessage.isSystemToPL,
@@ -15,7 +15,7 @@
         (contextmenu)="onMessageContextMenu($event)"
       >
         <div
-          class="rounded-ui-sm [&_img]:rounded-ui-sm size-16 shrink-0 overflow-hidden p-0 align-top [&_img]:size-full [&_img]:object-cover [&_img]:object-[50%_0%] [&_img]:align-bottom"
+          class="rounded-ui-sm [&_img]:rounded-ui-sm dense:size-11 size-16 shrink-0 overflow-hidden p-0 align-top [&_img]:size-full [&_img]:object-cover [&_img]:object-[50%_0%] [&_img]:align-bottom"
         >
           @if (systemAvatarImage(); as avatar) {
             <img

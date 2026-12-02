@@ -370,6 +370,34 @@ describe('a frame holding more than one panel', () => {
     expect(second.panel.isShow).toBe(true);
   });
 
+  it('keeps a panel in a window of its own in the frame it stands in there, offering nothing to land on', () => {
+    const first = openFrame('Chat');
+    const second = openFrame('Sheet');
+    place(first.frame, 0, 0);
+    place(second.frame, 400, 0);
+    dragBar(second.frame, { x: 20, y: 14 });
+    first.panel.windowed.set(true);
+    second.panel.windowed.set(true);
+    const third = openFrame('Notes');
+    place(third.frame, 700, 0);
+    const standing = layer.length;
+    const strip = first.frame.instance as unknown as {
+      onTabGrabbed(index: number): void;
+      onTabDragged(at: { x: number; y: number }): void;
+      onTabTakenOut(taken: { index: number; x: number; y: number }): void;
+    };
+
+    strip.onTabGrabbed(1);
+    expect(TestBed.inject(PanelDragService).held()).toBeNull();
+    strip.onTabDragged({ x: 720, y: 14 });
+    strip.onTabTakenOut({ index: 1, x: 720, y: 14 });
+    host.detectChanges();
+
+    expect(first.frame.instance.tabCount()).toBe(2);
+    expect(third.frame.instance.tabCount()).toBe(1);
+    expect(layer.length).toBe(standing);
+  });
+
   it('gives a panel back the size it had before it was folded in', () => {
     const first = openFrame('Chat');
     const second = openFrame('Sheet');

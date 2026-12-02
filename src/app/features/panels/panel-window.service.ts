@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import {
+  afterNextRender,
   ApplicationRef,
   ComponentRef,
   createComponent,
@@ -7,12 +8,16 @@ import {
   EnvironmentInjector,
   inject,
   Injectable,
+  Injector,
   RendererFactory2,
   signal,
   ViewContainerRef,
 } from '@angular/core';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
+import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
-import { PanelFrame, PanelService } from '@axe/application/ui/panel.service';
+import { PanelFrame, PanelFrameControl, PanelPose, PanelService } from '@axe/application/ui/panel.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { FileArchiver } from '@axe/core/storage/file-archiver';
 import { AttachedDocuments } from '@axe/domain/ui/attached-documents';
@@ -65,6 +70,11 @@ export interface PanelWindowRequest {
    * window's layer is taken down, or it goes down with it. Given one, `restore` is not used.
    */
   leaving?: () => void;
+  /**
+   * How the frame the panel left on the table stood. A panel opened again by `restore` opens turned
+   * as that frame was turned; where it stands is left to `restore`, as for a panel opened anew.
+   */
+  pose?: PanelPose;
 }
 
 interface OpenWindow {
@@ -78,6 +88,26 @@ interface OpenWindow {
   watchdog: ReturnType<typeof setInterval>;
   /** Set once the panel has arrived, so an empty layer afterwards means the panel has gone. */
   arrived: boolean;
+  /** The panels put into the window after it opened, in the order they came (see `PanelWindowService.join`). */
+  guests: WindowGuest[];
+  /**
+   * The panels the window held as the first of those came, which are the window's own and come home
+   * as they would have alone; null while none has come.
+   */
+  own: readonly PanelService[] | null;
+}
+
+/** Panels put into a window after it opened, all from one frame on the table. */
+interface WindowGuest {
+  readonly panels: readonly PanelService[];
+  /** How their frame stood on the table (see `PanelFrame.pose`). */
+  readonly pose: PanelPose;
+}
+
+/** A window out now that panels on the table can be put into, named by the panel it is showing. */
+export interface JoinableWindow {
+  readonly key: string;
+  readonly title: string;
 }
 
 /**
@@ -97,6 +127,9 @@ interface OpenWindow {
  * tooltip opened from the panel appears in the window the reader is looking at, and its
  * document to `FileArchiver`, so files dropped on the window are taken in as files dropped on
  * the page are, for as long as the window is out.
+ *
+ * A window is not held to the panels it was opened with: the panels of a frame on the table can be
+ * put into it afterwards, as tabs of the frame it draws its panels in (see `join`).
  */
 /** How often a panel's window is looked at, for one shut from outside or left empty. */
 const WINDOW_WATCH_MS = 500;
@@ -110,6 +143,9 @@ export class PanelWindowService {
   private readonly viewport = inject(ViewportService);
   private readonly overlays = inject(OverlayLayers);
   private readonly fileArchiver = inject(FileArchiver);
+  private readonly panelService = inject(PanelService);
+  private readonly t = inject(TRANSLATE_FN);
+  private readonly injector = inject(Injector);
 
   private readonly windows = new Map<string, OpenWindow>();
 
@@ -195,6 +231,8 @@ export class PanelWindowService {
       injector,
       watchdog,
       arrived: false,
+      guests: [],
+      own: null,
     });
     this.detached.set([...this.windows.keys()]);
     return true;
@@ -205,17 +243,17 @@ export class PanelWindowService {
    *
    * The panels are not opened again over there: their views are moved into a frame belonging
    * to that window, so a half-typed line and the place a log was read to go with them, and
-   * come home the same way when the window is shut. A group docked at a side leaves its column,
-   * and comes home floating, at the box it stood at before it was docked.
+   * come home the same way when the window is shut, standing as their frame stood (see
+   * `frameHome`). A group docked at a side leaves its column, and comes home floating, at the box
+   * it stood at before it was docked.
    */
   popOutGroup(frame: PanelFrame, panels: PanelService): boolean {
     let abroad: PanelFrame | null = null;
-    const home = frame.docking()?.before ?? { ...frame.framePlace(), ...frame.frameSize() };
-    const box = { width: home.width, height: home.height };
+    const pose = frame.pose();
     return this.popOut({
       key: `group:${frame.frameKey}`,
-      width: box.width,
-      height: box.height,
+      width: pose.box.width,
+      height: pose.box.height,
       open: (host) => {
         abroad = panels.openFrame(undefined, host);
         for (const handoff of frame.handOverAll()) {
@@ -227,7 +265,7 @@ export class PanelWindowService {
       leaving: () => {
         const gone = abroad;
         if (!gone) return;
-        const back = panels.openFrame(home);
+        const back = this.frameHome(pose, panels);
         for (const handoff of gone.handOverAll()) {
           handoff.panel.windowed.set(false);
           back.takeIn(handoff);
@@ -236,6 +274,141 @@ export class PanelWindowService {
       },
       restore: () => undefined,
     });
+  }
+
+  /**
+   * The windows out now that the panels of a frame on the table can be put into, each named by the
+   * panel it is showing. A window whose panel has not arrived yet is not one of them.
+   */
+  joinable(): JoinableWindow[] {
+    const found: JoinableWindow[] = [];
+    for (const [key, held] of this.windows) {
+      const front = this.homeOf(held)?.frontPanel();
+      if (front) found.push({ key, title: front.title });
+    }
+    return found;
+  }
+
+  /**
+   * Puts the panels of a frame on the table into the frame of a window already out, as tabs after
+   * those there, and brings that window to the front. They are moved rather than opened again, as a
+   * group taken out together is, so a half-typed line and the place a log was read to go with them. A
+   * frame docked at a side leaves its column. Once the window is shut they come home together,
+   * floating as their frame stood (see `frameHome`), at the box it floated at for one that was
+   * docked, and apart from the panels the window was opened with, which come home as they would
+   * have alone.
+   *
+   * Answers false, leaving them where they stand, for a window that is not out or whose panel has not
+   * arrived yet, and for a frame that is not on the table.
+   */
+  join(frame: PanelFrame, key: string): boolean {
+    const held = this.windows.get(key);
+    const home = held ? this.homeOf(held) : null;
+    if (!held || !home || frame === home || frame.frameDocument() !== this.document) return false;
+    held.own ??= home.heldPanels();
+    const pose = frame.pose();
+    const panels: PanelService[] = [];
+    for (const handoff of frame.handOverAll()) {
+      handoff.panel.windowed.set(true);
+      home.takeIn(handoff);
+      panels.push(handoff.panel);
+    }
+    frame.dismissFrame();
+    held.guests.push({ panels, pose });
+    held.window.focus();
+    return true;
+  }
+
+  /**
+   * The button on the bar of a panel on the table that puts the panels of its frame into a window
+   * already out (see `join`). It is drawn while a window is out and every panel of the frame may share
+   * a frame, which is what being a tab there asks. With several windows out, it asks which one in a
+   * menu where it was pressed.
+   */
+  joinControl(): PanelFrameControl {
+    return {
+      icon: 'add_to_queue',
+      label: this.t('common.panel.joinWindow'),
+      shown: (panel) => this.isSupported && this.detached().length > 0 && this.mayJoin(panel),
+      press: (panel) => this.offerToJoin(panel),
+    };
+  }
+
+  /** Whether the frame a panel stands in on the table may be put into a window: every panel it holds may share a frame. */
+  private mayJoin(panel: PanelService): boolean {
+    const frame = panel.standingFrame;
+    if (!frame || panel.windowed()) return false;
+    return frame.heldPanels().every((held) => held.isTabbable);
+  }
+
+  /**
+   * Puts a panel's frame into the one window out, or asks which where there are several. The frame is
+   * read again as the reader picks, since the panel may have moved or gone while the menu stood.
+   */
+  private offerToJoin(panel: PanelService): void {
+    const frame = panel.standingFrame;
+    if (!frame || !this.mayJoin(panel)) return;
+    const windows = this.joinable();
+    if (windows.length === 1) {
+      this.join(frame, windows[0].key);
+      return;
+    }
+    if (windows.length < 2) return;
+    const into = (key: string) => {
+      const standing = panel.standingFrame;
+      if (standing && this.mayJoin(panel)) this.join(standing, key);
+    };
+    this.injector.get(ContextMenuService).open(
+      this.injector.get(PointerDeviceService).pointers[0],
+      windows.map(({ key, title }) => ({ name: title, action: () => into(key) })),
+      this.t('common.panel.joinWindowChoose'),
+      { forGuests: true }
+    );
+  }
+
+  /**
+   * Puts up a frame on the table for panels coming home from a window to stand in as the frame they
+   * left stood (see `PanelFrame.pose`): at the box it floated at and turned as it was turned at once,
+   * and folded to its bar where it was once it is drawn, as a frame folds by what it measures of
+   * itself. The one place panels moved out to a window are stood again on the table.
+   */
+  private frameHome(pose: PanelPose, panels: PanelService = this.panelService): PanelFrame {
+    const frame = panels.openFrame({ ...pose.box, rotationDegrees: pose.rotation });
+    afterNextRender(
+      {
+        write: () => {
+          if (frame.panelCount() > 0) frame.standAt(pose.box, pose.folded);
+        },
+      },
+      { injector: this.injector }
+    );
+    return frame;
+  }
+
+  /** The frame a window draws its panels in: the one frame of the window's own layer, or null before its panel has arrived. */
+  private homeOf(held: OpenWindow): PanelFrame | null {
+    return this.panelService.framesIn(held.layer.instance.layer())[0] ?? null;
+  }
+
+  /**
+   * Sends the panels put into a window after it opened home to the table, while the window still
+   * stands: each lot that came from one frame in a frame of its own, standing as that frame stood,
+   * without those closed in the window meanwhile. Answers whether any of the window's own panels is
+   * still there to come home as it would have alone; true for a window nothing was put into.
+   */
+  private sendGuestsHome(held: OpenWindow): boolean {
+    const home = this.homeOf(held);
+    if (!home || held.own === null) return true;
+    for (const guest of held.guests) {
+      const back = guest.panels.flatMap((panel) => home.handOver(panel) ?? []);
+      if (back.length < 1) continue;
+      const frame = this.frameHome(guest.pose);
+      for (const handoff of back) {
+        handoff.panel.windowed.set(false);
+        frame.takeIn(handoff);
+      }
+    }
+    return held.own.some((panel) => home.heldPanels().includes(panel));
   }
 
   /**
@@ -261,13 +434,18 @@ export class PanelWindowService {
     return held.layer.instance.layer().length > 0;
   }
 
-  /** Brings a panel back to the table, whether the reader asked or just shut the window. */
+  /**
+   * Brings a panel back to the table, whether the reader asked or just shut the window. Panels put
+   * into the window afterwards come home first, each lot as its frame stood (see `join`), and the
+   * window's own panels come home after them where any of those is still there: a group as its frame
+   * stood, and a panel opened again by `restore` turned as its frame was (see `PanelWindowRequest.pose`).
+   */
   bringBack(key: string, restore = true): void {
     const held = this.windows.get(key);
     if (!held) return;
 
     const wentOnItsOwn = held.arrived && !this.holds(held);
-    const comingHome = restore && !wentOnItsOwn;
+    const comingHome = restore && !wentOnItsOwn && this.sendGuestsHome(held);
 
     this.windows.delete(key);
     this.detached.set([...this.windows.keys()]);
@@ -287,7 +465,9 @@ export class PanelWindowService {
     held.injector.destroy();
     if (!held.window.closed) held.window.close();
 
-    if (comingHome && !held.request.leaving) held.request.restore();
+    if (comingHome && !held.request.leaving) {
+      this.panelService.runWithInitialRotation(held.request.pose?.rotation ?? 0, () => held.request.restore());
+    }
   }
 
   /**
