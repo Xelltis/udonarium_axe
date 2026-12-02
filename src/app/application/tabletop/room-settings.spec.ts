@@ -1,7 +1,12 @@
 import { ROOM_SETTINGS, type RoomSettingSources } from '@axe/application/tabletop/room-settings';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Config } from '@axe/domain/peer/config';
-import { resolveRoomRules, ROOM_RULE_DEFAULTS, type RoomRules } from '@axe/domain/tabletop/room-rules';
+import {
+  resolveRoomRules,
+  ROOM_RULE_DEFAULTS,
+  ROOM_RULE_GROUPS,
+  type RoomRules,
+} from '@axe/domain/tabletop/room-rules';
 import { resolveZoneRules } from '@axe/domain/tabletop/zone/zone-rules';
 
 describe('ROOM_SETTINGS', () => {
@@ -32,6 +37,15 @@ describe('ROOM_SETTINGS', () => {
     );
 
     expect(readRaw.map((setting) => setting.key)).toEqual([]);
+  });
+
+  it('lets whoever may edit the table write every rule of movement', () => {
+    const movement: readonly string[] = ROOM_RULE_GROUPS.moveRange;
+    const offered = Object.values(ROOM_SETTINGS).filter((setting) => movement.includes(setting.key));
+    const kept = offered.filter((setting) => setting.writer !== 'table');
+
+    expect(offered.map((setting) => setting.key)).toContain('moveRounding');
+    expect(kept.map((setting) => setting.key)).toEqual([]);
   });
 
   it('reads a rule still left to the table as the table has it, and writing it is the room answering', () => {

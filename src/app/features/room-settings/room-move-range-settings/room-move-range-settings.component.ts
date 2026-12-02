@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { DIAGONAL_MOVES } from '@axe/domain/tabletop/move/diagonal-move';
+import { MOVE_ROUNDINGS } from '@axe/domain/tabletop/move/move-rounding';
 import { MOVE_UNITS } from '@axe/domain/tabletop/move/move-units';
 import { PIECE_PASSAGE_MODES, PiecePassageMode } from '@axe/domain/tabletop/move/piece-passage';
 import { isGroupAnswered, RoomRuleGroup } from '@axe/domain/tabletop/room-rules';
@@ -48,6 +49,15 @@ export class RoomMoveRangeSettingsComponent {
 
   /** How a step across a corner is counted; an unknown value falls back to the default. */
   readonly diagonalMove = this.access.setting('diagonalMove');
+
+  /** The ways the room may deal with a part cell, in the order the setting offers them. */
+  readonly moveRoundings = MOVE_ROUNDINGS;
+
+  /**
+   * What becomes of the part of a cell a move counted in cells leaves over, on squares and hexes
+   * alike; an unknown value falls back to the default.
+   */
+  readonly moveRounding = this.access.setting('moveRounding');
 
   /** Whether two pieces may stand on one cell; when off, an occupied cell is no place to stop. */
   readonly piecesShareCells = this.access.setting('piecesShareCells');

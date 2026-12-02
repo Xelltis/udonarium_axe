@@ -93,6 +93,7 @@ const FAB: MenuLayout = {
         'soundSettings',
         'motion',
         'turnFocus',
+        'viewGather',
         'pieceActions',
         'toolbarFollowsTurn',
         'renderLite',

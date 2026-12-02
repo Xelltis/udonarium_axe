@@ -49,7 +49,7 @@ import { applyGroundDab } from '@axe/domain/tabletop/ground/ground-brush';
 import { ensureGroundFieldOn, groundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
 import { moveCostsOn, TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
-import { Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
+import { DoorStyle, Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { waitFor } from '@axe/testing/wait-for';
 
@@ -264,6 +264,80 @@ describe('save and load round trip', () => {
       terrain.parseAttributes(attributesOf({ blocksClimb: 'false' }));
 
       expect(terrain.blocksClimb).toBe(false);
+    });
+
+    describe('the lock on a door', () => {
+      function door(): Terrain {
+        const made = Terrain.create('扉', 1, 1, 2, 'w', 'f');
+        made.doorStyle = DoorStyle.SWING;
+        return made;
+      }
+
+      it('goes through a save and a load with its door locked', () => {
+        const locked = door();
+        locked.isDoorLocked = true;
+        expect(serializer.toXml(locked)).toContain('doorLocked="1"');
+
+        const read = door();
+        read.parseAttributes(attributesOf({ doorStyle: 'swing', doorLocked: '1' }));
+
+        expect(read.isDoorLocked).toBe(true);
+      });
+
+      it('reads a door saved before doors had locks as unlocked, a locked door’s name and all', () => {
+        const read = door();
+
+        read.parseAttributes(attributesOf({ name: '扉（施錠）', doorStyle: 'swing', isDoorOpen: 'false' }));
+
+        expect(read.isDoorLocked).toBe(false);
+      });
+
+      it('adds one attribute to what an older version reads, and changes none of the others', () => {
+        const held = door();
+        const unlocked = serializer.toXml(held);
+        held.isDoorLocked = true;
+        const locked = serializer.toXml(held);
+
+        expect(locked).not.toBe(unlocked);
+        expect(locked.replace(' doorLocked="1"', '')).toBe(unlocked.replace(' doorLocked=""', ''));
+        expect(locked).toContain('doorStyle="swing"');
+        expect(locked).toContain('isDoorOpen="false"');
+        expect(locked).toContain('isLocked="false"');
+      });
+
+      it('reads an empty lock as unlocked', () => {
+        const read = door();
+
+        read.parseAttributes(attributesOf({ doorStyle: 'swing', doorLocked: '' }));
+
+        expect(read.isDoorLocked).toBe(false);
+      });
+
+      it('reads a lock written in a way it does not know as unlocked, saved or sent by a peer of another version', () => {
+        for (const written of ['true', 'locked', '2', ' 1']) {
+          const read = door();
+          read.parseAttributes(attributesOf({ doorStyle: 'swing', doorLocked: written }));
+          expect(read.isDoorLocked).toBe(false);
+        }
+
+        const sent = door();
+        const context = sent.toContext();
+        const arrives = (attributes: Record<string, unknown>) =>
+          sent.apply({ ...sent.toContext(), syncData: { ...context.syncData, attributes } });
+        const { doorLocked: _left, ...withoutLock } = context.syncData['attributes'] as Record<string, unknown>;
+        arrives({ ...withoutLock, doorLocked: '1' });
+        expect(sent.isDoorLocked).toBe(true);
+
+        for (const attributes of [
+          withoutLock,
+          { ...withoutLock, doorLocked: true },
+          { ...withoutLock, doorLocked: 1 },
+          { ...withoutLock, doorLocked: null },
+        ]) {
+          arrives(attributes);
+          expect(sent.isDoorLocked).toBe(false);
+        }
+      });
     });
 
     it('writes the location in dotted notation', () => {

@@ -532,8 +532,14 @@ export class AgentBoardKinds {
     };
     const door = (open: boolean) => (terrain: Terrain) => {
       if (!terrain.isDoor) throw new AgentToolError('invalid_input', 'This block is not a door.');
-      if (!this.doors.setOpen(terrain, open)) throw new AgentToolError('not_allowed', 'This seat may not open it.');
-      return { id: terrain.identifier, door_open: terrain.isDoorOpen };
+      if (this.doors.setOpen(terrain, open)) return { id: terrain.identifier, door_open: terrain.isDoorOpen };
+      if (this.doors.refusalOf(terrain) === 'locked') {
+        throw new AgentToolError(
+          'not_allowed',
+          "The door is locked, and no hand opens or shuts it, the game master's included, until the game master's seat unlocks it (door_locked)."
+        );
+      }
+      throw new AgentToolError('not_allowed', 'This seat may not open it.');
     };
     return {
       kind: Terrain.aliasName,
@@ -705,6 +711,19 @@ export class AgentBoardKinds {
           }
         ),
         flagField<Terrain>('door_open', 'Whether the door stands open.', null, (terrain) => terrain.isDoorOpen),
+        {
+          ...flagField<Terrain>(
+            'door_locked',
+            "Whether the door is locked with a key, which keeps every hand from opening or shutting it, the game master's included, until it is unlocked. A block that is no door is never locked. Apart from being held in place, which is not a lock on the door.",
+            'gm',
+            (terrain) => terrain.isDoorLocked,
+            (terrain, value) => {
+              this.doors.setLocked(terrain, value);
+            }
+          ),
+          refuse: (terrain) =>
+            terrain.isDoor ? null : 'This block is not a door, so it has no lock; make it a door first (door).',
+        },
         {
           name: 'pictures',
           description: pictures.description!,

@@ -9,7 +9,7 @@ import {
   SlopeSide,
 } from '@axe/domain/tabletop/terrain-slope';
 import { CreateObjectMenu } from '@axe/features/tabletop/create-menu/create-object-context-menu';
-import { buildTerrainContextMenuModel } from '@axe/features/tabletop/terrain/terrain-context-menu';
+import { buildTerrainContextMenuModel, TerrainDoorHands } from '@axe/features/tabletop/terrain/terrain-context-menu';
 import { createSyncTranslate } from '@axe/testing/transloco-testing';
 
 const t = createSyncTranslate('ja');
@@ -29,6 +29,7 @@ interface MutableTerrain {
   doorStyle: string;
   isDoorOpen: boolean;
   isDoor: boolean;
+  isDoorLocked: boolean;
   mode: TerrainViewState;
   parent: null;
   clone: ReturnType<typeof vi.fn>;
@@ -56,6 +57,7 @@ function makeTerrain(overrides: Partial<MutableTerrain> = {}): MutableTerrain {
     doorStyle: 'none',
     isDoorOpen: false,
     isDoor: false,
+    isDoorLocked: false,
     mode: TerrainViewState.ALL,
     parent: null,
     clone: vi.fn(() => ({ location: { x: 0, y: 0 }, isLocked: false, update: vi.fn() })),
@@ -168,8 +170,14 @@ describe('buildTerrainContextMenuModel()', () => {
     expect(terrain.isTiledTexture).toBe(true);
   });
 
-  it('offers to open a door and to shut an open one, neither to a plain wall, and neither where the seat may not', () => {
-    const build = (overrides: Partial<MutableTerrain>, toggleDoor: (() => void) | null = vi.fn()) =>
+  describe('what a hand may do to a door', () => {
+    const hands = (overrides: Partial<TerrainDoorHands> = {}): TerrainDoorHands => ({
+      toggle: vi.fn(),
+      findsLocked: false,
+      setLocked: null,
+      ...overrides,
+    });
+    const build = (overrides: Partial<MutableTerrain>, doorHands: TerrainDoorHands = hands()) =>
       buildTerrainContextMenuModel(
         makeTerrain(overrides) as unknown as Terrain,
         50,
@@ -182,37 +190,78 @@ describe('buildTerrainContextMenuModel()', () => {
         [],
         undefined,
         [],
-        toggleDoor
-      ).actions;
+        doorHands
+      );
+    const door = { isDoor: true, doorStyle: 'swing' };
 
-    expect(names(build({ isDoor: true, doorStyle: 'swing' }))).toContain('扉を開く');
-    expect(names(build({ isDoor: true, doorStyle: 'swing', isDoorOpen: true }))).toContain('扉を閉じる');
-    expect(names(build({}))).not.toContain('扉を開く');
-    expect(names(build({ isDoor: true, doorStyle: 'swing' }, null))).not.toContain('扉を開く');
-  });
+    it('offers to open a door and to shut an open one, neither to a plain wall, and neither where the seat may not', () => {
+      expect(names(build(door).actions)).toContain('扉を開く');
+      expect(names(build({ ...door, isDoorOpen: true }).actions)).toContain('扉を閉じる');
+      expect(names(build({}).actions)).not.toContain('扉を開く');
+      expect(names(build(door, hands({ toggle: null })).actions)).not.toContain('扉を開く');
+      expect(names(build(door, hands({ toggle: null })).actions)).not.toContain('鍵がかかっていて開かない');
+    });
 
-  it('opens or shuts the door as it is handed, when that item is chosen', () => {
-    const terrain = makeTerrain({ isDoor: true, doorStyle: 'swing' });
-    const toggleDoor = vi.fn();
-    const menu = buildTerrainContextMenuModel(
-      terrain as unknown as Terrain,
-      50,
-      { x: 0, y: 0, z: 0 },
-      makeService(),
-      makeActionService(),
-      vi.fn(),
-      t,
-      [],
-      [],
-      undefined,
-      [],
-      toggleDoor
-    ).actions;
+    it('opens or shuts the door as it is handed, when that item is chosen', () => {
+      const toggle = vi.fn();
+      const menu = build(door, hands({ toggle })).actions;
 
-    menu.find((item) => item.name === '扉を開く')?.action?.();
+      menu.find((item) => item.name === '扉を開く')?.action?.();
 
-    expect(toggleDoor).toHaveBeenCalledTimes(1);
-    expect(terrain.isDoorOpen).toBe(false);
+      expect(toggle).toHaveBeenCalledTimes(1);
+    });
+
+    it('says a door the hand finds locked is locked, in place of opening or shutting it, and does nothing when chosen', () => {
+      const lockedDoor = { ...door, isDoorLocked: true };
+      for (const open of [false, true]) {
+        const menu = build({ ...lockedDoor, isDoorOpen: open }, hands({ toggle: null, findsLocked: true }));
+        const said = menu.actions.find((item) => item.name === '鍵がかかっていて開かない');
+
+        expect(said).toEqual({ name: '鍵がかかっていて開かない', enabled: false });
+        expect(names(menu.actions)).not.toContain('扉を開く');
+        expect(names(menu.actions)).not.toContain('扉を閉じる');
+        expect(menu.radialGroups.find((group) => group.name === '地形・扉')?.actions).toContain(said);
+      }
+      expect(names(build({}, hands({ toggle: null, findsLocked: true })).actions)).not.toContain(
+        '鍵がかかっていて開かない'
+      );
+    });
+
+    it('offers the master to lock a door and to unlock a locked one, beside opening it', () => {
+      const setLocked = vi.fn();
+      const unlocked = build(door, hands({ setLocked })).actions;
+      const locked = build({ ...door, isDoorLocked: true }, hands({ toggle: null, findsLocked: true, setLocked }));
+
+      expect(names(unlocked)).toEqual(expect.arrayContaining(['扉を開く', '扉に鍵をかける']));
+      expect(names(unlocked)).not.toContain('扉の鍵を開ける');
+      unlocked.find((item) => item.name === '扉に鍵をかける')!.action!();
+      expect(setLocked).toHaveBeenLastCalledWith(true);
+
+      expect(names(locked.actions)).toEqual(expect.arrayContaining(['鍵がかかっていて開かない', '扉の鍵を開ける']));
+      expect(names(locked.actions)).not.toContain('扉に鍵をかける');
+      expect(locked.radialGroups.find((group) => group.name === '地形・扉')?.actions.map((a) => a.name)).toContain(
+        '扉の鍵を開ける'
+      );
+      locked.actions.find((item) => item.name === '扉の鍵を開ける')!.action!();
+      expect(setLocked).toHaveBeenLastCalledWith(false);
+    });
+
+    it('offers no lock to a seat that may not lock, nor on a block that is no door', () => {
+      const lockNames = ['扉に鍵をかける', '扉の鍵を開ける'];
+      const player = names(build({ ...door, isDoorLocked: true }, hands({ toggle: null, findsLocked: true })).actions);
+      const wall = names(build({ isDoorLocked: true }, hands({ setLocked: vi.fn() })).actions);
+
+      for (const name of lockNames) {
+        expect(player).not.toContain(name);
+        expect(wall).not.toContain(name);
+      }
+    });
+
+    it('keeps the lock of a door apart from holding the block in place', () => {
+      const menu = names(build({ ...door, isLocked: true }, hands({ setLocked: vi.fn() })).actions);
+
+      expect(menu).toEqual(expect.arrayContaining(['固定解除', '扉に鍵をかける']));
+    });
   });
 
   it('shuts a door made no door, and leaves one made a door of another kind as it stood', () => {

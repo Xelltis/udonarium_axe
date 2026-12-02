@@ -1866,7 +1866,9 @@
       "own": "차례인 말로 화면 이동: 내 캐릭터만",
       "none": "차례인 말로 화면 이동: 이동하지 않음",
       "firstNotice": "차례인 말로 화면을 옮겼습니다. 메뉴의 \"차례인 말로 화면 이동\"에서 내 캐릭터만 또는 이동하지 않음으로 바꿀 수 있습니다",
-      "stop": "이동하지 않음"
+      "stop": "이동하지 않음",
+      "gatherOn": "GM의 신호로 화면 이동: 이동함(클릭하여 이동하지 않음)",
+      "gatherOff": "GM의 신호로 화면 이동: 이동하지 않음(클릭하여 이동함)"
     },
     "turnOrder": {
       "title": "행동 순서",
@@ -2444,6 +2446,7 @@
         "viewFirstPerson": "이 캐릭터의 시점으로 보기",
         "shareFirstPerson": "모두를 이 캐릭터의 시점으로",
         "stopSharingFirstPerson": "모두의 공유 시점 해제",
+        "gatherViews": "모두의 화면을 이 캐릭터로 이동",
         "followFromBehind": "이 캐릭터를 뒤에서 따라가기",
         "stopFollowing": "뒤에서 따라가기 그만두기",
         "planMove": "이동",
@@ -3045,6 +3048,9 @@
         "tiledTextureOff": "텍스처를 다시 늘이기",
         "doorOpen": "문 열기",
         "doorClose": "문 닫기",
+        "doorLocked": "문이 잠겨 있어 열리지 않습니다",
+        "doorLock": "문을 열쇠로 잠그기",
+        "doorUnlock": "문의 잠금 풀기",
         "doorStyle": "문이 열리는 방식",
         "doorStyleNone": "문이 아님",
         "doorStyleSwing": "여닫이",
@@ -3752,6 +3758,11 @@
       "diagonalMove_alternating": "한 칸과 두 칸을 번갈아 계산",
       "diagonalMove_double": "항상 두 칸으로 계산",
       "diagonalMoveHint": "번갈아 계산하면 첫 대각선은 한 칸, 두 번째는 두 칸이 됩니다.",
+      "moveRounding": "이동 칸 수의 끝수",
+      "moveRounding_down": "버림",
+      "moveRounding_up": "올림",
+      "moveRounding_nearest": "반올림",
+      "moveRoundingHint": "이동력을 한 칸의 거리로 나누거나 이동 종류의 배율·상한을 적용해 칸 수가 정수가 되지 않을 때의 처리입니다. 2.5칸이면 버림은 2칸, 올림과 반올림은 3칸이 됩니다. 그리드 없는 탁자에서 꺾은선으로 긋는 이동은 끝수를 그대로 잽니다.",
       "piecesShareCells": "같은 칸에 여러 말을 놓을 수 있음 (끄면 다른 말이 있는 칸은 이동 대상에서 제외)",
       "samePartyPassage": "같은 파티의 말",
       "otherPartyPassage": "다른 파티의 말",
@@ -7754,6 +7765,12 @@
           "summary": "이니셔티브 순으로 말을 늘어놓고 지금 누구 차례인지 방의 모두에게 보여 줍니다.",
           "way": "「인벤토리」의 제목 표시줄 버튼으로 「라운드 표시」(으)로 바꾸면 행동 순서 위젯이 됩니다. 채팅에 &T라고 쳐도 조작할 수 있습니다.",
           "keywords": "이니셔티브 차례 턴 라운드 전투 행동치"
+        },
+        "viewGather": {
+          "name": "모두의 화면을 말로 이동",
+          "summary": "GM이 고른 말로 방의 모두의 화면을 옮기고 말을 잠깐 빛나게 합니다. 장면의 주목을 모으는 그 자리 한정의 신호입니다.",
+          "way": "GM이 말을 우클릭하고 「시야와 시점」→「모두의 화면을 이 캐릭터로 이동」을 고릅니다. 신호로 화면이 옮겨지지 않게 하려면 메뉴의 「표시」에서 「GM의 신호로 화면 이동」을 끕니다.",
+          "keywords": "화면 주목 신호 시점 카메라 포커스 모으기"
         },
         "inventory": {
           "name": "인벤토리",

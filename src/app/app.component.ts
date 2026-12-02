@@ -126,6 +126,7 @@ import { MovePlanEventHandlerService } from '@axe/features/tabletop/table-move-r
 import { TargetBandComponent } from '@axe/features/tabletop/target-band/target-band.component';
 import { TargetReleaseEventHandlerService } from '@axe/features/tabletop/target-release/target-release-event-handler.service';
 import { TurnFocusEventHandlerService } from '@axe/features/tabletop/turn-focus/turn-focus-event-handler.service';
+import { ViewGatherEventHandlerService } from '@axe/features/tabletop/view-gather/view-gather-event-handler.service';
 import { VisualNovelEventHandlerService } from '@axe/features/visual-novel/visual-novel-event-handler.service';
 import { VisualNovelOverlayComponent } from '@axe/features/visual-novel/visual-novel-overlay/visual-novel-overlay.component';
 import { VoteEventHandlerService } from '@axe/features/vote/vote-event-handler.service';
@@ -282,6 +283,7 @@ export class AppComponent {
     inject(ChatSoundEventHandlerService);
     inject(TurnSoundEventHandlerService);
     inject(TurnFocusEventHandlerService);
+    inject(ViewGatherEventHandlerService);
     inject(TargetReleaseEventHandlerService);
     inject(EffectChatEventHandlerService);
     inject(StatusAilmentEffectEventHandlerService);

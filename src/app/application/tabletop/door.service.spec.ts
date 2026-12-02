@@ -77,6 +77,89 @@ describe('DoorService', () => {
     expect(door.isDoorOpen).toBe(false);
   });
 
+  it('keeps a locked door shut against every hand, the master’s too, until it is unlocked', () => {
+    PeerCursor.createMyCursor().role = PeerRole.GameMaster;
+    const door = doorAt(2, 2);
+    door.isDoorLocked = true;
+
+    expect(doors.refusalOf(door)).toBe('locked');
+    expect(doors.mayWork(door)).toBe(false);
+    expect(doors.reaches(door)).toBe(true);
+    expect(doors.toggle(door)).toBe(false);
+    expect(doors.setOpen(door, true)).toBe(false);
+    expect(door.isDoorOpen).toBe(false);
+    expect(SoundEffect.play).not.toHaveBeenCalled();
+
+    PeerCursor.myCursor.role = PeerRole.Player;
+    expect(doors.toggle(door)).toBe(false);
+    expect(door.isDoorOpen).toBe(false);
+
+    door.isDoorLocked = false;
+    expect(doors.refusalOf(door)).toBeNull();
+    expect(doors.toggle(door)).toBe(true);
+    expect(door.isDoorOpen).toBe(true);
+  });
+
+  it('keeps an open door that is locked open, shutting it no more than it opens it', () => {
+    PeerCursor.createMyCursor().role = PeerRole.Player;
+    const door = doorAt(2, 2);
+    door.isDoorOpen = true;
+    door.isDoorLocked = true;
+
+    expect(doors.toggle(door)).toBe(false);
+    expect(door.isDoorOpen).toBe(true);
+  });
+
+  it('tells a hand of the lock only on a door it reaches, never on one it is not shown', () => {
+    PeerCursor.createMyCursor().role = PeerRole.Player;
+    const glass = doorAt(2, 2, false);
+    glass.isDoorLocked = true;
+
+    expect(doors.refusalOf(glass)).toBe('unreachable');
+    expect(doors.reaches(glass)).toBe(false);
+
+    PeerCursor.myCursor.role = PeerRole.Guest;
+    const door = doorAt(3, 3);
+    door.isDoorLocked = true;
+    expect(doors.refusalOf(door)).toBe('unreachable');
+  });
+
+  it('has no lock on a block that is no door, and finds the one it held when it is a door again', () => {
+    PeerCursor.createMyCursor().role = PeerRole.GameMaster;
+    const door = doorAt(2, 2);
+    door.isDoorLocked = true;
+
+    door.setDoor(DoorStyle.NONE);
+    expect(door.isDoorLocked).toBe(false);
+    expect(doors.refusalOf(door)).toBe('unreachable');
+    expect(doors.mayLock(door)).toBe(false);
+    expect(doors.setLocked(door, false)).toBe(false);
+
+    door.setDoor(DoorStyle.SLIDE);
+    expect(doors.refusalOf(door)).toBe('locked');
+  });
+
+  it('locks and unlocks a door for the master alone, the key heard by the master alone', () => {
+    const playedHere = vi.spyOn(SoundEffect, 'playLocal').mockImplementation(() => undefined);
+    PeerCursor.createMyCursor().role = PeerRole.Player;
+    const door = doorAt(2, 2);
+
+    expect(doors.mayLock(door)).toBe(false);
+    expect(doors.setLocked(door, true)).toBe(false);
+    expect(door.isDoorLocked).toBe(false);
+
+    PeerCursor.myCursor.role = PeerRole.GameMaster;
+    expect(doors.mayLock(door)).toBe(true);
+    expect(doors.setLocked(door, true)).toBe(true);
+    expect(door.isDoorLocked).toBe(true);
+    expect(playedHere).toHaveBeenLastCalledWith(PresetSound.lock);
+
+    expect(doors.setLocked(door, false)).toBe(true);
+    expect(door.isDoorLocked).toBe(false);
+    expect(playedHere).toHaveBeenLastCalledWith(PresetSound.unlock);
+    expect(SoundEffect.play).not.toHaveBeenCalled();
+  });
+
   it('opens nothing for a guest, nor a block that is no door', () => {
     PeerCursor.createMyCursor().role = PeerRole.Guest;
     const door = doorAt(2, 2);

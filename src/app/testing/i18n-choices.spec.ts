@@ -38,6 +38,7 @@ import { MILL_KINDS } from '@axe/domain/tabletop/field/settlement-layout';
 import { MAP_FUNCTION_ROLES } from '@axe/domain/tabletop/function-paint';
 import { HAZARD_KINDS } from '@axe/domain/tabletop/hazard-presets';
 import { MOVE_MODES } from '@axe/domain/tabletop/move/move-mode';
+import { MOVE_ROUNDINGS } from '@axe/domain/tabletop/move/move-rounding';
 import { PIECE_PASSAGE_MODES } from '@axe/domain/tabletop/move/piece-passage';
 import { HOSTILITY_BY, ZOC_MODES } from '@axe/domain/tabletop/move/zone-of-control';
 import { SHOWN_TO } from '@axe/domain/tabletop/shown-to';
@@ -97,6 +98,7 @@ const CHOICES: Record<string, readonly string[]> = {
   'feature.roomSettings.zocMode_': ZOC_MODES,
   'feature.roomSettings.hostilityBy_': HOSTILITY_BY,
   'feature.roomSettings.piecePassage_': PIECE_PASSAGE_MODES,
+  'feature.roomSettings.moveRounding_': MOVE_ROUNDINGS,
   'feature.ambience.brightness_': AMBIENCE_BRIGHTNESS,
   'feature.tabletop.shownTo_': SHOWN_TO,
   'feature.character.moveMode_': MOVE_MODES,

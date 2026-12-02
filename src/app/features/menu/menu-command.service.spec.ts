@@ -7,6 +7,7 @@ import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { MenuRecentService } from '@axe/application/ui/menu-recent.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
+import { TurnFocusPreferenceService } from '@axe/application/ui/turn-focus-preference.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -370,6 +371,27 @@ describe('MenuCommandService', () => {
       expect(commands.litOf(names)).toBe(!shown);
       expect(commands.iconOf(names)).toBe(shown ? 'label_off' : 'label');
       commands.run(names);
+    });
+
+    it('switches whether the view goes where the game master calls it, for anybody, beside the turn’s, writing it down', () => {
+      localStorage.removeItem(STORAGE_KEYS.viewGather);
+      seatAs(PeerRole.Guest);
+      const preference = TestBed.inject(TurnFocusPreferenceService);
+      const gather = commandOf('viewGather');
+      const display = defaultMenuLayout('fab').nodes.find((node) => node.id === 'display');
+
+      expect(commands.labelKeyOf(gather)).toBe('feature.turnFocus.gatherOn');
+      expect(commands.run(gather)).toBe('done');
+      expect(preference.followsGathering()).toBe(false);
+      expect(commands.litOf(gather)).toBe(false);
+      expect(commands.labelKeyOf(gather)).toBe('feature.turnFocus.gatherOff');
+      expect(localStorage.getItem(STORAGE_KEYS.viewGather)).toBe('off');
+      commands.run(gather);
+      expect(preference.followsGathering()).toBe(true);
+      expect(menuItemsOf({ nodes: [display!] }).map((held) => held.command)).toEqual(
+        expect.arrayContaining(['turnFocus', 'viewGather'])
+      );
+      localStorage.removeItem(STORAGE_KEYS.viewGather);
     });
 
     it('puts the names switch on both toolbars from the start', () => {

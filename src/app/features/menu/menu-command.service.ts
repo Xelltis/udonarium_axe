@@ -376,6 +376,8 @@ export class MenuCommandService {
           return this.overlay.actions() ? 'app.fab.pieceActionsShown' : 'app.fab.pieceActionsHidden';
         case 'toolbarFollowsTurn':
           return this.toolbarScenes.follows() ? 'app.fab.sceneFollowsOn' : 'app.fab.sceneFollowsOff';
+        case 'viewGather':
+          return this.turnFocus.followsGathering() ? 'feature.turnFocus.gatherOn' : 'feature.turnFocus.gatherOff';
         default:
           return command.labelKey;
       }
@@ -427,6 +429,8 @@ export class MenuCommandService {
         return this.overlay.actions();
       case 'toolbarFollowsTurn':
         return this.toolbarScenes.follows();
+      case 'viewGather':
+        return this.turnFocus.followsGathering();
       case 'npcBar':
         return this.npcBar.isOpen();
       case 'widgetPlToolbar':
@@ -577,6 +581,9 @@ export class MenuCommandService {
         return;
       case 'toolbarFollowsTurn':
         this.toolbarScenes.setFollows(!this.toolbarScenes.follows());
+        return;
+      case 'viewGather':
+        this.turnFocus.setFollowsGathering(!this.turnFocus.followsGathering());
         return;
       case 'npcBar':
         this.npcBar.toggle();

@@ -13,6 +13,7 @@ import {
 import { saveElementTemplate } from '@axe/domain/data/data-element-templates';
 import { encodeRangeShapeField } from '@axe/domain/data/range-shape-field';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { PeerRole } from '@axe/domain/peer/peer-role';
 import {
   buildGameCharacterContextMenu,
   buildGameCharacterContextMenuModel,
@@ -133,6 +134,57 @@ describe('buildGameCharacterContextMenu()', () => {
       expect(names).toContain('全員の共有視点を解除する');
       expect(namesIn(menuWith({}))).not.toContain('全員をこのコマの視点にする');
       expect(namesIn(menuWith({}))).not.toContain('全員の共有視点を解除する');
+    });
+  });
+
+  describe('calling every view to the piece', () => {
+    const GATHER = '全員の画面をこのコマへ移す';
+    type Entry = { name?: unknown; action?: () => void; subActions?: readonly Entry[] };
+
+    function seatAs(role: PeerRole): void {
+      PeerCursor.myCursor = {
+        role,
+        isGameMaster: role === PeerRole.GameMaster,
+        userId: `${role}-1`,
+        name: role,
+      } as unknown as PeerCursor;
+    }
+    function menuFor(place: string, onGatherViews = vi.fn()): ReturnType<typeof buildGameCharacterContextMenuModel> {
+      const char = { ...makeChar(), location: { name: place } };
+      return buildGameCharacterContextMenuModel(
+        char as unknown as GameCharacter,
+        50,
+        makeService(),
+        { ...callbacks(), onGatherViews },
+        t
+      );
+    }
+    const gatherIn = (entries: readonly Entry[]) => entries.find((entry) => entry.name === GATHER);
+
+    it('is offered to the game master among how the piece is seen, and calls the views there', () => {
+      seatAs(PeerRole.GameMaster);
+      const onGatherViews = vi.fn();
+      const menu = menuFor('table', onGatherViews);
+
+      gatherIn(groupOf(menu.actions, '視界と視点'))!.action!();
+
+      expect(onGatherViews).toHaveBeenCalledOnce();
+      expect(gatherIn(menu.radialGroups.find((group) => group.name === '表示')!.actions)).toBeDefined();
+    });
+
+    it('is offered to neither a player nor a watcher', () => {
+      for (const role of [PeerRole.Player, PeerRole.Guest]) {
+        seatAs(role);
+        expect(gatherIn(groupOf(menuFor('table').actions, '視界と視点')), role).toBeUndefined();
+      }
+    });
+
+    it('is not offered for a piece off the table, as one in an inventory', () => {
+      seatAs(PeerRole.GameMaster);
+
+      for (const place of ['common', 'graveyard', 'someone-peer']) {
+        expect(gatherIn(groupOf(menuFor(place).actions, '視界と視点')), place).toBeUndefined();
+      }
     });
   });
 

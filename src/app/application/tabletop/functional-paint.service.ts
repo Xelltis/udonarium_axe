@@ -98,6 +98,7 @@ function layTerrainBlock(
   if (spec.imageIdentifier.length > 0) terrain.setFaceImage('imageIdentifier', spec.imageIdentifier);
   terrain.setDoor(spec.doorStyle, spec.doorOpen);
   terrain.doorMirrored = spec.doorMirrored;
+  terrain.isDoorLocked = spec.doorLocked;
   // The sides come first, so a brush saved before there were any still tips the block the one
   // way it knew.
   const slopeSides = parseSlopeSides(spec.slopeSides, spec.slopeDirection);
@@ -208,6 +209,7 @@ export function terrainSpecOf(terrain: Terrain, placement: BlockPlacement | null
     doorStyle: terrain.doorStyle,
     doorOpen: terrain.isDoorOpen,
     doorMirrored: terrain.doorMirrored,
+    doorLocked: terrain.isDoorLocked,
     slope: terrain.isSlope,
     slopeDirection: terrain.slopeDirection,
     slopeSides: encodeSlopeSides(terrain.slopeSides),

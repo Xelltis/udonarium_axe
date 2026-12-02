@@ -1866,7 +1866,9 @@
       "own": "Move the view to whose turn it is: My characters only",
       "none": "Move the view to whose turn it is: Off",
       "firstNotice": "The view moved to whose turn it is. Change it from \"Move the view to whose turn it is\" in the menu: your characters only, or off",
-      "stop": "Turn off"
+      "stop": "Turn off",
+      "gatherOn": "Move the view when the GM calls: On (click to turn off)",
+      "gatherOff": "Move the view when the GM calls: Off (click to turn on)"
     },
     "turnOrder": {
       "title": "Turn order",
@@ -2444,6 +2446,7 @@
         "viewFirstPerson": "Look out of this piece",
         "shareFirstPerson": "Put everyone in this piece's view",
         "stopSharingFirstPerson": "Release everyone from the shared view",
+        "gatherViews": "Move everyone's view to this piece",
         "followFromBehind": "Follow this piece from behind",
         "stopFollowing": "Stop following from behind",
         "planMove": "Move",
@@ -3045,6 +3048,9 @@
         "tiledTextureOff": "Stretch the texture again",
         "doorOpen": "Open the door",
         "doorClose": "Close the door",
+        "doorLocked": "The door is locked",
+        "doorLock": "Lock the door with a key",
+        "doorUnlock": "Unlock the door with its key",
         "doorStyle": "How the door opens",
         "doorStyleNone": "Not a door",
         "doorStyleSwing": "Swings on a hinge",
@@ -3752,6 +3758,11 @@
       "diagonalMove_alternating": "Counted one cell, then two, by turns",
       "diagonalMove_double": "Always counted as two cells",
       "diagonalMoveHint": "Counting by turns charges the first corner one cell and the second two.",
+      "moveRounding": "Part of a cell left over from a move",
+      "moveRounding_down": "Dropped (rounded down)",
+      "moveRounding_up": "Counted as a whole cell (rounded up)",
+      "moveRounding_nearest": "Rounded to the nearest cell",
+      "moveRoundingHint": "A movement divided by what one cell stands for, or put through the factor or cap of a kind of move, may not come to whole cells. Two and a half cells walk two rounded down, and three rounded up or to the nearest. A move drawn as straight legs on a table with no grid keeps the fraction.",
       "piecesShareCells": "Let two pieces stand on one cell; off, a cell somebody is on is no place to stop",
       "samePartyPassage": "Pieces of its own party",
       "otherPartyPassage": "Pieces of another party",
@@ -7349,6 +7360,12 @@
           "summary": "Lines the pieces up by initiative and shows the whole room whose turn it is.",
           "way": "Switch the “Inventory” to “Round” with the button on its title bar and it becomes the turn order. Typing &T in chat works it too.",
           "keywords": "initiative turn round combat battle order"
+        },
+        "viewGather": {
+          "name": "Everyone's view to a piece",
+          "summary": "The GM moves the whole room's view to a piece and makes it flash for a moment: a cue for everyone to look at it, kept nowhere.",
+          "way": "The GM right-clicks a piece and chooses “Sight and view” → “Move everyone's view to this piece”. Anyone who would rather keep their view where it is turns off “Move the view when the GM calls” under “Display” in the menu.",
+          "keywords": "view camera focus attention cue call look gather"
         },
         "inventory": {
           "name": "Inventory",

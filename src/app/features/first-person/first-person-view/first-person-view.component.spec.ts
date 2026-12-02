@@ -27,6 +27,7 @@ import { TableEffectOverlayComponent } from '@axe/features/effect/table-effect-o
 import { FirstPersonLookService, LOOK_RETURN_MS } from '@axe/features/first-person/first-person-look.service';
 import { scaleOf } from '@axe/features/first-person/first-person-style';
 import { FirstPersonViewComponent } from '@axe/features/first-person/first-person-view/first-person-view.component';
+import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
 import { TableWeatherOverlayComponent } from '@axe/features/tabletop/table-weather-overlay/table-weather-overlay.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { MAX_MULTI_ANGLE_RESOURCE_GAUGES } from '@axe/ui/tabletop/multi-angle-orbit-decoration';
@@ -542,6 +543,22 @@ describe('FirstPersonViewComponent', () => {
     view.querySelector<HTMLButtonElement>('[data-move="forward"]')!.click();
 
     await vi.waitFor(() => expect(piece.location.x).toBe(5 * GRID));
+  });
+
+  it('says beside the pointer that the door ahead is locked, when Space finds it so', () => {
+    const door = Terrain.create('扉', 0.25, 1, 2, 'stone', 'slab');
+    door.location = { name: 'table', x: 5 * GRID + 0.375 * GRID, y: 7 * GRID };
+    door.doorStyle = 'swing';
+    door.isDoorLocked = true;
+    table.appendChild(door);
+    lookOutOf(pieceAt(4, 7, 90));
+    mount();
+    const notices = TestBed.inject(SwitchNoticeService);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', bubbles: true, cancelable: true }));
+
+    expect(door.isDoorOpen).toBe(false);
+    expect(notices.notice()?.text).toBe('鍵がかかっていて開かない');
   });
 
   it('goes back to the table from the button', () => {

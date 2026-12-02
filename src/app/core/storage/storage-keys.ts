@@ -81,6 +81,7 @@ export const STORAGE_KEYS = {
   theme: 'ui-theme',
   toolbars: 'ui-toolbars',
   toolbarScene: 'ui-toolbar-scene',
+  viewGather: 'ui-view-gather',
   viewMode: 'ui-view-mode',
   visualNovelSettings: 'vn-settings',
   widgetLayout: 'ui-widget-layout',

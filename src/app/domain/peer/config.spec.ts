@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { VolumeType } from '@axe/core/storage/audio-output';
 import { ObjectContext } from '@axe/core/sync/game-object';
+import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { waitZeroTimeout } from '@axe/core/util/zero-timeout';
 import { DEFAULT_BATTLE_SETTINGS } from '@axe/domain/battle/battle-settings';
@@ -11,7 +12,7 @@ import { DEFAULT_DJ_SETTINGS } from '@axe/domain/media/dj-settings';
 import { DEFAULT_ROOM_VOLUMES } from '@axe/domain/media/room-volumes';
 import { Config } from '@axe/domain/peer/config';
 import { CONFIG_RULE_ANSWERS } from '@axe/domain/peer/config-rule-answers';
-import { ROOM_RULE_DEFAULTS } from '@axe/domain/tabletop/room-rules';
+import { resolveRoomRules, ROOM_RULE_DEFAULTS } from '@axe/domain/tabletop/room-rules';
 
 describe('Config', () => {
   beforeEach(() => {
@@ -598,6 +599,7 @@ describe('Config', () => {
         moveRangeElementNames: null,
         moveDiagonally: null,
         diagonalMove: null,
+        moveRounding: null,
         piecesShareCells: null,
         samePartyPassage: null,
         otherPartyPassage: null,
@@ -696,6 +698,128 @@ describe('Config', () => {
 
       expect(Config.instance.moveRangeEnabled).toBe(false);
       expect(Config.instance.cellDistance).toBe(5);
+    });
+  });
+
+  /**
+   * The four ways a room reaches a version that knows the rule, or leaves one: a room saved before
+   * the rule, a room saved with it read by an older version, an attribute that comes in empty, and a
+   * word a version this one does not know wrote. Each that is not an answer rounds down.
+   */
+  describe('what becomes of the part cell a move leaves over', () => {
+    const attributesOf = (syncData: unknown) => (syncData as { attributes: Record<string, unknown> }).attributes;
+    const inForce = () => resolveRoomRules(Config.instance.roomRuleAnswers, null).moveRounding;
+
+    it('reads back the way the room chose, and nothing once it is taken away', () => {
+      Config.instance.moveRounding = 'up';
+      expect(Config.instance.moveRounding).toBe('up');
+      expect(Config.instance.getAttribute('_moveRounding')).toBe('up');
+
+      Config.instance.moveRounding = 'nearest';
+      expect(inForce()).toBe('nearest');
+
+      Config.instance.moveRounding = null;
+      expect(Config.instance.moveRounding).toBeNull();
+      expect(Config.instance.getAttribute('_moveRounding')).toBe('');
+      expect(inForce()).toBe('down');
+    });
+
+    it('rounds down for a room saved before it could say, which carries no attribute for it', () => {
+      Config.instance.moveRounding = 'up';
+
+      Config.instance.removeAttribute('_moveRounding');
+
+      expect(Config.instance.moveRounding).toBeNull();
+      expect(inForce()).toBe('down');
+    });
+
+    it('rounds down for the config.xml of a room saved before it could say', () => {
+      Config.instance.moveRounding = 'up';
+
+      ObjectSerializer.instance.parseXml('<config identifier="Config" _defaultDiceBot="DiceBot"></config>');
+
+      expect(Config.instance.moveRounding).toBeNull();
+      expect(inForce()).toBe('down');
+    });
+
+    it('carries the way chosen through a save and a load', () => {
+      Config.instance.moveRounding = 'nearest';
+      const xml = ObjectSerializer.instance.toXml(Config.instance);
+      Config.instance.moveRounding = null;
+
+      ObjectSerializer.instance.parseXml(xml);
+
+      expect(Config.instance.moveRounding).toBe('nearest');
+    });
+
+    it('rounds down when an older peer sends the config without the attribute', () => {
+      Config.instance.moveRounding = 'nearest';
+      const context = Config.instance.toContext();
+      delete attributesOf(context.syncData)['_moveRounding'];
+      context.majorVersion += 1;
+
+      Config.instance.apply(context);
+
+      expect(Config.instance.moveRounding).toBeNull();
+      expect(inForce()).toBe('down');
+    });
+
+    it('adds one attribute of its own for an older version to pass over, and changes no other', () => {
+      const before = { ...attributesOf(Config.instance.toContext().syncData) };
+
+      Config.instance.moveRounding = 'up';
+
+      const after = attributesOf(Config.instance.toContext().syncData);
+      const changed = Object.keys(after).filter((name) => after[name] !== before[name]);
+      expect(changed).toEqual(['_moveRounding']);
+      expect(Config.instance.toXml()).toContain('_moveRounding="up"');
+    });
+
+    it('keeps the way chosen when an older peer writes the config back with the attribute it was sent', () => {
+      Config.instance.moveRounding = 'up';
+      const echoed = Config.instance.toContext();
+      attributesOf(echoed.syncData)['_defaultDiceBot'] = 'Cthulhu7th';
+      echoed.majorVersion += 1;
+
+      Config.instance.apply(echoed);
+
+      expect(Config.instance.moveRounding).toBe('up');
+      expect(Config.instance.defaultDiceBot).toBe('Cthulhu7th');
+    });
+
+    it('rounds down where the attribute comes in empty, rather than reading it as another way', () => {
+      Config.instance.moveRounding = 'up';
+      Config.instance.setAttribute('_moveRounding', '');
+      expect(Config.instance.moveRounding).toBeNull();
+      expect(inForce()).toBe('down');
+
+      Config.instance.moveRounding = 'nearest';
+      const emptied = Config.instance.toContext();
+      attributesOf(emptied.syncData)['_moveRounding'] = '';
+      emptied.majorVersion += 1;
+      Config.instance.apply(emptied);
+      expect(Config.instance.moveRounding).toBeNull();
+      expect(inForce()).toBe('down');
+    });
+
+    it('rounds down for a way a version this one does not know wrote, rather than guessing at it', () => {
+      Config.instance.setAttribute('_moveRounding', 'banker');
+      expect(Config.instance.moveRounding).toBeNull();
+      expect(inForce()).toBe('down');
+
+      const later = Config.instance.toContext();
+      attributesOf(later.syncData)['_moveRounding'] = 'stochastic';
+      later.majorVersion += 1;
+      Config.instance.apply(later);
+      expect(Config.instance.moveRounding).toBeNull();
+      expect(inForce()).toBe('down');
+    });
+
+    it('reads the way back out of the text a loaded room carries', () => {
+      Config.instance.setAttribute('_moveRounding', 'nearest');
+
+      expect(Config.instance.moveRounding).toBe('nearest');
+      expect(inForce()).toBe('nearest');
     });
   });
 

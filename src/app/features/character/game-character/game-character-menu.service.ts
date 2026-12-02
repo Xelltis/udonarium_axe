@@ -35,6 +35,7 @@ import { RideMenuModel, RideService } from '@axe/application/tabletop/ride.servi
 import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
+import { ViewGatherService } from '@axe/application/tabletop/view-gather.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { buildOverlapContextMenu } from '@axe/application/ui/overlap-context-menu';
@@ -133,6 +134,7 @@ export class GameCharacterMenuService implements PieceQuickActionsPort {
   private readonly movePlan = inject(MovePlannerService);
   private readonly firstPerson = inject(FirstPersonService);
   private readonly thirdPerson = inject(ThirdPersonService);
+  private readonly viewGather = inject(ViewGatherService);
   private readonly effectLibrary = inject(EffectLibraryService);
   private readonly effectCast = inject(EffectCastService);
   private readonly effectTargeting = inject(EffectTargetingService);
@@ -279,6 +281,7 @@ export class GameCharacterMenuService implements PieceQuickActionsPort {
           this.firstPerson.isGameMaster() && this.firstPerson.sharedPiece() === char.identifier
             ? () => this.firstPerson.share(null)
             : undefined,
+        onGatherViews: () => void this.viewGather.gatherTo(char),
         onFollowFromBehind:
           this.firstPerson.canLookOutOf(char) && !this.thirdPerson.isFollowing(char.identifier)
             ? () => this.thirdPerson.follow(char.identifier)

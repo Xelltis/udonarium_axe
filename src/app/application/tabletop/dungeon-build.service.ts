@@ -384,6 +384,7 @@ export class DungeonBuildService {
         terrain.mode = TerrainViewState.ALL;
         terrain.doorStyle = block.doorStyle ?? DoorStyle.SWING;
         if (block.doorMirrored) terrain.doorMirrored = true;
+        if (block.locked) terrain.isDoorLocked = true;
         return terrain;
       }
       case 'prop': {

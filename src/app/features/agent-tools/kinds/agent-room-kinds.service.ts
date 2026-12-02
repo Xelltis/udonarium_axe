@@ -74,6 +74,7 @@ import { BoardScene } from '@axe/domain/scene/board-scene';
 import { scenePartsOf } from '@axe/domain/scene/board-scene-parts';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { DIAGONAL_MOVES } from '@axe/domain/tabletop/move/diagonal-move';
+import { MOVE_ROUNDINGS } from '@axe/domain/tabletop/move/move-rounding';
 import { ZOC_MODES } from '@axe/domain/tabletop/move/zone-of-control';
 import type { RoomRules } from '@axe/domain/tabletop/room-rules';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
@@ -1476,6 +1477,12 @@ export class AgentRoomKinds {
           'diagonal_move',
           'How a step across a corner counts on a square grid: not allowed, the same as a side, every second one double, or double.',
           { type: 'string', enum: DIAGONAL_MOVES }
+        ),
+        this.settingField(
+          'moveRounding',
+          'move_rounding',
+          'What becomes of part of a square left over when a move is counted in squares: dropped (down), counted as a whole square (up), or rounded to the nearest with a half counting as whole (nearest). A move measured along a line keeps the fraction.',
+          { type: 'string', enum: MOVE_ROUNDINGS }
         ),
         this.settingField(
           'piecesShareCells',

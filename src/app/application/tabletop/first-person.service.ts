@@ -3,7 +3,7 @@ import { PieceNameService } from '@axe/application/character/piece-name.service'
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ReplayPlaybackService } from '@axe/application/replay/replay-playback.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
-import { DoorService } from '@axe/application/tabletop/door.service';
+import { type DoorRefusal, DoorService } from '@axe/application/tabletop/door.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
@@ -498,24 +498,25 @@ export class FirstPersonService {
 
   /**
    * Opens or shuts the door just ahead of the piece looked out of, where this seat may walk it: the
-   * nearest door it may work (`DoorService.mayWork`), so a door it is not shown is passed over as
-   * though it were not there. Answers whether a door was worked.
+   * nearest door its hand reaches (`DoorService.reaches`), so a door it is not shown is passed over as
+   * though it were not there, and a locked one is reached and stays shut. Answers why no door was
+   * opened or shut (`DoorService.refusalOf`), or null where one was.
    */
-  toggleDoorAhead(): boolean {
+  toggleDoorAhead(): DoorRefusal | null {
     const piece = this.piece();
     const table = this.table();
     const grid = this.grid();
-    if (!piece || !table || !grid || !this.canWalk()) return false;
+    if (!piece || !table || !grid || !this.canWalk()) return 'unreachable';
     const probes = this.doorProbes(piece, table, grid);
     for (const probe of probes) {
       for (const terrain of table.terrains) {
-        if (surfaceOf(terrain) !== 'floor' || !this.doors.mayWork(terrain)) continue;
+        if (surfaceOf(terrain) !== 'floor' || !this.doors.reaches(terrain)) continue;
         const box = terrainBoxOf(terrain, table.gridSize);
         if (probe.x < box.minX || probe.x > box.maxX || probe.y < box.minY || probe.y > box.maxY) continue;
-        return this.doors.toggle(terrain);
+        return this.doors.toggle(terrain) ? null : this.doors.refusalOf(terrain);
       }
     }
-    return false;
+    return 'unreachable';
   }
 
   /** The piece by that identifier on the table in view where it can be looked out of, or followed from behind. */

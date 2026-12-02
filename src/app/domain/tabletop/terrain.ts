@@ -113,10 +113,27 @@ export class Terrain extends TabletopObject {
    * turning the same way is what a single door does, and reads as one door cut in half.
    */
   @SyncVar() doorMirrored: boolean = false;
+  /**
+   * `1` while the door is locked with a key, which keeps every hand from opening or shutting it until
+   * it is unlocked; empty otherwise, and anything else written here reads as unlocked. Apart from
+   * {@link isLocked}, which holds the block where it stands. Read it through {@link isDoorLocked}.
+   */
+  @SyncVar() doorLocked: string = '';
 
   /** Whether this terrain is a door of any style. */
   get isDoor(): boolean {
     return this.doorStyle !== DoorStyle.NONE;
+  }
+
+  /**
+   * Whether the block is a door locked with a key (see {@link doorLocked}). A block that is no door is
+   * never locked; the lock it held is kept, so one made a door again is locked as it was.
+   */
+  get isDoorLocked(): boolean {
+    return this.isDoor && this.doorLocked === '1';
+  }
+  set isDoorLocked(locked: boolean) {
+    this.doorLocked = locked ? '1' : '';
   }
 
   /**

@@ -13,6 +13,7 @@ import { Coin } from '@axe/domain/coin/coin';
 import { EffectField } from '@axe/domain/effect/effect-field';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { ImageTag } from '@axe/domain/media/image-tag';
+import { SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
@@ -232,6 +233,48 @@ describe('AgentBoardKinds', () => {
 
       expect(() => act('terrain', door.identifier, 'open_door')).toThrow(/may not open/);
       expect(door.isDoorOpen).toBe(false);
+    });
+
+    it('reads the lock on a door, which the game master’s seat alone changes, apart from holding it in place', () => {
+      const door = block('扉', picture('stone-7'));
+      door.doorStyle = DoorStyle.SWING;
+      vi.spyOn(SoundEffect, 'playLocal').mockImplementation(() => undefined);
+
+      expect(read('terrain', door.identifier)).toMatchObject({ door_locked: false });
+      expect(change('terrain', door.identifier, { door_locked: true })).toMatchObject({ door_locked: true });
+      expect(door.isDoorLocked).toBe(true);
+      expect(door.isLocked).toBe(false);
+
+      seat(PeerRole.Player);
+      expect(read('terrain', door.identifier)).toMatchObject({ door_locked: true });
+      expect(() => change('terrain', door.identifier, { door_locked: false })).toThrow(/Only the game master/);
+      expect(door.isDoorLocked).toBe(true);
+
+      seat(PeerRole.GameMaster);
+      const wall = block('石壁', picture('stone-7'));
+      expect(read('terrain', wall.identifier)).toMatchObject({ door_locked: false });
+      expect(() => change('terrain', wall.identifier, { door_locked: true })).toThrow(/not a door/);
+      expect(wall.doorLocked).toBe('');
+    });
+
+    it('opens and shuts no locked door, the game master’s seat neither, saying why, until it is unlocked', () => {
+      const door = block('扉', picture('stone-8'));
+      door.doorStyle = DoorStyle.SWING;
+      door.isDoorLocked = true;
+      vi.spyOn(SoundEffect, 'play').mockImplementation(() => undefined);
+
+      for (const role of [PeerRole.GameMaster, PeerRole.Player]) {
+        seat(role);
+        expect(() => act('terrain', door.identifier, 'open_door')).toThrow(/The door is locked/);
+        expect(door.isDoorOpen).toBe(false);
+      }
+
+      door.isDoorOpen = true;
+      expect(() => act('terrain', door.identifier, 'close_door')).toThrow(/The door is locked/);
+      expect(door.isDoorOpen).toBe(true);
+
+      door.isDoorLocked = false;
+      expect(act('terrain', door.identifier, 'close_door')).toEqual({ id: door.identifier, door_open: false });
     });
 
     it('neither moves nor turns a block locked in place until it is unlocked', () => {

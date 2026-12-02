@@ -15,6 +15,7 @@ import { defaultSwitchDefinition, newSwitchAction } from '@axe/domain/tabletop/b
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { DoorStyle, Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
+import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
 import { SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
 import { TerrainComponent } from '@axe/features/tabletop/terrain/terrain.component';
 import { TerrainMenuService } from '@axe/features/tabletop/terrain/terrain-menu.service';
@@ -77,6 +78,8 @@ describe('TerrainComponent', () => {
   });
 
   describe('doors', () => {
+    const click = () => new MouseEvent('click', { clientX: 120, clientY: 80 });
+
     it('opens and shuts for a seat that may change the table, and not for a guest', () => {
       PeerCursor.createMyCursor();
       PeerCursor.myCursor.role = PeerRole.Guest;
@@ -84,12 +87,12 @@ describe('TerrainComponent', () => {
       door.doorStyle = DoorStyle.SWING;
       fixture.componentRef.setInput('terrain', door);
 
-      component['onDoorClick']();
+      component['onDoorClick'](click());
       expect(door.isDoorOpen).toBe(false);
 
       PeerCursor.myCursor.role = PeerRole.Player;
       TestBed.inject(ObjectChangeServiceForSpec).notifyChanged(PeerCursor.myCursor.identifier);
-      component['onDoorClick']();
+      component['onDoorClick'](click());
       expect(door.isDoorOpen).toBe(true);
 
       door.destroy();
@@ -105,7 +108,7 @@ describe('TerrainComponent', () => {
       fixture.detectChanges();
       const top = () => (fixture.nativeElement as HTMLElement).querySelector('[data-part="top"]')!;
 
-      component['onDoorClick']();
+      component['onDoorClick'](click());
       expect(glass.isDoorOpen).toBe(false);
       expect(top().classList).not.toContain('cursor-pointer');
 
@@ -113,9 +116,53 @@ describe('TerrainComponent', () => {
       TestBed.inject(ObjectChangeServiceForSpec).notifyChanged(PeerCursor.myCursor.identifier);
       fixture.detectChanges();
       expect(top().classList).toContain('cursor-pointer');
-      component['onDoorClick']();
+      component['onDoorClick'](click());
       expect(glass.isDoorOpen).toBe(true);
 
+      glass.destroy();
+    });
+
+    it('leaves a locked door shut for every hand, the master’s too, saying so beside the pointer', () => {
+      PeerCursor.createMyCursor();
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      const door = Terrain.create('door', 0.25, 1, 2, 'wall.png', 'floor.png');
+      door.doorStyle = DoorStyle.SWING;
+      door.isLocked = true;
+      door.isDoorLocked = true;
+      fixture.componentRef.setInput('terrain', door);
+      fixture.detectChanges();
+      const top = () => (fixture.nativeElement as HTMLElement).querySelector('[data-part="top"]')!;
+      const notices = TestBed.inject(SwitchNoticeService);
+
+      expect(top().classList).toContain('pointer-events-auto');
+      expect(top().classList).toContain('cursor-pointer');
+      component['onBlockClick'](click());
+      expect(door.isDoorOpen).toBe(false);
+      expect(notices.notice()).toEqual({ text: '鍵がかかっていて開かない', x: 120, y: 80 });
+
+      PeerCursor.myCursor.role = PeerRole.Player;
+      TestBed.inject(ObjectChangeServiceForSpec).notifyChanged(PeerCursor.myCursor.identifier);
+      component['onBlockClick'](click());
+      expect(door.isDoorOpen).toBe(false);
+
+      door.isDoorLocked = false;
+      component['onBlockClick'](click());
+      expect(door.isDoorOpen).toBe(true);
+
+      door.destroy();
+    });
+
+    it('says nothing of a lock on a door this seat is not shown', () => {
+      PeerCursor.createMyCursor();
+      PeerCursor.myCursor.role = PeerRole.Player;
+      const glass = Terrain.create('door', 0.25, 1, 2, '', '');
+      glass.doorStyle = DoorStyle.SWING;
+      glass.isDoorLocked = true;
+      fixture.componentRef.setInput('terrain', glass);
+
+      component['onDoorClick'](click());
+
+      expect(TestBed.inject(SwitchNoticeService).notice()).toBeNull();
       glass.destroy();
     });
 

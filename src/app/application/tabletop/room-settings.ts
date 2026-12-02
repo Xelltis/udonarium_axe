@@ -5,6 +5,7 @@ import type { ConfigRuleAnswers } from '@axe/domain/peer/config-rule-answers';
 import { asDiagonalMove, DEFAULT_DIAGONAL_MOVE } from '@axe/domain/tabletop/move/diagonal-move';
 import { asBreakOutMode } from '@axe/domain/tabletop/move/engagement';
 import { DEFAULT_CELL_DISTANCE, DEFAULT_CELL_DISTANCE_UNIT } from '@axe/domain/tabletop/move/move-cells';
+import { asMoveRounding, DEFAULT_MOVE_ROUNDING } from '@axe/domain/tabletop/move/move-rounding';
 import { type MoveUnit, parseMoveUnit } from '@axe/domain/tabletop/move/move-units';
 import { asZocMode } from '@axe/domain/tabletop/move/zone-of-control';
 import { DEFAULT_FALL_MIN_M } from '@axe/domain/tabletop/ride/ride-rules';
@@ -178,6 +179,7 @@ export const ROOM_SETTINGS = {
   moveRangeEnabled: rule('moveRangeEnabled'),
   moveRangeAlways: rule('moveRangeAlways'),
   diagonalMove: rule('diagonalMove', { written: (move) => asDiagonalMove(move) ?? DEFAULT_DIAGONAL_MOVE }),
+  moveRounding: rule('moveRounding', { written: (rounding) => asMoveRounding(rounding) ?? DEFAULT_MOVE_ROUNDING }),
   piecesShareCells: rule('piecesShareCells'),
   samePartyPassage: rule('samePartyPassage'),
   otherPartyPassage: rule('otherPartyPassage'),

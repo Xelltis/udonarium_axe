@@ -13,6 +13,7 @@ import {
   emitStartCutIn,
   emitStopCutInByBgm,
   finishVote$,
+  gatherViews$,
   messageAdded$,
   modelMotion$,
   revealSealedDice$,
@@ -167,5 +168,18 @@ describe('domain-events emit→subscribe wiring', () => {
       { asking: 'a1', from: 'peer-gm' },
       { asking: '', from: 'peer-gm' },
     ]);
+  });
+
+  it('tells every screen which piece its view is called to and by which peer, and of nothing that names no piece', () => {
+    const called: unknown[] = [];
+    const unsub = gatherViews$.subscribe((event) => called.push(event));
+
+    localDispatch('GATHER_VIEWS', { identifier: 'piece-1' }, 'peer-gm');
+    localDispatch('GATHER_VIEWS', { identifier: 7 }, 'peer-gm');
+    localDispatch('GATHER_VIEWS', { identifier: '' }, 'peer-gm');
+    localDispatch('GATHER_VIEWS', null, 'peer-gm');
+    unsub();
+
+    expect(called).toEqual([{ identifier: 'piece-1', from: 'peer-gm' }]);
   });
 });

@@ -31,6 +31,7 @@ import {
 } from '@axe/domain/media/room-volumes';
 import { CONFIG_RULE_ANSWERS, withRuleAnswers, zoneRuleAnswersOf } from '@axe/domain/peer/config-rule-answers';
 import { allowsDiagonal, asDiagonalMove, DiagonalMove } from '@axe/domain/tabletop/move/diagonal-move';
+import { asMoveRounding, MoveRounding } from '@axe/domain/tabletop/move/move-rounding';
 import {
   readRuleFlag,
   readRuleText,
@@ -95,6 +96,7 @@ export class Config extends withRuleAnswers() implements InnerXml {
   @SyncVar('_moveRangeElementNames') protected _moveRangeElementNames: string = '';
   @SyncVar('_moveDiagonally') private _moveDiagonally: string = '';
   @SyncVar('_diagonalMove') private _diagonalMove: string = '';
+  @SyncVar('_moveRounding') private _moveRounding: string = '';
   @SyncVar('_piecesShareCells') protected _piecesShareCells: string = '';
   @SyncVar('_samePartyPassage') protected _samePartyPassage: string = '';
   @SyncVar('_otherPartyPassage') protected _otherPartyPassage: string = '';
@@ -525,6 +527,21 @@ export class Config extends withRuleAnswers() implements InnerXml {
   }
   set moveDiagonally(answer: boolean | null) {
     this._moveDiagonally = writeRuleFlag(answer);
+  }
+
+  /**
+   * What becomes of the part of a cell a move counted in cells leaves over, or nothing where the room
+   * has not said.
+   *
+   * A room saved before it could say, an attribute that comes in empty, and a word some other
+   * version wrote that this one does not know all read as nothing, which rounds down as every room
+   * always did.
+   */
+  get moveRounding(): MoveRounding | null {
+    return asMoveRounding(readRuleText(this._moveRounding));
+  }
+  set moveRounding(answer: MoveRounding | null) {
+    this._moveRounding = writeRuleText(answer);
   }
 
   /** Every rule of play the room has been asked about, answered or not. */

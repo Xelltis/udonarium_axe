@@ -1,5 +1,6 @@
 import { TranslateFn } from '@axe/application/i18n/translate.token';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
+import { mayGatherViewsTo } from '@axe/application/tabletop/view-gather.service';
 import {
   ContextMenuAction,
   ContextMenuRadialGroup,
@@ -88,6 +89,11 @@ export interface GameCharacterContextMenuCallbacks {
   onMeasureFrom?: () => void;
   onShareFirstPerson?: () => void;
   onStopSharingFirstPerson?: () => void;
+  /**
+   * Calls every screen's view to the piece, as a cue for the room to look at it. Offered only to the
+   * game master, and only for a piece on the table, as {@link mayGatherViewsTo} has it.
+   */
+  onGatherViews?: () => void;
   /** Follows the piece from behind with the table's camera, on a table drawn on a canvas. */
   onFollowFromBehind?: () => void;
   /** Gives the table its own camera back, where the piece is followed from behind. */
@@ -256,7 +262,7 @@ export function buildGameCharacterContextMenu(
  * off with working a move out, the fight with what else the piece is used for, its state and its
  * being a mount with how it is shown and handled, and managing the zones last. The display toggles
  * write the character directly and tell the inventory to refresh, and the NPC toggle is offered only
- * to the game master.
+ * to the game master, as is calling every view to a piece on the table.
  */
 export function buildGameCharacterContextMenuModel(
   char: GameCharacter,
@@ -410,6 +416,9 @@ export function buildGameCharacterContextMenuModel(
             action: () => callbacks.onStopSharingFirstPerson?.(),
           },
         ]
+      : []),
+    ...(callbacks.onGatherViews && mayGatherViewsTo(PeerCursor.myRole, char)
+      ? [{ name: t('feature.character.contextMenu.gatherViews'), action: () => callbacks.onGatherViews?.() }]
       : []),
     ...(callbacks.onFollowFromBehind
       ? [{ name: t('feature.character.contextMenu.followFromBehind'), action: () => callbacks.onFollowFromBehind?.() }]

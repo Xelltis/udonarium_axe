@@ -98,6 +98,7 @@ export const MENU_TOGGLES = [
   'speechBubbles',
   'pieceActions',
   'toolbarFollowsTurn',
+  'viewGather',
   'npcBar',
   'widgetPlToolbar',
   'widgetGmToolbar',
@@ -361,6 +362,10 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     audience: 'playing',
     testId: 'seat-toolbar-follows',
     dims: true,
+  }),
+  toggle('viewGather', 'filter_center_focus', 'feature.turnFocus.gatherOn', {
+    testId: 'seat-view-gather',
+    stays: true,
   }),
   toggle('npcBar', 'groups', 'app.fab.npcBar', { audience: 'gameMaster' }),
   widget('widgetPlToolbar', 'person', 'app.fab.plTools', { audience: 'player', testId: 'seat-widget-plToolbar' }),

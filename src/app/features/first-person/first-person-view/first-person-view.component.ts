@@ -14,6 +14,7 @@ import {
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { EffectPlaybackService } from '@axe/application/effect/effect-playback.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -108,6 +109,7 @@ import {
   NEAR_CELLS,
   pieceInSight,
 } from '@axe/features/first-person/first-person-view/first-person-view-scene';
+import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
 import { TableWeatherOverlayComponent } from '@axe/features/tabletop/table-weather-overlay/table-weather-overlay.component';
 import { paintMinimap } from '@axe/infrastructure/first-person/minimap-painter';
 import { MAX_MULTI_ANGLE_RESOURCE_GAUGES } from '@axe/ui/tabletop/multi-angle-orbit-decoration';
@@ -268,6 +270,8 @@ export class FirstPersonViewComponent {
   private readonly table3d = inject(Table3dService);
   private readonly eyes = inject(TableEyeService);
   private readonly screen = inject(FirstPersonScreen);
+  private readonly notices = inject(SwitchNoticeService);
+  private readonly t = inject(TRANSLATE_FN);
 
   /** The ceilings over the rooms the eye stands under, for the canvas, unchanged while the roof and the eye's height are. */
   private readonly ceilings = computed<readonly TableWorldCap[]>(
@@ -843,8 +847,10 @@ export class FirstPersonViewComponent {
     void this.firstPerson.turn(turn);
   }
 
+  /** Opens or shuts the door ahead; one found locked says so beside the pointer for a moment. */
   protected door(): void {
-    this.firstPerson.toggleDoorAhead();
+    if (this.firstPerson.toggleDoorAhead() !== 'locked') return;
+    this.notices.showAtPointer(this.t('feature.tabletop.contextMenu.doorLocked'));
   }
 
   protected torch(): void {

@@ -197,6 +197,11 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     manual: 'turn-order',
     way: true,
   }),
+  entry('character', 'viewGather', 'filter_center_focus', {
+    commands: ['viewGather'],
+    manual: 'character#コンテキストメニュー',
+    way: true,
+  }),
   entry('character', 'inventory', 'folder_shared', { commands: ['inventory'], manual: 'inventory' }),
   entry('character', 'remoteController', 'settings_remote', {
     audience: 'playing',

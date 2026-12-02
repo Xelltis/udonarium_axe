@@ -528,9 +528,28 @@ describe('FirstPersonService', () => {
       service().enterSeat(piece.identifier);
 
       expect(await service().walk('forward')).toBe(false);
-      expect(service().toggleDoorAhead()).toBe(true);
+      expect(service().toggleDoorAhead()).toBeNull();
       expect(door.isDoorOpen).toBe(true);
       expect(await service().walk('forward')).toBe(true);
+    });
+
+    it('leaves a locked door ahead shut, the master’s hand too, says it is locked, and reaches past it to none', () => {
+      becomeGameMaster();
+      const door = block(6 * GRID + 0.375 * GRID, 5 * GRID, 0.25, 1);
+      door.doorStyle = DoorStyle.SWING;
+      door.isDoorLocked = true;
+      const underfoot = block(5 * GRID + 0.375 * GRID, 5 * GRID, 0.25, 1);
+      underfoot.doorStyle = DoorStyle.SWING;
+      const piece = pieceAt(5, 5, 90);
+      service().enterSeat(piece.identifier);
+
+      expect(service().toggleDoorAhead()).toBe('locked');
+      expect(door.isDoorOpen).toBe(false);
+      expect(underfoot.isDoorOpen).toBe(false);
+
+      door.isDoorLocked = false;
+      expect(service().toggleDoorAhead()).toBeNull();
+      expect(door.isDoorOpen).toBe(true);
     });
 
     it('leaves shut a door ahead this seat is not shown, as one of glass', () => {
@@ -540,12 +559,13 @@ describe('FirstPersonService', () => {
       const piece = pieceAt(5, 5, 90);
       service().enterSeat(piece.identifier);
 
-      expect(service().toggleDoorAhead()).toBe(false);
+      expect(service().toggleDoorAhead()).toBe('unreachable');
       expect(door.isDoorOpen).toBe(false);
 
       door.setFaceImage('wall', 'stone');
+      door.isDoorLocked = true;
       vi.spyOn(TestBed.inject(TablePiecesService), 'isBlockShown').mockReturnValue(false);
-      expect(service().toggleDoorAhead()).toBe(false);
+      expect(service().toggleDoorAhead()).toBe('unreachable');
       expect(door.isDoorOpen).toBe(false);
     });
   });

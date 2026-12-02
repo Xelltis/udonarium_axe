@@ -1,3 +1,5 @@
+import { DEFAULT_MOVE_ROUNDING, MoveRounding, roundMoveCells } from '@axe/domain/tabletop/move/move-rounding';
+
 /**
  * One way a room lets a piece move in a turn: as far as its movement times `factor`, and no further
  * than `capM` metres where a cap is written.
@@ -40,19 +42,17 @@ export function moveKindNamed(kinds: readonly MoveKind[], name: string | null | 
 }
 
 /**
- * Added before a count of cells is rounded down, so a length a binary fraction cannot hold exactly
- * is not read as a cell short.
- */
-const ROUNDING_ALLOWANCE = 1e-9;
-
-/**
  * How many cells a piece with `walk` cells of movement goes by a kind: its movement times the
- * factor, held to the cap where there is one, in whole cells of `metresPerCell` metres.
+ * factor, held to the cap where there is one, in whole cells of `metresPerCell` metres, the part
+ * cell left over dealt with as `rounding` says.
  */
-export function cellsByKind(kind: MoveKind, walk: number, metresPerCell: number): number {
-  const scaled = walk * kind.factor;
-  const capped = kind.capM !== null && metresPerCell > 0 ? Math.min(scaled, kind.capM / metresPerCell) : scaled;
-  return Math.max(0, Math.floor(capped + ROUNDING_ALLOWANCE));
+export function cellsByKind(
+  kind: MoveKind,
+  walk: number,
+  metresPerCell: number,
+  rounding: MoveRounding = DEFAULT_MOVE_ROUNDING
+): number {
+  return roundMoveCells(lengthByKind(kind, walk, metresPerCell), rounding);
 }
 
 /**

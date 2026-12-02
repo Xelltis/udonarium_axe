@@ -209,6 +209,12 @@ export interface BattleCutInEvent {
   scene: unknown;
 }
 
+/** A piece the game master calls every screen's view to at once, as a cue to look at it. */
+export interface GatherViewsEvent {
+  /** The piece the views are called to. */
+  identifier: string;
+}
+
 export const sendMessage$ = new EventChannel<SendMessageEvent>();
 export const diceTableMessage$ = new EventChannel<DiceTableMessageEvent>();
 export const resourceEditMessage$ = new EventChannel<ResourceEditMessageEvent>();
@@ -235,6 +241,11 @@ export const sceneFade$ = new EventChannel<void>();
  * the asking, a word each asking is told apart by, as every tab of a seat hears it.
  */
 export const revealSealedDice$ = new EventChannel<SentEvent<{ asking: string }>>();
+/**
+ * Every screen is asked to bring its view to a piece and make it flash, by the peer that asked: only
+ * the game master may ask, which each screen checks on arrival.
+ */
+export const gatherViews$ = new EventChannel<SentEvent<GatherViewsEvent>>();
 export const diceRolled$ = new EventChannel<DiceRolledEvent>();
 export const diceThrow$ = new EventChannel<DiceThrowEvent>();
 export const diceBotCatalog$ = new EventChannel<void>();
@@ -451,6 +462,14 @@ export function callRevealSealedDice() {
   networkSend('REVEAL_SEALED_DICE', { asking: crypto.randomUUID() });
 }
 
+/**
+ * Asks every screen, this one included, to bring its view to a piece and make it flash. Nothing of it
+ * is kept: a room saved and loaded again, or a replay, never asks it again.
+ */
+export function callGatherViews(identifier: string) {
+  networkSend('GATHER_VIEWS', { identifier });
+}
+
 /** Darkens every screen for a moment, this one included, while a scene is put on under the dark. */
 export function callSceneFade() {
   networkSend('SCENE_FADE', null);
@@ -550,6 +569,12 @@ networkMessage$.subscribe((msg) => {
     case 'REVEAL_SEALED_DICE': {
       const asking = (msg.data as { asking?: unknown } | null)?.asking;
       revealSealedDice$.emit({ asking: typeof asking === 'string' ? asking.slice(0, 64) : '', from: msg.sendFrom });
+      break;
+    }
+    case 'GATHER_VIEWS': {
+      const identifier = (msg.data as { identifier?: unknown } | null)?.identifier;
+      if (typeof identifier !== 'string' || identifier.length < 1) break;
+      gatherViews$.emit({ identifier, from: msg.sendFrom });
       break;
     }
     case 'RESOURCE_CHANGE':
