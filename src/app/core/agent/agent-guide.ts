@@ -38,6 +38,8 @@ The tools act through the seat you are connected to.
    - Move NPCs with move_piece. Move the turn on with advance_turn when a turn is done.
    - As the game master, set the mood with play_sound, play_cut_in, fire_effect and apply_scene.
 5. Never decide what the players' characters do. Ask them, and wait for their answer with wait_for_events.
+6. When wait_for_events tells seat_role_changed, the seat now holds another role. Do not ask about it: carry on with
+   what the new role may do, and call get_room if you need to see whether the seat may still change the room.
 
 The chat syntax is at ${CHAT_SYNTAX_GUIDE_URI}.`;
 

@@ -243,7 +243,8 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     description:
       'Wait for things to happen in the room and return them: chat lines (dice results included), turns and rounds ' +
       'changing, pieces coming, going and moving (a move comes once, at the square it ended on), the table in view ' +
-      'switching, and seats joining and leaving. To carry on from where the last call left off, pass the `cursor` it ' +
+      'switching, seats joining and leaving, and the role of this seat changing (seat_role_changed, with the role it ' +
+      'now has and the one it had). To carry on from where the last call left off, pass the `cursor` it ' +
       'returned as `after` (at first, the `events_cursor` get_room returned); without `after` it starts from now. ' +
       'Give `tabs` to be told chat lines from those tabs alone; everything else is told whatever the tabs. It ' +
       'returns as soon as anything it tells happens, or empty once the time is up. Call it again and again to ' +

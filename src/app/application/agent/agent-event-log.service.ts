@@ -1,8 +1,11 @@
 import { DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { type AgentChatLine, type AgentSquare, AgentViews } from '@axe/application/agent/agent-views.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
+import type { AgentSeatRole } from '@axe/core/agent/agent-protocol';
+import { PeerContext } from '@axe/core/network/peer-context';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
@@ -25,7 +28,8 @@ export type AgentEvent =
       readonly altitude: number;
     }
   | { readonly kind: 'table_switched'; readonly table: { readonly id: string; readonly name: string } }
-  | { readonly kind: 'seat_joined' | 'seat_left'; readonly seat: string };
+  | { readonly kind: 'seat_joined' | 'seat_left'; readonly seat: string }
+  | { readonly kind: 'seat_role_changed'; readonly role: AgentSeatRole; readonly was: AgentSeatRole };
 
 /** What a wait returns: what happened, and the cursor to carry on from. */
 export interface AgentEventBatch {
@@ -50,8 +54,9 @@ interface Known {
 /**
  * What has happened in the room since an AI was linked, kept to be waited for and read in order:
  * chat lines this seat may read, turns and rounds moving on, pieces this seat sees coming, going and
- * moving (a move is told once the piece has settled, at the square it ended on), the table switching
- * and seats coming and going. Nothing is kept before the log is started, nor after it is stopped.
+ * moving (a move is told once the piece has settled, at the square it ended on), the table switching,
+ * seats coming and going, and this seat's own role changing within a room. Nothing is kept before the
+ * log is started, nor after it is stopped.
  */
 @Injectable({ providedIn: 'root' })
 export class AgentEventLog {
@@ -60,6 +65,7 @@ export class AgentEventLog {
   private readonly tabletop = inject(TabletopService);
   private readonly turns = inject(TurnOrderService);
   private readonly objectStore = inject(ObjectStore);
+  private readonly permission = inject(RolePermissionService);
 
   private readonly events: (AgentEvent & { readonly seq: number; readonly at?: number })[] = [];
   private readonly running = signal(false);
@@ -74,6 +80,9 @@ export class AgentEventLog {
   /** Where the turn and the table stood when last told, so that only a change is told. */
   private turnKey = '';
   private tableId = '';
+  /** This seat's role when last heard, and the room it held it in, empty outside any. */
+  private role: AgentSeatRole = 'pl';
+  private roleRoom = '';
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.stop());
@@ -107,6 +116,11 @@ export class AgentEventLog {
         this.push({ kind: 'table_switched', table: { id: table.identifier, name: table.name } });
       });
     });
+    effect(() => {
+      if (!this.running()) return;
+      const role = this.permission.role();
+      untracked(() => this.heardRole(role));
+    });
   }
 
   /** Starts keeping what happens, from now. */
@@ -118,6 +132,8 @@ export class AgentEventLog {
     const progress = this.turns.progress();
     this.turnKey = `${progress.round}|${progress.phase}|${progress.currentIdentifier}`;
     this.tableId = this.tabletop.currentTable.identifier;
+    this.role = this.permission.role();
+    this.roleRoom = roomOfMySeat();
     this.stops = [
       this.objectChange.messageAdded$.subscribe(({ messageIdentifier }) => this.heardLine(messageIdentifier)),
       this.objectChange.onObjectChangedForAlias([GameCharacter.aliasName], ({ identifier }) => this.settle(identifier)),
@@ -259,6 +275,20 @@ export class AgentEventLog {
     this.seats = now;
   }
 
+  /**
+   * Tells this seat's role changing within the room it is in. The role a seat holds as it comes into a
+   * room is where it starts there rather than a change, and outside a room nobody hands out roles, so
+   * neither is told.
+   */
+  private heardRole(role: AgentSeatRole): void {
+    const room = roomOfMySeat();
+    const was = this.role;
+    const changed = room !== '' && room === this.roleRoom && role !== was;
+    this.role = role;
+    this.roleRoom = room;
+    if (changed) this.push({ kind: 'seat_role_changed', role, was });
+  }
+
   private seatNames(): Map<string, string> {
     const mine = PeerCursor.myCursor?.identifier;
     return new Map(
@@ -268,4 +298,9 @@ export class AgentEventLog {
         .map((cursor) => [cursor.identifier, cursor.name])
     );
   }
+}
+
+/** The room this seat's own cursor stands in, by the room its peer id names; empty outside any. */
+function roomOfMySeat(): string {
+  return PeerContext.parse(PeerCursor.myCursor?.peerId ?? '').roomId;
 }

@@ -48,7 +48,7 @@ function gmGuide(instructionsCome: string): string {
 You act through the game master's seat in the room, with the tools given. Squares are counted from 1, col to the east and row to the south.
 
 # How your turns come
-- Each turn of yours begins with what happened in the room since your last one, as data: chat lines, rolls, turns moving on, pieces moving, seats coming and going.
+- Each turn of yours begins with what happened in the room since your last one, as data: chat lines, rolls, turns moving on, pieces moving, seats coming and going, your seat's role changing.
   A chat line with by_ai true is your own. seat tells which person said a line. A line from your own seat without by_ai is the person at your seat, the human game master beside you.
 - Why you are woken is given with it: a player spoke, you were called by name or whispered to, it is the turn of a piece you run, or the person at your seat asked you to go on.
 - Answer what the players did, then end your turn. You are woken again when they do something.

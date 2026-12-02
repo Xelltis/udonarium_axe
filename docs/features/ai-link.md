@@ -19,7 +19,7 @@ Axeのタブ（つないだ席の権限で実行する）
 - **接続とパネル** — `features/ai-link`。`AiLinkService`がブリッジとの接続（`core/agent`の`AgentBridgeClient`）・許可の範囲・通知を持ち、パネルを閉じても接続は続く。パネルは遅延読み込みで、初期バンドルに入らない
 - **もう1つの出口** — `axe-mcp.mjs gm`は、MCPの代わりにブリッジ自身がClaude APIを呼んでGMをする（[AI GM](ai-gm.md)）。`hello`の`mode`が`gm`になる
 - **案内** — MCPのプロンプト`run_session`と、同じ文のリソース`axe://guide/run-session`（プロンプトを開けないクライアント向け）、チャットの記法のリソース`axe://guide/chat-syntax`
-- **ブリッジ** — `tools/axe-mcp`（npm workspaces）。`@modelcontextprotocol/sdk`の低水準の`Server`に定義をそのまま渡し、呼び出しをタブへ中継する。`npm run build:mcp`がesbuildで1ファイルに束ね、同梱したパッケージのLICENSEを末尾に付ける。リリースには`axe-mcp.mjs`として添付し、`dist/`（サイトへ配信する物）には入れない
+- **ブリッジ** — `tools/axe-mcp`（npm workspaces）。`@modelcontextprotocol/sdk`の低水準の`Server`に定義をそのまま渡し、呼び出しをタブへ中継する。`npm run build:mcp`がesbuildで1ファイルに束ね、同梱したパッケージのLICENSEを末尾に付ける。リリースには`axe-mcp.mjs`として添付し、`dist/`（サイトへ配信する物）には入れない。`npm run build:mcpb`は、束ねたファイルをそのままClaude Desktopの拡張（MCP Bundle、`axe-mcp.mcpb`）に詰め、これもリリースに添付する。マニフェストは`tools/axe-mcp/src/mcpb-manifest.ts`の純関数が作り、拡張の設定画面の項目（`--port`・`AXE_MCP_ALLOW_ORIGINS`・`AXE_MCP_FILES_DIR`）はどれも、空のままならブリッジの既定と同じに動く初めの値を持つ
 
 ## つなぐときの取り決め
 
@@ -63,6 +63,7 @@ Axeのタブ（つないだ席の権限で実行する）
 - 手番とラウンド（`TurnOrderService.progress`の変化。その席から見えないコマの手番は、コマを伏せて伝える）、見ている卓の切り替え
 - コマの出入りと移動。コマの変化から600ミリ秒止まってから1回だけ、止まったマスで伝える（ドラッグの途中を流さない）
 - 席の出入り
+- この席の役割の変化（`seat_role_changed`。新しい役割と前の役割）。席が部屋に入ったときの役割は変化として伝えず、部屋の外では伝えない（自分のカーソルのピアIDが指す部屋で見分ける）
 
 ## テスト
 
