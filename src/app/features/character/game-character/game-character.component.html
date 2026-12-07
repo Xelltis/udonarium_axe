@@ -776,19 +776,21 @@
 <ng-template #buffsView let-mode="mode" let-badges="badges" let-rows="rows" let-count="count">
   @switch (mode) {
     @case ('detail') {
-      <div
-        class="animate-buff-swap flex w-max flex-col items-start justify-end whitespace-nowrap [-webkit-font-smoothing:antialiased] [text-rendering:optimizeLegibility]"
-      >
-        @for (childElement of rows; track childElement.identifier) {
-          <div
-            class="block w-max whitespace-nowrap"
-            game-data-element-buff
-            [gameDataElement]="childElement"
-            [isEdit]="false"
-            [isPieceMode]="true"
-          ></div>
-        }
-      </div>
+      @defer (on immediate) {
+        <div
+          class="animate-buff-swap flex w-max flex-col items-start justify-end whitespace-nowrap [-webkit-font-smoothing:antialiased] [text-rendering:optimizeLegibility]"
+        >
+          @for (childElement of rows; track childElement.identifier) {
+            <div
+              class="block w-max whitespace-nowrap"
+              game-data-element-buff
+              [gameDataElement]="childElement"
+              [isEdit]="false"
+              [isPieceMode]="true"
+            ></div>
+          }
+        </div>
+      }
     }
     @case ('count') {
       <span

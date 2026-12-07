@@ -110,8 +110,12 @@
         <ng-container appReloadNotice />
       }
     }
-    @for (range of ranges(); track range.identifier) {
-      <range class="absolute top-0 left-0 size-0" [range]="range"></range>
+    @defer (when ranges().length > 0) {
+      @for (range of ranges(); track range.identifier) {
+        <range class="absolute top-0 left-0 size-0" [range]="range"></range>
+      }
+    } @error {
+      <ng-container appReloadNotice />
     }
     @defer (when tableRulers().length > 0) {
       @for (ruler of tableRulers(); track ruler.identifier) {
@@ -123,12 +127,16 @@
     @for (light of lightSources(); track light.identifier) {
       <light-source class="block" [lightSource]="light" [appHudPlace]="{ owner: light.identifier }"></light-source>
     }
-    @for (mask of tableMasksOverCanvas(); track mask.identifier) {
-      <game-table-mask
-        class="block"
-        [gameTableMask]="mask"
-        [appHudPlace]="{ owner: mask.identifier }"
-      ></game-table-mask>
+    @defer (when tableMasksOverCanvas().length > 0) {
+      @for (mask of tableMasksOverCanvas(); track mask.identifier) {
+        <game-table-mask
+          class="block"
+          [gameTableMask]="mask"
+          [appHudPlace]="{ owner: mask.identifier }"
+        ></game-table-mask>
+      }
+    } @error {
+      <ng-container appReloadNotice />
     }
     @for (textNote of textNotes(); track textNote.identifier) {
       <text-note
@@ -138,16 +146,20 @@
         [appHudPlace]="{ owner: textNote.identifier }"
       ></text-note>
     }
-    @for (cardStack of cardStacks(); track cardStack.identifier) {
-      <card-stack
-        class="block"
-        [cardStack]="cardStack"
-        [appTooltip]="cardStack"
-        [appHudPlace]="{ owner: cardStack.identifier }"
-      ></card-stack>
-    }
-    @for (card of cards(); track card.identifier) {
-      <card class="block" [card]="card" [appTooltip]="card" [appHudPlace]="{ owner: card.identifier }"></card>
+    @defer (when cardStacks().length > 0 || cards().length > 0) {
+      @for (cardStack of cardStacks(); track cardStack.identifier) {
+        <card-stack
+          class="block"
+          [cardStack]="cardStack"
+          [appTooltip]="cardStack"
+          [appHudPlace]="{ owner: cardStack.identifier }"
+        ></card-stack>
+      }
+      @for (card of cards(); track card.identifier) {
+        <card class="block" [card]="card" [appTooltip]="card" [appHudPlace]="{ owner: card.identifier }"></card>
+      }
+    } @error {
+      <ng-container appReloadNotice />
     }
     @for (coin of coins(); track coin.identifier) {
       <coin class="block" [coin]="coin" [appTooltip]="coin" [appHudPlace]="{ owner: coin.identifier }"></coin>

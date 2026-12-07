@@ -576,6 +576,15 @@ export class GameTableComponent {
         void trackLazyLoad(
           import('@axe/features/tabletop/table-weather-overlay/table-weather-overlay.component')
         ).catch(() => undefined);
+        void trackLazyLoad(import('@axe/features/tabletop/range/range.component')).catch(() => undefined);
+        void trackLazyLoad(import('@axe/features/tabletop/game-table-mask/game-table-mask.component')).catch(
+          () => undefined
+        );
+        void trackLazyLoad(import('@axe/features/card/card-stack/card-stack.component')).catch(() => undefined);
+        void trackLazyLoad(import('@axe/features/card/card/card.component')).catch(() => undefined);
+        void trackLazyLoad(
+          import('@axe/features/character/game-data-element-buff/game-data-element-buff.component')
+        ).catch(() => undefined);
       });
     });
   }
