@@ -27,7 +27,7 @@ import {
 } from '@axe/domain/ui/compass';
 import { COMPASS_FACES } from '@axe/domain/ui/compass-face';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
-import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
+import { ToolDockDirective, withDockEntries } from '@axe/ui/directives/tool-dock.directive';
 import { topRightFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -118,16 +118,19 @@ export class CompassComponent {
     if (!this.pointers.isAllowedToOpenContextMenu) return;
     event.preventDefault();
     event.stopPropagation();
-    this.contextMenu.open(
-      this.pointers.pointers[0],
-      [
-        ...COMPASS_FACES.map((face) => ({
-          name: this.t(`feature.compass.face.${face}`),
-          action: () => this.faces.choose(face),
-        })),
-        ...(this.toolDock()?.menuEntries() ?? []),
-      ],
-      this.t('app.fab.compass')
+    const at = { ...this.pointers.pointers[0] };
+    withDockEntries(this.toolDock(), (docking) =>
+      this.contextMenu.open(
+        at,
+        [
+          ...COMPASS_FACES.map((face) => ({
+            name: this.t(`feature.compass.face.${face}`),
+            action: () => this.faces.choose(face),
+          })),
+          ...docking,
+        ],
+        this.t('app.fab.compass')
+      )
     );
   }
 

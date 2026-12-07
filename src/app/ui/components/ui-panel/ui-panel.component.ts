@@ -21,6 +21,7 @@ import {
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
+import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { KeyboardInsetService } from '@axe/application/ui/keyboard-inset.service';
 import { CARD_STACK_LIST_COMPONENT, CHAT_PORTRAIT_COMPONENT } from '@axe/application/ui/overlay-components';
 import {
@@ -57,6 +58,7 @@ import {
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { ResizableDirective } from '@axe/ui/directives/resizable.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
+import { buildDockContextMenu } from '@axe/ui/dock-context-menu';
 import { Z_DOCKED_PANEL, Z_FILLED_PANEL } from '@axe/ui/z-layers';
 
 const PANEL_FLOOR_OPACITY = 0.25;
@@ -116,6 +118,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   private readonly panelTransparency = inject(PanelTransparencyService);
   private readonly panelDrag = inject(PanelDragService);
   private readonly dock = inject(PanelDockService);
+  private readonly contextMenu = inject(ContextMenuService);
   private readonly t = inject(TRANSLATE_FN);
 
   readonly isCompact = this.viewport.isCompact;
@@ -506,6 +509,32 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   undock(): void {
     const docking = this.docking();
     if (docking) this.dock.driver()?.undock(this, docking.before);
+  }
+
+  /**
+   * Offers the frame's docking from a right click on its bar (see `buildDockContextMenu`): the way off
+   * its edge while it is docked, and the edges it may be docked at while it floats, so that it is
+   * docked and taken off again without being carried. What the bar holds that opens a menu of its
+   * own keeps it.
+   */
+  protected onTitleBarContextMenu(event: MouseEvent): void {
+    if (event.defaultPrevented || !this.pointerDeviceService.isAllowedToOpenContextMenu) return;
+    if (!this.docking() && !this.mayDock()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const at = { ...this.pointerDeviceService.pointers[0] };
+    this.dock.withDriver((driver) => {
+      const entries = buildDockContextMenu(
+        {
+          docked: this.docking() !== null,
+          sides: driver && this.mayDock() ? driver.markedSides() : [],
+          dockAt: (side) => this.dockAt(side),
+          undock: () => this.undock(),
+        },
+        this.t
+      );
+      if (entries.length > 0) this.contextMenu.open(at, entries);
+    });
   }
 
   /** The box the frame floats at: the one it stood at before, for a frame docked at a side, and its box at rest otherwise. */

@@ -214,7 +214,35 @@ describe('ToolDockDirective', () => {
     ).toEqual(['ui.panel.undock']);
   });
 
-  it('offers nothing from a right click on a tool that floats', () => {
+  it('offers every edge from a right click on a tool that floats, and docks it at the one chosen without carrying it', async () => {
+    tool().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+
+    expect(opened?.map((entry) => entry.name)).toEqual([
+      'ui.panel.dockLeft',
+      'ui.panel.dockRight',
+      'ui.panel.dockTop',
+      'ui.panel.dockBottom',
+    ]);
+
+    opened?.[2].action?.();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(directives().toolDock.side()).toBe('top');
+    expect(dock.columns()).toEqual({ left: 0, right: 0, top: TOOL.height, bottom: 0 });
+  });
+
+  it("offers the edges to a menu of the tool's own while it floats", () => {
+    expect(
+      directives()
+        .toolDock.menuEntries()
+        .map((entry) => entry.name)
+    ).toEqual(['ui.panel.dockLeft', 'ui.panel.dockRight', 'ui.panel.dockTop', 'ui.panel.dockBottom']);
+  });
+
+  it('offers nothing from a right click on a tool that floats where it may not be docked', () => {
+    compact.set(true);
+    fixture.detectChanges();
     tool().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
 
     expect(opened).toBeNull();

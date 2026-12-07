@@ -57,7 +57,7 @@ import { hotbarKeyDown, isApplePlatform, isTypingTarget, pressEmptiesSlot } from
 import { MenuCommandService } from '@axe/features/menu/menu-command.service';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
-import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
+import { ToolDockDirective, withDockEntries } from '@axe/ui/directives/tool-dock.directive';
 import { bottomMiddleFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { spotBeside } from '@axe/ui/panel-spot';
 import { hotbarPanelLayer, Z_CONTEXT_MENU_PINNED, Z_HOTBAR, Z_HOTBAR_MOBILE, Z_HOTBAR_PINNED } from '@axe/ui/z-layers';
@@ -303,29 +303,31 @@ export class HotbarBarComponent {
     event.preventDefault();
     event.stopPropagation();
     const removed = this.hotbarService.lastRemoved();
-    this.contextMenuService.open(
-      { x: event.clientX, y: event.clientY },
-      buildHotbarBarContextMenu(
-        {
-          showsLabel: this.preference.showsLabel(),
-          showsHint: this.preference.showsHint(),
-          pinned: this.preference.pinned(),
-        },
-        {
-          onToggleLabel: () => this.preference.setShowsLabel(!this.preference.showsLabel()),
-          onToggleHint: () => this.preference.setShowsHint(!this.preference.showsHint()),
-          onTogglePin: () => this.preference.setPinned(!this.preference.pinned()),
-          onResetPlace: () => this.resetPlace(),
-          onLoad: () => this.pickFile(),
-          onShare: this.maySharePage() ? () => this.sharePage() : undefined,
-          onUndo: removed ? () => this.undoRemoved() : undefined,
-          onUndoRead: this.hotbar()?.hasDisplaced ? () => this.undoRead() : undefined,
-          onHide: () => this.widgets.hotbar.set(false),
-        },
-        this.t
-      ).concat(this.toolDock()?.menuEntries() ?? []),
-      this.t('feature.hotbar.toggle'),
-      this.menuLayer()
+    withDockEntries(this.toolDock(), (docking) =>
+      this.contextMenuService.open(
+        { x: event.clientX, y: event.clientY },
+        buildHotbarBarContextMenu(
+          {
+            showsLabel: this.preference.showsLabel(),
+            showsHint: this.preference.showsHint(),
+            pinned: this.preference.pinned(),
+          },
+          {
+            onToggleLabel: () => this.preference.setShowsLabel(!this.preference.showsLabel()),
+            onToggleHint: () => this.preference.setShowsHint(!this.preference.showsHint()),
+            onTogglePin: () => this.preference.setPinned(!this.preference.pinned()),
+            onResetPlace: () => this.resetPlace(),
+            onLoad: () => this.pickFile(),
+            onShare: this.maySharePage() ? () => this.sharePage() : undefined,
+            onUndo: removed ? () => this.undoRemoved() : undefined,
+            onUndoRead: this.hotbar()?.hasDisplaced ? () => this.undoRead() : undefined,
+            onHide: () => this.widgets.hotbar.set(false),
+          },
+          this.t
+        ).concat(docking),
+        this.t('feature.hotbar.toggle'),
+        this.menuLayer()
+      )
     );
   }
 

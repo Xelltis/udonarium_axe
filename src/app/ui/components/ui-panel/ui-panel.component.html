@@ -69,6 +69,7 @@
     "
     #titleBar
     data-testid="panel-titlebar"
+    (contextmenu)="onTitleBarContextMenu($event)"
     [class.ring-ui-accent]="isDropTarget()"
     [class.ring-2]="isDropTarget()"
     [class.border-transparent!]="contentMinimized || isGhost"

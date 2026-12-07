@@ -5,6 +5,7 @@ import { PanelDragService } from '@axe/application/ui/panel-drag.service';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
 import { DOCK_SIDES, type DockBox, dockMarkBox, type DockSide, isDockBand } from '@axe/domain/ui/panel-dock';
 import { PanelDocker } from '@axe/ui/components/panel-dock-layer/panel-docker';
+import { DOCK_SIDE_LABEL } from '@axe/ui/dock-context-menu';
 import { Z_DOCK_BAND, Z_DOCK_EDGE, Z_DOCK_LABEL } from '@axe/ui/z-layers';
 
 /**
@@ -46,14 +47,6 @@ const MARK_ICON: Readonly<Record<DockSide, string>> = {
   right: 'arrow_forward',
   top: 'arrow_upward',
   bottom: 'arrow_downward',
-};
-
-/** What the band showing where a panel would land says, by the edge it would land at. */
-const LANDING_LABEL: Readonly<Record<DockSide, string>> = {
-  left: 'ui.panel.dockLeft',
-  right: 'ui.panel.dockRight',
-  top: 'ui.panel.dockTop',
-  bottom: 'ui.panel.dockBottom',
 };
 
 /**
@@ -101,7 +94,7 @@ export class PanelDockLayerComponent {
     const box = aim ? this.docker.previewAt(aim.landing, aim.size, aim.tool) : null;
     if (!aim || !box) return null;
     const { side, join } = aim.landing;
-    return { box, side, label: this.t(join ? 'ui.panel.dockJoin' : LANDING_LABEL[side]) };
+    return { box, side, label: this.t(join ? 'ui.panel.dockJoin' : DOCK_SIDE_LABEL[side]) };
   });
 
   /**
@@ -118,7 +111,7 @@ export class PanelDockLayerComponent {
       side,
       box: dockMarkBox(side, screen),
       icon: MARK_ICON[side],
-      label: this.t(LANDING_LABEL[side]),
+      label: this.t(DOCK_SIDE_LABEL[side]),
       aimed: side === aimed,
     }));
   });

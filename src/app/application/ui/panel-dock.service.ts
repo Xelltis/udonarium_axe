@@ -212,6 +212,17 @@ export class PanelDockService {
   }
 
   /**
+   * Hands the docking code to `use`: at once where it is at hand, and once it has been fetched
+   * otherwise (see `load`), null where it cannot be had. A menu offering the edges a panel or a tool
+   * may be docked at opens through it, so that one opened before anything was docked offers them too.
+   */
+  withDriver(use: (driver: PanelDockDriver | null) => void): void {
+    const fetched = this.fetched();
+    if (fetched) use(fetched);
+    else void this.load().then(use);
+  }
+
+  /**
    * The part of the screen the table is drawn in, worked out against the window as it is at this
    * moment, so a caller answering the window being resized never reads it as it was. Called from a
    * reactive context, it is followed again as columns come and go.

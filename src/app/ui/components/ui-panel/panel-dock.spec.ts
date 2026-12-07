@@ -1,7 +1,10 @@
 import { ChangeDetectionStrategy, Component, ComponentRef, inject, viewChild, ViewContainerRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
+import { type ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { PANEL_FRAME_COMPONENT } from '@axe/application/ui/overlay-components';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { PanelBox, PanelService } from '@axe/application/ui/panel.service';
@@ -237,6 +240,63 @@ describe('a panel docked at a side of the screen', () => {
       expect(first.frame.instance.tabCount()).toBe(1);
       expect(second.panel.standingFrame?.docking()?.spot.side).toBe('right');
       expect(dock.columns().right).toBe(280);
+    });
+
+    describe('from the menu its bar opens to a right click', () => {
+      let offered: ContextMenuAction[] | null;
+
+      beforeEach(() => {
+        offered = null;
+        vi.spyOn(TestBed.inject(PointerDeviceService), 'isAllowedToOpenContextMenu', 'get').mockReturnValue(true);
+        vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(((
+          _at: unknown,
+          actions: ContextMenuAction[]
+        ) => {
+          offered = actions;
+        }) as never);
+      });
+
+      function rightClick(frame: ComponentRef<UIPanelComponent>): ContextMenuAction[] | null {
+        offered = null;
+        barOf(frame).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+        return offered;
+      }
+
+      it('docks the panel at the edge chosen without carrying it, as wide as it floated, and takes it off again', () => {
+        const { frame } = openFrame('Chat');
+        const t = TestBed.inject(TRANSLATE_FN);
+
+        const floating = rightClick(frame);
+        expect(floating?.map((entry) => entry.name)).toEqual(
+          ['ui.panel.dockLeft', 'ui.panel.dockRight', 'ui.panel.dockTop', 'ui.panel.dockBottom'].map((key) => t(key))
+        );
+        floating?.[1].action?.();
+        settle();
+
+        expect(frame.instance.docking()?.spot.side).toBe('right');
+        expect(drawnAt(frame)).toEqual({
+          left: SCREEN.width - FLOATING.width,
+          top: 0,
+          width: FLOATING.width,
+          height: SCREEN.height,
+        });
+
+        const docked = rightClick(frame);
+        expect(docked?.map((entry) => entry.name)).toEqual([t('ui.panel.undock')]);
+        docked?.[0].action?.();
+        settle();
+
+        expect(frame.instance.docking()).toBeNull();
+        expect(drawnAt(frame)).toEqual(FLOATING);
+      });
+
+      it('offers nothing for a panel that may not be docked, as one turned see-through', () => {
+        const { frame, panel } = openFrame('Inventory');
+        panel.isGhost.set(true);
+        settle();
+
+        expect(rightClick(frame)).toBeNull();
+      });
     });
   });
 

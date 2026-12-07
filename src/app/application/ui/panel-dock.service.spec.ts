@@ -193,5 +193,19 @@ describe('PanelDockService', () => {
 
       expect(await dock.load()).toBeNull();
     });
+
+    it('hands it on once it has been fetched to what asked for it before, and at once from then on', async () => {
+      const driver = {} as PanelDockDriver;
+      const dock = setup(1280, 800, () => Promise.resolve(driver));
+      const handed: (PanelDockDriver | null)[] = [];
+
+      dock.withDriver((held) => handed.push(held));
+      expect(handed).toEqual([]);
+      await dock.load();
+      expect(handed).toEqual([driver]);
+
+      dock.withDriver((held) => handed.push(held));
+      expect(handed).toEqual([driver, driver]);
+    });
   });
 });

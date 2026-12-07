@@ -239,6 +239,30 @@ test.describe('docking a panel at an edge of the screen', () => {
     await expect(marks).toHaveCount(0);
   });
 
+  test('docks a panel at the edge chosen from the menu of its bar, and takes it off again from the same menu, without carrying it', async ({
+    page,
+  }) => {
+    await openPanel(page, 'テーブル設定');
+    await closeFabMenu(page);
+    const setting = frameOf(page, 'game-table-setting');
+    const bar = setting.getByTestId('panel-titlebar');
+    const menu = page.locator('context-menu');
+    const floating = (await setting.boundingBox())!;
+
+    await bar.click({ button: 'right', position: { x: 60, y: 10 } });
+    await expect(menu.getByText('上にドッキング', { exact: true })).toBeVisible();
+    await menu.getByText('左にドッキング', { exact: true }).click();
+
+    await expect.poll(async () => (await setting.boundingBox())?.x).toBe(0);
+    expect((await setting.boundingBox())!.height).toBe(page.viewportSize()!.height);
+
+    await bar.click({ button: 'right', position: { x: 60, y: 10 } });
+    await expect(menu.getByText('左にドッキング', { exact: true })).toHaveCount(0);
+    await menu.getByText('ドッキング解除', { exact: true }).click();
+
+    await expect.poll(async () => (await setting.boundingBox())?.x).toBeCloseTo(floating.x, 0);
+  });
+
   test('keeps a panel docked in an arrangement of the panels, and docks it there again as the arrangement is brought back', async ({
     page,
   }) => {

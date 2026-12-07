@@ -20,6 +20,19 @@ import { PanelDragService } from '@axe/application/ui/panel-drag.service';
 import { pointerOf } from '@axe/application/ui/panel-drag-helpers';
 import { type DockSide, isDockBand, type PanelDocking } from '@axe/domain/ui/panel-dock';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { buildDockContextMenu } from '@axe/ui/dock-context-menu';
+
+/**
+ * Hands what a tool's own menu offers of its docking to `open` (see `ToolDockDirective.withMenuEntries`),
+ * or nothing for a tool that cannot be docked.
+ */
+export function withDockEntries(
+  tool: ToolDockDirective | undefined,
+  open: (entries: ContextMenuAction[]) => void
+): void {
+  if (tool) tool.withMenuEntries(open);
+  else open([]);
+}
 
 /** The attribute a docked tool carries, naming the side it is docked at, for its own look to read. */
 export const DOCKED_TOOL_ATTRIBUTE = 'data-docked-tool';
@@ -150,10 +163,32 @@ export class ToolDockDirective implements DockTool {
     return this.carrying() && this.panelDrag.dockAim()?.tool === true;
   }
 
-  /** What a menu of the tool's own offers of its docking: the way back to where it floated, while it is docked. */
+  /**
+   * What a menu of the tool's own offers of its docking (see `buildDockContextMenu`): the way back to
+   * where it floated while it is docked, and the edges it may be docked at while it floats. The edges
+   * are known only once the docking code is at hand; `withMenuEntries` waits for it.
+   */
   menuEntries(): ContextMenuAction[] {
-    if (!this.docking()) return [];
-    return [{ name: this.t('ui.panel.undock'), action: () => this.undock() }];
+    const driver = this.dock.driver();
+    return buildDockContextMenu(
+      {
+        docked: this.docking() !== null,
+        sides: driver && this.mayDock() ? driver.markedSides(this.drawnSize()) : [],
+        dockAt: (side) => driver?.dock(this, side, this.restingBox()),
+        undock: () => this.undock(),
+      },
+      this.t
+    );
+  }
+
+  /**
+   * Hands `menuEntries` to `open`: at once where the docking code is at hand or the tool may not be
+   * docked, and once the code has been fetched otherwise, so that a menu opened before anything was
+   * ever docked offers the edges as well.
+   */
+  withMenuEntries(open: (entries: ContextMenuAction[]) => void): void {
+    if (this.docking() || !this.mayDock()) open(this.menuEntries());
+    else this.dock.withDriver(() => open(this.menuEntries()));
   }
 
   /** Takes the tool off its edge, back where it floated before it was docked. */
@@ -310,12 +345,19 @@ export class ToolDockDirective implements DockTool {
     else if (dropped && place && from) driver?.dock(this, place, from);
   }
 
-  /** Offers the way off the edge from a right click on the bare ground of a docked tool. */
+  /**
+   * Offers the tool's docking (see `menuEntries`) from a right click on its bare ground: the way off
+   * its edge while it is docked, and the edges it may be docked at while it floats.
+   */
   private onContextMenu(event: MouseEvent): void {
-    if (!this.docking() || this.ownMenu() || event.defaultPrevented) return;
+    if (this.ownMenu() || event.defaultPrevented) return;
+    if (!this.docking() && !this.mayDock()) return;
     if (!this.pointers.isAllowedToOpenContextMenu) return;
     event.preventDefault();
     event.stopPropagation();
-    this.contextMenu.open(this.pointers.pointers[0], this.menuEntries());
+    const at = { ...this.pointers.pointers[0] };
+    this.withMenuEntries((entries) => {
+      if (entries.length > 0) this.contextMenu.open(at, entries);
+    });
   }
 }

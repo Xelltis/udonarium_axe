@@ -662,16 +662,18 @@ describe('HotbarBarComponent', () => {
     expect(preference.locked()).toBe(false);
   });
 
-  it('lifts the menu it opens above itself while it is pinned', () => {
+  it('lifts the menu it opens above itself while it is pinned', async () => {
     const open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
 
     bar()!.dispatchEvent(new MouseEvent('contextmenu'));
+    await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
     expect(open.mock.calls[0][3]).toBeUndefined();
 
     preference.setPinned(true);
     fixture.detectChanges();
     bar()!.dispatchEvent(new MouseEvent('contextmenu'));
 
+    await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(2));
     expect(open.mock.calls[1][3]).toEqual({ layer: Z_CONTEXT_MENU_PINNED });
   });
 

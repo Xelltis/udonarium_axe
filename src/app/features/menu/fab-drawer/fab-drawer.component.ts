@@ -45,7 +45,7 @@ import { UiFabSubmenuComponent } from '@axe/ui/components/fab-submenu/fab-submen
 import { UiFabSubmenuButtonComponent } from '@axe/ui/components/fab-submenu/fab-submenu-button.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
-import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
+import { ToolDockDirective, withDockEntries } from '@axe/ui/directives/tool-dock.directive';
 import { topLeftFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import {
   FAB_COLUMN_CLASSES,
@@ -394,19 +394,22 @@ export class FabDrawerComponent {
 
   /** What the button offers, opened at the pointer: by a right click, and by a press while the menu is docked. */
   private openButtonMenu(): void {
-    this.contextMenuService.open(
-      this.pointers.pointers[0],
-      [
-        { name: this.t('feature.menuEditor.title'), action: () => this.roomPanels.open('menuEditor') },
-        { name: this.t('feature.menuEditor.resetAll'), action: () => void this.resetEveryMenu() },
-        { name: this.t('feature.featureGuide.title'), action: () => this.roomPanels.open('featureGuide') },
-        { name: this.t('app.fab.buttonGuide'), action: () => this.guide.show() },
-        this.menuState.narrow()
-          ? { name: this.t('app.fab.sheetWide'), action: () => this.setNarrow(false) }
-          : { name: this.t('app.fab.sheetNarrow'), action: () => this.setNarrow(true) },
-        ...(this.toolDock()?.menuEntries() ?? []),
-      ],
-      this.t('app.fab.menuOpen')
+    const at = { ...this.pointers.pointers[0] };
+    withDockEntries(this.toolDock(), (docking) =>
+      this.contextMenuService.open(
+        at,
+        [
+          { name: this.t('feature.menuEditor.title'), action: () => this.roomPanels.open('menuEditor') },
+          { name: this.t('feature.menuEditor.resetAll'), action: () => void this.resetEveryMenu() },
+          { name: this.t('feature.featureGuide.title'), action: () => this.roomPanels.open('featureGuide') },
+          { name: this.t('app.fab.buttonGuide'), action: () => this.guide.show() },
+          this.menuState.narrow()
+            ? { name: this.t('app.fab.sheetWide'), action: () => this.setNarrow(false) }
+            : { name: this.t('app.fab.sheetNarrow'), action: () => this.setNarrow(true) },
+          ...docking,
+        ],
+        this.t('app.fab.menuOpen')
+      )
     );
   }
 

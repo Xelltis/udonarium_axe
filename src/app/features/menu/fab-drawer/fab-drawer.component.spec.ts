@@ -77,7 +77,7 @@ describe('FabDrawerComponent', () => {
       expect(fixture.nativeElement.querySelectorAll('[data-testid^="fab-entry-"]').length).toBe(0);
     });
 
-    it('offers the editor and a way to put every menu back, with nothing left on any of them', () => {
+    it('offers the editor and a way to put every menu back, with nothing left on any of them', async () => {
       emptyEveryMenu();
       fixture.detectChanges();
       const offered: string[] = [];
@@ -91,6 +91,7 @@ describe('FabDrawerComponent', () => {
       const button: HTMLElement = fixture.nativeElement.querySelector('[data-testid="fab-toggle"]');
       button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
 
+      await vi.waitFor(() => expect(offered).not.toEqual([]));
       expect(offered).toEqual([
         'メニューの編集',
         'すべてのメニューを初期配置に戻す',
@@ -100,7 +101,7 @@ describe('FabDrawerComponent', () => {
       ]);
     });
 
-    it('opens the guide to the features from there, whatever the arrangement says', () => {
+    it('opens the guide to the features from there, whatever the arrangement says', async () => {
       emptyEveryMenu();
       fixture.detectChanges();
       const opened: string[] = [];
@@ -117,10 +118,10 @@ describe('FabDrawerComponent', () => {
       const button: HTMLElement = fixture.nativeElement.querySelector('[data-testid="fab-toggle"]');
       button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
 
-      expect(opened).toEqual(['featureGuide']);
+      await vi.waitFor(() => expect(opened).toEqual(['featureGuide']));
     });
 
-    it('opens the editor from there, whatever the arrangement says', () => {
+    it('opens the editor from there, whatever the arrangement says', async () => {
       emptyEveryMenu();
       fixture.detectChanges();
       const opened: string[] = [];
@@ -137,7 +138,7 @@ describe('FabDrawerComponent', () => {
       const button: HTMLElement = fixture.nativeElement.querySelector('[data-testid="fab-toggle"]');
       button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
 
-      expect(opened).toEqual(['menuEditor']);
+      await vi.waitFor(() => expect(opened).toEqual(['menuEditor']));
     });
 
     describe('an entry of the drawer, right-clicked', () => {
@@ -1002,7 +1003,7 @@ describe('FabDrawerComponent', () => {
         fixture.detectChanges();
       }
 
-      it('is still brought out by the key and from the drawer button, with the entry taken off', () => {
+      it('is still brought out by the key and from the drawer button, with the entry taken off', async () => {
         arrange([{ id: 'chat', command: 'chat' }]);
         expect(fixture.nativeElement.querySelector('[data-testid="fab-entry-buttonGuide"]')).toBeNull();
         // The key is heard by the guide's own handler, which the app starts beside the drawer.
@@ -1022,7 +1023,7 @@ describe('FabDrawerComponent', () => {
         const button: HTMLElement = fixture.nativeElement.querySelector('[data-testid="fab-toggle"]');
         button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
 
-        expect(guide.shown()).toBe(true);
+        await vi.waitFor(() => expect(guide.shown()).toBe(true));
       });
 
       it('brings the guide out from inside a small menu it was moved into, under the name it was given', () => {
