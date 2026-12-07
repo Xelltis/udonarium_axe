@@ -156,7 +156,7 @@ canvasも当たり判定も同じ`TablePiecesService`を読むので、コマは
 枠のコンポーネントは、選んだ層のinjectorから`CONTEXT_MENU_COMPONENT`などのトークンで読む。
 起点の要素があるオーバーレイを足すときは、`layerFor(element.ownerDocument)`を先に試す。
 文書で要素を探すときも、動きを聞くときも、フォーカスや選択を読むときも、グローバルの`document`ではなく要素の文書を使う（`core/util/dom-node`の`documentOf`。`InputHandler`・`DraggableDirective`も同じ）。
-別ウィンドウの要素とイベントはそのウィンドウの型の物で、本体の`Element`や`HTMLInputElement`に`instanceof`で聞くと偽になる。要素かどうかとタグは、同じファイルの`isElementNode`・`isHtmlElement`・`isHtmlTag`・`isSvgElement`で見分け、マウスとポインタのイベントは`isMouseEvent`・`isPointerEvent`で見分ける。
+別ウィンドウの要素とイベントはそのウィンドウの型の物で、本体の`Element`や`HTMLInputElement`に`instanceof`で聞くと偽になる。要素かどうかとタグは、同じファイルの`isElementNode`・`isHtmlElement`・`isHtmlTag`・`isSvgElement`で見分け、マウスとポインタのイベントは`isMouseEvent`・`isPointerEvent`で見分ける。別ウィンドウに立つパネルの枠が全画面になるときや画面に収まるときは、本体の窓ではなく枠のある窓の大きさ（`viewSizeOf`）を読む。
 DOMの型とイベントの型への`instanceof`は、ESLintの`no-restricted-syntax`（`eslint.config.ts`の`NO_DOM_INSTANCEOF`）がspecとテスト用の部品を除くsrc/app全体で禁じる。
 
 ## 音の経路

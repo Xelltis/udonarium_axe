@@ -39,7 +39,7 @@ import { PanelDropZone, pointerOf, tearOffBox } from '@axe/application/ui/panel-
 import { PanelTransparencyService } from '@axe/application/ui/panel-transparency.service';
 import { SkinService } from '@axe/application/ui/skin.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
-import { isDomNode } from '@axe/core/util/dom-node';
+import { isDomNode, viewSizeOf } from '@axe/core/util/dom-node';
 import { observeSize } from '@axe/core/util/observe-size';
 import type { DockPlace, DockSide, PanelDocking } from '@axe/domain/ui/panel-dock';
 import { holdLiveState } from '@axe/ui/components/ui-panel/live-state';
@@ -683,7 +683,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     } else {
       const box = handle.box ?? { width: this.width, height: this.height };
       const rotationDegrees = this.rotationDegrees();
-      const screen = { width: window.innerWidth, height: window.innerHeight };
+      const screen = viewSizeOf(this.draggablePanel().nativeElement);
       const at = tearOffBox(taken, box, screen, rotationDegrees);
       const own = { left: at.left, top: at.top, width: box.width, height: box.height };
       const frame = this.panelService.openFrame({ ...own, rotationDegrees });
@@ -1061,7 +1061,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
       width: parseInt(panel.style.width),
       height: parseInt(panel.style.height),
     };
-    const fix = leastSizeCorrection(now, least, { width: window.innerWidth, height: window.innerHeight });
+    const fix = leastSizeCorrection(now, least, viewSizeOf(panel));
     if (fix.width !== undefined) panel.style.width = `${fix.width}px`;
     if (fix.height !== undefined) panel.style.height = `${fix.height}px`;
     if (fix.left !== undefined) panel.style.left = `${fix.left}px`;
@@ -1080,8 +1080,9 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
 
     if (size) {
       if (!this.sizeBeforeFit) this.sizeBeforeFit = { width: this.width, height: this.height };
-      this.width = Math.max(this.minWidth, Math.min(size.width, window.innerWidth));
-      this.height = Math.max(this.minHeight, Math.min(size.height, window.innerHeight));
+      const screen = viewSizeOf(this.draggablePanel().nativeElement);
+      this.width = Math.max(this.minWidth, Math.min(size.width, screen.width));
+      this.height = Math.max(this.minHeight, Math.min(size.height, screen.height));
     } else {
       if (!this.sizeBeforeFit) return;
       this.width = this.sizeBeforeFit.width;
@@ -1218,7 +1219,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   }
 
   private applyFullScreenLayout(panel: HTMLElement): void {
-    const box = fullScreenBox({ width: window.innerWidth, height: window.innerHeight }, this.isSideways);
+    const box = fullScreenBox(viewSizeOf(panel), this.isSideways);
     this.applyPanelBox(panel, box.left, box.top, box.width, box.height);
   }
 
@@ -1246,8 +1247,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    * is put up there, at a place worked out from the pointer in the main window.
    */
   private clampPanelToViewport(panel: HTMLElement): void {
-    const view = panel.ownerDocument.defaultView ?? window;
-    const shift = viewportShift(panel.getBoundingClientRect(), { width: view.innerWidth, height: view.innerHeight });
+    const shift = viewportShift(panel.getBoundingClientRect(), viewSizeOf(panel));
     if (shift.x === 0 && shift.y === 0) return;
     this.left = panel.offsetLeft + shift.x;
     this.top = panel.offsetTop + shift.y;

@@ -25,6 +25,7 @@ const WINDOW_SIZE_READERS: Readonly<Record<string, string>> = {
   'application/ui/panel-dock.service.ts': 'answers the range itself',
   'application/ui/panel.service.ts': 'keeps a floating panel on the screen, which it may cover whole',
   'core/transform/css-number.ts': 'reads lengths written in vw and vh',
+  'core/util/dom-node.ts': 'reads the size of the window a node stands in, that of a panel taken out or this one',
   'features/alarm/alarm-event-handler.service.ts': 'opens the alarm panel somewhere on the screen',
   'features/battle-cut-in/battle-cut-in-overlay/battle-cut-in-overlay.component.ts':
     'covers the whole screen, docked panels included',
@@ -61,7 +62,6 @@ const WINDOW_SIZE_READERS: Readonly<Record<string, string>> = {
   'ui/components/image-editor/image-edit-queue.service.ts': 'opens the editor in the middle of the screen',
   'ui/components/place-spotlight/place-spotlight.component.ts': 'lights a thing anywhere on the screen',
   'ui/components/shortcut-sheet/shortcut-sheet.component.ts': 'opens a sheet over the screen',
-  'ui/components/ui-panel/ui-panel.component.ts': 'keeps a floating panel on the screen',
   'ui/directives/text-tooltip.directive.ts': 'keeps a tooltip on the screen',
 };
 

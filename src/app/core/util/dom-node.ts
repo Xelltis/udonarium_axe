@@ -60,6 +60,15 @@ export function documentOf(target: EventTarget | null | undefined): Document {
 }
 
 /**
+ * The size of the window a node stands in: a panel taken out into a window of its own is kept on that
+ * window's screen, and fills that one, rather than this window's.
+ */
+export function viewSizeOf(node: Node | null | undefined): { width: number; height: number } {
+  const view = documentOf(node).defaultView ?? window;
+  return { width: view.innerWidth, height: view.innerHeight };
+}
+
+/**
  * Puts the caret after all an element holds, as the selection of the page the element stands in: the
  * selection of this window cannot take a place in another window's page, and leaves it where it was.
  */

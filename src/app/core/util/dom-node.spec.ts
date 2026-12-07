@@ -9,6 +9,7 @@ import {
   isPointerEvent,
   isSvgElement,
   putCaretAtEnd,
+  viewSizeOf,
 } from '@axe/core/util/dom-node';
 import { type OtherWindowPage, otherWindowPage } from '@axe/testing/other-window-page';
 
@@ -122,6 +123,20 @@ describe('the document a node belongs to', () => {
     expect(documentOf(window)).toBe(document);
     expect(documentOf(null)).toBe(document);
     expect(documentOf(undefined)).toBe(document);
+  });
+});
+
+describe('the size of the window a node stands in', () => {
+  it('is that of the window the node’s page is shown in, and this window’s where the page is shown nowhere', () => {
+    const page = document.implementation.createHTMLDocument('a window of its own');
+    const box = page.createElement('div');
+
+    expect(viewSizeOf(box)).toEqual({ width: window.innerWidth, height: window.innerHeight });
+    vi.spyOn(page, 'defaultView', 'get').mockReturnValue({ innerWidth: 480, innerHeight: 360 } as Window &
+      typeof globalThis);
+    expect(viewSizeOf(box)).toEqual({ width: 480, height: 360 });
+    expect(viewSizeOf(null)).toEqual({ width: window.innerWidth, height: window.innerHeight });
+    vi.restoreAllMocks();
   });
 });
 
