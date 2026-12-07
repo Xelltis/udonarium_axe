@@ -10,7 +10,8 @@
       "edit": "Edit",
       "copy": "Copy",
       "yes": "Yes",
-      "no": "No"
+      "no": "No",
+      "back": "Back"
     },
     "dialog": {
       "confirmTitle": "Confirm",

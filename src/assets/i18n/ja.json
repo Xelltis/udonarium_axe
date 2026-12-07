@@ -10,7 +10,8 @@
       "edit": "編集",
       "copy": "コピー",
       "yes": "はい",
-      "no": "いいえ"
+      "no": "いいえ",
+      "back": "戻る"
     },
     "dialog": {
       "confirmTitle": "確認",

@@ -1,5 +1,5 @@
-<div class="text-ui-text grid h-full grid-cols-[170px_1fr] overflow-hidden text-[13px]">
-  <aside class="border-ui-border-panel bg-ui-panel flex flex-col overflow-hidden border-r border-solid">
+<ui-list-detail #pane class="text-ui-text text-[13px]" [listWidth]="170">
+  <aside uiList class="border-ui-border-panel bg-ui-panel flex flex-col overflow-hidden border-r border-solid">
     <div class="border-ui-border-panel flex shrink-0 items-center justify-between border-b border-solid px-2.5 py-2">
       <span class="text-ui-muted text-[11px] font-semibold tracking-wider uppercase">{{
         'feature.dice.tableSetting.sidebarTitle' | transloco
@@ -8,7 +8,7 @@
         type="button"
         class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:border-ui-accent hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-7 shrink-0 cursor-pointer items-center justify-center border border-solid bg-transparent transition-colors hover:shadow-none disabled:cursor-not-allowed disabled:opacity-[0.35] [&_.material-icons]:text-[16px]!"
         [title]="'feature.dice.tableSetting.addTable' | transloco"
-        (click)="createDiceTable()"
+        (click)="createDiceTable(); pane.showDetail()"
         [disabled]="isEdit() || !canEditTables"
       >
         <i class="material-icons">add</i>
@@ -23,7 +23,7 @@
           [class.text-ui-accent!]="selectedTable?.identifier === diceTable.identifier"
           [class.cursor-not-allowed]="isEdit()"
           [class.opacity-50]="isEdit()"
-          (click)="!isEdit() && selectDiceTable(diceTable.identifier)"
+          (click)="!isEdit() && selectDiceTable(diceTable.identifier); pane.showDetail()"
           role="option"
           [attr.aria-selected]="selectedTable?.identifier === diceTable.identifier"
         >
@@ -34,7 +34,7 @@
     </ul>
   </aside>
 
-  <main class="bg-ui-elevated flex flex-col gap-0 overflow-y-auto px-3.5 py-3">
+  <main uiDetail class="bg-ui-elevated flex flex-col gap-0 overflow-y-auto px-3.5 py-3">
     @if (tables().length === 0) {
       <ui-empty-state class="h-full" icon="casino" [message]="'feature.dice.tableSetting.empty' | transloco">
         @if (canEditTables) {
@@ -207,4 +207,4 @@
       </div>
     }
   </main>
-</div>
+</ui-list-detail>

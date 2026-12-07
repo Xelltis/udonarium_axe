@@ -21,14 +21,15 @@ import { CutInSceneEditorComponent } from '@axe/features/media/cut-in-editor/cut
 import { CutInEditorComponent } from '@axe/features/media/cut-in-list/cut-in-editor.component';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
+import { UiListDetailComponent } from '@axe/ui/components/list-detail/list-detail.component';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
-
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'cut-in-list',
   templateUrl: './cut-in-list.component.html',
   imports: [
+    UiListDetailComponent,
     TextTooltipDirective,
     FormsModule,
     CutInEditorComponent,

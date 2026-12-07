@@ -113,12 +113,14 @@ const WALLS: readonly WallField[] = [
   },
 ];
 
+import { UiListDetailComponent } from '@axe/ui/components/list-detail/list-detail.component';
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'game-table-setting',
   templateUrl: './game-table-setting.component.html',
   host: { class: 'block', '[attr.inert]': "isReadOnly() ? '' : null" },
   imports: [
+    UiListDetailComponent,
     TextTooltipDirective,
     NgClass,
     FormsModule,
