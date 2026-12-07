@@ -1,9 +1,15 @@
 import { Logger as AppLogger } from '@axe/core/logging/logger';
 import { PeerContext } from '@axe/core/network/peer-context';
-import { SAME_NAME_MEMBER_WAIT_MS, SameNameWaitCancelledError } from '@axe/core/network/skyway/same-name-member';
+import { PeerReconnectScheduler } from '@axe/core/network/peer-reconnect-scheduler';
+import { RoomInfo } from '@axe/core/network/room-info';
+import {
+  MEMBER_KEEPALIVE,
+  SAME_NAME_MEMBER_WAIT_MS,
+  SameNameWaitCancelledError,
+} from '@axe/core/network/skyway/same-name-member';
 import { SkyWayBackend } from '@axe/core/network/skyway/skyway-backend';
 import { SkyWayFacade } from '@axe/core/network/skyway/skyway-facade';
-import { SkyWayContext } from '@skyway-sdk/core';
+import { Channel, LocalDataStream, SkyWayChannel, SkyWayContext, SkyWayStreamFactory } from '@skyway-sdk/core';
 
 describe('SkyWayFacade', () => {
   it('is exported', () => {
@@ -164,12 +170,24 @@ describe('clearing away the listeners', () => {
     (facade as unknown as Record<string, unknown>).publication = {
       onSubscribed: { removeAllListeners: removeAllListenersSpy },
     };
-    (facade as unknown as Record<string, unknown>).roomPerson = { unpublish: unpublishSpy };
+    (facade as unknown as Record<string, unknown>).roomPerson = { state: 'joined', unpublish: unpublishSpy };
 
     await (facade as unknown as { closeRoomDataStream: () => Promise<void> }).closeRoomDataStream();
 
     expect(removeAllListenersSpy).toHaveBeenCalled();
     expect(unpublishSpy).toHaveBeenCalled();
+    expect((facade as unknown as Record<string, unknown>).publication).toBeNull();
+  });
+
+  it('asks no member SkyWay already dropped to take its stream back, which it lost with it', async () => {
+    const unpublishSpy = vi.fn();
+    const facade = new SkyWayFacade();
+    (facade as unknown as Record<string, unknown>).publication = { onSubscribed: { removeAllListeners: vi.fn() } };
+    (facade as unknown as Record<string, unknown>).roomPerson = { state: 'left', unpublish: unpublishSpy };
+
+    await (facade as unknown as { closeRoomDataStream: () => Promise<void> }).closeRoomDataStream();
+
+    expect(unpublishSpy).not.toHaveBeenCalled();
     expect((facade as unknown as Record<string, unknown>).publication).toBeNull();
   });
 });
@@ -185,7 +203,7 @@ describe('joining the room under its own name', () => {
           return { removeListener: () => listeners.delete(callback) };
         },
       },
-      join: vi.fn(async () => ({ onFatalError: { add: vi.fn() } })),
+      join: vi.fn(async () => ({ onLeft: { add: vi.fn() }, onFatalError: { add: vi.fn() } })),
       leave(name: string) {
         room.members = room.members.filter((member) => member.name !== name);
         for (const listener of [...listeners]) listener({ member: { name } });
@@ -326,5 +344,251 @@ describe('a token that comes back empty', () => {
 
     expect(facade.onFatalError).not.toHaveBeenCalled();
     expect(facade.onOpen).not.toHaveBeenCalled();
+  });
+});
+
+describe('a membership SkyWay drops while the seat is in its room', () => {
+  /** A SkyWay event as the facade uses it, with a way to raise it. */
+  function fakeEvent<T = void>() {
+    const listeners = new Set<(event: T) => void>();
+    return {
+      add(listener: (event: T) => void) {
+        listeners.add(listener);
+        return { removeListener: () => listeners.delete(listener) };
+      },
+      removeAllListeners: () => listeners.clear(),
+      emit: (event: T) => [...listeners].forEach((listener) => listener(event)),
+    };
+  }
+
+  type FakeChannel = ReturnType<typeof fakeChannel>;
+  type FakePerson = ReturnType<typeof fakePerson>;
+
+  /** What a channel has a member it lets go of become. */
+  interface LeavingMember {
+    state: 'joined' | 'left';
+    onLeft: { emit: (event: void) => void };
+  }
+
+  let published = 0;
+
+  /** A member this seat joined a channel as, which leaves when asked or when SkyWay drops it. */
+  function fakePerson(channel: { remove(person: LeavingMember): void }, name: string, metadata: string) {
+    const person = {
+      name,
+      metadata,
+      state: 'joined' as 'joined' | 'left',
+      subscriptions: [],
+      onLeft: fakeEvent(),
+      onFatalError: fakeEvent<Error>(),
+      publish: vi.fn(async () => ({ id: `publication-${++published}`, onSubscribed: fakeEvent() })),
+      unpublish: vi.fn(async () => undefined),
+      leave: vi.fn(async () => channel.remove(person)),
+    };
+    return person;
+  }
+
+  /** A channel kept by SkyWay under its name, found again by that name after it is let go of. */
+  function fakeChannel(name: string) {
+    const channel = {
+      name,
+      members: [] as FakePerson[],
+      onClosed: fakeEvent<object>(),
+      onMemberJoined: fakeEvent(),
+      onMemberLeft: fakeEvent<{ member: FakePerson }>(),
+      onMemberListChanged: fakeEvent(),
+      onStreamPublished: fakeEvent(),
+      dispose: vi.fn(),
+      join: vi.fn(async (init: { name: string; metadata: string }) => {
+        const person = fakePerson(channel, init.name, init.metadata);
+        channel.members.push(person);
+        return person;
+      }),
+      remove(person: FakePerson) {
+        channel.members = channel.members.filter((member) => member !== person);
+        person.state = 'left';
+        person.onLeft.emit();
+        channel.onMemberLeft.emit({ member: person });
+      },
+      /** SkyWay drops the member under the name, as it does one whose keepalive stopped coming. */
+      drop(memberName: string) {
+        const person = channel.members.find((member) => member.name === memberName);
+        if (person) channel.remove(person);
+      },
+      holds: (memberName: string) => channel.members.filter((member) => member.name === memberName).length,
+    };
+    return channel;
+  }
+
+  const ROOM_PEER_ID = 'abcdefr01ghijklmn-';
+  let lobby: FakeChannel;
+  let room: FakeChannel;
+  let facade: SkyWayFacade;
+
+  async function openInRoom(): Promise<void> {
+    const peer = PeerContext.parse(ROOM_PEER_ID);
+    peer.roomName = 'Table';
+    await facade.open(peer);
+    expect(facade.isOpen).toBe(true);
+  }
+
+  /** The rooms the lobby lists, as somebody else's lobby would show them. */
+  async function listedRoomIds(): Promise<string[]> {
+    return RoomInfo.listFromMembers(await facade.listAllLobbyMembers()).map((listed) => listed.id);
+  }
+
+  /** The member the seat holds in the room now, as the facade holds it. */
+  const roomPerson = () => facade.roomPerson as unknown as FakePerson;
+
+  /** Gives the facade shorter waits between its tries at joining again. */
+  const useRejoinWaits = (rejoins: PeerReconnectScheduler) =>
+    ((facade as unknown as { rejoins: PeerReconnectScheduler }).rejoins = rejoins);
+
+  beforeEach(() => {
+    lobby = fakeChannel('udonarium-lobby-1');
+    room = fakeChannel('room');
+    const context = {
+      disposed: false,
+      dispose: vi.fn(() => (context.disposed = true)),
+      authToken: { scope: { app: { channels: [{ name: lobby.name }] } } },
+      onTokenUpdateReminder: { add: vi.fn() },
+      onTokenExpired: { add: vi.fn() },
+      onFatalError: fakeEvent<Error>(),
+    };
+    vi.spyOn(AppLogger, 'warn').mockImplementation(() => {});
+    vi.spyOn(AppLogger, 'info').mockImplementation(() => {});
+    vi.spyOn(AppLogger, 'error').mockImplementation(() => {});
+    vi.spyOn(SkyWayBackend.prototype, 'createSkyWayAuthToken').mockResolvedValue('token');
+    vi.spyOn(SkyWayContext, 'Create').mockResolvedValue(context as unknown as SkyWayContext);
+    vi.spyOn(SkyWayStreamFactory, 'createDataStream').mockResolvedValue({} as unknown as LocalDataStream);
+    vi.spyOn(SkyWayChannel, 'FindOrCreate').mockImplementation(
+      async (_context, init) => (init?.name === lobby.name ? lobby : room) as unknown as Channel
+    );
+    vi.spyOn(SkyWayChannel, 'Find').mockImplementation(async () => lobby as unknown as Channel);
+
+    facade = new SkyWayFacade();
+    facade.onRoomRestore = vi.fn();
+    facade.onFatalError = vi.fn();
+    facade.onClose = vi.fn();
+  });
+
+  afterEach(async () => {
+    await facade.close();
+    vi.restoreAllMocks();
+  });
+
+  it('makes every member keep itself alive through keepalives a hidden page sends once a minute', async () => {
+    await openInRoom();
+
+    expect(SkyWayContext.Create).toHaveBeenCalledWith('token', { member: { ...MEMBER_KEEPALIVE } });
+  });
+
+  it('joins the lobby again under the same name, so that the room is listed again', async () => {
+    await openInRoom();
+    expect(await listedRoomIds()).toEqual(['r01']);
+
+    lobby.drop(ROOM_PEER_ID);
+
+    await vi.waitFor(() => expect(lobby.holds(ROOM_PEER_ID)).toBe(1));
+    expect(await listedRoomIds()).toEqual(['r01']);
+    expect(lobby.join).toHaveBeenCalledTimes(2);
+    expect(lobby.join).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: ROOM_PEER_ID, metadata: JSON.stringify({ roomName: 'Table' }) })
+    );
+  });
+
+  it('lets go of the lobby the SDK gave up keeping alive, and joins it again', async () => {
+    await openInRoom();
+    const givenUp = (facade as unknown as { lobbyPerson: FakePerson }).lobbyPerson;
+
+    givenUp.onFatalError.emit(new Error('updateMemberTtl failed'));
+
+    await vi.waitFor(() => expect(lobby.join).toHaveBeenCalledTimes(2));
+    expect(givenUp.leave).toHaveBeenCalledTimes(1);
+    expect(lobby.holds(ROOM_PEER_ID)).toBe(1);
+  });
+
+  it('joins the room again, publishes a new data stream, and only then has the peers redialled', async () => {
+    await openInRoom();
+    const before = facade.publication;
+
+    room.drop(ROOM_PEER_ID);
+    expect(facade.isRejoiningRoom).toBe(true);
+    expect(facade.onRoomRestore).not.toHaveBeenCalled();
+
+    await vi.waitFor(() => expect(facade.onRoomRestore).toHaveBeenCalledTimes(1));
+    expect(facade.isRejoiningRoom).toBe(false);
+    expect(room.holds(ROOM_PEER_ID)).toBe(1);
+    expect(roomPerson().publish).toHaveBeenCalledTimes(1);
+    expect(facade.publication).not.toBe(before);
+    expect(facade.onFatalError).not.toHaveBeenCalled();
+  });
+
+  it('joins the room once for its channel closing and its member dropped together', async () => {
+    await openInRoom();
+
+    room.onClosed.emit({});
+    room.drop(ROOM_PEER_ID);
+
+    await vi.waitFor(() => expect(facade.onRoomRestore).toHaveBeenCalledTimes(1));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(room.join).toHaveBeenCalledTimes(2);
+    expect(facade.onRoomRestore).toHaveBeenCalledTimes(1);
+  });
+
+  it('joins nothing again that the seat left as its page went away', async () => {
+    await openInRoom();
+
+    facade.leaveImmediately();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(room.holds(ROOM_PEER_ID)).toBe(0);
+    expect(lobby.holds(ROOM_PEER_ID)).toBe(0);
+    expect(room.join).toHaveBeenCalledTimes(1);
+    expect(lobby.join).toHaveBeenCalledTimes(1);
+    expect(facade.onRoomRestore).not.toHaveBeenCalled();
+  });
+
+  it('joins nothing again on closing, though a drop came first', async () => {
+    await openInRoom();
+
+    room.drop(ROOM_PEER_ID);
+    lobby.drop(ROOM_PEER_ID);
+    await facade.close();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(room.join).toHaveBeenCalledTimes(1);
+    expect(lobby.join).toHaveBeenCalledTimes(1);
+    expect(facade.onRoomRestore).not.toHaveBeenCalled();
+  });
+
+  it('tries the room again after the backoff, and ends the session once it is used up', async () => {
+    await openInRoom();
+    useRejoinWaits(new PeerReconnectScheduler([10, 20], 50));
+    const refused = new Error('room refused');
+    room.join.mockRejectedValue(refused);
+
+    room.drop(ROOM_PEER_ID);
+
+    await vi.waitFor(() => expect(facade.onFatalError).toHaveBeenCalledTimes(1));
+    expect(room.join).toHaveBeenCalledTimes(1 + 3);
+    expect(facade.onFatalError).toHaveBeenCalledWith(expect.anything(), 'Error', 'room refused', refused);
+    expect(facade.onClose).toHaveBeenCalledTimes(1);
+    expect(facade.isOpen).toBe(false);
+    expect(facade.onRoomRestore).not.toHaveBeenCalled();
+  });
+
+  it('goes on trying the lobby at the steady delay past the backoff, while the seat stays in its room', async () => {
+    await openInRoom();
+    useRejoinWaits(new PeerReconnectScheduler([10, 20], 30));
+    lobby.join.mockRejectedValueOnce(new Error('busy')).mockRejectedValueOnce(new Error('busy'));
+    lobby.join.mockRejectedValueOnce(new Error('busy')).mockRejectedValueOnce(new Error('busy'));
+
+    lobby.drop(ROOM_PEER_ID);
+
+    await vi.waitFor(() => expect(lobby.holds(ROOM_PEER_ID)).toBe(1), { timeout: 2000 });
+    expect(lobby.join).toHaveBeenCalledTimes(1 + 5);
+    expect(facade.onFatalError).not.toHaveBeenCalled();
+    expect(facade.isOpen).toBe(true);
   });
 });

@@ -860,6 +860,47 @@ describe('SkyWayConnection', () => {
       expect(onReconnect).not.toHaveBeenCalled();
     });
 
+    describe('while the seat joins its room again', () => {
+      it('leaves a peer whose stream goes to the restore of the room, trying nothing and saying nothing', () => {
+        connAny.skyWay.isRejoiningRoom = true;
+
+        connAny.disconnectStream(stream, true);
+
+        expect(connAny.reconnectScheduler.isScheduled('peer-a')).toBe(false);
+        expect(connAny.reconnectScheduler.attemptOf('peer-a')).toBe(0);
+        expect(onReconnect).not.toHaveBeenCalled();
+        expect(connAny.trustedPeerIds.has('peer-a')).toBe(true);
+      });
+
+      it('leaves an attempt whose turn comes meanwhile to the restore of the room', async () => {
+        const connectSpy = vi.spyOn(connAny, 'connect').mockResolvedValue(true);
+        connAny.disconnectStream(stream, true);
+        onReconnect.mockClear();
+        connAny.skyWay.isRejoiningRoom = true;
+
+        await vi.advanceTimersByTimeAsync(10);
+
+        expect(connectSpy).not.toHaveBeenCalled();
+        expect(connAny.reconnectScheduler.attemptOf('peer-a')).toBe(0);
+        expect(onReconnect).not.toHaveBeenCalled();
+        expect(connAny.trustedPeerIds.has('peer-a')).toBe(true);
+      });
+
+      it('has the restore of the room dial each peer left to it, once', async () => {
+        const facade = Object.assign(connAny.skyWay, { open: vi.fn(async () => undefined), isRejoiningRoom: true });
+        await connAny.openSkyWay(PeerContext.parse('me'));
+        connAny.disconnectStream(stream, true);
+        const connectSpy = vi.spyOn(connAny, 'connect').mockResolvedValue(true);
+
+        facade.isRejoiningRoom = false;
+        facade.onRoomRestore(PeerContext.parse('me'));
+        expect(connectSpy.mock.calls.map(([peer]) => (peer as PeerContext).peerId)).toEqual(['peer-a']);
+
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(connectSpy).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('lets a peer whose attempt failed be dialled again from the user list', () => {
       connAny.maybeUnavailablePeerIds.add('peer-a');
 

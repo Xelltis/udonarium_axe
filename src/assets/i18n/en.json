@@ -4541,7 +4541,7 @@
         "notGameMaster": "You are not a GM of this room, so you cannot delete it",
         "failed": "Could not delete the room. Please try again in a while."
       },
-      "waitingForPreviousConnection": "Waiting for your previous connection to drop (up to about a minute)",
+      "waitingForPreviousConnection": "Waiting for your previous connection to drop (up to about two minutes)",
       "peerCursor": {
         "noSignal": "No keepalive signal from {{name}} for over {{seconds}}s. Connection may be unstable.",
         "reconnected": "Reconnected to {{name}}.",

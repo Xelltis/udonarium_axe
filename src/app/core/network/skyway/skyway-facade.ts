@@ -1,7 +1,13 @@
 import { Logger as AppLogger } from '@axe/core/logging/logger';
 import { IPeerContext, PeerContext } from '@axe/core/network/peer-context';
 import {
+  PEER_RECONNECT_BACKOFF_MS,
+  PEER_RECONNECT_STEADY_MS,
+  PeerReconnectScheduler,
+} from '@axe/core/network/peer-reconnect-scheduler';
+import {
   joinUnderOwnName,
+  MEMBER_KEEPALIVE,
   SAME_NAME_MEMBER_WAIT_MS,
   SameNameWaitCancelledError,
 } from '@axe/core/network/skyway/same-name-member';
@@ -19,6 +25,12 @@ import {
   SkyWayStreamFactory,
   Subscription,
 } from '@skyway-sdk/core';
+
+/** The two channels a seat in a room is a member of: its room, and the lobby that lists the room. */
+type Membership = 'room' | 'lobby';
+
+/** What a log line calls each membership. */
+const MEMBERSHIP_LABELS: Readonly<Record<Membership, string>> = { room: '部屋', lobby: 'ロビー' };
 
 export class SkyWayFacade {
   url = '';
@@ -42,6 +54,21 @@ export class SkyWayFacade {
   private joinDeadline = 0;
   /** The unsubscribes under way, by subscription, so each is asked of SkyWay once and can be waited on. */
   private readonly releasing = new Map<string, Promise<void>>();
+  /**
+   * The waits between tries at joining again a membership lost without this seat leaving it: the
+   * backoff of a dropped link to a peer, then its steady delay, which only the lobby goes on to.
+   */
+  private readonly rejoins = new PeerReconnectScheduler(PEER_RECONNECT_BACKOFF_MS, PEER_RECONNECT_STEADY_MS);
+  /** The memberships lost without this seat leaving them that are being joined again. */
+  private readonly rejoining = new Set<Membership>();
+
+  /**
+   * Whether this seat's membership of the room was lost without its leaving it and is being joined
+   * again. Nobody can be dialled meanwhile; onRoomRestore says when they can be again.
+   */
+  get isRejoiningRoom(): boolean {
+    return this.rejoining.has('room');
+  }
 
   onOpen: ((peer: IPeerContext) => void) | null = null;
   onClose: ((peer: IPeerContext) => void) | null = null;
@@ -66,6 +93,7 @@ export class SkyWayFacade {
   async open(peer: IPeerContext) {
     if (this.isOpen) await this.close();
     this.openAbort?.abort();
+    this.callOffRejoins();
     const abort = new AbortController();
     this.openAbort = abort;
     this.joinDeadline = Date.now() + SAME_NAME_MEMBER_WAIT_MS;
@@ -96,6 +124,7 @@ export class SkyWayFacade {
     try {
       this.openAbort?.abort();
       this.openAbort = null;
+      this.callOffRejoins();
       this.peer = PeerContext.parse('???');
       this.isDestroyed = true;
 
@@ -107,14 +136,20 @@ export class SkyWayFacade {
     }
   }
 
-  /** Starts leaving the room and lobby without waiting, for a page that is unloading; never throws. */
+  /**
+   * Starts leaving the room and lobby without waiting, for a page that is unloading; never throws.
+   * The seat leaves of its own accord, so neither is joined again for having gone.
+   */
   leaveImmediately() {
     try {
-      if (this.roomPerson?.state !== 'left') {
-        this.roomPerson?.leave().catch((reason) => AppLogger.debug('[SkyWay] 部屋を抜けられませんでした', reason));
+      this.callOffRejoins();
+      if (this.roomPerson && this.roomPerson.state !== 'left') {
+        this.letGoOf(this.roomPerson);
+        this.roomPerson.leave().catch((reason) => AppLogger.debug('[SkyWay] 部屋を抜けられませんでした', reason));
       }
-      if (this.lobbyPerson?.state !== 'left') {
-        this.lobbyPerson?.leave().catch((reason) => AppLogger.debug('[SkyWay] ロビーを抜けられませんでした', reason));
+      if (this.lobbyPerson && this.lobbyPerson.state !== 'left') {
+        this.letGoOf(this.lobbyPerson);
+        this.lobbyPerson.leave().catch((reason) => AppLogger.debug('[SkyWay] ロビーを抜けられませんでした', reason));
       }
     } catch {
       /* unload-time errors swallowed */
@@ -131,10 +166,6 @@ export class SkyWayFacade {
     try {
       if (this.roomPerson?.state === 'left') this.roomPerson = null;
       if (this.lobbyPerson?.state === 'left') this.lobbyPerson = null;
-      if (this.publication) {
-        this.publication.onSubscribed.removeAllListeners();
-        this.publication = null;
-      }
       this.joinDeadline = Date.now() + SAME_NAME_MEMBER_WAIT_MS;
       await this.joinRoomPerson();
       await this.createRoomDataStream();
@@ -177,7 +208,8 @@ export class SkyWayFacade {
 
   /**
    * Makes the SkyWay context with a token from the backend, and says whether it did. The token is
-   * renewed when the context asks, unless the connection has let go of the context meanwhile.
+   * renewed when the context asks, unless the connection has let go of the context meanwhile. Every
+   * member joined through the context keeps itself alive as {@link MEMBER_KEEPALIVE} says.
    */
   private async createContext(signal: AbortSignal): Promise<boolean> {
     await this.disposeContext();
@@ -196,7 +228,7 @@ export class SkyWayFacade {
       return false;
     }
 
-    const context = await SkyWayContext.Create(authToken);
+    const context = await SkyWayContext.Create(authToken, { member: { ...MEMBER_KEEPALIVE } });
     if (signal.aborted) {
       context.dispose();
       return false;
@@ -223,17 +255,84 @@ export class SkyWayFacade {
       this.onFatalError?.(this.peer, 'token-expired', message, new Error(message));
     });
 
-    context.onFatalError.add((err) => {
-      AppLogger.error('[SkyWay] 致命的エラー', err);
-      if (this.isOpen) {
-        this.close();
-        this.onClose?.(this.peer);
-      }
-      this.onFatalError?.(this.peer, err.name, err.message, err);
-    });
+    context.onFatalError.add((err) => this.failSession('[SkyWay] 致命的エラー', err));
 
     this.context = context;
     return true;
+  }
+
+  /** Ends the session over an error it cannot go on after: closes it, then says it closed and why. */
+  private failSession(label: string, err: Error) {
+    AppLogger.error(label, err);
+    if (this.isOpen) {
+      this.close();
+      this.onClose?.(this.peer);
+    }
+    this.onFatalError?.(this.peer, err.name, err.message, err);
+  }
+
+  /**
+   * Joins again, under the same name, a membership this seat lost without leaving it: SkyWay dropped
+   * the member, the SDK gave up keeping the lobby's alive, or the channel closed. What is left of the
+   * old member is let go of first, and a member still under the name is waited out as on opening.
+   * The room, joined again, publishes its data stream afresh, and onRoomRestore then redials the
+   * peers. Asked again while it is under way, it does nothing more; closing calls it off, and so
+   * does opening another session.
+   *
+   * A try that fails is made again after the backoff of a dropped link to a peer. Past it the lobby
+   * goes on at the steady delay for as long as the session lasts, as the seat still plays in its room
+   * meanwhile, while the room, without which the seat reaches nobody, ends the session with the last
+   * error.
+   */
+  private rejoin(membership: Membership) {
+    if (this.isDestroyed || this.rejoining.has(membership)) return;
+    this.rejoining.add(membership);
+    AppLogger.warn(`[SkyWay] ${MEMBERSHIP_LABELS[membership]}から外れたため入り直します`);
+    void this.tryRejoining(membership, this.openAbort?.signal);
+  }
+
+  private async tryRejoining(membership: Membership, session: AbortSignal | undefined) {
+    const calledOff = () => this.isDestroyed || !!session?.aborted;
+    try {
+      this.joinDeadline = Date.now() + SAME_NAME_MEMBER_WAIT_MS;
+      if (membership === 'room') {
+        await this.joinRoom();
+      } else {
+        await this.leaveLobbyPerson();
+        await this.joinLobby();
+      }
+    } catch (err) {
+      if (!calledOff()) this.rejoinLater(membership, session, err as Error);
+      return;
+    }
+    if (calledOff()) return;
+    this.rejoining.delete(membership);
+    this.rejoins.reset(membership);
+    AppLogger.info(`[SkyWay] ${MEMBERSHIP_LABELS[membership]}に入り直しました`);
+    if (membership === 'room') this.onRoomRestore?.(this.peer);
+  }
+
+  private rejoinLater(membership: Membership, session: AbortSignal | undefined, err: Error) {
+    if (membership === 'room' && this.rejoins.attemptOf(membership) >= this.rejoins.backoffSteps) {
+      this.rejoining.delete(membership);
+      this.rejoins.reset(membership);
+      this.failSession('[SkyWay] 部屋に入り直せませんでした', err);
+      return;
+    }
+    const delayMs = this.rejoins.schedule(membership, () => void this.tryRejoining(membership, session));
+    AppLogger.warn(`[SkyWay] ${delayMs}ms後に${MEMBERSHIP_LABELS[membership]}へ入り直します`, err);
+  }
+
+  /** Calls off every membership being joined again, as the seat leaves or opens another session. */
+  private callOffRejoins() {
+    this.rejoins.cancelAll();
+    this.rejoining.clear();
+  }
+
+  /** Stops hearing of a member's end, as this seat is about to end it itself. */
+  private letGoOf(person: LocalPerson) {
+    person.onLeft.removeAllListeners();
+    person.onFatalError.removeAllListeners();
   }
 
   private async joinLobby() {
@@ -266,7 +365,7 @@ export class SkyWayFacade {
     if (!joinLobby) return;
     joinLobby.onClosed.add(() => {
       AppLogger.warn('[SkyWay] ロビーチャンネルが閉じられました');
-      this.joinLobby();
+      if (this.lobby === joinLobby) this.rejoin('lobby');
     });
 
     this.lobby = joinLobby;
@@ -291,10 +390,12 @@ export class SkyWayFacade {
       this.openAbort?.signal
     );
 
-    lobbyPerson.onLeft.add(() => {});
-
+    lobbyPerson.onLeft.add(() => {
+      if (this.lobbyPerson === lobbyPerson) this.rejoin('lobby');
+    });
     lobbyPerson.onFatalError.add((err) => {
       AppLogger.error('[SkyWay] ロビー致命的エラー', err);
+      if (this.lobbyPerson === lobbyPerson) this.rejoin('lobby');
     });
 
     this.lobbyPerson = lobbyPerson;
@@ -316,11 +417,9 @@ export class SkyWayFacade {
       name: roomName,
     });
 
-    room.onClosed.add(async () => {
+    room.onClosed.add(() => {
       AppLogger.warn('[SkyWay] ルームチャンネルが閉じられました');
-      await this.joinRoom();
-      AppLogger.info('[SkyWay] ルーム復旧完了');
-      this.onRoomRestore?.(this.peer);
+      if (this.room === room) this.rejoin('room');
     });
 
     this.room = room;
@@ -345,19 +444,18 @@ export class SkyWayFacade {
       this.openAbort?.signal
     );
 
-    roomPerson.onFatalError.add((err) => {
-      AppLogger.error('[SkyWay] ルーム致命的エラー', err);
-      if (this.isOpen) {
-        this.close();
-        this.onClose?.(this.peer);
-      }
-      this.onFatalError?.(this.peer, err.name, err.message, err);
+    roomPerson.onLeft.add(() => {
+      if (this.roomPerson === roomPerson) this.rejoin('room');
     });
+    roomPerson.onFatalError.add((err) => this.failSession('[SkyWay] ルーム致命的エラー', err));
 
     this.roomPerson = roomPerson;
   }
 
+  /** Publishes this seat's data stream in the room, in place of any it published before. */
   private async createRoomDataStream() {
+    this.publication?.onSubscribed.removeAllListeners();
+    this.publication = null;
     if (this.isDestroyed || !this.peer.isRoom || !this.context || this.context?.disposed || this.roomPerson == null)
       return;
     const dataStream = await SkyWayStreamFactory.createDataStream();
@@ -407,8 +505,7 @@ export class SkyWayFacade {
     this.lobbyPerson = null;
 
     if (!lobbyPerson || lobbyPerson.state === 'left') return;
-    lobbyPerson.onLeft.removeAllListeners();
-    lobbyPerson.onFatalError.removeAllListeners();
+    this.letGoOf(lobbyPerson);
     await lobbyPerson.leave();
   }
 
@@ -436,18 +533,18 @@ export class SkyWayFacade {
     this.roomPerson = null;
 
     if (!roomPerson || roomPerson.state === 'left') return;
-    roomPerson.onLeft.removeAllListeners();
-    roomPerson.onFatalError.removeAllListeners();
+    this.letGoOf(roomPerson);
     await roomPerson.leave();
   }
 
+  /** Takes back this seat's data stream, which a member SkyWay already dropped has lost with it. */
   private async closeRoomDataStream() {
     const publication = this.publication;
     this.publication = null;
 
     if (!publication) return;
     publication.onSubscribed.removeAllListeners();
-    await this.roomPerson?.unpublish(publication);
+    if (this.roomPerson?.state === 'joined') await this.roomPerson.unpublish(publication);
   }
 
   /** Peer ids of every member of the lobbies the token covers; empty while the session is closed. */

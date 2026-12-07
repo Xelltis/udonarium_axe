@@ -4541,7 +4541,7 @@
         "notGameMaster": "この部屋のGMではないため、削除できません",
         "failed": "部屋を削除できませんでした。しばらくしてから、もう一度試してください"
       },
-      "waitingForPreviousConnection": "前の接続が切れるのを待っています（最長1分ほど）",
+      "waitingForPreviousConnection": "前の接続が切れるのを待っています（最長2分ほど）",
       "peerCursor": {
         "noSignal": "{{name}} さんからあなたへの接続確認信号が{{seconds}}秒以上受信できません。通信障害の可能性があります。",
         "reconnected": "あなたと {{name}} さんの接続を確認しました。",

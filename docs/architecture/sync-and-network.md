@@ -116,6 +116,16 @@ SkyWayでは`SkyWayDataStream`（`core/network/skyway/skyway-data-stream`）が�
 転送は、次の断片が来ないと時間切れになる。送る側は断片を受け取った知らせ（`FILE_MORE_CHUNK_<識別子>`）を同じように待つ。
 待つ長さは直前の断片にかかった時間の4倍で、10秒より短くも60秒より長くもしない（`transferTimeoutMs`、`core/storage/buffer-sharing-task`）。断片が1つ届くたびに待ち直す。
 
+## SkyWayの部屋とロビーのメンバー
+
+SkyWayでは、席は部屋とロビーのチャンネルにメンバーとして入り、部屋の一覧はロビーのメンバーが載せた部屋名から作る（`core/network/skyway/skyway-facade`）。
+SDKは30秒ごとにkeepaliveを送り、SkyWayは最後のkeepaliveから間隔と猶予を足した時間が過ぎたメンバーを外す。
+猶予は90秒とし、Chromeが裏のタブのタイマーを1分に1回まで間引いても外されないようにする。間隔と猶予は`same-name-member`の`MEMBER_KEEPALIVE`に置き、同じ名前の古いメンバーを待つ長さ（`SAME_NAME_MEMBER_WAIT_MS`）もここから決める。
+
+自分で抜けていないのにメンバーが外れたこと（`onLeft`）、SDKがロビーのメンバーを保てなくなったこと（ロビーの`onFatalError`）、チャンネルが閉じたこと（`onClosed`）を受けると、`SkyWayFacade`の`rejoin`が同じ名前で入り直す。
+部屋に入り直すあいだは相手ごとのつなぎ直しを止め、入り直してデータストリームを公開し直したあとに、つないでいた相手を`onRoomRestore`でつなぎ直す。
+入り直せなければ1・2・4・8・15秒の間を空けて試す。部屋はそれでも入れなければ最後のエラーを知らせて接続を閉じ、ロビーはそのあとも30秒ごとに試し続ける。
+
 ## 部屋のサーバー
 
 ### 切り替え

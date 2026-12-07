@@ -1,6 +1,8 @@
 import {
   joinUnderOwnName,
+  MEMBER_KEEPALIVE,
   SAME_NAME_MEMBER_ERROR,
+  SAME_NAME_MEMBER_WAIT_MS,
   SameNameMemberError,
   sameNameMemberWait$,
   SameNameWaitCancelledError,
@@ -32,6 +34,30 @@ function refusal(): Error {
   error.name = 'alreadySameNameMemberExist';
   return error;
 }
+
+describe('how long a member stays without word', () => {
+  /** When a timer due at the time, in seconds, runs in a page whose timers wake once a minute, on the minute. */
+  const onTheMinute = (due: number) => Math.ceil(due / 60) * 60;
+  /** What the keepalive's own trip to the server is allowed, past the time it goes out. */
+  const TRIP_SEC = 30;
+
+  it('outlasts keepalives a hidden page sends only on the minute, wherever in the minute it started', () => {
+    const { keepaliveIntervalSec, keepaliveIntervalGapSec } = MEMBER_KEEPALIVE;
+    for (let sentAt = 0; sentAt < 60; sentAt += 0.5) {
+      let last = sentAt;
+      for (let round = 0; round < 4; round++) {
+        const next = onTheMinute(last + keepaliveIntervalSec);
+        expect(next - last + TRIP_SEC).toBeLessThanOrEqual(keepaliveIntervalSec + keepaliveIntervalGapSec);
+        last = next;
+      }
+    }
+  });
+
+  it('is waited out in full by a join that finds a member left under its own name', () => {
+    const { keepaliveIntervalSec, keepaliveIntervalGapSec } = MEMBER_KEEPALIVE;
+    expect(SAME_NAME_MEMBER_WAIT_MS).toBeGreaterThan((keepaliveIntervalSec + keepaliveIntervalGapSec) * 1000);
+  });
+});
 
 describe('waiting for a member under this peer’s own name to go', () => {
   beforeEach(() => vi.useFakeTimers());
