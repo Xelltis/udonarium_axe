@@ -177,6 +177,45 @@ describe('ObjectChangeService', () => {
     });
   });
 
+  describe('fieldsVersionOf()', () => {
+    it('moves as a field of the object itself is written, and not as anything beneath it changes', () => {
+      const fields = service.fieldsVersionOf('fields-1');
+
+      childrenChanged$.emit({ identifier: 'fields-1' });
+      expect(fields()).toBe(0);
+
+      objectChanged$.emit({ identifier: 'fields-1', aliasName: 'TestAlias', isSendFromSelf: false });
+      expect(fields()).toBe(1);
+    });
+
+    it('moves as the object is changed by hand, and not as something beneath it is', () => {
+      const parent = new ObjectNode('fields-parent');
+      const child = new ObjectNode('fields-child');
+      parent.initialize();
+      child.initialize();
+      parent.appendChild(child);
+      const fields = service.fieldsVersionOf('fields-parent');
+      const tree = service.versionOf('fields-parent');
+
+      service.notifyChanged('fields-child');
+      expect(fields()).toBe(0);
+      expect(tree()).toBe(1);
+
+      service.notifyChanged('fields-parent');
+      expect(fields()).toBe(1);
+      parent.destroy();
+    });
+
+    it('moves as the object is removed, and is dropped with it', () => {
+      const fields = service.fieldsVersionOf('fields-removed');
+
+      objectRemoved$.emit({ identifier: 'fields-removed', aliasName: 'TestAlias' });
+
+      expect(fields()).toBe(1);
+      expect(service.fieldsVersionOf('fields-removed')).not.toBe(fields);
+    });
+  });
+
   describe('versionOf()', () => {
     it('exposes the method', () => {
       expect(typeof service.versionOf).toBe('function');

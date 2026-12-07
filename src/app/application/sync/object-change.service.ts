@@ -116,6 +116,29 @@ export class ObjectChangeService {
     return sig.asReadonly();
   }
 
+  private readonly _fieldVersions = new Map<string, WritableSignal<number>>();
+
+  /**
+   * A signal that moves each time a field of the object itself is written, here or by a peer, it is
+   * changed by hand (`notifyChanged`), or it is taken out: not as anything beneath it changes, which
+   * `versionOf` follows. A computation that reads only the fields of a node, as one that reads the grid
+   * of a table does, follows this one, and is not worked out again as a block or the ground on the
+   * table is painted.
+   */
+  fieldsVersionOf(identifier: string): Signal<number> {
+    let sig = this._fieldVersions.get(identifier);
+    if (!sig) {
+      sig = signal(0);
+      this._fieldVersions.set(identifier, sig);
+    }
+    return sig.asReadonly();
+  }
+
+  /** A field of the object itself changed: its fields version moves. */
+  private fieldsChanged(identifier: string): void {
+    this._fieldVersions.get(identifier)?.update((v) => v + 1);
+  }
+
   private readonly _treeListeners = new Set<TreeListener>();
 
   /**
@@ -165,6 +188,7 @@ export class ObjectChangeService {
    * Nothing is sent to other peers, and a version nothing has followed yet is left as it is.
    */
   notifyChanged(identifier: string): void {
+    this.fieldsChanged(identifier);
     for (const at of [identifier, ...ObjectNode.ancestorIdentifiersOf(identifier)]) this.treeChanged(at);
   }
 
@@ -374,6 +398,7 @@ export class ObjectChangeService {
 
   constructor() {
     objectChanged$.subscribe((e) => {
+      this.fieldsChanged(e.identifier);
       this.treeChanged(e.identifier);
       this.dispatchIndexed(e);
     }, this.destroyRef);
@@ -394,6 +419,8 @@ export class ObjectChangeService {
       this._collections.get(e.aliasName)?.update((v) => v + 1);
       this._versions.get(e.identifier)?.update((v) => v + 1);
       this._versions.delete(e.identifier);
+      this.fieldsChanged(e.identifier);
+      this._fieldVersions.delete(e.identifier);
     }, this.destroyRef);
 
     const offNetworkBindings = subscribeNetworkBindings(networkMessage$, {

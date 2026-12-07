@@ -88,7 +88,8 @@ export class TabletopService {
    * It hands back the same table every time, so under the default equality a new version never reaches anything downstream.
    * Grid size and weather both have to show the moment they change, so this always counts as changed.
    * The table's version moves with everything on it as well, a block, a light or the ground as it is
-   * painted, so what needs only which table is in view reads {@link tableInView} instead.
+   * painted, so what reads only the table's own fields, its grid, walls or weather, reads
+   * {@link currentTableFields} instead, and what needs only which table is in view {@link tableInView}.
    */
   readonly currentTableVersion = computed(
     () => {
@@ -101,13 +102,29 @@ export class TabletopService {
   );
 
   /**
+   * The table in view, told again as another table comes into view or a field of the table itself is
+   * written, and not as anything on it changes: what reads the table's own fields alone follows this.
+   * What reads the blocks, the pictures or the layers under the table follows
+   * {@link currentTableVersion}, or the versions of those it reads.
+   */
+  readonly currentTableFields = computed(
+    () => {
+      this.objectChange.versionOf(this.tableSelecter.identifier)();
+      const table = this.currentTable;
+      this.objectChange.fieldsVersionOf(table.identifier)();
+      return table;
+    },
+    { equal: () => false }
+  );
+
+  /**
    * Which table is in view, by its identifier: told only as another table comes into view, not as the
    * table or anything on it changes.
    */
-  readonly tableInView: Signal<string> = computed(() => this.currentTableVersion().identifier);
+  readonly tableInView: Signal<string> = computed(() => this.currentTableFields().identifier);
 
   /** The view the table is best read in, which a reader following the table is given. */
-  readonly recommendsFlat: Signal<boolean> = computed(() => this.currentTableVersion().mode2d);
+  readonly recommendsFlat: Signal<boolean> = computed(() => this.currentTableFields().mode2d);
   /** What this seat asked for, which is 'auto' until a reader takes the choice from the table. */
   readonly seatViewMode = this.viewMode.mode;
   readonly mode2d: Signal<boolean> = computed(() => laysFlat(this.seatViewMode(), this.recommendsFlat()));
@@ -118,20 +135,20 @@ export class TabletopService {
    * never been told.
    */
   readonly display: Signal<TabletopDisplaySettings> = computed(() =>
-    resolveTabletopDisplay(this.currentTableVersion(), this.seatDisplay.own())
+    resolveTabletopDisplay(this.currentTableFields(), this.seatDisplay.own())
   );
   /** Perspective is only ever dropped for a table being looked straight down on. */
   readonly orthographicProjection: Signal<boolean> = computed(
     () => this.mode2d() && this.display().orthographicProjection
   );
-  readonly imageBillboard: Signal<boolean> = computed(() => this.currentTableVersion().imageBillboard);
+  readonly imageBillboard: Signal<boolean> = computed(() => this.currentTableFields().imageBillboard);
   /** How wide one square is meant to measure on the glass. */
   readonly cellMm: Signal<number> = computed(() => this.display().cellMm);
-  readonly gridSize: Signal<number> = computed(() => this.currentTableVersion().gridSize);
+  readonly gridSize: Signal<number> = computed(() => this.currentTableFields().gridSize);
   /** The size of a square in px: a cell, or several across where the table counts squares of several. */
-  readonly squarePx: Signal<number> = computed(() => squarePxOf(this.currentTableVersion()));
+  readonly squarePx: Signal<number> = computed(() => squarePxOf(this.currentTableFields()));
   /** What shape the table's cells are, which anything cut to a cell is shaped by. */
-  readonly gridType: Signal<GridType> = computed(() => this.currentTableVersion().gridType);
+  readonly gridType: Signal<GridType> = computed(() => this.currentTableFields().gridType);
 
   private locationMap: Map<ObjectIdentifier, LocationName> = new Map();
   private surfaceMap: Map<ObjectIdentifier, string> = new Map();

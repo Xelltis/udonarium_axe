@@ -1,9 +1,11 @@
+import { computed } from '@angular/core';
 import { inject, TestBed } from '@angular/core/testing';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { emitXmlLoaded } from '@axe/core/event/domain-events';
+import { childrenChanged$, objectChanged$ } from '@axe/core/sync/object-event-extension';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { xml2element } from '@axe/core/util/xml-util';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -381,6 +383,26 @@ describe('TabletopService', () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
 
       expect(service.gridSize()).toBe(77);
+    });
+
+    it('tells what reads the table’s own fields of a field written, and not of anything on the table changing', () => {
+      const service = TestBed.inject(TabletopService);
+      let fieldsRead = 0;
+      let treeRead = 0;
+      const fields = TestBed.runInInjectionContext(() => computed(() => (service.currentTableFields(), ++fieldsRead)));
+      const tree = TestBed.runInInjectionContext(() => computed(() => (service.currentTableVersion(), ++treeRead)));
+      fields();
+      tree();
+
+      childrenChanged$.emit({ identifier: table.identifier });
+      fields();
+      tree();
+      expect([fieldsRead, treeRead]).toEqual([1, 2]);
+
+      objectChanged$.emit({ identifier: table.identifier, aliasName: GameTable.aliasName, isSendFromSelf: true });
+      fields();
+      tree();
+      expect([fieldsRead, treeRead]).toEqual([2, 3]);
     });
 
     it('lies flat where this reader asked for that, whatever the table recommends', () => {
