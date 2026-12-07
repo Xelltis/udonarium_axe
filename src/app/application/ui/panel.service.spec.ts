@@ -264,6 +264,22 @@ describe('PanelService', () => {
     expect(bringForward).toHaveBeenCalledExactlyOnceWith(service);
   });
 
+  it('reads whether it is folded and shrunk to its content from the frame it stands in, as that frame changes and as it moves to another', () => {
+    const service = newPanelService();
+    const folded = signal(false);
+    const shrunk = signal(true);
+    expect([service.isMinimized(), service.isShrunk()]).toEqual([false, false]);
+
+    service.attachTo({ isFolded: folded, isShrunk: shrunk } as unknown as PanelFrame);
+    expect([service.isMinimized(), service.isShrunk()]).toEqual([false, true]);
+    folded.set(true);
+    shrunk.set(false);
+    expect([service.isMinimized(), service.isShrunk()]).toEqual([true, false]);
+
+    service.attachTo({ isFolded: () => false, isShrunk: () => true } as unknown as PanelFrame);
+    expect([service.isMinimized(), service.isShrunk()]).toEqual([false, true]);
+  });
+
   describe('the panels standing', () => {
     it('counts a panel among them from when it opens until its content goes, by the name it is opened again by', () => {
       const { service, childPanelService, parentViewContainerRef, runDestroyCallback } = setupOpenMocks();

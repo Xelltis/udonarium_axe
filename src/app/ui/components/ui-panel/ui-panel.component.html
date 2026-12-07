@@ -37,6 +37,7 @@
   appDraggable
   appResizable
   #draggablePanel
+  (resizable.start)="raise()"
   (resizable.end)="onPanelResizeEnd()"
   (draggable.start)="onFrameDragStart($event)"
   (draggable.move)="onFrameDragMove($event)"

@@ -370,6 +370,26 @@ describe('a frame holding more than one panel', () => {
     expect(second.panel.isShow).toBe(true);
   });
 
+  it('stands a panel pulled out of the row of a turned frame in a frame turned as that one, its bar under the pointer', () => {
+    const first = openFrame('Chat');
+    const second = openFrame('Sheet');
+    second.frame.setInput('width', 300);
+    second.frame.setInput('height', 200);
+    host.detectChanges();
+    place(first.frame, 0, 0);
+    place(second.frame, 400, 0);
+    dragBar(second.frame, { x: 20, y: 14 });
+    first.frame.instance.rotatePanelClockwise();
+    host.detectChanges();
+
+    dragTabOut(first.frame, 1, { x: 600, y: 300 });
+
+    const frame = second.panel.standingFrame!;
+    expect(frame).not.toBe(first.frame.instance);
+    expect(frame.pose().rotation).toBe(90);
+    expect(frame.pose().box).toEqual({ left: 364, top: 200, width: 300, height: 200 });
+  });
+
   it('keeps a panel in a window of its own in the frame it stands in there, offering nothing to land on', () => {
     const first = openFrame('Chat');
     const second = openFrame('Sheet');
@@ -734,6 +754,21 @@ describe('a frame holding more than one panel', () => {
       only.frame.instance.standAt({ left: 10, top: 10, width: 400, height: 300 }, true);
       host.detectChanges();
       expect(elementOf(only.frame).style.height).toBe(folded);
+    });
+
+    it('comes in front of the other panels as an edge or a corner of it is taken hold of to resize it', () => {
+      const first = openAt('Chat', { left: 0, top: 0, width: 300, height: 200 });
+      const second = openAt('Sheet', { left: 50, top: 50, width: 300, height: 200 });
+      expect(zOf(second.frame)).toBeGreaterThan(zOf(first.frame));
+
+      for (const handle of ['se', 'n']) {
+        const behind = zOf(first.frame) < zOf(second.frame) ? first : second;
+        const before = zOf(first.frame) < zOf(second.frame) ? second : first;
+        const grip = elementOf(behind.frame).querySelector(`.ui-resize-handler-${handle}`) as HTMLElement;
+        grip.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true }));
+
+        expect(zOf(behind.frame)).toBeGreaterThan(zOf(before.frame));
+      }
     });
 
     it('comes in front of the other panels as it is, folded and showing the tab it showed', () => {

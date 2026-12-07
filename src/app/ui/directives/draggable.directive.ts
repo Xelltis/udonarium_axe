@@ -12,6 +12,26 @@ const RESIZE_SETTLE_MS = 400;
 export const Z_LAYER_ATTRIBUTE = 'data-z-layer';
 
 /**
+ * Marks an element of a stack lifted to stand at least at this number in it, with whatever is
+ * brought forward after it numbered on from there (see `DraggableDirective.lift`).
+ */
+const Z_FLOOR_ATTRIBUTE = 'data-z-floor';
+
+/**
+ * Numbers a stack, given back to front, from one: each element one in front of the one behind it,
+ * and no lower than the floor it is lifted to, if any. The one place a stack is numbered, so it
+ * carries no gap that would leave any of it standing over what is drawn above the stack once
+ * nothing in it is lifted.
+ */
+function numberStack(stack: readonly HTMLElement[]): void {
+  let at = 0;
+  for (const element of stack) {
+    at = Math.max(at + 1, Number(element.getAttribute(Z_FLOOR_ATTRIBUTE)) || 0);
+    element.style.zIndex = `${at}`;
+  }
+}
+
+/**
  * How far a mouse may travel between pressing and letting go and still have only pressed, in px: a
  * release nearer than this to where the press began still clicks what is under it.
  */
@@ -82,6 +102,12 @@ export class DraggableDirective {
   private startPosition: PointerCoordinate = { x: 0, y: 0, z: 0 };
   private startPointer: PointerCoordinate = { x: 0, y: 0, z: 0 };
   private prevTrans: PointerCoordinate = { x: 0, y: 0, z: 0 };
+  /**
+   * The elements of the stack that stood behind the element as it was lifted, back to front, which
+   * it goes back in front of (see `standInStack`); null while it is not lifted, or was lifted from
+   * nowhere in the stack.
+   */
+  private liftedOver: readonly HTMLElement[] | null = null;
 
   constructor() {
     afterNextRender(() => {
@@ -93,6 +119,7 @@ export class DraggableDirective {
       this.begun = false;
       this.cancel();
       this.destroy();
+      this.leaveStack();
     });
   }
 
@@ -344,7 +371,7 @@ export class DraggableDirective {
 
   /**
    * Brings what was taken hold of to the front of its own stack, as it is also brought by whoever
-   * asks for it to be shown.
+   * asks for it to be shown, and numbers the stack from one again (see `numberStack`).
    *
    * Anything put on a layer of its own is left out of this on both sides: it was opened above
    * or below the ordinary stack on purpose, so it is neither shuffled down into that stack nor
@@ -353,25 +380,91 @@ export class DraggableDirective {
    * side is, stays under every one of it.
    */
   bringForward(): void {
-    if (this.stackSelector().length < 1) return;
-    if (this.elementRef.nativeElement.hasAttribute(Z_LAYER_ATTRIBUTE)) return;
-    const stacks = [
-      ...this.elementRef.nativeElement.ownerDocument.querySelectorAll<HTMLElement>(this.stackSelector()),
-    ].filter((elm) => !elm.hasAttribute(Z_LAYER_ATTRIBUTE));
-    let topZindex: number = 0;
-    let bottomZindex: number = Number.POSITIVE_INFINITY;
-    stacks.forEach((elm) => {
-      const zIndex = parseInt(elm.style.zIndex);
-      if (topZindex < zIndex) topZindex = zIndex;
-      if (zIndex < bottomZindex) bottomZindex = zIndex;
-    });
+    const element = this.elementRef.nativeElement;
+    if (this.stackSelector().length < 1 || element.hasAttribute(Z_LAYER_ATTRIBUTE)) return;
+    numberStack([...this.stackOrder().filter((held) => held !== element), element]);
+  }
 
-    if (topZindex <= parseInt(this.elementRef.nativeElement.style.zIndex)) return;
+  /**
+   * Lifts the element to the front of its stack, off a layer of its own where it stands on one, to
+   * stand at least at `floor` there, as a panel filling the screen stands over what is drawn above
+   * the stack; whatever is brought forward after it stands in front of it still, numbered on from
+   * it. Where it stood in the stack is kept for `standInStack`: nowhere, for one that stood on a
+   * layer of its own or was never numbered in the stack.
+   */
+  lift(floor: number): void {
+    const element = this.elementRef.nativeElement;
+    if (!element.hasAttribute(Z_FLOOR_ATTRIBUTE)) {
+      const stack = this.stackOrder();
+      const stood = element.hasAttribute(Z_LAYER_ATTRIBUTE) || !element.style.zIndex ? -1 : stack.indexOf(element);
+      this.liftedOver = stood < 0 ? null : stack.slice(0, stood);
+    }
+    element.removeAttribute(Z_LAYER_ATTRIBUTE);
+    element.setAttribute(Z_FLOOR_ATTRIBUTE, `${floor}`);
+    this.bringForward();
+  }
 
-    const shift = Number.isFinite(bottomZindex) ? 1 - bottomZindex : 0;
-    stacks.forEach((elm) => {
-      elm.style.zIndex = parseInt(elm.style.zIndex) + shift + '';
-    });
-    this.elementRef.nativeElement.style.zIndex = topZindex + shift + 1 + '';
+  /**
+   * Stands the element in its stack again, and numbers the stack from one: off a layer of its own,
+   * in front of the rest of it; down from a lift (see `lift`), back to where it stood as it was
+   * lifted, in front of those that stood behind it then and still stand behind it, and behind
+   * whatever was brought forward over it since. One lifted from nowhere in the stack stays in front
+   * of what it was lifted over.
+   */
+  standInStack(): void {
+    const element = this.elementRef.nativeElement;
+    if (element.hasAttribute(Z_LAYER_ATTRIBUTE)) {
+      element.removeAttribute(Z_LAYER_ATTRIBUTE);
+      this.bringForward();
+      return;
+    }
+    const over = this.liftedOver;
+    this.liftedOver = null;
+    element.removeAttribute(Z_FLOOR_ATTRIBUTE);
+    const stack = this.stackOrder();
+    const at = stack.indexOf(element);
+    if (at < 0 || over === null) {
+      numberStack(stack);
+      return;
+    }
+    const behind = stack.slice(0, at);
+    const back = behind.reduce((last, held, index) => (over.includes(held) ? index + 1 : last), 0);
+    numberStack([...behind.slice(0, back), element, ...behind.slice(back), ...stack.slice(at + 1)]);
+  }
+
+  /**
+   * Keeps the element on a layer of its own, out of its stack, drawn at `at` there: at the layer
+   * itself where that is left out. One lifted comes down from that (see `lift`), and the stack it
+   * leaves is numbered from one again, so nothing brought forward over it stays standing as high.
+   */
+  keepOn(layer: number, at = layer): void {
+    const element = this.elementRef.nativeElement;
+    this.liftedOver = null;
+    element.removeAttribute(Z_FLOOR_ATTRIBUTE);
+    element.setAttribute(Z_LAYER_ATTRIBUTE, `${layer}`);
+    element.style.zIndex = `${at}`;
+    numberStack(this.stackOrder());
+  }
+
+  /** Takes the element out of its stack as it goes, and numbers the rest of the stack from one again. */
+  private leaveStack(): void {
+    const element = this.elementRef.nativeElement;
+    this.liftedOver = null;
+    numberStack(this.stackOrder().filter((held) => held !== element));
+  }
+
+  /**
+   * The elements of the stack, back to front, leaving out anything on a layer of its own: by their
+   * numbers, one not numbered yet at the back, and those of one number as the page draws them, in
+   * the order they stand in it. None where there is no stack.
+   */
+  private stackOrder(): HTMLElement[] {
+    const selector = this.stackSelector();
+    if (selector.length < 1) return [];
+    return [...this.elementRef.nativeElement.ownerDocument.querySelectorAll<HTMLElement>(selector)]
+      .filter((element) => !element.hasAttribute(Z_LAYER_ATTRIBUTE))
+      .map((element, index) => ({ element, index, z: parseInt(element.style.zIndex) || 0 }))
+      .sort((a, b) => a.z - b.z || a.index - b.index)
+      .map(({ element }) => element);
   }
 }

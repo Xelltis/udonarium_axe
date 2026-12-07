@@ -53,7 +53,7 @@ import {
   PanelTabsFrame,
   PanelTabsHolder,
 } from '@axe/ui/components/ui-panel/panel-tabs-holder';
-import { DraggableDirective, Z_LAYER_ATTRIBUTE } from '@axe/ui/directives/draggable.directive';
+import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { ResizableDirective } from '@axe/ui/directives/resizable.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { Z_DOCKED_PANEL, Z_FILLED_PANEL } from '@axe/ui/z-layers';
@@ -73,14 +73,18 @@ const SHRUNK_WIDTH_PX = 128;
 let framesOpened = 0;
 
 /**
- * Where a frame is drawn among what stands over the table: on the shelf it stands on, filling the
- * screen, kept on a layer of its own, or among the panels that float, numbered as they are brought
- * forward; and the layer it is kept out of that numbering on, if any, as one whatever opened it asked
- * for, or the layer of docked panels, which it is kept on while it fills the screen too.
+ * Where a frame is drawn among what stands over the table: among the panels that float, numbered as
+ * they are brought forward; lifted among them over the toolbars, the bands and the menu while it
+ * fills the screen, docked or not; or kept out of that numbering on a layer of its own, as one
+ * whatever opened it asked for, or the layer of docked panels, at a number there.
  */
-interface PanelStand {
-  readonly shelf: 'filled' | 'kept' | 'stacked';
-  readonly keptOn: number | null;
+type PanelStand =
+  { readonly shelf: 'stacked' | 'filled' } | { readonly shelf: 'kept'; readonly layer: number; readonly at: number };
+
+/** Whether a frame stands the same in both. */
+function sameStand(a: PanelStand, b: PanelStand): boolean {
+  if (a.shelf !== 'kept' || b.shelf !== 'kept') return a.shelf === b.shelf;
+  return a.layer === b.layer && a.at === b.at;
 }
 
 export type { PanelTabHandle } from '@axe/ui/components/ui-panel/panel-tabs-holder';
@@ -420,7 +424,11 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     this.raise();
   }
 
-  /** Brings the frame in front of the other panels as it is, neither unfolding it nor changing its tab. */
+  /**
+   * Brings the frame in front of the other panels as it is, neither unfolding it nor changing its tab:
+   * as an edge or a corner of it is taken hold of to resize it, too, which a press anywhere else on
+   * it does through its `DraggableDirective`.
+   */
   raise(): void {
     this.draggable().bringForward();
   }
@@ -433,55 +441,46 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   /** Where the frame is drawn among the panels, as its state puts it (see `restack`). */
   private readonly stand = computed<PanelStand>(
     () => {
-      const keptOn = this.layer() > 0 ? this.layer() : this.docking() ? Z_DOCKED_PANEL : null;
-      if (this.isFullScreen() || this.isCompact()) return { shelf: 'filled', keptOn };
-      return { shelf: keptOn === null ? 'stacked' : 'kept', keptOn };
+      const filled = this.isFullScreen() || this.isCompact();
+      const layer = this.layer();
+      if (layer > 0) return { shelf: 'kept', layer, at: filled ? Math.max(layer, Z_FILLED_PANEL) : layer };
+      if (filled) return { shelf: 'filled' };
+      if (this.docking()) return { shelf: 'kept', layer: Z_DOCKED_PANEL, at: Z_DOCKED_PANEL };
+      return { shelf: 'stacked' };
     },
-    { equal: (a, b) => a.shelf === b.shelf && a.keptOn === b.keptOn }
+    { equal: sameStand }
   );
 
   /** Where the frame was last stood (see `restack`); null before it first was. */
   private stackedOn: PanelStand | null = null;
 
-  /** Where the frame stood among the panels that float as it came to fill the screen; empty for nowhere. */
-  private stackedAt = '';
-
   /**
    * Stands the frame on the shelf its state puts it on, where it is not on it already: the one place
-   * that writes where the frame stands among the panels, followed as it fills the screen and stops,
-   * is docked and comes off, and as the screen narrows and widens.
+   * that decides where the frame stands among the panels, followed as it fills the screen and stops,
+   * is docked and comes off, and as the screen narrows and widens. The numbers are written by the
+   * frame's `DraggableDirective`, which numbers the panels that float from one.
    *
-   * A frame filling the screen stands over the toolbars and the menu, and comes back to where it stood
-   * once it stops: among the panels that float, to the place it had among them, and on its layer, to
-   * that layer. One that comes off its column, or comes to float having never stood among them, is
-   * brought in front of them. A frame on a layer of its own, or on the layer of docked panels, is
-   * left out of the numbering they are brought forward by, filling the screen or not.
+   * A frame filling the screen, docked or not, is lifted among the panels that float to stand over the
+   * toolbars and the menu, and a panel brought forward meanwhile stands in front of it. Once it stops,
+   * one that floats goes back to where it stood among them, and one docked to the layer of docked
+   * panels, the rest of them numbered from one again in the order they stand. One that comes off its
+   * column is brought in front of them. A frame on a layer of its own is kept on it, filling the
+   * screen or not, and left out of their numbering: filling the screen, it stands over the toolbars
+   * and the menu as well, and never under the layer it was opened on, as over a modal.
    */
   restack(): void {
     const stand = this.stand();
     const from = this.stackedOn;
-    if (from && stand.shelf === from.shelf && stand.keptOn === from.keptOn) return;
+    if (from && sameStand(stand, from)) return;
     this.stackedOn = stand;
     untracked(() => this.standOn(stand, from));
   }
 
-  private standOn({ shelf, keptOn }: PanelStand, from: PanelStand | null): void {
-    const panel = this.draggablePanel().nativeElement;
-    if (keptOn === null) panel.removeAttribute(Z_LAYER_ATTRIBUTE);
-    else panel.setAttribute(Z_LAYER_ATTRIBUTE, `${keptOn}`);
-    if (shelf === 'filled') {
-      if (from?.shelf === 'stacked') this.stackedAt = panel.style.zIndex;
-      panel.style.zIndex = `${Z_FILLED_PANEL}`;
-      return;
-    }
-    if (keptOn !== null) {
-      panel.style.zIndex = `${keptOn}`;
-      return;
-    }
-    if (from === null) return;
-    panel.style.zIndex = from.shelf === 'filled' ? this.stackedAt : '';
-    this.stackedAt = '';
-    if (!panel.style.zIndex) this.raise();
+  private standOn(stand: PanelStand, from: PanelStand | null): void {
+    const draggable = this.draggable();
+    if (stand.shelf === 'kept') draggable.keepOn(stand.layer, stand.at);
+    else if (stand.shelf === 'filled') draggable.lift(Z_FILLED_PANEL);
+    else if (from !== null) draggable.standInStack();
   }
 
   /**
@@ -664,7 +663,9 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    * docked at the place of the column it was let go of beside.
    *
    * It stands at the size it had when it was folded in rather than at the size of the group,
-   * or a panel pulled out of a large frame would come away enormous.
+   * or a panel pulled out of a large frame would come away enormous. Its frame is turned as the one
+   * it was pulled out of keeps, as a panel always stands turned as its frame is, and holds its bar
+   * under the pointer where the turn carries it; docked, it is drawn upright and keeps the turn.
    *
    * A panel in a window of its own stays in the frame it stands in there: that frame is its place in
    * the window, and the frames and sides it could land on are the table's, in another window. It goes
@@ -681,9 +682,11 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
       landing.frame.takeIn(handle);
     } else {
       const box = handle.box ?? { width: this.width, height: this.height };
-      const at = tearOffBox(taken, box, { width: window.innerWidth, height: window.innerHeight });
+      const rotationDegrees = this.rotationDegrees();
+      const screen = { width: window.innerWidth, height: window.innerHeight };
+      const at = tearOffBox(taken, box, screen, rotationDegrees);
       const own = { left: at.left, top: at.top, width: box.width, height: box.height };
-      const frame = this.panelService.openFrame(own);
+      const frame = this.panelService.openFrame({ ...own, rotationDegrees });
       frame.takeIn(handle);
       if (landing.dock) frame.dockAt(landing.dock, own);
     }
@@ -702,13 +705,12 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   /**
    * Takes a panel in from another frame, the ground it stands on and all.
    *
-   * The panel takes on this frame's state: folded if the frame is (see `PanelService.isMinimized`),
-   * and never shrunk to its content, since a frame holding several shows their names at its full
-   * size. A frame shrunk to its content is let out first.
+   * The panel takes on this frame's state (see `PanelService.isMinimized` and `isShrunk`): folded if
+   * the frame is, and never shrunk to its content, since a frame holding several shows their names at
+   * its full size. A frame shrunk to its content is let out first.
    */
   adoptTab(handle: PanelTabHandle): void {
     this.setShrunk(false);
-    handle.panel.isShrunk.set(false);
     const restore = holdLiveState(handle.slot.instance.scrollable().nativeElement);
     this.slots().insert(handle.slot.hostView);
     handle.panel.attachTo(this);
@@ -978,7 +980,8 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
 
   /**
    * Whether the panel is shrunk to its content: as narrow as what it holds, its box off, apart
-   * from being folded to its bar.
+   * from being folded to its bar. Every panel the frame holds reads it as its own (see
+   * `PanelService.isShrunk`).
    */
   readonly isShrunk = signal(false);
 
@@ -1134,7 +1137,6 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     if (shrunk === this.isShrunk() || this.isFullScreen()) return;
     if (this.docking()) {
       this.isShrunk.set(shrunk);
-      this.markShrunk(shrunk);
       return;
     }
     const unfolded = shrunk && this.isMinimized();
@@ -1150,13 +1152,6 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
       this.height = this.preHeight;
     }
     this.isShrunk.set(shrunk);
-    this.markShrunk(shrunk);
-  }
-
-  /** Every panel the frame holds is shrunk with it, since what shrinks is the frame. */
-  private markShrunk(shrunk: boolean): void {
-    this.panelService.isShrunk.set(shrunk);
-    for (const tab of this.tabs()) tab.panel.isShrunk.set(shrunk);
   }
 
   /**

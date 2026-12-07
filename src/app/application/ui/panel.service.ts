@@ -216,6 +216,8 @@ export interface PanelFrame {
   pose: () => PanelPose;
   /** Whether it is folded to its bar, read as a signal. */
   isFolded: () => boolean;
+  /** Whether it is shrunk to its content, read as a signal. */
+  isShrunk: () => boolean;
   /**
    * Stands a frame at rest at a box, folded to its bar or not, in front of the other panels: kept
    * inside the window and no smaller than any panel it holds allows, with no word to its panels of
@@ -363,8 +365,12 @@ export class PanelService {
    * False while it stands in none.
    */
   readonly isMinimized: Signal<boolean> = computed(() => this.heldIn()?.isFolded() ?? false);
-  /** Whether the panel is shrunk to its content, which the content asks for with `shrinkRequest$`. */
-  readonly isShrunk = signal(false);
+  /**
+   * Whether the panel is shrunk to its content, which the content asks for with `shrinkRequest$`:
+   * whether the frame it stands in is, read from that frame as it shrinks and is let out, and as the
+   * panel moves from one frame to another. False while it stands in none.
+   */
+  readonly isShrunk: Signal<boolean> = computed(() => this.heldIn()?.isShrunk() ?? false);
   /**
    * Whether the panel, shrunk to its content, stands as wide as the content is, as the turn order
    * laid across does, rather than as the narrow bar every shrunk panel is. The content says so.

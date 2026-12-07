@@ -33,6 +33,7 @@ function frameAt(
     restingBox: () => ({ left: 0, top: 0, width: 100, height: 28 }),
     pose: () => ({ box: { left: 0, top: 0, width: 100, height: 28 }, folded: false, rotation: 0 }),
     isFolded: () => false,
+    isShrunk: () => false,
     isAtRest: () => true,
     standAt: () => undefined,
     stackOrder: () => 0,

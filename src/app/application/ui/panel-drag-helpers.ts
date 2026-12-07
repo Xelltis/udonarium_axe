@@ -1,4 +1,5 @@
 import { clamp } from '@axe/core/util/clamp';
+import { cornerHolding } from '@axe/domain/ui/panel-dock';
 
 /** A box on the screen, in the terms `getBoundingClientRect` answers in. */
 export interface DragRect {
@@ -82,17 +83,28 @@ export function tabInsertIndex(x: number, pills: readonly DragRect[]): number {
   return pills.length;
 }
 
+/** How far down its bar a panel pulled out of a group is held, in px: the middle of the bar. */
+const TEAR_OFF_HOLD_PX = 14;
+
 /**
- * Where a panel pulled out of a group stands: under the pointer that pulled it, on screen.
+ * Where the corner of a panel pulled out of a group stands: under the pointer that pulled it, on
+ * screen.
  *
- * Held by its bar rather than by its middle, since that is where the hand is.
+ * Held by its bar rather than by its middle, since that is where the hand is. A panel turned by
+ * `degrees` clockwise, as the frame it was pulled out of is turned, is held by its bar where the
+ * turn carries it (see `cornerHolding`), and kept on screen as it is drawn turned.
  */
 export function tearOffBox(
   pointer: { x: number; y: number },
   size: { width: number; height: number },
-  viewport: { width: number; height: number }
+  viewport: { width: number; height: number },
+  degrees = 0
 ): { left: number; top: number } {
-  const left = clamp(pointer.x - size.width / 2, 0, Math.max(0, viewport.width - size.width));
-  const top = clamp(pointer.y - 14, 0, Math.max(0, viewport.height - size.height));
+  const corner = cornerHolding(pointer, { x: size.width / 2, y: TEAR_OFF_HOLD_PX }, size, degrees);
+  const sideways = degrees === 90 || degrees === 270;
+  const drawn = sideways ? { width: size.height, height: size.width } : size;
+  const inset = { x: (size.width - drawn.width) / 2, y: (size.height - drawn.height) / 2 };
+  const left = clamp(corner.left + inset.x, 0, Math.max(0, viewport.width - drawn.width)) - inset.x;
+  const top = clamp(corner.top + inset.y, 0, Math.max(0, viewport.height - drawn.height)) - inset.y;
   return { left: Math.round(left), top: Math.round(top) };
 }

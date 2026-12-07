@@ -13,6 +13,7 @@ import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { PanelDocker } from '@axe/ui/components/panel-dock-layer/panel-docker';
 import { UIPanelComponent } from '@axe/ui/components/ui-panel/ui-panel.component';
 import { ResizableDirective } from '@axe/ui/directives/resizable.directive';
+import { Z_FILLED_PANEL } from '@axe/ui/z-layers';
 
 @Component({
   selector: 'docked-panel-probe',
@@ -372,22 +373,24 @@ describe('a panel docked at a side of the screen', () => {
       expect(drawnAt(frame)).toEqual({ left: 0, top: 0, width: FLOATING.width, height: SCREEN.height });
     });
 
-    it('stands on the layer of docked panels again, under every panel that floats, once it comes back from filling the screen', () => {
+    it('fills the screen over the panels that float, under one opened or brought forward meanwhile, and stands on the layer of docked panels again once it comes back', () => {
       const docked = dockedLeft();
       const floating = openFrame('Sheet');
 
       docked.frame.instance.toggleFullScreen();
       settle();
-      expect(zOf(docked.frame)).toBe('201');
-      expect(element(docked.frame).getAttribute('data-z-layer')).toBe('0');
+      expect(Number(zOf(docked.frame))).toBeGreaterThanOrEqual(Z_FILLED_PANEL);
+      expect(Number(zOf(floating.frame))).toBeLessThan(Number(zOf(docked.frame)));
       floating.panel.bringForward();
-      expect(Number(zOf(floating.frame))).toBeLessThan(201);
+      const opened = openFrame('Note');
+      expect(Number(zOf(floating.frame))).toBeGreaterThan(Number(zOf(docked.frame)));
+      expect(Number(zOf(opened.frame))).toBeGreaterThan(Number(zOf(floating.frame)));
       docked.frame.instance.toggleFullScreen();
       settle();
 
       expect(zOf(docked.frame)).toBe('0');
       expect(element(docked.frame).getAttribute('data-z-layer')).toBe('0');
-      expect(Number(zOf(floating.frame))).toBeGreaterThan(0);
+      expect([zOf(floating.frame), zOf(opened.frame)]).toEqual(['1', '2']);
     });
 
     it('stands under every panel that floats, and in front of them once it comes off', () => {
@@ -920,11 +923,62 @@ describe('a panel docked at a side of the screen', () => {
       expect(Number(order[1])).toBeGreaterThan(Number(order[2]));
 
       compact(true);
-      expect([zOf(docked.frame), zOf(first.frame), zOf(second.frame)]).toEqual(['201', '201', '201']);
+      for (const frame of [docked.frame, first.frame, second.frame]) {
+        expect(Number(zOf(frame))).toBeGreaterThanOrEqual(Z_FILLED_PANEL);
+      }
       compact(false);
 
       expect([zOf(docked.frame), zOf(first.frame), zOf(second.frame)]).toEqual(order);
       expect(element(docked.frame).getAttribute('data-z-layer')).toBe('0');
+    });
+
+    it('stands over the toolbars and the menu while it fills the screen, and numbers the panels that float from one again as they stand once it stops', () => {
+      const docked = dockedLeft();
+      const first = openFrame('Sheet');
+      const second = openFrame('Note');
+      const third = openFrame('Dice');
+
+      first.frame.instance.toggleFullScreen();
+      settle();
+      third.panel.bringForward();
+      second.panel.bringForward();
+      expect(Number(zOf(first.frame))).toBeGreaterThanOrEqual(Z_FILLED_PANEL);
+      expect(Number(zOf(third.frame))).toBeGreaterThan(Number(zOf(first.frame)));
+      expect(Number(zOf(second.frame))).toBeGreaterThan(Number(zOf(third.frame)));
+      first.frame.instance.toggleFullScreen();
+      settle();
+
+      expect([zOf(first.frame), zOf(third.frame), zOf(second.frame)]).toEqual(['1', '2', '3']);
+      expect(zOf(docked.frame)).toBe('0');
+    });
+
+    it('numbers the panels that float from one again as a frame filling the screen is closed', () => {
+      const first = openFrame('Sheet');
+      const second = openFrame('Note');
+      first.frame.instance.toggleFullScreen();
+      settle();
+      second.panel.bringForward();
+      expect(Number(zOf(second.frame))).toBeGreaterThan(Z_FILLED_PANEL);
+
+      first.frame.destroy();
+      settle();
+
+      expect(zOf(second.frame)).toBe('1');
+    });
+
+    it('comes back from filling the screen in front of the panels that float once it came off its column meanwhile', () => {
+      const docked = dockedLeft();
+      const floating = openFrame('Sheet');
+      docked.frame.instance.toggleFullScreen();
+      settle();
+
+      docked.frame.instance.undock();
+      settle();
+      docked.frame.instance.toggleFullScreen();
+      settle();
+
+      expect(element(docked.frame).hasAttribute('data-z-layer')).toBe(false);
+      expect([zOf(floating.frame), zOf(docked.frame)]).toEqual(['1', '2']);
     });
   });
 

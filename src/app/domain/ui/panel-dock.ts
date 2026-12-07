@@ -235,13 +235,29 @@ export function pulledOffCorner(
   degrees = 0
 ): { left: number; top: number } {
   const across = docked.width > 0 ? clamp((grip.x - docked.left) / docked.width, 0, 1) : 0.5;
-  const half = { x: drawn.width / 2, y: drawn.height / 2 };
-  const held = { x: across * drawn.width - half.x, y: grip.y - docked.top - half.y };
+  const corner = cornerHolding(pointer, { x: across * drawn.width, y: grip.y - docked.top }, drawn, degrees);
+  return { left: Math.round(corner.left), top: Math.round(corner.top) };
+}
+
+/**
+ * Where the corner of a panel of this size stands, as it stands upright, for the point of it `held`
+ * from that corner to be under the pointer once the panel is turned by `degrees` clockwise about its
+ * middle: where the turn carries that point. Upright, the corner stands as far from the pointer as
+ * the point is from the corner.
+ */
+export function cornerHolding(
+  pointer: { x: number; y: number },
+  held: { x: number; y: number },
+  size: { readonly width: number; readonly height: number },
+  degrees = 0
+): { left: number; top: number } {
+  const half = { x: size.width / 2, y: size.height / 2 };
+  const fromMiddle = { x: held.x - half.x, y: held.y - half.y };
   const turn = (degrees * Math.PI) / 180;
   const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
   return {
-    left: Math.round(pointer.x - (held.x * cos - held.y * sin) - half.x),
-    top: Math.round(pointer.y - (held.x * sin + held.y * cos) - half.y),
+    left: pointer.x - (fromMiddle.x * cos - fromMiddle.y * sin) - half.x,
+    top: pointer.y - (fromMiddle.x * sin + fromMiddle.y * cos) - half.y,
   };
 }
 
