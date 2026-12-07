@@ -261,6 +261,18 @@ body {
   bottom: calc(var(--axe-table-bottom, 0px) + --spacing(--value(integer)));
 }
 
+/* Stands a fixed box so far down from the top of the table's part of the screen, under the band docked at the
+   top where there is one: table-top-2 stands it as low as top-2 does with nothing docked. */
+@utility table-top-* {
+  top: calc(var(--axe-table-top, 0px) + --spacing(--value(integer)));
+}
+
+/* Stands a fixed box so far in from the right of the table's part of the screen, clear of the column docked at
+   the right where there is one: table-right-2 stands it as far in as right-2 does with nothing docked. */
+@utility table-right-* {
+  right: calc(var(--axe-table-right, 0px) + --spacing(--value(integer)));
+}
+
 /* Puts a box's left edge at the middle of the table's part of the screen, for a box drawn centred on it with
    -translate-x-1/2. */
 @utility table-centre-x {
