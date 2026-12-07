@@ -40,7 +40,7 @@
           @case ('turnIndicator') {
             @if (turnIndicator(); as turn) {
               <span
-                class="border-ui-border-panel text-ui-muted dense:h-7 flex h-8 shrink-0 items-center gap-1 border-l border-solid pl-2 text-[12px]"
+                class="border-ui-border-panel text-ui-muted dense:h-7 docked-column:w-full! docked-column:shrink flex h-8 shrink-0 items-center gap-1 border-l border-solid pl-2 text-[12px]"
                 data-testid="gm-turn"
                 [class.w-48]="!turn.bySide"
                 [class.w-64]="turn.bySide"

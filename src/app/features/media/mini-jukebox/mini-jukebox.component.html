@@ -147,7 +147,7 @@
       </span>
     </div>
 
-    <div class="flex items-center gap-0.5 px-2 pt-1 pb-2.5">
+    <div class="docked-column:flex-wrap docked-column:gap-y-1.5 flex items-center gap-0.5 px-2 pt-1 pb-2.5">
       <button
         class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-7.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors hover:border-transparent hover:shadow-none disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[20px]!"
         (click)="playPrev()"
@@ -208,10 +208,12 @@
       >
         <i class="material-icons">{{ repeatMode() === 'one' ? 'repeat_one' : 'repeat' }}</i>
       </button>
-      <div class="flex min-w-0 flex-1 items-center gap-1 pr-1 pl-0.5">
+      <div
+        class="docked-column:order-last docked-column:basis-full docked-column:px-1.5 flex min-w-0 flex-1 items-center gap-1 pr-1 pl-0.5"
+      >
         <i class="material-icons text-ui-dim shrink-0 text-[14px]!">volume_up</i>
         <input
-          class="block h-1 max-w-20 min-w-0 flex-1 [accent-color:var(--ui-accent)]"
+          class="docked-column:max-w-none block h-1 max-w-20 min-w-0 flex-1 [accent-color:var(--ui-accent)]"
           [(ngModel)]="volume"
           type="range"
           min="0"
