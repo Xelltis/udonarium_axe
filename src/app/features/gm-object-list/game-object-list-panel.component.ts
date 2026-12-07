@@ -17,6 +17,7 @@ import { buildSurfaceSwitchContextMenu } from '@axe/application/ui/surface-switc
 import { buildCopyAction, buildLockToggleAction } from '@axe/application/ui/tabletop-context-menu-actions';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { documentOf } from '@axe/core/util/dom-node';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
@@ -277,7 +278,7 @@ export class GameObjectListPanelComponent {
     if (!pending.dragging) return;
     this.suppressNextClick = true;
     this.pieceGhost.hide();
-    const target = document.elementFromPoint(event.clientX, event.clientY);
+    const target = documentOf(event.currentTarget).elementFromPoint(event.clientX, event.clientY);
     this.npcDrag.end(!!target?.closest('.npc-bar-dropzone'));
   }
 

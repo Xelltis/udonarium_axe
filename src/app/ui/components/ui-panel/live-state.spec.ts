@@ -1,3 +1,4 @@
+import { otherWindowPage } from '@axe/testing/other-window-page';
 import { holdLiveState } from '@axe/ui/components/ui-panel/live-state';
 
 describe('holdLiveState', () => {
@@ -73,6 +74,30 @@ describe('holdLiveState', () => {
     expect(() => restore()).not.toThrow();
     expect(document.activeElement).toBe(box);
     root.remove();
+  });
+
+  it('puts the reader back in what they were typing in, caret and all, in a window a panel was taken out into', () => {
+    const other = otherWindowPage();
+    try {
+      const root = other.page.createElement('div');
+      const field = other.page.createElement('textarea');
+      field.value = 'half a line';
+      root.appendChild(field);
+      other.page.body.appendChild(root);
+      field.focus();
+      field.setSelectionRange(4, 4);
+      expect(other.page.activeElement).toBe(field);
+
+      const restore = holdLiveState(root);
+      field.blur();
+      field.setSelectionRange(0, 0);
+      restore();
+
+      expect(other.page.activeElement).toBe(field);
+      expect(field.selectionStart).toBe(4);
+    } finally {
+      other.restore();
+    }
   });
 
   it('leaves the page alone when the panel held nothing of the sort', () => {

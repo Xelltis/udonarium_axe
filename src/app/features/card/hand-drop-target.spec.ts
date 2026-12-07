@@ -8,7 +8,6 @@ import {
   type HandDropTarget,
   handDropTargetOf,
 } from '@axe/features/card/hand-drop-target';
-import { elementsAt } from '@axe/features/card/hand-rail/elements-at';
 
 describe('where a card carried about the screen is let go of', () => {
   const made: HTMLElement[] = [];
@@ -50,17 +49,6 @@ describe('where a card carried about the screen is let go of', () => {
     expect(
       handDropTargetOf([host.querySelector('.carried')!, host.querySelector('b')!, host.querySelector('i')!])
     ).toEqual({ kind: 'hand', holder: 'them' });
-  });
-});
-
-describe('the elements under a point', () => {
-  it('are looked for in the page given, a window of its own, rather than this window’s', () => {
-    const own = document.implementation.createHTMLDocument('popped out');
-    const found = own.createElement('section');
-    own.body.appendChild(found);
-    Object.defineProperty(own, 'elementsFromPoint', { configurable: true, value: () => [found] });
-
-    expect(elementsAt(10, 20, own)).toEqual([found]);
   });
 });
 

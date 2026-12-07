@@ -24,6 +24,7 @@ import { stampLabel } from '@axe/application/chat/stamp-words';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { isElementNode } from '@axe/core/util/dom-node';
 import { inlineStampToken, isInlineStampId } from '@axe/domain/chat/inline-stamp';
 import { type ChatLintContext, lintChatSyntax } from '@axe/domain/chat-syntax/chat-lint';
 import { scanChatSyntax, type SyntaxKind } from '@axe/domain/chat-syntax/chat-syntax';
@@ -304,7 +305,7 @@ export class ChatLineEditorComponent {
 
   /** Opens the stamps over their button, the one picked going in at the caret. */
   protected openStamps(anchor: EventTarget | null): void {
-    if (!(anchor instanceof Element)) return;
+    if (!isElementNode(anchor)) return;
     this.stampPicker.toggle(anchor, 'line', (stampId) => this.putStamp(stampId), 'end');
   }
 

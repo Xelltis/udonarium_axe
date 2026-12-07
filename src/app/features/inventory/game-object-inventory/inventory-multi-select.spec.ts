@@ -4,6 +4,7 @@ import {
   InventoryMultiSelect,
   InventoryMultiSelectHost,
 } from '@axe/features/inventory/game-object-inventory/inventory-multi-select';
+import { otherWindowPage } from '@axe/testing/other-window-page';
 
 describe('InventoryMultiSelect', () => {
   let goblin: GameCharacter;
@@ -71,6 +72,26 @@ describe('InventoryMultiSelect', () => {
     expect(multi.targets().has(orc.identifier)).toBe(true);
     multi.flip(orc.identifier);
     expect(multi.targets().has(orc.identifier)).toBe(false);
+  });
+
+  it('picks and unpicks a piece from a checkbox of the list taken out into a window of its own', () => {
+    const other = otherWindowPage();
+    try {
+      const input = other.page.createElement('input');
+      input.type = 'checkbox';
+      input.checked = true;
+      const event = new Event('change');
+      Object.defineProperty(event, 'target', { value: input });
+
+      multi.setPickedFrom(event, goblin);
+      expect([...multi.targets()]).toEqual([goblin.identifier]);
+
+      input.checked = false;
+      multi.setPickedFrom(event, goblin);
+      expect(multi.targets().size).toBe(0);
+    } finally {
+      other.restore();
+    }
   });
 
   it('picks every listed row when none is picked, and unpicks them all when any is', () => {

@@ -35,6 +35,7 @@ import { ViewportService } from '@axe/application/ui/viewport.service';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { isElementNode, isHtmlElement } from '@axe/core/util/dom-node';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
 import { GameCharacter, KOMA_IMAGE_SECTION, PORTRAIT_POSITION_SECTION } from '@axe/domain/character/game-character';
@@ -502,7 +503,7 @@ export class GameCharacterSheetComponent {
    */
   openSectionEditor(card: DataElement, event?: Event): void {
     openDataElementEditor(this.bottomSheet, this.translateFn, card, {
-      host: event?.currentTarget instanceof Element ? event.currentTarget : null,
+      host: isElementNode(event?.currentTarget) ? event.currentTarget : null,
       injector: this.injector,
     });
   }
@@ -525,7 +526,7 @@ export class GameCharacterSheetComponent {
     this.bottomSheet.open(CharacterPortraitPanelComponent, {
       title: this.translateFn('feature.inventory.sheet.portraitsManageTitle', { name: char.name }),
       inputs: { character: char },
-      host: event?.currentTarget instanceof Element ? event.currentTarget : null,
+      host: isElementNode(event?.currentTarget) ? event.currentTarget : null,
       injector: this.injector,
     });
   }
@@ -536,7 +537,7 @@ export class GameCharacterSheetComponent {
    * folding.
    */
   openSheetMenu(event: MouseEvent): void {
-    const button = event.currentTarget instanceof Element ? event.currentTarget : null;
+    const button = isElementNode(event.currentTarget) ? event.currentTarget : null;
     const rect = button?.getBoundingClientRect();
     const position = rect ? { x: rect.right, y: rect.bottom } : this.pointerDeviceService.pointers[0];
     const mayChange = !this.isReadOnly();
@@ -661,7 +662,7 @@ export class GameCharacterSheetComponent {
   private watchCards(): void {
     this.cardObserver?.disconnect();
     const root = this.host.nativeElement.closest('.overflow-auto');
-    if (typeof IntersectionObserver === 'undefined' || !(root instanceof HTMLElement)) return;
+    if (typeof IntersectionObserver === 'undefined' || !isHtmlElement(root)) return;
     const showing = new Set<string>();
     this.cardObserver = new IntersectionObserver(
       (entries) => {

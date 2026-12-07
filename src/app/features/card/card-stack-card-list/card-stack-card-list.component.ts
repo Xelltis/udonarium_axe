@@ -17,6 +17,7 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { sheetPanelTitle } from '@axe/application/ui/sheet-panel';
 import { callShuffleCardStack } from '@axe/core/event/domain-events';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
+import { documentOf, elementsAt } from '@axe/core/util/dom-node';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
@@ -26,7 +27,6 @@ import {
   parseTrumpCardCode,
   TrumpCardLabel,
 } from '@axe/features/card/card-stack-card-list/trump-card-label';
-import { elementsAt, pageOf } from '@axe/features/card/hand-rail/elements-at';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { CardFacePreviewComponent } from '@axe/ui/components/card-face-preview/card-face-preview.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
@@ -196,7 +196,7 @@ export class CardStackCardListComponent {
     if (this.activePointerId !== event.pointerId) return;
     if (this.cardDrag.held() === null) return;
 
-    const found = this.findCardRowUnderPointer(event.clientX, event.clientY, pageOf(event));
+    const found = this.findCardRowUnderPointer(event.clientX, event.clientY, documentOf(event.currentTarget));
     if (!found) {
       this.cardDrag.leave();
       return;

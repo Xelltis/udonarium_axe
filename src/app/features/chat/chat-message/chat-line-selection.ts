@@ -1,4 +1,5 @@
 import { afterNextRender, inject, Injector, signal } from '@angular/core';
+import { isDomNode } from '@axe/core/util/dom-node';
 
 /**
  * The words picked out on the page as they bear on a line: whether any of them reach into it,
@@ -69,7 +70,7 @@ export class ChatLineSelection {
       if (!wordsPickedOutIn(line).reachesLine) this.end();
     };
     const onPointerDown = (event: Event) => {
-      if (event.target instanceof Node && line.contains(event.target)) return;
+      if (isDomNode(event.target) && line.contains(event.target)) return;
       const stillPicked = wordsPickedOutIn(line).reachesLine;
       this.end();
       if (stillPicked) page.getSelection()?.removeAllRanges();

@@ -46,6 +46,7 @@ import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { coalesce } from '@axe/core/util/debounce';
+import { isElementNode, isHtmlElement } from '@axe/core/util/dom-node';
 import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { withoutChatDecoration } from '@axe/domain/chat/chat-decoration';
@@ -201,7 +202,7 @@ export class ChatInputComponent {
    * it is pressed or focused, since it reads the way at the moment it opens.
    */
   protected aimList(select: NgSelectComponent, event: Event): void {
-    if (!(event.currentTarget instanceof HTMLElement)) return;
+    if (!isHtmlElement(event.currentTarget)) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const below = (event.currentTarget.ownerDocument.defaultView?.innerHeight ?? 0) - rect.bottom;
     select.dropdownPosition.set(rect.top >= LIST_ROOM || rect.top >= below ? 'top' : 'bottom');
@@ -1142,7 +1143,7 @@ export class ChatInputComponent {
 
   /** Opens the stamps over their button in the bar, the one picked going in at the caret. */
   protected openStamps(anchor: EventTarget | null): void {
-    if (!(anchor instanceof Element)) return;
+    if (!isElementNode(anchor)) return;
     this.stampPicker.toggle(anchor, 'line', (stampId) => this.putStamp(stampId), 'end', 'up');
   }
 

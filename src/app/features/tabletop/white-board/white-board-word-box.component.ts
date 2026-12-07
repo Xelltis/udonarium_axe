@@ -8,6 +8,7 @@ import {
   output,
   viewChild,
 } from '@angular/core';
+import { putCaretAtEnd } from '@axe/core/util/dom-node';
 import { TextOutline } from '@axe/domain/map-editor/scene';
 import { BoardPoint, MARK_SHADOW } from '@axe/features/tabletop/white-board/white-board-scene';
 
@@ -80,12 +81,7 @@ export class WhiteBoardWordBoxComponent {
       const box = this.boxRef().nativeElement;
       box.textContent = this.words();
       box.focus();
-      const range = document.createRange();
-      range.selectNodeContents(box);
-      range.collapse(false);
-      const selection = window.getSelection();
-      selection?.removeAllRanges();
-      selection?.addRange(range);
+      putCaretAtEnd(box);
     });
   }
 

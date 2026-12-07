@@ -33,6 +33,7 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { debounce } from '@axe/core/util/debounce';
+import { isDomNode, isElementNode } from '@axe/core/util/dom-node';
 import { writeElementField } from '@axe/domain/character/alias-mate-follow';
 import { isOffDefault, readDefault } from '@axe/domain/character/default-value';
 import { allowsOverResource } from '@axe/domain/character/over-resource';
@@ -228,7 +229,7 @@ export class GameDataElementComponent {
    */
   protected openLongText(event: Event): void {
     if (this.isValueLocked()) return;
-    if (event.target instanceof Element && event.target.closest('a')) return;
+    if (isElementNode(event.target) && event.target.closest('a')) return;
     event.preventDefault();
     this.longTextOpen.set(true);
     afterNextRender(() => this.longTextArea()?.nativeElement.focus(), { injector: this.injector });
@@ -787,7 +788,7 @@ export class GameDataElementComponent {
   onStructureDragLeave(event: DragEvent): void {
     // dragleave also comes when the pointer only moves onto a child element.
     const host = event.currentTarget as HTMLElement | null;
-    if (host && event.relatedTarget instanceof Node && host.contains(event.relatedTarget)) return;
+    if (host && isDomNode(event.relatedTarget) && host.contains(event.relatedTarget)) return;
     this.structureDropPosition.set(null);
     event.stopPropagation();
   }
@@ -833,7 +834,7 @@ export class GameDataElementComponent {
    */
   openEditor(event?: Event, options: { focusName?: boolean } = {}): void {
     openDataElementEditor(this.bottomSheet, this.t, this.gameDataElement(), {
-      host: event?.currentTarget instanceof Element ? event.currentTarget : null,
+      host: isElementNode(event?.currentTarget) ? event.currentTarget : null,
       injector: this.injector,
       focusName: options.focusName,
     });
@@ -845,7 +846,7 @@ export class GameDataElementComponent {
    */
   openAddField(event?: Event): void {
     openAddFieldPicker(this.bottomSheet, this.t, this.gameDataElement(), {
-      host: event?.currentTarget instanceof Element ? event.currentTarget : null,
+      host: isElementNode(event?.currentTarget) ? event.currentTarget : null,
       injector: this.injector,
     });
   }
@@ -855,7 +856,7 @@ export class GameDataElementComponent {
     const group = this.edit.addGroupInside(this.gameDataElement());
     if (!group) return;
     openDataElementEditor(this.bottomSheet, this.t, group, {
-      host: event?.currentTarget instanceof Element ? event.currentTarget : null,
+      host: isElementNode(event?.currentTarget) ? event.currentTarget : null,
       injector: this.injector,
       focusName: true,
     });

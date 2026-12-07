@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
+import { isHtmlElement } from '@axe/core/util/dom-node';
 import {
   FeatureActionView,
   FeatureEntryView,
@@ -58,7 +59,7 @@ export class FeatureSearchComponent {
       if (!box) return;
       untracked(() => {
         const active = box.ownerDocument.activeElement;
-        this.returnTo = active instanceof HTMLElement ? active : null;
+        this.returnTo = isHtmlElement(active) ? active : null;
         this.query.set('');
         box.focus();
       });

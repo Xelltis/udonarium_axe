@@ -1,5 +1,6 @@
 import { DRAG_THRESHOLD_PX } from '@axe/core/input/drag-threshold';
 import { capturePointer } from '@axe/core/input/pointer-capture';
+import { isHtmlElement } from '@axe/core/util/dom-node';
 import { edgeScrollStep } from '@axe/ui/dragging/edge-scroll';
 import { type DropSide } from '@axe/ui/dragging/row-reorder';
 
@@ -136,7 +137,7 @@ export class DataElementTouchDrag {
     const list = this.row.parentElement;
     if (!list) return [];
     return Array.from(list.children)
-      .filter((child): child is HTMLElement => child instanceof HTMLElement && !!child.dataset['gdeId'])
+      .filter((child): child is HTMLElement => isHtmlElement(child) && !!child.dataset['gdeId'])
       .map((element) => {
         const rect = element.getBoundingClientRect();
         return { element, row: { id: element.dataset['gdeId']!, top: rect.top, height: rect.height } };

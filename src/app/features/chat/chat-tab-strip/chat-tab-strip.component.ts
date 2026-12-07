@@ -15,6 +15,7 @@ import {
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { isHtmlElement } from '@axe/core/util/dom-node';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatStreamPanelService } from '@axe/features/chat/chat-stream/chat-stream-panel.service';
 import { buildChatTabContextMenu } from '@axe/features/chat/chat-window/chat-tab-context-menu';
@@ -182,7 +183,7 @@ export class ChatTabStripComponent {
 
     const index = this.tabs().findIndex((tab) => tab.identifier === this.selected());
     const pill = el.children.item(index);
-    if (!(pill instanceof HTMLElement)) return;
+    if (!isHtmlElement(pill)) return;
 
     const strip = el.getBoundingClientRect();
     const tab = pill.getBoundingClientRect();

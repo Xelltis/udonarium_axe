@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { isHtmlTag } from '@axe/core/util/dom-node';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 
@@ -54,7 +55,7 @@ export class InventoryMultiSelect {
 
   /** Picks or unpicks a piece from its row's checkbox. */
   setPickedFrom(event: Event, piece: { identifier: string }): void {
-    if (!(event.target instanceof HTMLInputElement)) return;
+    if (!isHtmlTag(event.target, 'input')) return;
     this.setPicked(piece.identifier, event.target.checked);
   }
 

@@ -5,6 +5,7 @@ import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { clamp } from '@axe/core/util/clamp';
+import { isHtmlElement, isHtmlTag } from '@axe/core/util/dom-node';
 import { DataElement, DataElementAttribute, DataElementFieldType } from '@axe/domain/data/data-element';
 import { calcSourceRoot, createCalcPass, evaluateCalcElement } from '@axe/domain/data/data-element-calc-env';
 import { findJudgementCandidates, type SkillJudgementCandidate } from '@axe/domain/data/skill-table-judgement';
@@ -175,7 +176,7 @@ export class GameDataElementTableViewComponent {
     setting: 'name' | 'label' | 'group' | 'kind' | 'choices',
     field: EventTarget | null
   ): Promise<void> {
-    if (!(field instanceof HTMLInputElement) && !(field instanceof HTMLSelectElement)) return;
+    if (!isHtmlTag(field, 'input') && !isHtmlTag(field, 'select')) return;
     const shape = this.shape();
     const column = { ...shape.columns[index], [setting]: field.value } as TableShapeColumn;
     const built = await this.build({
@@ -188,7 +189,7 @@ export class GameDataElementTableViewComponent {
 
   /** Changes the row at `index`'s name as typed on the bar; a name refused is put back as it stood. */
   protected async renameRow(index: number, field: EventTarget | null): Promise<void> {
-    if (!(field instanceof HTMLInputElement)) return;
+    if (!isHtmlTag(field, 'input')) return;
     const shape = this.shape();
     const built = await this.build({
       ...shape,
@@ -330,11 +331,10 @@ export class GameDataElementTableViewComponent {
     const gapCell = this.getGapTableColumnCell(column);
     if (!gapCell) return;
     if (this.isValueLocked()) {
-      if (event.target instanceof HTMLInputElement) event.target.checked = this.isTableCheckCellChecked(gapCell);
+      if (isHtmlTag(event.target, 'input')) event.target.checked = this.isTableCheckCellChecked(gapCell);
       return;
     }
-    const checked =
-      event.target instanceof HTMLInputElement ? event.target.checked : !this.isTableCheckCellChecked(gapCell);
+    const checked = isHtmlTag(event.target, 'input') ? event.target.checked : !this.isTableCheckCellChecked(gapCell);
     gapCell.value = checked ? 1 : 0;
     this.objectChange.notifyChanged(gapCell.identifier);
   }
@@ -386,10 +386,10 @@ export class GameDataElementTableViewComponent {
     event.stopPropagation();
     const wanted = this.isTableColumnAllChecked(column);
     if (this.isValueLocked()) {
-      if (event.target instanceof HTMLInputElement) event.target.checked = wanted;
+      if (isHtmlTag(event.target, 'input')) event.target.checked = wanted;
       return;
     }
-    const checked = event.target instanceof HTMLInputElement ? event.target.checked : !wanted;
+    const checked = isHtmlTag(event.target, 'input') ? event.target.checked : !wanted;
     for (const cell of this.tableColumnCheckCells(column)) {
       if (this.isTableCheckCellChecked(cell) === checked) continue;
       cell.value = checked ? 1 : 0;
@@ -477,7 +477,7 @@ export class GameDataElementTableViewComponent {
    */
   toggleTableCheckCell(cell: DataElement, event?: Event): void {
     if (this.isValueLocked()) {
-      if (event?.target instanceof HTMLInputElement) event.target.checked = this.isTableCheckCellChecked(cell);
+      if (isHtmlTag(event?.target, 'input')) event.target.checked = this.isTableCheckCellChecked(cell);
       return;
     }
     cell.value = nextCheckCellValue(cell, event);
@@ -511,10 +511,10 @@ export class GameDataElementTableViewComponent {
    */
   setTableSelectCellValueFromEvent(cell: DataElement, event: Event): void {
     if (this.isValueLocked()) {
-      if (event.target instanceof HTMLSelectElement) event.target.value = String(cell.value ?? '');
+      if (isHtmlTag(event.target, 'select')) event.target.value = String(cell.value ?? '');
       return;
     }
-    const value = event.target instanceof HTMLSelectElement ? event.target.value : '';
+    const value = isHtmlTag(event.target, 'select') ? event.target.value : '';
     cell.value = value;
     this.objectChange.notifyChanged(cell.identifier);
   }
@@ -525,7 +525,7 @@ export class GameDataElementTableViewComponent {
    * Once the table can scroll no further that way, the wheel is left to scroll the page.
    */
   onTableWheel(event: WheelEvent): void {
-    const scrollElement = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    const scrollElement = isHtmlElement(event.currentTarget) ? event.currentTarget : null;
     if (!scrollElement || scrollElement.scrollWidth <= scrollElement.clientWidth) return;
 
     const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;

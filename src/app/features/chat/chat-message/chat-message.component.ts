@@ -43,6 +43,7 @@ import { Network } from '@axe/core/network/network';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { isElementNode } from '@axe/core/util/dom-node';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { SAID_HIDDEN_NAME } from '@axe/domain/character/hidden-name';
 import { showsPictureLook } from '@axe/domain/character/picture-look-of';
@@ -728,7 +729,7 @@ export class ChatMessageComponent {
 
   private openMenuUnder(event: MouseEvent, actions: ContextMenuAction[], title: string): void {
     event.stopPropagation();
-    const button = event.currentTarget instanceof Element ? event.currentTarget : null;
+    const button = isElementNode(event.currentTarget) ? event.currentTarget : null;
     const box = button?.getBoundingClientRect();
     const at = box ? { x: box.left, y: box.bottom + 2 } : this.pointerDeviceService.pointers[0];
     this.contextMenuService.open(at, actions, title, { forGuests: true });
@@ -742,7 +743,7 @@ export class ChatMessageComponent {
    * mouse; a press held on it on a touch screen opens the line's menu instead.
    */
   private keepsBrowserMenu(target: EventTarget | null): boolean {
-    if (!(target instanceof Element)) return false;
+    if (!isElementNode(target)) return false;
     if (target.closest('a, textarea, input, .message-attachment-image')) return true;
     return !this.viewport.isTouch() && target.closest('img') !== null;
   }
@@ -986,7 +987,7 @@ export class ChatMessageComponent {
 
   /** Opens the stamps under the toolbar's button, or under the line on a touch screen. */
   protected openReactionPicker(anchor: EventTarget | null): void {
-    if (!this.canReact || !(anchor instanceof Element)) return;
+    if (!this.canReact || !isElementNode(anchor)) return;
     const message = this.chatMessage;
     this.stampPicker.toggle(anchor, 'reaction', (stampId) => this.reactions.toggle(message, stampId));
   }

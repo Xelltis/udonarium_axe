@@ -1,3 +1,4 @@
+import { isHtmlTag } from '@axe/core/util/dom-node';
 import { DataElement, DataElementAttribute, DataElementRole, DataElementViewMode } from '@axe/domain/data/data-element';
 import { parseSelectChoices } from '@axe/domain/data/select-choices';
 
@@ -130,7 +131,7 @@ export function isCheckCellChecked(cell: DataElement): boolean {
  * Follows the checkbox's own state when the event came from one, and otherwise flips the stored value.
  */
 export function nextCheckCellValue(cell: DataElement, event?: Event): 0 | 1 {
-  if (event?.target instanceof HTMLInputElement) return event.target.checked ? 1 : 0;
+  if (isHtmlTag(event?.target, 'input')) return event.target.checked ? 1 : 0;
   return isCheckCellChecked(cell) ? 0 : 1;
 }
 

@@ -20,6 +20,7 @@ import { ViewportService } from '@axe/application/ui/viewport.service';
 import { observeTap, TapGestureHandle, type TapPoint } from '@axe/core/input/tap-gesture';
 import { Logger } from '@axe/core/logging/logger';
 import { debounce } from '@axe/core/util/debounce';
+import { isDomNode } from '@axe/core/util/dom-node';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { asHoverDetailPlacement } from '@axe/domain/tabletop/hover-detail-placement';
 import { multiAngleDegreesFromPoint } from '@axe/domain/tabletop/multi-angle';
@@ -174,7 +175,7 @@ export class TooltipDirective {
     if (this.hasTooltip()) this.startCloseTimer();
     const outer = this.outer;
     const next = e.relatedTarget;
-    if (outer && next instanceof Node && outer.viewContainerRef.element.nativeElement.contains(next)) {
+    if (outer && isDomNode(next) && outer.viewContainerRef.element.nativeElement.contains(next)) {
       outer.onMouseEnter(e);
     }
   }

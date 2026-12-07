@@ -30,6 +30,7 @@ import { ViewportService } from '@axe/application/ui/viewport.service';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clamp } from '@axe/core/util/clamp';
+import { documentOf, elementsAt, isElementNode } from '@axe/core/util/dom-node';
 import { Card } from '@axe/domain/card/card';
 import { isHandCardOf } from '@axe/domain/card/hand-cards';
 import { mayHideHandCard, mayRevealHandCard } from '@axe/domain/card/hand-reveal';
@@ -42,7 +43,6 @@ import {
   type HandDropTarget,
   handDropTargetOf,
 } from '@axe/features/card/hand-drop-target';
-import { elementsAt, pageOf } from '@axe/features/card/hand-rail/elements-at';
 import {
   buildCardReceiverMenu,
   buildHandSortMenu,
@@ -195,7 +195,7 @@ export class HandRailComponent {
   /** Opens the choice of which hand the rail works, under the button that asked for it. */
   protected openRailChoice(event: MouseEvent): void {
     event.stopPropagation();
-    const box = event.currentTarget instanceof Element ? event.currentTarget.getBoundingClientRect() : null;
+    const box = isElementNode(event.currentTarget) ? event.currentTarget.getBoundingClientRect() : null;
     const at = box ? { x: box.left, y: box.bottom + 2 } : { x: event.clientX, y: event.clientY };
     const menu = buildRailHolderMenu(this.railChoices(), this.holder(), (holder) =>
       this.cardHands.chooseRailHolder(holder)
@@ -360,7 +360,7 @@ export class HandRailComponent {
   /** Opens the choice of who to give the card to, under the button that asked for it. */
   protected openGiveMenu(event: MouseEvent, card: Card): void {
     event.stopPropagation();
-    const box = event.currentTarget instanceof Element ? event.currentTarget.getBoundingClientRect() : null;
+    const box = isElementNode(event.currentTarget) ? event.currentTarget.getBoundingClientRect() : null;
     const at = box ? { x: box.left, y: box.bottom + 2 } : { x: event.clientX, y: event.clientY };
     const menu = buildCardReceiverMenu(this.giveTargets(), (holder) => this.cardHands.give(card, holder));
     this.contextMenuService.open(at, menu, this.t('feature.card.hand.giveTo'));
@@ -369,7 +369,7 @@ export class HandRailComponent {
   /** Opens the choice of how the hand is laid out, under the button that asked for it. */
   protected openSortMenu(event: MouseEvent): void {
     event.stopPropagation();
-    const box = event.currentTarget instanceof Element ? event.currentTarget.getBoundingClientRect() : null;
+    const box = isElementNode(event.currentTarget) ? event.currentTarget.getBoundingClientRect() : null;
     const at = box ? { x: box.left, y: box.bottom + 2 } : { x: event.clientX, y: event.clientY };
     const menu = buildHandSortMenu(this.sort(), (sort) => this.handSort.setSort(sort), this.t);
     this.contextMenuService.open(at, menu, this.t('feature.card.hand.sortBy'));
@@ -414,7 +414,7 @@ export class HandRailComponent {
       pending.dragging = true;
       this.hovered.set(null);
       this.draggingId.set(pending.card.identifier);
-      this.drag.begin(pending.card, this.holder(), event.clientX, event.clientY, pageOf(event));
+      this.drag.begin(pending.card, this.holder(), event.clientX, event.clientY, documentOf(event.currentTarget));
     } else {
       this.drag.move(event.clientX, event.clientY);
     }

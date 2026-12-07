@@ -28,6 +28,7 @@ import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clampOr } from '@axe/core/util/clamp';
+import { isHtmlTag } from '@axe/core/util/dom-node';
 import { turnCache } from '@axe/core/util/turn-cache';
 import { Card, CardSideShown } from '@axe/domain/card/card'; //
 import { CardStack } from '@axe/domain/card/card-stack'; //
@@ -316,25 +317,12 @@ export class OverviewPanelComponent {
    * Moves whenever the object or any of its data does, which is what redraws the panel.
    *
    * The panel reads the object straight off the model - whose a die is, whether its face is on
-   * show - so something drawn has to change for those to be read again. Versions only go up,
-   * so their sum changes whenever any one of them does.
+   * show - so something drawn has to change for those to be read again. The object's version moves
+   * with all of its data too, the memo kept with a character among it, however deep.
    */
   readonly objectVersion = computed(() => {
     if (!this.tabletopObject) return 0;
-    let version = this.objectChange.versionOf(this.tabletopObject.identifier)();
-    const trackChildren = (elms: readonly DataElement[]) => {
-      for (const elm of elms) {
-        version += this.objectChange.versionOf(elm.identifier)();
-        if (elm.children.length) trackChildren(elm.children as DataElement[]);
-      }
-    };
-    if (this.tabletopObject.commonDataElement)
-      trackChildren(this.tabletopObject.commonDataElement.children as DataElement[]);
-    if (this.tabletopObject.detailDataElement)
-      trackChildren(this.tabletopObject.detailDataElement.children as DataElement[]);
-    const memo = this.tabletopObject instanceof GameCharacter ? this.tabletopObject.innerNote : null;
-    if (memo) version += this.objectChange.versionOf(memo.identifier)();
-    return version;
+    return this.objectChange.versionOf(this.tabletopObject.identifier)();
   });
 
   /** The character whose memo is being written on the card, kept on show while it is, however short. */
@@ -538,8 +526,7 @@ export class OverviewPanelComponent {
     event.stopPropagation();
     const gapCell = this.getGapTableColumnCell(element, column);
     if (!gapCell) return;
-    const checked =
-      event.target instanceof HTMLInputElement ? event.target.checked : !this.isTableCheckCellChecked(gapCell);
+    const checked = isHtmlTag(event.target, 'input') ? event.target.checked : !this.isTableCheckCellChecked(gapCell);
     gapCell.value = checked ? 1 : 0;
   }
 
@@ -600,7 +587,7 @@ export class OverviewPanelComponent {
    */
   setTableSelectCellValueFromEvent(cell: DataElement, event: Event): void {
     if (!this.canEdit) return;
-    cell.value = event.target instanceof HTMLSelectElement ? event.target.value : '';
+    cell.value = isHtmlTag(event.target, 'select') ? event.target.value : '';
   }
 
   /**

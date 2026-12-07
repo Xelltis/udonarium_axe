@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { chatFontWanted$ } from '@axe/core/event/domain-events';
+import { isHtmlElement, isHtmlTag } from '@axe/core/util/dom-node';
 import {
   CHAT_COLORS,
   CHAT_FONT_KEYS,
@@ -153,7 +154,7 @@ export class ChatToolbarComponent {
 
   /** Keeps the box's selection while a button is pressed, so what the button does falls on it. */
   protected keepSelection(event: Event): void {
-    if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+    if (!isHtmlTag(event.target, 'input')) event.preventDefault();
   }
 
   protected isOn(kind: 'bold' | 'italic' | 'strike'): boolean {
@@ -215,7 +216,7 @@ export class ChatToolbarComponent {
       );
     }
     this.asked.set(which);
-    const anchor = button instanceof HTMLElement ? button : this.anchorOf(which)?.nativeElement;
+    const anchor = isHtmlElement(button) ? button : this.anchorOf(which)?.nativeElement;
     const panel = this.panel();
     if (!anchor || !panel) return;
     const popover = new AnchoredPopover(

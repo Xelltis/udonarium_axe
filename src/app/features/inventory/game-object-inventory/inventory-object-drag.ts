@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
 import { GameObject } from '@axe/core/sync/game-object';
+import { documentOf } from '@axe/core/util/dom-node';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { inventoryTabFromElement } from '@axe/features/inventory/game-object-inventory/inventory-folder-drag';
 import { folderPathFromElement } from '@axe/ui/folder-tree/folder-drop';
@@ -126,7 +127,7 @@ export class InventoryObjectDrag {
     if (field && event.pointerType === 'touch') return;
 
     const row = event.currentTarget as HTMLElement;
-    const inMainWindow = (row.ownerDocument ?? document) === document;
+    const inMainWindow = documentOf(row) === document;
     this.pending = {
       character: gameObject,
       row,
@@ -247,8 +248,7 @@ export class InventoryObjectDrag {
    * window's when the panel has been taken out into one.
    */
   private elementUnder(event: PointerEvent): Element | null {
-    const doc = (event.currentTarget as Element | null)?.ownerDocument ?? document;
-    return doc.elementFromPoint(event.clientX, event.clientY);
+    return documentOf(event.currentTarget).elementFromPoint(event.clientX, event.clientY);
   }
 
   /** Two inventory panels can be open, so only a folder drawn by this one counts as a target. */

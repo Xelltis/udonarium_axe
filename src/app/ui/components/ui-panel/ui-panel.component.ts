@@ -39,6 +39,7 @@ import { PanelDropZone, pointerOf, tearOffBox } from '@axe/application/ui/panel-
 import { PanelTransparencyService } from '@axe/application/ui/panel-transparency.service';
 import { SkinService } from '@axe/application/ui/skin.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
+import { isDomNode } from '@axe/core/util/dom-node';
 import { observeSize } from '@axe/core/util/observe-size';
 import type { DockPlace, DockSide, PanelDocking } from '@axe/domain/ui/panel-dock';
 import { holdLiveState } from '@axe/ui/components/ui-panel/live-state';
@@ -165,7 +166,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
 
   protected onFocusOut(event: FocusEvent): void {
     const next = event.relatedTarget;
-    if (next instanceof Node && this.draggablePanel().nativeElement.contains(next)) return;
+    if (isDomNode(next) && this.draggablePanel().nativeElement.contains(next)) return;
     this.hasFocus.set(false);
   }
 
@@ -568,7 +569,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    */
   protected onFrameDragStart(event: MouseEvent | TouchEvent): void {
     const from = event.target;
-    if (!(from instanceof Node) || !this.titleBar().nativeElement.contains(from)) return;
+    if (!isDomNode(from) || !this.titleBar().nativeElement.contains(from)) return;
     if (this.isCompact() || !this.activePanel().isTabbable) return;
     const docking = this.docking();
     this.grip = docking ? pointerOf(event) : null;

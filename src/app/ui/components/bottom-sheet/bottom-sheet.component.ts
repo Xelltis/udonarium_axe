@@ -15,6 +15,7 @@ import { BOTTOM_SHEET_FRAME_OPTIONS, BottomSheetRef } from '@axe/application/ui/
 import { KeyboardInsetService } from '@axe/application/ui/keyboard-inset.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { capturePointer } from '@axe/core/input/pointer-capture';
+import { isHtmlElement } from '@axe/core/util/dom-node';
 import { sheetDragOffset, shouldDismissSheet } from '@axe/ui/bottom-sheet-gesture';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -69,7 +70,7 @@ export class BottomSheetComponent {
     effect(() => {
       if (this.keyboardInset() <= 0) return;
       const active = this.hostElement.nativeElement.ownerDocument.activeElement;
-      if (active instanceof HTMLElement && this.panel().nativeElement.contains(active)) {
+      if (isHtmlElement(active) && this.panel().nativeElement.contains(active)) {
         queueMicrotask(() => active.scrollIntoView({ block: 'nearest' }));
       }
     });

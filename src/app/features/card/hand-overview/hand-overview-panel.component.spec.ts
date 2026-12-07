@@ -22,6 +22,7 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { HandOverviewPanelComponent } from '@axe/features/card/hand-overview/hand-overview-panel.component';
 import { HandDragService } from '@axe/features/card/hand-rail/hand-drag.service';
 import { HandSortPreferenceService } from '@axe/features/card/hand-rail/hand-sort-preference.service';
+import { otherWindowPage } from '@axe/testing/other-window-page';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('HandOverviewPanelComponent', () => {
@@ -503,6 +504,27 @@ describe('HandOverviewPanelComponent', () => {
 
       expect(ask).toHaveBeenCalledOnce();
       expect(held.location.name).toBe(handLocationOf('back'));
+    });
+
+    it('opens the choice of whom to hand one to under its button in a window the list was moved out into', () => {
+      peer('back', 'もどってきた人');
+      card('gone');
+      render();
+      seatAs(PeerRole.GameMaster);
+      fixture.detectChanges();
+      const other = otherWindowPage();
+      try {
+        other.page.body.appendChild(host());
+        const button = host().querySelector<HTMLElement>('[data-testid="absent-hand-over"]')!;
+        vi.spyOn(button, 'getBoundingClientRect').mockReturnValue({ left: 40, bottom: 70 } as DOMRect);
+        const open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
+
+        button.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 300, clientY: 200 }));
+
+        expect(open.mock.calls[0][0]).toEqual({ x: 40, y: 72 });
+      } finally {
+        other.restore();
+      }
     });
   });
 

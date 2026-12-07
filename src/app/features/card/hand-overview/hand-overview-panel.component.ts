@@ -11,6 +11,7 @@ import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { DRAG_THRESHOLD_PX } from '@axe/core/input/drag-threshold';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { documentOf, elementsAt, isElementNode } from '@axe/core/util/dom-node';
 import { PERF_HAND_OVERVIEW, PERF_HAND_OVERVIEW_CARD, perfCounters } from '@axe/core/util/perf-counters';
 import { sameList } from '@axe/core/util/same-list';
 import { Card } from '@axe/domain/card/card';
@@ -31,7 +32,6 @@ import {
   handTileMarks,
   sameHandTile,
 } from '@axe/features/card/hand-overview/hand-overview-tiles';
-import { elementsAt, pageOf } from '@axe/features/card/hand-rail/elements-at';
 import { buildCardReceiverMenu } from '@axe/features/card/hand-rail/hand-card-context-menu';
 import { HandDragService } from '@axe/features/card/hand-rail/hand-drag.service';
 import { HandSortPreferenceService } from '@axe/features/card/hand-rail/hand-sort-preference.service';
@@ -227,7 +227,7 @@ export class HandOverviewPanelComponent {
    */
   protected openHandOverMenu(event: MouseEvent, hand: AbsentHand): void {
     event.stopPropagation();
-    const box = event.currentTarget instanceof Element ? event.currentTarget.getBoundingClientRect() : null;
+    const box = isElementNode(event.currentTarget) ? event.currentTarget.getBoundingClientRect() : null;
     const at = box ? { x: box.left, y: box.bottom + 2 } : { x: event.clientX, y: event.clientY };
     const menu = buildCardReceiverMenu(
       this.cardHands.receivers(hand.holder),
@@ -284,7 +284,7 @@ export class HandOverviewPanelComponent {
     if (!pressed.dragging) {
       if (Math.hypot(event.clientX - pressed.startX, event.clientY - pressed.startY) < DRAG_THRESHOLD_PX) return;
       pressed.dragging = true;
-      this.drag.begin(pressed.tile.card, pressed.from, event.clientX, event.clientY, pageOf(event));
+      this.drag.begin(pressed.tile.card, pressed.from, event.clientX, event.clientY, documentOf(event.currentTarget));
       return;
     }
     this.drag.move(event.clientX, event.clientY);
@@ -306,7 +306,7 @@ export class HandOverviewPanelComponent {
       return;
     }
     this.drag.end();
-    const target = handDropTargetOf(elementsAt(event.clientX, event.clientY, pageOf(event)));
+    const target = handDropTargetOf(elementsAt(event.clientX, event.clientY, documentOf(event.currentTarget)));
     const move = handDropMove({ kind: 'hand', holder: pressed.from }, target, this.cardHands.carrier());
     carryOutHandDrop(move, pressed.tile.card, this.cardHands);
   }

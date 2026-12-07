@@ -34,6 +34,7 @@ import { ViewportService } from '@axe/application/ui/viewport.service';
 import { Network } from '@axe/core/network/network';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { documentOf, isHtmlElement, isHtmlTag } from '@axe/core/util/dom-node';
 import { turnCache } from '@axe/core/util/turn-cache';
 import { type ElementValueField, writeElementField } from '@axe/domain/character/alias-mate-follow';
 import { BuffBadge, toBuffBadges } from '@axe/domain/character/buff-badge';
@@ -810,9 +811,9 @@ export class GameObjectInventoryComponent {
    */
   onContextMenu(e: Event, gameObject: TabletopObject) {
     // Leaves an edit in progress on a row alone, without the search box blocking every menu.
-    const editing = document.activeElement;
+    const editing = documentOf(e.currentTarget).activeElement;
     if (
-      editing instanceof HTMLInputElement &&
+      isHtmlTag(editing, 'input') &&
       editing.getAttribute('type') !== 'range' &&
       editing.closest('[data-testid="inventory-item"]')
     )
@@ -958,7 +959,7 @@ export class GameObjectInventoryComponent {
 
   protected focusToObject(e: Event, gameObject: TabletopObject) {
     if (!this.canView(gameObject)) return;
-    if (!(e.target instanceof HTMLElement)) {
+    if (!isHtmlElement(e.target)) {
       return;
     }
     if (FOCUS_BLOCKED_TAGS.has(e.target.tagName.toLowerCase())) {

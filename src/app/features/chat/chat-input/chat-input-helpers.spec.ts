@@ -1,6 +1,7 @@
 import { Network } from '@axe/core/network/network';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { allowsChat, editsTextInPlace, lineStartOf } from '@axe/features/chat/chat-input/chat-input-helpers';
+import { otherWindowPage } from '@axe/testing/other-window-page';
 
 interface MutableCharacter {
   location: { name: string };
@@ -86,6 +87,21 @@ describe('editsTextInPlace', () => {
     expect(editsTextInPlace(element('<textarea></textarea>'))).toBe(true);
     expect(editsTextInPlace(element('<input type="text">'))).toBe(true);
     expect(editsTextInPlace(element('<input type="checkbox">'))).toBe(false);
+  });
+
+  it('keeps them in such a box of a chat window taken out into a window of its own as well', () => {
+    const other = otherWindowPage();
+    try {
+      const host = other.page.createElement('div');
+      host.innerHTML = '<textarea></textarea><input type="text"><input type="checkbox">';
+      const [words, text, tick] = Array.from(host.children);
+
+      expect(editsTextInPlace(words)).toBe(true);
+      expect(editsTextInPlace(text)).toBe(true);
+      expect(editsTextInPlace(tick)).toBe(false);
+    } finally {
+      other.restore();
+    }
   });
 });
 

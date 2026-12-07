@@ -1,3 +1,4 @@
+import { isHtmlElement } from '@axe/core/util/dom-node';
 import type { ChatRichChip } from '@axe/domain/chat/chat-rich-text';
 import { isBattleChatTokenName } from '@axe/domain/effect/effect-chat-token';
 import {
@@ -163,7 +164,7 @@ function suggestionList() {
       element!.append(button);
     });
     const chosen = element.children[picked];
-    if (chosen instanceof HTMLElement) keepInView(element, chosen);
+    if (isHtmlElement(chosen)) keepInView(element, chosen);
     const rect = props.clientRect?.();
     if (!rect || element.hidden) return;
     const reference = { getBoundingClientRect: () => rect };
