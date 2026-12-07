@@ -3,11 +3,17 @@
     <streaming-overlay />
   }
 } @else {
+  <!--
+    While the first-person view is up, the table is out of sight and out of reach but still laid out:
+    the canvas draws each piece from a picture the page takes of a part of it, and a part the page
+    does not lay out gives none, as for a piece that comes onto the table meanwhile.
+  -->
   <div
     id="app-table-layer"
     class="table-inset-x absolute isolate overflow-hidden"
     [class.table-inset-y]="!isTableSplit()"
-    [class.hidden]="firstPerson.showing()"
+    [class.invisible]="firstPerson.showing()"
+    [attr.inert]="firstPerson.showing() ? '' : null"
     [style.height]="isTableSplit() ? mobile.tableRatio() * 100 + '%' : null"
   >
     <game-table></game-table>

@@ -545,6 +545,18 @@ export async function openFabMenu(page: Page) {
   }
 }
 
+/** Opens Dungeondry Master mode from the menu, looking out of the first piece it offers, and answers the view. */
+export async function openFirstPersonView(page: Page): Promise<Locator> {
+  await openFabMenu(page);
+  const submenu = page.getByTestId('fab-submenu-table');
+  if (!(await submenu.isVisible())) await page.getByTestId('fab-entry-table').click();
+  await page.getByTestId('fab-entry-firstPersonView').click();
+  await page.locator('context-menu').last().locator('li').first().click();
+  const view = page.locator('first-person-view');
+  await expect(view.locator('[data-piece]').first()).toBeAttached({ timeout: 10000 });
+  return view;
+}
+
 /**
  * Closes the menu of the top-left FAB, clicking only while it is open. Left open, it keeps the
  * pointer from reaching the panels on the left of the screen.
