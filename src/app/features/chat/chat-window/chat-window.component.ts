@@ -65,6 +65,7 @@ import { ChatTabComponent } from '@axe/features/chat/chat-tab/chat-tab.component
 import { ChatTabSettingComponent } from '@axe/features/chat/chat-tab-setting/chat-tab-setting.component';
 import { ChatTabStripComponent } from '@axe/features/chat/chat-tab-strip/chat-tab-strip.component';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -133,6 +134,8 @@ export class ChatWindowComponent {
   private readonly t = inject(TRANSLATE_FN);
   private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  /** How the panel the chat is drawn in is laid out: narrow, it writes in the box laid out for a slim window. */
+  protected readonly bodyFit = injectPanelBodyFit();
 
   private readonly _sendFrom = signal('Guest');
   get sendFrom(): string {

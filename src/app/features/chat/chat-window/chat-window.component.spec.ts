@@ -1,4 +1,4 @@
-import { ChangeDetectorRef } from '@angular/core';
+import { ChangeDetectorRef, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActiveChatTabService } from '@axe/application/chat/active-chat-tab.service';
@@ -28,6 +28,7 @@ import { ChatWindowComponent } from '@axe/features/chat/chat-window/chat-window.
 import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testing/panel-drag-recovery';
 import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { PanelBody } from '@axe/ui/components/ui-panel/panel-body';
 
 describe('ChatWindowComponent', () => {
   let component: ChatWindowComponent;
@@ -1221,5 +1222,32 @@ describe('ChatWindowComponent', () => {
       expect(lines()).toEqual([]);
       expect(dock()!.textContent).toContain('行がありません');
     });
+  });
+});
+
+describe('ChatWindowComponent in a panel made narrow', () => {
+  const fit = signal({ narrow: true, low: false });
+
+  beforeEach(async () => {
+    PeerCursor.createMyCursor();
+    await TestBed.configureTestingModule({
+      imports: [ChatWindowComponent],
+      providers: [...TEST_PROVIDERS, { provide: PanelBody, useValue: { fit } }],
+    }).compileComponents();
+  });
+
+  it('writes in the box laid out for a slim window while the panel is narrow, and beside the portrait once it is not', () => {
+    const fixture = TestBed.createComponent(ChatWindowComponent);
+    fit.set({ narrow: true, low: false });
+    fixture.detectChanges();
+    const input = () =>
+      fixture.debugElement.query(By.directive(ChatInputComponent)).componentInstance as ChatInputComponent;
+
+    expect(input().narrow()).toBe(true);
+
+    fit.set({ narrow: false, low: false });
+    fixture.detectChanges();
+
+    expect(input().narrow()).toBe(false);
   });
 });

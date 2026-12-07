@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { type ObservedSize, observeSize } from '@axe/core/util/observe-size';
 import { panelBodyFit } from '@axe/domain/ui/panel-body';
+import { PanelBody } from '@axe/ui/components/ui-panel/panel-body';
 
 /**
  * The ground one panel stands on inside a frame.
@@ -25,7 +26,8 @@ import { panelBodyFit } from '@axe/domain/ui/panel-body';
  *
  * It marks how the panel is to be laid out for the room it has, `data-panel-narrow` and
  * `data-panel-low` (see `panelBodyFit`), which what the panel holds reads through the `narrow:`
- * and `low:` variants: docked at an edge of the screen, or floating made small.
+ * and `low:` variants: docked at an edge of the screen, or floating made small. It is the
+ * `PanelBody` of what it holds, for a part that reads the same in its code.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,8 +35,9 @@ import { panelBodyFit } from '@axe/domain/ui/panel-body';
   templateUrl: './panel-tab-slot.component.html',
   host: { class: 'contents' },
   imports: [NgStyle],
+  providers: [{ provide: PanelBody, useExisting: PanelTabSlotComponent }],
 })
-export class PanelTabSlotComponent {
+export class PanelTabSlotComponent implements PanelBody {
   readonly padding = input('8px');
   readonly top = input('28px');
   readonly overflowVisible = input(false);
@@ -49,7 +52,7 @@ export class PanelTabSlotComponent {
 
   private readonly size = signal<ObservedSize>({ width: 0, height: 0 });
   /** How the panel is laid out for the room its body has. */
-  protected readonly fit = computed(() => panelBodyFit(this.size(), this.contentMinimized()), {
+  readonly fit = computed(() => panelBodyFit(this.size(), this.contentMinimized()), {
     equal: (a, b) => a.narrow === b.narrow && a.low === b.low,
   });
 
