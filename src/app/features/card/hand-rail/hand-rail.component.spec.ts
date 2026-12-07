@@ -21,11 +21,13 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { fitHandFanOptions, handFanWidthPx } from '@axe/features/card/hand-rail/hand-fan';
 import { HandRailComponent } from '@axe/features/card/hand-rail/hand-rail.component';
 import { HandSortPreferenceService } from '@axe/features/card/hand-rail/hand-sort-preference.service';
 import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { CardFacePreviewComponent } from '@axe/ui/components/card-face-preview/card-face-preview.component';
+import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('HandRailComponent', () => {
@@ -75,6 +77,48 @@ describe('HandRailComponent', () => {
 
     expect(rail.style.left).toBe(`${300 + (780 - rail.offsetWidth) / 2}px`);
     vi.restoreAllMocks();
+  });
+
+  describe('docked in a column', () => {
+    function dockRailAt(side: 'left' | 'top'): void {
+      TestBed.inject(HandRailService).open();
+      fixture.detectChanges();
+      const dock = fixture.debugElement.query(By.directive(ToolDockDirective)).injector.get(ToolDockDirective);
+      dock.docking.set({ spot: { side, order: 1 }, before: { left: 0, top: 0, width: 300, height: 200 } });
+      fixture.detectChanges();
+    }
+
+    function fanWidth(): number {
+      return parseFloat((fixture.nativeElement.querySelector('[data-testid="hand-fan"]') as HTMLElement).style.width);
+    }
+
+    beforeEach(() => {
+      vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+      for (let i = 0; i < 12; i++) makeCard(handLocationOf('me'));
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('fans the hand out across the column where it stands beside a panel', () => {
+      dockStandIns({ left: 200 });
+      dockRailAt('left');
+
+      expect(fanWidth()).toBe(handFanWidthPx(fitHandFanOptions(200)));
+      expect(fanWidth()).toBeLessThan(handFanWidthPx(fitHandFanOptions(1280 - 200)));
+    });
+
+    it('fans the hand out across the table in a column of tools alone, which is as wide as the rail', () => {
+      dockRailAt('left');
+
+      expect(fanWidth()).toBe(handFanWidthPx(fitHandFanOptions(1280)));
+    });
+
+    it('fans the hand out across the table in a band beside a panel', () => {
+      dockStandIns({ left: 200, top: 120 });
+      dockRailAt('top');
+
+      expect(fanWidth()).toBe(handFanWidthPx(fitHandFanOptions(1280 - 200)));
+    });
   });
 
   it('leaves a card owned but left on the table out of the hand', () => {
