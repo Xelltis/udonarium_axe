@@ -1,3 +1,4 @@
+import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
@@ -74,6 +75,7 @@ type Held = {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'panel-dock-layer',
   templateUrl: './panel-dock-layer.component.html',
+  imports: [NgClass, NgTemplateOutlet],
   host: { class: 'contents' },
 })
 export class PanelDockLayerComponent {
@@ -87,6 +89,8 @@ export class PanelDockLayerComponent {
   protected readonly edgeLayer = Z_DOCK_EDGE;
   /** How thick an edge or a line between two panels is to take hold of, half over either side of it, in px. */
   protected readonly grabWidth = 8;
+  /** The short strokes of the grip drawn at the middle of every edge and every line between two frames. */
+  protected readonly gripStrokes = [0, 1, 2];
 
   /** The band showing where the panel carried would land if let go of now; null while it would not. */
   protected readonly band = computed<DockBand | null>(() => {

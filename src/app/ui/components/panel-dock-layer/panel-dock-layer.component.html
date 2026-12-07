@@ -49,6 +49,28 @@
     >
   </div>
 }
+<!--
+  What every edge and every line between two docked frames is drawn with, whether or not the pointer
+  is over it: a thin line where it runs, and a grip of three short strokes at its middle, so that it
+  reads as something to draw before it is reached for. `down` is whether it runs from top to bottom.
+-->
+<ng-template #grip let-down>
+  <span
+    aria-hidden="true"
+    class="bg-ui-border-separator pointer-events-none absolute"
+    [ngClass]="down ? 'inset-y-0 left-1/2 w-px -translate-x-1/2' : 'inset-x-0 top-1/2 h-px -translate-y-1/2'"
+  ></span>
+  <span
+    aria-hidden="true"
+    data-testid="panel-dock-grip"
+    class="border-ui-border-panel bg-ui-panel shadow-ui-sm pointer-events-none absolute top-1/2 left-1/2 box-border flex -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-0.5 rounded-full border border-solid"
+    [ngClass]="down ? 'h-7 w-2.5 flex-row' : 'h-2.5 w-7 flex-col'"
+  >
+    @for (stroke of gripStrokes; track stroke) {
+      <span class="bg-ui-muted shrink-0 rounded-full" [ngClass]="down ? 'h-3.5 w-px' : 'h-px w-3.5'"></span>
+    }
+  </span>
+</ng-template>
 @for (edge of edges(); track edge.side) {
   @if (edge.across) {
     <div
@@ -69,7 +91,9 @@
       (pointermove)="onDrag($event)"
       (pointerup)="onLetGo($event)"
       (pointercancel)="onLetGo($event)"
-    ></div>
+    >
+      <ng-container *ngTemplateOutlet="grip; context: { $implicit: false }" />
+    </div>
   } @else {
     <div
       data-testid="panel-dock-edge"
@@ -87,7 +111,9 @@
       (pointermove)="onDrag($event)"
       (pointerup)="onLetGo($event)"
       (pointercancel)="onLetGo($event)"
-    ></div>
+    >
+      <ng-container *ngTemplateOutlet="grip; context: { $implicit: true }" />
+    </div>
   }
 }
 @for (split of splits(); track split.side + ':' + split.after) {
@@ -109,7 +135,9 @@
       (pointermove)="onDrag($event)"
       (pointerup)="onLetGo($event)"
       (pointercancel)="onLetGo($event)"
-    ></div>
+    >
+      <ng-container *ngTemplateOutlet="grip; context: { $implicit: true }" />
+    </div>
   } @else {
     <div
       data-testid="panel-dock-split"
@@ -128,6 +156,8 @@
       (pointermove)="onDrag($event)"
       (pointerup)="onLetGo($event)"
       (pointercancel)="onLetGo($event)"
-    ></div>
+    >
+      <ng-container *ngTemplateOutlet="grip; context: { $implicit: false }" />
+    </div>
   }
 }

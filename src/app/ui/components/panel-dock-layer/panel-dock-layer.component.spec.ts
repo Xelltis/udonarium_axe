@@ -223,6 +223,23 @@ describe('PanelDockLayerComponent', () => {
     expect(edges()[0].getAttribute('aria-label')).toBe('ドッキングした列の幅');
   });
 
+  it('draws every edge and every line between two panels with a grip of three strokes before the pointer is over it, lying along it', () => {
+    dockedAt('left', 2);
+    dockedAt('top', 2);
+    fixture.detectChanges();
+    const grips = [...edges(), ...splits()].map((separator) => {
+      const grip = separator.querySelector<HTMLElement>('[data-testid="panel-dock-grip"]');
+      return {
+        down: separator.getAttribute('aria-orientation') === 'vertical',
+        strokes: grip?.children.length,
+        standing: grip?.classList.contains('flex-row'),
+      };
+    });
+
+    expect(grips.length).toBe(4);
+    for (const grip of grips) expect(grip).toEqual({ down: grip.down, strokes: 3, standing: grip.down });
+  });
+
   it('makes a column as wide as its edge is dragged, and the table the narrower for it', () => {
     dockStandIns({ left: 300, right: 200 });
     fixture.detectChanges();
