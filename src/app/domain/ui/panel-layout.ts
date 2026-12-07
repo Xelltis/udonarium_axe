@@ -43,14 +43,31 @@ export interface PanelLayoutFrame {
 }
 
 /**
+ * Where a tool, such as a toolbar or a clock, stood docked at a side of the screen in a kept
+ * arrangement: the name it is known by, the side, and its place in the column there counted from
+ * the top. Where it floats is the tool's own to keep, and no arrangement keeps it; bringing an
+ * arrangement back docks the tools it keeps, and leaves every other tool as it stands.
+ */
+export interface PanelLayoutTool {
+  readonly name: string;
+  readonly side: DockSide;
+  readonly slot: number;
+}
+
+/**
  * An arrangement of the room's panels a seat keeps under a name to bring back later: its frames from
- * the one furthest back to the one in front.
+ * the one furthest back to the one in front, and the tools it had docked, which one with none
+ * docked, as one kept before tools could be docked, is written without.
  */
 export interface PanelLayout {
   readonly id: string;
   readonly name: string;
   readonly frames: readonly PanelLayoutFrame[];
+  readonly tools?: readonly PanelLayoutTool[];
 }
+
+/** The longest name of a tool an arrangement reads, in characters. */
+const MAX_LAYOUT_TOOL_NAME = 40;
 
 /**
  * What a frame's front is kept as where the tab in front was none of the panels it holds, as a
@@ -170,6 +187,34 @@ export function readPanelLayoutFrame(value: unknown): PanelLayoutFrame | null {
   return dock ? { ...frame, dock } : frame;
 }
 
+/**
+ * Where a tool was docked, as it was written, or null for what cannot be read as that: a name that
+ * is empty, too long or no text, a side that is none, or a place past the panels the edge holds.
+ */
+function readLayoutTool(value: unknown): PanelLayoutTool | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { name, side, slot } = value as Record<string, unknown>;
+  if (typeof name !== 'string' || name.length < 1 || name.length > MAX_LAYOUT_TOOL_NAME) return null;
+  if (!isDockSide(side) || !isCount(slot) || !Number.isInteger(slot)) return null;
+  if (slot < 0 || slot >= dockMostAt(side)) return null;
+  return { name, side, slot };
+}
+
+/**
+ * The tools an arrangement had docked, as they were written: none of those that cannot be read, and
+ * the first of two under one name. Nothing where no list was written, as by a version that could
+ * dock no tool.
+ */
+function readLayoutTools(value: unknown): PanelLayoutTool[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const read: PanelLayoutTool[] = [];
+  for (const entry of value) {
+    const tool = readLayoutTool(entry);
+    if (tool && !read.some((kept) => kept.name === tool.name)) read.push(tool);
+  }
+  return read;
+}
+
 function readLayout(value: unknown): PanelLayout | null {
   if (typeof value !== 'object' || value === null) return null;
   const held = value as Record<string, unknown>;
@@ -179,7 +224,8 @@ function readLayout(value: unknown): PanelLayout | null {
   const frames = (Array.isArray(held['frames']) ? held['frames'] : [])
     .map(readPanelLayoutFrame)
     .filter((frame): frame is PanelLayoutFrame => frame !== null);
-  return { id: held['id'], name, frames };
+  const tools = readLayoutTools(held['tools']);
+  return tools ? { id: held['id'], name, frames, tools } : { id: held['id'], name, frames };
 }
 
 /**
@@ -214,7 +260,12 @@ export function writePanelLayouts(layouts: readonly PanelLayout[]): string {
 /** One change to the arrangements a browser keeps. */
 export type PanelLayoutChange =
   | { readonly kind: 'keep'; readonly layout: PanelLayout }
-  | { readonly kind: 'frames'; readonly id: string; readonly frames: readonly PanelLayoutFrame[] }
+  | {
+      readonly kind: 'frames';
+      readonly id: string;
+      readonly frames: readonly PanelLayoutFrame[];
+      readonly tools?: readonly PanelLayoutTool[];
+    }
   | { readonly kind: 'name'; readonly id: string; readonly name: string }
   | { readonly kind: 'forget'; readonly id: string };
 
@@ -243,7 +294,9 @@ export function changePanelLayouts(raw: string | null, change: PanelLayoutChange
         readPanelLayouts(JSON.stringify(written)).length >= MAX_PANEL_LAYOUTS ? written : [...written, change.layout]
       );
     case 'frames':
-      return JSON.stringify(patched(change.id, { frames: change.frames }));
+      return JSON.stringify(
+        patched(change.id, { frames: change.frames, tools: change.tools?.length ? change.tools : undefined })
+      );
     case 'name':
       return JSON.stringify(patched(change.id, { name: change.name }));
     case 'forget':

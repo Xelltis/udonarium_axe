@@ -136,6 +136,30 @@ class FakeFrame {
 }
 
 /** Counts the frames stood, so the order they were brought to the front in can be read back. */
+/** A tool docked as a frame is, known by its name (see `PanelDockService.tools`). */
+class FakeTool {
+  /** Where it stands docked, and the box it floated at before; null while it floats. */
+  docked: { side: DockSide; place: number; before: PanelBox } | null = null;
+  /** When it was last docked, counted with the frames. */
+  dockedAs = 0;
+  constructor(
+    readonly name: string,
+    readonly box: PanelBox = { left: 700, top: 40, width: 120, height: 40 }
+  ) {}
+  toolName = () => this.name;
+  docking = (): PanelDocking | null =>
+    this.docked ? { spot: { side: this.docked.side, order: this.docked.place }, before: this.docked.before } : null;
+  restingBox = () => this.box;
+  dockAt(at: DockPlace, before: PanelBox): boolean {
+    this.docked = { ...at, before };
+    this.dockedAs = dockings += 1;
+    return true;
+  }
+  undock(): void {
+    this.docked = null;
+  }
+}
+
 let stood = 0;
 /** Counts the frames docked, so the order they were docked in can be read back. */
 let dockings = 0;
@@ -171,6 +195,8 @@ describe('PanelLayoutService', () => {
   let shares: DockShares;
   /** The docking code at hand, which a panel docked has always. */
   let heldDriver: WritableSignal<PanelDockDriver | null>;
+  /** The tools offered to be docked. */
+  let tools: FakeTool[];
 
   function service(): PanelLayoutService {
     return TestBed.inject(PanelLayoutService);
@@ -207,6 +233,7 @@ describe('PanelLayoutService', () => {
     framesMade = [];
     renders = 0;
     columnsSet = [];
+    tools = [];
     driverAtHand = true;
     loads = 0;
     asked = { left: 360, right: 0, top: 0, bottom: 0 };
@@ -260,12 +287,15 @@ describe('PanelLayoutService', () => {
       placeOf: (frame: FakeFrame) => frame.docked?.place ?? 0,
       upperShareAt: (side: DockSide) => (side === 'left' || side === 'right' ? shares[side] : 0.5),
       setColumn: (side: DockSide, width: number, upperShare: number) => columnsSet.push({ side, width, upperShare }),
+      dock: (tool: FakeTool, at: DockPlace, before: PanelBox) => tool.dockAt(at, before),
+      undock: (tool: FakeTool) => tool.undock(),
     } as unknown as PanelDockDriver;
     heldDriver = signal<PanelDockDriver | null>(driver);
     TestBed.overrideProvider(PanelDockService, {
       useValue: {
         driver: heldDriver,
         asked: () => asked,
+        tools: () => tools,
         load: async () => {
           loads += 1;
           if (driverAtHand) heldDriver.set(driver);
@@ -1260,6 +1290,96 @@ describe('PanelLayoutService', () => {
       expect(opened[0].frame?.docked?.side).toBe('left');
       expect(upper.frame?.docked).toEqual({ side: 'right', place: 0, before });
       expect(lower.frame?.docked).toEqual({ side: 'right', place: 1, before });
+    });
+
+    describe('tools docked beside the frames', () => {
+      /** A tool docked at a place of a column, standing as it is. */
+      function dockedTool(name: string, side: DockSide, place: number): FakeTool {
+        const tool = new FakeTool(name);
+        tool.docked = { side, place, before: tool.box };
+        tools.push(tool);
+        return tool;
+      }
+
+      it('keeps the tools docked by their names, sides and places, and nothing of one that floats', () => {
+        dockedTool('plToolbar', 'top', 0);
+        dockedTool('clock', 'left', 1);
+        tools.push(new FakeTool('compass'));
+        open('chatWindow', new FakeFrame({ left: 20, top: 30, width: 320, height: 240 }));
+
+        expect(service().keep('A')!.tools).toEqual([
+          { name: 'plToolbar', side: 'top', slot: 0 },
+          { name: 'clock', side: 'left', slot: 1 },
+        ]);
+      });
+
+      it('keeps the tools docked now over an arrangement, and nothing of them once none is docked', () => {
+        const toolbar = dockedTool('plToolbar', 'top', 0);
+        const kept = service().keep('A')!;
+        toolbar.undock();
+        dockedTool('clock', 'right', 0);
+        service().keepOver(kept.id);
+
+        expect(readPanelLayouts(localStorage.getItem(STORAGE_KEYS.panelLayouts))[0].tools).toEqual([
+          { name: 'clock', side: 'right', slot: 0 },
+        ]);
+
+        tools[1].undock();
+        service().keepOver(kept.id);
+
+        expect(readPanelLayouts(localStorage.getItem(STORAGE_KEYS.panelLayouts))[0]).not.toHaveProperty('tools');
+      });
+
+      it('docks the tools kept at their places among the frames, and leaves every other tool as it stands', async () => {
+        const toolbar = dockedTool('plToolbar', 'left', 0);
+        const chat = open('chatWindow', dockedFrame('left', 1, { left: 0, top: 44, width: 360, height: 856 }));
+        const kept = service().keep('A')!;
+        toolbar.docked = { side: 'right', place: 0, before: toolbar.box };
+        chat.frame!.undock();
+        const compass = dockedTool('compass', 'bottom', 0);
+
+        service().apply(kept.id);
+        await broughtBack();
+
+        expect(toolbar.docked).toEqual({ side: 'left', place: 0, before: toolbar.box });
+        expect(chat.frame!.docked).toEqual({ side: 'left', place: 1, before });
+        expect(toolbar.dockedAs).toBeLessThan(chat.frame!.dockedAs);
+        expect(compass.docked).toEqual({ side: 'bottom', place: 0, before: compass.box });
+      });
+
+      it('passes over a tool kept that is not standing now, and fetches the docking code for the tools alone', async () => {
+        heldDriver.set(null);
+        const layout: PanelLayout = {
+          id: 'tools',
+          name: 'tools',
+          frames: [],
+          tools: [
+            { name: 'handRail', side: 'bottom', slot: 0 },
+            { name: 'clock', side: 'right', slot: 0 },
+          ],
+        };
+        const clock = new FakeTool('clock');
+        tools.push(clock);
+
+        service().takeOffered(layout);
+        await broughtBack();
+
+        expect(loads).toBe(1);
+        expect(clock.docked).toEqual({ side: 'right', place: 0, before: clock.box });
+      });
+
+      it('leaves the tools as they stand for an arrangement kept with none docked', async () => {
+        const clock = dockedTool('clock', 'left', 0);
+        open('chatWindow', new FakeFrame({ left: 400, top: 30, width: 320, height: 240 }));
+        tools.splice(0);
+        const kept = service().keep('A')!;
+        tools.push(clock);
+
+        service().apply(kept.id);
+        await broughtBack();
+
+        expect(clock.docked).toEqual({ side: 'left', place: 0, before: clock.box });
+      });
     });
 
     it('takes a frame kept floating off the column it stands docked in', async () => {

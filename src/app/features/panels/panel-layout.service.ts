@@ -22,6 +22,7 @@ import {
   PanelLayoutDock,
   PanelLayoutFrame,
   PanelLayoutPlan,
+  PanelLayoutTool,
   planPanelLayout,
   readPanelLayouts,
   StandingLayoutPanel,
@@ -144,13 +145,18 @@ export class PanelLayoutService {
   keep(name: string): PanelLayout | null {
     const trimmed = trimPanelLayoutName(name);
     if (trimmed.length < 1 || !this.canApply()) return null;
-    const layout: PanelLayout = { id: generateUuid(), name: trimmed, frames: this.capture() };
+    const layout: PanelLayout = {
+      id: generateUuid(),
+      name: trimmed,
+      frames: this.capture(),
+      ...this.toolsKept(),
+    };
     return this.change({ kind: 'keep', layout }).some((kept) => kept.id === layout.id) ? layout : null;
   }
 
   /** Keeps the panels standing now in place of what an arrangement held, under the name it has. */
   keepOver(id: string): void {
-    if (this.canApply()) this.change({ kind: 'frames', id, frames: this.capture() });
+    if (this.canApply()) this.change({ kind: 'frames', id, frames: this.capture(), tools: this.captureTools() });
   }
 
   /**
@@ -241,6 +247,22 @@ export class PanelLayoutService {
       });
   }
 
+  /** The tools docked now, as an arrangement is written with them: nothing where none is. */
+  private toolsKept(): { tools?: PanelLayoutTool[] } {
+    const tools = this.captureTools();
+    return tools.length > 0 ? { tools } : {};
+  }
+
+  /** The tools docked now, as an arrangement keeps them: each by its name, its side and its place in the column. */
+  private captureTools(): PanelLayoutTool[] {
+    const driver = this.dock.driver();
+    if (!driver) return [];
+    return this.dock.tools().flatMap((tool) => {
+      const spot = tool.docking()?.spot;
+      return spot ? [{ name: tool.toolName(), side: spot.side, slot: driver.placeOf(tool) }] : [];
+    });
+  }
+
   /**
    * Where a frame stands docked, as an arrangement keeps it: its side and place in the column, the
    * box it floated at before, and how wide its column is asked to be and shared; null for a frame
@@ -279,7 +301,9 @@ export class PanelLayoutService {
    */
   takeOffered(layout: PanelLayout, done?: () => void): boolean {
     if (!this.canApply()) return false;
-    if (this.setAside() === null) this.setAside.set({ id: generateUuid(), name: '', frames: this.capture() });
+    if (this.setAside() === null) {
+      this.setAside.set({ id: generateUuid(), name: '', frames: this.capture(), ...this.toolsKept() });
+    }
     this.ask({ id: layout.id, layout, done });
     return true;
   }
@@ -329,7 +353,7 @@ export class PanelLayoutService {
       for (let asked = this.wanted; asked !== null; asked = this.wanted) {
         const layout = asked.layout ?? this.kept().find((kept) => kept.id === asked.id);
         const fetched = layout ? await this.fetchMissing(layout) : null;
-        if (layout?.frames.some((frame) => frame.dock)) await this.dock.load();
+        if (layout?.frames.some((frame) => frame.dock) || (layout?.tools?.length ?? 0) > 0) await this.dock.load();
         // Asked for again while the code was on its way: that one alone is brought back.
         if (this.wanted !== asked) continue;
         this.wanted = null;
@@ -560,7 +584,7 @@ export class PanelLayoutService {
       if (kept.dock) docked.push({ home, kept, dock: kept.dock });
       else home.standAt(this.boxOf(kept), kept.folded);
     });
-    this.dockKept(docked);
+    this.dockKept(docked, layout.tools);
   }
 
   /**
@@ -571,20 +595,44 @@ export class PanelLayoutService {
    * the fold of a docked panel allows. A frame that cannot be docked, as on the screen laid over a
    * stream, where the docking code cannot be had, or in a column already full, floats at the box it
    * stood at before it was docked.
+   *
+   * The tools an arrangement kept docked come off where they stand docked now, back where they
+   * floated, and are docked again at their places among the frames, each where it floats then as
+   * where it comes back to; a tool not standing now is passed over, one that cannot be docked stays
+   * where it floats, and every tool the arrangement does not keep is left as it stands.
    */
-  private dockKept(docked: readonly { home: PanelFrame; kept: PanelLayoutFrame; dock: PanelLayoutDock }[]): void {
+  private dockKept(
+    docked: readonly { home: PanelFrame; kept: PanelLayoutFrame; dock: PanelLayoutDock }[],
+    tools: readonly PanelLayoutTool[] | undefined
+  ): void {
     const driver = this.dock.driver();
     const columns = new Map<DockSide, PanelLayoutDock>();
     for (const { home } of docked) home.undock();
-    const inOrder = [...docked].sort(
-      (a, b) => Number(a.kept.folded) - Number(b.kept.folded) || a.dock.slot - b.dock.slot
-    );
-    for (const { home, kept, dock } of inOrder) {
+    const standing = this.dock.tools();
+    const keptTools = (tools ?? []).flatMap((kept) => {
+      const tool = standing.find((each) => each.toolName() === kept.name);
+      return tool ? [{ dock: null, folded: false, side: kept.side, slot: kept.slot, tool }] : [];
+    });
+    for (const { tool } of keptTools) {
+      const docking = tool.docking();
+      if (docking) driver?.undock(tool, docking.before);
+    }
+    const toPut = [
+      ...docked.map(({ home, kept, dock }) => ({ dock, folded: kept.folded, side: dock.side, slot: dock.slot, home })),
+      ...keptTools,
+    ].sort((a, b) => Number(a.folded) - Number(b.folded) || a.slot - b.slot);
+    for (const put of toPut) {
+      const place = { side: put.side, place: put.slot };
+      if ('tool' in put) {
+        driver?.dock(put.tool, place, put.tool.restingBox());
+        continue;
+      }
+      const { home, dock, folded } = put;
       const before = this.boxOf(dock.before);
-      if (driver && home.dockAt({ side: dock.side, place: dock.slot }, before, kept.folded)) {
+      if (driver && home.dockAt(place, before, folded)) {
         if (!columns.has(dock.side) || dock.slot < columns.get(dock.side)!.slot) columns.set(dock.side, dock);
       } else {
-        home.standAt(before, kept.folded);
+        home.standAt(before, folded);
       }
     }
     for (const [side, dock] of columns) {

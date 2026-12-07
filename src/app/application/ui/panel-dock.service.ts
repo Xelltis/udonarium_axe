@@ -4,6 +4,7 @@ import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import {
   type DockableFrame,
   isDockedTool,
+  isDockTool,
   PANEL_DOCK_DRIVER_LOADER,
   type PanelDockDriver,
 } from '@axe/application/ui/panel-dock-driver';
@@ -164,6 +165,9 @@ export class PanelDockService {
     this.frames.update((frames) => [...frames, frame]);
     return () => this.frames.update((frames) => frames.filter((offered) => offered !== frame));
   }
+
+  /** The tools offered to be docked, known by their names, read as a signal. */
+  readonly tools = computed(() => this.frames().filter(isDockTool));
 
   /** Whether a frame of panels, rather than only tools, is docked at an edge. Read as a signal. */
   holdsPanel(side: DockSide): boolean {

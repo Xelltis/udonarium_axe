@@ -478,3 +478,63 @@ describe('a frame of an arrangement kept docked at a side', () => {
     expect(after({ kind: 'frames', id: 'a', frames: [frameOf(['chatWindow'])] })).not.toHaveProperty('dock');
   });
 });
+
+describe('the tools an arrangement kept docked', () => {
+  const tools = [
+    { name: 'plToolbar', side: 'top' as const, slot: 0 },
+    { name: 'clock', side: 'left' as const, slot: 1 },
+  ];
+  const withTools: PanelLayout = { ...layoutOf([frameOf(['chatWindow'])]), tools };
+  const readTools = (written: unknown) =>
+    readPanelLayouts(JSON.stringify([{ id: 'a', name: 'A', frames: [], tools: written }]))[0].tools;
+
+  it('reads back the tools it wrote, each by its name, its side and its place', () => {
+    expect(readPanelLayouts(writePanelLayouts([withTools]))).toEqual([withTools]);
+    expect(readPanelLayouts(changePanelLayouts(null, { kind: 'keep', layout: withTools }))).toEqual([withTools]);
+  });
+
+  it('writes the tools anew with the frames of the arrangement kept over, and nothing of them where none is docked', () => {
+    const raw = writePanelLayouts([withTools]);
+    const keptOver = (docked?: typeof tools) =>
+      readPanelLayouts(changePanelLayouts(raw, { kind: 'frames', id: 'layout-1', frames: [], tools: docked }))[0];
+
+    expect(keptOver([tools[1]]).tools).toEqual([tools[1]]);
+    expect(keptOver([])).not.toHaveProperty('tools');
+    expect(keptOver()).not.toHaveProperty('tools');
+  });
+
+  it('reads an arrangement kept before tools could be docked with no tools, and keeps them as written by another change', () => {
+    const earlier = { ...layoutOf([frameOf(['chatWindow'])]), id: 'earlier' };
+    const raw = writePanelLayouts([earlier, withTools]);
+
+    expect(readPanelLayouts(raw)[0]).not.toHaveProperty('tools');
+    expect(readPanelLayouts(changePanelLayouts(raw, { kind: 'name', id: 'layout-1', name: '探索' }))[1].tools).toEqual(
+      tools
+    );
+  });
+
+  it('leaves out a tool it cannot read, and the later of two under one name', () => {
+    expect(
+      readTools([
+        { name: '', side: 'left', slot: 0 },
+        { name: 'x'.repeat(41), side: 'left', slot: 0 },
+        { name: 7, side: 'left', slot: 0 },
+        { name: 'clock', side: 'middle', slot: 0 },
+        { name: 'clock', side: 'top', slot: 1 },
+        { name: 'clock', side: 'left', slot: 2 },
+        { name: 'clock', side: 'left', slot: 0.5 },
+        { name: 'clock', side: 'left', slot: '0' },
+        'clock',
+        null,
+        { name: 'clock', side: 'right', slot: 1 },
+        { name: 'clock', side: 'left', slot: 0 },
+      ])
+    ).toEqual([{ name: 'clock', side: 'right', slot: 1 }]);
+  });
+
+  it('reads a list of tools that is no list as none written', () => {
+    expect(readTools({ name: 'clock', side: 'left', slot: 0 })).toBeUndefined();
+    expect(readTools('clock')).toBeUndefined();
+    expect(readTools([])).toEqual([]);
+  });
+});

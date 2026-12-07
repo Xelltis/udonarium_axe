@@ -15,7 +15,7 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { type ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import type { PanelBox, PanelSize } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
-import type { DockHost } from '@axe/application/ui/panel-dock-driver';
+import type { DockTool } from '@axe/application/ui/panel-dock-driver';
 import { PanelDragService } from '@axe/application/ui/panel-drag.service';
 import { pointerOf } from '@axe/application/ui/panel-drag-helpers';
 import { type DockSide, isDockBand, type PanelDocking } from '@axe/domain/ui/panel-dock';
@@ -42,7 +42,7 @@ export const DOCKED_TOOL_ATTRIBUTE = 'data-docked-tool';
  * `placesItself` to leave it alone while it is docked or being carried.
  */
 @Directive({ selector: '[appToolDock]' })
-export class ToolDockDirective implements DockHost {
+export class ToolDockDirective implements DockTool {
   private readonly dock = inject(PanelDockService);
   private readonly panelDrag = inject(PanelDragService);
   private readonly contextMenu = inject(ContextMenuService);
@@ -168,6 +168,10 @@ export class ToolDockDirective implements DockHost {
 
   isFolded(): boolean {
     return false;
+  }
+
+  toolName(): string {
+    return this.name();
   }
 
   toolHeight(): number {

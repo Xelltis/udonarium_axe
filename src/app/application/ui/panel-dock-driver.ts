@@ -70,6 +70,21 @@ export interface DockHost extends DockableFrame {
 }
 
 /**
+ * A tool docked as a frame is, known by a name an arrangement of the windows keeps it under (see
+ * `PanelDockService.tools`).
+ */
+export interface DockTool extends DockHost {
+  toolName(): string;
+  toolHeight(): number;
+  toolWidth(): number;
+}
+
+/** Whether a frame docked is a tool known by a name, which an arrangement of the windows may dock again. */
+export function isDockTool(frame: DockableFrame): frame is DockTool {
+  return isDockedTool(frame) && typeof (frame as Partial<DockTool>).toolName === 'function';
+}
+
+/**
  * The code that docks panels at the sides of the screen and draws them there, fetched the first time
  * a panel is carried by its bar or an arrangement docks one, so a screen with nothing docked never
  * waits for it. A frame is docked only by it, so a frame docked has it at hand.
