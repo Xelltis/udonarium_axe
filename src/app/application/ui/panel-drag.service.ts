@@ -26,6 +26,8 @@ export interface PanelLanding {
 export interface PanelDockAim {
   readonly landing: DockLanding;
   readonly size: PanelSize;
+  /** Whether what is carried is a tool, docked at its own size and never as a tab. */
+  readonly tool?: boolean;
 }
 
 /**
@@ -37,6 +39,9 @@ export interface PanelDockAim {
  * anything else; one let go of near an edge of the screen where it may be docked is docked there,
  * or joins the panel standing there where the column there holds as many as it may.
  *
+ * A tool, such as a toolbar or a clock, is carried the same way to be docked (see `beginTool`),
+ * though onto no frame and into nothing docked as a tab.
+ *
  * The docking code is fetched as a panel that may be docked is taken hold of. Until it is at hand,
  * no panel is docked, and no band says it would be.
  */
@@ -46,6 +51,7 @@ export class PanelDragService {
   private readonly frames = new Map<string, PanelDropFrame>();
   private offered: { frame: PanelDropFrame; zone: PanelDropZone }[] = [];
   private carriedSize: (() => PanelSize) | null = null;
+  private carriedTool: (() => PanelSize) | null = null;
 
   readonly held = signal<PanelDropFrame | null>(null);
   readonly target = signal<PanelDropFrame | null>(null);
@@ -100,6 +106,32 @@ export class PanelDragService {
     );
   }
 
+  /**
+   * Starts carrying a tool that may be docked, as large as `size` says. Only one thing is carried at
+   * a time, so a panel carried before is let go of first.
+   */
+  beginTool(size: () => PanelSize): void {
+    this.cancel();
+    this.carriedTool = size;
+    void this.dock.load();
+  }
+
+  /** Updates where the tool carried would be docked for a pointer position. Ignored while no tool is carried. */
+  moveTool(x: number, y: number): void {
+    const carried = this.carriedTool;
+    if (!carried) return;
+    const size = carried();
+    const landing = this.dock.driver()?.landingAt(x, y, { height: size.height }) ?? null;
+    this.dockAim.set(landing && !landing.join ? { landing, size, tool: true } : null);
+  }
+
+  /** Says where the tool carried would be docked, if anywhere, and forgets it. */
+  endTool(): DockPlace | null {
+    const aim = this.carriedTool ? this.dockAim()?.landing : null;
+    this.cancel();
+    return aim && !aim.join ? aim : null;
+  }
+
   /** Says where the drag landed, and forgets it. */
   end(): PanelLanding {
     const aim = this.dockAim()?.landing;
@@ -115,5 +147,6 @@ export class PanelDragService {
     this.dockAim.set(null);
     this.offered = [];
     this.carriedSize = null;
+    this.carriedTool = null;
   }
 }

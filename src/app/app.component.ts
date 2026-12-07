@@ -283,7 +283,9 @@ export class AppComponent {
    * Whether what docking panels draws besides them is wanted: a panel is carried by its bar, which
    * may be docked, or a column of docked panels stands. Its code is fetched the first time it is.
    */
-  protected readonly dockLayerWanted = computed(() => this.panelDrag.held() !== null || this.dock.docked());
+  protected readonly dockLayerWanted = computed(
+    () => this.panelDrag.held() !== null || this.panelDrag.dockAim() !== null || this.dock.docked()
+  );
   protected readonly firstPerson = inject(FirstPersonService);
   protected readonly thirdPerson = inject(ThirdPersonService);
 

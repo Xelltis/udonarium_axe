@@ -4,6 +4,7 @@ import { WidgetLayoutService, WidgetSpot } from '@axe/application/ui/widget-layo
 import { keepOffDockedColumns, placeWidget, rememberWidget, writtenSpot } from '@axe/application/ui/widget-place';
 import type { TableRange } from '@axe/domain/ui/panel-dock';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 
 /** Where a widget stands until it is dragged, worked out for its element in the table's part of the screen. */
 export type WidgetFallback = (element: HTMLElement, range: TableRange) => WidgetSpot;
@@ -52,6 +53,10 @@ function middleAcross(element: HTMLElement, range: TableRange): number {
  * from them, and stops at their edge as it is dragged. Only the drawing is moved for them; where it
  * was left is written down only once a hand moves it, so it goes back there when they are gone.
  *
+ * A widget docked at an edge of the screen (see `ToolDockDirective`), or being carried to be, is
+ * drawn where docking says, and left alone here; where it was left before is kept, for it to come
+ * back to.
+ *
  * A widget is marked as standing at the edges of the screen (see `SCREEN_EDGE_ATTRIBUTE`), for what
  * is read in the middle of the screen to keep clear of.
  */
@@ -62,6 +67,7 @@ export class WidgetPlaceDirective {
   private readonly injector = inject(Injector);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly draggable = inject(DraggableDirective, { self: true, optional: true });
+  private readonly toolDock = inject(ToolDockDirective, { self: true, optional: true });
 
   readonly name = input.required<string>({ alias: 'appWidgetPlace' });
   readonly fallback = input.required<WidgetFallback>({ alias: 'widgetFallback' });
@@ -72,7 +78,7 @@ export class WidgetPlaceDirective {
 
   constructor() {
     effect((onCleanup) => {
-      if (!this.enabled()) return;
+      if (!this.enabled() || this.toolDock?.placesItself()) return;
       const name = this.name();
       this.dock.columns();
       const pending = afterNextRender(
@@ -88,10 +94,13 @@ export class WidgetPlaceDirective {
       if (this.placed) this.remember();
     });
     this.draggable?.onstart.subscribe(() => (this.heldAt = writtenSpot(this.element)));
-    this.draggable?.onmove.subscribe(() => keepOffDockedColumns(this.element, this.dock));
+    this.draggable?.onmove.subscribe(() => {
+      if (!this.toolDock?.docking()) keepOffDockedColumns(this.element, this.dock);
+    });
     this.draggable?.onend.subscribe(() => this.rememberDrop());
     this.draggable?.oncancel.subscribe(() => this.rememberDrop());
     this.draggable?.onsettle.subscribe(() => {
+      if (this.toolDock?.docking()) return;
       if (this.enabled() && this.dock.docked()) this.place(this.name());
       else this.remember();
     });
@@ -101,10 +110,12 @@ export class WidgetPlaceDirective {
    * Writes where the widget now sits into the saved layout, so it opens there next time.
    *
    * Called when the window settles and when the widget goes away; does nothing while placing is
-   * turned off, nor while panels are docked, which may have moved it in from where it was left.
+   * turned off, nor while panels are docked, which may have moved it in from where it was left, nor
+   * while the widget itself is docked, which is drawn where docking says.
    */
   remember(): void {
-    if (this.enabled() && !this.dock.docked()) rememberWidget(this.layout, this.name(), this.element);
+    if (!this.enabled() || this.dock.docked() || this.toolDock?.docking()) return;
+    rememberWidget(this.layout, this.name(), this.element);
   }
 
   private place(name: string): void {
@@ -113,12 +124,13 @@ export class WidgetPlaceDirective {
 
   /**
    * Writes down where a drag let go of or gave up left the widget. Beside docked panels a press
-   * that moved it nowhere writes nothing, as where it is drawn may not be where it was left.
+   * that moved it nowhere writes nothing, as where it is drawn may not be where it was left, and
+   * nothing is written of a widget docked, or docked by the drop.
    */
   private rememberDrop(): void {
-    if (!this.enabled()) return;
     const held = this.heldAt;
     this.heldAt = null;
+    if (!this.enabled() || this.toolDock?.standsDocked()) return;
     if (this.dock.docked()) {
       const now = writtenSpot(this.element);
       if (held && now && held.left === now.left && held.top === now.top) return;

@@ -76,10 +76,40 @@ export function dockMostAt(side: DockSide): number {
   return isDockBand(side) ? DOCK_BAND_MOST : DOCK_COLUMN_MOST;
 }
 
-/** How wide a column, or how high a band, is drawn at the least at an edge. */
+/** How wide a column, or how high a band, is drawn at the least at an edge where a panel stands. */
 export function dockLeastAt(side: DockSide): number {
   return isDockBand(side) ? DOCK_BAND_LEAST_PX : DOCK_COLUMN_LEAST_PX;
 }
+
+/**
+ * What stands at a place of an edge, as its column or band draws it: a panel, folded to its bar
+ * (`true`) or not (`false`), or a tool, such as a toolbar or a clock, given as the height it is laid
+ * out at across its column or band, in px, which it is drawn as high as.
+ */
+export type DockSlot = boolean | number;
+
+/** Whether what stands at a place of an edge is a tool, drawn as high as it is laid out, rather than a panel. */
+export function isDockTool(slot: DockSlot): slot is number {
+  return typeof slot === 'number';
+}
+
+/**
+ * How wide each column and how high each band is drawn at the least, of the columns and the bands
+ * asked for: as `dockLeastAt` says at an edge where a panel stands, and as asked at one where only
+ * tools stand, which keep the size they are laid out at.
+ */
+export function dockLeasts(asked: DockColumns, holdsPanel: (side: DockSide) => boolean): DockColumns {
+  const least = (side: DockSide) => (holdsPanel(side) ? dockLeastAt(side) : Math.max(0, asked[side]));
+  return { left: least('left'), right: least('right'), top: least('top'), bottom: least('bottom') };
+}
+
+/** The least of each column and band where panels stand at every edge. */
+export const PANEL_DOCK_LEASTS: DockColumns = Object.freeze({
+  left: DOCK_COLUMN_LEAST_PX,
+  right: DOCK_COLUMN_LEAST_PX,
+  top: DOCK_BAND_LEAST_PX,
+  bottom: DOCK_BAND_LEAST_PX,
+});
 
 /**
  * Where a panel is docked: the side, and where it stands in the column there. The column draws the
@@ -178,14 +208,15 @@ export function dockSideAt(x: number, screenWidth: number, y = Number.NaN, scree
 }
 
 /**
- * The box the panel at a place of the column at a side is drawn in, beside a table these columns
- * are drawn at. `folded` says of each panel the column holds, from the top, whether it is folded to
- * its bar. A panel alone in its column is drawn down the whole height of it; two share it by the
- * upper one's share (see `dockColumnHeights`). None where the column is not drawn.
+ * The box what stands at a place of the column at a side is drawn in, beside a table these columns
+ * are drawn at. `slots` says what the column holds, from the top (see `DockSlot`). A panel alone in
+ * its column is drawn down the whole height of it; two share it by the upper one's share (see
+ * `dockSlotHeights`); a tool is drawn as high as it is laid out, at the top of the column where it
+ * stands alone. None where the column is not drawn.
  */
 export function dockSlotBox(
   at: DockPlace,
-  folded: readonly boolean[],
+  slots: readonly DockSlot[],
   columns: DockColumns,
   screen: { readonly width: number; readonly height: number },
   upperShare = 0.5
@@ -197,9 +228,40 @@ export function dockSlotBox(
     return { left: columns.left, top: at.side === 'top' ? 0 : screen.height - width, width: across, height: width };
   }
   const left = at.side === 'left' ? 0 : screen.width - width;
-  if (folded.length < 2) return { left, top: 0, width, height: screen.height };
-  const [upper, lower] = dockColumnHeights(upperShare, screen.height, folded[0] === true, folded[1] === true);
+  if (slots.length < 2) {
+    const alone = slots[0] ?? false;
+    return { left, top: 0, width, height: isDockTool(alone) ? toolHeightIn(alone, screen.height) : screen.height };
+  }
+  const [upper, lower] = dockSlotHeights(slots, upperShare, screen.height);
   return at.place === 0 ? { left, top: 0, width, height: upper } : { left, top: upper, width, height: lower };
+}
+
+/**
+ * How high the upper and the lower of two things standing in a column this high are drawn: two
+ * panels as `dockColumnHeights` shares them, a tool as high as it is laid out and a panel beside it
+ * the rest of the column, or as high as its bar where it is folded, and two tools each as high as
+ * it is laid out, one under the other.
+ */
+export function dockSlotHeights(
+  slots: readonly DockSlot[],
+  upperShare: number,
+  height: number
+): readonly [number, number] {
+  const [upper = false, lower = false] = slots;
+  if (!isDockTool(upper) && !isDockTool(lower)) return dockColumnHeights(upperShare, height, upper, lower);
+  const room = Math.max(0, height);
+  const rest = (slot: boolean, of: number) => (slot ? Math.min(DOCK_FOLDED_PX, of) : of);
+  if (isDockTool(upper)) {
+    const top = toolHeightIn(upper, room);
+    return [top, isDockTool(lower) ? toolHeightIn(lower, room - top) : rest(lower, room - top)];
+  }
+  const bottom = toolHeightIn(lower as number, room);
+  return [rest(upper, room - bottom), bottom];
+}
+
+/** How high a tool laid out this high is drawn in this much room: as high as it is, within the room. */
+function toolHeightIn(height: number, room: number): number {
+  return clamp(Number.isFinite(height) ? Math.round(height) : 0, 0, Math.max(0, room));
 }
 
 /**
@@ -387,15 +449,16 @@ export function dockBandHeightOf(height: number, screenHeight: number): number {
 
 /**
  * Whether a band may be opened at an edge of a screen this high, beside a band at the other edge this
- * high: where both, at least as high as a band is drawn, still leave the table its least height.
+ * high: where both, the new one at least `least` high, still leave the table its least height. A
+ * band for a panel is at least as high as a band is drawn; one for a tool as high as the tool.
  */
-export function bandRoomFor(screenHeight: number, otherHeight: number): boolean {
-  return screenHeight - DOCK_TABLE_LEAST_HEIGHT_PX - Math.max(0, otherHeight) >= DOCK_BAND_LEAST_PX;
+export function bandRoomFor(screenHeight: number, otherHeight: number, least = DOCK_BAND_LEAST_PX): boolean {
+  return screenHeight - DOCK_TABLE_LEAST_HEIGHT_PX - Math.max(0, otherHeight) >= least;
 }
 
-/** A column asked for, as wide as it is drawn at the least, or 0 for none. */
-function askedWidth(width: number): number {
-  return Number.isFinite(width) && width > 0 ? Math.max(DOCK_COLUMN_LEAST_PX, width) : 0;
+/** A column or band asked for, at least `least`, or 0 for none. */
+function askedAtLeast(width: number, least: number): number {
+  return Number.isFinite(width) && width > 0 ? Math.max(least, width) : 0;
 }
 
 /**
@@ -403,28 +466,34 @@ function askedWidth(width: number): number {
  *
  * Each keeps its width while the table keeps its least width between them. On a screen too narrow
  * for that they shrink together, keeping the share each has of what they take, until one is as
- * narrow as a column is drawn; the other then gives up the rest. A screen narrower than docking is
- * offered on draws no column.
+ * narrow as `least` lets it be; the other then gives up the rest. A screen narrower than docking is
+ * offered on draws no column. `least` is where panels stand at every edge unless told otherwise
+ * (see `dockLeasts`).
  */
 export function fitDockColumns(
   asked: DockColumns,
   screenWidth: number,
   screenHeight = Number.POSITIVE_INFINITY,
-  folded: FoldedBands = NO_FOLDED_BANDS
+  folded: FoldedBands = NO_FOLDED_BANDS,
+  least: DockColumns = PANEL_DOCK_LEASTS
 ): DockColumns {
   if (!(screenWidth >= DOCK_SCREEN_LEAST_PX)) return NO_DOCK_COLUMNS;
-  return { ...fitColumns(asked, screenWidth), ...fitBands(asked, screenHeight, folded) };
+  return { ...fitColumns(asked, screenWidth, least), ...fitBands(asked, screenHeight, folded, least) };
 }
 
-function fitColumns(asked: DockColumns, screenWidth: number): { left: number; right: number } {
-  const left = askedWidth(asked.left);
-  const right = askedWidth(asked.right);
+function fitColumns(asked: DockColumns, screenWidth: number, least: DockColumns): { left: number; right: number } {
+  const left = askedAtLeast(asked.left, least.left);
+  const right = askedAtLeast(asked.right, least.right);
   const room = screenWidth - DOCK_TABLE_LEAST_PX;
   if (left + right <= room) return { left, right };
-  if (left === 0) return { left: 0, right: room };
-  if (right === 0) return { left: room, right: 0 };
-  const shared = clamp(Math.round((left / (left + right)) * room), DOCK_COLUMN_LEAST_PX, room - DOCK_COLUMN_LEAST_PX);
-  return { left: shared, right: room - shared };
+  if (left === 0) return { left: 0, right: Math.max(least.right, room) };
+  if (right === 0) return { left: Math.max(least.left, room), right: 0 };
+  const shared = clamp(
+    Math.round((left / (left + right)) * room),
+    least.left,
+    Math.max(least.left, room - least.right)
+  );
+  return { left: shared, right: Math.max(least.right, room - shared) };
 }
 
 /**
@@ -433,23 +502,23 @@ function fitColumns(asked: DockColumns, screenWidth: number): { left: number; ri
  * a screen too low for that they shrink together, keeping the share each has of what they take, but
  * none lower than a band is drawn, the table then given what is left.
  */
-function fitBands(asked: DockColumns, screenHeight: number, folded: FoldedBands): { top: number; bottom: number } {
-  const bar = (side: DockBandSide) => (askedWidth(asked[side]) > 0 && folded[side] ? DOCK_FOLDED_PX : 0);
-  const open = (side: DockBandSide) => (bar(side) > 0 ? 0 : askedBand(asked[side]));
+function fitBands(
+  asked: DockColumns,
+  screenHeight: number,
+  folded: FoldedBands,
+  least: DockColumns
+): { top: number; bottom: number } {
+  const bar = (side: DockBandSide) => (asked[side] > 0 && folded[side] ? DOCK_FOLDED_PX : 0);
+  const open = (side: DockBandSide) => (bar(side) > 0 ? 0 : askedAtLeast(asked[side], least[side]));
   const top = open('top');
   const bottom = open('bottom');
   const room = screenHeight - DOCK_TABLE_LEAST_HEIGHT_PX - bar('top') - bar('bottom');
   if (!Number.isFinite(screenHeight) || top + bottom <= room) {
     return { top: top || bar('top'), bottom: bottom || bar('bottom') };
   }
-  const shrunk = (height: number) =>
-    height > 0 ? Math.max(DOCK_BAND_LEAST_PX, Math.floor((height / (top + bottom)) * Math.max(0, room))) : 0;
-  return { top: shrunk(top) || bar('top'), bottom: shrunk(bottom) || bar('bottom') };
-}
-
-/** A band asked for, as high as it is drawn at the least, or 0 for none. */
-function askedBand(height: number): number {
-  return Number.isFinite(height) && height > 0 ? Math.max(DOCK_BAND_LEAST_PX, height) : 0;
+  const shrunk = (side: DockBandSide, height: number) =>
+    height > 0 ? Math.max(least[side], Math.floor((height / (top + bottom)) * Math.max(0, room))) : 0;
+  return { top: shrunk('top', top) || bar('top'), bottom: shrunk('bottom', bottom) || bar('bottom') };
 }
 
 /**

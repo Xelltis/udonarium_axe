@@ -16,9 +16,11 @@ import {
   dockColumnHeights,
   dockColumnWidthOf,
   dockLandingAt,
+  dockLeasts,
   dockOrderFor,
   dockSideAt,
   dockSlotBox,
+  dockSlotHeights,
   draggedBandHeight,
   draggedColumnWidth,
   draggedUpperShare,
@@ -26,6 +28,7 @@ import {
   hasDockColumns,
   isDockBand,
   isDockSide,
+  isDockTool,
   keptAcross,
   keptDown,
   NO_DOCK_COLUMNS,
@@ -554,6 +557,74 @@ describe('panel dock', () => {
     it('reads the width kept for a band as its height, and writes it so', () => {
       expect(columnWidthAt(columns, 'bottom')).toBe(180);
       expect(withColumnWidth(columns, 'top', 220)).toEqual({ ...columns, top: 220 });
+    });
+  });
+  describe('tools docked beside panels', () => {
+    const screen = { width: 1280, height: 800 };
+
+    it('tells a tool, given as its height, from a panel, given as whether it is folded', () => {
+      expect(isDockTool(48)).toBe(true);
+      expect(isDockTool(0)).toBe(true);
+      expect(isDockTool(false)).toBe(false);
+      expect(isDockTool(true)).toBe(false);
+    });
+
+    it('draws a tool alone in a column as high as it is laid out, at the top of the column', () => {
+      const columns = { left: 64, right: 0, top: 0, bottom: 0 };
+
+      expect(dockSlotBox({ side: 'left', place: 0 }, [300], columns, screen)).toEqual({
+        left: 0,
+        top: 0,
+        width: 64,
+        height: 300,
+      });
+      expect(dockSlotBox({ side: 'left', place: 0 }, [1200], columns, screen)?.height).toBe(800);
+    });
+
+    it('draws a tool beside a panel as high as it is laid out, and the panel down the rest', () => {
+      expect(dockSlotHeights([120, false], 0.5, 800)).toEqual([120, 680]);
+      expect(dockSlotHeights([false, 120], 0.5, 800)).toEqual([680, 120]);
+      expect(dockSlotHeights([120, true], 0.5, 800)).toEqual([120, DOCK_FOLDED_PX]);
+      expect(dockSlotHeights([true, 120], 0.5, 800)).toEqual([DOCK_FOLDED_PX, 120]);
+    });
+
+    it('draws two tools in a column each as high as it is laid out, one under the other', () => {
+      expect(dockSlotHeights([120, 200], 0.5, 800)).toEqual([120, 200]);
+      expect(dockSlotHeights([700, 200], 0.5, 800)).toEqual([700, 100]);
+    });
+
+    it('shares a column between two panels as before', () => {
+      expect(dockSlotHeights([false, false], 0.25, 800)).toEqual(dockColumnHeights(0.25, 800, false, false));
+    });
+
+    it('keeps an edge of tools alone at its size, and one with a panel at least as wide as a panel', () => {
+      const asked = { left: 64, right: 64, top: 40, bottom: 40 };
+      const leasts = dockLeasts(asked, (side) => side === 'right' || side === 'bottom');
+
+      expect(leasts).toEqual({ left: 64, right: DOCK_COLUMN_LEAST_PX, top: 40, bottom: DOCK_BAND_LEAST_PX });
+      expect(fitDockColumns(asked, 1280, 800, undefined, leasts)).toEqual({
+        left: 64,
+        right: DOCK_COLUMN_LEAST_PX,
+        top: 40,
+        bottom: DOCK_BAND_LEAST_PX,
+      });
+    });
+
+    it('draws a band of a tool as high as the tool, across between the columns', () => {
+      const columns = { left: 200, right: 0, top: 44, bottom: 0 };
+
+      expect(dockSlotBox({ side: 'top', place: 0 }, [44], columns, screen)).toEqual({
+        left: 200,
+        top: 0,
+        width: 1080,
+        height: 44,
+      });
+    });
+
+    it('opens a band for a tool wherever the tool and the table both fit', () => {
+      expect(bandRoomFor(340, 0)).toBe(false);
+      expect(bandRoomFor(340, 0, 44)).toBe(true);
+      expect(bandRoomFor(340, 80, 44)).toBe(false);
     });
   });
 });

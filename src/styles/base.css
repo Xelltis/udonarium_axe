@@ -273,6 +273,13 @@ body {
   top: calc(50% + (var(--axe-table-top, 0px) - var(--axe-table-bottom, 0px)) / 2);
 }
 
+/* A tool docked at an edge of the screen stands behind the panels that float, as docked panels do, and comes
+   back to the layer it floats on while it holds the focus, so that what it opens is seen in front of them.
+   ToolDockDirective marks it, and keeps that layer in --axe-tool-layer. */
+[data-docked-tool]:focus-within {
+  z-index: var(--axe-tool-layer) !important;
+}
+
 /* The dense layout a reader may choose on a wide screen: DenseLayoutService marks the root of every document
    the app draws into with data-dense while it is on, and a class under dense: is what a part draws then. */
 @custom-variant dense (&:where([data-dense] *));

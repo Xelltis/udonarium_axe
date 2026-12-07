@@ -4,6 +4,7 @@ import type { WidgetSpot } from '@axe/application/ui/widget-layout.service';
 import { keepOffDockedColumns, writtenSpot } from '@axe/application/ui/widget-place';
 import { keptAcross, keptDown } from '@axe/domain/ui/panel-dock';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 
 /** How far in from the panels docked at the table's edges a thing drawn in from them stands, in px. */
 const PULLED_GAP_PX = 8;
@@ -15,7 +16,8 @@ const PULLED_GAP_PX = 8;
  * Asked to pull it as well, it draws the thing in from panels docked over where it stands, and puts
  * it back there once they are gone, unless something has moved it from where it was drawn in the
  * meantime, as a hand dragging it does. Only the drawing is moved: what the thing keeps of where it
- * was put is its own.
+ * was put is its own. A thing docked at an edge of the screen (see `ToolDockDirective`), or being
+ * carried to be, is drawn where docking says, and left alone here.
  */
 @Directive({ selector: '[appTableBound]' })
 export class TableBoundDirective {
@@ -23,6 +25,7 @@ export class TableBoundDirective {
   private readonly injector = inject(Injector);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly draggable = inject(DraggableDirective, { self: true, optional: true });
+  private readonly toolDock = inject(ToolDockDirective, { self: true, optional: true });
 
   /** Whether the thing is drawn in from docked panels as they come, and put back as they go. */
   readonly pulls = input(false, { alias: 'tableBound.pulls' });
@@ -31,10 +34,12 @@ export class TableBoundDirective {
   private drawnAt: WidgetSpot | null = null;
 
   constructor() {
-    this.draggable?.onmove.subscribe(() => keepOffDockedColumns(this.element, this.dock));
+    this.draggable?.onmove.subscribe(() => {
+      if (!this.toolDock?.docking()) keepOffDockedColumns(this.element, this.dock);
+    });
     effect((onCleanup) => {
       this.dock.columns();
-      if (!this.pulls()) return;
+      if (!this.pulls() || this.toolDock?.placesItself()) return;
       const pending = afterNextRender(() => untracked(() => this.pull()), { injector: this.injector });
       onCleanup(() => pending.destroy());
     });

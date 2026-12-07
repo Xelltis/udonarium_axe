@@ -3,6 +3,7 @@ import { computed, DestroyRef, effect, inject, Injectable, signal } from '@angul
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import {
   type DockableFrame,
+  isDockedTool,
   PANEL_DOCK_DRIVER_LOADER,
   type PanelDockDriver,
 } from '@axe/application/ui/panel-dock-driver';
@@ -11,11 +12,13 @@ import {
   columnWidthAt,
   DOCK_SIDES,
   type DockColumns,
+  dockLeasts,
   type DockSide,
   type DockSpot,
   fitDockColumns,
   type FoldedBands,
   hasDockColumns,
+  isDockBand,
   NO_DOCK_COLUMNS,
   sameDockColumns,
   type TableRange,
@@ -92,17 +95,36 @@ export class PanelDockService {
 
   /**
    * How wide the columns are asked to be: as kept for each side a panel is docked at, and none
-   * elsewhere, before they are fitted to the screen.
+   * elsewhere, before they are fitted to the screen. Where only tools stand, a column is as wide as
+   * the widest of them floated, and a band as high as the highest is laid out.
    */
   readonly asked = computed<DockColumns>(
     () => {
       const docked = this.dockedFrames();
-      const at = (side: DockSide) =>
-        docked.some((held) => held.spot.side === side) ? columnWidthAt(this.widths(), side) : 0;
+      const at = (side: DockSide) => {
+        const held = docked.filter((one) => one.spot.side === side);
+        if (held.length < 1) return 0;
+        if (held.some((one) => !isDockedTool(one.frame))) return columnWidthAt(this.widths(), side);
+        const across = (one: DockedFrame) =>
+          isDockBand(side)
+            ? isDockedTool(one.frame)
+              ? one.frame.toolHeight()
+              : 0
+            : (one.frame.docking()?.before.width ?? 0);
+        return Math.round(Math.max(...held.map(across)));
+      };
       return { left: at('left'), right: at('right'), top: at('top'), bottom: at('bottom') };
     },
     { equal: sameDockColumns }
   );
+
+  /**
+   * How wide each column and how high each band is drawn at the least: as a column or a band of
+   * panels is at an edge where a panel stands, and as asked where only tools stand (see `dockLeasts`).
+   */
+  readonly leasts = computed<DockColumns>(() => dockLeasts(this.asked(), (side) => this.holdsPanel(side)), {
+    equal: sameDockColumns,
+  });
 
   /** Which bands, at the top and the bottom, are folded to their bars, and drawn as high as them. */
   readonly foldedBands = computed<FoldedBands>(
@@ -143,6 +165,11 @@ export class PanelDockService {
   register(frame: DockableFrame): () => void {
     this.frames.update((frames) => [...frames, frame]);
     return () => this.frames.update((frames) => frames.filter((offered) => offered !== frame));
+  }
+
+  /** Whether a frame of panels, rather than only tools, is docked at an edge. Read as a signal. */
+  holdsPanel(side: DockSide): boolean {
+    return this.dockedFrames().some((held) => held.spot.side === side && !isDockedTool(held.frame));
   }
 
   /** Has the column at a side drawn this wide, or the band at the top or the bottom this high, fitted to the screen. */
@@ -192,7 +219,7 @@ export class PanelDockService {
 
   private columnsOn(screen: { width: number; height: number }): DockColumns {
     return this.allowed()
-      ? fitDockColumns(this.asked(), screen.width, screen.height, this.foldedBands())
+      ? fitDockColumns(this.asked(), screen.width, screen.height, this.foldedBands(), this.leasts())
       : NO_DOCK_COLUMNS;
   }
 

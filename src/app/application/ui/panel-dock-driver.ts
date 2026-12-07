@@ -2,12 +2,25 @@ import { type ElementRef, InjectionToken, type Signal, type WritableSignal } fro
 import type { PanelBox, PanelSize } from '@axe/application/ui/panel.service';
 import type { DockLanding, DockPlace, DockSide, PanelDocking } from '@axe/domain/ui/panel-dock';
 
-/** A frame panels stand in, as the columns read it: where it is docked, if anywhere, and whether it is folded to its bar. */
+/**
+ * A frame panels stand in, or a tool such as a toolbar or a clock, as the columns read it: where it
+ * is docked, if anywhere, whether it is folded to its bar, and for a tool how high it is laid out.
+ */
 export interface DockableFrame {
   /** Where the frame is docked and the box it stood at before, read as a signal; null while it floats. */
   docking(): PanelDocking | null;
   /** Whether the frame is folded to its bar, read as a signal. */
   isFolded(): boolean;
+  /**
+   * How high a tool is laid out, in px, read as a signal: across its column or band while it is
+   * docked, which it is drawn as high as. A frame of panels has none, and fills its place instead.
+   */
+  toolHeight?(): number;
+}
+
+/** Whether what is docked is a tool, drawn as high as it is laid out, rather than a frame of panels. */
+export function isDockedTool(frame: DockableFrame): frame is DockableFrame & { toolHeight(): number } {
+  return typeof frame.toolHeight === 'function';
 }
 
 /**
@@ -56,9 +69,11 @@ export interface DockHost extends DockableFrame {
 export interface PanelDockDriver {
   /**
    * Where a panel let go of with the pointer here would land beside a column, on a screen panels may
-   * be docked on; none away from an edge. Read as a signal, it is followed as panels come and go.
+   * be docked on; none away from an edge. A tool, given with the height it is laid out at, lands only
+   * where there is room for it, and never into what stands there as a tab. Read as a signal, it is
+   * followed as panels come and go.
    */
-  landingAt(x: number, y: number): DockLanding | null;
+  landingAt(x: number, y: number, tool?: { readonly height: number } | null): DockLanding | null;
   /** The frame standing at a place of a column, which a panel landing there as a tab goes into; none where none does. */
   frameAt(at: DockPlace): DockableFrame | null;
   /**

@@ -66,14 +66,15 @@ export class PanelDockLayerComponent {
   /** The band showing where the panel carried would land if let go of now; null while it would not. */
   protected readonly band = computed<DockBand | null>(() => {
     const aim = this.drag.dockAim();
-    const box = aim ? this.docker.previewAt(aim.landing, aim.size) : null;
+    const box = aim ? this.docker.previewAt(aim.landing, aim.size, aim.tool) : null;
     if (!aim || !box) return null;
     return { box, label: this.t(aim.landing.join ? 'ui.panel.dockJoin' : LANDING_LABEL[aim.landing.side]) };
   });
 
   /**
    * The edges of the columns and the bands drawn, each where it meets the table. A band folded to its
-   * bar has none, as it is as high as its bar.
+   * bar has none, as it is as high as its bar, and neither has an edge where only tools stand, as
+   * they keep the size they are laid out at.
    */
   protected readonly edges = computed<readonly DockEdge[]>(() => {
     const columns = this.dock.columns();
@@ -81,7 +82,7 @@ export class PanelDockLayerComponent {
     const across = Math.max(0, this.dock.screen().width - columns.left - columns.right);
     return DOCK_SIDES.flatMap((side): DockEdge[] => {
       const inset = columns[side];
-      if (!(inset > 0)) return [];
+      if (!(inset > 0) || !this.dock.holdsPanel(side)) return [];
       if (!isDockBand(side)) return [{ side, inset, across: false, left: 0, width: 0 }];
       return folded[side] ? [] : [{ side, inset, across: true, left: columns.left, width: across }];
     });
