@@ -1,12 +1,13 @@
 <div
   #fabMenu
-  class="group dense:w-11 fixed top-0 left-0 z-200 flex w-14 cursor-grab justify-center active:cursor-grabbing"
+  class="group dense:w-11 docked-column:w-40 fixed top-0 left-0 z-200 flex w-14 cursor-grab justify-center active:cursor-grabbing"
   data-testid="fab-menu"
   data-table-anchor
   [class.open]="fabOpen() || guide.shown() || dockedSide() !== null"
-  [class.w-auto!]="dockedSide() !== null"
+  [class.w-auto!]="dockedBand() !== null"
+  [class.items-stretch]="dockedColumn()"
   [class.gap-2]="dockedSide() !== null"
-  [class.items-center]="dockedSide() !== null"
+  [class.items-center]="dockedBand() !== null"
   [class.flex-col-reverse]="dockedSide() === 'left' || dockedSide() === 'right'"
   [class.flex-row-reverse]="dockedBand() !== null"
   appDraggable
@@ -21,9 +22,10 @@
 >
   <nav
     class="panel-no-drag border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md dense:w-11 dense:[@media(max-height:760px)]:w-24 pointer-events-none absolute z-8 w-14 cursor-default border border-solid opacity-0 [backdrop-filter:blur(24px)_saturate(1.5)] transition-[transform,opacity] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] group-[.open]:pointer-events-auto group-[.open]:translate-y-0 group-[.open]:opacity-100 [@media(max-height:760px)]:w-28"
-    [ngClass]="[fabDrawerPlace(), fabNameSide(), guide.shown() ? fabGuideDrawer : '']"
+    [ngClass]="[fabDrawerPlace(), fabNameSide(), guide.shown() && dockedSide() === null ? fabGuideDrawer : '']"
     [class.static!]="dockedSide() !== null"
     [class.w-auto!]="dockedBand() !== null"
+    [class.w-full!]="dockedColumn()"
     [class.invisible]="sheetStands()"
     [attr.data-button-guide-keep]="guide.shown() ? '' : null"
     [attr.data-shortcut-sheet-avoid]="guide.shown() ? '' : null"
@@ -31,8 +33,9 @@
   >
     <ul
       class="dense:p-1 m-0 list-none p-1.5"
-      [ngClass]="guide.shown() ? '' : fabColumns"
+      [ngClass]="guide.shown() || dockedColumn() ? '' : fabColumns"
       [class.flex]="dockedBand() !== null"
+      [class.flex-wrap]="dockedBand() !== null"
     >
       @for (node of fabNodes(); track node.id) {
         <li
@@ -40,8 +43,8 @@
           role="button"
           [attr.tabindex]="navOut() ? 0 : -1"
           [class.text-ui-accent]="fabSubmenu() === node.id || (!isGroup(node) && $any(node).lit)"
-          [class.after:hidden]="(isGroup(node) && fabSubmenu() !== null) || guide.shown()"
-          [ngClass]="guide.shown() ? fabGuideRow : ''"
+          [class.after:hidden]="(isGroup(node) && fabSubmenu() !== null) || guide.shown() || dockedSide() !== null"
+          [ngClass]="fabItemLook()"
           [attr.data-label]="fabNodeLabel(node)"
           [attr.aria-label]="fabNodeLabel(node)"
           [attr.data-testid]="node.testId"
@@ -58,6 +61,9 @@
           <i class="material-icons" [class.vibration-amine]="node.id === 'saveLoad' && roomFiles.isSaving()">{{
             node.icon
           }}</i>
+          @if (dockedSide() !== null) {
+            <span class="min-w-0 wrap-break-word" data-testid="fab-docked-name">{{ fabNodeLabel(node) }}</span>
+          }
           @if (guide.shown()) {
             <span
               class="text-ui-text absolute top-1/2 z-10 flex -translate-y-1/2 items-center gap-1 whitespace-nowrap"

@@ -49,6 +49,8 @@ import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import { topLeftFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import {
   FAB_COLUMN_CLASSES,
+  FAB_DOCKED_BAND_ITEM_CLASSES,
+  FAB_DOCKED_COLUMN_ROW_CLASSES,
   FAB_GUIDE_DRAWER_CLASSES,
   FAB_GUIDE_ROW_CLASSES,
   fabBandLabelClasses,
@@ -126,6 +128,22 @@ export class FabDrawerComponent {
     const side = this.dockedSide();
     return side === 'top' || side === 'bottom' ? side : null;
   });
+  /** Whether the menu is docked in a column at the left or the right. */
+  protected readonly dockedColumn = computed(() => {
+    const side = this.dockedSide();
+    return side === 'left' || side === 'right';
+  });
+
+  /**
+   * How an item of the drawer is drawn: docked, as a row of its mark and its name down a column or
+   * its mark over its name across a band, the name written out rather than shown as the pointer
+   * rests on it; floating, with the rows made low in a short window while every name is written out.
+   */
+  protected readonly fabItemLook = computed(() => {
+    if (this.dockedColumn()) return FAB_DOCKED_COLUMN_ROW_CLASSES;
+    if (this.dockedBand()) return FAB_DOCKED_BAND_ITEM_CLASSES;
+    return this.guide.shown() ? FAB_GUIDE_ROW_CLASSES : '';
+  });
 
   /**
    * Whether the menu is out as the narrow column of marks: the way this seat has it, whenever every
@@ -189,7 +207,6 @@ export class FabDrawerComponent {
   /** Whether every button in the drawer and on the toolbars is saying what it is. */
   protected readonly guide = inject(ButtonGuideService);
   protected readonly fabGuideDrawer = FAB_GUIDE_DRAWER_CLASSES;
-  protected readonly fabGuideRow = FAB_GUIDE_ROW_CLASSES;
 
   /** The drawer as this seat is offered it, in the order this screen has it arranged. */
   protected readonly fabNodes = computed<MenuNodeView[]>(() => this.menuCommands.viewOf(this.fabLayout()));

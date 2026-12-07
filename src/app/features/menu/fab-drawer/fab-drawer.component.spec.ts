@@ -402,12 +402,47 @@ describe('FabDrawerComponent', () => {
       expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.menuState)!)).toMatchObject({ open: false });
     });
 
-    it('lays its marks out across a band, its small menus and names hung onto the table', async () => {
+    it('lays its items out across a band, each mark with its name written under it', async () => {
       await dockAt('top');
+      const items = [...nav().querySelectorAll<HTMLElement>('li[data-fab-node]')];
 
       expect(drawer().classList).toContain('flex-row-reverse');
       expect(nav().querySelector('ul')!.classList).toContain('flex');
-      expect(nav().className).toContain('[&_[data-label]]:after:top-[calc(100%+10px)]!');
+      expect(items.length).toBeGreaterThan(0);
+      for (const item of items) {
+        expect(item.classList).toContain('flex-col');
+        expect(item.classList).toContain('after:hidden');
+        expect(item.querySelector('[data-testid="fab-docked-name"]')?.textContent?.trim()).toBe(
+          item.getAttribute('aria-label')
+        );
+      }
+    });
+
+    it('lays its items out down a column as rows of a mark and its name, as wide as the column', async () => {
+      await dockAt('right');
+      const items = [...nav().querySelectorAll<HTMLElement>('li[data-fab-node]')];
+
+      expect(drawer().classList).toContain('items-stretch');
+      expect(nav().classList).toContain('w-full!');
+      expect(items.length).toBeGreaterThan(0);
+      for (const item of items) {
+        expect(item.classList).toContain('w-full!');
+        expect(item.classList).toContain('justify-start!');
+        expect(item.classList).toContain('after:hidden');
+        expect(item.querySelector('[data-testid="fab-docked-name"]')?.textContent?.trim()).toBe(
+          item.getAttribute('aria-label')
+        );
+      }
+    });
+
+    it('writes no names beside its marks while it floats, which show as the pointer rests on them', async () => {
+      await dockAt('left');
+      fixture.debugElement.query(By.directive(ToolDockDirective)).injector.get(ToolDockDirective).docking.set(null);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(nav().querySelector('[data-testid="fab-docked-name"]')).toBeNull();
+      expect(nav().querySelector('li[data-fab-node]')!.classList).not.toContain('after:hidden');
     });
 
     it('offers the way off its edge from its button, among what the button offers', async () => {

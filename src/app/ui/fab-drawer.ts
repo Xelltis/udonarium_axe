@@ -95,6 +95,20 @@ export const FAB_GUIDE_DRAWER_CLASSES = '[@media(max-height:760px)]:w-14!';
 export const FAB_GUIDE_ROW_CLASSES = '[@media(max-height:760px)]:h-7!';
 
 /**
+ * One item of the drawer docked in a column at the left or the right: a row of its mark and its
+ * name, as wide as the column, the name written out in full and wrapped where it is long.
+ */
+export const FAB_DOCKED_COLUMN_ROW_CLASSES =
+  'size-auto! min-h-9 w-full! justify-start! gap-2 px-2 py-1 text-left text-[12px]/4 [&_i]:shrink-0';
+
+/**
+ * One item of the drawer docked in a band at the top or the bottom: its mark with its name under it,
+ * the name wrapped where it is long.
+ */
+export const FAB_DOCKED_BAND_ITEM_CLASSES =
+  'h-auto! min-h-11 w-auto! max-w-28 min-w-16 flex-col gap-0.5 px-1 py-1 text-center text-[10px]/3';
+
+/**
  * Where something opened from an item in the drawer is hung: beside the drawer, on the same side
  * the names of its items are written on, so it opens onto the screen rather than off it.
  */
