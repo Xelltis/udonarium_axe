@@ -28,6 +28,9 @@ const OPEN_CELLS: readonly Point[] = [
   { x: 2.5, y: 9 },
 ];
 
+/** How wide a cell of the sample room's table is, in table pixels; a picture let go lies on its lines. */
+const CELL_PX = 50;
+
 /** How long a press on the bare table is held before it opens a marquee, a little past the table's own wait. */
 const LONG_PRESS_MS = 500;
 
@@ -54,7 +57,8 @@ function isBare(page: Page, at: Point): Promise<boolean> {
 /** A cell of the open ground with nothing on it, picking or the page, as a point of the board in table pixels. */
 async function openGround(page: Page): Promise<Point> {
   for (const cell of OPEN_CELLS) {
-    if (await isBare(page, await onPage(page, cell.x * 50, cell.y * 50))) return { x: cell.x * 50, y: cell.y * 50 };
+    if (await isBare(page, await onPage(page, cell.x * CELL_PX, cell.y * CELL_PX)))
+      return { x: cell.x * CELL_PX, y: cell.y * CELL_PX };
   }
   throw new Error('no open ground on the table');
 }
@@ -68,6 +72,16 @@ function movableOf(page: Page): Locator {
 async function cornerOf(page: Page): Promise<Point> {
   const [x, y] = ((await movableOf(page).getAttribute('data-location')) ?? '').split(',').map(Number);
   return { x, y };
+}
+
+/**
+ * Checks a point of the board against the one looked for, a table pixel either way: the page is
+ * pressed at a whole pixel of the screen, and the point of the board under it is read back short of
+ * the one projected there by the part of a pixel it was moved.
+ */
+function expectWithinAPixel(point: Point, wanted: Point): void {
+  expect(Math.abs(point.x - wanted.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(point.y - wanted.y)).toBeLessThanOrEqual(1);
 }
 
 /** Lays a picture four cells by two on the floor with its middle at a point of the board, from the table's menu. */
@@ -101,7 +115,8 @@ test.describe('a picture laid on the floor, on a table drawn nowhere', () => {
   }) => {
     const middle = await openGround(page);
     const id = await layPicture(page, middle);
-    expect(await cornerOf(page)).toEqual({ x: middle.x - 100, y: middle.y - 50 });
+    const laid = await cornerOf(page);
+    expectWithinAPixel(laid, { x: middle.x - 100, y: middle.y - 50 });
 
     const from = await onPage(page, middle.x, middle.y);
     expect(await page.evaluate(({ x, y }) => window.__axeTable.pressedAt(x, y), from)).toBe(id);
@@ -111,7 +126,7 @@ test.describe('a picture laid on the floor, on a table drawn nowhere', () => {
     await page.mouse.move(to.x, to.y, { steps: 8 });
     await page.mouse.up();
     await expect.poll(async () => (await cornerOf(page)).x).toBeGreaterThan(middle.x - 100 + 60);
-    expect((await cornerOf(page)).y).toBeCloseTo(middle.y - 50, -1);
+    expect((await cornerOf(page)).y).toBe(Math.round(laid.y / CELL_PX) * CELL_PX);
 
     await whenTableIdle(page);
     const moved = await onPage(page, middle.x + 100, middle.y);
