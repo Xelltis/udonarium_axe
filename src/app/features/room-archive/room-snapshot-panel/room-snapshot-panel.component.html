@@ -3,13 +3,13 @@
     <p class="text-ui-muted text-[0.8rem] leading-[1.7]">{{ 'feature.roomArchive.panel.unsupported' | transloco }}</p>
   } @else {
     <p class="text-ui-muted text-[0.75rem] leading-[1.6]">{{ 'feature.roomArchive.panel.hint' | transloco }}</p>
-    <div class="flex items-center justify-between gap-2">
+    <div class="narrow:flex-wrap flex items-center justify-between gap-2">
       <span class="text-ui-muted text-[0.75rem]">
         {{
           'feature.roomArchive.panel.summary' | transloco: { count: snapshots().length, totalSize: totalSizeLabel() }
         }}
       </span>
-      <div class="flex gap-1.5">
+      <div class="narrow:flex-wrap flex gap-1.5">
         <button
           class="rounded-ui-sm border-ui-accent bg-ui-accent-solid hover:border-ui-accent-hover hover:bg-ui-accent-solid-hover cursor-pointer border border-solid px-[0.9em] py-[0.35em] text-[0.78rem] text-white hover:shadow-[0_0_0_3px_var(--ui-accent-glow)]"
           [disabled]="!canEdit || isCapturing()"
@@ -44,9 +44,9 @@
       <ul class="m-0 flex list-none flex-col gap-1.5 overflow-y-auto p-0">
         @for (meta of snapshots(); track meta.id) {
           <li
-            class="border-ui-border-panel bg-ui-elevated rounded-ui flex items-center gap-2 border border-solid px-2.5 py-2"
+            class="border-ui-border-panel bg-ui-elevated rounded-ui narrow:flex-wrap flex items-center gap-2 border border-solid px-2.5 py-2"
           >
-            <div class="flex min-w-0 flex-1 flex-col">
+            <div class="narrow:basis-full flex min-w-0 flex-1 flex-col">
               <span class="truncate text-[0.82rem]">{{ savedAtLabel(meta) }}</span>
               <span class="text-ui-muted truncate text-[0.72rem]">
                 {{ meta.roomName || ('feature.roomArchive.panel.offlineRoom' | transloco) }} ・

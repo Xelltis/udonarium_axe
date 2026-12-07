@@ -95,6 +95,12 @@
     border-color: var(--ui-accent);
     box-shadow: 0 0 0 3px var(--ui-accent-glow);
   }
+  /* In a panel body made narrow, a select is never wider than the row it stands in, however long its choices are:
+     the text of the chosen one is cut instead of the select standing out of the panel. */
+  [data-panel-narrow] select {
+    max-width: 100%;
+    min-width: 0;
+  }
 
   /* Scrollbars, kept thin and sleek */
   ::-webkit-scrollbar {

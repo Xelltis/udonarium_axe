@@ -172,7 +172,7 @@
           }
         </div>
       }
-      <label class="text-ui-text flex items-center gap-1.5 text-[13px] select-none">
+      <label class="text-ui-text narrow:flex-wrap flex items-center gap-1.5 text-[13px] select-none">
         <span class="flex-1">{{ 'feature.tabletop.topDownLook.treatment' | transloco }}</span>
         <select
           class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1 py-0.5 text-[13px]"
@@ -201,7 +201,7 @@
     </div>
 
     <div class="flex flex-col gap-1.5" [attr.inert]="isEditable() ? null : ''">
-      <label class="text-ui-text flex items-center gap-1.5 text-[13px] select-none">
+      <label class="text-ui-text narrow:flex-wrap flex items-center gap-1.5 text-[13px] select-none">
         <span class="flex-1">{{ 'feature.roomSettings.facingMark' | transloco }}</span>
         <span class="text-ui-muted border-ui-border-panel rounded-ui-sm border border-solid px-1 text-[10px]">{{
           'feature.tabletop.displaySetting.scopeRoom' | transloco
@@ -251,7 +251,7 @@
     </label>
 
     <div
-      class="border-ui-border-panel bg-ui-input/35 grid grid-cols-[9.5rem_1fr] items-center gap-2 rounded-md border border-solid p-2"
+      class="border-ui-border-panel bg-ui-input/35 narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[9.5rem_1fr] items-center gap-2 rounded-md border border-solid p-2"
       [class.opacity-45]="!multiAngleEnabled"
     >
       <label class="text-ui-text col-span-2 flex cursor-pointer items-center gap-1.5 text-[12px] select-none">
@@ -369,7 +369,7 @@
     </div>
     <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.roomSettings.tickerHint' | transloco }}</p>
 
-    <label class="text-ui-text flex items-center gap-1.5 text-[13px] select-none">
+    <label class="text-ui-text narrow:flex-wrap flex items-center gap-1.5 text-[13px] select-none">
       <span class="flex-1">{{ 'feature.media.cutIn.multiDirection' | transloco }}</span>
       <select
         class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1 py-0.5 text-[13px]"
@@ -384,7 +384,7 @@
     </label>
     <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.media.cutIn.multiDirectionHint' | transloco }}</p>
 
-    <label class="text-ui-text flex items-center gap-1.5 text-[13px] select-none">
+    <label class="text-ui-text narrow:flex-wrap flex items-center gap-1.5 text-[13px] select-none">
       <span class="flex-1">{{ 'feature.roomSettings.multiAngleFontScale' | transloco }}</span>
       <select
         class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1 py-0.5 text-[13px]"
@@ -439,7 +439,10 @@
       {{ 'feature.roomSettings.radialMenuHelp' | transloco }}
     </p>
 
-    <label class="text-ui-text flex items-center gap-1.5 text-[13px] select-none" [class.opacity-60]="!laysFlat()">
+    <label
+      class="text-ui-text narrow:flex-wrap flex items-center gap-1.5 text-[13px] select-none"
+      [class.opacity-60]="!laysFlat()"
+    >
       <span class="flex-1">{{ 'feature.roomSettings.hoverDetailPlacement' | transloco }}</span>
       <select
         class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1 py-0.5 text-[13px]"
@@ -485,7 +488,7 @@
         'feature.tabletop.displaySetting.whenFlat' | transloco
       }}</span>
     </div>
-    <label class="text-ui-text flex items-center gap-1.5 text-[13px] select-none">
+    <label class="text-ui-text narrow:flex-wrap flex items-center gap-1.5 text-[13px] select-none">
       <span class="flex-1">{{ 'feature.roomSettings.realSizeCellMm' | transloco }}</span>
       <input
         type="number"

@@ -1,5 +1,7 @@
 <div class="box-border flex h-full flex-col gap-2.5 overflow-y-auto p-3 text-[13px]" data-testid="battle-placement">
-  <div class="grid grid-cols-[7rem_1fr] items-center gap-x-3 gap-y-2">
+  <div
+    class="narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[7rem_1fr] items-center gap-x-3 gap-y-2"
+  >
     <span class="text-ui-muted text-[11px]">{{ 'feature.zone.placement.leader' | transloco }}</span>
     <span class="font-semibold">{{ leader()?.name }}</span>
 

@@ -78,7 +78,9 @@
       {{ 'feature.roomSettings.piecesShareCells' | transloco }}
     </label>
 
-    <div class="grid grid-cols-[8rem_1fr_2.5rem] items-center gap-x-3 gap-y-2.5">
+    <div
+      class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_1fr_2.5rem] items-center gap-x-3 gap-y-2.5"
+    >
       @for (side of piecePassageSides; track side) {
         <label class="text-ui-muted text-[11px]">{{ 'feature.roomSettings.' + side | transloco }}</label>
         <select
@@ -133,7 +135,7 @@
       {{ 'feature.roomSettings.squeezes' | transloco }}
     </label>
 
-    <div class="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1.5">
+    <div class="narrow:grid-cols-1 narrow:gap-y-1 grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1.5">
       <label class="text-ui-muted text-[11px] whitespace-nowrap">{{
         'feature.roomSettings.jumpCells' | transloco
       }}</label>
@@ -196,7 +198,9 @@
       {{ 'feature.roomSettings.pathMoveHint' | transloco }}
     </p>
 
-    <div class="grid grid-cols-[8rem_1fr_2.5rem] items-center gap-x-3 gap-y-2.5">
+    <div
+      class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_1fr_2.5rem] items-center gap-x-3 gap-y-2.5"
+    >
       <label class="text-ui-muted text-[11px]">{{ 'feature.roomSettings.moveRangeElementNames' | transloco }}</label>
       <input
         type="text"

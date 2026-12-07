@@ -1,6 +1,8 @@
 <p class="text-ui-dim m-0 mb-1 text-[11px]">{{ 'feature.chat.messageSetting.soundHint' | transloco }}</p>
-<label class="flex items-center justify-between gap-2 py-1">
-  <span class="text-ui-muted flex-1 text-[12px]">{{ 'feature.chat.messageSetting.scope' | transloco }}</span>
+<label class="narrow:flex-wrap narrow:gap-y-0.5 flex items-center justify-between gap-2 py-1">
+  <span class="text-ui-muted narrow:basis-full flex-1 text-[12px]">{{
+    'feature.chat.messageSetting.scope' | transloco
+  }}</span>
   <select
     class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text cursor-pointer border border-solid px-1 py-0.5 text-[12px]"
     [attr.name]="'soundScope'"
@@ -43,8 +45,10 @@
         (ngModelChange)="forAll ? setSoundForAll({ enabled: $event }) : setSoundOfTab(name, { enabled: $event })"
       />
     </label>
-    <label class="flex items-center justify-between gap-2 py-1">
-      <span class="text-ui-muted flex-1 text-[12px]">{{ 'feature.chat.messageSetting.soundType' | transloco }}</span>
+    <label class="narrow:flex-wrap narrow:gap-y-0.5 flex items-center justify-between gap-2 py-1">
+      <span class="text-ui-muted narrow:basis-full flex-1 text-[12px]">{{
+        'feature.chat.messageSetting.soundType' | transloco
+      }}</span>
       <select
         class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text cursor-pointer border border-solid px-1 py-0.5 text-[12px]"
         [attr.name]="'chatSoundType-' + key"
@@ -61,11 +65,13 @@
         }
       </select>
     </label>
-    <label class="flex items-center justify-between gap-2 py-1">
-      <span class="text-ui-muted flex-1 text-[12px]">{{ 'feature.chat.messageSetting.soundVolume' | transloco }}</span>
+    <label class="narrow:flex-wrap narrow:gap-y-0.5 flex items-center justify-between gap-2 py-1">
+      <span class="text-ui-muted narrow:basis-full flex-1 text-[12px]">{{
+        'feature.chat.messageSetting.soundVolume' | transloco
+      }}</span>
       <input
         type="range"
-        class="w-24 cursor-pointer"
+        class="narrow:min-w-0 narrow:flex-1 w-24 cursor-pointer"
         min="0"
         max="100"
         step="5"

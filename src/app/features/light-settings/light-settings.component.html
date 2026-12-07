@@ -5,7 +5,9 @@
         <div class="border-ui-accent border-l-2 border-solid pl-2">
           <span class="text-[12px] font-semibold tracking-wide">{{ 'feature.vision.settings.title' | transloco }}</span>
         </div>
-        <div class="grid grid-cols-[7rem_1fr] items-center gap-x-3 gap-y-2">
+        <div
+          class="narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[7rem_1fr] items-center gap-x-3 gap-y-2"
+        >
           <label class="text-ui-muted text-[11px]">{{ 'feature.vision.settings.visionType' | transloco }}</label>
           <select [class]="fieldClass" [(ngModel)]="target.visionType" name="visionType">
             @for (v of visionTypes; track v) {
@@ -16,7 +18,9 @@
           <label class="text-ui-muted text-[11px]">{{ 'feature.vision.settings.visionRange' | transloco }}</label>
           <input type="number" min="0" [class]="fieldClass" [(ngModel)]="target.visionRange" name="visionRange" />
         </div>
-        <div class="grid grid-cols-[7rem_1fr] items-center gap-x-3 gap-y-2">
+        <div
+          class="narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[7rem_1fr] items-center gap-x-3 gap-y-2"
+        >
           <label class="text-ui-muted text-[11px]">{{ 'feature.vision.settings.shape' | transloco }}</label>
           <select
             [class]="fieldClass"
@@ -147,7 +151,9 @@
           {{ 'feature.light.settings.enabled' | transloco }}
         </label>
 
-        <div class="grid grid-cols-[7rem_1fr_2.5rem] items-center gap-x-3 gap-y-2">
+        <div
+          class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[7rem_1fr_2.5rem] items-center gap-x-3 gap-y-2"
+        >
           <label class="text-ui-muted text-[11px]">{{ 'feature.light.settings.preset' | transloco }}</label>
           <select
             class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text col-span-2 box-border w-full border border-solid px-2 py-1 text-[13px]"
@@ -245,7 +251,9 @@
               'feature.light.settings.theatrical' | transloco
             }}</span>
           </div>
-          <div class="grid grid-cols-[7rem_1fr] items-center gap-x-3 gap-y-2">
+          <div
+            class="narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[7rem_1fr] items-center gap-x-3 gap-y-2"
+          >
             <label class="text-ui-muted text-[11px]">{{ 'feature.light.settings.category' | transloco }}</label>
             <select [class]="fieldClass" [(ngModel)]="target.lightCategory" name="lightCategory">
               @for (c of categories; track c) {

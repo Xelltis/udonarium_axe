@@ -4,7 +4,9 @@
       <span class="text-[12px] font-semibold tracking-wide">{{ 'feature.ambience.settingsTitle' | transloco }}</span>
     </div>
 
-    <div class="grid grid-cols-[6rem_1fr_2.5rem] items-center gap-x-3 gap-y-2">
+    <div
+      class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[6rem_1fr_2.5rem] items-center gap-x-3 gap-y-2"
+    >
       <label class="text-ui-muted text-[11px]">{{ 'feature.ambience.nameLabel' | transloco }}</label>
       <input
         type="text"
