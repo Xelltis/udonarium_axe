@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { inject, Injectable, Injector, Type, ViewContainerRef } from '@angular/core';
 import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { EFFECT_LIBRARY_MIN_SIZE, readEffectLibrarySize } from '@axe/application/effect/effect-library-size';
@@ -15,12 +16,19 @@ import {
   STATUS_AILMENT_PANEL,
 } from '@axe/domain/ui/room-panel';
 import { PanelWindowService } from '@axe/features/panels/panel-window.service';
+import { roomClearOf, screenEdgeBoxes } from '@axe/ui/screen-edge';
 
 /**
  * How far down the first panel without a place of its own opens: clear of the toolbars along the
  * top of the screen, which stand over panels and would hide the buttons at the right of a title bar.
  */
 const FIRST_PANEL_TOP = 64;
+
+/** How far a panel given no place opens from the tools standing at the edges of the table's part of the screen. */
+const OPENING_GAP_PX = 8;
+
+/** How wide a panel given no size of its own is taken to open, for the tools it would open under. */
+const OPENING_WIDTH_PX = 400;
 
 /** How far in from the left of the screen the panels the room opens with stand, clear of the menu down that side. */
 export const START_PANEL_LEFT = 80;
@@ -99,6 +107,7 @@ export class RoomPanelService {
   private readonly aiLinkView = inject(AiLinkViewService);
   private readonly loadFailureNotice = inject(LOAD_FAILURE_NOTICE);
   private readonly dock = inject(PanelDockService);
+  private readonly document = inject(DOCUMENT);
 
   private opened = 0;
 
@@ -207,8 +216,8 @@ export class RoomPanelService {
 
   /**
    * What one of the room's panels is opened with, however its code comes: its title, its place, and
-   * what its bar offers. A panel given no place opens a step down and across from the last, counted
-   * from the top left of the table's part of the screen.
+   * what its bar offers. A panel given no place opens a step down and across from the last (see
+   * `openingCorner`).
    */
   private optionFor<T>(
     name: StandingRoomPanelName,
@@ -222,13 +231,31 @@ export class RoomPanelService {
       windowed: host !== undefined,
       controls: host ? [] : this.popOutControl(name, extra, setup),
       ...panel.option,
-      top: this.dock.tableRange().top + FIRST_PANEL_TOP + (this.opened % 10) * 20,
-      left: this.dock.tableRange().left + 100 + ((this.opened % 20) + 1) * 5,
+      ...this.openingCorner(extra.width ?? panel.option?.width ?? OPENING_WIDTH_PX),
       ...extra,
       ...(setup === undefined && asksOnlyForPlace(extra) ? { reopenAs: name } : {}),
     };
     this.opened += 1;
     return option;
+  }
+
+  /**
+   * Where a panel this wide given no place opens: a step down and across from the last, counted
+   * from the top left of the table's part of the screen, and below the tools standing over the
+   * table across the width it opens at (see `roomClearOf`), which stand over panels and would hide
+   * what a panel opened under them shows. A tool off to the side of it is left out. Its bar is kept
+   * within the table's part of the screen.
+   */
+  private openingCorner(width: number): { readonly left: number; readonly top: number } {
+    const range = this.dock.tableRange();
+    const left = Math.max(
+      range.left,
+      Math.min(range.left + 100 + ((this.opened % 20) + 1) * 5, range.right - FIRST_PANEL_TOP)
+    );
+    const across = screenEdgeBoxes(this.document).filter((box) => box.right > left && box.left < left + width);
+    const clear = roomClearOf(range, across, OPENING_GAP_PX);
+    const top = Math.max(range.top + FIRST_PANEL_TOP, clear.top) + (this.opened % 10) * 20;
+    return { top: Math.max(range.top, Math.min(top, range.bottom - FIRST_PANEL_TOP)), left };
   }
 
   /**

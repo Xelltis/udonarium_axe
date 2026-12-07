@@ -20,6 +20,7 @@ import {
 import { CharacterRosterPanelComponent } from '@axe/features/tabletop/character-roster/character-roster-panel.component';
 import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { SCREEN_EDGE_ATTRIBUTE } from '@axe/ui/screen-edge';
 
 describe('RoomPanelService', () => {
   let service: RoomPanelService;
@@ -256,6 +257,53 @@ describe('RoomPanelService', () => {
     service.open('diceTableSetting', { left: 40, top: 50 });
 
     expect(openLazy.mock.calls.map(([, given]) => (given as PanelOption).top)).toEqual([64, 284, 50]);
+    vi.restoreAllMocks();
+  });
+
+  it('opens a panel without a place of its own clear of a tool standing over the table, and one given a place where it is given', () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+    const toolbar = document.createElement('div');
+    toolbar.setAttribute(SCREEN_EDGE_ATTRIBUTE, '');
+    toolbar.getBoundingClientRect = () => new DOMRect(400, 120, 600, 90);
+    document.body.append(toolbar);
+
+    service.open('diceTableSetting');
+    service.open('diceTableSetting', { left: 40, top: 50 });
+    toolbar.remove();
+    service.open('statusAilment');
+
+    expect(openLazy.mock.calls.map(([, given]) => (given as PanelOption).top)).toEqual([218, 50, 104]);
+    vi.restoreAllMocks();
+  });
+
+  it('keeps the bar of a panel without a place of its own on the table, however much the tools take of it', () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+    const tall = document.createElement('div');
+    tall.setAttribute(SCREEN_EDGE_ATTRIBUTE, '');
+    tall.getBoundingClientRect = () => new DOMRect(300, 0, 800, 790);
+    document.body.append(tall);
+
+    service.open('diceTableSetting');
+    tall.remove();
+
+    expect((openLazy.mock.calls[0][1] as PanelOption).top).toBe(800 - 64);
+    vi.restoreAllMocks();
+  });
+
+  it('opens a panel without a place of its own as high as ever beside a tool off to the side of it', () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+    const corner = document.createElement('div');
+    corner.setAttribute(SCREEN_EDGE_ATTRIBUTE, '');
+    corner.getBoundingClientRect = () => new DOMRect(980, 4, 300, 122);
+    document.body.append(corner);
+
+    service.open('diceTableSetting', { width: 400 });
+    corner.remove();
+
+    expect((openLazy.mock.calls[0][1] as PanelOption).top).toBe(64);
     vi.restoreAllMocks();
   });
 
