@@ -123,6 +123,7 @@ const ICONS: Record<string, string> = {
   [ReplayEventKind.ObjectShuffle]: 'shuffle',
   [ReplayEventKind.ObjectValue]: 'exposure',
   [ReplayEventKind.ObjectImage]: 'image',
+  [ReplayEventKind.ObjectLook]: 'auto_fix_high',
   [ReplayEventKind.ObjectOwner]: 'person',
   [ReplayEventKind.ObjectLock]: 'lock',
   [ReplayEventKind.ObjectUpdate]: 'edit',
@@ -205,6 +206,8 @@ export function toReplayLogLine(event: ReplayEvent, lookup: ReplayNameLookup, vi
       });
     case ReplayEventKind.ObjectImage:
       return line('image');
+    case ReplayEventKind.ObjectLook:
+      return line('look');
     case ReplayEventKind.ObjectOwner:
       return line('owner', { owner: names.actorName(text(detail['to'])) });
     case ReplayEventKind.ObjectLock:

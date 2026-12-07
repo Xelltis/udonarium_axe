@@ -6156,6 +6156,7 @@
         "shuffle": "{{actor}}이(가) {{target}}을(를) 섞었습니다",
         "value": "{{actor}}이(가) {{target}}의 {{name}}을(를) {{from}} → {{to}}로 바꿨습니다",
         "image": "{{actor}}이(가) {{target}}의 모습을 바꿨습니다",
+        "look": "{{actor}}이(가) {{target}}의 이미지 효과를 바꿨습니다",
         "owner": "{{actor}}이(가) {{target}}의 주인을 {{owner}}(으)로 했습니다",
         "lock": "{{actor}}이(가) {{target}}을(를) 고정했습니다",
         "unlock": "{{actor}}이(가) {{target}}의 고정을 풀었습니다",

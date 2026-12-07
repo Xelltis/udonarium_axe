@@ -8,11 +8,12 @@ import { defaultBlowEffectIdentifier } from '@axe/domain/battle/battle-blow';
 import { DefeatRule, fighterBetween } from '@axe/domain/battle/battle-fighter';
 import { attackerSideFor, BattleBout, lineupBout, LineupMember } from '@axe/domain/battle/battle-lineup';
 import { readFighter, readingsDiffer } from '@axe/domain/battle/battle-reading';
-import { BattleScene, MAX_BATTLE_DEFENDERS } from '@axe/domain/battle/battle-scene';
+import { BattleScene, MAX_BATTLE_DEFENDERS, withPictureEffects } from '@axe/domain/battle/battle-scene';
 import { DEFAULT_DEFEAT_EFFECT_IDENTIFIER } from '@axe/domain/battle/battle-settings';
 import { standingBattleSide } from '@axe/domain/battle/battle-side';
 import { BattleRequest, BattleTake, takeBattle } from '@axe/domain/battle/battle-take';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { pictureLookOf } from '@axe/domain/character/picture-look-of';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { Config } from '@axe/domain/peer/config';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
@@ -147,7 +148,10 @@ export class BattleLaunchService {
     const rule: DefeatRule = { enabled: settings.defeat, resource: settings.defeatResource };
     const fighter = (character: GameCharacter) => {
       const after = readFighter(character);
-      return fighterBetween(take.before.get(character.identifier) ?? after, after, rule);
+      return withPictureEffects(
+        fighterBetween(take.before.get(character.identifier) ?? after, after, rule),
+        pictureLookOf(character)
+      );
     };
 
     const struck = request.defenders

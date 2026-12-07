@@ -324,6 +324,12 @@ describe('toReplayLogLine()', () => {
     );
   });
 
+  it('writes the effects laid on a piece’s picture changing as a line of its own, naming the piece', () => {
+    const line = toReplayLogLine(event(ReplayEventKind.ObjectLook, { from: '', to: 'blink:flash/green' }), names);
+
+    expect(line).toMatchObject({ key: 'feature.replay.line.look', params: { actor: 'アリス', target: '盗賊' } });
+  });
+
   it('writes a change of owner as their name', () => {
     const line = toReplayLogLine(event(ReplayEventKind.ObjectOwner, { from: '', to: 'bob' }), names);
     expect(line.params['owner']).toBe('ボブ');

@@ -57,6 +57,18 @@ export interface BattleFighter {
   facing?: BattleSide | null;
   /** The model it is drawn as on the table, or absent or none for a piece drawn as its picture, as an older version sends it. */
   model?: BattleFighterModel | null;
+  /**
+   * The effects its picture showed on the table as the exchange was played, as `readPictureEffects`
+   * reads them; absent for none, as an older version sends it, which knows nothing of them and passes
+   * a scene carrying them over as it does any field it does not know.
+   */
+  pictureEffects?: string;
+}
+
+/** A fighter carrying the effects its picture shows, as a code; as it was where the code names none. */
+export function withPictureEffects(fighter: BattleFighter, code: string): BattleFighter {
+  const effects = code.trim();
+  return effects.length > 0 ? { ...fighter, pictureEffects: effects } : fighter;
 }
 
 /**
@@ -181,15 +193,18 @@ function normalizeFighter(raw: unknown): BattleFighter | null {
     if (gauge) gauges.push(gauge);
   }
 
-  return {
-    identifier,
-    name: text(source['name']),
-    image: text(source['image']),
-    gauges,
-    defeated: source['defeated'] === true,
-    facing: asBattleSide(source['facing']),
-    model: normalizeFighterModel(source['model']),
-  };
+  return withPictureEffects(
+    {
+      identifier,
+      name: text(source['name']),
+      image: text(source['image']),
+      gauges,
+      defeated: source['defeated'] === true,
+      facing: asBattleSide(source['facing']),
+      model: normalizeFighterModel(source['model']),
+    },
+    text(source['pictureEffects'])
+  );
 }
 
 /** The model a fighter is drawn as, read from what came in; none where it names no model. */

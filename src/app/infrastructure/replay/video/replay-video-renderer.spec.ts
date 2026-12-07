@@ -260,6 +260,7 @@ describe('drawing a replay video', () => {
         door: null,
         sideImageIdentifier: '',
         opacity: 1,
+        pictureEffects: '',
       }) as ReplayBoardPiece;
     const board: ReplayBoardScene = {
       width: 40,
@@ -344,6 +345,7 @@ describe('what the board keeps from the viewer, elsewhere in the picture', () =>
       door: null,
       sideImageIdentifier: '',
       opacity: 1,
+      pictureEffects: '',
     }) as ReplayBoardPiece;
   const boardOf = (...pieces: ReplayBoardPiece[]): ReplayBoardScene => ({
     width: 80,

@@ -66,6 +66,18 @@ describe('BattleLaunchService', () => {
     expect(played?.attackerSide).toBe('left');
   });
 
+  it('sends each fighter with the effects its picture shows as the exchange is played, and none for one showing none', () => {
+    goblin.pictureEffects = 'color:silhouette/black';
+    const take = service.take({ attacker: hero, defenders: [goblin] });
+    goblin.pictureEffects = 'color:silhouette/black glow:yellow';
+
+    service.finish(take);
+    const scene = normalizeBattleScene(heard[0]);
+
+    expect(scene?.defenders[0].pictureEffects).toBe('color:silhouette/black glow:yellow');
+    expect(scene?.attacker).not.toHaveProperty('pictureEffects');
+  });
+
   it('draws the fall of the numbers between the reading taken and the pieces now', () => {
     const take = service.take({ attacker: hero, defenders: [goblin] });
     hpOf(goblin).currentValue = 0;

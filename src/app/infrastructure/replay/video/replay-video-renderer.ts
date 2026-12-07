@@ -24,6 +24,7 @@ import {
   ReplayVideoStyle,
   type ReplayVideoTimeline,
 } from '@axe/domain/replay/video/replay-video-timeline';
+import { type EffectSurfaceFactory, PictureEffectPainter } from '@axe/infrastructure/replay/picture-effect-painter';
 import {
   type ReplayFrameAssets,
   type ReplayFrameCanvas,
@@ -90,13 +91,21 @@ export class ReplayVideoRenderer {
   private layer: OffscreenCanvas | null = null;
   /** The surface the board's darkness is painted on, frame after frame. */
   private readonly darkness = new DarknessLayer();
+  /** What draws the effects on the pictures of the figures, the portraits and the faces, frame after frame. */
+  private readonly pictures: PictureEffectPainter;
   private shades: Shades | null = null;
 
-  constructor(private readonly source: ReplayVideoSource) {}
+  constructor(
+    private readonly source: ReplayVideoSource,
+    surfaceOf?: EffectSurfaceFactory
+  ) {
+    this.pictures = new PictureEffectPainter(surfaceOf);
+  }
 
   /** Lets go of the surfaces the frames were painted on. */
   dispose(): void {
     this.darkness.dispose();
+    this.pictures.dispose();
     this.layer = null;
     this.shades = null;
   }
@@ -256,9 +265,11 @@ export class ReplayVideoRenderer {
         labelSize: layout.label.fontSize,
         popSize: layout.label.popSize,
         fontFamily: this.source.fontFamily,
+        clockMs: segment.startMs + localMs,
       },
       this.source.assets,
-      (width, height) => this.darkness.layerOf(width, height)
+      (width, height) => this.darkness.layerOf(width, height),
+      this.pictures
     );
   }
 
@@ -359,18 +370,24 @@ export class ReplayVideoRenderer {
   private paintStage(ctx: ReplayFrameCanvas, index: number, localMs: number): void {
     const segment = this.source.timeline.segments[index];
     const before = index > 0 ? this.stageOf(index - 1) : [];
+    const clockMs = segment.startMs + localMs;
     for (const standing of stageFiguresAt(this.stageOf(index), before, localMs, segment.durationMs)) {
-      this.paintFigure(ctx, standing.figure, standing.left, standing.alpha, standing.active, standing.rise);
+      this.paintFigure(ctx, standing.figure, standing.left, standing.alpha, standing.active, standing.rise, clockMs);
     }
   }
 
+  /**
+   * A portrait standing on the stage, with the effects of the line it stands for moving it about its
+   * foot as the video runs, turned left for right together with them where the line turns it.
+   */
   private paintFigure(
     ctx: ReplayFrameCanvas,
     figure: ReplayStageFigure,
     leftPercent: number,
     alpha: number,
     active: number,
-    rise: number
+    rise: number,
+    clockMs: number
   ): void {
     if (alpha <= 0.001) return;
     const picture = this.source.assets.imageOf(figure.imageIdentifier);
@@ -387,7 +404,9 @@ export class ReplayVideoRenderer {
     ctx.imageSmoothingQuality = 'high';
     ctx.translate(rect.centreX, rect.top);
     if (figure.isFlipped) ctx.scale(-1, 1);
-    ctx.drawImage(picture, -rect.width / 2, 0, rect.width, rect.height);
+    const drawn = { x: -rect.width / 2, y: 0, width: rect.width, height: rect.height };
+    if (figure.pictureEffects.length > 0) this.pictures.paint(ctx, picture, drawn, figure.pictureEffects, clockMs);
+    else ctx.drawImage(picture, drawn.x, drawn.y, drawn.width, drawn.height);
     ctx.restore();
   }
 
@@ -434,7 +453,7 @@ export class ReplayVideoRenderer {
     ctx.lineWidth = Math.max(1, 2 * layout.scale);
     if (roundedRectPath(ctx, box.x, box.y, box.width, box.height, box.radius)) ctx.stroke();
 
-    if (layout.face && line.mode === 'speech') this.paintFace(ctx, line, layout.face);
+    if (layout.face && line.mode === 'speech') this.paintFace(ctx, line, layout.face, line.startMs + localMs);
     if (line.mode === 'speech' && line.speaker.length > 0) this.paintPlate(ctx, line.speaker, line.color);
 
     const page = replayPageAt(line.pages, localMs);
@@ -488,10 +507,16 @@ export class ReplayVideoRenderer {
     ctx.restore();
   }
 
+  /**
+   * The speaker's face in a ring beside the subtitle, with the effects the line kept moving it within
+   * the ring as the video runs, and its glow ringing the inside of the ring, where the glow round its
+   * outline would be cut away.
+   */
   private paintFace(
     ctx: ReplayFrameCanvas,
-    line: { portrait: string; color: string; speaker: string },
-    face: NonNullable<ReplayVideoLayout['face']>
+    line: { portrait: string; portraitEffects: string; color: string; speaker: string },
+    face: NonNullable<ReplayVideoLayout['face']>,
+    clockMs: number
   ): void {
     const picture = this.source.assets.imageOf(line.portrait);
     const radius = face.width / 2;
@@ -506,7 +531,13 @@ export class ReplayVideoRenderer {
       ctx.clip();
       const scale = face.width / picture.width;
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(picture, face.x, face.y, face.width, picture.height * scale);
+      const drawn = { x: face.x, y: face.y, width: face.width, height: picture.height * scale };
+      if (line.portraitEffects.length > 0) {
+        this.pictures.paint(ctx, picture, drawn, line.portraitEffects, clockMs);
+        this.pictures.paintGlowRing(ctx, centreX, centreY, radius, line.portraitEffects, clockMs);
+      } else {
+        ctx.drawImage(picture, drawn.x, drawn.y, drawn.width, drawn.height);
+      }
     } else if (line.speaker.length > 0) {
       ctx.fillStyle = '#ffffff';
       ctx.font = `700 ${face.width * 0.45}px ${this.source.fontFamily}`;

@@ -25,6 +25,7 @@ import { FloorPicture, laidFloorPicturesOf, MAX_FLOOR_PICTURES } from '@axe/doma
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { LightSource } from '@axe/domain/tabletop/light-source';
+import { stealthOpacityOf } from '@axe/domain/tabletop/stealth-sight';
 import { DoorStyle, Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { VisionType } from '@axe/domain/tabletop/vision-types';
@@ -109,6 +110,7 @@ describe('buildReplayBoardScene()', () => {
         door: null,
         sideImageIdentifier: '',
         opacity: 1,
+        pictureEffects: '',
       },
     ]);
   });
@@ -977,6 +979,32 @@ describe('a piece in stealth', () => {
 
     expect(drawnFor(alone, A_GUEST)).toEqual(['knight']);
   });
+
+  it('is drawn as faint as the table draws it for whoever is shown it, and one out of stealth wholly', () => {
+    const opacityOf = (viewer: ReplayViewer) =>
+      Object.fromEntries(
+        (buildReplayBoardScene(board, viewer)?.pieces ?? []).map((one) => [one.identifier, one.opacity])
+      );
+
+    expect(opacityOf({ userId: 'alice', role: PeerRole.Player })).toEqual({
+      scout: stealthOpacityOf({ stealth: '1' }),
+      knight: 1,
+    });
+    expect(opacityOf(THE_GM)['monster']).toBe(0.5);
+  });
+
+  it('draws a part as faint as its body, as whether it is shown at all is judged of its body', () => {
+    const parts = [
+      ...board,
+      piece('monster-arm', 'character', { owner: 'gm-user', ridingOn: 'monster', rideSeat: 'part' }),
+      piece('knight-arm', 'character', { owner: 'bob', stealth: '1', ridingOn: 'knight', rideSeat: 'part' }),
+    ];
+    const opacityOf = (identifier: string) =>
+      buildReplayBoardScene(parts, THE_GM)?.pieces.find((one) => one.identifier === identifier)?.opacity;
+
+    expect(opacityOf('monster-arm')).toBe(0.5);
+    expect(opacityOf('knight-arm')).toBe(1);
+  });
 });
 
 describe('the picture a figure shows', () => {
@@ -1071,7 +1099,11 @@ describe('building without working the darkness out', () => {
 
 describe('the kinds a recorded board is rebuilt from', () => {
   /** What the board is drawn and seen by, whose kinds it names. */
-  const READERS = ['src/app/domain/replay/replay-board-view.ts', 'src/app/domain/replay/replay-vision-scene.ts'];
+  const READERS = [
+    'src/app/domain/replay/replay-board-view.ts',
+    'src/app/domain/replay/replay-vision-scene.ts',
+    'src/app/domain/replay/replay-picture-look.ts',
+  ];
   /** Kinds the board reads whose changes come as events of their own, which carry their patches. */
   const KEPT_AS_EVENTS_OF_THEIR_OWN: ReadonlySet<string> = new Set(['PeerCursor', 'TableSelecter']);
 

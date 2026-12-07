@@ -169,6 +169,55 @@ describe('laying a recording out as a video', () => {
       expect(timeline.imageIdentifiers).toEqual(expect.arrayContaining(['img-a', 'img-b']));
     });
 
+    it('stands each figure and shows the face with the effects the line it stands for kept, and none for a line that kept none', () => {
+      const looked = say(
+        'やあ',
+        { name: 'アリス', imageIdentifier: 'img-a' },
+        {
+          patch: {
+            identifier: 'chat',
+            aliasName: 'chat',
+            before: {},
+            after: { 'attributes.sendFrom': 'c-alice', 'attributes.pictureEffects': 'color:mono motion:sway' },
+          },
+        }
+      );
+      const timeline = buildReplayVideoTimeline(
+        [looked, character('c-bob', 'ボブ', 'img-b', 'どうも')],
+        options({ isCharacter: (identifier) => identifier.startsWith('c-') })
+      );
+      const [first, second] = timeline.segments as ReplayLineSegment[];
+
+      expect(first.portraitEffects).toBe('color:mono motion:sway');
+      expect(second.portraitEffects).toBe('');
+      expect(second.stage.map((figure) => [figure.imageIdentifier, figure.pictureEffects])).toEqual([
+        ['img-a', 'color:mono motion:sway'],
+        ['img-b', ''],
+      ]);
+    });
+
+    it('shows the face of a roll with the effects of the command it goes with', () => {
+      const command = say(
+        '2d6 攻撃',
+        { name: 'アリス', imageIdentifier: 'img-a' },
+        {
+          patch: {
+            identifier: 'chat',
+            aliasName: 'chat',
+            before: {},
+            after: { 'attributes.sendFrom': 'c-alice', 'attributes.pictureEffects': 'glow:yellow' },
+          },
+        }
+      );
+      const timeline = buildReplayVideoTimeline(
+        [command, roll('DiceBot : (2D6) ＞ 7')],
+        options({ isCharacter: (identifier) => identifier.startsWith('c-') })
+      );
+      const dice = timeline.segments.find((segment) => segment.kind === 'dice') as ReplayDiceSegment;
+
+      expect(dice).toMatchObject({ portrait: 'img-a', portraitEffects: 'glow:yellow' });
+    });
+
     it('stands nobody for a line not said as a character', () => {
       const line = buildReplayVideoTimeline(
         [character('', 'PL', 'img-a', 'やあ')],

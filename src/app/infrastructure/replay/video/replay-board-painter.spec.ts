@@ -1,5 +1,6 @@
 import type { ReplayBoardPiece, ReplayBoardScene } from '@axe/domain/replay/replay-board-view';
 import type { ReplayBoardSegment, ReplayMotion } from '@axe/domain/replay/video/replay-video-timeline';
+import { PictureEffectPainter } from '@axe/infrastructure/replay/picture-effect-painter';
 import type { ReplayFrameAssets } from '@axe/infrastructure/replay/replay-canvas';
 import type { LayerFactory } from '@axe/infrastructure/replay/replay-darkness-painter';
 import { paintReplayBoard, type ReplayBoardPaint } from '@axe/infrastructure/replay/video/replay-board-painter';
@@ -33,6 +34,7 @@ function piece(identifier: string, overrides: Partial<ReplayBoardPiece> = {}): R
     door: null,
     sideImageIdentifier: '',
     opacity: 1,
+    pictureEffects: '',
     ...overrides,
   };
 }
@@ -95,7 +97,7 @@ const pictures: Record<string, ReturnType<typeof image>> = {
 };
 const assets: ReplayFrameAssets = { imageOf: (identifier) => pictures[identifier] ?? null };
 
-function paint(overrides: Partial<ReplayBoardPaint>) {
+function paint(overrides: Partial<ReplayBoardPaint>, pictureEffects: PictureEffectPainter | null = null) {
   const canvas = recorder();
   paintReplayBoard(
     canvas.ctx,
@@ -110,12 +112,96 @@ function paint(overrides: Partial<ReplayBoardPaint>) {
       labelSize: 20,
       popSize: 40,
       fontFamily: 'sans-serif',
+      clockMs: 0,
       ...overrides,
     },
-    assets
+    assets,
+    undefined,
+    pictureEffects
   );
   return canvas;
 }
+
+describe('the effects on a figure’s picture', () => {
+  /** Where the figure's picture lands, drawn with the effects given at the moment given. */
+  function figureAt(pictureEffects: string, clockMs: number, painter: PictureEffectPainter | null) {
+    return paint(
+      { scene: scene([piece('a', { imageIdentifier: 'fig', pictureEffects })]), clockMs },
+      painter
+    ).images.find((one) => one.image === figure)!;
+  }
+
+  it('moves the picture about its foot as the effects move it at the moment of the frame', () => {
+    const painter = new PictureEffectPainter(() => null);
+    const plain = figureAt('', 0, painter);
+    const floated = figureAt('motion:float', 1200, painter);
+
+    expect(floated.x).toBeCloseTo(plain.x);
+    expect(floated.y).toBeCloseTo(plain.y - 0.09 * plain.height);
+    expect(floated.shadowBlur).toBe(plain.shadowBlur);
+  });
+
+  it('draws a figure carrying no effects as it was drawn before, painter or none', () => {
+    expect(figureAt('', 0, new PictureEffectPainter(() => null))).toEqual(figureAt('', 0, null));
+  });
+
+  it('draws the picture as it is where no painter is given, as for a recording made before effects', () => {
+    expect(figureAt('motion:float', 1200, null)).toEqual(figureAt('', 0, null));
+  });
+
+  /**
+   * How opaque the frame was as the figure's picture was drawn on it, its opacity kept and given back
+   * with the rest of its state as a canvas keeps it.
+   */
+  function figureOpacity(overrides: Partial<ReplayBoardPiece>, clockMs: number): number {
+    const canvas = recorder();
+    const ctx = canvas.ctx as unknown as Record<'save' | 'restore' | 'drawImage', (...args: unknown[]) => void> & {
+      globalAlpha: number;
+    };
+    const [save, restore, draw] = [ctx.save.bind(ctx), ctx.restore.bind(ctx), ctx.drawImage.bind(ctx)];
+    const kept: number[] = [];
+    let opacity = Number.NaN;
+    ctx.save = () => {
+      kept.push(ctx.globalAlpha);
+      save();
+    };
+    ctx.restore = () => {
+      ctx.globalAlpha = kept.pop() ?? 1;
+      restore();
+    };
+    ctx.drawImage = (...args: unknown[]) => {
+      if (args[0] === figure) opacity = ctx.globalAlpha;
+      draw(...args);
+    };
+    paintReplayBoard(
+      canvas.ctx,
+      {
+        scene: scene([piece('a', { imageIdentifier: 'fig', ...overrides })]),
+        before: null,
+        camera: { x: 0, y: 0, width: 1000, height: 1000 },
+        area: { x: 0, y: 0, width: 1000, height: 1000 },
+        beat: null,
+        highlight: null,
+        dim: 0,
+        labelSize: 20,
+        popSize: 40,
+        fontFamily: 'sans-serif',
+        clockMs,
+      },
+      assets,
+      undefined,
+      new PictureEffectPainter(() => null)
+    );
+    return opacity;
+  }
+
+  it('draws a figure in stealth as faint as the table draws it, its effects thinning it no further than they may', () => {
+    expect(figureOpacity({}, 0)).toBe(1);
+    expect(figureOpacity({ opacity: 0.5 }, 0)).toBe(0.5);
+    expect(figureOpacity({ opacity: 0.5, pictureEffects: 'fade:ghost' }, 0)).toBeCloseTo(0.225);
+    expect(figureOpacity({ opacity: 0.5, pictureEffects: 'blink:blink' }, 400)).toBeCloseTo(0.2);
+  });
+});
 
 describe('drawing the board of a replay video', () => {
   it('lays the table picture over the whole table', () => {
@@ -277,6 +363,7 @@ describe('drawing the board of a replay video', () => {
         labelSize: 20,
         popSize: 40,
         fontFamily: 'sans-serif',
+        clockMs: 0,
       },
       assets
     );
@@ -374,6 +461,7 @@ describe('drawing the board of a replay video', () => {
           labelSize: 20,
           popSize: 40,
           fontFamily: 'sans-serif',
+          clockMs: 0,
         },
         assets,
         () => layer as unknown as ReturnType<LayerFactory>
@@ -429,6 +517,7 @@ describe('drawing the board of a replay video', () => {
         labelSize: 20,
         popSize: 40,
         fontFamily: 'sans-serif',
+        clockMs: 0,
       },
       assets
     );
@@ -486,6 +575,7 @@ describe('drawing the board of a replay video', () => {
           labelSize: 20,
           popSize: 40,
           fontFamily: 'sans-serif',
+          clockMs: 0,
         },
         { imageOf: (identifier) => (identifier === 'cobbles' ? cobbles : null) }
       );
@@ -559,6 +649,7 @@ describe('drawing the board of a replay video', () => {
           labelSize: 20,
           popSize: 40,
           fontFamily: 'sans-serif',
+          clockMs: 0,
         },
         withRug,
         () => Object.assign(recorder().ctx, { canvas: shroud }) as unknown as ReturnType<LayerFactory>
@@ -597,6 +688,7 @@ describe('drawing the board of a replay video', () => {
           labelSize: 20,
           popSize: 40,
           fontFamily: 'sans-serif',
+          clockMs: 0,
         },
         withRug
       );
@@ -660,6 +752,7 @@ describe('drawing the board of a replay video', () => {
           labelSize: 20,
           popSize: 40,
           fontFamily: 'sans-serif',
+          clockMs: 0,
         },
         { imageOf: (identifier) => (identifier === 'map' ? back : withRug.imageOf(identifier)) }
       );

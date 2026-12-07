@@ -119,6 +119,11 @@ export interface ReplayStageFigure {
   isActive: boolean;
   isFlipped: boolean;
   isLeaving: boolean;
+  /**
+   * The effects its picture is drawn with, as the line it stands for kept them; empty for none, as
+   * for a line of a recording made before lines kept them.
+   */
+  pictureEffects: string;
 }
 
 interface ReplaySegmentBase {
@@ -146,6 +151,8 @@ export interface ReplayLineSegment extends ReplaySegmentBase {
   color: string;
   /** The speaker's own picture, for a face beside the subtitle. */
   portrait: string;
+  /** The effects the face is drawn with, as the line kept them; empty for none. */
+  portraitEffects: string;
   pages: readonly ReplayTimedPage[];
   stage: readonly ReplayStageFigure[];
 }
@@ -156,6 +163,8 @@ export interface ReplayDiceSegment extends ReplaySegmentBase {
   speaker: string;
   color: string;
   portrait: string;
+  /** The effects the face is drawn with, as the line its picture came from kept them; empty for none. */
+  portraitEffects: string;
   /** What the roll was for, as its roller wrote it. */
   comment: string;
   /** The working of the roll, each step as the dice bot wrote it. */
@@ -307,6 +316,8 @@ interface ChatLine {
   text: string;
   color: string;
   imageIdentifier: string;
+  /** The effects the speaker's picture showed as the line was said, as the line kept them; empty for none. */
+  pictureEffects: string;
   sendFrom: string;
   source: VnStageSource;
 }
@@ -501,6 +512,7 @@ class TimelineBuilder {
     const name = isSystem ? this.options.text.decode(rawName) : rawName;
     const sendFrom = String(field('sendFrom') ?? '');
     const imageIdentifier = String(event.detail['imageIdentifier'] ?? '');
+    const pictureEffects = String(field('pictureEffects') ?? '').trim();
     const isDice = event.kind === ReplayEventKind.ChatDice;
     if (text.length < 1) return null;
 
@@ -511,6 +523,7 @@ class TimelineBuilder {
       text,
       color: String(event.detail['messColor'] ?? ''),
       imageIdentifier,
+      pictureEffects,
       sendFrom,
       source: {
         name,
@@ -524,6 +537,7 @@ class TimelineBuilder {
         speaker: this.isCharacter(sendFrom) ? this.speakerAt(sendFrom) : null,
         isDiceCommand: false,
         emote: vnEmoteOf(code, raw),
+        pictureEffects,
       },
     };
   }
@@ -615,6 +629,7 @@ class TimelineBuilder {
       speaker: mode === 'speech' ? line.name : '',
       color: line.color,
       portrait: line.imageIdentifier,
+      portraitEffects: line.pictureEffects,
       pages: timed,
       stage,
     });
@@ -634,7 +649,8 @@ class TimelineBuilder {
     const result = steps.length > 1 ? steps[steps.length - 1] : (steps[0] ?? '');
     const speaker = command?.name || (roller ? roller[2].trim() : line.name);
     const comment = command ? commentOf(command.text) : '';
-    const portrait = command?.imageIdentifier || line.imageIdentifier;
+    const portraitLine = command?.imageIdentifier ? command : line;
+    const portrait = portraitLine.imageIdentifier;
     this.images.add(portrait);
     const sendFrom = command?.sendFrom ?? line.sendFrom;
     const rollerId = sendFrom || speaker;
@@ -653,6 +669,7 @@ class TimelineBuilder {
       speaker,
       color: command?.color || line.color,
       portrait,
+      portraitEffects: portraitLine.pictureEffects,
       comment,
       steps: steps.slice(0, -1),
       result,
@@ -678,6 +695,7 @@ class TimelineBuilder {
       isActive: figure.isActive,
       isFlipped: figure.isFlipped,
       isLeaving: figure.isLeaving,
+      pictureEffects: figure.pictureEffects,
     }));
   }
 

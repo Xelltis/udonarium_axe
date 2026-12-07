@@ -34,6 +34,7 @@ function piece(identifier: string, x: number, y: number): ReplayBoardPiece {
     door: null,
     sideImageIdentifier: '',
     opacity: 1,
+    pictureEffects: '',
   };
 }
 

@@ -123,6 +123,53 @@ describe('interpretObjectChange()', () => {
     });
   });
 
+  it('reads the effects laid on a piece’s picture put on, changed or taken off as a look, kept at the standard detail', () => {
+    const on = interpretObjectChange({
+      aliasName: 'character',
+      identifier: 'c1',
+      before: { attributes: { pictureEffects: '' } },
+      after: { attributes: { pictureEffects: 'blink:flash/green' } },
+    });
+    const off = interpretObjectChange({
+      aliasName: 'character',
+      identifier: 'c1',
+      before: { attributes: { pictureEffects: 'blink:flash/green' } },
+      after: { attributes: { pictureEffects: '' } },
+    });
+
+    expect(on).toMatchObject({
+      kind: ReplayEventKind.ObjectLook,
+      targetIdentifier: 'c1',
+      detail: { from: '', to: 'blink:flash/green' },
+      patch: { after: { 'attributes.pictureEffects': 'blink:flash/green' } },
+    });
+    expect(off).toMatchObject({ kind: ReplayEventKind.ObjectLook, detail: { from: 'blink:flash/green', to: '' } });
+    expect(isRecordableDraft(on!, ReplayDetailLevel.Notable)).toBe(true);
+  });
+
+  it('reads a move that lays effects on the picture as it goes as the move, the look riding in its patch', () => {
+    const draft = interpretObjectChange({
+      aliasName: 'character',
+      identifier: 'c1',
+      before: { attributes: { location: { name: 'table', x: 0, y: 0 }, posZ: 0, pictureEffects: '' } },
+      after: { attributes: { location: { name: 'table', x: 50, y: 0 }, posZ: 0, pictureEffects: 'color:mono' } },
+    });
+
+    expect(draft?.kind).toBe(ReplayEventKind.ObjectMove);
+    expect(draft?.patch?.after['attributes.pictureEffects']).toBe('color:mono');
+  });
+
+  it('leaves the copy of the effects a line keeps to the line, as no look of a piece', () => {
+    const draft = interpretObjectChange({
+      aliasName: 'chat',
+      identifier: 'line',
+      before: { value: 'やあ', attributes: { pictureEffects: '' } },
+      after: { value: 'やあ', attributes: { pictureEffects: 'color:mono' } },
+    });
+
+    expect(draft?.kind).not.toBe(ReplayEventKind.ObjectLook);
+  });
+
   it('keeps the surface through a move across a wall', () => {
     const draft = interpretObjectChange({
       aliasName: 'character',
@@ -867,6 +914,7 @@ describe('shouldDiffObjectChange()', () => {
       ReplayEventKind.ObjectCreate,
       ReplayEventKind.ObjectUpdate,
       ReplayEventKind.ObjectImage,
+      ReplayEventKind.ObjectLook,
       ReplayEventKind.ObjectLock,
       ReplayEventKind.ObjectOwner,
       ReplayEventKind.ObjectRemove,

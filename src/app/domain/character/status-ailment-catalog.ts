@@ -2,12 +2,11 @@ import { SyncObject } from '@axe/core/sync/decorator';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { formatStatusAilments, parseStatusAilments, StatusAilment } from '@axe/domain/character/status-ailment';
+import { asksForStatusAilmentLooks, STATUS_AILMENT_LOOK_ATTRIBUTE } from '@axe/domain/character/status-ailment-looks';
 
 const CATALOG_IDENTIFIER = 'StatusAilmentCatalog';
 /** The attribute that says whether putting a state on a piece plays the effect of the same name. */
 const PLANT_EFFECT_ATTRIBUTE = 'plantEffect';
-/** The attribute that says whether the pictures of the pieces wearing a state show the look it is given. */
-const PICTURE_LOOK_ATTRIBUTE = 'pictureLook';
 
 /**
  * The states a room keeps on hand, written one to a line.
@@ -105,12 +104,12 @@ export class StatusAilmentCatalog extends ObjectNode {
    * catalog, as an attribute of it.
    */
   get showsLooksOnPictures(): boolean {
-    return this.getAttribute(PICTURE_LOOK_ATTRIBUTE) === 'true';
+    return asksForStatusAilmentLooks(this.getAttribute(STATUS_AILMENT_LOOK_ATTRIBUTE));
   }
 
   set showsLooksOnPictures(shows: boolean) {
     if (shows === this.showsLooksOnPictures) return;
-    this.setAttribute(PICTURE_LOOK_ATTRIBUTE, shows ? 'true' : 'false');
+    this.setAttribute(STATUS_AILMENT_LOOK_ATTRIBUTE, shows ? 'true' : 'false');
   }
 
   /**

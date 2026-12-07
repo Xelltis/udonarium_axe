@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { PictureStillsService } from '@axe/application/character/picture-stills.service';
 import { EffectFieldService } from '@axe/application/effect/effect-field.service';
 import { EffectPlaybackService } from '@axe/application/effect/effect-playback.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
@@ -186,6 +187,55 @@ describe('TableEffectOverlayComponent', () => {
       expect(element.style.pointerEvents).toBe('none');
       expect(element.style.transform).toContain('translate(');
     }
+  });
+
+  it('cuts the picture as the effects it shows hold it still, and nothing until that copy is made', () => {
+    const stills = TestBed.inject(PictureStillsService);
+    let made = '';
+    const asked = vi.spyOn(stills, 'urlOf').mockImplementation((url, code) => (code ? made : url));
+    piece.pictureEffects = 'color:silhouette/black motion:hop';
+    cutThePiece();
+
+    expect(component.sprites().every((sprite) => !sprite.background.includes('blob:piece-picture'))).toBe(true);
+
+    made = 'blob:piece-picture-shadow';
+    playback.now.set(playback.now() + 16);
+
+    expect(asked).toHaveBeenCalledWith('blob:piece-picture', 'color:silhouette/black motion:hop');
+    expect(component.sprites().length).toBeGreaterThan(0);
+    expect(component.sprites().every((sprite) => sprite.background.includes('url(blob:piece-picture-shadow)'))).toBe(
+      true
+    );
+  });
+
+  it('has the still copies made ahead for the pieces on the table that may go down, and for no other', () => {
+    const asked = vi.spyOn(TestBed.inject(PictureStillsService), 'urlOf').mockReturnValue('');
+    const onTable = (name: string, effects: string) => {
+      const made = GameCharacter.create(name, 1, 'piece-picture');
+      made.location.name = 'table';
+      made.pictureEffects = effects;
+      return made;
+    };
+    const glowing = onTable('光', 'glow:yellow motion:hop');
+    const unbreakable = onTable('札', 'color:mono');
+    unbreakable.detailDataElement!.getFirstElementByName('HP')!.name = '耐久';
+    piece.pictureEffects = 'color:silhouette/black';
+    try {
+      fixture.detectChanges();
+
+      expect(asked.mock.calls).toEqual([['blob:piece-picture', 'color:silhouette/black']]);
+    } finally {
+      ObjectStore.instance.remove(glowing);
+      ObjectStore.instance.remove(unbreakable);
+    }
+  });
+
+  it('cuts the picture as it is for a piece showing no effects', () => {
+    const asked = vi.spyOn(TestBed.inject(PictureStillsService), 'urlOf');
+    cutThePiece();
+
+    expect(component.sprites().every((sprite) => sprite.background.includes('url(blob:piece-picture)'))).toBe(true);
+    expect(asked).toHaveBeenCalledWith('blob:piece-picture', '');
   });
 
   it('cuts the picture of the body a part is drawn as, where the body stands, for a cut aimed at the part', () => {

@@ -2,7 +2,12 @@ import { VolumeType } from '@axe/core/storage/audio-output';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { InnerXml } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { BattleSettings, readBattleSettings, writeBattleSettings } from '@axe/domain/battle/battle-settings';
+import {
+  BattleSettings,
+  DEFAULT_BATTLE_SETTINGS,
+  readBattleSettings,
+  writeBattleSettings,
+} from '@axe/domain/battle/battle-settings';
 import { asHandReveal, DEFAULT_HAND_REVEAL, type HandReveal } from '@axe/domain/card/hand-reveal';
 import {
   ControllerResourcePick,
@@ -474,6 +479,11 @@ export class Config extends withRuleAnswers() implements InnerXml {
    */
   static pieceGaugeNamesInRoom(): PieceGaugeNames {
     return ObjectStore.instance.get<Config>('Config')?.pieceGaugeNameSet ?? NO_PIECE_GAUGE_NAMES;
+  }
+
+  /** What the room says about its battle stage, as it stands, without making a config where the room has none yet. */
+  static battleSettingsInRoom(): BattleSettings {
+    return ObjectStore.instance.get<Config>('Config')?.battleSettings ?? DEFAULT_BATTLE_SETTINGS;
   }
 
   /**

@@ -6156,6 +6156,7 @@
         "shuffle": "{{actor}} shuffled {{target}}",
         "value": "{{actor}} changed {{name}} of {{target}} from {{from}} to {{to}}",
         "image": "{{actor}} changed the look of {{target}}",
+        "look": "{{actor}} changed the picture effects of {{target}}",
         "owner": "{{actor}} gave {{target}} to {{owner}}",
         "lock": "{{actor}} locked {{target}}",
         "unlock": "{{actor}} unlocked {{target}}",

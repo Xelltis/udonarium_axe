@@ -1047,7 +1047,7 @@ export class VisionService {
   isTokenVisible(character: GameCharacter): boolean {
     const scene = this.scene();
     const viewer = this.viewer();
-    const judged = this.links.bodyOf(character) ?? character;
+    const judged = this.links.seenAs(character);
     return tokenVisibleTo(
       {
         scene,

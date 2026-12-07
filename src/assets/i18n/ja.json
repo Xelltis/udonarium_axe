@@ -6156,6 +6156,7 @@
         "shuffle": "{{actor}} が {{target}} を切り混ぜた",
         "value": "{{actor}} が {{target}} の {{name}} を {{from}} → {{to}} にした",
         "image": "{{actor}} が {{target}} の見た目を変えた",
+        "look": "{{actor}} が {{target}} の画像効果を変えた",
         "owner": "{{actor}} が {{target}} の持ち主を {{owner}} にした",
         "lock": "{{actor}} が {{target}} を固定した",
         "unlock": "{{actor}} が {{target}} の固定を外した",

@@ -14,6 +14,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { BattleCutInPreferenceService } from '@axe/application/battle/battle-cut-in-preference.service';
+import { PictureStillsService } from '@axe/application/character/picture-stills.service';
 import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
 import { EffectSceneLooksService } from '@axe/application/effect/effect-scene-looks.service';
 import { EFFECT_STAGE_LOADER } from '@axe/application/effect/effect-stage-loader';
@@ -174,9 +175,16 @@ interface FighterView {
   side: BattleSide;
   striking: boolean;
   point: Point3;
-  /** The URL its picture is shown from in this scene (see `ShownPictureUrls`). */
+  /**
+   * The URL its picture is shown from in this scene (see `ShownPictureUrls`): for a fighter whose
+   * picture showed effects that change it held still, the copy with them laid in, and empty until
+   * that copy is made, which stands the silhouette in its place.
+   */
   imageUrl: string;
-  /** The picture's own URL, which its turned copy is cut from and kept by. */
+  /**
+   * The picture's own URL, which its turned copy is cut from and kept by: the copy with the effects
+   * laid in, where they change it.
+   */
   pictureUrl: string;
   /**
    * Whether its picture is turned left for right: a picture facing the side it stands on faces
@@ -286,6 +294,7 @@ export class BattleCutInOverlayComponent {
   private readonly models = inject(ModelStorage);
   private readonly mirrors = inject(MirroredPictureService);
   private readonly shownUrls = inject(ShownPictureUrls);
+  private readonly stills = inject(PictureStillsService);
   private readonly objectStore = inject(ObjectStore);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly disclosure = inject(DisclosureService);
@@ -972,7 +981,9 @@ export class BattleCutInOverlayComponent {
   ): FighterView {
     const image = fighter.image.length > 0 ? this.images.get(fighter.image) : null;
     const mirrored = fighter.facing === side;
-    const imageUrl = this.shownUrls.urlOf(image, this.serial());
+    const own = image?.url ?? '';
+    const pictureUrl = this.stills.urlOf(own, fighter.pictureEffects ?? '');
+    const imageUrl = pictureUrl === own ? this.shownUrls.urlOf(image, this.serial()) : pictureUrl;
     const model = pieceModelOfFighter(fighter.model);
     const held = model ? this.models.get(model.identifier) : null;
     return {
@@ -982,7 +993,7 @@ export class BattleCutInOverlayComponent {
       striking,
       point,
       imageUrl,
-      pictureUrl: image?.url ?? '',
+      pictureUrl,
       mirrored,
       readable: this.readable(fighter.identifier),
       reaction,

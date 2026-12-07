@@ -24,6 +24,7 @@ import {
   traceHexPath,
 } from '@axe/domain/tabletop/hex-geometry';
 import { computeHexMaskGeometry } from '@axe/domain/tabletop/hex-mask-geometry';
+import type { PictureEffectPainter } from '@axe/infrastructure/replay/picture-effect-painter';
 import {
   type ReplayFrameAssets,
   type ReplayFrameCanvas,
@@ -52,6 +53,17 @@ export interface ReplayBoardPaint {
   labelSize: number;
   popSize: number;
   fontFamily: string;
+  /**
+   * How far into the video the frame is, in milliseconds: the clock the effects on the figures'
+   * pictures run on, so that they move on from one beat to the next as the table's do.
+   */
+  clockMs: number;
+}
+
+/** What draws the effects on the figures' pictures, and the moment they are drawn at. */
+interface FigureEffects {
+  readonly painter: PictureEffectPainter;
+  readonly clockMs: number;
 }
 
 const BACKDROP = '#0b0d12';
@@ -99,13 +111,16 @@ interface PlacedPiece {
  * and its grid over them, then what lies on the ground, then the darkness and the fog, then the
  * figures, each as it stands at that moment of the beat.
  * Names are written under the figures, values rise over their pieces, effects are drawn from
- * caster to target, and the speaker is ringed where they stand.
+ * caster to target, and the speaker is ringed where they stand. A figure's picture shows the effects
+ * laid on it as they look at the frame's moment, where a painter for them is given; it is drawn as it
+ * is where none is.
  */
 export function paintReplayBoard(
   ctx: ReplayFrameCanvas,
   paint: ReplayBoardPaint,
   assets: ReplayFrameAssets,
-  darknessLayerOf: LayerFactory = defaultDarknessLayer
+  darknessLayerOf: LayerFactory = defaultDarknessLayer,
+  pictures: PictureEffectPainter | null = null
 ): void {
   const { area, camera, scene } = paint;
   const scale = area.width / camera.width;
@@ -133,7 +148,8 @@ export function paintReplayBoard(
   const placed = placePieces(paint);
   const ground = placed.filter((one) => GROUND_SHAPES.has(one.piece.shape));
   const standing = placed.filter((one) => !GROUND_SHAPES.has(one.piece.shape));
-  for (const one of ground) paintPiece(ctx, one, scene.gridSize, scene.gridType, assets, scale);
+  const effects = pictures ? { painter: pictures, clockMs: paint.clockMs } : null;
+  for (const one of ground) paintPiece(ctx, one, scene.gridSize, scene.gridType, assets, scale, effects);
   if (scene.overlay) {
     paintReplayDarkness(
       ctx,
@@ -150,7 +166,7 @@ export function paintReplayBoard(
   }
   if (scene.fog) paintFog(ctx, scene.fog);
   if (paint.highlight) paintHighlight(ctx, standing, scene.gridSize, paint.highlight);
-  for (const one of standing) paintPiece(ctx, one, scene.gridSize, scene.gridType, assets, scale);
+  for (const one of standing) paintPiece(ctx, one, scene.gridSize, scene.gridType, assets, scale, effects);
   ctx.restore();
 
   for (const one of placed) {
@@ -418,7 +434,8 @@ function paintPiece(
   grid: number,
   gridType: number,
   assets: ReplayFrameAssets,
-  scale: number
+  scale: number,
+  effects: FigureEffects | null
 ): void {
   const { state } = one;
   if (state.alpha <= 0.001 || state.scaleX <= 0.001) return;
@@ -439,7 +456,17 @@ function paintPiece(
   const top = -size.height / 2;
   switch (piece.shape) {
     case ReplayPieceShape.Figure:
-      paintFigure(ctx, picture, left, top, size.width, size.height, scale);
+      paintFigure(
+        ctx,
+        picture,
+        left,
+        top,
+        size.width,
+        size.height,
+        scale,
+        piece.opacity,
+        effects && { ...effects, code: piece.pictureEffects }
+      );
       break;
     case ReplayPieceShape.Card:
       paintCard(ctx, piece, picture, left, top, size.width, height, grid);
@@ -478,7 +505,12 @@ function paintPiece(
   ctx.restore();
 }
 
-/** A figure stands on its cells, its picture as wide as they are and rising from their foot. */
+/**
+ * A figure stands on its cells, its picture as wide as they are and rising from their foot, with the
+ * effects laid on it moving, turning and growing it about that foot. Its shadow on the ground stays
+ * where it stands, as the table's does. The whole of it is drawn as faint as `opacity` says, as one in
+ * stealth is, and its picture's effects thin it no further than they may together with that.
+ */
 function paintFigure(
   ctx: ReplayFrameCanvas,
   picture: (CanvasImageSource & { width: number; height: number }) | null,
@@ -486,9 +518,12 @@ function paintFigure(
   top: number,
   width: number,
   height: number,
-  scale: number
+  scale: number,
+  opacity: number,
+  effects: (FigureEffects & { readonly code: string }) | null
 ): void {
   ctx.save();
+  ctx.globalAlpha *= opacity;
   ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
   ctx.beginPath();
   ctx.ellipse(0, top + height * 0.92, width * 0.42, height * 0.12, 0, 0, Math.PI * 2);
@@ -496,6 +531,7 @@ function paintFigure(
   ctx.restore();
 
   if (!picture || picture.width < 1) {
+    ctx.globalAlpha *= opacity;
     ctx.fillStyle = 'rgba(122, 162, 255, 0.9)';
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
     ctx.lineWidth = 2 / scale;
@@ -511,7 +547,13 @@ function paintFigure(
   ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
   ctx.shadowBlur = onScreen(ctx, 12);
   ctx.shadowOffsetY = onScreen(ctx, 4);
-  ctx.drawImage(picture, -drawnWidth / 2, top + height - drawnHeight, drawnWidth, drawnHeight);
+  const rect = { x: -drawnWidth / 2, y: top + height - drawnHeight, width: drawnWidth, height: drawnHeight };
+  if (effects && effects.code.length > 0) {
+    effects.painter.paint(ctx, picture, rect, effects.code, effects.clockMs, {}, opacity);
+  } else {
+    ctx.globalAlpha *= opacity;
+    ctx.drawImage(picture, rect.x, rect.y, rect.width, rect.height);
+  }
   ctx.restore();
 }
 

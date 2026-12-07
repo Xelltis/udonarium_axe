@@ -5,6 +5,7 @@ import {
   battleGaugeChanges,
   isBattleDefeat,
   normalizeBattleScene,
+  withPictureEffects,
 } from '@axe/domain/battle/battle-scene';
 import { AS_MADE, MODEL_AS_MADE, modelLookOf, writeModelLook } from '@axe/domain/tabletop/model-look';
 import { MAX_MODEL_SETUP_TEXT } from '@axe/domain/tabletop/piece-model';
@@ -229,6 +230,31 @@ describe('the way a fighter faces, carried in a scene', () => {
   it('stands a fighter as drawn where an older version sends no way, or one it does not know', () => {
     expect(scene()?.attacker.facing).toBeNull();
     expect(scene('up')?.attacker.facing).toBeNull();
+  });
+});
+
+describe('the effects on a fighter’s picture, carried in a scene', () => {
+  const scene = (attacker: Record<string, unknown>) =>
+    normalizeBattleScene({ key: 'k', attackerSide: 'left', attacker, defenders: [fighter('goblin')] });
+
+  it('reads the effects its picture showed as they were sent', () => {
+    expect(scene(fighter('hero', { pictureEffects: ' color:silhouette/black glow:yellow ' }))?.attacker).toMatchObject({
+      pictureEffects: 'color:silhouette/black glow:yellow',
+    });
+  });
+
+  it('carries no field for a fighter showing none, as an older version sends it, or one sent as anything but text', () => {
+    for (const sent of [undefined, '', '  ', 7, { kind: 'tint' }]) {
+      expect(scene(fighter('hero', { pictureEffects: sent }))?.attacker).not.toHaveProperty('pictureEffects');
+    }
+    expect(withPictureEffects(fighter('hero') as unknown as BattleFighter, ' ')).not.toHaveProperty('pictureEffects');
+  });
+
+  it('passes over a field it does not know, as an older version passes over the effects', () => {
+    const read = scene(fighter('hero', { pictureEffects: 'color:mono', aura: 'spin' }))?.attacker;
+
+    expect(read).toMatchObject({ identifier: 'hero', pictureEffects: 'color:mono' });
+    expect(read).not.toHaveProperty('aura');
   });
 });
 

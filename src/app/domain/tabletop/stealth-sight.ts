@@ -22,6 +22,18 @@ export function isInStealth(piece: Pick<StealthyPiece, 'stealth'>): boolean {
   return piece.stealth === IN_STEALTH;
 }
 
+/** How faint a piece in stealth is drawn for the seats that see it at all. */
+const IN_STEALTH_OPACITY = 0.5;
+
+/**
+ * How opaque a piece is drawn, as far as its stealth goes, for a seat that is shown it: half while it
+ * is in stealth, which only the seats that see through its stealth are shown at all, and wholly
+ * otherwise. The table and a recording's board both draw a piece as faint as this says.
+ */
+export function stealthOpacityOf(piece: Pick<StealthyPiece, 'stealth'>): number {
+  return isInStealth(piece) ? IN_STEALTH_OPACITY : 1;
+}
+
 /**
  * Whether a reader sees a piece in stealth: the game master does, and so do its owner and its
  * party. A game master looking at the table as a player sees it as that player would.

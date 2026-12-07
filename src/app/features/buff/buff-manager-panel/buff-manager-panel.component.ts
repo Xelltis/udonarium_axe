@@ -41,7 +41,6 @@ import {
   writeBuffEffectTiming,
 } from '@axe/domain/character/buff-timing';
 import { buffTriggerOptions, selectedTriggerValue } from '@axe/domain/character/buff-trigger-options';
-import { sheetItemsOf } from '@axe/domain/character/default-value';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import type { ResetCount } from '@axe/domain/character/piece-reset';
 import { DataElement, DataElementAttribute } from '@axe/domain/data/data-element';
@@ -104,7 +103,6 @@ export class BuffManagerPanelComponent {
 
   readonly rows = computed<BuffTimelineRow[]>(() => {
     this.objectChange.collectionOf('character')();
-    this.objectChange.collectionOf('data')();
     this.bumped();
 
     const rows: BuffTimelineRow[] = [];
@@ -370,7 +368,6 @@ export class BuffManagerPanelComponent {
 
   private piecesOnTable(): GameCharacter[] {
     this.objectChange.collectionOf('character')();
-    this.objectChange.collectionOf('data')();
     this.bumped();
     const pieces = this.inventory.tableInventory.tabletopObjects as GameCharacter[];
     for (const piece of pieces) this.objectChange.versionOf(piece.identifier)();
@@ -422,14 +419,12 @@ export class BuffManagerPanelComponent {
   /**
    * What the sweep would reach with the values put back as well: the pieces, the buffs, and the items
    * that do not stand at the default they keep. The items are counted as they stand now, so the line
-   * reporting the sweep may give another number once the buffs are off.
+   * reporting the sweep may give another number once the buffs are off. The items are followed
+   * through their pieces, whose versions move with everything in their sheets.
    */
   readonly sweepReach = computed<ResetCount>(() => {
     const rule = this.sweepRule();
     const pieces = this.piecesOnTable();
-    for (const piece of pieces) {
-      for (const item of sheetItemsOf(piece)) this.objectChange.versionOf(item.identifier)();
-    }
     return this.pieceReset.count(pieces, { rule, values: this.sweepWithValues() });
   });
 

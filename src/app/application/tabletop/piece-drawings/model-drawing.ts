@@ -23,6 +23,11 @@ export interface ModelSources {
   partFacesOf(character: GameCharacter): Pick<TableWorldModel, 'ownCopy' | 'cutFaces'>;
   /** The effects its picture shows this seat, as a code `readPictureEffects` reads; none where empty. */
   pictureLookOf(character: GameCharacter): string;
+  /**
+   * The piece it is seen as (`PieceLinksService.seenAs`), whose stealth draws it faint: the body it is
+   * a part of; itself where not given.
+   */
+  seenAs?(character: GameCharacter): Pick<GameCharacter, 'stealth'>;
 }
 
 /**
@@ -48,7 +53,7 @@ export function drawModel(
     character.specifyKomaImageFlag ? pieceImageWidthApart(character.komaImageWidth) : null
   );
   const effects = writePictureEffects(readPictureEffects(from.pictureLookOf(character)));
-  const opacity = characterOpacity(character, look.lookedThrough);
+  const opacity = characterOpacity(character, look.lookedThrough, from.seenAs?.(character));
   return [
     {
       owner: character.identifier,

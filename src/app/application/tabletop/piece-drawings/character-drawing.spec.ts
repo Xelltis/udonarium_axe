@@ -87,6 +87,17 @@ describe('drawCharacter', () => {
     expect(lookedThrough[2].opacity).toBeCloseTo(0.15, 6);
   });
 
+  it('draws a piece as faint as the stealth of the piece it is seen as, as a part is seen as its body', () => {
+    const part = hero();
+    const from = { pedestal, picture, lean: null, modelled: false };
+
+    expect(drawCharacter(part, floorPlace(0, 0), look, { ...from, seenAs: { stealth: '1' } })[2].opacity).toBe(0.5);
+    part.stealth = '1';
+    expect(
+      drawCharacter(part, floorPlace(0, 0), look, { ...from, seenAs: { stealth: '' } })[2].opacity
+    ).toBeUndefined();
+  });
+
   it('draws a character bare of every shadow while asked, though it asks for one, and keeps it as picked', () => {
     const one = hero();
 

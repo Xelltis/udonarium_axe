@@ -67,6 +67,19 @@ describe('BuffManagerPanelComponent', () => {
     expect(component.rows()[0].bars.map((bar) => bar.name)).toEqual(['猛攻撃']);
   });
 
+  it('draws a buff put on a piece on the table, and offers its name to sweep, once the change is told', async () => {
+    const buffed = makeCharacter('バフ持ち');
+    onTable([buffed]);
+    await Promise.resolve();
+    expect([component.rows(), component.sweepNames()]).toEqual([[], []]);
+
+    buffed.buffs.addRound('猛攻撃', '命中+2', 3);
+    await Promise.resolve();
+
+    expect(component.rows().map((row) => row.characterName)).toEqual(['バフ持ち']);
+    expect(component.sweepNames()).toEqual(['猛攻撃']);
+  });
+
   it('gives no row to a piece on the table this reader cannot see', () => {
     const hero = makeCharacter('勇者');
     hero.buffs.addRound('加護', '', 3);

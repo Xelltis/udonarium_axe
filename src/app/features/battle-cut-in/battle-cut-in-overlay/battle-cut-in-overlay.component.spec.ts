@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BattleCutInPreferenceService } from '@axe/application/battle/battle-cut-in-preference.service';
+import { PictureStillsService } from '@axe/application/character/picture-stills.service';
 import { EffectSceneLooksService } from '@axe/application/effect/effect-scene-looks.service';
 import { EFFECT_STAGE_LOADER } from '@axe/application/effect/effect-stage-loader';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
@@ -243,6 +244,40 @@ describe('BattleCutInOverlayComponent', () => {
       expect(root.querySelector('img[alt="勇者"]')?.getAttribute('src')).not.toBe('blob:late-hero');
     } finally {
       ImageStorage.instance.delete('late-hero');
+    }
+  });
+
+  it('stands a fighter as the effects its picture showed hold it still, the silhouette in its place until that copy is made', () => {
+    ImageStorage.instance.add({
+      identifier: 'shadow-goblin',
+      name: 'goblin.webp',
+      type: 'image/webp',
+      blob: new Blob(['picture'], { type: 'image/webp' }),
+      url: 'blob:shadow-goblin',
+      thumbnail: { type: '', blob: null, url: '' },
+    });
+    const made = signal('');
+    const asked = vi
+      .spyOn(TestBed.inject(PictureStillsService), 'urlOf')
+      .mockImplementation((url, code) => (code ? made() : url));
+    try {
+      const played = scene();
+      const root = play({
+        ...played,
+        defenders: [{ ...played.defenders[0], image: 'shadow-goblin', pictureEffects: 'color:silhouette/black' }],
+      });
+
+      expect(asked).toHaveBeenCalledWith('blob:shadow-goblin', 'color:silhouette/black');
+      expect(root.querySelector('img[alt="ゴブリン"]')).toBeNull();
+
+      made.set('blob:shadow-goblin-still');
+      fixture.detectChanges();
+
+      expect(root.querySelector('img[alt="ゴブリン"]')?.getAttribute('src')).toBe('blob:shadow-goblin-still');
+      const goblin = fixture.componentInstance.views().find((view) => view.fighter.identifier === 'goblin')!;
+      expect(goblin.pictureUrl).toBe('blob:shadow-goblin-still');
+    } finally {
+      ImageStorage.instance.delete('shadow-goblin');
     }
   });
 

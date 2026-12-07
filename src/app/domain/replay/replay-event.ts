@@ -20,6 +20,11 @@ export const ReplayEventKind = {
   ObjectShuffle: 'object.shuffle',
   ObjectValue: 'object.value',
   ObjectImage: 'object.image',
+  /**
+   * The effects laid on a piece's picture put on, changed or taken off. A version that does not know
+   * the kind reads it as any other change it does not know, and the change still reaches the board.
+   */
+  ObjectLook: 'object.look',
   ObjectOwner: 'object.owner',
   ObjectLock: 'object.lock',
   ObjectUpdate: 'object.update',

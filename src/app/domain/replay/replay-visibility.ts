@@ -446,6 +446,7 @@ const OBJECT_KINDS: ReadonlySet<ReplayEventKind> = new Set([
   ReplayEventKind.ObjectShuffle,
   ReplayEventKind.ObjectValue,
   ReplayEventKind.ObjectImage,
+  ReplayEventKind.ObjectLook,
   ReplayEventKind.ObjectOwner,
   ReplayEventKind.ObjectLock,
   ReplayEventKind.ObjectUpdate,

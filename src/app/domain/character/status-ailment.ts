@@ -1,4 +1,4 @@
-import { BUFF_TIMINGS, BuffTiming } from '@axe/domain/character/buff-timing';
+import { BUFF_TIMINGS, BuffTiming } from '@axe/domain/character/buff-timing-names';
 import { readPictureEffects, writePictureEffects } from '@axe/domain/character/picture-effect';
 
 /**

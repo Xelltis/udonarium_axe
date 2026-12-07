@@ -251,6 +251,7 @@ export class TablePiecesService {
       return faces.cut ? { ownCopy: true, cutFaces: faces.cut } : { ownCopy: true };
     },
     pictureLookOf: (character) => this.pictureLookShown(character),
+    seenAs: (character) => this.links.seenAs(character),
   };
 
   /** The pictures the pieces are drawn from, as this seat holds them. */
@@ -647,6 +648,7 @@ export class TablePiecesService {
         lean: look.mode2d || !place.onFloor ? null : this.leanUnder(character, look.gridSize, place),
         modelled: !!model && place.onFloor && this.modelUrlOf(model.identifier) !== '',
         pictureLook: this.pictureLookShown(character),
+        seenAs: this.links.seenAs(character),
       });
     },
   });

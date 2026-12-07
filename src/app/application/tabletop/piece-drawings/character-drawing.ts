@@ -1,7 +1,7 @@
 import type { DrawnPlace, GridLook } from '@axe/application/tabletop/piece-drawings/piece-drawing';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { pieceImageWidthApart } from '@axe/domain/character/piece-image-size';
-import { isInStealth } from '@axe/domain/tabletop/stealth-sight';
+import { stealthOpacityOf } from '@axe/domain/tabletop/stealth-sight';
 import type { SurfaceLean } from '@axe/domain/tabletop/terrain-slope-surface';
 import { type CharacterLayout, characterSprites } from '@axe/domain/tabletop/world/character-sprites';
 import type { PagePicture, TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
@@ -30,25 +30,29 @@ export interface CharacterSources {
   readonly modelled: boolean;
   /** The effects its picture shows this seat, as a code `readPictureEffects` reads; none where empty or not given. */
   readonly pictureLook?: string;
+  /**
+   * The piece it is seen as (`PieceLinksService.seenAs`), whose stealth draws it faint: the body it is
+   * a part of; itself where not given.
+   */
+  readonly seenAs?: Pick<GameCharacter, 'stealth'>;
 }
-
-/** How faint a piece in stealth is drawn for the seats that see it at all. */
-const IN_STEALTH = 0.5;
 
 /** How faint the piece the table's camera follows is drawn while the camera stands near enough to look through it. */
 const SEEN_THROUGH = 0.3;
 
 /**
  * How opaque the table draws a character for this seat, apart from the effects laid on its picture:
- * half for a piece in stealth, which only the seats that see through its stealth are shown at all,
- * and fainter for the piece the table's camera follows (`lookedThrough`) while the camera stands near
- * enough to look through it. Its picture and its model are drawn as faint alike.
+ * as faint as the stealth of the piece it is seen as leaves it (`stealthOpacityOf`; a part is seen as
+ * its body, as whether it is shown at all is judged), and fainter for the piece the table's camera
+ * follows (`lookedThrough`) while the camera stands near enough to look through it. Its picture and
+ * its model are drawn as faint alike.
  */
 export function characterOpacity(
   character: Pick<GameCharacter, 'identifier' | 'stealth'>,
-  lookedThrough: string
+  lookedThrough: string,
+  seenAs: Pick<GameCharacter, 'stealth'> = character
 ): number {
-  return (isInStealth(character) ? IN_STEALTH : 1) * (lookedThrough === character.identifier ? SEEN_THROUGH : 1);
+  return stealthOpacityOf(seenAs) * (lookedThrough === character.identifier ? SEEN_THROUGH : 1);
 }
 
 /**
@@ -78,7 +82,7 @@ export function drawCharacter(
     fitsInCell: look.fitsInCell,
     facesEye: look.facesEye,
     turnsWithPiece: look.turnsWithPiece,
-    opacity: characterOpacity(character, look.lookedThrough),
+    opacity: characterOpacity(character, look.lookedThrough, from.seenAs),
     pictureEffects: from.pictureLook ?? '',
     seenFromAbove: look.mode2d,
   });

@@ -1,5 +1,6 @@
 import { isFaceDownState } from '@axe/domain/card/card-front';
 import { shownImageIdentifier } from '@axe/domain/character/shown-image';
+import type { StatusAilmentLookList } from '@axe/domain/character/status-ailment-looks';
 import { isFormattedText } from '@axe/domain/data/formatted-text';
 import { canRoleSeeHidden, PeerRole } from '@axe/domain/peer/peer-role';
 import { type ReplayBoard, replayBoardOf } from '@axe/domain/replay/replay-board-index';
@@ -12,6 +13,11 @@ import {
 import { syncValueOf } from '@axe/domain/replay/replay-diff';
 import type { ReplayViewer } from '@axe/domain/replay/replay-event';
 import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
+import {
+  REPLAY_STATUS_AILMENT_LIST_ALIAS,
+  replayPictureLookOf,
+  replayStatusAilmentLookList,
+} from '@axe/domain/replay/replay-picture-look';
 import { visibilityOfDisclosure } from '@axe/domain/replay/replay-visibility';
 import {
   isReplayCarriedAway,
@@ -36,7 +42,8 @@ import { isTurnedBoxUnexplored, isUnexploredAt } from '@axe/domain/tabletop/fog/
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { pieceCentreOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { pieceVisibleTo } from '@axe/domain/tabletop/piece-sight';
-import { isPartOf } from '@axe/domain/tabletop/ride/ride-rules';
+import { partBodyOf } from '@axe/domain/tabletop/ride/ride-rules';
+import { stealthOpacityOf } from '@axe/domain/tabletop/stealth-sight';
 import { surfaceOf } from '@axe/domain/tabletop/table-surface';
 import { hasTerrainFaceImage } from '@axe/domain/tabletop/terrain-image-slots';
 import { eyeHeightPx, type OverlayPlan } from '@axe/domain/tabletop/vision-scene';
@@ -99,8 +106,18 @@ export interface ReplayBoardPiece {
   door: { style: string; open: boolean; mirrored: boolean } | null;
   /** The picture on the sides of a block of terrain, such as the bricks of a wall. */
   sideImageIdentifier: string;
-  /** How opaque it is drawn, from 0 to 1: a picture laid on the floor as it says, anything else wholly. */
+  /**
+   * How opaque it is drawn, from 0 to 1: a picture laid on the floor as it says, a figure as faint as
+   * its stealth leaves it (`stealthOpacityOf`), as the table draws one for the seats shown it, anything
+   * else wholly. A figure's picture effects thin it further, no thinner together than they may.
+   */
   opacity: number;
+  /**
+   * The effects a figure's picture shows, as `readPictureEffects` reads them, by the rules the live
+   * piece's are read by (see `replayPictureLookOf`). Empty for anything else, and for a figure showing
+   * none.
+   */
+  pictureEffects: string;
 }
 
 export interface ReplayBoardScene {
@@ -220,9 +237,10 @@ const BOARD_KINDS: ReadonlyMap<string, ReplayBoardKind> = new Map<string, Replay
 /**
  * The kinds the board is read against besides those it draws: the table, for its size, its grid, its
  * pictures, its dark and its fog; the parties, for who sees through whose eyes; the record of where the
- * party has walked; the raised ground, which the eyes look over and hide behind; and the patches of air
- * laid over the table, a bank nobody sees through and a pool of light or of dark. Who is in the room
- * as what, and which table is in view, come with events
+ * party has walked; the raised ground, which the eyes look over and hide behind; the patches of air
+ * laid over the table, a bank nobody sees through and a pool of light or of dark; and the room's list
+ * of states, for the looks the pictures of the pieces wearing them show. Who is in the room as what,
+ * and which table is in view, come with events
  * of their own that carry their changes (`peer.role`, `table.change`).
  */
 const BOARD_CONTEXT_KINDS: ReadonlySet<string> = new Set([
@@ -232,6 +250,7 @@ const BOARD_CONTEXT_KINDS: ReadonlySet<string> = new Set([
   'ground-field',
   'ground-chunk',
   'table-ambience',
+  REPLAY_STATUS_AILMENT_LIST_ALIAS,
 ]);
 
 /** Whether objects of this kind are pieces drawn on the board. */
@@ -620,6 +639,8 @@ interface PieceReading {
    * judge who it is shown to, and which reading the whole sheet makes the dearest thing read.
    */
   pictures?: boolean;
+  /** The room's list of states as the looks on the pictures are read from it, read the first time a figure asks. */
+  lookList?: StatusAilmentLookList | null;
 }
 
 function readPiece(
@@ -662,13 +683,25 @@ function readPiece(
     door: null,
     sideImageIdentifier: '',
     opacity: 1,
+    pictureEffects: '',
   };
 
   switch (shape) {
-    case ReplayPieceShape.Figure:
-      return reading.pictures === false
-        ? piece
-        : { ...piece, imageIdentifier: replayShownPictureOf(reading.childrenOf, snapshot) };
+    case ReplayPieceShape.Figure: {
+      if (reading.pictures === false) return piece;
+      if (reading.lookList === undefined) reading.lookList = replayStatusAilmentLookList(reading.board);
+      return {
+        ...piece,
+        imageIdentifier: replayShownPictureOf(reading.childrenOf, snapshot),
+        opacity: stealthOpacityOf({
+          stealth: String(
+            syncValueOf(seenAsOnBoard(snapshot, (identifier) => reading.board.get(identifier)).syncData, 'stealth') ??
+              ''
+          ),
+        }),
+        pictureEffects: replayPictureLookOf(snapshot, reading.board, reading.lookList),
+      };
+    }
     case ReplayPieceShape.Card:
       return snapshot.aliasName === CARD_STACK_ALIAS
         ? readPile(piece, snapshot, reading)
@@ -842,7 +875,7 @@ function isHeldAsItMayBe(
  * in stealth, in the dark or under the fog keeps its parts with it.
  */
 function figureSeenBy(sight: BoardSight, snapshot: ReplayObjectSnapshot): boolean {
-  const judged = bodyOf(snapshot, sight) ?? snapshot;
+  const judged = seenAsOnBoard(snapshot, sight.snapshotOf);
   const attribute = (name: string): unknown => syncValueOf(judged.syncData, name);
   const location = (attribute('location') ?? {}) as Record<string, unknown>;
   const placed = {
@@ -910,21 +943,25 @@ function isFootprintUnderFog(sight: BoardSight, snapshot: ReplayObjectSnapshot, 
 }
 
 /**
- * The body a figure is a part of, as the live table finds it: written down as a part of a piece out on
- * the table that is no part itself. Null for a figure that is no part, or whose body is not there.
+ * The figure a recorded figure is seen as, as the live table finds it (`PieceLinksService.seenAs`, by
+ * `partBodyOf`): the body it is a part of, where that is out on the table and no part itself, and
+ * itself otherwise. Whether a seat is shown it, and how faint its stealth draws it, are judged of this one.
  */
-function bodyOf(snapshot: ReplayObjectSnapshot, sight: BoardSight): ReplayObjectSnapshot | null {
-  const written = (one: ReplayObjectSnapshot) => ({
-    id: one.identifier,
+function seenAsOnBoard(snapshot: ReplayObjectSnapshot, find: (identifier: string) => ReplayObjectSnapshot | undefined) {
+  const asPart = (one: ReplayObjectSnapshot) => ({
+    snapshot: one,
+    identifier: one.identifier,
     ridingOn: String(syncValueOf(one.syncData, 'ridingOn') ?? ''),
     rideSeat: String(syncValueOf(one.syncData, 'rideSeat') ?? ''),
+    isVisibleOnTable:
+      String((syncValueOf(one.syncData, 'location') as Record<string, unknown> | undefined)?.['name'] ?? '') ===
+      TABLE_PLACE,
   });
-  const part = written(snapshot);
-  if (!isPartOf(part)) return null;
-  const body = sight.snapshotOf(part.ridingOn);
-  if (!body || isPartOf(written(body))) return null;
-  const location = syncValueOf(body.syncData, 'location') as Record<string, unknown> | undefined;
-  return String(location?.['name'] ?? '') === TABLE_PLACE ? body : null;
+  const body = partBodyOf(asPart(snapshot), (identifier) => {
+    const found = find(identifier);
+    return found ? asPart(found) : null;
+  });
+  return body?.snapshot ?? snapshot;
 }
 
 /**

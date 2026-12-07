@@ -72,6 +72,9 @@ const VOTE_ALIAS = 'Vote';
 const GAME_TABLE_ALIAS = 'game-table';
 const PEER_CURSOR_ALIAS = 'PeerCursor';
 const TABLE_SELECTER_ALIAS = 'TableSelecter';
+const CHARACTER_ALIAS = 'character';
+/** The field a piece keeps the effects laid on its picture in. */
+const PICTURE_EFFECTS_KEY = 'pictureEffects';
 
 const TABLE_SCENE_KEYS: readonly string[] = [
   'imageIdentifier',
@@ -303,6 +306,11 @@ function describeChange(
     return {
       kind: ReplayEventKind.ObjectImage,
       detail: fromTo(syncValueOf(before, 'imageIdentifier'), syncValueOf(after, 'imageIdentifier')),
+    };
+  if (aliasName === CHARACTER_ALIAS && hasChangedKey(keys, PICTURE_EFFECTS_KEY))
+    return {
+      kind: ReplayEventKind.ObjectLook,
+      detail: fromTo(syncValueOf(before, PICTURE_EFFECTS_KEY), syncValueOf(after, PICTURE_EFFECTS_KEY)),
     };
 
   return { kind: ReplayEventKind.ObjectUpdate, detail: { keys: [...keys] } };
