@@ -8861,7 +8861,9 @@
       "dockBandHeight": "도킹한 곳의 높이",
       "dockColumnSplit": "도킹한 열의 위아래 나눔",
       "dockBandSplit": "도킹한 띠의 좌우 나눔",
-      "dockJoin": "탭으로 묶기"
+      "dockJoin": "탭으로 묶기",
+      "dockStow": "도킹한 곳 접기",
+      "dockUnstow": "{{names}} 펼치기"
     },
     "iconPicker": {
       "open": "{{name}} (클릭하여 아이콘 선택)",

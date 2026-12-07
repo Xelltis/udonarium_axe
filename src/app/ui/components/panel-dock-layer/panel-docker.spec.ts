@@ -11,6 +11,7 @@ import {
   DOCK_EDGE_PX,
   DOCK_FOLDED_PX,
   DOCK_SLOT_LEAST_PX,
+  DOCK_STOWED_PX,
   DOCK_TABLE_LEAST_HEIGHT_PX,
   DOCK_TOP_EDGE_PX,
   dockMarkBox,
@@ -19,7 +20,7 @@ import {
   type PanelDocking,
   pulledOffCorner,
 } from '@axe/domain/ui/panel-dock';
-import { PanelDocker } from '@axe/ui/components/panel-dock-layer/panel-docker';
+import { PanelDocker, STOWED_ATTRIBUTE } from '@axe/ui/components/panel-dock-layer/panel-docker';
 
 const SCREEN = { width: 1280, height: 800 };
 
@@ -39,12 +40,14 @@ class FakeHost implements DockHost {
   raised = 0;
   regrabbed: { left: number; top: number } | null = null;
   docks = true;
+  /** The element it is drawn as. */
+  readonly element = document.createElement('div');
   private docked = false;
 
   constructor(private readonly docker: () => PanelDocker) {}
 
   draggablePanel(): ElementRef<HTMLElement> {
-    return { nativeElement: document.createElement('div') };
+    return { nativeElement: this.element };
   }
   mayDock(): boolean {
     return this.docks && !this.isFullScreen();
@@ -220,6 +223,77 @@ describe('PanelDocker', () => {
       expect(folded.isMinimized()).toBe(true);
       expect(unfolded.isMinimized()).toBe(false);
       expect(refused.isMinimized()).toBe(false);
+    });
+  });
+
+  describe('a column put away', () => {
+    it('stands its panels out of sight where they stood, gives the table the rest, and shows them there again once it is brought out', () => {
+      const upper = docked('left');
+      const lower = docked('left');
+      docked('right');
+      follow(upper, lower);
+      const stood = [upper.drawn, lower.drawn];
+
+      dock.stow('left');
+      follow(upper, lower);
+
+      expect(dock.columns().left).toBe(DOCK_STOWED_PX);
+      expect([upper.drawn, lower.drawn]).toEqual(stood);
+      expect([upper, lower].map((one) => one.element.hasAttribute(STOWED_ATTRIBUTE))).toEqual([true, true]);
+      expect(docker.splits().map((split) => split.side)).toEqual([]);
+
+      dock.unstow('left');
+      follow(upper, lower);
+
+      expect([upper.drawn, lower.drawn]).toEqual(stood);
+      expect([upper, lower].map((one) => one.element.hasAttribute(STOWED_ATTRIBUTE))).toEqual([false, false]);
+      expect(docker.splits().map((split) => split.side)).toEqual(['left']);
+    });
+
+    it('lets go of the focus a panel put away held', () => {
+      const chat = docked('left');
+      const input = document.createElement('input');
+      chat.element.append(input);
+      document.body.append(chat.element);
+      input.focus();
+      expect(document.activeElement).toBe(input);
+
+      dock.stow('left');
+      follow(chat);
+
+      expect(document.activeElement).not.toBe(input);
+      chat.element.remove();
+    });
+
+    it('brings a column put away out again as a panel is docked there', () => {
+      const first = docked('left');
+      dock.stow('left');
+
+      const second = docked('left');
+      follow(first, second);
+
+      expect(dock.isStowed('left')).toBe(false);
+      expect(dock.columns().left).toBe(360);
+      expect([first, second].map((one) => one.element.hasAttribute(STOWED_ATTRIBUTE))).toEqual([false, false]);
+    });
+
+    it('shows a frame taken off a column put away', () => {
+      const chat = docked('left');
+      dock.stow('left');
+      follow(chat);
+
+      docker.undock(chat, { left: 400, top: 100, width: 360, height: 420 });
+
+      expect(chat.element.hasAttribute(STOWED_ATTRIBUTE)).toBe(false);
+    });
+
+    it('shows a frame put away that fills the screen', () => {
+      const chat = docked('left');
+      dock.stow('left');
+      chat.isFullScreen.set(true);
+      follow(chat);
+
+      expect(chat.element.hasAttribute(STOWED_ATTRIBUTE)).toBe(false);
     });
   });
 

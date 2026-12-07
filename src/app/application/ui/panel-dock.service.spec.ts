@@ -4,7 +4,13 @@ import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import { PanelDockService, TABLE_LEFT_PROPERTY, TABLE_RIGHT_PROPERTY } from '@axe/application/ui/panel-dock.service';
 import { PANEL_DOCK_DRIVER_LOADER, type PanelDockDriver } from '@axe/application/ui/panel-dock-driver';
 import { COMPACT_VIEWPORT_QUERY, ViewportService } from '@axe/application/ui/viewport.service';
-import { DOCK_SCREEN_LEAST_PX, DOCK_TABLE_LEAST_PX, type DockSide, type PanelDocking } from '@axe/domain/ui/panel-dock';
+import {
+  DOCK_SCREEN_LEAST_PX,
+  DOCK_STOWED_PX,
+  DOCK_TABLE_LEAST_PX,
+  type DockSide,
+  type PanelDocking,
+} from '@axe/domain/ui/panel-dock';
 import { dockStandIns } from '@axe/testing/docked-stand-ins';
 
 describe('PanelDockService', () => {
@@ -98,6 +104,65 @@ describe('PanelDockService', () => {
     expect(dock.dockedFrames()).toEqual([]);
     expect(written()).toEqual({ left: '', right: '' });
     expect(dock.tableRange().width).toBe(1280);
+  });
+
+  describe('putting a column away', () => {
+    it('draws a column put away as its strip and gives the table the rest, keeping how wide it opens again', () => {
+      const dock = setup();
+      frameOf(dock).dockAt('left', 360);
+      frameOf(dock).dockAt('right', 200);
+      TestBed.tick();
+
+      dock.stow('left');
+      TestBed.tick();
+
+      expect(dock.isStowed('left')).toBe(true);
+      expect(dock.columns()).toEqual({ left: DOCK_STOWED_PX, right: 200, top: 0, bottom: 0 });
+      expect(dock.openColumns()).toEqual({ left: 360, right: 200, top: 0, bottom: 0 });
+      expect(dock.tableRange().left).toBe(DOCK_STOWED_PX);
+      expect(written()).toEqual({ left: `${DOCK_STOWED_PX}px`, right: '200px' });
+
+      dock.unstow('left');
+      TestBed.tick();
+
+      expect(dock.isStowed('left')).toBe(false);
+      expect(dock.columns()).toEqual({ left: 360, right: 200, top: 0, bottom: 0 });
+      expect(written()).toEqual({ left: '360px', right: '200px' });
+    });
+
+    it('puts nothing away on a screen no column is drawn on, and puts it away again once one is', () => {
+      const dock = setup();
+      frameOf(dock).dockAt('left', 360);
+      dock.stow('left');
+
+      compact.set(true);
+      expect(dock.isStowed('left')).toBe(false);
+
+      compact.set(false);
+      expect(dock.isStowed('left')).toBe(true);
+      expect(dock.columns().left).toBe(DOCK_STOWED_PX);
+    });
+
+    it('puts nothing away at an edge no panel is docked at', () => {
+      const dock = setup();
+      frameOf(dock).dockAt('right', 200);
+
+      dock.stow('left');
+
+      expect(dock.stowed()).toEqual([]);
+      expect(dock.columns().left).toBe(0);
+    });
+
+    it('stops drawing the strip once the last panel at the edge goes', () => {
+      const dock = setup();
+      const first = frameOf(dock);
+      first.dockAt('left', 360);
+      dock.stow('left');
+      first.undock();
+
+      expect(dock.stowed()).toEqual([]);
+      expect(dock.columns().left).toBe(0);
+    });
   });
 
   it('fits the columns to the window as it is resized', () => {

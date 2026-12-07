@@ -22,7 +22,9 @@ import {
   hasDockColumns,
   isDockBand,
   NO_DOCK_COLUMNS,
+  NO_STOWED_SIDES,
   sameDockColumns,
+  type StowedSides,
   type TableRange,
   tableRangeOf,
   withColumnWidth,
@@ -79,6 +81,7 @@ export class PanelDockService {
     equal: (a, b) => a.width === b.width && a.height === b.height,
   });
   private readonly fetched = signal<PanelDockDriver | null>(null);
+  private readonly stowing = signal<StowedSides>(NO_STOWED_SIDES);
   private fetching: Promise<PanelDockDriver | null> | null = null;
 
   /** The size of the window, followed as it is resized. */
@@ -150,10 +153,28 @@ export class PanelDockService {
   readonly allowed = computed(() => !this.viewport.isCompact() && !this.overlayMode.active());
 
   /**
+   * The edges whose column or band is put away, drawn as a strip naming its panels (see
+   * `DOCK_STOWED_PX`): of those put away, each a panel is docked at, in the order the sides go. None
+   * while no column is drawn, as on a narrow screen, where every panel is drawn as panels are there,
+   * and those put away are put away again once columns are drawn again.
+   */
+  readonly stowed = computed<StowedSides>(
+    () => (this.allowed() ? DOCK_SIDES.filter((side) => this.stowing().includes(side) && this.holdsPanel(side)) : []),
+    { equal: (a, b) => a.length === b.length && a.every((side, index) => side === b[index]) }
+  );
+
+  /**
    * How much of the screen the panels docked at each edge take now, fitted to the screen: how wide
-   * the columns and how high the bands. None where docking is not allowed.
+   * the columns and how high the bands, a column or a band put away as its strip. None where
+   * docking is not allowed.
    */
   readonly columns = computed(() => this.columnsOn(this.size()), { equal: sameDockColumns });
+
+  /**
+   * The same with none put away: where the panels of a column or a band put away stand, out of sight,
+   * so that they are not laid out again until it is brought out.
+   */
+  readonly openColumns = computed(() => this.columnsOn(this.size(), NO_STOWED_SIDES), { equal: sameDockColumns });
 
   /** Whether any column is drawn now. */
   readonly docked = computed(() => hasDockColumns(this.columns()));
@@ -183,6 +204,26 @@ export class PanelDockService {
   /** Whether a frame of panels, rather than only tools, is docked at an edge. Read as a signal. */
   holdsPanel(side: DockSide): boolean {
     return this.dockedFrames().some((held) => held.spot.side === side && !isDockedTool(held.frame));
+  }
+
+  /** Whether the column or the band at a side is put away (see `stowed`). Read as a signal. */
+  isStowed(side: DockSide): boolean {
+    return this.stowed().includes(side);
+  }
+
+  /**
+   * Puts the column or the band at a side away, to a strip at its edge naming its panels, and gives
+   * the table the rest; its panels stand as they stood, out of sight. Nothing is put away where no
+   * panel is docked.
+   */
+  stow(side: DockSide): void {
+    if (!this.holdsPanel(side) || this.stowing().includes(side)) return;
+    this.stowing.update((sides) => [...sides, side]);
+  }
+
+  /** Brings the column or the band at a side out again, where it was put away. */
+  unstow(side: DockSide): void {
+    if (this.stowing().includes(side)) this.stowing.update((sides) => sides.filter((one) => one !== side));
   }
 
   /** Has the column at a side drawn this wide, or the band at the top or the bottom this high, fitted to the screen. */
@@ -241,9 +282,9 @@ export class PanelDockService {
     return tableRangeOf({ width: view.innerWidth, height: view.innerHeight }, NO_DOCK_COLUMNS);
   }
 
-  private columnsOn(screen: { width: number; height: number }): DockColumns {
+  private columnsOn(screen: { width: number; height: number }, stowed = this.stowed()): DockColumns {
     return this.allowed()
-      ? fitDockColumns(this.asked(), screen.width, screen.height, this.foldedBands(), this.leasts())
+      ? fitDockColumns(this.asked(), screen.width, screen.height, this.foldedBands(), this.leasts(), stowed)
       : NO_DOCK_COLUMNS;
   }
 

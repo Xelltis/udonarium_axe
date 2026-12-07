@@ -4,7 +4,7 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { type DockMemory, readDockMemory } from '@axe/domain/ui/dock-memory';
-import type { DockColumns, DockPlace, PanelDocking } from '@axe/domain/ui/panel-dock';
+import type { DockColumns, DockPlace, DockSide, PanelDocking } from '@axe/domain/ui/panel-dock';
 import { PanelDockMemoryEventHandlerService } from '@axe/features/panels/panel-dock-memory-event-handler.service';
 import { PanelLayoutService } from '@axe/features/panels/panel-layout.service';
 
@@ -57,6 +57,9 @@ describe('PanelDockMemoryEventHandlerService', () => {
   const asked = signal<DockColumns>({ left: 0, right: 0, top: 0, bottom: 0 });
   const applying = signal<string | null>(null);
   const allowed = signal(true);
+  const stowed = signal<readonly DockSide[]>([]);
+  const isStowed = (side: DockSide) => stowed().includes(side);
+  const stow = vi.fn((side: DockSide) => stowed.update((sides) => [...sides, side]));
   const driver = {
     placeOf: (frame: { docking(): PanelDocking | null }) => frame.docking()?.spot.order ?? 0,
     sharesAt: () => CHAT.shares,
@@ -84,12 +87,16 @@ describe('PanelDockMemoryEventHandlerService', () => {
     asked.set({ left: 0, right: 0, top: 0, bottom: 0 });
     applying.set(null);
     allowed.set(true);
+    stowed.set([]);
+    stow.mockClear();
     fetched.set(driver);
     driver.setColumn.mockClear();
     driver.dock.mockClear();
     TestBed.configureTestingModule({});
     TestBed.overrideProvider(PanelService, { useValue: { standingPanels: () => standing() } });
-    TestBed.overrideProvider(PanelDockService, { useValue: { driver: fetched, load, asked, tools, allowed } });
+    TestBed.overrideProvider(PanelDockService, {
+      useValue: { driver: fetched, load, asked, tools, allowed, isStowed, stow },
+    });
     TestBed.overrideProvider(PanelLayoutService, { useValue: { applying } });
   });
 
@@ -151,6 +158,31 @@ describe('PanelDockMemoryEventHandlerService', () => {
 
     expect(chat.frame.dockAt).toHaveBeenCalledWith({ side: 'right', place: 0 });
     expect(driver.setColumn).toHaveBeenCalledWith('right', CHAT.columnWidth, CHAT.shares);
+  });
+
+  it('remembers a panel whose column is put away as put away, and as not once it is brought out', () => {
+    const chat = new FakePanel('chatWindow');
+    chat.frame.docking.set(dockedAt({ side: 'right', place: 0 }));
+    asked.set({ left: 0, right: CHAT.columnWidth, top: 0, bottom: 0 });
+    start();
+    stand(chat);
+
+    stowed.set(['right']);
+    TestBed.tick();
+    expect(remembered().panels).toEqual({ chatWindow: { ...CHAT, stowed: true } });
+
+    stowed.set([]);
+    TestBed.tick();
+    expect(remembered().panels).toEqual({ chatWindow: CHAT });
+  });
+
+  it('puts the column away again as a panel remembered in it put away comes again', () => {
+    remembering({ panels: { chatWindow: { ...CHAT, stowed: true }, peerMenu: { ...CHAT, side: 'left' } }, tools: {} });
+    start();
+
+    stand(new FakePanel('chatWindow'), new FakePanel('peerMenu'));
+
+    expect(stow.mock.calls).toEqual([['right']]);
   });
 
   it('leaves the column as wide as it is where the side holds a panel already, and shares it as remembered', () => {

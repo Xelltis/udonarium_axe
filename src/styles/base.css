@@ -303,6 +303,14 @@ body {
   z-index: var(--axe-tool-layer) !important;
 }
 
+/* A panel or a tool docked in a column or a band put away stands where it stood, out of sight and out of
+   reach, so that what is typed into it and how far it is scrolled are kept until it is brought out again.
+   PanelDocker marks it (see STOWED_ATTRIBUTE). */
+[data-dock-stowed],
+[data-dock-stowed] * {
+  visibility: hidden !important;
+}
+
 /* A tool floating over the table is drawn no wider than the table's part of the screen, less a gap at each
    side, so that it neither reaches over the panels docked beside the table nor under the menu button once
    they narrow the table: a toolbar wraps its row to it. TableBoundDirective and WidgetPlaceDirective mark

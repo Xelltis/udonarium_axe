@@ -1,7 +1,9 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
 import {
+  chatInput,
   closeFabMenu,
+  expectChatText,
   openPanel,
   openPanelFrom,
   openSeatDisplay,
@@ -261,6 +263,35 @@ test.describe('docking a panel at an edge of the screen', () => {
     await menu.getByText('ドッキング解除', { exact: true }).click();
 
     await expect.poll(async () => (await setting.boundingBox())?.x).toBeCloseTo(floating.x, 0);
+  });
+
+  test('puts the column of the chat away to a strip with one press and brings it out with one, keeping what was being typed', async ({
+    page,
+  }) => {
+    const chat = frameOf(page, 'chat-window');
+    const table = page.locator('#app-table-layer');
+    await carryTo(page, chat, { x: 4, y: 300 });
+    await expect.poll(async () => (await chat.boundingBox())?.x).toBe(0);
+    const docked = (await chat.boundingBox())!;
+    const input = chatInput(chat);
+    await input.fill('畳む前に書いていた文');
+    await expectChatText(input, '畳む前に書いていた文');
+
+    await page.locator('[data-testid="panel-dock-stow"][data-side="left"]').click();
+
+    const strip = page.locator('[data-testid="panel-dock-strip"][data-side="left"]');
+    await expect(strip).toBeVisible();
+    await expect(strip.getByTestId('panel-dock-strip-name')).toContainText(['チャット']);
+    await expect(chat).toBeHidden();
+    await expect.poll(async () => (await table.boundingBox())?.x).toBe(24);
+
+    await strip.click();
+
+    await expect(strip).toHaveCount(0);
+    await expect(chat).toBeVisible();
+    expect(await chat.boundingBox()).toEqual(docked);
+    await expect.poll(async () => (await table.boundingBox())?.x).toBeCloseTo(docked.width, 0);
+    await expectChatText(input, '畳む前に書いていた文');
   });
 
   test('keeps a panel docked in an arrangement of the panels, and docks it there again as the arrangement is brought back', async ({

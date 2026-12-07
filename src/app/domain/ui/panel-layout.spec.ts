@@ -478,6 +478,25 @@ describe('a frame of an arrangement kept docked at a side', () => {
     });
   });
 
+  it('reads back a frame whose column was put away, and writes nothing of it for one whose column was not', () => {
+    const stowed = { ...docked, dock: { ...dock, stowed: true as const } };
+    const written = JSON.parse(writePanelLayouts([layoutOf([stowed, docked])])) as {
+      frames: { dock: Record<string, unknown> }[];
+    }[];
+
+    expect(read(written[0].frames[0])).toEqual(stowed);
+    expect(written[0].frames[1].dock).not.toHaveProperty('stowed');
+  });
+
+  it.each([
+    ['it written as false', { stowed: false }],
+    ['it written as empty text', { stowed: '' }],
+    ['it written as text', { stowed: 'true' }],
+    ['it written as a number', { stowed: 1 }],
+  ])('reads a column as not put away of %s, keeping the frame docked', (_case, written) => {
+    expect(read({ ...docked, dock: { ...dock, ...written } })).toEqual(docked);
+  });
+
   it('writes the share of the upper of the first two beside the shares, for a version that knew of two at the most', () => {
     expect(upperShareOf([0.2, 0.6, 0.2])).toBe(0.25);
     expect(upperShareOf([1])).toBe(0.5);

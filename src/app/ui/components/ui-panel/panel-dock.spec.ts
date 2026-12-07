@@ -10,10 +10,10 @@ import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { PanelBox, PanelService } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
-import { DOCK_FOLDED_PX, DOCK_SLOT_LEAST_PX, pulledOffCorner } from '@axe/domain/ui/panel-dock';
+import { DOCK_FOLDED_PX, DOCK_SLOT_LEAST_PX, DOCK_STOWED_PX, pulledOffCorner } from '@axe/domain/ui/panel-dock';
 import { DOCKING_PROVIDERS, dockingAtHand } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
-import { PanelDocker } from '@axe/ui/components/panel-dock-layer/panel-docker';
+import { PanelDocker, STOWED_ATTRIBUTE } from '@axe/ui/components/panel-dock-layer/panel-docker';
 import { UIPanelComponent } from '@axe/ui/components/ui-panel/ui-panel.component';
 import { ResizableDirective } from '@axe/ui/directives/resizable.directive';
 import { Z_FILLED_PANEL } from '@axe/ui/z-layers';
@@ -532,6 +532,56 @@ describe('a panel docked at a side of the screen', () => {
       settle();
       expect(dock.columns().left).toBe(FLOATING.width);
       expect(drawnAt(frame)).toEqual({ left: 0, top: 0, width: FLOATING.width, height: SCREEN.height });
+    });
+  });
+
+  describe('put away with its column', () => {
+    it('stands out of sight where it stood, and is shown there again as its column is brought out', () => {
+      const { frame } = dockedLeft();
+      const stood = drawnAt(frame);
+
+      dock.stow('left');
+      settle();
+
+      expect(element(frame).hasAttribute(STOWED_ATTRIBUTE)).toBe(true);
+      expect(drawnAt(frame)).toEqual(stood);
+      expect(dock.tableRange().left).toBe(DOCK_STOWED_PX);
+
+      dock.unstow('left');
+      settle();
+
+      expect(element(frame).hasAttribute(STOWED_ATTRIBUTE)).toBe(false);
+      expect(drawnAt(frame)).toEqual(stood);
+    });
+
+    it('takes in no panel let go of where its bar stood while it is out of sight', () => {
+      const docked = dockedLeft();
+      barOf(docked.frame).getBoundingClientRect = () => new DOMRect(0, 0, 360, 28);
+      dock.stow('left');
+      settle();
+
+      carry(openFrame('Sheet', { ...FLOATING, width: 280 }).frame, [{ x: 200, y: 14 }]);
+
+      expect(docked.frame.instance.tabCount()).toBe(1);
+    });
+
+    it('brings its column out as a panel it holds is asked to be seen', () => {
+      const { panel } = dockedLeft();
+      dock.stow('left');
+      settle();
+
+      panel.bringForward();
+      settle();
+
+      expect(dock.isStowed('left')).toBe(false);
+    });
+
+    it('names the panels it holds, in the order of their tabs, for the strip its column is put away to', () => {
+      const docked = dockedLeft();
+      barOf(docked.frame).getBoundingClientRect = () => new DOMRect(0, 0, 360, 28);
+      carry(openFrame('Sheet', { ...FLOATING, width: 280 }).frame, [{ x: 100, y: 14 }]);
+
+      expect(docked.frame.instance.panelNames()).toEqual(['Chat', 'Sheet']);
     });
   });
 

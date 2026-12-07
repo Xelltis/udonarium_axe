@@ -8859,7 +8859,9 @@
       "dockBandHeight": "Height of the docked panel",
       "dockColumnSplit": "Split of the docked column",
       "dockBandSplit": "Split of the docked band",
-      "dockJoin": "Group as tabs"
+      "dockJoin": "Group as tabs",
+      "dockStow": "Fold the docked panels away",
+      "dockUnstow": "Bring out {{names}}"
     },
     "iconPicker": {
       "open": "{{name}} (click to choose a mark)",

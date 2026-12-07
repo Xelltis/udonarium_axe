@@ -200,6 +200,8 @@ describe('PanelLayoutService', () => {
   let heldDriver: WritableSignal<PanelDockDriver | null>;
   /** The tools offered to be docked. */
   let tools: FakeTool[];
+  /** The edges whose column or band is put away. */
+  let stowed: DockSide[];
 
   function service(): PanelLayoutService {
     return TestBed.inject(PanelLayoutService);
@@ -237,6 +239,7 @@ describe('PanelLayoutService', () => {
     renders = 0;
     columnsSet = [];
     tools = [];
+    stowed = [];
     driverAtHand = true;
     loads = 0;
     asked = { left: 360, right: 0, top: 0, bottom: 0 };
@@ -300,6 +303,8 @@ describe('PanelLayoutService', () => {
         driver: heldDriver,
         asked: () => asked,
         tools: () => tools,
+        isStowed: (side: DockSide) => stowed.includes(side),
+        stow: (side: DockSide) => stowed.push(side),
         load: async () => {
           loads += 1;
           if (driverAtHand) heldDriver.set(driver);
@@ -1264,6 +1269,23 @@ describe('PanelLayoutService', () => {
       expect(inventory.frame!.folded).toBe(true);
       expect(chat.frame!.dockedAs).toBeLessThan(inventory.frame!.dockedAs);
       expect(columnsSet).toEqual([{ side: 'left', width: 360, shares: [0.25, 0.75] }]);
+    });
+
+    it('keeps a column put away as put away, and puts it away again as the arrangement is brought back', async () => {
+      const chat = open('chatWindow', dockedFrame('left', 0, { left: 0, top: 0, width: 360, height: 400 }));
+      const inventory = open('inventory', dockedFrame('right', 0, { left: 1240, top: 0, width: 360, height: 900 }));
+      stowed = ['left'];
+      const kept = service().keep('A')!;
+      expect(kept.frames.map((frame) => frame.dock?.stowed)).toEqual([true, undefined]);
+      expect('stowed' in kept.frames[1].dock!).toBe(false);
+      chat.frame!.undock();
+      inventory.frame!.undock();
+      stowed = [];
+
+      service().apply(kept.id);
+      await broughtBack();
+
+      expect(stowed).toEqual(['left']);
     });
 
     it('docks again a column of three kept docked, each at its place, and shares the column as kept', async () => {

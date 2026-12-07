@@ -1,7 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { PanelDragService, PanelDropFrame } from '@axe/application/ui/panel-drag.service';
-import { DOCK_EDGE_PX, DOCK_SLOT_LEAST_PX, dockMarkBox, type PanelDocking } from '@axe/domain/ui/panel-dock';
+import {
+  DOCK_EDGE_PX,
+  DOCK_SLOT_LEAST_PX,
+  DOCK_STOWED_PX,
+  dockMarkBox,
+  type PanelDocking,
+} from '@axe/domain/ui/panel-dock';
 import { DOCKING_PROVIDERS, dockingAtHand, dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { PanelDockLayerComponent } from '@axe/ui/components/panel-dock-layer/panel-dock-layer.component';
@@ -238,6 +244,102 @@ describe('PanelDockLayerComponent', () => {
 
     expect(grips.length).toBe(4);
     for (const grip of grips) expect(grip).toEqual({ down: grip.down, strokes: 3, standing: grip.down });
+  });
+
+  describe('putting a column away', () => {
+    /** Frames of named panels docked at a side, standing in the order given, offered the other way round. */
+    function namedAt(side: 'left' | 'top', names: readonly (readonly string[])[]): void {
+      dock.setColumnWidth(side, side === 'left' ? 300 : 200);
+      [...names.entries()].reverse().forEach(([order, held]) => {
+        const docking: PanelDocking = { spot: { side, order }, before: { left: 0, top: 0, width: 300, height: 300 } };
+        dock.register({ docking: () => docking, isFolded: () => false, panelNames: () => held });
+      });
+    }
+
+    function stowButtons(): HTMLButtonElement[] {
+      return [...fixture.nativeElement.querySelectorAll('[data-testid="panel-dock-stow"]')] as HTMLButtonElement[];
+    }
+
+    function strips(): HTMLButtonElement[] {
+      return [...fixture.nativeElement.querySelectorAll('[data-testid="panel-dock-strip"]')] as HTMLButtonElement[];
+    }
+
+    it('puts a column away to a strip at its edge naming its panels, and brings it out again as the strip is pressed', () => {
+      namedAt('left', [['チャット', 'ルーム'], ['インベントリ']]);
+      dockStandIns({ right: 200 });
+      fixture.detectChanges();
+      expect(stowButtons().map((button) => button.dataset['side'])).toEqual(['left', 'right']);
+
+      stowButtons()[0].click();
+      fixture.detectChanges();
+
+      expect(dock.columns().left).toBe(DOCK_STOWED_PX);
+      expect(edges().map((edge) => edge.dataset['side'])).toEqual(['right']);
+      expect(stowButtons().map((button) => button.dataset['side'])).toEqual(['right']);
+      const [strip] = strips();
+      expect(strip.dataset['side']).toBe('left');
+      expect({
+        left: strip.style.left,
+        top: strip.style.top,
+        width: strip.style.width,
+        height: strip.style.height,
+      }).toEqual({
+        left: '0px',
+        top: '0px',
+        width: `${DOCK_STOWED_PX}px`,
+        height: '800px',
+      });
+      const names = [...strip.querySelectorAll('[data-testid="panel-dock-strip-name"]')];
+      expect(names.map((name) => name.textContent?.trim())).toEqual(['チャット', 'ルーム', 'インベントリ']);
+      expect(names.every((name) => name.classList.contains('[writing-mode:vertical-rl]'))).toBe(true);
+      expect(strip.getAttribute('aria-label')).toBe('チャット、ルーム、インベントリを広げる');
+
+      strip.click();
+      fixture.detectChanges();
+
+      expect(dock.columns().left).toBe(300);
+      expect(strips()).toEqual([]);
+      expect(edges().map((edge) => edge.dataset['side'])).toEqual(['left', 'right']);
+    });
+
+    it('lays the names of a band put away along it, between the columns', () => {
+      namedAt('top', [['チャット']]);
+      dockStandIns({ left: 300 });
+      fixture.detectChanges();
+
+      stowButtons()
+        .find((button) => button.dataset['side'] === 'top')
+        ?.click();
+      fixture.detectChanges();
+
+      const [strip] = strips();
+      expect({
+        left: strip.style.left,
+        top: strip.style.top,
+        width: strip.style.width,
+        height: strip.style.height,
+      }).toEqual({
+        left: '300px',
+        top: '0px',
+        width: `${1280 - 300}px`,
+        height: `${DOCK_STOWED_PX}px`,
+      });
+      const [name] = [...strip.querySelectorAll('[data-testid="panel-dock-strip-name"]')];
+      expect(name.classList.contains('[writing-mode:vertical-rl]')).toBe(false);
+    });
+
+    it('offers no way to put away an edge where only tools stand', () => {
+      dock.register({
+        docking: () => ({ spot: { side: 'left', order: 0 }, before: { left: 0, top: 0, width: 80, height: 300 } }),
+        isFolded: () => false,
+        toolHeight: () => 300,
+        toolWidth: () => 80,
+      });
+      fixture.detectChanges();
+
+      expect(dock.columns().left).toBe(80);
+      expect(stowButtons()).toEqual([]);
+    });
   });
 
   it('makes a column as wide as its edge is dragged, and the table the narrower for it', () => {

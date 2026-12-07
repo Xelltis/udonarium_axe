@@ -12,6 +12,11 @@ export interface DockableFrame {
   /** Whether the frame is folded to its bar, read as a signal. */
   isFolded(): boolean;
   /**
+   * The names of the panels the frame holds, in the order of their tabs, as a column or a band put
+   * away lists them, read as a signal. A tool has none.
+   */
+  panelNames?(): readonly string[];
+  /**
    * How high a tool is laid out, in px, read as a signal: across its column or band while it is
    * docked, which it is drawn as high as. A frame of panels has none, and fills its place instead.
    */

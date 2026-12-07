@@ -253,11 +253,11 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    * The title bar and tab strip boxes a dragged panel can be dropped on, or null while this
    * frame takes no panel in.
    *
-   * A narrow screen, a front panel that cannot be grouped, and a frame without a title bar all
-   * refuse drops.
+   * A narrow screen, a front panel that cannot be grouped, a frame without a title bar, and one put
+   * away out of sight with its column all refuse drops.
    */
   measureDropZone(): PanelDropZone | null {
-    if (this.isCompact() || !this.activePanel().isTabbable || !this.showsTitleBar) return null;
+    if (this.isCompact() || !this.activePanel().isTabbable || !this.showsTitleBar || this.stowedAway()) return null;
     const strip = this.draggablePanel().nativeElement.querySelector('[role="tablist"]');
     return {
       bar: this.titleBar().nativeElement.getBoundingClientRect(),
@@ -294,14 +294,17 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   }
 
   /**
-   * Has a panel this frame holds seen: its tab in front, the frame unfolded and over the other panels.
-   * A panel the frame does not hold changes nothing but where the frame stands among the panels.
+   * Has a panel this frame holds seen: its tab in front, the frame unfolded and over the other panels,
+   * and the column or the band it is docked in brought out where it was put away. A panel the frame
+   * does not hold changes nothing but where the frame stands among the panels.
    */
   bringForward(panel: PanelService): void {
     const tab = this.tabOf(panel);
     const index = tab ? this.tabs().indexOf(tab) : -1;
     if (index >= 0 && index !== this.activeIndex()) this.selectTab(index);
     if (this.isMinimized()) this.toggleMinimize();
+    const side = this.docking()?.spot.side;
+    if (side) this.dock.unstow(side);
     this.draggable().bringForward();
   }
 
@@ -663,6 +666,17 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    */
   readonly showsTabs = computed(() => this.tabs().length > 1 && !this.isMinimized() && !this.isShrunk());
   readonly tabLabels = computed(() => this.tabs().map((tab) => tab.panel.title));
+
+  /** The names of the panels the frame holds, as a column or a band put away lists them (see `DockableFrame.panelNames`). */
+  panelNames(): readonly string[] {
+    return this.tabLabels();
+  }
+
+  /** Whether the frame stands in a column or a band put away, out of sight (see `PanelDockService.stowed`). */
+  private readonly stowedAway = computed(() => {
+    const side = this.docking()?.spot.side;
+    return side !== undefined && this.dock.isStowed(side);
+  });
 
   /** Closes the panel in the tab at `index`, as the tab's close button does; nothing for a bad index. */
   closeTabAt(index: number): void {

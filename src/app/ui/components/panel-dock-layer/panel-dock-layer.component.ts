@@ -1,10 +1,20 @@
 import { NgClass, NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import { isDockedTool } from '@axe/application/ui/panel-dock-driver';
 import { PanelDragService } from '@axe/application/ui/panel-drag.service';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
-import { DOCK_SIDES, type DockBox, dockMarkBox, type DockSide, isDockBand } from '@axe/domain/ui/panel-dock';
+import { joinList } from '@axe/core/util/join-list';
+import {
+  DOCK_SIDES,
+  type DockBox,
+  dockEdgeBox,
+  dockMarkBox,
+  type DockSide,
+  isDockBand,
+} from '@axe/domain/ui/panel-dock';
 import { PanelDocker } from '@axe/ui/components/panel-dock-layer/panel-docker';
 import { DOCK_SIDE_LABEL } from '@axe/ui/dock-context-menu';
 import { Z_DOCK_BAND, Z_DOCK_EDGE, Z_DOCK_LABEL } from '@axe/ui/z-layers';
@@ -30,6 +40,43 @@ interface DockEdge {
   readonly left: number;
   readonly width: number;
 }
+
+/** A column or a band put away, as the strip at its edge that brings it out again is drawn. */
+interface DockStrip {
+  readonly side: DockSide;
+  readonly box: DockBox;
+  /** Whether the strip runs across the screen, as a band's does, rather than down it. */
+  readonly across: boolean;
+  /** The names of the panels docked there, from the top of the column or the left of the band. */
+  readonly names: readonly string[];
+  /** The mark of the arrow pointing the way it comes out. */
+  readonly icon: string;
+  readonly label: string;
+}
+
+/** The arrow on the button that puts away the column or the band at each edge, pointing at the edge. */
+const STOW_ICON: Readonly<Record<DockSide, string>> = {
+  left: 'chevron_left',
+  right: 'chevron_right',
+  top: 'expand_less',
+  bottom: 'expand_more',
+};
+
+/** The arrow on the strip of each edge, pointing the way the column or the band comes out. */
+const UNSTOW_ICON: Readonly<Record<DockSide, string>> = {
+  left: 'chevron_right',
+  right: 'chevron_left',
+  top: 'expand_more',
+  bottom: 'expand_less',
+};
+
+/** How the strip at each edge lays out the names it holds, and the side it is bordered at, facing the table. */
+const STRIP_CLASS: Readonly<Record<DockSide, string>> = {
+  left: 'flex-col border-r py-2',
+  right: 'flex-col border-l py-2',
+  top: 'flex-row border-b px-2',
+  bottom: 'flex-row border-t px-2',
+};
 
 /** The mark at an edge something carried may be docked at, as it is drawn. */
 interface DockMark {
@@ -66,7 +113,8 @@ type Held = {
  * panel carried by its bar would land if let go of, for as long as it would, the edge of each column
  * and band drawn, which is dragged to make it wider or narrower, or higher or lower, and the table
  * the smaller or larger for it, and the line between the two panels of a column shared by two, which is dragged to give
- * the one more of the column and the other less.
+ * the one more of the column and the other less. Beside each edge stands the button that puts the column or the band
+ * away, and at the edge of each put away the strip naming its panels, which brings it out again.
  *
  * It decides nothing: where a panel would land is the drag's to say, and where the columns stand
  * the docking code's. Its code is fetched the first time a panel is carried or docked.
@@ -83,6 +131,7 @@ export class PanelDockLayerComponent {
   private readonly docker = inject(PanelDocker);
   private readonly drag = inject(PanelDragService);
   private readonly t = inject(TRANSLATE_FN);
+  private readonly language = inject(LanguageService);
 
   protected readonly bandLayer = Z_DOCK_BAND;
   protected readonly labelLayer = Z_DOCK_LABEL;
@@ -123,7 +172,7 @@ export class PanelDockLayerComponent {
   /**
    * The edges of the columns and the bands drawn, each where it meets the table. A band folded to its
    * bar has none, as it is as high as its bar, and neither has an edge where only tools stand, as
-   * they keep the size they are laid out at.
+   * they keep the size they are laid out at, nor one put away, which its strip stands for.
    */
   protected readonly edges = computed<readonly DockEdge[]>(() => {
     const columns = this.dock.columns();
@@ -131,7 +180,7 @@ export class PanelDockLayerComponent {
     const across = Math.max(0, this.dock.screen().width - columns.left - columns.right);
     return DOCK_SIDES.flatMap((side): DockEdge[] => {
       const inset = columns[side];
-      if (!(inset > 0) || !this.dock.holdsPanel(side)) return [];
+      if (!(inset > 0) || !this.dock.holdsPanel(side) || this.dock.isStowed(side)) return [];
       if (!isDockBand(side)) return [{ side, inset, across: false, left: 0, width: 0 }];
       return folded[side] ? [] : [{ side, inset, across: true, left: columns.left, width: across }];
     });
@@ -139,6 +188,46 @@ export class PanelDockLayerComponent {
 
   /** The lines between each two unfolded panels next to one another at an edge (see `PanelDocker.splits`). */
   protected readonly splits = this.docker.splits;
+
+  /**
+   * The strips the columns and the bands put away are drawn as, each naming the panels docked there
+   * and bringing them out again as it is pressed.
+   */
+  protected readonly strips = computed<readonly DockStrip[]>(() => {
+    const columns = this.dock.columns();
+    const screen = this.dock.screen();
+    const docked = this.dock.dockedFrames();
+    return this.dock.stowed().map((side): DockStrip => {
+      const names = docked
+        .filter((held) => held.spot.side === side && !isDockedTool(held.frame))
+        .sort((a, b) => a.spot.order - b.spot.order)
+        .flatMap((held) => held.frame.panelNames?.() ?? [])
+        .filter((name) => name.length > 0);
+      const label = this.t('ui.panel.dockUnstow', { names: joinList(names, this.language.currentLang()) });
+      const box = dockEdgeBox(side, columns, screen);
+      return { side, box, across: isDockBand(side), names, icon: UNSTOW_ICON[side], label };
+    });
+  });
+
+  protected readonly stripClass = STRIP_CLASS;
+
+  /** The arrow on the button that puts away the column or the band at an edge. */
+  protected stowIcon(side: DockSide): string {
+    return STOW_ICON[side];
+  }
+
+  /** What the button that puts away the column or the band at an edge is called. */
+  protected get stowLabel(): string {
+    return this.t('ui.panel.dockStow');
+  }
+
+  protected onStow(side: DockSide): void {
+    this.dock.stow(side);
+  }
+
+  protected onUnstow(side: DockSide): void {
+    this.dock.unstow(side);
+  }
 
   /** What the edges of the columns are called, for whoever cannot see them. */
   protected get edgeLabel(): string {

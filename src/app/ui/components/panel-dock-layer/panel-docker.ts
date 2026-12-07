@@ -70,6 +70,21 @@ function slotOf(frame: DockedFrame['frame'], side: DockSide): DockSlot {
   return isDockBand(side) ? frame.toolWidth() : frame.toolHeight();
 }
 
+/**
+ * The attribute a frame standing in a column or a band put away is marked with, which the page's
+ * styles hide it by, out of sight and out of reach, while it keeps its box, what is typed into it and
+ * how far it is scrolled.
+ */
+export const STOWED_ATTRIBUTE = 'data-dock-stowed';
+
+/** Marks a frame's element as put away, or as not, and has a frame put away let go of the focus it held. */
+function stowAway(element: HTMLElement, stowed: boolean): void {
+  if (element.hasAttribute(STOWED_ATTRIBUTE) === stowed) return;
+  element.toggleAttribute(STOWED_ATTRIBUTE, stowed);
+  const focused = element.ownerDocument.activeElement as Partial<HTMLElement> | null;
+  if (stowed && focused && element.contains(focused as Node)) focused.blur?.();
+}
+
 /** Whether a frame docked is one the docking code may fold and unfold, as every frame it docks is. */
 function isHost(frame: DockedFrame['frame']): frame is DockHost {
   return typeof (frame as Partial<DockHost>).toggleMinimize === 'function';
@@ -113,12 +128,15 @@ export class PanelDocker implements PanelDockDriver {
     return columns;
   });
 
-  /** The boxes what is docked at each side is drawn in now, in the order it stands there. */
+  /**
+   * The boxes what is docked at each side is drawn in now, in the order it stands there: where the
+   * column or the band is put away, the boxes it stands in out of sight, as it would be drawn open.
+   */
   private readonly boxes = computed(() => {
-    const columns = this.panelDock.columns();
     const screen = this.panelDock.screen();
     const shares = this.shares();
-    const at = (side: DockSide) => dockSlotBoxes(side, this.slotsAt(side), columns, screen, sharesAt(shares, side));
+    const at = (side: DockSide) =>
+      dockSlotBoxes(side, this.slotsAt(side), this.columnsAt(side), screen, sharesAt(shares, side));
     return { left: at('left'), right: at('right'), top: at('top'), bottom: at('bottom') };
   });
 
@@ -207,7 +225,7 @@ export class PanelDocker implements PanelDockDriver {
     slots.splice(place, 0, adding);
     const columns =
       column.length > 0 && (tool || this.panelDock.holdsPanel(side))
-        ? this.panelDock.columns()
+        ? this.columnsAt(side)
         : this.columnsOpenedFor(side, this.openedAt(side, size, tool), !tool);
     return dockSlotBoxes(side, slots, columns, this.panelDock.screen())[place] ?? null;
   }
@@ -249,8 +267,17 @@ export class PanelDocker implements PanelDockDriver {
   private lengthAt(side: DockSide): number {
     const screen = this.panelDock.screen();
     if (!isDockBand(side)) return screen.height;
-    const columns = this.panelDock.columns();
+    const columns = this.columnsAt(side);
     return Math.max(0, screen.width - columns.left - columns.right);
+  }
+
+  /**
+   * The columns and the bands as what is docked at a side is laid out among them: as they are drawn,
+   * or, where it is put away, as they would be with none put away, so that a column or a band brought
+   * out again stands where it stood.
+   */
+  private columnsAt(side: DockSide) {
+    return this.panelDock.isStowed(side) ? this.panelDock.openColumns() : this.panelDock.columns();
   }
 
   /**
@@ -269,10 +296,12 @@ export class PanelDocker implements PanelDockDriver {
 
   /**
    * The lines between each two unfolded panels next to one another at an edge, across a column and
-   * down a band; none beside a tool or a folded panel, which keep their size. Read as a signal.
+   * down a band; none beside a tool or a folded panel, which keep their size, and none at an edge put
+   * away. Read as a signal.
    */
   readonly splits = computed<readonly DockSplit[]>(() =>
     DOCK_SIDES.flatMap((side) => {
+      if (this.panelDock.isStowed(side)) return [];
       const boxes = this.boxes()[side];
       const down = isDockBand(side);
       return dockSplitLines(side, this.slotsAt(side), boxes).map(({ after, at }): DockSplit => {
@@ -314,7 +343,8 @@ export class PanelDocker implements PanelDockDriver {
    * at a side where only the side is given, where the edge has room for it, as `PanelDockDriver.dock`
    * tells: a column it opens is as wide as the frame floated, and the unfolded panels at the edge
    * are shared evenly again. A tool opens its column as wide as it floated and its band as high,
-   * nothing less; a panel docked beside tools alone has the column made as wide as a panel's.
+   * nothing less; a panel docked beside tools alone has the column made as wide as a panel's. A
+   * column or a band put away is brought out again, so that what is docked there is seen.
    */
   dock(host: DockHost, at: DockSide | DockPlace, before: PanelBox, folded = false): boolean {
     if (!host.mayDock()) return false;
@@ -337,6 +367,7 @@ export class PanelDocker implements PanelDockDriver {
       this.panelDock.setColumnWidth(side, this.openedAt(side, before, tool));
     }
     this.shares.update((shares) => withShares(shares, side, []));
+    this.panelDock.unstow(side);
     if (host.isMinimized()) host.toggleMinimize();
     host.docking.set({ spot: { side, order }, before });
     host.restack();
@@ -360,6 +391,7 @@ export class PanelDocker implements PanelDockDriver {
     if (docking) {
       this.boxOf(host);
       host.isFullScreen();
+      this.panelDock.isStowed(docking.spot.side);
     }
     untracked(() => {
       if (docking) this.draw(host);
@@ -370,14 +402,21 @@ export class PanelDocker implements PanelDockDriver {
     });
   }
 
-  /** Draws a docked frame where its column has it, unless it fills the screen, and notes what it was drawn for. */
+  /**
+   * Draws a docked frame where its column has it, unless it fills the screen, and notes what it was
+   * drawn for. A frame in a column or a band put away stands there out of sight, as `STOWED_ATTRIBUTE`
+   * hides it, keeping what it holds as it was, and lets go of the focus it held.
+   */
   draw(host: DockHost): void {
     const docking = host.docking();
     if (!docking) return;
     this.drawn.set(host, docking);
+    const element = host.draggablePanel().nativeElement;
+    const full = host.isFullScreen();
+    stowAway(element, this.panelDock.isStowed(docking.spot.side) && !full);
     const box = this.boxOf(host);
-    if (!box || host.isFullScreen()) return;
-    host.applyPanelBox(host.draggablePanel().nativeElement, box.left, box.top, box.width, box.height);
+    if (!box || full) return;
+    host.applyPanelBox(element, box.left, box.top, box.width, box.height);
   }
 
   /**
@@ -464,6 +503,7 @@ export class PanelDocker implements PanelDockDriver {
   /** Stands a frame come off its column at a box, in front of the other panels. */
   private float(host: DockHost, box: PanelBox): void {
     this.drawn.delete(host);
+    stowAway(host.draggablePanel().nativeElement, false);
     host.restack();
     host.floatAt(box);
   }

@@ -266,8 +266,8 @@ export class PanelLayoutService {
 
   /**
    * Where a frame stands docked, as an arrangement keeps it: its side and place in the column, the
-   * box it floated at before, and how wide its column is asked to be and shared; null for a frame
-   * that floats.
+   * box it floated at before, how wide its column is asked to be and shared, and whether it is put
+   * away; null for a frame that floats.
    */
   private dockOf(frame: PanelFrame): PanelLayoutDock | null {
     const docking = frame.docking();
@@ -283,6 +283,7 @@ export class PanelLayoutService {
       columnWidth: columnWidthAt(this.dock.asked(), side),
       shares,
       upperShare: upperShareOf(shares),
+      ...(this.dock.isStowed(side) ? { stowed: true as const } : {}),
     };
   }
 
@@ -592,12 +593,12 @@ export class PanelLayoutService {
 
   /**
    * Docks the frames an arrangement kept docked, each at its side and place, and has each column
-   * drawn as wide and shared as kept. Each comes off the column it stands in first, so that none is
-   * kept out of a place by one about to be docked elsewhere. Those kept unfolded are docked first and
-   * then those kept folded, each at its place, so that one is folded only beside one that is not, as
-   * the fold of a docked panel allows. A frame that cannot be docked, as on the screen laid over a
-   * stream, where the docking code cannot be had, or at an edge with no room left for it, floats at
-   * the box it stood at before it was docked.
+   * drawn as wide and shared as kept, and put away where it was. Each comes off the column it stands
+   * in first, so that none is kept out of a place by one about to be docked elsewhere. Those kept
+   * unfolded are docked first and then those kept folded, each at its place, so that one is folded
+   * only beside one that is not, as the fold of a docked panel allows. A frame that cannot be
+   * docked, as on the screen laid over a stream, where the docking code cannot be had, or at an edge
+   * with no room left for it, floats at the box it stood at before it was docked.
    *
    * The tools an arrangement kept docked come off where they stand docked now, back where they
    * floated, and are docked again at their places among the frames, each where it floats then as
@@ -640,6 +641,7 @@ export class PanelLayoutService {
     }
     for (const [side, dock] of columns) {
       driver?.setColumn(side, Math.max(dockLeastAt(side), dock.columnWidth), dock.shares);
+      if (docked.some((each) => each.dock.side === side && each.dock.stowed)) this.dock.stow(side);
     }
   }
 

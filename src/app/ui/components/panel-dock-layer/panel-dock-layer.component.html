@@ -63,7 +63,7 @@
   <span
     aria-hidden="true"
     data-testid="panel-dock-grip"
-    class="border-ui-border-panel bg-ui-panel shadow-ui-sm pointer-events-none absolute top-1/2 left-1/2 box-border flex -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-0.5 rounded-full border border-solid"
+    class="border-ui-border-panel bg-ui-panel shadow-ui-sm pointer-events-none absolute top-1/2 left-1/2 box-border flex -translate-1/2 items-center justify-center gap-0.5 rounded-full border border-solid"
     [ngClass]="down ? 'h-7 w-2.5 flex-row' : 'h-2.5 w-7 flex-col'"
   >
     @for (stroke of gripStrokes; track stroke) {
@@ -115,6 +115,51 @@
       <ng-container *ngTemplateOutlet="grip; context: { $implicit: true }" />
     </div>
   }
+  <button
+    type="button"
+    data-testid="panel-dock-stow"
+    class="border-ui-border-panel bg-ui-panel text-ui-muted shadow-ui-sm hover:bg-ui-hover hover:text-ui-text fixed box-border flex size-5 cursor-pointer items-center justify-center rounded-full border border-solid p-0 transition-colors duration-150 [&_i]:text-[16px]!"
+    [ngClass]="edge.across ? '' : 'top-[calc(50%+22px)]'"
+    [style.left.px]="edge.across ? edge.left + edge.width / 2 + 22 : edge.side === 'left' ? edge.inset - 10 : null"
+    [style.right.px]="edge.side === 'right' ? edge.inset - 10 : null"
+    [style.top.px]="edge.side === 'top' ? edge.inset - 10 : null"
+    [style.bottom.px]="edge.side === 'bottom' ? edge.inset - 10 : null"
+    [style.z-index]="edgeLayer"
+    [attr.data-side]="edge.side"
+    [title]="stowLabel"
+    [attr.aria-label]="stowLabel"
+    (click)="onStow(edge.side)"
+  >
+    <i class="material-icons" aria-hidden="true">{{ stowIcon(edge.side) }}</i>
+  </button>
+}
+@for (strip of strips(); track strip.side) {
+  <button
+    type="button"
+    data-testid="panel-dock-strip"
+    class="bg-ui-panel border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text fixed box-border flex cursor-pointer items-center gap-3 overflow-hidden border-0 border-solid p-0 transition-colors duration-150 [&_i]:text-[18px]!"
+    [ngClass]="stripClass[strip.side]"
+    [attr.data-side]="strip.side"
+    [style.left.px]="strip.box.left"
+    [style.top.px]="strip.box.top"
+    [style.width.px]="strip.box.width"
+    [style.height.px]="strip.box.height"
+    [style.z-index]="edgeLayer"
+    [title]="strip.label"
+    [attr.aria-label]="strip.label"
+    (click)="onUnstow(strip.side)"
+  >
+    <i class="material-icons shrink-0" aria-hidden="true">{{ strip.icon }}</i>
+    @for (name of strip.names; track $index) {
+      <span
+        aria-hidden="true"
+        data-testid="panel-dock-strip-name"
+        class="min-h-0 min-w-0 shrink truncate text-xs leading-tight"
+        [ngClass]="strip.across ? '' : '[writing-mode:vertical-rl]'"
+        >{{ name }}</span
+      >
+    }
+  </button>
 }
 @for (split of splits(); track split.side + ':' + split.after) {
   @if (split.down) {

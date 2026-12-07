@@ -15,7 +15,9 @@ export interface PanelLayoutBox {
  * along the edge there counted from the top of a column or the left of a band, the box it floated
  * at before it was docked, how wide its column was drawn, and how the unfolded panels at the edge
  * shared it (see `DockShares`). An arrangement is written with `upperShare` as well, the share of
- * the upper of the first two, for a version that docked two to a column at the most.
+ * the upper of the first two, for a version that docked two to a column at the most. `stowed` is
+ * written only where the column or the band was put away (see `DOCK_STOWED_PX`), so that a version
+ * that knows nothing of it reads the arrangement as it always did.
  */
 export interface PanelLayoutDock {
   readonly side: DockSide;
@@ -24,6 +26,7 @@ export interface PanelLayoutDock {
   readonly columnWidth: number;
   readonly shares: readonly number[];
   readonly upperShare: number;
+  readonly stowed?: true;
 }
 
 /**
@@ -162,17 +165,18 @@ function readBox(value: unknown): PanelLayoutBox | null {
  * Where a frame was docked, as it was written, or null for what cannot be read as that: a side that
  * is none, a place past any an edge is read at, a box before that cannot be read, or a column of no
  * width. Shares are read as `readDockShares` reads them, of an arrangement written by a version that
- * kept only the upper's share as well.
+ * kept only the upper's share as well. The column is read as put away only where `stowed` is `true`.
  */
 function readLayoutDock(value: unknown): PanelLayoutDock | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { side, slot, before, columnWidth, shares, upperShare } = value as Record<string, unknown>;
+  const { side, slot, before, columnWidth, shares, upperShare, stowed } = value as Record<string, unknown>;
   if (!isDockSide(side) || !isCount(slot) || !Number.isInteger(slot)) return null;
   if (slot < 0 || slot >= DOCK_PLACE_MOST) return null;
   const box = readBox(before);
   if (!box || !isCount(columnWidth) || columnWidth <= 0) return null;
   const kept = readDockShares(shares, upperShare);
-  return { side, slot, before: box, columnWidth, shares: kept, upperShare: upperShareOf(kept) };
+  const dock = { side, slot, before: box, columnWidth, shares: kept, upperShare: upperShareOf(kept) };
+  return stowed === true ? { ...dock, stowed } : dock;
 }
 
 /**

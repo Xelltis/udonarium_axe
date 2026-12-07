@@ -71,6 +71,27 @@ describe('readDockMemory', () => {
 
     expect(readDockMemory(raw).panels.chatWindow).toEqual({ ...older, shares: [] });
   });
+
+  it('reads back a panel whose column was put away, and writes nothing of it for one whose column was not', () => {
+    const memory: DockMemory = { panels: { chatWindow: { ...CHAT, stowed: true }, peerMenu: CHAT }, tools: {} };
+
+    const written = writeDockMemory(memory);
+
+    expect(readDockMemory(written)).toEqual(memory);
+    expect(JSON.parse(written).panels.peerMenu).not.toHaveProperty('stowed');
+  });
+
+  it.each([
+    ['nothing of it', {}],
+    ['it written as false', { stowed: false }],
+    ['it written as empty text', { stowed: '' }],
+    ['it written as text', { stowed: 'true' }],
+    ['it written as a number', { stowed: 1 }],
+  ])('reads a column as not put away of %s, keeping the panel', (_case, written) => {
+    const raw = JSON.stringify({ panels: { chatWindow: { ...CHAT, ...written } }, tools: {} });
+
+    expect(readDockMemory(raw).panels.chatWindow).toEqual(CHAT);
+  });
 });
 
 describe('rememberDocks', () => {

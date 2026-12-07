@@ -241,6 +241,25 @@ export interface FoldedBands {
 export const NO_FOLDED_BANDS: FoldedBands = Object.freeze({ top: 0, bottom: 0 });
 
 /**
+ * How wide a column, or how high a band, put away is drawn, in px: a strip at its edge naming the
+ * panels docked there, which brings it out again as it is pressed. Its panels stand as they stood,
+ * out of sight, and the table is given the rest.
+ */
+export const DOCK_STOWED_PX = 24;
+
+/** The edges whose column or band is put away (see `DOCK_STOWED_PX`). */
+export type StowedSides = readonly DockSide[];
+
+/** No edge put away. */
+export const NO_STOWED_SIDES: StowedSides = Object.freeze([]);
+
+/** The columns and bands with those put away at their strip: each that takes any of the screen takes `DOCK_STOWED_PX`. */
+function stowColumns(columns: DockColumns, stowed: StowedSides): DockColumns {
+  const at = (side: DockSide) => (stowed.includes(side) && columns[side] > 0 ? DOCK_STOWED_PX : columns[side]);
+  return { left: at('left'), right: at('right'), top: at('top'), bottom: at('bottom') };
+}
+
+/**
  * Which edge a panel let go of with the pointer here, on a screen of this size, would be docked at:
  * the left or the right where the pointer is within `DOCK_EDGE_PX` of it, which wins in a corner;
  * the top within `DOCK_TOP_EDGE_PX` of it, and the bottom within `DOCK_EDGE_PX`; none elsewhere. The
@@ -651,17 +670,41 @@ function askedAtLeast(width: number, least: number): number {
  * for that they shrink together, keeping the share each has of what they take, until one is as
  * narrow as `least` lets it be; the other then gives up the rest. A screen narrower than docking is
  * offered on draws no column. `least` is where panels stand at every edge unless told otherwise
- * (see `dockLeasts`).
+ * (see `dockLeasts`). A column or a band put away, as `stowed` names, is drawn as its strip,
+ * `DOCK_STOWED_PX` across, whatever it asks for, and leaves the rest to the table.
  */
 export function fitDockColumns(
   asked: DockColumns,
   screenWidth: number,
   screenHeight = Number.POSITIVE_INFINITY,
   folded: FoldedBands = NO_FOLDED_BANDS,
-  least: DockColumns = PANEL_DOCK_LEASTS
+  least: DockColumns = PANEL_DOCK_LEASTS,
+  stowed: StowedSides = NO_STOWED_SIDES
 ): DockColumns {
   if (!(screenWidth >= DOCK_SCREEN_LEAST_PX)) return NO_DOCK_COLUMNS;
-  return { ...fitColumns(asked, screenWidth, least), ...fitBands(asked, screenHeight, folded, least) };
+  const bar = (side: DockBandSide) => (stowed.includes(side) ? 0 : folded[side]);
+  const drawn = stowColumns(asked, stowed);
+  const leastDrawn = stowColumns(least, stowed);
+  const bars = { top: bar('top'), bottom: bar('bottom') };
+  return { ...fitColumns(drawn, screenWidth, leastDrawn), ...fitBands(drawn, screenHeight, bars, leastDrawn) };
+}
+
+/**
+ * The whole of the edge at a side as the columns draw it: a column from the top of the screen to its
+ * bottom, and a band across what the columns leave of it. A column or a band put away is drawn as its
+ * strip there.
+ */
+export function dockEdgeBox(
+  side: DockSide,
+  columns: DockColumns,
+  screen: { readonly width: number; readonly height: number }
+): DockBox {
+  const thick = columns[side];
+  if (!isDockBand(side)) {
+    return { left: side === 'left' ? 0 : screen.width - thick, top: 0, width: thick, height: screen.height };
+  }
+  const across = Math.max(0, screen.width - columns.left - columns.right);
+  return { left: columns.left, top: side === 'top' ? 0 : screen.height - thick, width: across, height: thick };
 }
 
 function fitColumns(asked: DockColumns, screenWidth: number, least: DockColumns): { left: number; right: number } {

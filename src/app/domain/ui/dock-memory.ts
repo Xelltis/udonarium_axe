@@ -10,11 +10,13 @@ export interface KeptToolDock {
 
 /**
  * Where a panel was last docked: the side and place, how wide its column was asked to be (how high,
- * for a band), and how the unfolded panels at the edge shared it (see `DockShares`).
+ * for a band), how the unfolded panels at the edge shared it (see `DockShares`), and, only where it
+ * was, that the column or the band was put away (see `DOCK_STOWED_PX`).
  */
 export interface KeptPanelDock extends KeptToolDock {
   readonly columnWidth: number;
   readonly shares: readonly number[];
+  readonly stowed?: true;
 }
 
 /**
@@ -51,16 +53,17 @@ function readToolDock(value: unknown): KeptToolDock | null {
 function readPanelDock(value: unknown): KeptPanelDock | null {
   const spot = readToolDock(value);
   if (!spot) return null;
-  const { columnWidth, shares, upperShare } = value as Record<string, unknown>;
+  const { columnWidth, shares, upperShare, stowed } = value as Record<string, unknown>;
   if (!isCount(columnWidth) || columnWidth <= 0) return null;
-  return { ...spot, columnWidth, shares: readDockShares(shares, upperShare) };
+  const dock = { ...spot, columnWidth, shares: readDockShares(shares, upperShare) };
+  return stowed === true ? { ...dock, stowed } : dock;
 }
 
 /**
  * What a browser remembers of docking, as it was written: nothing of what cannot be read, as a
  * panel this version does not know, a tool's name that is empty or too long, a side that is none,
  * a place past any an edge is read at, or a column of no width. Shares that cannot be read are read
- * as even (see `readDockShares`).
+ * as even (see `readDockShares`), and a column as put away only where `stowed` is `true`.
  */
 export function readDockMemory(raw: string | null): DockMemory {
   if (!raw) return NO_DOCK_MEMORY;

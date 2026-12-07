@@ -13,11 +13,13 @@ import {
   DOCK_SCREEN_LEAST_PX,
   DOCK_SIDES,
   DOCK_SLOT_LEAST_PX,
+  DOCK_STOWED_PX,
   DOCK_TABLE_LEAST_HEIGHT_PX,
   DOCK_TABLE_LEAST_PX,
   DOCK_TOP_EDGE_PX,
   dockBandHeightOf,
   dockColumnWidthOf,
+  dockEdgeBox,
   dockFits,
   dockLandingAt,
   dockLeasts,
@@ -41,6 +43,8 @@ import {
   keptAcross,
   keptDown,
   NO_DOCK_COLUMNS,
+  NO_FOLDED_BANDS,
+  PANEL_DOCK_LEASTS,
   pulledOff,
   pulledOffCorner,
   readDockShares,
@@ -140,6 +144,73 @@ describe('panel dock', () => {
 
     it('leaves room for two columns at their least and the table at its least on the narrowest screen', () => {
       expect(DOCK_COLUMN_LEAST_PX * 2 + DOCK_TABLE_LEAST_PX).toBeLessThanOrEqual(DOCK_SCREEN_LEAST_PX);
+    });
+
+    it('draws a column or a band put away as its strip, whatever it asks for, and leaves the rest as it was', () => {
+      const asked = { left: 360, right: 300, top: 200, bottom: 0 };
+
+      expect(fitDockColumns(asked, 1280, 800, NO_FOLDED_BANDS, PANEL_DOCK_LEASTS, ['left', 'top'])).toEqual({
+        left: DOCK_STOWED_PX,
+        right: 300,
+        top: DOCK_STOWED_PX,
+        bottom: 0,
+      });
+    });
+
+    it('draws no strip where nothing is docked at an edge put away', () => {
+      expect(
+        fitDockColumns({ left: 0, right: 300, top: 0, bottom: 0 }, 1280, 800, NO_FOLDED_BANDS, PANEL_DOCK_LEASTS, [
+          'left',
+          'top',
+        ])
+      ).toEqual({ left: 0, right: 300, top: 0, bottom: 0 });
+    });
+
+    it('draws a band put away as its strip rather than as high as the bars it holds folded', () => {
+      const asked = { left: 0, right: 0, top: 200, bottom: 200 };
+
+      expect(fitDockColumns(asked, 1280, 800, { top: 40, bottom: 40 }, PANEL_DOCK_LEASTS, ['top'])).toEqual({
+        left: 0,
+        right: 0,
+        top: DOCK_STOWED_PX,
+        bottom: 40,
+      });
+    });
+
+    it('keeps a column put away at its strip on a screen too narrow for the columns asked for', () => {
+      const fitted = fitDockColumns(
+        { left: 400, right: 900, top: 0, bottom: 0 },
+        900,
+        800,
+        NO_FOLDED_BANDS,
+        PANEL_DOCK_LEASTS,
+        ['left']
+      );
+
+      expect(fitted.left).toBe(DOCK_STOWED_PX);
+      expect(fitted.right).toBe(900 - DOCK_TABLE_LEAST_PX - DOCK_STOWED_PX);
+    });
+  });
+
+  describe('dockEdgeBox()', () => {
+    const screen = { width: 1280, height: 800 };
+    const columns = { left: DOCK_STOWED_PX, right: 300, top: 120, bottom: DOCK_STOWED_PX };
+
+    it('draws a column from the top of the screen to its bottom, at its edge', () => {
+      expect(dockEdgeBox('left', columns, screen)).toEqual({ left: 0, top: 0, width: DOCK_STOWED_PX, height: 800 });
+      expect(dockEdgeBox('right', columns, screen)).toEqual({ left: 980, top: 0, width: 300, height: 800 });
+    });
+
+    it('draws a band across what the columns leave of the screen', () => {
+      const across = 1280 - DOCK_STOWED_PX - 300;
+
+      expect(dockEdgeBox('top', columns, screen)).toEqual({ left: DOCK_STOWED_PX, top: 0, width: across, height: 120 });
+      expect(dockEdgeBox('bottom', columns, screen)).toEqual({
+        left: DOCK_STOWED_PX,
+        top: 800 - DOCK_STOWED_PX,
+        width: across,
+        height: DOCK_STOWED_PX,
+      });
     });
   });
 
