@@ -56,7 +56,7 @@
 - `Ctrl + クリック`での選択トグルと一括操作（バッチ）メニュー
 - 選択した複数オブジェクトのグループドラッグ
 - 一括移動・複製など
-- **選んだコマへのキー** — `T`で選んだキャラクターだけをターゲットにし（`PieceTargetService.setOnly`）、`Shift+T`で全部外す。`G`は選んだキャラクター・カード・ダイス・共有メモのうち`DisclosureService.canEdit`が通るものの公開範囲を切り替える。1つでも全員以外があれば全員に、全部が全員ならGMのみに戻し、特定PLには行かない（`switchedDisclosureMode`）。判定は純関数`tabletopKeyDown`、受けは`features/keyboard/tabletop-shortcut-event-handler.service`。入力中・IME変換中・修飾キー併用・フォーカスがbody以外のとき、ノベルモード・モバイル・配信オーバーレイ・ダンジョンドリィマスターモード・リプレイの盤面再生のあいだは受けない。メニューやツールバーのような卓の道具は、押し終えたらフォーカスをページへ返すので（`appTableTool`、[UI](ui.md)の「メニューの姿」）、道具を使ったあとはそのまま受ける。パネルの中のボタンにフォーカスが残っている間は受けない（白板とマップエディターが自分の文字キーを持つため）。ターゲットそのものの持ち方と外れ方は[行動順・ターゲット・バフ](turn-order.md#ターゲットと目標値)にある
+- **選んだコマへのキー** — `T`で選んだキャラクターだけをターゲットにし（`PieceTargetService.setOnly`）、`Shift+T`で全部外す。`Alt+T`はこの席が狙えるコマ全部（`PieceTargetService.aimable`）を、`Alt+Shift+T`は選んだ最初のキャラクター（選んでいなければ操作対象キャラクター、`ActiveCharacterService`）と同じ陣営のコマ（`PieceTargetService.sameSideAs`）をターゲットにする（`application/tabletop/target-sets.service`の`TargetSetsService`。ダンジョンドリィマスターモードも同じ部品を使う）。狙えるコマや基準のコマが無いときはターゲットを変えず、スナックバーで知らせる。AltのときはmacOSのOption+Tが`†`を返すので、`key`ではなく`code`の`KeyT`で読む。`G`は選んだキャラクター・カード・ダイス・共有メモのうち`DisclosureService.canEdit`が通るものの公開範囲を切り替える。1つでも全員以外があれば全員に、全部が全員ならGMのみに戻し、特定PLには行かない（`switchedDisclosureMode`）。判定は純関数`tabletopKeyDown`、受けは`features/keyboard/tabletop-shortcut-event-handler.service`。入力中・IME変換中・Ctrl/Meta併用（AltはTとだけ受ける）・フォーカスがbody以外のとき、ノベルモード・モバイル・配信オーバーレイ・ダンジョンドリィマスターモード・リプレイの盤面再生のあいだは受けない。メニューやツールバーのような卓の道具は、押し終えたらフォーカスをページへ返すので（`appTableTool`、[UI](ui.md)の「メニューの姿」）、道具を使ったあとはそのまま受ける。パネルの中のボタンにフォーカスが残っている間は受けない（白板とマップエディターが自分の文字キーを持つため）。ターゲットそのものの持ち方と外れ方は[行動順・ターゲット・バフ](turn-order.md#ターゲットと目標値)にある
 
 ## 回転の枠
 
