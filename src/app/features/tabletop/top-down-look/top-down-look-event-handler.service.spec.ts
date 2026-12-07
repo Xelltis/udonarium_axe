@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ReplayPlaybackService } from '@axe/application/replay/replay-playback.service';
+import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
 import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
@@ -72,7 +72,7 @@ describe('TopDownLookEventHandlerService', () => {
     PeerCursor.createMyCursor();
     PeerCursor.myCursor.role = PeerRole.Player;
     TestBed.configureTestingModule({
-      providers: [...TEST_PROVIDERS, { provide: ReplayPlaybackService, useValue: { isOpen: recordingOpen } }],
+      providers: [...TEST_PROVIDERS, { provide: ReplayStateService, useValue: { isOpen: recordingOpen } }],
     });
     service = TestBed.inject(TopDownLookService);
     preference = TestBed.inject(TopDownLookPreferenceService);

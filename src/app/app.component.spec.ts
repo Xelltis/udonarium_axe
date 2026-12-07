@@ -2,7 +2,7 @@ import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AppComponent } from '@axe/app.component';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
-import { ReplayPlaybackService } from '@axe/application/replay/replay-playback.service';
+import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { MoveInterruptService } from '@axe/application/tabletop/move-interrupt.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
@@ -147,9 +147,7 @@ describe('AppComponent', () => {
 
   it('fetches the banner of a replay played on the board the first time one is', async () => {
     let boardMode!: WritableSignal<boolean>;
-    const { fixture } = await boot(
-      () => (boardMode = standIn(TestBed.inject(ReplayPlaybackService), 'isBoardMode', false))
-    );
+    const { fixture } = await boot(() => (boardMode = TestBed.inject(ReplayStateService).playbackSignals().boardMode));
     expect(fixture.nativeElement.querySelector('replay-board-banner')).toBeNull();
 
     boardMode.set(true);

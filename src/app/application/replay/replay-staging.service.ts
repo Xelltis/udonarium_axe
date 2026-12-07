@@ -1,5 +1,6 @@
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { partiesInRoom } from '@axe/application/replay/replay-room-parties';
+import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { isNetworkIsolated } from '@axe/core/network/network-isolation';
 import { networkMessage$ } from '@axe/core/network/network-messaging';
 import type { GameObject, ObjectContext } from '@axe/core/sync/game-object';
@@ -43,7 +44,7 @@ export class ReplayStagingService {
     character: (identifier) => characterHeldIn(this.objectStore.get(identifier)),
   };
 
-  private readonly _isStaging = signal(false);
+  private readonly _isStaging = inject(ReplayStateService).stagingSignal();
   private readonly _captured = signal<readonly ReplayEvent[]>([]);
   private readonly _actorId = signal('');
   private readonly _insertIndex = signal(0);

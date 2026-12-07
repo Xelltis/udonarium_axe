@@ -1,7 +1,7 @@
 import { DestroyRef, effect, inject, Injectable, untracked } from '@angular/core';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
-import { ReplayPlaybackService } from '@axe/application/replay/replay-playback.service';
+import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import { SnackbarAction, SnackbarService } from '@axe/application/ui/snackbar.service';
@@ -53,7 +53,7 @@ export class TopDownLookEventHandlerService {
   private readonly preference = inject(TopDownLookPreferenceService);
   private readonly snackbar = inject(SnackbarService);
   private readonly overlay = inject(OverlayModeService);
-  private readonly replay = inject(ReplayPlaybackService);
+  private readonly replay = inject(ReplayStateService);
   private readonly startup = inject(StartupLoadingService);
   private readonly synchronizer = inject(ObjectSynchronizer);
   private readonly language = inject(LanguageService);

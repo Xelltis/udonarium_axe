@@ -1,7 +1,8 @@
-import { computed, inject, Injectable, InjectionToken, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { readKeyframeBytes } from '@axe/application/replay/replay-keyframe-bytes';
 import { ReplayLibraryService } from '@axe/application/replay/replay-library.service';
 import { ReplayStagingService } from '@axe/application/replay/replay-staging.service';
+import { BEFORE_BOARD_MODE, ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { MotionService } from '@axe/application/ui/motion.service';
 import { Logger } from '@axe/core/logging/logger';
 import { setNetworkIsolated } from '@axe/core/network/network-isolation';
@@ -51,18 +52,6 @@ export const REPLAY_SLIDE_PER_PX_MS = 1.4;
 export const REPLAY_SLIDE_MAX_MS = 1_600;
 export const REPLAY_TRAIL_LINGER_MS = 900;
 
-export interface ReplayRouteTrail {
-  identifier: string;
-  points: readonly ReplayRoutePoint[];
-  progress: number;
-}
-
-/**
- * Takes what is still due of the table's automatic save, before a replay's board is shown in its
- * place: nothing is saved while the board is, and a reload or a leave meanwhile would lose it.
- */
-export const BEFORE_BOARD_MODE = new InjectionToken<() => Promise<void>>('BEFORE_BOARD_MODE');
-
 export const REPLAY_AUTO_PLAY_BASE_MS = 1_200;
 export const REPLAY_AUTO_PLAY_MAX_MS = 4_000;
 export const REPLAY_AUTO_PLAY_CUT_IN_MS = 5_000;
@@ -81,16 +70,17 @@ export class ReplayPlaybackService {
   private readonly beforeBoardMode = inject(BEFORE_BOARD_MODE, { optional: true });
   private readonly imageStorage = inject(ImageStorage);
   private readonly audioStorage = inject(AudioStorage);
+  private readonly written = inject(ReplayStateService).playbackSignals();
 
-  private readonly _recordingId = signal<number | null>(null);
+  private readonly _recordingId = this.written.recordingId;
   private readonly _manifest = signal<ReplayManifest | null>(null);
   private readonly _events = signal<readonly ReplayEvent[]>([]);
   private readonly _cursor = signal(-1);
-  private readonly _isBoardMode = signal(false);
+  private readonly _isBoardMode = this.written.boardMode;
   private readonly _isEnteringBoardMode = signal(false);
   private readonly _isSeeking = signal(false);
   private readonly _autoPlay = signal(false);
-  private readonly _routeTrail = signal<ReplayRouteTrail | null>(null);
+  private readonly _routeTrail = this.written.routeTrail;
   private readonly _cast = signal<readonly ReplayCastMember[]>([]);
   private readonly _startBoard = signal<readonly ReplayObjectSnapshot[]>([]);
   private readonly _opening = signal<{ readonly id: number; readonly progress: number } | null>(null);

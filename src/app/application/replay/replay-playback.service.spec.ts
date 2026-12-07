@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ReplayLibraryService } from '@axe/application/replay/replay-library.service';
 import {
-  BEFORE_BOARD_MODE,
   REPLAY_AUTO_PLAY_BASE_MS,
   REPLAY_AUTO_PLAY_MAX_MS,
   REPLAY_SLIDE_MAX_MS,
@@ -9,6 +8,7 @@ import {
   ReplayPlaybackService,
 } from '@axe/application/replay/replay-playback.service';
 import { ReplayStagingService } from '@axe/application/replay/replay-staging.service';
+import { BEFORE_BOARD_MODE } from '@axe/application/replay/replay-state.service';
 import { Network } from '@axe/core/network/network';
 import { isNetworkIsolated, setNetworkIsolated } from '@axe/core/network/network-isolation';
 import { networkMessage$ } from '@axe/core/network/network-messaging';

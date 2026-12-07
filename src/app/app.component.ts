@@ -17,8 +17,7 @@ import { LanguageService } from '@axe/application/i18n/language.service';
 import { AudioAnalysisService } from '@axe/application/media/audio-analysis.service';
 import { CutInService } from '@axe/application/media/cut-in.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
-import { ReplayPlaybackService } from '@axe/application/replay/replay-playback.service';
-import { ReplayStagingService } from '@axe/application/replay/replay-staging.service';
+import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { GravityService } from '@axe/application/tabletop/gravity.service';
@@ -243,9 +242,8 @@ export class AppComponent {
     () => this.interrupts.waiting() !== null || this.interrupts.offer() !== null
   );
   /** The staging of a replay's scene, whose banner is fetched the first time a scene is staged. */
-  protected readonly replayStaging = inject(ReplayStagingService);
   /** The playing of replays, whose banner for the board is fetched the first time one is played on it. */
-  protected readonly replayPlayback = inject(ReplayPlaybackService);
+  protected readonly replay = inject(ReplayStateService);
   /** Whether the page was opened from an invitation, which the join is fetched for only then. */
   protected readonly invited = parseInviteLink(location.hash) !== null;
   protected readonly widgets = inject(WidgetVisibilityService);

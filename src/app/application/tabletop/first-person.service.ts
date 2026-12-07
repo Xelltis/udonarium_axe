@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
-import { ReplayPlaybackService } from '@axe/application/replay/replay-playback.service';
+import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { type DoorRefusal, DoorService } from '@axe/application/tabletop/door.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
@@ -93,7 +93,7 @@ export class FirstPersonService {
   private readonly moveRange = inject(MoveRangeService);
   private readonly movePlan = inject(MovePlannerService);
   private readonly pieceStep = inject(PieceStepService);
-  private readonly replay = inject(ReplayPlaybackService);
+  private readonly replay = inject(ReplayStateService);
   private readonly raisedGround = inject(StandingGroundService);
   private readonly links = inject(PieceLinksService);
   private readonly doors = inject(DoorService);

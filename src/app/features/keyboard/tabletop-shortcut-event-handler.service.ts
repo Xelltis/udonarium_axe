@@ -5,7 +5,7 @@ import { EffectTargetingService } from '@axe/application/effect/effect-targeting
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
-import { ReplayPlaybackService } from '@axe/application/replay/replay-playback.service';
+import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
@@ -65,7 +65,7 @@ export class TabletopShortcutEventHandlerService {
   private readonly visualNovel = inject(VisualNovelModeService);
   private readonly mobile = inject(MobileLayoutService);
   private readonly overlayMode = inject(OverlayModeService);
-  private readonly replay = inject(ReplayPlaybackService);
+  private readonly replay = inject(ReplayStateService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly ruler = inject(RulerService);
   private readonly permission = inject(RolePermissionService);

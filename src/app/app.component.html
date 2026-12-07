@@ -141,7 +141,7 @@
   }
   <room-restore-banner />
   <gpu-notice />
-  @defer (when replayStaging.isStaging()) {
+  @defer (when replay.isStaging()) {
     <replay-staging-banner />
   } @error {
     <ng-container appReloadNotice />
@@ -149,7 +149,7 @@
   @defer (when widgets.recording()) {
     <replay-indicator />
   }
-  @defer (when replayPlayback.isBoardMode()) {
+  @defer (when replay.isBoardMode()) {
     <replay-board-banner />
   } @error {
     <ng-container appReloadNotice />
