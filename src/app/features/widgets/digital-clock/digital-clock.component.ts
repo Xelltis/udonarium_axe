@@ -3,6 +3,7 @@ import { WIDGET_CLOCK } from '@axe/application/ui/widget-place';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { CLOCK_GHOST_PATTERN, formatClockParts } from '@axe/features/widgets/digital-clock/clock-format';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import { topRightFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -10,7 +11,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'digital-clock',
   templateUrl: './digital-clock.component.html',
-  imports: [DraggableDirective, WidgetPlaceDirective, TranslocoModule],
+  imports: [DraggableDirective, WidgetPlaceDirective, ToolDockDirective, TranslocoModule],
 })
 export class DigitalClockComponent {
   protected readonly widgets = inject(WidgetVisibilityService);

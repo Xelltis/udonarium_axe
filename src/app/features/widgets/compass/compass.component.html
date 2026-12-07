@@ -4,6 +4,8 @@
     class="group rounded-ui-lg text-ui-text hover:bg-ui-panel/65 hover:border-ui-border-panel fixed top-0 left-0 z-100 box-border flex cursor-grab items-start gap-1 border border-solid border-transparent p-2 transition-[background-color,border-color] select-none hover:[backdrop-filter:blur(20px)_saturate(1.4)] hover:[-webkit-backdrop-filter:blur(20px)_saturate(1.4)] active:cursor-grabbing"
     appDraggable
     [appWidgetPlace]="widgetName"
+    [appToolDock]="widgetName"
+    [toolDock.ownMenu]="true"
     [widgetFallback]="fallback"
     [draggable.unhandle]="'button'"
     data-testid="compass-widget"

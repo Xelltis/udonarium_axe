@@ -57,6 +57,7 @@ import { hotbarKeyDown, isApplePlatform, isTypingTarget, pressEmptiesSlot } from
 import { MenuCommandService } from '@axe/features/menu/menu-command.service';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
+import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import { bottomMiddleFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { spotBeside } from '@axe/ui/panel-spot';
 import { hotbarPanelLayer, Z_CONTEXT_MENU_PINNED, Z_HOTBAR, Z_HOTBAR_MOBILE, Z_HOTBAR_PINNED } from '@axe/ui/z-layers';
@@ -74,7 +75,7 @@ const EDITOR = { width: EDITOR_WIDTH, height: EDITOR_HEIGHT };
   selector: 'hotbar',
   templateUrl: './hotbar-bar.component.html',
   host: { '(document:keydown)': 'onKeydown($event)' },
-  imports: [DraggableDirective, TableToolDirective, WidgetPlaceDirective, TranslocoModule],
+  imports: [DraggableDirective, TableToolDirective, WidgetPlaceDirective, ToolDockDirective, TranslocoModule],
 })
 export class HotbarBarComponent {
   private readonly objectStore = inject(ObjectStore);
@@ -106,6 +107,7 @@ export class HotbarBarComponent {
 
   private readonly barRef = viewChild<ElementRef<HTMLElement>>('bar');
   private readonly place = viewChild(WidgetPlaceDirective);
+  private readonly toolDock = viewChild(ToolDockDirective);
   private readonly fileRef = viewChild<ElementRef<HTMLInputElement>>('file');
   private readonly failing = transientSignal<number | null>(null, FLASH_MS);
   private readonly drag = new HotbarSlotDrag();
@@ -321,7 +323,7 @@ export class HotbarBarComponent {
           onHide: () => this.widgets.hotbar.set(false),
         },
         this.t
-      ),
+      ).concat(this.toolDock()?.menuEntries() ?? []),
       this.t('feature.hotbar.toggle'),
       this.menuLayer()
     );
@@ -426,6 +428,7 @@ export class HotbarBarComponent {
   }
 
   private resetPlace(): void {
+    this.toolDock()?.undock();
     this.layout.forget(WIDGET_HOTBAR);
     const element = this.barRef()?.nativeElement;
     if (!element) return;

@@ -8,6 +8,7 @@ import { PeerFace, peerFaceOf } from '@axe/domain/peer/peer-face';
 import { Vote } from '@axe/domain/vote/vote';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
+import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import { bottomMiddleFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -16,7 +17,14 @@ import { TranslocoModule } from '@jsverse/transloco';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'vote-widget',
   templateUrl: './vote-widget.component.html',
-  imports: [TextTooltipDirective, DraggableDirective, WidgetPlaceDirective, SafePipe, TranslocoModule],
+  imports: [
+    TextTooltipDirective,
+    DraggableDirective,
+    WidgetPlaceDirective,
+    ToolDockDirective,
+    SafePipe,
+    TranslocoModule,
+  ],
 })
 export class VoteWidgetComponent {
   private readonly votes = inject(VoteService);

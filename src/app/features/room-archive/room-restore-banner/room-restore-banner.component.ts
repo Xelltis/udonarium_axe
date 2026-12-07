@@ -6,6 +6,7 @@ import { WIDGET_ROOM_RESTORE } from '@axe/application/ui/widget-place';
 import { formatSnapshotSavedAt } from '@axe/core/util/snapshot-format';
 import { RoomRestoreOfferService } from '@axe/features/room-archive/room-restore-banner/room-restore-offer.service';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import { topMiddleFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -15,7 +16,7 @@ const TOP_MARGIN = 12;
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'room-restore-banner',
   templateUrl: './room-restore-banner.component.html',
-  imports: [DraggableDirective, WidgetPlaceDirective, NgClass, TranslocoModule],
+  imports: [DraggableDirective, WidgetPlaceDirective, ToolDockDirective, NgClass, TranslocoModule],
 })
 export class RoomRestoreBannerComponent {
   private readonly roomSnapshot = inject(RoomSnapshotService);

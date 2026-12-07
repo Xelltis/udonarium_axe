@@ -8582,6 +8582,7 @@
       "menuOpen": "메뉴 열기",
       "menuHint": "메뉴 열기 (우클릭으로 편집·초기화)",
       "menuClose": "메뉴 닫기",
+      "menuDocked": "메뉴(우클릭으로 편집·도킹 해제)",
       "peerMenu": "접속",
       "chat": "채팅",
       "tableSetting": "테이블 설정",

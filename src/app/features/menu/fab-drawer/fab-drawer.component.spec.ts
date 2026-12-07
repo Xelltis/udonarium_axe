@@ -22,6 +22,7 @@ import { MenuCommandService } from '@axe/features/menu/menu-command.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
+import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import type { MockInstance } from 'vitest';
 
 describe('FabDrawerComponent', () => {
@@ -344,6 +345,95 @@ describe('FabDrawerComponent', () => {
 
       expect(nav.hasAttribute('data-screen-edge')).toBe(false);
       expect(drawer.hasAttribute('data-screen-edge')).toBe(true);
+    });
+  });
+
+  describe('the drawer docked at an edge of the screen', () => {
+    let fixture: ComponentFixture<FabDrawerComponent>;
+    let root: HTMLElement;
+
+    const drawer = () => root.querySelector<HTMLElement>('[data-testid="fab-menu"]')!;
+    const nav = () => drawer().querySelector('nav')!;
+    const toggle = () => root.querySelector<HTMLButtonElement>('[data-testid="fab-toggle"]')!;
+
+    beforeEach(async () => {
+      localStorage.setItem(STORAGE_KEYS.menuState, JSON.stringify({ open: false, narrow: false, pinned: false }));
+      await TestBed.configureTestingModule({
+        imports: [FabDrawerComponent],
+        providers: [...TEST_PROVIDERS],
+      }).compileComponents();
+      PeerCursor.createMyCursor().role = PeerRole.Player;
+      fixture = TestBed.createComponent(FabDrawerComponent);
+      root = fixture.nativeElement as HTMLElement;
+      fixture.detectChanges();
+      await fixture.whenStable();
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    /** Stands the drawer docked at a side, as docking it there does. */
+    async function dockAt(side: 'left' | 'right' | 'top' | 'bottom'): Promise<void> {
+      const toolDock = fixture.debugElement.query(By.directive(ToolDockDirective)).injector.get(ToolDockDirective);
+      toolDock.docking.set({ spot: { side, order: 0 }, before: { left: 40, top: 40, width: 56, height: 56 } });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    it('stands out as the column of marks down a column, under its button, whichever way the seat has it', async () => {
+      await dockAt('left');
+
+      expect(drawer().classList).toContain('open');
+      expect(drawer().classList).toContain('flex-col-reverse');
+      expect(nav().classList).toContain('static!');
+      expect(nav().classList).not.toContain('invisible');
+      expect(root.querySelector('[data-testid="menu-sheet"]')).toBeNull();
+    });
+
+    it('stays out when its button is pressed, which says so', async () => {
+      await dockAt('right');
+      toggle().click();
+      fixture.detectChanges();
+
+      expect(drawer().classList).toContain('open');
+      expect(toggle().getAttribute('aria-expanded')).toBe('true');
+      expect(toggle().getAttribute('aria-label')).toBe('メニュー（右クリックで編集・ドッキング解除）');
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.menuState)!)).toMatchObject({ open: false });
+    });
+
+    it('lays its marks out across a band, its small menus and names hung onto the table', async () => {
+      await dockAt('top');
+
+      expect(drawer().classList).toContain('flex-row-reverse');
+      expect(nav().querySelector('ul')!.classList).toContain('flex');
+      expect(nav().className).toContain('[&_[data-label]]:after:top-[calc(100%+10px)]!');
+    });
+
+    it('offers the way off its edge from its button, among what the button offers', async () => {
+      vi.spyOn(TestBed.inject(PointerDeviceService), 'isAllowedToOpenContextMenu', 'get').mockReturnValue(true);
+      const offered: string[] = [];
+      vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(((
+        _point: unknown,
+        actions: { name: string }[]
+      ) => {
+        offered.push(...actions.map((action) => action.name));
+      }) as never);
+      await dockAt('left');
+
+      toggle().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+
+      expect(offered.at(-1)).toBe('ドッキング解除');
+    });
+
+    it('goes back to the way the seat has it once it floats again', async () => {
+      await dockAt('bottom');
+      fixture.debugElement.query(By.directive(ToolDockDirective)).injector.get(ToolDockDirective).docking.set(null);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(drawer().classList).not.toContain('open');
+      expect(nav().classList).not.toContain('static!');
+      expect(toggle().getAttribute('aria-label')).toBe('メニューを開く');
     });
   });
 

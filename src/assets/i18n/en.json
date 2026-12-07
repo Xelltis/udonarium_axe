@@ -8172,6 +8172,7 @@
       "menuOpen": "Open menu",
       "menuHint": "Open the menu (right click to arrange or put back)",
       "menuClose": "Close menu",
+      "menuDocked": "Menu (right-click to edit or undock)",
       "peerMenu": "Connection",
       "chat": "Chat",
       "tableSetting": "Table",

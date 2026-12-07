@@ -44,6 +44,7 @@ import { UiToolbarScenesComponent } from '@axe/ui/components/toolbar-scenes/tool
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TableBoundDirective } from '@axe/ui/directives/table-bound.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
+import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TOOLBAR_MOST_WIDTH, ToolbarHome } from '@axe/ui/toolbar-home';
 import { turnIndicatorSignal } from '@axe/ui/turn/turn-indicator.signal';
@@ -56,6 +57,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   imports: [
     DraggableDirective,
     TableBoundDirective,
+    ToolDockDirective,
     TableToolDirective,
     SafePipe,
     TranslocoModule,
@@ -90,7 +92,13 @@ export class PlToolbarComponent {
 
   private readonly dock = inject(PanelDockService);
   /** Where the bar was put, kept apart from where a wider lineup or docked panels have it drawn. */
-  private readonly home = new ToolbarHome(() => this.dock.tableRange());
+  private readonly home = new ToolbarHome(
+    () => this.dock.tableRange(),
+    () => this.toolDock()?.standsDocked() ?? false
+  );
+  private readonly toolDock = viewChild(ToolDockDirective);
+  /** Whether the bar is docked at an edge of the screen, which wraps it in the width it is drawn at there. */
+  protected readonly docked = computed(() => (this.toolDock()?.side() ?? null) !== null);
   protected readonly mostWidth = TOOLBAR_MOST_WIDTH;
 
   /** Leaves the bar to the hand that has taken hold of it, a finger's or a mouse's. */

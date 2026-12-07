@@ -8172,6 +8172,7 @@
       "menuOpen": "メニューを開く",
       "menuHint": "メニューを開く（右クリックで編集・初期化）",
       "menuClose": "メニューを閉じる",
+      "menuDocked": "メニュー（右クリックで編集・ドッキング解除）",
       "peerMenu": "接続",
       "chat": "チャット",
       "tableSetting": "テーブル設定",

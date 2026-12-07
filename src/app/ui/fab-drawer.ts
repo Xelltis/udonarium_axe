@@ -133,3 +133,25 @@ export function fabSubmenuAnchor(opener: FabSubmenuOpenerBox): FabSubmenuAnchor 
   }
   return { top: opener.offsetTop, bottom: null };
 }
+
+/**
+ * Where something opened from an item of a drawer docked in a band at the top or the bottom of the
+ * screen is hung: under the band at the top and over the one at the bottom, onto the table, as far
+ * across as the item it is opened from (see `FabBandAnchor`).
+ */
+export function fabBandPopoverClasses(side: 'top' | 'bottom'): string {
+  return side === 'top' ? 'top-[calc(100%+10px)]' : 'bottom-[calc(100%+10px)]';
+}
+
+/**
+ * The side the names of the items of a drawer docked in a band are written on: under the items in
+ * the band at the top and over them in the one at the bottom, in the middle across each, as written
+ * beside them they would be written over the next.
+ */
+export function fabBandLabelClasses(side: 'top' | 'bottom'): string {
+  const across =
+    '[&_[data-label]]:after:left-1/2! [&_[data-label]]:after:-translate-x-1/2! [&_[data-label]]:after:translate-y-0!';
+  return side === 'top'
+    ? `${across} [&_[data-label]]:after:top-[calc(100%+10px)]!`
+    : `${across} [&_[data-label]]:after:top-auto! [&_[data-label]]:after:bottom-[calc(100%+10px)]!`;
+}

@@ -316,6 +316,59 @@ describe('ToolbarHome', () => {
     expect(element.style.left).toBe('206px');
   });
 
+  describe('a toolbar docked at an edge of the screen', () => {
+    it('leaves a docked toolbar where docking draws it, and keeps where it was put for it to come back to', () => {
+      let docked = false;
+      const home = new ToolbarHome(wholeWindow, () => docked);
+      const element = bar(1000);
+      home.settle(element);
+      drag(home, element, 206);
+
+      docked = true;
+      element.style.left = '0px';
+      home.settle(element);
+      expect(element.style.left).toBe('0px');
+
+      docked = false;
+      home.settle(element);
+      expect(element.style.left).toBe('206px');
+    });
+
+    it('takes no place from a toolbar let go of to be docked, nor from a docked one pressed', () => {
+      let docked = false;
+      const home = new ToolbarHome(wholeWindow, () => docked);
+      const element = bar(1000);
+      home.settle(element);
+      drag(home, element, 206);
+
+      home.hold(element, new Event('mousedown'));
+      element.style.left = '2px';
+      docked = true;
+      home.release(element);
+      drag(home, element, 0);
+      docked = false;
+      home.settle(element);
+
+      expect(element.style.left).toBe('206px');
+    });
+
+    it('fits the names of a docked toolbar to the width it is drawn at there', () => {
+      const home = new ToolbarHome(wholeWindow, () => true);
+      const element = bar(400);
+      element.style.width = '300px';
+      const name = document.createElement('span');
+      name.setAttribute(BUTTON_NAME_MARK, '');
+      name.getBoundingClientRect = () => ({ width: 120 }) as DOMRect;
+      element.appendChild(name);
+      element.getBoundingClientRect = () => ({ width: 400 }) as DOMRect;
+
+      home.settle(element);
+
+      expect(name.hidden).toBe(true);
+      expect(element.style.width).toBe('300px');
+    });
+  });
+
   describe('following a toolbar', () => {
     const changed = () => new Promise<void>((done) => setTimeout(done));
 

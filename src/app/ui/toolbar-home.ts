@@ -97,6 +97,10 @@ function topOf(element: HTMLElement): number | null {
  * top or the bottom moves it down or up out of the band, and it goes back to where it was put once
  * they are gone. Where it was put down the window is kept the same way, first a little under the
  * top of the table's part of the screen.
+ *
+ * A toolbar docked at an edge of the screen itself, or let go of to be, as `docked` says, is drawn
+ * where docking has it: it only has its names fitted to the width it is drawn at there, and where it
+ * was put is kept for it to come back to.
  */
 export class ToolbarHome {
   private home: number | null = null;
@@ -107,7 +111,10 @@ export class ToolbarHome {
   private held = false;
   private slack = PRESS_SLACK_PX;
 
-  constructor(private readonly range: () => TableRange) {}
+  constructor(
+    private readonly range: () => TableRange,
+    private readonly docked: () => boolean = () => false
+  ) {}
 
   /**
    * Leaves the toolbar where the hand that has taken hold of it has it, until it is let go. Whether
@@ -129,6 +136,7 @@ export class ToolbarHome {
    * held.
    */
   release(element: HTMLElement): void {
+    if (this.docked()) this.held = false;
     const left = leftOf(element);
     const moved = left !== null && (this.heldAt === null || Math.abs(left - this.heldAt) > this.slack);
     if (this.held && moved) {
@@ -145,7 +153,9 @@ export class ToolbarHome {
 
   /**
    * Writes the names that fit on one row, then draws the toolbar at home, or moved in from there by
-   * what its width now needs and out of the bands docked at the top and the bottom. A toolbar in the hand keeps its place and only has its names fitted.
+   * what its width now needs and out of the bands docked at the top and the bottom. A toolbar in the
+   * hand keeps its place and only has its names fitted, and so does a docked one, to the width it is
+   * drawn at.
    *
    * One put nowhere yet is put in the middle of the table, by the width its fitted names leave it.
    *
@@ -153,6 +163,10 @@ export class ToolbarHome {
    * is laid out in, and read from further in it would wrap before it had to and measure narrow.
    */
   settle(element: HTMLElement): void {
+    if (this.docked()) {
+      fitToolbarNames(element, Number.parseFloat(element.style.width) || element.offsetWidth);
+      return;
+    }
     const range = this.range();
     fitToolbarNames(element, toolbarRoom(range.width));
     if (this.held) return;

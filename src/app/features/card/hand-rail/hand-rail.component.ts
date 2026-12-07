@@ -68,6 +68,7 @@ import { CardFacePreviewComponent } from '@axe/ui/components/card-face-preview/c
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TableBoundDirective } from '@axe/ui/directives/table-bound.directive';
+import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
 @Component({
@@ -77,6 +78,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   imports: [
     DraggableDirective,
     TableBoundDirective,
+    ToolDockDirective,
     NgClass,
     TranslocoModule,
     CardFacePreviewComponent,
@@ -111,6 +113,7 @@ export class HandRailComponent {
   private activePointerId: number | null = null;
 
   private readonly railRef = viewChild<ElementRef<HTMLElement>>('rail');
+  private readonly toolDock = viewChild(ToolDockDirective);
   private readonly fanRef = viewChild<ElementRef<HTMLElement>>('fan');
   private savedLeft: string | null = null;
   private savedTop: string | null = null;
@@ -119,10 +122,12 @@ export class HandRailComponent {
     effect((onCleanup) => {
       const el = this.railRef()?.nativeElement;
       if (!el) return;
+      const toolDock = this.toolDock();
       const { height: viewportHeight } = this.viewportSize();
       const isMobile = this.mobileLayout.isActive();
 
       const place = () => {
+        if (untracked(() => toolDock?.docking())) return;
         if (!isMobile && this.savedLeft !== null && this.savedTop !== null) {
           el.style.left = this.savedLeft;
           el.style.top = this.savedTop;
@@ -140,8 +145,9 @@ export class HandRailComponent {
 
       onCleanup(() => {
         cancelAnimationFrame(settle);
-        this.savedLeft = el.style.left;
-        this.savedTop = el.style.top;
+        const before = untracked(() => toolDock?.docking()?.before);
+        this.savedLeft = before ? `${before.left}px` : el.style.left;
+        this.savedTop = before ? `${before.top}px` : el.style.top;
       });
     });
 

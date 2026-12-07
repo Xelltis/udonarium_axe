@@ -8,6 +8,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   linkedSignal,
   signal,
   viewChild,
@@ -17,6 +18,7 @@ import { PersonalVolumeService } from '@axe/application/media/personal-volume.se
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { keepInRange } from '@axe/application/ui/widget-layout.service';
+import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { AudioFile } from '@axe/core/storage/audio-file';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -33,6 +35,7 @@ import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-stat
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TableBoundDirective } from '@axe/ui/directives/table-bound.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
+import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
 @Component({
@@ -45,6 +48,7 @@ import { TranslocoModule } from '@jsverse/transloco';
     FormsModule,
     DraggableDirective,
     TableBoundDirective,
+    ToolDockDirective,
     TranslocoModule,
     DjDeckComponent,
     UiEmptyStateComponent,
@@ -55,7 +59,10 @@ export class MiniJukeboxComponent {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly audioStorage = inject(AudioStorage);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
   private readonly dock = inject(PanelDockService);
+  protected readonly widgets = inject(WidgetVisibilityService);
+  private readonly toolDock = viewChild.required(ToolDockDirective);
   protected readonly playback = inject(JukeboxPlaybackService);
   protected readonly backgroundSounds = inject(BackgroundSoundPlaybackService);
   private readonly personalVolumes = inject(PersonalVolumeService);
@@ -247,11 +254,17 @@ export class MiniJukeboxComponent {
 
   /**
    * Shrinks the player to an icon near the bottom-right corner of the table's part of the screen,
-   * or brings it back to where it first stood, kept inside that part.
+   * or brings it back to where it first stood, kept inside that part. A player docked at an edge of
+   * the screen stays there, its column or band following its size.
    */
   toggleMinimize() {
     const willMinimize = !this.isMinimized();
     this.isMinimized.set(willMinimize);
+    const toolDock = this.toolDock();
+    if (toolDock.docking()) {
+      afterNextRender(() => toolDock.redraw(), { injector: this.injector });
+      return;
+    }
     const el = this.playerEl().nativeElement;
     const range = this.dock.tableRange();
     if (willMinimize) {
