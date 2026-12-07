@@ -29,7 +29,6 @@ import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.
 import { panelOptionAt, type PointerPanelBox, sheetPanelBox, sheetPanelTitle } from '@axe/application/ui/sheet-panel';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PERF_RANGE_RENDER, perfCounters } from '@axe/core/util/perf-counters';
-import { collectDataElements } from '@axe/domain/data/data-element-tree';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
@@ -334,22 +333,18 @@ export class RangeComponent {
   constructor() {
     // input.required<RangeArea> guarded by _initialized to avoid NG0950 during construction.
     this.objectChange.onObjectChangedFor(
-      () => {
-        if (!this._initialized) return [];
-        const range = this.range();
-        return [
-          range.identifier,
-          ...collectDataElements(range.rootDataElement).map((element) => element.identifier),
-          range.followingCharacterIdentifier,
-          this.currentTable.identifier,
-        ];
-      },
+      () => (this._initialized ? [this.range().followingCharacterIdentifier, this.currentTable.identifier] : []),
       (e) => {
         if (!this._initialized) return;
         const range = this.range();
         if (e.identifier === range.followingCharacterIdentifier && e.isSendFromSelf) this.piecePlace.follow(range);
         this.setRange();
       },
+      this.destroyRef
+    );
+    this.objectChange.onTreeChangedFor(
+      () => (this._initialized ? [this.range().identifier] : []),
+      () => this.setRange(),
       this.destroyRef
     );
     pictureForCanvas({
@@ -524,7 +519,6 @@ export class RangeComponent {
       if (result.name) range.name = result.name;
       range.fitToPattern();
       this.objectChange.notifyChanged(range.identifier);
-      this.setRange();
     });
   }
 

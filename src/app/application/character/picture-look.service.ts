@@ -20,9 +20,10 @@ const NOTHING_SHOWN: PictureLookShown = { code: '', ailments: [] };
  * models, the sheet and the panel the effects are chosen in.
  *
  * Read in a computation, each piece's answer follows whatever it is worked out from: the piece, the
- * body a part shows the effects of, the room's list of states and whether the room asks for their
- * looks, and the buffs of the piece, down to each of them. It is worked out again only once one of
- * them changes, not each time it is asked for, as it is every frame a piece is dragged.
+ * body a part shows the effects of, and the room's list of states and whether the room asks for
+ * their looks. A piece's version moves with its buffs too, however deep they lie under it. It is
+ * worked out again only once one of them changes, not each time it is asked for, as it is every
+ * frame a piece is dragged.
  */
 @Injectable({ providedIn: 'root' })
 export class PictureLookService {
@@ -70,20 +71,16 @@ export class PictureLookService {
   }
 
   /**
-   * Follows what the looks of the states a piece wears are worked out from: the room's list, and
-   * where the room asks for them on a piece that shows its buffs, every buff of the piece, or the
-   * data its buffs will be put under where it has none yet.
+   * Follows what the looks of the states a piece wears are worked out from: the room's list, and the
+   * piece, whose version moves with every buff put on, changed or taken off anywhere beneath it.
    */
   private followLooksOf(bearer: GameCharacter): void {
+    this.objectChange.versionOf(bearer.identifier)();
     const catalog = StatusAilmentCatalog.inRoom();
     if (!catalog) {
       this.objectChange.collectionOf(StatusAilmentCatalog.aliasName)();
       return;
     }
     this.objectChange.versionOf(catalog.identifier)();
-    if (!catalog.showsLooksOnPictures || bearer.hideBuff) return;
-    const buffs = bearer.buffDataElement;
-    if (buffs) this.objectChange.followTree(buffs);
-    else if (bearer.rootDataElement) this.objectChange.versionOf(bearer.rootDataElement.identifier)();
   }
 }

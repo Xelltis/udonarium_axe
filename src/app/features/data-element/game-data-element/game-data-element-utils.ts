@@ -14,10 +14,20 @@ export function isUrlText(text: string | number): boolean {
  * A field together with the row and the table above it, which decide whether it is a table cell.
  * Missing ancestors are left out.
  */
-export function tableCellLineage(element: DataElement): DataElement[] {
+function tableCellLineage(element: DataElement): DataElement[] {
   const row = element.parent instanceof DataElement ? element.parent : null;
   const table = row?.parent instanceof DataElement ? row.parent : null;
   return [element, row, table].filter((node): node is DataElement => node !== null);
+}
+
+/**
+ * The highest of a field, the row above it and the table above that, all of which decide whether it
+ * is a cell of a table: its version moves with a change to any of the three, or to their places, so a
+ * computation asking whether the field is a cell follows that version alone.
+ */
+export function tableCellTop(element: DataElement): DataElement {
+  const lineage = tableCellLineage(element);
+  return lineage[lineage.length - 1];
 }
 
 /** Whether a field is a cell of a table: it sits in a group whose parent is set to show as a table. */

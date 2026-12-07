@@ -213,12 +213,14 @@ export class GameDataElementBuffComponent {
   /**
    * Whether the buff is a buff or a debuff: as it is marked, or, unmarked, the kind of the state the
    * room keeps that it goes by the name of, and a buff for any other name. A further row of a buff
-   * that moves several statuses is what the buff's first row is.
+   * that moves several statuses is what the buff's first row is, followed through the rows' parent,
+   * whose version moves with each of them.
    */
   readonly kind = computed<BuffKind>(() => {
     const element = this.gameDataElement();
     this.objectChange.versionOf(element.identifier)();
-    for (const row of element.parent?.children ?? []) this.objectChange.versionOf(row.identifier)();
+    const rows = element.parent;
+    if (rows) this.objectChange.versionOf(rows.identifier)();
     return buffKindOf(element, this.statusAilments.ailments());
   });
 

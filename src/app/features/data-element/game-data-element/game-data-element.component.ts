@@ -46,7 +46,7 @@ import {
   DataElementRole,
   DataElementViewMode,
 } from '@axe/domain/data/data-element';
-import { calcSourceIdentifiers, evaluateCalcElement } from '@axe/domain/data/data-element-calc-env';
+import { calcSourceRoot, evaluateCalcElement } from '@axe/domain/data/data-element-calc-env';
 import { getSelectOptions } from '@axe/domain/data/table-layout';
 import {
   openAddFieldPicker,
@@ -79,7 +79,7 @@ import {
   fieldHasOptions,
   isTableCellField as isTableCellFieldShared,
   isUrlText,
-  tableCellLineage,
+  tableCellTop,
 } from '@axe/features/data-element/game-data-element/game-data-element-utils';
 import { HeadingIconPickerComponent } from '@axe/features/data-element/game-data-element/heading-icon-picker.component';
 import {
@@ -237,15 +237,9 @@ export class GameDataElementComponent {
   readonly structureDropPosition = signal<DataElementDropPosition | null>(null);
   readonly fieldOptionsOpen = signal(false);
 
+  /** Follows the element, whose version moves with its rows and their cells, which a table is built from. */
   private trackTableDependencies(): void {
-    const element = this.gameDataElement();
-    this.objectChange.versionOf(element.identifier)();
-    for (const row of element.children) {
-      this.objectChange.versionOf(row.identifier)();
-      for (const child of row.children) {
-        this.objectChange.versionOf(child.identifier)();
-      }
-    }
+    this.objectChange.versionOf(this.gameDataElement().identifier)();
   }
 
   /** Whether this group or section may be built as a table from the table builder (see `canBuildTable`). */
@@ -546,12 +540,14 @@ export class GameDataElementComponent {
     this.setFieldAttribute(DataElementAttribute.FORMULA, value);
   }
 
+  /**
+   * What a calculating field works out to. It reads the whole of its sheet, so it follows the element
+   * that sheet lies under (`calcSourceRoot`), whose version moves with any part of it and with a field
+   * put in or taken away, and not the sheets of other pieces.
+   */
   readonly calcResult = computed(() => {
     const el = this.gameDataElement();
-    // The result reads the whole sheet, so it goes stale on a change to any part of it, and on
-    // a field being added or taken away.
-    this.objectChange.collectionOf('data')();
-    for (const identifier of calcSourceIdentifiers(el)) this.objectChange.versionOf(identifier)();
+    this.objectChange.versionOf(calcSourceRoot(el).identifier)();
     return evaluateCalcElement(el);
   });
 
@@ -1052,7 +1048,7 @@ export class GameDataElementComponent {
   shouldShowFieldOptions(): boolean {
     if (!this.isEdit() || this.isImage()) return false;
     const element = this.gameDataElement();
-    for (const node of tableCellLineage(element)) this.objectChange.versionOf(node.identifier)();
+    this.objectChange.versionOf(tableCellTop(element).identifier)();
     return fieldHasOptions(element);
   }
 
@@ -1080,7 +1076,7 @@ export class GameDataElementComponent {
    */
   isTableCellField(): boolean {
     const element = this.gameDataElement();
-    for (const node of tableCellLineage(element)) this.objectChange.versionOf(node.identifier)();
+    this.objectChange.versionOf(tableCellTop(element).identifier)();
     return isTableCellFieldShared(element);
   }
 

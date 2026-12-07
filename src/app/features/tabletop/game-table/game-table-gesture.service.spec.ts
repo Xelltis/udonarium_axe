@@ -7,6 +7,7 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { BackdropFrameService } from '@axe/application/ui/backdrop-frame.service';
 import { type MarqueeRect, SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card } from '@axe/domain/card/card';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
@@ -54,6 +55,37 @@ describe('GameTableGestureService', () => {
     });
     service = TestBed.inject(GameTableGestureService);
     rootEl = document.createElement('div');
+  });
+
+  describe('how opaque the grid is shown', () => {
+    const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+
+    afterEach(() => {
+      for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+    });
+
+    it('stays shown while a piece is pressed, however much moves on the table, and follows the table showing its grid', async () => {
+      const table = new GameTable();
+      table.gridShow = false;
+      table.initialize();
+      TableSelecter.instance.viewTableIdentifier = table.identifier;
+      const block = Terrain.create('壁', 1, 1, 1, '', '');
+      table.appendChild(block);
+      await settle();
+      expect(service.gridOpacity()).toBe(0);
+
+      service.gridOpacity.set(1);
+      block.location = { name: 'table', x: 100, y: 0 };
+      await settle();
+      expect(service.gridOpacity()).toBe(1);
+
+      table.gridShow = true;
+      await settle();
+      expect(service.gridOpacity()).toBe(1);
+      table.gridShow = false;
+      await settle();
+      expect(service.gridOpacity()).toBe(0);
+    });
   });
 
   describe('tiltLocked', () => {

@@ -23,15 +23,18 @@ export class GroundService {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly tabletop = inject(TabletopService);
 
-  /** The ground of the table in view; flat where it keeps none. Follows every change to its chunks. */
+  /**
+   * The ground of the table in view; flat where it keeps none. Follows every change to its chunks
+   * through the ground they hang on, whose version moves with each of them, and which table is in
+   * view, but not the table's own version, which moves with every block, light or picture on it.
+   */
   readonly surface = computed<GroundSurface>(() => {
-    const table = this.tabletop.currentTableVersion();
+    this.tabletop.tableInView();
     this.objectChange.collectionOf('ground-field')();
     this.objectChange.collectionOf('ground-chunk')();
-    const field = groundFieldOn(table);
+    const field = groundFieldOn(this.tabletop.currentTable);
     if (!field) return FLAT_GROUND;
     this.objectChange.versionOf(field.identifier)();
-    for (const chunk of field.children) this.objectChange.versionOf(chunk.identifier)();
     return groundSurfaceOf(field.readChunks());
   });
 

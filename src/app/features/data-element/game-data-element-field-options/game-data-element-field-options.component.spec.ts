@@ -1,3 +1,4 @@
+import { computed } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   DataElement,
@@ -226,6 +227,19 @@ describe('GameDataElementFieldOptionsComponent', () => {
 
       show(DataElement.create('メモ', '', { role: DataElementRole.FIELD }));
       expect(component.isTableCellField()).toBe(false);
+    });
+
+    it('is told again as the table above it is set to show as a list', async () => {
+      const cell = cellOfTable();
+      show(cell);
+      await Promise.resolve();
+      const isCell = computed(() => component.isTableCellField());
+      expect(isCell()).toBe(true);
+
+      (cell.parent!.parent as DataElement).setAttribute(DataElementAttribute.VIEW_MODE, DataElementViewMode.NORMAL);
+      await Promise.resolve();
+
+      expect(isCell()).toBe(false);
     });
 
     it('sets the cell metadata', () => {

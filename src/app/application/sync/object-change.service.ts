@@ -40,7 +40,7 @@ import {
   objectChanged$,
   type ObjectChangeEvent,
 } from '@axe/core/sync/object-event-extension';
-import type { ObjectNode } from '@axe/core/sync/object-node';
+import { ObjectNode } from '@axe/core/sync/object-node';
 import { objectAdded$, objectRemoved$, type ObjectStoreEvent } from '@axe/core/sync/object-store-events';
 import { debounce } from '@axe/core/util/debounce';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -70,6 +70,12 @@ export type {
 } from '@axe/core/event/domain-events';
 export type { ObjectChangeEvent } from '@axe/core/sync/object-event-extension';
 
+/** One listener of `ObjectChangeService.onTreeChangedFor`, with the nodes it is asking about. */
+interface TreeListener {
+  readonly getIdentifiers: () => readonly string[];
+  readonly listener: (identifier: string) => void;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -95,7 +101,12 @@ export class ObjectChangeService {
 
   private readonly _versions = new Map<string, WritableSignal<number>>();
 
-  /** Bumps both for its own properties and for anything below it. */
+  /**
+   * A signal that moves each time the object changes, and for a node each time anything beneath it
+   * does: a field written on a node however deep, or a node put under it, taken out, deleted or put
+   * in another order, whether here or by a peer. A computation that reads a node and what is beneath
+   * it follows the node's version alone, not every node under it.
+   */
   versionOf(identifier: string): Signal<number> {
     let sig = this._versions.get(identifier);
     if (!sig) {
@@ -105,13 +116,35 @@ export class ObjectChangeService {
     return sig.asReadonly();
   }
 
+  private readonly _treeListeners = new Set<TreeListener>();
+
   /**
-   * Follows a node and everything under it, so that a computation hears any of it change: a node
-   * added or taken away under it changes the node it hangs from, and each node its own fields.
+   * Listens for every change that moves the version of one of the given nodes (`versionOf`): a field
+   * of the node itself, or anything beneath it written, put there, taken out, deleted or put in another
+   * order, here or by a peer. A change beneath is told as the node's own, once a batch, so nothing walks
+   * the tree under it. `getIdentifiers` is asked on each change, so the nodes may move as a component's
+   * input does.
+   * @returns the unsubscribe function. Passing a `destroyRef` cleans it up automatically.
    */
-  followTree(root: ObjectNode): void {
-    this.versionOf(root.identifier)();
-    for (const child of root.children) this.followTree(child);
+  onTreeChangedFor(
+    getIdentifiers: () => readonly string[],
+    listener: (identifier: string) => void,
+    destroyRef?: DestroyRef
+  ): () => void {
+    const entry: TreeListener = { getIdentifiers, listener };
+    this._treeListeners.add(entry);
+    const off = () => this._treeListeners.delete(entry);
+    destroyRef?.onDestroy(off);
+    return off;
+  }
+
+  /** A node's own fields or something beneath it changed: its version moves, and whoever listens for it is told. */
+  private treeChanged(identifier: string): void {
+    this._versions.get(identifier)?.update((v) => v + 1);
+    if (this._treeListeners.size === 0) return;
+    for (const entry of Array.from(this._treeListeners)) {
+      if (this._treeListeners.has(entry) && entry.getIdentifiers().includes(identifier)) entry.listener(identifier);
+    }
   }
 
   /** A coin you flipped starts spinning here, without waiting for the round trip. */
@@ -125,13 +158,14 @@ export class ObjectChangeService {
   }
 
   /**
-   * Bumps the `versionOf` signal for an object by hand, for a change no sync var reports.
+   * Moves the `versionOf` signal of an object by hand, for a change no sync var reports, and at once
+   * that of every node it lies beneath, as a change beneath a node moves the node's own; whoever
+   * listens for any of them (`onTreeChangedFor`) is told.
    *
-   * Nothing is sent to other peers, and nothing happens until something has followed that
-   * identifier.
+   * Nothing is sent to other peers, and a version nothing has followed yet is left as it is.
    */
   notifyChanged(identifier: string): void {
-    this._versions.get(identifier)?.update((v) => v + 1);
+    for (const at of [identifier, ...ObjectNode.ancestorIdentifiersOf(identifier)]) this.treeChanged(at);
   }
 
   private readonly _collections = new Map<string, WritableSignal<number>>();
@@ -340,13 +374,11 @@ export class ObjectChangeService {
 
   constructor() {
     objectChanged$.subscribe((e) => {
-      this._versions.get(e.identifier)?.update((v) => v + 1);
+      this.treeChanged(e.identifier);
       this.dispatchIndexed(e);
     }, this.destroyRef);
 
-    childrenChanged$.subscribe((e) => {
-      this._versions.get(e.identifier)?.update((v) => v + 1);
-    }, this.destroyRef);
+    childrenChanged$.subscribe((e) => this.treeChanged(e.identifier), this.destroyRef);
 
     // An object may first be made by whatever reads it, as the room's config is, and so in the
     // middle of a computation; the word that it came is taken there too, apart from what that

@@ -1,4 +1,4 @@
-import { inject, Injectable, linkedSignal } from '@angular/core';
+import { computed, inject, Injectable, linkedSignal } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { CoordinateService } from '@axe/application/input/coordinate.service';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
@@ -157,11 +157,15 @@ export class GameTableGestureService {
   private rootEl: HTMLElement | null = null;
   private getGridShow: (() => boolean) | null = null;
 
+  /** Whether the table in view shows its grid, told only as that changes, not as anything on the table moves. */
+  private readonly gridShown = computed(() => this.tabletopService.currentTableVersion().gridShow);
+
   /**
-   * How opaque the board's grid is shown, from 0 to 1: as the table has it, following every change
-   * to the table, and wholly while a piece is pressed.
+   * How opaque the board's grid is shown, from 0 to 1: as the table has it, following each change to
+   * whether it shows its grid, and wholly while a piece is pressed, however much moves on the table
+   * meanwhile.
    */
-  readonly gridOpacity = linkedSignal(() => (this.tabletopService.currentTableVersion().gridShow ? 1 : 0));
+  readonly gridOpacity = linkedSignal(() => (this.gridShown() ? 1 : 0));
 
   /**
    * Wires the mouse, touch and marquee gestures to the table's elements, once the view is built.

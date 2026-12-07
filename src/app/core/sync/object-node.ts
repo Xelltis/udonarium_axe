@@ -50,6 +50,21 @@ export class ObjectNode extends GameObject implements XmlAttributes, InnerXml {
   get parent(): ObjectNode | null {
     return ObjectStore.instance.get<ObjectNode>(this.parentIdentifier);
   }
+
+  /**
+   * The identifiers of the nodes an object lies beneath, its parent first and its root last, as the
+   * store holds them now: none for an object that is no node, hangs from nothing or is not held.
+   */
+  static ancestorIdentifiersOf(identifier: string): string[] {
+    const ancestors: string[] = [];
+    const object = ObjectStore.instance.get(identifier);
+    if (!(object instanceof ObjectNode)) return ancestors;
+    for (let node = object.parent; node && node !== object; node = node.parent) {
+      if (ancestors.includes(node.identifier)) break;
+      ancestors.push(node.identifier);
+    }
+    return ancestors;
+  }
   /** The identifier of the parent as synced, whether or not that parent is in the store. */
   get parentId(): string {
     return this.parentIdentifier;

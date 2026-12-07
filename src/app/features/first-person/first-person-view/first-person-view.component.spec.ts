@@ -820,6 +820,30 @@ describe('FirstPersonViewComponent', () => {
     head.targeted = false;
   });
 
+  it('moves the readings and marks of a piece and its parts as the data deep under them changes, nobody saying so', async () => {
+    const dragon = pieceAt(4, 4);
+    const head = pieceAt(4, 4);
+    head.ridingOn = dragon.identifier;
+    head.rideSeat = 'part';
+    const blessing = DataElement.create('加護', 3, { type: DataElementType.NUMBER_RESOURCE });
+    dragon.buffDataElement!.appendChild(blessing);
+    lookOutOf(pieceAt(4, 7));
+    const fixture = mount();
+    const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+    const view = () => fixture.componentInstance['pieceViews']().find((one) => one.id === dragon.identifier)!;
+    await settle();
+    expect(view().badges[0].rounds).toBe(3);
+
+    dragon.detailDataElement!.getFirstElementByName('HP')!.currentValue = 7;
+    head.detailDataElement!.getFirstElementByName('HP')!.currentValue = 5;
+    blessing.value = 1;
+    await settle();
+
+    expect(view().gauges[0].numbers).toContain('7/');
+    expect(view().parts[0].gauges[0].numbers).toContain('5/');
+    expect(view().badges[0].rounds).toBe(1);
+  });
+
   it('keeps back the readings of a piece that is not the reader to look at', () => {
     const enemy = pieceAt(4, 4);
     enemy.owner = 'somebody-else';

@@ -1,3 +1,4 @@
+import { computed } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
@@ -1271,6 +1272,32 @@ describe('GameDataElementComponent', () => {
       expect(component.shouldShowFieldOptions()).toBe(true);
     });
 
+    it('takes the advanced settings back from a cell as its table is set to show as a list', async () => {
+      const table = DataElement.create('技能表', '', {
+        role: DataElementRole.SECTION,
+        viewMode: DataElementViewMode.TABLE,
+      });
+      const row = DataElement.create('ギャップ', '', { role: DataElementRole.GROUP });
+      const cell = DataElement.create('備考', '', {
+        role: DataElementRole.FIELD,
+        fieldType: DataElementFieldType.TEXT,
+      });
+      table.appendChild(row);
+      row.appendChild(cell);
+      fixture.componentRef.setInput('isEdit', true);
+      fixture.componentRef.setInput('gameDataElement', cell);
+      fixture.detectChanges();
+      await Promise.resolve();
+      const offered = computed(() => component.shouldShowFieldOptions());
+      const isCell = computed(() => component.isTableCellField());
+      expect([offered(), isCell()]).toEqual([true, true]);
+
+      table.setAttribute(DataElementAttribute.VIEW_MODE, DataElementViewMode.NORMAL);
+      await Promise.resolve();
+
+      expect([offered(), isCell()]).toEqual([false, false]);
+    });
+
     it('offers the table settings to a table being edited', () => {
       const table = DataElement.create('技能表タイプ2', '', {
         role: DataElementRole.SECTION,
@@ -1354,6 +1381,44 @@ describe('GameDataElementComponent', () => {
       TestBed.inject(ObjectChangeService).notifyChanged(hp.identifier);
 
       expect(component.calcResult()).toBe('41');
+    });
+
+    it.each<[string, string, (sheet: { detail: DataElement; hp: DataElement }) => void, string, string]>([
+      ['a field elsewhere in its sheet is written', 'HP + 1', ({ hp }) => (hp.value = '40'), '31', '41'],
+      [
+        'a field it names is put in',
+        'HP + MP + 1',
+        ({ detail }) => detail.appendChild(DataElement.create('MP', '5', { fieldType: DataElementFieldType.NUMBER })),
+        '?',
+        '36',
+      ],
+      ['a field it names is taken out', 'HP + 1', ({ detail, hp }) => detail.removeChild(hp), '31', '?'],
+      [
+        'the sheet it reads is renamed, so its names no longer reach it',
+        'HP + 1',
+        ({ detail }) => (detail.name = '旧'),
+        '31',
+        '?',
+      ],
+    ])('works itself out again, a moment later, as %s', async (_, formula, change, before, after) => {
+      const root = DataElement.create('character', '');
+      const detail = DataElement.create('detail', '');
+      const section = DataElement.create('能力', '');
+      const hp = DataElement.create('HP', '30');
+      const calc = DataElement.create('合計', '', { fieldType: DataElementFieldType.CALC, formula });
+      root.appendChild(detail);
+      detail.appendChild(hp);
+      detail.appendChild(section);
+      section.appendChild(calc);
+      fixture.componentRef.setInput('gameDataElement', calc);
+      fixture.detectChanges();
+      await Promise.resolve();
+      expect(component.calcResult()).toBe(before);
+
+      change({ detail, hp });
+      await Promise.resolve();
+
+      expect(component.calcResult()).toBe(after);
     });
 
     it('reads a resource at what it is now rather than at the top of its bar', () => {

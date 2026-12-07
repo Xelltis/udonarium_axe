@@ -82,7 +82,7 @@ export class TableBackgroundLayersComponent {
   /**
    * The layers as the list draws them, each with the run it belongs to, its place in that run
    * counted from one, and whether it can move a step either way. Worked out once for the whole
-   * list whenever the table or one of its layers changes.
+   * list whenever the table or one of its layers changes, which the table's version moves with.
    */
   protected readonly rows = computed<BackgroundLayerRow[]>(() => {
     this.objectChange.versionOf(this.table().identifier)();
@@ -91,7 +91,6 @@ export class TableBackgroundLayersComponent {
     const layers = this.backgroundLayers;
     const lengths = new Map<TableLayerPlacement, number>();
     for (const layer of layers) {
-      this.objectChange.versionOf(layer.identifier)();
       const placement = asTableLayerPlacement(layer.placement);
       lengths.set(placement, (lengths.get(placement) ?? 0) + 1);
     }

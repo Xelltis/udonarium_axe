@@ -87,6 +87,8 @@ export class TabletopService {
    *
    * It hands back the same table every time, so under the default equality a new version never reaches anything downstream.
    * Grid size and weather both have to show the moment they change, so this always counts as changed.
+   * The table's version moves with everything on it as well, a block, a light or the ground as it is
+   * painted, so what needs only which table is in view reads {@link tableInView} instead.
    */
   readonly currentTableVersion = computed(
     () => {
@@ -97,6 +99,12 @@ export class TabletopService {
     },
     { equal: () => false }
   );
+
+  /**
+   * Which table is in view, by its identifier: told only as another table comes into view, not as the
+   * table or anything on it changes.
+   */
+  readonly tableInView: Signal<string> = computed(() => this.currentTableVersion().identifier);
 
   /** The view the table is best read in, which a reader following the table is given. */
   readonly recommendsFlat: Signal<boolean> = computed(() => this.currentTableVersion().mode2d);

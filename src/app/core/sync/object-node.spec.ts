@@ -102,6 +102,23 @@ describe('ObjectNode', () => {
     });
   });
 
+  describe('ancestorIdentifiersOf()', () => {
+    it('names the nodes an object lies beneath, its parent first, and none for a root or an object not held', () => {
+      const root = new ObjectNode('ancestors-root');
+      const middle = new ObjectNode('ancestors-middle');
+      const leaf = new ObjectNode('ancestors-leaf');
+      for (const node of [root, middle, leaf]) store.add(node, false);
+      root.appendChild(middle);
+      middle.appendChild(leaf);
+
+      expect(ObjectNode.ancestorIdentifiersOf(leaf.identifier)).toEqual([middle.identifier, root.identifier]);
+      expect(ObjectNode.ancestorIdentifiersOf(root.identifier)).toEqual([]);
+      expect(ObjectNode.ancestorIdentifiersOf('ancestors-not-held')).toEqual([]);
+
+      for (const node of [leaf, middle, root]) store.remove(node);
+    });
+  });
+
   describe('parent-child relationships', () => {
     it('should not have parent by default', () => {
       const node = new ObjectNode();

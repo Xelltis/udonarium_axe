@@ -26,10 +26,7 @@ import {
   SIBLING_MOVES,
   type SiblingMove,
 } from '@axe/features/data-element/game-data-element/game-data-element-structure-ops';
-import {
-  fieldHasOptions,
-  tableCellLineage,
-} from '@axe/features/data-element/game-data-element/game-data-element-utils';
+import { fieldHasOptions, tableCellTop } from '@axe/features/data-element/game-data-element/game-data-element-utils';
 import { GameDataElementFieldOptionsComponent } from '@axe/features/data-element/game-data-element-field-options/game-data-element-field-options.component';
 import { TextFormatSwitchComponent } from '@axe/ui/components/text-format-switch/text-format-switch.component';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
@@ -80,7 +77,7 @@ export class DataElementFieldEditorComponent {
   /** What the row is now, read again whenever it or the rows beside it change. */
   protected readonly state = computed(() => {
     const element = this.current();
-    for (const node of tableCellLineage(element)) this.objectChange.versionOf(node.identifier)();
+    this.objectChange.versionOf(tableCellTop(element).identifier)();
     return {
       name: element.name,
       fieldType: element.fieldType,

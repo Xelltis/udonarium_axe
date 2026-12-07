@@ -285,7 +285,6 @@ export class CutInSceneEditorComponent {
     const scene = this.scene();
     if (!scene) return 0;
     this.objectChange.versionOf(scene.identifier)();
-    for (const layer of this.layers()) this.objectChange.versionOf(layer.identifier)();
     return sceneDurationOf(scene);
   });
 

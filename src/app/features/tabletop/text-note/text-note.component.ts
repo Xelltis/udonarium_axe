@@ -31,7 +31,6 @@ import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { debounce } from '@axe/core/util/debounce';
 import { paintedColorOf } from '@axe/core/util/painted-color';
-import { DataElement } from '@axe/domain/data/data-element';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
@@ -127,7 +126,7 @@ export class TextNoteComponent {
    */
   protected readonly turnStand = computed<TurnStand>(() => {
     const note = this.textNote();
-    this.ownVersion();
+    this.noteVersion();
     const foot = this.pieces.footOf(note);
     const width = this.width() * this.gridSize();
     const depth = this.isUpright() ? 0 : this.height() * this.gridSize();
@@ -197,19 +196,11 @@ export class TextNoteComponent {
 
   readonly textNote = input.required<TextNote>();
 
-  /** Follows the note and every element under it, however deep, which its text and font size are kept in. */
-  private readonly noteVersion = computed(() => {
-    const note = this.textNote();
-    let v = this.objectChange.versionOf(note.identifier)();
-    const trackChildren = (elms: readonly DataElement[]) => {
-      for (const elm of elms) {
-        v += this.objectChange.versionOf(elm.identifier)();
-        if (elm.children.length) trackChildren(elm.children as DataElement[]);
-      }
-    };
-    if (note.commonDataElement) trackChildren(note.commonDataElement.children as DataElement[]);
-    return v;
-  });
+  /**
+   * Follows the note, whose version moves with every element under it, however deep: its text and
+   * font size are kept there, and its lock and standing on the note itself.
+   */
+  private readonly noteVersion = computed(() => this.objectChange.versionOf(this.textNote().identifier)());
 
   /** Whether this seat may write the note, which a seat made a guest loses, and with it its draft. */
   private readonly mayWrite = computed(() => {
@@ -269,34 +260,16 @@ export class TextNoteComponent {
   }
 
   readonly title = computed(() => {
-    const note = this.textNote();
-    this.objectChange.versionOf(note.identifier)();
-    if (note.commonDataElement) {
-      for (const elm of note.commonDataElement.children as DataElement[]) {
-        this.objectChange.versionOf(elm.identifier)();
-      }
-    }
-    return note.title;
+    this.noteVersion();
+    return this.textNote().title;
   });
 
   /** Follows every change to the note and its elements, for the picture the canvas draws of it. */
-  readonly textNoteVersion = computed(() => {
-    const note = this.textNote();
-    let v = this.objectChange.versionOf(note.identifier)();
-    if (note.commonDataElement) {
-      for (const elm of note.commonDataElement.children as DataElement[]) {
-        v += this.objectChange.versionOf(elm.identifier)();
-      }
-    }
-    return v;
-  });
-
-  /** Follows the note itself, which its lock and standing are kept on. */
-  private readonly ownVersion = computed(() => this.objectChange.versionOf(this.textNote().identifier)());
+  readonly textNoteVersion = this.noteVersion;
 
   /** Whether the note is locked, which keeps it from being moved or edited. */
   readonly isLock = computed(() => {
-    this.ownVersion();
+    this.noteVersion();
     return this.textNote().isLock;
   });
 
@@ -363,7 +336,7 @@ export class TextNoteComponent {
 
   /** Whether the note stands up rather than lying flat on the table. */
   readonly isUpright = computed(() => {
-    this.ownVersion();
+    this.noteVersion();
     return this.textNote().isUpright;
   });
 

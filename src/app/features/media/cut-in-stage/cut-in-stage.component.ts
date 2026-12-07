@@ -149,7 +149,6 @@ export class CutInStageComponent {
     const scene = this.scene();
     if (!scene) return 0;
     this.objectChange.versionOf(scene.identifier)();
-    for (const layer of scene.layers) this.objectChange.versionOf(layer.identifier)();
     return sceneDurationOf(scene);
   });
 
@@ -210,8 +209,6 @@ export class CutInStageComponent {
       const durationMs = this.durationMs();
       const loops = this.loops();
       const startOffsetMs = this.startOffsetMs();
-      // Every layer's own version, so a keyframe moved while the editor is open is picked up.
-      for (const layer of layers) this.objectChange.versionOf(layer.identifier)();
 
       this.build(layers, elements, this.wipeElements(), this.crumbleElements(), durationMs, loops, startOffsetMs);
       this.runTo(untracked(this.playing), untracked(this.playheadMs), layers, elements, durationMs, startOffsetMs);

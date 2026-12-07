@@ -65,6 +65,20 @@ describe('PictureLookService', () => {
     expect(ailments()).toEqual([]);
   });
 
+  it('follows a buff renamed deep in the data of the piece, nobody saying so', async () => {
+    const hero = piece('勇者');
+    plantStatusAilment(hero, poison);
+    const { look, ailments } = watched(hero);
+    await waitFor(() => look() === POISON);
+
+    hero.buffs.find('毒')!.name = '解毒';
+    await waitFor(() => look() === '', { description: 'the look of the buff renamed away' });
+    expect(ailments()).toEqual([]);
+
+    hero.buffs.find('解毒')!.name = '毒';
+    await waitFor(() => look() === POISON, { description: 'the look of the buff renamed back' });
+  });
+
   it('follows the room asking for the looks and taking them back', async () => {
     const hero = piece('勇者');
     plantStatusAilment(hero, poison);

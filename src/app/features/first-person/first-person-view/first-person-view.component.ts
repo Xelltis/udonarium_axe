@@ -43,8 +43,6 @@ import { BUFF_BADGES_PER_ROW, BuffBadge, toBuffBadges } from '@axe/domain/charac
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { HIDDEN_GAUGE_STRIPES, selectPieceGauges, shownGauge } from '@axe/domain/character/piece-gauge';
 import { pieceImageWidthApart } from '@axe/domain/character/piece-image-size';
-import { DataElement } from '@axe/domain/data/data-element';
-import { collectDataElements } from '@axe/domain/data/data-element-tree';
 import { matrixColumns } from '@axe/domain/tabletop/camera/table-camera';
 import {
   clipBillboardToEye,
@@ -557,7 +555,6 @@ export class FirstPersonViewComponent {
     this.objectChange.fileVersion();
     this.uiSignal.targetChange();
     this.objectChange.trackMyCursor();
-    this.objectChange.collectionOf('data')();
     // Numbered as the marks are, among the picks this reader is shown.
     const picks = this.effectTargeting.pickOrder();
     const eye = eyeFrameOf(camera);
@@ -654,10 +651,11 @@ export class FirstPersonViewComponent {
     return views;
   });
 
+  /** The bars of a piece in the view, following the piece, whose version moves with its sheet too. */
   private gaugesOf(piece: GameCharacter): GaugeView[] {
+    this.objectChange.versionOf(piece.identifier)();
     const detail = piece.detailDataElement;
     if (!detail) return [];
-    this.trackTree(detail);
     const readable = this.disclosure.canView(piece);
     return selectPieceGauges(detail, this.gaugeNames.roomNames())
       .slice(0, MAX_MULTI_ANGLE_RESOURCE_GAUGES)
@@ -674,16 +672,12 @@ export class FirstPersonViewComponent {
       });
   }
 
+  /** The marks of a piece in the view, following the piece, whose version moves with its buffs too. */
   private badgesOf(piece: GameCharacter): BuffBadge[] {
+    this.objectChange.versionOf(piece.identifier)();
     const buff = piece.buffDataElement;
     if (!buff || piece.hideBuff) return [];
-    this.trackTree(buff);
     return toBuffBadges(buff);
-  }
-
-  private trackTree(root: DataElement): void {
-    this.objectChange.versionOf(root.identifier)();
-    for (const element of collectDataElements(root)) this.objectChange.versionOf(element.identifier)();
   }
 
   /**

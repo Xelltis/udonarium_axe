@@ -36,6 +36,7 @@ import { ViewModePreferenceService } from '@axe/application/ui/view-mode-prefere
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { VolumeType } from '@axe/core/storage/audio-output';
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import { markForChanged } from '@axe/core/sync/object-event-extension';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PERF_HEX_PEDESTAL_OUTLINE, perfCounters } from '@axe/core/util/perf-counters';
 import { BUFF_BADGES_PER_ROW } from '@axe/domain/character/buff-badge';
@@ -1686,17 +1687,16 @@ describe('GameCharacterComponent', () => {
       }
     });
 
-    it('takes a resource off the piece once its bar is turned off', () => {
+    it('takes a resource off the piece once its bar is turned off', async () => {
       const character = GameCharacter.create('ゲージ', 1, '');
       fixture.componentRef.setInput('gameCharacter', character);
-      const objectChange = TestBed.inject(ObjectChangeService);
       const hp = DataElement.findElementByReference(character.rootDataElement!, 'HP')!;
 
       try {
         expect(component.pieceGauges()).toHaveLength(2);
 
         hp.removeAttribute(DataElementAttribute.PIECE_GAUGE);
-        objectChange.notifyChanged(hp.identifier);
+        await new Promise<void>((resolve) => queueMicrotask(resolve));
 
         expect(component.pieceGauges().map((gauge) => gauge.name)).toEqual(['MP']);
       } finally {
@@ -1817,7 +1817,7 @@ describe('GameCharacterComponent', () => {
       }
     });
 
-    it('takes its bars down once its detail is taken away', () => {
+    it('takes its bars down once its detail is taken away, as the change is told', async () => {
       const character = GameCharacter.create('ゲージ', 1, '');
       fixture.componentRef.setInput('gameCharacter', character);
 
@@ -1825,6 +1825,7 @@ describe('GameCharacterComponent', () => {
         expect(component.pieceGauges()).toHaveLength(2);
 
         character.detailDataElement!.destroy();
+        await Promise.resolve();
 
         expect(component.pieceGauges()).toEqual([]);
       } finally {
@@ -1959,6 +1960,24 @@ describe('GameCharacterComponent', () => {
 
           expect(component.buffBadges()[0].rounds).toBe(2);
           expect(component.pieceGauges()).toBe(gauges);
+        } finally {
+          character.destroy();
+        }
+      });
+
+      it('counts the buffs again as one is put under a row of them, deep in the data', async () => {
+        const { character } = await pieceWithBuff();
+
+        try {
+          const row = DataElement.create('能力', '', {});
+          character.buffDataElement!.appendChild(row);
+          await settle();
+          const count = component['buffNum']();
+
+          row.appendChild(DataElement.create('加護', 2, { type: DataElementType.NUMBER_RESOURCE }));
+          await settle();
+
+          expect(component['buffNum']()).toBe(count + 1);
         } finally {
           character.destroy();
         }
@@ -2133,10 +2152,15 @@ describe('GameCharacterComponent', () => {
   });
 
   describe('showing a resource change', () => {
+    /** Lets the word of the changes made go out, as it does a moment after them, and the piece take it in. */
+    const noticed = async () => {
+      await new Promise<void>((resolve) => queueMicrotask(resolve));
+      await fixture.whenStable();
+    };
+
     it('shows a red number and a flash of damage as a value falls', async () => {
       const character = GameCharacter.create('被弾', 1, '');
       fixture.componentRef.setInput('gameCharacter', character);
-      const objectChange = TestBed.inject(ObjectChangeService);
       const hp = DataElement.findElementByReference(character.rootDataElement!, 'HP')!;
 
       try {
@@ -2144,8 +2168,7 @@ describe('GameCharacterComponent', () => {
         expect(component.floatingChanges()).toEqual([]);
 
         hp.currentValue = 170;
-        objectChange.notifyChanged(hp.identifier);
-        await fixture.whenStable();
+        await noticed();
 
         expect(component.floatingChanges()).toEqual([
           expect.objectContaining({ kind: 'damage', label: '-30', name: 'HP' }),
@@ -2164,7 +2187,6 @@ describe('GameCharacterComponent', () => {
       head.ridingOn = character.identifier;
       head.rideSeat = 'part';
       fixture.componentRef.setInput('gameCharacter', character);
-      const objectChange = TestBed.inject(ObjectChangeService);
       const hp = DataElement.findElementByReference(head.rootDataElement!, 'HP')!;
 
       try {
@@ -2173,8 +2195,7 @@ describe('GameCharacterComponent', () => {
         expect(component.floatingChanges()).toEqual([]);
 
         hp.currentValue = Number(hp.currentValue) - 30;
-        objectChange.notifyChanged(hp.identifier);
-        await fixture.whenStable();
+        await noticed();
 
         expect(component.floatingChanges()).toEqual([
           expect.objectContaining({ kind: 'damage', label: '頭 -30', name: 'HP', part: head.identifier }),
@@ -2183,9 +2204,7 @@ describe('GameCharacterComponent', () => {
 
         head.hideName = true;
         hp.currentValue = Number(hp.currentValue) - 5;
-        objectChange.notifyChanged(head.identifier);
-        objectChange.notifyChanged(hp.identifier);
-        await fixture.whenStable();
+        await noticed();
         expect(component.floatingChanges().at(-1)).toEqual(expect.objectContaining({ label: '部位 -5' }));
       } finally {
         head.destroy();
@@ -2196,7 +2215,6 @@ describe('GameCharacterComponent', () => {
     it('stays quiet for a value replaced by a load or a sync', async () => {
       const character = GameCharacter.create('復元', 1, '');
       fixture.componentRef.setInput('gameCharacter', character);
-      const objectChange = TestBed.inject(ObjectChangeService);
       const hp = DataElement.findElementByReference(character.rootDataElement!, 'HP')!;
 
       try {
@@ -2208,8 +2226,8 @@ describe('GameCharacterComponent', () => {
         (context.syncData as Record<string, unknown>)['currentValue'] = 999;
         context.majorVersion += 1;
         hp.apply(context);
-        objectChange.notifyChanged(hp.identifier);
-        await fixture.whenStable();
+        markForChanged(hp, 'a-peer');
+        await noticed();
 
         expect(component.floatingChanges()).toEqual([]);
         expect(component.hitFlash()).toBeNull();
@@ -2221,19 +2239,16 @@ describe('GameCharacterComponent', () => {
     it('shows a green number and a flash of healing as it rises', async () => {
       const character = GameCharacter.create('回復', 1, '');
       fixture.componentRef.setInput('gameCharacter', character);
-      const objectChange = TestBed.inject(ObjectChangeService);
       const hp = DataElement.findElementByReference(character.rootDataElement!, 'HP')!;
       hp.currentValue = 100;
 
       try {
         fixture.detectChanges();
-        objectChange.notifyChanged(hp.identifier);
-        await fixture.whenStable();
+        await noticed();
         component.floatingChanges.set([]);
 
         hp.currentValue = 160;
-        objectChange.notifyChanged(hp.identifier);
-        await fixture.whenStable();
+        await noticed();
 
         expect(component.floatingChanges()).toEqual([
           expect.objectContaining({ kind: 'heal', label: '+60', name: 'HP' }),
@@ -2247,7 +2262,6 @@ describe('GameCharacterComponent', () => {
     it('picks the sound by how large the change is', async () => {
       const character = GameCharacter.create('鳴り分け', 1, '');
       fixture.componentRef.setInput('gameCharacter', character);
-      const objectChange = TestBed.inject(ObjectChangeService);
       const hp = DataElement.findElementByReference(character.rootDataElement!, 'HP')!;
       const played: string[] = [];
       const kinds: (VolumeType | undefined)[] = [];
@@ -2260,16 +2274,13 @@ describe('GameCharacterComponent', () => {
         fixture.detectChanges();
 
         hp.currentValue = 190;
-        objectChange.notifyChanged(hp.identifier);
-        await fixture.whenStable();
+        await noticed();
 
         hp.currentValue = 130;
-        objectChange.notifyChanged(hp.identifier);
-        await fixture.whenStable();
+        await noticed();
 
         hp.currentValue = 10;
-        objectChange.notifyChanged(hp.identifier);
-        await fixture.whenStable();
+        await noticed();
 
         expect(played).toEqual([PresetSound.damageSmall, PresetSound.damageMedium, PresetSound.damageLarge]);
         expect(kinds).toEqual([VolumeType.EFFECT, VolumeType.EFFECT, VolumeType.EFFECT]);
@@ -2281,7 +2292,6 @@ describe('GameCharacterComponent', () => {
     it('sounds like a machine when the resource asks for it', async () => {
       const character = GameCharacter.create('自律機械', 1, '');
       fixture.componentRef.setInput('gameCharacter', character);
-      const objectChange = TestBed.inject(ObjectChangeService);
       const hp = DataElement.findElementByReference(character.rootDataElement!, 'HP')!;
       hp.setAttribute(DataElementAttribute.CHANGE_SOUND_SET, 'mech');
       const played: string[] = [];
@@ -2296,8 +2306,7 @@ describe('GameCharacterComponent', () => {
         fixture.detectChanges();
 
         hp.currentValue = 10;
-        objectChange.notifyChanged(hp.identifier);
-        await fixture.whenStable();
+        await noticed();
 
         expect(played).toEqual(['mech-damage-large']);
       } finally {
@@ -2309,7 +2318,6 @@ describe('GameCharacterComponent', () => {
     it('counts a rise as damage on a resource that runs the other way', async () => {
       const character = GameCharacter.create('狂気', 1, '');
       fixture.componentRef.setInput('gameCharacter', character);
-      const objectChange = TestBed.inject(ObjectChangeService);
       const hp = DataElement.findElementByReference(character.rootDataElement!, 'HP')!;
       hp.setAttribute(DataElementAttribute.GAUGE_INVERTED, 'true');
       const played: string[] = [];
@@ -2321,8 +2329,7 @@ describe('GameCharacterComponent', () => {
         fixture.detectChanges();
 
         hp.currentValue = 260;
-        objectChange.notifyChanged(hp.identifier);
-        await fixture.whenStable();
+        await noticed();
 
         expect(component.floatingChanges()).toEqual([
           expect.objectContaining({ kind: 'damage', label: '+60', name: 'HP' }),
@@ -2337,7 +2344,6 @@ describe('GameCharacterComponent', () => {
     it('stays quiet for the portrait slot and the piece image', async () => {
       const character = GameCharacter.create('立ち絵', 1, '');
       fixture.componentRef.setInput('gameCharacter', character);
-      const objectChange = TestBed.inject(ObjectChangeService);
       character.addExtendData();
       const played: string[] = [];
       vi.spyOn(SoundEffect, 'playLocal').mockImplementation((arg) => {
@@ -2348,14 +2354,11 @@ describe('GameCharacterComponent', () => {
         fixture.detectChanges();
 
         character.portraitPosition = 7;
-        const pos = character.detailDataElement!.getFirstElementByName('POS')!;
-        objectChange.notifyChanged(pos.identifier);
-        await fixture.whenStable();
+        await noticed();
 
         const icon = character.detailDataElement!.getFirstElementByName('ICON')!;
         icon.currentValue = 3;
-        objectChange.notifyChanged(icon.identifier);
-        await fixture.whenStable();
+        await noticed();
 
         expect(component.floatingChanges()).toEqual([]);
         expect(component.hitFlash()).toBeNull();

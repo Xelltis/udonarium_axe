@@ -22,10 +22,7 @@ import {
   soundSetOnChange,
 } from '@axe/domain/character/resource-feedback';
 import { DataElement, DataElementAttribute, DataElementFieldType } from '@axe/domain/data/data-element';
-import {
-  isTableCellField,
-  tableCellLineage,
-} from '@axe/features/data-element/game-data-element/game-data-element-utils';
+import { isTableCellField, tableCellTop } from '@axe/features/data-element/game-data-element/game-data-element-utils';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** How the settings sit beside a row on a wide sheet: small, two to a line. */
@@ -79,7 +76,7 @@ export class GameDataElementFieldOptionsComponent {
   /** Whether the field is a cell of a table, which gives it a column heading and a gap setting. */
   isTableCellField(): boolean {
     const element = this.element();
-    for (const node of tableCellLineage(element)) this.objectChange.versionOf(node.identifier)();
+    this.objectChange.versionOf(tableCellTop(element).identifier)();
     return isTableCellField(element);
   }
 

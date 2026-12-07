@@ -225,6 +225,8 @@ Axeが話せる版は`server-protocol`の`SPOKEN_PROTOCOL_VERSIONS`に新しい�
 そこで`receiveEvents`と`localDispatch`は、イベントを流したあと、`setNetworkTick`で渡された関数をマイクロタスクごとに1回呼ぶ。
 `src/main.ts`は起動を終えたあと、その関数として`ChangeDetectionScheduler`（`ɵChangeDetectionScheduler`）の`notify(0)`を渡す。
 物の変更の知らせは、`core/sync/object-event-extension`の`markForChanged`がマイクロタスクに集めて物ごとに1回`objectChanged$`を流し、`ObjectChangeService`が`versionOf()`・`collectionOf()`のsignalを進める。
+ノードが変わると、同じマイクロタスクで祖先のすべてに`childrenChanged$`が流れ、祖先の`versionOf()`も進む。値の書き換えでも、子の追加・削除・並べ替えでも、ほかの席から届いた変更でも同じなので、ノードとその下を読む計算は根の`versionOf()`だけを読み、子孫を1つずつ読まない。
+版の代わりに知らせを聞く処理は`onTreeChangedFor()`で根を聞く。手で版を進める`notifyChanged()`も、その場で祖先の版を進める。
 このモジュールは読み込まれたときに`GameObject.onUpdate`と`ObjectNode.onChildrenChanged`を差し込むので、2つのクラスの側から読み込まれない所に置く（ストアの出入りの知らせ`objectAdded$`・`objectRemoved$`は`core/sync/object-store-events`に分けた）。こうしておくと、どちらが先に読み込まれても、できあがったクラスに差し込める。
 
 `src/main.ts`は、前のページが頼んだブラウザのデータの消去を済ませてから`bootstrapApplication`を呼ぶ。

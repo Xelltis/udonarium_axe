@@ -700,7 +700,6 @@ export class RemoteControllerComponent {
     const characters = this.resourceTargets();
     for (const character of characters) this.objectChange.versionOf(character.identifier)();
     this.objectChange.versionOf(DataSummarySetting.instance.identifier)();
-    this.objectChange.collectionOf('data')();
     const pick = this.controllerResources();
     return resourceCatalogOf(characters, { listFirst: this.dataTags }).filter((choice) =>
       controllerShowsResource(pick, choice.name)

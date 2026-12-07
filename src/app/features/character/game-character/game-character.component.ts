@@ -61,6 +61,7 @@ import { BUFF_VIEW_LABEL_KEYS, type BuffViewMode, nextBuffViewMode } from '@axe/
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { HIDDEN_GAUGE_STRIPES, PieceGauge, selectPieceGauges, shownGauge } from '@axe/domain/character/piece-gauge';
 import { DataElement } from '@axe/domain/data/data-element';
+import { findOwnerRootElement } from '@axe/domain/data/data-element-templates';
 import { collectDataElements } from '@axe/domain/data/data-element-tree';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { Config } from '@axe/domain/peer/config';
@@ -774,24 +775,19 @@ export class GameCharacterComponent {
    * everything under it.
    *
    * A part the piece does not have yet is followed through every data element, since it may be
-   * added anywhere under the piece. A part it has is followed through itself, what is under it
-   * and the data elements it hangs from, which are what change when it is taken away or another
-   * is put in its place, rather than through every data element of every piece on the table.
-   * The piece itself is not followed: moving it changes it many times a second, and none of that
-   * reaches its data.
+   * added anywhere under the piece. A part it has is followed through the outermost data element
+   * above it, whose version moves with the part and everything under it, and with the part being
+   * taken away or another put in its place, rather than through every data element of every piece
+   * on the table. The piece itself is not followed: moving it changes it many times a second, and
+   * none of that reaches its data.
    */
   private followedTree(element: DataElement | null): DataElement[] | null {
     if (!element) {
       this.objectChange.collectionOf('data')();
       return null;
     }
-    for (let node = element.parent; node instanceof DataElement; node = node.parent) {
-      this.objectChange.versionOf(node.identifier)();
-    }
-    this.objectChange.versionOf(element.identifier)();
-    const descendants = collectDataElements(element);
-    for (const descendant of descendants) this.objectChange.versionOf(descendant.identifier)();
-    return descendants;
+    this.objectChange.versionOf(findOwnerRootElement(element).identifier)();
+    return collectDataElements(element);
   }
 
   /**
@@ -1345,9 +1341,5 @@ export class GameCharacterComponent {
     return buffEl.children.slice() as DataElement[];
   });
 
-  protected readonly buffNum = computed<number>(() => {
-    const children = this.buffChildren();
-    for (const child of children) this.objectChange.versionOf(child.identifier)();
-    return countBuffs(children);
-  });
+  protected readonly buffNum = computed<number>(() => countBuffs(this.buffChildren()));
 }

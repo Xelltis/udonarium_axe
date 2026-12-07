@@ -288,7 +288,7 @@ export class TablePiecesService {
   );
 
   /** Which table is in view, by its identifier, for the pieces of each kind to be listed afresh on another. */
-  private readonly tableInView = computed(() => this.tabletop.currentTableVersion().identifier);
+  private readonly tableInView = this.tabletop.tableInView;
 
   /**
    * The blocks on the table in view, each with the box its footprint fills, kept as they were while

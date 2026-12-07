@@ -695,12 +695,11 @@ export class GameTableComponent {
 
   private readonly laidLayers = computed(() => {
     // Laying one down and taking one away come through the collection; what each says about
-    // itself comes through its own version.
+    // itself comes through the table's version, which moves with every layer on it.
     this.objectChangeService.collectionOf(TableBackgroundLayer.aliasName)();
     this.objectChangeService.fileVersion();
     const table = this.watchCurrentTable();
     return table.backgroundLayers.filter((layer) => {
-      this.objectChangeService.versionOf(layer.identifier)();
       // A layer with nothing to show has nothing to draw, and an empty pane still costs the
       // machine a surface to composite. No picture and no opacity both count as nothing.
       return layer.enabled && layer.opacity > 0 && !!this.imageService.getEmptyOr(layer.imageIdentifier).url;

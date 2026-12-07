@@ -655,6 +655,18 @@ describe('RemoteControllerComponent', () => {
       kept.targeted = false;
     });
 
+    it('offers an item put on a piece in the sheet once the change is told', async () => {
+      const char = createChar('コマ');
+      vi.spyOn(component, 'getGameObjects').mockReturnValue([char]);
+      await Promise.resolve();
+      expect(offeredNames()).not.toContain('正気度');
+
+      addResource(char, '正気度');
+      await Promise.resolve();
+
+      expect(offeredNames()).toContain('正気度');
+    });
+
     it('stands in with every piece in the tab while none is targeted', () => {
       const first = createChar('a');
       const second = createChar('b');

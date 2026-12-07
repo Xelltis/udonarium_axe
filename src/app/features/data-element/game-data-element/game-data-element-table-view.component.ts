@@ -6,7 +6,7 @@ import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { clamp } from '@axe/core/util/clamp';
 import { DataElement, DataElementAttribute, DataElementFieldType } from '@axe/domain/data/data-element';
-import { calcSourceIdentifiers, createCalcPass, evaluateCalcElement } from '@axe/domain/data/data-element-calc-env';
+import { calcSourceRoot, createCalcPass, evaluateCalcElement } from '@axe/domain/data/data-element-calc-env';
 import { findJudgementCandidates, type SkillJudgementCandidate } from '@axe/domain/data/skill-table-judgement';
 import {
   buildTableColumnHeaderGroups,
@@ -87,15 +87,9 @@ export class GameDataElementTableViewComponent {
   readonly judgeCandidatesState = signal<JudgeCandidatesState | null>(null);
   private readonly _judgeActive = signal<boolean>(false);
 
+  /** Follows the table, whose version moves with its rows and their cells. */
   private trackTableDependencies(): void {
-    const element = this.element();
-    this.objectChange.versionOf(element.identifier)();
-    for (const row of element.children) {
-      this.objectChange.versionOf(row.identifier)();
-      for (const child of row.children) {
-        this.objectChange.versionOf(child.identifier)();
-      }
-    }
+    this.objectChange.versionOf(this.element().identifier)();
   }
 
   readonly tableRows = computed(() => {
@@ -412,7 +406,9 @@ export class GameDataElementTableViewComponent {
    * Every calculating cell in the table, worked out once for the whole table.
    *
    * A formula reads the sheet it sits in, so asking cell by cell walks that sheet again for each
-   * one — and the display text is read from the template, which asks on every pass.
+   * one — and the display text is read from the template, which asks on every pass. Every cell in
+   * one table reads the same sheet, so the element it lies under (`calcSourceRoot`) is followed once
+   * for all of them.
    */
   private readonly calcCellTexts = computed<ReadonlyMap<string, string>>(() => {
     const cells = this.tableRows()
@@ -421,9 +417,7 @@ export class GameDataElementTableViewComponent {
     const texts = new Map<string, string>();
     if (cells.length < 1) return texts;
 
-    // Every cell in one table reads the same sheet, so its parts are watched once for all of them.
-    this.objectChange.collectionOf('data')();
-    for (const identifier of calcSourceIdentifiers(cells[0])) this.objectChange.versionOf(identifier)();
+    this.objectChange.versionOf(calcSourceRoot(cells[0]).identifier)();
 
     const pass = createCalcPass();
     for (const cell of cells) texts.set(cell.identifier, evaluateCalcElement(cell, pass));

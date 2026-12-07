@@ -7,7 +7,6 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TransientPlacementService } from '@axe/application/tabletop/transient-placement.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { collectDataElements } from '@axe/domain/data/data-element-tree';
 import { PickTarget } from '@axe/domain/tabletop/pick/pick-index';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { Solid, solidOf } from '@axe/domain/tabletop/solid/solid';
@@ -80,9 +79,6 @@ export class SolidRangeService {
     for (const range of this.tabletop.ranges) {
       this.objectChange.versionOf(range.identifier)();
       if (!range.isSolid) continue;
-      for (const element of collectDataElements(range.rootDataElement)) {
-        this.objectChange.versionOf(element.identifier)();
-      }
       const one = this.place(range);
       if (one) placed.push(one);
     }
