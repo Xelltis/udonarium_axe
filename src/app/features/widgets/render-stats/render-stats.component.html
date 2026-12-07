@@ -1,7 +1,7 @@
 @if (widgets.renderStats()) {
   <div
     #panel
-    class="rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md docked-band:w-auto docked-band:max-w-[min(70vw,48rem)] docked-band:flex-row fixed top-0 left-0 z-100 box-border flex w-64 cursor-grab flex-col border border-solid select-none active:cursor-grabbing"
+    class="rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md docked-band:w-auto docked-band:max-w-[min(70vw,48rem,var(--axe-table-width))] docked-band:flex-row fixed top-0 left-0 z-100 box-border flex w-64 cursor-grab flex-col border border-solid select-none active:cursor-grabbing"
     appDraggable
     [appWidgetPlace]="widgetName"
     [appToolDock]="widgetName"
