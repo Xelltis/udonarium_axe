@@ -1,7 +1,9 @@
-<!-- The dense layout draws the input as a window narrower than 420px has it, with shorter selects, buttons and box.
-     A palette keeps its wider portrait, which a name is picked by along its foot. -->
+<!-- The send button stands under the portrait, leaving the box the whole width beside it. The dense layout draws
+     the portrait as a window narrower than 420px has it, with 4px round and between the parts, shorter selects,
+     buttons and box, and the bar of buttons that edit the line in the row of the selects. A palette keeps its wider
+     portrait, which a name is picked by along its foot. -->
 <div
-  class="bg-ui-elevated border-ui-border-panel rounded-b-ui dense:gap-x-1.5 dense:gap-y-1 dense:p-1.5 dense:@min-[420px]:grid-cols-[64px_minmax(0,1fr)] @container box-border grid w-full min-w-0 grid-cols-[80px_minmax(0,1fr)] items-stretch gap-x-2 gap-y-1.5 border-t border-solid p-2 @max-[420px]:grid-cols-[64px_minmax(0,1fr)] @max-[420px]:gap-x-1.5 @max-[420px]:p-1.5 @max-xs:grid-cols-[56px_minmax(0,1fr)]"
+  class="bg-ui-elevated border-ui-border-panel rounded-b-ui dense:gap-x-1! dense:gap-y-1 dense:p-1! dense:@min-[420px]:grid-cols-[64px_minmax(0,1fr)] @container box-border grid w-full min-w-0 grid-cols-[80px_minmax(0,1fr)] items-stretch gap-x-2 gap-y-1.5 border-t border-solid p-2 @max-[420px]:grid-cols-[64px_minmax(0,1fr)] @max-[420px]:gap-x-1.5 @max-[420px]:p-1.5 @max-xs:grid-cols-[56px_minmax(0,1fr)]"
   [ngClass]="{ 'border-ui-accent bg-ui-accent-bg text-ui-text border-t border-solid': isDirect }"
   [class.grid-cols-[80px_minmax(0,1fr)]!]="dense() && !boxFullWidth()"
   [class.grid-cols-1!]="boxFullWidth()"
@@ -128,6 +130,9 @@
         </div>
       }
     </div>
+    @if (barInSpeakerRow()) {
+      <ng-container [ngTemplateOutlet]="editsBarTemplate" />
+    }
   </div>
 
   <chat-input-colors [colors]="colors" [open]="openPanel() === 'colors'" (closed)="closePanel()" />
@@ -152,10 +157,10 @@
     </div>
   }
 
-  <div class="dense:gap-1 flex min-w-0 flex-col gap-1.5">
+  <div class="dense:gap-1 flex min-w-0 flex-col gap-1.5" [class.row-span-2]="sendButtonPlace() === 'underPortrait'">
     @if (replyTarget(); as target) {
       <div
-        class="border-ui-accent bg-ui-accent-bg text-ui-text rounded-ui-sm dense:mb-1 mb-1.5 flex items-center gap-2 border border-l-4 border-solid px-2 py-1 text-[12px]"
+        class="border-ui-accent bg-ui-accent-bg text-ui-text rounded-ui-sm flex items-center gap-2 border border-l-4 border-solid px-2 py-1 text-[12px]"
       >
         <i class="material-icons text-ui-accent text-[14px]!">reply</i>
         <div class="flex min-w-0 flex-1 flex-col">
@@ -180,7 +185,7 @@
 
     @if (quoteTarget(); as target) {
       <div
-        class="rounded-ui-sm dense:mb-1 mb-1.5 flex items-center gap-2 border border-l-4 border-solid border-(--ui-quote-border) bg-(--ui-quote-bg) px-2 py-1 text-[12px] text-(--ui-quote-text)"
+        class="rounded-ui-sm flex items-center gap-2 border border-l-4 border-solid border-(--ui-quote-border) bg-(--ui-quote-bg) px-2 py-1 text-[12px] text-(--ui-quote-text)"
       >
         <i class="material-icons text-[14px]! text-(--ui-quote-name)">format_quote</i>
         <div class="flex min-w-0 flex-1 flex-col">
@@ -266,60 +271,9 @@
         data-testid="chat-input-frame"
         class="border-ui-border-input rounded-ui-sm bg-ui-input has-[[data-chat-input-box]:focus-within]:border-ui-accent relative box-border flex min-w-0 flex-1 flex-col self-stretch overflow-hidden border border-solid transition-[border-color,box-shadow] has-[[data-chat-input-box]:focus-within]:shadow-[0_0_0_2px_var(--ui-accent-glow)]"
       >
-        <div
-          role="toolbar"
-          uiRovingToolbar
-          class="border-ui-border-input flex min-w-0 shrink-0 items-center gap-x-2 border-b border-solid px-1"
-          [class.flex-wrap]="!oneRowBar()"
-          [class.overflow-x-auto]="oneRowBar()"
-          [class.scrollbar-none]="oneRowBar()"
-          [ngClass]="{ 'mask-[linear-gradient(to_right,#000_calc(100%-28px),transparent)]': oneRowBar() }"
-          data-testid="chat-input-edits"
-          #editsBar
-          [attr.aria-label]="'feature.chat.input.bar' | transloco"
-        >
-          @if (hasPortraitSlider() && !narrow()) {
-            <portrait-slider
-              class="min-w-28 grow basis-0"
-              [class.min-w-44!]="onPhone()"
-              data-testid="chat-input-portraits"
-              [choices]="portraitChoices()"
-              [selectedIndex]="portraitIndex"
-              (picked)="portraitIndex = $event"
-            />
-          }
-          <div
-            class="flex items-center gap-x-2"
-            [class.min-w-0]="!oneRowBar()"
-            [class.flex-wrap]="!oneRowBar()"
-            [class.shrink-0]="oneRowBar()"
-            [class.ml-auto]="!narrow()"
-            [class.justify-end]="!narrow()"
-            [ngClass]="{
-              '[&>chat-toolbar]:contents [&>chat-toolbar>[data-testid=chat-toolbar]]:contents': narrow(),
-              '**:data-[testid=chat-toolbar]:flex-nowrap': oneRowBar(),
-            }"
-          >
-            @if (canSpeak()) {
-              @defer (when toolbarWanted()) {
-                <chat-toolbar
-                  class="min-w-0"
-                  [field]="textField()"
-                  [groups]="syntaxGroups"
-                  (edited)="takeFieldText()"
-                />
-              } @placeholder {
-                <div class="dense:h-6 h-7 w-66" aria-hidden="true"></div>
-              }
-              @if (!narrow()) {
-                <span [class]="ruleClass" aria-hidden="true"></span>
-              }
-            }
-            @if (!narrow()) {
-              <ng-container [ngTemplateOutlet]="lineTools" />
-            }
-          </div>
-        </div>
+        @if (!barInSpeakerRow()) {
+          <ng-container [ngTemplateOutlet]="editsBarTemplate" />
+        }
         <div
           class="min-w-0 grow items-end"
           [class.flex]="boxFullWidth()"
@@ -332,8 +286,8 @@
                 data-chat-input-box
                 data-chat-input-mode="rich"
                 [ngStyle]="lineLook()"
-                [class.pb-5]="findings().length > 0 && !dense()"
-                [class.pr-16]="dense() && hasText()"
+                [class.pb-5]="findings().length > 0 && !findingsMarkBeside()"
+                [class.pr-16]="findings().length > 0 && findingsMarkBeside()"
                 [class.min-h-15!]="onPhone() && !dense()"
                 class="panel-no-drag bg-ui-input text-ui-text dense:min-h-8 box-border flex max-h-60 min-h-10 w-full min-w-0 grow resize-y flex-col overflow-y-auto"
                 (pointerdown)="onRichBoxPointerDown($event)"
@@ -350,7 +304,6 @@
                 [attr.data-chat-input-mode]="inputMode()"
                 [ngStyle]="lineLook()"
                 [attr.rows]="dense() || narrow() ? 1 : onPhone() ? 2 : null"
-                [class.pr-16]="dense() && hasText()"
                 class="chat-input bg-ui-input text-ui-text dense:h-8 dense:min-h-8 m-0 box-border block max-h-60 min-h-10 w-full min-w-0 grow resize-y border-none px-2 py-1.5 font-[inherit] text-[13px] leading-[1.4] placeholder:text-current/65 focus:outline-none"
                 [placeholder]="placeholderText()"
                 [(ngModel)]="text"
@@ -391,14 +344,11 @@
               {{ 'feature.chat.input.viewOnly' | transloco }}
             </div>
           }
-          @if (canSpeak() && boxFullWidth()) {
+          @if (sendButtonPlace() === 'inFrame') {
             <ng-container [ngTemplateOutlet]="sendButton" />
           }
         </div>
       </div>
-      @if (canSpeak() && !boxFullWidth()) {
-        <ng-container [ngTemplateOutlet]="sendButton" />
-      }
     </form>
     @if (canSpeak()) {
       <div
@@ -426,6 +376,12 @@
       </div>
     }
   </div>
+
+  @if (sendButtonPlace() === 'underPortrait') {
+    <div class="col-start-1 row-start-3 flex justify-center self-end" data-testid="chat-input-send-under-portrait">
+      <ng-container [ngTemplateOutlet]="sendButton" />
+    </div>
+  }
 </div>
 
 <!-- What says how the line goes out rather than what it says: in the bar, or by the dice bot where the input is narrow. -->
@@ -493,7 +449,66 @@
   }
 </ng-template>
 
-<!-- Beside the frame, or inside it by what is written where the input is narrow, so the frame has the full width. -->
+<!-- The bar of buttons that edit the line: along the top of the box, or in the row of the selects in the dense layout,
+     where it goes on to a line of its own under them when the row has too little width left; told by barInSpeakerRow. -->
+<ng-template #editsBarTemplate>
+  <div
+    role="toolbar"
+    uiRovingToolbar
+    class="border-ui-border-input flex min-w-0 items-center gap-x-2 border-solid"
+    [class.shrink-0]="!barInSpeakerRow()"
+    [class.border-b]="!barInSpeakerRow()"
+    [class.px-1]="!barInSpeakerRow()"
+    [class.grow]="barInSpeakerRow()"
+    [class.flex-wrap]="!oneRowBar()"
+    [class.overflow-x-auto]="oneRowBar()"
+    [class.scrollbar-none]="oneRowBar()"
+    [ngClass]="{ 'mask-[linear-gradient(to_right,#000_calc(100%-28px),transparent)]': oneRowBar() }"
+    data-testid="chat-input-edits"
+    #editsBar
+    [attr.aria-label]="'feature.chat.input.bar' | transloco"
+  >
+    @if (hasPortraitSlider() && !narrow()) {
+      <portrait-slider
+        class="min-w-28 grow basis-0"
+        [class.min-w-44!]="onPhone()"
+        data-testid="chat-input-portraits"
+        [choices]="portraitChoices()"
+        [selectedIndex]="portraitIndex"
+        (picked)="portraitIndex = $event"
+      />
+    }
+    <div
+      class="flex items-center gap-x-2"
+      [class.min-w-0]="!oneRowBar()"
+      [class.flex-wrap]="!oneRowBar()"
+      [class.shrink-0]="oneRowBar()"
+      [class.ml-auto]="!narrow()"
+      [class.justify-end]="!narrow()"
+      [ngClass]="{
+        '[&>chat-toolbar]:contents [&>chat-toolbar>[data-testid=chat-toolbar]]:contents': narrow(),
+        '**:data-[testid=chat-toolbar]:flex-nowrap': oneRowBar(),
+      }"
+    >
+      @if (canSpeak()) {
+        @defer (when toolbarWanted()) {
+          <chat-toolbar class="min-w-0" [field]="textField()" [groups]="syntaxGroups" (edited)="takeFieldText()" />
+        } @placeholder {
+          <div class="dense:h-6 h-7 w-66" aria-hidden="true"></div>
+        }
+        @if (!narrow()) {
+          <span [class]="ruleClass" aria-hidden="true"></span>
+        }
+      }
+      @if (!narrow()) {
+        <ng-container [ngTemplateOutlet]="lineTools" />
+      }
+    </div>
+  </div>
+</ng-template>
+
+<!-- Inside the frame by what is written where the input is narrow, so the frame has the full width, or under the
+     portrait; told by sendButtonPlace. -->
 <ng-template #sendButton>
   <button
     type="submit"

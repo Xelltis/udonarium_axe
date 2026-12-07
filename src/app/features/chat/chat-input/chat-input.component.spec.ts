@@ -616,7 +616,7 @@ describe('ChatInputComponent', () => {
       expect(help.classList).toContain('dense:pointer-fine:h-5.5');
     });
 
-    it('starts the box a line high, which grows with what is written, beside a smaller send button', () => {
+    it('starts the box a line high, which grows with what is written, with a smaller send button', () => {
       fixture.componentRef.setInput('canSpeak', true);
       fixture.detectChanges();
 
@@ -638,6 +638,72 @@ describe('ChatInputComponent', () => {
       expect(grid.classList).toContain('grid-cols-[80px_minmax(0,1fr)]!');
     });
 
+    describe('with the bar of buttons in the row of the selects', () => {
+      const bars = () => root().querySelectorAll('[data-testid="chat-input-edits"]');
+      let layout: DenseLayoutService;
+
+      beforeEach(() => {
+        layout = TestBed.inject(DenseLayoutService);
+        layout.set(true);
+      });
+
+      afterEach(() => {
+        component.kickCalcFitHeight.cancel();
+        layout.set(false);
+      });
+
+      it('stands the bar in the row of the selects, leaving the frame to the box, and back along the box when turned off', () => {
+        fixture.componentRef.setInput('canSpeak', true);
+        fixture.detectChanges();
+
+        expect(bars()).toHaveLength(1);
+        expect(find('[data-testid="chat-input-selects"] > [data-testid="chat-input-edits"]')).not.toBeNull();
+        expect(find('[data-testid="chat-input-frame"] [data-testid="chat-input-edits"]')).toBeNull();
+        expect(classesOf('[data-testid="chat-input-edits"]')).toContain('grow');
+        expect(classesOf('[data-testid="chat-input-edits"]')).not.toContain('border-b');
+
+        layout.set(false);
+        fixture.detectChanges();
+
+        expect(bars()).toHaveLength(1);
+        expect(find('[data-testid="chat-input-frame"] > [data-testid="chat-input-edits"]')).not.toBeNull();
+        expect(classesOf('[data-testid="chat-input-edits"]')).toEqual(
+          expect.arrayContaining(['border-b', 'shrink-0', 'px-1'])
+        );
+      });
+
+      it('stands a palette’s bar in its row of the selects as well', () => {
+        fixture.componentRef.setInput('canSpeak', true);
+        fixture.componentRef.setInput('dense', true);
+        fixture.detectChanges();
+
+        expect(find('[data-testid="chat-input-selects"] > [data-testid="chat-input-edits"]')).not.toBeNull();
+      });
+
+      it('keeps the bar along the box of a narrow input, whose row of the selects holds the tools of the line', () => {
+        fixture.componentRef.setInput('canSpeak', true);
+        fixture.componentRef.setInput('narrow', true);
+        fixture.detectChanges();
+
+        expect(bars()).toHaveLength(1);
+        expect(find('[data-testid="chat-input-frame"] > [data-testid="chat-input-edits"]')).not.toBeNull();
+      });
+    });
+
+    it('packs 4px round the input and between the portrait and the box, over the 6px a palette asks for', () => {
+      fixture.componentRef.setInput('dense', true);
+      fixture.detectChanges();
+      const grid = find('[data-testid="chat-input-selects"]')!.parentElement!;
+
+      expect([...grid.classList]).toEqual(
+        expect.arrayContaining(['p-1.5!', 'gap-x-1.5!', 'dense:p-1!', 'dense:gap-x-1!'])
+      );
+      expect([...grid.classList].filter((name) => /^dense:(p|gap-x)-/.test(name))).toEqual([
+        'dense:gap-x-1!',
+        'dense:p-1!',
+      ]);
+    });
+
     it('fits the box to its line again as the dense layout is turned on or off, but not as it is first drawn', () => {
       const layout = TestBed.inject(DenseLayoutService);
       fixture.detectChanges();
@@ -657,6 +723,109 @@ describe('ChatInputComponent', () => {
         layout.set(false);
       }
     });
+  });
+
+  describe('the send button', () => {
+    const root = () => fixture.nativeElement as HTMLElement;
+    const find = (selector: string) => root().querySelector(selector);
+    const sendButtons = () => root().querySelectorAll<HTMLButtonElement>('[data-testid="chat-input-send"]');
+    const underPortrait = () => find('[data-testid="chat-input-send-under-portrait"]');
+    const form = () => find('form[name="chat-input"]')!;
+
+    it('stands the one button in the portrait’s column a row below it, after the box in the order of the keys', () => {
+      fixture.componentRef.setInput('canSpeak', true);
+      fixture.detectChanges();
+      const grid = find('[data-testid="chat-input-selects"]')!.parentElement!;
+      const [send] = sendButtons();
+
+      expect(sendButtons()).toHaveLength(1);
+      expect(underPortrait()?.parentElement).toBe(grid);
+      expect(underPortrait()?.contains(send)).toBe(true);
+      expect([...underPortrait()!.classList]).toEqual(expect.arrayContaining(['col-start-1', 'row-start-3']));
+      expect(form().contains(send)).toBe(false);
+      expect(form().children).toHaveLength(1);
+      expect(form().parentElement!.classList).toContain('row-span-2');
+      expect(
+        find('textarea[name="chat-input-text"]')!.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    });
+
+    it('keeps it under the portrait as the dense layout is turned on and off', () => {
+      const layout = TestBed.inject(DenseLayoutService);
+      fixture.componentRef.setInput('canSpeak', true);
+      fixture.detectChanges();
+      try {
+        layout.set(true);
+        fixture.detectChanges();
+        expect(sendButtons()).toHaveLength(1);
+        expect(underPortrait()?.contains(sendButtons()[0])).toBe(true);
+
+        layout.set(false);
+        fixture.detectChanges();
+        expect(sendButtons()).toHaveLength(1);
+        expect(underPortrait()?.contains(sendButtons()[0])).toBe(true);
+      } finally {
+        component.kickCalcFitHeight.cancel();
+        layout.set(false);
+      }
+    });
+
+    it('sends the line once from the button, outside the form the box is in', async () => {
+      fixture.componentRef.setInput('canSpeak', true);
+      fixture.detectChanges();
+      const emit = vi.spyOn(component.chat, 'emit');
+      component.text = 'hello';
+      const outgoing = sent();
+
+      underPortrait()!.querySelector<HTMLButtonElement>('[data-testid="chat-input-send"]')!.click();
+
+      expect((await outgoing).text).toBe('hello');
+      await fixture.whenStable();
+      expect(emit).toHaveBeenCalledTimes(1);
+      expect(component.text).toBe('');
+    });
+
+    it('stands a palette’s button under its wider portrait as well', () => {
+      fixture.componentRef.setInput('canSpeak', true);
+      fixture.componentRef.setInput('dense', true);
+      fixture.detectChanges();
+      const grid = find('[data-testid="chat-input-selects"]')!.parentElement!;
+
+      expect(grid.classList).toContain('grid-cols-[80px_minmax(0,1fr)]!');
+      expect(sendButtons()).toHaveLength(1);
+      expect(underPortrait()?.parentElement).toBe(grid);
+      expect(underPortrait()?.contains(sendButtons()[0])).toBe(true);
+      expect(form().parentElement!.classList).toContain('row-span-2');
+    });
+
+    it('keeps a narrow input’s button in its frame', () => {
+      fixture.componentRef.setInput('canSpeak', true);
+      fixture.componentRef.setInput('narrow', true);
+      fixture.detectChanges();
+
+      expect(sendButtons()).toHaveLength(1);
+      expect(find('[data-testid="chat-input-frame"] [data-testid="chat-input-send"]')).not.toBeNull();
+      expect(underPortrait()).toBeNull();
+      expect(find('.row-span-2')).toBeNull();
+    });
+
+    it('leaves no row under the portrait for a seat that may not speak', () => {
+      fixture.componentRef.setInput('canSpeak', false);
+      fixture.detectChanges();
+
+      expect(sendButtons()).toHaveLength(0);
+      expect(underPortrait()).toBeNull();
+      expect(find('.row-span-2')).toBeNull();
+    });
+  });
+
+  it('sets a band over the box as far from it as the parts of its column are from each other', () => {
+    fixture.componentRef.setInput('canSpeak', true);
+    fixture.componentRef.setInput('keepsTargetNumberPlace', true);
+    fixture.detectChanges();
+    const band = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="chat-input-target-number-idle"]')!;
+
+    expect([...band.classList].filter((name) => /(^|:)m[by]?-/.test(name))).toEqual([]);
   });
 
   describe('an input with no box to write in', () => {
@@ -1423,6 +1592,58 @@ describe('ChatInputComponent fetching the editor', () => {
     expect(plain).toEqual(['dense:min-h-8']);
     expect(lowest(box())).toEqual(plain);
   });
+
+  it.each([
+    ['under the text of a box beside the portrait', {}, 'pb-5'],
+    ['under the text of a palette’s box beside its portrait', { dense: true }, 'pb-5'],
+    ['beside the text of a palette’s box a line tall, running the full width', { dense: true, narrow: true }, 'pr-16'],
+  ] as const)(
+    'keeps room for the mark on findings %s, and only while there are findings',
+    async (_where, laidOut, room) => {
+      let linted!: (marked: boolean) => void;
+      const field = {
+        parent: null,
+        text: () => '',
+        selection: () => ({ from: 0, to: 0 }),
+        refresh: vi.fn(),
+        refreshSoon: vi.fn(),
+        followRoot: vi.fn(),
+        destroy: vi.fn(),
+        focus: vi.fn(),
+        hasFocus: () => false,
+        activeMarks: () => null,
+        setText: vi.fn(),
+        reconfigure: vi.fn(),
+        rich: true,
+      };
+      loader.mockResolvedValue({
+        mountChatEditor: (_place: unknown, _start: unknown, host: { linted(marked: boolean): void }) => {
+          linted = (marked) => host.linted(marked);
+          return field;
+        },
+      } as unknown as ChatEditorModule);
+      const fixture = TestBed.createComponent(ChatInputComponent);
+      fixture.componentRef.setInput('canSpeak', true);
+      for (const [name, value] of Object.entries(laidOut)) fixture.componentRef.setInput(name, value);
+      fixture.detectChanges();
+      const box = () => (fixture.nativeElement as HTMLElement).querySelector('[data-chat-input-box]')!;
+      const rooms = () => [...box().classList].filter((name) => name === 'pb-5' || name === 'pr-16');
+      box().dispatchEvent(new FocusEvent('focus'));
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(box().getAttribute('data-chat-input-mode')).toBe('rich');
+
+      fixture.componentInstance.text = 'hello';
+      linted(true);
+      fixture.detectChanges();
+      expect(rooms()).toEqual([]);
+
+      fixture.componentInstance.text = '［新顔:sfx:fromthefuture］';
+      linted(true);
+      fixture.detectChanges();
+      expect(rooms()).toEqual([room]);
+    }
+  );
 
   it('fetches it at once as the box is first touched, without waiting for the page to have time to spare', () => {
     const fixture = TestBed.createComponent(ChatInputComponent);

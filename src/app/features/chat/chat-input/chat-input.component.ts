@@ -103,6 +103,9 @@ import { NgOptionComponent, NgSelectComponent } from '@ng-select/ng-select';
 /** The room a select's list wants above it before it opens upward: the most it shows at once. */
 const LIST_ROOM = 240;
 
+/** Where an input's send button stands: inside the frame by what is written, or under the portrait. */
+type SendButtonPlace = 'inFrame' | 'underPortrait';
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'chat-input',
@@ -142,7 +145,7 @@ export class ChatInputComponent {
    * the room it keeps for one does not change as it fills.
    */
   protected readonly targetNumberBandClass =
-    'border-ui-border-panel text-ui-text rounded-ui-sm mb-1.5 box-border flex min-h-7 min-w-0 items-center gap-2 border border-solid px-2 py-0 text-[11px] dense:mb-1';
+    'border-ui-border-panel text-ui-text rounded-ui-sm box-border flex min-h-7 min-w-0 items-center gap-2 border border-solid px-2 py-0 text-[11px]';
   protected readonly findingRowClass =
     'text-ui-text hover:bg-ui-hover data-[severity=error]:[&_i]:text-ui-danger data-[severity=warning]:[&_i]:text-ui-warning data-[severity=info]:[&_i]:text-ui-accent rounded-ui-sm m-0 flex w-full cursor-pointer items-start gap-2 border-none bg-transparent px-2 py-1 text-left text-[12px] leading-snug [&_i]:mt-px [&_i]:text-[15px]!';
 
@@ -530,6 +533,29 @@ export class ChatInputComponent {
    * narrow, and on a phone.
    */
   protected readonly boxFullWidth = computed(() => this.narrow() || this.onPhone());
+  /**
+   * Where the send button stands, for a seat that may speak: inside the frame where the box runs the
+   * full width, and under the portrait otherwise, a palette's wider one as well, which leaves the box
+   * the whole width beside the portrait. Drawn under the portrait, the button still comes after the
+   * box in the document, and so after it in the order of the Tab key.
+   */
+  protected readonly sendButtonPlace = computed<SendButtonPlace | null>(() => {
+    if (!this.canSpeak()) return null;
+    return this.boxFullWidth() ? 'inFrame' : 'underPortrait';
+  });
+  /**
+   * Whether the bar of buttons that edit the line stands in the row of the speaker, whom it is said to
+   * and the dice bot rather than along the top of the box, which then has the bar's height as well:
+   * in the dense layout, beside the portrait. Where the row has too little width left for it, the bar
+   * goes on to a line of its own under the selects, still over the box and always to be pressed.
+   */
+  protected readonly barInSpeakerRow = computed(() => this.denseLayout.active() && !this.boxFullWidth());
+  /**
+   * Whether the box keeps room for the mark on findings beside its text rather than under it, either
+   * only while there are findings: a palette's box running the full width is a line tall, and growing
+   * under the mark would move the list under the pointer. Every other box keeps the room under its text.
+   */
+  protected readonly findingsMarkBeside = computed(() => this.dense() && this.boxFullWidth());
   /**
    * Keeps the room of the bar over the box telling what `{目標値}` comes to while the line holds
    * none, the bar standing faded in it, for a palette some of whose lines hold one: a line clicked

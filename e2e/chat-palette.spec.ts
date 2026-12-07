@@ -109,7 +109,7 @@ test.describe('the chat palette', () => {
     // stood, so a double click on it sends it rather than landing on another.
     await input.click();
     await page.keyboard.press('ControlOrMeta+a');
-    await page.keyboard.type(`打った行${'い'.repeat(90)}`);
+    await page.keyboard.type(`打った行${'い'.repeat(300)}`);
     const grown = (await last.boundingBox())!.y;
     expect(grown).toBeGreaterThan(before);
     await last.click();
