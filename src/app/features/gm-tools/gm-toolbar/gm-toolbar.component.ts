@@ -190,14 +190,12 @@ export class GmToolbarComponent {
   }
 
   protected readonly darknessEnabled = computed(() => {
-    const table = this.tabletopService.currentTable;
-    this.objectChange.versionOf(table.identifier)();
+    const table = this.tabletopService.currentTableFields();
     return table.darknessEnabled;
   });
 
   protected readonly fogEnabled = computed(() => {
-    const table = this.tabletopService.currentTable;
-    this.objectChange.versionOf(table.identifier)();
+    const table = this.tabletopService.currentTableFields();
     return table.fogEnabled;
   });
 

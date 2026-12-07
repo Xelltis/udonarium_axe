@@ -728,14 +728,12 @@ export class MenuCommandService {
   private readonly canEditTabletop = computed(() => this.rolePermission.canEditTabletop());
 
   private readonly darknessEnabled = computed(() => {
-    const table = this.tabletop.currentTable;
-    this.objectChange.versionOf(table.identifier)();
+    const table = this.tabletop.currentTableFields();
     return table.darknessEnabled;
   });
 
   private readonly fogEnabled = computed(() => {
-    const table = this.tabletop.currentTable;
-    this.objectChange.versionOf(table.identifier)();
+    const table = this.tabletop.currentTableFields();
     return table.fogEnabled;
   });
 

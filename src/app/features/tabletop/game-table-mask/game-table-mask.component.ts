@@ -29,7 +29,6 @@ import { ImageFile, imageFileEqual } from '@axe/core/storage/image-file';
 import { debounce } from '@axe/core/util/debounce';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { GridType } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { hexCircumradius, isFlatTopGrid, isHexGrid, pixelToHexCell } from '@axe/domain/tabletop/hex-geometry';
 import { computeHexMaskGeometry } from '@axe/domain/tabletop/hex-mask-geometry';
@@ -454,12 +453,7 @@ export class GameTableMaskComponent {
     return this.tabletopService.gridSize();
   }
 
-  readonly gridType = computed(() => {
-    const table = this.tableSelecter.viewTable;
-    if (!table) return GridType.SQUARE;
-    this.objectChange.versionOf(table.identifier)();
-    return table.gridType;
-  });
+  readonly gridType = this.tabletopService.gridType;
 
   /**
    * Half the hex circumradius, the reach of the cross markers drawn on hex cells while scratching.

@@ -713,7 +713,7 @@ export class GameTableSettingComponent {
   private readonly namedCutIns = computed<string[]>(
     () => {
       const table = this.picked();
-      if (table) this.objectChange.versionOf(table.identifier)();
+      if (table) this.objectChange.fieldsVersionOf(table.identifier)();
       this.cutInsWritten();
       const known = new Set(this.cutIns().map((cutIn) => cutIn.identifier));
       return parseCutInIdentifiers(table?.cutInIdentifiers ?? '').filter((identifier) => known.has(identifier));

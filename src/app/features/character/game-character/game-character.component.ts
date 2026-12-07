@@ -701,9 +701,7 @@ export class GameCharacterComponent {
 
   /** What the room asks of a piece that has to show which way it faces. */
   readonly facingMark = computed<TableFacingMark>(() => {
-    const table = this.tabletopService.currentTable;
-    this.objectChange.versionOf(table.identifier)();
-    this.objectChange.versionOf(this.tabletopService.tableSelecter.identifier)();
+    const table = this.tabletopService.currentTableFields();
     this.objectChange.versionOf('Config')();
     const mark = asTableFacingMark(this.roomRules.rulesFor(table).facingMark);
     // A piece that turns to face every side of a flat screen has no one facing to mark.

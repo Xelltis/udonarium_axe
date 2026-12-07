@@ -387,7 +387,7 @@ export class ChatLintService {
   private diceTableCommands(): ReadonlySet<string> {
     this.objectChange.collectionOf(DiceTable.aliasName)();
     const tables = this.objectStore.getObjects<DiceTable>(DiceTable);
-    for (const table of tables) this.objectChange.versionOf(table.identifier)();
+    for (const table of tables) this.objectChange.fieldsVersionOf(table.identifier)();
     return new Set(tables.map((table) => table.command).filter((command) => command.length > 0));
   }
 

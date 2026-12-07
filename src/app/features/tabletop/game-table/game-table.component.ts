@@ -726,13 +726,15 @@ export class GameTableComponent {
   readonly backgroundImage = computed(
     () => {
       this.objectChangeService.fileVersion();
-      return this.imageService.getEmptyOr(this.watchCurrentTable().backgroundImageIdentifier);
+      return this.imageService.getEmptyOr(this.tabletopService.currentTableFields().backgroundImageIdentifier);
     },
     { equal: imageFileEqual() }
   );
 
   /** The tint the background picture is drawn with: white, black, or empty for none. */
-  readonly backgroundFilterType = computed<FilterType>(() => this.watchCurrentTable().backgroundFilterType);
+  readonly backgroundFilterType = computed<FilterType>(
+    () => this.tabletopService.currentTableFields().backgroundFilterType
+  );
 
   /** Whether something on the table is being dragged, which turns the cursor into a grabbing hand. */
   readonly isPointerDragging = computed(() => this.pointerDeviceService.isDragging);

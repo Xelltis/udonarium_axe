@@ -169,7 +169,7 @@ export class SceneEditorComponent {
   protected readonly tables = computed(() => {
     this.objectChange.collectionOf(GameTable.aliasName)();
     return this.objectStore.getObjects(GameTable).map((table) => {
-      this.objectChange.versionOf(table.identifier)();
+      this.objectChange.fieldsVersionOf(table.identifier)();
       return { identifier: table.identifier, name: table.name };
     });
   });

@@ -60,7 +60,7 @@ export class DiceTableSettingComponent {
   private readSyncVar<T>(read: (table: DiceTable) => T): T | '' {
     const table = this.selectedTable;
     if (!this.isEditable || !table) return '';
-    this.objectChange.versionOf(table.identifier)();
+    this.objectChange.fieldsVersionOf(table.identifier)();
     return read(table);
   }
 

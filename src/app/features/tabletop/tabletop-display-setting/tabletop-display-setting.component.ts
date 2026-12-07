@@ -200,7 +200,7 @@ export class TabletopDisplaySettingComponent {
   get tableRecommendsFlat(): boolean {
     this.objectChange.versionOf(this.tableSelecter.identifier)();
     const table = this.tableSelecter.viewTable;
-    if (table) this.objectChange.versionOf(table.identifier)();
+    if (table) this.objectChange.fieldsVersionOf(table.identifier)();
     return table?.mode2d ?? false;
   }
   set tableRecommendsFlat(value: boolean) {
@@ -220,7 +220,7 @@ export class TabletopDisplaySettingComponent {
     this.objectChange.versionOf('Config')();
     this.objectChange.versionOf(this.tableSelecter.identifier)();
     const table = this.tableSelecter.viewTable;
-    if (table) this.objectChange.versionOf(table.identifier)();
+    if (table) this.objectChange.fieldsVersionOf(table.identifier)();
     return asTableFacingMark(this.roomRules.rulesFor(table).facingMark);
   }
   set facingMark(value: TableFacingMark) {
@@ -247,7 +247,7 @@ export class TabletopDisplaySettingComponent {
     this.objectChange.versionOf('Config')();
     this.objectChange.versionOf(this.tableSelecter.identifier)();
     const table = this.tableSelecter.viewTable;
-    if (table) this.objectChange.versionOf(table.identifier)();
+    if (table) this.objectChange.fieldsVersionOf(table.identifier)();
     return this.display.settingsNow();
   }
 
@@ -428,7 +428,7 @@ export class TabletopDisplaySettingComponent {
     this.objectChange.versionOf('Config')();
     this.objectChange.versionOf(this.tableSelecter.identifier)();
     const table = this.tableSelecter.viewTable;
-    if (table) this.objectChange.versionOf(table.identifier)();
+    if (table) this.objectChange.fieldsVersionOf(table.identifier)();
     const rules = this.roomRules.rulesFor(table);
     return {
       mm: Math.round(mm * 10) / 10,

@@ -43,7 +43,7 @@ export class TopDownAdviceFieldComponent {
   protected readonly advice = computed<TopDownLook | null>(() => {
     const table = this.table();
     if (!table) return null;
-    this.objectChange.versionOf(table.identifier)();
+    this.objectChange.fieldsVersionOf(table.identifier)();
     return topDownAdviceOf(table);
   });
 

@@ -149,7 +149,7 @@ export class GameTableGridFaces {
   /** The table in use, read so that a change to it or to which table is in use is followed. */
   private watchTable(): GameTable {
     const table = this.from.table();
-    this.from.objectChange.versionOf(table.identifier)();
+    this.from.objectChange.fieldsVersionOf(table.identifier)();
     this.from.objectChange.versionOf(this.from.tableSelecter().identifier)();
     return table;
   }

@@ -317,11 +317,7 @@ export class TerrainComponent {
   readonly movableOption = signal<MovableOption>({});
   readonly rotableOption = signal<RotableOption>({});
 
-  private readonly gridType = computed(() => {
-    this.objectChange.versionOf(this.tabletopService.tableSelecter.identifier)();
-    this.objectChange.versionOf(this.tabletopService.currentTable.identifier)();
-    return this.tabletopService.currentTable.gridType;
-  });
+  private readonly gridType = this.tabletopService.gridType;
 
   /** Whether the block stands on the hexes of a hex table, which it is turned by a ring round. */
   readonly isHex = computed(() => isHexGrid(this.gridType()) && Math.min(this.width(), this.depth()) >= 1);

@@ -86,7 +86,7 @@ export class RoomSettingsAccessService {
   viewTable(): GameTable | null {
     this.objectChange.versionOf(this.tableSelecter.identifier)();
     const table = this.tableSelecter.viewTable;
-    if (table) this.objectChange.versionOf(table.identifier)();
+    if (table) this.objectChange.fieldsVersionOf(table.identifier)();
     return table;
   }
 

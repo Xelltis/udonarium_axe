@@ -204,7 +204,7 @@ export class TableMoveRangeOverlayComponent {
     this.objectChange.versionOf(this.tableSelecter.identifier)();
     const table = this.tableSelecter.viewTable;
     if (!table) return [];
-    this.objectChange.versionOf(table.identifier)();
+    this.objectChange.fieldsVersionOf(table.identifier)();
 
     const mine = PeerCursor.myCursor?.identifier;
     const grid = moveGridOf(table);
