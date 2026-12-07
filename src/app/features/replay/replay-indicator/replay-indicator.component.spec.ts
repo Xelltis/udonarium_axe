@@ -7,6 +7,7 @@ import { Network } from '@axe/core/network/network';
 import { ReplayDetailLevel } from '@axe/domain/replay/replay-event';
 import { ReplayIndicatorComponent } from '@axe/features/replay/replay-indicator/replay-indicator.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TABLE_ANCHOR_ATTRIBUTE } from '@axe/ui/tool-spread-marks';
 
 describe('ReplayIndicatorComponent', () => {
   let fixture: ComponentFixture<ReplayIndicatorComponent>;
@@ -82,6 +83,15 @@ describe('ReplayIndicatorComponent', () => {
     TestBed.inject(WidgetVisibilityService).recording.set(false);
     fixture.detectChanges();
     expect(pill()).toBeNull();
+  });
+
+  it('stands at the top right of the table as a place the floating tools keep out of the way of', async () => {
+    await setup();
+    const box = pill()!.parentElement!;
+
+    expect(box.classList).toContain('table-top-2');
+    expect(box.classList).toContain('table-right-2');
+    expect(pill()!.hasAttribute(TABLE_ANCHOR_ATTRIBUTE)).toBe(true);
   });
 
   it('offers nothing until it is pressed', async () => {
