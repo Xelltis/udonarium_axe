@@ -1,5 +1,19 @@
 import { NgStyle } from '@angular/common';
-import { ChangeDetectionStrategy, Component, ElementRef, input, viewChild, ViewContainerRef } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  input,
+  signal,
+  viewChild,
+  ViewContainerRef,
+} from '@angular/core';
+import { type ObservedSize, observeSize } from '@axe/core/util/observe-size';
+import { panelBodyFit } from '@axe/domain/ui/panel-body';
 
 /**
  * The ground one panel stands on inside a frame.
@@ -8,6 +22,10 @@ import { ChangeDetectionStrategy, Component, ElementRef, input, viewChild, ViewC
  * belongs to the panel rather than to the frame: its own scroll, its own place to be built
  * into. It draws nothing of its own, which is what lets it move from frame to frame with the
  * panel it holds.
+ *
+ * It marks how the panel is to be laid out for the room it has, `data-panel-narrow` and
+ * `data-panel-low` (see `panelBodyFit`), which what the panel holds reads through the `narrow:`
+ * and `low:` variants: docked at an edge of the screen, or floating made small.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,4 +46,17 @@ export class PanelTabSlotComponent {
 
   readonly content = viewChild.required('content', { read: ViewContainerRef });
   readonly scrollable = viewChild.required<ElementRef<HTMLDivElement>>('scrollable');
+
+  private readonly size = signal<ObservedSize>({ width: 0, height: 0 });
+  /** How the panel is laid out for the room its body has. */
+  protected readonly fit = computed(() => panelBodyFit(this.size(), this.contentMinimized()), {
+    equal: (a, b) => a.narrow === b.narrow && a.low === b.low,
+  });
+
+  constructor() {
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      destroyRef.onDestroy(observeSize(this.scrollable().nativeElement, (size) => this.size.set(size)));
+    });
+  }
 }

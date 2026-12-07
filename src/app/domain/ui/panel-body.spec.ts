@@ -1,0 +1,22 @@
+import { PANEL_LOW_BELOW_PX, PANEL_NARROW_BELOW_PX, panelBodyFit } from '@axe/domain/ui/panel-body';
+
+describe('panelBodyFit', () => {
+  it.each([
+    ['a column docked at a side', { width: 200, height: 700 }, { narrow: true, low: false }],
+    ['a band docked at the top', { width: 1000, height: 120 }, { narrow: false, low: true }],
+    ['a panel shrunk both ways', { width: 300, height: 180 }, { narrow: true, low: true }],
+    ['a panel as it opens', { width: 400, height: 560 }, { narrow: false, low: false }],
+    [
+      'a body just as wide and high as the bounds',
+      { width: PANEL_NARROW_BELOW_PX, height: PANEL_LOW_BELOW_PX },
+      { narrow: false, low: false },
+    ],
+    ['a body not laid out yet', { width: 0, height: 0 }, { narrow: false, low: false }],
+  ])('lays out %s for the room it has', (_case, size, fit) => {
+    expect(panelBodyFit(size, false)).toEqual(fit);
+  });
+
+  it('never lays out low a body as high as what it holds', () => {
+    expect(panelBodyFit({ width: 300, height: 80 }, true)).toEqual({ narrow: true, low: false });
+  });
+});
