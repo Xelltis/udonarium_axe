@@ -18,7 +18,7 @@ import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { Coin } from '@axe/domain/coin/coin';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
-import { limitSubjectOfKind } from '@axe/domain/peer/limit-subject';
+import { limitSubjectOfKind, makingOfKind } from '@axe/domain/peer/limit-subject';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { isCarriedAway } from '@axe/domain/tabletop/carried-away';
 import { FloorPicture, laidFloorPicturesOf } from '@axe/domain/tabletop/floor-picture';
@@ -354,14 +354,23 @@ export class TabletopService {
   /**
    * Whether this seat may bring in what a file holds, by the name it is written under: a part of the
    * board, as a table, a terrain, a mask or a light, only where it may change the board
-   * (`RolePermissionService.canEditBoard`), which it is told of where it may not; anything else as
-   * whatever reads it answers. It is asked before anything is read, as reading it would make it in
-   * the room.
+   * (`RolePermissionService.canEditBoard`); a thing laid on the table only where it may make what that
+   * makes (`makingOfKind`, `RolePermissionService.canMake`), a character of its own and a range as a
+   * player offered nothing else to make may; anything else as whatever reads it answers. This seat is
+   * told where it may not. It is asked before anything is read, as reading it would make it in the room.
    */
   private mayBringIn(xmlElement: Element): boolean {
-    if (limitSubjectOfKind(xmlElement.tagName).kind !== 'board') return true;
-    if (this.injector.get(RolePermissionService).canEditBoard()) return true;
-    this.injector.get(SnackbarService).show(this.injector.get(TRANSLATE_FN)('feature.roomSettings.boardKeptToMaster'));
+    const permission = this.injector.get(RolePermissionService);
+    const tag = xmlElement.tagName;
+    const making = makingOfKind(tag);
+    const refused =
+      limitSubjectOfKind(tag).kind === 'board' && !permission.canEditBoard()
+        ? 'feature.roomSettings.boardKeptToMaster'
+        : making !== null && !permission.canMake(making)
+          ? 'feature.roomSettings.makingKeptFromPlayers'
+          : null;
+    if (refused === null) return true;
+    this.injector.get(SnackbarService).show(this.injector.get(TRANSLATE_FN)(refused));
     return false;
   }
 

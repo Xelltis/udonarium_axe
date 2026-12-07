@@ -1046,7 +1046,7 @@ describe('ChatMessageComponent', () => {
       message.name = '勇者';
       message.text = '世界を救うのだ';
       fixture.componentRef.setInput('chatMessage', message);
-      vi.spyOn(TestBed.inject(RolePermissionService), 'canEditTabletop').mockReturnValue(false);
+      vi.spyOn(TestBed.inject(RolePermissionService), 'canMake').mockReturnValue(false);
       fixture.detectChanges();
 
       const before = ObjectStore.instance.getObjects(TextNote).length;

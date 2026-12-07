@@ -57,6 +57,9 @@ describe('ImageDropEventHandlerService', () => {
             canEditTabletop() {
               return canEditTabletop;
             },
+            canMake() {
+              return canEditTabletop;
+            },
           },
         },
         ImageDropEventHandlerService,

@@ -13,7 +13,9 @@
         {{ 'feature.inventory.sheet.changeImage' | transloco }}
       </button>
     }
-    <button (click)="clone()">{{ 'feature.inventory.sheet.copy' | transloco }}</button>
+    @if (mayCopy()) {
+      <button (click)="clone()">{{ 'feature.inventory.sheet.copy' | transloco }}</button>
+    }
     <button (click)="saveToXML()">{{ 'feature.inventory.sheet.save' | transloco }}</button>
   </div>
 }
@@ -32,7 +34,7 @@
       <div
         class="border-ui-border-panel [&_button]:bg-ui-elevated [&_button]:border-ui-border-panel [&_button]:text-ui-muted [&_button]:hover:bg-ui-hover [&_button]:hover:text-ui-text [&_button]:rounded-ui-sm mb-1 flex flex-wrap items-center gap-1 border-b border-solid px-1.5 pt-1.5 pb-1 group-data-narrow/sheet:hidden [&_button]:inline-flex [&_button]:cursor-pointer [&_button]:items-center [&_button]:gap-0.75 [&_button]:border [&_button]:border-solid [&_button]:px-2 [&_button]:py-0.75 [&_button]:text-[0.8em] [&_button]:whitespace-nowrap [&_button]:transition-[background,color]"
       >
-        @if (!isReadOnly()) {
+        @if (mayCopy()) {
           <button (click)="clone()">{{ 'feature.inventory.sheet.copy' | transloco }}</button>
         }
         <button (click)="saveToXML()">{{ 'feature.inventory.sheet.save' | transloco }}</button>

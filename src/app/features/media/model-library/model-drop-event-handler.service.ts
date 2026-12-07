@@ -17,7 +17,8 @@ import { clampToTable, isTabletopDropTarget } from '@axe/ui/tabletop/table-drop-
  * the block it lands on, drawn as the model from then on, or, where it lands on neither or on a block
  * locked in place, as a new piece drawn as it, made on the table. A seat that may not change the
  * table puts it nowhere, nor one let go of on a piece or a block it may not handle
- * (`RolePermissionService.canHandle`).
+ * (`RolePermissionService.canHandle`), and one the room keeps from making things
+ * (`RolePermissionService.canMake`) makes no new piece of it, which it is told.
  */
 @Injectable({ providedIn: 'root' })
 export class ModelDropEventHandlerService {
@@ -58,6 +59,10 @@ export class ModelDropEventHandlerService {
       if (!this.rolePermission.canHandle(target)) return;
       attachModel(target, identifier);
       this.snackbar.show(this.t('feature.media.modelLibrary.attached', { count: 1, name }));
+      return;
+    }
+    if (!this.rolePermission.canMake('thing')) {
+      this.snackbar.show(this.t('feature.roomSettings.pieceKeptFromPlayers'));
       return;
     }
     const at = clampToTable(this.tablePick.landingAt(event.clientX, event.clientY), this.tableSelecter.viewTable);

@@ -6,6 +6,7 @@ import { ScenarioTextService } from '@axe/application/chat/scenario-text.service
 import { EffectCastService } from '@axe/application/effect/effect-cast.service';
 import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
 import { CutInService } from '@axe/application/media/cut-in.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { BoardSceneLoader } from '@axe/application/tabletop/board-scene-loader';
 import { GameTableService } from '@axe/application/tabletop/game-table.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
@@ -64,6 +65,7 @@ export class AgentGmTools {
   private readonly ground = inject(StandingGroundService);
   private readonly objectStore = inject(ObjectStore);
   private readonly chat = inject(ChatMessageService);
+  private readonly permission = inject(RolePermissionService);
 
   readonly handlers: Readonly<Record<string, AgentHandler>> = {
     fire_effect: (args) => this.fireEffect(args),
@@ -230,6 +232,11 @@ export class AgentGmTools {
     );
   }
 
+  /**
+   * Places a range at a square or following a piece. It follows only a piece this seat may handle
+   * (`RolePermissionService.canHandle`), as a range following a piece answers for it as the piece does,
+   * and the screen offers no other; it is refused without saying whose the piece is.
+   */
   private placeRange(args: Readonly<Record<string, unknown>>): unknown {
     const shape = SHAPES[textArg(args, 'shape')];
     if (!shape) throw new AgentToolError('invalid_input', `There is no shape called ${textArg(args, 'shape')}.`);
@@ -239,6 +246,9 @@ export class AgentGmTools {
       throw new AgentToolError('invalid_input', `A ${textArg(args, 'shape')} cannot stand up as a ${solidName}.`);
     }
     const followed = textArg(args, 'follow') ? this.read.piece(textArg(args, 'follow')) : null;
+    if (followed && !this.permission.canHandle(followed)) {
+      throw new AgentToolError('not_allowed', 'This seat may not make anything follow that piece here.');
+    }
     const at = args['at'] as { col: number; row: number } | undefined;
     if (!followed && !at)
       throw new AgentToolError('invalid_input', 'Give a square to place the range at, or a piece to follow.');

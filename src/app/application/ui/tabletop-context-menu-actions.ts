@@ -136,7 +136,8 @@ export function copyPartsAlong(original: TabletopObject, copy: TabletopObject): 
  * The copy entry for a piece, which puts a copy down one cell along and plays a sound, the
  * piece-put sound unless told otherwise. It is greyed out for a piece a room server withholds part
  * of from this user, whose copy would carry the withheld shape to everyone, and marked with the piece
- * it copies, so that a menu offers it only to a reader who may handle that (`ContextMenuAction.writes`).
+ * it copies and with the thing it makes, so that a menu offers it only to a reader who may handle that
+ * and may make things (`ContextMenuAction.writes`, `ContextMenuAction.makes`).
  */
 export function buildCopyAction<T extends TabletopObject>(
   obj: T,
@@ -149,6 +150,7 @@ export function buildCopyAction<T extends TabletopObject>(
     name: t('feature.tabletop.contextMenu.copy'),
     enabled: !isWithheldHere(obj),
     writes: obj,
+    makes: 'thing',
     action: () => {
       copyBeside(obj, gridSize, afterClone);
       SoundEffect.play(sound);

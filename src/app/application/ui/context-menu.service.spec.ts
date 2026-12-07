@@ -154,12 +154,33 @@ describe('ContextMenuService', () => {
       expect(TestBed.inject(RolePermissionService).canHandle).toHaveBeenCalledWith('theirs');
     });
 
+    it('reads the entries of every list an entry opens, and leaves out a list nothing is left in', () => {
+      vi.spyOn(TestBed.inject(RolePermissionService), 'canMake').mockImplementation((making) => making !== 'thing');
+      const copy = { name: 'copy', writes: 'theirs' };
+      const make = { name: 'make', makes: 'thing' as const };
+      const listed = (entries: ContextMenuAction[]) =>
+        entries.map((entry) => [entry.name, ...(entry.subActions ?? []).map((inner) => inner.name)]);
+
+      const shown = shownFrom(
+        [
+          { name: 'object', subActions: [copy, ContextMenuSeparator, { name: 'lock', writes: 'mine' }] },
+          { name: 'copies', subActions: [copy, ContextMenuSeparator, make] },
+          { name: 'detail' },
+        ],
+        [{ name: 'object', icon: 'settings', actions: [{ name: 'make out', subActions: [make] }, { name: 'target' }] }]
+      );
+
+      expect(listed(shown.actions)).toEqual([['object', 'lock'], ['detail']]);
+      expect(shown.radialGroups.map((group) => listed(group.actions))).toEqual([[['target']]]);
+    });
+
     it('leaves a menu it takes nothing out of as it was given', () => {
       const actions = [
         { name: 'detail' },
         ContextMenuSeparator,
         ContextMenuSeparator,
         { name: 'lock', writes: 'mine' },
+        { name: 'object', subActions: [{ name: 'unlock', writes: 'mine' }] },
       ];
       const groups = [{ name: 'object', icon: 'settings', actions }];
 

@@ -412,7 +412,14 @@ export class AgentPieceTools {
     return found;
   }
 
+  /**
+   * Puts a new piece on the table at a square, as a character this seat brings in of its own, which a
+   * player the room offers nothing else to make may still do (`RolePermissionService.canMake`).
+   */
   private async create(args: Readonly<Record<string, unknown>>): Promise<unknown> {
+    if (!this.permission.canMake('own-character')) {
+      throw new AgentToolError('not_allowed', 'This seat may not put a piece on the table here.');
+    }
     const table = this.tabletop.currentTable;
     const cell = this.cellAt(args);
     const imageReference = textArg(args, 'image');

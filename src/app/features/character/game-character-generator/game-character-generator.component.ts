@@ -56,16 +56,20 @@ export class GameCharacterGeneratorComponent {
     }, this.destroyRef);
   }
 
-  /** Whether this player's role may put pieces on the table, which the create buttons are disabled on. */
+  /**
+   * Whether this seat may bring in a character of its own (`RolePermissionService.canMake`), which the
+   * create button is disabled on: every role but a guest, a player the room offers nothing else to make
+   * among them.
+   */
   get canEdit(): boolean {
-    return this.rolePermission.canEditTabletop();
+    return this.rolePermission.canMake('own-character');
   }
 
   /**
    * Creates a character piece from the name, size and picture entered in the panel.
    *
    * The piece is owned by this player, and a game master's piece starts out shown to the game
-   * master only. Does nothing for a role that may not edit the table.
+   * master only. Does nothing for a seat that may not bring one in ({@link canEdit}).
    */
   createGameCharacter() {
     if (!this.canEdit) return;
@@ -75,16 +79,17 @@ export class GameCharacterGeneratorComponent {
     character.update();
   }
   /**
-   * Whether this seat may change the board (`RolePermissionService.canEditBoard`), which the button laying
-   * a mask is disabled on: a mask is part of the board, which the room may keep to the game master.
+   * Whether this seat may lay a mask, which the button laying one is disabled on: one that may change the
+   * board (`RolePermissionService.canEditBoard`), a mask being part of it, and may make things on the
+   * table (`RolePermissionService.canMake`), either of which the room may keep from its players.
    */
-  get canEditBoard(): boolean {
-    return this.rolePermission.canEditBoard();
+  get canLayMask(): boolean {
+    return this.rolePermission.canEditBoard() && this.rolePermission.canMake('thing');
   }
 
-  /** Lays a 5x5 map mask on the table being viewed; nothing happens without one or where this seat may not change the board. */
+  /** Lays a 5x5 map mask on the table being viewed; nothing happens without one or where this seat may not lay one. */
   createGameTableMask() {
-    if (!this.canEditBoard) return;
+    if (!this.canLayMask) return;
     const viewTable = this.tableSelecter.viewTable;
     if (!viewTable) return;
     const tableMask = GameTableMask.create(this.t('feature.character.generator.defaultMaskName'), 5, 5, 100);

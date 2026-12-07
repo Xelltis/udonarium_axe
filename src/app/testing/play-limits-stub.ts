@@ -42,6 +42,16 @@ export function keepBoardToMaster(on: boolean): void {
   TestBed.inject(ObjectChangeService).notifyChanged('Config');
 }
 
+/**
+ * Has the room offer its players nothing to make but a character of their own and a range, or lets
+ * them make things again, as the game master's setting does, and tells whatever follows the room's
+ * settings. A spec that keeps them lets them go again before the next.
+ */
+export function keepPlayersFromMaking(on: boolean): void {
+  Config.instance.plMakesNothing = on;
+  TestBed.inject(ObjectChangeService).notifyChanged('Config');
+}
+
 /** A piece somebody else holds, which a player kept to their own pieces may not use. */
 export function pieceHeldBy(owner: string, name = 'よその駒'): GameCharacter {
   const piece = GameCharacter.create(name, 1, '');

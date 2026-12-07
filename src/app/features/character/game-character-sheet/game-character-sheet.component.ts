@@ -183,6 +183,13 @@ export class GameCharacterSheetComponent {
     () => this.isReadOnly() && !(this._tabletopObject() instanceof GameCharacter)
   );
 
+  /**
+   * Whether this reader may copy the piece here, which the copy buttons are offered by: one they may
+   * handle ({@link isReadOnly}) and may make things on the table besides (`RolePermissionService.canMake`),
+   * which the room may keep from its players.
+   */
+  readonly mayCopy = computed(() => !this.isReadOnly() && this.rolePermission.canMake('thing'));
+
   private readonly _tabletopObject = signal<CharacterSheetTarget | null>(null);
   /**
    * The piece whose sheet this panel shows.
@@ -544,7 +551,7 @@ export class GameCharacterSheetComponent {
     const actions = buildCharacterSheetMenu(
       {
         portraits: mayChange ? () => this.openPortraitSheet(event) : undefined,
-        copy: mayChange ? () => this.clone() : undefined,
+        copy: this.mayCopy() ? () => this.clone() : undefined,
         captureDefaults: mayChange ? () => void this.captureDefaults() : undefined,
         clearDefaults: mayChange ? () => void this.clearDefaults() : undefined,
         save: () => void this.saveToXML(),
@@ -745,12 +752,12 @@ export class GameCharacterSheetComponent {
   }
 
   /**
-   * Places a copy of the piece beside it, from the sheet's copy button; does nothing for a user who
-   * may not edit the table, and says why it copies nothing of a piece a room server withholds part
-   * of from this user.
+   * Places a copy of the piece beside it, from the sheet's copy button; does nothing where this reader
+   * may not copy it ({@link mayCopy}), and says why it copies nothing of a piece a room server withholds
+   * part of from this user.
    */
   clone() {
-    if (!this.rolePermission.canEditTabletop() || !this.tabletopObject) return;
+    if (!this.mayCopy() || !this.tabletopObject) return;
     if (isWithheldHere(this.tabletopObject)) {
       this.snackbar.show(this.translateFn('feature.inventory.sheet.copyWithheld'));
       return;

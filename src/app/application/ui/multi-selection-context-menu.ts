@@ -37,8 +37,9 @@ export interface MultiSelectionContextDeps {
 /**
  * Builds the context menu for several selected pieces at once.
  *
- * It offers copying the unlocked pieces this seat may handle and sending them to the graveyard, where
- * it may handle any of the selection at all, and clearing the selection.
+ * It offers copying the unlocked pieces this seat may handle, where it may make things besides
+ * (`ContextMenuAction.makes`), and sending them to the graveyard, where it may handle any of the
+ * selection at all, and clearing the selection.
  * A picture laid on the floor is copied while its table has room for it, counted again after each
  * copy, and is never sent to the graveyard: it lies on the map rather than standing on it, and is taken
  * away by deleting it. Where the caller supplies the means, it says once that pictures were left out,
@@ -70,6 +71,7 @@ export function buildMultiSelectionContextMenu(
       : [
           {
             name: t('feature.tabletop.selection.copyAll'),
+            makes: 'thing',
             action: () => {
               // A part whose body is copied too comes with the body's copy, not as one more part of the body.
               const withBody = (obj: TabletopObject) =>

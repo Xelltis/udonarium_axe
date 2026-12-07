@@ -85,6 +85,7 @@ export class CreateObjectMenuService implements CreateObjectMenu {
     makeDeck: (position) => void this.openDeckBuilder(position),
     makeFloorPicture: (position) => void this.layFloorPicture(position),
     editsBoard: () => this.rolePermission.canEditBoard(),
+    makesThings: () => this.rolePermission.canMake('thing'),
   };
 
   /** Everything the table can have made on it, in the order its menu lists it. */
@@ -116,10 +117,13 @@ export class CreateObjectMenuService implements CreateObjectMenu {
     });
   }
 
-  /** Asks which pictures to make a deck of, then makes it. Nothing is made where the asking is dropped. */
+  /**
+   * Asks which pictures to make a deck of, then makes it. Nothing is made where the asking is dropped,
+   * or where this seat may no longer make things by the time it is answered.
+   */
   private async openDeckBuilder(position: PointerCoordinate): Promise<void> {
     const result = await this.modalService.openLazy<DeckBuilderResult | null>(this.loadDeckBuilderDialog);
-    if (!result) return;
+    if (!result || !this.hands.makesThings()) return;
     if (this.actions.createDeckFromTag(position, result.tag, result.useImageName)) {
       SoundEffect.play(PresetSound.cardPut);
     }
@@ -134,14 +138,17 @@ export class CreateObjectMenuService implements CreateObjectMenu {
    */
   private async layFloorPicture(position: PointerCoordinate): Promise<void> {
     const table = TableSelecter.instance.viewTable;
-    if (!table || !this.floorPictures.canEdit() || !this.floorPictures.hasRoomOn(table)) return;
+    if (!table || !this.floorPictures.canLay() || !this.floorPictures.hasRoomOn(table)) return;
     const source = await this.floorPicturePicker.pick();
     if (!source || !this.floorPictures.hasRoomOn(table) || !this.floorPictures.lay(table, source, position)) return;
     SoundEffect.play(PresetSound.cardPut);
     this.floorPictures.tellUnawareSeats();
   }
 
-  /** Asks which die and how many, then makes them. Nothing is made where the asking is dropped. */
+  /**
+   * Asks which die and how many, then makes them. Nothing is made where the asking is dropped, or where
+   * this seat may no longer make things by the time it is answered.
+   */
   private async openDiceCreateDialog(position: PointerCoordinate): Promise<void> {
     const option: DiceCreateDialogOption = {
       defaultCount: 2,
@@ -157,7 +164,7 @@ export class CreateObjectMenuService implements CreateObjectMenu {
       // its own asking needs.
       fitWidth: true,
     });
-    if (!request) return;
+    if (!request || !this.hands.makesThings()) return;
 
     const item = getDiceMenuItems()[request.typeIndex];
     if (!item) return;

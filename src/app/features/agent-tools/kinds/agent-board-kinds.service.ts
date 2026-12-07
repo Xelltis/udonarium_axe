@@ -5,6 +5,7 @@ import { EffectFieldService } from '@axe/application/effect/effect-field.service
 import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
 import { ImageTagLockService } from '@axe/application/file/image-tag-lock.service';
 import { PictureSizeService } from '@axe/application/media/picture-size.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { DoorService } from '@axe/application/tabletop/door.service';
 import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
@@ -285,6 +286,7 @@ export class AgentBoardKinds {
   private readonly imageStorage = inject(ImageStorage);
   private readonly modelStorage = inject(ModelStorage);
   private readonly objectStore = inject(ObjectStore);
+  private readonly permission = inject(RolePermissionService);
 
   readonly kinds: readonly AnyAgentKind[] = [
     anyKind(this.terrain()),
@@ -1043,6 +1045,7 @@ export class AgentBoardKinds {
           name: 'tile',
           description: `Covers a stretch of squares of the table in view with masks, each size squares a side and smaller along the east and south edges where the stretch runs out, as making each from the menu does. They are named the name given followed by a number, counting on from the masks of that name already there, so they can be cleared by name later. At most ${MAX_TILED_MASKS} masks at once. Not on a table of hexes. Answers how many were laid and the first and last names.`,
           access: 'write',
+          makes: true,
           input: objectInput(
             {
               ...MASK_STRETCH,
@@ -1549,8 +1552,20 @@ export class AgentBoardKinds {
     };
   }
 
+  /**
+   * The lamps on the table in view. A lamp is made to follow only a piece this seat sees by name and may
+   * handle (`RolePermissionService.canHandle`), as a lamp following a piece answers for it as the piece
+   * does, and the screen offers no other.
+   */
   private lightSource(): AgentKind<LightSource> {
     const followable = () => this.views.visiblePieces().filter((piece) => !this.names.isKept(piece));
+    const followedPiece = (reference: string) => {
+      const piece = this.pieceNamed(reference, followable());
+      if (!this.permission.canHandle(piece)) {
+        throw new AgentToolError('not_allowed', 'This seat may not make anything follow that piece here.');
+      }
+      return piece;
+    };
     return {
       kind: LightSource.aliasName,
       description:
@@ -1630,13 +1645,13 @@ export class AgentBoardKinds {
               return piece instanceof GameCharacter && this.views.sees(piece) ? followed : undefined;
             },
             (light, value) => {
-              light.followingCharacterIdentifier = value.trim() ? this.pieceNamed(value, followable()).identifier : '';
+              light.followingCharacterIdentifier = value.trim() ? followedPiece(value).identifier : '';
               if (light.followingCharacterIdentifier) light.following(this.grid());
             },
             200
           ),
           refuse: (_light, value) =>
-            (value as string).trim() ? refusalOf(() => this.pieceNamed(value as string, followable())) : null,
+            (value as string).trim() ? refusalOf(() => followedPiece(value as string)) : null,
         },
         this.pictureField<LightSource>(
           'picture',

@@ -96,6 +96,17 @@ describe('the table of what a menu can do', () => {
       expect(isAudienceOffered(audience, seatOf(PeerRole.Guest))).toBe(false);
       expect(isAudienceOffered('playing', seatOf(PeerRole.Player, false))).toBe(true);
     });
+
+    it('offers what makes things on the table to whoever the room lets make them, whatever the role', () => {
+      const dock = commandFor('widgetPlaceDock');
+
+      expect(isMenuCommandOffered(dock, seatOf(PeerRole.GameMaster))).toBe(true);
+      expect(isMenuCommandOffered(dock, seatOf(PeerRole.Player))).toBe(true);
+      expect(isMenuCommandOffered(dock, seatOf(PeerRole.Player, true, false))).toBe(false);
+      expect(isMenuCommandOffered(dock, seatOf(PeerRole.Guest))).toBe(false);
+      expect(isAudienceOffered('playing', seatOf(PeerRole.Player, true, false))).toBe(true);
+      expect(isAudienceOffered('boardEditor', seatOf(PeerRole.Player, true, false))).toBe(true);
+    });
   });
 
   describe('where a command may be put', () => {

@@ -63,7 +63,8 @@ export interface GameTableMenuHands {
  * what is out of sight and setting pressed ground back, the table's settings and, in 2D, holding the
  * view still. Over a picture laid on the floor and locked in place, the ways to let it go and to open
  * it come first, as a press on it reaches the table alone. The rotating menu shows the same entries in
- * groups, so the two answer alike.
+ * groups, so the two answer alike. A half of what can be made that holds nothing, as for a seat the room
+ * offers nothing to make, is left out of both.
  */
 export function buildGameTableContextMenu(
   state: GameTableMenuState,
@@ -92,10 +93,8 @@ export function buildGameTableContextMenu(
   return {
     actions: [
       ...(floorPictureActions.length > 0 ? [...floorPictureActions, ContextMenuSeparator] : []),
-      ...primaryCreateActions,
-      ContextMenuSeparator,
-      ...secondaryCreateActions,
-      ContextMenuSeparator,
+      ...(primaryCreateActions.length > 0 ? [...primaryCreateActions, ContextMenuSeparator] : []),
+      ...(secondaryCreateActions.length > 0 ? [...secondaryCreateActions, ContextMenuSeparator] : []),
       ...(partyActions.length > 0 ? [...partyActions, ContextMenuSeparator] : []),
       ...(revealActions.length > 0 ? [...revealActions, ContextMenuSeparator] : []),
       ...(pressedActions.length > 0 ? [...pressedActions, ContextMenuSeparator] : []),
@@ -111,8 +110,12 @@ export function buildGameTableContextMenu(
             },
           ]
         : []),
-      { name: t('feature.tabletop.contextMenu.createObject1'), icon: 'add_circle', actions: primaryCreateActions },
-      { name: t('feature.tabletop.contextMenu.createObject2'), icon: 'add_box', actions: secondaryCreateActions },
+      ...(primaryCreateActions.length > 0
+        ? [{ name: t('feature.tabletop.contextMenu.createObject1'), icon: 'add_circle', actions: primaryCreateActions }]
+        : []),
+      ...(secondaryCreateActions.length > 0
+        ? [{ name: t('feature.tabletop.contextMenu.createObject2'), icon: 'add_box', actions: secondaryCreateActions }]
+        : []),
       ...(partyActions.length > 0
         ? [{ name: t('feature.gmTools.party.title'), icon: 'group', actions: partyActions }]
         : []),

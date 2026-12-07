@@ -12,6 +12,7 @@ import {
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
@@ -65,6 +66,7 @@ export class LightSourceComponent {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly visionService = inject(VisionService);
   private readonly names = inject(PieceNameService);
+  private readonly rolePermission = inject(RolePermissionService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translateFn = inject(TRANSLATE_FN);
 
@@ -215,7 +217,9 @@ export class LightSourceComponent {
    *
    * When several pieces are selected the shared selection menu opens instead. Seen from above with
    * a radial menu style chosen, it opens as a radial menu. The follow list offers the characters
-   * visible on the table.
+   * visible on the table that this seat may handle (`RolePermissionService.canHandle`): a light following
+   * a piece answers for it as the piece does, so one made to follow a piece this seat may not handle
+   * would be out of its reach from then on.
    */
   onContextMenu(e: Event) {
     e.stopPropagation();
@@ -229,7 +233,7 @@ export class LightSourceComponent {
     const characters = this.objectStore
       .getObjects(GameCharacter)
       .filter((character) => character.isVisibleOnTable && this.visionService.isTokenVisible(character))
-      .filter((character) => !this.names.isKept(character))
+      .filter((character) => !this.names.isKept(character) && this.rolePermission.canHandle(character))
       .map((character) => ({ identifier: character.identifier, name: character.name }));
     const menu = buildLightSourceContextMenuModel(
       light,

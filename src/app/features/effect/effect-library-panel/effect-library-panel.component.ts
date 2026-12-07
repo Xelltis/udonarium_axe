@@ -862,9 +862,12 @@ export class EffectLibraryPanelComponent {
     this.say(this.t('feature.effect.tokenInserted'));
   }
 
-  /** Leaves a standing effect where the selected piece is. A guest leaves none. */
+  /**
+   * Leaves a standing effect where the selected piece is. A seat that may not make things on the table
+   * (`RolePermissionService.canMake`) leaves none, as a guest, and a player the room offers nothing to make.
+   */
   protected placeField(preset: EffectPreset): void {
-    if (!this.rolePermission.canEditTabletop()) return;
+    if (!this.rolePermission.canMake('thing')) return;
     const [anchor] = this.castService.candidateTargets();
     if (!anchor) {
       this.say(this.t('feature.effect.previewNoTarget'));

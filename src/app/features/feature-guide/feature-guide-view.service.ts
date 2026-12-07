@@ -96,6 +96,7 @@ const AUDIENCE_KEYS: Readonly<Record<MenuAudience, string | null>> = {
   player: 'feature.featureGuide.audience.player',
   gameMaster: 'feature.featureGuide.audience.gameMaster',
   boardEditor: 'feature.featureGuide.audience.playing',
+  maker: 'feature.featureGuide.audience.playing',
 };
 
 /** The translation key of what a menu is called, which is what the editor of the menus calls it. */
@@ -249,11 +250,11 @@ export class FeatureGuideViewService {
 
   /**
    * The tile of the dock of things to place that makes an entry, as a place of its own, for a seat
-   * that may place things and is offered the entry. The small-screen layout keeps the tiles in a
-   * sheet, so nothing is said.
+   * that may place things, as the dock is drawn for (`maker`), and is offered the entry. The
+   * small-screen layout keeps the tiles in a sheet, so nothing is said.
    */
   private dockPlaceOf(entry: FeatureEntry, seat: MenuSeat): FeaturePlaceView[] {
-    if (!entry.dock || this.mobile.isActive() || !isAudienceOffered('playing', seat)) return [];
+    if (!entry.dock || this.mobile.isActive() || !isAudienceOffered('maker', seat)) return [];
     if (!isAudienceOffered(entry.audience, seat)) return [];
     return [{ text: this.t('feature.placeDock.toggle'), spot: { surface: 'dock', item: entry.dock, group: null } }];
   }
@@ -266,7 +267,7 @@ export class FeatureGuideViewService {
    */
   private spotOfStep(step: FirstStep, seat: MenuSeat): SpotlitPlace | null {
     if (this.mobile.isActive()) return null;
-    if (step.dock && isAudienceOffered('playing', seat)) return { surface: 'dock', item: step.dock, group: null };
+    if (step.dock && isAudienceOffered('maker', seat)) return { surface: 'dock', item: step.dock, group: null };
     if (!step.command) return null;
     for (const surface of this.surfacesOf(seat.role)) {
       const place = menuPlaceOf(this.menuLayouts.layoutOf(surface)(), step.command);

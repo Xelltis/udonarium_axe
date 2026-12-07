@@ -315,6 +315,7 @@ export function buildTerrainContextMenuModel(
   const createAction: ContextMenuAction = {
     name: t('feature.tabletop.contextMenu.createObject'),
     action: undefined,
+    makes: 'thing',
     subActions: createMenu.menuAt(objectPosition),
   };
 

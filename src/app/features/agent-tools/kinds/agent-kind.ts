@@ -73,6 +73,11 @@ export interface AgentKindAction<T> {
    * not hold it back, and the hand the screen holds it to answers instead, as it does on the screen.
    */
   readonly plays?: boolean;
+  /**
+   * Whether it makes another thing on the table, as a copy is made, which the room may keep from a
+   * player (`RolePermissionService.canMake`) as the screen keeps the copy entry from them.
+   */
+  readonly makes?: boolean;
   run(object: T, args: AgentArgs): unknown;
 }
 
@@ -88,6 +93,11 @@ export interface AgentKindWideAction {
   readonly access: AgentAccess;
   readonly input: AgentObjectSchema;
   readonly destructive?: boolean;
+  /**
+   * Whether it makes things of the kind on the table, as a stretch is covered with masks, which the
+   * room may keep from a player (`RolePermissionService.canMake`) as it keeps the making of one.
+   */
+  readonly makes?: boolean;
   run(args: AgentArgs): unknown;
 }
 

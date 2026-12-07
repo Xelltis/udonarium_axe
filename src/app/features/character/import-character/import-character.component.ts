@@ -57,11 +57,12 @@ export class ImportCharacterComponent {
   }
 
   /**
-   * Whether the reader's role may edit the table, which an import needs since it puts a new
-   * character piece there.
+   * Whether this seat may bring in a character of its own (`RolePermissionService.canMake`), which an
+   * import needs since it puts a new character piece there: every role but a guest, a player the room
+   * offers nothing else to make among them.
    */
   get canEdit(): boolean {
-    return this.rolePermission.canEditTabletop();
+    return this.rolePermission.canMake('own-character');
   }
 
   /**

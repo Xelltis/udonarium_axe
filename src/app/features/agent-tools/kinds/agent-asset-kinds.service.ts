@@ -559,6 +559,19 @@ export class AgentAssetKinds {
     );
   }
 
+  /**
+   * A piece on the table this seat sees, by its id or name, that a range may be made to follow: one this
+   * seat may handle (`RolePermissionService.canHandle`), as a range following a piece answers for it as
+   * the piece does, and the screen offers no other. Refused without saying whose the piece is.
+   */
+  private followablePiece(reference: string): GameCharacter {
+    const piece = this.seenPiece(reference);
+    if (!this.permission.canHandle(piece)) {
+      throw new AgentToolError('not_allowed', 'This seat may not make anything follow that piece here.');
+    }
+    return piece;
+  }
+
   /** The id of a piece as this seat may be told it: empty for none, and left out for one it does not see. */
   private seenId(piece: GameCharacter | null): string | undefined {
     if (!piece) return '';
@@ -1514,7 +1527,7 @@ export class AgentAssetKinds {
               return this.seenId(piece instanceof GameCharacter ? piece : null);
             },
             (range, value) => {
-              range.followingCharacterIdentifier = value === '' ? '' : this.seenPiece(value).identifier;
+              range.followingCharacterIdentifier = value === '' ? '' : this.followablePiece(value).identifier;
               if (value !== '') this.piecePlace.follow(range);
             },
             200
@@ -1524,7 +1537,7 @@ export class AgentAssetKinds {
             if (!range.isSolid && !FOLLOWABLE_RANGE_TYPES.includes(range.type)) {
               return `A flat ${shapeOf(range)} cannot follow a piece.`;
             }
-            return lookupRefusal(() => this.seenPiece(value as string));
+            return lookupRefusal(() => this.followablePiece(value as string));
           },
         },
         flagField<RangeArea>(

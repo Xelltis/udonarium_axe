@@ -63,7 +63,7 @@ export function buildWhiteBoardContextMenu(
 
   menu.push(ContextMenuSeparator);
   menu.push({ name: t('feature.whiteBoard.contextMenu.save'), action: () => handlers.onSave(board) });
-  menu.push({ name: t('feature.whiteBoard.contextMenu.copy'), action: () => handlers.onCopy(board) });
+  menu.push({ name: t('feature.whiteBoard.contextMenu.copy'), makes: 'thing', action: () => handlers.onCopy(board) });
   menu.push({ name: t('feature.whiteBoard.contextMenu.delete'), action: () => handlers.onDelete(board) });
   if (isTutorialPart(board.identifier)) {
     menu.push(ContextMenuSeparator);

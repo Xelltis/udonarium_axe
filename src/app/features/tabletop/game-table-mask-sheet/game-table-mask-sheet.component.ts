@@ -292,12 +292,18 @@ export class GameTableMaskSheetComponent {
   }
 
   /**
+   * Whether this seat may copy the mask, which the copy button is offered by: one that may make things
+   * on the table (`RolePermissionService.canMake`), which the room may keep from its players.
+   */
+  readonly mayCopy = computed(() => this.permission.canMake('thing'));
+
+  /**
    * Places an unlocked copy of the mask one cell down and to the right of the original, and plays the
-   * put-down sound.
+   * put-down sound; nothing where this seat may not copy it ({@link mayCopy}).
    */
   clone() {
     const mask = this._gameTableMask();
-    if (!mask) return;
+    if (!mask || !this.mayCopy()) return;
     copyMask(mask, this.tabletopService.gridSize());
     SoundEffect.play(PresetSound.cardPut);
   }

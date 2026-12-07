@@ -165,6 +165,7 @@ export function buildCardStackContextMenu(
     {
       name: t('feature.tabletop.contextMenu.copy'),
       enabled: !isWithheldHere(cardStack),
+      makes: 'thing',
       action: () => {
         const cloneObject = cardStack.clone();
         cloneObject.location.x += gridSize;

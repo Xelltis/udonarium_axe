@@ -1,8 +1,9 @@
+import { ObjectFactory } from '@axe/core/sync/object-factory';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatPalette } from '@axe/domain/chat/chat-palette';
 import { DataElement } from '@axe/domain/data/data-element';
-import type { LimitSubject } from '@axe/domain/peer/play-limits';
+import type { LimitSubject, Making } from '@axe/domain/peer/play-limits';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
@@ -16,6 +17,7 @@ import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
 import { TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
+import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 
 /** Finds an object of the room by its identifier. */
@@ -84,6 +86,19 @@ export function limitSubjectOf(
  */
 export function limitSubjectOfKind(aliasName: string): LimitSubject {
   return BOARD_ALIASES.has(aliasName) ? BOARD : OTHER;
+}
+
+/**
+ * What bringing a thing of a kind, named as it is synced, into the room makes, as a file brings one in
+ * or the AI makes one (`mayMake`): a character of one's own for a character, a range for a range, and
+ * any other thing for every other kind that is laid on the table. Null for what is not laid on the
+ * table, as the room itself, its settings, its chat and its lists, which what makes them answers for.
+ */
+export function makingOfKind(aliasName: string): Making | null {
+  if (aliasName === GameCharacter.aliasName) return 'own-character';
+  if (aliasName === RangeArea.aliasName) return 'range';
+  const kind = ObjectFactory.instance.typeOf(aliasName);
+  return kind && kind.prototype instanceof TabletopObject ? 'thing' : null;
 }
 
 /** A piece as the limits read it, which for a part is its body. */

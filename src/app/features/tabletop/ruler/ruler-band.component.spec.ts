@@ -19,7 +19,14 @@ describe('RulerBandComponent', () => {
         ...TEST_PROVIDERS,
         {
           provide: RulerService,
-          useValue: { inHand: signal(true), measured, liftEnd: vi.fn(), putAway: vi.fn(), leaveOnTable: vi.fn() },
+          useValue: {
+            inHand: signal(true),
+            measured,
+            liftEnd: vi.fn(),
+            putAway: vi.fn(),
+            leaveOnTable: vi.fn(),
+            mayLeave: () => true,
+          },
         },
       ],
     });

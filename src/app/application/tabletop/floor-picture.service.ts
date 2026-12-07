@@ -26,9 +26,10 @@ export interface FloorPictureSource {
  * Lays pictures on the floor of a table, copies them and puts them over or under one another, and
  * answers who may.
  *
- * Who may lay one, change it and take it away is asked of {@link canEdit} alone, so a rule of the
- * room that keeps the board to the game master changes it there for every way of doing so. Laying one
- * says nothing on this seat's screen, as the AI lays them too: what a person lays one through tells
+ * Who may change one and take it away is asked of {@link canEdit} alone, and who may lay or copy one of
+ * {@link canLay}, so a rule of the room that keeps the board to the game master, or keeps its players
+ * from making things, changes it there for every way of doing so. Laying one says nothing on this
+ * seat's screen, as the AI lays them too: what a person lays one through tells
  * them why nothing was laid ({@link hasRoomOn}) and whom it does not reach ({@link tellUnawareSeats}).
  */
 @Injectable({ providedIn: 'root' })
@@ -51,6 +52,15 @@ export class FloorPictureService {
    */
   canEdit(): boolean {
     return this.permission.canEditBoard();
+  }
+
+  /**
+   * Whether this seat may lay a picture on the floor or copy one: one that may change them
+   * ({@link canEdit}) and may make things on the table (`RolePermissionService.canMake`), which the
+   * room may keep from its players.
+   */
+  canLay(): boolean {
+    return this.canEdit() && this.permission.canMake('thing');
   }
 
   /**
@@ -90,16 +100,16 @@ export class FloorPictureService {
    * Lays a picture on the floor of the table in view with its middle on a point, in table pixels, kept on
    * the board as the board is drawn (`nearestPointOnBoardShape`): its longer side four cells and the
    * other in the picture's proportions, over every picture there, unlocked, unturned and wholly opaque.
-   * Nothing is laid, and null is answered, where this seat may not, where the table given is no longer
-   * the one in view, or where it has no room for another (`hasRoomForFloorPicture`). It says nothing on
-   * this seat's screen either way.
+   * Nothing is laid, and null is answered, where this seat may not ({@link canLay}), where the table
+   * given is no longer the one in view, or where it has no room for another (`hasRoomForFloorPicture`).
+   * It says nothing on this seat's screen either way.
    */
   lay(
     table: GameTable,
     source: FloorPictureSource,
     middle: { readonly x: number; readonly y: number }
   ): FloorPicture | null {
-    if (!this.canEdit() || TableSelecter.instance.viewTable !== table || !hasRoomForFloorPicture(table)) return null;
+    if (!this.canLay() || TableSelecter.instance.viewTable !== table || !hasRoomForFloorPicture(table)) return null;
     const cells = floorPictureCellsOf(source.size);
     const picture = FloorPicture.create(source.name, source.identifier, cells.width, cells.height);
     const shape = boardShapeOf(table.width, table.height, table.gridSize, table.gridType);
@@ -114,13 +124,13 @@ export class FloorPictureService {
 
   /**
    * Lays an unlocked copy of a picture a cell down and to the right of it on its table, over every
-   * picture there. Nothing is laid, and null is answered, where this seat may not, the picture lies
-   * on no table, or its table has no room for another, which this seat is told: a copy is only ever
-   * made by a person, from the picture's menu or the list of things.
+   * picture there. Nothing is laid, and null is answered, where this seat may not ({@link canLay}), the
+   * picture lies on no table, or its table has no room for another, which this seat is told: a copy is
+   * only ever made by a person, from the picture's menu or the list of things.
    */
   copy(picture: FloorPicture): FloorPicture | null {
     const table = picture.parent;
-    if (!this.canEdit() || !(table instanceof GameTable) || !this.hasRoomOn(table)) return null;
+    if (!this.canLay() || !(table instanceof GameTable) || !this.hasRoomOn(table)) return null;
     const copy = copyBeside(picture, table.gridSize, (clone) => {
       clone.isLock = false;
     });

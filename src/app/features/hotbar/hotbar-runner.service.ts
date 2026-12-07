@@ -228,11 +228,14 @@ export class HotbarRunnerService {
    * Puts the effect on the ground, or takes away the one this slot put there for this piece.
    *
    * The same press does both, as it does for a range: what a slot lays out is the slot's to
-   * take away again, and there is nowhere else to reach a field from once it is down.
+   * take away again, and there is nowhere else to reach a field from once it is down. A seat that may
+   * not make things on the table (`RolePermissionService.canMake`) lays none, and may still take away
+   * what it laid before.
    */
   private layField(preset: EffectPreset, character: GameCharacter, cell: HotbarCell): HotbarRunResult {
     const tag = hotbarSlotTag(Hotbar.ownerId, cell, character.identifier);
     if (this.takeAwayField(tag)) return OK;
+    if (!this.permissions.canMake('thing')) return failed('notAllowed');
 
     const corner = this.piecePlace.fieldCornerOf(character);
     const field = this.effectField.place(preset, corner.x, corner.y, corner.z);

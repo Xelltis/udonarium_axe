@@ -24,7 +24,7 @@ export interface ChatLinePermissions {
   pseudoDelete(): boolean;
   /** Whether the reader may put stamps on lines, and the room lets them. */
   react(): boolean;
-  /** Whether the reader may put things on the table. */
+  /** Whether the reader may make things on the table (`RolePermissionService.canMake`), as a note laid from a line. */
   editTable(): boolean;
 }
 

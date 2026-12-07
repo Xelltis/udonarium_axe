@@ -16,7 +16,8 @@ export interface EffectLibraryMenuCallbacks {
 /**
  * What a right click on a tile in the effect library offers. A reader who may not change the table
  * is offered only what leaves the room as it is: the test fire, the chat token, the hotbar and the
- * export.
+ * export. Leaving the effect standing on the table is marked with what it makes, so that the menu
+ * offers it only to a reader who may make things (`ContextMenuAction.makes`).
  */
 export function buildEffectLibraryContextMenu(
   preset: EffectPreset,
@@ -27,7 +28,9 @@ export function buildEffectLibraryContextMenu(
   const reading: ContextMenuAction[] = [
     { name: t('feature.effect.preview'), action: () => callbacks.onPreview() },
     { name: t('feature.effect.insertToken'), action: () => callbacks.onInsertToken() },
-    ...(canChangeRoom ? [{ name: t('feature.effect.placeField'), action: () => callbacks.onPlaceField() }] : []),
+    ...(canChangeRoom
+      ? [{ name: t('feature.effect.placeField'), makes: 'thing' as const, action: () => callbacks.onPlaceField() }]
+      : []),
     { name: t('feature.hotbar.menu.fillFromHere'), action: () => callbacks.onAddToHotbar() },
     ContextMenuSeparator,
   ];

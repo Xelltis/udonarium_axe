@@ -217,7 +217,7 @@ export class ChatMessageComponent {
     undoAfterWhisper: () => this.lineEdit.canUndoAfterWhisper(this.chatMessage),
     pseudoDelete: () => this.lineEdit.canPseudoDelete(this.chatMessage),
     react: () => this.reactions.mayReact && this.stampRules.isOn('reaction'),
-    editTable: () => this.rolePermission.canEditTabletop(),
+    editTable: () => this.rolePermission.canMake('thing'),
   };
 
   /** What the reader may do with the line, as {@link chatLineAbilities} works it out. */
@@ -1145,8 +1145,9 @@ export class ChatMessageComponent {
   }
 
   /**
-   * A memo is a note laid on the table, so it is only for those who may put things there.
-   * A guest is at the table to watch, not to put notes on it.
+   * A memo is a note laid on the table, so it is only for those who may make things there
+   * (`RolePermissionService.canMake`). A guest is at the table to watch, not to put notes on it, and a
+   * room may keep its players from making anything.
    */
   get canShareAsMemo(): boolean {
     return this.abilities.shareAsMemo;

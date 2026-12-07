@@ -1,4 +1,5 @@
 import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PlacedRulerService } from '@axe/application/tabletop/placed-ruler.service';
 import { MeasuredRuler, RulerReadingService } from '@axe/application/tabletop/ruler-reading.service';
@@ -53,6 +54,7 @@ export class RulerService {
   private readonly objectStore = inject(ObjectStore);
   private readonly readings = inject(RulerReadingService);
   private readonly placed = inject(PlacedRulerService);
+  private readonly permission = inject(RolePermissionService);
 
   /** Whether this seat has the ruler in hand: a press on the table lays it rather than doing anything else. */
   readonly inHand = signal(false);
@@ -160,12 +162,21 @@ export class RulerService {
   }
 
   /**
+   * Whether this seat may leave a ruler lying on the table, which makes a thing on it: one that may make
+   * things there (`RolePermissionService.canMake`), which the room may keep from its players. Measuring
+   * is not making, and is anyone's at the table.
+   */
+  mayLeave(): boolean {
+    return this.permission.canMake('thing');
+  }
+
+  /**
    * Leaves the ruler as it is laid lying on the table for everyone, and takes it out of this seat's
-   * hand, to lay another. Nothing while it is not laid.
+   * hand, to lay another. Nothing while it is not laid, or where this seat may not ({@link mayLeave}).
    */
   leaveOnTable(): void {
     const line = this.laid();
-    if (!line) return;
+    if (!line || !this.mayLeave()) return;
     this.placed.place(line);
     this.clear();
   }

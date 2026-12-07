@@ -4238,6 +4238,8 @@
       "guestReactionsServerBehind": "The room server runs an older version, so this cannot be chosen yet. It can be once the server is updated.",
       "playLimitsOlderSeats": "Some seats are on an older version of Axe that does not know this setting ({{names}}). It has no effect on their screens.",
       "boardKeptToMaster": "Only the GM may change the board in this room, so the terrain, map masks, tables and other parts of the board in the file were not put out.",
+      "makingKeptFromPlayers": "Players may put out only their own characters and ranges in this room, so the other things in the file were not put out.",
+      "pieceKeptFromPlayers": "Players may not make things on the table in this room, so no piece was made. The picture or model is in its list.",
       "moveKinds": "Kinds of move",
       "moveKindsPlaceholder": "e.g. Full:3:,Normal:1:,Limited:1:3",
       "moveKindsHint": "Rows of \"name:factor:cap (m)\" separated by commas. Movement is multiplied by the factor, and a kind with a cap goes no further than that. Leave the cap empty for none. The first kind is the default, and another can be chosen from the band while a move is worked out. Leave empty for a single kind that goes as far as the movement says.",

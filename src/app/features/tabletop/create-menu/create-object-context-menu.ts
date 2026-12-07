@@ -34,6 +34,11 @@ export interface CreateMenuHands {
    * is part of it is not offered to make.
    */
   readonly editsBoard: () => boolean;
+  /**
+   * Whether this seat may make things on the table (`RolePermissionService.canMake`), without which
+   * nothing is offered to make.
+   */
+  readonly makesThings: () => boolean;
 }
 
 /**
@@ -62,16 +67,37 @@ export interface CreateEntry {
 /**
  * Everything the table can have made on it, in two halves, less what is part of the board where this
  * seat may not change it (`CreateMenuHands.editsBoard`): the masks, the terrain, the pictures laid on
- * the floor, the lights and the ambience.
+ * the floor, the lights and the ambience. Nothing where this seat may not make things at all
+ * (`CreateMenuHands.makesThings`). Each entry makes only while it would still be offered, as a thing
+ * taken up from the dock is put down later, and a menu opened before the room changed is picked from
+ * after.
  *
  * The halves let the table's rotating menu spread the create items over two spokes instead of
  * piling them all onto one group; everything else takes them as one list.
  */
 export function createEntryGroups(hands: CreateMenuHands): [CreateEntry[], CreateEntry[]] {
+  if (!hands.makesThings()) return [[], []];
   const editsBoard = hands.editsBoard();
-  const offered = (entries: CreateEntry[]) => (editsBoard ? entries : entries.filter((entry) => !entry.board));
+  const offered = (entries: CreateEntry[]) =>
+    entries.filter((entry) => editsBoard || !entry.board).map((entry) => madeWhileOffered(entry, hands));
   const [first, second] = everyCreateEntry(hands);
   return [offered(first), offered(second)];
+}
+
+/**
+ * An entry, and what it holds, making only while this seat may still make it when it is made: may make
+ * things, and may change the board where it is part of the board, as the entry it is under may be.
+ */
+function madeWhileOffered(entry: CreateEntry, hands: CreateMenuHands, board = entry.board === true): CreateEntry {
+  const make = entry.make;
+  const offered = () => hands.makesThings() && (!board || hands.editsBoard());
+  return {
+    ...entry,
+    ...(make ? { make: (position: PointerCoordinate) => (offered() ? make(position) : undefined) } : {}),
+    ...(entry.children
+      ? { children: entry.children.map((child) => madeWhileOffered(child, hands, board || child.board === true)) }
+      : {}),
+  };
 }
 
 /** Everything the table can have made on it, in its two halves, whoever is asking. */

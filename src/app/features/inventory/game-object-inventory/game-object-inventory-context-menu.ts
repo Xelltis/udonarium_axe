@@ -248,6 +248,7 @@ export function buildInventoryObjectContextMenu(
   writing.push(ContextMenuSeparator);
   writing.push({
     name: t('feature.tabletop.contextMenu.copy'),
+    makes: 'thing',
     action: () => {
       callbacks.cloneGameObject(gameObject);
       SoundEffect.play(PresetSound.piecePut);

@@ -224,7 +224,10 @@ export class AgentCardKinds {
     };
   }
 
-  /** Copying a thing beside itself, as its menu does, where `refused` lets it be. */
+  /**
+   * Copying a thing beside itself, as its menu does, where `refused` lets it be and the room lets this
+   * seat make things (`AgentKindAction.makes`).
+   */
   private copyAction<T>(
     kind: () => AgentKind<T>,
     refused: (object: T) => string | null,
@@ -235,6 +238,7 @@ export class AgentCardKinds {
       description: 'Lays a copy of it a square to the south-east.',
       access: 'write',
       input: objectInput(),
+      makes: true,
       run: (object) => {
         const reason = refused(object);
         if (reason) throw new AgentToolError('not_allowed', reason);

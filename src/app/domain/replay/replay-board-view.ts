@@ -635,8 +635,9 @@ interface PieceReading {
   /** Whether the light a thing gives is shown to the seat, as the table cuts a light back to what the seat sees. */
   shines: (identifier: string) => boolean;
   /**
-   * Whether a figure is read with the picture its sheet picks, which is wanted to draw it and not to
-   * judge who it is shown to, and which reading the whole sheet makes the dearest thing read.
+   * Whether a figure is read with the picture its sheet picks and the effects on it, which are wanted
+   * to draw it and not to judge who it is shown to, and which reading the whole sheet makes the
+   * dearest thing read.
    */
   pictures?: boolean;
   /** The room's list of states as the looks on the pictures are read from it, read the first time a figure asks. */

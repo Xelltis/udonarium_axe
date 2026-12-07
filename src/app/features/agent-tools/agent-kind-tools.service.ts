@@ -5,7 +5,8 @@ import { AgentToolError } from '@axe/core/agent/agent-error';
 import { checkAgentInput } from '@axe/core/agent/agent-schema';
 import type { AgentAccess } from '@axe/core/agent/agent-tools';
 import { GameObject } from '@axe/core/sync/game-object';
-import { limitSubjectOfKind } from '@axe/domain/peer/limit-subject';
+import { limitSubjectOfKind, makingOfKind } from '@axe/domain/peer/limit-subject';
+import type { Making } from '@axe/domain/peer/play-limits';
 import { filterByName, findOne, textArg } from '@axe/features/agent-tools/agent-lookup';
 import type {
   AgentArgs,
@@ -102,6 +103,7 @@ export class AgentKindTools {
     if (!making) throw new AgentToolError('not_allowed', `A ${kind.kind} cannot be made here.`);
     this.allow(making.access, `make a ${kind.kind}`);
     this.allowKind(kind);
+    this.allowMaking(makingOfKind(kind.kind));
     const options = this.record(args['options']);
     this.check(making.input, options, 'options');
     const given = this.record(args['fields']);
@@ -232,6 +234,7 @@ export class AgentKindTools {
       );
     }
     this.allow(action.access, `${action.name} a ${kind.kind}`);
+    if (action.makes) this.allowMaking('thing');
     const actionArgs = this.record(args['args']);
     this.check(action.input, actionArgs, 'args');
     const id = textArg(args, 'id');
@@ -248,6 +251,7 @@ export class AgentKindTools {
     }
     this.allow(action.access, `${action.name} ${kind.kind}s`);
     this.allowKind(kind);
+    if (action.makes) this.allowMaking(makingOfKind(kind.kind) ?? 'thing');
     const actionArgs = this.record(args['args']);
     this.check(action.input, actionArgs, 'args');
     return action.run(actionArgs);
@@ -292,6 +296,23 @@ export class AgentKindTools {
     if (!this.permission.canEditTabletop() || limitSubjectOfKind(kind.kind).kind !== 'board') return;
     if (!this.permission.canEditBoard()) {
       throw new AgentToolError('not_allowed', 'Only the game master may change the board in this room.');
+    }
+  }
+
+  /**
+   * Refuses making something on the table, as making a thing of a kind or copying one does, where the
+   * room keeps it from this seat (`RolePermissionService.canMake`), as the screen offers neither then:
+   * a player offered nothing to make still makes a character of their own and a range. Nothing is
+   * asked of what is not laid on the table (`makingOfKind` answers null). A seat whose role may not
+   * change the table at all is held back as it always was.
+   */
+  private allowMaking(making: Making | null): void {
+    if (making === null || !this.permission.canEditTabletop()) return;
+    if (!this.permission.canMake(making)) {
+      throw new AgentToolError(
+        'not_allowed',
+        'Players may make only a character of their own and a range in this room; ask the game master.'
+      );
     }
   }
 

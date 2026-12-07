@@ -139,12 +139,14 @@ export class RolePermissionService {
    * do past it, as the questions above answer it. Read in a computed or a template, it follows both.
    */
   menuSeat(): MenuSeat {
-    return { role: this.role(), editsBoard: this.canEditBoard() };
+    return { role: this.role(), editsBoard: this.canEditBoard(), makes: this.canMake('thing') };
   }
 
   /**
    * Whether this reader may make something: any role but a guest, and a player the room offers nothing
-   * to make still a character of their own brought in, and a range.
+   * to make still a character of their own brought in, and a range. Every way a person makes or copies
+   * a thing on the table asks this, from a menu, the dock, a sheet, a drop, a file or the AI; what the
+   * game master set up makes, as a switch putting a piece out, is not asked of it.
    */
   canMake(making: Making): boolean {
     return mayMake(this.limits(), this.reader(), making);

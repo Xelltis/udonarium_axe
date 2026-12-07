@@ -227,7 +227,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   }),
 
   entry('tableObjects', 'placeDock', 'add_circle', {
-    audience: 'playing',
+    audience: 'maker',
     commands: ['widgetPlaceDock'],
     manual: 'tabletop#place-dock',
     way: true,

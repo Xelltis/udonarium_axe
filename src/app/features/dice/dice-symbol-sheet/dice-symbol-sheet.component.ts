@@ -4,6 +4,7 @@ import { DiceRollService } from '@axe/application/dice/dice-roll.service';
 import { SaveDataService } from '@axe/application/file/save-data.service';
 import { SaveProgress } from '@axe/application/file/save-progress';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
@@ -72,8 +73,15 @@ export class DiceSymbolSheetComponent {
   private readonly tabletop = inject(TabletopService);
   private readonly diceRoll = inject(DiceRollService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly rolePermission = inject(RolePermissionService);
 
   private readonly _diceSymbol = signal<DiceSymbol | null>(null);
+
+  /**
+   * Whether this seat may copy the die, which the copy button is offered by: one that may make things on
+   * the table (`RolePermissionService.canMake`), which the room may keep from its players.
+   */
+  readonly mayCopy = computed(() => this.rolePermission.canMake('thing'));
 
   /** The die this sheet edits, handed in by whoever opens the panel. */
   get diceSymbol(): DiceSymbol | null {
@@ -289,11 +297,12 @@ export class DiceSymbolSheetComponent {
 
   /**
    * Places a copy of the die beside the original, offset by 50 pixels each way, and plays the
-   * die-put sound; none of a die a room server withholds the face of from this user, which it says.
+   * die-put sound; none where this seat may not copy it ({@link mayCopy}), nor of a die a room server
+   * withholds the face of from this user, which it says.
    */
   clone() {
     const dice = this._diceSymbol();
-    if (!dice) return;
+    if (!dice || !this.mayCopy()) return;
     if (isWithheldHere(dice)) {
       this.snackbar.show(this.translateFn('feature.inventory.sheet.copyWithheld'));
       return;

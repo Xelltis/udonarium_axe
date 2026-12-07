@@ -28,7 +28,9 @@ export interface MaskMenuParams {
  * A user who is not scratching this mask is offered to start; the one who is gets finish and
  * cancel, which the callbacks carry out. A copy is placed one cell down and to the right, unlocked.
  * Every entry but making something elsewhere changes the mask, and is marked with it, so that the
- * menu offers those only to a reader who may change the board (`ContextMenuAction.writes`).
+ * menu offers those only to a reader who may change the board (`ContextMenuAction.writes`). The copy
+ * and making something are marked with what they make besides, so that the menu offers them only to a
+ * reader who may make things (`ContextMenuAction.makes`).
  */
 export function buildGameTableMaskContextMenu(params: MaskMenuParams): ContextMenuAction[] {
   const {
@@ -122,6 +124,7 @@ export function buildGameTableMaskContextMenu(params: MaskMenuParams): ContextMe
   });
   menuArray.push({
     name: t('feature.tabletop.contextMenu.copy'),
+    makes: 'thing',
     action: () => {
       copyMask(mask, gridSize);
       SoundEffect.play(PresetSound.cardPut);
@@ -140,6 +143,7 @@ export function buildGameTableMaskContextMenu(params: MaskMenuParams): ContextMe
     {
       name: t('feature.tabletop.contextMenu.createObject'),
       action: undefined,
+      makes: 'thing',
       subActions: createMenu.menuAt(objectPosition),
     },
   ];

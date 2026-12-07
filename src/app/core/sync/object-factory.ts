@@ -60,4 +60,9 @@ export class ObjectFactory {
   getAlias<T extends GameObject>(constructor: Type<T>): string {
     return this.aliasMap.get(constructor) ?? '';
   }
+
+  /** The class registered under an alias, or null where none is, without making anything of it. */
+  typeOf(alias: string): Type<GameObject> | null {
+    return this.constructorMap.get(alias) ?? null;
+  }
 }

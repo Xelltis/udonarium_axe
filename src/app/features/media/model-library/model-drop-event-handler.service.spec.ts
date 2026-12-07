@@ -66,7 +66,11 @@ describe('ModelDropEventHandlerService', () => {
         },
         {
           provide: RolePermissionService,
-          useValue: { canEditTabletop: () => canEditTabletop, canHandle: () => canEditTabletop },
+          useValue: {
+            canEditTabletop: () => canEditTabletop,
+            canHandle: () => canEditTabletop,
+            canMake: () => canEditTabletop,
+          },
         },
       ],
     });

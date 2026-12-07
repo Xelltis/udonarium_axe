@@ -257,12 +257,13 @@ export class AppComponent {
   /** The putting of a thing on the table from the dock, whose band is fetched the first time a thing is taken up. */
   protected readonly placing = inject(PlacingService);
   /**
-   * Whether this seat draws the dock of things to place: a seat that may place things, while it has
-   * not hidden it; its code is fetched the first time it is wanted.
+   * Whether this seat draws the dock of things to place: a seat that may make things on the table
+   * (`RolePermissionService.canMake`), while it has not hidden it; its code is fetched the first time
+   * it is wanted.
    */
   protected readonly placeDockWanted = computed(() => {
     this.objectChange.trackMyCursor();
-    return this.rolePermission.canEditTabletop() && this.widgets.placeDock();
+    return this.rolePermission.canMake('thing') && this.widgets.placeDock();
   });
   /** The same for a player's bar. */
   protected readonly plToolbarWanted = computed(() => {

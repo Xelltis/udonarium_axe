@@ -43,13 +43,14 @@ export function buildFloorPictureContextMenu(
   ];
   const object: ContextMenuAction[] = [
     buildLockToggleAction(picture.isLock, (locked) => hands.setLocked(locked), t),
-    { name: t('feature.tabletop.contextMenu.copy'), action: () => hands.copy() },
+    { name: t('feature.tabletop.contextMenu.copy'), makes: 'thing', action: () => hands.copy() },
     buildDeleteAction(picture, t),
     ...(hands.conceal ? [{ name: t('feature.boardSwitch.menu.conceal'), action: hands.conceal }] : []),
   ];
   const create: ContextMenuAction = {
     name: t('feature.tabletop.contextMenu.createObject'),
     action: undefined,
+    makes: 'thing',
     subActions: [...around.create],
   };
   return {

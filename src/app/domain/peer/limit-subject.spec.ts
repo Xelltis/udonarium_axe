@@ -3,7 +3,7 @@ import { Card } from '@axe/domain/card/card';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { BuffPalette, ChatPalette } from '@axe/domain/chat/chat-palette';
 import { DataElement } from '@axe/domain/data/data-element';
-import { limitSubjectOf, limitSubjectOfKind } from '@axe/domain/peer/limit-subject';
+import { limitSubjectOf, limitSubjectOfKind, makingOfKind } from '@axe/domain/peer/limit-subject';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { FogMemory } from '@axe/domain/tabletop/fog/fog-memory';
@@ -175,6 +175,19 @@ describe('what an object is to the limits a room puts on its players', () => {
 
     expect(board.filter((alias) => limitSubjectOfKind(alias).kind !== 'board')).toEqual([]);
     expect([...others, 'room', ''].filter((alias) => limitSubjectOfKind(alias).kind !== 'other')).toEqual([]);
+  });
+
+  it('makes a character of one’s own, a range, or a thing of every other kind laid on the table, and nothing of the rest', () => {
+    const things = [Card, TextNote, WhiteBoard, Terrain, GameTableMask, TableAmbience, FloorPicture, LightSource];
+
+    expect(makingOfKind(GameCharacter.aliasName)).toBe('own-character');
+    expect(makingOfKind(RangeArea.aliasName)).toBe('range');
+    expect(things.filter((kind) => makingOfKind(kind.aliasName) !== 'thing').map((kind) => kind.aliasName)).toEqual([]);
+    expect(
+      [GameTable.aliasName, BoardSwitch.aliasName, FogMemory.aliasName, 'room', 'chat-tab', '', 'no-such-kind'].map(
+        makingOfKind
+      )
+    ).toEqual([null, null, null, null, null, null, null]);
   });
 
   it('looks pieces up through what it is given to find them by', () => {

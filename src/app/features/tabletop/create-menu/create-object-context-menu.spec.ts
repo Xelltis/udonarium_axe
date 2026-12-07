@@ -55,6 +55,7 @@ describe('buildCreateObjectMenuGroups', () => {
       makeDeck: vi.fn(),
       makeFloorPicture: vi.fn(),
       editsBoard: () => true,
+      makesThings: () => true,
     };
   });
 
@@ -100,6 +101,35 @@ describe('buildCreateObjectMenuGroups', () => {
       'feature.tabletop.action.createSolidRange',
       'feature.whiteBoard.action.create',
     ]);
+  });
+
+  it('offers nothing at all to a seat that may not make things', () => {
+    expect(buildCreateObjectMenuGroups(position, { ...hands, makesThings: () => false })).toEqual([[], []]);
+    expect(buildTableCreateMenuGroups(position, { ...hands, makesThings: () => false })).toEqual([[], []]);
+  });
+
+  it('makes nothing from an entry offered before the seat came to be kept from making it', () => {
+    let makes = true;
+    let editsBoard = true;
+    const [first] = createEntryGroups({ ...hands, makesThings: () => makes, editsBoard: () => editsBoard });
+    const ambience = createEntryGroups(hands)[1].find((entry) => entry.id === 'ambience')!;
+    const keptAmbience = createEntryGroups({ ...hands, editsBoard: () => editsBoard })[1].find(
+      (entry) => entry.id === 'ambience'
+    )!;
+
+    makes = false;
+    first.find((entry) => entry.id === 'note')!.make!(position);
+    expect(actions['createTextNote']).not.toHaveBeenCalled();
+
+    makes = true;
+    editsBoard = false;
+    first.find((entry) => entry.id === 'terrain')!.make!(position);
+    keptAmbience.children![0].make!(position);
+    first.find((entry) => entry.id === 'note')!.make!(position);
+    ambience.children![0].make!(position);
+    expect(actions['createTerrain']).not.toHaveBeenCalled();
+    expect(actions['createTextNote']).toHaveBeenCalledTimes(1);
+    expect(actions['createTableAmbience']).toHaveBeenCalledTimes(1);
   });
 
   it('makes what is picked at the point, with a sound, and picks out what has a place to be worked on', () => {
@@ -194,6 +224,7 @@ describe('what the table can have made on it', () => {
       makeDeck: vi.fn(),
       makeFloorPicture: vi.fn(),
       editsBoard: () => true,
+      makesThings: () => true,
     };
   });
 

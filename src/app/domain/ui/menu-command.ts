@@ -81,9 +81,11 @@ export function menuSurfaceTakesGroups(surface: MenuSurface): boolean {
  *
  * `playing` is everyone at the table but those watching; `player` is the players alone, for the
  * things a master has their own of; `boardEditor` is whoever may change the board, which is everyone
- * playing but a player where the room keeps the board to the game master.
+ * playing but a player where the room keeps the board to the game master; `maker` is whoever may make
+ * things on the table, which is everyone playing but a player where the room offers players nothing to
+ * make.
  */
-export type MenuAudience = 'anyone' | 'playing' | 'player' | 'gameMaster' | 'boardEditor';
+export type MenuAudience = 'anyone' | 'playing' | 'player' | 'gameMaster' | 'boardEditor' | 'maker';
 
 /**
  * The seat a menu is offered to: the role it holds, and what the room lets it do past what the role
@@ -93,6 +95,8 @@ export interface MenuSeat {
   readonly role: PeerRole;
   /** Whether the room lets the seat change the board (`RolePermissionService.canEditBoard`). */
   readonly editsBoard: boolean;
+  /** Whether the room lets the seat make things on the table (`RolePermissionService.canMake`). */
+  readonly makes: boolean;
 }
 
 /** The things switched on and off, each named by what it switches. */
@@ -408,7 +412,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   widget('widgetMiniPlayer', 'play_circle', 'app.fab.miniPlayer', { testId: 'seat-widget-miniPlayer' }),
   widget('widgetHotbar', 'apps', 'feature.hotbar.toggle', { audience: 'playing', testId: 'seat-widget-hotbar' }),
   widget('widgetPlaceDock', 'add_circle', 'feature.placeDock.toggle', {
-    audience: 'playing',
+    audience: 'maker',
     testId: 'seat-widget-placeDock',
   }),
 
@@ -511,6 +515,8 @@ export function isAudienceOffered(audience: MenuAudience, seat: MenuSeat): boole
       return role === PeerRole.GameMaster;
     case 'boardEditor':
       return seat.editsBoard;
+    case 'maker':
+      return seat.makes;
   }
 }
 

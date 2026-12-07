@@ -941,7 +941,7 @@ export class GameObjectInventoryComponent {
   }
 
   private cloneGameObject(gameObject: TabletopObject) {
-    if (!this.mayHandle(gameObject) || isWithheldHere(gameObject)) return;
+    if (!this.mayHandle(gameObject) || !this.rolePermission.canMake('thing') || isWithheldHere(gameObject)) return;
     copyPartsAlong(gameObject, gameObject.clone());
   }
 
