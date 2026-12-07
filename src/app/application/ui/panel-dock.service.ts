@@ -96,7 +96,7 @@ export class PanelDockService {
   /**
    * How wide the columns are asked to be: as kept for each side a panel is docked at, and none
    * elsewhere, before they are fitted to the screen. Where only tools stand, a column is as wide as
-   * the widest of them floated, and a band as high as the highest is laid out.
+   * the widest of them is laid out, and a band as high as the highest.
    */
   readonly asked = computed<DockColumns>(
     () => {
@@ -105,12 +105,10 @@ export class PanelDockService {
         const held = docked.filter((one) => one.spot.side === side);
         if (held.length < 1) return 0;
         if (held.some((one) => !isDockedTool(one.frame))) return columnWidthAt(this.widths(), side);
-        const across = (one: DockedFrame) =>
-          isDockBand(side)
-            ? isDockedTool(one.frame)
-              ? one.frame.toolHeight()
-              : 0
-            : (one.frame.docking()?.before.width ?? 0);
+        const across = (one: DockedFrame) => {
+          if (!isDockedTool(one.frame)) return 0;
+          return isDockBand(side) ? one.frame.toolHeight() : one.frame.toolWidth();
+        };
         return Math.round(Math.max(...held.map(across)));
       };
       return { left: at('left'), right: at('right'), top: at('top'), bottom: at('bottom') };

@@ -24,7 +24,8 @@ const FLOATING = { left: 300, top: 60 };
   template: `
     @if (shown()) {
       <div
-        class="fixed top-0 left-0 z-100"
+        class="fixed top-0 left-0"
+        style="z-index: 100"
         appDraggable
         [appWidgetPlace]="'probe'"
         [widgetFallback]="fallback"
@@ -114,15 +115,15 @@ describe('ToolDockDirective', () => {
     await carry({ x: FLOATING.left + 10, y: FLOATING.top + 10 }, point);
   }
 
-  it('docks the tool in a column of its own as wide as it floated, behind the panels that float', async () => {
+  it('docks the tool in a column of its own as wide as it is, behind the panels that float', async () => {
     await dockedAt({ x: 4, y: 400 });
 
     expect(dock.columns()).toEqual({ left: TOOL.width, right: 0, top: 0, bottom: 0 });
     expect(tool().style.left).toBe('0px');
     expect(tool().style.top).toBe('0px');
-    expect(tool().style.width).toBe(`${TOOL.width}px`);
-    expect(tool().style.zIndex).toBe('0');
+    expect(tool().style.width).toBe('');
     expect(tool().getAttribute(DOCKED_TOOL_ATTRIBUTE)).toBe('left');
+    expect(tool().style.getPropertyValue('--axe-tool-layer')).toBe('100');
   });
 
   it('docks the tool in a band as high as it is laid out, across the screen', async () => {
@@ -169,8 +170,8 @@ describe('ToolDockDirective', () => {
     expect(directives().toolDock.docking()).toBeNull();
     expect(dock.columns().left).toBe(0);
     expect(tool().style.width).toBe('');
-    expect(tool().style.zIndex).toBe('');
     expect(tool().hasAttribute(DOCKED_TOOL_ATTRIBUTE)).toBe(false);
+    expect(tool().style.getPropertyValue('--axe-tool-layer')).toBe('');
   });
 
   it('offers the way back from a right click on the bare ground of a docked tool, to where it floated', async () => {
@@ -245,13 +246,44 @@ describe('ToolDockDirective', () => {
     expect(directives().toolDock.docking()).not.toBeNull();
     expect({ left: tool().style.left, top: tool().style.top }).toEqual(floated);
     expect(tool().style.width).toBe('');
+    expect(tool().hasAttribute(DOCKED_TOOL_ATTRIBUTE)).toBe(false);
 
     compact.set(false);
     fixture.detectChanges();
     await fixture.whenStable();
 
     expect(tool().style.left).toBe('0px');
-    expect(tool().style.width).toBe(`${TOOL.width}px`);
+    expect(tool().getAttribute(DOCKED_TOOL_ATTRIBUTE)).toBe('left');
+  });
+
+  it('makes a column of tools alone as wide as the tool is laid out, following it as it changes', async () => {
+    await dockedAt({ x: SCREEN.width - 4, y: 400 });
+
+    expect(dock.columns().right).toBe(TOOL.width);
+    expect(tool().style.left).toBe(`${SCREEN.width - TOOL.width}px`);
+
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(56);
+    directives().toolDock.redraw();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(dock.columns().right).toBe(56);
+    expect(tool().style.left).toBe(`${SCREEN.width - 56}px`);
+  });
+
+  it('makes the tool as wide as its column once a panel stands beside it, and as wide as it is once the panel goes', async () => {
+    await dockedAt({ x: 4, y: 400 });
+    dockStandIns({ left: 300 });
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(tool().style.width).toBe('300px');
+
+    dockStandIns({});
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(tool().style.width).toBe('');
   });
 
   it('writes down no place for a widget let go of to be docked, nor moves it while it is docked', async () => {

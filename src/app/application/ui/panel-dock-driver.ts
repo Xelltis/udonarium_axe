@@ -16,11 +16,19 @@ export interface DockableFrame {
    * docked, which it is drawn as high as. A frame of panels has none, and fills its place instead.
    */
   toolHeight?(): number;
+  /**
+   * How wide a tool is laid out of itself, in px, read as a signal: a column of tools alone is as
+   * wide as the widest of them. A tool made as wide as its band, or as a column it shares with a
+   * panel, answers that width.
+   */
+  toolWidth?(): number;
 }
 
 /** Whether what is docked is a tool, drawn as high as it is laid out, rather than a frame of panels. */
-export function isDockedTool(frame: DockableFrame): frame is DockableFrame & { toolHeight(): number } {
-  return typeof frame.toolHeight === 'function';
+export function isDockedTool(
+  frame: DockableFrame
+): frame is DockableFrame & { toolHeight(): number; toolWidth(): number } {
+  return typeof frame.toolHeight === 'function' && typeof frame.toolWidth === 'function';
 }
 
 /**

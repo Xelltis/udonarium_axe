@@ -273,9 +273,14 @@ body {
   top: calc(50% + (var(--axe-table-top, 0px) - var(--axe-table-bottom, 0px)) / 2);
 }
 
-/* A tool docked at an edge of the screen stands behind the panels that float, as docked panels do, and comes
-   back to the layer it floats on while it holds the focus, so that what it opens is seen in front of them.
-   ToolDockDirective marks it, and keeps that layer in --axe-tool-layer. */
+/* A tool docked at an edge of the screen stands behind the panels that float, on the layer of docked panels
+   (Z_DOCKED_PANEL), and comes back to the layer it floats on while it holds the focus, so that what it opens
+   is seen in front of them. ToolDockDirective marks it, and keeps that layer in --axe-tool-layer. Both win
+   over the layer the tool's own style binds. */
+[data-docked-tool] {
+  z-index: 0 !important;
+}
+
 [data-docked-tool]:focus-within {
   z-index: var(--axe-tool-layer) !important;
 }

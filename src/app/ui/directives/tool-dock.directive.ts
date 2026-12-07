@@ -18,9 +18,8 @@ import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import type { DockHost } from '@axe/application/ui/panel-dock-driver';
 import { PanelDragService } from '@axe/application/ui/panel-drag.service';
 import { pointerOf } from '@axe/application/ui/panel-drag-helpers';
-import type { DockSide, PanelDocking } from '@axe/domain/ui/panel-dock';
+import { type DockSide, isDockBand, type PanelDocking } from '@axe/domain/ui/panel-dock';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
-import { Z_DOCKED_PANEL } from '@axe/ui/z-layers';
 
 /** The attribute a docked tool carries, naming the side it is docked at, for its own look to read. */
 export const DOCKED_TOOL_ATTRIBUTE = 'data-docked-tool';
@@ -30,8 +29,10 @@ export const DOCKED_TOOL_ATTRIBUTE = 'data-docked-tool';
  * docked at an edge of the screen as a panel is: carried by where it is taken hold of to the edge, it
  * stands there in a column or a band of its own, or beside a panel, and the table shrinks by it.
  *
- * A docked tool is drawn as wide as its column or band and as high as it is laid out across it, so
- * that a column or a band of tools alone is as thick as they are. It stands behind the panels that
+ * A docked tool is drawn as wide as its band, or as a column it shares with a panel, and as high as
+ * it is laid out across it, so that a band of tools alone is as high as they are. In a column of
+ * tools alone it keeps its own width, the column as wide as the widest, and stands against the
+ * edge of the screen. It stands behind the panels that
  * float, as docked panels do, coming in front of them while it holds the focus, so what it opens is
  * seen. It is pulled off by being dragged away far enough, back at the size it floated at, and put
  * back where it floated by the entry its right click offers. A tool that goes, as one hidden does,
@@ -69,31 +70,42 @@ export class ToolDockDirective implements DockHost {
   readonly side = computed<DockSide | null>(() => this.docking()?.spot.side ?? null);
 
   private readonly laidOut = signal(0);
+  private readonly laidOutWidth = signal(0);
+  /** How wide the box the tool is docked at is, as last drawn; null while it floats. */
+  private readonly drawnWidth = signal<number | null>(null);
+  /** Whether the tool is made as wide as its box: in a band, or in a column beside a panel. */
+  private readonly fillsWidth = computed(() => {
+    const side = this.side();
+    return side !== null && (isDockBand(side) || this.dock.holdsPanel(side));
+  });
   private readonly carrying = signal(false);
   private grip: { x: number; y: number } | null = null;
   private dragFrom: PanelBox | null = null;
   /** What the tool's own style said of its width before it was drawn docked, put back as it floats. */
   private keptWidth: string | null = null;
-  private keptLayer: string | null = null;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
     destroyRef.onDestroy(this.dock.register(this));
     effect(() => this.dock.driver()?.follow(this));
     effect(() => {
+      this.dock.allowed();
+      this.docking();
+      untracked(() => this.restack());
+    });
+    effect(() => {
       const docking = this.docking();
       if (!docking || (this.enabled() && this.dock.allowed())) return;
       untracked(() => (this.enabled() ? this.floatAt(docking.before) : this.undock()));
     });
     effect(() => {
-      const side = this.side();
-      if (side) this.element.setAttribute(DOCKED_TOOL_ATTRIBUTE, side);
-      else this.element.removeAttribute(DOCKED_TOOL_ATTRIBUTE);
+      const width = this.fillsWidth() ? this.drawnWidth() : null;
+      untracked(() => this.writeWidth(width));
     });
     afterNextRender(() => {
-      this.laidOut.set(this.element.offsetHeight);
+      this.measure();
       if (typeof ResizeObserver === 'undefined') return;
-      const observer = new ResizeObserver(() => this.laidOut.set(this.element.offsetHeight));
+      const observer = new ResizeObserver(() => this.measure());
       observer.observe(this.element);
       destroyRef.onDestroy(() => observer.disconnect());
     });
@@ -162,20 +174,39 @@ export class ToolDockDirective implements DockHost {
     return this.laidOut();
   }
 
+  toolWidth(): number {
+    return this.laidOutWidth();
+  }
+
   toggleMinimize(): void {}
 
-  /** Stands the tool at the box it is docked at: as wide as the box, and as high as it is laid out across it. */
+  /**
+   * Stands the tool at the box it is docked at, as high as it is laid out across it: as wide as the
+   * box where it fills it (see `fillsWidth`), and otherwise as wide as it is, against the edge of
+   * the screen the box stands at.
+   */
   applyPanelBox(_panel: HTMLElement, left: number, top: number, width: number): void {
-    this.keptWidth ??= this.element.style.width;
-    this.element.style.left = `${left}px`;
+    this.drawnWidth.set(width);
+    const fills = this.fillsWidth();
+    this.writeWidth(fills ? width : null);
+    const against = !fills && this.side() === 'right' ? width - this.element.offsetWidth : 0;
+    this.element.style.left = `${left + Math.max(0, against)}px`;
     this.element.style.top = `${top}px`;
-    this.element.style.width = `${width}px`;
+  }
+
+  /**
+   * Draws the tool again where it is docked, for a host that has changed its size or its look in a
+   * way the tool does not see, as a binding of its own width does.
+   */
+  redraw(): void {
+    this.measure();
+    this.dock.driver()?.draw(this);
   }
 
   /** Stands the tool floating at a corner, as wide as it is of itself. */
   floatAt(box: PanelBox): void {
-    if (this.keptWidth !== null) this.element.style.width = this.keptWidth;
-    this.keptWidth = null;
+    this.drawnWidth.set(null);
+    this.writeWidth(null);
     this.element.style.left = `${box.left}px`;
     this.element.style.top = `${box.top}px`;
   }
@@ -189,28 +220,45 @@ export class ToolDockDirective implements DockHost {
   }
 
   /**
-   * Stands the tool on the layer of docked panels while it is docked, keeping the layer it floats on
-   * for it to come in front at while it holds the focus, and back on that layer once it floats.
+   * Marks the tool with the side it is docked at (see `DOCKED_TOOL_ATTRIBUTE`), on a screen docking
+   * holds on, which stands it on
+   * the layer of docked panels, keeping the layer it floats on for it to come in front at while it
+   * holds the focus; and takes the mark off once it floats, back on that layer. The layers are the
+   * page's style sheet's to draw, so whatever the tool's own binds of its layer stays its own.
    */
   restack(): void {
-    const style = this.element.style;
-    if (this.docking()) {
-      if (this.keptLayer !== null) return;
-      this.keptLayer = style.zIndex;
-      style.setProperty('--axe-tool-layer', getComputedStyle(this.element).zIndex);
-      style.zIndex = `${Z_DOCKED_PANEL}`;
+    const side = this.dock.allowed() ? this.docking()?.spot.side : undefined;
+    if (!side) {
+      this.element.removeAttribute(DOCKED_TOOL_ATTRIBUTE);
+      this.element.style.removeProperty('--axe-tool-layer');
       return;
     }
-    if (this.keptLayer === null) return;
-    style.zIndex = this.keptLayer;
-    style.removeProperty('--axe-tool-layer');
-    this.keptLayer = null;
+    if (!this.element.hasAttribute(DOCKED_TOOL_ATTRIBUTE)) {
+      this.element.style.setProperty('--axe-tool-layer', getComputedStyle(this.element).zIndex);
+    }
+    this.element.setAttribute(DOCKED_TOOL_ATTRIBUTE, side);
   }
 
   regrab(left: number, top: number): void {
     this.element.style.left = `${left}px`;
     this.element.style.top = `${top}px`;
     this.draggable.regrab(left, top);
+  }
+
+  /** Makes the tool as wide as this, or as wide as its own style says where none is given. */
+  private writeWidth(width: number | null): void {
+    if (width === null) {
+      if (this.keptWidth !== null) this.element.style.width = this.keptWidth;
+      this.keptWidth = null;
+      return;
+    }
+    this.keptWidth ??= this.element.style.width;
+    this.element.style.width = `${width}px`;
+  }
+
+  private measure(): void {
+    this.laidOut.set(this.element.offsetHeight);
+    this.laidOutWidth.set(this.element.offsetWidth);
   }
 
   /** The size the tool is carried at: as it floated before it was docked, or as it is. */
