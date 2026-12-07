@@ -50,7 +50,7 @@ export class TopDownLookService {
   readonly tableInView = this.tabletop.tableInView;
 
   /** The look the table in view advises, or null where it advises none. */
-  readonly advice = computed<TopDownLook | null>(() => topDownAdviceOf(this.tabletop.currentTableVersion()), {
+  readonly advice = computed<TopDownLook | null>(() => topDownAdviceOf(this.tabletop.currentTableFields()), {
     equal: (a, b) => a === b || (!!a && !!b && sameTopDownLook(a, b)),
   });
 

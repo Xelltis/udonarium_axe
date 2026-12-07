@@ -276,7 +276,7 @@ export class TablePiecesService {
    */
   private readonly tableShape = computed<TableShape>(
     () => {
-      const table = this.tabletop.currentTableVersion();
+      const table = this.tabletop.currentTableFields();
       return {
         gridSize: table.gridSize,
         gridType: table.gridType,
@@ -588,7 +588,7 @@ export class TablePiecesService {
     () => {
       this.objectChange.fileVersion();
       return new Set(
-        tableWallSettings(this.tabletop.currentTableVersion())
+        tableWallSettings(this.tabletop.currentTableFields())
           .filter((wall) => wall.shown && this.images.getEmptyOr(wall.imageIdentifier).url)
           .map((wall) => wall.surface)
       );
@@ -610,7 +610,7 @@ export class TablePiecesService {
 
   private readonly characterLook = computed<CharacterLook>(
     () => {
-      const table = this.tabletop.currentTableVersion();
+      const table = this.tabletop.currentTableFields();
       const mode2d = this.tabletop.mode2d();
       this.objectChange.versionOf('Config')();
       const rules = this.roomRules.rulesFor(table);
@@ -772,7 +772,7 @@ export class TablePiecesService {
     () => {
       this.theme.resolved();
       return {
-        gridSize: this.tabletop.currentTableVersion().gridSize,
+        gridSize: this.tabletop.currentTableFields().gridSize,
         thick: !this.tabletop.mode2d(),
         plate: this.theme.cssColor(STACK_PLATE_COLOUR_PROPERTY, STACK_PLATE_COLOUR),
       };
@@ -824,7 +824,7 @@ export class TablePiecesService {
     () => {
       this.theme.resolved();
       return {
-        gridSize: this.tabletop.currentTableVersion().gridSize,
+        gridSize: this.tabletop.currentTableFields().gridSize,
         facesEye: this.tabletop.imageBillboard() || this.tabletop.mode2d() || this.eyes.scene() !== null,
         owned: this.theme.cssColor(OWNED_FRAME_COLOUR_PROPERTY, DICE_FRAME_COLOUR),
         seesHidden: this.rolePermission.canSeeHidden(),

@@ -127,7 +127,7 @@ export class AgentEventLog {
     });
     effect(() => {
       if (!this.running()) return;
-      const table = this.tabletop.currentTableVersion();
+      const table = this.tabletop.currentTableFields();
       untracked(() => {
         if (table.identifier === this.tableId) return;
         this.tableId = table.identifier;

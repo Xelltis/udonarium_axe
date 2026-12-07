@@ -183,7 +183,7 @@ export class Table3dService {
    * as anything else of the table does.
    */
   private readonly underClockSky = computed(
-    () => tableSkyKindOf(this.tabletop.currentTableVersion()?.skyKind) === 'clock'
+    () => tableSkyKindOf(this.tabletop.currentTableFields()?.skyKind) === 'clock'
   );
 
   /** How far through the story's day it is, from 0 at midnight to 1. */
@@ -294,7 +294,7 @@ export class Table3dService {
   /** How large the board is, which tells only as it grows or shrinks, not as anything on the table changes. */
   private readonly boardSize = computed(
     () => {
-      const table = this.tabletop.currentTableVersion();
+      const table = this.tabletop.currentTableFields();
       const gridSize = table.gridSize > 0 ? table.gridSize : 50;
       return { widthPx: table.width * gridSize, depthPx: table.height * gridSize, gridSize };
     },
@@ -491,7 +491,7 @@ export class Table3dService {
       if (!weather || !this.motion.enabled()) return null;
       const fall = weatherFallOf(weather.kind, weather.color, weather.density);
       if (!fall) return null;
-      const table = this.tabletop.currentTableVersion();
+      const table = this.tabletop.currentTableFields();
       return {
         fall,
         board: { width: table.width * table.gridSize, depth: table.height * table.gridSize },

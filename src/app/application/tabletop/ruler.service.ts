@@ -78,7 +78,7 @@ export class RulerService {
    */
   readonly others = computed<readonly OthersRuler[]>(() => {
     this.objectChange.collectionOf(PeerCursor.aliasName)();
-    const table = this.tabletop.currentTableVersion();
+    const table = this.tabletop.currentTableFields();
     const mine = PeerCursor.myCursor?.identifier;
     const rulers: OthersRuler[] = [];
     for (const cursor of this.objectStore.getObjects<PeerCursor>(PeerCursor)) {
@@ -123,7 +123,7 @@ export class RulerService {
     };
     let table = untracked(() => this.tabletop.currentTable.identifier);
     effect(() => {
-      const now = this.tabletop.currentTableVersion().identifier;
+      const now = this.tabletop.currentTableFields().identifier;
       if (now === table) return;
       table = now;
       untracked(() => this.clear());
