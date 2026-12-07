@@ -49,8 +49,12 @@ import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import { topLeftFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import {
   FAB_COLUMN_CLASSES,
+  FAB_DOCKED_BAND_HEAD_CLASSES,
   FAB_DOCKED_BAND_ITEM_CLASSES,
+  FAB_DOCKED_COLUMN_HEAD_CLASSES,
   FAB_DOCKED_COLUMN_ROW_CLASSES,
+  FAB_DOCKED_FRAME_CLASSES,
+  FAB_DOCKED_LIST_CLASSES,
   FAB_GUIDE_DRAWER_CLASSES,
   FAB_GUIDE_ROW_CLASSES,
   fabBandLabelClasses,
@@ -143,6 +147,17 @@ export class FabDrawerComponent {
     if (this.dockedColumn()) return FAB_DOCKED_COLUMN_ROW_CLASSES;
     if (this.dockedBand()) return FAB_DOCKED_BAND_ITEM_CLASSES;
     return this.guide.shown() ? FAB_GUIDE_ROW_CLASSES : '';
+  });
+
+  /** The frame the menu is drawn in docked, as one with its list, and the list's own frame left off; none floating. */
+  protected readonly fabDockedFrame = computed(() => (this.dockedSide() === null ? '' : FAB_DOCKED_FRAME_CLASSES));
+  protected readonly fabDockedList = computed(() => (this.dockedSide() === null ? '' : FAB_DOCKED_LIST_CLASSES));
+
+  /** How the button is drawn docked: the row at the head of the list down a column, the handle at its left across a band. */
+  protected readonly fabButtonLook = computed(() => {
+    if (this.dockedColumn()) return FAB_DOCKED_COLUMN_HEAD_CLASSES;
+    if (this.dockedBand()) return FAB_DOCKED_BAND_HEAD_CLASSES;
+    return '';
   });
 
   /**
@@ -374,6 +389,11 @@ export class FabDrawerComponent {
     if (!this.pointers.isAllowedToOpenContextMenu) return;
     event.preventDefault();
     event.stopPropagation();
+    this.openButtonMenu();
+  }
+
+  /** What the button offers, opened at the pointer: by a right click, and by a press while the menu is docked. */
+  private openButtonMenu(): void {
     this.contextMenuService.open(
       this.pointers.pointers[0],
       [
@@ -397,6 +417,18 @@ export class FabDrawerComponent {
   private async resetEveryMenu(): Promise<void> {
     if (!(await this.confirm.ask(this.t('feature.menuEditor.resetAllConfirm')))) return;
     for (const surface of MENU_SURFACES) this.menuLayouts.reset(surface);
+  }
+
+  /**
+   * Takes the menu in or out as the button is pressed; docked, where it stands out, opens what a
+   * right click on the button offers instead, which a touch could not reach otherwise.
+   */
+  protected pressButton(): void {
+    if (!this.buttonToggles()) {
+      this.openButtonMenu();
+      return;
+    }
+    this.toggleFab();
   }
 
   protected toggleFab(): void {

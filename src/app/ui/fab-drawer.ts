@@ -109,6 +109,30 @@ export const FAB_DOCKED_BAND_ITEM_CLASSES =
   'h-auto! min-h-11 w-auto! max-w-28 min-w-16 flex-col gap-0.5 px-1 py-1 text-center text-[10px]/3';
 
 /**
+ * The menu docked at an edge, drawn as one frame with its list: the frame the list floats in of
+ * itself is left off the list, and the button stands at its head.
+ */
+export const FAB_DOCKED_FRAME_CLASSES =
+  'rounded-ui-lg border border-solid border-ui-border-panel bg-ui-panel shadow-ui-md overflow-hidden';
+
+/** The list of the menu docked at an edge, which stands in the frame of the menu (see {@link FAB_DOCKED_FRAME_CLASSES}). */
+export const FAB_DOCKED_LIST_CLASSES = 'border-0! rounded-none! shadow-none! bg-transparent!';
+
+/**
+ * The button of the menu docked in a column: the row at the head of the list, its mark and the
+ * word for the menu, ruled off from the list under it.
+ */
+export const FAB_DOCKED_COLUMN_HEAD_CLASSES =
+  'm-0! size-auto! h-9! w-full! justify-start! gap-2 rounded-none! border-x-0! border-t-0! border-b! bg-transparent! px-3 text-left text-[12px] text-ui-dim! shadow-none! hover:text-ui-accent! [&_i]:text-[20px]!';
+
+/**
+ * The button of the menu docked in a band: a handle at the left of the list, its mark over the word
+ * for the menu, ruled off from the list beside it.
+ */
+export const FAB_DOCKED_BAND_HEAD_CLASSES =
+  'm-0! size-auto! min-w-16 flex-col! gap-0.5 self-stretch rounded-none! border-y-0! border-l-0! border-r! bg-transparent! px-2 text-[10px]/3 text-ui-dim! shadow-none! hover:text-ui-accent! [&_i]:text-[20px]!';
+
+/**
  * Where something opened from an item in the drawer is hung: beside the drawer, on the same side
  * the names of its items are written on, so it opens onto the screen rather than off it.
  */

@@ -4,9 +4,9 @@
   data-testid="fab-menu"
   data-table-anchor
   [class.open]="fabOpen() || guide.shown() || dockedSide() !== null"
+  [ngClass]="fabDockedFrame()"
   [class.w-auto!]="dockedBand() !== null"
   [class.items-stretch]="dockedColumn()"
-  [class.gap-2]="dockedSide() !== null"
   [class.items-center]="dockedBand() !== null"
   [class.flex-col-reverse]="dockedSide() === 'left' || dockedSide() === 'right'"
   [class.flex-row-reverse]="dockedBand() !== null"
@@ -22,7 +22,12 @@
 >
   <nav
     class="panel-no-drag border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md dense:w-11 dense:[@media(max-height:760px)]:w-24 pointer-events-none absolute z-8 w-14 cursor-default border border-solid opacity-0 [backdrop-filter:blur(24px)_saturate(1.5)] transition-[transform,opacity] duration-240 ease-[cubic-bezier(0.22,1,0.36,1)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] group-[.open]:pointer-events-auto group-[.open]:translate-y-0 group-[.open]:opacity-100 [@media(max-height:760px)]:w-28"
-    [ngClass]="[fabDrawerPlace(), fabNameSide(), guide.shown() && dockedSide() === null ? fabGuideDrawer : '']"
+    [ngClass]="[
+      fabDrawerPlace(),
+      fabNameSide(),
+      fabDockedList(),
+      guide.shown() && dockedSide() === null ? fabGuideDrawer : '',
+    ]"
     [class.static!]="dockedSide() !== null"
     [class.w-auto!]="dockedBand() !== null"
     [class.w-full!]="dockedColumn()"
@@ -163,8 +168,8 @@
   }
   <button
     class="border-ui-border-panel bg-ui-panel shadow-ui-md text-ui-muted hover:text-ui-accent group-[.open]:bg-ui-elevated group-[.open]:text-ui-accent dense:size-10 dense:[&_i]:text-[20px] relative z-10 flex size-12 cursor-pointer items-center justify-center rounded-full border border-solid [backdrop-filter:blur(24px)_saturate(1.5)] transition-[color,background,box-shadow,transform] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] group-[.open]:shadow-[0_0_0_2px_var(--ui-accent-glow),var(--ui-shadow-md)] hover:shadow-[0_0_0_2px_var(--ui-accent-glow),var(--ui-shadow-md)] [&_i]:text-[24px] [&_i]:leading-none [&_i]:transition-transform [&_i]:duration-220 [&_i]:ease-in-out"
-    [ngClass]="buttonToggles() ? 'group-[.open]:[&_i]:rotate-90' : ''"
-    (click)="toggleFab()"
+    [ngClass]="buttonToggles() ? 'group-[.open]:[&_i]:rotate-90' : fabButtonLook()"
+    (click)="pressButton()"
     (contextmenu)="onFabContextMenu($event)"
     [attr.aria-label]="
       !buttonToggles()
@@ -180,5 +185,8 @@
     data-spot-side="beside"
   >
     <i class="material-icons">{{ fabOpen() && buttonToggles() ? 'close' : 'menu' }}</i>
+    @if (dockedSide() !== null) {
+      <span class="pointer-events-none" data-testid="fab-docked-head-name">{{ 'app.fab.menuName' | transloco }}</span>
+    }
   </button>
 </div>

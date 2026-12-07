@@ -109,7 +109,7 @@ test.describe('docking a tool at an edge of the screen', () => {
     await expect.poll(async () => (await table.boundingBox())?.y).toBe(0);
   });
 
-  test('docks the menu button down a column at the left with its list out, and pulls it off by a drag', async ({
+  test('docks the menu button down a column at the left with its list out, offers the way off from its head, and pulls it off by a drag', async ({
     page,
   }) => {
     await settleIn(page);
@@ -126,6 +126,10 @@ test.describe('docking a tool at an edge of the screen', () => {
 
     await button.click();
     await expect(page.getByTestId('fab-entry-media')).toBeVisible();
+    const offered = page.locator('context-menu');
+    await expect(offered.getByText('ドッキング解除')).toBeVisible();
+    await page.mouse.click(column.width + 300, 300);
+    await expect(offered).toHaveCount(0);
 
     const grip = (await button.boundingBox())!;
     await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);

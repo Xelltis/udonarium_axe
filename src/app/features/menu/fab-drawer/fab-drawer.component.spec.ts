@@ -391,15 +391,39 @@ describe('FabDrawerComponent', () => {
       expect(root.querySelector('[data-testid="menu-sheet"]')).toBeNull();
     });
 
-    it('stays out when its button is pressed, which says so', async () => {
+    it('stays out when its button is pressed, which opens what a right click on it offers, the way off its edge among it', async () => {
+      const offered: string[] = [];
+      vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(((
+        _point: unknown,
+        actions: { name: string }[]
+      ) => {
+        offered.push(...actions.map((action) => action.name));
+      }) as never);
       await dockAt('right');
       toggle().click();
       fixture.detectChanges();
 
       expect(drawer().classList).toContain('open');
       expect(toggle().getAttribute('aria-expanded')).toBe('true');
-      expect(toggle().getAttribute('aria-label')).toBe('メニュー（右クリックで編集・ドッキング解除）');
+      expect(toggle().getAttribute('aria-label')).toBe('メニュー（押すか右クリックで編集・ドッキング解除）');
+      expect(offered).toContain('メニューの編集');
+      expect(offered.at(-1)).toBe('ドッキング解除');
       expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.menuState)!)).toMatchObject({ open: false });
+    });
+
+    it('stands its button at the head of the list as a row down a column and a handle across a band, named', async () => {
+      await dockAt('left');
+
+      expect(drawer().classList).toContain('border-ui-border-panel');
+      expect(nav().classList).toContain('border-0!');
+      expect(toggle().classList).toContain('w-full!');
+      expect(toggle().querySelector('[data-testid="fab-docked-head-name"]')?.textContent?.trim()).toBe('メニュー');
+
+      await dockAt('bottom');
+
+      expect(toggle().classList).toContain('flex-col!');
+      expect(toggle().classList).toContain('border-r!');
+      expect(toggle().querySelector('[data-testid="fab-docked-head-name"]')?.textContent?.trim()).toBe('メニュー');
     });
 
     it('lays its items out across a band, each mark with its name written under it', async () => {
@@ -442,6 +466,10 @@ describe('FabDrawerComponent', () => {
       await fixture.whenStable();
 
       expect(nav().querySelector('[data-testid="fab-docked-name"]')).toBeNull();
+      expect(toggle().querySelector('[data-testid="fab-docked-head-name"]')).toBeNull();
+      expect(drawer().classList).not.toContain('border-ui-border-panel');
+      expect(toggle().classList).toContain('rounded-full');
+      expect(toggle().classList).not.toContain('w-full!');
       expect(nav().querySelector('li[data-fab-node]')!.classList).not.toContain('after:hidden');
     });
 
