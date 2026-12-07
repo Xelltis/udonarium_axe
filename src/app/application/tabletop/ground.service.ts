@@ -50,7 +50,7 @@ export class GroundService {
 
   /** How high the ground stands at a point of the board, in table pixels. */
   heightPxAt(x: number, y: number): number {
-    const gridSize = untracked(this.tabletop.currentTableVersion).gridSize;
+    const gridSize = this.tabletop.currentTable.gridSize;
     if (!(gridSize > 0)) return 0;
     return untracked(this.surface).heightAt(x / gridSize, y / gridSize) * gridSize;
   }
@@ -60,7 +60,7 @@ export class GroundService {
    * of them in the order of `GROUND_PAINT_LAYERS`, or null where it wears none.
    */
   paintPxAt(x: number, y: number): Uint8Array | null {
-    const gridSize = untracked(this.tabletop.currentTableVersion).gridSize;
+    const gridSize = this.tabletop.currentTable.gridSize;
     if (!(gridSize > 0)) return null;
     return untracked(this.surface).paintAt(
       Math.round((x / gridSize) * GROUND_SAMPLES_PER_CELL),
@@ -70,7 +70,7 @@ export class GroundService {
 
   /** How far the ground under a box of the board lifts what stands on it, in table pixels (`lowestGroundPxIn`). */
   lowestPxIn(x: number, y: number, width: number, height: number): number {
-    const gridSize = untracked(this.tabletop.currentTableVersion).gridSize;
+    const gridSize = this.tabletop.currentTable.gridSize;
     return lowestGroundPxIn(untracked(this.surface), gridSize, x, y, width, height);
   }
 

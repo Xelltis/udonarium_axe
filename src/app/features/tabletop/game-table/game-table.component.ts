@@ -694,12 +694,12 @@ export class GameTableComponent {
   }
 
   private readonly laidLayers = computed(() => {
-    // Laying one down and taking one away come through the collection; what each says about
-    // itself comes through the table's version, which moves with every layer on it.
     this.objectChangeService.collectionOf(TableBackgroundLayer.aliasName)();
     this.objectChangeService.fileVersion();
-    const table = this.watchCurrentTable();
-    return table.backgroundLayers.filter((layer) => {
+    const table = this.tabletopService.currentTableMembers();
+    const layers = table.backgroundLayers;
+    for (const layer of layers) this.objectChangeService.versionOf(layer.identifier)();
+    return layers.filter((layer) => {
       // A layer with nothing to show has nothing to draw, and an empty pane still costs the
       // machine a surface to composite. No picture and no opacity both count as nothing.
       return layer.enabled && layer.opacity > 0 && !!this.imageService.getEmptyOr(layer.imageIdentifier).url;
@@ -799,7 +799,7 @@ export class GameTableComponent {
    */
   readonly floorPictures = computed(() => {
     this.objectChangeService.collectionOf(FloorPicture.aliasName)();
-    this.tabletopService.currentTableVersion();
+    this.tabletopService.currentTableMembers();
     return this.tabletopService.floorPictures.filter((picture) => {
       this.objectChangeService.versionOf(picture.identifier)();
       return this.floorPictureRules.canTake(picture);
@@ -1033,13 +1033,6 @@ export class GameTableComponent {
     if (!this.effectTargetingService.isPicking() || isTypingTarget(event.target)) return;
     event.preventDefault();
     this.effectTargetingService.confirm();
-  }
-
-  private watchCurrentTable(): GameTable {
-    const table = this.currentTable;
-    this.objectChangeService.versionOf(table.identifier)();
-    this.objectChangeService.versionOf(this.tableSelecter.identifier)();
-    return table;
   }
 
   /**

@@ -478,6 +478,22 @@ describe('MoveRangeService', () => {
       expect(after.cells.get(cellIndexOf(after.grid, 7, 5))).toBe(true);
     });
 
+    it('answers again once the ground is raised in its way', async () => {
+      table.moveRangeAlways = true;
+      groundRaisedFrom(6, 0);
+      const piece = pieceAt(5, 5, 3);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      pick(piece);
+      const view = service.range()!;
+      expect(view.cells.get(cellIndexOf(view.grid, 6, 5))).toBe(true);
+
+      groundRaisedFrom(6, 2);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      const after = service.range()!;
+      expect(after.cells.get(cellIndexOf(after.grid, 6, 5))).toBe(false);
+    });
+
     it('gives way to the piece in hand', () => {
       table.moveRangeAlways = true;
       const picked = pieceAt(5, 5, 2);

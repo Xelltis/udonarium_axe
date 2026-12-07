@@ -83,35 +83,34 @@ export class TabletopService {
   }
 
   /**
-   * Read the version, then hand back the table.
-   *
-   * It hands back the same table every time, so under the default equality a new version never reaches anything downstream.
-   * Grid size and weather both have to show the moment they change, so this always counts as changed.
-   * The table's version moves with everything on it as well, a block, a light or the ground as it is
-   * painted, so what reads only the table's own fields, its grid, walls or weather, reads
-   * {@link currentTableFields} instead, and what needs only which table is in view {@link tableInView}.
-   */
-  readonly currentTableVersion = computed(
-    () => {
-      this.objectChange.versionOf(this.tableSelecter.identifier)();
-      const table = this.currentTable;
-      this.objectChange.versionOf(table.identifier)();
-      return table;
-    },
-    { equal: () => false }
-  );
-
-  /**
    * The table in view, told again as another table comes into view or a field of the table itself is
-   * written, and not as anything on it changes: what reads the table's own fields alone follows this.
-   * What reads the blocks, the pictures or the layers under the table follows
-   * {@link currentTableVersion}, or the versions of those it reads.
+   * written, and not as anything on it changes, a block, a light or the ground as it is painted: what
+   * reads the table's own fields alone, its grid, walls or weather, follows this. It hands back the same
+   * table every time, so it always counts as changed, or a new field would never reach anything
+   * downstream. What finds the blocks, the pictures or the layers under the table follows
+   * {@link currentTableMembers}, and what needs only which table is in view {@link tableInView}.
    */
   readonly currentTableFields = computed(
     () => {
       this.objectChange.versionOf(this.tableSelecter.identifier)();
       const table = this.currentTable;
       this.objectChange.fieldsVersionOf(table.identifier)();
+      return table;
+    },
+    { equal: () => false }
+  );
+
+  /**
+   * The table in view, told again as another table comes into view, a field of the table itself is
+   * written, or something is put directly under it or taken from under it; not as anything written on
+   * what is under it. What finds the things under the table follows this, and reads the version of
+   * each thing it reads.
+   */
+  readonly currentTableMembers = computed(
+    () => {
+      this.objectChange.versionOf(this.tableSelecter.identifier)();
+      const table = this.currentTable;
+      this.objectChange.trackFieldsAndMembers(table.identifier);
       return table;
     },
     { equal: () => false }

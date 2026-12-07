@@ -5,7 +5,7 @@ import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { emitXmlLoaded } from '@axe/core/event/domain-events';
-import { childrenChanged$, objectChanged$ } from '@axe/core/sync/object-event-extension';
+import { childrenChanged$, membershipChanged$, objectChanged$ } from '@axe/core/sync/object-event-extension';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { xml2element } from '@axe/core/util/xml-util';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -356,7 +356,7 @@ describe('TabletopService', () => {
     });
   });
 
-  describe('currentTableVersion', () => {
+  describe('the table in view', () => {
     let table: GameTable;
 
     beforeEach(() => {
@@ -385,24 +385,25 @@ describe('TabletopService', () => {
       expect(service.gridSize()).toBe(77);
     });
 
-    it('tells what reads the table’s own fields of a field written, and not of anything on the table changing', () => {
+    it('tells what reads the table’s own fields of a field written, and what finds what is under it also of that coming or going', () => {
       const service = TestBed.inject(TabletopService);
       let fieldsRead = 0;
-      let treeRead = 0;
+      let membersRead = 0;
       const fields = TestBed.runInInjectionContext(() => computed(() => (service.currentTableFields(), ++fieldsRead)));
-      const tree = TestBed.runInInjectionContext(() => computed(() => (service.currentTableVersion(), ++treeRead)));
-      fields();
-      tree();
+      const members = TestBed.runInInjectionContext(() =>
+        computed(() => (service.currentTableMembers(), ++membersRead))
+      );
+      const both = () => [fields(), members()];
+      both();
 
       childrenChanged$.emit({ identifier: table.identifier });
-      fields();
-      tree();
-      expect([fieldsRead, treeRead]).toEqual([1, 2]);
+      expect(both()).toEqual([1, 1]);
+
+      membershipChanged$.emit({ identifier: table.identifier });
+      expect(both()).toEqual([1, 2]);
 
       objectChanged$.emit({ identifier: table.identifier, aliasName: GameTable.aliasName, isSendFromSelf: true });
-      fields();
-      tree();
-      expect([fieldsRead, treeRead]).toEqual([2, 3]);
+      expect(both()).toEqual([2, 3]);
     });
 
     it('lies flat where this reader asked for that, whatever the table recommends', () => {

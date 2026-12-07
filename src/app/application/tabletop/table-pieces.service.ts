@@ -1087,7 +1087,7 @@ export class TablePiecesService {
   rollPivotOf(character: GameCharacter): { x: number; y: number; z: number } | null {
     const place = untracked(() => this.placeOf(character, this.transient.placementOf(character.identifier)));
     if (!place) return null;
-    const gridSize = untracked(this.tabletop.currentTableVersion).gridSize;
+    const gridSize = this.tabletop.currentTable.gridSize;
     return characterRollPivot({
       ...place,
       sizePx: Math.max(0, character.size) * gridSize,

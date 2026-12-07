@@ -243,7 +243,8 @@ export class Table3dService {
     this.objectChange.collectionOf(TableBackgroundLayer.aliasName)();
     this.objectChange.collectionOf(Terrain.aliasName)();
     this.objectChange.trackMyCursor();
-    const table = this.tabletop.currentTableVersion();
+    const table = this.tabletop.currentTableMembers();
+    for (const layer of table.backgroundLayers) this.objectChange.versionOf(layer.identifier)();
     const modelled = new Set(this.terrainModels().map((model) => model.owner));
     const terrains = this.tabletop.terrains.filter((terrain) => {
       this.objectChange.versionOf(terrain.identifier)();
@@ -316,7 +317,7 @@ export class Table3dService {
     () => {
       this.objectChange.fileVersion();
       this.objectChange.collectionOf(Terrain.aliasName)();
-      this.tabletop.currentTableVersion();
+      this.tabletop.currentTableMembers();
       const drawn: { terrain: Terrain; model: PieceModel; url: string }[] = [];
       for (const terrain of this.tabletop.terrains) {
         this.objectChange.versionOf(terrain.identifier)();
@@ -334,16 +335,17 @@ export class Table3dService {
    * as a model made as a joined wall with the arms it reaches out to the walls and doors beside it with.
    */
   private readonly terrainModels = computed<readonly TableWorldModel[]>(() => {
-    const table = this.tabletop.currentTableVersion();
+    const table = this.tabletop.currentTableMembers();
     const gridSize = table.gridSize;
     const ground = this.standing.surface();
     const drawn = this.terrainsDrawnAsModels();
     const walls = drawn.filter(({ url }) => this.modelFits.isJoined(url)).map(({ terrain }) => terrain);
     let joins = new Map<string, WallJoinCell[]>();
     if (walls.length > 0) {
-      const doors = this.tabletop.terrains.filter(
-        (terrain) => terrain.isDoor && !this.vision.isTerrainHiddenByFog(terrain)
-      );
+      const doors = this.tabletop.terrains.filter((terrain) => {
+        this.objectChange.versionOf(terrain.identifier)();
+        return terrain.isDoor && !this.vision.isTerrainHiddenByFog(terrain);
+      });
       const grid = cellGridOf(table.width, table.height, gridSize, table.gridType);
       joins = wallJoinsOf(grid, joinableBlocksOf([...walls, ...doors], grid));
     }
@@ -542,7 +544,7 @@ export class Table3dService {
   private readonly shownFloorPictures = computed(() => {
     this.objectChange.fileVersion();
     this.objectChange.collectionOf(FloorPicture.aliasName)();
-    const table = this.tabletop.currentTableVersion();
+    const table = this.tabletop.currentTableMembers();
     const shown = this.tabletop.floorPictures.filter((picture) => {
       this.objectChange.versionOf(picture.identifier)();
       return this.pieces.isShown(picture);
@@ -560,7 +562,7 @@ export class Table3dService {
     () => {
       this.objectChange.fileVersion();
       this.objectChange.collectionOf(TableBackgroundLayer.aliasName)();
-      const table = this.tabletop.currentTableVersion();
+      const table = this.tabletop.currentTableMembers();
       for (const layer of table?.backgroundLayers ?? []) this.objectChange.versionOf(layer.identifier)();
       return table;
     },

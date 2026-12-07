@@ -23,7 +23,7 @@ export class TableMoveCostService {
     this.objectChange.collectionOf(TableMoveCost.aliasName)();
     this.objectChange.versionOf(this.tableSelecter.identifier)();
     const table = this.tableSelecter.viewTable;
-    if (table) this.objectChange.versionOf(table.identifier)();
+    if (table) this.objectChange.trackFieldsAndMembers(table.identifier);
     const areas = moveCostsOn(table);
     for (const area of areas) this.objectChange.versionOf(area.identifier)();
     return [...areas].sort((a, b) => a.charge - b.charge);

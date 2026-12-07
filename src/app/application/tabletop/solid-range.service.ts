@@ -74,7 +74,8 @@ export class SolidRangeService {
   readonly placed = computed<readonly PlacedSolidRange[]>(() => {
     this.objectChange.collectionOf(RangeArea.aliasName)();
     this.objectChange.collectionOf(GameCharacter.aliasName)();
-    this.tabletop.currentTableVersion();
+    this.tabletop.currentTableFields();
+    this.standing.surface();
     const placed: PlacedSolidRange[] = [];
     for (const range of this.tabletop.ranges) {
       this.objectChange.versionOf(range.identifier)();

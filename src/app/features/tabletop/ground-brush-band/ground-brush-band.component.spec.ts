@@ -119,7 +119,7 @@ describe('GroundBrushBandComponent', () => {
             localY: y,
           }) as never
       );
-      vi.spyOn(TestBed.inject(TabletopService), 'currentTableVersion').mockReturnValue({ gridSize: 50 } as never);
+      vi.spyOn(TestBed.inject(TabletopService), 'currentTable', 'get').mockReturnValue({ gridSize: 50 } as never);
       vi.spyOn(TestBed.inject(GroundService), 'heightPxAt').mockReturnValue(0);
       for (const step of ['begin', 'dab', 'cancel'] as const) vi.spyOn(brush, step).mockImplementation(() => {});
     });

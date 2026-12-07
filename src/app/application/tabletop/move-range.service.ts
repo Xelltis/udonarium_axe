@@ -98,7 +98,7 @@ export class MoveRangeService {
     this.objectChange.versionOf(this.tableSelecter.identifier)();
     this.objectChange.versionOf('Config')();
     const table = this.tableSelecter.viewTable;
-    if (table) this.objectChange.versionOf(table.identifier)();
+    if (table) this.objectChange.trackFieldsAndMembers(table.identifier);
     const chosen = this.selection.selectedObject();
     if (chosen) this.objectChange.versionOf(chosen.identifier)();
     // The pieces are not children of the table, so their comings and goings and their walks
@@ -331,7 +331,7 @@ export class MoveRangeService {
       this.objectChange.versionOf(this.tableSelecter.identifier)();
       const table = this.tableSelecter.viewTable;
       if (!table) return [];
-      this.objectChange.versionOf(table.identifier)();
+      this.objectChange.trackFieldsAndMembers(table.identifier);
       return table.terrains;
     },
     { equal: sameList }
@@ -350,7 +350,7 @@ export class MoveRangeService {
       this.objectChange.versionOf(this.tableSelecter.identifier)();
       const table = this.tableSelecter.viewTable;
       if (!table) return [];
-      this.objectChange.versionOf(table.identifier)();
+      this.objectChange.trackFieldsAndMembers(table.identifier);
       return moveCostsOn(table);
     },
     { equal: sameList }
@@ -460,11 +460,12 @@ export class MoveRangeService {
     this.objectChange.versionOf(this.tableSelecter.identifier)();
     this.objectChange.versionOf('Config')();
     const table = this.tableSelecter.viewTable;
-    if (table) this.objectChange.versionOf(table.identifier)();
+    if (table) this.objectChange.trackFieldsAndMembers(table.identifier);
     this.standingPieces();
     this.partyToken();
     this.terrainToken();
     this.dearToken();
+    this.ground.surface();
     // What tells a piece the reader cannot see from one they can, which shapes the ground held
     // against them.
     this.vision.scene();

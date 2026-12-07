@@ -707,7 +707,7 @@ export class FirstPersonViewComponent {
       }))
       .filter((layer) => layer.url !== '');
     if (background || backdrops.length > 0) return { background, backdrops, gradient: null };
-    this.objectChange.versionOf(table.identifier)();
+    this.objectChange.fieldsVersionOf(table.identifier)();
     return table.darknessEnabled ? null : { background: '', backdrops: [], gradient: NIGHT_SKY };
   });
 

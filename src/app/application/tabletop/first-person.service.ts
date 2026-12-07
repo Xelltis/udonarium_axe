@@ -115,7 +115,7 @@ export class FirstPersonService {
     () => {
       this.objectChange.versionOf(this.tableSelecter.identifier)();
       const table = this.tableSelecter.viewTable;
-      if (table) this.objectChange.versionOf(table.identifier)();
+      if (table) this.objectChange.trackFieldsAndMembers(table.identifier);
       return table;
     },
     { equal: () => false }

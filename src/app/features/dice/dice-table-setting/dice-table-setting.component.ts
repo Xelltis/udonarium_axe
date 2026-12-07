@@ -117,7 +117,7 @@ export class DiceTableSettingComponent {
   readonly palettes = computed<readonly string[]>(() => {
     const table = this.selectedTable;
     if (!this.isEditable || !table) return [];
-    this.objectChange.versionOf(table.identifier)();
+    this.objectChange.trackFieldsAndMembers(table.identifier);
     const palette = this.findDiceTablePalette(table);
     if (!palette) return [];
     this.objectChange.versionOf(palette.identifier)();

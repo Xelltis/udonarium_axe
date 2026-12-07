@@ -59,6 +59,7 @@ export class ConcealmentService {
     this.track();
     const table = this.tableSelecter.viewTable;
     const hanging: TabletopObject[] = table ? STASHED_KINDS.flatMap((kind) => hangingOf(table, kind)) : [];
+    for (const object of hanging) this.objectChange.versionOf(object.identifier)();
     return [...hanging, ...this.placed().filter((object) => object.location.name === 'table')];
   }
 
@@ -67,6 +68,7 @@ export class ConcealmentService {
     this.track();
     const stashed: TabletopObject[] = [];
     for (const table of this.objectStore.getObjects<GameTable>(GameTable)) {
+      this.objectChange.membershipVersionOf(table.identifier)();
       const stash = stashOf(table);
       if (!stash) continue;
       this.objectChange.versionOf(stash.identifier)();
@@ -176,8 +178,9 @@ export class ConcealmentService {
   private track(): void {
     for (const kind of PLACED_KINDS) this.objectChange.collectionOf(kind.aliasName)();
     for (const kind of STASHED_KINDS) this.objectChange.collectionOf(kind.aliasName)();
+    this.objectChange.versionOf(this.tableSelecter.identifier)();
     const table = this.tableSelecter.viewTable;
-    if (table) this.objectChange.versionOf(table.identifier)();
+    if (table) this.objectChange.trackFieldsAndMembers(table.identifier);
   }
 }
 

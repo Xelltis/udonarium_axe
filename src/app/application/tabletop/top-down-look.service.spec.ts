@@ -37,7 +37,7 @@ describe('TopDownLookService', () => {
   const lookAt = async (table: GameTable) => {
     emitSelectGameTable({ identifier: table.identifier });
     const tabletop = TestBed.inject(TabletopService);
-    await waitFor(() => tabletop.currentTableVersion().identifier === table.identifier, {
+    await waitFor(() => tabletop.tableInView() === table.identifier, {
       description: 'the table to come into view',
     });
   };

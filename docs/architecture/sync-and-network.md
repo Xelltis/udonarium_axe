@@ -227,6 +227,7 @@ Axeが話せる版は`server-protocol`の`SPOKEN_PROTOCOL_VERSIONS`に新しい�
 `src/main.ts`は起動を終えたあと、その関数として`ChangeDetectionScheduler`（`ɵChangeDetectionScheduler`）の`notify(0)`を渡す。
 物の変更の知らせは、`core/sync/object-event-extension`の`markForChanged`がマイクロタスクに集めて物ごとに1回`objectChanged$`を流し、`ObjectChangeService`が`versionOf()`・`collectionOf()`のsignalを進める。
 ノードが変わると、同じマイクロタスクで祖先のすべてに`childrenChanged$`が流れ、祖先の`versionOf()`も進む。値の書き換えでも、子の追加・削除・並べ替えでも、ほかの席から届いた変更でも同じなので、ノードとその下を読む計算は根の`versionOf()`だけを読み、子孫を1つずつ読まない。
+物の欄だけを読む計算は`fieldsVersionOf()`を読む。この版は物の`objectChanged$`・`notifyChanged()`・削除でだけ進み、子孫の変更では進まない。子の顔ぶれも読む計算は`trackFieldsAndMembers()`で、欄の版と`membershipVersionOf()`を読む。顔ぶれの版は、直接の子が加わったときと外れたときに親だけで進む（`membershipChanged$`）。子の欄を読むなら、子の`versionOf()`を1つずつ読む。卓の欄と顔ぶれは`TabletopService`の`currentTableFields`・`currentTableMembers`から読む。
 版の代わりに知らせを聞く処理は`onTreeChangedFor()`で根を聞く。手で版を進める`notifyChanged()`も、その場で祖先の版を進める。
 このモジュールは読み込まれたときに`GameObject.onUpdate`と`ObjectNode.onChildrenChanged`を差し込むので、2つのクラスの側から読み込まれない所に置く（ストアの出入りの知らせ`objectAdded$`・`objectRemoved$`は`core/sync/object-store-events`に分けた）。こうしておくと、どちらが先に読み込まれても、できあがったクラスに差し込める。
 
