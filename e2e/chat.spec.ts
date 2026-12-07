@@ -53,7 +53,7 @@ test.describe('the character a chat line is sent as', () => {
     await waitAppReady(page);
   });
 
-  test('puts the selects in the row over the box and the buttons that edit the line along the top of the box', async ({
+  test('puts the selects in the row over the box, the buttons that edit the line along the top of its frame and the send button at the foot beside the box', async ({
     page,
   }) => {
     const input = page.locator('chat-window chat-input');
@@ -71,13 +71,20 @@ test.describe('the character a chat line is sent as', () => {
     const boxOf = async (element: typeof selects) => (await element.boundingBox())!;
     const row = await boxOf(selects);
     const band = await boxOf(edits);
+    const rim = await boxOf(frame);
     const box = await boxOf(frame.locator('[data-chat-input-box]'));
+    const send = await boxOf(frame.getByTestId('chat-input-send'));
     expect(row.height).toBeLessThan(36);
     expect(band.height).toBeLessThan(36);
     expect(band.y).toBeGreaterThan(row.y + row.height);
+    expect(band.x - rim.x).toBeLessThan(2);
+    expect(rim.x + rim.width - (band.x + band.width)).toBeLessThan(2);
     expect(Math.abs(band.x - box.x)).toBeLessThan(1);
-    expect(Math.abs(band.x + band.width - (box.x + box.width))).toBeLessThan(1);
     expect(box.y).toBeGreaterThanOrEqual(band.y + band.height - 1);
+    expect(send.x).toBeGreaterThanOrEqual(box.x + box.width - 1);
+    expect(send.x + send.width).toBeLessThanOrEqual(rim.x + rim.width);
+    expect(send.y).toBeGreaterThanOrEqual(band.y + band.height);
+    expect(box.y + box.height - (send.y + send.height)).toBeLessThan(6);
 
     const [from, to, gameType] = await Promise.all(
       (await selects.locator('ng-select').all()).map(async (select) => (await select.boundingBox())!)
