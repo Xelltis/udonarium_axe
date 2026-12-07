@@ -1,3 +1,10 @@
+<!--
+  The regions stand side by side at every size the frame may float at: the least of them
+  (EFFECT_LIBRARY_MIN_SIZE) leaves the body 322px wide, and holds the four regions and a row of the
+  list only laid out so. Narrower than 320px, as in a column docked narrow, the index stacks over the
+  rows and the preview over the stance. This goes by the library's own width, not by the body's
+  narrow: mark, which is set below 360px and would take the rows' height away at the floating sizes.
+-->
 <div
   class="text-ui-text bg-ui-elevated low:flex-row @container relative flex h-full flex-col overflow-hidden text-[13px]"
   (pointerdown)="closeMenuFrom($event)"
@@ -197,7 +204,7 @@
     } @else {
       <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
         <div
-          class="narrow:flex-wrap flex items-center gap-1.5"
+          class="flex items-center gap-1.5 @max-xs:flex-wrap"
           role="group"
           [attr.aria-label]="'feature.effect.gradeLabel' | transloco"
         >
@@ -205,7 +212,7 @@
             'feature.effect.gradeLabel' | transloco
           }}</span>
           <div
-            class="border-ui-border-control rounded-ui-sm narrow:flex-wrap narrow:shrink inline-flex shrink-0 overflow-hidden border border-solid"
+            class="border-ui-border-control rounded-ui-sm inline-flex shrink-0 overflow-hidden border border-solid @max-xs:shrink @max-xs:flex-wrap"
             data-testid="effect-library-grades"
           >
             <button
@@ -235,7 +242,7 @@
           </div>
         </div>
         <div
-          class="narrow:flex-wrap flex items-center gap-1.5"
+          class="flex items-center gap-1.5 @max-xs:flex-wrap"
           role="group"
           [attr.aria-label]="'feature.effect.targetsLabel' | transloco"
         >
@@ -243,7 +250,7 @@
             'feature.effect.targetsLabel' | transloco
           }}</span>
           <div
-            class="border-ui-border-control rounded-ui-sm narrow:flex-wrap narrow:shrink inline-flex shrink-0 overflow-hidden border border-solid"
+            class="border-ui-border-control rounded-ui-sm inline-flex shrink-0 overflow-hidden border border-solid @max-xs:shrink @max-xs:flex-wrap"
             data-testid="effect-library-reaches"
           >
             <button
@@ -282,9 +289,9 @@
     data-testid="effect-library-stance"
     [attr.data-stance]="isPicking() ? 'aiming' : 'idle'"
   >
-    <div class="narrow:h-auto narrow:flex-col flex h-22.5 gap-2">
+    <div class="flex h-22.5 gap-2 @max-xs:h-auto @max-xs:flex-col">
       <div
-        class="border-ui-border-panel narrow:w-full h-22.5 w-32 shrink-0 overflow-hidden rounded-[3px] border border-solid"
+        class="border-ui-border-panel h-22.5 w-32 shrink-0 overflow-hidden rounded-[3px] border border-solid @max-xs:w-full"
         data-testid="effect-library-preview"
         aria-hidden="true"
       >
@@ -405,9 +412,9 @@
     </div>
   </div>
 
-  <div class="narrow:flex-col flex min-h-0 flex-1" data-testid="effect-library-list">
+  <div class="flex min-h-0 flex-1 @max-xs:flex-col" data-testid="effect-library-list">
     <nav
-      class="border-ui-border-panel bg-ui-panel narrow:w-full narrow:max-h-24 narrow:border-r-0 narrow:border-b w-23 shrink-0 scrollbar-thin overflow-x-hidden overflow-y-auto border-r border-solid py-0.5 @min-[420px]:w-28"
+      class="border-ui-border-panel bg-ui-panel w-23 shrink-0 scrollbar-thin overflow-x-hidden overflow-y-auto border-r border-solid py-0.5 @max-xs:max-h-24 @max-xs:w-full @max-xs:border-r-0 @max-xs:border-b @min-[420px]:w-28"
       data-testid="effect-library-index"
       [attr.aria-label]="'feature.effect.familyIndex' | transloco"
       (keydown)="moveAlongIndex($event)"
