@@ -7,7 +7,11 @@ import {
   DOCK_EDGE_PX,
   DOCK_FOLDED_BAND_PX,
   DOCK_FOLDED_PX,
+  DOCK_MARK_INSET_PX,
+  DOCK_MARK_LENGTH_PX,
+  DOCK_MARK_THICK_PX,
   DOCK_SCREEN_LEAST_PX,
+  DOCK_SIDES,
   DOCK_SLOT_LEAST_PX,
   DOCK_TABLE_LEAST_HEIGHT_PX,
   DOCK_TABLE_LEAST_PX,
@@ -17,6 +21,8 @@ import {
   dockFits,
   dockLandingAt,
   dockLeasts,
+  dockMarkAt,
+  dockMarkBox,
   dockOrderAt,
   dockSharesOf,
   dockSideAt,
@@ -150,6 +156,46 @@ describe('panel dock', () => {
     it('docks nowhere on a screen of no size, or for a pointer at no place', () => {
       expect(dockSideAt(0, 0)).toBeNull();
       expect(dockSideAt(Number.NaN, 1280)).toBeNull();
+    });
+  });
+
+  describe('the marks at the edges', () => {
+    const screen = { width: 1280, height: 800 };
+
+    it('stands each mark in the middle along its edge, a little in from it, lying along it', () => {
+      expect(dockMarkBox('left', screen)).toEqual({
+        left: DOCK_MARK_INSET_PX,
+        top: (800 - DOCK_MARK_LENGTH_PX) / 2,
+        width: DOCK_MARK_THICK_PX,
+        height: DOCK_MARK_LENGTH_PX,
+      });
+      expect(dockMarkBox('right', screen)).toEqual({
+        left: 1280 - DOCK_MARK_INSET_PX - DOCK_MARK_THICK_PX,
+        top: (800 - DOCK_MARK_LENGTH_PX) / 2,
+        width: DOCK_MARK_THICK_PX,
+        height: DOCK_MARK_LENGTH_PX,
+      });
+      expect(dockMarkBox('top', screen)).toEqual({
+        left: (1280 - DOCK_MARK_LENGTH_PX) / 2,
+        top: DOCK_MARK_INSET_PX,
+        width: DOCK_MARK_LENGTH_PX,
+        height: DOCK_MARK_THICK_PX,
+      });
+      expect(dockMarkBox('bottom', screen)).toEqual({
+        left: (1280 - DOCK_MARK_LENGTH_PX) / 2,
+        top: 800 - DOCK_MARK_INSET_PX - DOCK_MARK_THICK_PX,
+        width: DOCK_MARK_LENGTH_PX,
+        height: DOCK_MARK_THICK_PX,
+      });
+    });
+
+    it('finds the mark a point is over among those shown, and none where it is over none of them', () => {
+      const top = dockMarkBox('top', screen);
+
+      expect(dockMarkAt(top.left + 1, top.top + top.height - 1, DOCK_SIDES, screen)).toBe('top');
+      expect(dockMarkAt(top.left - 1, top.top + 1, DOCK_SIDES, screen)).toBeNull();
+      expect(dockMarkAt(top.left + 1, top.top + 1, ['left', 'right', 'bottom'], screen)).toBeNull();
+      expect(dockMarkAt(640, 400, DOCK_SIDES, screen)).toBeNull();
     });
   });
 

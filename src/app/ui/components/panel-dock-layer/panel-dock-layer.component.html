@@ -1,3 +1,26 @@
+@for (mark of marks(); track mark.side) {
+  <div
+    data-testid="panel-dock-mark"
+    class="rounded-ui shadow-ui-md pointer-events-none fixed box-border flex items-center justify-center border border-solid transition-[opacity,background-color] duration-150 [&_i]:text-[20px]!"
+    [class.border-ui-border-panel]="!mark.aimed"
+    [class.bg-ui-panel]="!mark.aimed"
+    [class.text-ui-accent]="!mark.aimed"
+    [class.border-ui-accent]="mark.aimed"
+    [class.bg-ui-accent]="mark.aimed"
+    [class.text-white]="mark.aimed"
+    [attr.data-side]="mark.side"
+    [attr.data-aimed]="mark.aimed ? '' : null"
+    [title]="mark.label"
+    [style.left.px]="mark.box.left"
+    [style.top.px]="mark.box.top"
+    [style.width.px]="mark.box.width"
+    [style.height.px]="mark.box.height"
+    [style.z-index]="labelLayer"
+    aria-hidden="true"
+  >
+    <i class="material-icons">{{ mark.icon }}</i>
+  </div>
+}
 @if (band(); as band) {
   <div
     data-testid="panel-dock-band"

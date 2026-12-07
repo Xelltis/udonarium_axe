@@ -30,6 +30,11 @@ export interface PanelDockAim {
   readonly tool?: boolean;
 }
 
+/** Something carried that may be docked: a panel, or a tool and how large it is laid out. */
+export interface PanelCarried {
+  readonly tool: PanelSize | null;
+}
+
 /**
  * What is being dragged from one frame to another, and where it would land.
  *
@@ -57,6 +62,11 @@ export class PanelDragService {
   readonly target = signal<PanelDropFrame | null>(null);
   /** Where the panel carried would land beside a column if let go of now; null while it would not. */
   readonly dockAim = signal<PanelDockAim | null>(null);
+  /**
+   * What is being carried that may be docked, for as long as it is: a panel, or a tool at the size
+   * it is laid out at; null while nothing is, or while what is carried may not be docked.
+   */
+  readonly carrying = signal<PanelCarried | null>(null);
 
   /** Offers a frame as somewhere to drop on. Returns the way to take the offer back. */
   register(frame: PanelDropFrame): () => void {
@@ -80,6 +90,7 @@ export class PanelDragService {
     this.dockAim.set(null);
     this.offered = [];
     this.carriedSize = frame.mayDock() ? (size ?? (() => frame.frameSize())) : null;
+    this.carrying.set(this.carriedSize ? { tool: null } : null);
     if (this.carriedSize) void this.dock.load();
     for (const other of this.frames.values()) {
       if (other.frameKey === frame.frameKey) continue;
@@ -118,6 +129,7 @@ export class PanelDragService {
   beginTool(size: () => PanelSize): void {
     this.cancel();
     this.carriedTool = size;
+    this.carrying.set({ tool: size() });
     void this.dock.load();
   }
 
@@ -153,5 +165,6 @@ export class PanelDragService {
     this.offered = [];
     this.carriedSize = null;
     this.carriedTool = null;
+    this.carrying.set(null);
   }
 }

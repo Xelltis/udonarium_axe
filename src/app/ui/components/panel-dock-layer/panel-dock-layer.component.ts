@@ -3,7 +3,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { PanelDragService } from '@axe/application/ui/panel-drag.service';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
-import { DOCK_SIDES, type DockBox, type DockSide, isDockBand } from '@axe/domain/ui/panel-dock';
+import { DOCK_SIDES, type DockBox, dockMarkBox, type DockSide, isDockBand } from '@axe/domain/ui/panel-dock';
 import { PanelDocker } from '@axe/ui/components/panel-dock-layer/panel-docker';
 import { Z_DOCK_BAND, Z_DOCK_EDGE, Z_DOCK_LABEL } from '@axe/ui/z-layers';
 
@@ -28,6 +28,25 @@ interface DockEdge {
   readonly left: number;
   readonly width: number;
 }
+
+/** The mark at an edge something carried may be docked at, as it is drawn. */
+interface DockMark {
+  readonly side: DockSide;
+  readonly box: DockBox;
+  /** The mark of the arrow pointing at the edge. */
+  readonly icon: string;
+  readonly label: string;
+  /** Whether what is carried would land at this edge if let go of now. */
+  readonly aimed: boolean;
+}
+
+/** The arrow of the mark at each edge, pointing at it. */
+const MARK_ICON: Readonly<Record<DockSide, string>> = {
+  left: 'arrow_back',
+  right: 'arrow_forward',
+  top: 'arrow_upward',
+  bottom: 'arrow_downward',
+};
 
 /** What the band showing where a panel would land says, by the edge it would land at. */
 const LANDING_LABEL: Readonly<Record<DockSide, string>> = {
@@ -83,6 +102,25 @@ export class PanelDockLayerComponent {
     if (!aim || !box) return null;
     const { side, join } = aim.landing;
     return { box, side, label: this.t(join ? 'ui.panel.dockJoin' : LANDING_LABEL[side]) };
+  });
+
+  /**
+   * The marks at the edges what is carried may be docked at, shown from the moment it is taken hold
+   * of so that the edges are seen before the pointer reaches one (see `PanelDocker.markedSides`). The
+   * one at the edge it would land at is marked as aimed at.
+   */
+  protected readonly marks = computed<readonly DockMark[]>(() => {
+    const carried = this.drag.carrying();
+    if (!carried) return [];
+    const screen = this.dock.screen();
+    const aimed = this.drag.dockAim()?.landing.side ?? null;
+    return this.docker.markedSides(carried.tool).map((side) => ({
+      side,
+      box: dockMarkBox(side, screen),
+      icon: MARK_ICON[side],
+      label: this.t(LANDING_LABEL[side]),
+      aimed: side === aimed,
+    }));
   });
 
   /**

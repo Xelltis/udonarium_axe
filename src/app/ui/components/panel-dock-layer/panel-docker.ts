@@ -19,6 +19,8 @@ import {
   type DockLanding,
   dockLandingAt,
   dockLeasts,
+  dockMarkAt,
+  dockMarkBox,
   dockOrderAt,
   type DockPlace,
   type DockShares,
@@ -143,8 +145,28 @@ export class PanelDocker implements PanelDockDriver {
   ): DockLanding | null {
     if (!this.panelDock.allowed()) return null;
     const screen = this.panelDock.screen();
-    const side = dockSideAt(x, screen.width, y, screen.height);
-    if (!side) return null;
+    const side = dockSideAt(x, screen.width, y, screen.height) ?? dockMarkAt(x, y, this.markedSides(tool), screen);
+    return side ? this.landingOn(side, x, y, tool) : null;
+  }
+
+  markedSides(tool: { readonly width: number; readonly height: number } | null = null): readonly DockSide[] {
+    if (!this.panelDock.allowed()) return [];
+    const screen = this.panelDock.screen();
+    return DOCK_SIDES.filter((side) => {
+      const mark = dockMarkBox(side, screen);
+      const landing = this.landingOn(side, mark.left + mark.width / 2, mark.top + mark.height / 2, tool);
+      return landing !== null && !landing.join;
+    });
+  }
+
+  /** Where what is carried, a panel or a tool given at its size, would land at an edge with the pointer here (see `landingAt`). */
+  private landingOn(
+    side: DockSide,
+    x: number,
+    y: number,
+    tool: { readonly width: number; readonly height: number } | null
+  ): DockLanding | null {
+    const screen = this.panelDock.screen();
     const slots = this.slotsAt(side);
     const least = tool ? tool.height : undefined;
     if (isDockBand(side) && slots.length < 1 && !bandRoomFor(screen.height, this.otherBandHeight(side), least)) {

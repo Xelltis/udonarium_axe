@@ -13,6 +13,8 @@ import {
   DOCK_SLOT_LEAST_PX,
   DOCK_TABLE_LEAST_HEIGHT_PX,
   DOCK_TOP_EDGE_PX,
+  dockMarkBox,
+  dockSideAt,
   fitDockColumns,
   type PanelDocking,
   pulledOffCorner,
@@ -231,6 +233,36 @@ describe('PanelDocker', () => {
       expect(docker.landingAt(4, 200)).toEqual({ side: 'left', place: 1, join: false });
       expect(docker.landingAt(4, 600)).toEqual({ side: 'left', place: 2, join: false });
       expect(docker.landingAt(640, 400)).toBeNull();
+    });
+
+    it('marks every edge a panel may be docked at, and lands at the edge of the mark the pointer is over, the top as well', () => {
+      expect(docker.markedSides()).toEqual(['left', 'right', 'top', 'bottom']);
+      const top = dockMarkBox('top', SCREEN);
+      const left = dockMarkBox('left', SCREEN);
+
+      expect(docker.landingAt(top.left + top.width / 2, top.top + top.height - 1)).toEqual({
+        side: 'top',
+        place: 0,
+        join: false,
+      });
+      expect(docker.landingAt(left.left + left.width - 1, left.top + 1)).toEqual({
+        side: 'left',
+        place: 0,
+        join: false,
+      });
+      expect(dockSideAt(top.left + top.width / 2, SCREEN.width, top.top + top.height - 1, SCREEN.height)).toBeNull();
+    });
+
+    it('marks no edge where a panel would only go into one there as a tab, and none on a compact screen', () => {
+      const six = Array.from({ length: 6 }, () => docked('left'));
+      follow(...six);
+      const left = dockMarkBox('left', SCREEN);
+
+      expect(docker.markedSides()).toEqual(['right', 'top', 'bottom']);
+      expect(docker.landingAt(left.left + left.width - 1, left.top + 1)).toBeNull();
+
+      compact.set(true);
+      expect(docker.markedSides()).toEqual([]);
     });
 
     it('lands beside a full column in the panel drawn under the pointer, as the line between them is drawn', () => {
@@ -494,7 +526,7 @@ describe('PanelDocker', () => {
 
     it('lands a panel let go of right against the top, one more beside those there, and one into the panel under the pointer as a tab once the band is full', () => {
       expect(docker.landingAt(640, DOCK_TOP_EDGE_PX)).toEqual({ side: 'top', place: 0, join: false });
-      expect(docker.landingAt(640, DOCK_TOP_EDGE_PX + 10)).toBeNull();
+      expect(docker.landingAt(100, DOCK_TOP_EDGE_PX + 10)).toBeNull();
       const top = docked('top');
 
       expect(docker.landingAt(100, 0)).toEqual({ side: 'top', place: 0, join: false });

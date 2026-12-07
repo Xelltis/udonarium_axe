@@ -214,6 +214,31 @@ test.describe('docking a panel at an edge of the screen', () => {
     await expect(page.getByTestId('panel-dock-split')).toHaveCount(1);
   });
 
+  test('marks every edge a panel may be docked at once it is taken hold of, and docks it at the top let go of on the mark there', async ({
+    page,
+  }) => {
+    await openPanel(page, 'テーブル設定');
+    await closeFabMenu(page);
+    const setting = frameOf(page, 'game-table-setting');
+    const marks = page.getByTestId('panel-dock-mark');
+    const grip = (await setting.getByTestId('panel-titlebar').boundingBox())!;
+
+    await expect(marks).toHaveCount(0);
+    await page.mouse.move(grip.x + 40, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + 80, grip.y + grip.height / 2 + 40, { steps: 6 });
+    await expect(marks).toHaveCount(4);
+    const top = (await page.locator('[data-testid="panel-dock-mark"][data-side="top"]').boundingBox())!;
+    await page.mouse.move(top.x + top.width / 2, top.y + top.height / 2, { steps: 12 });
+    await expect(page.locator('[data-testid="panel-dock-mark"][data-side="top"]')).toHaveAttribute('data-aimed', '');
+    await expect(page.getByTestId('panel-dock-band')).toBeVisible();
+    await page.mouse.up();
+
+    await expect.poll(async () => (await setting.boundingBox())?.y).toBe(0);
+    expect((await setting.boundingBox())!.width).toBe(page.viewportSize()!.width);
+    await expect(marks).toHaveCount(0);
+  });
+
   test('keeps a panel docked in an arrangement of the panels, and docks it there again as the arrangement is brought back', async ({
     page,
   }) => {

@@ -256,6 +256,54 @@ export function dockSideAt(x: number, screenWidth: number, y = Number.NaN, scree
   return null;
 }
 
+/** How long the mark showing an edge something carried may be docked at is, along the edge, in px. */
+export const DOCK_MARK_LENGTH_PX = 112;
+
+/** How thick the mark at an edge is, across the edge, in px. */
+export const DOCK_MARK_THICK_PX = 32;
+
+/** How far in from its edge of the screen the mark stands, in px. */
+export const DOCK_MARK_INSET_PX = 8;
+
+/**
+ * The box of the mark shown at an edge of a screen of this size while something that may be docked
+ * there is carried: in the middle along the edge, a little in from it, lying along it.
+ */
+export function dockMarkBox(side: DockSide, screen: { readonly width: number; readonly height: number }): DockBox {
+  const across = isDockBand(side);
+  const width = across ? DOCK_MARK_LENGTH_PX : DOCK_MARK_THICK_PX;
+  const height = across ? DOCK_MARK_THICK_PX : DOCK_MARK_LENGTH_PX;
+  const middle = { left: (screen.width - width) / 2, top: (screen.height - height) / 2 };
+  switch (side) {
+    case 'left':
+      return { left: DOCK_MARK_INSET_PX, top: middle.top, width, height };
+    case 'right':
+      return { left: screen.width - DOCK_MARK_INSET_PX - width, top: middle.top, width, height };
+    case 'top':
+      return { left: middle.left, top: DOCK_MARK_INSET_PX, width, height };
+    case 'bottom':
+      return { left: middle.left, top: screen.height - DOCK_MARK_INSET_PX - height, width, height };
+  }
+}
+
+/**
+ * Which of these edges' marks (see `dockMarkBox`) a point on a screen of this size is over, which
+ * counts as being at that edge; none where it is over none of them.
+ */
+export function dockMarkAt(
+  x: number,
+  y: number,
+  sides: readonly DockSide[],
+  screen: { readonly width: number; readonly height: number }
+): DockSide | null {
+  return (
+    sides.find((side) => {
+      const box = dockMarkBox(side, screen);
+      return x >= box.left && x <= box.left + box.width && y >= box.top && y <= box.top + box.height;
+    }) ?? null
+  );
+}
+
 /** How far along its edge a panel unfolded is drawn at the least: down a column, or across a band. */
 export function dockSlotLeastAt(side: DockSide): number {
   return isDockBand(side) ? DOCK_COLUMN_LEAST_PX : DOCK_SLOT_LEAST_PX;

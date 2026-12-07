@@ -93,15 +93,22 @@ export interface PanelDockDriver {
   /**
    * Where a panel let go of with the pointer here would land at an edge, on a screen panels may be
    * docked on: at the place along the edge nearest the pointer, or into the panel under it as a tab
-   * where the edge has no room for one more; none away from an edge. A tool, given with the size it
-   * is laid out at, lands only where there is room for it, and never into what stands there as a
-   * tab. Read as a signal, it is followed as panels come and go.
+   * where the edge has no room for one more; none away from an edge. Over the mark shown at an edge
+   * it may land at (see `markedSides`), it is at that edge. A tool, given with the size it is laid
+   * out at, lands only where there is room for it, and never into what stands there as a tab. Read
+   * as a signal, it is followed as panels come and go.
    */
   landingAt(
     x: number,
     y: number,
     tool?: { readonly width: number; readonly height: number } | null
   ): DockLanding | null;
+  /**
+   * The edges a mark is shown at while a panel, or a tool given with its size, is carried: those it
+   * would be docked at from the middle of the edge. None where it would only go into what stands
+   * there as a tab, as at an edge with no room left, and none on a screen panels may not be docked on.
+   */
+  markedSides(tool?: { readonly width: number; readonly height: number } | null): readonly DockSide[];
   /** The frame standing at a place along an edge, which a panel landing there as a tab goes into; none where none does. */
   frameAt(at: DockPlace): DockableFrame | null;
   /**

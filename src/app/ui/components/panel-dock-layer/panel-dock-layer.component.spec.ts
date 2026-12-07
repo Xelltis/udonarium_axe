@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { PanelDragService, PanelDropFrame } from '@axe/application/ui/panel-drag.service';
-import { DOCK_EDGE_PX, DOCK_SLOT_LEAST_PX, type PanelDocking } from '@axe/domain/ui/panel-dock';
+import { DOCK_EDGE_PX, DOCK_SLOT_LEAST_PX, dockMarkBox, type PanelDocking } from '@axe/domain/ui/panel-dock';
 import { DOCKING_PROVIDERS, dockingAtHand, dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { PanelDockLayerComponent } from '@axe/ui/components/panel-dock-layer/panel-dock-layer.component';
@@ -99,6 +99,42 @@ describe('PanelDockLayerComponent', () => {
     drag.cancel();
     fixture.detectChanges();
     expect(band()).toBeNull();
+  });
+
+  it('shows a mark at every edge a panel may be docked at from the moment it is taken hold of, the one aimed at marked, and none once it is let go of', () => {
+    const marks = () => [...fixture.nativeElement.querySelectorAll('[data-testid="panel-dock-mark"]')] as HTMLElement[];
+    expect(marks()).toEqual([]);
+
+    drag.begin(carriedFrame());
+    fixture.detectChanges();
+    expect(marks().map((mark) => mark.dataset['side'])).toEqual(['left', 'right', 'top', 'bottom']);
+    expect(marks().some((mark) => mark.hasAttribute('data-aimed'))).toBe(false);
+    expect(marks()[0].style.zIndex).toBe(`${Z_DOCK_LABEL}`);
+
+    const top = dockMarkBox('top', { width: 1280, height: 800 });
+    drag.move(top.left + 4, top.top + 4);
+    fixture.detectChanges();
+    expect(
+      marks()
+        .filter((mark) => mark.hasAttribute('data-aimed'))
+        .map((mark) => mark.dataset['side'])
+    ).toEqual(['top']);
+    expect(label()?.textContent?.trim()).toBe('上にドッキング');
+
+    drag.cancel();
+    fixture.detectChanges();
+    expect(marks()).toEqual([]);
+  });
+
+  it('shows the marks for a tool carried at the edges it may be docked at', () => {
+    drag.beginTool(() => ({ width: 200, height: 60 }));
+    fixture.detectChanges();
+
+    expect(
+      [...fixture.nativeElement.querySelectorAll('[data-testid="panel-dock-mark"]')].map(
+        (mark) => (mark as HTMLElement).dataset['side']
+      )
+    ).toEqual(['left', 'right', 'top', 'bottom']);
   });
 
   it('says in one line where a band narrower than what it says would dock, run out over the table and over the tools there', () => {
