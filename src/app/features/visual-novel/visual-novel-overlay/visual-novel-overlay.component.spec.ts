@@ -674,10 +674,37 @@ describe('VisualNovelOverlayComponent', () => {
     });
   });
 
-  describe('a line too long for its balloon', () => {
-    const text = () => fixture.nativeElement.querySelector('[data-vn-balloon-text]') as HTMLElement;
+  describe('a line too long for the box it is read in', () => {
+    const texts = () => [...fixture.nativeElement.querySelectorAll('[data-vn-message-text]')] as HTMLElement[];
+    const text = () => texts()[0];
+    const reading = () => component.currentFullText();
 
-    /** Has the text of the balloon run this far past what it shows, scrolled down this far. */
+    /** Each place a line is typed out in, and how a line comes to be read there. */
+    const places: readonly { readonly place: string; readonly say: (line: string) => void }[] = [
+      { place: 'a balloon', say: (line) => addMessage(line, 'アリス', addImage(), 0) },
+      { place: 'the window at the foot of the screen', say: (line) => addMessage(line) },
+      {
+        place: 'the whole screen',
+        say: (line) => {
+          TestBed.inject(VisualNovelSettingsService).setLayout('nvl');
+          addMessage(line);
+        },
+      },
+      { place: 'narration', say: (line) => addMessage(`${line} 〔地の文〕`) },
+      {
+        place: 'a notice of the room',
+        say: (line) =>
+          tab.addMessage({
+            from: 'System',
+            name: 'System',
+            text: line,
+            tag: 'system-message',
+            timestamp: nextTimestamp++,
+          }),
+      },
+    ];
+
+    /** Has the text of the line run this far past what it shows, scrolled down this far. */
     function overflow(height: number, scrolled: number): void {
       Object.defineProperty(text(), 'scrollHeight', { configurable: true, value: height + 300 });
       Object.defineProperty(text(), 'clientHeight', { configurable: true, value: height });
@@ -690,37 +717,77 @@ describe('VisualNovelOverlayComponent', () => {
       return event;
     }
 
-    it('is scrolled under the wheel before the wheel reads on, from either end of it', () => {
-      addMessage('一つ目', 'アリス', addImage(), 0);
-      addMessage('二つ目', 'アリス', addImage(), 0);
+    /** Presses on the text this far across it and lets go, its content drawn 290px wide beside a scrollbar. */
+    function clickAcross(x: number): void {
+      vi.spyOn(text(), 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 100, 300, 200));
+      Object.defineProperty(text(), 'clientWidth', { configurable: true, value: 290 });
+      Object.defineProperty(text(), 'clientHeight', { configurable: true, value: 200 });
+      const at = { bubbles: true, clientX: 100 + x, clientY: 150 };
+      text().dispatchEvent(new PointerEvent('pointerdown', at));
+      text().dispatchEvent(new MouseEvent('click', at));
+    }
+
+    it.each(places)('is read in a text of its own in $place', ({ say }) => {
+      say('一つ目');
       createComponent();
       component.advance();
       fixture.detectChanges();
 
-      overflow(100, 150);
-      expect(wheel(-100).defaultPrevented).toBe(false);
-      expect(component.currentMessage()?.text).toBe('二つ目');
-
-      overflow(100, 0);
-      expect(wheel(-100).defaultPrevented).toBe(true);
-      expect(component.currentMessage()?.text).toBe('一つ目');
+      expect(texts()).toHaveLength(1);
+      expect(text().querySelector('ruby-text')?.textContent).toBe('一つ目');
     });
 
-    it('keeps its end in sight while it is typed out, and is left where the reader scrolls it once it is', () => {
-      vi.useFakeTimers();
-      addMessage('あいうえおかきくけこさしすせそ', 'アリス', addImage(), 0);
+    it.each(places)(
+      'is scrolled under the wheel before the wheel reads on, from either end of it, in $place',
+      ({ say }) => {
+        say('一つ目');
+        say('二つ目');
+        createComponent();
+        component.advance();
+        fixture.detectChanges();
+
+        overflow(100, 150);
+        expect(wheel(-100).defaultPrevented).toBe(false);
+        expect(reading()).toBe('二つ目');
+
+        overflow(100, 0);
+        expect(wheel(-100).defaultPrevented).toBe(true);
+        expect(reading()).toBe('一つ目');
+      }
+    );
+
+    it.each(places)(
+      'keeps its end in sight while it is typed out, and is left where the reader scrolls it once it is, in $place',
+      ({ say }) => {
+        vi.useFakeTimers();
+        say('あいうえおかきくけこさしすせそ');
+        createComponent();
+        overflow(100, 0);
+
+        vi.advanceTimersByTime(60);
+        fixture.detectChanges();
+        expect(text().scrollTop).toBe(400);
+
+        component.advance();
+        fixture.detectChanges();
+        text().scrollTop = 0;
+        fixture.detectChanges();
+        expect(text().scrollTop).toBe(0);
+      }
+    );
+
+    it.each(places)('reads nothing on from a press on the scrollbar of its text, in $place', ({ say }) => {
+      say('一つ目');
+      say('二つ目');
       createComponent();
-      overflow(100, 0);
+      component.jumpTo(0);
+      fixture.detectChanges();
 
-      vi.advanceTimersByTime(60);
-      fixture.detectChanges();
-      expect(text().scrollTop).toBe(400);
+      clickAcross(295);
+      expect(reading()).toBe('一つ目');
 
-      component.advance();
-      fixture.detectChanges();
-      text().scrollTop = 0;
-      fixture.detectChanges();
-      expect(text().scrollTop).toBe(0);
+      clickAcross(200);
+      expect(reading()).toBe('二つ目');
     });
   });
 

@@ -68,8 +68,32 @@ test('a line too long for its balloon scrolls in it, clear of the bars at the ed
   await expect(balloon).toContainText('最後の一文。');
   await settle(page, 600);
 
-  const text = balloon.locator('[data-vn-balloon-text]');
+  const text = balloon.locator('[data-vn-message-text]');
   expect(await text.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
   await expectBalloonClearOfEdges(page);
   await snap(page, 'vn-overlay-long');
+});
+
+test('a line too long for the whole screen scrolls in its window', async ({ page }) => {
+  const settings = page.locator('visual-novel-overlay button[title="表示設定"]');
+  const panel = page.locator('visual-novel-display-panel');
+  await settings.dispatchEvent('click');
+  await settle(page, 400);
+  await panel.locator('button', { hasText: '全画面' }).dispatchEvent('click');
+  await settings.dispatchEvent('click');
+  await settle(page, 400);
+  await expect(panel).toHaveCount(0);
+
+  const input = vnMessageInput(page);
+  await input.fill(`${'全画面の本文が枠の中に収まるかを確かめる。'.repeat(80)}最後の一文。`);
+  await input.press('Enter');
+  const text = page.locator('visual-novel-overlay [data-vn-message-text]');
+  await settle(page, 100);
+  await expect(text).toContainText('全画面');
+  await text.dispatchEvent('click');
+  await expect(text).toContainText('最後の一文。');
+  await settle(page, 600);
+
+  expect(await text.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+  await snap(page, 'vn-overlay-nvl-long');
 });

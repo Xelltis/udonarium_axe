@@ -70,10 +70,12 @@ import { VisualNovelDirectorService } from '@axe/features/visual-novel/visual-no
 import { VisualNovelDisplayPanelComponent } from '@axe/features/visual-novel/visual-novel-display-panel/visual-novel-display-panel.component';
 import { VisualNovelEmotePanelComponent } from '@axe/features/visual-novel/visual-novel-emote-panel/visual-novel-emote-panel.component';
 import { VisualNovelEmoteSelectionService } from '@axe/features/visual-novel/visual-novel-emote-selection.service';
+import { VnBalloonDirective } from '@axe/features/visual-novel/visual-novel-overlay/vn-balloon.directive';
 import {
-  VnBalloonDirective,
-  wheelScrollsBalloonText,
-} from '@axe/features/visual-novel/visual-novel-overlay/vn-balloon.directive';
+  pressOnMessageTextScrollbar,
+  VnMessageTextDirective,
+  wheelScrollsMessageText,
+} from '@axe/features/visual-novel/visual-novel-overlay/vn-message-text.directive';
 import { VnStageViewService } from '@axe/features/visual-novel/visual-novel-overlay/vn-stage-view.service';
 import {
   closeVisualNovelPanels,
@@ -124,6 +126,7 @@ type VisualNovelPopover = 'soundBoard' | 'slotGuide' | 'palette' | 'shortcutHelp
     '(window:keydown)': 'onKeydown($event)',
     '(window:keyup)': 'onKeyup($event)',
     '(window:blur)': 'stopSkip()',
+    '(pointerdown)': 'notePress($event)',
   },
   // One of these to an overlay, as what the stage shows is worked out for the overlay drawing it.
   providers: [VnStageViewService],
@@ -141,6 +144,7 @@ type VisualNovelPopover = 'soundBoard' | 'slotGuide' | 'palette' | 'shortcutHelp
     UiEmptyStateComponent,
     EffectPictureComponent,
     VnBalloonDirective,
+    VnMessageTextDirective,
   ],
 })
 export class VisualNovelOverlayComponent {
@@ -206,6 +210,7 @@ export class VisualNovelOverlayComponent {
     }
   });
   private lastWheelTime = 0;
+  private pressedTextScrollbar = false;
 
   readonly text = signal('');
   readonly autoPlay = this.playback.autoPlay;
@@ -881,14 +886,31 @@ export class VisualNovelOverlayComponent {
     this.closePopovers();
   }
 
+  /** Notes whether a press in novel mode falls on the scrollbar of the text of the line being read. */
+  protected notePress(event: PointerEvent): void {
+    this.pressedTextScrollbar = pressOnMessageTextScrollbar(event);
+  }
+
+  /**
+   * Turns a click on the message into reading on, as `userAdvance` does, unless the press it ends
+   * fell on the scrollbar of the line's text: pressing or dragging the scrollbar of a line too long
+   * for its box scrolls the line, and reads nothing on.
+   */
+  onMessageClick(): void {
+    const scrolling = this.pressedTextScrollbar;
+    this.pressedTextScrollbar = false;
+    if (scrolling) return;
+    this.userAdvance();
+  }
+
   /**
    * Turns the wheel over the message into reading: up goes back a line, down moves on, at most once
-   * every 160ms. Over a line too long for its balloon, the wheel scrolls the line first, and reads on
-   * from either end of it.
+   * every 160ms. Over the text of a line too long for its box, the wheel scrolls the line first, and
+   * reads on from either end of it.
    */
   onMessageWheel(event: WheelEvent): void {
     event.stopPropagation();
-    if (wheelScrollsBalloonText(event)) return;
+    if (wheelScrollsMessageText(event)) return;
     event.preventDefault();
     const now = performance.now();
     if (now - this.lastWheelTime < WHEEL_THROTTLE_MS) return;

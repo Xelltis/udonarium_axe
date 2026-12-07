@@ -7,9 +7,6 @@ import { roomClearOf, screenEdgeBoxes } from '@axe/ui/screen-edge';
 /** How far a balloon keeps in from what stands at the edges of the screen, and from the edges themselves, in px. */
 const ROOM_GAP_PX = 8;
 
-/** Marks the text of a balloon, which scrolls in the box where the line is too long for the room. */
-export const VN_BALLOON_TEXT_ATTRIBUTE = 'data-vn-balloon-text';
-
 /**
  * The room a balloon is kept to, as its styles read it: its left and right edges from the left of the
  * screen, and its foot and top up from the foot of the screen, each a CSS length.
@@ -28,10 +25,9 @@ interface RoomStyle {
  * over it at the edges of the screen (see `SCREEN_EDGE_ATTRIBUTE`), and is measured again after every
  * render and as the window is resized: the menu brought out or put away, a panel docked or a bar
  * moved is followed. `styles/visual-novel.css` (`.vn-balloon`) slides the box along into the room,
- * keeps the tail where the balloon stands, raises the box over what stands at the foot, and has a
- * line too long for the room scroll in the box under its top.
- *
- * While the line is typed out, the end of it is kept in sight.
+ * keeps the tail where the balloon stands, raises the box over what stands at the foot, and keeps
+ * the box under the room's top, the text of a line too long for it scrolling in the box (see
+ * `VnMessageTextDirective`).
  */
 @Directive({
   selector: '[appVnBalloon]',
@@ -54,16 +50,10 @@ export class VnBalloonDirective {
   /** Where the balloon stands; see `vnBalloonAnchor`. */
   readonly anchor = input.required<VnBalloonAnchor>({ alias: 'appVnBalloon' });
 
-  /** Whether the line in the balloon is being typed out, the end of it kept in sight as it grows. */
-  readonly typing = input(false, { alias: 'appVnBalloonTyping' });
-
   constructor() {
     afterEveryRender({
       earlyRead: () => this.roomNow(),
       write: (room) => this.writeRoom(room),
-      mixedReadWrite: () => {
-        if (this.typing()) this.followTyping();
-      },
     });
   }
 
@@ -100,21 +90,4 @@ export class VnBalloonDirective {
     style.setProperty('--vn-room-bottom', room.bottom);
     style.setProperty('--vn-room-top', room.top);
   }
-
-  private followTyping(): void {
-    for (const text of this.element.querySelectorAll<HTMLElement>(`[${VN_BALLOON_TEXT_ATTRIBUTE}]`)) {
-      text.scrollTop = text.scrollHeight;
-    }
-  }
-}
-
-/**
- * Whether a turn of the wheel over a balloon scrolls its text rather than moving through the lines:
- * over the text of a line too long for the balloon, with more of it the way the wheel turns.
- */
-export function wheelScrollsBalloonText(event: WheelEvent): boolean {
-  const text = event.target instanceof Element ? event.target.closest(`[${VN_BALLOON_TEXT_ATTRIBUTE}]`) : null;
-  if (!text || event.deltaY === 0) return false;
-  const further = event.deltaY < 0 ? text.scrollTop : text.scrollHeight - text.clientHeight - text.scrollTop;
-  return further >= 1;
 }

@@ -287,10 +287,9 @@
     class="vn-balloon pointer-events-auto absolute z-30 cursor-pointer transition-[left,bottom] duration-300 select-none"
     data-testid="vn-balloon"
     [appVnBalloon]="anchor"
-    [appVnBalloonTyping]="isTyping()"
     [class]="bubbleAnimationClass()"
     [class.animate-vn-leave]="isLeavingLine()"
-    (click)="userAdvance()"
+    (click)="onMessageClick()"
     (wheel)="onMessageWheel($event)"
   >
     @for (message of currentMessageList(); track message.identifier) {
@@ -312,10 +311,7 @@
           @if (speakerName().length > 0) {
             <span class="block shrink-0 text-[11px] font-bold text-gray-500">{{ speakerName() }}</span>
           }
-          <span
-            class="block min-h-0 scrollbar-thin overflow-x-hidden overflow-y-auto overscroll-contain"
-            data-vn-balloon-text
-          >
+          <span [appVnMessageText]="isTyping()">
             <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
             @if (isTyping()) {
               <span class="animate-blinking">▏</span>
@@ -334,7 +330,7 @@
   <div
     class="pointer-events-auto absolute inset-x-[4%] bottom-[15dvh] z-30 cursor-pointer select-none"
     [class.animate-vn-leave]="isLeavingLine()"
-    (click)="userAdvance()"
+    (click)="onMessageClick()"
     (wheel)="onMessageWheel($event)"
   >
     @for (message of currentMessageList(); track message.identifier) {
@@ -355,13 +351,15 @@
             >{{ mark.char }}</span
           >
         }
-        <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
-        @if (isTyping()) {
-          <span class="animate-blinking">▏</span>
-        }
-        @if (!isTyping() && !isLatest()) {
-          <span class="ml-1 inline-block animate-bounce text-white/70">▼</span>
-        }
+        <span class="max-h-[40dvh]" [appVnMessageText]="isTyping()">
+          <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
+          @if (isTyping()) {
+            <span class="animate-blinking">▏</span>
+          }
+          @if (!isTyping() && !isLatest()) {
+            <span class="ml-1 inline-block animate-bounce text-white/70">▼</span>
+          }
+        </span>
       </div>
     }
   </div>
@@ -371,24 +369,26 @@
   <div
     class="pointer-events-auto absolute inset-x-0 top-[8dvh] bottom-[14dvh] z-30 cursor-pointer px-[8%] select-none"
     [class.animate-vn-leave]="isLeavingLine()"
-    (click)="userAdvance()"
+    (click)="onMessageClick()"
     (wheel)="onMessageWheel($event)"
   >
     @for (message of currentMessageList(); track message.identifier) {
       <div
-        class="rounded-ui-lg h-full overflow-y-auto border border-solid border-white/15 bg-black/65 px-8 py-6 wrap-break-word text-white/95 backdrop-blur-sm contain-paint"
+        class="rounded-ui-lg flex h-full flex-col border border-solid border-white/15 bg-black/65 px-8 py-6 wrap-break-word text-white/95 backdrop-blur-sm contain-paint"
         [class]="narrationTextSizeClass()"
       >
         @if (speakerName().length > 0) {
-          <span class="text-ui-accent mb-2 block text-sm font-bold">{{ speakerName() }}</span>
+          <span class="text-ui-accent mb-2 block shrink-0 text-sm font-bold">{{ speakerName() }}</span>
         }
-        <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
-        @if (isTyping()) {
-          <span class="animate-blinking">▏</span>
-        }
-        @if (!isTyping() && !isLatest()) {
-          <span class="ml-1 inline-block animate-bounce text-white/70">▼</span>
-        }
+        <span [appVnMessageText]="isTyping()">
+          <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
+          @if (isTyping()) {
+            <span class="animate-blinking">▏</span>
+          }
+          @if (!isTyping() && !isLatest()) {
+            <span class="ml-1 inline-block animate-bounce text-white/70">▼</span>
+          }
+        </span>
       </div>
     }
   </div>
@@ -397,7 +397,7 @@
 @if (narrationKind(); as kind) {
   <div
     class="pointer-events-auto absolute inset-x-0 top-[32dvh] z-30 cursor-pointer select-none"
-    (click)="userAdvance()"
+    (click)="onMessageClick()"
     (wheel)="onMessageWheel($event)"
   >
     @for (message of currentMessageList(); track message.identifier) {
@@ -429,13 +429,15 @@
           class="vn-enter-narration w-full bg-black/45 px-[12%] py-6 text-center tracking-wider wrap-break-word text-white/95 backdrop-blur-xs"
           [class]="narrationTextSizeClass()"
         >
-          <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
-          @if (isTyping()) {
-            <span class="animate-blinking">▏</span>
-          }
-          @if (!isTyping() && !isLatest()) {
-            <span class="ml-2 inline-block animate-bounce text-white/70">▼</span>
-          }
+          <span class="max-h-[36dvh]" [appVnMessageText]="isTyping()">
+            <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
+            @if (isTyping()) {
+              <span class="animate-blinking">▏</span>
+            }
+            @if (!isTyping() && !isLatest()) {
+              <span class="ml-2 inline-block animate-bounce text-white/70">▼</span>
+            }
+          </span>
         </div>
       }
     }
@@ -445,7 +447,7 @@
 @if (diceCommand(); as command) {
   <div
     class="pointer-events-auto absolute top-[6dvh] left-1/2 z-30 -translate-x-1/2 cursor-pointer select-none"
-    (click)="userAdvance()"
+    (click)="onMessageClick()"
     (wheel)="onMessageWheel($event)"
   >
     @for (message of currentMessageList(); track message.identifier) {
@@ -468,7 +470,7 @@
 @if (systemSpeaker(); as system) {
   <div
     class="pointer-events-auto absolute top-[4dvh] left-1/2 z-30 -translate-x-1/2 cursor-pointer select-none"
-    (click)="userAdvance()"
+    (click)="onMessageClick()"
     (wheel)="onMessageWheel($event)"
   >
     @for (message of currentMessageList(); track message.identifier) {
@@ -510,13 +512,15 @@
               </span>
             }
           </span>
-          <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
-          @if (isTyping()) {
-            <span class="animate-blinking">▏</span>
-          }
-          @if (!isTyping() && !isLatest()) {
-            <span class="ml-1 inline-block animate-bounce text-gray-400">▼</span>
-          }
+          <span class="max-h-[40dvh]" [appVnMessageText]="isTyping()">
+            <span class="whitespace-pre-line"><ruby-text [parts]="displayedParts()" /></span>
+            @if (isTyping()) {
+              <span class="animate-blinking">▏</span>
+            }
+            @if (!isTyping() && !isLatest()) {
+              <span class="ml-1 inline-block animate-bounce text-gray-400">▼</span>
+            }
+          </span>
           @if (system.kind === 'dice') {
             <div class="text-left">
               <dice-roll-stage [messageIdentifier]="message.identifier" layout="grid" />
