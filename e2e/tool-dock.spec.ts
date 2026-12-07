@@ -25,6 +25,24 @@ async function settleIn(page: Page, asGameMaster = false): Promise<void> {
   await closeFabMenu(page);
 }
 
+test.describe('the tools floating over the table', () => {
+  test('leave a toolbar where a hand carries it, short of any edge', async ({ page }) => {
+    await settleIn(page, true);
+    const bar = page.locator('gm-toolbar .npc-bar-dropzone');
+    const from = (await bar.boundingBox())!;
+
+    const grip = (await bar.getByText('GMツール').boundingBox())!;
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + 60, grip.y + 200, { steps: 12 });
+    await page.mouse.up();
+
+    await expect.poll(async () => (await bar.boundingBox())?.y).toBeGreaterThan(from.y + 150);
+    await page.waitForTimeout(500);
+    expect((await bar.boundingBox())!.y).toBeGreaterThan(from.y + 150);
+  });
+});
+
 test.describe('docking a tool at an edge of the screen', () => {
   test('docks the GM toolbar in a band across the top, the table under it, and puts it back from its right click', async ({
     page,

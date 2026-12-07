@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { ActiveCharacterService } from '@axe/application/character/active-character.service';
@@ -317,7 +318,7 @@ export class PlToolbarComponent {
       const el = this.barRef()?.nativeElement;
       if (!el) return;
       this.dock.columns();
-      onCleanup(this.home.follow(el));
+      onCleanup(untracked(() => this.home.follow(el)));
     });
   }
 
