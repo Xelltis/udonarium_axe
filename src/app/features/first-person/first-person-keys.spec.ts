@@ -78,6 +78,15 @@ describe('firstPersonKeyDown', () => {
     expect(firstPersonKeyDown('KeyT', contextOn(GridType.SQUARE, { shift: true }))).toEqual({ kind: 'clearTargets' });
   });
 
+  it('aims at every piece on the table with Alt and T, and at every piece on a side with Alt, Shift and T', () => {
+    expect(firstPersonKeyDown('KeyT', contextOn(GridType.SQUARE, { alt: true }))).toEqual({ kind: 'targetAll' });
+    expect(firstPersonKeyDown('KeyT', contextOn(GridType.SQUARE, { alt: true, shift: true }))).toEqual({
+      kind: 'targetSide',
+    });
+    expect(firstPersonKeyDown('KeyW', contextOn(GridType.SQUARE, { alt: true }))).toBeNull();
+    expect(firstPersonKeyDown('KeyT', contextOn(GridType.SQUARE, { alt: true, chord: true }))).toBeNull();
+  });
+
   it('gives up on the effect being aimed with escape, rather than leaving the view', () => {
     expect(firstPersonKeyDown('Escape', contextOn(GridType.SQUARE, { picking: true }))).toEqual({
       kind: 'cancelPicks',
@@ -104,7 +113,8 @@ describe('the first person view’s lines on the list of keys', () => {
   for (const { id, grid, probe } of shortcutProbesOf('firstPerson')) {
     it(`answers ${id} as listed`, () => {
       const context = contextOn(grid === 'hex' ? GridType.HEX_VERTICAL : GridType.SQUARE, {
-        chord: !!(probe.ctrl || probe.alt),
+        chord: !!probe.ctrl,
+        alt: !!probe.alt,
         shift: !!probe.shift,
         ...probe.when,
       });

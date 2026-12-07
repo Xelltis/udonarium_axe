@@ -103,6 +103,10 @@ export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcut[] = [
   ]),
   line('tabletop', 'target', [['T']], { probe: { key: 't', command: 'target' } }),
   line('tabletop', 'clearTargets', [['Shift', 'T']], { probe: { key: 'T', shift: true, command: 'clearTargets' } }),
+  line('tabletop', 'targetAll', [['Alt', 'T']], { probe: { key: '†', code: 'KeyT', alt: true, command: 'targetAll' } }),
+  line('tabletop', 'targetSide', [['Alt', 'Shift', 'T']], {
+    probe: { key: 'ˇ', code: 'KeyT', alt: true, shift: true, command: 'targetSide' },
+  }),
   line('tabletop', 'nextTarget', [['Tab'], ['Shift', 'Tab']], { probe: { key: 'Tab', command: 'nextTarget' } }),
   line('tabletop', 'disclosure', [['G']], { audience: 'playing', probe: { key: 'g', command: 'toggleDisclosure' } }),
   line('tabletop', 'ruler', [['M']], { audience: 'playing', probe: { key: 'm', command: 'toggleRuler' } }),
@@ -176,6 +180,10 @@ export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcut[] = [
   line('firstPerson', 'target', [['T']], { probe: { code: 'KeyT', command: 'target' } }),
   line('firstPerson', 'clearTargets', [['Shift', 'T']], {
     probe: { code: 'KeyT', shift: true, command: 'clearTargets' },
+  }),
+  line('firstPerson', 'targetAll', [['Alt', 'T']], { probe: { code: 'KeyT', alt: true, command: 'targetAll' } }),
+  line('firstPerson', 'targetSide', [['Alt', 'Shift', 'T']], {
+    probe: { code: 'KeyT', alt: true, shift: true, command: 'targetSide' },
   }),
   line('firstPerson', 'cast', [['Enter']], {
     audience: 'playing',

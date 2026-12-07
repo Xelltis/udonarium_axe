@@ -80,6 +80,8 @@ describe('the list of keys', () => {
     expect(shortcutProbesOf('tabletop').map((shortcut) => shortcut.id)).toEqual([
       'target',
       'clearTargets',
+      'targetAll',
+      'targetSide',
       'nextTarget',
       'disclosure',
       'ruler',
@@ -150,7 +152,14 @@ describe('the sections of the cheat sheet', () => {
   it('lists a guest in the first person view only looking around and aiming, which is all it may do there', () => {
     const guest = { ...onTheTable, seat: seatOf(PeerRole.Guest), firstPerson: true };
 
-    expect(idsIn(guest, 'firstPerson')).toEqual(['target', 'clearTargets', 'escape', 'look']);
+    expect(idsIn(guest, 'firstPerson')).toEqual([
+      'target',
+      'clearTargets',
+      'targetAll',
+      'targetSide',
+      'escape',
+      'look',
+    ]);
     expect(idsIn({ ...guest, seat: seatOf(PeerRole.Player) }, 'firstPerson')).toContain('door');
   });
 

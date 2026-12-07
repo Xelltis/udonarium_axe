@@ -27,6 +27,7 @@ import { PieceTargetService } from '@axe/application/tabletop/piece-target.servi
 import { Table3dService } from '@axe/application/tabletop/table-3d.service';
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
 import { TABLE_SCREEN } from '@axe/application/tabletop/table-screen';
+import { TargetSetsService } from '@axe/application/tabletop/target-sets.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { WaterService } from '@axe/application/tabletop/water.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
@@ -255,6 +256,7 @@ export class FirstPersonViewComponent {
   private readonly disclosure = inject(DisclosureService);
   private readonly gaugeNames = inject(PieceGaugeNamesService);
   private readonly pieceTarget = inject(PieceTargetService);
+  private readonly targetSets = inject(TargetSetsService);
   private readonly effectTargeting = inject(EffectTargetingService);
   private readonly selection = inject(SelectionSignalService);
   private readonly uiSignal = inject(UiSignalService);
@@ -822,7 +824,8 @@ export class FirstPersonViewComponent {
     const command = firstPersonKeyDown(event.code, {
       typing: isTypingTarget(event.target),
       composing: event.isComposing,
-      chord: event.ctrlKey || event.metaKey || event.altKey,
+      chord: event.ctrlKey || event.metaKey,
+      alt: event.altKey,
       busy: this.modal.isShow || this.visualNovel.active() || this.movePlan.isPlanning(),
       shift: event.shiftKey,
       picking: this.effectTargeting.isPicking(),
@@ -879,6 +882,12 @@ export class FirstPersonViewComponent {
         return;
       case 'clearTargets':
         this.clearTargets();
+        return;
+      case 'targetAll':
+        this.targetSets.aimAtAll();
+        return;
+      case 'targetSide':
+        this.targetSets.aimAtSideOf(this.firstPerson.piece());
         return;
       case 'endLook':
         this.looking.lookAhead();

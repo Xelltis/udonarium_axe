@@ -12,6 +12,8 @@ export type FirstPersonCommand =
   | { kind: 'exit' }
   | { kind: 'target' }
   | { kind: 'clearTargets' }
+  | { kind: 'targetAll' }
+  | { kind: 'targetSide' }
   | { kind: 'castPicks' }
   | { kind: 'cancelPicks' }
   | { kind: 'endLook' };
@@ -19,7 +21,10 @@ export type FirstPersonCommand =
 export interface FirstPersonKeyContext {
   typing: boolean;
   composing: boolean;
+  /** Ctrl or meta is down, so the key belongs to the browser or another shortcut. */
   chord: boolean;
+  /** Alt is down, with which T aims at a whole set of pieces and no other key is read. */
+  alt?: boolean;
   busy: boolean;
   shift: boolean;
   picking: boolean;
@@ -47,8 +52,17 @@ const TURNS = new Map<string, 1 | -1>([
   ['ArrowRight', 1],
 ]);
 
+/**
+ * What a key press in the first-person view asks for, read by where the key stands on the keyboard.
+ * T aims at the piece ahead and Shift+T takes every aim away; Alt+T aims at every piece on the
+ * table, and Alt+Shift+T at every piece on the side of the piece looked out of, as on the table.
+ */
 export function firstPersonKeyDown(code: string, context: FirstPersonKeyContext): FirstPersonCommand | null {
   if (context.typing || context.composing || context.chord || context.busy) return null;
+  if (context.alt) {
+    if (code !== 'KeyT') return null;
+    return context.shift ? { kind: 'targetSide' } : { kind: 'targetAll' };
+  }
   const move = MOVES.get(code);
   if (move) return offersMove(context.lattice, move) ? { kind: 'move', move } : null;
   const turn = TURNS.get(code);

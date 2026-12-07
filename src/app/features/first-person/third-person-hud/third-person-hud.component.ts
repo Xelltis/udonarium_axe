@@ -37,7 +37,8 @@ export class ThirdPersonHudComponent {
     const command = firstPersonKeyDown(event.code, {
       typing: isTypingTarget(event.target),
       composing: event.isComposing,
-      chord: event.ctrlKey || event.metaKey || event.altKey,
+      chord: event.ctrlKey || event.metaKey,
+      alt: event.altKey,
       busy: this.modal.isShow || this.visualNovel.active() || this.movePlan.isPlanning(),
       shift: event.shiftKey,
       picking: false,

@@ -10,6 +10,7 @@ import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -355,6 +356,74 @@ describe('TabletopShortcutEventHandlerService', () => {
       press('T', { shiftKey: true });
 
       expect(show).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Alt+T', () => {
+    beforeEach(() => {
+      for (const piece of ObjectStore.instance.getObjects<GameCharacter>(GameCharacter)) piece.destroy();
+    });
+
+    function onTable(name: string, npc = false): GameCharacter {
+      const one = GameCharacter.create(name, 1, '');
+      one.location = { name: 'table', x: 0, y: 0 };
+      one.isNpc = npc;
+      onTestFinished(() => one.destroy());
+      return one;
+    }
+
+    it('aims at every piece on the table, marked or not, and says how many', () => {
+      const one = onTable('一');
+      const two = onTable('二');
+      const away = onTable('墓');
+      away.setLocation('graveyard');
+
+      const event = press('t', { altKey: true, code: 'KeyT' });
+
+      expect(event.defaultPrevented).toBe(true);
+      expect([one.targeted, two.targeted, away.targeted]).toEqual([true, true, false]);
+      expect(show).toHaveBeenCalledWith('feature.keyboard.tabletop.targetedAll {"count":2}');
+    });
+
+    it('reads the T by where it stands, as Option on a Mac writes another letter', () => {
+      const one = onTable('一');
+
+      press('†', { altKey: true, code: 'KeyT' });
+
+      expect(one.targeted).toBe(true);
+    });
+
+    it('aims on Alt+Shift+T at every piece on the side of the piece picked', () => {
+      const fighter = onTable('戦士');
+      const priest = onTable('僧侶');
+      const goblin = onTable('ゴブリン', true);
+      pick(fighter);
+
+      press('T', { altKey: true, shiftKey: true, code: 'KeyT' });
+
+      expect([fighter.targeted, priest.targeted, goblin.targeted]).toEqual([true, true, false]);
+      expect(show).toHaveBeenCalledWith('feature.keyboard.tabletop.targetedSide {"name":"戦士","count":2}');
+    });
+
+    it('takes the side from the piece the player tools act for where nothing is picked', () => {
+      const fighter = onTable('戦士');
+      const goblin = onTable('ゴブリン', true);
+      const ogre = onTable('オーガ', true);
+      const active = TestBed.inject(ActiveCharacterService);
+      active.select(goblin.identifier);
+      onTestFinished(() => active.clear());
+
+      press('T', { altKey: true, shiftKey: true, code: 'KeyT' });
+
+      expect([fighter.targeted, goblin.targeted, ogre.targeted]).toEqual([false, true, true]);
+    });
+
+    it('says how to pick where there is no piece to take the side from', () => {
+      onTable('戦士');
+
+      press('T', { altKey: true, shiftKey: true, code: 'KeyT' });
+
+      expect(show).toHaveBeenCalledWith('feature.keyboard.tabletop.noSideBase');
     });
   });
 
