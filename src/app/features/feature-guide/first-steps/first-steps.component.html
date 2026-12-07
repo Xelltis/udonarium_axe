@@ -37,7 +37,10 @@
       <p class="text-ui-dim m-0 text-[11px]/4">{{ 'feature.featureGuide.firstSteps.intro' | transloco }}</p>
       <ol class="m-0 flex list-none flex-col gap-1.5 p-0">
         @for (step of view.firstSteps(); track step.key; let index = $index) {
-          <li class="flex items-start gap-2" [attr.data-testid]="'first-step-' + step.id">
+          <li
+            class="narrow:flex-wrap narrow:gap-y-1 flex items-start gap-2"
+            [attr.data-testid]="'first-step-' + step.id"
+          >
             <input
               type="checkbox"
               class="mt-0.5 shrink-0 cursor-pointer [accent-color:var(--ui-accent)]"
@@ -45,7 +48,7 @@
               [attr.aria-label]="('feature.featureGuide.firstSteps.done' | transloco) + ': ' + step.title"
               (change)="steps.toggleDone(step.key)"
             />
-            <div class="min-w-0 flex-1">
+            <div class="narrow:min-w-[8em] min-w-0 flex-1">
               <div class="text-[12px] font-semibold" [class.text-ui-dim]="steps.isDone(step.key)">
                 {{ index + 1 }}. {{ step.title }}
               </div>
@@ -54,7 +57,7 @@
             @if (step.spot) {
               <button
                 type="button"
-                class="rounded-ui-sm border-ui-border-panel text-ui-accent hover:border-ui-accent flex shrink-0 cursor-pointer items-center gap-0.5 border border-solid bg-transparent px-1.5 py-0.5 text-[11px] [&_i]:text-[14px]!"
+                class="rounded-ui-sm border-ui-border-panel text-ui-accent hover:border-ui-accent narrow:ml-5 flex shrink-0 cursor-pointer items-center gap-0.5 border border-solid bg-transparent px-1.5 py-0.5 text-[11px] [&_i]:text-[14px]!"
                 data-testid="first-step-place"
                 (click)="showPlace(step)"
               >

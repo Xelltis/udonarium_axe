@@ -1,4 +1,4 @@
-<div class="flex gap-3 p-3">
+<div class="narrow:flex-col flex gap-3 p-3">
   <div class="shrink-0">
     @if (myPeer.image?.url) {
       <img
@@ -17,7 +17,7 @@
       </button>
     }
   </div>
-  <div class="flex min-w-0 flex-col justify-center gap-1.5">
+  <div class="narrow:w-full flex min-w-0 flex-col justify-center gap-1.5">
     <label class="text-xs text-(--ui-text-muted)">{{ 'feature.lobby.peerMenu.nickname' | transloco }}</label>
     <input
       class="w-full"
@@ -36,7 +36,7 @@
           <span class="font-bold text-(--ui-text-dim)">???</span>
         }
       </div>
-      <div class="flex items-center gap-1.5">
+      <div class="flex flex-wrap items-center gap-1.5">
         <span>{{ 'feature.lobby.peerMenu.roleLabel' | transloco }}</span>
         @if (isServerTransport()) {
           @for (choice of ownRoleChoices(); track choice.role) {
@@ -92,7 +92,7 @@
 
 <div class="space-y-1.5 px-3 py-2">
   <div
-    class="flex rounded-(--ui-radius) border border-(--ui-panel-border) bg-(--ui-elevated) p-0.5"
+    class="narrow:flex-col flex rounded-(--ui-radius) border border-(--ui-panel-border) bg-(--ui-elevated) p-0.5"
     role="radiogroup"
     [attr.aria-label]="'feature.lobby.peerMenu.connectionMode' | transloco"
     data-testid="connection-mode"

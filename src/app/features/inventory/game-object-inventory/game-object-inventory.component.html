@@ -10,7 +10,7 @@
   >
     @if (shows('tabs')) {
       <div
-        class="bg-ui-panel border-ui-border-panel flex shrink-0 items-center gap-1 border-b border-solid px-2 pt-1.5"
+        class="bg-ui-panel border-ui-border-panel narrow:flex-wrap flex shrink-0 items-center gap-1 border-b border-solid px-2 pt-1.5"
         [class.bg-transparent!]="isGhost()"
       >
         <!--
@@ -19,7 +19,7 @@
         -->
         <form
           name="game-object-inventory"
-          class="-mb-px flex min-w-0 flex-1 scrollbar-none gap-0.5 overflow-x-auto overflow-y-hidden pb-px"
+          class="narrow:basis-full narrow:flex-wrap narrow:overflow-visible -mb-px flex min-w-0 flex-1 scrollbar-none gap-0.5 overflow-x-auto overflow-y-hidden pb-px"
         >
           @for (inventoryType of inventoryTypes(); track inventoryType) {
             <label
@@ -55,7 +55,7 @@
           }
         </form>
 
-        <div class="flex shrink-0 gap-1 pb-1">
+        <div class="narrow:ml-auto flex shrink-0 gap-1 pb-1">
           @if (selectTab() === 'table' && shows('round') && canEdit() && roundWaitsForPlay()) {
             <button
               class="border-ui-border-panel text-ui-muted hover:bg-ui-accent-bg hover:text-ui-accent hover:border-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid bg-transparent p-0 transition-[background,color,border-color] [&_.material-icons]:text-base!"
@@ -905,7 +905,7 @@
           </div>
         }
       } @else if (gameObject.rootDataElement && canView(gameObject)) {
-        <div class="grid w-full grid-cols-2 items-start gap-x-2 gap-y-0.75">
+        <div class="narrow:grid-cols-1 grid w-full grid-cols-2 items-start gap-x-2 gap-y-0.75">
           @for (dataElm of getInventoryTags(gameObject); track dataElm?.identifier ?? $index) {
             <ng-container
               *ngTemplateOutlet="dataElmTag; context: { dataElm: dataElm, owner: gameObject }"

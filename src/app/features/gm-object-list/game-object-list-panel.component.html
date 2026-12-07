@@ -72,7 +72,7 @@
           (contextmenu)="openRowMenu($event, row)"
         >
           <div
-            class="flex items-start gap-2 select-none [-moz-user-drag:none] [-webkit-user-drag:none]"
+            class="narrow:flex-wrap narrow:justify-end flex items-start gap-2 select-none [-moz-user-drag:none] [-webkit-user-drag:none]"
             (pointerdown)="onRowPointerDown($event, row)"
             (pointermove)="onRowPointerMove($event)"
             (pointerup)="onRowPointerUp($event)"
@@ -131,7 +131,7 @@
                 >{{ typeIcon(row.typeKey) }}</i
               >
             }
-            <div class="min-w-0 flex-1 cursor-pointer" (click)="onRowClick(row)">
+            <div class="narrow:min-w-[7em] min-w-0 flex-1 cursor-pointer" (click)="onRowClick(row)">
               <div class="flex items-center gap-1.5">
                 <span class="text-ui-text truncate text-[13px]">{{
                   row.name || ('feature.gmObjectList.unnamed' | transloco)
