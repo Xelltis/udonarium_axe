@@ -134,6 +134,17 @@ describe('WidgetPlaceDirective', () => {
     expect(layout.spotOf('probe')).toBeNull();
   });
 
+  it('keeps the widget to the width of the table while it places it, and leaves one placed by its host as wide as drawn', async () => {
+    await render();
+    expect(box()!.hasAttribute('data-table-fit')).toBe(true);
+
+    fixture.componentInstance.enabled.set(false);
+    fixture.detectChanges();
+
+    expect(box()!.hasAttribute('data-table-fit')).toBe(false);
+    expect(box()!.hasAttribute('data-screen-edge')).toBe(true);
+  });
+
   describe('beside panels docked at the sides', () => {
     async function dock(left: number): Promise<void> {
       dockStandIns({ left });
