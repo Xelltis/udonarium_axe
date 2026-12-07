@@ -2,7 +2,7 @@ import { expect, Locator, Page, test } from '@playwright/test';
 
 import { openPanel, revealMenuEntry, rightClickPiece, speakAs } from '../helpers';
 import { piece } from '../see-through-helpers';
-import { prepare } from './fixtures';
+import { canvasPrint, prepare } from './fixtures';
 
 /**
  * The line said as the piece while the session is recorded: long enough that its page stands well
@@ -81,19 +81,9 @@ async function frameBeforeTheEnd(page: Page, preview: Locator): Promise<Locator>
   );
   await page.evaluate(() => document.fonts.ready);
   const canvas = preview.locator('canvas');
-  await expect.poll(() => canvas.evaluate(drawnAtTheMiddle), { timeout: 30_000 }).toBe(true);
+  await expect.poll(async () => (await canvasPrint(canvas))?.middle ?? 0, { timeout: 30_000 }).toBeGreaterThan(0);
   await page.waitForTimeout(1_000);
   return canvas;
-}
-
-/**
- * Whether the frame has been drawn at the middle of the canvas: the canvas is black until the
- * first frame of the video at the playhead has been read and drawn.
- */
-function drawnAtTheMiddle(element: Element): boolean {
-  const canvas = element as HTMLCanvasElement;
-  const [red, green, blue] = canvas.getContext('2d')!.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data;
-  return red + green + blue > 0;
 }
 
 test('a replay video draws the effects on a piece’s picture on the board, and on the face of the line said as it', async ({

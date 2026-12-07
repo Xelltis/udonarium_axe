@@ -291,6 +291,44 @@ export async function drawCanvasThrough(page: Page) {
   await page.evaluate(() => window.__axeTable?.whenDrawn());
 }
 
+/** What a canvas of the page shows, summed up (see `canvasPrint`). */
+export interface CanvasPrint {
+  /** The red, the green and the blue at the middle of the canvas, added up: 0 while it is black there. */
+  readonly middle: number;
+  /** A hash of the alpha and the blue of every fifth pixel, which changes with whatever is drawn. */
+  readonly hash: number;
+  /** How many of those pixels are all but opaque. */
+  readonly opaque: number;
+}
+
+/**
+ * Sums up what a canvas of the page shows, read from a copy of it: the canvas itself is never read
+ * back. Chrome takes a 2D canvas read back from again and again off the graphics card and draws it
+ * on the processor from then on, which sets its letters and edges a little apart; a shot of a
+ * canvas read while it was waited for would then hang on how many times it was read, which is on
+ * how long the wait took. Answers null for a canvas not laid out yet.
+ */
+export function canvasPrint(canvas: Locator): Promise<CanvasPrint | null> {
+  return canvas.evaluate((element: HTMLCanvasElement) => {
+    if (element.width < 2 || element.height < 2) return null;
+    const copy = document.createElement('canvas');
+    copy.width = element.width;
+    copy.height = element.height;
+    const context = copy.getContext('2d', { willReadFrequently: true });
+    if (!context) return null;
+    context.drawImage(element, 0, 0);
+    const data = context.getImageData(0, 0, copy.width, copy.height).data;
+    let hash = 0;
+    let opaque = 0;
+    for (let i = 3; i < data.length; i += 4 * 5) {
+      hash = (hash * 31 + data[i] + data[i - 1]) | 0;
+      if (data[i] > 250) opaque++;
+    }
+    const middle = (Math.floor(copy.height / 2) * copy.width + Math.floor(copy.width / 2)) * 4;
+    return { middle: data[middle] + data[middle + 1] + data[middle + 2], hash, opaque };
+  });
+}
+
 /**
  * Holds what moves by itself on the canvas, as water and whatever turns, where it stands at one
  * moment, however long the page took to get to the picture.
