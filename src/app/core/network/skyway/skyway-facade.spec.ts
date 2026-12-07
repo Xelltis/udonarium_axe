@@ -2,6 +2,7 @@ import { Logger as AppLogger } from '@axe/core/logging/logger';
 import { PeerContext } from '@axe/core/network/peer-context';
 import { PeerReconnectScheduler } from '@axe/core/network/peer-reconnect-scheduler';
 import { RoomInfo } from '@axe/core/network/room-info';
+import { ROOM_REJOIN_GAVE_UP_ERROR, RoomRejoinGaveUpError } from '@axe/core/network/skyway/room-rejoin';
 import {
   MEMBER_KEEPALIVE,
   SAME_NAME_MEMBER_WAIT_MS,
@@ -572,7 +573,10 @@ describe('a membership SkyWay drops while the seat is in its room', () => {
 
     await vi.waitFor(() => expect(facade.onFatalError).toHaveBeenCalledTimes(1));
     expect(room.join).toHaveBeenCalledTimes(1 + 3);
-    expect(facade.onFatalError).toHaveBeenCalledWith(expect.anything(), 'Error', 'room refused', refused);
+    const [, errorType, , error] = vi.mocked(facade.onFatalError!).mock.calls[0];
+    expect(errorType).toBe(ROOM_REJOIN_GAVE_UP_ERROR);
+    expect(error).toBeInstanceOf(RoomRejoinGaveUpError);
+    expect((error as Error).cause).toBe(refused);
     expect(facade.onClose).toHaveBeenCalledTimes(1);
     expect(facade.isOpen).toBe(false);
     expect(facade.onRoomRestore).not.toHaveBeenCalled();
@@ -580,6 +584,7 @@ describe('a membership SkyWay drops while the seat is in its room', () => {
 
   it('goes on trying the lobby at the steady delay past the backoff, while the seat stays in its room', async () => {
     await openInRoom();
+    facade.onLobbyAdrift = vi.fn();
     useRejoinWaits(new PeerReconnectScheduler([10, 20], 30));
     lobby.join.mockRejectedValueOnce(new Error('busy')).mockRejectedValueOnce(new Error('busy'));
     lobby.join.mockRejectedValueOnce(new Error('busy')).mockRejectedValueOnce(new Error('busy'));
@@ -590,5 +595,18 @@ describe('a membership SkyWay drops while the seat is in its room', () => {
     expect(lobby.join).toHaveBeenCalledTimes(1 + 5);
     expect(facade.onFatalError).not.toHaveBeenCalled();
     expect(facade.isOpen).toBe(true);
+    expect(facade.onLobbyAdrift).toHaveBeenCalledTimes(1);
+  });
+
+  it('says nothing of the lobby got back into within the backoff', async () => {
+    await openInRoom();
+    facade.onLobbyAdrift = vi.fn();
+    useRejoinWaits(new PeerReconnectScheduler([10, 20], 30));
+    lobby.join.mockRejectedValueOnce(new Error('busy')).mockRejectedValueOnce(new Error('busy'));
+
+    lobby.drop(ROOM_PEER_ID);
+
+    await vi.waitFor(() => expect(lobby.holds(ROOM_PEER_ID)).toBe(1), { timeout: 2000 });
+    expect(facade.onLobbyAdrift).not.toHaveBeenCalled();
   });
 });

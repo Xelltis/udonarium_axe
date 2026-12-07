@@ -5,6 +5,7 @@ import {
   PEER_RECONNECT_STEADY_MS,
   PeerReconnectScheduler,
 } from '@axe/core/network/peer-reconnect-scheduler';
+import { RoomRejoinGaveUpError } from '@axe/core/network/skyway/room-rejoin';
 import {
   joinUnderOwnName,
   MEMBER_KEEPALIVE,
@@ -76,6 +77,12 @@ export class SkyWayFacade {
     null;
   onSubscribed: ((peer: IPeerContext, subscription: Subscription) => void) | null = null;
   onRoomRestore: ((peer: IPeerContext) => void) | null = null;
+  /**
+   * The lobby, lost without this seat leaving it, could not be joined again through the backoff,
+   * and goes on being tried at the steady delay: said once each time it is lost so, while the seat
+   * still plays in its room but its room may be missing from the list others see.
+   */
+  onLobbyAdrift: ((peer: IPeerContext) => void) | null = null;
 
   /**
    * Creates a SkyWay context with a backend token, then joins the room and a lobby as the peer.
@@ -281,8 +288,8 @@ export class SkyWayFacade {
    *
    * A try that fails is made again after the backoff of a dropped link to a peer. Past it the lobby
    * goes on at the steady delay for as long as the session lasts, as the seat still plays in its room
-   * meanwhile, while the room, without which the seat reaches nobody, ends the session with the last
-   * error.
+   * meanwhile, and says so once through onLobbyAdrift; the room, without which the seat reaches
+   * nobody, ends the session with a RoomRejoinGaveUpError, whose cause is the last error.
    */
   private rejoin(membership: Membership) {
     if (this.isDestroyed || this.rejoining.has(membership)) return;
@@ -316,8 +323,11 @@ export class SkyWayFacade {
     if (membership === 'room' && this.rejoins.attemptOf(membership) >= this.rejoins.backoffSteps) {
       this.rejoining.delete(membership);
       this.rejoins.reset(membership);
-      this.failSession('[SkyWay] 部屋に入り直せませんでした', err);
+      this.failSession('[SkyWay] 部屋に入り直せませんでした', new RoomRejoinGaveUpError(err));
       return;
+    }
+    if (membership === 'lobby' && this.rejoins.attemptOf(membership) === this.rejoins.backoffSteps) {
+      this.onLobbyAdrift?.(this.peer);
     }
     const delayMs = this.rejoins.schedule(membership, () => void this.tryRejoining(membership, session));
     AppLogger.warn(`[SkyWay] ${delayMs}ms後に${MEMBERSHIP_LABELS[membership]}へ入り直します`, err);

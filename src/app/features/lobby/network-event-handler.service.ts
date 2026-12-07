@@ -11,12 +11,13 @@ import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { PeerReconnectState } from '@axe/core/network/connection';
 import { Network } from '@axe/core/network/network';
 import { isNetworkIsolated } from '@axe/core/network/network-isolation';
-import { networkMessage$ } from '@axe/core/network/network-messaging';
+import { LOBBY_ADRIFT, networkMessage$ } from '@axe/core/network/network-messaging';
 import { IPeerContext, PeerContext } from '@axe/core/network/peer-context';
 import { operatorContactText } from '@axe/core/network/server/operator-contact';
 import { NO_BACKEND, SERVER_UNREACHABLE } from '@axe/core/network/server/server-errors';
 import { AuthorityEvent, MAX_MEMBERS } from '@axe/core/network/server/server-protocol';
 import { ACCOUNT_USER_ID_PREFIX } from '@axe/core/network/server/server-protocol';
+import { ROOM_REJOIN_GAVE_UP_ERROR } from '@axe/core/network/skyway/room-rejoin';
 import { SAME_NAME_MEMBER_ERROR } from '@axe/core/network/skyway/same-name-member';
 import { AssetHttpStore } from '@axe/core/storage/asset-http-store';
 import { guestUserIdAfter, guestUserIdOf, loadIdentity, saveIdentity } from '@axe/core/storage/identity-storage';
@@ -127,6 +128,10 @@ export class NetworkEventHandlerService {
       if (message.eventName !== 'SEAT_IDLE' || !message.isSendFromSelf) return;
       this.tellIdle((message.data as { state?: unknown } | null)?.state);
     }, this.destroyRef);
+    networkMessage$.subscribe((message) => {
+      if (message.eventName !== LOBBY_ADRIFT || !message.isSendFromSelf || this.overlayMode.active()) return;
+      this.snackbar.show(this.t('feature.lobby.errors.lobbyAdrift'));
+    }, this.destroyRef);
     // The room server gave this seat another role: a guest made a player brings its pictures up.
     networkMessage$.subscribe((message) => {
       if (message.eventName !== 'SERVER_ROLE_CHANGED' || !message.isSendFromSelf) return;
@@ -200,6 +205,12 @@ export class NetworkEventHandlerService {
       // to waiting and says why, without spending one of the tries the other errors are allowed.
       if (errorType === SAME_NAME_MEMBER_ERROR) {
         this.chatMessageService.sendSystemMessage(encodeI18nMessage('feature.lobby.errors.sameNameMember'));
+        Network.openStandby(this.standbyUserId());
+        return;
+      }
+
+      if (errorType === ROOM_REJOIN_GAVE_UP_ERROR) {
+        this.chatMessageService.sendSystemMessage(encodeI18nMessage('feature.lobby.errors.roomRejoinGaveUp'));
         Network.openStandby(this.standbyUserId());
         return;
       }

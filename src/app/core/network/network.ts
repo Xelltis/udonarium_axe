@@ -615,6 +615,7 @@ export class Network {
     };
     connection.callback.onRoleChange = (role) => this.callback.onRoleChange?.(role);
     connection.callback.onIdle = (state) => this.callback.onIdle?.(state);
+    connection.callback.onLobbyAdrift = () => this.callback.onLobbyAdrift?.();
 
     if (this.queue.size > 0 && this.sendInterval === null) this.sendInterval = setZeroTimeout(this.sendCallback);
 

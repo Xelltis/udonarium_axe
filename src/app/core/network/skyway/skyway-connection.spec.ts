@@ -36,6 +36,19 @@ describe('SkyWayConnection', () => {
       expect(errors).toEqual(['Error: no digest', 'Error: no room digest']);
       vi.restoreAllMocks();
     });
+
+    it('passes on that the seat could not get back into the lobby', async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- needed to reach a private method
+      const connAny = new SkyWayConnection() as unknown as Record<string, any>;
+      const facade = Object.assign(connAny['skyWay'], { open: vi.fn(async () => undefined) });
+      const adrift = vi.fn();
+      connAny['callback'].onLobbyAdrift = adrift;
+      await connAny['openSkyWay'](PeerContext.parse('me'));
+
+      facade.onLobbyAdrift(PeerContext.parse('me'));
+
+      expect(adrift).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('sending', () => {

@@ -17,9 +17,10 @@ import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { EventChannel } from '@axe/core/event/event-channel';
 import { Network } from '@axe/core/network/network';
 import { setNetworkIsolated } from '@axe/core/network/network-isolation';
-import { localDispatch } from '@axe/core/network/network-messaging';
+import { LOBBY_ADRIFT, localDispatch } from '@axe/core/network/network-messaging';
 import { SERVER_UNREACHABLE } from '@axe/core/network/server/server-errors';
 import { Account } from '@axe/core/network/server/server-protocol';
+import { ROOM_REJOIN_GAVE_UP_ERROR } from '@axe/core/network/skyway/room-rejoin';
 import { AssetHttpStore } from '@axe/core/storage/asset-http-store';
 import { ASSET_RETRY_DELAY_MS } from '@axe/core/storage/asset-retries';
 import { AudioSharingSystem } from '@axe/core/storage/audio-sharing-system';
@@ -283,6 +284,39 @@ describe('NetworkEventHandlerService', () => {
     chatStub.sendSystemMessage.mockClear();
     stubChange.networkError$.emit({ errorType: 'token-expired', errorMessage: '' });
     expect(chatStub.sendSystemMessage.mock.calls.at(-1)?.[0] as string).toContain('feature.lobby.errors.reconnecting');
+  });
+
+  it('says this seat could not get back into its room, and goes back to waiting without using up a try', () => {
+    const openStandbySpy = vi.spyOn(Network, 'openStandby').mockImplementation(() => {});
+
+    for (let i = 0; i < 5; i++) {
+      stubChange.networkError$.emit({ errorType: ROOM_REJOIN_GAVE_UP_ERROR, errorMessage: '' });
+    }
+
+    expect(openStandbySpy).toHaveBeenCalledTimes(5);
+    expect(chatStub.sendSystemMessage).toHaveBeenCalledTimes(5);
+    expect(chatStub.sendSystemMessage.mock.calls.map(([text]) => text as string)).toEqual(
+      Array(5).fill(expect.stringContaining('feature.lobby.errors.roomRejoinGaveUp'))
+    );
+  });
+
+  it('tells this seat alone, in a snackbar, that it could not get back into the lobby', () => {
+    const shown = vi.spyOn(TestBed.inject(SnackbarService), 'show');
+
+    localDispatch(LOBBY_ADRIFT, null, 'someone-else');
+    localDispatch(LOBBY_ADRIFT, null);
+
+    expect(shown).toHaveBeenCalledExactlyOnceWith(TestBed.inject(TRANSLATE_FN)('feature.lobby.errors.lobbyAdrift'));
+    expect(chatStub.sendSystemMessage).not.toHaveBeenCalled();
+  });
+
+  it('keeps the word of the lobby off a stream overlay', () => {
+    vi.spyOn(TestBed.inject(OverlayModeService), 'active').mockReturnValue(true);
+    const shown = vi.spyOn(TestBed.inject(SnackbarService), 'show');
+
+    localDispatch(LOBBY_ADRIFT, null);
+
+    expect(shown).not.toHaveBeenCalled();
   });
 
   it('backs off and reconnects after a server error, up to a limit', async () => {

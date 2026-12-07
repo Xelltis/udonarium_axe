@@ -70,6 +70,7 @@ describe('receiveEvents', () => {
         'CONNECT_PEER',
         'DISCONNECT_PEER',
         'FIRST_SYNC_SETTLED',
+        'LOBBY_ADRIFT',
         'LOCAL_OBJECT_UPDATED',
         'NETWORK_ERROR',
         'OPEN_NETWORK',

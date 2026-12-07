@@ -361,6 +361,8 @@ export class SkyWayConnection implements Connection {
       this.connectStream(stream);
     };
 
+    this.skyWay.onLobbyAdrift = () => this.callback.onLobbyAdrift?.();
+
     this.skyWay.onRoomRestore = (_peer) => {
       for (const peerId of this.trustedPeerIds) {
         const restoredPeer = PeerContext.parse(peerId);

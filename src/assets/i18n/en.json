@@ -4532,6 +4532,8 @@
         "reconnecting": "Attempting to reconnect...",
         "lastReconnect": "This is the last attempt. If it does not connect, wait a little, then reload the page.",
         "sameNameMember": "You are in this room in another tab, or your previous connection has not dropped yet. Close the other tab, or wait a little and join again",
+        "lobbyAdrift": "Could not get back into the room list. You can keep playing in this room, but it may be missing from the list. Still trying to get back in",
+        "roomRejoinGaveUp": "This seat dropped out of the room and could not get back in after several tries, so it went back to waiting. Check your connection, then join again from the room list or the invitation link",
         "roomServerProtocolMismatch": "A newer version of Axe is out. Reload the page",
         "roomServerWrongPassword": "The password is wrong",
         "roomServerNotFound": "The room was not found. It was closed, or removed after being kept for a while",

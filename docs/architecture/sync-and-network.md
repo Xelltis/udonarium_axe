@@ -124,7 +124,8 @@ SDKは30秒ごとにkeepaliveを送り、SkyWayは最後のkeepaliveから間隔
 
 自分で抜けていないのにメンバーが外れたこと（`onLeft`）、SDKがロビーのメンバーを保てなくなったこと（ロビーの`onFatalError`）、チャンネルが閉じたこと（`onClosed`）を受けると、`SkyWayFacade`の`rejoin`が同じ名前で入り直す。
 部屋に入り直すあいだは相手ごとのつなぎ直しを止め、入り直してデータストリームを公開し直したあとに、つないでいた相手を`onRoomRestore`でつなぎ直す。
-入り直せなければ1・2・4・8・15秒の間を空けて試す。部屋はそれでも入れなければ最後のエラーを知らせて接続を閉じ、ロビーはそのあとも30秒ごとに試し続ける。
+入り直せなければ1・2・4・8・15秒の間を空けて試す。部屋はそれでも入れなければ、最後のエラーを`cause`に持つ`RoomRejoinGaveUpError`（errorType`room-rejoin-gave-up`、`skyway/room-rejoin`）で接続を閉じる。`NetworkEventHandlerService`はそれを受けて専用の文言をチャットに出し、汎用の再試行の回数に数えずに待機に戻る。
+ロビーはそのあとも30秒ごとに試し続け、間を空けて試し終えた所で1回だけ`onLobbyAdrift`を知らせる。知らせは`ConnectionCallback.onLobbyAdrift`から自分だけのイベント`LOBBY_ADRIFT`になり、配信オーバーレイ以外ではスナックバーに出る。入り直せたあとにまた外れれば、また1回知らせる。
 
 ## 部屋のサーバー
 

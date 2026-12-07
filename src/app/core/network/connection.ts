@@ -36,6 +36,11 @@ export class ConnectionCallback {
   onRoleChange?: (role: ServerRole) => void;
   /** The seat is about to be let out, or was, for the page left alone, or the page is in use again. */
   onIdle?: (state: IdleState) => void;
+  /**
+   * The seat could not get back into the lobby it was dropped from, and goes on trying while it
+   * plays in its room: others may meanwhile not find its room in the list.
+   */
+  onLobbyAdrift?: () => void;
 }
 
 /** How a seat reaches its room's pictures and sounds on the room server: the room and its token. */
