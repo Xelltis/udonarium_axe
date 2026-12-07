@@ -332,13 +332,14 @@ describe('FabDrawerComponent', () => {
       expect(toggle.getAttribute('aria-label')).toBe('メニューを開く');
     });
 
-    it('stands at the edge of the screen while it is out, as its button always does', () => {
+    it('stands at the edge of the screen while it is out, as passing, as its button always does, lasting', () => {
       const drawer = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="fab-menu"]')!;
       const nav = drawer.querySelector('nav')!;
       fixture.componentInstance.fabOpen.set(true);
       fixture.detectChanges();
-      expect(nav.hasAttribute('data-screen-edge')).toBe(true);
+      expect(nav.getAttribute('data-screen-edge')).toBe('passing');
       expect(drawer.hasAttribute('data-screen-edge')).toBe(true);
+      expect(drawer.getAttribute('data-screen-edge')).not.toBe('passing');
 
       fixture.componentInstance.fabOpen.set(false);
       fixture.detectChanges();

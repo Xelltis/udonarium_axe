@@ -24,6 +24,7 @@ import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-displ
 import { KeyboardInsetService } from '@axe/application/ui/keyboard-inset.service';
 import { CARD_STACK_LIST_COMPONENT, CHAT_PORTRAIT_COMPONENT } from '@axe/application/ui/overlay-components';
 import {
+  PANEL_LEAST_HEIGHT_PX,
   PanelBox,
   PanelFrame,
   PanelHandoff,
@@ -799,7 +800,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   readonly widthInput = input(100, { alias: 'width' });
   readonly heightInput = input(100, { alias: 'height' });
   readonly minWidthInput = input(100, { alias: 'minWidth' });
-  readonly minHeightInput = input(100, { alias: 'minHeight' });
+  readonly minHeightInput = input(PANEL_LEAST_HEIGHT_PX, { alias: 'minHeight' });
   readonly showTitle = input(true);
   readonly overflowVisible = input(false);
 

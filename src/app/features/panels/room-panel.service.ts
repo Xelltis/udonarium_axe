@@ -4,7 +4,7 @@ import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { EFFECT_LIBRARY_MIN_SIZE, readEffectLibrarySize } from '@axe/application/effect/effect-library-size';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
-import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
+import { PANEL_LEAST_HEIGHT_PX, PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { Logger } from '@axe/core/logging/logger';
 import { browserLocalStorage } from '@axe/core/storage/local-preference';
@@ -217,7 +217,9 @@ export class RoomPanelService {
   /**
    * What one of the room's panels is opened with, however its code comes: its title, its place, and
    * what its bar offers. A panel given no place opens a step down and across from the last (see
-   * `openingCorner`).
+   * `openingCorner`), and as much lower than it is drawn as the tools over the table put it below
+   * where it would open without them, so that it reaches no further down than it would: what stands
+   * below it, as the chat, is left in view. It is no lower than it may be made.
    */
   private optionFor<T>(
     name: StandingRoomPanelName,
@@ -226,13 +228,19 @@ export class RoomPanelService {
     host?: ViewContainerRef
   ): PanelOption {
     const panel = this.panelOf(name);
+    const given = { ...panel.option, ...extra };
+    const { left, top, lowered } = this.openingCorner(given.width ?? OPENING_WIDTH_PX);
     const option: PanelOption = {
       title: this.t(panelLabelKey(name)),
       windowed: host !== undefined,
       controls: host ? [] : this.popOutControl(name, extra, setup),
       ...panel.option,
-      ...this.openingCorner(extra.width ?? panel.option?.width ?? OPENING_WIDTH_PX),
+      left,
+      top,
       ...extra,
+      ...(extra.top === undefined && given.height !== undefined && lowered > 0
+        ? { height: Math.max(given.minHeight ?? PANEL_LEAST_HEIGHT_PX, given.height - lowered) }
+        : {}),
       ...(setup === undefined && asksOnlyForPlace(extra) ? { reopenAs: name } : {}),
     };
     this.opened += 1;
@@ -243,19 +251,24 @@ export class RoomPanelService {
    * Where a panel this wide given no place opens: a step down and across from the last, counted
    * from the top left of the table's part of the screen, and below the tools standing over the
    * table across the width it opens at (see `roomClearOf`), which stand over panels and would hide
-   * what a panel opened under them shows. A tool off to the side of it is left out. Its bar is kept
-   * within the table's part of the screen.
+   * what a panel opened under them shows. A tool off to the side of it is left out, and so is a
+   * part out only while it is used, as the menu's drawer the panel is opened from (see
+   * `SCREEN_EDGE_PASSING`). Its bar is kept within the table's part of the screen. `lowered` is how
+   * far below where it would open without the tools that is.
    */
-  private openingCorner(width: number): { readonly left: number; readonly top: number } {
+  private openingCorner(width: number): { readonly left: number; readonly top: number; readonly lowered: number } {
     const range = this.dock.tableRange();
     const left = Math.max(
       range.left,
       Math.min(range.left + 100 + ((this.opened % 20) + 1) * 5, range.right - FIRST_PANEL_TOP)
     );
-    const across = screenEdgeBoxes(this.document).filter((box) => box.right > left && box.left < left + width);
+    const across = screenEdgeBoxes(this.document, true).filter((box) => box.right > left && box.left < left + width);
     const clear = roomClearOf(range, across, OPENING_GAP_PX);
-    const top = Math.max(range.top + FIRST_PANEL_TOP, clear.top) + (this.opened % 10) * 20;
-    return { top: Math.max(range.top, Math.min(top, range.bottom - FIRST_PANEL_TOP)), left };
+    const step = (this.opened % 10) * 20;
+    const onTable = (top: number) => Math.max(range.top, Math.min(top, range.bottom - FIRST_PANEL_TOP));
+    const usual = onTable(range.top + FIRST_PANEL_TOP + step);
+    const top = onTable(Math.max(range.top + FIRST_PANEL_TOP, clear.top) + step);
+    return { top, left, lowered: Math.max(0, top - usual) };
   }
 
   /**

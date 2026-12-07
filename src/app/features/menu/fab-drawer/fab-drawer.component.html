@@ -27,7 +27,7 @@
     [class.invisible]="sheetStands()"
     [attr.data-button-guide-keep]="guide.shown() ? '' : null"
     [attr.data-shortcut-sheet-avoid]="guide.shown() ? '' : null"
-    [attr.data-screen-edge]="navOut() ? '' : null"
+    [attr.data-screen-edge]="navOut() ? 'passing' : null"
   >
     <ul
       class="dense:p-1 m-0 list-none p-1.5"
@@ -134,7 +134,7 @@
     @if (sheetOut()) {
       <menu-sheet
         class="absolute top-0 z-20"
-        data-screen-edge
+        data-screen-edge="passing"
         [ngClass]="fabSubmenuSide()"
         [class.top-auto]="sheetHangsUp()"
         [class.bottom-0]="sheetHangsUp()"

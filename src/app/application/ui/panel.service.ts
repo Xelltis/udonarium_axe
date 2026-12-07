@@ -264,6 +264,9 @@ type PanelServiceAssignableKey =
   | 'frameless'
   | 'leastSize';
 
+/** The least a panel may be made high where it is opened saying nothing of it. */
+export const PANEL_LEAST_HEIGHT_PX = 100;
+
 @Injectable()
 export class PanelService {
   private readonly overlays = inject(OverlayLayers);
@@ -343,7 +346,7 @@ export class PanelService {
   width: number = 100;
   height: number = 100;
   minWidth: number = 100;
-  minHeight: number = 100;
+  minHeight: number = PANEL_LEAST_HEIGHT_PX;
   isCutIn: boolean = false;
   cutInIdentifier: string = '';
   /** Zero for a panel that takes its turn among the others, which is nearly all of them. */

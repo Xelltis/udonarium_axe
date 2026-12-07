@@ -20,7 +20,7 @@ import {
 import { CharacterRosterPanelComponent } from '@axe/features/tabletop/character-roster/character-roster-panel.component';
 import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
-import { SCREEN_EDGE_ATTRIBUTE } from '@axe/ui/screen-edge';
+import { SCREEN_EDGE_ATTRIBUTE, SCREEN_EDGE_PASSING } from '@axe/ui/screen-edge';
 
 describe('RoomPanelService', () => {
   let service: RoomPanelService;
@@ -274,6 +274,45 @@ describe('RoomPanelService', () => {
     service.open('statusAilment');
 
     expect(openLazy.mock.calls.map(([, given]) => (given as PanelOption).top)).toEqual([218, 50, 104]);
+    vi.restoreAllMocks();
+  });
+
+  it('opens a panel put below a tool as much lower as it is put down, no lower than it may be made, and leaves one given a place as high as asked', () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+    const toolbar = document.createElement('div');
+    toolbar.setAttribute(SCREEN_EDGE_ATTRIBUTE, '');
+    toolbar.getBoundingClientRect = () => new DOMRect(400, 120, 600, 90);
+    document.body.append(toolbar);
+
+    service.open('diceTableSetting', { width: 400, height: 600 });
+    service.open('diceTableSetting', { width: 400, height: 200, minHeight: 160 });
+    service.open('diceTableSetting', { width: 400, height: 600, top: 50 });
+    toolbar.remove();
+    service.open('diceTableSetting', { width: 400, height: 600 });
+
+    const given = openLazy.mock.calls.map(([, option]) => option as PanelOption);
+    expect(given.map(({ top, height }) => [top, height])).toEqual([
+      [218, 600 - (218 - 64)],
+      [238, 160],
+      [50, 600],
+      [124, 600],
+    ]);
+    vi.restoreAllMocks();
+  });
+
+  it('opens a panel without a place of its own as high as ever over a part out only while it is used, as the menu opened', () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+    const drawer = document.createElement('nav');
+    drawer.setAttribute(SCREEN_EDGE_ATTRIBUTE, SCREEN_EDGE_PASSING);
+    drawer.getBoundingClientRect = () => new DOMRect(300, 60, 500, 300);
+    document.body.append(drawer);
+
+    service.open('diceTableSetting', { width: 400, height: 600 });
+    drawer.remove();
+
+    expect(openLazy.mock.calls[0][1] as PanelOption).toMatchObject({ top: 64, height: 600 });
     vi.restoreAllMocks();
   });
 
