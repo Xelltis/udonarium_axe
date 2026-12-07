@@ -109,7 +109,7 @@ export const LOBBY_ADRIFT = 'LOBBY_ADRIFT';
  * UPDATE_AUDIO_RESOURE or UPDATE_MODEL_RESOURE would hand in bytes under a picture's, sound's or
  * model's name that no transfer brought; its VN_MODE would turn this screen to novel mode; its
  * FIRST_SYNC_SETTLED would pass for this device's own objects having synced; its LOBBY_ADRIFT would
- * say this seat is out of the lobby when it is not.
+ * say this seat is out of the lobby when it is not; its SEAT_IDLE would show this seat as let out of its room.
  */
 export const LOCAL_ONLY_EVENTS: ReadonlySet<string> = new Set([
   'OPEN_NETWORK',
@@ -120,6 +120,7 @@ export const LOCAL_ONLY_EVENTS: ReadonlySet<string> = new Set([
   'NETWORK_ERROR',
   LOBBY_ADRIFT,
   'SERVER_ROLE_CHANGED',
+  'SEAT_IDLE',
   'UPDATE_FILE_RESOURE',
   'UPDATE_AUDIO_RESOURE',
   'UPDATE_MODEL_RESOURE',

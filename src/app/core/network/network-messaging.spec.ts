@@ -75,6 +75,7 @@ describe('receiveEvents', () => {
         'NETWORK_ERROR',
         'OPEN_NETWORK',
         'PEER_RECONNECT',
+        'SEAT_IDLE',
         'SERVER_ROLE_CHANGED',
         'UPDATE_AUDIO_RESOURE',
         'UPDATE_FILE_RESOURE',
