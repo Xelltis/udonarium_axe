@@ -81,7 +81,6 @@ export class GmToolbarComponent {
   private readonly firstPerson = inject(FirstPersonService);
 
   private readonly barRef = viewChild<ElementRef<HTMLElement>>('bar');
-  private savedTop: string | null = null;
 
   protected readonly personaOpen = signal(false);
 
@@ -213,12 +212,7 @@ export class GmToolbarComponent {
       const el = this.barRef()?.nativeElement;
       if (!el) return;
       this.dock.columns();
-      el.style.top = this.savedTop ?? '8px';
-      const unfollow = this.home.follow(el);
-      onCleanup(() => {
-        unfollow();
-        this.savedTop = el.style.top;
-      });
+      onCleanup(this.home.follow(el));
     });
   }
 

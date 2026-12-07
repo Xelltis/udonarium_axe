@@ -57,7 +57,7 @@ describe('PanelDockService', () => {
     frameOf(dock);
     TestBed.tick();
 
-    expect(dock.columns()).toEqual({ left: 0, right: 0 });
+    expect(dock.columns()).toEqual({ left: 0, right: 0, top: 0, bottom: 0 });
     expect(dock.docked()).toBe(false);
     expect(dock.tableRange()).toEqual({ left: 0, top: 0, right: 1280, bottom: 800, width: 1280, height: 800 });
     expect(written()).toEqual({ left: '', right: '' });
@@ -78,8 +78,8 @@ describe('PanelDockService', () => {
     const dock = setup();
     dock.setColumnWidth('left', 300);
 
-    expect(dock.columns()).toEqual({ left: 0, right: 0 });
-    expect(dock.asked()).toEqual({ left: 0, right: 0 });
+    expect(dock.columns()).toEqual({ left: 0, right: 0, top: 0, bottom: 0 });
+    expect(dock.asked()).toEqual({ left: 0, right: 0, top: 0, bottom: 0 });
   });
 
   it('takes a column away with the panel docked in it, however the panel goes, and what it wrote with it', () => {

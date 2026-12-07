@@ -2,15 +2,15 @@ import { afterNextRender, Directive, effect, ElementRef, inject, Injector, input
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import type { WidgetSpot } from '@axe/application/ui/widget-layout.service';
 import { keepOffDockedColumns, writtenSpot } from '@axe/application/ui/widget-place';
-import { keptAcross } from '@axe/domain/ui/panel-dock';
+import { keptAcross, keptDown } from '@axe/domain/ui/panel-dock';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 
-/** How far in from the panels docked beside the table a thing drawn in from them stands, in px. */
+/** How far in from the panels docked at the table's edges a thing drawn in from them stands, in px. */
 const PULLED_GAP_PX = 8;
 
 /**
  * Keeps a thing dragged about over the table, such as a toolbar or the hand of cards, to the table's
- * part of the screen while panels are docked at its sides: dragged, it stops at their edge.
+ * part of the screen while panels are docked at its edges: dragged, it stops at their edge.
  *
  * Asked to pull it as well, it draws the thing in from panels docked over where it stands, and puts
  * it back there once they are gone, unless something has moved it from where it was drawn in the
@@ -46,8 +46,10 @@ export class TableBoundDirective {
     if (this.dock.docked()) {
       this.stood ??= now;
       if (!this.stood) return;
-      const left = keptAcross(this.stood.left, this.element.offsetWidth, this.dock.tableRange(), PULLED_GAP_PX);
-      this.draw({ left, top: this.stood.top });
+      const range = this.dock.tableRange();
+      const left = keptAcross(this.stood.left, this.element.offsetWidth, range, PULLED_GAP_PX);
+      const top = keptDown(this.stood.top, this.element.offsetHeight, range, PULLED_GAP_PX);
+      this.draw({ left, top });
       this.drawnAt = writtenSpot(this.element);
       return;
     }

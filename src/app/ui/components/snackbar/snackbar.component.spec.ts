@@ -42,6 +42,12 @@ describe('SnackbarComponent', () => {
     expect(host().querySelector('[data-testid="snackbar-action"]')).toBeNull();
   });
 
+  it('stands over the band docked at the foot of the screen, counted up from its top', () => {
+    expect((host().querySelector('[role="status"]') as HTMLElement).style.bottom).toContain(
+      'var(--axe-table-bottom, 0px)'
+    );
+  });
+
   it('stands above the sheets', () => {
     expect((host().querySelector('[role="status"]') as HTMLElement).style.zIndex).toBe(String(Z_SNACKBAR));
   });

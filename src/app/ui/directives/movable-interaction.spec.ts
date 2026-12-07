@@ -90,7 +90,7 @@ describe('movable interaction', () => {
 
   it('stops a piece carried over panels docked at the sides at their edge', () => {
     const piece = heldPiece(() => 1, 1);
-    piece.tableRange = () => tableRangeOf({ width: 1280, height: 800 }, { left: 300, right: 200 });
+    piece.tableRange = () => tableRangeOf({ width: 1280, height: 800 }, { left: 300, right: 200, top: 0, bottom: 0 });
 
     piece.input!.pointer = { x: 120, y: 300, z: 0 };
     expect(dragPointer2d(piece).x).toBe(300.1);

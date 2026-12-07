@@ -1,6 +1,6 @@
 import type { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import type { WidgetLayoutService, WidgetSpot } from '@axe/application/ui/widget-layout.service';
-import { keptAcross } from '@axe/domain/ui/panel-dock';
+import { keptAcross, keptDown } from '@axe/domain/ui/panel-dock';
 
 export const WIDGET_CLOCK = 'clock';
 export const WIDGET_GAME_CLOCK = 'gameClock';
@@ -54,11 +54,14 @@ export function writtenSpot(element: HTMLElement): WidgetSpot | null {
   return left !== null && top !== null ? { left, top } : null;
 }
 
-/** Stops an element being dragged at the edge of the panels docked beside the table, where any are. */
+/** Stops an element being dragged at the edge of the panels docked at the table's edges, where any are. */
 export function keepOffDockedColumns(element: HTMLElement, dock: PanelDockService): void {
   if (!dock.docked()) return;
+  const range = dock.tableRange();
   const left = pixelsOf(element.style.left);
-  if (left !== null) element.style.left = `${keptAcross(left, element.offsetWidth, dock.tableRange(), 0)}px`;
+  if (left !== null) element.style.left = `${keptAcross(left, element.offsetWidth, range, 0)}px`;
+  const top = pixelsOf(element.style.top);
+  if (top !== null) element.style.top = `${keptDown(top, element.offsetHeight, range, 0)}px`;
 }
 
 function pixelsOf(value: string): number | null {

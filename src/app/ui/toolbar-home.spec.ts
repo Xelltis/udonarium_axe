@@ -1,9 +1,9 @@
 import { NO_DOCK_COLUMNS, type TableRange, tableRangeOf } from '@axe/domain/ui/panel-dock';
 import { BUTTON_NAME_MARK } from '@axe/ui/components/icon-button/icon-button.component';
-import { ToolbarHome, toolbarLeft, toolbarRoom } from '@axe/ui/toolbar-home';
+import { ToolbarHome, toolbarLeft, toolbarRoom, toolbarTop } from '@axe/ui/toolbar-home';
 
 /** A window 1440 wide with nothing docked beside the table. */
-const WHOLE = { left: 0, right: 1440 };
+const WHOLE = { left: 0, right: 1440, top: 0, bottom: 0 };
 
 /** The table's part of the window as it is, with nothing docked. */
 const wholeWindow = (): TableRange =>
@@ -30,10 +30,28 @@ describe('toolbarLeft', () => {
   });
 
   it('keeps the same gaps from panels docked at the sides', () => {
-    const docked = { left: 300, right: 1140 };
+    const docked = { left: 300, right: 1140, top: 0, bottom: 0 };
     expect(toolbarLeft(100, 300, docked)).toBe(308);
     expect(toolbarLeft(1000, 300, docked)).toBe(832);
     expect(toolbarLeft(500, 300, docked)).toBe(500);
+  });
+});
+
+describe('toolbarTop', () => {
+  const whole = { top: 0, bottom: 900 };
+
+  it('leaves a toolbar where it was put down the window', () => {
+    expect(toolbarTop(8, 44, whole)).toBe(8);
+    expect(toolbarTop(400, 44, whole)).toBe(400);
+  });
+
+  it('draws one a band docked at the top comes over the gap below the band', () => {
+    expect(toolbarTop(8, 44, { top: 200, bottom: 900 })).toBe(208);
+    expect(toolbarTop(300, 44, { top: 200, bottom: 900 })).toBe(300);
+  });
+
+  it('draws one a band docked at the bottom comes over as low as it goes above the band', () => {
+    expect(toolbarTop(800, 44, { top: 0, bottom: 700 })).toBe(656);
   });
 });
 
@@ -136,7 +154,7 @@ describe('ToolbarHome', () => {
     afterEach(() => (columns = NO_DOCK_COLUMNS));
 
     it('puts a toolbar nobody has moved in the middle of the table', () => {
-      columns = { left: 300, right: 0 };
+      columns = { left: 300, right: 0, top: 0, bottom: 0 };
       const home = new ToolbarHome(docked);
       const element = bar(300);
 
@@ -151,7 +169,7 @@ describe('ToolbarHome', () => {
       home.settle(element);
       drag(home, element, 100);
 
-      columns = { left: 300, right: 0 };
+      columns = { left: 300, right: 0, top: 0, bottom: 0 };
       home.settle(element);
       expect(element.style.left).toBe('308px');
 
@@ -160,8 +178,41 @@ describe('ToolbarHome', () => {
       expect(element.style.left).toBe('100px');
     });
 
+    it('draws a toolbar down out of a band docked at the top, and back where it was put once the band is gone', () => {
+      const home = new ToolbarHome(docked);
+      const element = bar(300);
+      home.settle(element);
+      expect(element.style.top).toBe('8px');
+
+      columns = { left: 0, right: 0, top: 200, bottom: 0 };
+      home.settle(element);
+      expect(element.style.top).toBe('208px');
+
+      home.hold(element, new Event('mousedown'));
+      home.release(element);
+      columns = NO_DOCK_COLUMNS;
+      home.settle(element);
+      expect(element.style.top).toBe('8px');
+    });
+
+    it('takes where a hand moves a toolbar down the window to as where it was put from then on', () => {
+      const home = new ToolbarHome(docked);
+      const element = bar(300);
+      home.settle(element);
+
+      home.hold(element, new Event('mousedown'));
+      element.style.top = '300px';
+      home.release(element);
+      columns = { left: 0, right: 0, top: 200, bottom: 0 };
+      home.settle(element);
+      columns = NO_DOCK_COLUMNS;
+      home.settle(element);
+
+      expect(element.style.top).toBe('300px');
+    });
+
     it('writes only the names that fit in the table, rather than in the window', () => {
-      columns = { left: 400, right: 400 };
+      columns = { left: 400, right: 400, top: 0, bottom: 0 };
       const home = new ToolbarHome(docked);
       const element = bar(700);
       const name = document.createElement('span');

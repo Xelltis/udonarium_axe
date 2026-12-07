@@ -8,7 +8,7 @@ import { Logger } from '@axe/core/logging/logger';
 import { browserLocalStorage, readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { generateUuid } from '@axe/core/util/uuid';
-import { columnWidthAt, DOCK_COLUMN_LEAST_PX, type DockSide } from '@axe/domain/ui/panel-dock';
+import { columnWidthAt, dockLeastAt, type DockSide } from '@axe/domain/ui/panel-dock';
 import {
   changePanelLayouts,
   fitLayoutFrame,
@@ -588,7 +588,7 @@ export class PanelLayoutService {
       }
     }
     for (const [side, dock] of columns) {
-      driver?.setColumn(side, Math.max(DOCK_COLUMN_LEAST_PX, dock.columnWidth), dock.upperShare);
+      driver?.setColumn(side, Math.max(dockLeastAt(side), dock.columnWidth), dock.upperShare);
     }
   }
 

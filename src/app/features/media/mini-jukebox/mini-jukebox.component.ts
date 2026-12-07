@@ -93,8 +93,9 @@ export class MiniJukeboxComponent {
   constructor() {
     afterNextRender(() => {
       const el = this.playerEl().nativeElement;
-      el.style.left = `${this.dock.tableRange().right - el.offsetWidth - 37}px`;
-      el.style.top = '3px';
+      const range = this.dock.tableRange();
+      el.style.left = `${range.right - el.offsetWidth - 37}px`;
+      el.style.top = `${range.top + 3}px`;
       this.initialLeft = el.style.left;
       this.initialTop = el.style.top;
       this.expandedWidth = el.offsetWidth;

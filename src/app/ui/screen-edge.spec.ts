@@ -39,7 +39,7 @@ describe('roomClearOf()', () => {
   });
 
   it('keeps to the table between the panels docked at its sides, a box over one of them taking nothing', () => {
-    const range = tableRangeOf(SCREEN, { left: 300, right: 320 });
+    const range = tableRangeOf(SCREEN, { left: 300, right: 320, top: 0, bottom: 0 });
 
     expect(roomClearOf(range, [box(12, 70, 68, 610)], 8)).toEqual(box(308, 8, 952, 792));
     expect(roomClearOf(range, [box(290, 70, 346, 610)], 8)).toEqual(box(354, 8, 952, 792));

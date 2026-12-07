@@ -424,7 +424,7 @@ describe('a frame of an arrangement kept docked at a side', () => {
   it('reads a frame whose docking cannot be read as one that floated, at the box it stood in', () => {
     const floating = frameOf(['chatWindow'], { left: 0, top: 400, width: 360, height: 400 });
     const unreadable = [
-      { ...dock, side: 'top' },
+      { ...dock, side: 'middle' },
       { ...dock, slot: 2 },
       { ...dock, slot: -1 },
       { ...dock, slot: 0.5 },
@@ -440,6 +440,15 @@ describe('a frame of an arrangement kept docked at a side', () => {
     ];
 
     for (const bad of unreadable) expect(read({ ...floating, dock: bad })).toEqual(floating);
+  });
+
+  it('reads back a frame docked in a band at the top or the bottom, which holds one panel', () => {
+    const band = { ...dock, side: 'bottom' as const, slot: 0, columnWidth: 240 };
+    const floating = frameOf(['chatWindow'], { left: 0, top: 400, width: 360, height: 400 });
+
+    expect(read({ ...floating, dock: band })?.dock).toEqual(band);
+    expect(read({ ...floating, dock: { ...band, side: 'top' } })?.dock?.side).toBe('top');
+    expect(read({ ...floating, dock: { ...band, slot: 1 } })).toEqual(floating);
   });
 
   it('reads a share within the whole of the column', () => {

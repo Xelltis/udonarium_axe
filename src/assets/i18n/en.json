@@ -8848,7 +8848,10 @@
       "undock": "Undock",
       "dockLeft": "Dock left",
       "dockRight": "Dock right",
+      "dockTop": "Dock at the top",
+      "dockBottom": "Dock at the bottom",
       "dockColumnWidth": "Width of the docked column",
+      "dockBandHeight": "Height of the docked panel",
       "dockColumnSplit": "Split of the docked column",
       "dockJoin": "Group as tabs"
     },

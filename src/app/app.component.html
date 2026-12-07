@@ -6,7 +6,7 @@
   <div
     id="app-table-layer"
     class="table-inset-x absolute isolate overflow-hidden"
-    [class.h-full]="!isTableSplit()"
+    [class.table-inset-y]="!isTableSplit()"
     [class.hidden]="firstPerson.showing()"
     [style.height]="isTableSplit() ? mobile.tableRatio() * 100 + '%' : null"
   >
@@ -25,7 +25,7 @@
     <div
       id="app-first-person-layer"
       class="table-inset-x absolute isolate overflow-hidden"
-      [class.h-full]="!isTableSplit()"
+      [class.table-inset-y]="!isTableSplit()"
       [style.height]="isTableSplit() ? mobile.tableRatio() * 100 + '%' : null"
     >
       @defer (on immediate) {

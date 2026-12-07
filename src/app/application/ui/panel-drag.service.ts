@@ -1,5 +1,5 @@
 import { inject, Injectable, signal } from '@angular/core';
-import { PanelFrame } from '@axe/application/ui/panel.service';
+import { PanelFrame, type PanelSize } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { findDropZone, PanelDropZone } from '@axe/application/ui/panel-drag-helpers';
 import type { DockLanding, DockPlace } from '@axe/domain/ui/panel-dock';
@@ -19,12 +19,13 @@ export interface PanelLanding {
 }
 
 /**
- * Where the panel carried would land beside a column if let go of now, and how wide it is carried:
- * docked at a place of the column, or into the panel docked at that place, as a tab.
+ * Where the panel carried would land at an edge if let go of now, and how large it is carried:
+ * docked at a place there, or into the panel docked at that place, as a tab. A column opened for it
+ * is as wide as it, and a band at the top or the bottom as high.
  */
 export interface PanelDockAim {
   readonly landing: DockLanding;
-  readonly width: number;
+  readonly size: PanelSize;
 }
 
 /**
@@ -44,7 +45,7 @@ export class PanelDragService {
   private readonly dock = inject(PanelDockService);
   private readonly frames = new Map<string, PanelDropFrame>();
   private offered: { frame: PanelDropFrame; zone: PanelDropZone }[] = [];
-  private carriedWidth: (() => number) | null = null;
+  private carriedSize: (() => PanelSize) | null = null;
 
   readonly held = signal<PanelDropFrame | null>(null);
   readonly target = signal<PanelDropFrame | null>(null);
@@ -64,16 +65,16 @@ export class PanelDragService {
 
   /**
    * Only the held frame moves while a drag is on, so the boxes it may land on are measured
-   * once here rather than on every stir of the pointer. `width` says how wide the panel carried is,
-   * as one name carried out of a row is not as wide as its frame; the frame's own width otherwise.
+   * once here rather than on every stir of the pointer. `size` says how large the panel carried is,
+   * as one name carried out of a row is not as large as its frame; the frame's own size otherwise.
    */
-  begin(frame: PanelDropFrame, width?: () => number): void {
+  begin(frame: PanelDropFrame, size?: () => PanelSize): void {
     this.held.set(frame);
     this.target.set(null);
     this.dockAim.set(null);
     this.offered = [];
-    this.carriedWidth = frame.mayDock() ? (width ?? (() => frame.frameSize().width)) : null;
-    if (this.carriedWidth) void this.dock.load();
+    this.carriedSize = frame.mayDock() ? (size ?? (() => frame.frameSize())) : null;
+    if (this.carriedSize) void this.dock.load();
     for (const other of this.frames.values()) {
       if (other.frameKey === frame.frameKey) continue;
       const zone = other.measureDropZone();
@@ -83,19 +84,19 @@ export class PanelDragService {
 
   /**
    * Updates where the dragged panel would land for a pointer position: on the frame whose bar or
-   * row of names it is over, or else beside the column at the edge it is near, as the docking code
+   * row of names it is over, or else at the edge it is near, as the docking code
    * says (see `PanelDockDriver.landingAt`). A panel that would go into the one docked there goes into
    * it only where that one takes panels in. Ignored while nothing is being dragged.
    */
   move(x: number, y: number): void {
     if (!this.held()) return;
     const found = findDropZone({ x, y }, this.offered)?.frame ?? null;
-    const driver = this.carriedWidth && !found ? this.dock.driver() : null;
+    const driver = this.carriedSize && !found ? this.dock.driver() : null;
     const landing = driver?.landingAt(x, y) ?? null;
     const into = landing?.join ? this.offered.find((one) => one.frame === driver?.frameAt(landing))?.frame : null;
     this.target.set(found ?? into ?? null);
     this.dockAim.set(
-      landing && this.carriedWidth && (!landing.join || into) ? { landing, width: this.carriedWidth() } : null
+      landing && this.carriedSize && (!landing.join || into) ? { landing, size: this.carriedSize() } : null
     );
   }
 
@@ -113,6 +114,6 @@ export class PanelDragService {
     this.target.set(null);
     this.dockAim.set(null);
     this.offered = [];
-    this.carriedWidth = null;
+    this.carriedSize = null;
   }
 }

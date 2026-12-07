@@ -6,6 +6,9 @@ import { fitToolbarNames } from '@axe/ui/toolbar-names';
 /** How far a toolbar keeps from the side edges of the table's part of the screen, in px. */
 const EDGE_GAP_PX = 8;
 
+/** How far down from the top of the table's part of the screen a toolbar stands before it is moved, in px. */
+const FIRST_TOP_PX = 8;
+
 /** The widest a toolbar that names its tools is drawn on a window with room to spare, in px. */
 const MOST_WIDTH_PX = 1100;
 
@@ -43,6 +46,17 @@ export function toolbarLeft(home: number, width: number, range: Pick<TableRange,
 }
 
 /**
+ * Where down the window a toolbar stands when it is `height` high and was left at `home`: at home
+ * where that is within the table's part of the screen, and otherwise moved in. One left above it,
+ * as a band docked at the top comes over it, is drawn the gap below the band; one that would reach
+ * below it is drawn as low as it goes in it.
+ */
+export function toolbarTop(home: number, height: number, range: Pick<TableRange, 'top' | 'bottom'>): number {
+  const top = home < range.top ? range.top + EDGE_GAP_PX : home;
+  return Math.max(range.top, Math.min(top, range.bottom - height));
+}
+
+/**
  * Whether the font a toolbar's icons are drawn in has arrived. Until it has, each icon is laid out
  * as wide as its name is long, and the bar measures far wider than it will be.
  */
@@ -60,6 +74,12 @@ function leftOf(element: HTMLElement): number | null {
   return Number.isFinite(left) ? left : null;
 }
 
+/** Where an element has been put down the window, read from what was written on it; null where nothing was. */
+function topOf(element: HTMLElement): number | null {
+  const top = Number.parseFloat(element.style.top);
+  return Number.isFinite(top) ? top : null;
+}
+
 /**
  * Where a toolbar was put, kept apart from where it is drawn, and how much of it is written out.
  *
@@ -73,13 +93,17 @@ function leftOf(element: HTMLElement): number | null {
  * the middle is taken again because it was first taken before the icons' font had arrived.
  *
  * It is drawn within the table's part of the screen, read from `range` each time it is settled:
- * panels docked at the sides move it in from them as they would a wider lineup, and it goes back
- * to where it was put once they are gone.
+ * panels docked at the sides move it in from them as they would a wider lineup, a band docked at the
+ * top or the bottom moves it down or up out of the band, and it goes back to where it was put once
+ * they are gone. Where it was put down the window is kept the same way, first a little under the
+ * top of the table's part of the screen.
  */
 export class ToolbarHome {
   private home: number | null = null;
+  private homeTop = FIRST_TOP_PX;
   private guessed = false;
   private heldAt: number | null = null;
+  private heldTop: number | null = null;
   private held = false;
   private slack = PRESS_SLACK_PX;
 
@@ -93,14 +117,15 @@ export class ToolbarHome {
   hold(element: HTMLElement, press: Event): void {
     this.held = true;
     this.heldAt = leftOf(element);
+    this.heldTop = topOf(element);
     this.slack = isTouchPress(press) ? TAP_SLACK_PX : PRESS_SLACK_PX;
   }
 
   /**
    * Takes the toolbar back from the hand, whether it let go or the drag was given up. Where the
-   * hand moved it to across the window is where it was put from now on; let go within a few pixels
-   * of where it was pressed, more for a finger than for a mouse, it was only pressed and was put
-   * nowhere new. Either way it is settled again, since what it holds may have changed while it was
+   * hand moved it to across and down the window is where it was put from now on; let go within a
+   * few pixels of where it was pressed each way, more for a finger than for a mouse, it was only
+   * pressed and was put nowhere new that way. Either way it is settled again, since what it holds may have changed while it was
    * held.
    */
   release(element: HTMLElement): void {
@@ -110,13 +135,17 @@ export class ToolbarHome {
       this.home = left;
       this.guessed = false;
     }
+    const top = topOf(element);
+    if (this.held && top !== null && (this.heldTop === null || Math.abs(top - this.heldTop) > this.slack)) {
+      this.homeTop = top;
+    }
     this.held = false;
     this.settle(element);
   }
 
   /**
    * Writes the names that fit on one row, then draws the toolbar at home, or moved in from there by
-   * what its width now needs. A toolbar in the hand keeps its place and only has its names fitted.
+   * what its width now needs and out of the bands docked at the top and the bottom. A toolbar in the hand keeps its place and only has its names fitted.
    *
    * One put nowhere yet is put in the middle of the table, by the width its fitted names leave it.
    *
@@ -134,6 +163,7 @@ export class ToolbarHome {
       this.guessed = !iconsDrawn(element);
     }
     element.style.left = `${toolbarLeft(this.home, width, range)}px`;
+    element.style.top = `${toolbarTop(this.homeTop, element.offsetHeight, range)}px`;
   }
 
   /**

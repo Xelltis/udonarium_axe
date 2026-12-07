@@ -1,4 +1,5 @@
 import { clamp } from '@axe/core/util/clamp';
+import { isDockBand } from '@axe/domain/ui/panel-dock';
 import {
   fitLayoutFrame,
   PanelLayout,
@@ -75,7 +76,8 @@ export function readPanelLayoutOffer(body: unknown): PanelLayoutOffer | null {
  * the room left beside it as it stood in the first, so that a frame against an edge stays against
  * it. Kept where it was, inside the other, where the first window is not known. A frame docked at a
  * side comes away to its box before carried over the same way, and its column takes as much of the
- * width of the other window as it took of the first. Anything else the frame carries is kept as it is.
+ * width of the other window as it took of the first, a band at the top or the bottom as much of the
+ * height. Anything else the frame carries is kept as it is.
  */
 export function relocateLayoutFrame(
   frame: PanelLayoutFrame,
@@ -84,7 +86,8 @@ export function relocateLayoutFrame(
 ): PanelLayoutFrame {
   const moved = { ...frame, ...relocateBox(frame, from, to) };
   if (!frame.dock) return moved;
-  const columnWidth = from ? Math.round((frame.dock.columnWidth / from.width) * to.width) : frame.dock.columnWidth;
+  const across = isDockBand(frame.dock.side) ? 'height' : 'width';
+  const columnWidth = from ? Math.round((frame.dock.columnWidth / from[across]) * to[across]) : frame.dock.columnWidth;
   return { ...moved, dock: { ...frame.dock, before: relocateBox(frame.dock.before, from, to), columnWidth } };
 }
 

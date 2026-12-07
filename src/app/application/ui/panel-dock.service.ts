@@ -9,10 +9,12 @@ import {
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import {
   columnWidthAt,
+  DOCK_SIDES,
   type DockColumns,
   type DockSide,
   type DockSpot,
   fitDockColumns,
+  type FoldedBands,
   hasDockColumns,
   NO_DOCK_COLUMNS,
   sameDockColumns,
@@ -27,6 +29,12 @@ export const TABLE_LEFT_PROPERTY = '--axe-table-left';
 /** The same for the right column. */
 export const TABLE_RIGHT_PROPERTY = '--axe-table-right';
 
+/** The style property the height of the band docked at the top is written to. */
+export const TABLE_TOP_PROPERTY = '--axe-table-top';
+
+/** The same for the band docked at the bottom. */
+export const TABLE_BOTTOM_PROPERTY = '--axe-table-bottom';
+
 /** A frame docked, and where. */
 export interface DockedFrame {
   readonly frame: DockableFrame;
@@ -34,8 +42,9 @@ export interface DockedFrame {
 }
 
 /**
- * The columns of panels docked at the left and the right of the screen, and the part of the screen
- * they leave the table: the one place that says where the table is drawn across the page.
+ * The columns of panels docked at the left and the right of the screen, the bands docked at the top
+ * and the bottom, and the part of the screen they leave the table: the one place that says where the
+ * table is drawn on the page.
  *
  * Which panels are docked, and where, is the frames' own to say: each frame that stands is offered
  * here, and a column stands at a side for as long as a frame says it is docked there, so a frame
@@ -43,7 +52,7 @@ export interface DockedFrame {
  * by the side: made as wide as the panel docked there first, and changed by dragging its edge.
  *
  * What is drawn over the table, or kept to it, reads its range here rather than from the window,
- * from script through `tableRange` and from styles through the two properties written on the
+ * from script through `tableRange` and from styles through the four properties written on the
  * page's root. With nothing docked the range is the whole window, and nothing is written.
  *
  * Docking panels and drawing them in their columns is the work of code fetched the first time it is
@@ -90,16 +99,29 @@ export class PanelDockService {
       const docked = this.dockedFrames();
       const at = (side: DockSide) =>
         docked.some((held) => held.spot.side === side) ? columnWidthAt(this.widths(), side) : 0;
-      return { left: at('left'), right: at('right') };
+      return { left: at('left'), right: at('right'), top: at('top'), bottom: at('bottom') };
     },
     { equal: sameDockColumns }
+  );
+
+  /** Which bands, at the top and the bottom, are folded to their bars, and drawn as high as them. */
+  readonly foldedBands = computed<FoldedBands>(
+    () => {
+      const docked = this.dockedFrames();
+      const folded = (side: DockSide) => docked.some((held) => held.spot.side === side && held.frame.isFolded());
+      return { top: folded('top'), bottom: folded('bottom') };
+    },
+    { equal: (a, b) => a.top === b.top && a.bottom === b.bottom }
   );
 
   /** Whether panels may be docked on this screen. */
   readonly allowed = computed(() => !this.viewport.isCompact() && !this.overlayMode.active());
 
-  /** How wide the columns are drawn now, fitted to the screen; none where docking is not allowed. */
-  readonly columns = computed(() => this.columnsOn(this.size().width), { equal: sameDockColumns });
+  /**
+   * How much of the screen the panels docked at each edge take now, fitted to the screen: how wide
+   * the columns and how high the bands. None where docking is not allowed.
+   */
+  readonly columns = computed(() => this.columnsOn(this.size()), { equal: sameDockColumns });
 
   /** Whether any column is drawn now. */
   readonly docked = computed(() => hasDockColumns(this.columns()));
@@ -123,7 +145,7 @@ export class PanelDockService {
     return () => this.frames.update((frames) => frames.filter((offered) => offered !== frame));
   }
 
-  /** Has the column at a side drawn this wide, fitted to the screen as every column is. */
+  /** Has the column at a side drawn this wide, or the band at the top or the bottom this high, fitted to the screen. */
   setColumnWidth(side: DockSide, width: number): void {
     this.widths.update((widths) => withColumnWidth(widths, side, width));
   }
@@ -156,7 +178,7 @@ export class PanelDockService {
    */
   tableRange(): TableRange {
     const screen = this.windowSize();
-    return tableRangeOf(screen, this.columnsOn(screen.width));
+    return tableRangeOf(screen, this.columnsOn(screen));
   }
 
   /**
@@ -168,8 +190,10 @@ export class PanelDockService {
     return tableRangeOf({ width: view.innerWidth, height: view.innerHeight }, NO_DOCK_COLUMNS);
   }
 
-  private columnsOn(screenWidth: number): DockColumns {
-    return this.allowed() ? fitDockColumns(this.asked(), screenWidth) : NO_DOCK_COLUMNS;
+  private columnsOn(screen: { width: number; height: number }): DockColumns {
+    return this.allowed()
+      ? fitDockColumns(this.asked(), screen.width, screen.height, this.foldedBands())
+      : NO_DOCK_COLUMNS;
   }
 
   private windowSize(): { width: number; height: number } {
@@ -177,12 +201,19 @@ export class PanelDockService {
     return { width: view?.innerWidth ?? 0, height: view?.innerHeight ?? 0 };
   }
 
-  private writeColumns({ left, right }: DockColumns = this.columns()): void {
+  private writeColumns(columns: DockColumns = this.columns()): void {
     const style = this.document.documentElement.style;
-    writeWidth(style, TABLE_LEFT_PROPERTY, left);
-    writeWidth(style, TABLE_RIGHT_PROPERTY, right);
+    for (const side of DOCK_SIDES) writeWidth(style, PROPERTY_OF[side], columns[side]);
   }
 }
+
+/** The style property each edge's column or band is written to. */
+const PROPERTY_OF: Readonly<Record<DockSide, string>> = {
+  left: TABLE_LEFT_PROPERTY,
+  right: TABLE_RIGHT_PROPERTY,
+  top: TABLE_TOP_PROPERTY,
+  bottom: TABLE_BOTTOM_PROPERTY,
+};
 
 function writeWidth(style: CSSStyleDeclaration, property: string, width: number): void {
   if (width > 0) style.setProperty(property, `${width}px`);

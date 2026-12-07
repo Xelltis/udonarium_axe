@@ -165,7 +165,7 @@ describe('PanelDockLayerComponent', () => {
     right.dispatchEvent(pointer('pointermove', 900));
     right.dispatchEvent(pointer('pointerup', 900));
 
-    expect(dock.columns()).toEqual({ left: 460, right: 380 });
+    expect(dock.columns()).toEqual({ left: 460, right: 380, top: 0, bottom: 0 });
     expect(dock.tableRange().width).toBe(1280 - 460 - 380);
   });
 });

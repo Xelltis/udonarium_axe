@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 
 /**
- * Where across the page the table is drawn is answered in one place: `PanelDockService.tableRange`
- * for script, and the `--axe-table-*` properties it writes for styles. What is drawn over the table
- * or kept to it reads its range there, so panels docked at the sides move it in from them. These
+ * Where on the page the table is drawn is answered in one place: `PanelDockService.tableRange` for
+ * script, and the `--axe-table-*` properties it writes for styles. What is drawn over the table or
+ * kept to it reads its range there, so panels docked at the edges move it in from them. These
  * guard the ways back to reading the window instead, which would leave a new thing under the
  * docked panels.
  */
@@ -51,8 +51,8 @@ const WINDOW_SIZE_READERS: Readonly<Record<string, string>> = {
     'opens the drawer on whichever side of the menu button the screen has room',
   'features/mobile/mobile-shell/mobile-shell.component.ts': 'lays out a phone, where nothing is docked',
   'features/panels/panel-layout.service.ts': 'fits the saved window layouts to the screen',
-  'features/tabletop/game-table/table-mouse-gesture.ts': "scrolls by the screen's height, which docking leaves whole",
-  'features/tabletop/game-table/table-touch-gesture.ts': "tilts by the screen's height, which docking leaves whole",
+  'features/tabletop/game-table/table-mouse-gesture.ts':
+    'scrolls a page of the wheel by the height of the window, as the browser counts a page',
   'features/visual-novel/visual-novel-overlay/visual-novel-overlay.component.ts': 'covers the whole screen',
   'ui/anchored-popover.ts': 'keeps a pop-up on the screen',
   'ui/components/button-guide/button-guide.component.ts':
@@ -73,13 +73,19 @@ const WINDOW_BOX_TEMPLATES: Readonly<Record<string, string>> = {
   'features/replay/replay-staging-banner/replay-staging-banner.component.html':
     'stands with the banner of a replay played on the board',
   'ui/components/shortcut-sheet/shortcut-sheet.component.html': 'lays the sheet of keys over the whole screen',
-  'ui/components/snackbar/snackbar.component.html': 'speaks over the whole screen',
+  'ui/components/snackbar/snackbar.component.html':
+    'speaks across the whole screen, over the band docked at the foot of it where there is one',
 };
 
-/** Whether a fixed box's classes stand it or size it by the window rather than by the table's range. */
+/**
+ * Whether a fixed box's classes stand it or size it by the window rather than by the table's range:
+ * across, in the middle of the window or its whole width, and down, in its middle or up from its foot,
+ * which leaves the box under a band docked there.
+ */
 function standsByWindow(classes: readonly string[]): boolean {
   if (!classes.includes('fixed')) return false;
   if (classes.includes('left-1/2') || classes.includes('inset-x-0')) return true;
+  if (classes.includes('top-1/2') || classes.some((name) => /^bottom-/.test(name))) return true;
   return classes.some((name) => /\d+vw/.test(name) && !name.includes('--axe-table-width'));
 }
 
@@ -109,5 +115,9 @@ describe('the range of the table across the page', () => {
     expect(standsByWindow(['fixed', 'table-centre-x', 'max-w-[min(92vw,var(--axe-table-width))]'])).toBe(false);
     expect(standsByWindow(['fixed', 'table-inset-x', 'mx-auto'])).toBe(false);
     expect(standsByWindow(['absolute', 'left-1/2'])).toBe(false);
+    expect(standsByWindow(['fixed', 'table-centre-x', 'bottom-28'])).toBe(true);
+    expect(standsByWindow(['fixed', 'table-centre-x', 'table-bottom-28'])).toBe(false);
+    expect(standsByWindow(['fixed', 'table-centre-x', 'top-1/2'])).toBe(true);
+    expect(standsByWindow(['fixed', 'table-centre-x', 'table-centre-y'])).toBe(false);
   });
 });

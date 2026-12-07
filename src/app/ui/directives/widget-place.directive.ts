@@ -13,12 +13,12 @@ const WIDGET_EDGE_GAP_PX = 8;
 
 /**
  * Where a widget stands until it is dragged, for one that starts at the right of the table: its
- * right edge a gap in from the table's, its top at the height given.
+ * right edge a gap in from the table's, its top so far down from the table's.
  */
 export function topRightFallback(top: number): WidgetFallback {
   return (element, range) => ({
     left: Math.max(range.left + WIDGET_EDGE_GAP_PX, range.right - element.offsetWidth - WIDGET_EDGE_GAP_PX),
-    top,
+    top: range.top + top,
   });
 }
 
@@ -27,9 +27,9 @@ export function topLeftFallback(left: number, top: number): WidgetFallback {
   return (_element, range) => ({ left: range.left + left, top: range.top + top });
 }
 
-/** The same for one that starts in the middle across the table, its top at the height given. */
+/** The same for one that starts in the middle across the table, its top so far down from the table's. */
 export function topMiddleFallback(top: number): WidgetFallback {
-  return (element, range) => ({ left: middleAcross(element, range), top });
+  return (element, range) => ({ left: middleAcross(element, range), top: range.top + top });
 }
 
 /** The same for one that starts in the middle across the table, its foot so far up from the bottom. */
@@ -48,7 +48,7 @@ function middleAcross(element: HTMLElement, range: TableRange): number {
  * Puts a widget where it was last left, or where its fallback says, and writes down where a hand or
  * the window moves it to.
  *
- * It is drawn in the table's part of the screen: with panels docked at the sides it is drawn in
+ * It is drawn in the table's part of the screen: with panels docked at its edges it is drawn in
  * from them, and stops at their edge as it is dragged. Only the drawing is moved for them; where it
  * was left is written down only once a hand moves it, so it goes back there when they are gone.
  *

@@ -166,7 +166,7 @@ describe('a panel docked at a side of the screen', () => {
       const { frame } = dockedLeft();
 
       expect(frame.instance.docking()?.spot.side).toBe('left');
-      expect(dock.columns()).toEqual({ left: FLOATING.width, right: 0 });
+      expect(dock.columns()).toEqual({ left: FLOATING.width, right: 0, top: 0, bottom: 0 });
       expect(drawnAt(frame)).toEqual({ left: 0, top: 0, width: FLOATING.width, height: SCREEN.height });
     });
 
@@ -176,7 +176,7 @@ describe('a panel docked at a side of the screen', () => {
 
       carry(right.frame, [{ x: SCREEN.width - 4, y: 300 }]);
 
-      expect(dock.columns()).toEqual({ left: FLOATING.width, right: 300 });
+      expect(dock.columns()).toEqual({ left: FLOATING.width, right: 300, top: 0, bottom: 0 });
       expect(dock.tableRange()).toEqual(expect.objectContaining({ left: FLOATING.width, width: 1280 - 360 - 300 }));
       expect(drawnAt(right.frame).left).toBe(SCREEN.width - 300);
     });
@@ -298,7 +298,7 @@ describe('a panel docked at a side of the screen', () => {
       frame.instance.undock();
       settle();
 
-      expect(dock.columns()).toEqual({ left: 0, right: 0 });
+      expect(dock.columns()).toEqual({ left: 0, right: 0, top: 0, bottom: 0 });
       expect(drawnAt(frame)).toEqual(FLOATING);
     });
 

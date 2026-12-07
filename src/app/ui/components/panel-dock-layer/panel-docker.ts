@@ -3,22 +3,27 @@ import type { PanelBox } from '@axe/application/ui/panel.service';
 import { type DockedFrame, PanelDockService } from '@axe/application/ui/panel-dock.service';
 import type { DockableFrame, DockHost, PanelDockDriver } from '@axe/application/ui/panel-dock-driver';
 import {
-  DOCK_COLUMN_MOST,
+  bandRoomFor,
+  DOCK_COLUMN_SIDES,
   DOCK_SIDES,
+  dockBandHeightOf,
   type DockBox,
   dockColumnWidthOf,
   type DockLanding,
   dockLandingAt,
+  dockMostAt,
   dockOrderFor,
   type DockPlace,
   type DockShares,
   type DockSide,
   dockSideAt,
   dockSlotBox,
+  draggedBandHeight,
   draggedColumnWidth,
   draggedUpperShare,
   EVEN_DOCK_SHARES,
   fitDockColumns,
+  isDockBand,
   type PanelDocking,
   pulledOff,
   pulledOffCorner,
@@ -33,10 +38,11 @@ interface Stacked extends DockedFrame {
 }
 
 /**
- * Docks panels at the sides of the screen and draws them in their columns: the code fetched the
- * first time a panel is carried by its bar or an arrangement docks one (see `PanelDockDriver`).
+ * Docks panels at the edges of the screen and draws them there: the code fetched the first time a
+ * panel is carried by its bar or an arrangement docks one (see `PanelDockDriver`).
  *
- * A column holds two panels at the most, one above the other. The upper takes the share of the
+ * A band at the top or the bottom holds one panel, which a second joins as a tab, and can be folded
+ * to its bar, leaving the table the rest. A column holds two panels at the most, one above the other. The upper takes the share of the
  * column kept for its side, which a panel docked beside another makes even and the line between
  * them changes; a panel folded to its bar leaves the rest of the column to the other. Which panels
  * stand in a column and in what order is read from the frames themselves, so one that goes, however
@@ -54,7 +60,7 @@ export class PanelDocker implements PanelDockDriver {
 
   /** The panels docked at each side, from the top of the column down. */
   private readonly stacked = computed(() => {
-    const columns: Record<DockSide, Stacked[]> = { left: [], right: [] };
+    const columns: Record<DockSide, Stacked[]> = { left: [], right: [], top: [], bottom: [] };
     for (const held of this.panelDock.dockedFrames()) {
       columns[held.spot.side].push({ ...held, folded: held.frame.isFolded() });
     }
@@ -66,9 +72,10 @@ export class PanelDocker implements PanelDockDriver {
   landingAt(x: number, y: number): DockLanding | null {
     if (!this.panelDock.allowed()) return null;
     const screen = this.panelDock.screen();
-    const side = dockSideAt(x, screen.width);
+    const side = dockSideAt(x, screen.width, y, screen.height);
     if (!side) return null;
     const column = this.stacked()[side];
+    if (isDockBand(side) && column.length < 1 && !bandRoomFor(screen.height, this.otherBandHeight(side))) return null;
     const upper = column.length > 0 ? (this.boxOf(column[0].frame)?.height ?? 0) : 0;
     return dockLandingAt({ x, y }, screen, column.length, upper);
   }
@@ -79,25 +86,30 @@ export class PanelDocker implements PanelDockDriver {
   }
 
   /**
-   * The box a panel carried at this width would be drawn in, landing as told: what docking it there
-   * would leave it, the columns fitted to the screen afresh, or the panel it would go into as a tab.
-   * Read as a signal, it is followed as the columns and the screen change.
+   * The box a panel carried at this size would be drawn in, landing as told: what docking it there
+   * would leave it, the columns and the bands fitted to the screen afresh, or the panel it would go
+   * into as a tab. Read as a signal, it is followed as the columns and the screen change.
    */
-  previewAt(landing: DockLanding, width: number): DockBox | null {
+  previewAt(landing: DockLanding, size: { readonly width: number; readonly height: number }): DockBox | null {
     if (!this.panelDock.allowed()) return null;
     const column = this.stacked()[landing.side];
     if (landing.join) {
       const into = column[landing.place]?.frame;
       return into ? this.boxOf(into) : null;
     }
-    if (column.length >= DOCK_COLUMN_MOST) return null;
+    if (column.length >= dockMostAt(landing.side)) return null;
     const screen = this.panelDock.screen();
+    const opened = isDockBand(landing.side)
+      ? dockBandHeightOf(size.height, screen.height)
+      : dockColumnWidthOf(size.width, screen.width);
     const columns =
       column.length > 0
         ? this.panelDock.columns()
         : fitDockColumns(
-            withColumnWidth(this.panelDock.asked(), landing.side, dockColumnWidthOf(width, screen.width)),
-            screen.width
+            withColumnWidth(this.panelDock.asked(), landing.side, opened),
+            screen.width,
+            screen.height,
+            this.panelDock.foldedBands()
           );
     const folded = Array.from({ length: column.length + 1 }, () => false);
     return dockSlotBox(landing, folded, columns, screen);
@@ -129,7 +141,7 @@ export class PanelDocker implements PanelDockDriver {
    * folded, as far down the screen as it is drawn. Read as a signal.
    */
   readonly splits = computed(() =>
-    DOCK_SIDES.flatMap((side) => {
+    DOCK_COLUMN_SIDES.flatMap((side) => {
       const column = this.stacked()[side];
       if (column.length < 2 || column.some((held) => held.folded)) return [];
       const upper = this.boxOf(column[0].frame);
@@ -138,13 +150,19 @@ export class PanelDocker implements PanelDockDriver {
   );
 
   /**
-   * Has the column at a side as wide as its edge beside the table, dragged this far across the
-   * screen, makes it (see `draggedColumnWidth`): the table is left the rest.
+   * Has the column at a side as wide as its edge beside the table, dragged to this point, makes it
+   * (see `draggedColumnWidth`), or the band at the top or the bottom as high (see `draggedBandHeight`):
+   * the table is left the rest.
    */
-  dragEdgeTo(side: DockSide, x: number): void {
+  dragEdgeTo(side: DockSide, x: number, y: number): void {
     const columns = this.panelDock.columns();
+    const screen = this.panelDock.screen();
+    if (isDockBand(side)) {
+      this.panelDock.setColumnWidth(side, draggedBandHeight(side, y, screen.height, this.otherBandHeight(side)));
+      return;
+    }
     const other = side === 'left' ? columns.right : columns.left;
-    this.panelDock.setColumnWidth(side, draggedColumnWidth(side, x, this.panelDock.screen().width, other));
+    this.panelDock.setColumnWidth(side, draggedColumnWidth(side, x, screen.width, other));
   }
 
   /** Shares the column at a side between its two panels as the line between them, dragged this far down, does. */
@@ -163,11 +181,18 @@ export class PanelDocker implements PanelDockDriver {
     const column = this.stacked()[side].filter((held) => held.frame !== host);
     const order = dockOrderFor(
       typeof at === 'string' ? column.length : at.place,
-      column.map((held) => held.spot.order)
+      column.map((held) => held.spot.order),
+      dockMostAt(side)
     );
     if (order === null) return false;
     if (column.length < 1) {
-      this.panelDock.setColumnWidth(side, dockColumnWidthOf(before.width, this.panelDock.screen().width));
+      const screen = this.panelDock.screen();
+      this.panelDock.setColumnWidth(
+        side,
+        isDockBand(side)
+          ? dockBandHeightOf(before.height, screen.height)
+          : dockColumnWidthOf(before.width, screen.width)
+      );
     } else {
       this.shares.update((shares) => withShare(shares, side, 0.5));
     }
@@ -253,10 +278,14 @@ export class PanelDocker implements PanelDockDriver {
     );
   }
 
-  /** Whether a docked frame may be folded: beside another panel in its column, none of which is folded. */
+  /**
+   * Whether a docked frame may be folded: alone in its band at the top or the bottom, which gives the
+   * table the rest, or beside another panel in its column, none of which is folded.
+   */
   mayFold(host: DockHost): boolean {
     const side = host.docking()?.spot.side;
     if (!side) return false;
+    if (isDockBand(side)) return true;
     const others = this.stacked()[side].filter((held) => held.frame !== host);
     return others.length > 0 && others.every((held) => !held.folded);
   }
@@ -281,6 +310,12 @@ export class PanelDocker implements PanelDockDriver {
   setColumn(side: DockSide, width: number, upperShare: number): void {
     this.panelDock.setColumnWidth(side, width);
     this.shares.update((shares) => withShare(shares, side, upperShare));
+  }
+
+  /** How high the band at the other edge from this one is drawn now; 0 for none. */
+  private otherBandHeight(side: DockSide): number {
+    const columns = this.panelDock.columns();
+    return side === 'top' ? columns.bottom : columns.top;
   }
 
   /** Stands a frame come off its column at a box, in front of the other panels. */

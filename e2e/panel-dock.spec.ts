@@ -18,7 +18,7 @@ async function carryTo(page: Page, frame: Locator, to: { x: number; y: number })
   await page.mouse.up();
 }
 
-test.describe('docking a panel at a side of the screen', () => {
+test.describe('docking a panel at an edge of the screen', () => {
   test.beforeEach(async ({ page }) => {
     await waitAppReady(page);
     await page
@@ -73,13 +73,73 @@ test.describe('docking a panel at a side of the screen', () => {
     await carryTo(page, chat, { x: 4, y: height - 100 });
 
     await expect.poll(async () => (await chat.boundingBox())?.y).toBeCloseTo(height / 2, 0);
-    expect((await setting.boundingBox())!.height).toBeCloseTo(height / 2, 0);
+    await expect.poll(async () => (await setting.boundingBox())?.height).toBeCloseTo(height / 2, 0);
     await expect(page.getByTestId('panel-dock-split')).toHaveCount(1);
 
     await chat.getByTestId('panel-undock').click();
 
     await expect.poll(async () => (await setting.boundingBox())?.height).toBe(height);
     await expect(page.getByTestId('panel-dock-split')).toHaveCount(0);
+  });
+
+  test('docks a panel carried to the bottom edge under the table, as high as it floated, and gives the table its height back once it comes off', async ({
+    page,
+  }) => {
+    await openPanel(page, 'テーブル設定');
+    await closeFabMenu(page);
+    const setting = frameOf(page, 'game-table-setting');
+    const table = page.locator('#app-table-layer');
+    const screen = page.viewportSize()!;
+    const floating = (await setting.boundingBox())!;
+
+    await carryTo(page, setting, { x: screen.width / 2, y: screen.height - 4 });
+
+    const high = Math.min(Math.max(floating.height, 120), Math.floor(screen.height / 2));
+    await expect.poll(async () => (await setting.boundingBox())?.y).toBeCloseTo(screen.height - high, 0);
+    const docked = (await setting.boundingBox())!;
+    expect(docked.x).toBe(0);
+    expect(docked.width).toBe(screen.width);
+    await expect.poll(async () => (await table.boundingBox())?.height).toBeCloseTo(screen.height - high, 0);
+
+    await setting.getByTestId('panel-undock').click();
+
+    await expect.poll(async () => (await setting.boundingBox())?.y).toBeCloseTo(floating.y, 0);
+    await expect.poll(async () => (await table.boundingBox())?.height).toBe(screen.height);
+  });
+
+  test('docks a panel at the top between the columns at the sides, and takes a second carried onto it in as a tab', async ({
+    page,
+  }) => {
+    await openPanel(page, 'テーブル設定');
+    await closeFabMenu(page);
+    const setting = frameOf(page, 'game-table-setting');
+    const chat = frameOf(page, 'chat-window');
+    const table = page.locator('#app-table-layer');
+    const screen = page.viewportSize()!;
+
+    await carryTo(page, setting, { x: 4, y: 300 });
+    await expect.poll(async () => (await setting.boundingBox())?.x).toBe(0);
+    const column = (await setting.boundingBox())!;
+    await carryTo(page, chat, { x: screen.width / 2, y: 2 });
+
+    await expect.poll(async () => (await chat.boundingBox())?.y).toBe(0);
+    const band = (await chat.boundingBox())!;
+    expect(band.x).toBeCloseTo(column.width, 0);
+    expect(band.width).toBeCloseTo(screen.width - column.width, 0);
+    await expect.poll(async () => (await table.boundingBox())?.y).toBeCloseTo(band.height, 0);
+    expect((await setting.boundingBox())!.height).toBe(screen.height);
+
+    await setting.getByTestId('panel-undock').click();
+    const grip = (await setting.getByTestId('panel-titlebar').first().boundingBox())!;
+    await page.mouse.move(grip.x + 40, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(screen.width / 2, 2, { steps: 12 });
+    await page.mouse.up();
+
+    const joined = page.locator('[data-testid="ui-panel"]', { has: page.getByTestId('panel-tab-1') });
+    await expect(joined).toHaveCount(1);
+    expect((await joined.boundingBox())!.y).toBe(0);
+    await expect(joined.getByTestId('panel-tab-0')).toBeVisible();
   });
 
   test('keeps a panel docked in an arrangement of the panels, and docks it there again as the arrangement is brought back', async ({

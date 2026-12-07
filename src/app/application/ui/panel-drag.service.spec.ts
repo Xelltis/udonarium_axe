@@ -147,10 +147,13 @@ describe('PanelDragService', () => {
   it('aims a panel carried near an edge at that side, as wide as it is carried, and docks it there once let go of', () => {
     const held = frameAt('held', { bar, strip: null, z: 1 });
     service.register(held);
-    service.begin(held, () => 360);
+    service.begin(held, () => ({ width: 360, height: 300 }));
 
     service.move(1280 - DOCK_EDGE_PX, 400);
-    expect(service.dockAim()).toEqual({ landing: { side: 'right', place: 0, join: false }, width: 360 });
+    expect(service.dockAim()).toEqual({
+      landing: { side: 'right', place: 0, join: false },
+      size: { width: 360, height: 300 },
+    });
 
     service.move(640, 400);
     expect(service.dockAim()).toBeNull();

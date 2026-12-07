@@ -3,7 +3,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { PanelDragService } from '@axe/application/ui/panel-drag.service';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
-import { DOCK_SIDES, type DockBox, type DockSide } from '@axe/domain/ui/panel-dock';
+import { DOCK_SIDES, type DockBox, type DockSide, isDockBand } from '@axe/domain/ui/panel-dock';
 import { PanelDocker } from '@axe/ui/components/panel-dock-layer/panel-docker';
 import { Z_DOCK_BAND, Z_DOCK_EDGE } from '@axe/ui/z-layers';
 
@@ -13,21 +13,34 @@ interface DockBand {
   readonly label: string;
 }
 
-/** The edge of a column, beside the table, as it is drawn to be taken hold of. */
+/** The edge of a column or a band, beside the table, as it is drawn to be taken hold of. */
 interface DockEdge {
   readonly side: DockSide;
-  /** How far in from its side of the screen the edge stands, in px. */
+  /** How far in from its edge of the screen the edge stands, in px. */
   readonly inset: number;
+  /** Whether the edge is that of a band at the top or the bottom, running across rather than down. */
+  readonly across: boolean;
+  /** Where a band's edge starts across the screen and how long it runs, between the columns; 0 for a column's. */
+  readonly left: number;
+  readonly width: number;
 }
+
+/** What the band showing where a panel would land says, by the edge it would land at. */
+const LANDING_LABEL: Readonly<Record<DockSide, string>> = {
+  left: 'ui.panel.dockLeft',
+  right: 'ui.panel.dockRight',
+  top: 'ui.panel.dockTop',
+  bottom: 'ui.panel.dockBottom',
+};
 
 /** What is taken hold of to change a column: its edge, across, or the line between its two panels, down. */
 type Held = { readonly kind: 'edge' | 'split'; readonly side: DockSide; readonly pointerId: number };
 
 /**
- * What docking panels at the sides of the screen draws besides the panels: the band showing where a
+ * What docking panels at the edges of the screen draws besides the panels: the band showing where a
  * panel carried by its bar would land if let go of, for as long as it would, the edge of each column
- * drawn, which is dragged to make the column wider or narrower and the table the narrower or wider
- * for it, and the line between the two panels of a column shared by two, which is dragged to give
+ * and band drawn, which is dragged to make it wider or narrower, or higher or lower, and the table
+ * the smaller or larger for it, and the line between the two panels of a column shared by two, which is dragged to give
  * the one more of the column and the other less.
  *
  * It decides nothing: where a panel would land is the drag's to say, and where the columns stand
@@ -53,30 +66,38 @@ export class PanelDockLayerComponent {
   /** The band showing where the panel carried would land if let go of now; null while it would not. */
   protected readonly band = computed<DockBand | null>(() => {
     const aim = this.drag.dockAim();
-    const box = aim ? this.docker.previewAt(aim.landing, aim.width) : null;
+    const box = aim ? this.docker.previewAt(aim.landing, aim.size) : null;
     if (!aim || !box) return null;
-    const key = aim.landing.join
-      ? 'ui.panel.dockJoin'
-      : aim.landing.side === 'left'
-        ? 'ui.panel.dockLeft'
-        : 'ui.panel.dockRight';
-    return { box, label: this.t(key) };
+    return { box, label: this.t(aim.landing.join ? 'ui.panel.dockJoin' : LANDING_LABEL[aim.landing.side]) };
   });
 
-  /** The edges of the columns drawn, each where its column meets the table. */
+  /**
+   * The edges of the columns and the bands drawn, each where it meets the table. A band folded to its
+   * bar has none, as it is as high as its bar.
+   */
   protected readonly edges = computed<readonly DockEdge[]>(() => {
     const columns = this.dock.columns();
-    return DOCK_SIDES.map((side) => ({ side, inset: side === 'left' ? columns.left : columns.right })).filter(
-      (edge) => edge.inset > 0
-    );
+    const folded = this.dock.foldedBands();
+    const across = Math.max(0, this.dock.screen().width - columns.left - columns.right);
+    return DOCK_SIDES.flatMap((side): DockEdge[] => {
+      const inset = columns[side];
+      if (!(inset > 0)) return [];
+      if (!isDockBand(side)) return [{ side, inset, across: false, left: 0, width: 0 }];
+      return folded[side] ? [] : [{ side, inset, across: true, left: columns.left, width: across }];
+    });
   });
 
   /** The lines between the two panels of each column shared by two, neither of them folded. */
   protected readonly splits = this.docker.splits;
 
-  /** What the edges are called, for whoever cannot see them. */
+  /** What the edges of the columns are called, for whoever cannot see them. */
   protected get edgeLabel(): string {
     return this.t('ui.panel.dockColumnWidth');
+  }
+
+  /** What the edges of the bands at the top and the bottom are called. */
+  protected get bandEdgeLabel(): string {
+    return this.t('ui.panel.dockBandHeight');
   }
 
   /** What the lines between two panels are called. */
@@ -96,7 +117,7 @@ export class PanelDockLayerComponent {
   protected onDrag(event: PointerEvent): void {
     const held = this.held;
     if (!held || held.pointerId !== event.pointerId) return;
-    if (held.kind === 'edge') this.docker.dragEdgeTo(held.side, event.clientX);
+    if (held.kind === 'edge') this.docker.dragEdgeTo(held.side, event.clientX, event.clientY);
     else this.docker.dragSplitTo(held.side, event.clientY);
   }
 

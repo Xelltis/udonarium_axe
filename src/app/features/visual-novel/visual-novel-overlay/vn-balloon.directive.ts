@@ -64,12 +64,13 @@ export class VnBalloonDirective {
 
   private roomNow(): RoomStyle {
     const range = this.dock.tableRange();
+    const foot = this.dock.screen().height;
     const room = roomClearOf(range, screenEdgeBoxes(this.document), ROOM_GAP_PX);
     return {
       left: `${room.left}px`,
       right: `${room.right}px`,
-      bottom: `${range.bottom - room.bottom}px`,
-      top: `${range.bottom - room.top}px`,
+      bottom: `${foot - room.bottom}px`,
+      top: `${foot - room.top}px`,
     };
   }
 

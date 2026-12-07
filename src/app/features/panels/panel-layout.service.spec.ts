@@ -8,6 +8,7 @@ import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import {
+  DOCK_BAND_LEAST_PX,
   DOCK_COLUMN_LEAST_PX,
   type DockColumns,
   type DockPlace,
@@ -208,7 +209,7 @@ describe('PanelLayoutService', () => {
     columnsSet = [];
     driverAtHand = true;
     loads = 0;
-    asked = { left: 360, right: 0 };
+    asked = { left: 360, right: 0, top: 0, bottom: 0 };
     shares = { left: 0.25, right: 0.5 };
     standing = [];
     made = [];
@@ -257,7 +258,7 @@ describe('PanelLayoutService', () => {
     TestBed.overrideProvider(ViewportService, { useValue: { isCompact: compact } });
     const driver = {
       placeOf: (frame: FakeFrame) => frame.docked?.place ?? 0,
-      upperShareAt: (side: DockSide) => shares[side],
+      upperShareAt: (side: DockSide) => (side === 'left' || side === 'right' ? shares[side] : 0.5),
       setColumn: (side: DockSide, width: number, upperShare: number) => columnsSet.push({ side, width, upperShare }),
     } as unknown as PanelDockDriver;
     heldDriver = signal<PanelDockDriver | null>(driver);
@@ -1334,8 +1335,27 @@ describe('PanelLayoutService', () => {
       expect(columnsSet).toEqual([{ side: 'right', width: DOCK_COLUMN_LEAST_PX, upperShare: 0.5 }]);
     });
 
+    it('draws a band brought back no lower than a band is drawn', async () => {
+      const layout: PanelLayout = {
+        id: 'low',
+        name: 'low',
+        frames: [
+          {
+            ...{ left: 0, top: 860, width: 1600, height: 40, folded: false, panels: ['chatWindow'], front: 0 },
+            dock: { side: 'bottom', slot: 0, before, columnWidth: 40, upperShare: 0.5 },
+          },
+        ],
+      };
+
+      service().takeOffered(layout);
+      await broughtBack();
+
+      expect(opened[0].frame?.docked?.side).toBe('bottom');
+      expect(columnsSet).toEqual([{ side: 'bottom', width: DOCK_BAND_LEAST_PX, upperShare: 0.5 }]);
+    });
+
     it('docks an arrangement taken from the chat as it was docked there, and puts the docking back with the rest', async () => {
-      asked = { left: 0, right: 360 };
+      asked = { left: 0, right: 360, top: 0, bottom: 0 };
       const mine = open('jukebox', dockedFrame('right', 0, { left: 1240, top: 0, width: 360, height: 900 }));
       const offer: PanelLayout = {
         id: 'offer',

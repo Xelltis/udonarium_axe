@@ -121,7 +121,6 @@ export class HandRailComponent {
       if (!el) return;
       const { height: viewportHeight } = this.viewportSize();
       const isMobile = this.mobileLayout.isActive();
-      const bottom = isMobile ? viewportHeight * this.mobileLayout.tableRatio() : viewportHeight;
 
       const place = () => {
         if (!isMobile && this.savedLeft !== null && this.savedTop !== null) {
@@ -130,9 +129,10 @@ export class HandRailComponent {
           return;
         }
         const range = untracked(() => this.dock.tableRange());
+        const bottom = isMobile ? viewportHeight * this.mobileLayout.tableRatio() : range.bottom;
         const centered = range.left + (range.width - el.offsetWidth) / 2;
         el.style.left = `${clamp(centered, range.left, Math.max(range.left, range.right - el.offsetWidth))}px`;
-        el.style.top = `${Math.max(8, bottom - el.offsetHeight - 8)}px`;
+        el.style.top = `${Math.max(range.top + 8, bottom - el.offsetHeight - 8)}px`;
       };
 
       place();

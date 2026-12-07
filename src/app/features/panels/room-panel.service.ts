@@ -222,7 +222,7 @@ export class RoomPanelService {
       windowed: host !== undefined,
       controls: host ? [] : this.popOutControl(name, extra, setup),
       ...panel.option,
-      top: FIRST_PANEL_TOP + (this.opened % 10) * 20,
+      top: this.dock.tableRange().top + FIRST_PANEL_TOP + (this.opened % 10) * 20,
       left: this.dock.tableRange().left + 100 + ((this.opened % 20) + 1) * 5,
       ...extra,
       ...(setup === undefined && asksOnlyForPlace(extra) ? { reopenAs: name } : {}),

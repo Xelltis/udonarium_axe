@@ -8848,7 +8848,10 @@
       "undock": "ドッキング解除",
       "dockLeft": "左にドッキング",
       "dockRight": "右にドッキング",
+      "dockTop": "上にドッキング",
+      "dockBottom": "下にドッキング",
       "dockColumnWidth": "ドッキングした列の幅",
+      "dockBandHeight": "ドッキングした所の高さ",
       "dockColumnSplit": "ドッキングした列の上下の割り振り",
       "dockJoin": "タブにまとめる"
     },

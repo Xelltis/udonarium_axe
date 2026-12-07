@@ -1,6 +1,6 @@
 import { clamp } from '@axe/core/util/clamp';
 import { isMenuCommandOffered, MENU_COMMANDS, MenuCommand, MenuSeat } from '@axe/domain/ui/menu-command';
-import { DOCK_COLUMN_MOST, type DockSide, isDockSide } from '@axe/domain/ui/panel-dock';
+import { dockMostAt, type DockSide, isDockSide } from '@axe/domain/ui/panel-dock';
 import { ROOM_PANELS, RoomPanelName, roomPanelNamed, StandingRoomPanelName } from '@axe/domain/ui/room-panel';
 
 /** A box on the screen, in px. */
@@ -132,14 +132,14 @@ function readBox(value: unknown): PanelLayoutBox | null {
 
 /**
  * Where a frame was docked, as it was written, or null for what cannot be read as that: a side that
- * is neither, a place past the panels a column holds, a box before that cannot be read, a column of
+ * is none, a place past the panels the edge holds, a box before that cannot be read, a column of
  * no width, or a share that is no number. A share is read within the whole of the column.
  */
 function readLayoutDock(value: unknown): PanelLayoutDock | null {
   if (typeof value !== 'object' || value === null) return null;
   const { side, slot, before, columnWidth, upperShare } = value as Record<string, unknown>;
   if (!isDockSide(side) || !isCount(slot) || !Number.isInteger(slot)) return null;
-  if (slot < 0 || slot >= DOCK_COLUMN_MOST) return null;
+  if (slot < 0 || slot >= dockMostAt(side)) return null;
   const box = readBox(before);
   if (!box || !isCount(columnWidth) || columnWidth <= 0 || !isCount(upperShare)) return null;
   return { side, slot, before: box, columnWidth, upperShare: clamp(upperShare, 0, 1) };

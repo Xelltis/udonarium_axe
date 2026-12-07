@@ -653,13 +653,25 @@ describe('VisualNovelOverlayComponent', () => {
     it('keeps to the table between the panels docked at its sides', () => {
       const screen = { width: window.innerWidth, height: window.innerHeight };
       vi.spyOn(TestBed.inject(PanelDockService), 'tableRange').mockReturnValue(
-        tableRangeOf(screen, { left: 300, right: 240 })
+        tableRangeOf(screen, { left: 300, right: 240, top: 0, bottom: 0 })
       );
       addMessage('こんにちは', 'アリス', addImage(), 0);
       createComponent();
 
       expect(room('left')).toBe('308px');
       expect(room('right')).toBe(`${screen.width - 248}px`);
+    });
+
+    it('keeps between the bands docked at the top and the bottom, counted up from the foot of the screen', () => {
+      const screen = { width: window.innerWidth, height: window.innerHeight };
+      vi.spyOn(TestBed.inject(PanelDockService), 'tableRange').mockReturnValue(
+        tableRangeOf(screen, { left: 0, right: 0, top: 150, bottom: 200 })
+      );
+      addMessage('こんにちは', 'アリス', addImage(), 0);
+      createComponent();
+
+      expect(room('bottom')).toBe('208px');
+      expect(room('top')).toBe(`${screen.height - 158}px`);
     });
 
     it('takes in the bars novel mode itself stands at the edges of the screen, its line to type in among them', () => {

@@ -49,7 +49,7 @@ describe('TargetBandComponent', () => {
     expect(host.querySelector('[data-testid="target-band-count"]')!.textContent).toContain('2');
     const classes = shown.className.split(/\s+/);
     expect(classes).toContain('fixed');
-    expect(classes).toContain('bottom-40');
+    expect(classes).toContain('table-bottom-40');
     expect(shown.style.zIndex).toBe(`${Z_TABLE_BANDS}`);
   });
 

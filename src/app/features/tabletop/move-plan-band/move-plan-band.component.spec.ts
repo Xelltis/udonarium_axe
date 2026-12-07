@@ -59,7 +59,7 @@ describe('MovePlanBandComponent', () => {
     expect(hint).not.toBeNull();
     const classes = hint.className.split(/\s+/);
     expect(classes.some((name) => name.startsWith('top-'))).toBe(false);
-    expect(classes).toContain('bottom-28');
+    expect(classes).toContain('table-bottom-28');
     expect(classes).toContain('fixed');
     expect(hint.style.zIndex).toBe(`${Z_TABLE_BANDS}`);
   });

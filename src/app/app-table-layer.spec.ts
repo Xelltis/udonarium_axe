@@ -27,4 +27,13 @@ describe('table layer', () => {
       expect(classesOf(id)).not.toContain('w-full');
     }
   });
+
+  it('stands the table and the view from a piece between the bands docked at the top and the bottom', () => {
+    const html = readFileSync('src/app/app.component.html', 'utf8');
+    for (const id of ['app-table-layer', 'app-first-person-layer']) {
+      const layer = html.slice(html.indexOf(`id="${id}"`), html.indexOf('>', html.indexOf(`id="${id}"`)));
+      expect(layer).toContain('[class.table-inset-y]="!isTableSplit()"');
+      expect(layer).not.toContain('h-full');
+    }
+  });
 });

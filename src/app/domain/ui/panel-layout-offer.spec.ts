@@ -132,6 +132,26 @@ describe('an arrangement of the panels handed round the chat', () => {
       expect(relocateLayoutFrame(docked, null, { width: 1000, height: 600 }).dock?.columnWidth).toBe(360);
     });
 
+    it('carries a band docked at the top or the bottom as much of the height as it took', () => {
+      const band = frame({
+        left: 0,
+        top: 660,
+        width: 1600,
+        height: 240,
+        dock: {
+          side: 'bottom',
+          slot: 0,
+          before: { left: 600, top: 300, width: 400, height: 300 },
+          columnWidth: 240,
+          upperShare: 0.5,
+        },
+      });
+
+      const moved = relocateLayoutFrame(band, { width: 1600, height: 900 }, { width: 1000, height: 600 });
+
+      expect(moved.dock?.columnWidth).toBe(160);
+    });
+
     it('makes an arrangement to bring back under the id given', () => {
       const offer = readPanelLayoutOffer(panelLayoutOfferOf(layout, { width: 1600, height: 900 }))!;
 
@@ -155,7 +175,7 @@ describe('an arrangement of the panels handed round the chat', () => {
         view: { width: 1600, height: 900 },
         frames: [
           frame({ dock }),
-          { ...frame(), dock: { ...dock, side: 'top' } },
+          { ...frame(), dock: { ...dock, side: 'middle' } },
           { ...frame(), dock: { ...dock, slot: 7 } },
         ],
       })!;

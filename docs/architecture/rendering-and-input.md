@@ -35,7 +35,7 @@ DOMなので地形には隠れず、canvasより常に手前に出る。game-tab
 盤にDOMを重ねる部品（`FloorPlaneDirective`・`table-effect-overlay`・`effect-target-overlay`・`table-altitude-guide-overlay`）は、`TableCameraService`ではなく`TABLE_SCREEN`を注入する。一人称のビューの中に置けば、そのビューの目で写す。
 三人称は`TABLE_SCREEN`を差し替えない。`GameTableGestureService`が`ThirdPersonService.view()`を卓自身の視点の代わりに卓のカメラへ渡すので、HUDも当たり判定もそのまま三人称の視点に合う。
 
-卓がページのどこを占めるか（卓の範囲）は、`PanelDockService.tableRange()`と、ページの根に書く`--axe-table-left`・`--axe-table-right`の1か所で答える。パネルをドッキングした列のぶん卓の層は狭くなるので、卓の上に描く物と卓に収める物は、ウィンドウの大きさでなくここを読む（[画面とUI](../features/ui.md)のパネルのドッキング。番人は`table-range-guard.spec`）。
+卓がページのどこを占めるか（卓の範囲）は、`PanelDockService.tableRange()`と、ページの根に書く`--axe-table-left`・`--axe-table-right`・`--axe-table-top`・`--axe-table-bottom`の1か所で答える。パネルをドッキングした列と帯のぶん卓の層は狭くなるので、卓の上に描く物と卓に収める物は、ウィンドウの大きさでなくここを読む（[画面とUI](../features/ui.md)のパネルのドッキング。番人は`table-range-guard.spec`）。
 
 ## 画質と軽い描き方
 

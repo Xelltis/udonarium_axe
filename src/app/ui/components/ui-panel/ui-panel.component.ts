@@ -41,7 +41,7 @@ import { SkinService } from '@axe/application/ui/skin.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { isDomNode, viewSizeOf } from '@axe/core/util/dom-node';
 import { observeSize } from '@axe/core/util/observe-size';
-import type { DockPlace, DockSide, PanelDocking } from '@axe/domain/ui/panel-dock';
+import { type DockPlace, type DockSide, isDockBand, type PanelDocking } from '@axe/domain/ui/panel-dock';
 import { holdLiveState } from '@axe/ui/components/ui-panel/live-state';
 import { PanelBarButtonComponent } from '@axe/ui/components/ui-panel/panel-bar-button.component';
 import { fullScreenBox, leastSizeCorrection, viewportShift } from '@axe/ui/components/ui-panel/panel-geometry';
@@ -221,10 +221,14 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     () => !this.docking() || this.isMinimized() || (this.dock.driver()?.mayFold(this) ?? false)
   );
 
-  /** Whether the frame stands docked alone in its column, which it fills unfolded. */
+  /**
+   * Whether the frame stands docked alone in its column at a side, which it fills unfolded. A band at
+   * the top or the bottom always holds one panel, which may be folded there all the same.
+   */
   private readonly dockedAlone = computed(() => {
     const side = this.docking()?.spot.side;
-    return side !== undefined && this.dock.dockedFrames().filter((held) => held.spot.side === side).length < 2;
+    if (side === undefined || isDockBand(side)) return false;
+    return this.dock.dockedFrames().filter((held) => held.spot.side === side).length < 2;
   });
 
   /** What a press has to land on for the frame to be dragged: its title bar alone while it is docked. */
@@ -573,7 +577,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     const docking = this.docking();
     this.grip = docking ? pointerOf(event) : null;
     this.dragFrom = docking?.before ?? this.restingBox();
-    this.panelDrag.begin(this, () => this.floatingBox().width);
+    this.panelDrag.begin(this, () => this.floatingBox());
   }
 
   /**
@@ -641,7 +645,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    */
   protected onTabGrabbed(index: number): void {
     if (this.tabs()[index]?.panel.windowed()) return;
-    this.panelDrag.begin(this, () => this.tabs()[index]?.box?.width ?? this.floatingBox().width);
+    this.panelDrag.begin(this, () => this.tabs()[index]?.box ?? this.floatingBox());
   }
 
   protected onTabDragged(at: { x: number; y: number }): void {
@@ -920,7 +924,8 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   /**
    * Whether the frame is folded to its bar, which every panel it holds reads as its own (see
    * `PanelService.isMinimized`). A frame docked alone in its column is never folded, so one folded
-   * beside another unfolds as the other leaves, and fills the column.
+   * beside another unfolds as the other leaves, and fills the column; one docked in a band at the top
+   * or the bottom may be folded alone, and leaves the table the rest.
    */
   readonly isMinimized = linkedSignal<boolean, boolean>({
     source: this.dockedAlone,

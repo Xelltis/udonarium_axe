@@ -248,6 +248,17 @@ describe('RoomPanelService', () => {
     vi.restoreAllMocks();
   });
 
+  it('counts the place of a panel without one of its own down from the top of the table, under a band docked there', () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    service.open('diceTableSetting');
+    dockStandIns({ top: 200 });
+    service.open('statusAilment');
+    service.open('diceTableSetting', { left: 40, top: 50 });
+
+    expect(openLazy.mock.calls.map(([, given]) => (given as PanelOption).top)).toEqual([64, 284, 50]);
+    vi.restoreAllMocks();
+  });
+
   it('opens the list of pieces to aim at as one alone, however often it is asked for', () => {
     service.open('targetList');
 

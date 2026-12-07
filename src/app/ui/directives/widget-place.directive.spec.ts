@@ -200,12 +200,42 @@ describe('WidgetPlaceDirective', () => {
       expect(box()!.style.left).toBe('300px');
     });
   });
+
+  describe('under a band docked at the top', () => {
+    async function dock(top: number): Promise<void> {
+      dockStandIns({ top });
+      TestBed.tick();
+      await fixture.whenStable();
+    }
+
+    it('draws a widget down out of the band, and back where it was left once it is gone, remembering no other place', async () => {
+      layout.remember('probe', { left: 120, top: 90 });
+      await render();
+
+      await dock(200);
+      expect(box()!.style.top).toBe('208px');
+      expect(layout.spotOf('probe')).toEqual({ left: 120, top: 90 });
+
+      await dock(0);
+      expect(box()!.style.top).toBe('90px');
+    });
+
+    it('stops a widget dragged up over it at its edge', async () => {
+      await render();
+      await dock(200);
+
+      box()!.style.top = '50px';
+      draggable().onmove.emit(new MouseEvent('mousemove'));
+
+      expect(box()!.style.top).toBe('200px');
+    });
+  });
 });
 
 describe('the places widgets start at', () => {
   const widget = (width: number, height = 40) => ({ offsetWidth: width, offsetHeight: height }) as HTMLElement;
   const whole = (width: number) => tableRangeOf({ width, height: 800 }, NO_DOCK_COLUMNS);
-  const docked = tableRangeOf({ width: 1280, height: 800 }, { left: 300, right: 200 });
+  const docked = tableRangeOf({ width: 1280, height: 800 }, { left: 300, right: 200, top: 0, bottom: 0 });
 
   it('stands a widget at the right of the window, a gap in, at the height given', () => {
     expect(topRightFallback(96)(widget(200), whole(1000))).toEqual({ left: 792, top: 96 });
@@ -222,6 +252,13 @@ describe('the places widgets start at', () => {
   it('stands it in from the top left of the table', () => {
     expect(topLeftFallback(12, 12)(widget(56), whole(1280))).toEqual({ left: 12, top: 12 });
     expect(topLeftFallback(12, 12)(widget(56), docked)).toEqual({ left: 312, top: 12 });
+  });
+
+  it('counts the height given down from the top of the table, under a band docked at the top', () => {
+    const banded = tableRangeOf({ width: 1280, height: 800 }, { left: 0, right: 0, top: 150, bottom: 0 });
+
+    expect(topRightFallback(96)(widget(200), banded)).toEqual({ left: 1072, top: 246 });
+    expect(topMiddleFallback(12)(widget(400), banded)).toEqual({ left: 440, top: 162 });
   });
 
   it('stands it in the middle across the table, at its head or its foot', () => {

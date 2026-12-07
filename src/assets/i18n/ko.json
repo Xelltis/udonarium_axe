@@ -8850,7 +8850,10 @@
       "undock": "도킹 해제",
       "dockLeft": "왼쪽에 도킹",
       "dockRight": "오른쪽에 도킹",
+      "dockTop": "위에 도킹",
+      "dockBottom": "아래에 도킹",
       "dockColumnWidth": "도킹한 열의 너비",
+      "dockBandHeight": "도킹한 곳의 높이",
       "dockColumnSplit": "도킹한 열의 위아래 나눔",
       "dockJoin": "탭으로 묶기"
     },
