@@ -1,3 +1,7 @@
+import { readFileSync } from 'node:fs';
+
+import { pictureEffectAskedBy } from '@axe/domain/character/picture-effect-words';
+import { looksAskedIn } from '@axe/domain/effect/effect-chat-token';
 import {
   type ChatSyntaxGroup,
   chatSyntaxGroups,
@@ -100,6 +104,41 @@ describe('chatSyntaxGroups', () => {
     run(groups, 'effect', '登場');
     run(groups, 'effect', 'battle');
     expect(written).toEqual(['chip portrait @笑顔 end', 'chip cutIn 登場 end', 'chip effect 《vs》 caret']);
+  });
+
+  it('writes a look among the effects in the words of the reader’s language, a state’s name selected to type over', () => {
+    const names: Record<string, string> = {
+      'feature.character.pictureEffect.preset.poison': 'Poison',
+      'feature.character.pictureEffect.panel.none': 'None',
+    };
+    const groups = chatSyntaxGroups(source({ language: 'en' }), writer, (key) => names[key] ?? t(key));
+    run(groups, 'effect', 'look');
+    run(groups, 'effect', 'lookClear');
+
+    expect(written).toEqual(['insert 《look:Poison》 [Poison]', 'insert 《look:None》']);
+  });
+
+  it('writes a look every language reads, as a state laid or every effect taken off', () => {
+    for (const language of ['ja', 'en', 'ko'] as const) {
+      const names = JSON.parse(readFileSync(`src/assets/i18n/${language}.json`, 'utf-8')) as {
+        feature: { character: { pictureEffect: Record<string, Record<string, string>> } };
+      };
+      const own = names.feature.character.pictureEffect;
+      const translate = (key: string) =>
+        key === 'feature.character.pictureEffect.preset.poison'
+          ? own['preset']['poison']
+          : key === 'feature.character.pictureEffect.panel.none'
+            ? own['panel']['none']
+            : t(key);
+      const rows = chatSyntaxGroups(source({ language }), writer, translate).find(
+        (group) => group.key === 'effect'
+      )!.rows;
+      const asked = (label: string) =>
+        pictureEffectAskedBy(looksAskedIn(rows.find((row) => row.label === label)!.items[0].written)[0], []);
+
+      expect(asked('look'), language).toMatchObject({ change: { kind: 'lay', code: 'blink:flash/green' } });
+      expect(asked('lookClear'), language).toMatchObject({ change: { kind: 'clear' } });
+    }
   });
 
   it('offers a change only for a status a change can name, a name with a space or a mark kept to references', () => {

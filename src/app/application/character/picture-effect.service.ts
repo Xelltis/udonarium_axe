@@ -1,13 +1,8 @@
 import { inject, Injectable } from '@angular/core';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import {
-  PICTURE_EFFECT_PRESETS,
-  type PictureEffectPresetId,
-  readPictureEffects,
-  writePictureEffects,
-} from '@axe/domain/character/picture-effect';
-import type { PictureEffectChange } from '@axe/domain/character/picture-effect-words';
+import { PICTURE_EFFECT_PRESETS, type PictureEffectPresetId } from '@axe/domain/character/picture-effect';
+import { type PictureEffectChange, pictureEffectsChangedBy } from '@axe/domain/character/picture-effect-words';
 
 /**
  * How a seat comes to change the effects on a piece's picture: by its own hand on the piece, through
@@ -44,18 +39,18 @@ export class PictureEffectService {
    * a later version laid on it that this one does not know is kept.
    */
   set(piece: GameCharacter, code: string, reach: PictureEffectReach = 'hand'): void {
-    if (!this.mayChange(piece, reach)) return;
-    const next = writePictureEffects(readPictureEffects(code), piece.pictureEffects);
-    if (next !== (piece.pictureEffects ?? '')) piece.pictureEffects = next;
+    this.apply(piece, { kind: 'lay', code }, reach);
   }
 
   /**
-   * Makes a change asked of the piece's effects, for a seat that may: lays those of a code in place
-   * of those it had, or takes every one off.
+   * Makes a change asked of the piece's effects, for a seat that may, as `pictureEffectsChangedBy`
+   * makes it: lays those of a code in place of those it had, puts a kind in place of the one of its
+   * family, takes a family's off, or takes every one off. Nothing is sent where nothing changes.
    */
   apply(piece: GameCharacter, change: PictureEffectChange, reach: PictureEffectReach = 'hand'): void {
-    if (change.kind === 'clear') this.clear(piece, reach);
-    else this.set(piece, change.code, reach);
+    if (!this.mayChange(piece, reach)) return;
+    const next = pictureEffectsChangedBy(piece.pictureEffects, change);
+    if (next !== (piece.pictureEffects ?? '')) piece.pictureEffects = next;
   }
 
   /** Shows the piece in one of the states named in {@link PICTURE_EFFECT_PRESETS}, for a seat that may. */
@@ -66,7 +61,6 @@ export class PictureEffectService {
 
   /** Takes every effect off the piece's picture, those of a later version too, for a seat that may. */
   clear(piece: GameCharacter, reach: PictureEffectReach = 'hand'): void {
-    if (!this.mayChange(piece, reach) || !piece.pictureEffects) return;
-    piece.pictureEffects = '';
+    this.apply(piece, { kind: 'clear' }, reach);
   }
 }

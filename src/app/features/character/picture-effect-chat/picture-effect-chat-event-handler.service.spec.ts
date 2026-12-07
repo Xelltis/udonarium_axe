@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { emitResourceEditMessage } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { newStatusAilment } from '@axe/domain/character/status-ailment';
+import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -57,6 +59,59 @@ describe('PictureEffectChatEventHandlerService', () => {
 
     say('《외형:없음》', mine.identifier);
     expect(mine.pictureEffects).toBe('');
+  });
+
+  it('changes the family of a kind a line names, and takes one family off, keeping the others', () => {
+    say('《見た目:色を重ねる》', mine.identifier);
+    expect(mine.pictureEffects).toBe('color:tint/green');
+
+    say('《look:Tremble》', mine.identifier);
+    expect(mine.pictureEffects).toBe('color:tint/green motion:tremble');
+
+    say('《외형:흔들림》', mine.identifier);
+    expect(mine.pictureEffects).toBe('color:tint/green motion:sway');
+
+    say('《見た目:動き:なし》', mine.identifier);
+    expect(mine.pictureEffects).toBe('color:tint/green');
+  });
+
+  it('changes one family of each piece a line is aimed at, each keeping its own others', () => {
+    mine.pictureEffects = 'color:mono';
+    theirs.pictureEffects = 'glow:pink motion:hop';
+
+    say('t: 《見た目:点滅》', mine.identifier, [mine, theirs]);
+
+    expect([mine.pictureEffects, theirs.pictureEffects]).toEqual([
+      'color:mono blink:blink',
+      'glow:pink motion:hop blink:blink',
+    ]);
+  });
+
+  describe('naming a state the room lists', () => {
+    afterEach(() => {
+      StatusAilmentCatalog.instance.ailments = [];
+    });
+
+    it('lays the look the room gives it, and nothing for a state it gives none', () => {
+      StatusAilmentCatalog.instance.ailments = [
+        { ...newStatusAilment('猛毒'), look: 'color:tint/purple blink:flash/green' },
+        newStatusAilment('呪い'),
+      ];
+
+      say('《見た目:猛毒》', mine.identifier);
+      expect(mine.pictureEffects).toBe('color:tint/purple blink:flash/green');
+
+      say('《見た目:呪い》', mine.identifier);
+      expect(mine.pictureEffects).toBe('color:tint/purple blink:flash/green');
+    });
+
+    it('lays the room’s look before that of the state of the same name', () => {
+      StatusAilmentCatalog.instance.ailments = [{ ...newStatusAilment('毒'), look: 'color:tint/green motion:wobble' }];
+
+      say('《見た目:毒》', mine.identifier);
+
+      expect(mine.pictureEffects).toBe('color:tint/green motion:wobble');
+    });
   });
 
   it('lays it on the pieces a line is aimed at instead, and not on the piece that spoke', () => {

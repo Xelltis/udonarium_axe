@@ -12,6 +12,11 @@ export interface ChatCompletionWords {
   readonly cutIns: readonly string[];
   /** The round commands the reader may use, by the names written after the ampersand; left out where none are offered. */
   readonly turnCommands?: readonly string[];
+  /**
+   * The looks a piece's picture may be asked for, each written as the inside of its token,
+   * `見た目:毒`, offered after `《` beside the effects; left out where none are offered.
+   */
+  readonly looks?: readonly string[];
 }
 
 /** What a name is offered for: a chip it becomes, or text written after a mark. */
@@ -58,14 +63,15 @@ export function findChatTrigger(before: string): ChatTrigger | null {
 
 /**
  * The names offered for what is being written, those starting with what is written first. After an
- * ampersand that opens the line, the round commands are offered after the speaker's buffs.
+ * ampersand that opens the line, the round commands are offered after the speaker's buffs, and after
+ * `《` the looks after the effects and the battle stage's.
  */
 export function chatTriggerOptions(trigger: ChatTrigger, words: ChatCompletionWords): string[] {
   const pool =
     trigger.kind === 'reference'
       ? [...words.statuses, ...words.variables]
       : trigger.kind === 'effect'
-        ? [...words.effects, 'vs']
+        ? [...words.effects, 'vs', ...(words.looks ?? [])]
         : trigger.kind === 'tail'
           ? [...words.portraits, ...words.cutIns]
           : trigger.kind === 'status'

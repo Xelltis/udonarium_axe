@@ -14,6 +14,8 @@ import { delay } from '@axe/core/util/delay';
 import { setPortraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PICTURE_EFFECT_PRESETS } from '@axe/domain/character/picture-effect';
+import { newStatusAilment } from '@axe/domain/character/status-ailment';
+import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DataSummarySetting, SortOrder } from '@axe/domain/data/data-summary-setting';
 import { DisclosureMode } from '@axe/domain/disclosure/disclosure';
@@ -261,7 +263,7 @@ describe('AgentPieceTools', () => {
       expect(say).not.toHaveBeenCalled();
     });
 
-    it('refuses a code it cannot lay whole, and a call that names the effects both ways or neither', async () => {
+    it('refuses a code it cannot lay whole, and a call that names the effects more than one way or none', async () => {
       const goblin = pieceAt('ゴブリン', 1, 1);
       goblin.pictureEffects = 'glow:pink';
 
@@ -272,10 +274,81 @@ describe('AgentPieceTools', () => {
         call('set_piece_effects', { piece: 'ゴブリン', effects: 'blink:blink blink:flash' })
       ).rejects.toThrow('these repeat a family: blink:flash.');
       await expect(call('set_piece_effects', { piece: 'ゴブリン', preset: 'sleep', effects: '' })).rejects.toThrow(
-        'Give either preset or effects.'
+        'Give one of preset, effects or name.'
       );
-      await expect(call('set_piece_effects', { piece: 'ゴブリン' })).rejects.toThrow('Give either preset or effects.');
+      await expect(call('set_piece_effects', { piece: 'ゴブリン', preset: 'sleep', name: '毒' })).rejects.toThrow(
+        'Give one of preset, effects or name.'
+      );
+      await expect(call('set_piece_effects', { piece: 'ゴブリン' })).rejects.toThrow(
+        'Give one of preset, effects or name.'
+      );
       expect(goblin.pictureEffects).toBe('glow:pink');
+    });
+
+    it('reads a name as a line of chat reads the look it asks for', async () => {
+      const goblin = pieceAt('ゴブリン', 1, 1);
+      goblin.pictureEffects = 'glow:pink motion:hop';
+
+      await call('set_piece_effects', { piece: 'ゴブリン', name: '震える' });
+      expect(goblin.pictureEffects).toBe('glow:pink motion:tremble');
+      await call('set_piece_effects', { piece: 'ゴブリン', name: 'glow:none' });
+      expect(goblin.pictureEffects).toBe('motion:tremble');
+      await call('set_piece_effects', { piece: 'ゴブリン', name: 'Poison' });
+      expect(goblin.pictureEffects).toBe('blink:flash/green');
+      await call('set_piece_effects', { piece: 'ゴブリン', name: 'なし' });
+      expect(goblin.pictureEffects).toBe('');
+    });
+
+    describe('naming a state the room lists', () => {
+      afterEach(() => {
+        StatusAilmentCatalog.instance.ailments = [];
+      });
+
+      it('lays the look the room gives it, and refuses one it gives none, and a name that names nothing', async () => {
+        StatusAilmentCatalog.instance.ailments = [
+          { ...newStatusAilment('猛毒'), look: 'color:tint/purple motion:wobble' },
+          newStatusAilment('呪い'),
+        ];
+        const goblin = pieceAt('ゴブリン', 1, 1);
+
+        await call('set_piece_effects', { piece: 'ゴブリン', name: '猛毒' });
+        expect(goblin.pictureEffects).toBe('color:tint/purple motion:wobble');
+        await expect(call('set_piece_effects', { piece: 'ゴブリン', name: '呪い' })).rejects.toThrow(
+          "The room's state 呪い has no look to lay."
+        );
+        await expect(call('set_piece_effects', { piece: 'ゴブリン', name: '石' })).rejects.toThrow(
+          '石 names no state of the room with a look'
+        );
+        await expect(call('set_piece_effects', { piece: 'ゴブリン', name: 'color:mono aura:spin' })).rejects.toThrow(
+          'These words name no effect: aura:spin.'
+        );
+        expect(goblin.pictureEffects).toBe('color:tint/purple motion:wobble');
+      });
+    });
+
+    it('reads a family having none in a code as no effect of the family, as a name reads it', async () => {
+      const goblin = pieceAt('ゴブリン', 1, 1);
+      goblin.pictureEffects = 'color:mono';
+
+      await call('set_piece_effects', { piece: 'ゴブリン', effects: 'glow:none motion:sway' });
+
+      expect(goblin.pictureEffects).toBe('motion:sway');
+    });
+
+    it('changes nothing through a name on a part, nor for a seat that may not change the piece', async () => {
+      const dragon = pieceAt('ドラゴン', 1, 1);
+      const head = pieceAt('竜の頭', 2, 1);
+      head.ridingOn = dragon.identifier;
+      head.rideSeat = 'part';
+
+      await expect(call('set_piece_effects', { piece: '竜の頭', name: '震える' })).rejects.toThrow(
+        '竜の頭 is a part, which shows its body’s effects.'
+      );
+      PeerCursor.myCursor.role = PeerRole.Guest;
+      await expect(call('set_piece_effects', { piece: 'ドラゴン', name: '震える' })).rejects.toThrow(
+        'This seat may not change the effects on ドラゴン.'
+      );
+      expect([dragon.pictureEffects, head.pictureEffects]).toEqual(['', '']);
     });
 
     it('lays none on a part, nor for a seat that may not change the piece', async () => {

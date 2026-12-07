@@ -27,9 +27,22 @@
 - **パネルを閉じる時** — コマが部屋から消えたとき、席が見学になったとき、コマが部位になったときは閉じる（`closeWhenOffTheTable`に`mayChange`を渡す）。コマが伏せられて席から見えなくなったときは、`PanelOption.about`の仕組みでパネルを下げる
 - **シートの設定タブ** — 「画像効果」の欄に、今の効果を種類の名前と色の点で並べる。効果がどれかの状態と同じなら、その状態の名前を先に出す。部位のシートには本体の効果を出し、パネルの入口は出さない（`game-character-settings-tab.component`）
 - **複数選択** — 複数選択の右クリックにも「画像効果」を出し、状態の名前と「外す」を選んだコマへまとめて掛ける（`buildMultiSelectionContextMenu`の`pictureEffects`）。付けられないコマが混ざっていたら、付けられるコマにだけ掛けて残りは飛ばす。付けられるコマが1つもなければ項目を出さない。複数選択には「詳しく選ぶ…」を出さない
-- **チャットの記法** — `《見た目:名前》`（`look:`・`외형:`でもよい。全角でも読む）で、コマに手で付けた効果を入れ替える。読み取りは`lookOfChatTokenName`（`domain/effect/effect-chat-token`）で、トークンは演出として数えない（`namesNoEffect`）。名前の読み方は`pictureEffectAskedBy`（`domain/character/picture-effect-words`）の1か所で、状態の名前（`PICTURE_EFFECT_PRESET_WORDS`。メニューの日本語・英語・韓国語の名前とid）、「なし」「外す」とその英語と韓国語、効果のコードの順に読む。表の名前がi18nの名前と揃っていることはspecで確かめる。効き目は`PictureEffectChatEventHandlerService`（`features/character/picture-effect-chat`）が`resourceEditMessage$`で受け、送った席だけで1回付ける。`t:`のある行は`messageTargetContext`のコマに、ない行は発言したコマに付け、部位は本体に付ける。1行で効くのは最初の1つだけで、秘話の行でもバフと同じく付ける。入力欄の検査（`lintLook`、`domain/chat-syntax/chat-lint`）は、読めない名前（`look.unknown`）、コードの読めない語（`look.dropped`）、同じ系統の2つ目（`look.sameFamily`。明滅を2つ重ねられないのはこの決まりによる）、2つ目の記法（`look.extra`）、付けるコマのない行（`look.noPiece`）を指摘する
+- **チャットの記法** — `《見た目:名前》`（`look:`・`외형:`でもよい。全角でも読む）で、コマに手で付けた効果を変える。読み取りは`lookOfChatTokenName`（`domain/effect/effect-chat-token`）で、トークンは演出として数えない（`namesNoEffect`）。名前の読み方は`pictureEffectAskedBy`（`domain/character/picture-effect-words`）の1か所で、次の順に読む。
+  1. 「なし」「外す」とその英語と韓国語（`PICTURE_EFFECT_NONE_WORDS`）は、手で付けた効果を全部外す
+  2. 系統の名前、`:`、外す語の順に書いた形（`動き:なし`・`motion:none`）は、その系統の効果だけを外す。系統の名前は`PICTURE_EFFECT_FAMILY_WORDS`（パネルの見出しの3言語とid）
+  3. 部屋の状態異常の一覧にあり、見た目が決めてある名前は、その見た目を手で付けた効果と入れ替える
+  4. 状態の名前（`PICTURE_EFFECT_PRESET_WORDS`。メニューの3言語の名前とid）は、その組み合わせを手で付けた効果と入れ替える
+  5. 種類の名前（`PICTURE_EFFECT_KIND_WORDS`。パネルの3言語の名前とid）は、その種類の系統だけを置き換え、ほかの系統は残す。同じ種類がもう付いていれば、選んであった色を保つ
+  6. 効果のコードは、書いた効果を手で付けた効果と入れ替える
+
+  部屋の状態異常を状態と種類の名前より先に読むのは、`&毒`が部屋の一覧の「毒」を付けるのと揃え、その状態異常が付いたコマに出る見た目を名前で付けられるようにするためである。見た目のない状態異常の名前は状態異常としては読まず、同じ名前の状態や種類があればそちらを読む。外す語は部屋の状態異常より先に読むので、どの部屋でも「なし」で外せる。外す語・状態の名前・種類の名前の間に同じ字の語がないことと、表の名前がi18nの名前と揃っていることはspecで確かめる。部屋の一覧と照らすのは`pictureEffectAskedInRoom`（`domain/character/picture-look-of`）で、効き目と入力欄の検査の両方がここを通る。付けたあとの効果を求めるのは`pictureEffectsChangedBy`の1か所で、`PictureEffectService.apply`と詳しく選ぶパネルの種類と「なし」もここを通る。
+
+  効き目は`PictureEffectChatEventHandlerService`（`features/character/picture-effect-chat`）が`resourceEditMessage$`で受け、送った席だけで1回付ける。`t:`のある行は`messageTargetContext`のコマに、ない行は発言したコマに付け、部位は本体に付ける。1行で効くのは最初の1つだけで、秘話の行でもバフと同じく付ける。入力欄の検査（`lintLook`、`domain/chat-syntax/chat-lint`）は、読めない名前（`look.unknown`）、見た目のない状態異常の名前（`look.noLook`）、コードの読めない語（`look.dropped`）、同じ系統の2つ目（`look.sameFamily`。明滅を2つ重ねられないのはこの決まりによる）、2つ目の記法（`look.extra`）、付けるコマのない行（`look.noPiece`）を指摘する。部屋の状態異常が同じ名前の状態や種類と違う見た目を付けるとき（`look.roomFirst`）と、見た目のある部屋の状態異常が外す語と同じ名前のとき（`look.roomShadowed`）は、情報として知らせる。入力欄の記法のボタンでは、演出とカットインの一覧に、状態の名前で付ける形（`《見た目:毒》`）と全部外す形（`《見た目:なし》`）を表示言語の書き方で並べる（`LOOK_TOKEN_OPENINGS`、`chat-syntax-items`）。前者は名前の部分を選択した形で入れ、そのまま打ち替えられるようにする。書式つきの入力欄では、`《`のあとの名前の候補に、演出と`vs`に続けて見た目の形（`見た目:毒`など。部屋の状態異常、状態、種類、系統を外す形、全部外す形の順。`pictureEffectNamesInRoom`）を表示言語の書き方で並べる。選ぶと部品にせず、記法の文字のまま入れる。部品にするかどうかは`isWholeTokenName`の1か所で決め、送った行を読み直すときも同じ関数を使う。ホットバーのチャットの枠は、1行目が`:`でも`&`でも始まらず演出もないとき、`《vs》`があれば戦闘カットインのメニューの項目と同じアイコンを、見た目の記法があれば「見た目を変える」の枠と同じアイコンを出す（`hotbarSlotIcon`）。`《動き:…》`には対応するアイコンがないので、吹き出しのままにする
+
+  効果のコードの`系統:none`（`motion:none`）は、その系統の効果がないことを表す。コードの語を読むのは`readPictureEffectWord`（`domain/character/picture-effect`）の1か所で、縁の`glow:none`も色の名前ではなくこの意味に読む。チャットとAIの`name`で1語だけ書いたときは、その系統だけを外す（上の2）。コードとして渡したとき（AIの`effects`、ホットバーの枠、状態異常の見た目）は、書いた効果に入れ替えるときにその系統を空にする。同じ系統の語が前にあれば、後の語は付かない
+
 - **ホットバー** — 「見た目を変える」の枠（`appearance`）は`pictureEffect`（`keep`・`lay`・`clear`）と`pictureEffectCode`を持つ。どちらも`parseHotbarPayload`が知らない値を`keep`と空に読むので、欄のない古い枠は効果に触れない。何をするかは`pictureEffectChangeOf`（`domain/hotbar/hotbar-payload`）の1か所で決め、読める効果のないコードも`keep`と同じに扱う。効果を変えられないコマでは、ほかの項目は変えて`notAllowed`を返す。編集画面では「変えない」「外す」と状態の名前から選び、状態に当たらない組み合わせは種類の名前で出す（`pictureEffectsSaid`、`application/character/picture-effect-label`）。「コマの今の効果を写す」で、誰として動くコマの手で付けた効果を枠に写す。配られたページの一覧にも、枠が付ける効果を同じ言い方で出す
-- **AI連携** — `set_piece_effects`で付け外しし、`get_piece`の`picture_effects`（手で付けた効果）と`picture_effects_shown`（状態異常の見た目を重ねて違うときだけ）で読む（[AI連携](ai-link.md)）
+- **AI連携** — `set_piece_effects`で付け外しし（状態のid・コードのほか、チャットと同じ名前でも）、`get_piece`の`picture_effects`（手で付けた効果）と`picture_effects_shown`（状態異常の見た目を重ねて違うときだけ）で読む（[AI連携](ai-link.md)）
 
 ## キャラクターの取り込み
 

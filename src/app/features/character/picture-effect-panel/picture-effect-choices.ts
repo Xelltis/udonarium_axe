@@ -14,6 +14,7 @@ import {
   withPictureEffect,
   writePictureEffects,
 } from '@axe/domain/character/picture-effect';
+import { pictureEffectsChangedBy } from '@axe/domain/character/picture-effect-words';
 import { rgbCss } from '@axe/ui/components/effect-picture/effect-picture-look';
 
 /**
@@ -96,17 +97,17 @@ export function pictureEffectLabels(code: unknown): PictureEffectLabel[] {
 
 /**
  * The code with the effect of a family put in place of the one it had, in its kind's own colour, or
- * taken off for no kind. A kind already chosen keeps the colour it was given.
+ * taken off for no kind, as a kind or a family named in a line of chat changes it
+ * (`pictureEffectsChangedBy`). A kind already chosen keeps the colour it was given, and a kind of
+ * another family leaves the code as it was.
  */
 export function withKindChosen(code: unknown, family: PictureEffectFamily, kind: PictureEffectKind | null): string {
-  const effects = readPictureEffects(code);
-  if (kind === null) {
-    return writePictureEffects(effects.filter((effect) => pictureEffectFamilyOf(effect.kind) !== family));
-  }
-  if (pictureEffectFamilyOf(kind) !== family || effects.some((effect) => effect.kind === kind)) {
-    return writePictureEffects(effects);
-  }
-  return writePictureEffects(withPictureEffect(effects, pictureEffect(kind)));
+  if (kind !== null && pictureEffectFamilyOf(kind) !== family) return writePictureEffects(readPictureEffects(code));
+  return writePictureEffects(
+    readPictureEffects(
+      pictureEffectsChangedBy(code, kind === null ? { kind: 'drop', family } : { kind: 'pick', effect: kind })
+    )
+  );
 }
 
 /**

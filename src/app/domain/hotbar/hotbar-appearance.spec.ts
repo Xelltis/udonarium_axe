@@ -1,4 +1,5 @@
 import { hotbarSlotColor, hotbarSlotIcon, hotbarSlotLabel } from '@axe/domain/hotbar/hotbar-appearance';
+import { menuCommandOf } from '@axe/domain/ui/menu-command';
 
 describe('how a hotbar slot shows itself', () => {
   describe('the icon', () => {
@@ -12,6 +13,21 @@ describe('how a hotbar slot shows itself', () => {
       expect(hotbarSlotIcon('chat', '&!毒/継続/3')).toBe('auto_fix_high');
       expect(hotbarSlotIcon('chat', '《炎》を放つ')).toBe('auto_awesome');
       expect(hotbarSlotIcon('chat', 'こんばんは')).toBe('chat_bubble');
+    });
+
+    it('wears the icon of the slot that does as a token does: an effect’s, or a look’s on a piece’s picture', () => {
+      expect(hotbarSlotIcon('chat', '《見た目:毒》')).toBe(hotbarSlotIcon('appearance', ''));
+      expect(hotbarSlotIcon('chat', 't: 《look:Tremble》')).toBe('masks');
+      expect(hotbarSlotIcon('chat', '《爆炎》')).toBe(hotbarSlotIcon('effect', ''));
+      expect(hotbarSlotIcon('chat', '《見た目:毒》《爆炎》')).toBe('auto_awesome');
+      expect(hotbarSlotIcon('chat', '2d6 《見た目:毒》')).toBe('masks');
+    });
+
+    it('wears the battle cut-in’s own icon for 《vs》, and a speech bubble for a motion, which goes by no icon', () => {
+      expect(hotbarSlotIcon('chat', '2d6+3 t:HP-10 《vs》')).toBe(menuCommandOf('battleCutIn')?.icon);
+      expect(hotbarSlotIcon('chat', '《vs》')).toBe('sports_martial_arts');
+      expect(hotbarSlotIcon('chat', '《爆炎》《vs》')).toBe('auto_awesome');
+      expect(hotbarSlotIcon('chat', '《動き:Wave》')).toBe('chat_bubble');
     });
 
     it('takes no ruby for an effect', () => {

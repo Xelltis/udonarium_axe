@@ -13,7 +13,7 @@ import { referenceSites } from '@axe/domain/chat/chat-reference';
 import { RUBY_NOTATION } from '@axe/domain/chat/chat-ruby-notation';
 import { inlineStampSites } from '@axe/domain/chat/inline-stamp';
 import { isPaletteTabLine } from '@axe/domain/chat/palette-rows';
-import { effectTokenSites } from '@axe/domain/effect/effect-chat-token';
+import { effectTokenSites, isWholeTokenName } from '@axe/domain/effect/effect-chat-token';
 import { readCutInChatTail } from '@axe/domain/media/cut-in-chat-tail';
 
 /**
@@ -181,7 +181,7 @@ function parseMessage(message: string, options: ChatRichParseOptions): PlacedLin
     take(site.from, site.to, { kind: 'reference', name: site.name, targeted: site.targeted, useMax: site.useMax, raw });
   }
   for (const site of effectTokenSites(message)) {
-    if (site.name.length < 1 || site.motion !== undefined || site.look !== undefined) continue;
+    if (!isWholeTokenName(site.name)) continue;
     take(site.from, site.to, {
       kind: 'effect',
       name: site.name,

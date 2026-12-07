@@ -12,7 +12,7 @@ import { isBuffEffectTimingField, resolveBuffEffectTiming } from '@axe/domain/ch
 import { countDefaults, type DefaultPick, holdsItemNamed } from '@axe/domain/character/default-value';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { type BuffRequestOutcome, buffRequestOutcome } from '@axe/domain/character/item-landing';
-import { pictureEffectAskedBy } from '@axe/domain/character/picture-effect-words';
+import { pictureEffectAskedInRoom } from '@axe/domain/character/picture-look-of';
 import { findStatusAilment } from '@axe/domain/character/status-ailment';
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
 import { decoratedRunsOf } from '@axe/domain/chat/chat-decoration';
@@ -132,6 +132,9 @@ export const CHAT_LINT_CODES = [
   'battle.noTarget',
   'effect.noTarget',
   'look.unknown',
+  'look.noLook',
+  'look.roomFirst',
+  'look.roomShadowed',
   'look.dropped',
   'look.sameFamily',
   'look.extra',
@@ -673,17 +676,21 @@ function lintEffectTiming(fields: readonly string[], movesAtCounts: boolean, spa
 }
 
 /**
- * Checks a token asking a piece's picture for a look the way the line lays it: a line lays its first
- * alone, on the pieces it is aimed at, or else on the piece that speaks. Words that name nothing it
- * lays are told, and so are the words of a code it passes over: those naming nothing it knows, and a
- * second of a family, which is what keeps two blinks off one picture.
+ * Checks a token asking a piece's picture for a look the way the line lays it, read against the
+ * states the room lists: a line lays its first alone, on the pieces it is aimed at, or else on the
+ * piece that speaks. Words that name nothing it lays are told, and so is the name of a state the room
+ * gives no look. Where a state of the room shares its name with a word read alike in every room, which
+ * of them is laid is told. So are the words of a code it passes over: those naming nothing it knows,
+ * and a second of a family, which is what keeps two blinks off one picture.
  */
 function lintLook(span: TextRange, words: string, later: boolean, noPiece: boolean, add: Report): void {
   if (later) return add(span, 'info', 'look.extra');
-  const asked = pictureEffectAskedBy(words);
+  const asked = pictureEffectAskedInRoom(words);
   if (asked.kind === 'unknown') return add(span, 'warning', 'look.unknown', { params: { name: words } });
+  if (asked.kind === 'lookless') return add(span, 'warning', 'look.noLook', { params: { name: words } });
   if (noPiece) return add(span, 'warning', 'look.noPiece');
-  if (asked.kind !== 'lay') return;
+  if (asked.sharedName === 'room') add(span, 'info', 'look.roomFirst', { params: { name: words } });
+  if (asked.sharedName === 'fixed') add(span, 'info', 'look.roomShadowed', { params: { name: words } });
   if (asked.unread.length > 0) add(span, 'warning', 'look.dropped', { params: { words: asked.unread.join('・') } });
   if (asked.repeated.length > 0) {
     add(span, 'warning', 'look.sameFamily', { params: { words: asked.repeated.join('・') } });

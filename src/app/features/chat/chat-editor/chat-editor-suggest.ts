@@ -1,6 +1,6 @@
 import { isHtmlElement } from '@axe/core/util/dom-node';
 import type { ChatRichChip } from '@axe/domain/chat/chat-rich-text';
-import { isBattleChatTokenName } from '@axe/domain/effect/effect-chat-token';
+import { isBattleChatTokenName, isWholeTokenName } from '@axe/domain/effect/effect-chat-token';
 import {
   type ChatCompletionWords,
   chatTriggerOptions,
@@ -32,10 +32,11 @@ function tailChip(name: string): ChatRichChip {
 
 /**
  * The list of names offered where the syntax being written takes one: statuses and variables after
- * `{`, effects after `《`, portraits and cut-ins after an at mark, statuses after a colon and buffs
- * after an ampersand that start a word. A reference, an effect, a portrait and a cut-in become chips,
- * a reference taking in its closing brace where one stands after the caret already;
- * a status and a buff are written as text after their mark. It opens over the caret, as the chat
+ * `{`, effects and looks after `《`, portraits and cut-ins after an at mark, statuses after a colon
+ * and buffs after an ampersand that start a word. A reference, an effect, a portrait and a cut-in
+ * become chips, a reference and an effect taking in the closing bracket where one stands after the
+ * caret already; a look is written as the words of its token (`isWholeTokenName`), as the line is read
+ * back, and a status and a buff are written as text after their mark. It opens over the caret, as the chat
  * sits at the foot of the screen. Up and Down move through it, Enter or Tab take the name, and
  * Escape puts it away; while it is open, Enter does not send. Where no name is offered, it does not
  * open, and takes no key.
@@ -83,19 +84,6 @@ export function chatSuggestExtension(host: ChatSuggestHost): Extension {
               const mark = written.slice(0, written.length - trigger.query.length);
               tr.replaceWith(range.from, range.to, schema.text(mark + name, marks));
             } else {
-              const chip: ChatRichChip =
-                trigger.kind === 'reference'
-                  ? {
-                      kind: 'reference',
-                      raw: `${/^[tTｔＴ]/.test(written) ? 't' : ''}{${name}}`,
-                      name,
-                      targeted: /^[tTｔＴ]/.test(written),
-                      useMax: false,
-                    }
-                  : trigger.kind === 'effect'
-                    ? { kind: 'effect', raw: `《${name}》`, name, battle: isBattleChatTokenName(name) }
-                    : tailChip(name);
-              const kept = trigger.kind === 'tail' ? [] : marks;
               const lineEnd = current.state.doc.resolve(range.to).end();
               const after = current.state.doc.textBetween(
                 range.to,
@@ -105,7 +93,23 @@ export function chatSuggestExtension(host: ChatSuggestHost): Extension {
               );
               const closing = trigger.kind === 'reference' ? /^[}｝]$/ : trigger.kind === 'effect' ? /^》$/ : null;
               const to = closing?.test(after) ? range.to + 1 : range.to;
-              tr.replaceWith(range.from, to, nodeOfChip(schema, chip, kept));
+              if (trigger.kind === 'effect' && !isWholeTokenName(name)) {
+                tr.replaceWith(range.from, to, schema.text(`《${name}》`, marks));
+              } else {
+                const chip: ChatRichChip =
+                  trigger.kind === 'reference'
+                    ? {
+                        kind: 'reference',
+                        raw: `${/^[tTｔＴ]/.test(written) ? 't' : ''}{${name}}`,
+                        name,
+                        targeted: /^[tTｔＴ]/.test(written),
+                        useMax: false,
+                      }
+                    : trigger.kind === 'effect'
+                      ? { kind: 'effect', raw: `《${name}》`, name, battle: isBattleChatTokenName(name) }
+                      : tailChip(name);
+                tr.replaceWith(range.from, to, nodeOfChip(schema, chip, trigger.kind === 'tail' ? [] : marks));
+              }
             }
             current.view.dispatch(tr.scrollIntoView());
             current.view.focus();

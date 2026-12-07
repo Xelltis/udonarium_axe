@@ -20,6 +20,7 @@ import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { pictureEffectPresetCode, type PictureEffectPresetId } from '@axe/domain/character/picture-effect';
 import { type PictureEffectChange, readPictureEffectCode } from '@axe/domain/character/picture-effect-words';
+import { pictureEffectAskedInRoom } from '@axe/domain/character/picture-look-of';
 import { findImageIdentifierByName } from '@axe/domain/chat/chat-portrait-command';
 import { DataElement } from '@axe/domain/data/data-element';
 import { SortOrder } from '@axe/domain/data/data-summary-setting';
@@ -33,6 +34,22 @@ import { turnSortValuesFor } from '@axe/features/agent-tools/agent-turn-values';
 
 /** How long a resource change said in chat is waited for before the value is read as it stands. */
 const CHANGE_WAIT_MS = 3000;
+
+/**
+ * Refuses a code with words it would pass over, rather than laying it in part: words that name no
+ * effect, and a second of a family, which keeps two blinks off one picture.
+ */
+function refuseWordsPassedOver(unread: readonly string[], repeated: readonly string[]): void {
+  if (unread.length > 0) {
+    throw new AgentToolError('invalid_input', `These words name no effect: ${unread.join(' ')}.`);
+  }
+  if (repeated.length > 0) {
+    throw new AgentToolError(
+      'invalid_input',
+      `A picture takes one effect of each family, and these repeat a family: ${repeated.join(' ')}.`
+    );
+  }
+}
 /** The characters a resource's name may not hold, since the chat syntax reads them as its own. */
 const SYNTAX_IN_NAME = /[\s:+\-=>^&{}()[\]/<]/;
 
@@ -179,17 +196,20 @@ export class AgentPieceTools {
   }
 
   /**
-   * Lays effects on the picture a piece shows in place of those laid before, a state's by its id or
-   * those a code names, or takes them all off for an empty code, as the piece's menu does, saying
-   * nothing in chat. A code with a word it cannot read, or two of one family, is refused whole rather
-   * than laid in part, and so is a piece the seat may not change the effects of, and a part.
+   * Changes the effects on the picture a piece shows, saying nothing in chat: lays a state's by its id
+   * or those a code names in place of those laid before, or takes them all off for an empty code, as
+   * the piece's menu does; or makes what a name asks, read as a line of chat reads `《見た目:名前》`
+   * (`pictureEffectAskedInRoom`), a kind or a family's having none changing its family alone. A code
+   * with a word it cannot read, or two of one family, is refused whole rather than laid in part, and so
+   * are a name that names nothing to lay, a piece the seat may not change the effects of, and a part.
    */
   private setEffects(args: Readonly<Record<string, unknown>>): unknown {
     const piece = this.read.piece(textArg(args, 'piece'));
     const preset = textArg(args, 'preset');
     const effects = args['effects'];
-    if ((preset === '') === (typeof effects !== 'string')) {
-      throw new AgentToolError('invalid_input', 'Give either preset or effects.');
+    const name = textArg(args, 'name');
+    if ([preset !== '', typeof effects === 'string', name !== ''].filter(Boolean).length !== 1) {
+      throw new AgentToolError('invalid_input', 'Give one of preset, effects or name.');
     }
     if (piece.isWrittenAsPart) {
       throw new AgentToolError('not_allowed', `${this.views.nameOf(piece)} is a part, which shows its body’s effects.`);
@@ -197,7 +217,11 @@ export class AgentPieceTools {
     if (!this.pictureEffects.mayChange(piece)) {
       throw new AgentToolError('not_allowed', `This seat may not change the effects on ${this.views.nameOf(piece)}.`);
     }
-    this.pictureEffects.apply(piece, this.effectChange(preset, typeof effects === 'string' ? effects : ''));
+    const change =
+      name !== ''
+        ? this.namedEffectChange(name)
+        : this.effectChange(preset, typeof effects === 'string' ? effects : '');
+    this.pictureEffects.apply(piece, change);
     return { piece: this.views.nameOf(piece), ...this.views.pictureEffects(piece) };
   }
 
@@ -206,16 +230,28 @@ export class AgentPieceTools {
     if (preset !== '') return { kind: 'lay', code: pictureEffectPresetCode(preset as PictureEffectPresetId) };
     if (effects.trim() === '') return { kind: 'clear' };
     const reading = readPictureEffectCode(effects);
-    if (reading.unread.length > 0) {
-      throw new AgentToolError('invalid_input', `These words name no effect: ${reading.unread.join(' ')}.`);
+    refuseWordsPassedOver(reading.unread, reading.repeated);
+    return { kind: 'lay', code: reading.code };
+  }
+
+  /**
+   * The change a name asks of a picture's effects, read in this room as a line of chat reads it, or a
+   * refusal: for a name that names nothing, a state of the room with no look, and a code with words
+   * it would pass over.
+   */
+  private namedEffectChange(name: string): PictureEffectChange {
+    const asked = pictureEffectAskedInRoom(name);
+    if (asked.kind === 'lookless') {
+      throw new AgentToolError('invalid_input', `The room's state ${name} has no look to lay.`);
     }
-    if (reading.repeated.length > 0) {
+    if (asked.kind === 'unknown') {
       throw new AgentToolError(
         'invalid_input',
-        `A picture takes one effect of each family, and these repeat a family: ${reading.repeated.join(' ')}.`
+        `${name} names no state of the room with a look, no state, no kind, no family with none and no effect.`
       );
     }
-    return { kind: 'lay', code: reading.code };
+    refuseWordsPassedOver(asked.unread, asked.repeated);
+    return asked.change;
   }
 
   private setSheetValue(args: Readonly<Record<string, unknown>>): unknown {

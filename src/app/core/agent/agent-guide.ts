@@ -109,6 +109,8 @@ Change the speaker's sheet values by name.
 - \`:POS=3\` moves where the speaker's portrait stands as it speaks, a place from 0 to 11; it picks no picture.
 - \`《look:poison》\` (or \`《見た目:毒》\`) lays effects on the speaker's picture, and with \`t:\` on the targets'
   instead, in place of those laid before: a state by name (the preset of set_piece_effects, or its name on the
-  screen), or a code as set_piece_effects takes it, \`《look:color:mono motion:sway》\`. \`《look:none》\` takes
-  them all off. One per line; set_piece_effects does the same without a line.
+  screen), a state of the room's list that has a look, by its name, or a code as set_piece_effects takes it,
+  \`《look:color:mono motion:sway》\`. A kind by name, \`《look:tremble》\`, changes its family alone, and
+  \`《look:motion:none》\` takes one family off. \`《look:none》\` takes them all off. One per line;
+  set_piece_effects takes the same words as its \`name\` and does the same without a line.
 `;

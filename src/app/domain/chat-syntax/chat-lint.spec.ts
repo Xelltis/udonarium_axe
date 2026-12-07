@@ -581,16 +581,57 @@ describe('lintChatSyntax', () => {
     });
 
     describe('a token asking a picture for a look', () => {
-      it('says nothing of a state named in any language, of having none, or of a code it lays whole', () => {
+      it('says nothing of a state or a kind named in any language, of having none, or of a code it lays whole', () => {
         for (const text of [
           '《見た目:毒》',
           '《look:Poison》',
           '《외형:독》',
+          '《見た目:震える》',
+          '《look:Black and white》',
           '《見た目:なし》',
+          '《見た目:動き:なし》',
           '《look:color:mono motion:sway》',
         ]) {
           expect(codes(text), text).toEqual([]);
         }
+      });
+
+      describe('naming a state the room lists', () => {
+        afterEach(() => {
+          StatusAilmentCatalog.instance.ailments = [];
+        });
+
+        it('says nothing of a state the room gives a look, and finds one it gives none', () => {
+          StatusAilmentCatalog.instance.ailments = [
+            { ...newStatusAilment('猛毒'), look: 'blink:flash/purple' },
+            newStatusAilment('呪い'),
+          ];
+
+          expect(codes('《見た目:猛毒》')).toEqual([]);
+          expect(lint('《見た目:呪い》')).toEqual([
+            expect.objectContaining({ code: 'look.noLook', severity: 'warning', params: { name: '呪い' } }),
+          ]);
+        });
+
+        it('tells a state of the room laid before a state or a kind of the same name that asks for another look', () => {
+          StatusAilmentCatalog.instance.ailments = [
+            { ...newStatusAilment('毒'), look: 'color:tint/green' },
+            { ...newStatusAilment('睡眠'), look: 'color:dark motion:sway' },
+            { ...newStatusAilment('影'), look: 'color:silhouette/black' },
+            { ...newStatusAilment('なし'), look: 'color:mono' },
+            newStatusAilment('麻痺'),
+          ];
+
+          expect(lint('《見た目:毒》')).toEqual([
+            expect.objectContaining({ code: 'look.roomFirst', severity: 'info', params: { name: '毒' } }),
+          ]);
+          expect(codes('《見た目:影》')).toEqual(['look.roomFirst']);
+          expect(codes('《見た目:睡眠》')).toEqual([]);
+          expect(codes('《見た目:麻痺》')).toEqual([]);
+          expect(lint('《見た目:なし》')).toEqual([
+            expect.objectContaining({ code: 'look.roomShadowed', severity: 'info', params: { name: 'なし' } }),
+          ]);
+        });
       });
 
       it('counts as no effect, and lays only the first of a line', () => {
@@ -600,10 +641,11 @@ describe('lintChatSyntax', () => {
         ]);
       });
 
-      it('finds words that name no state, no having none and no effect', () => {
+      it('finds words that name no state, no kind, no state of the room, no having none and no effect', () => {
         expect(lint('《見た目:猛毒》')).toEqual([
           expect.objectContaining({ code: 'look.unknown', severity: 'warning', params: { name: '猛毒' } }),
         ]);
+        expect(codes('《見た目:動き:震える》')).toEqual(['look.unknown']);
       });
 
       it('finds the words of a code it passes over, and a second of a family, which would flash with the first', () => {

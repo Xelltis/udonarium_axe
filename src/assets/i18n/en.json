@@ -5282,7 +5282,10 @@
           "noTarget": "No piece is targeted or selected, so the effect “{{name}}” does not play"
         },
         "look": {
-          "unknown": "\"{{name}}\" is not the name of a state, nor None or Remove, nor a code of picture effects",
+          "unknown": "\"{{name}}\" is not the name of a state, a kind or a state of this room, nor None or Remove, nor a code of picture effects",
+          "noLook": "The state \"{{name}}\" has no look, so nothing is laid. Choose its look in the list of states to lay it",
+          "roomFirst": "This lays the look of the room's state \"{{name}}\", which differs from that of the state or kind of the same name",
+          "roomShadowed": "\"{{name}}\" takes the effects off, so the look of the room's state \"{{name}}\" is not laid",
           "dropped": "\"{{words}}\" in the code cannot be read, so it is not laid",
           "sameFamily": "A picture takes one effect of each family; the later \"{{words}}\" is not laid",
           "extra": "One look per line; the rest are not read",
@@ -5354,6 +5357,8 @@
         "portraitHide": "No portrait",
         "effect": "Effects and cut-ins",
         "battle": "Battle cut-in",
+        "look": "Lay a picture effect",
+        "lookClear": "Remove picture effects",
         "quote": "Quote",
         "quoteLine": "Quote",
         "turn": "Turn order",

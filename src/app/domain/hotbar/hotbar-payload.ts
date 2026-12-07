@@ -1,6 +1,6 @@
 import { clamp } from '@axe/core/util/clamp';
 import { readPictureEffects, writePictureEffects } from '@axe/domain/character/picture-effect';
-import type { PictureEffectChange } from '@axe/domain/character/picture-effect-words';
+import type { PictureEffectWholeChange } from '@axe/domain/character/picture-effect-words';
 import { holdsHotbarCell, HotbarCell } from '@axe/domain/hotbar/hotbar-size';
 import { HotbarSlotKind } from '@axe/domain/hotbar/hotbar-slot-kind';
 import {
@@ -116,7 +116,7 @@ export const PICTURE_EFFECT_ACTIONS: readonly PictureEffectAction[] = ['keep', '
  * them, as every other kind of slot does, and one that lays a code naming no effect this version
  * knows does too.
  */
-export function pictureEffectChangeOf(payload: HotbarPayload): PictureEffectChange | null {
+export function pictureEffectChangeOf(payload: HotbarPayload): PictureEffectWholeChange | null {
   if (payload.kind !== 'appearance') return null;
   if (payload.pictureEffect === 'clear') return { kind: 'clear' };
   if (payload.pictureEffect !== 'lay') return null;

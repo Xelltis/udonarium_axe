@@ -494,15 +494,20 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     title: "Change the effects on a piece's picture",
     access: 'write',
     description:
-      'Lay effects on the picture a piece shows, in place of those laid on it before, or take them all off, saying ' +
-      'nothing in chat; the table, the chat icon and the stage show them. Give either `preset`, a state shown by ' +
-      'name, or `effects`, a code of words parted by spaces, one of each family at most: color:tint/<colour>, ' +
-      'color:mono, color:sepia, color:silhouette/<colour>, color:dark, color:invert, glow:<colour>, fade:ghost, ' +
-      'motion:tremble, motion:sway, motion:float, motion:pulse, motion:wobble, motion:hop, blink:blink, ' +
-      'blink:flash/<colour>, blink:shine/<colour>. A colour is red, orange, yellow, green, blue, purple, pink, gray, ' +
-      'white, black or #rrggbb, and may be left out with its slash. An empty `effects` takes every effect off. ' +
-      'Refused for a code with a word it cannot read or two of one family, for a piece this seat may not change, ' +
-      'and for a part, which shows its body’s. Returns the effects laid, and those shown.',
+      'Lay effects on the picture a piece shows, or take them off, saying nothing in chat; the table, the chat ' +
+      'icon and the stage show them. Give one of three. `preset`, a state shown by name, lays its effects in place ' +
+      'of those laid before. `effects`, a code of words parted by spaces, one of each family at most, does the ' +
+      'same: color:tint/<colour>, color:mono, color:sepia, color:silhouette/<colour>, color:dark, color:invert, ' +
+      'glow:<colour>, fade:ghost, motion:tremble, motion:sway, motion:float, motion:pulse, motion:wobble, ' +
+      'motion:hop, blink:blink, blink:flash/<colour>, blink:shine/<colour>, and <family>:none for a family with ' +
+      'none. A colour is red, orange, yellow, green, blue, purple, pink, gray, white, black or #rrggbb, and may be ' +
+      'left out with its slash. An empty `effects` takes every effect off. `name` is read as a chat line reads ' +
+      '《look:name》: a state of the room’s list that has a look lays that look in place of those before, and so ' +
+      'does a state or a code; a kind (tremble, or its name on the screen) changes its family alone; ' +
+      '<family>:none (motion:none) takes that family off alone; none takes them all off. Refused for a name that ' +
+      'names none of these or a state of the room with no look, for a code with a word it cannot read or two of ' +
+      'one family, for a piece this seat may not change, and for a part, which shows its body’s. Returns the ' +
+      'effects laid, and those shown.',
     input: input(
       {
         piece: PIECE,
@@ -531,6 +536,13 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
           description: 'A state the picture shows.',
         },
         effects: { type: 'string', maxLength: 200, description: 'A code of effects; empty takes them all off.' },
+        name: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+          description:
+            'A state of the room’s list, a state, a kind, <family>:none or none, as 《look:name》 in chat reads it.',
+        },
       },
       ['piece']
     ),

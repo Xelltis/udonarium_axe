@@ -1,6 +1,7 @@
 import { resolveBuffColor } from '@axe/domain/character/buff-appearance';
-import { parseEffectChatToken } from '@axe/domain/effect/effect-chat-token';
+import { hasBattleChatToken, looksAskedIn, parseEffectChatToken } from '@axe/domain/effect/effect-chat-token';
 import { HotbarSlotKind } from '@axe/domain/hotbar/hotbar-slot-kind';
+import { menuCommandOf } from '@axe/domain/ui/menu-command';
 
 const KIND_ICONS: Record<HotbarSlotKind, string> = {
   chat: 'chat_bubble',
@@ -47,8 +48,11 @@ const DICE_PATTERN = /\d*[dD]\d+/;
  *
  * An icon the reader chose wins, then the icon of what the slot points at (`resolvedIcon`, as a
  * menu slot wears its entry's). Otherwise each kind has its own, and a chat slot picks one
- * from its first line: a stand-in for `:` commands, magic for `&`, sparkles for an effect in
- * 《》, a die for a dice roll, and a speech bubble for anything else.
+ * from its first line: a stand-in for `:` commands, magic for `&`, and for a token in 《》 the icon
+ * of what does as it does: the effect slot's for an effect, the battle cut-in's own, as its menu
+ * entry wears it, for `《vs》`, and the appearance slot's for a look on a piece's picture,
+ * `《見た目:毒》`; then a die for a dice roll, and a speech bubble for anything else, a token asking a
+ * model for a motion among them, which nothing else in the tool goes by an icon of.
  */
 export function hotbarSlotIcon(kind: HotbarSlotKind, argument: string, icon = '', resolvedIcon = ''): string {
   const held = icon.trim();
@@ -86,7 +90,9 @@ function chatMacroIcon(argument: string): string {
   const text = firstLine(argument);
   if (text.startsWith(':')) return 'favorite';
   if (text.startsWith('&')) return 'auto_fix_high';
-  if (parseEffectChatToken(text)) return 'auto_awesome';
+  if (parseEffectChatToken(text)) return KIND_ICONS.effect;
+  if (hasBattleChatToken(text)) return menuCommandOf('battleCutIn')?.icon ?? KIND_ICONS.chat;
+  if (looksAskedIn(text).length > 0) return KIND_ICONS.appearance;
   if (DICE_PATTERN.test(text)) return 'casino';
   return KIND_ICONS.chat;
 }

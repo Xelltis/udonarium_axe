@@ -237,15 +237,46 @@ export function pictureEffect(kind: PictureEffectKind, colour = ''): PictureEffe
 }
 
 /**
+ * The word that says a family has no effect, after the family and a colon: `motion:none`. Every
+ * family is read so, the edge too, whose colour would otherwise stand there, so that a code names
+ * a family's having none alike wherever it is read.
+ */
+export const PICTURE_EFFECT_NONE_CODE = 'none';
+
+/** What one word of a code names: an effect of a family, or the family having none (`effect` null). */
+export interface PictureEffectWord {
+  readonly family: PictureEffectFamily;
+  readonly effect: PictureEffect | null;
+}
+
+/**
+ * What one word of a code names, in either case: an effect, a family having none
+ * (see {@link PICTURE_EFFECT_NONE_CODE}), or null for a word this version cannot read. Every reading
+ * of a code reads its words here.
+ */
+export function readPictureEffectWord(word: string): PictureEffectWord | null {
+  const read = word.trim().toLowerCase();
+  const family = familyWordOf(read);
+  if (!isFamily(family)) return null;
+  if (read.slice(family.length + 1) === PICTURE_EFFECT_NONE_CODE) return { family, effect: null };
+  const effect = effectOfWord(read);
+  return effect ? { family, effect } : null;
+}
+
+/**
  * The effects a code names, family by family. A word this version cannot read is passed over, and
- * of two words of one family the first is taken. Anything but text reads as none, as the field
- * does from a peer of a version that has never heard of it.
+ * of two words of one family the first is taken; a family's having none, `motion:none`, takes its
+ * family as an effect would, and lays nothing. Anything but text reads as none, as the field does
+ * from a peer of a version that has never heard of it.
  */
 export function readPictureEffects(code: unknown): PictureEffect[] {
   const effects: PictureEffect[] = [];
+  const taken = new Set<PictureEffectFamily>();
   for (const word of wordsOf(code)) {
-    const effect = effectOfWord(word);
-    if (effect && !effects.some((one) => familyOf(one) === familyOf(effect))) effects.push(effect);
+    const read = readPictureEffectWord(word);
+    if (!read || taken.has(read.family)) continue;
+    taken.add(read.family);
+    if (read.effect) effects.push(read.effect);
   }
   return inFamilyOrder(effects);
 }
@@ -505,7 +536,7 @@ function isKind(word: string): word is PictureEffectKind {
   return Object.hasOwn(RULES, word);
 }
 
-function isFamily(word: string): boolean {
+function isFamily(word: string): word is PictureEffectFamily {
   return (PICTURE_EFFECT_FAMILIES as readonly string[]).includes(word);
 }
 

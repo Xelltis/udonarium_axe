@@ -95,6 +95,22 @@ describe('PictureEffectService', () => {
     expect(piece.pictureEffects).toBe('');
   });
 
+  it('puts a kind in place of the one of its family, and takes a family off, keeping the others', () => {
+    beSeat(PeerRole.Player);
+    const piece = pieceOwnedBy('me');
+    piece.pictureEffects = 'color:mono motion:sway aura:spin/red';
+
+    effects.apply(piece, { kind: 'pick', effect: 'hop' });
+    expect(piece.pictureEffects).toBe('color:mono motion:hop aura:spin/red');
+
+    effects.apply(piece, { kind: 'drop', family: 'color' });
+    expect(piece.pictureEffects).toBe('motion:hop aura:spin/red');
+
+    beSeat(PeerRole.Guest);
+    effects.apply(piece, { kind: 'drop', family: 'motion' });
+    expect(piece.pictureEffects).toBe('motion:hop aura:spin/red');
+  });
+
   it('sends nothing to the room where nothing changes', () => {
     beSeat(PeerRole.Player);
     const piece = pieceOwnedBy('me');
@@ -103,6 +119,10 @@ describe('PictureEffectService', () => {
 
     effects.applyPreset(piece, 'blessed');
     effects.set(piece, 'glow');
+    expect(piece.majorVersion).toBe(changes);
+
+    effects.apply(piece, { kind: 'pick', effect: 'glow' });
+    effects.apply(piece, { kind: 'drop', family: 'motion' });
     expect(piece.majorVersion).toBe(changes);
 
     effects.clear(piece);
