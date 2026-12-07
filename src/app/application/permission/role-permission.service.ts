@@ -21,6 +21,7 @@ import {
   mayTakeUpPiece,
   type PlayLimits,
   type PlayReader,
+  withoutPlayerLimits,
 } from '@axe/domain/peer/play-limits';
 import type { MenuSeat } from '@axe/domain/ui/menu-command';
 
@@ -68,12 +69,15 @@ export class RolePermissionService {
   }
 
   /**
-   * The limits the room puts on its players and guests, none before the room has its settings. Read
-   * in a computed or a template, it follows the game master changing them.
+   * The limits the room puts on its players and guests, none before the room has its settings, and
+   * none on its players on a room server that lets the seat in at a version that does not keep them
+   * (`ServerFeaturesService.supports`), where the room settings offer none either. Read in a computed
+   * or a template, it follows the game master changing them and that version.
    */
   limits(): PlayLimits {
     this.objectChange.versionOf('Config')();
-    return Config.playLimitsInRoom();
+    const limits = Config.playLimitsInRoom();
+    return this.serverFeatures.supports('playLimits') ? limits : withoutPlayerLimits(limits);
   }
 
   /**

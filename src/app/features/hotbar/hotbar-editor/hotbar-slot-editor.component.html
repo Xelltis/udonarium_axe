@@ -116,9 +116,10 @@
         <span class="text-ui-muted w-20 shrink-0">{{ 'feature.hotbar.editor.mode' | transloco }}</span>
         <select
           class="border-ui-border-panel bg-ui-elevated text-ui-text flex-1 rounded-[3px] border border-solid px-1.5 py-1"
+          data-testid="hotbar-editor-effect-mode"
           (change)="patchOptions({ mode: textOf($event) })"
         >
-          @for (mode of effectModes; track mode) {
+          @for (mode of effectModes(); track mode) {
             <option [value]="mode" [selected]="mode === effectMode()">
               {{ 'feature.hotbar.mode.' + mode | transloco }}
             </option>

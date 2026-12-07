@@ -94,6 +94,21 @@ describe('ROOM_SETTINGS', () => {
     expect(read()).toEqual([false, false]);
   });
 
+  it('keeps each limit on the players in the room, off until the master turns it on', () => {
+    const from = sources();
+    for (const key of ['plOwnPiecesOnly', 'boardByMaster', 'plMakesNothing'] as const) {
+      const read = () => [ROOM_SETTINGS[key].read(from), Config.playLimitsInRoom()[key]];
+      expect([key, ROOM_SETTINGS[key].writer, ROOM_SETTINGS[key].source]).toEqual([key, 'shared', 'config']);
+      expect([key, ...read()]).toEqual([key, false, false]);
+
+      ROOM_SETTINGS[key].write(from, true);
+      expect([key, ...read()]).toEqual([key, true, true]);
+
+      ROOM_SETTINGS[key].write(from, false);
+      expect([key, ...read()]).toEqual([key, false, false]);
+    }
+  });
+
   it('starts a table turned over to cells again at one cell a cell', () => {
     const from = sources();
     ROOM_SETTINGS.cellDistanceUnit.write(from, 'metre');

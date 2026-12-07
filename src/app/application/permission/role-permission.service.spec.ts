@@ -258,6 +258,27 @@ describe('RolePermissionService', () => {
       localDispatch('PEER_RECONNECT', { peerId: 'me-peer', state: 'recovered' });
       expect(answers()).toEqual([true, true]);
     });
+
+    it('hold no player back on a room server too old to keep the limits, and do once it lets the seat in at one', () => {
+      limitAll(true);
+      setMyRole(PeerRole.Player);
+      const theirs = pieceOf('someone');
+      const answers = computed(() => [
+        service.canHandle(theirs),
+        service.canSpeakAs(theirs),
+        service.canEditBoard(),
+        service.canMake('thing'),
+      ]);
+
+      serverVersion = SERVER_FEATURE_VERSIONS.playLimits - 1;
+      localDispatch('OPEN_NETWORK', { peerId: 'me-peer' });
+      expect(answers()).toEqual([true, true, true, true]);
+      expect(service.limits().guestReactions).toBe(true);
+
+      serverVersion = SERVER_FEATURE_VERSIONS.playLimits;
+      localDispatch('PEER_RECONNECT', { peerId: 'me-peer', state: 'recovered' });
+      expect(answers()).toEqual([false, false, false, false]);
+    });
   });
 
   describe('the seat a peer sits in', () => {

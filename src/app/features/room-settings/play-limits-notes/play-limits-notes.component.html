@@ -1,0 +1,10 @@
+@if (!taken()) {
+  <p class="text-ui-warning m-0 text-[11px]" [attr.data-testid]="testId() + '-server-behind'">
+    {{ 'feature.roomSettings.playLimitsServerBehind' | transloco }}
+  </p>
+}
+@if (olderSeats()) {
+  <p class="text-ui-warning m-0 text-[11px]" [attr.data-testid]="testId() + '-older-seats'">
+    {{ 'feature.roomSettings.playLimitsOlderSeats' | transloco: { names: olderSeats() } }}
+  </p>
+}

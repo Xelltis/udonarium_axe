@@ -1,10 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { CharacterMacroService } from '@axe/application/chat/character-macro.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
+import { resourceEditMessage$ } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { ChatMessageContext } from '@axe/domain/chat/chat-message';
+import { ChatMessageContext, type ChatMessageTargetContext } from '@axe/domain/chat/chat-message';
 import { type ChatOutgoing, composeChatOutgoing, composeStampOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -182,6 +185,34 @@ describe('every way a line is said as a piece, where the room keeps a player to 
     expect(said).toEqual({ ...each(WAYS_OF_SAYING, 'nothing'), [AS_LAST_SPOKEN.name]: 'the reader' });
   });
 
+  it('tells the reader why, every way it says nothing as another’s piece, naming no piece', async () => {
+    keepPlayersToOwnPieces(true);
+    const theirs = heldBy('someone');
+    const snackbar = TestBed.inject(SnackbarService);
+    const told: Record<string, string[]> = {};
+
+    for (const way of WAYS_OF_SAYING) {
+      const show = vi.spyOn(snackbar, 'show');
+      await way.say(theirs);
+      told[way.name] = show.mock.calls.map(([message]) => message);
+      show.mockRestore();
+    }
+
+    const why = TestBed.inject(TRANSLATE_FN)('feature.roomSettings.speakerKeptToOwnPieces');
+    expect(told).toEqual(Object.fromEntries(WAYS_OF_SAYING.map((way) => [way.name, [why]])));
+    expect(why).not.toContain(theirs.name);
+  });
+
+  it('tells the reader nothing of a line it says as their own piece, or of a notice it says as them', async () => {
+    keepPlayersToOwnPieces(true);
+    const show = vi.spyOn(TestBed.inject(SnackbarService), 'show');
+
+    await saidAs(WAYS_OF_SAYING, heldBy('me'));
+    await saidAs([AS_LAST_SPOKEN], heldBy('someone'));
+
+    expect(show).not.toHaveBeenCalled();
+  });
+
   it('says nothing either as a piece of the game master’s that nobody holds', async () => {
     keepPlayersToOwnPieces(true);
     const masters = heldBy('');
@@ -219,6 +250,30 @@ describe('every way a line is said as a piece, where the room keeps a player to 
 
     expect(said).toEqual(each(ways, 'the piece'));
     expect(unasked).toEqual([]);
+  });
+
+  it('carries out the resources of no line said as another’s piece, and those a line of the reader’s own aims at it', () => {
+    keepPlayersToOwnPieces(true);
+    const theirs = heldBy('someone');
+    const own = heldBy('me');
+    const edits: { line: string; aimedAt: (GameCharacter | null)[] }[] = [];
+    const stop = resourceEditMessage$.subscribe((event) =>
+      edits.push({
+        line: event.messageIdentifier,
+        aimedAt: ((event.messageTargetContext as ChatMessageTargetContext[] | null) ?? []).map(
+          (context) => context.object
+        ),
+      })
+    );
+
+    const refused = chat().sendMessage(tab, ':HP-1 &加速-', null, theirs.identifier);
+    const aimed = chat().sendMessage(tab, 't:HP-1', null, own.identifier, undefined, undefined, undefined, [
+      { text: 't:HP-1', object: theirs },
+    ]);
+    stop();
+
+    expect(refused).toBeNull();
+    expect(edits).toEqual([{ line: aimed!.identifier, aimedAt: [theirs] }]);
   });
 
   it('carries out no round command in a line it does not say', () => {

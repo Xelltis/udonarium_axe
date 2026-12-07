@@ -822,7 +822,7 @@ export class AgentAssetKinds {
       {
         ...textField<GameCharacter>(
           'owner',
-          'The seat it belongs to, by name, empty for nobody. The game master and its owner give it away; a player may take one nobody owns.',
+          'The seat it belongs to, by name, empty for nobody. The game master and its owner give it away; a player may take one nobody owns. Where the room keeps players to their own pieces, a player gives up or hands on only their own, and takes for themselves only one nobody owns that is no NPC.',
           'write',
           (piece) => (piece.owner ? this.views.seatName(piece.owner) : ''),
           (piece, value) => {
@@ -834,7 +834,12 @@ export class AgentAssetKinds {
         refuse: (piece, value) => {
           if (!this.disclosure.canSetOwner(piece))
             return "Whose a piece is, is its owner's and the game master's to say.";
-          return value === '' ? null : this.seatRefusal(this.ownerCandidates(piece), value as string);
+          const seats = this.ownerCandidates(piece);
+          const named = value === '' ? null : this.seatRefusal(seats, value as string);
+          if (named) return named;
+          return this.disclosure.canSetOwnerTo(piece, value === '' ? '' : this.seatNamed(seats, value as string))
+            ? null
+            : 'The room keeps players to their own pieces: a player gives up or hands on only their own, and takes for themselves only one nobody owns that is no NPC.';
         },
       },
       {

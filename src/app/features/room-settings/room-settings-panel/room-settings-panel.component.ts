@@ -12,6 +12,7 @@ import { RoomElementAliasSettingsComponent } from '@axe/features/room-settings/r
 import { RoomGeneralSettingsComponent } from '@axe/features/room-settings/room-general-settings/room-general-settings.component';
 import { RoomMoveRangeSettingsComponent } from '@axe/features/room-settings/room-move-range-settings/room-move-range-settings.component';
 import { RoomNoticeSettingsComponent } from '@axe/features/room-settings/room-notice-settings/room-notice-settings.component';
+import { RoomPlayerLimitsSettingsComponent } from '@axe/features/room-settings/room-player-limits-settings/room-player-limits-settings.component';
 import { RoomRoundSettingsComponent } from '@axe/features/room-settings/room-round-settings/room-round-settings.component';
 import { RoomScreenSettingsComponent } from '@axe/features/room-settings/room-screen-settings/room-screen-settings.component';
 import { RoomSettingsAccessService } from '@axe/features/room-settings/room-settings-access.service';
@@ -42,6 +43,7 @@ import { TranslocoModule } from '@jsverse/transloco';
     RoomGeneralSettingsComponent,
     RoomMoveRangeSettingsComponent,
     RoomNoticeSettingsComponent,
+    RoomPlayerLimitsSettingsComponent,
     RoomRoundSettingsComponent,
     RoomScreenSettingsComponent,
     RoomSharedViewSettingsComponent,

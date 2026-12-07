@@ -39,16 +39,7 @@
         <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
           {{ 'feature.roomSettings.guestReactionsHint' | transloco }}
         </p>
-        @if (!guestReactionsTaken()) {
-          <p class="text-ui-warning m-0 text-[11px]" data-testid="room-settings-stamps-guest-reactions-server-behind">
-            {{ 'feature.roomSettings.guestReactionsServerBehind' | transloco }}
-          </p>
-        }
-        @if (olderSeats()) {
-          <p class="text-ui-warning m-0 text-[11px]" data-testid="room-settings-stamps-guest-reactions-older-seats">
-            {{ 'feature.roomSettings.playLimitsOlderSeats' | transloco: { names: olderSeats() } }}
-          </p>
-        }
+        <room-play-limits-notes feature="guestReactions" testId="room-settings-stamps-guest-reactions" />
       </div>
     }
     @if (isOn(use)) {

@@ -618,6 +618,30 @@ describe('HotbarSlotEditorComponent', () => {
       expect(root().querySelector('[data-testid="hotbar-editor-effect-preview"]')).toBeNull();
     });
 
+    it('offers laying an effect to stay only to a reader who may make things, and keeps a slot that does', () => {
+      const makes = vi.spyOn(TestBed.inject(RolePermissionService), 'canMake').mockReturnValue(false);
+      const modes = () =>
+        [...root().querySelectorAll<HTMLOptionElement>('[data-testid="hotbar-editor-effect-mode"] option')].map(
+          (option) => option.value
+        );
+      component.setFrom({ page: 1, slotIndex: 3 }, emptyHotbarSlotDraft('effect'));
+      fixture.detectChanges();
+
+      expect(modes()).toEqual(['cast', 'preview']);
+      expect(makes).toHaveBeenCalledWith('thing');
+
+      const laid = emptyHotbarSlotDraft('effect');
+      laid.payload = { kind: 'effect', mode: 'field', onSelf: false };
+      component.setFrom({ page: 1, slotIndex: 3 }, laid);
+      fixture.detectChanges();
+      expect(modes()).toEqual(['cast', 'field', 'preview']);
+
+      makes.mockReturnValue(true);
+      component.setFrom({ page: 1, slotIndex: 3 }, emptyHotbarSlotDraft('effect'));
+      fixture.detectChanges();
+      expect(modes()).toEqual(['cast', 'field', 'preview']);
+    });
+
     it('asks nothing of a mode that has no targets to ignore', () => {
       const draft = emptyHotbarSlotDraft('effect');
       draft.payload = { kind: 'effect', mode: 'field', onSelf: false };

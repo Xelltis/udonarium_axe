@@ -158,7 +158,16 @@ export class HotbarSlotEditorComponent {
     const current = this.kind();
     return HOTBAR_SLOT_KINDS.filter((kind) => kind !== 'scene' || master || kind === current);
   });
-  protected readonly effectModes = EFFECT_MODES;
+  /**
+   * The ways an effect slot may play its effect: laying it down to stay only for a reader who may make
+   * things on the table (`RolePermissionService.canMake`), as a slot that lays one for anyone else
+   * would lay nothing when pressed. A slot that lays one already keeps it listed.
+   */
+  protected readonly effectModes = computed(() => {
+    const makes = this.permissions.canMake('thing');
+    const current = this.effectMode();
+    return EFFECT_MODES.filter((mode) => mode !== 'field' || makes || mode === current);
+  });
   protected readonly panelNames = CHARACTER_PANELS;
   protected readonly turnActions = TURN_ACTIONS;
 

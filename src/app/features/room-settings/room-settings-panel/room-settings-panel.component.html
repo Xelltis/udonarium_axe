@@ -1,6 +1,9 @@
 <div class="text-ui-text bg-ui-elevated flex h-full min-h-0 flex-col text-[13px]">
   <div class="border-ui-border-panel shrink-0 border-b border-solid px-3 pt-3 pb-2.5">
-    <div class="border-ui-border-panel bg-ui-input rounded-ui flex gap-0.5 border border-solid p-0.5" role="tablist">
+    <div
+      class="border-ui-border-panel bg-ui-input rounded-ui flex gap-0.5 overflow-x-auto border border-solid p-0.5"
+      role="tablist"
+    >
       @for (name of tabs; track name) {
         <button
           type="button"
@@ -26,6 +29,10 @@
     @if (tab() === 'general') {
       <room-general-settings />
       <room-element-alias-settings />
+    }
+
+    @if (tab() === 'players') {
+      <room-player-limits-settings />
     }
 
     @if (tab() === 'battle') {

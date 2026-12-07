@@ -289,6 +289,9 @@ export const ROOM_SETTINGS = {
   handReveal: handReveal(),
 
   guestReactions: held('guestReactions', 'shared'),
+  plOwnPiecesOnly: held('plOwnPiecesOnly', 'shared'),
+  boardByMaster: held('boardByMaster', 'shared'),
+  plMakesNothing: held('plMakesNothing', 'shared'),
 } satisfies { readonly [K in keyof Config]?: RoomSetting<K, unknown> };
 
 /** The config fields the room settings keep in {@link ROOM_SETTINGS}. */

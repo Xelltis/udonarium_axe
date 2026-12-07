@@ -1,5 +1,18 @@
-/** The parts the room's settings are read in. */
-export const ROOM_SETTINGS_TABS = ['general', 'battle', 'move', 'ui', 'notice', 'stamp', 'archive', 'utility'] as const;
+/**
+ * The parts the room's settings are read in. `players` holds what the room keeps its players from:
+ * other seats' pieces, the board, and making things on the table.
+ */
+export const ROOM_SETTINGS_TABS = [
+  'general',
+  'players',
+  'battle',
+  'move',
+  'ui',
+  'notice',
+  'stamp',
+  'archive',
+  'utility',
+] as const;
 
 export type RoomSettingsTab = (typeof ROOM_SETTINGS_TABS)[number];
 

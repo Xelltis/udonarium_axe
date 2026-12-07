@@ -34,6 +34,12 @@ export const SERVER_FEATURE_VERSIONS = {
    * takes back whatever a guest writes but the lines it may say.
    */
   guestReactions: 8,
+  /**
+   * Keeping players to their own pieces, the board to the game master and making things from players,
+   * where the room sets it: an older server neither keeps the settings to the game master's hand nor
+   * a player from taking or giving away a piece, and lets in a version that knows none of them.
+   */
+  playLimits: 8,
 } as const satisfies Record<string, number>;
 
 /** A feature that needs a room server of some protocol version on. */

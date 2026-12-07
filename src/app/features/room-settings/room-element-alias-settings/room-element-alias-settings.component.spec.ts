@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DataSummarySetting } from '@axe/domain/data/data-summary-setting';
@@ -130,6 +131,21 @@ describe('RoomElementAliasSettingsComponent', () => {
     const found = all('element-alias-found').map((line) => line.textContent!.trim());
 
     expect(found).toEqual(['卓のコマ3体のうち2体で見つかります', '卓のコマ3体のうち0体で見つかります']);
+  });
+
+  it('counts again as an item an alias stands for is put on a piece of the table', async () => {
+    DataSummarySetting.instance.aliases = [{ name: '速さ', candidates: ['敏捷'] }];
+    await Promise.resolve();
+    await settle();
+    const found = () => all('element-alias-found').map((line) => line.textContent!.trim());
+    expect(found()).toEqual(['卓のコマ3体のうち0体で見つかります']);
+
+    const piece = ObjectStore.instance.getObjects(GameCharacter).find((one) => one.name === '持たない')!;
+    (piece.detailDataElement!.children[0] as DataElement).appendChild(DataElement.create('敏捷', 4));
+    await Promise.resolve();
+    await settle();
+
+    expect(found()).toEqual(['卓のコマ3体のうち1体で見つかります']);
   });
 
   it('renames an alias, and puts the box back when the name is blank or taken', async () => {

@@ -80,6 +80,11 @@ describe('the protocol versions this client speaks with a room server', () => {
       expect(SERVER_FEATURE_VERSIONS.guestReactions).toBe(8);
       expect(serverSupports('guestReactions', 7)).toBe(false);
     });
+
+    it('leave out the limits a room puts on its players at version 7', () => {
+      expect(SERVER_FEATURE_VERSIONS.playLimits).toBe(8);
+      expect(serverSupports('playLimits', 7)).toBe(false);
+    });
   });
 
   describe('the features offered in a deployment', () => {

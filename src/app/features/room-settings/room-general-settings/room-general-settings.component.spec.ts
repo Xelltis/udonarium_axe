@@ -177,6 +177,24 @@ describe('RoomGeneralSettingsComponent', () => {
       expect(chips().find((chip) => chip.dataset['resource'] === 'MP')!.checked).toBe(false);
     });
 
+    it('offers an item put on a piece once the change is told', async () => {
+      const piece = pieceCarrying('HP');
+      component.controllerResourceChoices();
+      await Promise.resolve();
+      expect(component.controllerResourceChoices().map((entry) => entry.name)).not.toContain('霊力');
+
+      piece.detailDataElement!.appendChild(
+        DataElement.create('霊力', 5, {
+          [DataElementAttribute.ROLE]: DataElementRole.FIELD,
+          type: DataElementType.NUMBER_RESOURCE,
+          currentValue: 5,
+        })
+      );
+      await Promise.resolve();
+
+      expect(component.controllerResourceChoices().map((entry) => entry.name)).toContain('霊力');
+    });
+
     it('leaves out an item only a piece kept from this reader carries', () => {
       const lurker = pieceCarrying('HP', '闇の力');
       vi.spyOn(TestBed.inject(VisionService), 'mayBeListed').mockImplementation((character) => character !== lurker);

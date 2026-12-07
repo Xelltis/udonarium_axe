@@ -75,18 +75,18 @@ export class AgentPieceTools {
   private readonly pictureEffects = inject(PictureEffectService);
 
   readonly handlers: Readonly<Record<string, AgentHandler>> = {
-    move_piece: (args) => this.move(this.read.piece(textArg(args, 'piece')), args),
+    move_piece: (args) => this.move(this.pieceToChange(textArg(args, 'piece')), args),
     change_resource: (args, { signal }) => this.changeResource(args, signal),
     set_sheet_value: (args) => this.setSheetValue(args),
     set_piece_picture: (args) => this.setPicture(args),
     set_piece_effects: (args) => this.setEffects(args),
     add_buff: (args) => {
-      const piece = this.buffsOpen(this.read.piece(textArg(args, 'piece')));
+      const piece = this.buffsOpen(this.pieceToChange(textArg(args, 'piece')));
       piece.buffs.addRound(textArg(args, 'name').trim(), textArg(args, 'note'), numberArg(args, 'rounds', 3));
       return this.views.piece(piece);
     },
     remove_buff: (args) => {
-      const piece = this.buffsOpen(this.read.piece(textArg(args, 'piece')));
+      const piece = this.buffsOpen(this.pieceToChange(textArg(args, 'piece')));
       const name = textArg(args, 'name').trim();
       if (!piece.buffs.delete(name)) {
         throw new AgentToolError('not_found', `${this.views.nameOf(piece)} has no buff named ${name}.`);
@@ -104,12 +104,29 @@ export class AgentPieceTools {
     set_turn_order: (args) => this.setTurnOrder((args['pieces'] as string[] | undefined) ?? []),
     create_piece: (args) => this.create(args),
     remove_piece: (args) => {
-      const piece = this.read.piece(textArg(args, 'piece'));
+      const piece = this.pieceToChange(textArg(args, 'piece'));
       const name = this.views.nameOf(piece);
       piece.setLocation('common');
       return { removed: { id: piece.identifier, name } };
     },
   };
+
+  /**
+   * A piece this seat sees, by id or name, to change as the screen lets the seat change it by a drag,
+   * its sheet or its menu (`RolePermissionService.canHandle`), or a refusal: a player the room keeps to
+   * their own pieces changes only theirs and those everyone may use. The refusal names the piece only
+   * as the seat is shown it. Every tool here that moves a piece or writes to it finds it this way.
+   */
+  private pieceToChange(reference: string): GameCharacter {
+    const piece = this.read.piece(reference);
+    if (!this.permission.canHandle(piece)) {
+      throw new AgentToolError(
+        'not_allowed',
+        `The room keeps this seat to its own pieces and those everyone may use, so it may not change ${this.views.nameOf(piece)}; ask the game master.`
+      );
+    }
+    return piece;
+  }
 
   private async move(piece: GameCharacter, args: Readonly<Record<string, unknown>>): Promise<unknown> {
     const table = this.tabletop.currentTable;
@@ -134,7 +151,7 @@ export class AgentPieceTools {
   }
 
   private async changeResource(args: Readonly<Record<string, unknown>>, signal: AbortSignal): Promise<unknown> {
-    const piece = this.sheetOpen(this.read.piece(textArg(args, 'piece')));
+    const piece = this.sheetOpen(this.pieceToChange(textArg(args, 'piece')));
     const name = textArg(args, 'name').trim();
     const by = args['by'];
     const to = args['to'];
@@ -176,7 +193,7 @@ export class AgentPieceTools {
    * given to it, read as `@` at the end of a chat line reads one, saying nothing in chat.
    */
   private setPicture(args: Readonly<Record<string, unknown>>): unknown {
-    const piece = this.sheetOpen(this.read.piece(textArg(args, 'piece')));
+    const piece = this.sheetOpen(this.pieceToChange(textArg(args, 'piece')));
     const name = textArg(args, 'name').trim();
     const number = numberArg(args, 'number', 0);
     if ((name === '') === number < 1) throw new AgentToolError('invalid_input', 'Give either number or name.');
@@ -255,7 +272,7 @@ export class AgentPieceTools {
   }
 
   private setSheetValue(args: Readonly<Record<string, unknown>>): unknown {
-    const piece = this.read.piece(textArg(args, 'piece'));
+    const piece = this.pieceToChange(textArg(args, 'piece'));
     const item = this.sheetItem(piece, textArg(args, 'name'));
     writeValue(item, textArg(args, 'value'));
     return { piece: this.views.nameOf(piece), item: item.name, value: item.value };
@@ -301,6 +318,12 @@ export class AgentPieceTools {
         if (!this.turns.orderedCharacters().includes(piece)) {
           throw new AgentToolError('not_found', `${this.views.nameOf(piece)} is not in the turn order.`);
         }
+        if (!this.turns.mayTakeTurnFor(piece.identifier)) {
+          throw new AgentToolError(
+            'not_allowed',
+            `The room keeps this seat to its own pieces and those everyone may use, so it does not give the turn to ${this.views.nameOf(piece)}; it may still move the turn on with next.`
+          );
+        }
         this.turns.setCurrent(piece.identifier);
         break;
       }
@@ -325,7 +348,9 @@ export class AgentPieceTools {
    * and answers what was written and the order as it then stands. Taken side by side, the sides keep
    * their places, and the answer says so where that leaves the pieces otherwise than given. A seat
    * puts the order in order where it may move the turn on (`TurnOrderService.canTakeTurns`), and
-   * writes only on the sheets it may open, as the inventory's own cells.
+   * writes only on the sheets it may open and the pieces it may change ({@link pieceToChange}), as the
+   * inventory's own cells: a player the room keeps to their own pieces names only theirs and those
+   * everyone may use, and the others keep their places among them.
    */
   private async setTurnOrder(references: readonly string[]): Promise<unknown> {
     if (!this.turns.canTakeTurns) {
@@ -340,7 +365,7 @@ export class AgentPieceTools {
     }
     const descending = this.inventory.sortOrder === SortOrder.DESC;
     const order = this.turns.orderedCharacters();
-    const given = references.map((reference) => this.read.piece(reference));
+    const given = references.map((reference) => this.pieceToChange(reference));
     for (const [place, piece] of given.entries()) {
       if (!order.includes(piece)) {
         throw new AgentToolError('not_found', `${this.views.nameOf(piece)} is not in the turn order.`);

@@ -17,6 +17,7 @@ import {
   type PlayLimits,
   type PlayReader,
   readPlayLimits,
+  withoutPlayerLimits,
 } from '@axe/domain/peer/play-limits';
 
 const ROLES = [PeerRole.GameMaster, PeerRole.Player, PeerRole.Guest] as const;
@@ -120,6 +121,18 @@ describe('the limits a room puts on its players and guests', () => {
       const config = { ...NO_PLAY_LIMITS, plOwnPiecesOnly: true, guestReactions: true, defaultDiceBot: 'DiceBot' };
 
       expect(readPlayLimits(config)).toEqual({ ...NO_PLAY_LIMITS, plOwnPiecesOnly: true, guestReactions: true });
+    });
+
+    it('hold no player back where what keeps the room does not keep them, and leave a guest’s reactions be', () => {
+      const every: PlayLimits = {
+        plOwnPiecesOnly: true,
+        boardByMaster: true,
+        plMakesNothing: true,
+        guestReactions: true,
+      };
+
+      expect(withoutPlayerLimits(every)).toEqual({ ...NO_PLAY_LIMITS, guestReactions: true });
+      expect(withoutPlayerLimits(NO_PLAY_LIMITS)).toEqual(NO_PLAY_LIMITS);
     });
   });
 

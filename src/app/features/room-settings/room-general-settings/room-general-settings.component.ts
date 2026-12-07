@@ -86,7 +86,6 @@ export class RoomGeneralSettingsComponent {
    */
   readonly controllerResourceChoices = computed<ResourceCatalogEntry[]>(() => {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
-    this.objectChange.collectionOf('data')();
     this.objectChange.versionOf(DataSummarySetting.instance.identifier)();
     const all = this.objectStore.getObjects<GameCharacter>(GameCharacter);
     for (const character of all) this.objectChange.versionOf(character.identifier)();

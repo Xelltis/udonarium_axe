@@ -34,6 +34,15 @@ export function readPlayLimits(config: PlayLimits | null | undefined): PlayLimit
   };
 }
 
+/**
+ * The limits as they hold where what keeps the room does not keep its players to them, as a room
+ * server of a version older than the one that does: none on the players, and a guest's reactions
+ * as the room says, which answer to what keeps the room of their own.
+ */
+export function withoutPlayerLimits(limits: PlayLimits): PlayLimits {
+  return { ...limits, plOwnPiecesOnly: false, boardByMaster: false, plMakesNothing: false };
+}
+
 /** Who is asking: the role their seat holds, the user id it goes by, and whether it is in a room. */
 export interface PlayReader {
   readonly role: PeerRole;
