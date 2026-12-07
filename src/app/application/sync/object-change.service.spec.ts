@@ -6,7 +6,7 @@ import { EventChannel } from '@axe/core/event/event-channel';
 import { Network } from '@axe/core/network/network';
 import { localDispatch } from '@axe/core/network/network-messaging';
 import { GameObject, type ObjectContext } from '@axe/core/sync/game-object';
-import { childrenChanged$, objectChanged$ } from '@axe/core/sync/object-event-extension';
+import { childrenChanged$, membershipChanged$, objectChanged$ } from '@axe/core/sync/object-event-extension';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { objectAdded$, objectRemoved$ } from '@axe/core/sync/object-store-events';
@@ -213,6 +213,28 @@ describe('ObjectChangeService', () => {
 
       expect(fields()).toBe(1);
       expect(service.fieldsVersionOf('fields-removed')).not.toBe(fields);
+    });
+  });
+
+  describe('membershipVersionOf()', () => {
+    it('moves as a child comes or goes, and not as a field of the node or of a child is written', () => {
+      const members = service.membershipVersionOf('members-1');
+
+      objectChanged$.emit({ identifier: 'members-1', aliasName: 'TestAlias', isSendFromSelf: true });
+      childrenChanged$.emit({ identifier: 'members-1' });
+      expect(members()).toBe(0);
+
+      membershipChanged$.emit({ identifier: 'members-1' });
+      expect(members()).toBe(1);
+    });
+
+    it('moves as the node is removed, and is dropped with it', () => {
+      const members = service.membershipVersionOf('members-removed');
+
+      objectRemoved$.emit({ identifier: 'members-removed', aliasName: 'TestAlias' });
+
+      expect(members()).toBe(1);
+      expect(service.membershipVersionOf('members-removed')).not.toBe(members);
     });
   });
 

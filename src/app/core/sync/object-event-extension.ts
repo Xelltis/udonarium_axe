@@ -4,7 +4,7 @@ import { localDispatch } from '@axe/core/network/network-messaging';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectNode } from '@axe/core/sync/object-node';
 
-ObjectNode.onChildrenChanged = (node) => markForChildrenChanged(node);
+ObjectNode.onChildrenChanged = (node) => markForMembershipChanged(node);
 GameObject.onUpdate = (obj) => markForChanged(obj);
 
 export interface ObjectChangeEvent {
@@ -19,9 +19,15 @@ export interface ChildrenChangeEvent {
 
 export const objectChanged$ = new EventChannel<ObjectChangeEvent>();
 export const childrenChanged$ = new EventChannel<ChildrenChangeEvent>();
+/**
+ * A node a child was put directly under or taken out from under, here or by a peer: told of that node
+ * alone, not of the nodes above it, and not as a field of a child is written.
+ */
+export const membershipChanged$ = new EventChannel<ChildrenChangeEvent>();
 
 const objectBatches = new Map<string, { object: GameObject; fromSelf: boolean }>();
 const nodeBatches = new Set<string>();
+const membershipBatches = new Set<string>();
 
 let isBatching = false;
 
@@ -61,6 +67,15 @@ export function markForChildrenChanged(node: ObjectNode | null) {
   startBatching();
 }
 
+/**
+ * Queues a membershipChanged$ notice for a node whose own children came or went, and childrenChanged$
+ * for it and every ancestor above it, as any change beneath them is.
+ */
+function markForMembershipChanged(node: ObjectNode) {
+  membershipBatches.add(node.identifier);
+  markForChildrenChanged(node);
+}
+
 function startBatching() {
   if (!isBatching) {
     queueMicrotask(triggerEvent);
@@ -72,8 +87,10 @@ const triggerEvent = () => {
   isBatching = false;
   const objects = [...objectBatches.values()];
   const nodes = [...nodeBatches];
+  const memberships = [...membershipBatches];
   objectBatches.clear();
   nodeBatches.clear();
+  membershipBatches.clear();
 
   for (const data of objects) {
     objectChanged$.emit({
@@ -81,6 +98,10 @@ const triggerEvent = () => {
       identifier: data.object.identifier,
       isSendFromSelf: data.fromSelf,
     });
+  }
+
+  for (const identifier of memberships) {
+    membershipChanged$.emit({ identifier });
   }
 
   for (const identifier of nodes) {

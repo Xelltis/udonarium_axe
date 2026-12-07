@@ -37,6 +37,7 @@ import { peerStatsUpdated$ } from '@axe/core/network/peer-stats-events';
 import {
   childrenChanged$,
   type ChildrenChangeEvent,
+  membershipChanged$,
   objectChanged$,
   type ObjectChangeEvent,
 } from '@axe/core/sync/object-event-extension';
@@ -137,6 +138,33 @@ export class ObjectChangeService {
   /** A field of the object itself changed: its fields version moves. */
   private fieldsChanged(identifier: string): void {
     this._fieldVersions.get(identifier)?.update((v) => v + 1);
+  }
+
+  private readonly _membershipVersions = new Map<string, WritableSignal<number>>();
+
+  /**
+   * A signal that moves each time a node is put directly under the node or taken out from under it,
+   * here or by a peer, or the node itself is taken out: not as a field of one of them is written, nor
+   * as anything further down comes or goes. A computation that finds the children of a node, as the
+   * blocks of a table, and reads each child's own version, follows this one and the node's fields
+   * version rather than `versionOf`.
+   */
+  membershipVersionOf(identifier: string): Signal<number> {
+    let sig = this._membershipVersions.get(identifier);
+    if (!sig) {
+      sig = signal(0);
+      this._membershipVersions.set(identifier, sig);
+    }
+    return sig.asReadonly();
+  }
+
+  /**
+   * Follows a node's own fields and which children stand directly under it, and not what is written
+   * on them: for a computation that finds the children of a node and reads each child's own version.
+   */
+  trackFieldsAndMembers(identifier: string): void {
+    this.fieldsVersionOf(identifier)();
+    this.membershipVersionOf(identifier)();
   }
 
   private readonly _treeListeners = new Set<TreeListener>();
@@ -404,6 +432,10 @@ export class ObjectChangeService {
     }, this.destroyRef);
 
     childrenChanged$.subscribe((e) => this.treeChanged(e.identifier), this.destroyRef);
+    membershipChanged$.subscribe(
+      (e) => this._membershipVersions.get(e.identifier)?.update((v) => v + 1),
+      this.destroyRef
+    );
 
     // An object may first be made by whatever reads it, as the room's config is, and so in the
     // middle of a computation; the word that it came is taken there too, apart from what that
@@ -421,6 +453,8 @@ export class ObjectChangeService {
       this._versions.delete(e.identifier);
       this.fieldsChanged(e.identifier);
       this._fieldVersions.delete(e.identifier);
+      this._membershipVersions.get(e.identifier)?.update((v) => v + 1);
+      this._membershipVersions.delete(e.identifier);
     }, this.destroyRef);
 
     const offNetworkBindings = subscribeNetworkBindings(networkMessage$, {
