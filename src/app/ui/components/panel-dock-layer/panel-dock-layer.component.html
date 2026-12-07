@@ -133,6 +133,11 @@
     <i class="material-icons" aria-hidden="true">{{ stowIcon(edge.side) }}</i>
   </button>
 }
+<!--
+  A column's strip writes the names of its panels down it turned on their side, laid out by how wide
+  each letter is across: a font a browser falls back on for kanji may say nothing of how tall a letter
+  stands upright, and names written upright in it would be given no room at all.
+-->
 @for (strip of strips(); track strip.side) {
   <button
     type="button"
@@ -154,8 +159,8 @@
       <span
         aria-hidden="true"
         data-testid="panel-dock-strip-name"
-        class="min-h-0 min-w-0 shrink truncate text-xs leading-tight"
-        [ngClass]="strip.across ? '' : '[writing-mode:vertical-rl]'"
+        class="shrink-0 truncate text-xs/tight"
+        [ngClass]="strip.across ? 'max-w-60' : 'max-h-60 [text-orientation:sideways] [writing-mode:vertical-rl]'"
         >{{ name }}</span
       >
     }
