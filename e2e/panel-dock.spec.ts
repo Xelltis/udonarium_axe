@@ -105,6 +105,48 @@ test.describe('docking a panel at an edge of the screen', () => {
     await expect(lines).toHaveCount(1);
   });
 
+  test('shows the list of the tables or the detail of one in a column made narrow, and both side by side once it floats again', async ({
+    page,
+  }) => {
+    await frameOf(page, 'chat-window').getByTestId('panel-close').dispatchEvent('click');
+    await openPanel(page, 'テーブル設定');
+    await closeFabMenu(page);
+    const setting = frameOf(page, 'game-table-setting');
+    const list = setting.getByTestId('list-detail-list');
+    const detail = setting.getByTestId('list-detail-detail');
+    const back = setting.getByTestId('list-detail-back');
+
+    await carryTo(page, setting, { x: 4, y: 300 });
+    await expect.poll(async () => (await setting.boundingBox())?.x).toBe(0);
+    const edge = page.getByTestId('panel-dock-edge');
+    const at = (await edge.boundingBox())!;
+    await page.mouse.move(at.x + at.width / 2, 400);
+    await page.mouse.down();
+    await page.mouse.move(200, 400, { steps: 12 });
+    await page.mouse.up();
+    await expect.poll(async () => (await setting.boundingBox())?.width).toBeCloseTo(200, -1);
+
+    await expect(list).toBeVisible();
+    await expect(detail).toBeHidden();
+
+    await list.getByRole('option').first().click();
+
+    await expect(detail).toBeVisible();
+    await expect(list).toBeHidden();
+    await expect(setting.getByTestId('table-cell-size-range')).toBeVisible();
+
+    await back.click();
+
+    await expect(list).toBeVisible();
+    await expect(detail).toBeHidden();
+
+    await setting.getByTestId('panel-undock').click();
+
+    await expect(list).toBeVisible();
+    await expect(detail).toBeVisible();
+    await expect(back).toBeHidden();
+  });
+
   test('docks a panel carried to the bottom edge under the table, as high as it floated, and gives the table its height back once it comes off', async ({
     page,
   }) => {
