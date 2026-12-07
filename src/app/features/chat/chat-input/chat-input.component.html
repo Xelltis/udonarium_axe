@@ -7,9 +7,12 @@
   class="bg-ui-elevated border-ui-border-panel rounded-b-ui dense:gap-x-1! dense:gap-y-1 dense:p-1! dense:@min-[420px]:grid-cols-[64px_minmax(0,1fr)] @container box-border grid w-full min-w-0 grid-cols-[80px_minmax(0,1fr)] items-stretch gap-x-2 gap-y-1.5 border-t border-solid p-2 @max-[420px]:grid-cols-[64px_minmax(0,1fr)] @max-[420px]:gap-x-1.5 @max-[420px]:p-1.5 @max-xs:grid-cols-[56px_minmax(0,1fr)]"
   [ngClass]="{ 'border-ui-accent bg-ui-accent-bg text-ui-text border-t border-solid': isDirect }"
   [class.grid-cols-[80px_minmax(0,1fr)]!]="dense() && !boxFullWidth()"
+  [class.grid-cols-[44px_minmax(0,1fr)]!]="low() && !boxFullWidth()"
   [class.grid-cols-1!]="boxFullWidth()"
   [class.gap-x-1.5!]="dense() || boxFullWidth()"
   [class.p-1.5!]="dense() || boxFullWidth()"
+  [class.p-1!]="low()"
+  [class.gap-y-1!]="low()"
 >
   <div
     class="dense:[&_.ng-select]:min-h-5.5! dense:[&_.ng-select-container]:h-5.5! dense:[&_.ng-select-container]:min-h-5.5! col-span-full flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
@@ -309,7 +312,7 @@
                 data-chat-input-box
                 [attr.data-chat-input-mode]="inputMode()"
                 [ngStyle]="lineLook()"
-                [attr.rows]="dense() || narrow() ? 1 : onPhone() ? 2 : null"
+                [attr.rows]="dense() || narrow() || low() ? 1 : onPhone() ? 2 : null"
                 class="chat-input bg-ui-input text-ui-text dense:h-8 dense:min-h-8 m-0 box-border block max-h-60 min-h-10 w-full min-w-0 grow resize-y border-none px-2 py-1.5 font-[inherit] text-[13px] leading-[1.4] placeholder:text-current/65 focus:outline-none"
                 [placeholder]="placeholderText()"
                 [(ngModel)]="text"
@@ -460,6 +463,8 @@
     [class.border-b]="!barInSpeakerRow()"
     [class.px-1]="!barInSpeakerRow()"
     [class.grow]="barInSpeakerRow()"
+    [class.basis-0]="low()"
+    [class.min-w-28]="low()"
     [class.flex-wrap]="!oneRowBar()"
     [class.overflow-x-auto]="oneRowBar()"
     [class.scrollbar-none]="oneRowBar()"

@@ -1,4 +1,4 @@
-<div class="flex h-full min-h-0 min-w-0 flex-col">
+<div class="low:flex-row low:gap-1.5 flex h-full min-h-0 min-w-0 flex-col">
   <!-- Who is typing hangs over the foot of the log rather than standing under it. Put in the
        flow it grew the block it sat in, which took its height off the log, so every line the
        reader was looking at moved the moment anybody touched a key. The strip it hangs over is
@@ -70,7 +70,7 @@
     }
   </div>
   <div
-    class="border-ui-border-panel bg-ui-titlebar shadow-ui-sm rounded-ui @container relative z-10 box-border w-full min-w-0 shrink-0 border border-solid"
+    class="border-ui-border-panel bg-ui-titlebar shadow-ui-sm rounded-ui low:flex low:w-[min(46rem,62%)] low:overflow-hidden @container relative z-10 box-border w-full min-w-0 shrink-0 border border-solid"
   >
     @if (newMessageCount() > 0 || !isNearBottom()) {
       <button
@@ -89,7 +89,10 @@
         }
       </button>
     }
-    <form name="chat-window" class="m-0 min-w-0">
+    <form
+      name="chat-window"
+      class="low:w-52 low:shrink-0 low:overflow-y-auto low:border-r low:border-solid low:border-ui-border-panel m-0 min-w-0"
+    >
       <chat-portrait [chatTabidentifier]="chatTabidentifier"></chat-portrait>
       <div
         class="border-ui-border-panel relative z-10 box-border flex min-w-0 flex-wrap items-center gap-1 overflow-visible border-b border-solid p-1.5 select-none @max-[340px]:px-1"
@@ -226,7 +229,9 @@
       }
     }
     <chat-input
+      class="low:min-w-0 low:flex-1 low:overflow-y-auto"
       [narrow]="bodyFit().narrow"
+      [low]="bodyFit().low"
       [chatTabidentifier]="chatTabidentifier"
       [canSpeak]="canSpeakCurrentTab()"
       [(gameType)]="gameType"

@@ -690,6 +690,27 @@ describe('ChatInputComponent', () => {
       });
     });
 
+    it('stands the bar in the row of the selects in a low band, one row that scrolls sideways, with the box a line high', () => {
+      fixture.componentRef.setInput('canSpeak', true);
+      fixture.componentRef.setInput('low', true);
+      fixture.detectChanges();
+
+      expect(find('[data-testid="chat-input-selects"] > [data-testid="chat-input-edits"]')).not.toBeNull();
+      expect(find('[data-testid="chat-input-frame"] [data-testid="chat-input-edits"]')).toBeNull();
+      expect(classesOf('[data-testid="chat-input-edits"]')).toEqual(
+        expect.arrayContaining(['overflow-x-auto', 'basis-0', 'min-w-28'])
+      );
+      expect(find('[data-testid="chat-input-selects"]')!.parentElement!.classList).toContain(
+        'grid-cols-[44px_minmax(0,1fr)]!'
+      );
+
+      fixture.componentRef.setInput('low', false);
+      fixture.detectChanges();
+
+      expect(find('[data-testid="chat-input-frame"] > [data-testid="chat-input-edits"]')).not.toBeNull();
+      component.kickCalcFitHeight.cancel();
+    });
+
     it('packs 4px round the input and between the portrait and the box, over the 6px a palette asks for', () => {
       fixture.componentRef.setInput('dense', true);
       fixture.detectChanges();

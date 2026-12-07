@@ -1250,4 +1250,15 @@ describe('ChatWindowComponent in a panel made narrow', () => {
 
     expect(input().narrow()).toBe(false);
   });
+
+  it('writes in the box laid out for a low band while the panel is low', () => {
+    const fixture = TestBed.createComponent(ChatWindowComponent);
+    fit.set({ narrow: false, low: true });
+    fixture.detectChanges();
+    const input = () =>
+      fixture.debugElement.query(By.directive(ChatInputComponent)).componentInstance as ChatInputComponent;
+
+    expect(input().low()).toBe(true);
+    expect(input().narrow()).toBe(false);
+  });
 });

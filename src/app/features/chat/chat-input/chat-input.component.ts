@@ -518,6 +518,12 @@ export class ChatInputComponent {
    */
   readonly narrow = input(false);
   /**
+   * Lays the input out for a band too low for rows over the box, as a panel docked at the top or the
+   * foot is: the bar of buttons that edit the line in the row of the selects, a slim portrait, and a
+   * box that starts a line high, so the box shows under the one row and is written in at once.
+   */
+  readonly low = input(false);
+  /**
    * Whether the input is laid out for a phone, where the room above the box is one row and no more:
    * a small picture of the speaker, the speaker, whom it is said to and the dice bot along it, the
    * buttons for how the line goes out along the top of the box with those for what it says, and the
@@ -533,10 +539,13 @@ export class ChatInputComponent {
   /**
    * Whether the bar of buttons that edit the line stands in the row of the speaker, whom it is said to
    * and the dice bot rather than along the top of the box, which then has the bar's height as well:
-   * in the dense layout, beside the portrait. Where the row has too little width left for it, the bar
-   * goes on to a line of its own under the selects, still over the box and always to be pressed.
+   * in the dense layout and in a low band, beside the portrait. Where the row has too little width
+   * left for it, the bar goes on to a line of its own under the selects, still over the box and always
+   * to be pressed.
    */
-  protected readonly barInSpeakerRow = computed(() => this.denseLayout.active() && !this.boxFullWidth());
+  protected readonly barInSpeakerRow = computed(
+    () => (this.denseLayout.active() || this.low()) && !this.boxFullWidth()
+  );
   /**
    * Whether the box keeps room for the mark on findings beside its text rather than under it, either
    * only while there are findings: a palette's box running the full width is a line tall, and growing
@@ -551,9 +560,10 @@ export class ChatInputComponent {
   readonly keepsTargetNumberPlace = input(false);
   /**
    * Whether the bar of tools over the box keeps to one row, scrolling sideways where its tools run past
-   * the box's width, as on a small screen, where rows of tools would leave little of the box to write in.
+   * the box's width, as on a small screen and in a low band, where rows of tools would leave little of
+   * the box to write in.
    */
-  protected readonly oneRowBar = computed(() => this.isCompact() || this.narrow());
+  protected readonly oneRowBar = computed(() => this.isCompact() || this.narrow() || this.low());
   /** What the empty box says in place of its keys, for a panel that fills the box its own way. */
   readonly placeholder = input('');
   readonly canSpeak = input(true);
