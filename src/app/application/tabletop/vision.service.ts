@@ -343,10 +343,15 @@ export class VisionService {
     return partyIdsOwnedBy(this.objectStore.getObjects<GameCharacter>(GameCharacter), userId, parties);
   }
 
+  /**
+   * The table in view, read again as another comes into view or a field of it is written. What stands
+   * on it, the blocks, the ground and the areas, is followed through `standingEpoch` and
+   * `geometryEpoch`, which gather a stroke of the brush into one reading.
+   */
   private currentTable(): GameTable | null {
     this.objectChange.versionOf(this.tableSelecter.identifier)();
     const table = this.tableSelecter.viewTable;
-    if (table) this.objectChange.versionOf(table.identifier)();
+    if (table) this.objectChange.fieldsVersionOf(table.identifier)();
     return table;
   }
 
