@@ -583,7 +583,7 @@
         </div>
       }
       @case ('check') {
-        <div class="box-border truncate pr-4 leading-6">{{ dataElm.name }}</div>
+        <div class="box-border pr-4 leading-6 wrap-anywhere">{{ dataElm.name }}</div>
         <div class="box-border truncate text-right text-[1.2em]/6">
           @if (dataElm.isChecked) {
             <input type="checkbox" checked [disabled]="!canEdit" (click)="setCheckValue(dataElm, 0)" />
@@ -593,7 +593,7 @@
         </div>
       }
       @case ('numberResource') {
-        <div class="box-border truncate pr-4 leading-6">{{ dataElm.name }}</div>
+        <div class="box-border pr-4 leading-6 wrap-anywhere">{{ dataElm.name }}</div>
         <div
           class="grid items-center gap-1 truncate text-right text-[1.2em]/6"
           [class.grid-cols-[minmax(0,1fr)_auto_auto]]="!stepsResources"
@@ -612,8 +612,11 @@
             </button>
           }
           <div class="min-w-0">
+            <div class="invisible h-0 min-w-12 overflow-hidden font-bold whitespace-nowrap">
+              {{ shownCurrentValue(dataElm) }}
+            </div>
             <input
-              class="text-ui-text hover:bg-ui-hover focus:bg-ui-input box-border w-full min-w-12 [appearance:textfield] rounded-xs border-none bg-transparent p-0 text-right font-[inherit] leading-[inherit] font-bold outline-none [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none"
+              class="text-ui-text hover:bg-ui-hover focus:bg-ui-input box-border w-0 min-w-full [appearance:textfield] rounded-xs border-none bg-transparent p-0 text-right font-[inherit] leading-[inherit] font-bold outline-none [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none"
               type="number"
               [style.color]="getPopupCurrentValueColor(dataElm)"
               size="1"
@@ -674,7 +677,7 @@
             </div>
           </div>
         } @else {
-          <div class="box-border truncate pr-4 leading-6">{{ dataElm.name }}</div>
+          <div class="box-border pr-4 leading-6 wrap-anywhere">{{ dataElm.name }}</div>
           <div class="box-border flex justify-end leading-6">
             @if (getTableCellImageUrl(dataElm)) {
               <img
@@ -691,7 +694,7 @@
         }
       }
       @default {
-        <div class="box-border truncate pr-4 leading-6">{{ dataElm.name }}</div>
+        <div class="box-border pr-4 leading-6 wrap-anywhere">{{ dataElm.name }}</div>
         <div class="box-border truncate text-right text-[1.2em]/6">
           @if (isCalcElement(dataElm)) {
             <span class="text-ui-text font-bold">{{ calcText(dataElm) }}</span>
