@@ -1,6 +1,14 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { closeFabMenu, openPanel, openPanelFrom, openSeatDisplay, panelAtRest, waitAppReady } from './helpers';
+import {
+  closeFabMenu,
+  openPanel,
+  openPanelFrom,
+  openSeatDisplay,
+  panelAtRest,
+  waitAppReady,
+  whenAppReady,
+} from './helpers';
 
 /** The frame of the panel a component stands in. */
 function frameOf(page: Page, selector: string): Locator {
@@ -170,5 +178,43 @@ test.describe('docking a panel at an edge of the screen', () => {
     expect((await setting.boundingBox())!.width).toBeCloseTo(docked.width, 0);
     expect((await setting.boundingBox())!.height).toBe(page.viewportSize()!.height);
     await expect.poll(async () => (await table.boundingBox())?.x).toBeCloseTo(docked.width, 0);
+  });
+
+  test('docks the chat again where it was docked once the page is loaded afresh, and leaves it afloat once it was taken off', async ({
+    page,
+  }) => {
+    const chat = frameOf(page, 'chat-window');
+    const width = page.viewportSize()!.width;
+    const rightEdge = async () => {
+      const box = await chat.boundingBox();
+      return box ? box.x + box.width : null;
+    };
+    const loadAfresh = async () => {
+      await page.reload();
+      await whenAppReady(page);
+      await page
+        .locator('ui-panel', { has: page.locator('peer-menu') })
+        .getByTestId('panel-close')
+        .dispatchEvent('click');
+      await closeFabMenu(page);
+    };
+
+    await carryTo(page, chat, { x: width - 4, y: 300 });
+    await expect.poll(rightEdge).toBe(width);
+    await expect(chat.getByTestId('panel-undock')).toBeVisible();
+    const docked = (await chat.boundingBox())!;
+
+    await loadAfresh();
+
+    await expect.poll(rightEdge).toBe(width);
+    expect((await chat.boundingBox())!.width).toBeCloseTo(docked.width, 0);
+    expect((await chat.boundingBox())!.height).toBe(page.viewportSize()!.height);
+
+    await chat.getByTestId('panel-undock').click();
+    await expect(chat.getByTestId('panel-undock')).toHaveCount(0);
+    await loadAfresh();
+
+    await expect(chat.getByTestId('panel-undock')).toHaveCount(0);
+    expect(await rightEdge()).toBeLessThan(width);
   });
 });

@@ -67,7 +67,7 @@ export interface PanelLayout {
 }
 
 /** The longest name of a tool an arrangement reads, in characters. */
-const MAX_LAYOUT_TOOL_NAME = 40;
+export const MAX_LAYOUT_TOOL_NAME = 40;
 
 /**
  * What a frame's front is kept as where the tab in front was none of the panels it holds, as a

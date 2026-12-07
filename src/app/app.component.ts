@@ -104,6 +104,7 @@ import { FabDrawerComponent } from '@axe/features/menu/fab-drawer/fab-drawer.com
 import { SurfaceSpotlightEventHandlerService } from '@axe/features/menu/surface-spotlight-event-handler.service';
 import { ToolbarSceneEventHandlerService } from '@axe/features/menu/toolbar-scene-event-handler.service';
 import { MobileShellComponent } from '@axe/features/mobile/mobile-shell/mobile-shell.component';
+import { PanelDockMemoryEventHandlerService } from '@axe/features/panels/panel-dock-memory-event-handler.service';
 import {
   RoomPanelService,
   START_CHAT_BOTTOM_GAP,
@@ -321,6 +322,7 @@ export class AppComponent {
     inject(FeatureGuideEventHandlerService);
     inject(SurfaceSpotlightEventHandlerService);
     inject(ToolbarSceneEventHandlerService);
+    inject(PanelDockMemoryEventHandlerService);
     inject(PlaceSheetEventHandlerService);
     inject(TabletopShortcutEventHandlerService);
     inject(DiceChatEventHandlerService);

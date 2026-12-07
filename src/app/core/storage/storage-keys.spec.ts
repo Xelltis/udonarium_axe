@@ -21,6 +21,7 @@ describe('the keys the app keeps settings under in the browser', () => {
       compassFace: 'axe.compass.face',
       denseLayout: 'ui-dense-layout',
       djDeckOpen: 'mini-jukebox-dj-deck',
+      dockMemory: 'ui-dock-memory',
       effectAutoPlay: 'axe.effect.autoPlay',
       effectLibrarySize: 'axe.effect.librarySize',
       featureGuideSeen: 'ui-feature-guide-seen',

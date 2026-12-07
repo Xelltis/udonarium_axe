@@ -24,6 +24,7 @@ export const STORAGE_KEYS = {
   compassFace: 'axe.compass.face',
   denseLayout: 'ui-dense-layout',
   djDeckOpen: 'mini-jukebox-dj-deck',
+  dockMemory: 'ui-dock-memory',
   effectAutoPlay: 'axe.effect.autoPlay',
   effectLibrarySize: 'axe.effect.librarySize',
   featureGuideSeen: 'ui-feature-guide-seen',
