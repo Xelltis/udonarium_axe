@@ -143,7 +143,7 @@ export class TabletopDisplaySettingComponent {
 
   /** The table in view, whose advice the master writes here; null while there is none. */
   protected readonly tableInView = computed(() => {
-    const table = this.tabletop.currentTableVersion();
+    const table = this.tabletop.currentTableFields();
     return this.tableSelecter.viewTable === table ? table : null;
   });
 

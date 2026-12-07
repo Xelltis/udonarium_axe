@@ -159,7 +159,7 @@ export class GameTableGestureService {
   private getGridShow: (() => boolean) | null = null;
 
   /** Whether the table in view shows its grid, told only as that changes, not as anything on the table moves. */
-  private readonly gridShown = computed(() => this.tabletopService.currentTableVersion().gridShow);
+  private readonly gridShown = computed(() => this.tabletopService.currentTableFields().gridShow);
 
   /**
    * How opaque the board's grid is shown, from 0 to 1: as the table has it, following each change to

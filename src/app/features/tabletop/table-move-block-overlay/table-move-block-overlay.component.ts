@@ -37,7 +37,7 @@ export class TableMoveBlockOverlayComponent {
 
   /** The ground closed to movement this seat is shown, cut back from what the fog still hides (see `VisionService.shownCells`). */
   protected readonly view = computed<MoveBlockView | null>(() => {
-    const table = this.tabletopService.currentTableVersion();
+    const table = this.tabletopService.currentTableFields();
     if (table.gridSize <= 0 || table.width <= 0 || table.height <= 0) return null;
     const grid = cellGridOf(table.width, table.height, table.gridSize, table.gridType);
     const closed = this.moveBlock.blockedOn(grid);

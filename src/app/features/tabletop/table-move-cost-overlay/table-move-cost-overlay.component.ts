@@ -51,7 +51,7 @@ export class TableMoveCostOverlayComponent {
   protected readonly zTransform = computed(() => translateZCss(Z_OFFSET_MASK_PX));
 
   private readonly board = computed<CellGrid | null>(() => {
-    const table = this.tabletopService.currentTableVersion();
+    const table = this.tabletopService.currentTableFields();
     if (table.gridSize <= 0 || table.width <= 0 || table.height <= 0) return null;
     return cellGridOf(table.width, table.height, table.gridSize, table.gridType);
   });

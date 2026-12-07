@@ -122,7 +122,7 @@ export class TableWeatherOverlayComponent {
   private readonly projected = computed<ScreenPoint[]>(() => {
     if (!this.shownWeather() || this.fromInside()) return [];
 
-    const table = this.tabletopService.currentTableVersion();
+    const table = this.tabletopService.currentTableFields();
     const width = table.width * table.gridSize;
     const depth = table.height * table.gridSize;
     if (width <= 0 || depth <= 0) return [];

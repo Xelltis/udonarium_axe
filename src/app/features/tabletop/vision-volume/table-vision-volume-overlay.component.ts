@@ -74,12 +74,12 @@ export class TableVisionVolumeOverlayComponent {
   });
 
   /** Whether the table is dark, which is what tells a piece's own light from what it can see by. */
-  private readonly darknessEnabled = computed(() => this.tabletopService.currentTableVersion().darknessEnabled);
+  private readonly darknessEnabled = computed(() => this.tabletopService.currentTableFields().darknessEnabled);
 
   /** How much floor there is to tint, compared by its measurements rather than by the table it came from. */
   private readonly floorSize = computed(
     () => {
-      const table = this.tabletopService.currentTableVersion();
+      const table = this.tabletopService.currentTableFields();
       return { width: table.width, height: table.height };
     },
     { equal: (a, b) => a.width === b.width && a.height === b.height }

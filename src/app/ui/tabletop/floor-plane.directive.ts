@@ -38,7 +38,7 @@ export class FloorPlaneDirective {
     };
     effect(() => {
       screen.version();
-      tabletop.currentTableVersion();
+      tabletop.currentTableFields();
       untracked(() => {
         if (frame === null) frame = requestAnimationFrame(lay);
       });

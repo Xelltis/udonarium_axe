@@ -84,7 +84,7 @@ export class GameObjectListPanelComponent {
   };
 
   protected readonly availableSurfaces = computed<TableSurface[]>(() => {
-    const table = this.tabletopService.currentTableVersion();
+    const table = this.tabletopService.currentTableFields();
     const result: TableSurface[] = ['floor'];
     if (table.showNorthWall) result.push('north-wall');
     if (table.showEastWall) result.push('east-wall');

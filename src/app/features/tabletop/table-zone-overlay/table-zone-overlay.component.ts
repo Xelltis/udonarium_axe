@@ -30,7 +30,7 @@ export class TableZoneOverlayComponent {
   private readonly vision = inject(VisionService);
   private readonly objectStore = inject(ObjectStore);
 
-  protected readonly ringPx = computed(() => this.tabletopService.currentTableVersion().gridSize * 0.55);
+  protected readonly ringPx = computed(() => this.tabletopService.currentTableFields().gridSize * 0.55);
 
   protected readonly model = computed(() =>
     zoneOverlayModelOf(this.zones.state(), this.rolePermission.canSeeHidden(), (id) => {

@@ -65,7 +65,7 @@ export class CompassComponent {
   protected readonly fallback = topRightFallback(96);
 
   /** Whether the table this seat is looking at has a field the needle cannot read. */
-  protected readonly anomalous = computed(() => this.tabletop.currentTableVersion().magneticAnomaly);
+  protected readonly anomalous = computed(() => this.tabletop.currentTableFields().magneticAnomaly);
 
   /** Which way the top of the screen looks, in whole degrees. */
   protected readonly bearing = computed(() => Math.round(screenBearingOf(this.uiSignal.tableViewRotationZ())) % 360);

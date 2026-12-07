@@ -247,7 +247,7 @@ export class GameTableComponent {
    * fetched the first time one does, as most tables never lay any.
    */
   protected readonly laysForeground = computed(
-    () => tableForegroundOf(this.tabletopService.currentTableVersion()) !== null
+    () => tableForegroundOf(this.tabletopService.currentTableFields()) !== null
   );
   private readonly weatherAmbience = inject(AmbienceService);
   private readonly ambienceService = inject(TableAmbienceService);

@@ -35,7 +35,7 @@ export class TableFreePathOverlayComponent {
   /** The ways the other peers are drawing on the table in view, for pieces this reader can see. */
   private readonly sent = computed<string[]>(() => {
     this.objectChange.collectionOf(PeerCursor.aliasName)();
-    const table = this.tabletopService.currentTableVersion();
+    const table = this.tabletopService.currentTableFields();
     const mine = PeerCursor.myCursor?.identifier;
     const ways: string[] = [];
     for (const cursor of this.objectStore.getObjects<PeerCursor>(PeerCursor)) {
