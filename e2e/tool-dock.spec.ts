@@ -25,6 +25,13 @@ async function settleIn(page: Page, asGameMaster = false): Promise<void> {
   await closeFabMenu(page);
 }
 
+/** Whether two boxes on the screen come over one another. */
+function overlap(a: Box, b: Box): boolean {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+}
+
+type Box = { x: number; y: number; width: number; height: number };
+
 test.describe('the tools floating over the table', () => {
   test('leave a toolbar where a hand carries it, short of any edge', async ({ page }) => {
     await settleIn(page, true);
@@ -40,6 +47,40 @@ test.describe('the tools floating over the table', () => {
     await expect.poll(async () => (await bar.boundingBox())?.y).toBeGreaterThan(from.y + 150);
     await page.waitForTimeout(500);
     expect((await bar.boundingBox())!.y).toBeGreaterThan(from.y + 150);
+  });
+
+  test('keep within the table and off one another and the menu button once a wide panel is docked beside it', async ({
+    page,
+  }) => {
+    await settleIn(page, true);
+    const chat = page.locator('[data-testid="ui-panel"]', { has: page.locator('[data-chat-input]') });
+    const grip = (await chat.getByTestId('panel-titlebar').first().boundingBox())!;
+    await page.mouse.move(grip.x + 40, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(page.viewportSize()!.width - 120, 400, { steps: 12 });
+    await page.mouse.move(page.viewportSize()!.width - 4, 400, { steps: 4 });
+    await expect(page.getByTestId('panel-dock-band')).toBeVisible();
+    await page.mouse.up();
+
+    const edge = page.getByTestId('panel-dock-edge');
+    const at = (await edge.boundingBox())!;
+    await page.mouse.move(at.x + at.width / 2, 400);
+    await page.mouse.down();
+    await page.mouse.move(560, 400, { steps: 12 });
+    await page.mouse.up();
+    const table = page.locator('#app-table-layer');
+    await expect.poll(async () => (await table.boundingBox())?.width).toBeCloseTo(560, -1);
+
+    const bar = page.locator('gm-toolbar .npc-bar-dropzone');
+    const menu = page.getByTestId('fab-menu');
+    const player = page.locator('mini-jukebox [data-table-fit]');
+    await expect
+      .poll(async () => (await bar.boundingBox())!.x + (await bar.boundingBox())!.width)
+      .toBeLessThanOrEqual(560);
+    await expect.poll(async () => overlap((await bar.boundingBox())!, (await menu.boundingBox())!)).toBe(false);
+    if (await player.isVisible()) {
+      await expect.poll(async () => overlap((await bar.boundingBox())!, (await player.boundingBox())!)).toBe(false);
+    }
   });
 });
 

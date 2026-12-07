@@ -4,6 +4,7 @@ import { By } from '@angular/platform-browser';
 import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TableBoundDirective } from '@axe/ui/directives/table-bound.directive';
+import { PUT_BY_HAND_ATTRIBUTE } from '@axe/ui/tool-spread-marks';
 
 @Component({
   imports: [DraggableDirective, TableBoundDirective],
@@ -62,6 +63,16 @@ describe('TableBoundDirective', () => {
     await dock(0);
     expect(box().style.left).toBe('100px');
     expect(box().style.top).toBe('40px');
+  });
+
+  it('marks the thing as standing where it was put only while it is not drawn in from there', async () => {
+    await render();
+
+    await dock(300);
+    expect(box().hasAttribute(PUT_BY_HAND_ATTRIBUTE)).toBe(false);
+
+    await dock(0);
+    expect(box().hasAttribute(PUT_BY_HAND_ATTRIBUTE)).toBe(true);
   });
 
   it('leaves the thing where it was moved to while they were docked', async () => {

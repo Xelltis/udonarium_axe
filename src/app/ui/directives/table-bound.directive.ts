@@ -1,10 +1,22 @@
-import { afterNextRender, Directive, effect, ElementRef, inject, Injector, input, untracked } from '@angular/core';
+import {
+  afterNextRender,
+  DestroyRef,
+  Directive,
+  effect,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  untracked,
+} from '@angular/core';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import type { WidgetSpot } from '@axe/application/ui/widget-layout.service';
 import { keepOffDockedColumns, writtenSpot } from '@axe/application/ui/widget-place';
 import { keptAcross, keptDown } from '@axe/domain/ui/panel-dock';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
+import { TableToolSpread } from '@axe/ui/table-tool-spread';
+import { markPutByHand } from '@axe/ui/tool-spread-marks';
 
 /** How far in from the panels docked at the table's edges a thing drawn in from them stands, in px. */
 const PULLED_GAP_PX = 8;
@@ -19,7 +31,7 @@ const PULLED_GAP_PX = 8;
  * was put is its own. A thing docked at an edge of the screen (see `ToolDockDirective`), or being
  * carried to be, is drawn where docking says, and left alone here.
  */
-@Directive({ selector: '[appTableBound]' })
+@Directive({ selector: '[appTableBound]', host: { 'data-table-fit': '' } })
 export class TableBoundDirective {
   private readonly dock = inject(PanelDockService);
   private readonly injector = inject(Injector);
@@ -34,6 +46,8 @@ export class TableBoundDirective {
   private drawnAt: WidgetSpot | null = null;
 
   constructor() {
+    const spread = inject(TableToolSpread).register(this.element);
+    inject(DestroyRef).onDestroy(spread);
     this.draggable?.onmove.subscribe(() => {
       if (!this.toolDock?.docking()) keepOffDockedColumns(this.element, this.dock);
     });
@@ -56,12 +70,14 @@ export class TableBoundDirective {
       const top = keptDown(this.stood.top, this.element.offsetHeight, range, PULLED_GAP_PX);
       this.draw({ left, top });
       this.drawnAt = writtenSpot(this.element);
+      markPutByHand(this.element, left === this.stood.left && top === this.stood.top);
       return;
     }
     const stood = this.stood;
     this.stood = null;
     this.drawnAt = null;
     if (stood) this.draw(stood);
+    markPutByHand(this.element, true);
   }
 
   private draw(spot: WidgetSpot): void {

@@ -2,6 +2,7 @@
   #fabMenu
   class="group dense:w-11 fixed top-0 left-0 z-200 flex w-14 cursor-grab justify-center active:cursor-grabbing"
   data-testid="fab-menu"
+  data-table-anchor
   [class.open]="fabOpen() || guide.shown() || dockedSide() !== null"
   [class.w-auto!]="dockedSide() !== null"
   [class.gap-2]="dockedSide() !== null"

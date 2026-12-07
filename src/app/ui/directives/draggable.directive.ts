@@ -3,6 +3,7 @@ import { PointerCoordinate } from '@axe/application/input/pointer-device.service
 import { CSSNumber } from '@axe/core/transform/css-number';
 import { debounce } from '@axe/core/util/debounce';
 import { InputHandler } from '@axe/ui/directives/input-handler';
+import { DRAGGED_ATTRIBUTE, shiftOf } from '@axe/ui/tool-spread-marks';
 
 const ORIENTATION_SETTLE_MS = 250;
 /** How long the window is left alone before the place it pushed something to is taken as final. */
@@ -161,6 +162,7 @@ export class DraggableDirective {
     this.begun = false;
     this.elementRef.nativeElement.style.opacity = '';
     this.elementRef.nativeElement.style.willChange = '';
+    this.elementRef.nativeElement.removeAttribute(DRAGGED_ATTRIBUTE);
     this.oncancel.emit();
   }
 
@@ -201,6 +203,21 @@ export class DraggableDirective {
     this.onstart.emit(e);
   }
 
+  /**
+   * Marks the element as dragged once the hand has moved it, and makes the way the tools over the
+   * table drew it down out of one another's way (see `TableToolSpread`) part of where it stands: it
+   * goes on from where it was seen, not from where it was put.
+   */
+  private takeUpShift(): void {
+    const element = this.elementRef.nativeElement;
+    if (element.hasAttribute(DRAGGED_ATTRIBUTE)) return;
+    element.setAttribute(DRAGGED_ATTRIBUTE, '');
+    const shift = shiftOf(element);
+    if (shift === 0) return;
+    element.style.translate = '';
+    this.startPosition = { ...this.startPosition, y: this.startPosition.y + shift };
+  }
+
   private onInputMove(e: MouseEvent | TouchEvent) {
     const input = this.input;
     if (!input) return this.cancel();
@@ -224,6 +241,7 @@ export class DraggableDirective {
 
     if (trans.x ** 2 + trans.y ** 2 + trans.z ** 2 > 0) {
       this.elementRef.nativeElement.style.opacity = this.opacity() + '';
+      this.takeUpShift();
     }
 
     this.elementRef.nativeElement.style.willChange = 'top, left';
@@ -249,6 +267,7 @@ export class DraggableDirective {
     }
     this.elementRef.nativeElement.style.opacity = '';
     this.elementRef.nativeElement.style.willChange = '';
+    this.elementRef.nativeElement.removeAttribute(DRAGGED_ATTRIBUTE);
     if (this.input?.isDragging && e.cancelable) {
       this.preventClickIfNeeded(e);
       e.preventDefault();

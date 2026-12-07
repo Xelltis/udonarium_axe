@@ -297,6 +297,14 @@ body {
   z-index: var(--axe-tool-layer) !important;
 }
 
+/* A tool floating over the table is drawn no wider than the table's part of the screen, less a gap at each
+   side, so that it neither reaches over the panels docked beside the table nor under the menu button once
+   they narrow the table: a toolbar wraps its row to it. TableBoundDirective and WidgetPlaceDirective mark
+   the tools they keep to the table; a tool docked at an edge is as wide as docking draws it. */
+[data-table-fit]:not([data-docked-tool]) {
+  max-width: calc(var(--axe-table-width) - 16px);
+}
+
 /* The dense layout a reader may choose on a wide screen: DenseLayoutService marks the root of every document
    the app draws into with data-dense while it is on, and a class under dense: is what a part draws then. */
 @custom-variant dense (&:where([data-dense] *));

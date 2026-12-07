@@ -12,6 +12,7 @@ import {
   topRightFallback,
   WidgetPlaceDirective,
 } from '@axe/ui/directives/widget-place.directive';
+import { PUT_BY_HAND_ATTRIBUTE } from '@axe/ui/tool-spread-marks';
 
 @Component({
   imports: [DraggableDirective, WidgetPlaceDirective],
@@ -150,6 +151,18 @@ describe('WidgetPlaceDirective', () => {
 
       await dock(0);
       expect(box()!.style.left).toBe('120px');
+    });
+
+    it('marks a widget as standing where a hand left it only while it is drawn there, and one placed by its fallback not at all', async () => {
+      await render();
+      expect(box()!.hasAttribute(PUT_BY_HAND_ATTRIBUTE)).toBe(false);
+
+      layout.remember('probe', { left: 120, top: 90 });
+      await dock(300);
+      expect(box()!.hasAttribute(PUT_BY_HAND_ATTRIBUTE)).toBe(false);
+
+      await dock(0);
+      expect(box()!.hasAttribute(PUT_BY_HAND_ATTRIBUTE)).toBe(true);
     });
 
     it('draws a widget in again when the window settles, and writes nothing down', async () => {

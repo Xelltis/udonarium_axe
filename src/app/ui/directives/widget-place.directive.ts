@@ -5,6 +5,8 @@ import { keepOffDockedColumns, placeWidget, rememberWidget, writtenSpot } from '
 import type { TableRange } from '@axe/domain/ui/panel-dock';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
+import { TableToolSpread } from '@axe/ui/table-tool-spread';
+import { markPutByHand } from '@axe/ui/tool-spread-marks';
 
 /** Where a widget stands until it is dragged, worked out for its element in the table's part of the screen. */
 export type WidgetFallback = (element: HTMLElement, range: TableRange) => WidgetSpot;
@@ -60,7 +62,7 @@ function middleAcross(element: HTMLElement, range: TableRange): number {
  * A widget is marked as standing at the edges of the screen (see `SCREEN_EDGE_ATTRIBUTE`), for what
  * is read in the middle of the screen to keep clear of.
  */
-@Directive({ selector: '[appWidgetPlace]', host: { 'data-screen-edge': '' } })
+@Directive({ selector: '[appWidgetPlace]', host: { 'data-screen-edge': '', 'data-table-fit': '' } })
 export class WidgetPlaceDirective {
   private readonly layout = inject(WidgetLayoutService);
   private readonly dock = inject(PanelDockService);
@@ -90,8 +92,10 @@ export class WidgetPlaceDirective {
       );
       onCleanup(() => pending.destroy());
     });
+    const spread = inject(TableToolSpread).register(this.element);
     inject(DestroyRef).onDestroy(() => {
       if (this.placed) this.remember();
+      spread();
     });
     this.draggable?.onstart.subscribe(() => (this.heldAt = writtenSpot(this.element)));
     this.draggable?.onmove.subscribe(() => {
@@ -116,10 +120,23 @@ export class WidgetPlaceDirective {
   remember(): void {
     if (!this.enabled() || this.dock.docked() || this.toolDock?.docking()) return;
     rememberWidget(this.layout, this.name(), this.element);
+    this.markPut();
   }
 
   private place(name: string): void {
     placeWidget(this.layout, name, this.element, () => this.fallback()(this.element, this.dock.tableRange()));
+    this.markPut();
+  }
+
+  /**
+   * Marks the widget as standing where a hand put it, which is where it was left and is drawn now,
+   * for the other tools to keep out of its way rather than it out of theirs (see `TableToolSpread`).
+   * A widget placed nowhere, or drawn in from where it was left, is not.
+   */
+  private markPut(): void {
+    const kept = this.layout.spotOf(this.name());
+    const now = writtenSpot(this.element);
+    markPutByHand(this.element, !!kept && !!now && kept.left === now.left && kept.top === now.top);
   }
 
   /**
@@ -136,5 +153,6 @@ export class WidgetPlaceDirective {
       if (held && now && held.left === now.left && held.top === now.top) return;
     }
     rememberWidget(this.layout, this.name(), this.element);
+    this.markPut();
   }
 }

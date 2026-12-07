@@ -1,6 +1,7 @@
 import type { TableRange } from '@axe/domain/ui/panel-dock';
 import { DRAG_CLICK_SLACK_PX } from '@axe/ui/directives/draggable.directive';
 import { isTouchPress } from '@axe/ui/directives/input-handler';
+import { markPutByHand } from '@axe/ui/tool-spread-marks';
 import { fitToolbarNames } from '@axe/ui/toolbar-names';
 
 /** How far a toolbar keeps from the side edges of the table's part of the screen, in px. */
@@ -98,6 +99,9 @@ function topOf(element: HTMLElement): number | null {
  * they are gone. Where it was put down the window is kept the same way, first a little under the
  * top of the table's part of the screen.
  *
+ * While it is drawn where a hand put it, it is marked so (see `markPutByHand`), and the other tools
+ * over the table keep out of its way; drawn anywhere else, it keeps out of theirs.
+ *
  * A toolbar docked at an edge of the screen itself, or let go of to be, as `docked` says, is drawn
  * where docking has it: it only has its names fitted to the width it is drawn at there, and where it
  * was put is kept for it to come back to.
@@ -105,6 +109,7 @@ function topOf(element: HTMLElement): number | null {
 export class ToolbarHome {
   private home: number | null = null;
   private homeTop = FIRST_TOP_PX;
+  private byHand = false;
   private guessed = false;
   private heldAt: number | null = null;
   private heldTop: number | null = null;
@@ -142,10 +147,12 @@ export class ToolbarHome {
     if (this.held && moved) {
       this.home = left;
       this.guessed = false;
+      this.byHand = true;
     }
     const top = topOf(element);
     if (this.held && top !== null && (this.heldTop === null || Math.abs(top - this.heldTop) > this.slack)) {
       this.homeTop = top;
+      this.byHand = true;
     }
     this.held = false;
     this.settle(element);
@@ -176,8 +183,11 @@ export class ToolbarHome {
       this.home = Math.max(range.left + EDGE_GAP_PX, range.left + (range.width - width) / 2);
       this.guessed = !iconsDrawn(element);
     }
-    element.style.left = `${toolbarLeft(this.home, width, range)}px`;
-    element.style.top = `${toolbarTop(this.homeTop, element.offsetHeight, range)}px`;
+    const left = toolbarLeft(this.home, width, range);
+    const top = toolbarTop(this.homeTop, element.offsetHeight, range);
+    element.style.left = `${left}px`;
+    element.style.top = `${top}px`;
+    markPutByHand(element, this.byHand && left === this.home && top === this.homeTop);
   }
 
   /**

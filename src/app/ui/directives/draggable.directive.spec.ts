@@ -386,6 +386,33 @@ describe('DraggableDirective', () => {
 
       expect(element.style.left).toBe('0px');
     });
+
+    it('carries an element the tools were drawn down out of the way of from where it was seen', () => {
+      element.style.translate = '0px 63px';
+      element.dispatchEvent(pointer('mousedown', 10, 10));
+
+      expect(element.style.translate).toBe('0px 63px');
+      document.dispatchEvent(pointer('mousemove', 10, 15));
+
+      expect(element.style.translate).toBe('');
+      expect(element.style.top).toBe('68px');
+      expect(element.hasAttribute('data-dragged')).toBe(true);
+    });
+
+    it('leaves where the tools drew an element alone where it is only pressed, and marks it dragged no longer once let go', () => {
+      element.style.translate = '0px 63px';
+      element.dispatchEvent(pointer('mousedown', 10, 10));
+      document.dispatchEvent(pointer('mouseup', 10, 10));
+
+      expect(element.style.translate).toBe('0px 63px');
+      expect(element.style.top).toBe('0px');
+
+      element.dispatchEvent(pointer('mousedown', 10, 10));
+      document.dispatchEvent(pointer('mousemove', 20, 10));
+      document.dispatchEvent(pointer('mouseup', 20, 10));
+
+      expect(element.hasAttribute('data-dragged')).toBe(false);
+    });
   });
 
   describe('bringing what was taken hold of to the front', () => {
