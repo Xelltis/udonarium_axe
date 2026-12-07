@@ -2000,9 +2000,7 @@ describe('GameObjectInventoryComponent', () => {
         TestBed.inject(PanelService).isGhost.set(true);
         fixture.detectChanges();
 
-        const strip = fixture.nativeElement.querySelector('form[name="game-object-inventory"]')
-          ?.parentElement as HTMLElement;
-        const content = strip.parentElement as HTMLElement;
+        const content = fixture.nativeElement.querySelector('[data-testid="inventory-content"]') as HTMLElement;
         const table = fixture.nativeElement.querySelector('thead th')?.closest('table') as HTMLElement;
 
         expect(content.className).toContain('bg-ui-ghost');

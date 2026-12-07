@@ -1,561 +1,777 @@
-<div class="text-ui-text flex flex-col gap-0 text-[13px]">
+<div class="text-ui-text low:h-full low:flex-row flex flex-col gap-0 text-[13px]">
+  <!-- In a low band the controls stand in a column at the left and the list takes the rest; otherwise the two
+       wrappers draw nothing and the blocks stand one under another. -->
   <div
-    class="bg-ui-elevated border-ui-border-panel flex min-h-14 items-center gap-2.5 border-b border-solid px-3 py-2.5"
-    [class.block!]="nowPlayingArtwork()"
-    [class.p-0!]="nowPlayingArtwork()"
+    class="low:flex low:w-72 low:shrink-0 low:flex-col low:overflow-y-auto low:border-r low:border-solid low:border-ui-border-panel contents"
   >
-    @if (nowPlayingArtwork()) {
-      <div class="relative w-full overflow-hidden">
-        <img class="block h-40 w-full object-cover" [src]="nowPlayingArtwork()" alt="" />
-        <div class="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/75 to-transparent px-3 py-2.5">
-          <div class="mb-0.5 text-[9px] font-bold tracking-widest text-white/70 uppercase">
+    <div
+      class="bg-ui-elevated border-ui-border-panel flex min-h-14 items-center gap-2.5 border-b border-solid px-3 py-2.5"
+      [class.block!]="nowPlayingArtwork()"
+      [class.p-0!]="nowPlayingArtwork()"
+    >
+      @if (nowPlayingArtwork()) {
+        <div class="relative w-full overflow-hidden">
+          <img class="block h-40 w-full object-cover" [src]="nowPlayingArtwork()" alt="" />
+          <div class="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/75 to-transparent px-3 py-2.5">
+            <div class="mb-0.5 text-[9px] font-bold tracking-widest text-white/70 uppercase">
+              {{ 'feature.media.jukebox.nowPlayingLabel' | transloco }}
+            </div>
+            @if (nowPlaying) {
+              <div class="truncate text-[13px] font-semibold text-white" [appTextTooltip]="nowPlaying.name">
+                {{ nowPlaying.name }}
+              </div>
+              <div class="mt-px text-[11px] text-white/60">
+                {{ playback.tagLabel(getTagOf(nowPlaying)) }}
+                @if (playback.isPaused()) {
+                  · {{ 'feature.media.jukebox.paused' | transloco }}
+                }
+              </div>
+            }
+          </div>
+          @if (nowPlaying && canOperate()) {
+            <button
+              class="border-ui-border-panel absolute top-2 right-2 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-solid bg-black/45 p-0 text-white/80 transition-[background,color] hover:border-(--ui-danger) hover:bg-(--ui-danger-bg) hover:text-(--ui-danger) [&_.material-icons]:text-[18px]!"
+              (click)="stopBGM(nowPlaying)"
+              [title]="'feature.media.jukebox.stopBgmSe' | transloco"
+            >
+              <i class="material-icons">stop</i>
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="text-ui-accent w-8 shrink-0 text-center text-[28px] [&_.material-icons]:text-[28px]!">
+          @if (nowPlaying && playback.isPlaying()) {
+            <i class="material-icons text-ui-accent animate-[pulse_1.4s_ease-in-out_infinite]">music_note</i>
+          } @else {
+            <i class="material-icons">music_note</i>
+          }
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="text-ui-accent mb-0.5 text-[9px] font-bold tracking-widest uppercase">
             {{ 'feature.media.jukebox.nowPlayingLabel' | transloco }}
           </div>
           @if (nowPlaying) {
-            <div class="truncate text-[13px] font-semibold text-white" [appTextTooltip]="nowPlaying.name">
+            <div class="text-ui-text truncate text-[13px] font-semibold" [appTextTooltip]="nowPlaying.name">
               {{ nowPlaying.name }}
             </div>
-            <div class="mt-px text-[11px] text-white/60">
+            <div class="text-ui-muted mt-px text-[11px]">
               {{ playback.tagLabel(getTagOf(nowPlaying)) }}
               @if (playback.isPaused()) {
                 · {{ 'feature.media.jukebox.paused' | transloco }}
               }
             </div>
+          } @else {
+            <div class="text-ui-dim truncate text-[13px] font-normal italic">
+              {{ 'feature.media.jukebox.stopped' | transloco }}
+            </div>
           }
         </div>
-        @if (nowPlaying && canOperate()) {
+        @if (nowPlaying) {
           <button
-            class="border-ui-border-panel absolute top-2 right-2 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-solid bg-black/45 p-0 text-white/80 transition-[background,color] hover:border-(--ui-danger) hover:bg-(--ui-danger-bg) hover:text-(--ui-danger) [&_.material-icons]:text-[18px]!"
+            class="bg-ui-hover border-ui-border-panel text-ui-muted inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-solid p-0 transition-[background,color] hover:border-(--ui-danger) hover:bg-(--ui-danger-bg) hover:text-(--ui-danger) [&_.material-icons]:text-[18px]!"
             (click)="stopBGM(nowPlaying)"
             [title]="'feature.media.jukebox.stopBgmSe' | transloco"
           >
             <i class="material-icons">stop</i>
           </button>
         }
-      </div>
-    } @else {
-      <div class="text-ui-accent w-8 shrink-0 text-center text-[28px] [&_.material-icons]:text-[28px]!">
-        @if (nowPlaying && playback.isPlaying()) {
-          <i class="material-icons text-ui-accent animate-[pulse_1.4s_ease-in-out_infinite]">music_note</i>
-        } @else {
-          <i class="material-icons">music_note</i>
-        }
-      </div>
-      <div class="min-w-0 flex-1">
-        <div class="text-ui-accent mb-0.5 text-[9px] font-bold tracking-widest uppercase">
-          {{ 'feature.media.jukebox.nowPlayingLabel' | transloco }}
-        </div>
-        @if (nowPlaying) {
-          <div class="text-ui-text truncate text-[13px] font-semibold" [appTextTooltip]="nowPlaying.name">
-            {{ nowPlaying.name }}
-          </div>
-          <div class="text-ui-muted mt-px text-[11px]">
-            {{ playback.tagLabel(getTagOf(nowPlaying)) }}
-            @if (playback.isPaused()) {
-              · {{ 'feature.media.jukebox.paused' | transloco }}
-            }
-          </div>
-        } @else {
-          <div class="text-ui-dim truncate text-[13px] font-normal italic">
-            {{ 'feature.media.jukebox.stopped' | transloco }}
-          </div>
-        }
-      </div>
-      @if (nowPlaying) {
-        <button
-          class="bg-ui-hover border-ui-border-panel text-ui-muted inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-solid p-0 transition-[background,color] hover:border-(--ui-danger) hover:bg-(--ui-danger-bg) hover:text-(--ui-danger) [&_.material-icons]:text-[18px]!"
-          (click)="stopBGM(nowPlaying)"
-          [title]="'feature.media.jukebox.stopBgmSe' | transloco"
-        >
-          <i class="material-icons">stop</i>
-        </button>
       }
-    }
-  </div>
-
-  @if (playback.jingle(); as jingle) {
-    <div
-      class="bg-ui-elevated border-ui-border-panel flex min-w-0 items-center gap-2 border-b border-solid px-3 py-1.5"
-      data-testid="jukebox-jingle"
-    >
-      <i class="material-icons text-ui-accent shrink-0 animate-[pulse_1.4s_ease-in-out_infinite] text-[16px]!"
-        >campaign</i
-      >
-      <div class="flex min-w-0 flex-1 flex-col">
-        <div class="flex min-w-0 items-baseline gap-1.5">
-          <span class="text-ui-accent shrink-0 text-[9px] font-bold tracking-widest uppercase">{{
-            'feature.media.jukebox.jingleHeading' | transloco
-          }}</span>
-          <span
-            class="text-ui-text min-w-0 truncate text-[12px] font-medium"
-            [appTextTooltip]="jingle.name"
-            data-testid="jukebox-jingle-name"
-            >{{ jingle.name || ('feature.media.jukebox.jingleArriving' | transloco) }}</span
-          >
-        </div>
-        <span class="text-ui-dim min-w-0 truncate text-[10px]" data-testid="jukebox-jingle-then">
-          @if (jingle.returnsTo === null) {
-            {{ 'feature.media.jukebox.jingleThenStay' | transloco }}
-          } @else if (jingle.returnsTo) {
-            {{ 'feature.media.jukebox.jingleThenResume' | transloco: { name: jingle.returnsTo } }}
-          } @else {
-            {{ 'feature.media.jukebox.jingleThenResumeUnnamed' | transloco }}
-          }
-        </span>
-      </div>
-      <button
-        type="button"
-        class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 shrink-0 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
-        (click)="playback.skipJingle()"
-        [disabled]="!canOperate()"
-        [title]="'feature.media.jukebox.jingleSkip' | transloco"
-        data-testid="jukebox-jingle-skip"
-      >
-        <i class="material-icons">skip_next</i>
-      </button>
     </div>
-  }
 
-  @if (backgroundSounds.playing().length > 0) {
+    @if (playback.jingle(); as jingle) {
+      <div
+        class="bg-ui-elevated border-ui-border-panel flex min-w-0 items-center gap-2 border-b border-solid px-3 py-1.5"
+        data-testid="jukebox-jingle"
+      >
+        <i class="material-icons text-ui-accent shrink-0 animate-[pulse_1.4s_ease-in-out_infinite] text-[16px]!"
+          >campaign</i
+        >
+        <div class="flex min-w-0 flex-1 flex-col">
+          <div class="flex min-w-0 items-baseline gap-1.5">
+            <span class="text-ui-accent shrink-0 text-[9px] font-bold tracking-widest uppercase">{{
+              'feature.media.jukebox.jingleHeading' | transloco
+            }}</span>
+            <span
+              class="text-ui-text min-w-0 truncate text-[12px] font-medium"
+              [appTextTooltip]="jingle.name"
+              data-testid="jukebox-jingle-name"
+              >{{ jingle.name || ('feature.media.jukebox.jingleArriving' | transloco) }}</span
+            >
+          </div>
+          <span class="text-ui-dim min-w-0 truncate text-[10px]" data-testid="jukebox-jingle-then">
+            @if (jingle.returnsTo === null) {
+              {{ 'feature.media.jukebox.jingleThenStay' | transloco }}
+            } @else if (jingle.returnsTo) {
+              {{ 'feature.media.jukebox.jingleThenResume' | transloco: { name: jingle.returnsTo } }}
+            } @else {
+              {{ 'feature.media.jukebox.jingleThenResumeUnnamed' | transloco }}
+            }
+          </span>
+        </div>
+        <button
+          type="button"
+          class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 shrink-0 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
+          (click)="playback.skipJingle()"
+          [disabled]="!canOperate()"
+          [title]="'feature.media.jukebox.jingleSkip' | transloco"
+          data-testid="jukebox-jingle-skip"
+        >
+          <i class="material-icons">skip_next</i>
+        </button>
+      </div>
+    }
+
+    @if (backgroundSounds.playing().length > 0) {
+      <div
+        class="bg-ui-elevated border-ui-border-panel flex flex-col gap-1 border-b border-solid px-3 py-1.5"
+        data-testid="jukebox-background-sounds"
+      >
+        <div class="flex items-center gap-1.5">
+          <i class="material-icons text-ui-accent text-[14px]!">waves</i>
+          <span class="text-ui-accent text-[9px] font-bold tracking-widest uppercase">{{
+            'feature.media.jukebox.bgsHeading' | transloco
+          }}</span>
+          <span class="text-ui-dim text-[10px] [font-variant-numeric:tabular-nums]">{{
+            backgroundSounds.playing().length
+          }}</span>
+          <button
+            type="button"
+            class="border-ui-border-panel text-ui-muted ml-auto inline-flex cursor-pointer items-center gap-0.5 rounded-full border border-solid bg-transparent px-2 py-0.5 text-[10px] font-medium transition-[background,color,border-color] hover:border-(--ui-danger) hover:bg-(--ui-danger-bg) hover:text-(--ui-danger) disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-[13px]!"
+            (click)="backgroundSounds.stopAll()"
+            [disabled]="!canOperate()"
+            data-testid="jukebox-background-stop-all"
+          >
+            <i class="material-icons">stop</i>{{ 'feature.media.jukebox.bgsStopAll' | transloco }}
+          </button>
+        </div>
+        @for (sound of backgroundSounds.playing(); track sound.audioIdentifier) {
+          <div class="flex min-w-0 items-center gap-2" data-testid="jukebox-background-sound">
+            <span class="text-ui-text min-w-0 flex-1 truncate text-[12px] font-medium">{{
+              sound.name || ('feature.media.jukebox.bgsArriving' | transloco)
+            }}</span>
+            <i
+              class="material-icons text-ui-dim shrink-0 text-[13px]!"
+              [title]="'feature.media.jukebox.bgsRoomVolume' | transloco"
+              >group</i
+            >
+            <input
+              type="range"
+              class="h-1 w-24 shrink-0 cursor-pointer [accent-color:var(--ui-accent)] disabled:cursor-default disabled:opacity-40"
+              [name]="'background-volume-' + sound.audioIdentifier"
+              min="0"
+              max="1"
+              step="0.01"
+              [value]="sound.level"
+              [disabled]="!canOperate()"
+              (input)="onBackgroundVolumeInput(sound.audioIdentifier, $event)"
+              (change)="onBackgroundVolumeChange(sound.audioIdentifier, $event)"
+              [attr.aria-label]="'feature.media.jukebox.bgsRoomVolumeOf' | transloco: { name: sound.name }"
+              data-testid="jukebox-background-volume"
+            />
+            <button
+              type="button"
+              class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm inline-flex size-7 shrink-0 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] hover:border-(--ui-danger) hover:bg-(--ui-danger-bg) hover:text-(--ui-danger) disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
+              (click)="backgroundSounds.stop(sound.audioIdentifier)"
+              [disabled]="!canOperate()"
+              [title]="'feature.media.jukebox.bgsStop' | transloco"
+              data-testid="jukebox-background-stop"
+            >
+              <i class="material-icons">stop</i>
+            </button>
+          </div>
+        }
+      </div>
+    }
+
     <div
-      class="bg-ui-elevated border-ui-border-panel flex flex-col gap-1 border-b border-solid px-3 py-1.5"
-      data-testid="jukebox-background-sounds"
+      class="bg-ui-panel border-ui-border-panel flex flex-col gap-1 border-b border-solid px-2.5 pt-1.5 pb-1"
+      data-testid="jukebox-transport"
     >
       <div class="flex items-center gap-1.5">
-        <i class="material-icons text-ui-accent text-[14px]!">waves</i>
-        <span class="text-ui-accent text-[9px] font-bold tracking-widest uppercase">{{
-          'feature.media.jukebox.bgsHeading' | transloco
+        <button
+          type="button"
+          class="text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[13px]!"
+          [class.text-ui-accent!]="isSeekLocked()"
+          (click)="playback.toggleSeekLock()"
+          [disabled]="!canOperate()"
+          [title]="
+            isSeekLocked()
+              ? ('feature.media.miniJukebox.seekUnlock' | transloco)
+              : ('feature.media.miniJukebox.seekLock' | transloco)
+          "
+          [attr.aria-label]="
+            isSeekLocked()
+              ? ('feature.media.miniJukebox.seekUnlock' | transloco)
+              : ('feature.media.miniJukebox.seekLock' | transloco)
+          "
+        >
+          <i class="material-icons">{{ isSeekLocked() ? 'lock' : 'lock_open' }}</i>
+        </button>
+        <input
+          type="range"
+          class="h-1 min-w-0 flex-1 cursor-pointer [accent-color:var(--ui-accent)] disabled:cursor-default disabled:opacity-40"
+          name="jukebox-seek"
+          min="0"
+          max="100"
+          step="0.1"
+          [value]="seekBar.displayProgress() * 100"
+          [disabled]="!canOperate() || !playback.isPlaying() || isSeekLocked()"
+          (input)="seekBar.onInput($event)"
+          (change)="seekBar.onCommit($event)"
+          [attr.aria-label]="'feature.media.jukebox.seek' | transloco"
+        />
+        <span
+          class="text-ui-dim w-20 shrink-0 text-right text-[10px] [font-variant-numeric:tabular-nums]"
+          data-testid="jukebox-time"
+          >{{ timeDisplay() }}</span
+        >
+      </div>
+      <div class="flex items-center justify-center gap-1">
+        <button
+          type="button"
+          class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[20px]!"
+          [class.text-ui-accent!]="playback.isShuffled()"
+          (click)="playback.toggleShuffle()"
+          [disabled]="!canChangeModes()"
+          [title]="
+            (playback.isShuffled()
+              ? ('feature.media.miniJukebox.shuffleOn' | transloco)
+              : ('feature.media.miniJukebox.shuffleOff' | transloco)) +
+            (canChangeModes() ? '' : ('feature.media.jukebox.gmOnlySuffix' | transloco))
+          "
+          [attr.aria-pressed]="playback.isShuffled()"
+          data-testid="jukebox-shuffle"
+        >
+          <i class="material-icons">shuffle</i>
+        </button>
+        <button
+          type="button"
+          class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[22px]!"
+          (click)="playback.previous()"
+          [disabled]="!canOperate() || !playback.queue().length"
+          [title]="'feature.media.miniJukebox.prev' | transloco"
+          data-testid="jukebox-prev"
+        >
+          <i class="material-icons">skip_previous</i>
+        </button>
+        <button
+          type="button"
+          class="bg-ui-accent-bg border-ui-accent text-ui-accent hover:bg-ui-hover m-0 inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-solid p-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[26px]!"
+          (click)="playback.togglePlayPause()"
+          [disabled]="!canOperate() || (!playback.isPlaying() && !playback.isPaused() && !playback.queue().length)"
+          [title]="
+            playback.isPlaying()
+              ? ('feature.media.miniJukebox.pause' | transloco)
+              : ('feature.media.miniJukebox.play' | transloco)
+          "
+          data-testid="jukebox-play-pause"
+        >
+          <i class="material-icons">{{ playback.isPlaying() ? 'pause' : 'play_arrow' }}</i>
+        </button>
+        <button
+          type="button"
+          class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[22px]!"
+          (click)="playback.next()"
+          [disabled]="!canOperate() || !playback.queue().length"
+          [title]="'feature.media.miniJukebox.next' | transloco"
+          data-testid="jukebox-next"
+        >
+          <i class="material-icons">skip_next</i>
+        </button>
+        <button
+          type="button"
+          class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[20px]!"
+          [class.text-ui-accent!]="playback.repeatMode() !== 'none'"
+          (click)="playback.cycleRepeatMode()"
+          [disabled]="!canChangeModes()"
+          [title]="
+            (playback.repeatMode() === 'one'
+              ? ('feature.media.miniJukebox.repeatOne' | transloco)
+              : playback.repeatMode() === 'all'
+                ? ('feature.media.miniJukebox.repeatAll' | transloco)
+                : ('feature.media.miniJukebox.repeatOff' | transloco)) +
+            (canChangeModes() ? '' : ('feature.media.jukebox.gmOnlySuffix' | transloco))
+          "
+          data-testid="jukebox-repeat"
+        >
+          <i class="material-icons">{{ playback.repeatMode() === 'one' ? 'repeat_one' : 'repeat' }}</i>
+        </button>
+      </div>
+      <div class="text-ui-dim flex min-w-0 items-center justify-center gap-1 text-[10px]">
+        <i class="material-icons shrink-0 text-[12px]!">queue_music</i>
+        <span
+          class="truncate"
+          data-testid="jukebox-active-playlist"
+          [appTextTooltip]="playback.activePlaylist()?.label"
+          >{{ playback.activePlaylist()?.label }}</span
+        >
+      </div>
+    </div>
+
+    <div class="bg-ui-panel border-ui-border-panel flex flex-col gap-0 border-b border-solid px-3 py-2">
+      <div class="flex items-center gap-1.5 pb-0.5" data-testid="jukebox-own-volumes">
+        <i class="material-icons text-ui-accent w-4 shrink-0 text-center text-[13px]!">person</i>
+        <span class="text-ui-text shrink-0 text-[11px] font-semibold">{{
+          'feature.media.jukebox.ownVolumeHeading' | transloco
         }}</span>
-        <span class="text-ui-dim text-[10px] [font-variant-numeric:tabular-nums]">{{
-          backgroundSounds.playing().length
+        <span class="text-ui-dim min-w-0 flex-1 truncate text-[10px]">{{
+          'feature.media.jukebox.ownVolumeNote' | transloco
         }}</span>
         <button
           type="button"
-          class="border-ui-border-panel text-ui-muted ml-auto inline-flex cursor-pointer items-center gap-0.5 rounded-full border border-solid bg-transparent px-2 py-0.5 text-[10px] font-medium transition-[background,color,border-color] hover:border-(--ui-danger) hover:bg-(--ui-danger-bg) hover:text-(--ui-danger) disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-[13px]!"
-          (click)="backgroundSounds.stopAll()"
-          [disabled]="!canOperate()"
-          data-testid="jukebox-background-stop-all"
+          class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-full border border-solid bg-transparent px-2 py-0.5 text-[10px] font-medium transition-[background,color] [&_.material-icons]:text-[13px]!"
+          [title]="'feature.soundSettings.openAll' | transloco"
+          data-testid="jukebox-open-sound-settings"
+          (click)="openSoundSettings()"
         >
-          <i class="material-icons">stop</i>{{ 'feature.media.jukebox.bgsStopAll' | transloco }}
+          <i class="material-icons">tune</i>{{ 'common.panel.soundSettings' | transloco }}
         </button>
       </div>
-      @for (sound of backgroundSounds.playing(); track sound.audioIdentifier) {
-        <div class="flex min-w-0 items-center gap-2" data-testid="jukebox-background-sound">
-          <span class="text-ui-text min-w-0 flex-1 truncate text-[12px] font-medium">{{
-            sound.name || ('feature.media.jukebox.bgsArriving' | transloco)
-          }}</span>
-          <i
-            class="material-icons text-ui-dim shrink-0 text-[13px]!"
-            [title]="'feature.media.jukebox.bgsRoomVolume' | transloco"
-            >group</i
-          >
-          <input
-            type="range"
-            class="h-1 w-24 shrink-0 cursor-pointer [accent-color:var(--ui-accent)] disabled:cursor-default disabled:opacity-40"
-            [name]="'background-volume-' + sound.audioIdentifier"
-            min="0"
-            max="1"
-            step="0.01"
-            [value]="sound.level"
-            [disabled]="!canOperate()"
-            (input)="onBackgroundVolumeInput(sound.audioIdentifier, $event)"
-            (change)="onBackgroundVolumeChange(sound.audioIdentifier, $event)"
-            [attr.aria-label]="'feature.media.jukebox.bgsRoomVolumeOf' | transloco: { name: sound.name }"
-            data-testid="jukebox-background-volume"
-          />
-          <button
-            type="button"
-            class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm inline-flex size-7 shrink-0 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] hover:border-(--ui-danger) hover:bg-(--ui-danger-bg) hover:text-(--ui-danger) disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
-            (click)="backgroundSounds.stop(sound.audioIdentifier)"
-            [disabled]="!canOperate()"
-            [title]="'feature.media.jukebox.bgsStop' | transloco"
-            data-testid="jukebox-background-stop"
-          >
-            <i class="material-icons">stop</i>
-          </button>
-        </div>
+      @for (row of ownVolumeRows; track row.kind) {
+        <ui-volume-row
+          [icon]="row.icon"
+          [label]="row.label | transloco"
+          [name]="row.name"
+          [value]="personalVolumes.get(row.kind)"
+          [muted]="personalVolumes.isMuted(row.kind)"
+          (valueChange)="personalVolumes.set(row.kind, $event)"
+          (mutedChange)="personalVolumes.setMuted(row.kind, $event)"
+        />
       }
-    </div>
-  }
-
-  <div
-    class="bg-ui-panel border-ui-border-panel flex flex-col gap-1 border-b border-solid px-2.5 pt-1.5 pb-1"
-    data-testid="jukebox-transport"
-  >
-    <div class="flex items-center gap-1.5">
-      <button
-        type="button"
-        class="text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[13px]!"
-        [class.text-ui-accent!]="isSeekLocked()"
-        (click)="playback.toggleSeekLock()"
-        [disabled]="!canOperate()"
-        [title]="
-          isSeekLocked()
-            ? ('feature.media.miniJukebox.seekUnlock' | transloco)
-            : ('feature.media.miniJukebox.seekLock' | transloco)
-        "
-        [attr.aria-label]="
-          isSeekLocked()
-            ? ('feature.media.miniJukebox.seekUnlock' | transloco)
-            : ('feature.media.miniJukebox.seekLock' | transloco)
-        "
-      >
-        <i class="material-icons">{{ isSeekLocked() ? 'lock' : 'lock_open' }}</i>
-      </button>
-      <input
-        type="range"
-        class="h-1 min-w-0 flex-1 cursor-pointer [accent-color:var(--ui-accent)] disabled:cursor-default disabled:opacity-40"
-        name="jukebox-seek"
-        min="0"
-        max="100"
-        step="0.1"
-        [value]="seekBar.displayProgress() * 100"
-        [disabled]="!canOperate() || !playback.isPlaying() || isSeekLocked()"
-        (input)="seekBar.onInput($event)"
-        (change)="seekBar.onCommit($event)"
-        [attr.aria-label]="'feature.media.jukebox.seek' | transloco"
-      />
-      <span
-        class="text-ui-dim w-20 shrink-0 text-right text-[10px] [font-variant-numeric:tabular-nums]"
-        data-testid="jukebox-time"
-        >{{ timeDisplay() }}</span
-      >
-    </div>
-    <div class="flex items-center justify-center gap-1">
-      <button
-        type="button"
-        class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[20px]!"
-        [class.text-ui-accent!]="playback.isShuffled()"
-        (click)="playback.toggleShuffle()"
-        [disabled]="!canChangeModes()"
-        [title]="
-          (playback.isShuffled()
-            ? ('feature.media.miniJukebox.shuffleOn' | transloco)
-            : ('feature.media.miniJukebox.shuffleOff' | transloco)) +
-          (canChangeModes() ? '' : ('feature.media.jukebox.gmOnlySuffix' | transloco))
-        "
-        [attr.aria-pressed]="playback.isShuffled()"
-        data-testid="jukebox-shuffle"
-      >
-        <i class="material-icons">shuffle</i>
-      </button>
-      <button
-        type="button"
-        class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[22px]!"
-        (click)="playback.previous()"
-        [disabled]="!canOperate() || !playback.queue().length"
-        [title]="'feature.media.miniJukebox.prev' | transloco"
-        data-testid="jukebox-prev"
-      >
-        <i class="material-icons">skip_previous</i>
-      </button>
-      <button
-        type="button"
-        class="bg-ui-accent-bg border-ui-accent text-ui-accent hover:bg-ui-hover m-0 inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-solid p-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[26px]!"
-        (click)="playback.togglePlayPause()"
-        [disabled]="!canOperate() || (!playback.isPlaying() && !playback.isPaused() && !playback.queue().length)"
-        [title]="
-          playback.isPlaying()
-            ? ('feature.media.miniJukebox.pause' | transloco)
-            : ('feature.media.miniJukebox.play' | transloco)
-        "
-        data-testid="jukebox-play-pause"
-      >
-        <i class="material-icons">{{ playback.isPlaying() ? 'pause' : 'play_arrow' }}</i>
-      </button>
-      <button
-        type="button"
-        class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[22px]!"
-        (click)="playback.next()"
-        [disabled]="!canOperate() || !playback.queue().length"
-        [title]="'feature.media.miniJukebox.next' | transloco"
-        data-testid="jukebox-next"
-      >
-        <i class="material-icons">skip_next</i>
-      </button>
-      <button
-        type="button"
-        class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[20px]!"
-        [class.text-ui-accent!]="playback.repeatMode() !== 'none'"
-        (click)="playback.cycleRepeatMode()"
-        [disabled]="!canChangeModes()"
-        [title]="
-          (playback.repeatMode() === 'one'
-            ? ('feature.media.miniJukebox.repeatOne' | transloco)
-            : playback.repeatMode() === 'all'
-              ? ('feature.media.miniJukebox.repeatAll' | transloco)
-              : ('feature.media.miniJukebox.repeatOff' | transloco)) +
-          (canChangeModes() ? '' : ('feature.media.jukebox.gmOnlySuffix' | transloco))
-        "
-        data-testid="jukebox-repeat"
-      >
-        <i class="material-icons">{{ playback.repeatMode() === 'one' ? 'repeat_one' : 'repeat' }}</i>
-      </button>
-    </div>
-    <div class="text-ui-dim flex min-w-0 items-center justify-center gap-1 text-[10px]">
-      <i class="material-icons shrink-0 text-[12px]!">queue_music</i>
-      <span
-        class="truncate"
-        data-testid="jukebox-active-playlist"
-        [appTextTooltip]="playback.activePlaylist()?.label"
-        >{{ playback.activePlaylist()?.label }}</span
-      >
-    </div>
-  </div>
-
-  <div class="bg-ui-panel border-ui-border-panel flex flex-col gap-0 border-b border-solid px-3 py-2">
-    <div class="flex items-center gap-1.5 pb-0.5" data-testid="jukebox-own-volumes">
-      <i class="material-icons text-ui-accent w-4 shrink-0 text-center text-[13px]!">person</i>
-      <span class="text-ui-text shrink-0 text-[11px] font-semibold">{{
-        'feature.media.jukebox.ownVolumeHeading' | transloco
-      }}</span>
-      <span class="text-ui-dim min-w-0 flex-1 truncate text-[10px]">{{
-        'feature.media.jukebox.ownVolumeNote' | transloco
-      }}</span>
-      <button
-        type="button"
-        class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-full border border-solid bg-transparent px-2 py-0.5 text-[10px] font-medium transition-[background,color] [&_.material-icons]:text-[13px]!"
-        [title]="'feature.soundSettings.openAll' | transloco"
-        data-testid="jukebox-open-sound-settings"
-        (click)="openSoundSettings()"
-      >
-        <i class="material-icons">tune</i>{{ 'common.panel.soundSettings' | transloco }}
-      </button>
-    </div>
-    @for (row of ownVolumeRows; track row.kind) {
+      <div class="border-ui-border-panel mt-1.5 border-t border-solid pt-1.5"></div>
+      <div class="flex items-baseline gap-1.5 pb-0.5" data-testid="jukebox-room-volumes">
+        <i class="material-icons text-ui-accent w-4 shrink-0 self-center text-center text-[13px]!">group</i>
+        <span class="text-ui-text text-[11px] font-semibold">{{
+          'feature.media.jukebox.roomVolumeHeading' | transloco
+        }}</span>
+        <span class="text-ui-dim min-w-0 truncate text-[10px]">{{
+          'feature.media.jukebox.roomVolumeNote' | transloco
+        }}</span>
+      </div>
       <ui-volume-row
-        [icon]="row.icon"
-        [label]="row.label | transloco"
-        [name]="row.name"
-        [value]="personalVolumes.get(row.kind)"
-        [muted]="personalVolumes.isMuted(row.kind)"
-        (valueChange)="personalVolumes.set(row.kind, $event)"
-        (mutedChange)="personalVolumes.setMuted(row.kind, $event)"
-      />
-    }
-    <div class="border-ui-border-panel mt-1.5 border-t border-solid pt-1.5"></div>
-    <div class="flex items-baseline gap-1.5 pb-0.5" data-testid="jukebox-room-volumes">
-      <i class="material-icons text-ui-accent w-4 shrink-0 self-center text-center text-[13px]!">group</i>
-      <span class="text-ui-text text-[11px] font-semibold">{{
-        'feature.media.jukebox.roomVolumeHeading' | transloco
-      }}</span>
-      <span class="text-ui-dim min-w-0 truncate text-[10px]">{{
-        'feature.media.jukebox.roomVolumeNote' | transloco
-      }}</span>
-    </div>
-    <ui-volume-row
-      icon="group"
-      [label]="'feature.media.jukebox.roomLabel' | transloco"
-      name="room-volume"
-      [value]="roomVolumes.volume()"
-      [max]="2"
-      [canMute]="false"
-      [disabled]="!roomVolumes.canChange()"
-      (valueChange)="roomVolumes.set($event)"
-    />
-    @for (row of roomVolumeRows; track row.kind) {
-      <ui-volume-row
-        [icon]="row.icon"
-        [label]="row.label | transloco"
-        [name]="row.name"
-        [value]="roomVolumes.volumes()[row.kind]"
+        icon="group"
+        [label]="'feature.media.jukebox.roomLabel' | transloco"
+        name="room-volume"
+        [value]="roomVolumes.volume()"
         [max]="2"
         [canMute]="false"
         [disabled]="!roomVolumes.canChange()"
-        (valueChange)="roomVolumes.setKind(row.kind, $event)"
+        (valueChange)="roomVolumes.set($event)"
       />
-    }
-  </div>
-
-  <div class="bg-ui-panel border-ui-border-panel shrink-0 border-b border-solid px-2.5 py-2">
-    <div class="narrow:flex-col flex gap-0.5 rounded-[7px] bg-black/22 p-0.75">
-      <button
-        class="text-ui-muted inline-flex flex-1 cursor-pointer items-center justify-center gap-1.25 rounded-[5px] border-none bg-transparent px-2.5 py-1.75 text-[12px] font-medium transition-[background,color,box-shadow] select-none hover:bg-white/7 hover:text-(--ui-text) [&_.material-icons]:text-[15px]!"
-        [class.bg-ui-elevated!]="viewMode() === 'library'"
-        [class.text-ui-accent!]="viewMode() === 'library'"
-        [class.font-semibold!]="viewMode() === 'library'"
-        [class.shadow-[0_1px_4px_rgba(0,0,0,0.45)]]="viewMode() === 'library'"
-        (click)="viewMode.set('library')"
-        data-testid="jukebox-tab-library"
-      >
-        <i class="material-icons">library_music</i>{{ 'feature.media.jukebox.tabLibrary' | transloco }}
-      </button>
-      <button
-        class="text-ui-muted inline-flex flex-1 cursor-pointer items-center justify-center gap-1.25 rounded-[5px] border-none bg-transparent px-2.5 py-1.75 text-[12px] font-medium transition-[background,color,box-shadow] select-none hover:bg-white/7 hover:text-(--ui-text) [&_.material-icons]:text-[15px]!"
-        [class.bg-ui-elevated!]="viewMode() === 'playlist'"
-        [class.text-ui-accent!]="viewMode() === 'playlist'"
-        [class.font-semibold!]="viewMode() === 'playlist'"
-        [class.shadow-[0_1px_4px_rgba(0,0,0,0.45)]]="viewMode() === 'playlist'"
-        (click)="viewMode.set('playlist')"
-        data-testid="jukebox-tab-playlist"
-      >
-        <i class="material-icons">queue_music</i>{{ 'feature.media.jukebox.tabPlaylist' | transloco }}
-      </button>
-    </div>
-  </div>
-
-  @if (viewMode() === 'library') {
-    <div
-      class="bg-ui-panel border-ui-border-panel sticky -top-2 z-2 -mx-2 flex shrink-0 flex-wrap gap-1 border-b border-solid px-2.5 py-1.5"
-    >
-      <button
-        class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text inline-flex cursor-pointer items-center rounded-full border border-solid bg-transparent px-2.5 py-0.75 text-[11px] font-medium whitespace-nowrap transition-[background,color,border-color] select-none"
-        [class.bg-ui-accent-bg!]="selectTag() === null"
-        [class.text-ui-accent!]="selectTag() === null"
-        [class.border-ui-accent!]="selectTag() === null"
-        (click)="selectTag.set(null)"
-      >
-        {{ 'feature.media.jukebox.tagAll' | transloco }}
-      </button>
-      @for (tag of tagList(); track tag) {
-        <button
-          class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text inline-flex cursor-pointer items-center rounded-full border border-solid bg-transparent px-2.5 py-0.75 text-[11px] font-medium whitespace-nowrap transition-[background,color,border-color] select-none"
-          [class.bg-ui-accent-bg!]="selectTag() === tag"
-          [class.text-ui-accent!]="selectTag() === tag"
-          [class.border-ui-accent!]="selectTag() === tag"
-          (click)="selectTag.set(tag)"
-        >
-          {{ playback.tagLabel(tag) }}
-        </button>
+      @for (row of roomVolumeRows; track row.kind) {
+        <ui-volume-row
+          [icon]="row.icon"
+          [label]="row.label | transloco"
+          [name]="row.name"
+          [value]="roomVolumes.volumes()[row.kind]"
+          [max]="2"
+          [canMute]="false"
+          [disabled]="!roomVolumes.canChange()"
+          (valueChange)="roomVolumes.setKind(row.kind, $event)"
+        />
       }
     </div>
 
-    <div class="flex flex-1 flex-col overflow-y-auto">
-      @for (row of rows(); track row.audio.identifier) {
-        @let audio = row.audio;
-        @let audioTag = row.tag;
-        @let sePlaying = audioTag === 'SE' && isSePlaying(audio);
-        <div
-          class="border-ui-border-panel hover:bg-ui-hover flex items-center gap-2 border-b border-solid px-2.5 py-1.5 transition-[background]"
-          (contextmenu)="onLibraryContextMenu($event, audio)"
-          [class.bg-ui-accent-bg!]="audio === nowPlaying || (audio === auditionPlayer.audio && !auditionPlayer.paused)"
-          [class.pl-1.75!]="audio === nowPlaying || (audio === auditionPlayer.audio && !auditionPlayer.paused)"
-          [class.border-l-[3px]]="audio === nowPlaying || (audio === auditionPlayer.audio && !auditionPlayer.paused)"
-          [class.border-l-ui-accent!]="audio === nowPlaying"
-          [class.border-l-ui-dim!]="audio === auditionPlayer.audio && !auditionPlayer.paused && audio !== nowPlaying"
+    <div class="bg-ui-panel border-ui-border-panel shrink-0 border-b border-solid px-2.5 py-2">
+      <div class="narrow:flex-col flex gap-0.5 rounded-[7px] bg-black/22 p-0.75">
+        <button
+          class="text-ui-muted inline-flex flex-1 cursor-pointer items-center justify-center gap-1.25 rounded-[5px] border-none bg-transparent px-2.5 py-1.75 text-[12px] font-medium transition-[background,color,box-shadow] select-none hover:bg-white/7 hover:text-(--ui-text) [&_.material-icons]:text-[15px]!"
+          [class.bg-ui-elevated!]="viewMode() === 'library'"
+          [class.text-ui-accent!]="viewMode() === 'library'"
+          [class.font-semibold!]="viewMode() === 'library'"
+          [class.shadow-[0_1px_4px_rgba(0,0,0,0.45)]]="viewMode() === 'library'"
+          (click)="viewMode.set('library')"
+          data-testid="jukebox-tab-library"
         >
-          <div class="w-5 shrink-0 text-center">
-            @if (audio === nowPlaying) {
-              <i class="material-icons text-ui-accent text-base!">library_music</i>
-            } @else if (audio.identifier === playback.jingle()?.identifier) {
-              <i class="material-icons text-ui-accent text-base!">campaign</i>
-            } @else if (sePlaying) {
-              <i class="material-icons text-ui-accent text-base!">graphic_eq</i>
-            } @else if (row.isBackgroundSound && backgroundSounds.isPlaying(audio)) {
-              <i class="material-icons text-ui-accent text-base!">waves</i>
-            } @else if (audio === auditionPlayer.audio && !auditionPlayer.paused) {
-              <i class="material-icons text-ui-muted text-base!">headphones</i>
-            } @else {
-              <i class="material-icons text-ui-dim text-base! opacity-40">music_note</i>
-            }
-          </div>
-          <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-            <div class="flex min-w-0 items-baseline gap-1.5">
-              <div class="text-ui-text min-w-0 truncate text-[12px] font-medium" [appTextTooltip]="audio.name">
-                {{ audio.name }}
-              </div>
-              @if (playback.tempos().get(audio.identifier); as bpm) {
-                <span
-                  class="text-ui-dim shrink-0 text-[10px] [font-variant-numeric:tabular-nums]"
-                  title="BPM"
-                  data-testid="jukebox-track-bpm"
-                  >{{ bpm }}</span
-                >
+          <i class="material-icons">library_music</i>{{ 'feature.media.jukebox.tabLibrary' | transloco }}
+        </button>
+        <button
+          class="text-ui-muted inline-flex flex-1 cursor-pointer items-center justify-center gap-1.25 rounded-[5px] border-none bg-transparent px-2.5 py-1.75 text-[12px] font-medium transition-[background,color,box-shadow] select-none hover:bg-white/7 hover:text-(--ui-text) [&_.material-icons]:text-[15px]!"
+          [class.bg-ui-elevated!]="viewMode() === 'playlist'"
+          [class.text-ui-accent!]="viewMode() === 'playlist'"
+          [class.font-semibold!]="viewMode() === 'playlist'"
+          [class.shadow-[0_1px_4px_rgba(0,0,0,0.45)]]="viewMode() === 'playlist'"
+          (click)="viewMode.set('playlist')"
+          data-testid="jukebox-tab-playlist"
+        >
+          <i class="material-icons">queue_music</i>{{ 'feature.media.jukebox.tabPlaylist' | transloco }}
+        </button>
+      </div>
+    </div>
+  </div>
+  <div class="low:flex low:min-w-0 low:flex-1 low:flex-col low:overflow-y-auto contents">
+    @if (viewMode() === 'library') {
+      <div
+        class="bg-ui-panel border-ui-border-panel sticky -top-2 z-2 -mx-2 flex shrink-0 flex-wrap gap-1 border-b border-solid px-2.5 py-1.5"
+      >
+        <button
+          class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text inline-flex cursor-pointer items-center rounded-full border border-solid bg-transparent px-2.5 py-0.75 text-[11px] font-medium whitespace-nowrap transition-[background,color,border-color] select-none"
+          [class.bg-ui-accent-bg!]="selectTag() === null"
+          [class.text-ui-accent!]="selectTag() === null"
+          [class.border-ui-accent!]="selectTag() === null"
+          (click)="selectTag.set(null)"
+        >
+          {{ 'feature.media.jukebox.tagAll' | transloco }}
+        </button>
+        @for (tag of tagList(); track tag) {
+          <button
+            class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text inline-flex cursor-pointer items-center rounded-full border border-solid bg-transparent px-2.5 py-0.75 text-[11px] font-medium whitespace-nowrap transition-[background,color,border-color] select-none"
+            [class.bg-ui-accent-bg!]="selectTag() === tag"
+            [class.text-ui-accent!]="selectTag() === tag"
+            [class.border-ui-accent!]="selectTag() === tag"
+            (click)="selectTag.set(tag)"
+          >
+            {{ playback.tagLabel(tag) }}
+          </button>
+        }
+      </div>
+
+      <div class="flex flex-1 flex-col overflow-y-auto">
+        @for (row of rows(); track row.audio.identifier) {
+          @let audio = row.audio;
+          @let audioTag = row.tag;
+          @let sePlaying = audioTag === 'SE' && isSePlaying(audio);
+          <div
+            class="border-ui-border-panel hover:bg-ui-hover flex items-center gap-2 border-b border-solid px-2.5 py-1.5 transition-[background]"
+            (contextmenu)="onLibraryContextMenu($event, audio)"
+            [class.bg-ui-accent-bg!]="
+              audio === nowPlaying || (audio === auditionPlayer.audio && !auditionPlayer.paused)
+            "
+            [class.pl-1.75!]="audio === nowPlaying || (audio === auditionPlayer.audio && !auditionPlayer.paused)"
+            [class.border-l-[3px]]="audio === nowPlaying || (audio === auditionPlayer.audio && !auditionPlayer.paused)"
+            [class.border-l-ui-accent!]="audio === nowPlaying"
+            [class.border-l-ui-dim!]="audio === auditionPlayer.audio && !auditionPlayer.paused && audio !== nowPlaying"
+          >
+            <div class="w-5 shrink-0 text-center">
+              @if (audio === nowPlaying) {
+                <i class="material-icons text-ui-accent text-base!">library_music</i>
+              } @else if (audio.identifier === playback.jingle()?.identifier) {
+                <i class="material-icons text-ui-accent text-base!">campaign</i>
+              } @else if (sePlaying) {
+                <i class="material-icons text-ui-accent text-base!">graphic_eq</i>
+              } @else if (row.isBackgroundSound && backgroundSounds.isPlaying(audio)) {
+                <i class="material-icons text-ui-accent text-base!">waves</i>
+              } @else if (audio === auditionPlayer.audio && !auditionPlayer.paused) {
+                <i class="material-icons text-ui-muted text-base!">headphones</i>
+              } @else {
+                <i class="material-icons text-ui-dim text-base! opacity-40">music_note</i>
               }
             </div>
-            <select
-              class="bg-ui-input border-ui-border-panel text-ui-muted rounded-ui-sm focus:border-ui-accent w-fit cursor-pointer border border-solid px-1 py-px text-[10px] outline-none disabled:cursor-not-allowed disabled:opacity-40"
-              [ngModel]="audioTag"
-              (ngModelChange)="setTagOf(audio, $event)"
-              [disabled]="!canOperate() || isOnAnyPlaylist(audio)"
-              [title]="isOnAnyPlaylist(audio) ? ('feature.media.jukebox.tagDisabled' | transloco) : ''"
-            >
-              @for (tag of tagList(); track tag) {
-                <option [value]="tag">{{ playback.tagLabel(tag) }}</option>
-              }
-            </select>
-          </div>
-          <div class="flex shrink-0 gap-1">
-            @if (audio !== auditionPlayer.audio || auditionPlayer.paused) {
-              <button
-                class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
-                (click)="play(audio)"
-                [disabled]="!audio.isReady"
-                [title]="'feature.media.jukebox.preview' | transloco"
+            <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <div class="flex min-w-0 items-baseline gap-1.5">
+                <div class="text-ui-text min-w-0 truncate text-[12px] font-medium" [appTextTooltip]="audio.name">
+                  {{ audio.name }}
+                </div>
+                @if (playback.tempos().get(audio.identifier); as bpm) {
+                  <span
+                    class="text-ui-dim shrink-0 text-[10px] [font-variant-numeric:tabular-nums]"
+                    title="BPM"
+                    data-testid="jukebox-track-bpm"
+                    >{{ bpm }}</span
+                  >
+                }
+              </div>
+              <select
+                class="bg-ui-input border-ui-border-panel text-ui-muted rounded-ui-sm focus:border-ui-accent w-fit cursor-pointer border border-solid px-1 py-px text-[10px] outline-none disabled:cursor-not-allowed disabled:opacity-40"
+                [ngModel]="audioTag"
+                (ngModelChange)="setTagOf(audio, $event)"
+                [disabled]="!canOperate() || isOnAnyPlaylist(audio)"
+                [title]="isOnAnyPlaylist(audio) ? ('feature.media.jukebox.tagDisabled' | transloco) : ''"
               >
-                <i class="material-icons">headphones</i>
-              </button>
-            } @else {
-              <button
-                class="bg-ui-accent-bg border-ui-accent text-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] [&_.material-icons]:text-base!"
-                (click)="stop()"
-                [title]="'feature.media.jukebox.previewStop' | transloco"
-              >
-                <i class="material-icons">stop</i>
-              </button>
-            }
-            @if (audioTag === 'SE') {
-              @if (sePlaying) {
+                @for (tag of tagList(); track tag) {
+                  <option [value]="tag">{{ playback.tagLabel(tag) }}</option>
+                }
+              </select>
+            </div>
+            <div class="flex shrink-0 gap-1">
+              @if (audio !== auditionPlayer.audio || auditionPlayer.paused) {
                 <button
-                  class="bg-ui-accent-bg border-ui-accent text-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
-                  (click)="stopSE(audio)"
-                  [disabled]="!canOperate()"
-                  [title]="'feature.media.jukebox.stopSE' | transloco"
+                  class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
+                  (click)="play(audio)"
+                  [disabled]="!audio.isReady"
+                  [title]="'feature.media.jukebox.preview' | transloco"
+                >
+                  <i class="material-icons">headphones</i>
+                </button>
+              } @else {
+                <button
+                  class="bg-ui-accent-bg border-ui-accent text-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] [&_.material-icons]:text-base!"
+                  (click)="stop()"
+                  [title]="'feature.media.jukebox.previewStop' | transloco"
                 >
                   <i class="material-icons">stop</i>
                 </button>
-              } @else {
+              }
+              @if (audioTag === 'SE') {
+                @if (sePlaying) {
+                  <button
+                    class="bg-ui-accent-bg border-ui-accent text-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
+                    (click)="stopSE(audio)"
+                    [disabled]="!canOperate()"
+                    [title]="'feature.media.jukebox.stopSE' | transloco"
+                  >
+                    <i class="material-icons">stop</i>
+                  </button>
+                } @else {
+                  <button
+                    class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
+                    (click)="playBGM(audio)"
+                    [disabled]="!canOperate() || !audio.isReady"
+                    [title]="'feature.media.jukebox.playSE' | transloco"
+                  >
+                    <i class="material-icons">play_arrow</i>
+                  </button>
+                }
+              } @else if (row.isBackgroundSound) {
+                @if (backgroundSounds.isPlaying(audio)) {
+                  <button
+                    class="bg-ui-accent-bg border-ui-accent text-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
+                    (click)="backgroundSounds.toggle(audio)"
+                    [disabled]="!canOperate()"
+                    [title]="'feature.media.jukebox.bgsStop' | transloco"
+                    data-testid="jukebox-background-toggle"
+                  >
+                    <i class="material-icons">stop</i>
+                  </button>
+                } @else {
+                  <button
+                    class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
+                    (click)="backgroundSounds.toggle(audio)"
+                    [disabled]="!canOperate() || !audio.isReady"
+                    [title]="'feature.media.jukebox.bgsPlay' | transloco"
+                    data-testid="jukebox-background-toggle"
+                  >
+                    <i class="material-icons">play_arrow</i>
+                  </button>
+                }
+              } @else if (audio !== nowPlaying) {
                 <button
                   class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
                   (click)="playBGM(audio)"
                   [disabled]="!canOperate() || !audio.isReady"
-                  [title]="'feature.media.jukebox.playSE' | transloco"
+                  [title]="'feature.media.jukebox.playBGM' | transloco"
                 >
                   <i class="material-icons">play_arrow</i>
-                </button>
-              }
-            } @else if (row.isBackgroundSound) {
-              @if (backgroundSounds.isPlaying(audio)) {
-                <button
-                  class="bg-ui-accent-bg border-ui-accent text-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
-                  (click)="backgroundSounds.toggle(audio)"
-                  [disabled]="!canOperate()"
-                  [title]="'feature.media.jukebox.bgsStop' | transloco"
-                  data-testid="jukebox-background-toggle"
-                >
-                  <i class="material-icons">stop</i>
                 </button>
               } @else {
                 <button
+                  class="bg-ui-accent-bg border-ui-accent text-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
+                  (click)="stopBGM(audio)"
+                  [disabled]="!canOperate()"
+                  [title]="'feature.media.jukebox.stop' | transloco"
+                >
+                  <i class="material-icons">stop</i>
+                </button>
+              }
+              @if (row.isMusic) {
+                <button
                   class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
-                  (click)="backgroundSounds.toggle(audio)"
+                  (click)="playJingle(audio)"
                   [disabled]="!canOperate() || !audio.isReady"
-                  [title]="'feature.media.jukebox.bgsPlay' | transloco"
-                  data-testid="jukebox-background-toggle"
+                  [title]="'feature.media.jukebox.playJingle' | transloco"
+                  data-testid="jukebox-play-jingle"
+                >
+                  <i class="material-icons">campaign</i>
+                </button>
+              }
+              @if (audioTag === 'BGM') {
+                @if (!isInPlaylist(audio)) {
+                  <button
+                    class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
+                    (click)="addToPlaylist(audio)"
+                    [disabled]="!canOperate()"
+                    [title]="'feature.media.jukebox.addToPlaylistNamed' | transloco: { name: viewedPlaylist()?.label }"
+                  >
+                    <i class="material-icons">playlist_add</i>
+                  </button>
+                } @else {
+                  <button
+                    class="bg-ui-accent-bg border-ui-accent text-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
+                    (click)="removeFromPlaylist(audio)"
+                    [disabled]="!canOperate()"
+                    [title]="
+                      'feature.media.jukebox.removeFromPlaylistNamed' | transloco: { name: viewedPlaylist()?.label }
+                    "
+                  >
+                    <i class="material-icons">playlist_add_check</i>
+                  </button>
+                }
+              }
+              @if (mayRemove(audio)) {
+                <button
+                  class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-danger hover:border-ui-danger inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] [&_.material-icons]:text-base!"
+                  (click)="removeAudio(audio)"
+                  [title]="'feature.media.jukebox.remove' | transloco"
+                  data-testid="jukebox-remove"
+                >
+                  <i class="material-icons">delete</i>
+                </button>
+              }
+              @if (canReport() && isReportable(audio)) {
+                <button
+                  class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-danger hover:border-ui-danger inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] [&_.material-icons]:text-base!"
+                  (click)="reportAudio(audio)"
+                  [title]="'feature.moderation.report.audioButton' | transloco"
+                  data-testid="jukebox-report"
+                >
+                  <i class="material-icons">flag</i>
+                </button>
+              }
+            </div>
+          </div>
+        }
+        @if (!audios().length) {
+          <ui-empty-state icon="queue_music" [message]="'feature.media.jukebox.noAudioInCategory' | transloco">
+            @if (canOperate()) {
+              <ui-empty-action
+                icon="library_add"
+                [label]="'feature.media.jukebox.chooseFiles' | transloco"
+                [primary]="true"
+                testId="jukebox-empty-choose"
+                (press)="chooseFiles()"
+              />
+            }
+          </ui-empty-state>
+        }
+      </div>
+    } @else {
+      <div
+        class="bg-ui-panel border-ui-border-panel sticky -top-2 z-2 -mx-2 flex shrink-0 flex-col gap-1.5 border-b border-solid px-2.5 py-1.5"
+        data-testid="jukebox-playlists"
+      >
+        <div class="flex flex-wrap gap-1">
+          @for (entry of playback.playlists(); track entry.identifier) {
+            <button
+              class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text inline-flex max-w-full cursor-pointer items-center gap-1 rounded-full border border-solid bg-transparent px-2.5 py-0.75 text-[11px] font-medium whitespace-nowrap transition-[background,color,border-color] select-none [&_.material-icons]:text-[13px]!"
+              [class.bg-ui-accent-bg!]="viewedPlaylist()?.identifier === entry.identifier"
+              [class.text-ui-accent!]="viewedPlaylist()?.identifier === entry.identifier"
+              [class.border-ui-accent!]="viewedPlaylist()?.identifier === entry.identifier"
+              (click)="choosePlaylist(entry.identifier)"
+              [attr.aria-pressed]="viewedPlaylist()?.identifier === entry.identifier"
+              data-testid="jukebox-playlist-chip"
+            >
+              @if (entry.isActive) {
+                <i class="material-icons" [title]="'feature.media.jukebox.activePlaylist' | transloco">volume_up</i>
+              }
+              <span class="truncate" [appTextTooltip]="entry.label">{{ entry.label }}</span>
+              <span class="opacity-60">{{ entry.count }}</span>
+            </button>
+          }
+          <button
+            class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex cursor-pointer items-center gap-0.5 rounded-full border border-dashed bg-transparent px-2 py-0.75 text-[11px] font-medium whitespace-nowrap transition-[background,color,border-color] select-none disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-[13px]!"
+            (click)="createPlaylist()"
+            [disabled]="!canOperate()"
+            [title]="'feature.media.jukebox.createPlaylist' | transloco"
+            data-testid="jukebox-playlist-create"
+          >
+            <i class="material-icons">add</i>{{ 'feature.media.jukebox.createPlaylistShort' | transloco }}
+          </button>
+        </div>
+        @if (viewedPlaylist(); as viewed) {
+          <div class="flex items-center gap-1">
+            <input
+              #playlistName
+              class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent min-w-0 flex-1 border border-solid px-1.5 py-0.75 text-[12px] outline-none"
+              type="text"
+              [value]="viewed.name"
+              [placeholder]="viewed.label"
+              [readOnly]="!canOperate()"
+              (change)="renamePlaylist(playlistName.value)"
+              [attr.aria-label]="'feature.media.jukebox.playlistName' | transloco"
+              data-testid="jukebox-playlist-name"
+            />
+            <button
+              class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 shrink-0 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
+              (click)="playViewedPlaylist()"
+              [disabled]="!canOperate() || !viewed.count"
+              [title]="'feature.media.jukebox.playPlaylist' | transloco"
+              data-testid="jukebox-playlist-play"
+            >
+              <i class="material-icons">play_circle</i>
+            </button>
+            @if (!viewed.isDefault) {
+              <button
+                class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm inline-flex size-7 shrink-0 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] hover:border-(--ui-danger) hover:bg-(--ui-danger-bg) hover:text-(--ui-danger) disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
+                (click)="deletePlaylist()"
+                [disabled]="!canOperate()"
+                [title]="'feature.media.jukebox.deletePlaylist' | transloco"
+                data-testid="jukebox-playlist-delete"
+              >
+                <i class="material-icons">delete</i>
+              </button>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="flex flex-1 flex-col overflow-y-auto">
+        @for (audio of playlistAudios(); track audio.identifier; let i = $index) {
+          <div
+            class="border-ui-border-panel hover:bg-ui-hover flex cursor-default items-center gap-2 border-b border-solid px-2.5 py-1.5 transition-[background]"
+            [class.bg-ui-accent-bg!]="audio === nowPlaying"
+            [class.pl-1.75!]="audio === nowPlaying"
+            [class.border-l-[3px]]="audio === nowPlaying"
+            [class.border-l-ui-accent!]="audio === nowPlaying"
+            [attr.draggable]="canOperate()"
+            (dragstart)="onPlaylistDragStart(i)"
+            (dragover)="onPlaylistDragOver($event, i)"
+            (dragend)="onPlaylistDragEnd()"
+            (contextmenu)="onPlaylistContextMenu($event, audio)"
+          >
+            <div
+              class="text-ui-dim w-5 shrink-0 cursor-grab text-center opacity-40 active:cursor-grabbing [&_.material-icons]:text-[18px]!"
+            >
+              <i class="material-icons">drag_indicator</i>
+            </div>
+            <div class="w-5 shrink-0 text-center">
+              @if (audio === nowPlaying) {
+                <i class="material-icons text-ui-accent text-base!">library_music</i>
+              } @else if (audio.identifier === playback.jingle()?.identifier) {
+                <i class="material-icons text-ui-accent text-base!">campaign</i>
+              } @else {
+                <i class="material-icons text-ui-dim text-base! opacity-40">music_note</i>
+              }
+            </div>
+            <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <div class="flex min-w-0 items-baseline gap-1.5">
+                <div class="text-ui-text min-w-0 truncate text-[12px] font-medium" [appTextTooltip]="audio.name">
+                  {{ audio.name }}
+                </div>
+                @if (playback.tempos().get(audio.identifier); as bpm) {
+                  <span
+                    class="text-ui-dim shrink-0 text-[10px] [font-variant-numeric:tabular-nums]"
+                    title="BPM"
+                    data-testid="jukebox-track-bpm"
+                    >{{ bpm }}</span
+                  >
+                }
+              </div>
+              <div
+                class="text-ui-accent bg-ui-accent-bg border-ui-accent rounded-ui-sm w-fit border border-solid px-1.25 text-[10px] leading-normal"
+              >
+                BGM
+              </div>
+            </div>
+            <div class="flex shrink-0 gap-1">
+              @if (audio !== nowPlaying) {
+                <button
+                  class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
+                  (click)="playFromPlaylist(audio)"
+                  [disabled]="!canOperate() || !audio.isReady"
+                  [title]="'feature.media.jukebox.playBGM' | transloco"
                 >
                   <i class="material-icons">play_arrow</i>
                 </button>
+              } @else {
+                <button
+                  class="bg-ui-accent-bg border-ui-accent text-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
+                  (click)="stopBGM(audio)"
+                  [disabled]="!canOperate()"
+                  [title]="'feature.media.jukebox.stop' | transloco"
+                >
+                  <i class="material-icons">stop</i>
+                </button>
               }
-            } @else if (audio !== nowPlaying) {
-              <button
-                class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
-                (click)="playBGM(audio)"
-                [disabled]="!canOperate() || !audio.isReady"
-                [title]="'feature.media.jukebox.playBGM' | transloco"
-              >
-                <i class="material-icons">play_arrow</i>
-              </button>
-            } @else {
-              <button
-                class="bg-ui-accent-bg border-ui-accent text-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
-                (click)="stopBGM(audio)"
-                [disabled]="!canOperate()"
-                [title]="'feature.media.jukebox.stop' | transloco"
-              >
-                <i class="material-icons">stop</i>
-              </button>
-            }
-            @if (row.isMusic) {
               <button
                 class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
                 (click)="playJingle(audio)"
@@ -565,275 +781,68 @@
               >
                 <i class="material-icons">campaign</i>
               </button>
-            }
-            @if (audioTag === 'BGM') {
-              @if (!isInPlaylist(audio)) {
-                <button
-                  class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
-                  (click)="addToPlaylist(audio)"
-                  [disabled]="!canOperate()"
-                  [title]="'feature.media.jukebox.addToPlaylistNamed' | transloco: { name: viewedPlaylist()?.label }"
-                >
-                  <i class="material-icons">playlist_add</i>
-                </button>
-              } @else {
-                <button
-                  class="bg-ui-accent-bg border-ui-accent text-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
-                  (click)="removeFromPlaylist(audio)"
-                  [disabled]="!canOperate()"
-                  [title]="
-                    'feature.media.jukebox.removeFromPlaylistNamed' | transloco: { name: viewedPlaylist()?.label }
-                  "
-                >
-                  <i class="material-icons">playlist_add_check</i>
-                </button>
-              }
-            }
-            @if (mayRemove(audio)) {
-              <button
-                class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-danger hover:border-ui-danger inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] [&_.material-icons]:text-base!"
-                (click)="removeAudio(audio)"
-                [title]="'feature.media.jukebox.remove' | transloco"
-                data-testid="jukebox-remove"
-              >
-                <i class="material-icons">delete</i>
-              </button>
-            }
-            @if (canReport() && isReportable(audio)) {
-              <button
-                class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-danger hover:border-ui-danger inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] [&_.material-icons]:text-base!"
-                (click)="reportAudio(audio)"
-                [title]="'feature.moderation.report.audioButton' | transloco"
-                data-testid="jukebox-report"
-              >
-                <i class="material-icons">flag</i>
-              </button>
-            }
-          </div>
-        </div>
-      }
-      @if (!audios().length) {
-        <ui-empty-state icon="queue_music" [message]="'feature.media.jukebox.noAudioInCategory' | transloco">
-          @if (canOperate()) {
-            <ui-empty-action
-              icon="library_add"
-              [label]="'feature.media.jukebox.chooseFiles' | transloco"
-              [primary]="true"
-              testId="jukebox-empty-choose"
-              (press)="chooseFiles()"
-            />
-          }
-        </ui-empty-state>
-      }
-    </div>
-  } @else {
-    <div
-      class="bg-ui-panel border-ui-border-panel sticky -top-2 z-2 -mx-2 flex shrink-0 flex-col gap-1.5 border-b border-solid px-2.5 py-1.5"
-      data-testid="jukebox-playlists"
-    >
-      <div class="flex flex-wrap gap-1">
-        @for (entry of playback.playlists(); track entry.identifier) {
-          <button
-            class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text inline-flex max-w-full cursor-pointer items-center gap-1 rounded-full border border-solid bg-transparent px-2.5 py-0.75 text-[11px] font-medium whitespace-nowrap transition-[background,color,border-color] select-none [&_.material-icons]:text-[13px]!"
-            [class.bg-ui-accent-bg!]="viewedPlaylist()?.identifier === entry.identifier"
-            [class.text-ui-accent!]="viewedPlaylist()?.identifier === entry.identifier"
-            [class.border-ui-accent!]="viewedPlaylist()?.identifier === entry.identifier"
-            (click)="choosePlaylist(entry.identifier)"
-            [attr.aria-pressed]="viewedPlaylist()?.identifier === entry.identifier"
-            data-testid="jukebox-playlist-chip"
-          >
-            @if (entry.isActive) {
-              <i class="material-icons" [title]="'feature.media.jukebox.activePlaylist' | transloco">volume_up</i>
-            }
-            <span class="truncate" [appTextTooltip]="entry.label">{{ entry.label }}</span>
-            <span class="opacity-60">{{ entry.count }}</span>
-          </button>
-        }
-        <button
-          class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex cursor-pointer items-center gap-0.5 rounded-full border border-dashed bg-transparent px-2 py-0.75 text-[11px] font-medium whitespace-nowrap transition-[background,color,border-color] select-none disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-[13px]!"
-          (click)="createPlaylist()"
-          [disabled]="!canOperate()"
-          [title]="'feature.media.jukebox.createPlaylist' | transloco"
-          data-testid="jukebox-playlist-create"
-        >
-          <i class="material-icons">add</i>{{ 'feature.media.jukebox.createPlaylistShort' | transloco }}
-        </button>
-      </div>
-      @if (viewedPlaylist(); as viewed) {
-        <div class="flex items-center gap-1">
-          <input
-            #playlistName
-            class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent min-w-0 flex-1 border border-solid px-1.5 py-0.75 text-[12px] outline-none"
-            type="text"
-            [value]="viewed.name"
-            [placeholder]="viewed.label"
-            [readOnly]="!canOperate()"
-            (change)="renamePlaylist(playlistName.value)"
-            [attr.aria-label]="'feature.media.jukebox.playlistName' | transloco"
-            data-testid="jukebox-playlist-name"
-          />
-          <button
-            class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 shrink-0 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
-            (click)="playViewedPlaylist()"
-            [disabled]="!canOperate() || !viewed.count"
-            [title]="'feature.media.jukebox.playPlaylist' | transloco"
-            data-testid="jukebox-playlist-play"
-          >
-            <i class="material-icons">play_circle</i>
-          </button>
-          @if (!viewed.isDefault) {
-            <button
-              class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm inline-flex size-7 shrink-0 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] hover:border-(--ui-danger) hover:bg-(--ui-danger-bg) hover:text-(--ui-danger) disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
-              (click)="deletePlaylist()"
-              [disabled]="!canOperate()"
-              [title]="'feature.media.jukebox.deletePlaylist' | transloco"
-              data-testid="jukebox-playlist-delete"
-            >
-              <i class="material-icons">delete</i>
-            </button>
-          }
-        </div>
-      }
-    </div>
-
-    <div class="flex flex-1 flex-col overflow-y-auto">
-      @for (audio of playlistAudios(); track audio.identifier; let i = $index) {
-        <div
-          class="border-ui-border-panel hover:bg-ui-hover flex cursor-default items-center gap-2 border-b border-solid px-2.5 py-1.5 transition-[background]"
-          [class.bg-ui-accent-bg!]="audio === nowPlaying"
-          [class.pl-1.75!]="audio === nowPlaying"
-          [class.border-l-[3px]]="audio === nowPlaying"
-          [class.border-l-ui-accent!]="audio === nowPlaying"
-          [attr.draggable]="canOperate()"
-          (dragstart)="onPlaylistDragStart(i)"
-          (dragover)="onPlaylistDragOver($event, i)"
-          (dragend)="onPlaylistDragEnd()"
-          (contextmenu)="onPlaylistContextMenu($event, audio)"
-        >
-          <div
-            class="text-ui-dim w-5 shrink-0 cursor-grab text-center opacity-40 active:cursor-grabbing [&_.material-icons]:text-[18px]!"
-          >
-            <i class="material-icons">drag_indicator</i>
-          </div>
-          <div class="w-5 shrink-0 text-center">
-            @if (audio === nowPlaying) {
-              <i class="material-icons text-ui-accent text-base!">library_music</i>
-            } @else if (audio.identifier === playback.jingle()?.identifier) {
-              <i class="material-icons text-ui-accent text-base!">campaign</i>
-            } @else {
-              <i class="material-icons text-ui-dim text-base! opacity-40">music_note</i>
-            }
-          </div>
-          <div class="flex min-w-0 flex-1 flex-col gap-0.5">
-            <div class="flex min-w-0 items-baseline gap-1.5">
-              <div class="text-ui-text min-w-0 truncate text-[12px] font-medium" [appTextTooltip]="audio.name">
-                {{ audio.name }}
-              </div>
-              @if (playback.tempos().get(audio.identifier); as bpm) {
-                <span
-                  class="text-ui-dim shrink-0 text-[10px] [font-variant-numeric:tabular-nums]"
-                  title="BPM"
-                  data-testid="jukebox-track-bpm"
-                  >{{ bpm }}</span
-                >
-              }
-            </div>
-            <div
-              class="text-ui-accent bg-ui-accent-bg border-ui-accent rounded-ui-sm w-fit border border-solid px-1.25 text-[10px] leading-normal"
-            >
-              BGM
-            </div>
-          </div>
-          <div class="flex shrink-0 gap-1">
-            @if (audio !== nowPlaying) {
               <button
                 class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
-                (click)="playFromPlaylist(audio)"
-                [disabled]="!canOperate() || !audio.isReady"
-                [title]="'feature.media.jukebox.playBGM' | transloco"
-              >
-                <i class="material-icons">play_arrow</i>
-              </button>
-            } @else {
-              <button
-                class="bg-ui-accent-bg border-ui-accent text-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
-                (click)="stopBGM(audio)"
+                (click)="removeFromPlaylist(audio)"
                 [disabled]="!canOperate()"
-                [title]="'feature.media.jukebox.stop' | transloco"
+                [title]="'feature.media.jukebox.removeFromPlaylist' | transloco"
               >
-                <i class="material-icons">stop</i>
+                <i class="material-icons">remove_circle_outline</i>
               </button>
-            }
-            <button
-              class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
-              (click)="playJingle(audio)"
-              [disabled]="!canOperate() || !audio.isReady"
-              [title]="'feature.media.jukebox.playJingle' | transloco"
-              data-testid="jukebox-play-jingle"
-            >
-              <i class="material-icons">campaign</i>
-            </button>
-            <button
-              class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
-              (click)="removeFromPlaylist(audio)"
-              [disabled]="!canOperate()"
-              [title]="'feature.media.jukebox.removeFromPlaylist' | transloco"
-            >
-              <i class="material-icons">remove_circle_outline</i>
-            </button>
+            </div>
           </div>
-        </div>
-      }
-      @if (!playlistAudios().length) {
-        <ui-empty-state icon="playlist_play" [message]="'feature.media.jukebox.playlistEmpty' | transloco">
-          <span uiEmptyHint class="text-ui-muted text-center text-[11px] leading-relaxed">
-            {{ 'feature.media.jukebox.playlistEmptyHintPrefix' | transloco }}
-            <i class="material-icons align-middle text-[14px]!" aria-hidden="true">playlist_add</i>
-            {{ 'feature.media.jukebox.playlistEmptyHintSuffix' | transloco }}
-          </span>
-          <ui-empty-action
-            icon="library_music"
-            [label]="'feature.media.jukebox.openLibrary' | transloco"
-            [primary]="true"
-            testId="jukebox-empty-library"
-            (press)="viewMode.set('library')"
-          />
-        </ui-empty-state>
-      }
-    </div>
-  }
+        }
+        @if (!playlistAudios().length) {
+          <ui-empty-state icon="playlist_play" [message]="'feature.media.jukebox.playlistEmpty' | transloco">
+            <span uiEmptyHint class="text-ui-muted text-center text-[11px] leading-relaxed">
+              {{ 'feature.media.jukebox.playlistEmptyHintPrefix' | transloco }}
+              <i class="material-icons align-middle text-[14px]!" aria-hidden="true">playlist_add</i>
+              {{ 'feature.media.jukebox.playlistEmptyHintSuffix' | transloco }}
+            </span>
+            <ui-empty-action
+              icon="library_music"
+              [label]="'feature.media.jukebox.openLibrary' | transloco"
+              [primary]="true"
+              testId="jukebox-empty-library"
+              (press)="viewMode.set('library')"
+            />
+          </ui-empty-state>
+        }
+      </div>
+    }
 
-  @if (viewMode() === 'library') {
-    <label
-      class="border-ui-border-panel text-ui-dim hover:bg-ui-accent-bg hover:border-ui-accent hover:text-ui-text rounded-ui-sm mt-2.5 flex cursor-pointer flex-col items-center gap-1 border-2 border-dashed p-3 text-center transition-[background,border-color,color]"
-    >
-      <i class="material-icons text-[36px]! opacity-50">playlist_add</i>
-      <span class="text-[13px] font-medium">{{ 'feature.media.jukebox.dropMusic' | transloco }}</span>
-      <span class="text-[11px] opacity-70">{{
-        (isCompact() ? 'feature.media.jukebox.clickToSelectTouch' : 'feature.media.jukebox.clickToSelect') | transloco
-      }}</span>
-      <input
-        type="file"
-        class="hidden"
-        data-testid="jukebox-file-input"
-        #fileInput
-        (change)="handleFileSelect($event)"
-        multiple
-        accept="audio/*,.ogg,.oga,.opus"
-      />
-      <span class="text-[11px] opacity-45">{{ 'feature.media.jukebox.maxFileSize' | transloco }}</span>
-    </label>
+    @if (viewMode() === 'library') {
+      <label
+        class="border-ui-border-panel text-ui-dim hover:bg-ui-accent-bg hover:border-ui-accent hover:text-ui-text rounded-ui-sm mt-2.5 flex cursor-pointer flex-col items-center gap-1 border-2 border-dashed p-3 text-center transition-[background,border-color,color]"
+      >
+        <i class="material-icons text-[36px]! opacity-50">playlist_add</i>
+        <span class="text-[13px] font-medium">{{ 'feature.media.jukebox.dropMusic' | transloco }}</span>
+        <span class="text-[11px] opacity-70">{{
+          (isCompact() ? 'feature.media.jukebox.clickToSelectTouch' : 'feature.media.jukebox.clickToSelect') | transloco
+        }}</span>
+        <input
+          type="file"
+          class="hidden"
+          data-testid="jukebox-file-input"
+          #fileInput
+          (change)="handleFileSelect($event)"
+          multiple
+          accept="audio/*,.ogg,.oga,.opus"
+        />
+        <span class="text-[11px] opacity-45">{{ 'feature.media.jukebox.maxFileSize' | transloco }}</span>
+      </label>
 
-    <div class="flex flex-col gap-0.5 px-3 pt-2 pb-1">
-      <p class="text-ui-dim m-0 text-[11px] leading-[1.4] opacity-75">
-        {{ 'feature.media.jukebox.note1' | transloco }}
-      </p>
-      <p class="text-ui-dim m-0 text-[11px] leading-[1.4] opacity-75">
-        {{ 'feature.media.jukebox.note2' | transloco }}
-      </p>
-      <p class="text-ui-dim m-0 text-[11px] leading-[1.4] opacity-75">
-        {{ 'feature.media.jukebox.note3' | transloco }}
-      </p>
-    </div>
-  }
+      <div class="flex flex-col gap-0.5 px-3 pt-2 pb-1">
+        <p class="text-ui-dim m-0 text-[11px] leading-[1.4] opacity-75">
+          {{ 'feature.media.jukebox.note1' | transloco }}
+        </p>
+        <p class="text-ui-dim m-0 text-[11px] leading-[1.4] opacity-75">
+          {{ 'feature.media.jukebox.note2' | transloco }}
+        </p>
+        <p class="text-ui-dim m-0 text-[11px] leading-[1.4] opacity-75">
+          {{ 'feature.media.jukebox.note3' | transloco }}
+        </p>
+      </div>
+    }
+  </div>
 </div>

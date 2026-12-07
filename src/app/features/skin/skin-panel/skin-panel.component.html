@@ -1,5 +1,7 @@
-<div class="flex h-full flex-col overflow-y-auto" data-testid="skin-panel">
-  <div class="bg-ui-panel border-ui-border-panel sticky top-0 z-10 border-b border-solid p-2.5 backdrop-blur-md">
+<div class="low:flex-row low:overflow-hidden flex h-full flex-col overflow-y-auto" data-testid="skin-panel">
+  <div
+    class="bg-ui-panel border-ui-border-panel low:static low:w-72 low:shrink-0 low:overflow-y-auto low:border-b-0 low:border-r sticky top-0 z-10 border-b border-solid p-2.5 backdrop-blur-md"
+  >
     <div class="mb-2 flex items-center gap-2">
       <span class="text-[11px] font-semibold" [class.text-ui-accent]="live()" [class.text-ui-muted]="!live()">
         @if (tryingOn()) {
@@ -114,7 +116,7 @@
     </div>
   </div>
 
-  <div class="p-2.5">
+  <div class="low:min-w-0 low:flex-1 low:overflow-auto p-2.5">
     <skin-picker />
   </div>
 </div>

@@ -4,390 +4,398 @@
     carries a ground of its own rather than reading as text scattered over the table.
   -->
   <div
-    class="text-ui-text flex h-full flex-col overflow-hidden text-[13px]"
+    class="text-ui-text low:flex-row flex h-full flex-col overflow-hidden text-[13px]"
     [ngClass]="isGhost() ? 'rounded-ui shadow-ui-md bg-ui-ghost [backdrop-filter:blur(6px)]' : 'bg-ui-panel'"
+    data-testid="inventory-content"
     #contentRoot
   >
-    @if (shows('tabs')) {
-      <div
-        class="bg-ui-panel border-ui-border-panel narrow:flex-wrap flex shrink-0 items-center gap-1 border-b border-solid px-2 pt-1.5"
-        [class.bg-transparent!]="isGhost()"
-      >
-        <!--
+    <!-- In a low band the tabs, the search and the bars over the list stand in a column at the left and the list
+         takes the rest; otherwise the two wrappers draw nothing and the blocks stand one under another. -->
+    <div
+      class="low:flex low:w-72 low:shrink-0 low:flex-col low:overflow-y-auto low:border-r low:border-solid low:border-ui-border-panel contents"
+    >
+      @if (shows('tabs')) {
+        <div
+          class="bg-ui-panel border-ui-border-panel narrow:flex-wrap low:flex-wrap flex shrink-0 items-center gap-1 border-b border-solid px-2 pt-1.5"
+          [class.bg-transparent!]="isGhost()"
+        >
+          <!--
           Scrolls sideways rather than running under the buttons in a narrow window. The pixel of
           padding below keeps the picked tab's foot, which covers the line under the strip, in view.
         -->
-        <form
-          name="game-object-inventory"
-          class="narrow:basis-full narrow:flex-wrap narrow:overflow-visible -mb-px flex min-w-0 flex-1 scrollbar-none gap-0.5 overflow-x-auto overflow-y-hidden pb-px"
-        >
-          @for (inventoryType of inventoryTypes(); track inventoryType) {
-            <label
-              class="text-ui-muted hover:bg-ui-hover hover:text-ui-text relative inline-flex cursor-pointer items-center gap-1 rounded-t-md border border-b-0 border-solid border-transparent px-2.5 py-1.25 text-[12px] whitespace-nowrap transition-[background,color] select-none [&_input[type=radio]]:hidden"
-              [class.bg-ui-elevated!]="selectTab() === inventoryType"
-              [class.text-ui-accent!]="selectTab() === inventoryType"
-              [class.border-ui-border-panel!]="selectTab() === inventoryType"
-              [class.after:absolute]="selectTab() === inventoryType"
-              [class.after:-bottom-px]="selectTab() === inventoryType"
-              [class.after:inset-x-0]="selectTab() === inventoryType"
-              [class.after:h-px]="selectTab() === inventoryType"
-              [class.after:bg-ui-elevated]="selectTab() === inventoryType"
-              [class.after:content-['']]="selectTab() === inventoryType"
-              [attr.data-inventory-tab]="inventoryType"
-              [class.bg-ui-accent-bg!]="drag.isDropTab(inventoryType)"
-              [class.text-ui-accent!]="drag.isDropTab(inventoryType)"
-              [class.border-ui-accent!]="drag.isDropTab(inventoryType)"
-              [class.border-dashed!]="drag.isDropTab(inventoryType)"
-            >
-              <input
-                name="tab"
-                type="radio"
-                value="{{ inventoryType }}"
-                [ngModel]="selectTab()"
-                (ngModelChange)="selectTab.set($event)"
-              />
-              <span>{{ getTabTitle(inventoryType) }}</span>
-              <span
-                class="text-ui-accent bg-ui-accent-bg inline-flex h-4 min-w-4.5 items-center justify-center rounded-lg px-1 text-[10px] font-bold"
-                >{{ getInventory(inventoryType).length }}</span
+          <form
+            name="game-object-inventory"
+            class="narrow:basis-full narrow:flex-wrap narrow:overflow-visible low:basis-full low:flex-wrap low:overflow-visible -mb-px flex min-w-0 flex-1 scrollbar-none gap-0.5 overflow-x-auto overflow-y-hidden pb-px"
+          >
+            @for (inventoryType of inventoryTypes(); track inventoryType) {
+              <label
+                class="text-ui-muted hover:bg-ui-hover hover:text-ui-text relative inline-flex cursor-pointer items-center gap-1 rounded-t-md border border-b-0 border-solid border-transparent px-2.5 py-1.25 text-[12px] whitespace-nowrap transition-[background,color] select-none [&_input[type=radio]]:hidden"
+                [class.bg-ui-elevated!]="selectTab() === inventoryType"
+                [class.text-ui-accent!]="selectTab() === inventoryType"
+                [class.border-ui-border-panel!]="selectTab() === inventoryType"
+                [class.after:absolute]="selectTab() === inventoryType"
+                [class.after:-bottom-px]="selectTab() === inventoryType"
+                [class.after:inset-x-0]="selectTab() === inventoryType"
+                [class.after:h-px]="selectTab() === inventoryType"
+                [class.after:bg-ui-elevated]="selectTab() === inventoryType"
+                [class.after:content-['']]="selectTab() === inventoryType"
+                [attr.data-inventory-tab]="inventoryType"
+                [class.bg-ui-accent-bg!]="drag.isDropTab(inventoryType)"
+                [class.text-ui-accent!]="drag.isDropTab(inventoryType)"
+                [class.border-ui-accent!]="drag.isDropTab(inventoryType)"
+                [class.border-dashed!]="drag.isDropTab(inventoryType)"
               >
-            </label>
-          }
-        </form>
+                <input
+                  name="tab"
+                  type="radio"
+                  value="{{ inventoryType }}"
+                  [ngModel]="selectTab()"
+                  (ngModelChange)="selectTab.set($event)"
+                />
+                <span>{{ getTabTitle(inventoryType) }}</span>
+                <span
+                  class="text-ui-accent bg-ui-accent-bg inline-flex h-4 min-w-4.5 items-center justify-center rounded-lg px-1 text-[10px] font-bold"
+                  >{{ getInventory(inventoryType).length }}</span
+                >
+              </label>
+            }
+          </form>
 
-        <div class="narrow:ml-auto flex shrink-0 gap-1 pb-1">
-          @if (selectTab() === 'table' && shows('round') && canEdit() && roundWaitsForPlay()) {
+          <div class="narrow:ml-auto low:ml-auto flex shrink-0 gap-1 pb-1">
+            @if (selectTab() === 'table' && shows('round') && canEdit() && roundWaitsForPlay()) {
+              <button
+                class="border-ui-border-panel text-ui-muted hover:bg-ui-accent-bg hover:text-ui-accent hover:border-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid bg-transparent p-0 transition-[background,color,border-color] [&_.material-icons]:text-base!"
+                type="button"
+                data-testid="inventory-begin-round"
+                [attr.aria-label]="'feature.inventory.panel.beginRound' | transloco"
+                [title]="'feature.inventory.panel.beginRound' | transloco"
+                (click)="turns.next()"
+              >
+                <i class="material-icons" aria-hidden="true">play_arrow</i>
+              </button>
+            }
+            @if (folders.foldersApply() && canEdit()) {
+              <button
+                class="border-ui-border-panel text-ui-muted hover:bg-ui-accent-bg hover:text-ui-accent hover:border-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid bg-transparent p-0 transition-[background,color,border-color] [&_.material-icons]:text-base!"
+                type="button"
+                [title]="'feature.inventory.panel.newFolder' | transloco"
+                (click)="folders.createFolder()"
+              >
+                <i class="material-icons">create_new_folder</i>
+              </button>
+            }
+            @if (!isMultiMove()) {
+              <button
+                class="border-ui-border-panel text-ui-muted hover:bg-ui-accent-bg hover:text-ui-accent hover:border-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid bg-transparent p-0 transition-[background,color,border-color] [&_.material-icons]:text-base!"
+                type="button"
+                [title]="'feature.inventory.panel.multiMove' | transloco"
+                (click)="toggleMultiMove()"
+              >
+                <i class="material-icons">open_with</i>
+              </button>
+            }
             <button
               class="border-ui-border-panel text-ui-muted hover:bg-ui-accent-bg hover:text-ui-accent hover:border-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid bg-transparent p-0 transition-[background,color,border-color] [&_.material-icons]:text-base!"
+              [class.bg-ui-accent-bg!]="isEdit()"
+              [class.text-ui-accent!]="isEdit()"
+              [class.border-ui-accent!]="isEdit()"
               type="button"
-              data-testid="inventory-begin-round"
-              [attr.aria-label]="'feature.inventory.panel.beginRound' | transloco"
-              [title]="'feature.inventory.panel.beginRound' | transloco"
-              (click)="turns.next()"
+              [title]="'feature.inventory.panel.displaySettings' | transloco"
+              (click)="toggleEdit()"
             >
-              <i class="material-icons" aria-hidden="true">play_arrow</i>
+              <i class="material-icons">tune</i>
             </button>
-          }
-          @if (folders.foldersApply() && canEdit()) {
+          </div>
+        </div>
+      }
+
+      @if (showsSearchBar()) {
+        <div
+          class="bg-ui-panel border-ui-border-panel flex shrink-0 items-center gap-1.5 border-b border-solid px-2.5 py-1"
+          [class.bg-transparent!]="isGhost()"
+          data-testid="inventory-search-bar"
+        >
+          <i class="material-icons text-ui-muted text-[15px]!" aria-hidden="true">search</i>
+          <input
+            class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent box-border min-w-0 flex-1 border border-solid px-1.75 py-0.5 text-[12px] outline-none"
+            type="search"
+            name="inventory-search-bar"
+            [attr.aria-label]="'feature.inventory.panel.searchPlaceholder' | transloco"
+            [placeholder]="'feature.inventory.panel.searchPlaceholder' | transloco"
+            [ngModel]="searchQuery()"
+            (ngModelChange)="searchQuery.set($event)"
+          />
+          @if (hasQuery()) {
+            <span class="text-ui-dim shrink-0 text-[11px] whitespace-nowrap tabular-nums"
+              >{{ filteredRows().length }} / {{ visibleRows().length }}</span
+            >
             <button
-              class="border-ui-border-panel text-ui-muted hover:bg-ui-accent-bg hover:text-ui-accent hover:border-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid bg-transparent p-0 transition-[background,color,border-color] [&_.material-icons]:text-base!"
+              class="text-ui-muted hover:bg-ui-hover hover:text-ui-text flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent p-0 [&_.material-icons]:text-base!"
               type="button"
-              [title]="'feature.inventory.panel.newFolder' | transloco"
-              (click)="folders.createFolder()"
+              [attr.aria-label]="'feature.inventory.panel.clearSearch' | transloco"
+              [title]="'feature.inventory.panel.clearSearch' | transloco"
+              (click)="clearSearch()"
             >
-              <i class="material-icons">create_new_folder</i>
+              <i class="material-icons" aria-hidden="true">close</i>
             </button>
           }
-          @if (!isMultiMove()) {
-            <button
-              class="border-ui-border-panel text-ui-muted hover:bg-ui-accent-bg hover:text-ui-accent hover:border-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid bg-transparent p-0 transition-[background,color,border-color] [&_.material-icons]:text-base!"
-              type="button"
-              [title]="'feature.inventory.panel.multiMove' | transloco"
-              (click)="toggleMultiMove()"
-            >
-              <i class="material-icons">open_with</i>
-            </button>
-          }
+        </div>
+      }
+
+      @if (shows('filter')) {
+        <div
+          class="bg-ui-panel border-ui-border-panel flex shrink-0 items-center gap-1.5 border-b border-solid px-2.5 py-1"
+          [class.bg-transparent!]="isGhost()"
+        >
           <button
-            class="border-ui-border-panel text-ui-muted hover:bg-ui-accent-bg hover:text-ui-accent hover:border-ui-accent rounded-ui-sm inline-flex size-7 cursor-pointer items-center justify-center border border-solid bg-transparent p-0 transition-[background,color,border-color] [&_.material-icons]:text-base!"
-            [class.bg-ui-accent-bg!]="isEdit()"
-            [class.text-ui-accent!]="isEdit()"
-            [class.border-ui-accent!]="isEdit()"
+            class="text-ui-muted hover:text-ui-accent flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-none bg-transparent p-0 text-left text-[11px] hover:shadow-none"
             type="button"
-            [title]="'feature.inventory.panel.displaySettings' | transloco"
+            [title]="'feature.inventory.panel.filterSettings' | transloco"
             (click)="toggleEdit()"
           >
-            <i class="material-icons">tune</i>
+            <i class="material-icons text-[15px]!">filter_alt</i>
+            <span class="truncate">{{ filterSummary() }}</span>
           </button>
+          @if ((hasQuery() && !showsSearchBar()) || isHiddenFiltered()) {
+            <span class="text-ui-dim shrink-0 text-[11px] whitespace-nowrap"
+              >{{ filteredRows().length }} / {{ visibleRows().length }}</span
+            >
+          }
         </div>
-      </div>
-    }
+      }
 
-    @if (showsSearchBar()) {
-      <div
-        class="bg-ui-panel border-ui-border-panel flex shrink-0 items-center gap-1.5 border-b border-solid px-2.5 py-1"
-        [class.bg-transparent!]="isGhost()"
-        data-testid="inventory-search-bar"
-      >
-        <i class="material-icons text-ui-muted text-[15px]!" aria-hidden="true">search</i>
-        <input
-          class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent box-border min-w-0 flex-1 border border-solid px-1.75 py-0.5 text-[12px] outline-none"
-          type="search"
-          name="inventory-search-bar"
-          [attr.aria-label]="'feature.inventory.panel.searchPlaceholder' | transloco"
-          [placeholder]="'feature.inventory.panel.searchPlaceholder' | transloco"
-          [ngModel]="searchQuery()"
-          (ngModelChange)="searchQuery.set($event)"
-        />
-        @if (hasQuery()) {
-          <span class="text-ui-dim shrink-0 text-[11px] whitespace-nowrap tabular-nums"
-            >{{ filteredRows().length }} / {{ visibleRows().length }}</span
-          >
-          <button
-            class="text-ui-muted hover:bg-ui-hover hover:text-ui-text flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent p-0 [&_.material-icons]:text-base!"
-            type="button"
-            [attr.aria-label]="'feature.inventory.panel.clearSearch' | transloco"
-            [title]="'feature.inventory.panel.clearSearch' | transloco"
-            (click)="clearSearch()"
-          >
-            <i class="material-icons" aria-hidden="true">close</i>
-          </button>
-        }
-      </div>
-    }
-
-    @if (shows('filter')) {
-      <div
-        class="bg-ui-panel border-ui-border-panel flex shrink-0 items-center gap-1.5 border-b border-solid px-2.5 py-1"
-        [class.bg-transparent!]="isGhost()"
-      >
-        <button
-          class="text-ui-muted hover:text-ui-accent flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-none bg-transparent p-0 text-left text-[11px] hover:shadow-none"
-          type="button"
-          [title]="'feature.inventory.panel.filterSettings' | transloco"
-          (click)="toggleEdit()"
-        >
-          <i class="material-icons text-[15px]!">filter_alt</i>
-          <span class="truncate">{{ filterSummary() }}</span>
-        </button>
-        @if ((hasQuery() && !showsSearchBar()) || isHiddenFiltered()) {
-          <span class="text-ui-dim shrink-0 text-[11px] whitespace-nowrap"
-            >{{ filteredRows().length }} / {{ visibleRows().length }}</span
-          >
-        }
-      </div>
-    }
-
-    @if (isMultiMove()) {
-      @let picked = multiMoveTargets().size;
-      <div class="bg-ui-accent-bg border-ui-border-panel shrink-0 border-b border-solid px-2.5 py-1.5">
-        <div class="flex items-center gap-2">
-          <span class="text-ui-accent flex items-center gap-1 text-[12px] font-semibold">
-            <i class="material-icons text-[15px]!">open_with</i>{{ 'feature.inventory.panel.multiMove' | transloco }}
-          </span>
-          <span class="text-ui-muted text-[11px] whitespace-nowrap">{{
-            'feature.inventory.panel.selectedCount' | transloco: { count: picked }
-          }}</span>
-          <span class="flex-1"></span>
-          <button
-            class="bg-ui-input border-ui-border-panel text-ui-text hover:bg-ui-hover rounded-ui-sm h-6.5 shrink-0 cursor-pointer border border-solid px-2 text-[11px] transition-[background]"
-            type="button"
-            (click)="allTabBoxCheck()"
-          >
-            {{
-              multi.anyListedPicked()
-                ? ('feature.inventory.panel.deselectAll' | transloco)
-                : ('feature.inventory.panel.selectAll' | transloco)
-            }}
-          </button>
-          <button
-            class="text-ui-muted hover:bg-ui-hover hover:text-ui-text flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent p-0 [&_.material-icons]:text-[16px]!"
-            type="button"
-            [attr.aria-label]="'feature.inventory.panel.cancel' | transloco"
-            [title]="'feature.inventory.panel.cancel' | transloco"
-            (click)="toggleMultiMove()"
-          >
-            <i class="material-icons" aria-hidden="true">close</i>
-          </button>
-        </div>
-
-        <div class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span class="text-ui-muted shrink-0 text-[10px] font-semibold tracking-wider uppercase">{{
-            'feature.inventory.panel.moveTargetLabel' | transloco
-          }}</span>
-          <div class="flex flex-wrap items-center gap-1">
-            @for (loc of multiMoveLocations(); track loc.tab) {
-              <button
-                class="bg-ui-accent-bg border-ui-accent text-ui-accent hover:bg-ui-accent-solid rounded-ui-sm h-6.5 cursor-pointer border border-solid px-2 text-[11px] transition-[background,color] hover:text-white disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-inherit"
-                type="button"
-                [disabled]="picked < 1"
-                (click)="multi.moveAndClose(locationOfTab(loc.tab))"
-              >
-                {{ loc.labelKey | transloco }}
-              </button>
-            }
-            @if (folders.foldersApply()) {
-              <button
-                class="bg-ui-input border-ui-border-panel text-ui-text hover:bg-ui-hover hover:border-ui-accent hover:text-ui-accent rounded-ui-sm inline-flex h-6.5 cursor-pointer items-center gap-0.75 border border-solid px-2 text-[11px] transition-[background,color,border-color] disabled:cursor-default disabled:opacity-40 [&_.material-icons]:text-[14px]!"
-                type="button"
-                [disabled]="picked < 1"
-                (click)="onMultiMoveFolderMenu()"
-              >
-                <i class="material-icons">folder</i>{{ 'feature.inventory.panel.folder' | transloco }}
-              </button>
-            }
+      @if (isMultiMove()) {
+        @let picked = multiMoveTargets().size;
+        <div class="bg-ui-accent-bg border-ui-border-panel shrink-0 border-b border-solid px-2.5 py-1.5">
+          <div class="flex items-center gap-2">
+            <span class="text-ui-accent flex items-center gap-1 text-[12px] font-semibold">
+              <i class="material-icons text-[15px]!">open_with</i>{{ 'feature.inventory.panel.multiMove' | transloco }}
+            </span>
+            <span class="text-ui-muted text-[11px] whitespace-nowrap">{{
+              'feature.inventory.panel.selectedCount' | transloco: { count: picked }
+            }}</span>
+            <span class="flex-1"></span>
+            <button
+              class="bg-ui-input border-ui-border-panel text-ui-text hover:bg-ui-hover rounded-ui-sm h-6.5 shrink-0 cursor-pointer border border-solid px-2 text-[11px] transition-[background]"
+              type="button"
+              (click)="allTabBoxCheck()"
+            >
+              {{
+                multi.anyListedPicked()
+                  ? ('feature.inventory.panel.deselectAll' | transloco)
+                  : ('feature.inventory.panel.selectAll' | transloco)
+              }}
+            </button>
+            <button
+              class="text-ui-muted hover:bg-ui-hover hover:text-ui-text flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent p-0 [&_.material-icons]:text-[16px]!"
+              type="button"
+              [attr.aria-label]="'feature.inventory.panel.cancel' | transloco"
+              [title]="'feature.inventory.panel.cancel' | transloco"
+              (click)="toggleMultiMove()"
+            >
+              <i class="material-icons" aria-hidden="true">close</i>
+            </button>
           </div>
 
-          @if (selectTab() === 'table') {
-            <span class="bg-ui-border-panel h-4 w-px shrink-0"></span>
+          <div class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span class="text-ui-muted shrink-0 text-[10px] font-semibold tracking-wider uppercase">{{
-              'feature.inventory.panel.inventoryVisibility' | transloco
+              'feature.inventory.panel.moveTargetLabel' | transloco
             }}</span>
-            <div class="flex items-center gap-1">
-              <button
-                class="bg-ui-input border-ui-border-panel text-ui-text hover:bg-ui-hover hover:border-ui-accent hover:text-ui-accent rounded-ui-sm flex size-6.5 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-default disabled:opacity-40 [&_.material-icons]:text-[15px]!"
-                type="button"
-                [disabled]="picked < 1"
-                [attr.aria-label]="'feature.inventory.panel.hideInInventory' | transloco"
-                [title]="'feature.inventory.panel.hideInInventory' | transloco"
-                (click)="multi.setHideInventory(true)"
-              >
-                <i class="material-icons" aria-hidden="true">visibility_off</i>
-              </button>
-              <button
-                class="bg-ui-input border-ui-border-panel text-ui-text hover:bg-ui-hover hover:border-ui-accent hover:text-ui-accent rounded-ui-sm flex size-6.5 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-default disabled:opacity-40 [&_.material-icons]:text-[15px]!"
-                type="button"
-                [disabled]="picked < 1"
-                [attr.aria-label]="'feature.inventory.panel.showInInventory' | transloco"
-                [title]="'feature.inventory.panel.showInInventory' | transloco"
-                (click)="multi.setHideInventory(false)"
-              >
-                <i class="material-icons" aria-hidden="true">visibility</i>
-              </button>
-            </div>
-          }
-
-          @if (selectTab() !== 'graveyard') {
-            <span class="bg-ui-border-panel h-4 w-px shrink-0"></span>
-            <span class="text-ui-muted shrink-0 text-[10px] font-semibold tracking-wider uppercase">{{
-              'feature.inventory.panel.resourceSliders' | transloco
-            }}</span>
-            <div class="flex items-center gap-1">
-              @for (shown of [true, false]; track shown) {
+            <div class="flex flex-wrap items-center gap-1">
+              @for (loc of multiMoveLocations(); track loc.tab) {
                 <button
-                  class="bg-ui-input border-ui-border-panel text-ui-text hover:bg-ui-hover hover:border-ui-accent hover:text-ui-accent rounded-ui-sm h-6.5 cursor-pointer border border-solid px-2 text-[11px] transition-[background,color,border-color] disabled:cursor-default disabled:opacity-40"
+                  class="bg-ui-accent-bg border-ui-accent text-ui-accent hover:bg-ui-accent-solid rounded-ui-sm h-6.5 cursor-pointer border border-solid px-2 text-[11px] transition-[background,color] hover:text-white disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-inherit"
                   type="button"
-                  data-testid="inventory-multi-resource-sliders"
                   [disabled]="picked < 1"
-                  [title]="
-                    (shown
-                      ? 'feature.inventory.panel.resourceSlidersShowAll'
-                      : 'feature.inventory.panel.resourceSlidersHideAll'
-                    ) | transloco
-                  "
-                  (click)="multi.setResourceSliders(shown)"
+                  (click)="multi.moveAndClose(locationOfTab(loc.tab))"
                 >
-                  {{
-                    (shown
-                      ? 'feature.character.contextMenu.resourceSlidersShowAll'
-                      : 'feature.character.contextMenu.resourceSlidersHideAll'
-                    ) | transloco
-                  }}
+                  {{ loc.labelKey | transloco }}
+                </button>
+              }
+              @if (folders.foldersApply()) {
+                <button
+                  class="bg-ui-input border-ui-border-panel text-ui-text hover:bg-ui-hover hover:border-ui-accent hover:text-ui-accent rounded-ui-sm inline-flex h-6.5 cursor-pointer items-center gap-0.75 border border-solid px-2 text-[11px] transition-[background,color,border-color] disabled:cursor-default disabled:opacity-40 [&_.material-icons]:text-[14px]!"
+                  type="button"
+                  [disabled]="picked < 1"
+                  (click)="onMultiMoveFolderMenu()"
+                >
+                  <i class="material-icons">folder</i>{{ 'feature.inventory.panel.folder' | transloco }}
                 </button>
               }
             </div>
-          }
 
-          @if (selectTab() === 'graveyard') {
-            <span class="bg-ui-border-panel h-4 w-px shrink-0"></span>
-            <button
-              class="border-ui-danger text-ui-danger hover:bg-ui-danger rounded-ui-sm inline-flex h-6.5 cursor-pointer items-center gap-0.75 border border-solid bg-transparent px-2 text-[11px] transition-[background,color] hover:text-white disabled:cursor-default disabled:opacity-40 [&_.material-icons]:text-[14px]!"
-              type="button"
-              [disabled]="picked < 1"
-              (click)="multi.deleteAndClose()"
-            >
-              <i class="material-icons">delete</i>{{ 'feature.inventory.panel.delete' | transloco }}
-            </button>
-          }
-        </div>
-      </div>
-    }
-
-    @if (
-      selectTab() === 'table' && shows('round') && (canEdit() || turns.progress().round > 0) && !roundWaitsForPlay()
-    ) {
-      <inventory-round-strip [ghost]="isGhost()" />
-    }
-
-    @if (isTableView()) {
-      <ng-container *ngTemplateOutlet="castTable"></ng-container>
-    } @else {
-      <div class="flex flex-1 flex-col gap-0.5 overflow-y-auto px-1.5 py-1">
-        @let nothingListed = filteredRows().length < 1;
-        @if (nothingListed && (hasQuery() || !folders.showTree())) {
-          <ui-empty-state
-            class="flex-1"
-            [icon]="hasQuery() ? 'search_off' : 'inbox'"
-            [message]="
-              hasQuery()
-                ? ('feature.inventory.panel.noMatch' | transloco)
-                : ('feature.inventory.panel.emptyMessage' | transloco: { name: getTabTitle(selectTab()) })
-            "
-            [hint]="offersFirstPiece() ? ('feature.inventory.panel.emptyHint' | transloco) : ''"
-          >
-            @if (offersFirstPiece()) {
-              <ui-empty-action
-                icon="person_add_alt"
-                [label]="'common.panel.characterGenerator' | transloco"
-                [primary]="true"
-                testId="inventory-empty-create"
-                (press)="openFirstPiece('characterGenerator')"
-              />
-              <ui-empty-action
-                icon="download"
-                [label]="'common.panel.characterImport' | transloco"
-                testId="inventory-empty-import"
-                (press)="openFirstPiece('characterImport')"
-              />
+            @if (selectTab() === 'table') {
+              <span class="bg-ui-border-panel h-4 w-px shrink-0"></span>
+              <span class="text-ui-muted shrink-0 text-[10px] font-semibold tracking-wider uppercase">{{
+                'feature.inventory.panel.inventoryVisibility' | transloco
+              }}</span>
+              <div class="flex items-center gap-1">
+                <button
+                  class="bg-ui-input border-ui-border-panel text-ui-text hover:bg-ui-hover hover:border-ui-accent hover:text-ui-accent rounded-ui-sm flex size-6.5 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-default disabled:opacity-40 [&_.material-icons]:text-[15px]!"
+                  type="button"
+                  [disabled]="picked < 1"
+                  [attr.aria-label]="'feature.inventory.panel.hideInInventory' | transloco"
+                  [title]="'feature.inventory.panel.hideInInventory' | transloco"
+                  (click)="multi.setHideInventory(true)"
+                >
+                  <i class="material-icons" aria-hidden="true">visibility_off</i>
+                </button>
+                <button
+                  class="bg-ui-input border-ui-border-panel text-ui-text hover:bg-ui-hover hover:border-ui-accent hover:text-ui-accent rounded-ui-sm flex size-6.5 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-default disabled:opacity-40 [&_.material-icons]:text-[15px]!"
+                  type="button"
+                  [disabled]="picked < 1"
+                  [attr.aria-label]="'feature.inventory.panel.showInInventory' | transloco"
+                  [title]="'feature.inventory.panel.showInInventory' | transloco"
+                  (click)="multi.setHideInventory(false)"
+                >
+                  <i class="material-icons" aria-hidden="true">visibility</i>
+                </button>
+              </div>
             }
-          </ui-empty-state>
-        } @else if (folders.showTree()) {
-          @for (node of folders.folderTree().roots; track node.path) {
-            <ng-container *ngTemplateOutlet="folderNode; context: { $implicit: node }"></ng-container>
-          }
-          @if (folders.folderTree().loose.length > 0) {
-            <div
-              class="mt-1 flex flex-col gap-0.5 rounded-[5px] first:mt-0"
-              data-folder-area
-              data-folder-path=""
-              [class.outline]="drag.isDropFolder('')"
-              [class.outline-ui-accent]="drag.isDropFolder('')"
+
+            @if (selectTab() !== 'graveyard') {
+              <span class="bg-ui-border-panel h-4 w-px shrink-0"></span>
+              <span class="text-ui-muted shrink-0 text-[10px] font-semibold tracking-wider uppercase">{{
+                'feature.inventory.panel.resourceSliders' | transloco
+              }}</span>
+              <div class="flex items-center gap-1">
+                @for (shown of [true, false]; track shown) {
+                  <button
+                    class="bg-ui-input border-ui-border-panel text-ui-text hover:bg-ui-hover hover:border-ui-accent hover:text-ui-accent rounded-ui-sm h-6.5 cursor-pointer border border-solid px-2 text-[11px] transition-[background,color,border-color] disabled:cursor-default disabled:opacity-40"
+                    type="button"
+                    data-testid="inventory-multi-resource-sliders"
+                    [disabled]="picked < 1"
+                    [title]="
+                      (shown
+                        ? 'feature.inventory.panel.resourceSlidersShowAll'
+                        : 'feature.inventory.panel.resourceSlidersHideAll'
+                      ) | transloco
+                    "
+                    (click)="multi.setResourceSliders(shown)"
+                  >
+                    {{
+                      (shown
+                        ? 'feature.character.contextMenu.resourceSlidersShowAll'
+                        : 'feature.character.contextMenu.resourceSlidersHideAll'
+                      ) | transloco
+                    }}
+                  </button>
+                }
+              </div>
+            }
+
+            @if (selectTab() === 'graveyard') {
+              <span class="bg-ui-border-panel h-4 w-px shrink-0"></span>
+              <button
+                class="border-ui-danger text-ui-danger hover:bg-ui-danger rounded-ui-sm inline-flex h-6.5 cursor-pointer items-center gap-0.75 border border-solid bg-transparent px-2 text-[11px] transition-[background,color] hover:text-white disabled:cursor-default disabled:opacity-40 [&_.material-icons]:text-[14px]!"
+                type="button"
+                [disabled]="picked < 1"
+                (click)="multi.deleteAndClose()"
+              >
+                <i class="material-icons">delete</i>{{ 'feature.inventory.panel.delete' | transloco }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+
+      @if (
+        selectTab() === 'table' && shows('round') && (canEdit() || turns.progress().round > 0) && !roundWaitsForPlay()
+      ) {
+        <inventory-round-strip [ghost]="isGhost()" />
+      }
+    </div>
+    <div class="low:flex low:min-w-0 low:flex-1 low:flex-col contents">
+      @if (isTableView()) {
+        <ng-container *ngTemplateOutlet="castTable"></ng-container>
+      } @else {
+        <div class="flex flex-1 flex-col gap-0.5 overflow-y-auto px-1.5 py-1">
+          @let nothingListed = filteredRows().length < 1;
+          @if (nothingListed && (hasQuery() || !folders.showTree())) {
+            <ui-empty-state
+              class="flex-1"
+              [icon]="hasQuery() ? 'search_off' : 'inbox'"
+              [message]="
+                hasQuery()
+                  ? ('feature.inventory.panel.noMatch' | transloco)
+                  : ('feature.inventory.panel.emptyMessage' | transloco: { name: getTabTitle(selectTab()) })
+              "
+              [hint]="offersFirstPiece() ? ('feature.inventory.panel.emptyHint' | transloco) : ''"
             >
-              <ng-container
-                *ngTemplateOutlet="
-                  folderHeading;
-                  context: { $implicit: { path: '', name: '', totalCount: folders.folderTree().loose.length } }
-                "
-              ></ng-container>
-              @if (!folders.isFolderCollapsed('')) {
-                <div class="border-ui-border-panel ml-2.5 flex flex-col gap-0.5 border-l border-solid pl-1.5">
-                  @for (row of folders.folderTree().loose; track row.identifier) {
-                    <ng-container *ngTemplateOutlet="itemRow; context: { $implicit: row.object }"></ng-container>
-                  }
-                </div>
+              @if (offersFirstPiece()) {
+                <ui-empty-action
+                  icon="person_add_alt"
+                  [label]="'common.panel.characterGenerator' | transloco"
+                  [primary]="true"
+                  testId="inventory-empty-create"
+                  (press)="openFirstPiece('characterGenerator')"
+                />
+                <ui-empty-action
+                  icon="download"
+                  [label]="'common.panel.characterImport' | transloco"
+                  testId="inventory-empty-import"
+                  (press)="openFirstPiece('characterImport')"
+                />
               }
-            </div>
-          }
-        } @else if (sideBands(); as bands) {
-          @for (band of bands; track band.side) {
-            <ng-container *ngTemplateOutlet="sideHeading; context: { $implicit: band }"></ng-container>
-            @for (row of band.rows; track row.identifier) {
+            </ui-empty-state>
+          } @else if (folders.showTree()) {
+            @for (node of folders.folderTree().roots; track node.path) {
+              <ng-container *ngTemplateOutlet="folderNode; context: { $implicit: node }"></ng-container>
+            }
+            @if (folders.folderTree().loose.length > 0) {
+              <div
+                class="mt-1 flex flex-col gap-0.5 rounded-[5px] first:mt-0"
+                data-folder-area
+                data-folder-path=""
+                [class.outline]="drag.isDropFolder('')"
+                [class.outline-ui-accent]="drag.isDropFolder('')"
+              >
+                <ng-container
+                  *ngTemplateOutlet="
+                    folderHeading;
+                    context: { $implicit: { path: '', name: '', totalCount: folders.folderTree().loose.length } }
+                  "
+                ></ng-container>
+                @if (!folders.isFolderCollapsed('')) {
+                  <div class="border-ui-border-panel ml-2.5 flex flex-col gap-0.5 border-l border-solid pl-1.5">
+                    @for (row of folders.folderTree().loose; track row.identifier) {
+                      <ng-container *ngTemplateOutlet="itemRow; context: { $implicit: row.object }"></ng-container>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          } @else if (sideBands(); as bands) {
+            @for (band of bands; track band.side) {
+              <ng-container *ngTemplateOutlet="sideHeading; context: { $implicit: band }"></ng-container>
+              @for (row of band.rows; track row.identifier) {
+                <ng-container *ngTemplateOutlet="itemRow; context: { $implicit: row.object }"></ng-container>
+              }
+            }
+          } @else {
+            @for (row of filteredRows(); track row.identifier) {
               <ng-container *ngTemplateOutlet="itemRow; context: { $implicit: row.object }"></ng-container>
             }
           }
-        } @else {
-          @for (row of filteredRows(); track row.identifier) {
-            <ng-container *ngTemplateOutlet="itemRow; context: { $implicit: row.object }"></ng-container>
-          }
-        }
-      </div>
-    }
+        </div>
+      }
 
-    @if (selectTab() === 'graveyard') {
-      <div
-        class="bg-ui-panel border-ui-border-panel shrink-0 border-t border-solid px-2.5 py-2"
-        [class.bg-transparent!]="isGhost()"
-      >
-        <button
-          class="text-ui-danger border-ui-danger hover:bg-ui-danger-bg rounded-ui-sm inline-flex cursor-pointer items-center gap-1 border border-solid bg-transparent px-3 py-1.25 text-[12px] font-semibold transition-[background] disabled:cursor-not-allowed disabled:opacity-40 [&_.material-icons]:text-[15px]!"
-          type="button"
-          (click)="cleanInventory()"
-          [disabled]="filteredRows().length < 1"
+      @if (selectTab() === 'graveyard') {
+        <div
+          class="bg-ui-panel border-ui-border-panel shrink-0 border-t border-solid px-2.5 py-2"
+          [class.bg-transparent!]="isGhost()"
         >
-          <i class="material-icons">delete_sweep</i>{{ 'feature.inventory.panel.cleanGraveyard' | transloco }}
-        </button>
-      </div>
-    }
+          <button
+            class="text-ui-danger border-ui-danger hover:bg-ui-danger-bg rounded-ui-sm inline-flex cursor-pointer items-center gap-1 border border-solid bg-transparent px-3 py-1.25 text-[12px] font-semibold transition-[background] disabled:cursor-not-allowed disabled:opacity-40 [&_.material-icons]:text-[15px]!"
+            type="button"
+            (click)="cleanInventory()"
+            [disabled]="filteredRows().length < 1"
+          >
+            <i class="material-icons">delete_sweep</i>{{ 'feature.inventory.panel.cleanGraveyard' | transloco }}
+          </button>
+        </div>
+      }
+    </div>
   </div>
 } @else {
   <inventory-round-view />

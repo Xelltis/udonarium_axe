@@ -1,5 +1,5 @@
-<div class="text-ui-text bg-ui-elevated flex h-full min-h-0 flex-col text-[13px]">
-  <div class="flex shrink-0 flex-col gap-2 px-3 pt-3">
+<div class="text-ui-text bg-ui-elevated low:flex-row flex h-full min-h-0 flex-col text-[13px]">
+  <div class="low:w-80 low:overflow-y-auto low:pb-3 flex shrink-0 flex-col gap-2 px-3 pt-3">
     <section
       class="border-ui-border-panel bg-ui-surface rounded-ui flex shrink-0 flex-col gap-2 border border-solid p-3"
       data-testid="ai-link-status"
@@ -87,7 +87,10 @@
     </section>
   </div>
 
-  <div class="border-ui-border-panel mt-2 flex shrink-0 gap-1 border-0 border-b border-solid px-3" role="tablist">
+  <div
+    class="border-ui-border-panel low:mt-0 low:flex-col low:border-b-0 low:border-r low:px-1 low:pt-3 mt-2 flex shrink-0 gap-1 border-0 border-b border-solid px-3"
+    role="tablist"
+  >
     @for (each of tabs; track each) {
       <button
         type="button"
@@ -106,9 +109,9 @@
   </div>
 
   @if (tab() === 'gm') {
-    <ai-gm-panel class="block min-h-0 flex-1" data-testid="ai-link-gm" />
+    <ai-gm-panel class="block min-h-0 min-w-0 flex-1" data-testid="ai-link-gm" />
   } @else {
-    <div class="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-3" data-testid="ai-link-link">
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 overflow-y-auto p-3" data-testid="ai-link-link">
       <p class="text-ui-dim m-0 text-xs/relaxed">{{ 'feature.aiLink.hint' | transloco }}</p>
 
       <section

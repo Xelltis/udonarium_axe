@@ -1,61 +1,82 @@
-<div class="bg-ui-panel text-ui-text flex h-full flex-col gap-2 overflow-hidden p-2 text-[12px]">
-  <div class="flex shrink-0 flex-wrap items-center gap-1">
-    @for (held of surfaces(); track held) {
+<div class="bg-ui-panel text-ui-text low:flex-row flex h-full flex-col gap-2 overflow-hidden p-2 text-[12px]">
+  <!-- In a low band the surfaces, the hint and the buttons that add stand in a column at the left and the rows
+       take the rest; otherwise the wrapper draws nothing, and the buttons that add stand under the rows. -->
+  <div class="low:flex low:w-72 low:shrink-0 low:flex-col low:gap-2 low:overflow-y-auto contents">
+    <div class="flex shrink-0 flex-wrap items-center gap-1">
+      @for (held of surfaces(); track held) {
+        <button
+          type="button"
+          class="rounded-ui-sm border-ui-border-panel hover:bg-ui-menu-hover cursor-pointer border border-solid bg-transparent px-2 py-1 text-[11px] transition-colors"
+          [class.bg-ui-accent-bg]="surface() === held"
+          [class.text-ui-accent]="surface() === held"
+          [attr.data-testid]="'menu-editor-surface-' + held"
+          (click)="choose(held)"
+        >
+          {{ surfaceLabelKey(held) | transloco }}
+        </button>
+      }
+      <span class="grow"></span>
       <button
         type="button"
-        class="rounded-ui-sm border-ui-border-panel hover:bg-ui-menu-hover cursor-pointer border border-solid bg-transparent px-2 py-1 text-[11px] transition-colors"
-        [class.bg-ui-accent-bg]="surface() === held"
-        [class.text-ui-accent]="surface() === held"
-        [attr.data-testid]="'menu-editor-surface-' + held"
-        (click)="choose(held)"
+        class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:bg-ui-menu-hover cursor-pointer border border-solid bg-transparent px-2 py-1 text-[11px] transition-colors disabled:cursor-default disabled:opacity-45"
+        [disabled]="!hasArrangements()"
+        data-testid="menu-editor-write-out"
+        (click)="writeOut()"
       >
-        {{ surfaceLabelKey(held) | transloco }}
+        {{ 'feature.menuEditor.writeOut' | transloco }}
       </button>
+      <button
+        type="button"
+        class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:bg-ui-menu-hover cursor-pointer border border-solid bg-transparent px-2 py-1 text-[11px] transition-colors"
+        data-testid="menu-editor-read-in"
+        (click)="chooseFile()"
+      >
+        {{ 'feature.menuEditor.readIn' | transloco }}
+      </button>
+      <button
+        type="button"
+        class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:bg-ui-menu-hover cursor-pointer border border-solid bg-transparent px-2 py-1 text-[11px] transition-colors disabled:cursor-default disabled:opacity-45"
+        [disabled]="!arranged()"
+        data-testid="menu-editor-reset"
+        (click)="reset()"
+      >
+        {{ 'feature.menuEditor.reset' | transloco }}
+      </button>
+      <input
+        #fileInput
+        type="file"
+        class="hidden"
+        accept="application/json,.json"
+        data-testid="menu-editor-file"
+        (change)="readIn($event)"
+      />
+    </div>
+
+    @if (failed()) {
+      <p class="m-0 shrink-0 text-[11px] text-red-500" data-testid="menu-editor-failed">
+        {{ 'feature.menuEditor.readFailed' | transloco }}
+      </p>
     }
-    <span class="grow"></span>
-    <button
-      type="button"
-      class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:bg-ui-menu-hover cursor-pointer border border-solid bg-transparent px-2 py-1 text-[11px] transition-colors disabled:cursor-default disabled:opacity-45"
-      [disabled]="!hasArrangements()"
-      data-testid="menu-editor-write-out"
-      (click)="writeOut()"
+
+    <p class="text-ui-dim m-0 shrink-0 text-[11px]">{{ 'feature.menuEditor.hint' | transloco }}</p>
+
+    <div
+      class="border-ui-border-panel low:order-0 order-1 flex shrink-0 flex-wrap items-center gap-1.5 border-t border-solid pt-2"
     >
-      {{ 'feature.menuEditor.writeOut' | transloco }}
-    </button>
-    <button
-      type="button"
-      class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:bg-ui-menu-hover cursor-pointer border border-solid bg-transparent px-2 py-1 text-[11px] transition-colors"
-      data-testid="menu-editor-read-in"
-      (click)="chooseFile()"
-    >
-      {{ 'feature.menuEditor.readIn' | transloco }}
-    </button>
-    <button
-      type="button"
-      class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:bg-ui-menu-hover cursor-pointer border border-solid bg-transparent px-2 py-1 text-[11px] transition-colors disabled:cursor-default disabled:opacity-45"
-      [disabled]="!arranged()"
-      data-testid="menu-editor-reset"
-      (click)="reset()"
-    >
-      {{ 'feature.menuEditor.reset' | transloco }}
-    </button>
-    <input
-      #fileInput
-      type="file"
-      class="hidden"
-      accept="application/json,.json"
-      data-testid="menu-editor-file"
-      (change)="readIn($event)"
-    />
+      <menu-command-picker [commands]="offered()" (picked)="addCommand($event)" />
+      @if (takesGroups()) {
+        <button
+          type="button"
+          class="rounded-ui-sm border-ui-border-panel text-ui-text hover:bg-ui-menu-hover flex cursor-pointer items-center gap-1 border border-solid bg-transparent px-2 py-1 text-[11px] transition-colors [&_i]:text-[15px]!"
+          data-testid="menu-editor-add-group"
+          (click)="addGroup()"
+        >
+          <i class="material-icons">create_new_folder</i>
+          {{ 'feature.menuEditor.addGroup' | transloco }}
+        </button>
+      }
+    </div>
   </div>
-
-  @if (failed()) {
-    <p class="m-0 shrink-0 text-[11px] text-red-500" data-testid="menu-editor-failed">
-      {{ 'feature.menuEditor.readFailed' | transloco }}
-    </p>
-  }
-
-  <p class="text-ui-dim m-0 shrink-0 text-[11px]">{{ 'feature.menuEditor.hint' | transloco }}</p>
 
   <ul
     #rowsEl
@@ -127,19 +148,4 @@
       </li>
     }
   </ul>
-
-  <div class="border-ui-border-panel flex shrink-0 flex-wrap items-center gap-1.5 border-t border-solid pt-2">
-    <menu-command-picker [commands]="offered()" (picked)="addCommand($event)" />
-    @if (takesGroups()) {
-      <button
-        type="button"
-        class="rounded-ui-sm border-ui-border-panel text-ui-text hover:bg-ui-menu-hover flex cursor-pointer items-center gap-1 border border-solid bg-transparent px-2 py-1 text-[11px] transition-colors [&_i]:text-[15px]!"
-        data-testid="menu-editor-add-group"
-        (click)="addGroup()"
-      >
-        <i class="material-icons">create_new_folder</i>
-        {{ 'feature.menuEditor.addGroup' | transloco }}
-      </button>
-    }
-  </div>
 </div>

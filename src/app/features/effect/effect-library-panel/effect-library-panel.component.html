@@ -1,9 +1,9 @@
 <div
-  class="text-ui-text bg-ui-elevated @container relative flex h-full flex-col overflow-hidden text-[13px]"
+  class="text-ui-text bg-ui-elevated low:flex-row @container relative flex h-full flex-col overflow-hidden text-[13px]"
   (pointerdown)="closeMenuFrom($event)"
 >
   <div
-    class="border-ui-border-panel bg-ui-panel relative z-2 flex shrink-0 flex-col gap-1.5 border-b border-solid px-2.5 py-2"
+    class="border-ui-border-panel bg-ui-panel low:w-72 low:shrink-0 low:overflow-y-auto low:border-b-0 low:border-r relative z-2 flex shrink-0 flex-col gap-1.5 border-b border-solid px-2.5 py-2"
     data-testid="effect-library-filters"
   >
     <div class="flex items-center gap-1.5">
@@ -278,7 +278,7 @@
   </div>
 
   <div
-    class="border-ui-border-panel shrink-0 border-b border-solid px-2.5 py-2 text-[12px]"
+    class="border-ui-border-panel low:w-72 low:shrink-0 low:overflow-y-auto low:border-b-0 low:border-r shrink-0 border-b border-solid px-2.5 py-2 text-[12px]"
     data-testid="effect-library-stance"
     [attr.data-stance]="isPicking() ? 'aiming' : 'idle'"
   >
