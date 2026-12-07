@@ -5,7 +5,7 @@ import { DOCK_EDGE_PX, DOCK_SLOT_LEAST_PX, type PanelDocking } from '@axe/domain
 import { DOCKING_PROVIDERS, dockingAtHand, dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { PanelDockLayerComponent } from '@axe/ui/components/panel-dock-layer/panel-dock-layer.component';
-import { Z_DOCK_BAND } from '@axe/ui/z-layers';
+import { Z_DOCK_BAND, Z_DOCK_LABEL } from '@axe/ui/z-layers';
 
 /** A frame carried by its bar, as the drag knows it: one that may be docked, taking no panel in. */
 function carriedFrame(): PanelDropFrame {
@@ -69,6 +69,10 @@ describe('PanelDockLayerComponent', () => {
     return fixture.nativeElement.querySelector('[data-testid="panel-dock-band"]');
   }
 
+  function label(): HTMLElement | null {
+    return fixture.nativeElement.querySelector('[data-testid="panel-dock-band-label"]');
+  }
+
   function edges(): HTMLElement[] {
     return [...fixture.nativeElement.querySelectorAll('[data-testid="panel-dock-edge"]')] as HTMLElement[];
   }
@@ -85,16 +89,31 @@ describe('PanelDockLayerComponent', () => {
     expect(band()?.style.width).toBe('360px');
     expect(band()?.style.height).toBe('800px');
     expect(band()?.style.zIndex).toBe(`${Z_DOCK_BAND}`);
-    expect(band()?.textContent?.trim()).toBe('左にドッキング');
+    expect(label()?.textContent?.trim()).toBe('左にドッキング');
 
     drag.move(1280 - DOCK_EDGE_PX, 300);
     fixture.detectChanges();
     expect(band()?.style.left).toBe(`${1280 - 360}px`);
-    expect(band()?.textContent?.trim()).toBe('右にドッキング');
+    expect(label()?.textContent?.trim()).toBe('右にドッキング');
 
     drag.cancel();
     fixture.detectChanges();
     expect(band()).toBeNull();
+  });
+
+  it('says in one line where a band narrower than what it says would dock, run out over the table and over the tools there', () => {
+    drag.begin(carriedFrame());
+
+    drag.move(DOCK_EDGE_PX, 300);
+    fixture.detectChanges();
+    const left = label()!;
+    expect(left.classList).toContain('whitespace-nowrap');
+    expect(left.parentElement?.classList).not.toContain('flex-row-reverse');
+    expect(left.parentElement?.style.zIndex).toBe(`${Z_DOCK_LABEL}`);
+
+    drag.move(1280 - DOCK_EDGE_PX, 300);
+    fixture.detectChanges();
+    expect(label()?.parentElement?.classList).toContain('flex-row-reverse');
   });
 
   it('shows a panel carried beside a panel docked alone the half it would take', () => {
@@ -107,7 +126,7 @@ describe('PanelDockLayerComponent', () => {
     expect(band()?.style.top).toBe('400px');
     expect(band()?.style.height).toBe('400px');
     expect(band()?.style.width).toBe('300px');
-    expect(band()?.textContent?.trim()).toBe('左にドッキング');
+    expect(label()?.textContent?.trim()).toBe('左にドッキング');
   });
 
   it('marks the panel a panel carried beside a full column would go into, and says it would be gathered as a tab', () => {
@@ -119,7 +138,7 @@ describe('PanelDockLayerComponent', () => {
 
     expect(band()?.style.top).toBe('400px');
     expect(band()?.style.height).toBe('400px');
-    expect(band()?.textContent?.trim()).toBe('タブにまとめる');
+    expect(label()?.textContent?.trim()).toBe('タブにまとめる');
   });
 
   it('draws a line between two panels sharing a column, which shares it as it is dragged', () => {

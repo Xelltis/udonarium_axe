@@ -1,15 +1,29 @@
 @if (band(); as band) {
   <div
     data-testid="panel-dock-band"
-    class="rounded-ui border-ui-accent bg-ui-accent/20 pointer-events-none fixed box-border flex items-center justify-center border-2 border-dashed"
+    class="rounded-ui border-ui-accent bg-ui-accent/20 pointer-events-none fixed box-border border-2 border-dashed"
     [style.left.px]="band.box.left"
     [style.top.px]="band.box.top"
     [style.width.px]="band.box.width"
     [style.height.px]="band.box.height"
     [style.z-index]="bandLayer"
     aria-hidden="true"
+  ></div>
+  <div
+    class="pointer-events-none fixed flex items-center"
+    [class.flex-row-reverse]="band.side === 'right'"
+    [style.left.px]="band.box.left"
+    [style.top.px]="band.box.top"
+    [style.width.px]="band.box.width"
+    [style.height.px]="band.box.height"
+    [style.z-index]="labelLayer"
+    aria-hidden="true"
   >
-    <span class="rounded-ui bg-ui-panel text-ui-text shadow-ui-md px-3 py-1 text-sm font-medium">{{ band.label }}</span>
+    <span
+      data-testid="panel-dock-band-label"
+      class="rounded-ui bg-ui-panel text-ui-text shadow-ui-md mx-auto shrink-0 px-3 py-1 text-sm font-medium whitespace-nowrap"
+      >{{ band.label }}</span
+    >
   </div>
 }
 @for (edge of edges(); track edge.side) {

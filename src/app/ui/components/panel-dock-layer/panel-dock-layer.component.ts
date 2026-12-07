@@ -5,11 +5,15 @@ import { PanelDragService } from '@axe/application/ui/panel-drag.service';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
 import { DOCK_SIDES, type DockBox, type DockSide, isDockBand } from '@axe/domain/ui/panel-dock';
 import { PanelDocker } from '@axe/ui/components/panel-dock-layer/panel-docker';
-import { Z_DOCK_BAND, Z_DOCK_EDGE } from '@axe/ui/z-layers';
+import { Z_DOCK_BAND, Z_DOCK_EDGE, Z_DOCK_LABEL } from '@axe/ui/z-layers';
 
-/** Where a panel carried about would land beside a column, as the band showing it is drawn. */
+/**
+ * Where a panel carried about would land beside a column, as the band showing it is drawn, with the
+ * edge of the screen it stands at.
+ */
 interface DockBand {
   readonly box: DockBox;
+  readonly side: DockSide;
   readonly label: string;
 }
 
@@ -59,6 +63,7 @@ export class PanelDockLayerComponent {
   private readonly t = inject(TRANSLATE_FN);
 
   protected readonly bandLayer = Z_DOCK_BAND;
+  protected readonly labelLayer = Z_DOCK_LABEL;
   protected readonly edgeLayer = Z_DOCK_EDGE;
   /** How thick an edge or a line between two panels is to take hold of, half over either side of it, in px. */
   protected readonly grabWidth = 8;
@@ -68,7 +73,8 @@ export class PanelDockLayerComponent {
     const aim = this.drag.dockAim();
     const box = aim ? this.docker.previewAt(aim.landing, aim.size, aim.tool) : null;
     if (!aim || !box) return null;
-    return { box, label: this.t(aim.landing.join ? 'ui.panel.dockJoin' : LANDING_LABEL[aim.landing.side]) };
+    const { side, join } = aim.landing;
+    return { box, side, label: this.t(join ? 'ui.panel.dockJoin' : LANDING_LABEL[side]) };
   });
 
   /**

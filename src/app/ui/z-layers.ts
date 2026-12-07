@@ -48,6 +48,13 @@ export const Z_DOCK_EDGE = 1;
 export const Z_DOCK_BAND = 99;
 
 /**
+ * What the band showing where a panel would be docked says: over the widgets, the toolbars and the
+ * hotbar, as a band narrower than it, as one for the menu button, lets it run out over the table
+ * where they stand; under the screen the visual novel lays over everything.
+ */
+export const Z_DOCK_LABEL = 158;
+
+/**
  * The bands at the foot of the screen that speak for a move: the one saying how it is worked out,
  * and the one asking whether to step into it. Over every panel and toolbar, as the chat window that
  * opens with the room sits over the foot of the screen, and a move waits on what is said there.
