@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { openPanel } from '../helpers';
+import { closeFabMenu, openPanel } from '../helpers';
 import { closePanels, freeze, prepare, settle, snap } from './fixtures';
 
 /** The frame of the panel a component stands in. */
@@ -75,4 +75,33 @@ test('the menu docked in a column looks the same, the name of each item written 
   await freeze(page);
   await settle(page, 400);
   await snap(page, 'docked-menu-column');
+});
+
+test('a column put away is drawn as a strip naming its panels down it, and a band as one naming them along it', async ({
+  page,
+}) => {
+  await prepare(page);
+  await closePanels(page);
+  await openPanel(page, '部屋設定');
+  await closeFabMenu(page);
+  const settings = frameOf(page, 'room-settings-panel');
+  await expect(settings).toBeVisible({ timeout: 10000 });
+  await dockPanel(page, settings, { x: 4, y: 360 });
+  await expect.poll(async () => (await settings.boundingBox())?.x).toBe(0);
+  await openPanel(page, 'チャット');
+  await closeFabMenu(page);
+  const chat = frameOf(page, 'chat-window');
+  await expect(chat).toBeVisible({ timeout: 10000 });
+  const screen = page.viewportSize()!;
+  await dockPanel(page, chat, { x: screen.width / 2, y: screen.height - 4 });
+  await expect.poll(async () => (await chat.boundingBox())?.y).toBeGreaterThanOrEqual(screen.height / 2);
+  await page.locator('[data-testid="panel-dock-stow"][data-side="left"]').click();
+  await page.locator('[data-testid="panel-dock-stow"][data-side="bottom"]').click();
+  await expect(page.getByTestId('panel-dock-strip')).toHaveCount(2);
+  await page.mouse.move(400, 680);
+  await expect(page.locator('overview-panel')).toHaveCount(0);
+  await expect(page.getByTestId('panel-dock-strip-name').first()).toHaveText('部屋設定');
+  await freeze(page);
+  await settle(page, 400);
+  await snap(page, 'docked-strips');
 });
