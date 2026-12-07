@@ -103,9 +103,6 @@ import { NgOptionComponent, NgSelectComponent } from '@ng-select/ng-select';
 /** The room a select's list wants above it before it opens upward: the most it shows at once. */
 const LIST_ROOM = 240;
 
-/** Where an input's send button stands: inside the frame by what is written, or under the portrait. */
-type SendButtonPlace = 'inFrame' | 'underPortrait';
-
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'chat-input',
@@ -529,20 +526,10 @@ export class ChatInputComponent {
   protected readonly onPhone = computed(() => !this.narrow() && this.mobileLayout.isActive());
   /**
    * Whether the box runs the full width, a small picture of the speaker before the speaker's name in
-   * place of the portrait's column beside it and the send button inside it: where the input is
-   * narrow, and on a phone.
+   * place of the portrait's column beside it: where the input is narrow, and on a phone. The send
+   * button stands inside the frame of the box either way.
    */
   protected readonly boxFullWidth = computed(() => this.narrow() || this.onPhone());
-  /**
-   * Where the send button stands, for a seat that may speak: inside the frame where the box runs the
-   * full width, and under the portrait otherwise, a palette's wider one as well, which leaves the box
-   * the whole width beside the portrait. Drawn under the portrait, the button still comes after the
-   * box in the document, and so after it in the order of the Tab key.
-   */
-  protected readonly sendButtonPlace = computed<SendButtonPlace | null>(() => {
-    if (!this.canSpeak()) return null;
-    return this.boxFullWidth() ? 'inFrame' : 'underPortrait';
-  });
   /**
    * Whether the bar of buttons that edit the line stands in the row of the speaker, whom it is said to
    * and the dice bot rather than along the top of the box, which then has the bar's height as well:

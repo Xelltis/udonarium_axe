@@ -536,11 +536,11 @@ describe('ChatInputComponent', () => {
       expect(find('textarea[name="chat-input-text"]')?.getAttribute('rows')).toBe('1');
     });
 
-    it('puts the buttons for how the line goes out by the dice bot, and the send button by the box', () => {
+    it('puts the buttons for how the line goes out by the dice bot, and keeps the send button by the box', () => {
       fixture.componentRef.setInput('canSpeak', true);
       fixture.detectChanges();
       expect(find('[data-testid="chat-input-edits"] [data-testid="chat-input-color"]')).not.toBeNull();
-      expect(find('[data-testid="chat-input-frame"] [data-testid="chat-input-send"]')).toBeNull();
+      expect(find('[data-testid="chat-input-frame"] [data-testid="chat-input-send"]')).not.toBeNull();
 
       fixture.componentRef.setInput('narrow', true);
       fixture.detectChanges();
@@ -623,7 +623,7 @@ describe('ChatInputComponent', () => {
       expect(classesOf('textarea[name="chat-input-text"]')).toEqual(
         expect.arrayContaining(['dense:h-8', 'dense:min-h-8'])
       );
-      expect(classesOf('[data-testid="chat-input-send"]')).toContain('dense:size-8');
+      expect(classesOf('[data-testid="chat-input-send"]')).toContain('dense:size-6');
     });
 
     it('narrows the portrait beside the box as a narrower window has it, but not a palette’s, which is picked by', () => {
@@ -729,28 +729,32 @@ describe('ChatInputComponent', () => {
     const root = () => fixture.nativeElement as HTMLElement;
     const find = (selector: string) => root().querySelector(selector);
     const sendButtons = () => root().querySelectorAll<HTMLButtonElement>('[data-testid="chat-input-send"]');
-    const underPortrait = () => find('[data-testid="chat-input-send-under-portrait"]');
-    const form = () => find('form[name="chat-input"]')!;
+    const inFrame = () => find('[data-testid="chat-input-frame"] [data-testid="chat-input-send"]');
 
-    it('stands the one button in the portrait’s column a row below it, after the box in the order of the keys', () => {
-      fixture.componentRef.setInput('canSpeak', true);
-      fixture.detectChanges();
-      const grid = find('[data-testid="chat-input-selects"]')!.parentElement!;
-      const [send] = sendButtons();
+    it.each<[string, { dense?: boolean; narrow?: boolean }]>([
+      ['as the window is wide', {}],
+      ['in a palette', { dense: true }],
+      ['as the input is narrow', { narrow: true }],
+    ])(
+      'stands the one button in the frame of the box beside it, after it in the order of the keys, %s',
+      (_case, input) => {
+        fixture.componentRef.setInput('canSpeak', true);
+        if (input.dense) fixture.componentRef.setInput('dense', true);
+        if (input.narrow) fixture.componentRef.setInput('narrow', true);
+        fixture.detectChanges();
+        const [send] = sendButtons();
 
-      expect(sendButtons()).toHaveLength(1);
-      expect(underPortrait()?.parentElement).toBe(grid);
-      expect(underPortrait()?.contains(send)).toBe(true);
-      expect([...underPortrait()!.classList]).toEqual(expect.arrayContaining(['col-start-1', 'row-start-3']));
-      expect(form().contains(send)).toBe(false);
-      expect(form().children).toHaveLength(1);
-      expect(form().parentElement!.classList).toContain('row-span-2');
-      expect(
-        find('textarea[name="chat-input-text"]')!.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING
-      ).toBeTruthy();
-    });
+        expect(sendButtons()).toHaveLength(1);
+        expect(inFrame()).toBe(send);
+        expect(send.parentElement!.contains(find('textarea[name="chat-input-text"]'))).toBe(true);
+        expect(
+          find('textarea[name="chat-input-text"]')!.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy();
+        expect(send.classList).toContain('rounded-ui-sm');
+      }
+    );
 
-    it('keeps it under the portrait as the dense layout is turned on and off', () => {
+    it('keeps it in the frame as the dense layout is turned on and off', () => {
       const layout = TestBed.inject(DenseLayoutService);
       fixture.componentRef.setInput('canSpeak', true);
       fixture.detectChanges();
@@ -758,26 +762,26 @@ describe('ChatInputComponent', () => {
         layout.set(true);
         fixture.detectChanges();
         expect(sendButtons()).toHaveLength(1);
-        expect(underPortrait()?.contains(sendButtons()[0])).toBe(true);
+        expect(inFrame()).toBe(sendButtons()[0]);
 
         layout.set(false);
         fixture.detectChanges();
         expect(sendButtons()).toHaveLength(1);
-        expect(underPortrait()?.contains(sendButtons()[0])).toBe(true);
+        expect(inFrame()).toBe(sendButtons()[0]);
       } finally {
         component.kickCalcFitHeight.cancel();
         layout.set(false);
       }
     });
 
-    it('sends the line once from the button, outside the form the box is in', async () => {
+    it('sends the line once from the button', async () => {
       fixture.componentRef.setInput('canSpeak', true);
       fixture.detectChanges();
       const emit = vi.spyOn(component.chat, 'emit');
       component.text = 'hello';
       const outgoing = sent();
 
-      underPortrait()!.querySelector<HTMLButtonElement>('[data-testid="chat-input-send"]')!.click();
+      inFrame()!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 
       expect((await outgoing).text).toBe('hello');
       await fixture.whenStable();
@@ -785,37 +789,20 @@ describe('ChatInputComponent', () => {
       expect(component.text).toBe('');
     });
 
-    it('stands a palette’s button under its wider portrait as well', () => {
+    it('fills the portrait’s column as high as the box beside it, no lower than it is wide', () => {
       fixture.componentRef.setInput('canSpeak', true);
-      fixture.componentRef.setInput('dense', true);
       fixture.detectChanges();
-      const grid = find('[data-testid="chat-input-selects"]')!.parentElement!;
+      const portrait = find('[data-testid="chat-input-portrait"]')!;
 
-      expect(grid.classList).toContain('grid-cols-[80px_minmax(0,1fr)]!');
-      expect(sendButtons()).toHaveLength(1);
-      expect(underPortrait()?.parentElement).toBe(grid);
-      expect(underPortrait()?.contains(sendButtons()[0])).toBe(true);
-      expect(form().parentElement!.classList).toContain('row-span-2');
+      expect(portrait.classList).toContain('self-stretch');
+      expect([...portrait.firstElementChild!.classList]).toEqual(expect.arrayContaining(['aspect-square', 'w-full']));
     });
 
-    it('keeps a narrow input’s button in its frame', () => {
-      fixture.componentRef.setInput('canSpeak', true);
-      fixture.componentRef.setInput('narrow', true);
-      fixture.detectChanges();
-
-      expect(sendButtons()).toHaveLength(1);
-      expect(find('[data-testid="chat-input-frame"] [data-testid="chat-input-send"]')).not.toBeNull();
-      expect(underPortrait()).toBeNull();
-      expect(find('.row-span-2')).toBeNull();
-    });
-
-    it('leaves no row under the portrait for a seat that may not speak', () => {
+    it('draws no button for a seat that may not speak', () => {
       fixture.componentRef.setInput('canSpeak', false);
       fixture.detectChanges();
 
       expect(sendButtons()).toHaveLength(0);
-      expect(underPortrait()).toBeNull();
-      expect(find('.row-span-2')).toBeNull();
     });
   });
 
