@@ -1,11 +1,11 @@
 import {
+  alongEdge,
   bandRoomFor,
   columnWidthAt,
   DOCK_BAND_LEAST_PX,
-  DOCK_BAND_MOST,
   DOCK_COLUMN_LEAST_PX,
-  DOCK_COLUMN_MOST,
   DOCK_EDGE_PX,
+  DOCK_FOLDED_BAND_PX,
   DOCK_FOLDED_PX,
   DOCK_SCREEN_LEAST_PX,
   DOCK_SLOT_LEAST_PX,
@@ -13,17 +13,20 @@ import {
   DOCK_TABLE_LEAST_PX,
   DOCK_TOP_EDGE_PX,
   dockBandHeightOf,
-  dockColumnHeights,
   dockColumnWidthOf,
+  dockFits,
   dockLandingAt,
   dockLeasts,
-  dockOrderFor,
+  dockOrderAt,
+  dockSharesOf,
   dockSideAt,
-  dockSlotBox,
-  dockSlotHeights,
+  dockSlotBoxes,
+  dockSlotLengths,
+  dockSplitLines,
   draggedBandHeight,
   draggedColumnWidth,
-  draggedUpperShare,
+  draggedShares,
+  EVEN_DOCK_SHARES,
   fitDockColumns,
   hasDockColumns,
   isDockBand,
@@ -34,13 +37,13 @@ import {
   NO_DOCK_COLUMNS,
   pulledOff,
   pulledOffCorner,
-  shareAt,
-  splitDockColumn,
+  readDockShares,
+  sharesAt,
   tableRangeCentre,
   tableRangeOf,
   UNDOCK_PULL_PX,
   withColumnWidth,
-  withShare,
+  withShares,
 } from '@axe/domain/ui/panel-dock';
 
 describe('panel dock', () => {
@@ -134,26 +137,6 @@ describe('panel dock', () => {
     });
   });
 
-  describe('splitDockColumn()', () => {
-    it('gives the upper panel its share of the column and the lower the rest', () => {
-      expect(splitDockColumn(0.5, 800)).toEqual([400, 400]);
-      expect(splitDockColumn(0.25, 800)).toEqual([200, 600]);
-    });
-
-    it('keeps the share as the column is made lower, until a half is at its least', () => {
-      expect(splitDockColumn(0.25, 400)).toEqual([DOCK_SLOT_LEAST_PX, 280]);
-      expect(splitDockColumn(0.9, 400)).toEqual([280, DOCK_SLOT_LEAST_PX]);
-    });
-
-    it('splits a column too low for two halves evenly', () => {
-      expect(splitDockColumn(0.1, 200)).toEqual([100, 100]);
-    });
-
-    it('splits evenly for a share that is no number', () => {
-      expect(splitDockColumn(Number.NaN, 600)).toEqual([300, 300]);
-    });
-  });
-
   describe('dockSideAt()', () => {
     it('docks at a side whose edge the pointer is let go of near, and nowhere else', () => {
       expect(dockSideAt(0, 1280)).toBe('left');
@@ -170,137 +153,231 @@ describe('panel dock', () => {
     });
   });
 
-  describe('dockSlotBox()', () => {
+  describe('dockSlotLengths()', () => {
+    it('shares a column between its unfolded panels by their shares, evenly where none are kept', () => {
+      expect(dockSlotLengths('left', [false], 800)).toEqual([800]);
+      expect(dockSlotLengths('left', [false, false, false, false], 800)).toEqual([200, 200, 200, 200]);
+      expect(dockSlotLengths('left', [false, false, false], 800, [0.25, 0.25, 0.5])).toEqual([200, 200, 400]);
+    });
+
+    it('gives each tool its own length and each folded panel its bar, in their order, and the unfolded the rest', () => {
+      expect(dockSlotLengths('left', [120, false, true, 80, false], 800)).toEqual([
+        120,
+        (800 - 120 - 80 - DOCK_FOLDED_PX) / 2,
+        DOCK_FOLDED_PX,
+        80,
+        (800 - 120 - 80 - DOCK_FOLDED_PX) / 2,
+      ]);
+    });
+
+    it('gives a folded panel in a band the width of a folded panel there', () => {
+      expect(dockSlotLengths('top', [true, false], 1000)).toEqual([DOCK_FOLDED_BAND_PX, 1000 - DOCK_FOLDED_BAND_PX]);
+    });
+
+    it('leaves the rest of an edge holding no unfolded panel empty, and gives what runs past its end nothing', () => {
+      expect(dockSlotLengths('left', [300, true], 800)).toEqual([300, DOCK_FOLDED_PX]);
+      expect(dockSlotLengths('left', [700, 200, false], 800)).toEqual([700, 100, 0]);
+    });
+
+    it('gives an unfolded panel its share would leave shorter than its least its least, the others sharing the rest', () => {
+      expect(dockSlotLengths('left', [false, false, false], 600, [0.1, 0.3, 0.6])).toEqual([
+        DOCK_SLOT_LEAST_PX,
+        160,
+        320,
+      ]);
+      expect(dockSlotLengths('left', [false, false, false], 400, [0.1, 0.3, 0.6])).toEqual([
+        DOCK_SLOT_LEAST_PX,
+        DOCK_SLOT_LEAST_PX,
+        160,
+      ]);
+      expect(dockSlotLengths('left', [false, false], 200, [0.1, 0.9])).toEqual([100, 100]);
+    });
+
+    it('shares evenly where the shares are not one for each unfolded panel', () => {
+      expect(dockSlotLengths('left', [false, false], 800, [0.25, 0.25, 0.5])).toEqual([400, 400]);
+      expect(dockSlotLengths('left', [false, false], 800, [Number.NaN, 1])).toEqual([400, 400]);
+    });
+
+    it('adds the lengths up to the edge, however they round', () => {
+      const lengths = dockSlotLengths('left', [false, false, false], 800);
+
+      expect(lengths.reduce((sum, length) => sum + length, 0)).toBe(800);
+    });
+  });
+
+  describe('dockSlotBoxes()', () => {
     const screen = { width: 1280, height: 800 };
     const columns = { left: 300, right: 240, top: 0, bottom: 0 };
 
     it('draws a panel alone in its column down the whole height of it', () => {
-      expect(dockSlotBox({ side: 'left', place: 0 }, [false], columns, screen)).toEqual({
-        left: 0,
-        top: 0,
-        width: 300,
-        height: 800,
-      });
-      expect(dockSlotBox({ side: 'right', place: 0 }, [false], columns, screen)).toEqual({
-        left: 1040,
-        top: 0,
-        width: 240,
-        height: 800,
-      });
+      expect(dockSlotBoxes('left', [false], columns, screen)).toEqual([{ left: 0, top: 0, width: 300, height: 800 }]);
+      expect(dockSlotBoxes('right', [false], columns, screen)).toEqual([
+        { left: 1040, top: 0, width: 240, height: 800 },
+      ]);
     });
 
-    it('draws two panels sharing a column one above the other, by the share of the upper', () => {
-      expect(dockSlotBox({ side: 'left', place: 0 }, [false, false], columns, screen, 0.25)).toEqual({
-        left: 0,
-        top: 0,
-        width: 300,
-        height: 200,
-      });
-      expect(dockSlotBox({ side: 'left', place: 1 }, [false, false], columns, screen, 0.25)).toEqual({
-        left: 0,
-        top: 200,
-        width: 300,
-        height: 600,
-      });
-    });
-
-    it('draws a panel folded beside another as its bar, and the other down the rest of the column', () => {
-      expect(dockSlotBox({ side: 'left', place: 1 }, [false, true], columns, screen, 0.25)).toEqual({
-        left: 0,
-        top: 800 - DOCK_FOLDED_PX,
-        width: 300,
-        height: DOCK_FOLDED_PX,
-      });
-      expect(dockSlotBox({ side: 'left', place: 0 }, [false, true], columns, screen, 0.25)?.height).toBe(
-        800 - DOCK_FOLDED_PX
-      );
+    it('draws what a column holds one under another, as wide as the column', () => {
+      expect(dockSlotBoxes('left', [120, false, false], columns, screen, [0.25, 0.75])).toEqual([
+        { left: 0, top: 0, width: 300, height: 120 },
+        { left: 0, top: 120, width: 300, height: 170 },
+        { left: 0, top: 290, width: 300, height: 510 },
+      ]);
     });
 
     it('draws nothing at a side no column is drawn at', () => {
-      expect(dockSlotBox({ side: 'left', place: 0 }, [false], NO_DOCK_COLUMNS, screen)).toBeNull();
+      expect(dockSlotBoxes('left', [false], NO_DOCK_COLUMNS, screen)).toEqual([]);
     });
   });
 
-  describe('dockColumnHeights()', () => {
-    it('shares a column between two unfolded panels by the share of the upper', () => {
-      expect(dockColumnHeights(0.25, 800, false, false)).toEqual([200, 600]);
+  describe('dockFits()', () => {
+    it('lets one more panel in while every unfolded panel keeps its least', () => {
+      expect(dockFits('left', [false, false], 800, false)).toBe(true);
+      expect(dockFits('left', [false, false, false, false, false, false], 800, false)).toBe(false);
+      expect(dockFits('left', [560, false], 800, false)).toBe(true);
+      expect(dockFits('left', [561, false], 800, false)).toBe(false);
+      expect(dockFits('top', [false, false], 600, false)).toBe(true);
+      expect(dockFits('top', [false, false], 599, false)).toBe(false);
     });
 
-    it('gives a folded panel its bar and the other the rest', () => {
-      expect(dockColumnHeights(0.25, 800, true, false)).toEqual([DOCK_FOLDED_PX, 800 - DOCK_FOLDED_PX]);
-      expect(dockColumnHeights(0.25, 800, false, true)).toEqual([800 - DOCK_FOLDED_PX, DOCK_FOLDED_PX]);
+    it('lets a tool in where it and the unfolded panels fit', () => {
+      expect(dockFits('left', [false, false], 800, 560)).toBe(true);
+      expect(dockFits('left', [false, false], 800, 561)).toBe(false);
+      expect(dockFits('top', [300, 400], 1000, 300)).toBe(true);
+      expect(dockFits('top', [300, 400], 1000, 301)).toBe(false);
     });
 
-    it('draws two folded panels as their two bars, one under the other', () => {
-      expect(dockColumnHeights(0.5, 800, true, true)).toEqual([DOCK_FOLDED_PX, DOCK_FOLDED_PX]);
+    it('counts a folded panel as its bar', () => {
+      expect(dockFits('left', [true, true], 800, false)).toBe(true);
+      expect(dockFits('top', [true, true], 3 * DOCK_FOLDED_BAND_PX - 1, false)).toBe(false);
     });
   });
 
   describe('dockLandingAt()', () => {
     const screen = { width: 1280, height: 800 };
+    const columns = { left: 300, right: 0, top: 0, bottom: 0 };
+    const landing = (slots: (boolean | number)[], y: number, adding: boolean | number = false) =>
+      dockLandingAt('left', y, slots, dockSlotBoxes('left', slots, columns, screen), 800, adding);
 
-    it('lands nowhere away from an edge', () => {
-      expect(dockLandingAt({ x: 640, y: 400 }, screen, 0, 0)).toBeNull();
+    it('lands at the first place of an empty edge', () => {
+      expect(dockLandingAt('left', 700, [], [], 800, false)).toEqual({ side: 'left', place: 0, join: false });
     });
 
-    it('lands in an empty column whole, wherever down it', () => {
-      expect(dockLandingAt({ x: 4, y: 700 }, screen, 0, 0)).toEqual({ side: 'left', place: 0, join: false });
+    it('lands between the two things whose middles the pointer lies between, after them all past the last', () => {
+      const slots = [false, false, false];
+
+      expect(landing(slots, 100)).toEqual({ side: 'left', place: 0, join: false });
+      expect(landing(slots, 200)).toEqual({ side: 'left', place: 1, join: false });
+      expect(landing(slots, 500)).toEqual({ side: 'left', place: 2, join: false });
+      expect(landing(slots, 700)).toEqual({ side: 'left', place: 3, join: false });
     });
 
-    it('lands beside one panel in the half of the screen the pointer is in', () => {
-      expect(dockLandingAt({ x: 1279, y: 399 }, screen, 1, 800)).toEqual({ side: 'right', place: 0, join: false });
-      expect(dockLandingAt({ x: 1279, y: 400 }, screen, 1, 800)).toEqual({ side: 'right', place: 1, join: false });
+    it('goes into the panel under the pointer as a tab where one more does not fit, and nowhere over a tool', () => {
+      const slots = [false, false, false, false, false, 100];
+
+      expect(landing(slots, 150)).toEqual({ side: 'left', place: 1, join: true });
+      expect(landing(slots, 790)).toBeNull();
     });
 
-    it('lands beside a full column in the panel drawn under the pointer', () => {
-      expect(dockLandingAt({ x: 4, y: 199 }, screen, DOCK_COLUMN_MOST, 200)).toEqual({
-        side: 'left',
-        place: 0,
-        join: true,
-      });
-      expect(dockLandingAt({ x: 4, y: 200 }, screen, DOCK_COLUMN_MOST, 200)).toEqual({
-        side: 'left',
-        place: 1,
-        join: true,
-      });
-    });
-  });
-
-  describe('dockOrderFor()', () => {
-    it('gives the first panel of a column any order', () => {
-      expect(dockOrderFor(1, [])).toBe(0);
+    it('lands a tool where it fits, and nowhere else', () => {
+      expect(landing([false, false], 100, 200)).toEqual({ side: 'left', place: 0, join: false });
+      expect(landing([false, false], 100, 700)).toBeNull();
     });
 
-    it('stands a second panel above or under the one there, as asked', () => {
-      expect(dockOrderFor(0, [3])).toBe(2);
-      expect(dockOrderFor(1, [3])).toBe(4);
-    });
+    it('reads a band across, the place by how far across the pointer is', () => {
+      const band = { left: 0, right: 0, top: 160, bottom: 0 };
+      const slots = [false, 300];
+      const boxes = dockSlotBoxes('top', slots, band, screen);
 
-    it('gives no order in a column that holds as many as it may', () => {
-      expect(dockOrderFor(0, [0, 1])).toBeNull();
+      expect(alongEdge('top', { x: 100, y: 2 })).toBe(100);
+      expect(alongEdge('left', { x: 100, y: 2 })).toBe(2);
+      expect(dockLandingAt('top', 1200, slots, boxes, 1280, false)).toEqual({ side: 'top', place: 2, join: false });
+      expect(dockLandingAt('top', 100, slots, boxes, 1280, false)).toEqual({ side: 'top', place: 0, join: false });
     });
   });
 
-  describe('draggedUpperShare()', () => {
-    it('gives the upper panel the column down to where the line is dragged', () => {
-      expect(draggedUpperShare(200, 800)).toBe(0.25);
+  describe('dockOrderAt()', () => {
+    it('gives the first thing at an edge any order', () => {
+      expect(dockOrderAt(1, [])).toBe(0);
     });
 
-    it('leaves neither half lower than a half is drawn', () => {
-      expect(draggedUpperShare(10, 800)).toBe(DOCK_SLOT_LEAST_PX / 800);
-      expect(draggedUpperShare(790, 800)).toBe((800 - DOCK_SLOT_LEAST_PX) / 800);
-    });
-
-    it('shares evenly on a screen too low for two halves, or for a point at no place', () => {
-      expect(draggedUpperShare(50, DOCK_SLOT_LEAST_PX * 2 - 1)).toBe(0.5);
-      expect(draggedUpperShare(Number.NaN, 800)).toBe(0.5);
+    it('stands one before the first, after the last, or halfway between the two it comes between', () => {
+      expect(dockOrderAt(0, [3, 5])).toBe(2);
+      expect(dockOrderAt(2, [3, 5])).toBe(6);
+      expect(dockOrderAt(1, [3, 5])).toBe(4);
+      expect(dockOrderAt(1, [3, 3.5])).toBe(3.25);
     });
   });
 
-  describe('shareAt() and withShare()', () => {
-    it('read and change the share at one side, leaving the other', () => {
-      expect(shareAt({ left: 0.25, right: 0.75 }, 'right')).toBe(0.75);
-      expect(withShare({ left: 0.25, right: 0.75 }, 'left', 0.5)).toEqual({ left: 0.5, right: 0.75 });
+  describe('the lines between unfolded panels', () => {
+    const screen = { width: 1280, height: 800 };
+    const columns = { left: 300, right: 0, top: 0, bottom: 0 };
+
+    it('draws a line between each two unfolded panels next to one another, none beside a tool or a folded panel', () => {
+      const slots = [false, false, true, false, 100, false, false];
+      const boxes = dockSlotBoxes('left', slots, columns, screen);
+
+      expect(dockSplitLines('left', slots, boxes).map((line) => line.after)).toEqual([0, 5]);
+      expect(dockSplitLines('left', slots, boxes)[0].at).toBe(boxes[0].height);
+    });
+
+    it('shares out the two panels beside a line as it is dragged, the others keeping what they take', () => {
+      const slots = [false, false, false, false];
+      const boxes = dockSlotBoxes('left', slots, columns, screen);
+
+      expect(draggedShares('left', slots, boxes, 1, 350)).toEqual([0.25, 0.1875, 0.3125, 0.25]);
+    });
+
+    it('leaves neither of the two less than its least, and shares two too small for both evenly', () => {
+      const slots = [false, false];
+      const boxes = dockSlotBoxes('left', slots, columns, screen);
+
+      expect(draggedShares('left', slots, boxes, 0, 10)).toEqual([
+        DOCK_SLOT_LEAST_PX / 800,
+        1 - DOCK_SLOT_LEAST_PX / 800,
+      ]);
+      const low = dockSlotBoxes('left', slots, columns, { width: 1280, height: 200 });
+      expect(draggedShares('left', slots, low, 0, 10)).toEqual([0.5, 0.5]);
+    });
+
+    it('shares the panels of a band across, none narrower than a column', () => {
+      const band = { left: 0, right: 0, top: 160, bottom: 0 };
+      const slots = [false, false];
+      const boxes = dockSlotBoxes('top', slots, band, screen);
+
+      expect(draggedShares('top', slots, boxes, 0, 320)).toEqual([0.25, 0.75]);
+      expect(draggedShares('top', slots, boxes, 0, 20)).toEqual([
+        DOCK_COLUMN_LEAST_PX / 1280,
+        1 - DOCK_COLUMN_LEAST_PX / 1280,
+      ]);
+    });
+  });
+
+  describe('the shares of each edge', () => {
+    it('read and change the shares at one edge, leaving the others', () => {
+      const shares = withShares(EVEN_DOCK_SHARES, 'left', [0.25, 0.75]);
+
+      expect(sharesAt(shares, 'left')).toEqual([0.25, 0.75]);
+      expect(sharesAt(shares, 'right')).toEqual([]);
+    });
+
+    it('gives as many panels as the shares count those shares, made to add up to 1, and evenly otherwise', () => {
+      expect(dockSharesOf([1, 3], 2)).toEqual([0.25, 0.75]);
+      expect(dockSharesOf([1, 3], 3)).toEqual([1 / 3, 1 / 3, 1 / 3]);
+      expect(dockSharesOf([0, 1], 2)).toEqual([0.5, 0.5]);
+      expect(dockSharesOf([], 0)).toEqual([]);
+    });
+
+    it('reads shares written as a list, or as the share of the upper of two by an older version', () => {
+      expect(readDockShares([0.2, 0.3, 0.5])).toEqual([0.2, 0.3, 0.5]);
+      expect(readDockShares(undefined, 0.25)).toEqual([0.25, 0.75]);
+      expect(readDockShares([0.5, 0.5], 0.25)).toEqual([0.5, 0.5]);
+    });
+
+    it('reads as even shares that cannot be read', () => {
+      expect(readDockShares(undefined)).toEqual([]);
+      expect(readDockShares([], '')).toEqual([]);
+      expect(readDockShares(['', 1])).toEqual([]);
+      expect(readDockShares([0.5, -1], Number.NaN)).toEqual([]);
     });
   });
 
@@ -457,24 +534,19 @@ describe('panel dock', () => {
     });
 
     it('draws a band between the columns, the columns keeping the corners', () => {
-      expect(dockSlotBox({ side: 'top', place: 0 }, [false], columns, SCREEN)).toEqual({
-        left: 300,
-        top: 0,
-        width: 780,
-        height: 160,
-      });
-      expect(dockSlotBox({ side: 'bottom', place: 0 }, [false], columns, SCREEN)).toEqual({
-        left: 300,
-        top: 620,
-        width: 780,
-        height: 180,
-      });
-      expect(dockSlotBox({ side: 'left', place: 0 }, [false], columns, SCREEN)).toEqual({
-        left: 0,
-        top: 0,
-        width: 300,
-        height: 800,
-      });
+      expect(dockSlotBoxes('top', [false], columns, SCREEN)).toEqual([{ left: 300, top: 0, width: 780, height: 160 }]);
+      expect(dockSlotBoxes('bottom', [false], columns, SCREEN)).toEqual([
+        { left: 300, top: 620, width: 780, height: 180 },
+      ]);
+      expect(dockSlotBoxes('left', [false], columns, SCREEN)).toEqual([{ left: 0, top: 0, width: 300, height: 800 }]);
+    });
+
+    it('stands what a band holds side by side, as high as the band, a tool at its own width', () => {
+      expect(dockSlotBoxes('top', [180, false, false], columns, SCREEN)).toEqual([
+        { left: 300, top: 0, width: 180, height: 160 },
+        { left: 480, top: 0, width: 300, height: 160 },
+        { left: 780, top: 0, width: 300, height: 160 },
+      ]);
     });
 
     it('leaves the table what lies between the columns and the bands', () => {
@@ -486,15 +558,6 @@ describe('panel dock', () => {
         width: 780,
         height: 460,
       });
-    });
-
-    it('holds one panel, which a second joins as a tab', () => {
-      expect(DOCK_BAND_MOST).toBe(1);
-      expect(dockLandingAt({ x: 640, y: 2 }, SCREEN, 0, 0)).toEqual({ side: 'top', place: 0, join: false });
-      expect(dockLandingAt({ x: 640, y: 2 }, SCREEN, 1, 160)).toEqual({ side: 'top', place: 0, join: true });
-      expect(dockLandingAt({ x: 640, y: 798 }, SCREEN, 1, 160)).toEqual({ side: 'bottom', place: 0, join: true });
-      expect(dockOrderFor(0, [0], DOCK_BAND_MOST)).toBeNull();
-      expect(dockOrderFor(0, [], DOCK_BAND_MOST)).toBe(0);
     });
 
     it('opens a band as high as the panel was, no lower than a band is drawn and no higher than half the screen', () => {
@@ -519,14 +582,15 @@ describe('panel dock', () => {
       expect([low.top, low.bottom]).toEqual([DOCK_BAND_LEAST_PX, DOCK_BAND_LEAST_PX]);
     });
 
-    it('draws a band folded to its bar as high as the bar, leaving the table the rest', () => {
+    it('draws a band folded to its bars as high as they are, or its highest tool, leaving the table the rest', () => {
       const fitted = fitDockColumns({ ...NO_DOCK_COLUMNS, top: 300, bottom: 200 }, 1280, 800, {
-        top: true,
-        bottom: false,
+        top: DOCK_FOLDED_PX,
+        bottom: 0,
       });
 
       expect([fitted.top, fitted.bottom]).toEqual([DOCK_FOLDED_PX, 200]);
-      expect(fitDockColumns({ ...NO_DOCK_COLUMNS, top: 0 }, 1280, 800, { top: true, bottom: false }).top).toBe(0);
+      expect(fitDockColumns({ ...NO_DOCK_COLUMNS, top: 0 }, 1280, 800, { top: DOCK_FOLDED_PX, bottom: 0 }).top).toBe(0);
+      expect(fitDockColumns({ ...NO_DOCK_COLUMNS, top: 300 }, 1280, 800, { top: 46, bottom: 0 }).top).toBe(46);
     });
 
     it('draws no band on a screen too narrow to dock on', () => {
@@ -562,39 +626,18 @@ describe('panel dock', () => {
   describe('tools docked beside panels', () => {
     const screen = { width: 1280, height: 800 };
 
-    it('tells a tool, given as its height, from a panel, given as whether it is folded', () => {
+    it('tells a tool, given as its length along its edge, from a panel, given as whether it is folded', () => {
       expect(isDockTool(48)).toBe(true);
       expect(isDockTool(0)).toBe(true);
       expect(isDockTool(false)).toBe(false);
       expect(isDockTool(true)).toBe(false);
     });
 
-    it('draws a tool alone in a column as high as it is laid out, at the top of the column', () => {
+    it('draws a tool alone in a column as high as it is laid out, at the top of the column, within the column', () => {
       const columns = { left: 64, right: 0, top: 0, bottom: 0 };
 
-      expect(dockSlotBox({ side: 'left', place: 0 }, [300], columns, screen)).toEqual({
-        left: 0,
-        top: 0,
-        width: 64,
-        height: 300,
-      });
-      expect(dockSlotBox({ side: 'left', place: 0 }, [1200], columns, screen)?.height).toBe(800);
-    });
-
-    it('draws a tool beside a panel as high as it is laid out, and the panel down the rest', () => {
-      expect(dockSlotHeights([120, false], 0.5, 800)).toEqual([120, 680]);
-      expect(dockSlotHeights([false, 120], 0.5, 800)).toEqual([680, 120]);
-      expect(dockSlotHeights([120, true], 0.5, 800)).toEqual([120, DOCK_FOLDED_PX]);
-      expect(dockSlotHeights([true, 120], 0.5, 800)).toEqual([DOCK_FOLDED_PX, 120]);
-    });
-
-    it('draws two tools in a column each as high as it is laid out, one under the other', () => {
-      expect(dockSlotHeights([120, 200], 0.5, 800)).toEqual([120, 200]);
-      expect(dockSlotHeights([700, 200], 0.5, 800)).toEqual([700, 100]);
-    });
-
-    it('shares a column between two panels as before', () => {
-      expect(dockSlotHeights([false, false], 0.25, 800)).toEqual(dockColumnHeights(0.25, 800, false, false));
+      expect(dockSlotBoxes('left', [300], columns, screen)).toEqual([{ left: 0, top: 0, width: 64, height: 300 }]);
+      expect(dockSlotBoxes('left', [1200], columns, screen)[0].height).toBe(800);
     });
 
     it('keeps an edge of tools alone at its size, and one with a panel at least as wide as a panel', () => {
@@ -610,15 +653,10 @@ describe('panel dock', () => {
       });
     });
 
-    it('draws a band of a tool as high as the tool, across between the columns', () => {
+    it('draws a tool in a band at its own width, from the left column', () => {
       const columns = { left: 200, right: 0, top: 44, bottom: 0 };
 
-      expect(dockSlotBox({ side: 'top', place: 0 }, [44], columns, screen)).toEqual({
-        left: 200,
-        top: 0,
-        width: 1080,
-        height: 44,
-      });
+      expect(dockSlotBoxes('top', [600], columns, screen)).toEqual([{ left: 200, top: 0, width: 600, height: 44 }]);
     });
 
     it('opens a band for a tool wherever the tool and the table both fit', () => {

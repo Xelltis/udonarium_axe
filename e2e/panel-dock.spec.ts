@@ -67,27 +67,42 @@ test.describe('docking a panel at an edge of the screen', () => {
     await expect.poll(async () => (await table.boundingBox())?.x).toBe(0);
   });
 
-  test('docks a second panel under the first, the two sharing the column, and gives the first all of it once the second comes off', async ({
+  test('docks panels one under another in a column where each is let go of, sharing it evenly, a line between each two shared out by a drag, and gives the rest all of it as one comes off', async ({
     page,
   }) => {
     await openPanel(page, 'テーブル設定');
+    await openPanel(page, 'インベントリ');
     await closeFabMenu(page);
     const setting = frameOf(page, 'game-table-setting');
+    const inventory = frameOf(page, 'game-object-inventory');
     const chat = frameOf(page, 'chat-window');
     const height = page.viewportSize()!.height;
+    const third = Math.round(height / 3);
 
-    await carryTo(page, setting, { x: 4, y: 200 });
-    await expect.poll(async () => (await setting.boundingBox())?.height).toBe(height);
-    await carryTo(page, chat, { x: 4, y: height - 100 });
+    await carryTo(page, inventory, { x: 4, y: 200 });
+    await expect.poll(async () => (await inventory.boundingBox())?.height).toBe(height);
+    await carryTo(page, setting, { x: 4, y: height - 100 });
+    await carryTo(page, chat, { x: 4, y: height / 2 });
 
-    await expect.poll(async () => (await chat.boundingBox())?.y).toBeCloseTo(height / 2, 0);
-    await expect.poll(async () => (await setting.boundingBox())?.height).toBeCloseTo(height / 2, 0);
-    await expect(page.getByTestId('panel-dock-split')).toHaveCount(1);
+    await expect.poll(async () => (await chat.boundingBox())?.y).toBeCloseTo(third, 0);
+    expect((await inventory.boundingBox())!.y).toBe(0);
+    await expect.poll(async () => (await setting.boundingBox())?.y).toBeCloseTo(height - third, 0);
+    const lines = page.getByTestId('panel-dock-split');
+    await expect(lines).toHaveCount(2);
+
+    const line = (await lines.first().boundingBox())!;
+    await page.mouse.move(line.x + line.width / 2, line.y + line.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(line.x + line.width / 2, line.y + line.height / 2 - 100, { steps: 6 });
+    await page.mouse.up();
+    await expect.poll(async () => (await inventory.boundingBox())?.height).toBeCloseTo(third - 100, 0);
+    await expect.poll(async () => (await chat.boundingBox())?.y).toBeCloseTo(third - 100, 0);
+    expect((await setting.boundingBox())!.y).toBeCloseTo(height - third, 0);
 
     await chat.getByTestId('panel-undock').click();
 
-    await expect.poll(async () => (await setting.boundingBox())?.height).toBe(height);
-    await expect(page.getByTestId('panel-dock-split')).toHaveCount(0);
+    await expect.poll(async () => (await setting.boundingBox())?.y).toBeCloseTo(height / 2, 0);
+    await expect(lines).toHaveCount(1);
   });
 
   test('docks a panel carried to the bottom edge under the table, as high as it floated, and gives the table its height back once it comes off', async ({
@@ -115,7 +130,7 @@ test.describe('docking a panel at an edge of the screen', () => {
     await expect.poll(async () => (await table.boundingBox())?.height).toBe(screen.height);
   });
 
-  test('docks a panel at the top between the columns at the sides, and takes a second carried onto it in as a tab', async ({
+  test('docks a panel at the top between the columns at the sides, and stands a second carried there beside it, the two sharing the band across', async ({
     page,
   }) => {
     await openPanel(page, 'テーブル設定');
@@ -138,16 +153,23 @@ test.describe('docking a panel at an edge of the screen', () => {
     expect((await setting.boundingBox())!.height).toBe(screen.height);
 
     await setting.getByTestId('panel-undock').click();
-    const grip = (await setting.getByTestId('panel-titlebar').first().boundingBox())!;
-    await page.mouse.move(grip.x + 40, grip.y + grip.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(screen.width / 2, 2, { steps: 12 });
-    await page.mouse.up();
+    await carryTo(page, setting, { x: screen.width - 200, y: 2 });
 
-    const joined = page.locator('[data-testid="ui-panel"]', { has: page.getByTestId('panel-tab-1') });
-    await expect(joined).toHaveCount(1);
-    expect((await joined.boundingBox())!.y).toBe(0);
-    await expect(joined.getByTestId('panel-tab-0')).toBeVisible();
+    await expect.poll(async () => (await setting.boundingBox())?.y).toBe(0);
+    await expect
+      .poll(async () => {
+        const box = await setting.boundingBox();
+        return box ? box.x + box.width : null;
+      })
+      .toBeCloseTo(screen.width, 0);
+    await expect.poll(async () => (await chat.boundingBox())?.width).toBeCloseTo(screen.width / 2, 0);
+    const left = (await chat.boundingBox())!;
+    const right = (await setting.boundingBox())!;
+    expect(left.x).toBe(0);
+    expect(right.x).toBeCloseTo(left.x + left.width, 0);
+    expect(right.x + right.width).toBeCloseTo(screen.width, 0);
+    expect(right.height).toBeCloseTo(left.height, 0);
+    await expect(page.getByTestId('panel-dock-split')).toHaveCount(1);
   });
 
   test('keeps a panel docked in an arrangement of the panels, and docks it there again as the arrangement is brought back', async ({

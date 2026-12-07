@@ -9,7 +9,7 @@ import { PanelDockMemoryEventHandlerService } from '@axe/features/panels/panel-d
 import { PanelLayoutService } from '@axe/features/panels/panel-layout.service';
 
 const BOX = { left: 40, top: 40, width: 300, height: 200 };
-const CHAT = { side: 'right', slot: 0, columnWidth: 600, upperShare: 0.4 } as const;
+const CHAT = { side: 'right', slot: 0, columnWidth: 600, shares: [0.2, 0.3, 0.5] } as const;
 
 function dockedAt(at: DockPlace): PanelDocking {
   return { spot: { side: at.side, order: at.place }, before: BOX };
@@ -59,7 +59,7 @@ describe('PanelDockMemoryEventHandlerService', () => {
   const allowed = signal(true);
   const driver = {
     placeOf: (frame: { docking(): PanelDocking | null }) => frame.docking()?.spot.order ?? 0,
-    upperShareAt: () => CHAT.upperShare,
+    sharesAt: () => CHAT.shares,
     setColumn: vi.fn(),
     dock: vi.fn((tool: FakeTool, at: DockPlace) => {
       tool.docking.set(dockedAt(at));
@@ -150,17 +150,38 @@ describe('PanelDockMemoryEventHandlerService', () => {
     stand(chat);
 
     expect(chat.frame.dockAt).toHaveBeenCalledWith({ side: 'right', place: 0 });
-    expect(driver.setColumn).toHaveBeenCalledWith('right', CHAT.columnWidth, CHAT.upperShare);
+    expect(driver.setColumn).toHaveBeenCalledWith('right', CHAT.columnWidth, CHAT.shares);
   });
 
-  it('leaves the column as it is where the side holds a panel already', () => {
+  it('leaves the column as wide as it is where the side holds a panel already, and shares it as remembered', () => {
     remembering({ panels: { chatWindow: CHAT }, tools: {} });
     asked.set({ left: 0, right: 420, top: 0, bottom: 0 });
     start();
 
     stand(new FakePanel('chatWindow'));
 
-    expect(driver.setColumn).not.toHaveBeenCalled();
+    expect(driver.setColumn).toHaveBeenCalledWith('right', 420, CHAT.shares);
+  });
+
+  it('shares the edge as remembered again as each panel remembered there comes, one after another', async () => {
+    const shares = [0.3, 0.7];
+    remembering({
+      panels: {
+        chatWindow: { side: 'right', slot: 0, columnWidth: 600, shares },
+        peerMenu: { side: 'right', slot: 1, columnWidth: 600, shares },
+      },
+      tools: {},
+    });
+    start();
+    stand(new FakePanel('chatWindow'));
+    asked.set({ left: 0, right: 600, top: 0, bottom: 0 });
+
+    stand(new FakePanel('peerMenu'));
+
+    expect(driver.setColumn.mock.calls).toEqual([
+      ['right', 600, shares],
+      ['right', 600, shares],
+    ]);
   });
 
   it('keeps a panel come before the docking code is at hand remembered, and docks it once the code comes', async () => {
@@ -218,6 +239,16 @@ describe('PanelDockMemoryEventHandlerService', () => {
     allowed.set(true);
     TestBed.tick();
     expect(chat.frame.dockAt).toHaveBeenCalledWith({ side: 'right', place: 0 });
+  });
+
+  it('docks a panel come again at a place past the second, where an edge holds many', () => {
+    remembering({ panels: { chatWindow: { ...CHAT, slot: 4 } }, tools: {} });
+    const chat = new FakePanel('chatWindow');
+    start();
+
+    stand(chat);
+
+    expect(chat.frame.dockAt).toHaveBeenCalledWith({ side: 'right', place: 4 });
   });
 
   it('docks a tool come again where it is remembered, and keeps it while it is hidden', () => {

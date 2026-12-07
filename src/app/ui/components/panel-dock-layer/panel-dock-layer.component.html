@@ -67,23 +67,44 @@
     ></div>
   }
 }
-@for (split of splits(); track split.side) {
-  <div
-    data-testid="panel-dock-split"
-    role="separator"
-    aria-orientation="horizontal"
-    class="hover:bg-ui-accent/60 active:bg-ui-accent fixed cursor-row-resize touch-none transition-colors duration-150"
-    [style.left.px]="split.left"
-    [style.width.px]="split.width"
-    [style.top.px]="split.at - grabWidth / 2"
-    [style.height.px]="grabWidth"
-    [style.z-index]="edgeLayer"
-    [attr.data-side]="split.side"
-    [attr.aria-label]="splitLabel"
-    [attr.aria-valuenow]="split.at"
-    (pointerdown)="onGrab($event, 'split', split.side)"
-    (pointermove)="onDrag($event)"
-    (pointerup)="onLetGo($event)"
-    (pointercancel)="onLetGo($event)"
-  ></div>
+@for (split of splits(); track split.side + ':' + split.after) {
+  @if (split.down) {
+    <div
+      data-testid="panel-dock-split"
+      role="separator"
+      aria-orientation="vertical"
+      class="hover:bg-ui-accent/60 active:bg-ui-accent fixed cursor-col-resize touch-none transition-colors duration-150"
+      [style.left.px]="split.left - grabWidth / 2"
+      [style.width.px]="grabWidth"
+      [style.top.px]="split.top"
+      [style.height.px]="split.height"
+      [style.z-index]="edgeLayer"
+      [attr.data-side]="split.side"
+      [attr.aria-label]="bandSplitLabel"
+      [attr.aria-valuenow]="split.left"
+      (pointerdown)="onGrab($event, 'split', split.side, split.after)"
+      (pointermove)="onDrag($event)"
+      (pointerup)="onLetGo($event)"
+      (pointercancel)="onLetGo($event)"
+    ></div>
+  } @else {
+    <div
+      data-testid="panel-dock-split"
+      role="separator"
+      aria-orientation="horizontal"
+      class="hover:bg-ui-accent/60 active:bg-ui-accent fixed cursor-row-resize touch-none transition-colors duration-150"
+      [style.left.px]="split.left"
+      [style.width.px]="split.width"
+      [style.top.px]="split.top - grabWidth / 2"
+      [style.height.px]="grabWidth"
+      [style.z-index]="edgeLayer"
+      [attr.data-side]="split.side"
+      [attr.aria-label]="splitLabel"
+      [attr.aria-valuenow]="split.top"
+      (pointerdown)="onGrab($event, 'split', split.side, split.after)"
+      (pointermove)="onDrag($event)"
+      (pointerup)="onLetGo($event)"
+      (pointercancel)="onLetGo($event)"
+    ></div>
+  }
 }

@@ -8858,6 +8858,7 @@
       "dockColumnWidth": "도킹한 열의 너비",
       "dockBandHeight": "도킹한 곳의 높이",
       "dockColumnSplit": "도킹한 열의 위아래 나눔",
+      "dockBandSplit": "도킹한 띠의 좌우 나눔",
       "dockJoin": "탭으로 묶기"
     },
     "iconPicker": {

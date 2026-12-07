@@ -163,7 +163,7 @@ describe('PanelDragService', () => {
     expect(service.dockAim()).toBeNull();
   });
 
-  it('aims a panel carried beside a panel docked alone at the half of the column it is in', () => {
+  it('aims a panel carried beside a panel docked alone at the place nearest the pointer', () => {
     dockStandIns({ left: 300 });
     const held = frameAt('held', { bar, strip: null, z: 1 });
     service.register(held);
@@ -175,31 +175,74 @@ describe('PanelDragService', () => {
     expect(service.end().dock).toEqual({ side: 'left', place: 1, join: false });
   });
 
+  /** A left column as full as it is drawn on this screen: six panels, which leave no room for a seventh. */
+  function fullLeft(): PanelDropFrame[] {
+    return [0, 133, 267, 400, 533, 667].map((top, order) => dockedLeft(`docked-${order}`, order, top));
+  }
+
   it('lands a panel carried beside a full column in the panel docked under the pointer, rather than docking it', () => {
-    const upper = dockedLeft('upper', 0, 0);
-    const lower = dockedLeft('lower', 1, 400);
+    const column = fullLeft();
     const held = frameAt('held', { bar, strip: null, z: 1 });
     service.register(held);
     service.begin(held);
 
     service.move(4, 200);
-    expect(service.target()).toBe(upper);
-    expect(service.dockAim()?.landing).toEqual({ side: 'left', place: 0, join: true });
+    expect(service.target()).toBe(column[1]);
+    expect(service.dockAim()?.landing).toEqual({ side: 'left', place: 1, join: true });
 
-    service.move(4, 600);
-    expect(service.end()).toEqual({ frame: lower, dock: null });
+    service.move(4, 700);
+    expect(service.end()).toEqual({ frame: column[5], dock: null });
   });
 
   it('aims nothing at a full column whose panel under the pointer is the one carried out of', () => {
-    const upper = dockedLeft('upper', 0, 0);
-    dockedLeft('lower', 1, 400);
+    const column = fullLeft();
 
-    service.begin(upper);
-    service.move(4, 200);
+    service.begin(column[0]);
+    service.move(4, 50);
 
     expect(service.target()).toBeNull();
     expect(service.dockAim()).toBeNull();
     expect(service.end()).toEqual({ frame: null, dock: null });
+  });
+
+  it('docks a panel carried right against the top beside the panel docked there, and takes it in by the bar a little below', () => {
+    const docking: PanelDocking = {
+      spot: { side: 'top', order: 0 },
+      before: { left: 0, top: 0, width: 300, height: 300 },
+    };
+    const band = frameAt(
+      'band',
+      { bar: { left: 0, top: 0, right: 1280, bottom: 28 }, strip: null, z: 0 },
+      true,
+      docking
+    );
+    TestBed.inject(PanelDockService).register(band);
+    TestBed.inject(PanelDockService).setColumnWidth('top', 200);
+    service.register(band);
+    const held = frameAt('held', { bar, strip: null, z: 1 });
+    service.register(held);
+    service.begin(held);
+
+    service.move(1000, 2);
+    expect(service.target()).toBeNull();
+    expect(service.dockAim()?.landing).toEqual({ side: 'top', place: 1, join: false });
+
+    service.move(1000, 14);
+    expect(service.target()).toBe(band);
+    expect(service.dockAim()).toBeNull();
+  });
+
+  it('takes a panel carried over the bar of a floating frame at an edge in, rather than docking it', () => {
+    const floating = frameAt('floating', { bar: { left: 0, top: 300, right: 300, bottom: 328 }, strip: null, z: 0 });
+    service.register(floating);
+    const held = frameAt('held', { bar, strip: null, z: 1 });
+    service.register(held);
+    service.begin(held);
+
+    service.move(4, 310);
+
+    expect(service.target()).toBe(floating);
+    expect(service.dockAim()).toBeNull();
   });
 
   it('aims nothing until the docking code is at hand', () => {

@@ -1,4 +1,4 @@
-import { afterNextRender, computed, inject, Injectable, Injector, signal, untracked } from '@angular/core';
+import { afterNextRender, computed, effect, inject, Injectable, Injector, signal, untracked } from '@angular/core';
 import type { PanelBox } from '@axe/application/ui/panel.service';
 import { type DockedFrame, PanelDockService } from '@axe/application/ui/panel-dock.service';
 import {
@@ -8,36 +8,38 @@ import {
   type PanelDockDriver,
 } from '@axe/application/ui/panel-dock-driver';
 import {
+  alongEdge,
   bandRoomFor,
   DOCK_COLUMN_SIDES,
   DOCK_SIDES,
   dockBandHeightOf,
   type DockBox,
   dockColumnWidthOf,
+  dockFits,
   type DockLanding,
   dockLandingAt,
   dockLeasts,
-  dockMostAt,
-  dockOrderFor,
+  dockOrderAt,
   type DockPlace,
   type DockShares,
+  dockSharesOf,
   type DockSide,
   dockSideAt,
   type DockSlot,
-  dockSlotBox,
+  dockSlotBoxes,
+  dockSplitLines,
   draggedBandHeight,
   draggedColumnWidth,
-  draggedUpperShare,
+  draggedShares,
   EVEN_DOCK_SHARES,
   fitDockColumns,
   isDockBand,
-  isDockTool,
   type PanelDocking,
   pulledOff,
   pulledOffCorner,
-  shareAt,
+  sharesAt,
   withColumnWidth,
-  withShare,
+  withShares,
 } from '@axe/domain/ui/panel-dock';
 
 /** A frame or a tool docked, as its column draws it: where, and what it is there (see `DockSlot`). */
@@ -46,73 +48,123 @@ interface Stacked extends DockedFrame {
 }
 
 /**
+ * A line between two unfolded panels next to one another at an edge, as it is drawn to be taken
+ * hold of: across a column, or down a band, after which place, and where on the page.
+ */
+export interface DockSplit {
+  readonly side: DockSide;
+  readonly after: number;
+  /** Whether the line runs down a band, between two panels side by side, rather than across a column. */
+  readonly down: boolean;
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** What a frame docked at a side takes there: a tool its length along the edge, a panel whether it is folded. */
+function slotOf(frame: DockedFrame['frame'], side: DockSide): DockSlot {
+  if (!isDockedTool(frame)) return frame.isFolded();
+  return isDockBand(side) ? frame.toolWidth() : frame.toolHeight();
+}
+
+/** Whether a frame docked is one the docking code may fold and unfold, as every frame it docks is. */
+function isHost(frame: DockedFrame['frame']): frame is DockHost {
+  return typeof (frame as Partial<DockHost>).toggleMinimize === 'function';
+}
+
+/**
  * Docks panels at the edges of the screen and draws them there: the code fetched the first time a
  * panel is carried by its bar or an arrangement docks one (see `PanelDockDriver`).
  *
- * A band at the top or the bottom holds one panel, which a second joins as a tab, and can be folded
- * to its bar, leaving the table the rest. A column holds two panels at the most, one above the
- * other. The upper takes the share of the column kept for its side, which a panel docked beside
- * another makes even and the line between them changes; a panel folded to its bar leaves the rest of
- * the column to the other. Which panels stand in a column and in what order is read from the frames
- * themselves, so one that goes, however it goes, leaves the column to the one beside it.
+ * An edge holds as many panels and tools as it has room for: a column one under another, and a
+ * band at the top or the bottom side by side. A tool, such as a toolbar or a clock, takes as much
+ * of the edge as it is laid out at, a panel folded to its bar takes its bar, and the unfolded panels
+ * share the rest by the shares kept for the edge (see `DockShares`), which a panel docked there makes
+ * even and the line between two of them changes. One more lands at the place along the edge nearest
+ * the pointer, and a panel goes into the panel under the pointer as a tab where the edge has no room
+ * for it (see `dockLandingAt`). Which panels stand at an edge and in what order is read from the
+ * frames themselves, so one that goes, however it goes, leaves the edge to the rest.
  *
- * A tool, such as a toolbar or a clock, is docked the same way and counts as a panel does, but is
- * drawn as high as it is laid out: a band of one tool is as high as the tool, a column of tools as
- * wide as the first was, and a panel beside a tool in a column has the rest of it. Nothing joins a
- * tool as a tab, so an edge full with one takes nothing more.
+ * A band whose panels are all folded is as high as their bars, or as its highest tool, and leaves
+ * the table the rest. A column keeps an unfolded panel for as long as it holds one: a panel there is
+ * folded only beside another that is not, and the first is unfolded again once none is.
  */
 @Injectable({ providedIn: 'root' })
 export class PanelDocker implements PanelDockDriver {
   private readonly panelDock = inject(PanelDockService);
   private readonly injector = inject(Injector);
   private readonly shares = signal<DockShares>(EVEN_DOCK_SHARES, {
-    equal: (a, b) => a.left === b.left && a.right === b.right,
+    equal: (a, b) => DOCK_SIDES.every((side) => a[side] === b[side]),
   });
   /** The docking each frame was last drawn for, which tells a frame that has come off its column by itself. */
   private readonly drawn = new WeakMap<DockHost, PanelDocking>();
 
-  /** The panels docked at each side, from the top of the column down. */
+  /** The panels and tools docked at each side, from the top of a column or the left of a band. */
   private readonly stacked = computed(() => {
     const columns: Record<DockSide, Stacked[]> = { left: [], right: [], top: [], bottom: [] };
     for (const held of this.panelDock.dockedFrames()) {
-      const slot = isDockedTool(held.frame) ? held.frame.toolHeight() : held.frame.isFolded();
-      columns[held.spot.side].push({ ...held, slot });
+      const { side } = held.spot;
+      columns[side].push({ ...held, slot: slotOf(held.frame, side) });
     }
     for (const side of DOCK_SIDES) columns[side].sort((a, b) => a.spot.order - b.spot.order);
     return columns;
   });
 
+  /** The boxes what is docked at each side is drawn in now, in the order it stands there. */
+  private readonly boxes = computed(() => {
+    const columns = this.panelDock.columns();
+    const screen = this.panelDock.screen();
+    const shares = this.shares();
+    const at = (side: DockSide) => dockSlotBoxes(side, this.slotsAt(side), columns, screen, sharesAt(shares, side));
+    return { left: at('left'), right: at('right'), top: at('top'), bottom: at('bottom') };
+  });
+
+  constructor() {
+    effect(() => {
+      for (const side of DOCK_COLUMN_SIDES) {
+        const panels = this.stacked()[side].filter((held) => !isDockedTool(held.frame));
+        const first = panels[0]?.frame;
+        if (panels.some((held) => held.slot === false) || !first || !isHost(first)) continue;
+        untracked(() => first.toggleMinimize());
+      }
+    });
+  }
+
   /**
-   * Where a panel let go of here would land beside a column, as the drag reads it (see
-   * `dockLandingAt`), or a tool, which never goes into what stands there as a tab: a band for it
-   * needs only the room it is laid out in.
+   * Where a panel let go of here would land at an edge, as the drag reads it (see `dockLandingAt`),
+   * or a tool, given at the size it is laid out at, which never goes into what stands there as a
+   * tab: a band opened for it needs only the room it is laid out in.
    */
-  landingAt(x: number, y: number, tool: { readonly height: number } | null = null): DockLanding | null {
+  landingAt(
+    x: number,
+    y: number,
+    tool: { readonly width: number; readonly height: number } | null = null
+  ): DockLanding | null {
     if (!this.panelDock.allowed()) return null;
     const screen = this.panelDock.screen();
     const side = dockSideAt(x, screen.width, y, screen.height);
     if (!side) return null;
-    const column = this.stacked()[side];
+    const slots = this.slotsAt(side);
     const least = tool ? tool.height : undefined;
-    if (isDockBand(side) && column.length < 1 && !bandRoomFor(screen.height, this.otherBandHeight(side), least)) {
+    if (isDockBand(side) && slots.length < 1 && !bandRoomFor(screen.height, this.otherBandHeight(side), least)) {
       return null;
     }
-    const upper = column.length > 0 ? (this.boxOf(column[0].frame)?.height ?? 0) : 0;
-    const landing = dockLandingAt({ x, y }, screen, column.length, upper);
-    if (landing?.join && (tool || isDockTool(column[landing.place]?.slot ?? false))) return null;
-    return landing;
+    const adding = tool ? this.toolSlot(side, tool) : false;
+    return dockLandingAt(side, alongEdge(side, { x, y }), slots, this.boxes()[side], this.lengthAt(side), adding);
   }
 
-  /** The frame standing at a place of a column, from the top; none where none does. */
+  /** The frame standing at a place along an edge, from the top of a column or the left of a band; none where none does. */
   frameAt(at: DockPlace): DockableFrame | null {
     return this.stacked()[at.side][at.place]?.frame ?? null;
   }
 
   /**
    * The box a panel carried at this size would be drawn in, landing as told: what docking it there
-   * would leave it, the columns and the bands fitted to the screen afresh, or the panel it would go
-   * into as a tab. A tool carried is drawn at its own size. Read as a signal, it is followed as the
-   * columns and the screen change.
+   * would leave it, the unfolded panels there shared evenly and the columns and the bands fitted to
+   * the screen afresh, or the panel it would go into as a tab. A tool carried is drawn at its own
+   * size. None where the edge has no room for it. Read as a signal, it is followed as the columns
+   * and the screen change.
    */
   previewAt(
     landing: DockLanding,
@@ -120,20 +172,22 @@ export class PanelDocker implements PanelDockDriver {
     tool = false
   ): DockBox | null {
     if (!this.panelDock.allowed()) return null;
-    const column = this.stacked()[landing.side];
+    const { side } = landing;
+    const column = this.stacked()[side];
     if (landing.join) {
       const into = column[landing.place]?.frame;
       return into ? this.boxOf(into) : null;
     }
-    if (column.length >= dockMostAt(landing.side)) return null;
-    const screen = this.panelDock.screen();
-    const slots: DockSlot[] = column.map((held) => held.slot);
-    slots.splice(Math.min(landing.place, slots.length), 0, tool ? size.height : false);
+    const slots = this.slotsAt(side);
+    const adding = tool ? this.toolSlot(side, size) : false;
+    if (!dockFits(side, slots, this.lengthAt(side), adding)) return null;
+    const place = Math.min(landing.place, slots.length);
+    slots.splice(place, 0, adding);
     const columns =
-      column.length > 0 && (tool || this.panelDock.holdsPanel(landing.side))
+      column.length > 0 && (tool || this.panelDock.holdsPanel(side))
         ? this.panelDock.columns()
-        : this.columnsOpenedFor(landing.side, this.openedAt(landing.side, size, tool), !tool);
-    return dockSlotBox({ side: landing.side, place: Math.min(landing.place, column.length) }, slots, columns, screen);
+        : this.columnsOpenedFor(side, this.openedAt(side, size, tool), !tool);
+    return dockSlotBoxes(side, slots, columns, this.panelDock.screen())[place] ?? null;
   }
 
   /** How wide a column, or how high a band, is opened for what is carried at this size: a panel within its bounds, a tool at its own. */
@@ -159,38 +213,52 @@ export class PanelDocker implements PanelDockDriver {
     );
   }
 
-  /**
-   * The box a frame docked is drawn in now; none for a frame that floats, or while its column is not
-   * drawn. Read as a signal, it is followed as the columns, the screen and the panel beside it change.
-   */
-  boxOf(frame: DockableFrame): DockBox | null {
-    const spot = frame.docking()?.spot;
-    if (!spot) return null;
-    const column = this.stacked()[spot.side];
-    const place = Math.max(
-      0,
-      column.findIndex((held) => held.frame === frame)
-    );
-    return dockSlotBox(
-      { side: spot.side, place },
-      column.map((held) => held.slot),
-      this.panelDock.columns(),
-      this.panelDock.screen(),
-      shareAt(this.shares(), spot.side)
-    );
+  /** What stands at each place along the edge at a side, from the top of a column or the left of a band. */
+  private slotsAt(side: DockSide): DockSlot[] {
+    return this.stacked()[side].map((held) => held.slot);
+  }
+
+  /** How far along the edge at a side a tool laid out at this size takes: its height down a column, its width across a band. */
+  private toolSlot(side: DockSide, size: { readonly width: number; readonly height: number }): number {
+    return Math.round(isDockBand(side) ? size.width : size.height);
+  }
+
+  /** How long the edge at a side is: the height of the screen for a column, and what the columns leave across it for a band. */
+  private lengthAt(side: DockSide): number {
+    const screen = this.panelDock.screen();
+    if (!isDockBand(side)) return screen.height;
+    const columns = this.panelDock.columns();
+    return Math.max(0, screen.width - columns.left - columns.right);
   }
 
   /**
-   * The line between the two panels of the column at each side that holds two neither of which is
-   * folded, as far down the screen as it is drawn; none where a tool stands, as high as it is. Read
-   * as a signal.
+   * The box a frame docked is drawn in now; none for a frame that floats, or while its edge is not
+   * drawn. Read as a signal, it is followed as the columns, the screen and what stands beside it change.
    */
-  readonly splits = computed(() =>
-    DOCK_COLUMN_SIDES.flatMap((side) => {
-      const column = this.stacked()[side];
-      if (column.length < 2 || column.some((held) => held.slot !== false)) return [];
-      const upper = this.boxOf(column[0].frame);
-      return upper ? [{ side, at: upper.height, left: upper.left, width: upper.width }] : [];
+  boxOf(frame: DockableFrame): DockBox | null {
+    const side = frame.docking()?.spot.side;
+    if (!side) return null;
+    const place = Math.max(
+      0,
+      this.stacked()[side].findIndex((held) => held.frame === frame)
+    );
+    return this.boxes()[side][place] ?? null;
+  }
+
+  /**
+   * The lines between each two unfolded panels next to one another at an edge, across a column and
+   * down a band; none beside a tool or a folded panel, which keep their size. Read as a signal.
+   */
+  readonly splits = computed<readonly DockSplit[]>(() =>
+    DOCK_SIDES.flatMap((side) => {
+      const boxes = this.boxes()[side];
+      const down = isDockBand(side);
+      return dockSplitLines(side, this.slotsAt(side), boxes).map(({ after, at }): DockSplit => {
+        const box = boxes[after];
+        return down
+          ? { side, after, down, left: at, top: box.top, width: 0, height: box.height }
+          : { side, after, down, left: box.left, top: at, width: box.width, height: 0 };
+      });
     })
   );
 
@@ -210,32 +278,43 @@ export class PanelDocker implements PanelDockDriver {
     this.panelDock.setColumnWidth(side, draggedColumnWidth(side, x, screen.width, other));
   }
 
-  /** Shares the column at a side between its two panels as the line between them, dragged this far down, does. */
-  dragSplitTo(side: DockSide, y: number): void {
-    this.shares.update((shares) => withShare(shares, side, draggedUpperShare(y, this.panelDock.screen().height)));
+  /**
+   * Shares out the two unfolded panels beside the line after a place at an edge as the line, dragged
+   * to this point, does (see `draggedShares`).
+   */
+  dragSplitTo(side: DockSide, after: number, x: number, y: number): void {
+    const shares = draggedShares(side, this.slotsAt(side), this.boxes()[side], after, alongEdge(side, { x, y }));
+    this.shares.update((kept) => withShares(kept, side, shares));
   }
 
   /**
-   * Docks a frame at a place of a column, or under what is docked at a side, as `PanelDockDriver.dock`
-   * tells: a column it opens is as wide as the frame floated, and one it is the second panel of is
-   * shared evenly. A tool opens its column as wide as it floated and its band as high, nothing less;
-   * a panel docked beside tools alone has the column made as wide as a panel's.
+   * Docks a frame at a place along an edge, before what stands there, or after all that is docked
+   * at a side where only the side is given, where the edge has room for it, as `PanelDockDriver.dock`
+   * tells: a column it opens is as wide as the frame floated, and the unfolded panels at the edge
+   * are shared evenly again. A tool opens its column as wide as it floated and its band as high,
+   * nothing less; a panel docked beside tools alone has the column made as wide as a panel's.
    */
   dock(host: DockHost, at: DockSide | DockPlace, before: PanelBox, folded = false): boolean {
     if (!host.mayDock()) return false;
     const side = typeof at === 'string' ? at : at.side;
     const column = this.stacked()[side].filter((held) => held.frame !== host);
-    const order = dockOrderFor(
-      typeof at === 'string' ? column.length : at.place,
-      column.map((held) => held.spot.order),
-      dockMostAt(side)
+    const slots = column.map((held) => held.slot);
+    if (
+      slots.length > 0 &&
+      !dockFits(side, slots, this.lengthAt(side), isDockedTool(host) ? slotOf(host, side) : false)
+    ) {
+      return false;
+    }
+    const place = typeof at === 'string' ? column.length : at.place;
+    const order = dockOrderAt(
+      place,
+      column.map((held) => held.spot.order)
     );
-    if (order === null) return false;
     const tool = isDockedTool(host);
     if (column.length < 1 || (!tool && !this.panelDock.holdsPanel(side))) {
       this.panelDock.setColumnWidth(side, this.openedAt(side, before, tool));
     }
-    if (column.length > 0) this.shares.update((shares) => withShare(shares, side, 0.5));
+    this.shares.update((shares) => withShares(shares, side, []));
     if (host.isMinimized()) host.toggleMinimize();
     host.docking.set({ spot: { side, order }, before });
     host.restack();
@@ -319,19 +398,19 @@ export class PanelDocker implements PanelDockDriver {
   }
 
   /**
-   * Whether a docked frame may be folded: alone in its band at the top or the bottom, which gives the
-   * table the rest, or beside another panel in its column that is not folded, which then takes the
-   * rest of it. Beside a tool, which is as high as it is laid out, it stays open.
+   * Whether a docked frame may be folded: in a band at the top or the bottom, where the band is
+   * drawn as high as its bars once every panel in it is folded, or beside another panel in its
+   * column that is not folded, which then takes the rest of it. Beside tools alone, which are as
+   * high as they are laid out, it stays open.
    */
   mayFold(host: DockHost): boolean {
     const side = host.docking()?.spot.side;
     if (!side) return false;
     if (isDockBand(side)) return true;
-    const others = this.stacked()[side].filter((held) => held.frame !== host);
-    return others.length > 0 && others.every((held) => held.slot === false);
+    return this.stacked()[side].some((held) => held.frame !== host && held.slot === false);
   }
 
-  /** How far down its column a docked frame stands, from the top; 0 for one that floats. */
+  /** How far along its edge a docked frame stands, from the top of a column or the left of a band; 0 for one that floats. */
   placeOf(frame: DockableFrame): number {
     const side = frame.docking()?.spot.side;
     return side
@@ -342,15 +421,16 @@ export class PanelDocker implements PanelDockDriver {
       : 0;
   }
 
-  /** The share of the column at a side the upper of two panels is given. */
-  upperShareAt(side: DockSide): number {
-    return shareAt(this.shares(), side);
+  /** How the unfolded panels at the edge at a side share it now, one share for each, from the first. */
+  sharesAt(side: DockSide): readonly number[] {
+    const open = this.slotsAt(side).filter((slot) => slot === false).length;
+    return dockSharesOf(sharesAt(this.shares(), side), open);
   }
 
-  /** Has the column at a side drawn this wide, and shared so between two panels in it. */
-  setColumn(side: DockSide, width: number, upperShare: number): void {
+  /** Has the column at a side drawn this wide, and the unfolded panels at it share it so. */
+  setColumn(side: DockSide, width: number, shares: readonly number[]): void {
     this.panelDock.setColumnWidth(side, width);
-    this.shares.update((shares) => withShare(shares, side, upperShare));
+    this.shares.update((kept) => withShares(kept, side, shares));
   }
 
   /** How high the band at the other edge from this one is drawn now; 0 for none. */

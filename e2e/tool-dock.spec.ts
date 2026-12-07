@@ -85,7 +85,7 @@ test.describe('the tools floating over the table', () => {
 });
 
 test.describe('docking a tool at an edge of the screen', () => {
-  test('docks the GM toolbar in a band across the top, the table under it, and puts it back from its right click', async ({
+  test('docks the GM toolbar in a band at the top at its own width, the table under it, and puts it back from its right click', async ({
     page,
   }) => {
     await settleIn(page, true);
@@ -97,7 +97,8 @@ test.describe('docking a tool at an edge of the screen', () => {
 
     await expect.poll(async () => (await bar.boundingBox())?.y).toBe(0);
     const docked = (await bar.boundingBox())!;
-    expect(docked.width).toBe(page.viewportSize()!.width);
+    expect(docked.x).toBe(0);
+    expect(docked.width).toBeCloseTo(Math.min(floating.width, page.viewportSize()!.width), 0);
     await expect.poll(async () => (await table.boundingBox())?.y).toBeCloseTo(docked.height, 0);
 
     await bar.getByText('GMツール').click({ button: 'right' });

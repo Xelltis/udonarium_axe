@@ -1,4 +1,5 @@
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { DOCK_PLACE_MOST } from '@axe/domain/ui/panel-dock';
 import {
   changePanelLayouts,
   defaultPanelLayoutName,
@@ -13,6 +14,7 @@ import {
   planPanelLayout,
   readPanelLayouts,
   trimPanelLayoutName,
+  upperShareOf,
   writePanelLayouts,
 } from '@axe/domain/ui/panel-layout';
 import { StandingRoomPanelName } from '@axe/domain/ui/room-panel';
@@ -405,7 +407,7 @@ describe('changePanelLayouts', () => {
 
 describe('a frame of an arrangement kept docked at a side', () => {
   const before = { left: 400, top: 120, width: 360, height: 420 };
-  const dock = { side: 'left' as const, slot: 1, before, columnWidth: 360, upperShare: 0.25 };
+  const dock = { side: 'left' as const, slot: 1, before, columnWidth: 360, shares: [0.2, 0.6, 0.2], upperShare: 0.25 };
   const docked = frameOf(['chatWindow'], { left: 0, top: 400, width: 360, height: 400, dock });
   const read = (frame: unknown) =>
     readPanelLayouts(JSON.stringify([{ id: 'a', name: 'A', frames: [frame] }]))[0]?.frames[0];
@@ -425,7 +427,7 @@ describe('a frame of an arrangement kept docked at a side', () => {
     const floating = frameOf(['chatWindow'], { left: 0, top: 400, width: 360, height: 400 });
     const unreadable = [
       { ...dock, side: 'middle' },
-      { ...dock, slot: 2 },
+      { ...dock, slot: DOCK_PLACE_MOST },
       { ...dock, slot: -1 },
       { ...dock, slot: 0.5 },
       { ...dock, before: { ...before, width: 0 } },
@@ -433,8 +435,6 @@ describe('a frame of an arrangement kept docked at a side', () => {
       { ...dock, before: null },
       { ...dock, columnWidth: 0 },
       { ...dock, columnWidth: Number.POSITIVE_INFINITY },
-      { ...dock, upperShare: '0.5' },
-      { ...dock, upperShare: null },
       'left',
       null,
     ];
@@ -442,18 +442,46 @@ describe('a frame of an arrangement kept docked at a side', () => {
     for (const bad of unreadable) expect(read({ ...floating, dock: bad })).toEqual(floating);
   });
 
-  it('reads back a frame docked in a band at the top or the bottom, which holds one panel', () => {
+  it('reads back a frame docked in a band at the top or the bottom, at any place along it', () => {
     const band = { ...dock, side: 'bottom' as const, slot: 0, columnWidth: 240 };
     const floating = frameOf(['chatWindow'], { left: 0, top: 400, width: 360, height: 400 });
 
     expect(read({ ...floating, dock: band })?.dock).toEqual(band);
     expect(read({ ...floating, dock: { ...band, side: 'top' } })?.dock?.side).toBe('top');
-    expect(read({ ...floating, dock: { ...band, slot: 1 } })).toEqual(floating);
+    expect(read({ ...floating, dock: { ...band, slot: 3 } })?.dock?.slot).toBe(3);
   });
 
-  it('reads a share within the whole of the column', () => {
-    expect(read({ ...docked, dock: { ...dock, upperShare: 3 } })?.dock?.upperShare).toBe(1);
-    expect(read({ ...docked, dock: { ...dock, upperShare: -1 } })?.dock?.upperShare).toBe(0);
+  it('reads the share of the upper of two written by a version that kept only that as the shares of the two', () => {
+    const { shares: _shares, ...older } = dock;
+
+    expect(read({ ...docked, dock: { ...older, upperShare: 0.25 } })?.dock).toEqual({
+      ...older,
+      shares: [0.25, 0.75],
+      upperShare: 0.25,
+    });
+  });
+
+  it.each([
+    ['no shares and no upper share', {}],
+    ['an upper share written as empty text', { upperShare: '' }],
+    ['an upper share written as text', { upperShare: '0.5' }],
+    ['an upper share that is no number', { upperShare: null }],
+    ['shares written as empty text', { shares: '' }],
+    ['a share that is no number', { shares: [0.5, null] }],
+  ])('reads %s as even, keeping the frame docked', (_case, written) => {
+    const { shares: _shares, upperShare: _upper, ...older } = dock;
+
+    expect(read({ ...docked, dock: { ...older, ...written } })?.dock).toEqual({
+      ...older,
+      shares: [],
+      upperShare: 0.5,
+    });
+  });
+
+  it('writes the share of the upper of the first two beside the shares, for a version that knew of two at the most', () => {
+    expect(upperShareOf([0.2, 0.6, 0.2])).toBe(0.25);
+    expect(upperShareOf([1])).toBe(0.5);
+    expect(upperShareOf([])).toBe(0.5);
   });
 
   it('reads, to a version that knows nothing of docking, as a frame floating at the box it stood in docked', () => {
@@ -520,8 +548,7 @@ describe('the tools an arrangement kept docked', () => {
         { name: 'x'.repeat(41), side: 'left', slot: 0 },
         { name: 7, side: 'left', slot: 0 },
         { name: 'clock', side: 'middle', slot: 0 },
-        { name: 'clock', side: 'top', slot: 1 },
-        { name: 'clock', side: 'left', slot: 2 },
+        { name: 'clock', side: 'left', slot: DOCK_PLACE_MOST },
         { name: 'clock', side: 'left', slot: 0.5 },
         { name: 'clock', side: 'left', slot: '0' },
         'clock',

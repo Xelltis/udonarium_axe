@@ -5,9 +5,10 @@ import {
   rememberDocks,
   writeDockMemory,
 } from '@axe/domain/ui/dock-memory';
+import { DOCK_PLACE_MOST } from '@axe/domain/ui/panel-dock';
 import { MAX_LAYOUT_TOOL_NAME } from '@axe/domain/ui/panel-layout';
 
-const CHAT = { side: 'right', slot: 0, columnWidth: 600, upperShare: 0.5 } as const;
+const CHAT = { side: 'right', slot: 0, columnWidth: 600, shares: [0.25, 0.25, 0.5] } as const;
 const BAR = { side: 'top', slot: 0 } as const;
 
 describe('readDockMemory', () => {
@@ -24,14 +25,13 @@ describe('readDockMemory', () => {
   it.each<[string, { panels?: object; tools?: object }]>([
     ['a panel this version does not know', { panels: { noSuchPanel: CHAT } }],
     ['a side that is none', { panels: { chatWindow: { ...CHAT, side: 'middle' } } }],
-    ['a place past what a column holds', { panels: { chatWindow: { ...CHAT, slot: 2 } } }],
-    ['a place past what a band holds', { tools: { gmToolbar: { side: 'top', slot: 1 } } }],
+    ['a place past any an edge is read at', { panels: { chatWindow: { ...CHAT, slot: DOCK_PLACE_MOST } } }],
+    ['a tool at a place past any an edge is read at', { tools: { gmToolbar: { side: 'top', slot: DOCK_PLACE_MOST } } }],
     ['a place before the first', { tools: { gmToolbar: { side: 'left', slot: -1 } } }],
     ['a place between two', { tools: { gmToolbar: { side: 'left', slot: 0.5 } } }],
     ['a place written as empty text', { tools: { gmToolbar: { side: 'left', slot: '' } } }],
     ['a column of no width', { panels: { chatWindow: { ...CHAT, columnWidth: 0 } } }],
     ['a column whose width is empty text', { panels: { chatWindow: { ...CHAT, columnWidth: '' } } }],
-    ['a share that is no number', { panels: { chatWindow: { ...CHAT, upperShare: null } } }],
     ['a tool of no name', { tools: { '': BAR } }],
     ['a tool whose name is too long', { tools: { ['x'.repeat(MAX_LAYOUT_TOOL_NAME + 1)]: BAR } }],
   ])('leaves out %s and keeps the rest', (_case, written) => {
@@ -46,10 +46,30 @@ describe('readDockMemory', () => {
     });
   });
 
-  it('reads a share past the whole as the whole', () => {
-    const raw = JSON.stringify({ panels: { chatWindow: { ...CHAT, upperShare: 3 } }, tools: {} });
+  it('reads a place at an edge holding many, the last that is read', () => {
+    const raw = JSON.stringify({ panels: {}, tools: { gmToolbar: { side: 'left', slot: DOCK_PLACE_MOST - 1 } } });
 
-    expect(readDockMemory(raw).panels.chatWindow?.upperShare).toBe(1);
+    expect(readDockMemory(raw).tools.gmToolbar).toEqual({ side: 'left', slot: DOCK_PLACE_MOST - 1 });
+  });
+
+  it('reads the share of the upper of two written by an older version as the shares of the two', () => {
+    const { shares: _shares, ...older } = CHAT;
+    const raw = JSON.stringify({ panels: { chatWindow: { ...older, upperShare: 0.25 } }, tools: {} });
+
+    expect(readDockMemory(raw).panels.chatWindow?.shares).toEqual([0.25, 0.75]);
+  });
+
+  it.each([
+    ['no shares', {}],
+    ['shares written as empty text', { shares: '' }],
+    ['a share written as empty text', { shares: ['', 1] }],
+    ['a share that is no number', { shares: [null, 1] }],
+    ['an upper share written as empty text', { upperShare: '' }],
+  ])('reads %s as even, keeping the panel', (_case, written) => {
+    const { shares: _shares, ...older } = CHAT;
+    const raw = JSON.stringify({ panels: { chatWindow: { ...older, ...written } }, tools: {} });
+
+    expect(readDockMemory(raw).panels.chatWindow).toEqual({ ...older, shares: [] });
   });
 });
 

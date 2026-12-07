@@ -29,14 +29,15 @@ export const DOCKED_TOOL_ATTRIBUTE = 'data-docked-tool';
  * docked at an edge of the screen as a panel is: carried by where it is taken hold of to the edge, it
  * stands there in a column or a band of its own, or beside a panel, and the table shrinks by it.
  *
- * A docked tool is drawn as wide as its band, or as a column it shares with a panel, and as high as
- * it is laid out across it, so that a band of tools alone is as high as they are. In a column of
- * tools alone it keeps its own width, the column as wide as the widest, and stands against the
- * edge of the screen. It stands behind the panels that
- * float, as docked panels do, coming in front of them while it holds the focus, so what it opens is
- * seen. It is pulled off by being dragged away far enough, back at the size it floated at, and put
- * back where it floated by the entry its right click offers. A tool that goes, as one hidden does,
- * leaves its edge; it comes again where it floated.
+ * A docked tool is drawn as wide as a column it shares with a panel, and as high as it is laid out
+ * across it. In a band it stands beside what else is docked there at its own width, no wider than
+ * the band, so that a band of tools alone is as high as the highest. In a column of tools alone it
+ * keeps its own width, the column as wide as the widest, and stands against the edge of the
+ * screen. It stands behind the panels that float, as docked panels do, coming in front of them
+ * while it holds the focus, so what it opens is seen. It is pulled off by being dragged away far
+ * enough, back at the size it floated at, and put back where it floated by the entry its right
+ * click offers. A tool that goes, as one hidden does, leaves its edge, and is docked there again
+ * as it comes, as the docking this browser remembers says.
  *
  * Where it floats it is left to its host, and to `appWidgetPlace` or `appTableBound`, which ask
  * `placesItself` to leave it alone while it is docked or being carried.
@@ -73,10 +74,13 @@ export class ToolDockDirective implements DockTool {
   private readonly laidOutWidth = signal(0);
   /** How wide the box the tool is docked at is, as last drawn; null while it floats. */
   private readonly drawnWidth = signal<number | null>(null);
-  /** Whether the tool is made as wide as its box: in a band, or in a column beside a panel. */
+  /**
+   * Whether the tool is made as wide as its box: in a column beside a panel. In a band it stands at
+   * the width it is laid out at, beside what else is docked there, and no wider than the band.
+   */
   private readonly fillsWidth = computed(() => {
     const side = this.side();
-    return side !== null && (isDockBand(side) || this.dock.holdsPanel(side));
+    return side !== null && !isDockBand(side) && this.dock.holdsPanel(side);
   });
   private readonly carrying = signal(false);
   private grip: { x: number; y: number } | null = null;

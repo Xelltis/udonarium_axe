@@ -91,21 +91,27 @@ export function isDockTool(frame: DockableFrame): frame is DockTool {
  */
 export interface PanelDockDriver {
   /**
-   * Where a panel let go of with the pointer here would land beside a column, on a screen panels may
-   * be docked on; none away from an edge. A tool, given with the height it is laid out at, lands only
-   * where there is room for it, and never into what stands there as a tab. Read as a signal, it is
-   * followed as panels come and go.
+   * Where a panel let go of with the pointer here would land at an edge, on a screen panels may be
+   * docked on: at the place along the edge nearest the pointer, or into the panel under it as a tab
+   * where the edge has no room for one more; none away from an edge. A tool, given with the size it
+   * is laid out at, lands only where there is room for it, and never into what stands there as a
+   * tab. Read as a signal, it is followed as panels come and go.
    */
-  landingAt(x: number, y: number, tool?: { readonly height: number } | null): DockLanding | null;
-  /** The frame standing at a place of a column, which a panel landing there as a tab goes into; none where none does. */
+  landingAt(
+    x: number,
+    y: number,
+    tool?: { readonly width: number; readonly height: number } | null
+  ): DockLanding | null;
+  /** The frame standing at a place along an edge, which a panel landing there as a tab goes into; none where none does. */
   frameAt(at: DockPlace): DockableFrame | null;
   /**
-   * Docks a frame at a place of a column, or under the panel docked at a side where only the side is
-   * given, behind every panel that floats: unfolded, or folded to its bar where `folded` asks and the
-   * panel beside it is not (see `mayFold`). `before` is the box it floats at once it comes away
-   * again. A column is opened as wide as that box where none stands, and one a second panel is
-   * docked in is shared evenly. Answers whether it docked: not where the frame may not be docked just
-   * now, nor in a column that holds as many panels as it may.
+   * Docks a frame at a place along an edge, before what stands there, or after all that is docked at
+   * a side where only the side is given, behind every panel that floats: unfolded, or folded to its
+   * bar where `folded` asks and it may be (see `mayFold`). `before` is the box it floats at once it
+   * comes away again. A column is opened as wide as that box where none stands, and the unfolded
+   * panels at the edge are shared evenly again. Answers whether it docked: not where the frame may
+   * not be docked just now, nor where the edge has no room left for it beside what stands there
+   * (see `dockFits`).
    */
   dock(host: DockHost, at: DockSide | DockPlace, before: PanelBox, folded?: boolean): boolean;
   /** Takes a docked frame off its column to float at a box, in front of the other panels. */
@@ -125,14 +131,17 @@ export interface PanelDockDriver {
    * drawn back where it is docked.
    */
   pullOff(host: DockHost, grip: { x: number; y: number }, at: { x: number; y: number }): void;
-  /** Whether a docked frame may be folded to its bar: where it shares its column with a panel that is not folded. */
+  /**
+   * Whether a docked frame may be folded to its bar: in a band at the top or the bottom, or in a
+   * column beside another panel that is not folded.
+   */
   mayFold(host: DockHost): boolean;
-  /** How far down its column a docked frame stands, counted from the top; 0 for one not docked. */
+  /** How far along its edge a docked frame stands, counted from the top of a column or the left of a band; 0 for one not docked. */
   placeOf(frame: DockableFrame): number;
-  /** The share of the column at a side the upper of two panels is given. */
-  upperShareAt(side: DockSide): number;
-  /** Has the column at a side drawn this wide, and two panels in it share it so. */
-  setColumn(side: DockSide, width: number, upperShare: number): void;
+  /** How the unfolded panels at the edge at a side share it (see `DockShares`). */
+  sharesAt(side: DockSide): readonly number[];
+  /** Has the column at a side drawn this wide, and the unfolded panels at it share it so. */
+  setColumn(side: DockSide, width: number, shares: readonly number[]): void;
 }
 
 /** Fetches the docking code. The app hands it in; until then, and in a test that hands in none, nothing is docked. */

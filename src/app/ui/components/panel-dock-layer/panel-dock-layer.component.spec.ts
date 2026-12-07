@@ -36,12 +36,12 @@ describe('PanelDockLayerComponent', () => {
     fixture.detectChanges();
   });
 
-  /** Two panels docked at the left, sharing the column, each offered to the drag as a frame that takes panels in. */
-  function twoDockedLeft(): PanelDropFrame[] {
-    dock.setColumnWidth('left', 300);
-    return [0, 1].map((order) => {
+  /** Panels docked at a side, sharing its edge, each offered to the drag as a frame that takes panels in. */
+  function dockedAt(side: 'left' | 'top', count: number): PanelDropFrame[] {
+    dock.setColumnWidth(side, side === 'left' ? 300 : 200);
+    return Array.from({ length: count }, (_, order) => {
       const docking: PanelDocking = {
-        spot: { side: 'left', order },
+        spot: { side, order },
         before: { left: 0, top: 0, width: 300, height: 300 },
       };
       const frame = {
@@ -130,20 +130,20 @@ describe('PanelDockLayerComponent', () => {
   });
 
   it('marks the panel a panel carried beside a full column would go into, and says it would be gathered as a tab', () => {
-    twoDockedLeft();
+    dockedAt('left', 6);
     drag.begin(carriedFrame());
 
     drag.move(4, 600);
     fixture.detectChanges();
 
-    expect(band()?.style.top).toBe('400px');
-    expect(band()?.style.height).toBe('400px');
+    expect(band()?.style.top).toBe('533px');
+    expect(band()?.style.height).toBe('134px');
     expect(label()?.textContent?.trim()).toBe('タブにまとめる');
   });
 
   it('draws a line between two panels sharing a column, which shares it as it is dragged', () => {
     expect(splits()).toEqual([]);
-    twoDockedLeft();
+    dockedAt('left', 2);
     fixture.detectChanges();
     const [line] = splits();
     expect(line.dataset['side']).toBe('left');
@@ -157,6 +157,24 @@ describe('PanelDockLayerComponent', () => {
     fixture.detectChanges();
 
     expect(splits()[0].getAttribute('aria-valuenow')).toBe(`${DOCK_SLOT_LEAST_PX}`);
+  });
+
+  it('draws a line down between two panels side by side in a band, which shares it as it is dragged', () => {
+    dockedAt('top', 2);
+    fixture.detectChanges();
+    const [line] = splits();
+    expect(line.getAttribute('aria-orientation')).toBe('vertical');
+    expect(line.getAttribute('aria-label')).toBe('ドッキングした帯の左右の割り振り');
+    expect(line.getAttribute('aria-valuenow')).toBe('640');
+    const pointer = (type: string, x: number) =>
+      new PointerEvent(type, { button: 0, pointerId: 1, clientX: x, clientY: 4, bubbles: true });
+
+    line.dispatchEvent(pointer('pointerdown', 640));
+    line.dispatchEvent(pointer('pointermove', 400));
+    line.dispatchEvent(pointer('pointerup', 400));
+    fixture.detectChanges();
+
+    expect(splits()[0].getAttribute('aria-valuenow')).toBe('400');
   });
 
   it('draws an edge where each column meets the table, and none without a column', () => {

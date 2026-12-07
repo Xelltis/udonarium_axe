@@ -27,6 +27,7 @@ import {
   readPanelLayouts,
   StandingLayoutPanel,
   trimPanelLayoutName,
+  upperShareOf,
   writePanelLayouts,
 } from '@axe/domain/ui/panel-layout';
 import {
@@ -274,12 +275,14 @@ export class PanelLayoutService {
     if (!docking || !driver) return null;
     const { side } = docking.spot;
     const { left, top, width, height } = docking.before;
+    const shares = [...driver.sharesAt(side)];
     return {
       side,
       slot: driver.placeOf(frame),
       before: { left, top, width, height },
       columnWidth: columnWidthAt(this.dock.asked(), side),
-      upperShare: driver.upperShareAt(side),
+      shares,
+      upperShare: upperShareOf(shares),
     };
   }
 
@@ -593,8 +596,8 @@ export class PanelLayoutService {
    * kept out of a place by one about to be docked elsewhere. Those kept unfolded are docked first and
    * then those kept folded, each at its place, so that one is folded only beside one that is not, as
    * the fold of a docked panel allows. A frame that cannot be docked, as on the screen laid over a
-   * stream, where the docking code cannot be had, or in a column already full, floats at the box it
-   * stood at before it was docked.
+   * stream, where the docking code cannot be had, or at an edge with no room left for it, floats at
+   * the box it stood at before it was docked.
    *
    * The tools an arrangement kept docked come off where they stand docked now, back where they
    * floated, and are docked again at their places among the frames, each where it floats then as
@@ -636,7 +639,7 @@ export class PanelLayoutService {
       }
     }
     for (const [side, dock] of columns) {
-      driver?.setColumn(side, Math.max(dockLeastAt(side), dock.columnWidth), dock.upperShare);
+      driver?.setColumn(side, Math.max(dockLeastAt(side), dock.columnWidth), dock.shares);
     }
   }
 

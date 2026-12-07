@@ -1,6 +1,5 @@
-import { clamp } from '@axe/core/util/clamp';
 import { isMenuCommandOffered, MENU_COMMANDS, MenuCommand, MenuSeat } from '@axe/domain/ui/menu-command';
-import { dockMostAt, type DockSide, isDockSide } from '@axe/domain/ui/panel-dock';
+import { DOCK_PLACE_MOST, type DockSide, isDockSide, readDockShares } from '@axe/domain/ui/panel-dock';
 import { ROOM_PANELS, RoomPanelName, roomPanelNamed, StandingRoomPanelName } from '@axe/domain/ui/room-panel';
 
 /** A box on the screen, in px. */
@@ -12,16 +11,28 @@ export interface PanelLayoutBox {
 }
 
 /**
- * Where a frame of a kept arrangement stood docked at a side of the screen: the side, its place in
- * the column there counted from the top, the box it floated at before it was docked, how wide its
- * column was drawn, and the share of the column the upper of two panels in it was given.
+ * Where a frame of a kept arrangement stood docked at a side of the screen: the side, its place
+ * along the edge there counted from the top of a column or the left of a band, the box it floated
+ * at before it was docked, how wide its column was drawn, and how the unfolded panels at the edge
+ * shared it (see `DockShares`). An arrangement is written with `upperShare` as well, the share of
+ * the upper of the first two, for a version that docked two to a column at the most.
  */
 export interface PanelLayoutDock {
   readonly side: DockSide;
   readonly slot: number;
   readonly before: PanelLayoutBox;
   readonly columnWidth: number;
+  readonly shares: readonly number[];
   readonly upperShare: number;
+}
+
+/**
+ * The share of the upper of the first two unfolded panels at an edge shared so, as a version that
+ * docked two to a column at the most reads it: even where fewer than two share the edge.
+ */
+export function upperShareOf(shares: readonly number[]): number {
+  const [upper, lower] = shares;
+  return upper !== undefined && lower !== undefined && upper + lower > 0 ? upper / (upper + lower) : 0.5;
 }
 
 /**
@@ -149,17 +160,19 @@ function readBox(value: unknown): PanelLayoutBox | null {
 
 /**
  * Where a frame was docked, as it was written, or null for what cannot be read as that: a side that
- * is none, a place past the panels the edge holds, a box before that cannot be read, a column of
- * no width, or a share that is no number. A share is read within the whole of the column.
+ * is none, a place past any an edge is read at, a box before that cannot be read, or a column of no
+ * width. Shares are read as `readDockShares` reads them, of an arrangement written by a version that
+ * kept only the upper's share as well.
  */
 function readLayoutDock(value: unknown): PanelLayoutDock | null {
   if (typeof value !== 'object' || value === null) return null;
-  const { side, slot, before, columnWidth, upperShare } = value as Record<string, unknown>;
+  const { side, slot, before, columnWidth, shares, upperShare } = value as Record<string, unknown>;
   if (!isDockSide(side) || !isCount(slot) || !Number.isInteger(slot)) return null;
-  if (slot < 0 || slot >= dockMostAt(side)) return null;
+  if (slot < 0 || slot >= DOCK_PLACE_MOST) return null;
   const box = readBox(before);
-  if (!box || !isCount(columnWidth) || columnWidth <= 0 || !isCount(upperShare)) return null;
-  return { side, slot, before: box, columnWidth, upperShare: clamp(upperShare, 0, 1) };
+  if (!box || !isCount(columnWidth) || columnWidth <= 0) return null;
+  const kept = readDockShares(shares, upperShare);
+  return { side, slot, before: box, columnWidth, shares: kept, upperShare: upperShareOf(kept) };
 }
 
 /**
@@ -196,7 +209,7 @@ function readLayoutTool(value: unknown): PanelLayoutTool | null {
   const { name, side, slot } = value as Record<string, unknown>;
   if (typeof name !== 'string' || name.length < 1 || name.length > MAX_LAYOUT_TOOL_NAME) return null;
   if (!isDockSide(side) || !isCount(slot) || !Number.isInteger(slot)) return null;
-  if (slot < 0 || slot >= dockMostAt(side)) return null;
+  if (slot < 0 || slot >= DOCK_PLACE_MOST) return null;
   return { name, side, slot };
 }
 

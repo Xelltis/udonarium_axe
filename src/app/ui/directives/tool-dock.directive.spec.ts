@@ -8,7 +8,7 @@ import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
-import { DOCK_COLUMN_LEAST_PX } from '@axe/domain/ui/panel-dock';
+import { DOCK_COLUMN_LEAST_PX, DOCK_SLOT_LEAST_PX } from '@axe/domain/ui/panel-dock';
 import { DOCKING_PROVIDERS, dockingAtHand, dockStandIns } from '@axe/testing/docked-stand-ins';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { DOCKED_TOOL_ATTRIBUTE, ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
@@ -126,12 +126,23 @@ describe('ToolDockDirective', () => {
     expect(tool().style.getPropertyValue('--axe-tool-layer')).toBe('100');
   });
 
-  it('docks the tool in a band as high as it is laid out, across the screen', async () => {
+  it('docks the tool in a band as high as it is laid out, at its own width from the left', async () => {
     await dockedAt({ x: 640, y: SCREEN.height - 4 });
 
     expect(dock.columns()).toEqual({ left: 0, right: 0, top: 0, bottom: TOOL.height });
     expect(tool().style.top).toBe(`${SCREEN.height - TOOL.height}px`);
-    expect(tool().style.width).toBe(`${SCREEN.width}px`);
+    expect(tool().style.left).toBe('0px');
+    expect(tool().style.width).toBe('');
+  });
+
+  it('stands the tool beside a panel in a band at its own width, the band as high as the panel', async () => {
+    dockStandIns({ bottom: 200 });
+    await dockedAt({ x: 100, y: SCREEN.height - 4 });
+
+    expect(dock.columns().bottom).toBe(200);
+    expect(tool().style.left).toBe('0px');
+    expect(tool().style.top).toBe(`${SCREEN.height - 200}px`);
+    expect(tool().style.width).toBe('');
   });
 
   it('stands the tool beside a panel in its column as high as it is laid out, the column as wide as the panel', async () => {
@@ -150,12 +161,13 @@ describe('ToolDockDirective', () => {
     expect(dock.columns().left).toBe(DOCK_COLUMN_LEAST_PX);
   });
 
-  it('docks no tool at an edge that is full, nor into a band of a panel as a tab', async () => {
-    dockStandIns({ bottom: 200 });
-    await dockedAt({ x: 640, y: SCREEN.height - 4 });
+  it('docks no tool at an edge with no room left for it beside the panels there, nor into a panel as a tab', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(SCREEN.height - DOCK_SLOT_LEAST_PX + 1);
+    dockStandIns({ left: 300 });
+    await dockedAt({ x: 4, y: 400 });
 
     expect(directives().toolDock.docking()).toBeNull();
-    expect(dock.columns().bottom).toBe(200);
+    expect(dock.columns().left).toBe(300);
   });
 
   it('pulls the tool off once it is dragged far enough, back at the size it floated at and on its own layer', async () => {

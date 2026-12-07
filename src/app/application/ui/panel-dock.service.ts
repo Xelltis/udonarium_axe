@@ -11,6 +11,7 @@ import {
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import {
   columnWidthAt,
+  DOCK_FOLDED_PX,
   DOCK_SIDES,
   type DockColumns,
   dockLeasts,
@@ -125,11 +126,21 @@ export class PanelDockService {
     equal: sameDockColumns,
   });
 
-  /** Which bands, at the top and the bottom, are folded to their bars, and drawn as high as them. */
+  /**
+   * How high each band at the top and the bottom is drawn folded: where it holds panels and every one
+   * of them is folded to its bar, as high as the bar or as the highest tool beside the bars; 0 where
+   * any is open, or none stands.
+   */
   readonly foldedBands = computed<FoldedBands>(
     () => {
       const docked = this.dockedFrames();
-      const folded = (side: DockSide) => docked.some((held) => held.spot.side === side && held.frame.isFolded());
+      const folded = (side: DockSide) => {
+        const held = docked.filter((one) => one.spot.side === side);
+        const panels = held.filter((one) => !isDockedTool(one.frame));
+        if (panels.length < 1 || panels.some((one) => !one.frame.isFolded())) return 0;
+        const tools = held.flatMap((one) => (isDockedTool(one.frame) ? [one.frame.toolHeight()] : []));
+        return Math.round(Math.max(DOCK_FOLDED_PX, ...tools));
+      };
       return { top: folded('top'), bottom: folded('bottom') };
     },
     { equal: (a, b) => a.top === b.top && a.bottom === b.bottom }

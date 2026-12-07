@@ -115,7 +115,7 @@ class FakeFrame {
   dockAt = (at: DockSide | DockPlace, before: PanelBox = this.box, folded = false): boolean => {
     const side = typeof at === 'string' ? at : at.side;
     const beside = framesMade.filter((frame) => frame !== this && frame.docked?.side === side);
-    if (!this.docks || beside.length >= 2) return false;
+    if (!this.docks || beside.length >= SIDE_ROOM) return false;
     this.docked = typeof at === 'string' ? { side: at, place: 0, before } : { ...at, before };
     this.folded = folded;
     this.dockedAs = dockings += 1;
@@ -134,6 +134,9 @@ class FakeFrame {
     this.raised += 1;
   };
 }
+
+/** How many frames an edge has room for in this spec, beside which the docking code docks no more. */
+const SIDE_ROOM = 3;
 
 /** Counts the frames stood, so the order they were brought to the front in can be read back. */
 /** A tool docked as a frame is, known by its name (see `PanelDockService.tools`). */
@@ -186,7 +189,7 @@ describe('PanelLayoutService', () => {
   /** The panels that stand one at a time and stand already, wherever that is. */
   let standingAlone: string[];
   /** The columns an arrangement had drawn, in the order it did. */
-  let columnsSet: { side: DockSide; width: number; upperShare: number }[];
+  let columnsSet: { side: DockSide; width: number; shares: readonly number[] }[];
   /** Whether the docking code can be had, and how often it was asked for. */
   let driverAtHand: boolean;
   let loads: number;
@@ -237,7 +240,7 @@ describe('PanelLayoutService', () => {
     driverAtHand = true;
     loads = 0;
     asked = { left: 360, right: 0, top: 0, bottom: 0 };
-    shares = { left: 0.25, right: 0.5 };
+    shares = { left: [0.25, 0.75], right: [0.5, 0.5], top: [], bottom: [] };
     standing = [];
     made = [];
     opened = [];
@@ -285,8 +288,9 @@ describe('PanelLayoutService', () => {
     TestBed.overrideProvider(ViewportService, { useValue: { isCompact: compact } });
     const driver = {
       placeOf: (frame: FakeFrame) => frame.docked?.place ?? 0,
-      upperShareAt: (side: DockSide) => (side === 'left' || side === 'right' ? shares[side] : 0.5),
-      setColumn: (side: DockSide, width: number, upperShare: number) => columnsSet.push({ side, width, upperShare }),
+      sharesAt: (side: DockSide) => shares[side],
+      setColumn: (side: DockSide, width: number, kept: readonly number[]) =>
+        columnsSet.push({ side, width, shares: kept }),
       dock: (tool: FakeTool, at: DockPlace, before: PanelBox) => tool.dockAt(at, before),
       undock: (tool: FakeTool) => tool.undock(),
     } as unknown as PanelDockDriver;
@@ -1226,7 +1230,7 @@ describe('PanelLayoutService', () => {
           folded: false,
           panels: ['chatWindow'],
           front: 0,
-          dock: { side: 'left', slot: 1, before, columnWidth: 360, upperShare: 0.25 },
+          dock: { side: 'left', slot: 1, before, columnWidth: 360, shares: [0.25, 0.75], upperShare: 0.25 },
         },
         { left: 500, top: 60, width: 300, height: 200, folded: false, panels: ['inventory'], front: 0 },
       ]);
@@ -1259,27 +1263,52 @@ describe('PanelLayoutService', () => {
       expect(inventory.frame!.docked).toEqual({ side: 'left', place: 1, before });
       expect(inventory.frame!.folded).toBe(true);
       expect(chat.frame!.dockedAs).toBeLessThan(inventory.frame!.dockedAs);
-      expect(columnsSet).toEqual([{ side: 'left', width: 360, upperShare: 0.25 }]);
+      expect(columnsSet).toEqual([{ side: 'left', width: 360, shares: [0.25, 0.75] }]);
+    });
+
+    it('docks again a column of three kept docked, each at its place, and shares the column as kept', async () => {
+      shares = { ...shares, left: [0.2, 0.3, 0.5] };
+      const panels = (['chatWindow', 'inventory', 'jukebox'] as const).map((name, place) =>
+        open(name, dockedFrame('left', place, { left: 0, top: place * 300, width: 360, height: 300 }))
+      );
+      const kept = service().keep('A')!;
+      expect(kept.frames.map((frame) => frame.dock?.shares)).toEqual([
+        [0.2, 0.3, 0.5],
+        [0.2, 0.3, 0.5],
+        [0.2, 0.3, 0.5],
+      ]);
+      for (const panel of panels) panel.frame!.undock();
+
+      service().apply(kept.id);
+      await broughtBack();
+
+      expect(panels.map((panel) => panel.frame!.docked?.place)).toEqual([0, 1, 2]);
+      expect(columnsSet).toEqual([{ side: 'left', width: 360, shares: [0.2, 0.3, 0.5] }]);
     });
 
     it('takes every frame it docks off the column it stands in first, so a full column is no reason a frame cannot be docked there', async () => {
-      const upper = open('chatWindow', dockedFrame('left', 0, { left: 0, top: 0, width: 360, height: 450 }));
-      const lower = open('inventory', dockedFrame('left', 1, { left: 0, top: 450, width: 360, height: 450 }));
+      const upper = open('chatWindow', dockedFrame('left', 0, { left: 0, top: 0, width: 360, height: 300 }));
+      const middle = open('peerMenu', dockedFrame('left', 1, { left: 0, top: 300, width: 360, height: 300 }));
+      const lower = open('inventory', dockedFrame('left', 2, { left: 0, top: 600, width: 360, height: 300 }));
       const layout: PanelLayout = {
         id: 'moved',
         name: 'moved',
         frames: [
           {
             ...{ left: 0, top: 0, width: 360, height: 900, folded: false, panels: ['jukebox'], front: 0 },
-            dock: { side: 'left', slot: 0, before, columnWidth: 360, upperShare: 0.5 },
+            dock: { side: 'left', slot: 0, before, columnWidth: 360, shares: [0.5, 0.5], upperShare: 0.5 },
           },
           {
             ...{ left: 1240, top: 0, width: 360, height: 450, folded: false, panels: ['chatWindow'], front: 0 },
-            dock: { side: 'right', slot: 0, before, columnWidth: 360, upperShare: 0.5 },
+            dock: { side: 'right', slot: 0, before, columnWidth: 360, shares: [0.5, 0.5], upperShare: 0.5 },
           },
           {
-            ...{ left: 1240, top: 450, width: 360, height: 450, folded: false, panels: ['inventory'], front: 0 },
-            dock: { side: 'right', slot: 1, before, columnWidth: 360, upperShare: 0.5 },
+            ...{ left: 1240, top: 300, width: 360, height: 300, folded: false, panels: ['peerMenu'], front: 0 },
+            dock: { side: 'right', slot: 1, before, columnWidth: 360, shares: [0.5, 0.5], upperShare: 0.5 },
+          },
+          {
+            ...{ left: 1240, top: 600, width: 360, height: 300, folded: false, panels: ['inventory'], front: 0 },
+            dock: { side: 'right', slot: 2, before, columnWidth: 360, shares: [0.5, 0.5], upperShare: 0.5 },
           },
         ],
       };
@@ -1289,7 +1318,8 @@ describe('PanelLayoutService', () => {
 
       expect(opened[0].frame?.docked?.side).toBe('left');
       expect(upper.frame?.docked).toEqual({ side: 'right', place: 0, before });
-      expect(lower.frame?.docked).toEqual({ side: 'right', place: 1, before });
+      expect(middle.frame?.docked).toEqual({ side: 'right', place: 1, before });
+      expect(lower.frame?.docked).toEqual({ side: 'right', place: 2, before });
     });
 
     describe('tools docked beside the frames', () => {
@@ -1443,7 +1473,7 @@ describe('PanelLayoutService', () => {
         frames: [
           {
             ...{ left: 0, top: 0, width: 40, height: 900, folded: false, panels: ['chatWindow'], front: 0 },
-            dock: { side: 'right', slot: 0, before, columnWidth: 40, upperShare: 0.5 },
+            dock: { side: 'right', slot: 0, before, columnWidth: 40, shares: [], upperShare: 0.5 },
           },
         ],
       };
@@ -1452,7 +1482,7 @@ describe('PanelLayoutService', () => {
       await broughtBack();
 
       expect(opened[0].frame?.docked?.side).toBe('right');
-      expect(columnsSet).toEqual([{ side: 'right', width: DOCK_COLUMN_LEAST_PX, upperShare: 0.5 }]);
+      expect(columnsSet).toEqual([{ side: 'right', width: DOCK_COLUMN_LEAST_PX, shares: [] }]);
     });
 
     it('draws a band brought back no lower than a band is drawn', async () => {
@@ -1462,7 +1492,7 @@ describe('PanelLayoutService', () => {
         frames: [
           {
             ...{ left: 0, top: 860, width: 1600, height: 40, folded: false, panels: ['chatWindow'], front: 0 },
-            dock: { side: 'bottom', slot: 0, before, columnWidth: 40, upperShare: 0.5 },
+            dock: { side: 'bottom', slot: 0, before, columnWidth: 40, shares: [], upperShare: 0.5 },
           },
         ],
       };
@@ -1471,7 +1501,7 @@ describe('PanelLayoutService', () => {
       await broughtBack();
 
       expect(opened[0].frame?.docked?.side).toBe('bottom');
-      expect(columnsSet).toEqual([{ side: 'bottom', width: DOCK_BAND_LEAST_PX, upperShare: 0.5 }]);
+      expect(columnsSet).toEqual([{ side: 'bottom', width: DOCK_BAND_LEAST_PX, shares: [] }]);
     });
 
     it('docks an arrangement taken from the chat as it was docked there, and puts the docking back with the rest', async () => {
@@ -1483,7 +1513,7 @@ describe('PanelLayoutService', () => {
         frames: [
           {
             ...{ left: 0, top: 0, width: 300, height: 900, folded: false, panels: ['chatWindow'], front: 0 },
-            dock: { side: 'left', slot: 0, before, columnWidth: 300, upperShare: 0.5 },
+            dock: { side: 'left', slot: 0, before, columnWidth: 300, shares: [], upperShare: 0.5 },
           },
         ],
       };
@@ -1498,7 +1528,7 @@ describe('PanelLayoutService', () => {
 
       const jukebox = standing.find((panel) => panel.reopenName === 'jukebox' && !panel.closed)!;
       expect(jukebox.frame?.docked).toEqual({ side: 'right', place: 0, before });
-      expect(columnsSet.at(-1)).toEqual({ side: 'right', width: 360, upperShare: 0.5 });
+      expect(columnsSet.at(-1)).toEqual({ side: 'right', width: 360, shares: [0.5, 0.5] });
     });
   });
 

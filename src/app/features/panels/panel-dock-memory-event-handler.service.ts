@@ -47,7 +47,9 @@ interface StandingTool {
  * forgotten; one gone, as a panel closed or a tool hidden while docked, is remembered. One come
  * since it was last seen is docked again where it is remembered, unless it was docked already or
  * may not be docked now, and is not forgotten for coming afloat. The first panel docked again at
- * an empty side has its column drawn as wide as remembered.
+ * an empty side has its column drawn as wide as remembered. Each panel docked again has the
+ * unfolded panels at its edge shared as remembered, which they are once as many stand there again
+ * as were remembered sharing it (see `dockSharesOf`), and evenly till then.
  *
  * While an arrangement of the windows is brought back, the arrangement says where everything
  * stands: nothing is docked again, and what stands is remembered once it is done. A panel taken
@@ -130,10 +132,10 @@ export class PanelDockMemoryEventHandlerService {
     for (const { panel, frame, kept } of panels) {
       this.comingBack.delete(panel);
       if (!driver || frame.docking() || frame.heldPanels().length !== 1) continue;
-      const empty = !(this.dock.asked()[kept.side] > 0);
-      if (frame.dockAt({ side: kept.side, place: kept.slot }) && empty) {
-        driver.setColumn(kept.side, Math.max(dockLeastAt(kept.side), kept.columnWidth), kept.upperShare);
-      }
+      const asked = this.dock.asked()[kept.side];
+      if (!frame.dockAt({ side: kept.side, place: kept.slot })) continue;
+      const width = asked > 0 ? asked : Math.max(dockLeastAt(kept.side), kept.columnWidth);
+      driver.setColumn(kept.side, width, kept.shares);
     }
     for (const { tool, kept } of tools) {
       this.comingBack.delete(tool);
@@ -178,7 +180,7 @@ export class PanelDockMemoryEventHandlerService {
       side,
       slot: driver.placeOf(frame),
       columnWidth: columnWidthAt(this.dock.asked(), side),
-      upperShare: driver.upperShareAt(side),
+      shares: [...driver.sharesAt(side)],
     };
   }
 

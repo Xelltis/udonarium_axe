@@ -92,13 +92,18 @@ export class PanelDragService {
    * Updates where the dragged panel would land for a pointer position: on the frame whose bar or
    * row of names it is over, or else at the edge it is near, as the docking code
    * says (see `PanelDockDriver.landingAt`). A panel that would go into the one docked there goes into
-   * it only where that one takes panels in. Ignored while nothing is being dragged.
+   * it only where that one takes panels in. Right at an edge, beside the frames docked there, it is
+   * docked among them rather than taken in by the one whose bar it is over, as the bars of a band at
+   * the top run along the edge. Ignored while nothing is being dragged.
    */
   move(x: number, y: number): void {
     if (!this.held()) return;
-    const found = findDropZone({ x, y }, this.offered)?.frame ?? null;
-    const driver = this.carriedSize && !found ? this.dock.driver() : null;
-    const landing = driver?.landingAt(x, y) ?? null;
+    const over = findDropZone({ x, y }, this.offered)?.frame ?? null;
+    const driver = this.carriedSize ? this.dock.driver() : null;
+    const atEdge = driver?.landingAt(x, y) ?? null;
+    const amongDocked = atEdge && !atEdge.join && over?.docking()?.spot.side === atEdge.side;
+    const found = amongDocked ? null : over;
+    const landing = found ? null : atEdge;
     const into = landing?.join ? this.offered.find((one) => one.frame === driver?.frameAt(landing))?.frame : null;
     this.target.set(found ?? into ?? null);
     this.dockAim.set(
@@ -121,7 +126,7 @@ export class PanelDragService {
     const carried = this.carriedTool;
     if (!carried) return;
     const size = carried();
-    const landing = this.dock.driver()?.landingAt(x, y, { height: size.height }) ?? null;
+    const landing = this.dock.driver()?.landingAt(x, y, size) ?? null;
     this.dockAim.set(landing && !landing.join ? { landing, size, tool: true } : null);
   }
 

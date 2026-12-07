@@ -504,11 +504,26 @@ describe('a panel docked at a side of the screen', () => {
       expect(dock.columns().left).toBe(FLOATING.width);
     });
 
-    it('gathers a third panel let go of beside the column into the panel under the pointer, as a tab, rather than docking it', () => {
+    it('docks a third panel let go of between the two at the place nearest the pointer, the three sharing the column evenly', () => {
       const { chat, sheet } = sharedLeft(700);
       const note = openFrame('Note');
 
-      carry(note.frame, [{ x: 8, y: 600 }]);
+      carry(note.frame, [{ x: 8, y: 400 }]);
+
+      expect(drawnAt(chat.frame)).toEqual({ left: 0, top: 0, width: FLOATING.width, height: 267 });
+      expect(drawnAt(note.frame)).toEqual({ left: 0, top: 267, width: FLOATING.width, height: 266 });
+      expect(drawnAt(sheet.frame)).toEqual({ left: 0, top: 533, width: FLOATING.width, height: 267 });
+      expect(dock.dockedFrames()).toHaveLength(3);
+    });
+
+    it('gathers a panel let go of beside a column with no room left for it into the panel under the pointer, as a tab, rather than docking it', () => {
+      const { chat, sheet } = sharedLeft(700);
+      vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(300);
+      window.dispatchEvent(new Event('resize'));
+      settle();
+      const note = openFrame('Note');
+
+      carry(note.frame, [{ x: 8, y: 200 }]);
 
       expect(sheet.frame.instance.tabCount()).toBe(2);
       expect(note.panel.standingFrame).toBe(sheet.frame.instance);
@@ -632,7 +647,7 @@ describe('a panel docked at a side of the screen', () => {
 
     it('keeps the share of each half as the screen is made lower, until a half is at its least', () => {
       const { chat, sheet } = sharedLeft(700);
-      TestBed.inject(PanelDocker).dragSplitTo('left', 200);
+      TestBed.inject(PanelDocker).dragSplitTo('left', 0, 8, 200);
 
       vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(400);
       window.dispatchEvent(new Event('resize'));

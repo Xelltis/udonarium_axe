@@ -223,8 +223,8 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
 
   /**
    * Whether the frame stands docked as the only panel in its column at a side, which it fills
-   * unfolded, beside a tool or none. A band at the top or the bottom always holds one panel, which
-   * may be folded there all the same.
+   * unfolded, beside tools or none. A panel in a band at the top or the bottom may be folded there
+   * all the same.
    */
   private readonly dockedAlone = computed(() => {
     const side = this.docking()?.spot.side;

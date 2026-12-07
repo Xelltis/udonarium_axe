@@ -8856,6 +8856,7 @@
       "dockColumnWidth": "ドッキングした列の幅",
       "dockBandHeight": "ドッキングした所の高さ",
       "dockColumnSplit": "ドッキングした列の上下の割り振り",
+      "dockBandSplit": "ドッキングした帯の左右の割り振り",
       "dockJoin": "タブにまとめる"
     },
     "iconPicker": {

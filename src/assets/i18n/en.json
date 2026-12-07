@@ -8856,6 +8856,7 @@
       "dockColumnWidth": "Width of the docked column",
       "dockBandHeight": "Height of the docked panel",
       "dockColumnSplit": "Split of the docked column",
+      "dockBandSplit": "Split of the docked band",
       "dockJoin": "Group as tabs"
     },
     "iconPicker": {

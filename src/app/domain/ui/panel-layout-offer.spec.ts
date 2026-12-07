@@ -1,4 +1,5 @@
 import { writeChatOffer } from '@axe/domain/chat/chat-offer';
+import { DOCK_PLACE_MOST } from '@axe/domain/ui/panel-dock';
 import { isPanelLayoutPanel, PanelLayout, PanelLayoutFrame } from '@axe/domain/ui/panel-layout';
 import {
   MAX_OFFERED_FRAMES,
@@ -116,6 +117,7 @@ describe('an arrangement of the panels handed round the chat', () => {
           slot: 0,
           before: { left: 1200, top: 450, width: 400, height: 300 },
           columnWidth: 360,
+          shares: [0.25, 0.75],
           upperShare: 0.25,
         },
       });
@@ -127,6 +129,7 @@ describe('an arrangement of the panels handed round the chat', () => {
         slot: 0,
         before: { left: 600, top: 225, width: 400, height: 300 },
         columnWidth: 225,
+        shares: [0.25, 0.75],
         upperShare: 0.25,
       });
       expect(relocateLayoutFrame(docked, null, { width: 1000, height: 600 }).dock?.columnWidth).toBe(360);
@@ -143,6 +146,7 @@ describe('an arrangement of the panels handed round the chat', () => {
           slot: 0,
           before: { left: 600, top: 300, width: 400, height: 300 },
           columnWidth: 240,
+          shares: [],
           upperShare: 0.5,
         },
       });
@@ -167,7 +171,8 @@ describe('an arrangement of the panels handed round the chat', () => {
       slot: 0,
       before: { left: 400, top: 120, width: 360, height: 420 },
       columnWidth: 360,
-      upperShare: 0.5,
+      shares: [0.25, 0.5, 0.25],
+      upperShare: 1 / 3,
     };
 
     it('reads where a frame was docked as a kept one is read, and a docking that cannot be read as none', () => {
@@ -176,11 +181,12 @@ describe('an arrangement of the panels handed round the chat', () => {
         frames: [
           frame({ dock }),
           { ...frame(), dock: { ...dock, side: 'middle' } },
-          { ...frame(), dock: { ...dock, slot: 7 } },
+          { ...frame(), dock: { ...dock, slot: DOCK_PLACE_MOST } },
+          frame({ dock: { ...dock, slot: 7 } }),
         ],
       })!;
 
-      expect(offer.frames.map((held) => held.dock)).toEqual([dock, undefined, undefined]);
+      expect(offer.frames.map((held) => held.dock)).toEqual([dock, undefined, undefined, { ...dock, slot: 7 }]);
     });
 
     it('reads, to a version that knows nothing of docking, as frames floating at the boxes they stood in docked', () => {
@@ -194,7 +200,7 @@ describe('an arrangement of the panels handed round the chat', () => {
       expect(readPanelLayoutOffer({ ...carried, frames: [earlierKeys] })?.frames).toEqual([frame()]);
     });
 
-    it('is short enough for a line with as many frames and panels as it may bring, as many docked as the columns hold', () => {
+    it('is short enough for a line with as many frames and panels as it may bring, all docked at one edge', () => {
       const longest = ROOM_PANELS.filter(isPanelLayoutPanel).reduce((a, b) => (b.length > a.length ? b : a));
       const frames = Array.from({ length: MAX_OFFERED_FRAMES }, (_, at) =>
         frame({
@@ -205,18 +211,14 @@ describe('an arrangement of the panels handed round the chat', () => {
           panels: Array.from({ length: MAX_OFFERED_PANELS / MAX_OFFERED_FRAMES }, () => longest),
           front: -1,
           folded: true,
-          ...(at < 4
-            ? {
-                dock: {
-                  ...dock,
-                  side: at < 2 ? ('left' as const) : ('right' as const),
-                  slot: at % 2,
-                  before: { left: 12345.678, top: 12345.678, width: 12345.678, height: 12345.678 },
-                  columnWidth: 12345.678,
-                  upperShare: 0.123456789,
-                },
-              }
-            : {}),
+          dock: {
+            ...dock,
+            slot: at,
+            before: { left: 12345.678, top: 12345.678, width: 12345.678, height: 12345.678 },
+            columnWidth: 12345.678,
+            shares: Array.from({ length: MAX_OFFERED_FRAMES }, () => 0.0123456789012345),
+            upperShare: 0.123456789012345,
+          },
         })
       );
       const offer = panelLayoutOfferOf(

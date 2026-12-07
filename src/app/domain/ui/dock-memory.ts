@@ -1,5 +1,4 @@
-import { clamp } from '@axe/core/util/clamp';
-import { dockMostAt, type DockSide, isDockSide } from '@axe/domain/ui/panel-dock';
+import { DOCK_PLACE_MOST, type DockSide, isDockSide, readDockShares } from '@axe/domain/ui/panel-dock';
 import { isPanelLayoutPanel, MAX_LAYOUT_TOOL_NAME } from '@axe/domain/ui/panel-layout';
 import type { StandingRoomPanelName } from '@axe/domain/ui/room-panel';
 
@@ -11,11 +10,11 @@ export interface KeptToolDock {
 
 /**
  * Where a panel was last docked: the side and place, how wide its column was asked to be (how high,
- * for a band), and the share of the column the upper of two panels in it was given.
+ * for a band), and how the unfolded panels at the edge shared it (see `DockShares`).
  */
 export interface KeptPanelDock extends KeptToolDock {
   readonly columnWidth: number;
-  readonly upperShare: number;
+  readonly shares: readonly number[];
 }
 
 /**
@@ -45,22 +44,23 @@ function readToolDock(value: unknown): KeptToolDock | null {
   if (typeof value !== 'object' || value === null) return null;
   const { side, slot } = value as Record<string, unknown>;
   if (!isDockSide(side) || !isCount(slot) || !Number.isInteger(slot)) return null;
-  if (slot < 0 || slot >= dockMostAt(side)) return null;
+  if (slot < 0 || slot >= DOCK_PLACE_MOST) return null;
   return { side, slot };
 }
 
 function readPanelDock(value: unknown): KeptPanelDock | null {
   const spot = readToolDock(value);
   if (!spot) return null;
-  const { columnWidth, upperShare } = value as Record<string, unknown>;
-  if (!isCount(columnWidth) || columnWidth <= 0 || !isCount(upperShare)) return null;
-  return { ...spot, columnWidth, upperShare: clamp(upperShare, 0, 1) };
+  const { columnWidth, shares, upperShare } = value as Record<string, unknown>;
+  if (!isCount(columnWidth) || columnWidth <= 0) return null;
+  return { ...spot, columnWidth, shares: readDockShares(shares, upperShare) };
 }
 
 /**
  * What a browser remembers of docking, as it was written: nothing of what cannot be read, as a
  * panel this version does not know, a tool's name that is empty or too long, a side that is none,
- * a place past what the side holds, or a column of no width.
+ * a place past any an edge is read at, or a column of no width. Shares that cannot be read are read
+ * as even (see `readDockShares`).
  */
 export function readDockMemory(raw: string | null): DockMemory {
   if (!raw) return NO_DOCK_MEMORY;

@@ -305,6 +305,13 @@ body {
   max-width: calc(var(--axe-table-width) - 16px);
 }
 
+/* A tool docked in a band at the top or the bottom stands beside what else is docked there at the width it
+   is laid out at, which is no wider than the band, between the columns: a toolbar wraps its row to it. */
+[data-docked-tool='top'],
+[data-docked-tool='bottom'] {
+  max-width: var(--axe-table-width);
+}
+
 /* The dense layout a reader may choose on a wide screen: DenseLayoutService marks the root of every document
    the app draws into with data-dense while it is on, and a class under dense: is what a part draws then. */
 @custom-variant dense (&:where([data-dense] *));

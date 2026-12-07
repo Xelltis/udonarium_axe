@@ -37,8 +37,16 @@ const LANDING_LABEL: Readonly<Record<DockSide, string>> = {
   bottom: 'ui.panel.dockBottom',
 };
 
-/** What is taken hold of to change a column: its edge, across, or the line between its two panels, down. */
-type Held = { readonly kind: 'edge' | 'split'; readonly side: DockSide; readonly pointerId: number };
+/**
+ * What is taken hold of to change an edge: the edge itself, beside the table, or the line after a
+ * place between two panels next to one another there.
+ */
+type Held = {
+  readonly kind: 'edge' | 'split';
+  readonly side: DockSide;
+  readonly after: number;
+  readonly pointerId: number;
+};
 
 /**
  * What docking panels at the edges of the screen draws besides the panels: the band showing where a
@@ -94,7 +102,7 @@ export class PanelDockLayerComponent {
     });
   });
 
-  /** The lines between the two panels of each column shared by two, neither of them folded. */
+  /** The lines between each two unfolded panels next to one another at an edge (see `PanelDocker.splits`). */
   protected readonly splits = this.docker.splits;
 
   /** What the edges of the columns are called, for whoever cannot see them. */
@@ -107,17 +115,22 @@ export class PanelDockLayerComponent {
     return this.t('ui.panel.dockBandHeight');
   }
 
-  /** What the lines between two panels are called. */
+  /** What the lines between two panels one under the other in a column are called. */
   protected get splitLabel(): string {
     return this.t('ui.panel.dockColumnSplit');
   }
 
+  /** What the lines between two panels side by side in a band are called. */
+  protected get bandSplitLabel(): string {
+    return this.t('ui.panel.dockBandSplit');
+  }
+
   private held: Held | null = null;
 
-  protected onGrab(event: PointerEvent, kind: Held['kind'], side: DockSide): void {
+  protected onGrab(event: PointerEvent, kind: Held['kind'], side: DockSide, after = 0): void {
     if (event.button !== 0) return;
     event.preventDefault();
-    this.held = { kind, side, pointerId: event.pointerId };
+    this.held = { kind, side, after, pointerId: event.pointerId };
     capturePointer(event.currentTarget, event.pointerId);
   }
 
@@ -125,7 +138,7 @@ export class PanelDockLayerComponent {
     const held = this.held;
     if (!held || held.pointerId !== event.pointerId) return;
     if (held.kind === 'edge') this.docker.dragEdgeTo(held.side, event.clientX, event.clientY);
-    else this.docker.dragSplitTo(held.side, event.clientY);
+    else this.docker.dragSplitTo(held.side, held.after, event.clientX, event.clientY);
   }
 
   protected onLetGo(event: PointerEvent): void {
