@@ -95,7 +95,7 @@ async function layAll(page: Page, layings: readonly Laying[]): Promise<void> {
  * Where the table's menu is opened, in cells: bare board clear of every picture laid here and of the
  * block, so the press reaches the table whichever of them can be pressed.
  */
-const BARE_CELL = { x: 30.5, y: 17.5 };
+const BARE_CELL = { x: 24.5, y: 16.5 };
 
 /**
  * Changes the table's settings with the clock held, from the table's menu opened on bare board: shows
@@ -128,7 +128,7 @@ async function rightClickBoard(page: Page, x: number, y: number) {
 const STONE: Laying = {
   file: 'src/assets/images/tiles/stone_tile.webp',
   name: '石畳',
-  at: { x: 21, y: 4 },
+  at: { x: 6, y: 15 },
   cells: { width: 6, height: 4 },
   rotate: 0,
   zindex: 1,
@@ -138,7 +138,7 @@ const STONE: Laying = {
 const PLANKS: Laying = {
   file: 'src/assets/images/tiles/wood_plank.webp',
   name: '床板',
-  at: { x: 24, y: 6 },
+  at: { x: 9, y: 16 },
   cells: { width: 4, height: 3 },
   rotate: 30,
   zindex: 2,
@@ -148,7 +148,7 @@ const PLANKS: Laying = {
 const BRICK: Laying = {
   file: 'src/assets/images/walls/wall_brick.webp',
   name: '煉瓦',
-  at: { x: 29, y: 12 },
+  at: { x: 16, y: 18 },
   cells: { width: 5, height: 3 },
   rotate: 0,
   zindex: 0,
@@ -173,8 +173,8 @@ test('pictures laid on the floor lie on the board under the grid, over one anoth
   await page.getByTestId('toolbar-ground-brush').click();
   await expect(page.getByTestId('ground-brush-band')).toBeVisible();
   const ridge = await page.evaluate(() => ({
-    from: window.__axeTable.project(20 * 50, 7 * 50, 0)!,
-    to: window.__axeTable.project(30 * 50, 7 * 50, 0)!,
+    from: window.__axeTable.project(7 * 50, 17 * 50, 0)!,
+    to: window.__axeTable.project(16 * 50, 17 * 50, 0)!,
   }));
   for (let stroke = 0; stroke < 3; stroke++) {
     await page.mouse.move(ridge.from.x, ridge.from.y);
@@ -185,11 +185,11 @@ test('pictures laid on the floor lie on the board under the grid, over one anoth
   }
   await page.getByTestId('ground-brush-close').click();
   await expect(page.getByTestId('ground-brush-band')).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() => window.__axeTable.groundAt(25 * 50, 7 * 50))).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => window.__axeTable.groundAt(11 * 50, 17 * 50))).toBeGreaterThan(0);
   await page.evaluate(() => window.__axeTable.whenIdle());
   await freeze(page);
 
-  const menu = await rightClickBoard(page, 22.5 * CELL_PX, 9 * CELL_PX);
+  const menu = await rightClickBoard(page, 14.5 * CELL_PX, 19.5 * CELL_PX);
   await chooseMenu(page, menu, '地形を作成');
   await expect(page.locator('terrain').last()).toBeAttached();
   await settle(page, 400);
@@ -213,7 +213,7 @@ test('pictures laid on the floor of a hex board are cut to its cells', async ({ 
   await closePanels(page);
   await putAwayTutorial(page);
   await layAll(page, [
-    { ...BRICK, at: { x: 25, y: 1 } },
+    { ...BRICK, at: { x: 16, y: 18 } },
     { ...PLANKS, at: { x: 22, y: 8 }, rotate: 45, opacity: 100 },
   ]);
   await freeze(page);

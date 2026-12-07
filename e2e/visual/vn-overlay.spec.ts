@@ -65,6 +65,7 @@ test('a line too long for its balloon scrolls in it, clear of the bars at the ed
   await settle(page, 100);
   await expect(balloon).toContainText('長い');
   await balloon.dispatchEvent('click');
+  await settle(page, 100);
   await expect(balloon).toContainText('最後の一文。');
   await settle(page, 600);
 
@@ -91,6 +92,7 @@ test('a line too long for the whole screen scrolls in its window', async ({ page
   await settle(page, 100);
   await expect(text).toContainText('全画面');
   await text.dispatchEvent('click');
+  await settle(page, 100);
   await expect(text).toContainText('最後の一文。');
   await settle(page, 600);
 

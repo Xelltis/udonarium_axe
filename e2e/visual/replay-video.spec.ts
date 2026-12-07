@@ -80,8 +80,20 @@ async function frameBeforeTheEnd(page: Page, preview: Locator): Promise<Locator>
     Math.round((end - BEFORE_THE_END_MS) / 10) * 10
   );
   await page.evaluate(() => document.fonts.ready);
+  const canvas = preview.locator('canvas');
+  await expect.poll(() => canvas.evaluate(drawnAtTheMiddle), { timeout: 30_000 }).toBe(true);
   await page.waitForTimeout(1_000);
-  return preview.locator('canvas');
+  return canvas;
+}
+
+/**
+ * Whether the frame has been drawn at the middle of the canvas: the canvas is black until the
+ * first frame of the video at the playhead has been read and drawn.
+ */
+function drawnAtTheMiddle(element: Element): boolean {
+  const canvas = element as HTMLCanvasElement;
+  const [red, green, blue] = canvas.getContext('2d')!.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data;
+  return red + green + blue > 0;
 }
 
 test('a replay video draws the effects on a piece’s picture on the board, and on the face of the line said as it', async ({

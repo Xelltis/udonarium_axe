@@ -15,13 +15,13 @@ const PICTURE_WIDTH = '1600';
  */
 const PLAYHEAD_SECONDS = 0.52;
 
+/** What a text layer says as it is added, shown once the layer added is the one picked. */
+const NEW_WORDS = 'テキストレイヤー';
+
 /** How big the letters of every layer are, so each pose reads in the picture. */
 const FONT_SIZE = '96';
 
-/**
- * Opens a new cut-in on its scene tab, its scene running again from the top so that the shot holds
- * its animations at the playhead rather than at their end.
- */
+/** Opens a new cut-in on its scene tab. */
 async function openScene(page: Page): Promise<Locator> {
   await openPanel(page, 'カットイン');
   const list = page.locator('cut-in-list');
@@ -30,7 +30,6 @@ async function openScene(page: Page): Promise<Locator> {
   await expect(list.locator('cut-in-editor')).toBeVisible({ timeout: 5000 });
   await expect(list.locator('cut-in-editor input[name="cut-in-width"]')).toHaveValue(PICTURE_WIDTH, { timeout: 10000 });
   await list.getByRole('tab', { name: 'シーン' }).click();
-  await list.locator('cut-in-scene-editor input[name="cut-in-scene-loop"]').check();
   return list;
 }
 
@@ -39,11 +38,20 @@ async function addWords(list: Locator, words: string, y: number): Promise<Locato
   await list.locator('cut-in-scene-editor button', { hasText: '文字を足す' }).click();
   const properties = list.locator('cut-in-layer-properties');
   const text = properties.locator('textarea[name="cut-in-layer-text"]');
+  await expect(text).toHaveValue(NEW_WORDS);
   await text.fill(words);
   await expect(text).toHaveValue(words);
   await properties.locator('input[name="cut-in-layer-font-size"]').fill(FONT_SIZE);
   await properties.locator('input[name="cut-in-layer-y"]').fill(String(y));
   return properties;
+}
+
+/**
+ * Sets the scene running again from the top, so that the shot holds its animations at the playhead
+ * rather than at their end. A new cut-in has a scene only once a layer is added to it.
+ */
+async function loopScene(list: Locator) {
+  await list.locator('cut-in-scene-editor input[name="cut-in-scene-loop"]').check();
 }
 
 /** Stands the scene editor's playhead at a moment, typed into the box beside the clock. */
@@ -62,6 +70,7 @@ test('the letters of a cut-in look the same held at the playhead: coming on free
   const list = await openScene(page);
 
   const free = await addWords(list, 'ENTRANCE', 80);
+  await loopScene(list);
   await free.getByTestId('cut-in-letter-motion').selectOption({ label: '自由な入場' });
 
   const leaning = await addWords(list, 'TILTED', 480);
