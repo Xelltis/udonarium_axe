@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { closeFabMenu, openPanel } from '../helpers';
+import { closeFabMenu, dragDockEdge, openPanel } from '../helpers';
 import { closePanels, freeze, prepare, settle, snap } from './fixtures';
 
 /** The frame of the panel a component stands in. */
@@ -24,15 +24,6 @@ async function dockPanel(page: Page, frame: Locator, to: { x: number; y: number 
   await carryTo(page, { x: bar.x + 40, y: bar.y + bar.height / 2 }, to);
 }
 
-/** Drags the inner edge of what is docked at a side to a point, making it as wide or as high as that leaves it. */
-async function dragEdge(page: Page, side: 'left' | 'bottom', to: { x: number; y: number }): Promise<void> {
-  const edge = (await page.locator(`[data-testid="panel-dock-edge"][data-side="${side}"]`).boundingBox())!;
-  await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(to.x, to.y, { steps: 12 });
-  await page.mouse.up();
-}
-
 test('the room settings docked in a narrow column look the same', async ({ page }) => {
   await prepare(page);
   await closePanels(page);
@@ -41,7 +32,7 @@ test('the room settings docked in a narrow column look the same', async ({ page 
   await expect(settings).toBeVisible({ timeout: 10000 });
   await dockPanel(page, settings, { x: 4, y: 360 });
   await expect.poll(async () => (await settings.boundingBox())?.x).toBe(0);
-  await dragEdge(page, 'left', { x: 200, y: 360 });
+  await dragDockEdge(page, 'left', { x: 200, y: 360 });
   await expect.poll(async () => (await settings.boundingBox())?.width).toBeCloseTo(200, -1);
   await freeze(page);
   await settle(page, 400);
@@ -57,7 +48,7 @@ test('the chat docked in a low band looks the same', async ({ page }) => {
   const screen = page.viewportSize()!;
   await dockPanel(page, chat, { x: screen.width / 2, y: screen.height - 4 });
   await expect.poll(async () => (await chat.boundingBox())?.width).toBe(screen.width);
-  await dragEdge(page, 'bottom', { x: screen.width / 2, y: screen.height - 120 });
+  await dragDockEdge(page, 'bottom', { x: screen.width / 2, y: screen.height - 120 });
   await expect.poll(async () => (await chat.boundingBox())?.height).toBeCloseTo(120, -1);
   await freeze(page);
   await settle(page, 400);

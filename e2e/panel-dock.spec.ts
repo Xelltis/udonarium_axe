@@ -3,6 +3,7 @@ import { expect, Locator, Page, test } from '@playwright/test';
 import {
   chatInput,
   closeFabMenu,
+  dragDockEdge,
   expectChatText,
   openPanel,
   openPanelFrom,
@@ -120,12 +121,7 @@ test.describe('docking a panel at an edge of the screen', () => {
 
     await carryTo(page, setting, { x: 4, y: 300 });
     await expect.poll(async () => (await setting.boundingBox())?.x).toBe(0);
-    const edge = page.getByTestId('panel-dock-edge');
-    const at = (await edge.boundingBox())!;
-    await page.mouse.move(at.x + at.width / 2, 400);
-    await page.mouse.down();
-    await page.mouse.move(200, 400, { steps: 12 });
-    await page.mouse.up();
+    await dragDockEdge(page, 'left', { x: 200, y: 400 });
     await expect.poll(async () => (await setting.boundingBox())?.width).toBeCloseTo(200, -1);
 
     await expect(list).toBeVisible();

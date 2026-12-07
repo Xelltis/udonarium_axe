@@ -516,6 +516,25 @@ export async function dragAndLeave(
 }
 
 /**
+ * Drags the edge beside the table of what is docked at a side to a point, making the column as wide
+ * or the band as high as that leaves it. The edge is taken hold of by its grip, in its middle, as one
+ * reaches for it: the button that puts the column or the band away stands on the edge too, beside
+ * the grip, and a press there is the button's.
+ */
+export async function dragDockEdge(
+  page: Page,
+  side: 'left' | 'right' | 'top' | 'bottom',
+  to: { x: number; y: number }
+): Promise<void> {
+  const edge = page.locator(`[data-testid="panel-dock-edge"][data-side="${side}"]`);
+  const grip = (await edge.getByTestId('panel-dock-grip').boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 12 });
+  await page.mouse.up();
+}
+
+/**
  * Opens the app on a phone and waits for the phone's shell, leaving the panel the app opens with
  * where it is.
  */

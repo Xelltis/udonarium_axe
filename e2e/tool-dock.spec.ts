@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { closeFabMenu, waitAppReady } from './helpers';
+import { closeFabMenu, dragDockEdge, waitAppReady } from './helpers';
 
 /** Takes hold of a tool at a point of it, carries it to a point near an edge of the screen, and lets it go there. */
 async function carryTo(page: Page, grip: Locator, to: { x: number; y: number }): Promise<void> {
@@ -62,12 +62,7 @@ test.describe('the tools floating over the table', () => {
     await expect(page.getByTestId('panel-dock-band')).toBeVisible();
     await page.mouse.up();
 
-    const edge = page.getByTestId('panel-dock-edge');
-    const at = (await edge.boundingBox())!;
-    await page.mouse.move(at.x + at.width / 2, 400);
-    await page.mouse.down();
-    await page.mouse.move(560, 400, { steps: 12 });
-    await page.mouse.up();
+    await dragDockEdge(page, 'right', { x: 560, y: 400 });
     const table = page.locator('#app-table-layer');
     await expect.poll(async () => (await table.boundingBox())?.width).toBeCloseTo(560, -1);
 
