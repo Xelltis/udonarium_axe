@@ -1,4 +1,5 @@
 import type { TabletopOverlapRegistryEntry } from '@axe/application/ui/tabletop-overlap.service';
+import { isElementNode, isPointerEvent } from '@axe/core/util/dom-node';
 import { HUD_CONTROLS } from '@axe/ui/tabletop/hud-controls';
 
 /** The screen of pieces laid over the canvas. */
@@ -58,7 +59,7 @@ export function handCanvasPressesOn(root: HTMLElement, routes: CanvasPressRoutes
   const handOn = (event: Event) => {
     if (handed.has(event)) return;
     if (event.type === 'pointerdown') pressedAt = pointOf(event as MouseEvent);
-    const target = event.target instanceof Element ? event.target : null;
+    const target = isElementNode(event.target) ? event.target : null;
     const aimed = routes.aimedAtTarget ? routes.aimedAtTarget(event) : !event.isTrusted;
     const onScreen = !aimed && target?.closest(HUD) ? target : null;
     const boxed = onScreen?.matches('[data-part], [data-hud-box]') ? onScreen : null;
@@ -157,7 +158,7 @@ function copyOf(event: MouseEvent | TouchEvent): Event {
     metaKey: mouse.metaKey,
     shiftKey: mouse.shiftKey,
   };
-  if (typeof PointerEvent === 'function' && event instanceof PointerEvent) {
+  if (isPointerEvent(event)) {
     return new PointerEvent(event.type, {
       ...init,
       pointerId: event.pointerId,

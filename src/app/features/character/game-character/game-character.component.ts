@@ -55,6 +55,7 @@ import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { imageFileEqual } from '@axe/core/storage/image-file';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { isMouseEvent } from '@axe/core/util/dom-node';
 import { sameEntries } from '@axe/core/util/same-fields';
 import { BUFF_BADGES_PER_ROW, BuffBadge, countBuffs, toBuffBadges } from '@axe/domain/character/buff-badge';
 import { BUFF_VIEW_LABEL_KEYS, type BuffViewMode, nextBuffViewMode } from '@axe/domain/character/buff-view-mode';
@@ -1317,7 +1318,7 @@ export class GameCharacterComponent {
   /** The part of the piece a press lands on, where its parts are drawn as pieces of its picture; null otherwise. */
   private partPressed(event: Event): GameCharacter | null {
     const char = this.gameCharacter();
-    if (!char || !(event instanceof MouseEvent)) return null;
+    if (!char || !isMouseEvent(event)) return null;
     return this.partPick.partAt(char, event.clientX, event.clientY);
   }
 

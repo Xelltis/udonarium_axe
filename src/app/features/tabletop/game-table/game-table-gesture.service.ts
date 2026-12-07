@@ -13,6 +13,7 @@ import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { type MarqueeRect, SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { clamp } from '@axe/core/util/clamp';
+import { isElementNode, isHtmlElement, isMouseEvent } from '@axe/core/util/dom-node';
 import { CAMERA_GLIDE_MS, easeOut } from '@axe/domain/tabletop/camera/camera-glide';
 import { tableCameraAttribute, TableCameraView, type TableLayout } from '@axe/domain/tabletop/camera/table-camera';
 import { TABLE_PERSPECTIVE_PX } from '@axe/domain/tabletop/physical-scale';
@@ -395,7 +396,7 @@ export class GameTableGestureService {
    * away; the selection is left as it was, as a tap has always left it.
    */
   private onTableTap(pressedOn: EventTarget | null): void {
-    if (pressedOn instanceof Element && this.isBareTable(pressedOn)) {
+    if (isElementNode(pressedOn) && this.isBareTable(pressedOn)) {
       this.selectionSignalService.forgetPressedObject();
     }
   }
@@ -526,10 +527,9 @@ export class GameTableGestureService {
     srcEvent: TouchEvent | MouseEvent | PointerEvent | KeyboardEvent
   ): void {
     if (this.marqueeGesture && (this.marqueeGesture.isArmed || this.marqueeGesture.isActive)) {
-      const pointer =
-        srcEvent instanceof MouseEvent
-          ? { x: srcEvent.pageX, y: srcEvent.pageY }
-          : this.pointerDeviceService.pointers[0];
+      const pointer = isMouseEvent(srcEvent)
+        ? { x: srcEvent.pageX, y: srcEvent.pageY }
+        : this.pointerDeviceService.pointers[0];
       this.marqueeGesture.updatePointer(pointer.x, pointer.y);
       if (this.marqueeGesture.isActive) {
         if ((srcEvent as Event).cancelable) (srcEvent as Event).preventDefault();
@@ -630,7 +630,7 @@ export class GameTableGestureService {
   }
 
   private removeFocus(): void {
-    if (document.activeElement instanceof HTMLElement) {
+    if (isHtmlElement(document.activeElement)) {
       document.activeElement.blur();
     }
   }

@@ -174,6 +174,27 @@ const NO_SINGLETON_INSTANCE = {
 };
 const ANGULAR_CLASS_FILES = '*.{service,component,directive,pipe}.ts';
 
+/* A node or an event of a panel taken out into a window of its own is of that window's kinds, so asked
+   whether it is an instance of this window's Element, HTMLInputElement or MouseEvent it answers no.
+   What a value of the page is, is asked of core/util/dom-node instead, which reads what it holds. */
+const DOM_KINDS = [
+  'Node',
+  'Element',
+  'Text',
+  'Document',
+  'DocumentFragment',
+  'ShadowRoot',
+  'Window',
+  'HTML\\w*Element',
+  'SVG\\w*Element',
+  '(?:UI|Mouse|Pointer|Keyboard|Wheel|Touch|Focus|Input|Drag|Clipboard|Composition)?Event',
+];
+const NO_DOM_INSTANCEOF = {
+  selector: `BinaryExpression[operator='instanceof'][right.name=/^(?:${DOM_KINDS.join('|')})$/]`,
+  message:
+    'DOMの型をinstanceofで見分けない（別ウィンドウの節とイベントは偽になる）。core/util/dom-nodeのisElementNode・isHtmlTag・isMouseEventなどで聞く',
+};
+
 /* no-restricted-imports does not look at import(), so a lazy import outside the ledger is caught by
    its source instead (`\x2F` is a slash, which an esquery regex may not hold). panels opens every
    feature's panel lazily by design, and is left out of this. A later block overrides the same rule,
@@ -206,13 +227,21 @@ const FEATURE_RULES = Object.entries(FEATURE_DEPENDENCIES).flatMap(([feature, al
             ],
           },
         ],
-        'no-restricted-syntax': ['error', ...lazyImports, NO_SYNCED_SINGLETON_INJECT],
+        'no-restricted-syntax': ['error', ...lazyImports, NO_SYNCED_SINGLETON_INJECT, NO_DOM_INSTANCEOF],
       },
     },
     {
       files: [`src/app/features/${feature}/**/${ANGULAR_CLASS_FILES}`],
       ignores: [`src/app/features/${feature}/**/*.spec.ts`],
-      rules: { 'no-restricted-syntax': ['error', ...lazyImports, NO_SINGLETON_INSTANCE, NO_SYNCED_SINGLETON_INJECT] },
+      rules: {
+        'no-restricted-syntax': [
+          'error',
+          ...lazyImports,
+          NO_SINGLETON_INSTANCE,
+          NO_SYNCED_SINGLETON_INJECT,
+          NO_DOM_INSTANCEOF,
+        ],
+      },
     },
   ];
 });
@@ -286,15 +315,22 @@ export default defineConfig([
       'no-restricted-imports': ['error', { patterns: [NO_RELATIVE_IMPORT, FORBID_FOR_UI] }],
     },
   },
+  /* Every layer asks what a value of the page is of core/util/dom-node. The blocks after this one
+   *  that set the same rule list it again, as a later block replaces the rule's list. */
+  {
+    files: ['src/app/**/*.ts'],
+    ignores: ['src/app/**/*.spec.ts', 'src/app/testing/**/*.ts'],
+    rules: { 'no-restricted-syntax': ['error', NO_DOM_INSTANCEOF] },
+  },
   {
     files: ['src/app/{application,ui,composition}/**/*.ts', 'src/app/*.ts'],
     ignores: ['src/app/**/*.spec.ts'],
-    rules: { 'no-restricted-syntax': ['error', NO_SYNCED_SINGLETON_INJECT] },
+    rules: { 'no-restricted-syntax': ['error', NO_SYNCED_SINGLETON_INJECT, NO_DOM_INSTANCEOF] },
   },
   {
     files: [`src/app/{application,ui,composition}/**/${ANGULAR_CLASS_FILES}`],
     ignores: ['src/app/**/*.spec.ts'],
-    rules: { 'no-restricted-syntax': ['error', NO_SINGLETON_INSTANCE, NO_SYNCED_SINGLETON_INJECT] },
+    rules: { 'no-restricted-syntax': ['error', NO_SINGLETON_INSTANCE, NO_SYNCED_SINGLETON_INJECT, NO_DOM_INSTANCEOF] },
   },
   ...FEATURE_RULES,
   /* composition root: may depend on every layer (features included).

@@ -10,6 +10,7 @@
 const ELEMENT_NODE = 1;
 const DOCUMENT_NODE = 9;
 const HTML_NAMESPACE = 'http://www.w3.org/1999/xhtml';
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 
 /** Whether a value is a node of any window's page: an element, a run of text, a document. */
 export function isDomNode(value: unknown): value is Node {
@@ -26,6 +27,11 @@ export function isElementNode(value: unknown): value is Element {
 /** Whether a value is an HTML element of any window's page, what that window calls an `HTMLElement`. */
 export function isHtmlElement(value: unknown): value is HTMLElement {
   return isElementNode(value) && value.namespaceURI === HTML_NAMESPACE;
+}
+
+/** Whether a value is an SVG element of any window's page, what that window calls an `SVGElement`. */
+export function isSvgElement(value: unknown): value is SVGElement {
+  return isElementNode(value) && value.namespaceURI === SVG_NAMESPACE;
 }
 
 /**
@@ -78,4 +84,19 @@ export function elementsAt(x: number, y: number, page: Document = document): Ele
     return single ? [single] : [];
   }
   return page.elementsFromPoint(x, y);
+}
+
+/**
+ * Whether an event is one of the pointer's, a mouse event or a pointer event of any window, by the
+ * place and the button it carries, where its own window would ask whether it is a `MouseEvent`.
+ */
+export function isMouseEvent(value: unknown): value is MouseEvent {
+  if (typeof value !== 'object' || value === null) return false;
+  const event = value as { clientX?: unknown; clientY?: unknown; button?: unknown };
+  return typeof event.clientX === 'number' && typeof event.clientY === 'number' && typeof event.button === 'number';
+}
+
+/** Whether an event is a pointer event of any window: a mouse event that names the kind of pointer. */
+export function isPointerEvent(value: unknown): value is PointerEvent {
+  return isMouseEvent(value) && typeof (value as { pointerType?: unknown }).pointerType === 'string';
 }

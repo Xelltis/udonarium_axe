@@ -20,6 +20,7 @@ import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
+import { isElementNode } from '@axe/core/util/dom-node';
 import { showsPictureLook } from '@axe/domain/character/picture-look-of';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { saidWithStamp } from '@axe/domain/chat/stamp-line';
@@ -271,7 +272,7 @@ export class VisualNovelBacklogComponent {
 
   /** Whether any of the words picked out on the page reach into this line of the log. */
   private wordsPickedOutReach(row: EventTarget | null): boolean {
-    if (!(row instanceof Element)) return false;
+    if (!isElementNode(row)) return false;
     const selection = row.ownerDocument.getSelection();
     if (!selection || selection.isCollapsed || selection.toString().trim().length === 0) return false;
     return Array.from({ length: selection.rangeCount }, (_, index) => selection.getRangeAt(index)).some((range) =>

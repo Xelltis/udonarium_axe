@@ -5,6 +5,9 @@ import {
   isElementNode,
   isHtmlElement,
   isHtmlTag,
+  isMouseEvent,
+  isPointerEvent,
+  isSvgElement,
   putCaretAtEnd,
 } from '@axe/core/util/dom-node';
 import { type OtherWindowPage, otherWindowPage } from '@axe/testing/other-window-page';
@@ -52,6 +55,8 @@ describe('telling what a value from the page is', () => {
 
     expect(isElementNode(drawing)).toBe(true);
     expect(isHtmlElement(drawing)).toBe(false);
+    expect(isSvgElement(drawing)).toBe(true);
+    expect(isSvgElement(other.page.createElement('div'))).toBe(false);
     expect(isDomNode(words)).toBe(true);
     expect(isElementNode(words)).toBe(false);
   });
@@ -60,6 +65,24 @@ describe('telling what a value from the page is', () => {
     for (const value of [null, undefined, 1, 'div', {}, { nodeType: 1 }, window]) {
       expect(isDomNode(value)).toBe(false);
       expect(isElementNode(value)).toBe(false);
+    }
+  });
+});
+
+describe('telling what an event is', () => {
+  it('takes a mouse event and a pointer event for the pointer’s, whichever window made them', () => {
+    const fromElsewhere = { clientX: 3, clientY: 4, button: 0, pointerType: 'mouse' };
+
+    expect(isMouseEvent(new MouseEvent('click', { clientX: 3 }))).toBe(true);
+    expect(isMouseEvent(fromElsewhere)).toBe(true);
+    expect(isPointerEvent(fromElsewhere)).toBe(true);
+    expect(isPointerEvent(new MouseEvent('click'))).toBe(false);
+  });
+
+  it('takes an event that carries no place for none of the pointer’s', () => {
+    for (const value of [new KeyboardEvent('keydown'), new Event('wheel'), null, { clientX: 1 }]) {
+      expect(isMouseEvent(value)).toBe(false);
+      expect(isPointerEvent(value)).toBe(false);
     }
   });
 });

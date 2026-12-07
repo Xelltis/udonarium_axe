@@ -1,3 +1,4 @@
+import { isElementNode } from '@axe/core/util/dom-node';
 import { HUD_CONTROLS } from '@axe/ui/tabletop/hud-controls';
 
 /** The pointers that pass over a piece without pressing it, as a mouse and a pen do and a finger does not. */
@@ -33,7 +34,7 @@ export function opensDetailOnDoubleClick(click: PieceDoubleClick): boolean {
  * its own, and one on a label hung over the piece, its name, bars or buffs, is not on the piece.
  */
 export function landsOnPiece(target: EventTarget | null, box: Element | null): boolean {
-  if (!box || !(target instanceof Element) || !box.contains(target)) return false;
+  if (!box || !isElementNode(target) || !box.contains(target)) return false;
   if (target.closest(HUD_CONTROLS)) return false;
   return target === box || target.closest('[data-part]') !== null;
 }

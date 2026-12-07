@@ -30,6 +30,7 @@ import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.se
 import { Logger } from '@axe/core/logging/logger';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clamp } from '@axe/core/util/clamp';
+import { isHtmlElement } from '@axe/core/util/dom-node';
 import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { chatColorOf } from '@axe/domain/chat/chat-color';
@@ -801,7 +802,7 @@ export class VisualNovelOverlayComponent {
   private spotFor(event: Event | undefined, size: { width: number; height: number }) {
     const button = event?.currentTarget;
     const viewport = { width: window.innerWidth, height: window.innerHeight };
-    if (!(button instanceof HTMLElement)) {
+    if (!isHtmlElement(button)) {
       return { left: Math.round((viewport.width - size.width) / 2), top: 24 };
     }
     return spotBeside(button.getBoundingClientRect(), size, viewport);

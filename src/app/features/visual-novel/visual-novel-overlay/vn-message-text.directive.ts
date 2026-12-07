@@ -1,4 +1,5 @@
 import { afterEveryRender, Directive, ElementRef, inject, input } from '@angular/core';
+import { isElementNode } from '@axe/core/util/dom-node';
 
 /** Marks the text of the line being read, which scrolls in its box where the line is too long for it. */
 export const VN_MESSAGE_TEXT_ATTRIBUTE = 'data-vn-message-text';
@@ -41,7 +42,7 @@ export class VnMessageTextDirective {
 
 /** The text of the line being read that an event fell on, if it fell on one. */
 function messageTextOf(event: Event): HTMLElement | null {
-  return event.target instanceof Element ? event.target.closest<HTMLElement>(`[${VN_MESSAGE_TEXT_ATTRIBUTE}]`) : null;
+  return isElementNode(event.target) ? event.target.closest<HTMLElement>(`[${VN_MESSAGE_TEXT_ATTRIBUTE}]`) : null;
 }
 
 /**

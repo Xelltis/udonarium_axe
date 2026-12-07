@@ -27,6 +27,7 @@ import { MenuRecentService } from '@axe/application/ui/menu-recent.service';
 import { MenuStateService } from '@axe/application/ui/menu-state.service';
 import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { WIDGET_FAB } from '@axe/application/ui/widget-place';
+import { isHtmlElement } from '@axe/core/util/dom-node';
 import { emptyHotbarSlotDraft } from '@axe/domain/hotbar/hotbar-draft';
 import { FeatureSection } from '@axe/domain/ui/feature-catalog';
 import { MENU_SURFACES, MenuCommand } from '@axe/domain/ui/menu-command';
@@ -337,13 +338,13 @@ export class FabDrawerComponent {
 
   protected toggleFabSubmenu(kind: string, event: Event): void {
     this.measureFabSides();
-    if (event.currentTarget instanceof HTMLElement) this.anchorFabSubmenu(event.currentTarget);
+    if (isHtmlElement(event.currentTarget)) this.anchorFabSubmenu(event.currentTarget);
     this.fabSubmenu.update((open) => (open === kind ? null : kind));
   }
 
   /** Pins the small menu level with the item it is opened from. */
   private anchorFabSubmenu(opener: HTMLElement): void {
-    if (!(opener.offsetParent instanceof HTMLElement)) return;
+    if (!isHtmlElement(opener.offsetParent)) return;
     const box = opener.getBoundingClientRect();
     this.fabSubmenuPlace.set(
       fabSubmenuAnchor({
