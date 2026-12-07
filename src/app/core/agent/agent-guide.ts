@@ -90,6 +90,11 @@ Change the speaker's sheet values by name.
 - \`t:範囲\` (or \`t:area\`) in its place rolls the line once for all the targets at once. Where \`t{name}\` or a
   target's \`相手の\` buffs make the line come out differently for some, each target gets a result line of its own
   from the same dice, and the line's \`t:\` resource commands are worked out for each with the same dice too.
+- Letters after the \`t\` aim at a set of pieces instead of the targets, wherever \`t\` goes: \`ta\` every piece on the
+  table, \`tc\` every piece on the speaker's side, \`t[name]\` every piece in the party of that name:
+  \`ta&祝福/命中+1/3\`, \`tc:HP+3\`, \`2d6 t[前衛]:範囲\`. A line takes one set only.
+- \`t:rand3\` in place of \`t:\` sends the line to 3 of the pieces drawn at random (\`t:rand\` one, \`ta:rand2\` two of the
+  table); \`t:rand3重複\` (or \`dup\`) draws from them all each time, so one piece may be drawn more than once.
 - \`{目標値}\` is replaced by the number the speaker is to beat, as the chat box fills it in: a result pinned in the tab
   or the latest rolled at the speaker's piece, or else the latest rolled at nobody or a number the game master gave.
 - \`{対象数}\` is replaced by how many targets the line goes to, the same in every result line of a \`t:\` or

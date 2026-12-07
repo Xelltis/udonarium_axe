@@ -5,6 +5,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
+import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
 import { SolidRangeService } from '@axe/application/tabletop/solid-range.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
@@ -24,6 +25,8 @@ import { RangeArea } from '@axe/domain/tabletop/range';
 import { rangeCovers } from '@axe/domain/tabletop/range-coverage';
 import type { Solid } from '@axe/domain/tabletop/solid/solid';
 import { solidTouchesSegment } from '@axe/domain/tabletop/solid/solid-touch';
+import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { sideOfPiece } from '@axe/domain/tabletop/zone/zone-sides';
 
 @Injectable({ providedIn: 'root' })
 export class PieceTargetService {
@@ -37,6 +40,7 @@ export class PieceTargetService {
   private readonly links = inject(PieceLinksService);
   private readonly place = inject(PiecePlaceService);
   private readonly parties = inject(PartyService);
+  private readonly roomRules = inject(RoomRulesService);
 
   /**
    * The pieces on the table aimed at, read again as an aim is put on or taken off, as a piece
@@ -85,6 +89,23 @@ export class PieceTargetService {
         (piece): piece is GameCharacter => !!piece && piece.isVisibleOnTable && this.vision.isTokenVisible(piece)
       ) ?? null
     );
+  }
+
+  /**
+   * The pieces this seat may aim at (see {@link aimable}) on the same side as a piece, the piece
+   * among them where it is one of those, sides told apart as the table tells them for an engagement
+   * zone: by whether a piece is a non-player one, or by party, parties that stand with one another
+   * making one side (see `sideOfPiece`). Null for a piece on no side, as one in no party where sides
+   * go by party.
+   */
+  sameSideAs(piece: GameCharacter): GameCharacter[] | null {
+    const parties = this.parties
+      .parties()
+      .map((party) => ({ identifier: party.identifier, alliedWith: party.alliedWith }));
+    const sideOf = sideOfPiece(this.roomRules.rulesFor(TableSelecter.instance.viewTable).hostilityBy, parties);
+    const side = sideOf(piece);
+    if (side === null) return null;
+    return this.aimable().filter((other) => sideOf(other) === side);
   }
 
   /**

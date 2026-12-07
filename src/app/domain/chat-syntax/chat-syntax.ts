@@ -6,6 +6,7 @@ import {
   parseBuffRemovalCommand,
 } from '@axe/domain/character/buff-bulk-removal';
 import { buffCommandFields, halfWidthBuffCommand } from '@axe/domain/character/buff-command';
+import { readAimMarks } from '@axe/domain/chat/aim-set';
 import {
   chatDecorationLayout,
   type ChatDecorationMark,
@@ -67,7 +68,10 @@ export type SyntaxSpan = TextRange & { readonly parts: readonly SyntaxPart[] } &
     | { readonly kind: 'roll'; readonly message: TextRange }
     | { readonly kind: 'reference'; readonly site: ReferenceSite }
     | { readonly kind: 'resource'; readonly command: string; readonly targeted: boolean }
-    /** A `t:` standing on its own, which aims the line at the targets and is not said. */
+    /**
+     * A `t:` standing on its own, which aims the line at the targets and is not said, with the
+     * letters of a set or a draw among them (see `readAimMarks`).
+     */
     | { readonly kind: 'aim' }
     | { readonly kind: 'buff'; readonly command: string; readonly targeted: boolean }
     | { readonly kind: 'sweep'; readonly command: string }
@@ -217,12 +221,19 @@ function scanMessage(message: string, offset: number, spans: SyntaxSpan[], decor
   }
 }
 
+/**
+ * Reads a message said as a line. The marks that aim it and the commands in it are read from it
+ * written with the `t` marks alone (see `readAimMarks`), each standing where it was typed: `ta:`
+ * as `t:`, and a draw such as `t:rand3` as a lone `t:` reaching to the end of the word.
+ */
 function scanSaidLine(message: string, offset: number, spans: SyntaxSpan[], decorations: PlacedChatDecoration[]): void {
   const at: At = (index) => offset + index;
+  const marked = readAimMarks(message);
+  const markedAt: At = (index) => offset + marked.typedAt[index];
   scanRoll(message, offset, spans);
   scanReferences(message, at, spans);
-  scanAims(message, at, spans);
-  scanCommandWords(message, at, spans);
+  scanAims(marked.text, markedAt, spans);
+  scanCommandWords(marked.text, markedAt, spans);
   scanPortrait(message, at, spans);
   scanCutInTail(message, at, spans);
   scanEffectTokens(message, at, spans);

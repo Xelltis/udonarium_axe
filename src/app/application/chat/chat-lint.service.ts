@@ -1,5 +1,6 @@
 import { computed, DestroyRef, inject, Injectable, type Signal, signal } from '@angular/core';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
+import { LineAimService } from '@axe/application/chat/line-aim.service';
 import { StampRulesService } from '@axe/application/chat/stamp-rules.service';
 import { GameSystemPrefetchService } from '@axe/application/dice/game-system-prefetch.service';
 import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
@@ -20,6 +21,7 @@ import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
+import { aimedCount, type AimPick, type GatheredAim, readLineAimMarks } from '@axe/domain/chat/aim-set';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { evaluateReferences, type PaletteVariable, textTargetsCharacter } from '@axe/domain/chat/chat-palette';
 import type { ImageNameEntry } from '@axe/domain/chat/chat-portrait-command';
@@ -151,6 +153,7 @@ export class ChatLintService {
   private readonly turnCommands = inject(TurnChatCommandService);
   private readonly inventory = inject(GameObjectInventoryService);
   private readonly disclosure = inject(DisclosureService);
+  private readonly lineAim = inject(LineAimService);
 
   private readonly systems = inject(GameSystemPrefetchService);
 
@@ -284,10 +287,29 @@ export class ChatLintService {
     const gameType = source.gameType();
     const path = typeof source.path === 'function' ? source.path() : source.path;
 
-    const countFor = (line: string) => () =>
-      textTargetsCharacter(line) || textTargetsCharacter(this.filled(line, speaker, undefined, variables, 'always'))
-        ? targets.length
-        : 0;
+    const aims = new Map<string, { aimed: GatheredAim; pick: AimPick | null }>();
+    const aimFor = (line: string) => {
+      let found = aims.get(line);
+      if (!found) {
+        const marks = readLineAimMarks(line, this.filled(line, speaker, undefined, variables, 'always'));
+        const aimed: GatheredAim = marks.problem
+          ? { pieces: [], refusal: marks.problem }
+          : this.lineAim.gather(marks.set ?? { kind: 'marked' }, speaker, targets);
+        found = { aimed, pick: marks.pick };
+        aims.set(line, found);
+      }
+      return found;
+    };
+    const firstTargetOf = (line: string): GameCharacter | undefined => aimFor(line).aimed.pieces[0];
+    const countFor = (line: string) => () => {
+      if (
+        !textTargetsCharacter(line) &&
+        !textTargetsCharacter(this.filled(line, speaker, undefined, variables, 'always'))
+      )
+        return 0;
+      const { aimed, pick } = aimFor(line);
+      return aimedCount(aimed.pieces.length, pick);
+    };
     const fill = (text: string, target?: GameCharacter): string => {
       // A line said as no piece has no sheet to fill in from, but the number to beat is the tab's.
       if (path === 'chatWindow' && !speaker && !target) {
@@ -302,16 +324,18 @@ export class ChatLintService {
       const line = scan().text.slice(message.from, message.to);
       return source.mode === 'palette' ? line.replace(/\\n/g, '\n') : line;
     };
-    const countAt = (site: ReferenceSite) => {
+    const lineAt = (site: ReferenceSite) => {
       const message = scan().messages.find((range) => range.from <= site.from && site.to <= range.to);
-      return countFor(message ? sent(message) : '');
+      return message ? sent(message) : '';
     };
+    const countAt = (site: ReferenceSite) => countFor(lineAt(site));
 
     return {
       path,
       sentLater: source.mode === 'palette',
       speaker,
       targets,
+      aimOf: (text: string) => aimFor(text).aimed,
       hasEffectTarget: candidates.length > 0,
       hasBattleDefender: candidates.some((piece) => piece !== speaker),
       isGameMaster,
@@ -322,7 +346,8 @@ export class ChatLintService {
       },
       referenceValue: (site: ReferenceSite) => {
         const typed = scan().text.slice(site.from, site.to);
-        if (site.targeted && targets.length < 1) return null;
+        const target = firstTargetOf(lineAt(site));
+        if (site.targeted && !target) return null;
         if (!site.targeted && !speaker && path === 'chatWindow') {
           if (!isTargetNumberReference(site.name) && !isTargetCountReference(site.name)) return null;
           const filled = fillTargetCount(
@@ -331,7 +356,7 @@ export class ChatLintService {
           );
           return filled === typed ? null : filled;
         }
-        const value = this.filled(typed, speaker, targets[0], variables, true, toBeat, countAt(site));
+        const value = this.filled(typed, speaker, target, variables, true, toBeat, countAt(site));
         return value === typed ? null : value;
       },
       speakerFilled: (text: string) => this.filled(text, speaker, undefined, variables, 'always'),
@@ -347,12 +372,12 @@ export class ChatLintService {
       rollCheck: (message: TextRange) => {
         const line = sent(message);
         if (tableCommands.has(rollableText(line).trim().split(/\s/)[0])) return null;
-        return this.rollCheck(gameType, fill(line, targets[0]));
+        return this.rollCheck(gameType, fill(line, firstTargetOf(line)));
       },
-      rolledText: (message: TextRange) => fill(sent(message), targets[0]),
+      rolledText: (message: TextRange) => fill(sent(message), firstTargetOf(sent(message))),
       secretRoll: (message: TextRange) => {
         const system = this.systems.systemFor(gameType);
-        const line = fill(sent(message), targets[0]);
+        const line = fill(sent(message), firstTargetOf(sent(message)));
         return system != null && isSecretRollLine(system, DiceBot.isUnreachable(system), line);
       },
       turnCommandRefusal: (command: TurnChatCommand) => this.turnCommandRefusal(command, sendFrom),

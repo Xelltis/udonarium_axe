@@ -113,6 +113,49 @@ describe('lintChatSyntax', () => {
       });
     });
 
+    it('checks a command aimed at a set against the pieces it gathers', () => {
+      const aimOf = (text: string) =>
+        text.includes('ta') ? { pieces: [target], refusal: null } : { pieces: [], refusal: 'none' as const };
+
+      expect(codes('ta:HP-1', { aimOf })).toEqual([]);
+      expect(lint('ta:気力-1', { aimOf })[0]).toMatchObject({
+        code: 'res.unknownStatus',
+        params: { name: '気力', piece: 'ゴブリン' },
+      });
+      expect(codes('t:HP-1', { aimOf })).toEqual(['target.none']);
+    });
+
+    it('says why a line aimed at a set goes to nobody', () => {
+      const nobody = (refusal: 'noneOnTable' | 'noSpeakerPiece' | 'noneInParty') => ({
+        aimOf: () => ({ pieces: [], refusal }),
+      });
+
+      expect(codes('ta&祝福/3', nobody('noneOnTable'))).toEqual(['target.noneOnTable']);
+      expect(codes('2d6 tc:', nobody('noSpeakerPiece'))).toEqual(['target.noSpeakerPiece']);
+      expect(lint('t[前衛]:HP-1', nobody('noneInParty'))[0]).toMatchObject({
+        severity: 'error',
+        code: 'target.noneInParty',
+        params: { name: '前衛' },
+      });
+    });
+
+    it('finds marks that cannot be read as one way to aim the line, in a palette line as well', () => {
+      const ready = { targets: [target] };
+      const palette = { ...ready, path: 'palette' as const, sentLater: true };
+
+      expect(codes('t:HP-1 ta:HP-1', ready)).toEqual(['target.mixed', 'target.mixed']);
+      expect(codes('2d6 t:rand2 t:rand3', palette)).toEqual(['target.picks', 'target.picks']);
+      expect(codes('2d6 t:rand21', palette)).toEqual(['target.count']);
+      expect(codes('2d6 t:範囲 t:rand2重複', palette)).toEqual(['target.repeatsAtOnce', 'target.repeatsAtOnce']);
+      expect(codes('2d6 t:rand2', palette)).toEqual([]);
+    });
+
+    it('finds a set a reference of the speaker’s brings in that the line as typed does not agree with', () => {
+      const speakerFilled = (text: string) => text.replace('{全体攻撃}', '2d6 ta:範囲');
+
+      expect(codes('{全体攻撃} t:HP-1', { targets: [target], speakerFilled })).toContain('target.mixed');
+    });
+
     it('names the pieces it finds wanting as the reader is told them', () => {
       const told = { targets: [target], nameOf: () => '？？？' };
 

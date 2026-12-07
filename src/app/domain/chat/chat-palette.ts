@@ -6,6 +6,7 @@ import { aimedAtBonusesOf } from '@axe/domain/character/aimed-at-buff';
 import { parseBuffStrength } from '@axe/domain/character/buff-badge';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { SAID_HIDDEN_NAME } from '@axe/domain/character/hidden-name';
+import { aimSetsAsMarked } from '@axe/domain/chat/aim-set';
 import { CHARACTER_REFERENCE, readReferenceName } from '@axe/domain/chat/chat-reference';
 import { withInlineStampsAsSpaces } from '@axe/domain/chat/inline-stamp';
 import { paletteRowsOf } from '@axe/domain/chat/palette-rows';
@@ -542,11 +543,13 @@ export function withoutAimMarks(line: string): string {
 }
 
 /**
- * Whether the line is aimed at the pieces marked on the table: it names a status of theirs with a
- * `t{}` reference, holds a command aimed at them, read as the commands are carried out, a secret
- * one and one a stamp put right before it starts among them, or a `t:` standing on its own.
+ * Whether the line is aimed at targets: it names a status of theirs with a `t{}` reference, holds a
+ * command aimed at them, read as the commands are carried out, a secret one and one a stamp put
+ * right before it starts among them, or a `t:` standing on its own, the marks of a set or a draw
+ * read as the `t` mark they stand for (see `readAimMarks`).
  */
-export function textTargetsCharacter(line: string): boolean {
+export function textTargetsCharacter(typed: string): boolean {
+  const line = aimSetsAsMarked(typed);
   if (/[tTｔＴ][{｛]\s*([^{}｛｝]+)\s*[}｝]/.test(withInlineStampsAsSpaces(line))) return true;
   if (aimMarkSites(line).length > 0) return true;
   const words = resourceCommandSites(line);

@@ -15,6 +15,7 @@ import { type BuffRequestOutcome, buffRequestOutcome } from '@axe/domain/charact
 import { pictureEffectAskedInRoom } from '@axe/domain/character/picture-look-of';
 import { findStatusAilment } from '@axe/domain/character/status-ailment';
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
+import { type GatheredAim, isAimMarkProblem, readLineAimMarks } from '@axe/domain/chat/aim-set';
 import { decoratedRunsOf } from '@axe/domain/chat/chat-decoration';
 import { emptiesUnanswered, textTargetsCharacter } from '@axe/domain/chat/chat-palette';
 import {
@@ -67,6 +68,15 @@ export const CHAT_LINT_CODES = [
   'dice.tooManySides',
   'dice.tooManyRepeats',
   'target.none',
+  'target.noneOnTable',
+  'target.noSpeakerPiece',
+  'target.speakerOnNoSide',
+  'target.noneOnSide',
+  'target.noneInParty',
+  'target.mixed',
+  'target.picks',
+  'target.count',
+  'target.repeatsAtOnce',
   'ref.unknownKept',
   'ref.targetNumberNone',
   'ref.targetCountNone',
@@ -165,8 +175,14 @@ export interface ChatLintContext {
   readonly path: 'chatWindow' | 'palette';
   /** The piece the line is spoken as, or null for a speaker who is no piece. */
   readonly speaker: GameCharacter | null;
-  /** The pieces a line aimed at targets is sent to. */
+  /** The pieces marked on the table, which a line aimed with a `t` mark is sent to. */
   readonly targets: readonly GameCharacter[];
+  /**
+   * The pieces a message aimed at targets is sent to, by the set and the draw its marks name (see
+   * `readAimMarks`), the draw left undrawn, or why it goes to none; {@link targets} where this is
+   * not told.
+   */
+  aimOf?(text: string): GatheredAim;
   readonly isGameMaster: boolean;
   /**
    * Whether the reader may see what a piece keeps, as the game master and its owner always may. A
@@ -268,10 +284,12 @@ function decorationHidesCommand(text: string): boolean {
 }
 
 /**
- * Checks one message. A text written to be sent later, as a palette's lines are, is aimed at the
- * targets and the pieces an effect plays on as each line is sent, so nothing in it that turns on
- * the pieces picked out now is found at fault where none are, nor is a round command for where the
- * round stands now. What follows a round command is rolled as the line of its own it is said as. A
+ * Checks one message. A line aimed at targets is checked against the pieces its marks gather (see
+ * `ChatLintContext.aimOf`); where they gather none, or cannot be read as one way to aim it, what
+ * aims it is found at fault, with why. A text written to be sent later, as a palette's lines are, is
+ * aimed at the targets and the pieces an effect plays on as each line is sent, so nothing in it
+ * that turns on the pieces picked out now is found at fault where none are, though marks that
+ * cannot be read as one way to aim it are, nor is a round command for where the round stands now. What follows a round command is rolled as the line of its own it is said as. A
  * `{対象数}` the speaker's own data leaves is filled in as the line is sent, so it is no unknown name;
  * that it comes to nought in a line aimed at nobody is told, as a `{目標値}` with nothing to fill it is.
  */
@@ -284,7 +302,18 @@ function lintMessage(
 ): void {
   const speakerFilled = (typed: string) => context.speakerFilled?.(typed) ?? typed;
   const targeting = textTargetsCharacter(text) || textTargetsCharacter(speakerFilled(text));
-  const noTarget = targeting && context.targets.length < 1;
+  const marks = readLineAimMarks(text, speakerFilled(text));
+  const aimed: GatheredAim = marks.problem
+    ? { pieces: [], refusal: marks.problem }
+    : (context.aimOf?.(text) ?? { pieces: context.targets, refusal: context.targets.length > 0 ? null : 'none' });
+  const noTarget = targeting && aimed.refusal !== null;
+  const refused = (span: TextRange) => {
+    if (!aimed.refusal || (later && !isAimMarkProblem(aimed.refusal))) return;
+    const party = marks.set?.kind === 'party' ? { params: { name: marks.set.name } } : {};
+    add(span, 'error', `target.${aimed.refusal}`, party);
+  };
+  const piecesFor = (targeted: boolean) =>
+    seenBy(context, targeted ? aimed.pieces : context.speaker ? [context.speaker] : []);
   const aimsThrough = (site: ReferenceSite) =>
     textTargetsCharacter(speakerFilled(text.slice(site.from - message.from, site.to - message.from)));
   const countsTargets = (site: ReferenceSite) =>
@@ -320,7 +349,7 @@ function lintMessage(
       }
       case 'reference':
         if (noTarget && (span.site.targeted || aimsThrough(span.site))) {
-          if (!later) add(span, 'error', 'target.none');
+          refused(span);
         } else if (
           !span.site.targeted &&
           !context.speaker &&
@@ -346,18 +375,17 @@ function lintMessage(
         }
         break;
       case 'aim':
-        if (noTarget && !later) add(span, 'error', 'target.none');
+        if (noTarget) refused(span);
         break;
       case 'resource':
       case 'buff':
-        if (span.kind === 'resource' && !meantAsResourceCommand(span.command, piecesFor(span.targeted, context))) break;
+        if (span.kind === 'resource' && !meantAsResourceCommand(span.command, piecesFor(span.targeted))) break;
         if (span.targeted && noTarget) {
-          if (!later) add(span, 'error', 'target.none');
+          refused(span);
         } else if (context.keptOffTable) add(span, 'warning', 'edit.keptOffTable');
         else if (!span.targeted && !context.speaker) add(span, 'warning', 'edit.noSpeaker');
-        else if (span.kind === 'resource')
-          lintResource(span.command, span, piecesFor(span.targeted, context), add, nameOf);
-        else lintBuff(span.command, span, piecesFor(span.targeted, context), add, nameOf);
+        else if (span.kind === 'resource') lintResource(span.command, span, piecesFor(span.targeted), add, nameOf);
+        else lintBuff(span.command, span, piecesFor(span.targeted), add, nameOf);
         break;
       case 'sweep':
         if (context.keptOffTable) add(span, 'warning', 'edit.keptOffTable');
@@ -365,12 +393,12 @@ function lintMessage(
         break;
       case 'reset':
         if (span.targeted && noTarget) {
-          if (!later) add(span, 'error', 'target.none');
+          refused(span);
         } else if (context.keptOffTable) add(span, 'warning', 'edit.keptOffTable');
         else if (span.reach === 'table' && !context.isGameMaster)
           add(span, 'error', span.takes === 'both' ? 'reset.gmOnly' : 'sweep.gmOnly');
         else if (span.reach === 'piece' && !span.targeted && !context.speaker) add(span, 'warning', 'edit.noSpeaker');
-        else lintReset(span, context, add, nameOf);
+        else lintReset(span, context, add, nameOf, piecesFor);
         break;
       case 'portrait':
         if (targeting) add(span, 'warning', 'portrait.lostByTarget');
@@ -482,11 +510,6 @@ function lintRoll(text: string, message: TextRange, span: TextRange, context: Ch
  * The pieces a command reaches that the reader may see the contents of, which alone it is checked
  * against (see {@link ChatLintContext.mayView}).
  */
-function piecesFor(targeted: boolean, context: ChatLintContext): readonly GameCharacter[] {
-  const reached = targeted ? context.targets : context.speaker ? [context.speaker] : [];
-  return seenBy(context, reached);
-}
-
 /** Those of the pieces the reader may see the contents of. */
 function seenBy(context: ChatLintContext, pieces: readonly GameCharacter[]): readonly GameCharacter[] {
   return pieces.filter((piece) => (context.mayView ? context.mayView(piece) : !isKeptFromAnyone(piece)));
@@ -637,10 +660,10 @@ function lintReset(
   span: ResetSpan,
   context: ChatLintContext,
   add: Report,
-  nameOf: (piece: GameCharacter) => string
+  nameOf: (piece: GameCharacter) => string,
+  piecesFor: (targeted: boolean) => readonly GameCharacter[]
 ): void {
-  const pieces =
-    span.reach === 'table' ? seenBy(context, context.piecesOnTable?.() ?? []) : piecesFor(span.targeted, context);
+  const pieces = span.reach === 'table' ? seenBy(context, context.piecesOnTable?.() ?? []) : piecesFor(span.targeted);
   if (pieces.length < 1) return;
   if (span.takes !== 'values') {
     const name = nameShadowedBy(span);

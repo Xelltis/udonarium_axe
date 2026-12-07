@@ -359,6 +359,32 @@ describe('CharacterMacroService', () => {
       ]);
     });
 
+    it('comes to every piece on the table in a line written with `ta`, marked or not', () => {
+      marked('ゴブリンA');
+      character('ゴブリンB');
+
+      const said = service.send(speaker, '2d6+{対象数} 祝福 ta:', { tab });
+
+      expect(said?.text.split('\n')).toEqual(['2d6+3 祝福 [術者]', '2d6+3 祝福 [ゴブリンA]', '2d6+3 祝福 [ゴブリンB]']);
+    });
+
+    it('comes to the pieces on the speaker’s side in a line written with `tc`', () => {
+      character('僧侶');
+      character('ゴブリン').isNpc = true;
+
+      const said = service.send(speaker, '2d6+{対象数} 呪歌 tc:範囲', { tab });
+
+      expect(said?.text).toBe('2d6+2 呪歌 [術者、僧侶]');
+    });
+
+    it('comes to the pieces drawn in a line with a draw', () => {
+      marked('ゴブリンA', 'ゴブリンB', 'ゴブリンC');
+
+      const said = service.send(speaker, '2d6+{対象数} 攻撃 t:rand2', { tab });
+
+      expect(said?.text.split('\n').map((line) => line.replace(/ \[.*\]$/, ''))).toEqual(['2d6+2 攻撃', '2d6+2 攻撃']);
+    });
+
     it('comes to the pieces the caller names in place of those marked', () => {
       marked('ゴブリンA', 'ゴブリンB', 'ゴブリンC');
       const named = [character('オーク')];

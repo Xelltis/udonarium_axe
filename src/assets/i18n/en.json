@@ -4673,6 +4673,18 @@
         "undoNone": "Could not undo: the pieces have changed since",
         "undoneNotice": "Undid the reset ({{restored}} piece(s))"
       },
+      "aim": {
+        "none": "No target selected",
+        "noneOnTable": "No piece on the table can be aimed at",
+        "noSpeakerPiece": "The side is told by the speaker's piece",
+        "speakerOnNoSide": "The speaker's piece is on no side",
+        "noneOnSide": "No piece on the same side is on the table",
+        "noneInParty": "No piece of the party \"{{name}}\" is on the table",
+        "mixed": "A line can gather its targets only one way",
+        "picks": "A line can hold only one rand",
+        "count": "rand picks from 1 to 20",
+        "repeatsAtOnce": "A rand with repeats cannot go with an area"
+      },
       "window": {
         "scrollNewCount": "{{count}} new messages",
         "scrollLatest": "Scroll to latest",
@@ -4685,7 +4697,6 @@
         "diceTableSetting": "Dice tables",
         "chatSetting": "Chat settings",
         "titleWithTab": "Chat - {{tab}}",
-        "noTarget": "No target selected",
         "writingOthers": "{{count}} more typing",
         "titleWithCount": "{{title}} ({{count}})",
         "paletteUnderInput": "Chat palette under the input",
@@ -4894,7 +4905,6 @@
         "noCharacterSelected": "No character selected",
         "inputHint": "Click a line to fill in, twice to send",
         "indexTitle": "Index",
-        "noTarget": "No target selected",
         "headingBullet": "◆",
         "subheadingBullet": "■",
         "fold": "Fold this heading",
@@ -5210,7 +5220,16 @@
           "tooManyRepeats": "A roll repeats up to 100 times"
         },
         "target": {
-          "none": "No target is picked out, so \"No target selected\" is sent in place of this line"
+          "none": "No target is picked out, so \"No target selected\" is sent in place of this line",
+          "noneOnTable": "No piece on the table can be aimed at, so \"No piece on the table can be aimed at\" is sent in place of this line",
+          "noSpeakerPiece": "tc takes its side from the speaker's piece; unless you speak as a piece, \"The side is told by the speaker's piece\" is sent in place of this line",
+          "speakerOnNoSide": "The speaker's piece is on no side, so \"The speaker's piece is on no side\" is sent in place of this line",
+          "noneOnSide": "No piece on the speaker's side is on the table, so \"No piece on the same side is on the table\" is sent in place of this line",
+          "noneInParty": "No piece of the party \"{{name}}\" is on the table, so \"No piece of the party \"{{name}}\" is on the table\" is sent in place of this line",
+          "mixed": "The line holds two of t, ta, tc and t[party], so \"A line can gather its targets only one way\" is sent in place of it",
+          "picks": "The line holds rand with two different counts, so \"A line can hold only one rand\" is sent in place of it",
+          "count": "rand picks from 1 to 20, so \"rand picks from 1 to 20\" is sent in place of this line",
+          "repeatsAtOnce": "A rand with repeats cannot go with an area, so \"A rand with repeats cannot go with an area\" is sent in place of this line"
         },
         "ref": {
           "targetNumberNone": "No roll in this tab yet to fill {目標値} with, so it is sent as typed",

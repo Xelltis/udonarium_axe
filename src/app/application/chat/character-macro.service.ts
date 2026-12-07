@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { ActiveChatTabService } from '@axe/application/chat/active-chat-tab.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
-import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { LineAimService } from '@axe/application/chat/line-aim.service';
 import { TurnChatCommandService } from '@axe/application/turn/turn-chat-command.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -29,6 +29,7 @@ export interface MacroSendOptions {
   bubbles?: { light: string; dark: string } | null;
   replyTo?: string;
   quoteOf?: string;
+  /** The pieces a line aimed at the marked ones goes to instead, as a remote controller's own picks. */
   targets?: readonly GameCharacter[];
   /**
    * Whether the line is one a game master wrote for whoever sets it off to say, as a switch's line
@@ -63,20 +64,14 @@ export class CharacterMacroService {
   private readonly chatMessageService = inject(ChatMessageService);
   private readonly activeChatTab = inject(ActiveChatTabService);
   private readonly turnCommands = inject(TurnChatCommandService);
-  private readonly t = inject(TRANSLATE_FN);
-
-  /** The pieces on the table someone has marked, which a line aimed at a target speaks to. */
-  markedCharacters(): GameCharacter[] {
-    return this.objectStore
-      .getObjects<GameCharacter>(GameCharacter)
-      .filter((character) => character.location.name === 'table' && character.targeted);
-  }
+  private readonly lineAim = inject(LineAimService);
 
   /**
    * Speaks a palette line as a piece, with the game system already in hand or none at all.
    *
-   * References to the piece's data in the line are filled in and the marked pieces stand in as the
-   * targets unless others are given. Answers null, sending nothing, when there is no tab to speak
+   * References to the piece's data in the line are filled in, and a line aimed at targets goes to
+   * the pieces its marks gather (see `LineAimService.aim`), the pieces given standing in for the
+   * marked ones. Answers null, sending nothing, when there is no tab to speak
    * into, or where the reader may not say lines as whom it is said as (`ChatMessageService.maySendAs`).
    * A line that opens with a round command, `&T`, is said as the command, which moves the round, and
    * then as the rest (see `TurnChatCommandService.say`); the stamp and what the line answers and
@@ -97,8 +92,8 @@ export class CharacterMacroService {
 
   /** Says one line as a piece into a tab, as {@link send} tells. */
   private sayLine(character: GameCharacter, line: string, tab: ChatTab, options: MacroSendOptions): ChatMessage | null {
-    const targets = options.targets ?? this.markedCharacters();
-    const message = buildMacroMessage(character, line, targets, this.t('feature.chat.palette.noTarget'));
+    const aim = this.lineAim.aim(line, character, options.targets);
+    const message = buildMacroMessage(character, line, aim.targets, aim.refusal);
     const bubbles = this.resolveBubblesOption(character, options);
 
     return this.chatMessageService.sendMessage(

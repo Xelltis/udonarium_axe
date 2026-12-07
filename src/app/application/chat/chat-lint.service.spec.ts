@@ -235,6 +235,34 @@ describe('ChatLintService', () => {
       expect(codesOf(session)).toEqual([]);
     });
 
+    it('counts every piece on the table for a line written with ta, the speaker among them', () => {
+      marked('ゴブリンA');
+      made.push(GameCharacter.create('ゴブリンB', 1, ''));
+
+      const { session } = watch('2d6+{対象数} ta:範囲');
+
+      expect(session.annotations()).toEqual([{ kind: 'value', label: '3', from: 4, to: 9 }]);
+      expect(codesOf(session)).toEqual([]);
+    });
+
+    it('counts as many pieces as a draw takes', () => {
+      marked('ゴブリンA');
+      marked('ゴブリンB');
+      marked('ゴブリンC');
+
+      const { session } = watch('2d6+{対象数} t:rand2');
+
+      expect(session.annotations().map((annotation) => annotation.label)).toEqual(['2']);
+    });
+
+    it('tells why a line written with tc goes to nobody where it is said as no piece', () => {
+      marked('ゴブリンA');
+
+      const { session } = watch('tc:HP+1', { sendFrom: signal('someone-else') });
+
+      expect(codesOf(session)).toEqual(['target.noSpeakerPiece']);
+    });
+
     it('shows nought for a line aimed at nobody, and tells that it comes to nought', () => {
       marked('ゴブリンA');
 

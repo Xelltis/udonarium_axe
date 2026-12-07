@@ -4673,6 +4673,18 @@
         "undoNone": "그 뒤에 변경되어 되돌릴 수 없습니다",
         "undoneNotice": "리셋을 되돌렸습니다({{restored}}명)"
       },
+      "aim": {
+        "none": "대상이 선택되지 않았습니다",
+        "noneOnTable": "대상으로 삼을 수 있는 말이 테이블에 없습니다",
+        "noSpeakerPiece": "진영은 발언자의 말로 정해집니다",
+        "speakerOnNoSide": "발언자의 말은 어느 진영에도 속해 있지 않습니다",
+        "noneOnSide": "같은 진영의 말이 테이블에 없습니다",
+        "noneInParty": "파티 \"{{name}}\"의 말이 테이블에 없습니다",
+        "mixed": "한 줄에 쓸 수 있는 타깃 모으는 방법은 하나입니다",
+        "picks": "한 줄에 쓸 수 있는 rand는 하나입니다",
+        "count": "rand로 고를 수 있는 수는 1~20입니다",
+        "repeatsAtOnce": "중복 있는 rand와 범위는 함께 쓸 수 없습니다"
+      },
       "window": {
         "scrollNewCount": "새 메시지 {{count}}건",
         "scrollLatest": "최신 메시지로 이동",
@@ -4685,7 +4697,6 @@
         "diceTableSetting": "주사위 표 설정",
         "chatSetting": "채팅 설정",
         "titleWithTab": "채팅 창 - {{tab}}",
-        "noTarget": "대상이 선택되지 않았습니다",
         "writingOthers": "외 {{count}}명 입력 중",
         "titleWithCount": "{{title}} ({{count}})",
         "paletteUnderInput": "입력란 아래의 채팅 팔레트",
@@ -4894,7 +4905,6 @@
         "noCharacterSelected": "캐릭터가 선택되지 않았습니다",
         "inputHint": "줄을 클릭하면 입력, 두 번이면 전송",
         "indexTitle": "인덱스",
-        "noTarget": "대상이 선택되지 않았습니다",
         "headingBullet": "◆",
         "subheadingBullet": "■",
         "fold": "이 제목 접기",
@@ -5210,7 +5220,16 @@
           "tooManyRepeats": "반복은 100번까지입니다"
         },
         "target": {
-          "none": "타깃이 없으므로 이 줄 대신 \"대상이 선택되지 않았습니다\"가 나옵니다"
+          "none": "타깃이 없으므로 이 줄 대신 \"대상이 선택되지 않았습니다\"가 나옵니다",
+          "noneOnTable": "대상으로 삼을 수 있는 말이 테이블에 없으므로 이 줄 대신 \"대상으로 삼을 수 있는 말이 테이블에 없습니다\"가 나옵니다",
+          "noSpeakerPiece": "tc의 진영은 발언자의 말로 정해지므로, 말로서 발언하지 않으면 이 줄 대신 \"진영은 발언자의 말로 정해집니다\"가 나옵니다",
+          "speakerOnNoSide": "발언자의 말이 어느 진영에도 속해 있지 않으므로 이 줄 대신 \"발언자의 말은 어느 진영에도 속해 있지 않습니다\"가 나옵니다",
+          "noneOnSide": "발언자의 말과 같은 진영의 말이 테이블에 없으므로 이 줄 대신 \"같은 진영의 말이 테이블에 없습니다\"가 나옵니다",
+          "noneInParty": "파티 \"{{name}}\"의 말이 테이블에 없으므로 이 줄 대신 \"파티 \"{{name}}\"의 말이 테이블에 없습니다\"가 나옵니다",
+          "mixed": "t・ta・tc・t[파티 이름] 중 두 가지를 한 줄에 썼으므로 이 줄 대신 \"한 줄에 쓸 수 있는 타깃 모으는 방법은 하나입니다\"가 나옵니다",
+          "picks": "수가 다른 rand를 한 줄에 썼으므로 이 줄 대신 \"한 줄에 쓸 수 있는 rand는 하나입니다\"가 나옵니다",
+          "count": "rand로 고를 수 있는 수는 1~20이므로 이 줄 대신 \"rand로 고를 수 있는 수는 1~20입니다\"가 나옵니다",
+          "repeatsAtOnce": "중복 있는 rand는 범위와 함께 쓸 수 없으므로 이 줄 대신 \"중복 있는 rand와 범위는 함께 쓸 수 없습니다\"가 나옵니다"
         },
         "ref": {
           "targetNumberNone": "{目標値}에 넣을 주사위 결과가 이 탭에 아직 없어서 그대로 보내집니다",
