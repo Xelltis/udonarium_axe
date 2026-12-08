@@ -23,6 +23,8 @@ import {
   type DataElementRoleValue,
   DataElementType,
 } from '@axe/domain/data/data-element';
+import { knowsOfOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { mySightSeat } from '@axe/domain/tabletop/board-switch/my-sight-seat';
 import { OwnedTabletopObject } from '@axe/domain/tabletop/owned-tabletop-object';
 import { isPartOf } from '@axe/domain/tabletop/ride/ride-rules';
 import { moveToBottommost, moveToTopmost } from '@axe/domain/tabletop/tabletop-object-util';
@@ -878,7 +880,10 @@ export class GameCharacter extends OwnedTabletopObject {
    * `Goblin_2` exists makes `Goblin_3`. The copy holds no hand, as a piece read back beside the one it
    * was saved from holds none (see `parseAttributes`).
    *
-   * The numbers already taken are counted across every character outside the graveyard.
+   * The numbers already taken are counted across every character outside the graveyard that this seat
+   * knows of: a piece the master put out of sight is counted by the master and by its owner alone, so
+   * that copying never tells a player there is one by that name. The master may then come to hold two
+   * pieces of one name, one of them out of sight.
    */
   override clone(): this {
     const cloneObject = super.clone();
@@ -897,8 +902,10 @@ export class GameCharacter extends OwnedTabletopObject {
     }
 
     const list = ObjectStore.instance.getObjects(GameCharacter);
+    const seat = mySightSeat();
     for (const character of list) {
       if (character.location.name === 'graveyard') continue;
+      if (!knowsOfOutOfSight(character, seat)) continue;
 
       res = character.name.match(reg);
       if (res !== null && res.length === 3 && res[1] === objectname) {

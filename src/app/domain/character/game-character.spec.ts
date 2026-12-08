@@ -9,6 +9,9 @@ import {
   DataElementRole,
   DataElementViewMode,
 } from '@axe/domain/data/data-element';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { PeerRole } from '@axe/domain/peer/peer-role';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { LightCategory, LightPreset, VisionType } from '@axe/domain/tabletop/vision-types';
 
@@ -33,6 +36,51 @@ describe('GameCharacter', () => {
 
     expect(report).toMatch(/^\[？？？ /);
     expect(report).not.toContain('黒幕');
+  });
+
+  describe('the name of a copy', () => {
+    beforeEach(() => {
+      // The XML a piece is copied through names its place with dotted attributes, which happy-dom will
+      // not read back: the copy is stood in for by a piece of the same name.
+      vi.spyOn(ObjectSerializer.instance, 'parseXml').mockImplementation(() => GameCharacter.create('ゴブリン', 1, ''));
+    });
+
+    afterEach(() => {
+      PeerCursor.myCursor = null!;
+      vi.restoreAllMocks();
+    });
+
+    function seat(userId: string, role: PeerRole): void {
+      PeerCursor.myCursor = { userId, role, isGameMaster: role === PeerRole.GameMaster } as PeerCursor;
+    }
+
+    /** A goblin and its copy, the copy put out of sight by the master, and owned by `owner`. */
+    function goblins(owner = ''): GameCharacter {
+      const goblin = GameCharacter.create('ゴブリン', 1, '');
+      goblin.setLocation('table');
+      const hidden = GameCharacter.create('ゴブリン_2', 1, '');
+      hidden.owner = owner;
+      hidden.setLocation(CONCEALED_LOCATION);
+      return goblin;
+    }
+
+    it('takes the next number after those this seat knows of, leaving out a piece the master put out of sight', () => {
+      seat('p1', PeerRole.Player);
+
+      expect(goblins().clone().name).toBe('ゴブリン_2');
+    });
+
+    it('counts the piece out of sight for the master', () => {
+      seat('gm', PeerRole.GameMaster);
+
+      expect(goblins().clone().name).toBe('ゴブリン_3');
+    });
+
+    it('counts the piece out of sight for the one who owns it', () => {
+      seat('p1', PeerRole.Player);
+
+      expect(goblins('p1').clone().name).toBe('ゴブリン_3');
+    });
   });
 
   describe('the parts that go with it', () => {

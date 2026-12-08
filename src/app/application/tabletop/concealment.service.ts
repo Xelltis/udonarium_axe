@@ -9,13 +9,13 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { Coin } from '@axe/domain/coin/coin';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { findByReference } from '@axe/domain/hotbar/hotbar-reference';
-import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import {
   CONCEALED_LOCATION,
   isPutOutOfSight,
   knowsOfOutOfSight,
 } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { BoardStash, stashOf } from '@axe/domain/tabletop/board-switch/concealment';
+import { mySightSeat } from '@axe/domain/tabletop/board-switch/my-sight-seat';
 import { SwitchTargetRef } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { FloorPicture, hasRoomToBringBackFloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -95,8 +95,7 @@ export class ConcealmentService {
       this.objectChange.versionOf(held.identifier)();
       held = held instanceof ObjectNode ? held.parent : null;
     }
-    const my = PeerCursor.myCursor;
-    return knowsOfOutOfSight(object, { userId: my?.userId ?? '', isGameMaster: my?.isGameMaster ?? false });
+    return knowsOfOutOfSight(object, mySightSeat());
   }
 
   /** The thing a switch names, among the things given. */
