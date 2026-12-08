@@ -26,7 +26,7 @@ describe('PictureCopiesService', () => {
     const copies = TestBed.inject(PictureCopiesService);
     const copy = (key: string) => copies.copyOf(key, () => Promise.resolve(`blob:${key}`));
 
-    for (let at = 0; at <= MOST_PICTURE_COPIES; at++) {
+    for (let at = 0; at <= MOST_PICTURE_COPIES + 1; at++) {
       copy(`picture-${at}`);
       await made();
       vi.setSystemTime(Date.now() + PICTURE_COPY_IN_USE_MS + 1);
@@ -53,6 +53,30 @@ describe('PictureCopiesService', () => {
 
     expect(revoked).not.toHaveBeenCalled();
     expect(copies.copyOf('shown-0', () => Promise.resolve(null))).toBe('blob:shown-0');
+  });
+
+  it('takes back a copy let go of that is asked for again, as one still on screen is, without revoking it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(0);
+    const revoked = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const copies = TestBed.inject(PictureCopiesService);
+    const copy = (key: string) => copies.copyOf(key, () => Promise.resolve(`blob:${key}`));
+    for (let at = 0; at < MOST_PICTURE_COPIES; at++) {
+      copy(`picture-${at}`);
+      await made();
+    }
+
+    vi.setSystemTime(PICTURE_COPY_IN_USE_MS + 1);
+    copy('newcomer');
+    await made();
+    const shown = copy('picture-0');
+    vi.setSystemTime(2 * (PICTURE_COPY_IN_USE_MS + 1));
+    copy('another');
+    await made();
+
+    expect(shown).toBe('blob:picture-0');
+    expect(revoked).not.toHaveBeenCalledWith('blob:picture-0');
+    expect(copy('picture-0')).toBe('blob:picture-0');
   });
 
   it('leaves a copy that could not be made as nothing for a while, then has it asked for and tried again', async () => {

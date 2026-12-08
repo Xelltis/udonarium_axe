@@ -28,9 +28,13 @@ export const PICTURE_COPY_RETRY_MS = 10_000;
  * The copies made of the pictures pieces are drawn with away from the table, kept for the session by a
  * key of their own: the copies with the effects on a picture held still, and the pictures turned left
  * for right. No more than {@link MOST_PICTURE_COPIES} are kept, those asked for least lately let go of
- * first and their object urls revoked, but never one asked for in the last
- * {@link PICTURE_COPY_IN_USE_MS}. One let go of is made again when it is asked for again, and one
- * that could not be made is tried again once {@link PICTURE_COPY_RETRY_MS} has passed.
+ * first, but never one asked for in the last {@link PICTURE_COPY_IN_USE_MS}. One that could not be
+ * made is tried again once {@link PICTURE_COPY_RETRY_MS} has passed.
+ *
+ * The object url of one let go of is revoked only once it has gone that long again without being
+ * asked for. What shows a copy asks for it again each time the copies kept change, so one still shown
+ * is taken back as it was, rather than revoked under it. One revoked is made again when it is asked
+ * for again.
  */
 @Injectable({ providedIn: 'root' })
 export class PictureCopiesService {
