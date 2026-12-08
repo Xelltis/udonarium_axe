@@ -59,6 +59,7 @@ import { installPanelLayer } from '@axe/testing/panel-layer';
 import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
+import { TranslocoService } from '@jsverse/transloco';
 import GameSystemClass from 'bcdice/lib/game_system';
 
 /** A menu that stands down the edge of the screen once it is brought out, drawn apart from novel mode. */
@@ -162,6 +163,22 @@ describe('VisualNovelOverlayComponent', () => {
     createComponent();
     expect(component.chatTabIdentifier).toBe(tab.identifier);
     expect(component.chatTab()).toBe(tab);
+  });
+
+  it('offers the system tab to read under its name in the reader language', () => {
+    const system = ChatTabList.instance.ensureSystemTab();
+    try {
+      TestBed.inject(TranslocoService).setActiveLang('en');
+      createComponent();
+
+      const offered = [...(fixture.nativeElement as HTMLElement).querySelectorAll('option')].map((option) =>
+        option.textContent?.trim()
+      );
+      expect(offered).toContain('System');
+      expect(offered).not.toContain('システム');
+    } finally {
+      system.destroy();
+    }
   });
 
   it('follows the newest message', () => {

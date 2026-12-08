@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ChatPreferencesService, ChatSettingScope } from '@axe/application/chat/chat-preferences.service';
+import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import {
   CHAT_SOUND_TYPES,
@@ -37,6 +38,7 @@ export class UiChatSoundSettingsComponent {
     return ChatTabList.instance;
   }
   private readonly objectChange = inject(ObjectChangeService);
+  private readonly tabNames = inject(ChatTabNameService);
 
   readonly scopes: readonly ChatSettingScope[] = ['all', 'perTab'];
   readonly soundTypes = CHAT_SOUND_TYPES;
@@ -54,7 +56,7 @@ export class UiChatSoundSettingsComponent {
    * A row is followed by the tab's identifier, two tabs being free to share a name, while the
    * answer itself is kept under the name so that it survives the room being passed around.
    */
-  readonly soundRows = computed<{ identifier: string; name: string; sound: ChatSoundSetting }[]>(() => {
+  readonly soundRows = computed<{ identifier: string; name: string; label: string; sound: ChatSoundSetting }[]>(() => {
     this.objectChange.collectionOf('chat-tab')();
     this.objectChange.trackMyCursor();
     this.chatPrefs.sound();
@@ -63,7 +65,12 @@ export class UiChatSoundSettingsComponent {
       .filter((tab) => canRoleViewTab(tab, role))
       .map((tab) => {
         this.objectChange.versionOf(tab.identifier)();
-        return { identifier: tab.identifier, name: tab.name, sound: this.chatPrefs.soundOfTab(tab.name) };
+        return {
+          identifier: tab.identifier,
+          name: tab.name,
+          label: this.tabNames.nameOf(tab),
+          sound: this.chatPrefs.soundOfTab(tab.name),
+        };
       });
   });
 

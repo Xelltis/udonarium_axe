@@ -18,6 +18,7 @@ import { ChatLogClearService } from '@axe/application/chat/chat-log-clear.servic
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { ChatReactionService } from '@axe/application/chat/chat-reaction.service';
+import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { StampPackService } from '@axe/application/chat/stamp-pack.service';
 import { StampRulesService } from '@axe/application/chat/stamp-rules.service';
 import { SystemAvatarKind, SystemAvatarService } from '@axe/application/chat/system-avatar.service';
@@ -168,6 +169,7 @@ export class ChatMessageComponent {
   private readonly drawing = ++linesDrawn;
   private readonly stampPacks = inject(StampPackService);
   private readonly t = inject(TRANSLATE_FN);
+  private readonly tabNames = inject(ChatTabNameService);
   /** The chat tools as this screen has arranged them, each entry with the tool it stands for and its mark. */
   private readonly chatToolEntries = (() => {
     const layout = inject(MenuLayoutService).layoutOf('chatTools');
@@ -494,7 +496,9 @@ export class ChatMessageComponent {
         canPseudoDelete: this.canPseudoDelete,
         canClearBefore: this.linesBefore().length > 0,
         canShowInTicker: this.canShowInTicker(),
-        copyTargets: this.canCopyToTab ? this.copyTargets() : [],
+        copyTargets: this.canCopyToTab
+          ? this.copyTargets().map((tab) => ({ identifier: tab.identifier, name: this.tabNames.nameOf(tab) }))
+          : [],
         hasOriginal: !!(this.replyPreview() || this.quotePreview()),
         hasHistory: this.versions().length > 0,
         isHistoryOpen: this.isHistoryOpen(),

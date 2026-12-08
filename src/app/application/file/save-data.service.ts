@@ -2,6 +2,7 @@ import { DOCUMENT } from '@angular/common';
 import { inject, Injectable } from '@angular/core';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { ChatReactionService } from '@axe/application/chat/chat-reaction.service';
+import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { StampPackService } from '@axe/application/chat/stamp-pack.service';
 import { stampLabel } from '@axe/application/chat/stamp-words';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
@@ -106,6 +107,7 @@ export class SaveDataService {
   private readonly chatReactions = inject(ChatReactionService);
   private readonly stampPacks = inject(StampPackService);
   private readonly chatPreferences = inject(ChatPreferencesService);
+  private readonly tabNames = inject(ChatTabNameService);
   private readonly objectStore = inject(ObjectStore);
   private readonly document = inject(DOCUMENT);
 
@@ -504,7 +506,7 @@ export class SaveDataService {
   /**
    * Renders chat tabs as a log with `render` (`exportChatLog`, which its caller fetches), an HTML
    * page using images already prepared by `prepareChatLogImages` or plain text for the `text`
-   * style, without downloading anything.
+   * style, without downloading anything. Each tab goes by the name the reader is shown it under.
    */
   renderChatLog(
     render: typeof exportChatLog,
@@ -513,7 +515,12 @@ export class SaveDataService {
     tabs: readonly ChatLogTab[],
     images: ChatLogImages
   ): string {
-    const body = render(style, scope, tabs, {
+    const named = tabs.map((tab) => ({
+      name: this.tabNames.nameOf(tab),
+      isSystemTab: tab.isSystemTab,
+      chatMessages: tab.chatMessages,
+    }));
+    const body = render(style, scope, named, {
       imageSrcResolver: images.resolver,
       textDecoder: this.chatLogTextDecoder,
       showTime: this.chatTabList.simpleDispFlagTime,

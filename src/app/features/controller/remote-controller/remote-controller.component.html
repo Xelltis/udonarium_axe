@@ -35,7 +35,7 @@
                 [ngModel]="chatTabidentifier()"
                 (ngModelChange)="chatTabidentifier.set($event)"
               />
-              {{ chatTab.name }}
+              {{ tabNames.nameOf(chatTab) }}
             </label>
           }
         </form>

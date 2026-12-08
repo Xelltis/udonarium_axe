@@ -11,6 +11,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
@@ -68,6 +69,7 @@ export class ChatBookmarkListComponent {
   private readonly rolePermission = inject(RolePermissionService);
   private readonly language = inject(LanguageService);
   private readonly t = inject(TRANSLATE_FN);
+  private readonly tabNames = inject(ChatTabNameService);
   private readonly injector = inject(Injector);
 
   /** A mark was chosen, and its line is to be shown. */
@@ -101,7 +103,7 @@ export class ChatBookmarkListComponent {
         named: name.length > 0,
         excerpt: shorten(words, EXCERPT_LENGTH),
         speaker,
-        tabName: tab.name,
+        tabName: this.tabNames.nameOf(tab),
         placedAt: message.placedAt,
       };
     });

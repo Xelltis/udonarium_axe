@@ -18,6 +18,7 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { ChatTabSettingComponent } from '@axe/features/chat/chat-tab-setting/chat-tab-setting.component';
 import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testing/panel-drag-recovery';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TranslocoService } from '@jsverse/transloco';
 
 describe('ChatTabSettingComponent', () => {
   let component: ChatTabSettingComponent;
@@ -287,6 +288,21 @@ describe('ChatTabSettingComponent', () => {
         { omitDeleted: true },
         { omitDeleted: true },
       ]);
+    });
+
+    it('names a saved log of the system tab in the reader language', () => {
+      const systemTab = ChatTabList.instance.ensureSystemTab();
+      try {
+        TestBed.inject(TranslocoService).setActiveLang('ko');
+        component.selectedTab.set(systemTab);
+        const spy = vi.spyOn(saveData, 'saveChatLog').mockResolvedValue(undefined);
+
+        component.saveLog();
+
+        expect(spy.mock.calls[0][3]).toBe('시스템');
+      } finally {
+        systemTab.destroy();
+      }
     });
 
     it('writes the standard layout for the system tab in place of the one other tools read', () => {
@@ -818,6 +834,18 @@ describe('ChatTabSettingComponent', () => {
       fixture.detectChanges();
 
       expect(host().textContent).toContain('現在: システム');
+    });
+
+    it('names the system tab in the reader language in the list, under it and as the tab picked', () => {
+      component.selectedTab.set(ChatTabList.instance.ensureSystemTab());
+      TestBed.inject(TranslocoService).setActiveLang('en');
+      fixture.detectChanges();
+
+      const listed = [...host().querySelectorAll('[role="option"] span')].map((name) => name.textContent?.trim());
+      expect(listed).toContain('System');
+      expect(host().textContent).toContain('Current: System');
+      expect(component.tabName).toBe('System');
+      expect(host().textContent).not.toContain('システム');
     });
 
     it('shows the name of the system tab as words to read, and what the tab is for, with no box to rename it', () => {

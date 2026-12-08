@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { emitSelectGameTable } from '@axe/core/event/domain-events';
+import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { CutIn } from '@axe/domain/media/cut-in';
 import { Jukebox } from '@axe/domain/media/jukebox';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -12,6 +13,7 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { ChatLineEditorComponent } from '@axe/features/chat/chat-line-editor/chat-line-editor.component';
 import { SceneEditorComponent } from '@axe/features/scene/scene-editor/scene-editor.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TranslocoService } from '@jsverse/transloco';
 
 describe('SceneEditorComponent', () => {
   let fixture: ComponentFixture<SceneEditorComponent>;
@@ -71,6 +73,21 @@ describe('SceneEditorComponent', () => {
     await redraw();
     expect(scene.floorImageIdentifier).toBe('');
     expect(root.querySelector('[data-testid="scene-picture-floorImageIdentifier"]')).toBeNull();
+  });
+
+  it('offers the system tab for the words under its name in the reader language', async () => {
+    const system = ChatTabList.instance.ensureSystemTab();
+    try {
+      TestBed.inject(TranslocoService).setActiveLang('en');
+      const root = open();
+      await redraw();
+
+      const offered = [...root.querySelectorAll('option')].map((option) => option.textContent?.trim());
+      expect(offered).toContain('System');
+      expect(offered).not.toContain('システム');
+    } finally {
+      system.destroy();
+    }
   });
 
   it('darkens every screen while the scene changes, where its box is ticked', () => {

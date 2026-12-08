@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '
 import { FormsModule } from '@angular/forms';
 import { ChatLogClearReach, ChatLogClearService } from '@axe/application/chat/chat-log-clear.service';
 import { ChatTabEditService, ChatTabPermissionKey } from '@axe/application/chat/chat-tab-edit.service';
+import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { SaveDataService } from '@axe/application/file/save-data.service';
 import { SaveProgress } from '@axe/application/file/save-progress';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -51,6 +52,7 @@ export class ChatTabSettingComponent {
   private readonly tabEdit = inject(ChatTabEditService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly t = inject(TRANSLATE_FN);
+  protected readonly tabNames = inject(ChatTabNameService);
   private readonly snackbar = inject(SnackbarService);
   private readonly logClear = inject(ChatLogClearService);
   /** A tab this seat deleted in a room server's room, which the server may put back, and when. */
@@ -65,22 +67,23 @@ export class ChatTabSettingComponent {
   readonly omitDeleted = this.logStylePreference.omitDeleted;
 
   /**
-   * The tab system messages currently land in, or null when there is none, as shown at the top of
-   * the panel.
+   * The name of the tab system messages currently land in, or null when there is none, as shown at
+   * the top of the panel.
    */
-  systemTab(): ChatTab | null {
-    return this.chatTabList.systemMessageTab;
+  systemTabName(): string | null {
+    const tab = this.chatTabList.systemMessageTab;
+    return tab ? this.tabNames.nameOf(tab) : null;
   }
 
   /**
-   * The selected tab's name; renaming is ignored for the system tab and for a seat that may not
-   * change the tabs.
+   * The selected tab's name as the reader is shown it; renaming is ignored for the system tab and
+   * for a seat that may not change the tabs.
    */
   get tabName(): string {
     const tab = this.selectedTab();
     if (!tab) return '';
     this.objectChange.versionOf(tab.identifier)();
-    return tab.name ?? '';
+    return this.tabNames.nameOf(tab) ?? '';
   }
   set tabName(tabName: string) {
     const tab = this.selectedTab();
@@ -339,7 +342,13 @@ export class ChatTabSettingComponent {
   saveLog() {
     const tab = this.selectedTab();
     if (!tab || !this.isSelectionInReach()) return;
-    this.saveDataService.saveChatLog(this.effectiveLogStyle, 'tab', [tab], tab.name, this.logOptions());
+    this.saveDataService.saveChatLog(
+      this.effectiveLogStyle,
+      'tab',
+      [tab],
+      this.tabNames.nameOf(tab),
+      this.logOptions()
+    );
   }
 
   /** Downloads the logs of every tab this seat may read together in the chosen format. */

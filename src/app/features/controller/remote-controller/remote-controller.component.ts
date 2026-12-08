@@ -19,6 +19,7 @@ import { CharacterMacroService } from '@axe/application/chat/character-macro.ser
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPaletteWriteService } from '@axe/application/chat/chat-palette-write.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
+import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { VisibleChatTabsService } from '@axe/application/chat/visible-chat-tabs.service';
 import { DiceBotCatalogService } from '@axe/application/dice/dice-bot-catalog.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -150,6 +151,7 @@ export class RemoteControllerComponent {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly t = inject(TRANSLATE_FN);
+  protected readonly tabNames = inject(ChatTabNameService);
   private readonly battle = inject(BattleLaunchService);
   private readonly names = inject(PieceNameService);
   private readonly statusAilments = inject(StatusAilmentService);

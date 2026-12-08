@@ -29,6 +29,7 @@ import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testin
 import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { PanelBody } from '@axe/ui/components/ui-panel/panel-body';
+import { TranslocoService } from '@jsverse/transloco';
 
 describe('ChatWindowComponent', () => {
   let component: ChatWindowComponent;
@@ -397,6 +398,27 @@ describe('ChatWindowComponent', () => {
 
       expect(titleOf()).toContain('2');
       expect(titleOf()).not.toContain('5');
+    });
+  });
+
+  describe('naming the tab in its title', () => {
+    it('names the system tab in the reader language, and again once the language is switched', () => {
+      const system = ChatTabList.instance.ensureSystemTab();
+      const title = () => TestBed.inject(PanelService).title;
+      try {
+        fixture.detectChanges();
+        component.chatTabidentifier = system.identifier;
+        TestBed.tick();
+        expect(title()).toContain('システム');
+
+        TestBed.inject(TranslocoService).setActiveLang('en');
+        TestBed.tick();
+
+        expect(title()).toContain('System');
+        expect(title()).not.toContain('システム');
+      } finally {
+        system.destroy();
+      }
     });
   });
 

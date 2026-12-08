@@ -4816,7 +4816,8 @@
       },
       "tab": {
         "unnamedCharacter": "Unnamed character",
-        "player": "Player"
+        "player": "Player",
+        "systemName": "System"
       },
       "sample": {
         "tutorialName": "Tutorial",

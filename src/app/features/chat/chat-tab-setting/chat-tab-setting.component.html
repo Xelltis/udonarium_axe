@@ -26,7 +26,8 @@
           [attr.aria-selected]="selectedTab()?.identifier === chatTab.identifier"
         >
           <i class="material-icons shrink-0 text-[15px]! opacity-70">chat_bubble_outline</i>
-          <span class="truncate text-[13px]" [appTextTooltip]="chatTab.name">{{ chatTab.name }}</span>
+          @let name = tabNames.nameOf(chatTab);
+          <span class="truncate text-[13px]" [appTextTooltip]="name">{{ name }}</span>
         </li>
       }
     </ul>
@@ -36,7 +37,7 @@
         <i class="material-icons">info_outline</i>
         {{
           'feature.chat.tabSetting.systemTabCurrent'
-            | transloco: { name: systemTab()?.name ?? ('feature.chat.tabSetting.noneMark' | transloco) }
+            | transloco: { name: systemTabName() ?? ('feature.chat.tabSetting.noneMark' | transloco) }
         }}
       </div>
     </div>

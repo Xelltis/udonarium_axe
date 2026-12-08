@@ -12,6 +12,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
@@ -75,6 +76,7 @@ export class ChatTabStripComponent {
   private readonly chatStreamPanel = inject(ChatStreamPanelService);
   private readonly injector = inject(Injector);
   private readonly t = inject(TRANSLATE_FN);
+  protected readonly tabNames = inject(ChatTabNameService);
 
   readonly tabs = input.required<readonly ChatTab[]>();
   readonly selected = model.required<string>();
@@ -158,12 +160,12 @@ export class ChatTabStripComponent {
     this.contextMenuService.open(
       this.pointerDeviceService.pointers[0],
       buildChatTabContextMenu(
-        chatTab,
+        this.tabNames.nameOf(chatTab),
         this.chatStreamPanel.isOpen(chatTab),
         { onToggleStream: () => this.chatStreamPanel.toggle(chatTab) },
         this.t
       ),
-      chatTab.name
+      this.tabNames.nameOf(chatTab)
     );
   }
 

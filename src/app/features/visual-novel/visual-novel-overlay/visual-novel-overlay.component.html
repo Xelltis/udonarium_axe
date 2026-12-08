@@ -558,7 +558,7 @@
             [(ngModel)]="chatTabIdentifier"
           >
             @for (tab of chatTabOptions(); track tab.identifier) {
-              <option [value]="tab.identifier">{{ tab.name }}</option>
+              <option [value]="tab.identifier">{{ tabNames.nameOf(tab) }}</option>
             }
           </select>
         }

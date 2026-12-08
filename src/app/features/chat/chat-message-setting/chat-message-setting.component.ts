@@ -6,6 +6,7 @@ import {
   ChatPreferencesService,
   ChatSettingScope,
 } from '@axe/application/chat/chat-preferences.service';
+import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { SystemAvatarKind, SystemAvatarService } from '@axe/application/chat/system-avatar.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -38,6 +39,7 @@ export class ChatMessageSettingComponent {
   private readonly systemAvatarMenu = inject(SystemAvatarMenuService);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly objectChange = inject(ObjectChangeService);
+  private readonly tabNames = inject(ChatTabNameService);
   private readonly roomPanels = inject(RoomPanelService);
 
   readonly systemAvatarVisible = this.systemAvatar.isVisible;
@@ -214,7 +216,7 @@ export class ChatMessageSettingComponent {
         this.objectChange.versionOf(tab.identifier)();
         return {
           identifier: tab.identifier,
-          name: tab.name,
+          name: this.tabNames.nameOf(tab),
           portrait: tab.portraitDisplayFlag !== 0,
           simple: tab.chatSimpleDispFlag !== 0,
         };

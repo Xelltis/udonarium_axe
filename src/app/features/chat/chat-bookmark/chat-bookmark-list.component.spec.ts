@@ -10,6 +10,7 @@ import { ChatBookmarkService } from '@axe/features/chat/chat-bookmark.service';
 import { ChatBookmarkListComponent } from '@axe/features/chat/chat-bookmark/chat-bookmark-list.component';
 import { beMyself } from '@axe/testing/peer-context-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TranslocoService } from '@jsverse/transloco';
 
 describe('ChatBookmarkListComponent', () => {
   let fixture: ComponentFixture<ChatBookmarkListComponent>;
@@ -61,6 +62,20 @@ describe('ChatBookmarkListComponent', () => {
     expect(title.endsWith('…')).toBe(true);
     expect(title.length).toBe(41);
     expect(one('chat-bookmark-item')!.textContent).toContain('メイン · ノア');
+  });
+
+  it('names the system tab a marked notice was said in by the reader language', () => {
+    const system = ChatTabList.instance.ensureSystemTab();
+    try {
+      const notice = system.addMessage({ from: 'System', name: '案内', text: 'ノアが入室しました', timestamp: 1000 });
+      TestBed.inject(ChatBookmarkService).add(notice, 'shared');
+      TestBed.inject(TranslocoService).setActiveLang('en');
+      fixture.detectChanges();
+
+      expect(one('chat-bookmark-item')!.textContent).toContain('System · 案内');
+    } finally {
+      system.destroy();
+    }
   });
 
   it('shows the name the room gave a mark, with the line under it', () => {

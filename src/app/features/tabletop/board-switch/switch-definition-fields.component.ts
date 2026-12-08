@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { VisibleChatTabsService } from '@axe/application/chat/visible-chat-tabs.service';
 import { Network } from '@axe/core/network/network';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
@@ -27,6 +28,7 @@ import { TranslocoModule } from '@jsverse/transloco';
 })
 export class SwitchDefinitionFieldsComponent {
   private readonly visibleTabs = inject(VisibleChatTabsService).tabs;
+  protected readonly tabNames = inject(ChatTabNameService);
 
   readonly definition = input.required<SwitchDefinition>();
   readonly changed = output<Partial<SwitchDefinition>>();

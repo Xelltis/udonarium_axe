@@ -13,6 +13,7 @@ import { PieceNameService } from '@axe/application/character/piece-name.service'
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPaletteHandle, ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-registry.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
+import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { SystemAvatarKind } from '@axe/application/chat/system-avatar.service';
 import { DiceBotCatalogService } from '@axe/application/dice/dice-bot-catalog.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
@@ -171,6 +172,7 @@ export class VisualNovelOverlayComponent {
   private readonly paletteRegistry = inject(ChatPaletteRegistryService);
   private readonly panelService = inject(PanelService);
   private readonly t = inject(TRANSLATE_FN);
+  protected readonly tabNames = inject(ChatTabNameService);
   private readonly language = inject(LanguageService);
   private readonly vnMode = inject(VisualNovelModeService);
   readonly settings = inject(VisualNovelSettingsService);

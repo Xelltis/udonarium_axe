@@ -21,8 +21,10 @@ import { ActiveChatTabService } from '@axe/application/chat/active-chat-tab.serv
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
+import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { ScenarioTextService } from '@axe/application/chat/scenario-text.service';
 import { VisibleChatTabsService } from '@axe/application/chat/visible-chat-tabs.service';
+import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
@@ -132,6 +134,8 @@ export class ChatWindowComponent {
   private readonly votes = inject(VoteService);
   private readonly alarms = inject(AlarmService);
   private readonly t = inject(TRANSLATE_FN);
+  private readonly language = inject(LanguageService);
+  private readonly tabNames = inject(ChatTabNameService);
   private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
   /** How the panel the chat is drawn in is laid out: narrow, it writes in the box laid out for a slim window. */
@@ -557,7 +561,9 @@ export class ChatWindowComponent {
     // The title carries a count where the reader asked for one, so it is retitled as lines come
     // and go rather than only as the tab is switched. Nothing is watched while none is asked
     // for: a room saying a hundred lines an hour would be retitling a title that never changes.
+    // It is in the reader's language, the system tab's name with it, so a switch retitles it too.
     effect(() => {
+      this.language.currentLang();
       const counts = this.chatPrefs.showMessageCount();
       const tab = this.chatTab();
       if (counts && tab) {
@@ -700,7 +706,7 @@ export class ChatWindowComponent {
       this.panelService.chatTab = null;
       return;
     }
-    const title = this.t('feature.chat.window.titleWithTab', { tab: tab.name });
+    const title = this.t('feature.chat.window.titleWithTab', { tab: this.tabNames.nameOf(tab) });
     this.panelService.title = this.chatPrefs.showMessageCount()
       ? this.t('feature.chat.window.titleWithCount', { title, count: tab.countDisplayableMessages() })
       : title;

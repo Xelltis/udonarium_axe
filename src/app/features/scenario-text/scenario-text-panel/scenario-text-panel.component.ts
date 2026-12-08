@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { ScenarioTextService } from '@axe/application/chat/scenario-text.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
@@ -78,6 +79,7 @@ export class ScenarioTextPanelComponent {
   private readonly contextMenu = inject(ContextMenuService);
   private readonly pointer = inject(PointerDeviceService);
   private readonly t = inject(TRANSLATE_FN);
+  private readonly tabNames = inject(ChatTabNameService);
 
   protected readonly speakers = SCENARIO_TEXT_SPEAKERS;
   protected readonly canEdit = computed(() => this.permission.isGameMaster());
@@ -168,7 +170,7 @@ export class ScenarioTextPanelComponent {
     this.objectChange.collectionOf('chat-tab')();
     return ChatTabList.instance.chatTabs
       .filter((tab) => !tab.isSystemTab)
-      .map((tab) => ({ identifier: tab.identifier, name: tab.name }));
+      .map((tab) => ({ identifier: tab.identifier, name: this.tabNames.nameOf(tab) }));
   });
 
   /** Everybody else at the table, who a text may be whispered to. */

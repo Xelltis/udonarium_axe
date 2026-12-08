@@ -4816,7 +4816,8 @@
       },
       "tab": {
         "unnamedCharacter": "이름 없는 캐릭터",
-        "player": "플레이어"
+        "player": "플레이어",
+        "systemName": "시스템"
       },
       "sample": {
         "tutorialName": "튜토리얼",
