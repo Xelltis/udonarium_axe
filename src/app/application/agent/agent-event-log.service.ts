@@ -6,7 +6,9 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import type { AgentSeatRole } from '@axe/core/agent/agent-protocol';
+import { networkMessage$ } from '@axe/core/network/network-messaging';
 import { PeerContext } from '@axe/core/network/peer-context';
+import { getMyPeerId } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
@@ -91,6 +93,11 @@ export class AgentEventLog {
   private readonly links = new SeatLinkWatch((news) => this.push(news));
   /** The room the seats' links are watched in, empty outside any. */
   private linksRoom = '';
+  /**
+   * Whether this tab's own link is down, as it last heard: while it is, the others go out of its sight
+   * whatever their links do, so no seat's going counts against the seat's own link.
+   */
+  private ownLinkDown = false;
   private stops: (() => void)[] = [];
   private seq = 0;
   /** What this run of the log is told apart by in its cursors, so that a cursor from before a restart is known. */
@@ -147,9 +154,9 @@ export class AgentEventLog {
     this.run = Date.now().toString(36);
     this.known = new Map(this.views.visiblePieces().map((piece) => [piece.identifier, this.knownOf(piece)]));
     this.seats = this.seatsHere();
-    this.links.forget();
     this.linksRoom = roomOfMySeat();
-    if (this.linksRoom !== '') for (const [key, seat] of this.seats) this.links.cameIn(key, seat.name);
+    this.ownLinkDown = typeof navigator !== 'undefined' && navigator.onLine === false;
+    this.watchLinksAfresh();
     const progress = this.turns.progress();
     this.turnKey = `${progress.round}|${progress.phase}|${progress.currentIdentifier}`;
     this.tableId = this.tabletop.currentTable.identifier;
@@ -162,6 +169,15 @@ export class AgentEventLog {
         aliasName === PeerCursor.aliasName ? this.heardSeats() : this.settle(identifier)
       ),
       this.objectChange.onObjectChangedForAlias([PeerCursor.aliasName], () => this.heardSeats()),
+      networkMessage$.subscribe(({ eventName, data }) => {
+        const down = ownLinkDownBy(eventName, data);
+        if (down !== null) this.heardOwnLink(down);
+      }),
+      ...(['offline', 'online'] as const).map((name) => {
+        const heard = () => this.heardOwnLink(name === 'offline');
+        window.addEventListener(name, heard);
+        return () => window.removeEventListener(name, heard);
+      }),
     ];
     this.running.set(true);
   }
@@ -297,6 +313,24 @@ export class AgentEventLog {
    * the watch on their links, within the room this seat is in: in another room, or outside any, the
    * seats of the room before are watched no more.
    */
+  /**
+   * Takes in this tab's own link going down or coming back. Going down, it lets go of every seat's
+   * watch, as the others will be out of its sight; back, it watches the seats in its sight afresh, the
+   * ones still to come back watched from when they do, as none of their goings counted.
+   */
+  private heardOwnLink(down: boolean): void {
+    if (down === this.ownLinkDown) return;
+    this.ownLinkDown = down;
+    this.watchLinksAfresh();
+  }
+
+  /** Watches the links of the seats in sight from now, none while this tab's own link is down or outside a room. */
+  private watchLinksAfresh(): void {
+    this.links.forget();
+    if (this.linksRoom === '' || this.ownLinkDown) return;
+    for (const [key, seat] of this.seats) this.links.cameIn(key, seat.name);
+  }
+
   private heardSeats(): void {
     const now = this.seatsHere();
     const room = roomOfMySeat();
@@ -304,7 +338,7 @@ export class AgentEventLog {
       this.links.forget();
       this.linksRoom = room;
     }
-    const watched = room !== '';
+    const watched = room !== '' && !this.ownLinkDown;
     for (const [key, seat] of now) {
       if (this.seats.has(key)) continue;
       this.push({ kind: 'seat_joined', seat: seat.name });
@@ -354,6 +388,30 @@ export class AgentEventLog {
 }
 
 /** The room this seat's own cursor stands in, by the room its peer id names; empty outside any. */
+/**
+ * Whether an event of this device's network says its own link went down (true) or came back (false),
+ * or null for an event that says neither: the session closing or opening, and the room server's link
+ * retrying or giving up, and coming back, as this device's own peer is told of them.
+ */
+function ownLinkDownBy(eventName: string, data: unknown): boolean | null {
+  const { peerId, state } = (data ?? {}) as { peerId?: string; state?: string };
+  if (peerId !== getMyPeerId()) return null;
+  switch (eventName) {
+    case 'CLOSE_NETWORK':
+      return true;
+    case 'OPEN_NETWORK':
+      return false;
+    case 'PEER_RECONNECT':
+      return state === 'retrying' || state === 'failed'
+        ? true
+        : state === 'recovered' || state === 'resumed'
+          ? false
+          : null;
+    default:
+      return null;
+  }
+}
+
 function roomOfMySeat(): string {
   return PeerContext.parse(PeerCursor.myCursor?.peerId ?? '').roomId;
 }

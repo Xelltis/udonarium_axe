@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { type AgentEvent, AgentEventLog } from '@axe/application/agent/agent-event-log.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { localDispatch } from '@axe/core/network/network-messaging';
 import type { IPeerContext } from '@axe/core/network/peer-context';
-import { resetPeerContextProvider, setPeerContextProvider } from '@axe/core/network/peer-context-source';
+import { getMyPeerId, resetPeerContextProvider, setPeerContextProvider } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -197,6 +198,36 @@ describe('AgentEventLog', () => {
         { kind: 'seat_link_trouble', seat: 'ボブ', reason: 'away' },
         { kind: 'seat_link_back', seat: 'ボブ' },
       ]);
+    });
+
+    it("counts no seat's going against its link while this tab's own link is down, and watches the seats afresh once back", async () => {
+      const alice = await arrive('アリス', 'u-alice');
+      const bob = await arrive('ボブ', 'u-bob');
+      log.start();
+      TestBed.tick();
+
+      localDispatch('PEER_RECONNECT', { peerId: getMyPeerId(), state: 'retrying' });
+      leave(alice);
+      leave(bob);
+      vi.advanceTimersByTime(120_000);
+      expect(await linkNews()).toEqual([]);
+
+      localDispatch('PEER_RECONNECT', { peerId: getMyPeerId(), state: 'resumed' });
+      await comeBack(alice);
+      vi.advanceTimersByTime(120_000);
+      expect(await linkNews()).toEqual([]);
+
+      window.dispatchEvent(new Event('offline'));
+      leave(alice);
+      vi.advanceTimersByTime(120_000);
+      expect(await linkNews()).toEqual([]);
+
+      window.dispatchEvent(new Event('online'));
+      localDispatch('PEER_RECONNECT', { peerId: peerIn('r02'), state: 'retrying' });
+      await comeBack(alice);
+      leave(alice);
+      vi.advanceTimersByTime(60_000);
+      expect(await linkNews()).toEqual([{ kind: 'seat_link_trouble', seat: 'アリス', reason: 'away' }]);
     });
 
     it('tells a seat that left and came back four times within ten minutes as unstable, once until it stays ten minutes', async () => {
