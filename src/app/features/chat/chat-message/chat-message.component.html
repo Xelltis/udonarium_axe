@@ -29,6 +29,9 @@
                 <ui-effect-picture framing="icon" [src]="imageFile().url" [effects]="effects" />
               } @placeholder {
                 <img [src]="imageFile().url | safe: 'resourceUrl'" />
+              } @error {
+                <img [src]="imageFile().url | safe: 'resourceUrl'" />
+                <ng-container appReloadNotice />
               }
             } @else {
               <img [src]="imageFile().url | safe: 'resourceUrl'" />

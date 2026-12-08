@@ -36,6 +36,7 @@ import { type ChatTextField, TextareaChatField } from '@axe/features/chat/chat-i
 import { ChatToolbarComponent } from '@axe/features/chat/chat-toolbar/chat-toolbar.component';
 import { StampPickerService } from '@axe/features/chat/stamp/stamp-picker.service';
 import { ComposingMarkDirective, whenNotComposing } from '@axe/ui/directives/composing-mark.directive';
+import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { followPlainBox, type PlainBoxStand } from '@axe/ui/plain-box-handover';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -68,7 +69,7 @@ const LINE_EDIT_ATTR = 'data-chat-line-edit';
   selector: 'chat-line-editor',
   templateUrl: './chat-line-editor.component.html',
   host: { class: 'block w-full min-w-0' },
-  imports: [ComposingMarkDirective, FormsModule, TranslocoModule, ChatToolbarComponent],
+  imports: [ReloadNoticeDirective, ComposingMarkDirective, FormsModule, TranslocoModule, ChatToolbarComponent],
 })
 export class ChatLineEditorComponent {
   private readonly preferences = inject(ChatPreferencesService);

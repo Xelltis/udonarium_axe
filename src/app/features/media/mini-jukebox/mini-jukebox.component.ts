@@ -33,6 +33,7 @@ import { DjDeckComponent } from '@axe/features/media/mini-jukebox/dj-deck/dj-dec
 import { readDeckOpen, writeDeckOpen } from '@axe/features/media/mini-jukebox/dj-deck-preference';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { TableBoundDirective } from '@axe/ui/directives/table-bound.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
@@ -44,6 +45,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   templateUrl: './mini-jukebox.component.html',
   providers: [JukeboxSeekBar],
   imports: [
+    ReloadNoticeDirective,
     TextTooltipDirective,
     FormsModule,
     DraggableDirective,

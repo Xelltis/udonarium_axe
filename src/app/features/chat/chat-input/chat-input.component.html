@@ -500,6 +500,8 @@
           <chat-toolbar class="min-w-0" [field]="textField()" [groups]="syntaxGroups" (edited)="takeFieldText()" />
         } @placeholder {
           <div class="dense:h-6 h-7 w-66" aria-hidden="true"></div>
+        } @error {
+          <ng-container appReloadNotice />
         }
         @if (!narrow()) {
           <span [class]="ruleClass" aria-hidden="true"></span>

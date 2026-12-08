@@ -23,6 +23,7 @@ import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { portraitSlotLooks } from '@axe/domain/chat/portrait-slot-looks';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
+import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 
 const PORTRAIT_COUNT = 12;
@@ -44,7 +45,7 @@ export interface PortraitSlot {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'chat-portrait-img',
   templateUrl: './chat-portrait-img.component.html',
-  imports: [NgStyle, NgTemplateOutlet, SafePipe, EffectPictureComponent],
+  imports: [ReloadNoticeDirective, NgStyle, NgTemplateOutlet, SafePipe, EffectPictureComponent],
 })
 export class ChatPortraitImageComponent {
   chatMessageService = inject(ChatMessageService);

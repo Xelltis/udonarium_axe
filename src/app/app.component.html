@@ -1,6 +1,8 @@
 @if (overlayMode.active()) {
   @defer (on immediate) {
     <streaming-overlay />
+  } @error {
+    <ng-container appReloadNotice />
   }
 } @else {
   <!--
@@ -148,6 +150,8 @@
   }
   @defer (when widgets.recording()) {
     <replay-indicator />
+  } @error {
+    <ng-container appReloadNotice />
   }
   @defer (when replay.isBoardMode()) {
     <replay-board-banner />
@@ -158,9 +162,13 @@
     @if (visualNovel.active()) {
       <visual-novel-overlay />
     }
+  } @error {
+    <ng-container appReloadNotice />
   }
   @defer (when tickerWanted()) {
     <chat-ticker />
+  } @error {
+    <ng-container appReloadNotice />
   }
   <network-indicator
     class="pointer-events-none absolute top-0.75 right-0.75 z-9999 hidden size-7.5"

@@ -91,6 +91,7 @@ import { DiceRollStageComponent } from '@axe/ui/components/dice-roll-stage/dice-
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 import { StampComponent } from '@axe/ui/components/stamp/stamp.component';
 import { roomStampViewSource, stampMarkup, stampViewOf } from '@axe/ui/components/stamp/stamp-view';
+import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { ChatColorStylePipe } from '@axe/ui/pipes/chat-color-style.pipe';
 import { LinkifyPipe } from '@axe/ui/pipes/linkify.pipe';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
@@ -132,6 +133,7 @@ interface ChatToolButton {
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ReloadNoticeDirective,
     StampComponent,
     NgClass,
     NgStyle,

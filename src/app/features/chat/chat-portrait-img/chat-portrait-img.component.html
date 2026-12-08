@@ -19,6 +19,9 @@
                   />
                 } @placeholder {
                   <ng-container [ngTemplateOutlet]="plainPortrait" [ngTemplateOutletContext]="{ $implicit: slot }" />
+                } @error {
+                  <ng-container [ngTemplateOutlet]="plainPortrait" [ngTemplateOutletContext]="{ $implicit: slot }" />
+                  <ng-container appReloadNotice />
                 }
               } @else if (slot.imageFileUrl) {
                 <ng-container [ngTemplateOutlet]="plainPortrait" [ngTemplateOutletContext]="{ $implicit: slot }" />

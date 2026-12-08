@@ -550,6 +550,8 @@
                 @if (shown.stamp) {
                   @defer (on immediate) {
                     <ui-stamp [stampId]="shown.stamp" [size]="hudSpeechStampPx" />
+                  } @error {
+                    <ng-container appReloadNotice />
                   }
                 }
                 @if (shown.text) {
@@ -790,6 +792,8 @@
             ></div>
           }
         </div>
+      } @error {
+        <ng-container appReloadNotice />
       }
     }
     @case ('count') {

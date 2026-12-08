@@ -93,6 +93,7 @@ import { PortraitChoice, PortraitPickerComponent } from '@axe/ui/components/port
 import { PortraitSliderComponent } from '@axe/ui/components/portrait-slider/portrait-slider.component';
 import { ComposingMarkDirective } from '@axe/ui/directives/composing-mark.directive';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
+import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { RovingToolbarDirective } from '@axe/ui/directives/roving-toolbar.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
@@ -108,6 +109,7 @@ const LIST_ROOM = 240;
   templateUrl: './chat-input.component.html',
   host: { class: 'block min-w-0 [container-type:inline-size]' },
   imports: [
+    ReloadNoticeDirective,
     ComposingMarkDirective,
     TextTooltipDirective,
     NgClass,
