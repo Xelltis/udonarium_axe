@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { AgentToolRunner } from '@axe/application/agent/agent-tool-runner.service';
 import { ChatTabEditService } from '@axe/application/chat/chat-tab-edit.service';
 import { GameClockService } from '@axe/application/game-clock/game-clock.service';
 import { ROOM_SETTINGS, type RoomSetting, type RoomSettingKey } from '@axe/application/tabletop/room-settings';
@@ -251,16 +252,22 @@ describe('AgentRoomKinds', () => {
       expect(ObjectStore.instance.getObjects(ChatReaction)).toEqual([]);
     });
 
-    it('puts a stamp on for a guest where the room lets guests react, among peers', () => {
+    it("leaves a guest's AI to read only, putting no stamp on where the room lets guests put them on by hand", async () => {
       const tab = ChatTabList.instance.addChatTab('メイン');
       const line = tab.addMessage({ from: 'user-b', name: 'Bob', text: 'こんにちは', timestamp: 1000 });
       Config.instance.guestReactions = true;
       beSeat(PeerRole.Guest);
+      const runner = TestBed.inject(AgentToolRunner);
+      runner.provide(tools.handlers);
+      const toggle = { kind: 'chat-reaction', action: 'toggle', args: { line: line.identifier, stamp: 'sfx:laugh' } };
 
-      expect(act('chat-reaction', 'toggle', { line: line.identifier, stamp: 'sfx:laugh' })).toMatchObject({
-        on: true,
-      });
-      expect(ObjectStore.instance.getObjects<ChatReaction>(ChatReaction)[0].userId).toBe('ai-user');
+      for (const scope of ['read', 'write'] as const) {
+        expect(await runner.run('act_on_object', toggle, scope, signal), scope).toEqual({
+          ok: false,
+          error: { code: 'not_allowed', message: expect.stringMatching(/watches the room|read the room only/) },
+        });
+      }
+      expect(ObjectStore.instance.getObjects(ChatReaction)).toEqual([]);
     });
 
     it('refuses a stamp the room denies or does not know, and a line this seat does not read', () => {
