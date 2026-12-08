@@ -128,6 +128,15 @@ export class Jukebox extends GameObject {
     return this.isPlaying === true || this.jingle !== null;
   }
 
+  /**
+   * Whether the room's track goes on: playing now, or held under a jingle that gives it back once
+   * over. What asks whether the room already has a track on, to leave it be, asks this, so a jingle
+   * sounding a moment over the track is neither cut nor taken for the track stopped.
+   */
+  get keepsPlaying(): boolean {
+    return this.isPlaying === true || this.jingle?.resumes === true;
+  }
+
   /** Whether the room's track is held where it stopped, to go on from there, rather than playing or cleared. */
   get isPaused(): boolean {
     return this.isPlaying !== true && (this.audioIdentifier ?? '').length > 0;

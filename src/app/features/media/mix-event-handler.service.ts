@@ -35,7 +35,7 @@ export class MixEventHandlerService {
     effect(() => {
       this.objectChange.versionOf('Config')();
       this.objectChange.versionOf('Jukebox')();
-      MusicBus.setDucking(roomMix().ducking && this.jukebox?.isPlaying === true);
+      MusicBus.setDucking(roomMix().ducking && this.jukebox?.isSounding === true);
     });
     effect(() => {
       this.roomScales();

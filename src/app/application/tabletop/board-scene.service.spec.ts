@@ -179,6 +179,30 @@ describe('BoardSceneService', () => {
       expect(playPlaylist).not.toHaveBeenCalled();
     });
 
+    it('takes a track held under a jingle that gives it back as playing, keeping it and letting the jingle sound out', () => {
+      const playPlaylist = vi.spyOn(jukebox, 'playPlaylist').mockImplementation(() => undefined);
+      const resume = vi.spyOn(jukebox, 'resume').mockImplementation(() => undefined);
+      const battle = Playlist.create('戦闘', ['battle-a', 'battle-b']);
+      jukebox.playlistIdentifier = battle.identifier;
+      jukebox.audioIdentifier = 'battle-b';
+      jukebox.isPlaying = false;
+      jukebox.jingleAudioIdentifier = 'fanfare';
+      jukebox.jingleCount = 1;
+      jukebox.jingleOver = 'battle-b';
+      jukebox.jingleResumes = true;
+
+      try {
+        expect(service.capture()).toMatchObject({ bgm: 'playlist', bgmPlaylistIdentifier: battle.identifier });
+        service.apply(scene({ bgm: 'playlist', bgmPlaylistIdentifier: battle.identifier }));
+        service.apply(scene({ bgm: 'track', bgmIdentifier: 'battle-b' }));
+      } finally {
+        jukebox.jingleAudioIdentifier = '';
+      }
+
+      expect(playPlaylist).not.toHaveBeenCalled();
+      expect(resume).not.toHaveBeenCalled();
+    });
+
     it('stops the music for a scene of silence', () => {
       const stop = vi.spyOn(jukebox, 'stop').mockImplementation(() => undefined);
       jukebox.audioIdentifier = 'theme';

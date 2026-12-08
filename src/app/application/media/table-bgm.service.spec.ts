@@ -56,6 +56,27 @@ describe('TableBgmService', () => {
     expect(play).not.toHaveBeenCalled();
   });
 
+  it('lets a jingle sound out over the track it gives back, and puts the track on over one it holds paused', () => {
+    const play = vi.spyOn(jukebox, 'play').mockImplementation(() => undefined);
+    jukebox.audioIdentifier = 'track-a';
+    jukebox.jingleAudioIdentifier = 'track-b';
+    jukebox.jingleCount = 1;
+    jukebox.jingleOver = 'track-a';
+    jukebox.jingleResumes = true;
+    asking('play', 'track-a');
+
+    try {
+      service.playFor(table);
+      expect(play).not.toHaveBeenCalled();
+
+      jukebox.jingleResumes = false;
+      service.playFor(table);
+      expect(play).toHaveBeenCalledWith('track-a');
+    } finally {
+      jukebox.jingleAudioIdentifier = '';
+    }
+  });
+
   it('puts the track on over another that is playing', () => {
     const play = vi.spyOn(jukebox, 'play').mockImplementation(() => undefined);
     jukebox.audioIdentifier = 'track-b';

@@ -19,8 +19,8 @@ export class TableBgmService {
 
   /**
    * Does what the table asks of the music: stops it, a jingle sounding over it included, or puts its
-   * track on unless that track is already playing, which carries on rather than starting again. A
-   * track the room no longer has leaves the music as it is.
+   * track on unless that track already goes on, playing or held under a jingle that gives it back,
+   * which carries on rather than starting again. A track the room no longer has leaves the music as it is.
    */
   playFor(table: GameTable): void {
     const jukebox = this.objectStore.get<Jukebox>('Jukebox');
@@ -32,7 +32,7 @@ export class TableBgmService {
       case 'play': {
         const identifier = table.tableBgmIdentifier;
         if (!identifier || !this.audioStorage.get(identifier)) return;
-        if (jukebox.isPlaying && jukebox.audioIdentifier === identifier) return;
+        if (jukebox.keepsPlaying && jukebox.audioIdentifier === identifier) return;
         jukebox.play(identifier);
         return;
       }

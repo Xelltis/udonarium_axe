@@ -185,6 +185,24 @@ describe('Jukebox playing a jingle over the room’s music', () => {
       expect(jukebox.audioIdentifier).toBe('');
     });
 
+    it('is heard while any jingle sounds, and goes on only where the jingle gives the track back', () => {
+      playingTown();
+      jukebox.playJingle('fanfare');
+      expect([jukebox.isSounding, jukebox.keepsPlaying]).toEqual([true, true]);
+
+      jukebox.skipJingle();
+      jukebox.pause();
+      jukebox.playJingle('fanfare');
+      expect([jukebox.isSounding, jukebox.keepsPlaying]).toEqual([true, false]);
+
+      jukebox.stop();
+      jukebox.playJingle('fanfare');
+      expect([jukebox.isSounding, jukebox.keepsPlaying]).toEqual([true, false]);
+
+      jukebox.stop();
+      expect([jukebox.isSounding, jukebox.keepsPlaying]).toEqual([false, false]);
+    });
+
     it('goes back to the same place after a second jingle played over the first', () => {
       playingTown();
       jukebox.playJingle('fanfare');
