@@ -119,7 +119,7 @@ export class CreateObjectMenuService implements CreateObjectMenu {
     return buildGatherPartyMenu({
       isGameMaster: this.rolePermission.isGameMaster(),
       parties: this.partyService.parties(),
-      membersOf: (party) => this.partyService.membersOf(party.identifier),
+      membersOf: (party) => this.partyService.membersToSetOut(party.identifier),
       gather: (party, bringInAway) => this.actions.gatherParty(position, party, bringInAway),
       t: this.t,
     });

@@ -13,6 +13,7 @@ import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { RangeArea } from '@axe/domain/tabletop/range';
@@ -378,6 +379,14 @@ describe('CreateObjectMenuService', () => {
       makeMember(party, '次郎', false);
 
       expect(entries().map((entry) => entry.name)).toEqual(['パーティB（卓上の2体）', 'パーティB（卓外の1体も出す）']);
+    });
+
+    it('counts no member the master has put out of sight among those it offers to bring in', () => {
+      const party = makeParty('パーティB');
+      makeMember(party, '花子');
+      makeMember(party, '伏兵').setLocation(CONCEALED_LOCATION);
+
+      expect(entries().map((entry) => entry.name)).toEqual(['パーティB']);
     });
 
     it('offers only the one entry once every member is on the table', () => {

@@ -429,7 +429,8 @@ export class TabletopActionService {
    * asked to gather where it already stands does not have to squeeze past itself.
    *
    * A member that is not on the table is left where it is unless it was asked for by name: a
-   * piece that was put away was put away on purpose. A member is set down as what it is carried off
+   * piece that was put away was put away on purpose. One the master has put out of sight is left
+   * where the master left it either way (`PartyService.membersToSetOut`). A member is set down as what it is carried off
    * with, the mount it rides or the body it is a part of, and what goes with that, its parts, what
    * rides it and what it holds, goes along; see `PartySetOutService`. Answers with how many members
    * were placed.
@@ -437,7 +438,7 @@ export class TabletopActionService {
   gatherParty(position: PointerCoordinate, party: Party, bringInAway = false): number {
     const table = this.getViewTable();
     if (!table || table.gridSize <= 0) return 0;
-    const members = this.partyService.membersOf(party.identifier);
+    const members = this.partyService.membersToSetOut(party.identifier);
     if (members.length === 0) return 0;
 
     const gathering = bringInAway ? members : members.filter((member) => member.isVisibleOnTable);

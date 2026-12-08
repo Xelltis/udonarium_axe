@@ -338,6 +338,7 @@ function solidRangeEntry({ actions, t }: CreateMenuHands): CreateEntry {
 export interface GatherPartyHands {
   readonly isGameMaster: boolean;
   readonly parties: readonly Party[];
+  /** The members gathering a party may set out, those the master has put out of sight left out. */
   readonly membersOf: (party: Party) => readonly { readonly isVisibleOnTable: boolean }[];
   readonly gather: (party: Party, bringInAway: boolean) => void;
   readonly t: TranslateFn;

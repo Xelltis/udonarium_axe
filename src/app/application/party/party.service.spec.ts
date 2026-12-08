@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { PartyService } from '@axe/application/party/party.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('the parties a room keeps, and who stands with whom', () => {
@@ -68,6 +70,21 @@ describe('the parties a room keeps, and who stands with whom', () => {
     service.remove(villagers);
 
     expect(heroes.allies).toBe('');
+  });
+
+  it('sets out every member but those the master has put out of sight, on the table or put away', () => {
+    const heroes = made('英雄');
+    const member = (name: string, place: string): GameCharacter => {
+      const character = GameCharacter.create(name, 1, '');
+      character.partyIdentifier = heroes.identifier;
+      character.setLocation(place);
+      return character;
+    };
+    const here = member('花子', 'table');
+    const away = member('太郎', 'graveyard');
+    member('次郎', CONCEALED_LOCATION);
+
+    expect(service.membersToSetOut(heroes.identifier)).toEqual([here, away]);
   });
 
   it('puts a party on a side of the battle stage for the game master alone', () => {

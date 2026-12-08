@@ -6,6 +6,7 @@ import { BattleSide } from '@axe/domain/battle/battle-lineup';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { nextPartyColor, Party, writeAllies } from '@axe/domain/party/party';
 import { membersOfParty, membersWithoutParty } from '@axe/domain/party/party-membership';
+import { isPutOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
 
 @Injectable({ providedIn: 'root' })
 export class PartyService {
@@ -37,6 +38,16 @@ export class PartyService {
   /** The characters assigned to a party. */
   membersOf(partyIdentifier: string): GameCharacter[] {
     return membersOfParty(this.characters(), partyIdentifier);
+  }
+
+  /**
+   * The members of a party that setting it out may bring onto the table, as gathering it on one spot
+   * and walking it into a generated dungeon do, and as the offer to gather it counts them: all but
+   * those the master has put out of sight, which stay where the master left them until the master
+   * brings them back.
+   */
+  membersToSetOut(partyIdentifier: string): GameCharacter[] {
+    return this.membersOf(partyIdentifier).filter((member) => !isPutOutOfSight(member));
   }
 
   /** The party a character belongs to, or null when it has none or its party no longer exists. */
