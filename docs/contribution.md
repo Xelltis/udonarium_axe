@@ -221,8 +221,8 @@ Web Workerは起動する側のファイルと一緒に読み込まれるもの�
 - **`npm audit`は0件を保つ**（`website/`も同じ）
 - 直せるものは`overrides`に固定版を書いて上げる（`npm audit fix`に任せると別の依存まで動く）
 - **`npm`は`tools/npm-stub`に差し替えてある**。`@semantic-release/npm`が同梱するnpm CLIの
-  `bundleDependencies`（`tar` / `undici` / `ip-address` / `brace-expansion`）は`overrides`が届かず、
-  修正済みの同梱物を持つnpmもまだ出ていないため。差し替えても動く理由と戻し方は
+  `bundleDependencies`（`tar` / `glob` / `minimatch`など）は`overrides`が届かず、
+  修正済みの同梱物を持つnpmもまだ出ていないため。差し替えの書き方、差し替えても動く理由と戻し方は
   [tools/npm-stub/README.md](../tools/npm-stub/README.md)を参照
 - **`semantic-release`をdevDependenciesから外さないこと**。`npx semantic-release`はローカルの解決を
   使うので、外すと`overrides`の`undici`が効かなくなり、リリース時のzipアップロードが落ちる
