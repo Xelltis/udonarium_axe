@@ -235,6 +235,20 @@ describe('ReplayPlaybackService', () => {
       expect(service.isOpen()).toBe(false);
     });
 
+    it('says it opened nothing when the recording is closed while who is on its board is still read', async () => {
+      let keyframeArrives!: (keyframe: unknown) => void;
+      library.keyframeBefore.mockReturnValueOnce(new Promise((resolve) => (keyframeArrives = resolve)));
+      const opening = service.open(4);
+      await settled();
+
+      await service.close();
+      keyframeArrives({ seq: 0, blob: new Blob([encodeReplayKeyframe(keyframeObjects) as BlobPart]) });
+
+      expect(await opening).toBe(false);
+      expect(service.isOpen()).toBe(false);
+      expect(service.cast()).toEqual([]);
+    });
+
     it('waits for the reading under way when the same one is opened again', async () => {
       const load = heldLoad();
       const opening = service.open(4);

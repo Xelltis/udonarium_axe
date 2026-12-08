@@ -180,7 +180,7 @@ export class ReplayPlaybackService {
     this._events.set(events);
     this._cursor.set(0);
     await this.loadCast(id, events, signal);
-    return true;
+    return !signal.aborted;
   }
 
   /** Stops the opening under way, if any, where its reading has got to. */
