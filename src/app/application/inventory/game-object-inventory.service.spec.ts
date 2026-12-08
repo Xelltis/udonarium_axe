@@ -1,9 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { DataElement } from '@axe/domain/data/data-element';
+import { DataElement, DataElementAttribute, DataElementRole, DataElementType } from '@axe/domain/data/data-element';
 import { SortOrder } from '@axe/domain/data/data-summary-setting';
+import { Config } from '@axe/domain/peer/config';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { onTestFinished } from 'vitest';
 
 describe('GameObjectInventoryService', () => {
   beforeEach(() => TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] }));
@@ -38,6 +42,47 @@ describe('GameObjectInventoryService', () => {
 
       expect(inventory.dataTags.slice(0, 3)).toEqual(['体力', 'MP', 'HP']);
       expect(inventory.dataElementMap.get(other.identifier)?.[0]).toBeNull();
+    });
+
+    it('lays the columns out again when the room changes the names it shows as bars', async () => {
+      const service = TestBed.inject(GameObjectInventoryService);
+      service.dataTag = '';
+      const config = ObjectStore.instance.get<Config>('Config') ?? new Config('Config');
+      if (!ObjectStore.instance.get('Config')) config.initialize();
+      onTestFinished(() => {
+        config.pieceGaugeNames = '';
+      });
+      const resource = (name: string) =>
+        DataElement.create(name, 10, {
+          [DataElementAttribute.ROLE]: DataElementRole.FIELD,
+          type: DataElementType.NUMBER_RESOURCE,
+          currentValue: 10,
+        });
+      const [one, two] = ['A', 'B'].map((name) => {
+        const piece = GameCharacter.create(name, 1, '');
+        created.push(piece);
+        return piece;
+      });
+      one.detailDataElement!.appendChild(resource('気力'));
+      for (const piece of [one, two]) {
+        piece.detailDataElement!.appendChild(resource('弾薬'));
+        piece.setLocation('table');
+      }
+      await Promise.resolve();
+      TestBed.tick();
+      const inventory = service.tableInventory;
+      const columns = () => inventory.dataElementMap.get(one.identifier)?.map((element) => element?.name);
+      const before = columns();
+      expect(before).toEqual(inventory.dataTags);
+      const version = service.inventoryVersion();
+
+      config.pieceGaugeNames = '気力';
+      TestBed.inject(ObjectChangeService).notifyChanged('Config');
+      TestBed.tick();
+
+      expect(columns()).not.toEqual(before);
+      expect(columns()).toEqual(inventory.dataTags);
+      expect(service.inventoryVersion()).toBeGreaterThan(version);
     });
   });
 
