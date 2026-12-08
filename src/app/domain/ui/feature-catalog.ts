@@ -157,7 +157,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   }),
   entry('basics', 'tabletopDisplay', 'tablet', {
     commands: ['tabletopDisplay'],
-    manual: 'tabletop#tabletop-display',
+    manual: 'tabletop-display',
   }),
   entry('basics', 'topDownLook', 'north', {
     commands: ['topDownNorthUp', 'topDownBare', 'topDownLabelsBelow'],

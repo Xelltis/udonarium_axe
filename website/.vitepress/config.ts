@@ -218,6 +218,7 @@ export default defineConfig({
             { text: '画面の見かた', link: '/manual/screen' },
             { text: 'オブジェクトの基本操作', link: '/manual/objects' },
             { text: '視点とテーブル操作', link: '/manual/tabletop' },
+            { text: '卓上ディスプレイの使いかた', link: '/manual/tabletop-display' },
             { text: 'キー操作の一覧', link: '/manual/shortcuts' },
             { text: 'PLツール', link: '/manual/pl-tools' },
             { text: 'ホットバー', link: '/manual/hotbar' },
