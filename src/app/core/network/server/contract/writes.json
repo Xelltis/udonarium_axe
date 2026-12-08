@@ -739,6 +739,56 @@
       "expect": "refused"
     },
     {
+      "name": "a guest puts on a stamp of an uploaded picture",
+      "config": {
+        "_guestReactions": "1"
+      },
+      "before": [
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "main",
+              "plCanView": true,
+              "guestCanView": true
+            }
+          }
+        },
+        {
+          "aliasName": "chat",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "tab1",
+            "value": "hello",
+            "attributes": {
+              "from": "u-pl",
+              "to": "",
+              "tag": ""
+            }
+          }
+        }
+      ],
+      "by": "guest",
+      "after": {
+        "aliasName": "chat-reaction",
+        "identifier": "r1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "messageIdentifier": "line1",
+          "userId": "u-guest",
+          "userName": "u-guest",
+          "stamps": "ok image:e0afcdbf6ad4adf566c572d7f7c34d4dfb85e5122bba750d6a3a5842f915d39b"
+        }
+      },
+      "expect": "accept"
+    },
+    {
       "name": "a guest may not put on a stamp longer than MAX_REACTION_STAMP_LENGTH",
       "config": {
         "_guestReactions": "1"
@@ -783,7 +833,7 @@
           "messageIdentifier": "line1",
           "userId": "u-guest",
           "userName": "u-guest",
-          "stamps": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+          "stamps": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
         }
       },
       "expect": "refused"
