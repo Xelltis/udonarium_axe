@@ -22,8 +22,17 @@ export function stackSizeOf(stack: CardStack): number {
 }
 
 /**
- * A card drawn at a place: the picture the page takes of its face where it carries words, or else
- * the picture of the face it shows, with the front over it where this seat peeks at it.
+ * The name the page hands the picture of a card's front under, as it takes one of a front peeked at
+ * that carries words, apart from the picture of the side the card lies on.
+ */
+export function cardPeekPictureId(identifier: string): string {
+  return `${identifier}#peek`;
+}
+
+/**
+ * A card drawn at a place: the side it lies on, from the picture the page takes of it where it carries
+ * words or else from that side's own, and where this seat peeks at it, the front over it, from the
+ * picture the page takes of the front where it carries words or else from the front's own.
  */
 export function drawCard(
   card: Card,
@@ -37,10 +46,11 @@ export function drawCard(
     zindex: card.zindex,
     rotateDeg: card.rotate,
     widthPx: Math.max(0, card.size) * gridSize,
-    picture:
-      pagePictureSized(pictures, card.identifier) ??
-      pictures.sized(pictures.urlOrSkeletonOf(card.isFront ? card.frontImage : card.backImage)),
-    peek: card.isPeeking ? pictures.sized(pictures.urlOrSkeletonOf(card.frontImage)) : null,
+    picture: pagePictureSized(pictures, card.identifier) ?? pictures.sized(pictures.urlOrSkeletonOf(card.laidImage)),
+    peek: card.isPeeking
+      ? (pagePictureSized(pictures, cardPeekPictureId(card.identifier)) ??
+        pictures.sized(pictures.urlOrSkeletonOf(card.frontImage)))
+      : null,
   });
 }
 

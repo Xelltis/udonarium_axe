@@ -102,6 +102,7 @@ describe('buildReplayBoardScene()', () => {
         title: '',
         text: '',
         formatted: false,
+        words: null,
         count: 0,
         openCells: [],
         tiled: false,
@@ -1063,6 +1064,31 @@ describe('a card lying face down', () => {
       imageIdentifier: 'front-1',
       name: 'ace of spades',
       text: 'trump',
+    });
+  });
+
+  it('shows the words on its back, which are no secret, as the table writes them over the side it shows', () => {
+    const back = {
+      identifier: 'k-backtext',
+      aliasName: 'data',
+      syncData: {
+        value: '# 罠',
+        parentIdentifier: 'k-common',
+        attributes: { name: 'backtext', 'cs-text-format': 'formatted' },
+      },
+    };
+    const looks = [data('k-size', 'k-common', 'fontsize', '30'), data('k-color', 'k-common', 'fontcolor', '#ff0000')];
+
+    expect(buildReplayBoardScene([...card(1), back, ...looks], A_GUEST)!.pieces[0]).toMatchObject({
+      name: '',
+      text: '# 罠',
+      formatted: true,
+      words: { px: 39, color: '#ff0000' },
+    });
+    expect(buildReplayBoardScene([...card(0), back], A_GUEST)!.pieces[0]).toMatchObject({
+      text: 'trump',
+      formatted: false,
+      words: { px: 27, color: '#16171c' },
     });
   });
 

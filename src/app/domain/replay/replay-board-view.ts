@@ -1,7 +1,13 @@
-import { isFaceDownState } from '@axe/domain/card/card-front';
+import {
+  cardFontColorOf,
+  cardFontSizeOf,
+  cardWordsPx,
+  isFaceDownState,
+  laidWordsElementOf,
+} from '@axe/domain/card/card-front';
 import { shownImageIdentifier } from '@axe/domain/character/shown-image';
 import type { StatusAilmentLookList } from '@axe/domain/character/status-ailment-looks';
-import { isFormattedText } from '@axe/domain/data/formatted-text';
+import { isFormattedText, TEXT_FORMAT_ATTRIBUTE } from '@axe/domain/data/formatted-text';
 import { canRoleSeeHidden, PeerRole } from '@axe/domain/peer/peer-role';
 import { type ReplayBoard, replayBoardOf } from '@axe/domain/replay/replay-board-index';
 import {
@@ -88,10 +94,15 @@ export interface ReplayBoardPiece {
   color: string;
   /** The title of a note. */
   title: string;
-  /** The text of a note, the words on a card's face, or the face a die shows. */
+  /** The text of a note, the words on the side a card shows, or the face a die shows. */
   text: string;
-  /** Whether a note's text is drawn with formatting rather than as typed. False for anything else. */
+  /** Whether a note's text or a card's words are drawn with formatting rather than as typed. False for anything else. */
   formatted: boolean;
+  /**
+   * How a card's words are written: how tall in px on the table (`cardWordsPx`), and in what colour.
+   * Null for anything but a card.
+   */
+  words: { readonly px: number; readonly color: string } | null;
   /** How many cards a pile holds. 0 for anything but a pile. */
   count: number;
   /** The cells of a mask scratched open, each as `column:row` within the mask. */
@@ -676,6 +687,7 @@ function readPiece(
     title: '',
     text: '',
     formatted: false,
+    words: null,
     count: 0,
     openCells: [],
     tiled: false,
@@ -790,18 +802,24 @@ function readPiece(
 }
 
 /**
- * A card as it lies: its front, with the words and the name on it, while it lies face up, and its back
- * alone while it lies face down, as the front's picture, name and words are its front's to show.
+ * A card as it lies: its front, with the name on it, while it lies face up, and its back while it lies
+ * face down, as the front's picture and name are its front's to show; and the words of that side, as
+ * the table writes them over it (`laidWordsElementOf`), the back's being no secret.
  */
 function readCard(piece: ReplayBoardPiece, snapshot: ReplayObjectSnapshot, reading: PieceReading): ReplayBoardPiece {
   const faceUp = !isFaceDownState(syncValueOf(snapshot.syncData, 'state'));
   const image = (name: string): string => replayValueOfNamed(reading.childrenOf, snapshot.identifier, ['image', name]);
+  const common = (name: string): string =>
+    replayValueOfNamed(reading.childrenOf, snapshot.identifier, ['common', name]);
+  const words = replayElementOfNamed(reading.childrenOf, snapshot.identifier, ['common', laidWordsElementOf(faceUp)]);
   return {
     ...piece,
     height: 0,
     name: faceUp ? piece.name : '',
     imageIdentifier: faceUp ? image('front') : image('back'),
-    text: faceUp ? replayValueOfNamed(reading.childrenOf, snapshot.identifier, ['common', 'text']) : '',
+    text: words ? String(words.syncData['value'] ?? '') : '',
+    formatted: words ? isFormattedText(syncValueOf(words.syncData, TEXT_FORMAT_ATTRIBUTE)) : false,
+    words: { px: cardWordsPx(cardFontSizeOf(common('fontsize'))), color: cardFontColorOf(common('fontcolor')) },
   };
 }
 

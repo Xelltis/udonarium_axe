@@ -44,11 +44,14 @@ const BACK_PLACES: Readonly<Record<string, BackPlace>> = {
   'src/app/features/character/game-character-sheet/sheet-card-form.component.html': { words: 'none', why: PICKER },
 };
 
-/** The files that read the back picture of a card, as opposed to a coin's or the definition itself. */
+/**
+ * The files that read the back picture of a card, as opposed to a coin's or the definition itself: by
+ * name, or as the picture of the side it lies on (`laidImage`), which is the back while it lies face down.
+ */
 function cardBackReaders(): string[] {
   return sourcesIn('src/app')
     .filter((path) => !path.includes('coin') && path !== join('src/app/domain/card/card.ts'))
-    .filter((path) => /\bbackImage\b/.test(readFileSync(path, 'utf8')))
+    .filter((path) => /\b(backImage|laidImage)\b/.test(readFileSync(path, 'utf8')))
     .sort();
 }
 

@@ -19,6 +19,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ImageService } from '@axe/application/storage/image.service';
 import { PictureSizeService } from '@axe/application/storage/picture-size.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { cardPeekPictureId } from '@axe/application/tabletop/piece-drawings/card-drawings';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ContextMenuSeparator, ContextMenuService } from '@axe/application/ui/context-menu.service';
@@ -201,7 +202,7 @@ export class CardComponent {
     this.objectChange.fileVersion();
     const card = this.card();
     this.objectChange.versionOf(card.identifier)();
-    return this.imageService.getSkeletonOr(card.isFront ? card.frontImage : card.backImage).url;
+    return this.imageService.getSkeletonOr(card.laidImage).url;
   });
 
   /** The face the owner is allowed to peek at, read the same way. */
@@ -221,15 +222,27 @@ export class CardComponent {
 
   /**
    * Whether the canvas draws the card from a picture taken of it here, as it does of a card that
-   * carries words over the side this seat sees: the canvas draws only the card's own pictures.
+   * carries words over the side it lies on: the canvas draws only the card's own pictures.
    */
   readonly picturesFace = computed(() => {
     const card = this.card();
     this.objectChange.versionOf(card.identifier)();
     this.objectChange.networkVersion();
-    return card.wordsShownOn().length > 0;
+    return card.wordsShownOn('laid').length > 0;
   });
   private readonly pictured = viewChild<ElementRef<HTMLElement>>('pictured');
+
+  /**
+   * Whether the canvas draws the front this seat peeks at from a picture taken of it here, as it does
+   * of a front that carries words, apart from the picture of the back the card lies on.
+   */
+  readonly picturesPeek = computed(() => {
+    const card = this.card();
+    this.objectChange.versionOf(card.identifier)();
+    this.objectChange.networkVersion();
+    return card.isPeeking && card.wordsShownOn('front').length > 0;
+  });
+  private readonly peekPictured = viewChild<ElementRef<HTMLElement>>('peekPictured');
 
   readonly canPeek = computed(() => {
     const card = this.card();
@@ -284,6 +297,15 @@ export class CardComponent {
       follows: () => {
         this.objectChange.versionOf(this.card().identifier)();
         this.displayedImageUrl();
+      },
+    });
+    pictureForCanvas({
+      identifier: () => cardPeekPictureId(this.card().identifier),
+      element: () => this.peekPictured()?.nativeElement,
+      pictured: () => this.picturesPeek(),
+      follows: () => {
+        this.objectChange.versionOf(this.card().identifier)();
+        this.peekImageUrl();
       },
     });
   }

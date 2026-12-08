@@ -3,8 +3,14 @@ import { getAuthorityPeerId } from '@axe/core/network/peer-context-source';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
-import { clamp } from '@axe/core/util/clamp';
-import { cardFrontShownTo } from '@axe/domain/card/card-front';
+import {
+  CARD_FONT_COLOR,
+  CARD_FONT_SIZE,
+  cardFontColorOf,
+  cardFontSizeOf,
+  cardFrontShownTo,
+  laidWordsElementOf,
+} from '@axe/domain/card/card-front';
 import { isKeptBy, keeperOfLocation } from '@axe/domain/card/hand-keeper';
 import { handLocationOf, isHandLocation, isHandOf } from '@axe/domain/card/hand-location';
 import { DataElement, DataElementType } from '@axe/domain/data/data-element';
@@ -13,23 +19,23 @@ import { isTableWithheld } from '@axe/domain/peer/withheld-table';
 import { OwnedTabletopObject } from '@axe/domain/tabletop/owned-tabletop-object';
 import { moveToTopmost } from '@axe/domain/tabletop/tabletop-object-util';
 
-const FACE_FONT_COLOR = /^#[0-9a-f]{6}$/i;
-
 export enum CardState {
   FRONT,
   BACK,
 }
 
 /**
- * Which side of a card a place lays the words over: the side this seat sees, or the front or the
- * back whatever this seat sees, for a place that shows one side alone.
+ * Which side of a card a place lays the words over: the side this seat sees; the side the card lies
+ * on, whatever this seat sees, for the table, which lays a card face down with its back up and draws
+ * a front peeked at over it apart; or the front or the back whatever this seat sees, for a place that
+ * shows one side alone.
  */
-export type CardSideShown = 'seen' | 'front' | 'back';
+export type CardSideShown = 'seen' | 'laid' | 'front' | 'back';
 
 @SyncObject('card')
 export class Card extends OwnedTabletopObject {
-  static readonly DEFAULT_FACE_FONT_SIZE = 18;
-  static readonly DEFAULT_FACE_FONT_COLOR = '#16171c';
+  static readonly DEFAULT_FACE_FONT_SIZE = CARD_FONT_SIZE;
+  static readonly DEFAULT_FACE_FONT_COLOR = CARD_FONT_COLOR;
   @SyncVar() isLock: boolean = false;
   @SyncVar() dispLockMark: boolean = true;
 
@@ -87,7 +93,8 @@ export class Card extends OwnedTabletopObject {
    * seat as {@link isFrontOpenTo} answers, which it is to a seat that sees what is kept back
    * (`seesHidden`) whichever way the card lies, and nothing otherwise. A place that shows the back
    * alone, as it does where this seat may not look at the front there, draws the back text, which is
-   * no secret.
+   * no secret. Over the side the card lies on, they are the face text while it lies face up and the
+   * back text while it lies face down, as {@link laidImage} is the picture of that side.
    */
   wordsShownOn(side: CardSideShown = 'seen', seesHidden = false): string {
     const name = this.wordsElementOn(side, seesHidden);
@@ -125,20 +132,17 @@ export class Card extends OwnedTabletopObject {
    * A value that is not a number reads and writes as the default size.
    */
   get faceFontSize(): number {
-    const value = Number(this.getCommonValue('fontsize', Card.DEFAULT_FACE_FONT_SIZE));
-    return Number.isFinite(value) ? clamp(Math.round(value), 1, 120) : Card.DEFAULT_FACE_FONT_SIZE;
+    return cardFontSizeOf(this.getCommonValue('fontsize', Card.DEFAULT_FACE_FONT_SIZE));
   }
   set faceFontSize(value: number) {
-    const normalized = Number.isFinite(value) ? clamp(Math.round(value), 1, 120) : Card.DEFAULT_FACE_FONT_SIZE;
-    this.setOrCreateCommonValue('fontsize', normalized);
+    this.setOrCreateCommonValue('fontsize', cardFontSizeOf(value));
   }
   /** Colour of the face text as `#rrggbb`; anything else reads and writes as the default colour. */
   get faceFontColor(): string {
-    const value = String(this.getCommonValue('fontcolor', Card.DEFAULT_FACE_FONT_COLOR));
-    return FACE_FONT_COLOR.test(value) ? value : Card.DEFAULT_FACE_FONT_COLOR;
+    return cardFontColorOf(this.getCommonValue('fontcolor', Card.DEFAULT_FACE_FONT_COLOR));
   }
   set faceFontColor(value: string) {
-    this.setOrCreateCommonValue('fontcolor', FACE_FONT_COLOR.test(value) ? value : Card.DEFAULT_FACE_FONT_COLOR);
+    this.setOrCreateCommonValue('fontcolor', cardFontColorOf(value));
   }
   private commonNoteOf(name: string): string {
     const value = this.getElement(name, this.commonDataElement)?.value;
@@ -147,6 +151,7 @@ export class Card extends OwnedTabletopObject {
   /** The element the words a side shows are kept in, or null where the side shows none. */
   private wordsElementOn(side: CardSideShown, seesHidden: boolean): 'text' | 'backtext' | null {
     if (side === 'back') return 'backtext';
+    if (side === 'laid') return laidWordsElementOf(this.isFront);
     if (side === 'front') return this.isFrontOpenTo(seesHidden) ? 'text' : null;
     return this.isVisible ? 'text' : 'backtext';
   }
@@ -184,6 +189,14 @@ export class Card extends OwnedTabletopObject {
   /** The image on the card's back, or null when none is set or it is not in image storage. */
   get backImage(): ImageFile | null {
     return this.getImageFile('back');
+  }
+
+  /**
+   * The image of the side the card lies on, whoever looks: the front while it lies face up and the
+   * back while it lies face down, as the table lays it, a front peeked at being drawn over it apart.
+   */
+  get laidImage(): ImageFile | null {
+    return this.isFront ? this.frontImage : this.backImage;
   }
 
   /** The image this user sees: the front when the card is visible to them, the back otherwise. */

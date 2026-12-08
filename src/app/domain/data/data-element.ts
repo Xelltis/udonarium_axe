@@ -2,7 +2,7 @@ import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { DataElementType, type DataElementTypeValue } from '@axe/domain/data/data-element-type';
-import { FORMATTED_TEXT, isFormattedText } from '@axe/domain/data/formatted-text';
+import { FORMATTED_TEXT, isFormattedText, TEXT_FORMAT_ATTRIBUTE } from '@axe/domain/data/formatted-text';
 
 export { DataElementType, type DataElementTypeValue } from '@axe/domain/data/data-element-type';
 
@@ -135,7 +135,7 @@ export const DataElementAttribute = {
    * On an item that holds words, `formatted` where they are drawn with formatting (see
    * `formatted-text`); left out where they are drawn as typed, as every item saved before reads.
    */
-  TEXT_FORMAT: 'cs-text-format',
+  TEXT_FORMAT: TEXT_FORMAT_ATTRIBUTE,
 } as const;
 
 const DATA_ELEMENT_ROLE_VALUES = new Set<string>(Object.values(DataElementRole));

@@ -1,7 +1,8 @@
 <!--
   The card is a box on the screen round where the canvas draws it, with its face laid there in
   perspective to be pointed at, and its handles at the corners of its face. A card that carries words
-  over the side this seat sees is pictured for the canvas.
+  over the side it lies on is pictured for the canvas, and so is a front this seat peeks at that
+  carries words, apart.
 -->
 @let id = card().identifier;
 <div
@@ -65,10 +66,28 @@
   </div>
 </div>
 @if (picturesFace()) {
-  <div class="pointer-events-none fixed top-0 left-0 opacity-0" [style.width.px]="size * gridSize" #pictured>
+  <div
+    class="pointer-events-none fixed top-0 left-0 opacity-0"
+    data-pictured="laid"
+    [style.width.px]="size * gridSize"
+    #pictured
+  >
     <div class="relative">
       <img class="block h-auto w-full" [src]="displayedImageUrl() | safe: 'resourceUrl'" />
-      <card-face-text [card]="card()" />
+      <card-face-text [card]="card()" side="laid" />
+    </div>
+  </div>
+}
+@if (picturesPeek()) {
+  <div
+    class="pointer-events-none fixed top-0 left-0 opacity-0"
+    data-pictured="peek"
+    [style.width.px]="size * gridSize"
+    #peekPictured
+  >
+    <div class="relative">
+      <img class="block h-auto w-full" [src]="peekImageUrl() | safe: 'resourceUrl'" />
+      <card-face-text [card]="card()" side="front" />
     </div>
   </div>
 }

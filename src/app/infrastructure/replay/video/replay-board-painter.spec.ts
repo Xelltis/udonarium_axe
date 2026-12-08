@@ -26,6 +26,7 @@ function piece(identifier: string, overrides: Partial<ReplayBoardPiece> = {}): R
     title: '',
     text: '',
     formatted: false,
+    words: null,
     count: 0,
     openCells: [],
     tiled: false,
@@ -245,6 +246,19 @@ describe('drawing the board of a replay video', () => {
 
     expect(shown).toContain('6');
     expect(hidden).toContain('?');
+  });
+
+  it('writes the words of the side a card shows over it, in the size and colour the card keeps', () => {
+    const shown = { px: 27, color: '#ff0000' };
+    const texts = paint({
+      scene: scene([piece('k', { shape: 'card', height: 0, width: 2, text: '罠\n伏兵', words: shown })]),
+    }).texts.filter((text) => text.color === '#ff0000');
+
+    expect(texts.map((text) => [text.text, text.font])).toEqual([
+      ['罠', '400 27px sans-serif'],
+      ['伏兵', '400 27px sans-serif'],
+    ]);
+    expect(texts[0].y).toBeLessThan(texts[1].y);
   });
 
   it('says how many cards a pile holds', () => {

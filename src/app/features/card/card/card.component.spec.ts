@@ -387,47 +387,67 @@ describe('CardComponent', () => {
   });
 
   describe('the words over it, which the canvas draws from a picture taken here', () => {
+    const FRONT = './assets/images/words-front.png';
+    const BACK = './assets/images/words-back.png';
     let card: Card;
 
+    /** What a picture taken here shows: the picture of a side, and the words laid over it. */
+    const pictureOf = (part: 'laid' | 'peek') => {
+      const taken = (fixture.nativeElement as HTMLElement).querySelector(`[data-pictured="${part}"]`);
+      if (!taken) return null;
+      const side = taken.querySelector('img')?.getAttribute('src') === FRONT ? 'front' : 'back';
+      return { side, words: taken.querySelector('card-face-text')?.textContent?.trim() ?? '' };
+    };
     const drawn = () => {
       TestBed.inject(ObjectChangeService).notifyChanged(card.identifier);
       fixture.detectChanges();
-      const pictured = (fixture.nativeElement as HTMLElement).querySelector('card-face-text');
-      return { pictured: component.picturesFace(), words: pictured?.textContent?.trim() ?? null };
+      return { laid: pictureOf('laid'), peek: pictureOf('peek') };
     };
 
     beforeEach(() => {
       beMyself('me');
-      card = Card.create('秘密', 'front', 'back');
+      ImageStorage.instance.add(FRONT);
+      ImageStorage.instance.add(BACK);
+      card = Card.create('秘密', FRONT, BACK);
       card.location.name = 'table';
       card.faceDown();
       fixture.componentRef.setInput('card', card);
     });
 
-    afterEach(() => card.destroy());
+    afterEach(() => {
+      card.destroy();
+      ImageStorage.instance.delete(FRONT);
+      ImageStorage.instance.delete(BACK);
+    });
 
-    it('are the words on its back while this seat does not see its front, and none where there are none', () => {
-      expect(drawn()).toEqual({ pictured: false, words: null });
+    it('are the words of the side it lies on, laid over the picture of that side, and none where there are none', () => {
+      expect(drawn()).toEqual({ laid: null, peek: null });
 
       card.backText = '罠';
       card.faceText = '宝の地図';
-      expect(drawn()).toEqual({ pictured: true, words: '罠' });
+      expect(drawn()).toEqual({ laid: { side: 'back', words: '罠' }, peek: null });
 
       card.owner = 'someone-else';
-      expect(drawn()).toEqual({ pictured: true, words: '罠' });
+      expect(drawn()).toEqual({ laid: { side: 'back', words: '罠' }, peek: null });
+
+      card.faceUp();
+      expect(drawn()).toEqual({ laid: { side: 'front', words: '宝の地図' }, peek: null });
+
+      card.faceText = '';
+      expect(drawn()).toEqual({ laid: null, peek: null });
     });
 
-    it('are the words on its front, and never those on its back, where this seat sees the front', () => {
+    it('lays the words on its front over the front this seat peeks at, and the back keeps its own', () => {
       card.backText = '罠';
       card.faceText = '宝の地図';
       card.owner = 'me';
-      expect(drawn()).toEqual({ pictured: true, words: '宝の地図' });
+      expect(drawn()).toEqual({ laid: { side: 'back', words: '罠' }, peek: { side: 'front', words: '宝の地図' } });
 
-      card.faceUp();
-      expect(drawn()).toEqual({ pictured: true, words: '宝の地図' });
+      card.backText = '';
+      expect(drawn()).toEqual({ laid: null, peek: { side: 'front', words: '宝の地図' } });
 
       card.faceText = '';
-      expect(drawn()).toEqual({ pictured: false, words: null });
+      expect(drawn()).toEqual({ laid: null, peek: null });
     });
   });
 

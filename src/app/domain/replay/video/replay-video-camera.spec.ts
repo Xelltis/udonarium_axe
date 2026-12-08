@@ -26,6 +26,7 @@ function piece(identifier: string, x: number, y: number): ReplayBoardPiece {
     title: '',
     text: '',
     formatted: false,
+    words: null,
     count: 0,
     openCells: [],
     tiled: false,

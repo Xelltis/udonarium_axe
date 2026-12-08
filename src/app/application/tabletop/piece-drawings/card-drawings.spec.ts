@@ -1,5 +1,6 @@
 import {
   type CardLook,
+  cardPeekPictureId,
   drawCard,
   drawCardStack,
   stackSizeOf,
@@ -49,6 +50,25 @@ describe('the cards', () => {
     pictures.pages.set(one.identifier, { url: 'blob:words', widthPx: 100, heightPx: 150 });
 
     expect(drawCard(one, floorPlace(100, 200), look, pictures)).toMatchObject([{ look: { url: 'blob:words' } }]);
+  });
+
+  it('lays a front this seat peeks at over the back, from the picture the page takes of the front before its own', () => {
+    const one = card();
+    one.state = CardState.BACK;
+    vi.spyOn(one, 'isPeeking', 'get').mockReturnValue(true);
+    const pictures = sizedPictures();
+    pictures.pages.set(one.identifier, { url: 'blob:back-words', widthPx: 100, heightPx: 150 });
+
+    expect(drawCard(one, floorPlace(100, 200), look, pictures)).toMatchObject([
+      { look: { url: 'blob:back-words' } },
+      { id: `${one.identifier}#peek`, look: { url: 'blob:front' } },
+    ]);
+
+    pictures.pages.set(cardPeekPictureId(one.identifier), { url: 'blob:front-words', widthPx: 100, heightPx: 150 });
+    expect(drawCard(one, floorPlace(100, 200), look, pictures)).toMatchObject([
+      { look: { url: 'blob:back-words' } },
+      { id: `${one.identifier}#peek`, look: { url: 'blob:front-words' } },
+    ]);
   });
 
   it('stands a stack as thick as its cards on the floor, its top card on the plate', () => {

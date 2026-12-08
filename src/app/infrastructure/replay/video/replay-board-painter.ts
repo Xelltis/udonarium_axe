@@ -591,7 +591,8 @@ function paintCard(
   ctx.save();
   if (roundedRectPath(ctx, left, top, width, height, radius)) ctx.clip();
   if (picture) ctx.drawImage(picture, left, top, width, height);
-  else if (piece.text.length > 0 || piece.name.length > 0) {
+  if (piece.words && piece.text.length > 0) paintCardWords(ctx, piece, piece.words, top, width, height);
+  else if (!picture && piece.name.length > 0) {
     ctx.fillStyle = '#ffffff';
     ctx.font = `700 ${width * 0.16}px sans-serif`;
     ctx.textAlign = 'center';
@@ -614,6 +615,41 @@ function paintCard(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(piece.count), left + width - badge * 0.2, top + badge * 0.24);
+  }
+}
+
+/** How far in from the edges of a card, in px on the table, its words are kept, as the table keeps them. */
+const CARD_WORDS_PAD = 8;
+/** How far apart the lines of a card's words are, against how tall they are written, as on the table. */
+const CARD_LINE_HEIGHT = 1.65;
+
+/**
+ * The words over a card, as the table writes them: in the middle of the card, in its size and colour,
+ * as typed or in the shape of their blocks where formatted, a line too long for the card squeezed in.
+ */
+function paintCardWords(
+  ctx: ReplayFrameCanvas,
+  piece: ReplayBoardPiece,
+  look: NonNullable<ReplayBoardPiece['words']>,
+  top: number,
+  width: number,
+  height: number
+): void {
+  const lines = piece.formatted
+    ? formattedNoteLines(piece.text)
+    : piece.text.split('\n').map((text) => ({ ...PLAIN_NOTE_LINE, text }));
+  const pxOf = (cells: number) => (look.px * cells) / PLAIN_NOTE_LINE.size;
+  const stepOf = (line: NoteLine) => pxOf(line.gapBefore) + pxOf(line.size) * CARD_LINE_HEIGHT;
+  let y = top + height / 2 - lines.reduce((sum, line) => sum + stepOf(line), 0) / 2;
+  ctx.fillStyle = look.color;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const line of lines) {
+    y += pxOf(line.gapBefore);
+    const size = pxOf(line.size);
+    ctx.font = `${line.weight} ${size}px ${line.code ? 'monospace' : 'sans-serif'}`;
+    ctx.fillText(line.text, 0, y + (size * CARD_LINE_HEIGHT) / 2, width - CARD_WORDS_PAD * 2);
+    y += size * CARD_LINE_HEIGHT;
   }
 }
 

@@ -5,6 +5,12 @@
  */
 export const FORMATTED_TEXT = 'formatted';
 
+/**
+ * The attribute an item that holds words keeps its format in (`DataElementAttribute.TEXT_FORMAT`),
+ * here for what reads a recorded item without the item itself.
+ */
+export const TEXT_FORMAT_ATTRIBUTE = 'cs-text-format';
+
 /** Whether a kept format asks for the words to be drawn with formatting. */
 export function isFormattedText(format: unknown): boolean {
   return format === FORMATTED_TEXT;
