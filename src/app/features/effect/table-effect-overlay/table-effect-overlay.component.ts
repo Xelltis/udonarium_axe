@@ -199,6 +199,7 @@ export class TableEffectOverlayComponent {
   private readonly stillsAhead = computed<readonly StillAhead[]>(
     () => {
       this.objectChange.collectionOf(GameCharacter.aliasName)();
+      this.objectChange.versionOf('Config')();
       const resource = Config.battleSettingsInRoom().defeatResource.trim();
       const ahead: StillAhead[] = [];
       for (const character of this.tabletopService.characters) {

@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PictureStillsService } from '@axe/application/character/picture-stills.service';
 import { EffectFieldService } from '@axe/application/effect/effect-field.service';
 import { EffectPlaybackService } from '@axe/application/effect/effect-playback.service';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
@@ -9,8 +10,10 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { MotionService } from '@axe/application/ui/motion.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { DEFAULT_BATTLE_SETTINGS } from '@axe/domain/battle/battle-settings';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
+import { Config } from '@axe/domain/peer/config';
 import { DEFAULT_TABLE_CAMERA_VIEW, TableLayout } from '@axe/domain/tabletop/camera/table-camera';
 import { TableEffectOverlayComponent } from '@axe/features/effect/table-effect-overlay/table-effect-overlay.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -226,6 +229,27 @@ describe('TableEffectOverlayComponent', () => {
       expect(asked.mock.calls).toEqual([['blob:piece-picture', 'color:silhouette/black']]);
     } finally {
       ObjectStore.instance.remove(glowing);
+      ObjectStore.instance.remove(unbreakable);
+    }
+  });
+
+  it('has the still copies made ahead anew as the room changes the resource a piece goes down on', () => {
+    const asked = vi.spyOn(TestBed.inject(PictureStillsService), 'urlOf').mockReturnValue('');
+    const unbreakable = GameCharacter.create('札', 1, 'piece-picture');
+    unbreakable.location.name = 'table';
+    unbreakable.pictureEffects = 'color:mono';
+    unbreakable.detailDataElement!.getFirstElementByName('HP')!.name = '耐久';
+    try {
+      fixture.detectChanges();
+      asked.mockClear();
+
+      Config.instance.battleSettings = { ...DEFAULT_BATTLE_SETTINGS, defeatResource: '耐久' };
+      TestBed.inject(ObjectChangeService).notifyChanged(Config.instance.identifier);
+      fixture.detectChanges();
+
+      expect(asked.mock.calls).toEqual([['blob:piece-picture', 'color:mono']]);
+    } finally {
+      Config.instance.battleSettings = { ...DEFAULT_BATTLE_SETTINGS };
       ObjectStore.instance.remove(unbreakable);
     }
   });
