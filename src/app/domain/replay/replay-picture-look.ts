@@ -8,13 +8,11 @@ import {
   statusAilmentLooksWorn,
 } from '@axe/domain/character/status-ailment-looks';
 import type { ReplayBoard } from '@axe/domain/replay/replay-board-index';
+import { REPLAY_STATUS_AILMENT_LIST_ALIAS } from '@axe/domain/replay/replay-board-kinds';
 import { replayDataElementOf, replayIndexOf } from '@axe/domain/replay/replay-data-tree';
 import { syncValueOf } from '@axe/domain/replay/replay-diff';
 import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
 import { isPartOf } from '@axe/domain/tabletop/ride/ride-rules';
-
-/** The kind of object a room keeps its list of states as, which a recording keeps for the looks the pictures show. */
-export const REPLAY_STATUS_AILMENT_LIST_ALIAS = 'status-ailment-catalog';
 
 const CHARACTER_ALIAS = 'character';
 const BUFF_ELEMENT = 'buff';

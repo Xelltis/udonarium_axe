@@ -1,6 +1,6 @@
 import { type DiceRollOutcome, parseDiceRollDetail } from '@axe/domain/dice/dice-roll-detail';
 import { canRoleSeeHidden } from '@axe/domain/peer/peer-role';
-import { isReplayBoardPieceAlias } from '@axe/domain/replay/replay-board-view';
+import { isReplayBoardPieceAlias } from '@axe/domain/replay/replay-board-kinds';
 import type { ReplayCutInScene } from '@axe/domain/replay/replay-cut-in-scene';
 import { expandSyncPaths, syncValueOf } from '@axe/domain/replay/replay-diff';
 import {

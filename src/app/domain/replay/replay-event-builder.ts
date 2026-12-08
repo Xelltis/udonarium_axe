@@ -2,7 +2,7 @@ import { AuthorityEvent } from '@axe/core/network/server/server-protocol';
 import type { GameObject, ObjectContext } from '@axe/core/sync/game-object';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { isReplayBoardSourceAlias } from '@axe/domain/replay/replay-board-view';
+import { isReplayBoardSourceAlias } from '@axe/domain/replay/replay-board-kinds';
 import { canMergeReplayEvents, mergeReplayEvents } from '@axe/domain/replay/replay-coalescer';
 import { cloneSyncData, type SyncData, syncValueOf } from '@axe/domain/replay/replay-diff';
 import {

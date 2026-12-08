@@ -10,11 +10,10 @@ import { Coin } from '@axe/domain/coin/coin';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { isReplayBoardSourceAlias, replayBoardKinds } from '@axe/domain/replay/replay-board-kinds';
 import {
   buildReplayBoardScene,
   collectBoardAssetIds,
-  isReplayBoardSourceAlias,
-  replayBoardKinds,
   replayCharactersNamedTo,
 } from '@axe/domain/replay/replay-board-view';
 import { ReplayDetailLevel, type ReplayViewer } from '@axe/domain/replay/replay-event';

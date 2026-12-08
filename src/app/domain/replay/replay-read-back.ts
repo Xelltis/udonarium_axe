@@ -1,11 +1,8 @@
 import { characterOfHolder, handHolderOf } from '@axe/domain/card/hand-location';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { LiveReplayBoard, type ReplayBoard } from '@axe/domain/replay/replay-board-index';
-import {
-  isReplayBoardPieceAlias,
-  type ReplayBoardWitness,
-  replayBoardWitness,
-} from '@axe/domain/replay/replay-board-view';
+import { isReplayBoardPieceAlias } from '@axe/domain/replay/replay-board-kinds';
+import { type ReplayBoardWitness, replayBoardWitness } from '@axe/domain/replay/replay-board-view';
 import { syncValueOf } from '@axe/domain/replay/replay-diff';
 import {
   isReplayVisibilityOpenTo,

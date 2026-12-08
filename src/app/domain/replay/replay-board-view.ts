@@ -11,6 +11,12 @@ import { isFormattedText, TEXT_FORMAT_ATTRIBUTE } from '@axe/domain/data/formatt
 import { canRoleSeeHidden, PeerRole } from '@axe/domain/peer/peer-role';
 import { type ReplayBoard, replayBoardOf } from '@axe/domain/replay/replay-board-index';
 import {
+  REPLAY_BOARD_PIECE_ALIASES,
+  REPLAY_CHARACTER_ALIAS,
+  REPLAY_TABLE_ALIAS,
+  type ReplayBoardPieceAlias,
+} from '@axe/domain/replay/replay-board-kinds';
+import {
   replayDataElementOf,
   replayElementOfNamed,
   replayIndexOf,
@@ -19,11 +25,7 @@ import {
 import { syncValueOf } from '@axe/domain/replay/replay-diff';
 import type { ReplayViewer } from '@axe/domain/replay/replay-event';
 import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
-import {
-  REPLAY_STATUS_AILMENT_LIST_ALIAS,
-  replayPictureLookOf,
-  replayStatusAilmentLookList,
-} from '@axe/domain/replay/replay-picture-look';
+import { replayPictureLookOf, replayStatusAilmentLookList } from '@axe/domain/replay/replay-picture-look';
 import { visibilityOfDisclosure } from '@axe/domain/replay/replay-visibility';
 import {
   isReplayCarriedAway,
@@ -164,9 +166,7 @@ export interface ReplayBoardScene {
   named: ReadonlySet<string>;
 }
 
-const TABLE_ALIAS = 'game-table';
 const TABLE_PLACE = 'table';
-const CHARACTER_ALIAS = 'character';
 
 /** What the board is read against for which of its pieces a seat is shown. */
 interface BoardSight {
@@ -214,74 +214,40 @@ const OUT_OF_THE_FOG =
     !isUnderFogAtMiddle(sight, snapshot, piece, cells(piece));
 
 /**
- * The kinds the board draws, each with how it is drawn, what it may be held in and who is shown it.
- * Nothing of a kind not listed is drawn for anybody, so a kind is drawn only once it says who sees it.
+ * How the board draws each kind it draws (`REPLAY_BOARD_PIECE_ALIASES`), what it may be held in and
+ * who is shown it. Nothing of a kind not listed is drawn for anybody, so a kind is drawn only once it
+ * says who sees it.
  */
-const BOARD_KINDS: ReadonlyMap<string, ReplayBoardKind> = new Map<string, ReplayBoardKind>([
-  [CHARACTER_ALIAS, { shape: ReplayPieceShape.Figure, heldIn: 'anything', shownTo: (s, one) => figureSeenBy(s, one) }],
-  ['card', { shape: ReplayPieceShape.Card, heldIn: 'nothing', shownTo: OUT_OF_THE_FOG((piece) => piece.size) }],
-  ['card-stack', { shape: ReplayPieceShape.Card, heldIn: 'anything', shownTo: OUT_OF_THE_FOG((piece) => piece.size) }],
-  [
-    'terrain',
-    {
-      shape: ReplayPieceShape.Terrain,
-      heldIn: 'its table',
-      shownTo: (s, one, piece) => blockShownTo(s, one) && !isFootprintUnderFog(s, one, piece),
-    },
-  ],
-  ['table-mask', { shape: ReplayPieceShape.Mask, heldIn: 'its table', shownTo: SHOWN_TO_ANY }],
-  ['text-note', { shape: ReplayPieceShape.Note, heldIn: 'anything', shownTo: OUT_OF_THE_FOG(() => 1) }],
-  ['dice-symbol', { shape: ReplayPieceShape.Die, heldIn: 'anything', shownTo: OUT_OF_THE_FOG((piece) => piece.size) }],
-  ['coin', { shape: ReplayPieceShape.Coin, heldIn: 'anything', shownTo: OUT_OF_THE_FOG((piece) => piece.size) }],
-  ['light-source', { shape: ReplayPieceShape.Light, heldIn: 'its table', shownTo: OUT_OF_THE_FOG(() => 1) }],
-  [
-    'floor-picture',
-    {
-      shape: ReplayPieceShape.FloorPicture,
-      heldIn: 'its table',
-      laidOnFloor: true,
-      shownTo: (s, one, piece) => !isFootprintUnderFog(s, one, piece),
-    },
-  ],
-]);
+const KIND_OF: Readonly<Record<ReplayBoardPieceAlias, ReplayBoardKind>> = {
+  [REPLAY_CHARACTER_ALIAS]: {
+    shape: ReplayPieceShape.Figure,
+    heldIn: 'anything',
+    shownTo: (s, one) => figureSeenBy(s, one),
+  },
+  card: { shape: ReplayPieceShape.Card, heldIn: 'nothing', shownTo: OUT_OF_THE_FOG((piece) => piece.size) },
+  'card-stack': { shape: ReplayPieceShape.Card, heldIn: 'anything', shownTo: OUT_OF_THE_FOG((piece) => piece.size) },
+  terrain: {
+    shape: ReplayPieceShape.Terrain,
+    heldIn: 'its table',
+    shownTo: (s, one, piece) => blockShownTo(s, one) && !isFootprintUnderFog(s, one, piece),
+  },
+  'table-mask': { shape: ReplayPieceShape.Mask, heldIn: 'its table', shownTo: SHOWN_TO_ANY },
+  'text-note': { shape: ReplayPieceShape.Note, heldIn: 'anything', shownTo: OUT_OF_THE_FOG(() => 1) },
+  'dice-symbol': { shape: ReplayPieceShape.Die, heldIn: 'anything', shownTo: OUT_OF_THE_FOG((piece) => piece.size) },
+  coin: { shape: ReplayPieceShape.Coin, heldIn: 'anything', shownTo: OUT_OF_THE_FOG((piece) => piece.size) },
+  'light-source': { shape: ReplayPieceShape.Light, heldIn: 'its table', shownTo: OUT_OF_THE_FOG(() => 1) },
+  'floor-picture': {
+    shape: ReplayPieceShape.FloorPicture,
+    heldIn: 'its table',
+    laidOnFloor: true,
+    shownTo: (s, one, piece) => !isFootprintUnderFog(s, one, piece),
+  },
+};
 
-/**
- * The kinds the board is read against besides those it draws: the table, for its size, its grid, its
- * pictures, its dark and its fog; the parties, for who sees through whose eyes; the record of where the
- * party has walked; the raised ground, which the eyes look over and hide behind; the patches of air
- * laid over the table, a bank nobody sees through and a pool of light or of dark; and the room's list
- * of states, for the looks the pictures of the pieces wearing them show. Who is in the room as what,
- * and which table is in view, come with events
- * of their own that carry their changes (`peer.role`, `table.change`).
- */
-const BOARD_CONTEXT_KINDS: ReadonlySet<string> = new Set([
-  TABLE_ALIAS,
-  'party',
-  'fog-memory',
-  'ground-field',
-  'ground-chunk',
-  'table-ambience',
-  REPLAY_STATUS_AILMENT_LIST_ALIAS,
-]);
-
-/** Whether objects of this kind are pieces drawn on the board. */
-export function isReplayBoardPieceAlias(aliasName: string): boolean {
-  return BOARD_KINDS.has(aliasName);
-}
-
-/**
- * Whether the board of a recording is rebuilt from objects of this kind: a kind it draws, or one it
- * is read against. A change to one of these, or to a part of one, has to reach the recording for the
- * board to stand as it did.
- */
-export function isReplayBoardSourceAlias(aliasName: string): boolean {
-  return BOARD_KINDS.has(aliasName) || BOARD_CONTEXT_KINDS.has(aliasName);
-}
-
-/** Every kind of object the board draws. */
-export function replayBoardKinds(): readonly string[] {
-  return [...BOARD_KINDS.keys()];
-}
+/** The kinds the board draws, in the order it reads them, each with how it is drawn and who sees it. */
+const BOARD_KINDS: ReadonlyMap<string, ReplayBoardKind> = new Map(
+  REPLAY_BOARD_PIECE_ALIASES.map((aliasName) => [aliasName, KIND_OF[aliasName]])
+);
 
 const CARD_ALIAS = 'card';
 const CARD_STACK_ALIAS = 'card-stack';
@@ -384,7 +350,7 @@ function readBoard(board: ReplayBoard): BoardReading | null {
     childrenOf: board.childrenOf,
     otherTables: new Set(
       board
-        .ofKind(TABLE_ALIAS)
+        .ofKind(REPLAY_TABLE_ALIAS)
         .filter((one) => one.identifier !== table.identifier)
         .map((one) => one.identifier)
     ),
@@ -579,7 +545,7 @@ function namedTo(
   const shown = new Set(drawn.map((piece) => piece.identifier));
   const named = new Set<string>();
   for (const snapshot of snapshots) {
-    if (snapshot.aliasName !== CHARACTER_ALIAS) continue;
+    if (snapshot.aliasName !== REPLAY_CHARACTER_ALIAS) continue;
     if (!viewer || isNamedTo(snapshot, viewer, (identifier) => shown.has(identifier), board)) {
       named.add(snapshot.identifier);
     }
