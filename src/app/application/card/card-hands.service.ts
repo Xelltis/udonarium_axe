@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, type Signal, signal } from '@angular/core';
+import { computed, inject, Injectable, type Signal, signal, untracked } from '@angular/core';
 import {
   CardGameService,
   type DealReceiver,
@@ -243,10 +243,17 @@ export class CardHandsService {
    * The cards in a hand, in the order its holder arranged them, handed on only as which cards it
    * holds or their order changes: a card that turns over or a card moved about the table elsewhere
    * leaves it as it was.
+   *
+   * The one handed out is kept for those who ask again while the hand holds cards. One kept for a hand
+   * that holds none is let go of as the next new one is made, so that the hands asked for once, as each
+   * character's whose menu was opened, do not pile up over a session; who still holds it still follows
+   * the hand.
    */
   handOf(holder: string): Signal<readonly Card[]> {
     let hand = this.hands.get(holder);
     if (!hand) {
+      const held = untracked(this.held);
+      for (const kept of this.hands.keys()) if (!held.has(kept)) this.hands.delete(kept);
       hand = computed(() => this.held().get(holder) ?? [], { equal: (a, b) => sameList(a, b) });
       this.hands.set(holder, hand);
     }

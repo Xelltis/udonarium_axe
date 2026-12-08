@@ -168,6 +168,22 @@ describe('CardHandsService', () => {
       expect(hand()).toHaveLength(2);
       expect(hand()).toContain(held);
     });
+
+    it('are kept for those who ask again while the hand holds cards, and let go of once it holds none', () => {
+      const held = card('other');
+      const other = service.handOf('other');
+      const empty = service.handOf('nobody');
+
+      service.handOf('somebody');
+      expect(service.handOf('other')).toBe(other);
+      expect(service.handOf('nobody')).not.toBe(empty);
+
+      held.toHand('somebody');
+      TestBed.inject(ObjectChangeService).notifyChanged(held.identifier);
+      service.handOf('anybody');
+      expect(service.handOf('other')).not.toBe(other);
+      expect(other()).toEqual([]);
+    });
   });
 
   describe('what this seat may do with a hand', () => {

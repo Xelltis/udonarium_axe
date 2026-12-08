@@ -134,9 +134,6 @@ export class HandOverviewPanelComponent {
   /** How the room shows the cards held in hands, which decides what this seat's own may show or hide. */
   private readonly handReveal = this.cardGame.handReveal;
 
-  /** The tile of each card the list has drawn, read again only as that card, the files or this seat changes. */
-  private tiles = new Map<Card, Signal<HandTile>>();
-
   /** The tiles of each hand the list draws, gathered again only as the hand or one of its tiles changes. */
   private hands = new Map<string, Signal<readonly HandTile[]>>();
 
@@ -351,19 +348,22 @@ export class HandOverviewPanelComponent {
   /**
    * The tiles of one hand in the order the list lays it out, gathered again only as which cards it
    * holds, their order, how this seat lays out the hands it works, or how one of them shows changes.
+   * The tile of each card is kept, read again only as that card, the files or this seat changes, for
+   * as long as the card stays in the hand, and let go of once it leaves.
    */
   private tilesOfHand(holder: string, worked: boolean): Signal<readonly HandTile[]> {
     const cards = this.cardHands.handOf(holder);
+    let shown = new Map<Card, Signal<HandTile>>();
     return computed<readonly HandTile[]>(
       () => {
         const sort = worked ? this.handSort.sort() : 'manual';
         const kept = new Map<Card, Signal<HandTile>>();
         const tiles = handOrderShown(cards(), worked, sort).map((card) => {
-          const tile = this.tiles.get(card) ?? this.tileOf(card);
+          const tile = shown.get(card) ?? this.tileOf(card);
           kept.set(card, tile);
           return tile();
         });
-        for (const [card, tile] of kept) this.tiles.set(card, tile);
+        shown = kept;
         return tiles;
       },
       { equal: (a, b) => sameList(a, b) }
