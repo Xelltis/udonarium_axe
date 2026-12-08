@@ -3,6 +3,7 @@ import { ChatReactionService } from '@axe/application/chat/chat-reaction.service
 import { Network } from '@axe/core/network/network';
 import { localDispatch } from '@axe/core/network/network-messaging';
 import { SERVER_FEATURE_VERSIONS } from '@axe/core/network/server/protocol-versions';
+import { MAX_REACTION_STAMP_LENGTH, MAX_REACTION_STAMPS } from '@axe/core/network/server/server-protocol';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatReaction } from '@axe/domain/chat/chat-reaction';
@@ -174,6 +175,19 @@ describe('ChatReactionService', () => {
       ['other', 'sfx:creepy'],
       ['me', 'sfx:creepy'],
     ]);
+  });
+
+  it('puts no stamp on past the most one record may hold, nor one named too long, and still takes one back', () => {
+    const message = line();
+    answer(message, 'me', 'わたし', Array.from({ length: MAX_REACTION_STAMPS }, (_, i) => `image:${i}`).join(' '));
+    const tooLong = `image:${'a'.repeat(MAX_REACTION_STAMP_LENGTH)}`;
+
+    expect(service.mayPutOn(message, 'seal:ok')).toBe(false);
+    expect(service.toggle(message, 'seal:ok')).toBe(false);
+    expect(service.toggle(message, 'image:0')).toBe(false);
+    expect(records()[0].stampIds).toHaveLength(MAX_REACTION_STAMPS - 1);
+    expect(service.mayPutOn(line(), tooLong)).toBe(false);
+    expect(service.toggle(line(), tooLong)).toBe(false);
   });
 
   it('counts each stamp on a line with who put it on, in the order they are offered', () => {

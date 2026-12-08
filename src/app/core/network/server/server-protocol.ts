@@ -63,6 +63,10 @@ export const ACCESS_TOKEN_SECONDS = 15 * 60;
 export const ASSET_TOKEN_SECONDS = 15 * 60;
 /** How long an invitation lasts, in seconds. */
 export const INVITE_SECONDS = 30 * 24 * 60 * 60;
+/** The most stamps one seat's record of the stamps on one line may hold, as a server keeps a guest to. */
+export const MAX_REACTION_STAMPS = 32;
+/** The longest identifier of a stamp in a record of the stamps on a line, as a server keeps a guest to. */
+export const MAX_REACTION_STAMP_LENGTH = 64;
 
 /** The WebSocket close code the server closes with after an error message. */
 export const CLOSE_CODE = 4000;

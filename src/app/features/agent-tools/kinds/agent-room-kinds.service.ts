@@ -568,6 +568,12 @@ export class AgentRoomKinds {
           : `There is no stamp ${stampId}. get_object on chat-reaction lists the stamps offered.`
       );
     }
+    if (!isOn && !this.reactions.mayPutOn(message, stampId)) {
+      throw new AgentToolError(
+        'not_allowed',
+        `This seat's stamps on the line are as many as one may put on, or ${stampId} is too long a name for one.`
+      );
+    }
     const on = this.reactions.toggle(message, stampId);
     return { line: message.identifier, stamp: stampId, on };
   }
