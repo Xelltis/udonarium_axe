@@ -509,6 +509,23 @@ describe('ChatLintService', () => {
     expect(codesOf(session)).toEqual([]);
   });
 
+  it("checks a look again as the room's list of states changes, the line typed once", async () => {
+    const { session } = watch('《見た目:猛毒》');
+    try {
+      expect(codesOf(session)).toEqual(['look.unknown']);
+
+      StatusAilmentCatalog.instance.ailments = [{ ...newStatusAilment('猛毒'), look: 'blink:flash/purple' }];
+      await Promise.resolve();
+      expect(codesOf(session)).toEqual([]);
+
+      StatusAilmentCatalog.instance.ailments = [newStatusAilment('猛毒')];
+      await Promise.resolve();
+      expect(codesOf(session)).toEqual(['look.noLook']);
+    } finally {
+      StatusAilmentCatalog.instance.ailments = [];
+    }
+  });
+
   it('looks the room over again for a change to the room, not for each letter typed', () => {
     const text = signal('{HP} :HP-1');
     const { session } = watch('', { text });
