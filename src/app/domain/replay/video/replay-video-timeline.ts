@@ -569,16 +569,17 @@ class TimelineBuilder {
   }
 
   /**
-   * Carries a character's move to the place it goes, whoever the video is made for: the stage is
-   * the same for everyone, as the novel mode's is, so a piece put out of sight leaves it for all. A
-   * move made while a line waits to be laid out waits with it.
+   * Carries a character to the place it goes, moved there or made there ({@link placeGoneTo}),
+   * whoever the video is made for: the stage is the same for everyone, as the novel mode's is, so a
+   * piece put out of sight, or made out of sight, is off it for all. A going made while a line waits
+   * to be laid out waits with it.
    */
   private followMove(event: ReplayEvent): void {
-    if (event.kind !== ReplayEventKind.ObjectMove || !this.isCharacter(event.targetId ?? '')) return;
-    const to = event.detail['to'];
-    const place = to !== null && typeof to === 'object' ? (to as Record<string, unknown>)['name'] : undefined;
-    if (typeof place !== 'string') return;
-    this.movesWaiting.push({ speaker: this.speakerAt(event.targetId ?? ''), place });
+    const identifier = event.targetId ?? '';
+    if (!this.isCharacter(identifier)) return;
+    const place = placeGoneTo(event);
+    if (place === null) return;
+    this.movesWaiting.push({ speaker: this.speakerAt(identifier), place });
     if (!this.pendingCommand) this.carryMoves();
   }
 
@@ -878,6 +879,26 @@ function beamOf(event: ReplayEvent): Omit<ReplayBeam, 'startMs'> | null {
 
 function placeOf(value: unknown): string {
   return String(((value ?? {}) as Record<string, unknown>)['name'] ?? '');
+}
+
+/**
+ * The place a piece goes to in an event: where a move puts it, or where it is made, as a copy made
+ * in the graveyard or a piece read in out of sight is, as its fields say as it is made. Null for any
+ * other event, and for one that names no place.
+ */
+function placeGoneTo(event: ReplayEvent): string | null {
+  const place =
+    event.kind === ReplayEventKind.ObjectMove
+      ? nameOfPlace(event.detail['to'])
+      : event.kind === ReplayEventKind.ObjectCreate && event.patch
+        ? nameOfPlace(syncValueOf(expandSyncPaths(event.patch.after), 'location'))
+        : undefined;
+  return typeof place === 'string' ? place : null;
+}
+
+/** The name a place is written with, where it is written as one. */
+function nameOfPlace(place: unknown): unknown {
+  return place !== null && typeof place === 'object' ? (place as Record<string, unknown>)['name'] : undefined;
 }
 
 /** What a dice command says besides the command itself: `2d6+3 attack` is for the attack. */

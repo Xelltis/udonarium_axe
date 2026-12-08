@@ -286,6 +286,32 @@ describe('laying a recording out as a video', () => {
       expect(stagesOf(timeline).at(-1)).toEqual(['img-a', 'img-b']);
     });
 
+    it('stands no character made out of sight, as a copy made in the graveyard, until it comes to the table', () => {
+      const made = (identifier: string, place: string) =>
+        event(
+          ReplayEventKind.ObjectCreate,
+          { aliasName: 'character' },
+          {
+            targetId: identifier,
+            patch: { identifier, aliasName: 'character', before: {}, after: { location: { name: place, x: 0, y: 0 } } },
+          }
+        );
+      const timeline = buildReplayVideoTimeline(
+        [
+          made('c-bob', 'graveyard'),
+          made('c-carol', 'table'),
+          character('c-alice', 'アリス', 'img-a', 'やあ'),
+          character('c-bob', 'ボブ', 'img-b', '……'),
+          character('c-carol', 'キャロル', 'img-c', 'どうも'),
+          move('c-bob', [0, 0], [0, 0], 'table'),
+          character('c-bob', 'ボブ', 'img-b', 'ただいま'),
+        ],
+        options({ isCharacter })
+      );
+
+      expect(stagesOf(timeline)).toEqual([['img-a'], ['img-a'], ['img-a', 'img-c'], ['img-a', 'img-c', 'img-b']]);
+    });
+
     it('stands no character that was already in the graveyard as the recording began', () => {
       const timeline = buildReplayVideoTimeline(
         [character('c-alice', 'アリス', 'img-a', 'やあ'), character('c-bob', 'ボブ', 'img-b', '……')],
