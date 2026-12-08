@@ -36,7 +36,8 @@ export class CardDealService {
       const gameMasterHoldsThem =
         getAuthorityPeerId() !== null && !isNetworkIsolated() && !PeerCursor.isMyselfGameMaster;
       const askGm = gameMasterHoldsThem ? this.t('feature.cardStack.message.dealWithheldAskGm') : '';
-      if (!(await this.confirm.ask(this.t('feature.cardStack.message.dealWithheld', { askGm })))) return null;
+      const asked = { message: this.t('feature.cardStack.message.dealWithheld', { askGm }), about: stack };
+      if (!(await this.confirm.ask(asked))) return null;
     }
     return to ? this.cardHands.dealTo(stack, to) : this.cardGame.dealAll(stack);
   }

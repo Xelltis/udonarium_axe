@@ -16,6 +16,7 @@ import { mayOpenWindowAbout, withdrawWhenOutOfSight } from '@axe/application/ui/
 import { LOAD_FAILURE_NOTICE, PANEL_FRAME_COMPONENT } from '@axe/application/ui/overlay-components';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { isTabbablePanel } from '@axe/application/ui/panel-drag-helpers';
+import { injectorHoldingDialogs } from '@axe/application/ui/window-dialogs';
 import { EventChannel } from '@axe/core/event/event-channel';
 import { Logger } from '@axe/core/logging/logger';
 import { GameObject } from '@axe/core/sync/game-object';
@@ -572,7 +573,8 @@ export class PanelService {
     if (!parentViewContainerRef) {
       parentViewContainerRef = windowLayer ?? this.overlays.mainLayer();
     }
-    const injector = parentViewContainerRef.injector;
+    const ended = new AbortController();
+    const injector = injectorHoldingDialogs(parentViewContainerRef.injector, ended.signal);
 
     const replaced = option?.single ? PanelService.singles.get(option.single) : undefined;
     const dockedHome = replaced?.frame?.docking() ? replaced.frame : null;
@@ -616,6 +618,7 @@ export class PanelService {
     // opened in without ever having gone away.
     bodyComponentRef.onDestroy(() => {
       stopWatchingSight();
+      ended.abort();
       childPanelService.frame = null;
       if (PanelService.standing.delete(childPanelService)) {
         PanelService.standingVersion.update((version) => version + 1);

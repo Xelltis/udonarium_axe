@@ -86,7 +86,7 @@ export class FloorPictureMenuService {
    * where the asking is dropped, where this seat may no longer change it, or where it is gone meanwhile.
    */
   async changePicture(picture: FloorPicture): Promise<void> {
-    const source = await this.picker.pick();
+    const source = await this.picker.pick(picture);
     if (!source || !this.rules.canEdit() || !picture.parent) return;
     picture.imageIdentifier = source.identifier;
   }

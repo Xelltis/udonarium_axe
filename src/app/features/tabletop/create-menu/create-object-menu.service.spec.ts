@@ -124,7 +124,7 @@ describe('CreateObjectMenuService', () => {
 
       manyEntry(made)!.action!();
 
-      await vi.waitFor(() => expect(open).toHaveBeenCalledWith(Dialog, expect.anything(), undefined));
+      await vi.waitFor(() => expect(open).toHaveBeenCalledWith(Dialog, expect.anything(), undefined, undefined));
     });
 
     it('says the page wants reloading when the dialogue cannot be fetched, and asks nothing', async () => {
@@ -171,7 +171,7 @@ describe('CreateObjectMenuService', () => {
       made.entries().find((entry) => entry.id === 'deck')!.make!(at);
 
       await vi.waitFor(() => expect(createDeck).toHaveBeenCalledWith(at, 'monsters', true));
-      expect(open).toHaveBeenCalledWith(Dialog, undefined, undefined);
+      expect(open).toHaveBeenCalledWith(Dialog, undefined, undefined, undefined);
     });
 
     it('makes no deck where the asking is dropped', async () => {

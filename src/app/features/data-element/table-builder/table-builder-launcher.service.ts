@@ -11,8 +11,12 @@ import type { TableBuilderOption } from '@axe/features/data-element/table-builde
  * Opens the table builder from wherever a sheet offers it, the heading's buttons of a wide sheet and
  * the group editor of a narrow one alike, and builds what it answers through
  * `DataElementEditService`, the one way a table is built.
+ *
+ * Provided by each component that offers it, so that the builder opens through the dialogs of the
+ * window the sheet stands in and goes with it, as the window is withdrawn from a seat that may no
+ * longer know of the piece (see `injectorHoldingDialogs`).
  */
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class TableBuilderLauncher {
   private readonly modalService = inject(ModalService);
   private readonly edit = inject(DataElementEditService);

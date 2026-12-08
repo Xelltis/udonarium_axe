@@ -396,13 +396,14 @@ describe('GameCharacterMenuService', () => {
 
       await service.resetPiece(character, 'everything');
 
-      expect(ask).toHaveBeenCalledExactlyOnceWith(
-        TestBed.inject(TRANSLATE_FN)('feature.character.contextMenu.resetConfirm_everything', {
+      expect(ask).toHaveBeenCalledExactlyOnceWith({
+        message: TestBed.inject(TRANSLATE_FN)('feature.character.contextMenu.resetConfirm_everything', {
           name: '勇者',
           buffs: 2,
           items: 1,
-        })
-      );
+        }),
+        about: character,
+      });
       expect([hit.value, buffsOf()]).toEqual([9, ['盾', '呪い']]);
       expect(tab.chatMessages).toHaveLength(0);
     });

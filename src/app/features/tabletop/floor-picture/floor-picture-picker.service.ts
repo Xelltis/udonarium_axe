@@ -1,7 +1,9 @@
-import { inject, Injectable, InjectionToken, Type } from '@angular/core';
+import { inject, Injectable, InjectionToken, Injector, Type } from '@angular/core';
 import { ImageService } from '@axe/application/storage/image.service';
 import type { FloorPictureSource } from '@axe/application/tabletop/floor-picture.service';
 import { ModalService } from '@axe/application/ui/modal.service';
+import { whileInSight } from '@axe/application/ui/out-of-sight-windows';
+import type { GameObject } from '@axe/core/sync/game-object';
 import { loadImage } from '@axe/core/util/load-image';
 import { floorPictureNameOf } from '@axe/domain/tabletop/floor-picture';
 import { loadFileSelecter } from '@axe/ui/components/file-selecter/file-selecter-loader';
@@ -27,13 +29,21 @@ export class FloorPicturePickerService {
   private readonly modals = inject(ModalService);
   private readonly images = inject(ImageService);
   private readonly loadPicker = inject(FLOOR_PICTURE_PICKER_LOADER);
+  private readonly injector = inject(Injector);
 
   /**
    * Asks for a picture, and answers it named after its file, without the file's kind, with its size in
-   * its own pixels where it can be read in time; null where the asking is dropped.
+   * its own pixels where it can be read in time; null where the asking is dropped. Asked for a picture
+   * already laid, to change it, the dialogue goes unanswered once this seat may no longer know of that
+   * one, as a window about it would (see `whileInSight`), and opens nothing where it may not already.
    */
-  async pick(): Promise<FloorPictureSource | null> {
-    const identifier = await this.modals.openLazy<string>(this.loadPicker).catch(() => null);
+  async pick(about?: GameObject): Promise<FloorPictureSource | null> {
+    const kept = about ? whileInSight(this.injector, about) : null;
+    if (about && !kept) return null;
+    const identifier = await this.modals
+      .openLazy<string>(this.loadPicker, undefined, undefined, kept?.signal)
+      .catch(() => null)
+      .finally(() => kept?.stop());
     if (!identifier) return null;
     const image = this.images.getEmptyOr(identifier);
     return { identifier, name: floorPictureNameOf(image.name), size: await sizeOf(image.url) };

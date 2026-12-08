@@ -126,6 +126,7 @@ export const STEP_COMMIT_MS = 450;
     ElementTemplateMenuComponent,
     TextFormatSwitchComponent,
   ],
+  providers: [TableBuilderLauncher],
   host: {
     class:
       "relative [&.elm-drop-before]:before:content-[''] [&.elm-drop-before]:before:absolute [&.elm-drop-before]:before:inset-x-0 [&.elm-drop-before]:before:top-0 [&.elm-drop-before]:before:h-0.5 [&.elm-drop-before]:before:max-h-[calc(var(--gde-row-min)*1.5)] [&.elm-drop-before]:before:bg-ui-accent [&.elm-drop-before]:before:z-10 [&.elm-drop-before]:before:pointer-events-none [&.elm-drop-before]:before:rounded-[1px] [&.elm-drop-after]:after:content-[''] [&.elm-drop-after]:after:absolute [&.elm-drop-after]:after:inset-x-0 [&.elm-drop-after]:after:bottom-0 [&.elm-drop-after]:after:h-0.5 [&.elm-drop-after]:after:bg-ui-accent [&.elm-drop-after]:after:z-10 [&.elm-drop-after]:after:pointer-events-none [&.elm-drop-after]:after:rounded-[1px]",
@@ -155,7 +156,6 @@ export class GameDataElementComponent {
   private readonly rolePermission = inject(RolePermissionService);
   private readonly resourceSliders = inject(ResourceSliderService);
   private readonly edit = inject(DataElementEditService);
-  private readonly tableBuilder = inject(TableBuilderLauncher);
   private readonly bottomSheet = inject(BottomSheetService);
   private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
   /** Whether the screen is a touch screen, where a handle is dragged by the finger rather than the browser. */
@@ -917,13 +917,13 @@ export class GameDataElementComponent {
       case 'tableView':
         return this.toggleTableViewMode();
       case 'buildTable':
-        void this.tableBuilder.buildTable(this.gameDataElement());
+        void this.injector.get(TableBuilderLauncher).buildTable(this.gameDataElement());
         return;
       case 'editAsRows':
         this.edit.toggleEditAsRows(this.gameDataElement());
         return;
       case 'addTable':
-        void this.tableBuilder.addTable(this.gameDataElement());
+        void this.injector.get(TableBuilderLauncher).addTable(this.gameDataElement());
         return;
       case 'duplicate':
         return this.duplicateElement();

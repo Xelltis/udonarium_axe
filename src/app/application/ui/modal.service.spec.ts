@@ -44,8 +44,21 @@ describe('ModalService', () => {
 
       const answer = await service.openLazy<string>(() => Promise.resolve(Dialog), { width: 3 });
 
-      expect(open).toHaveBeenCalledWith(Dialog, { width: 3 }, undefined);
+      expect(open).toHaveBeenCalledWith(Dialog, { width: 3 }, undefined, undefined);
       expect(answer).toBe('answer');
+    });
+
+    it('opens nothing for a window that went while the dialog was on its way', async () => {
+      const service = TestBed.inject(ModalService);
+      const ended = new AbortController();
+      let arrive: (dialog: typeof Dialog) => void = () => undefined;
+
+      const answer = service.heldUntil(ended.signal).openLazy(() => new Promise((resolve) => (arrive = resolve)));
+      ended.abort();
+      arrive(Dialog);
+
+      await expect(answer).resolves.toBeNull();
+      expect(service.isShow).toBe(false);
     });
 
     it('says the page wants reloading where the dialog cannot be fetched, and opens nothing', async () => {

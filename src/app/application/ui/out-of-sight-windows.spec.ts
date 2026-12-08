@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   inject,
+  Injector,
   input,
   viewChild,
   ViewContainerRef,
@@ -12,7 +13,14 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { BottomSheetRef, BottomSheetService } from '@axe/application/ui/bottom-sheet.service';
-import { BOTTOM_SHEET_FRAME_COMPONENT, ContentFrame } from '@axe/application/ui/overlay-components';
+import { ConfirmService } from '@axe/application/ui/confirm.service';
+import { ModalService } from '@axe/application/ui/modal.service';
+import {
+  BOTTOM_SHEET_FRAME_COMPONENT,
+  CONFIRM_DIALOG_COMPONENT,
+  ContentFrame,
+  MODAL_FRAME_COMPONENT,
+} from '@axe/application/ui/overlay-components';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
@@ -43,12 +51,46 @@ class AboutBodyComponent {
 
   constructor() {
     const withdrawn = withdrawnWindow();
+    AboutBodyComponent.dialogs.push(inject(ModalService));
+    AboutBodyComponent.questions.push(inject(ConfirmService));
     inject(DestroyRef).onDestroy(() => {
       if (!withdrawn()) AboutBodyComponent.writes.push('half typed');
     });
   }
 
   static writes: string[] = [];
+
+  /** What each content was given to open its dialogs through, the latest last. */
+  static dialogs: ModalService[] = [];
+
+  /** What each content was given to ask its questions through, the latest last. */
+  static questions: ConfirmService[] = [];
+}
+
+/** A dialog opened through what a window's content was given, in a layer that only notes whether it is up. */
+function openDialogThrough(dialogs: ModalService): { answer: Promise<unknown>; isUp: () => boolean } {
+  let up = false;
+  let gone: (() => void) | undefined;
+  const frame = {
+    instance: { content: () => ({ createComponent: () => ({ instance: {} }) }) },
+    destroy: () => {
+      up = false;
+      gone?.();
+    },
+    onDestroy: (callback: () => void) => (gone = callback),
+  };
+  const layer = {
+    injector: Injector.create({
+      providers: [{ provide: MODAL_FRAME_COMPONENT, useValue: class {} }],
+      parent: TestBed.inject(Injector),
+    }),
+    length: 0,
+    createComponent: () => {
+      up = true;
+      return frame;
+    },
+  } as unknown as ViewContainerRef;
+  return { answer: dialogs.open(class {}, { title: 'picture' }, layer), isUp: () => up };
 }
 
 @Component({
@@ -102,7 +144,9 @@ describe('the windows about something a seat may lose sight of', () => {
   let standingBefore: Set<PanelService>;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS, ...DOCKING_PROVIDERS] });
+    TestBed.configureTestingModule({
+      providers: [...TEST_PROVIDERS, ...DOCKING_PROVIDERS, { provide: CONFIRM_DIALOG_COMPONENT, useValue: class {} }],
+    });
     table = new GameTable();
     table.width = 10;
     table.height = 10;
@@ -114,6 +158,8 @@ describe('the windows about something a seat may lose sight of', () => {
     concealment = TestBed.inject(ConcealmentService);
     standingBefore = new Set(panels.standingPanels());
     AboutBodyComponent.writes = [];
+    AboutBodyComponent.dialogs = [];
+    AboutBodyComponent.questions = [];
   });
 
   afterEach(() => {
@@ -340,6 +386,103 @@ describe('the windows about something a seat may lose sight of', () => {
     expect(stands(panel)).toBe(false);
   });
 
+  it('takes away unanswered a dialog opened from a panel withdrawn, and opens none asked for from it after', async () => {
+    const piece = onTable(GameCharacter.create('ゴブリン', 1, ''));
+    openAbout(piece);
+    await settle();
+    const fromPanel = AboutBodyComponent.dialogs.at(-1)!;
+    const picking = openDialogThrough(fromPanel);
+    expect(picking.isUp()).toBe(true);
+    expect(TestBed.inject(ModalService).isShow).toBe(true);
+
+    concealment.conceal(piece);
+    await settle();
+
+    expect(picking.isUp()).toBe(false);
+    await expect(picking.answer).resolves.toBeNull();
+    expect(TestBed.inject(ModalService).isShow).toBe(false);
+    const late = openDialogThrough(fromPanel);
+    expect(late.isUp()).toBe(false);
+    await expect(late.answer).resolves.toBeNull();
+  });
+
+  it('leaves up a dialog opened from a panel that stays', async () => {
+    const piece = onTable(GameCharacter.create('ゴブリン', 1, ''));
+    const other = onTable(GameCharacter.create('オーク', 1, ''));
+    openAbout(piece);
+    await settle();
+    const picking = openDialogThrough(AboutBodyComponent.dialogs.at(-1)!);
+
+    concealment.conceal(other);
+    await settle();
+
+    expect(picking.isUp()).toBe(true);
+  });
+
+  /** Stands for the dialog every question opens in, held up until whatever it was opened with aborts. */
+  function questionsHeldUp(): { up: () => number } {
+    let up = 0;
+    vi.spyOn(TestBed.inject(ModalService), 'open').mockImplementation(
+      (_component, _option, _layer, signal) =>
+        new Promise((resolve) => {
+          up++;
+          signal?.addEventListener('abort', () => {
+            up--;
+            resolve(null as never);
+          });
+        })
+    );
+    return { up: () => up };
+  }
+
+  it('takes away a question asked from a panel withdrawn, answering no', async () => {
+    const shown = questionsHeldUp();
+    const piece = onTable(GameCharacter.create('ゴブリン', 1, ''));
+    openAbout(piece);
+    await settle();
+    const fromPanel = AboutBodyComponent.questions.at(-1)!;
+    expect(fromPanel).not.toBe(TestBed.inject(ConfirmService));
+    const asking = fromPanel.ask('この画像を外しますか？');
+    expect(shown.up()).toBe(1);
+
+    concealment.conceal(piece);
+    await settle();
+
+    await expect(asking).resolves.toBe(false);
+    expect(shown.up()).toBe(0);
+  });
+
+  describe('a question about a thing, asked from a menu', () => {
+    it('is taken away once this seat may no longer know of the thing, answering no', async () => {
+      const shown = questionsHeldUp();
+      const piece = onTable(GameCharacter.create('ゴブリン', 1, ''));
+      const asking = TestBed.inject(ConfirmService).ask({ message: 'リセットしますか？', about: piece });
+      await settle();
+      expect(shown.up()).toBe(1);
+
+      concealment.conceal(piece);
+      await settle();
+
+      await expect(asking).resolves.toBe(false);
+      expect(shown.up()).toBe(0);
+    });
+
+    it('is answered no at once about a thing already out of sight, and stays about one in sight', async () => {
+      const shown = questionsHeldUp();
+      const away = onTable(GameCharacter.create('ゴブリン', 1, ''));
+      const here = onTable(GameCharacter.create('オーク', 1, ''));
+      concealment.conceal(away);
+      await settle();
+
+      await expect(TestBed.inject(ConfirmService).ask({ message: '?', about: away })).resolves.toBe(false);
+      void TestBed.inject(ConfirmService).ask({ message: '?', about: here });
+      concealment.conceal(onTable(GameCharacter.create('スライム', 1, '')));
+      await settle();
+
+      expect(shown.up()).toBe(1);
+    });
+  });
+
   describe('a panel asked for', () => {
     it('opens nothing about a thing out of sight, or gone from the room, by the time it arrives', async () => {
       const npc = onTable(GameCharacter.create('ゴブリン', 1, ''));
@@ -396,6 +539,20 @@ describe('the windows about something a seat may lose sight of', () => {
       expect(ref.isOpen).toBe(false);
       expect(ref.isWithdrawn).toBe(true);
       expect(AboutBodyComponent.writes).toEqual([]);
+    });
+
+    it('takes away unanswered a dialog opened from the sheet as it is withdrawn', async () => {
+      const piece = onTable(GameCharacter.create('ゴブリン', 1, ''));
+      openSheet(piece.detailDataElement!);
+      await settle();
+      const picking = openDialogThrough(AboutBodyComponent.dialogs.at(-1)!);
+      expect(picking.isUp()).toBe(true);
+
+      concealment.conceal(piece);
+      await settle();
+
+      expect(picking.isUp()).toBe(false);
+      await expect(picking.answer).resolves.toBeNull();
     });
 
     it('stays for the master', async () => {

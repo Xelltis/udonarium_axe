@@ -121,7 +121,7 @@ describe('DataElementGroupEditorComponent', () => {
     expect(open(basic).querySelector('[data-testid="group-editor-build-table"]')).toBeNull();
     TestBed.resetTestingModule();
     const host = open(extra);
-    const build = vi.spyOn(TestBed.inject(TableBuilderLauncher), 'buildTable').mockResolvedValue(true);
+    const build = vi.spyOn(TableBuilderLauncher.prototype, 'buildTable').mockResolvedValue(true);
 
     press(host, 'group-editor-build-table');
 
@@ -146,7 +146,7 @@ describe('DataElementGroupEditorComponent', () => {
   it('adds a table through the table builder, and hands over to the table it adds', async () => {
     const { resources, extra } = sheet();
     const host = open(resources);
-    vi.spyOn(TestBed.inject(TableBuilderLauncher), 'addTable').mockResolvedValue(extra);
+    vi.spyOn(TableBuilderLauncher.prototype, 'addTable').mockResolvedValue(extra);
 
     press(host, 'group-editor-add-table');
     await fixture.whenStable();

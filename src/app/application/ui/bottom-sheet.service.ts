@@ -2,6 +2,7 @@ import { ComponentRef, inject, Injectable, InjectionToken, Injector, Type, ViewC
 import { withdrawWhenOutOfSight } from '@axe/application/ui/out-of-sight-windows';
 import { BOTTOM_SHEET_FRAME_COMPONENT, ContentFrame } from '@axe/application/ui/overlay-components';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
+import { injectorHoldingDialogs } from '@axe/application/ui/window-dialogs';
 import { GameObject } from '@axe/core/sync/game-object';
 
 /** How a sheet opens: what it is called, how tall it is, and what opened it. */
@@ -138,13 +139,11 @@ export class BottomSheetService {
       size: options.size ?? 'auto',
       zIndex: bottomSheetLayer(hostPanelLayer(options.host)),
     };
-    const injector = Injector.create({
-      providers: [
-        { provide: BottomSheetRef, useValue: ref },
-        { provide: BOTTOM_SHEET_FRAME_OPTIONS, useValue: frameOptions },
-      ],
-      parent: options.injector ?? layer.injector,
-    });
+    const ended = new AbortController();
+    const injector = injectorHoldingDialogs(options.injector ?? layer.injector, ended.signal, [
+      { provide: BottomSheetRef, useValue: ref },
+      { provide: BOTTOM_SHEET_FRAME_OPTIONS, useValue: frameOptions },
+    ]);
 
     const frame: ComponentRef<ContentFrame> = layer.createComponent(frameClass, {
       index: layer.length,
@@ -166,6 +165,7 @@ export class BottomSheetService {
     this.open$.push(ref as BottomSheetRef);
     ref.attach(() => frame.destroy());
     frame.onDestroy(() => {
+      ended.abort();
       const index = this.open$.indexOf(ref as BottomSheetRef);
       if (index >= 0) this.open$.splice(index, 1);
       ref.close(null);

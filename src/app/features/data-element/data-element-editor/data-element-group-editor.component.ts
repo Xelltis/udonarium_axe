@@ -47,6 +47,7 @@ let nextEditorId = 0;
   templateUrl: './data-element-group-editor.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DataElementTypeGridComponent, GameDataElementFieldOptionsComponent, TranslocoModule],
+  providers: [TableBuilderLauncher],
   host: { class: 'block' },
 })
 export class DataElementGroupEditorComponent {

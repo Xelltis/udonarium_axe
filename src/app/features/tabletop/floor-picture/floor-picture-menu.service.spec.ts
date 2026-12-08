@@ -21,6 +21,7 @@ describe('FloorPictureMenuService', () => {
   let opened: PieceMenuModel | null;
   const openSheet = vi.fn();
   let picked: { identifier: string; name: string; size: null } | null;
+  const askedAbout: unknown[] = [];
 
   function seatAs(role: PeerRole): void {
     PeerCursor.myCursor = { userId: 'me', role, isGameMaster: role === PeerRole.GameMaster } as PeerCursor;
@@ -33,7 +34,15 @@ describe('FloorPictureMenuService', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     TestBed.overrideProvider(ObjectPanelService, { useValue: { openFloorPictureSheet: openSheet } });
-    TestBed.overrideProvider(FloorPicturePickerService, { useValue: { pick: () => Promise.resolve(picked) } });
+    TestBed.overrideProvider(FloorPicturePickerService, {
+      useValue: {
+        pick: (about?: unknown) => {
+          askedAbout.push(about);
+          return Promise.resolve(picked);
+        },
+      },
+    });
+    askedAbout.length = 0;
     vi.spyOn(SoundEffect, 'play').mockImplementation(() => undefined);
     menus = TestBed.inject(FloorPictureMenuService);
     opened = null;
@@ -98,6 +107,7 @@ describe('FloorPictureMenuService', () => {
   it('lays the picture asked for in place of its own, unless the seat or the picture is gone meanwhile', async () => {
     await menus.changePicture(picture);
     expect(picture.imageIdentifier).toBe('other');
+    expect(askedAbout).toEqual([picture]);
 
     picked = { identifier: 'third', name: 'third', size: null };
     seatAs(PeerRole.Guest);

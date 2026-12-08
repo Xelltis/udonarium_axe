@@ -336,7 +336,7 @@ export class GameCharacterMenuService {
       buffs: reach.buffs,
       items: reach.items,
     });
-    if (!(await this.confirm.ask(asked))) return;
+    if (!(await this.confirm.ask({ message: asked, about: char }))) return;
     this.pieceReset.run(this.pieceReset.withParts(char), request, (done) =>
       doesAnything(done)
         ? encodeI18nMessage(`feature.character.contextMenu.resetDone_${choice}`, {

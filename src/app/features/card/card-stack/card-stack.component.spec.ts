@@ -98,7 +98,12 @@ describe('CardStackComponent', () => {
         markLoadedWithheld(false, false);
       }
 
-      expect(ask.mock.calls.map(([question]) => String(question).includes(askGm))).toEqual([true, false, false]);
+      expect(ask.mock.calls.map(([question]) => (question as { message: string }).message.includes(askGm))).toEqual([
+        true,
+        false,
+        false,
+      ]);
+      expect(ask.mock.calls.map(([question]) => (question as { about?: unknown }).about)).toEqual([deck, deck, deck]);
       deck.destroy();
     });
 
