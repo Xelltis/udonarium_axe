@@ -10,11 +10,11 @@ import { FloorPictureService } from '@axe/application/tabletop/floor-picture.ser
 import { NpcDragService } from '@axe/application/tabletop/npc-drag.service';
 import { TableFocusService } from '@axe/application/tabletop/table-focus.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
-import { ContextMenuAction, ContextMenuSeparator, ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { PieceDragGhostService } from '@axe/application/ui/piece-drag-ghost.service';
 import { buildSurfaceSwitchContextMenu } from '@axe/application/ui/surface-switch-context-menu';
-import { buildCopyAction, buildLockToggleAction } from '@axe/application/ui/tabletop-context-menu-actions';
+import { buildCopyAction } from '@axe/application/ui/tabletop-context-menu-actions';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { documentOf } from '@axe/core/util/dom-node';
@@ -27,6 +27,10 @@ import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { TableSurface, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { bulkVisionTarget, disagreeingVisionFields } from '@axe/domain/tabletop/vision-bulk';
 import { buildDisclosureContextMenu } from '@axe/features/disclosure/disclosure-context-menu';
+import {
+  buildFloorPictureRowMenu,
+  buildObjectRowMenu,
+} from '@axe/features/gm-object-list/game-object-list-context-menu';
 import {
   buildObjectRow,
   isDisclosable,
@@ -318,69 +322,44 @@ export class GameObjectListPanelComponent {
     object.setLocation(destination);
   }
 
+  /** The menu of a row, as `buildObjectRowMenu` and `buildFloorPictureRowMenu` lay it out. */
   private buildRowMenu(row: ObjectRow): ContextMenuAction[] {
     const object = row.object;
-    if (object instanceof FloorPicture) return this.buildFloorPictureRowMenu(row, object);
-    const gridSize = this.tabletopService.gridSize();
-    const actions: ContextMenuAction[] = [];
-
-    if (row.locationKind === 'table') {
-      actions.push({ name: this.t('feature.gmObjectList.menu.focus'), action: () => this.focusRow(row) });
-    }
-    actions.push({ name: this.t('feature.gmObjectList.menu.detail'), action: () => this.openDetail(object) });
-
-    actions.push(ContextMenuSeparator, {
-      name: this.t('feature.gmObjectList.menu.move'),
-      subActions: [
-        { name: this.t('feature.gmObjectList.menu.moveTable'), action: () => this.moveTo(object, 'table') },
-        { name: this.t('feature.gmObjectList.menu.moveCommon'), action: () => this.moveTo(object, 'common') },
-        { name: this.t('feature.gmObjectList.menu.moveGraveyard'), action: () => this.moveTo(object, 'graveyard') },
-      ],
-    });
-    actions.push(...buildSurfaceSwitchContextMenu(object, this.tabletopService.currentTable, this.t));
-
-    actions.push(
-      ContextMenuSeparator,
-      buildLockToggleAction(this.isLocked(object), (next) => this.setLocked(object, next), this.t),
-      buildCopyAction(object, gridSize, this.t)
-    );
-
-    if (isDisclosable(object)) {
-      const clearOwner = object instanceof DiceSymbol ? () => this.diceRoll.reveal(object) : undefined;
-      actions.push(...buildDisclosureContextMenu(object, this.t, this.disclosure, clearOwner));
-    }
-
-    actions.push(ContextMenuSeparator, {
-      name: this.t('feature.gmObjectList.menu.delete'),
-      action: () => object.destroy(),
-    });
-    return actions;
-  }
-
-  /**
-   * The menu of a picture laid on the floor in the list: finding it on the table, its sheet, its lock, a
-   * copy of it beside it and deleting it. It lies on its table alone, so it is sent nowhere else.
-   */
-  private buildFloorPictureRowMenu(row: ObjectRow, picture: FloorPicture): ContextMenuAction[] {
-    return [
-      ...(row.locationKind === 'table'
-        ? [{ name: this.t('feature.gmObjectList.menu.focus'), action: () => this.focusRow(row) }]
-        : []),
-      {
-        name: this.t('feature.floorPicture.menu.edit'),
-        action: () => this.objectPanels.openFloorPictureSheet(picture),
-      },
-      ContextMenuSeparator,
-      buildLockToggleAction(picture.isLock, (next) => (picture.isLock = next), this.t),
-      {
-        name: this.t('feature.tabletop.contextMenu.copy'),
-        action: () => {
-          if (this.floorPictures.copy(picture)) SoundEffect.play(PresetSound.cardPut);
+    const focus = row.locationKind === 'table' ? () => this.focusRow(row) : null;
+    if (object instanceof FloorPicture) {
+      return buildFloorPictureRowMenu(
+        object.isLock,
+        {
+          focus,
+          edit: () => this.objectPanels.openFloorPictureSheet(object),
+          setLocked: (next) => (object.isLock = next),
+          copy: () => {
+            if (this.floorPictures.copy(object)) SoundEffect.play(PresetSound.cardPut);
+          },
+          remove: () => object.destroy(),
         },
+        this.t
+      );
+    }
+    const clearOwner = object instanceof DiceSymbol ? () => this.diceRoll.reveal(object) : undefined;
+    return buildObjectRowMenu(
+      this.isLocked(object),
+      {
+        focus,
+        openDetail: () => this.openDetail(object),
+        moveTo: (destination) => this.moveTo(object, destination),
+        setLocked: (next) => this.setLocked(object, next),
+        remove: () => object.destroy(),
       },
-      ContextMenuSeparator,
-      { name: this.t('feature.gmObjectList.menu.delete'), action: () => picture.destroy() },
-    ];
+      {
+        surfaces: buildSurfaceSwitchContextMenu(object, this.tabletopService.currentTable, this.t),
+        copy: buildCopyAction(object, this.tabletopService.gridSize(), this.t),
+        disclosure: isDisclosable(object)
+          ? buildDisclosureContextMenu(object, this.t, this.disclosure, clearOwner)
+          : [],
+      },
+      this.t
+    );
   }
 
   private isLocked(object: TabletopObject): boolean {
