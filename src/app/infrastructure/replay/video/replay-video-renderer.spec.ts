@@ -129,6 +129,24 @@ describe('drawing a replay video', () => {
   });
 
   it('moves the words of a cut-in telling the time on with each frame of its showing', () => {
+    const { renderer, cutIn } = clockedCutIn(3000);
+
+    expect(cutIn.kind).toBe('cut-in');
+    expect(textsAt(renderer, cutIn.startMs + 100)).toContain('0:00/0:03');
+    expect(textsAt(renderer, cutIn.startMs + 1_100)).toContain('0:01/0:02');
+    expect(textsAt(renderer, cutIn.startMs + 2_100)).toContain('0:02/0:01');
+  });
+
+  it('counts the time a cut-in stayed up on the day, not the time the video shows it, and none for one left until closed', () => {
+    const lasting = clockedCutIn(30_000);
+    expect(textsAt(lasting.renderer, lasting.cutIn.startMs + 1_100)).toContain('0:01/0:29');
+
+    const open = clockedCutIn(0);
+    expect(textsAt(open.renderer, open.cutIn.startMs + 1_100)).toContain('0:01/--:--');
+  });
+
+  /** A cut-in of three seconds in the video that tells the time, having stayed up for `playbackMs` on the day. */
+  function clockedCutIn(playbackMs: number) {
     const scenes = cutInScenesOf([
       {
         identifier: 'scene-1',
@@ -153,7 +171,7 @@ describe('drawing a replay video', () => {
         viewer: { userId: '', role: PeerRole.Guest },
         text: { lang: 'ja', decode: (text) => text, t: (key) => key },
         subtitle: { measure: (text) => text.length, maxWidth: layout.text.maxWidth, maxLines: layout.text.maxLines },
-        cutInOf: () => ({ imageIdentifier: '', scene: scenes.get('cut-1') ?? null, durationMs: 3000 }),
+        cutInOf: () => ({ imageIdentifier: '', scene: scenes.get('cut-1') ?? null, durationMs: 3000, playbackMs }),
       }
     );
     const renderer = new ReplayVideoRenderer({
@@ -163,13 +181,8 @@ describe('drawing a replay video', () => {
       assets: noPictures,
       fontFamily: 'sans-serif',
     });
-    const cutIn = timeline.segments[0];
-
-    expect(cutIn.kind).toBe('cut-in');
-    expect(textsAt(renderer, cutIn.startMs + 100)).toContain('0:00/0:03');
-    expect(textsAt(renderer, cutIn.startMs + 1_100)).toContain('0:01/0:02');
-    expect(textsAt(renderer, cutIn.startMs + 2_100)).toContain('0:02/0:01');
-  });
+    return { renderer, cutIn: timeline.segments[0] };
+  }
 
   it('stands the speakers on the novel stage, the one speaking larger', () => {
     const assets: ReplayFrameAssets = {

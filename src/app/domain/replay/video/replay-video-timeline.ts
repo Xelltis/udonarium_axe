@@ -73,7 +73,13 @@ export interface ReplaySubtitleBox {
 export interface ReplayVideoCutIn {
   imageIdentifier: string;
   scene: ReplayCutInScene | null;
+  /** How long it is shown in the video, before the video's own bounds; 0 where it says nothing. */
   durationMs: number;
+  /**
+   * How long it stayed up on the day, in ms, as the room plays it (`playbackMsOf`), 0 where it stayed
+   * until closed: what its words telling the time count down from.
+   */
+  playbackMs: number;
 }
 
 export interface ReplayVideoTimelineOptions {
@@ -206,6 +212,8 @@ export interface ReplayCutInSegment extends ReplaySegmentBase {
   scene: ReplayCutInScene | null;
   /** When it was played on the day, in ms since the epoch, which its words telling the time read from. */
   recordedAt: number;
+  /** How long it stayed up on the day, in ms, 0 where it stayed until closed (`ReplayVideoCutIn.playbackMs`). */
+  playbackMs: number;
 }
 
 /** How a piece moves in a beat of the board. */
@@ -482,6 +490,7 @@ class TimelineBuilder {
           imageIdentifier: cutIn.imageIdentifier,
           scene: cutIn.scene,
           recordedAt: event.at,
+          playbackMs: cutIn.playbackMs,
         });
         return;
       }

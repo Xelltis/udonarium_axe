@@ -3,6 +3,7 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { PUBLIC_VISIBILITY, type ReplayEvent, ReplayEventKind } from '@axe/domain/replay/replay-event';
 import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
 import {
+  type ReplayCutInSegment,
   type ReplayLineSegment,
   ReplayVideoPacing,
   ReplayVideoStyle,
@@ -157,6 +158,34 @@ describe('ReplayVideoProduction', () => {
 
     expect(standing(startingIn('table'))).toEqual(['img-hero']);
     expect(standing(startingIn('graveyard'))).toEqual([]);
+  });
+
+  it('tells a cut-in the time it stayed up on the day, as the room plays it, whatever the video shows it for', () => {
+    const played: ReplayEvent = {
+      seq: 1,
+      at: 10,
+      t: 10,
+      kind: ReplayEventKind.MediaCutIn,
+      actorId: 'alice',
+      targetId: 'cut-1',
+      detail: { isStart: true, soundOnly: false },
+      visibility: PUBLIC_VISIBILITY,
+    };
+    const cutIn = (attributes: Record<string, unknown>) =>
+      productionOf([played], {
+        base: [
+          ...base,
+          {
+            identifier: 'cut-1',
+            aliasName: 'cut-in',
+            syncData: { attributes: { imageIdentifier: 'img', ...attributes } },
+          },
+        ],
+      }).timeline.segments[0] as ReplayCutInSegment;
+
+    expect(cutIn({ outTime: 30 })).toMatchObject({ kind: 'cut-in', durationMs: 8_000, playbackMs: 30_000 });
+    expect(cutIn({ outTime: 0 })).toMatchObject({ kind: 'cut-in', playbackMs: 0 });
+    expect(cutIn({ outTime: 2, isLoop: true })).toMatchObject({ kind: 'cut-in', durationMs: 2_000, playbackMs: 2_000 });
   });
 
   it('is ready at once for a moment with no pictures to wait for', async () => {

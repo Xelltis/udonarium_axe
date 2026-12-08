@@ -441,7 +441,7 @@ describe('laying a recording out as a video', () => {
     it('plays a cut-in that shows a picture', () => {
       const timeline = buildReplayVideoTimeline(
         [event(ReplayEventKind.MediaCutIn, { isStart: true, soundOnly: false }, { targetId: 'cut-1' })],
-        options({ cutInOf: () => ({ imageIdentifier: 'img-cut', scene: null, durationMs: 2_000 }) })
+        options({ cutInOf: () => ({ imageIdentifier: 'img-cut', scene: null, durationMs: 2_000, playbackMs: 30_000 }) })
       );
 
       expect(timeline.segments[0]).toMatchObject({ kind: 'cut-in', imageIdentifier: 'img-cut', durationMs: 2_000 });
@@ -455,16 +455,21 @@ describe('laying a recording out as a video', () => {
       );
       const timeline = buildReplayVideoTimeline(
         [played],
-        options({ cutInOf: () => ({ imageIdentifier: 'img-cut', scene: null, durationMs: 2_000 }) })
+        options({ cutInOf: () => ({ imageIdentifier: 'img-cut', scene: null, durationMs: 2_000, playbackMs: 30_000 }) })
       );
 
-      expect(timeline.segments[0]).toMatchObject({ kind: 'cut-in', recordedAt: 1_764_600_000_000 });
+      expect(timeline.segments[0]).toMatchObject({
+        kind: 'cut-in',
+        recordedAt: 1_764_600_000_000,
+        durationMs: 2_000,
+        playbackMs: 30_000,
+      });
     });
 
     it('passes over a cut-in that only sounds', () => {
       const timeline = buildReplayVideoTimeline(
         [event(ReplayEventKind.MediaCutIn, { isStart: true, soundOnly: true }, { targetId: 'cut-1' })],
-        options({ cutInOf: () => ({ imageIdentifier: 'img-cut', scene: null, durationMs: 2_000 }) })
+        options({ cutInOf: () => ({ imageIdentifier: 'img-cut', scene: null, durationMs: 2_000, playbackMs: 30_000 }) })
       );
 
       expect(timeline.segments).toEqual([]);
