@@ -1,4 +1,5 @@
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { BoardStash } from '@axe/domain/tabletop/board-switch/concealment';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -69,6 +70,17 @@ describe('moving what is on a table when its cells change size', () => {
     expect([picture.location.x, picture.location.y]).toEqual([200, 100]);
     expect([block.location.x, block.location.y, block.posZ]).toEqual([400, 0, 50]);
     for (const object of [picture, block, stash]) object.destroy();
+  });
+
+  it('keeps a shared piece the master put out of sight to its cells, so that it comes back where it was', () => {
+    const hidden = GameCharacter.create('伏兵', 1, '');
+    hidden.location = { ...hidden.location, name: CONCEALED_LOCATION, x: 150, y: 100 };
+    hidden.posZ = 50;
+
+    rescaleTableContents(table, 50, 100, [hidden]);
+
+    expect([hidden.location.x, hidden.location.y, hidden.posZ]).toEqual([300, 200, 100]);
+    hidden.destroy();
   });
 
   it('leaves sizes kept in cells as they were', () => {

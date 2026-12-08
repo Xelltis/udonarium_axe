@@ -1,5 +1,6 @@
 import { computed } from '@angular/core';
 import { inject, TestBed } from '@angular/core/testing';
+import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
@@ -8,6 +9,7 @@ import { emitXmlLoaded } from '@axe/core/event/domain-events';
 import { childrenChanged$, membershipChanged$, objectChanged$ } from '@axe/core/sync/object-event-extension';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { xml2element } from '@axe/core/util/xml-util';
+import { CardStack } from '@axe/domain/card/card-stack';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
@@ -339,6 +341,31 @@ describe('TabletopService', () => {
 
       expect(here.gridSize).toBe(100);
       expect([goblin.location.x, goblin.location.y]).toEqual([200, 300]);
+    });
+
+    it('moves the pieces the master put out of sight from the table in view, to come back to their cells', () => {
+      const concealment = TestBed.inject(ConcealmentService);
+      const note = TextNote.create('メモ', 'メモ');
+      note.location = { ...note.location, name: 'table', x: 0, y: 50 };
+      const stack = CardStack.create('山札');
+      stack.location = { ...stack.location, name: 'table', x: 150, y: 50 };
+      expect([concealment.conceal(goblin), concealment.conceal(note), concealment.conceal(stack)]).toEqual([
+        true,
+        true,
+        true,
+      ]);
+
+      try {
+        TestBed.inject(TabletopService).changeCellSize(here, 100);
+
+        expect([goblin.location.x, goblin.location.y]).toEqual([200, 300]);
+        expect([note.location.x, note.location.y]).toEqual([0, 100]);
+        expect([stack.location.x, stack.location.y]).toEqual([300, 100]);
+        concealment.reveal(goblin);
+        expect([goblin.location.name, goblin.location.x]).toEqual(['table', 200]);
+      } finally {
+        for (const object of [stack, note]) object.destroy();
+      }
     });
 
     it('moves only the pieces of a table that is not in view', () => {

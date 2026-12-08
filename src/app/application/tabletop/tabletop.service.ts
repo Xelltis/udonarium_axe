@@ -55,6 +55,12 @@ const CARRIED_ALIASES = [RangeArea.aliasName, LightSource.aliasName];
 type ObjectIdentifier = string;
 type LocationName = string;
 
+/**
+ * The kinds kept in the room rather than under a table, which every table shows at the same place:
+ * moved with the table in view as its cells change size, out on it or put out of sight from it.
+ */
+const SHARED_KINDS = [GameCharacter, Card, CardStack, RangeArea, TextNote, Coin, DiceSymbol] as const;
+
 @Injectable({ providedIn: 'root' })
 export class TabletopService {
   /**
@@ -259,8 +265,9 @@ export class TabletopService {
 
   /**
    * Gives a table cells of `size` px across, kept to the bounds a cell may take, and moves what is
-   * on it to keep to the same cells. The pieces every table shares, such as characters, are moved
-   * only when it is the table in view, as that is the table they were placed for.
+   * on it to keep to the same cells, what the master has put out of sight among it. The pieces every
+   * table shares, such as characters, are moved only when it is the table in view, as that is the table
+   * they were placed for (see `rescaleTableContents`).
    */
   changeCellSize(table: GameTable, size: number): void {
     const to = clampCellPx(size);
@@ -268,15 +275,7 @@ export class TabletopService {
     if (to === from) return;
     const shared: TabletopObject[] =
       table === this.tableSelecter.viewTable
-        ? [
-            ...this.characters,
-            ...this.cards,
-            ...this.cardStacks,
-            ...this.ranges,
-            ...this.objectStore.getObjects<TextNote>(TextNote),
-            ...this.coins,
-            ...this.objectStore.getObjects<DiceSymbol>(DiceSymbol),
-          ]
+        ? SHARED_KINDS.flatMap((kind) => this.objectStore.getObjects<TabletopObject>(kind))
         : [];
     rescaleTableContents(table, from, to, shared);
     table.gridSize = to;
