@@ -3,6 +3,7 @@ import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { PanelDragService, PanelDropFrame } from '@axe/application/ui/panel-drag.service';
 import {
   DOCK_EDGE_PX,
+  DOCK_MARK_DELAY_MS,
   DOCK_SLOT_LEAST_PX,
   DOCK_STOWED_PX,
   dockMarkBox,
@@ -68,6 +69,7 @@ describe('PanelDockLayerComponent', () => {
 
   afterEach(() => {
     drag.cancel();
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
@@ -107,11 +109,17 @@ describe('PanelDockLayerComponent', () => {
     expect(band()).toBeNull();
   });
 
-  it('shows a mark at every edge a panel may be docked at from the moment it is taken hold of, the one aimed at marked, and none once it is let go of', () => {
+  it('shows a mark at every edge a panel may be docked at once it has been held a moment, the one aimed at marked, and none once it is let go of', () => {
+    vi.useFakeTimers();
     const marks = () => [...fixture.nativeElement.querySelectorAll('[data-testid="panel-dock-mark"]')] as HTMLElement[];
     expect(marks()).toEqual([]);
 
     drag.begin(carriedFrame());
+    fixture.detectChanges();
+    vi.advanceTimersByTime(DOCK_MARK_DELAY_MS - 1);
+    fixture.detectChanges();
+    expect(marks()).toEqual([]);
+    vi.advanceTimersByTime(1);
     fixture.detectChanges();
     expect(marks().map((mark) => mark.dataset['side'])).toEqual(['left', 'right', 'top', 'bottom']);
     expect(marks().some((mark) => mark.hasAttribute('data-aimed'))).toBe(false);
@@ -133,7 +141,10 @@ describe('PanelDockLayerComponent', () => {
   });
 
   it('shows the marks for a tool carried at the edges it may be docked at', () => {
+    vi.useFakeTimers();
     drag.beginTool(() => ({ width: 200, height: 60 }));
+    fixture.detectChanges();
+    vi.advanceTimersByTime(DOCK_MARK_DELAY_MS);
     fixture.detectChanges();
 
     expect(

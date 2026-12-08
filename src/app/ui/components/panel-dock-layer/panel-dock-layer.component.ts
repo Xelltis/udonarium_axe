@@ -1,13 +1,14 @@
 import { NgClass, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { isDockedTool } from '@axe/application/ui/panel-dock-driver';
-import { PanelDragService } from '@axe/application/ui/panel-drag.service';
+import { type PanelCarried, PanelDragService } from '@axe/application/ui/panel-drag.service';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
 import { joinList } from '@axe/core/util/join-list';
 import {
+  DOCK_MARK_DELAY_MS,
   DOCK_SIDES,
   type DockBox,
   dockEdgeBox,
@@ -135,6 +136,15 @@ export class PanelDockLayerComponent {
   private readonly t = inject(TRANSLATE_FN);
   private readonly language = inject(LanguageService);
 
+  constructor() {
+    effect((onCleanup) => {
+      const carried = this.drag.carrying();
+      if (!carried) return;
+      const timer = setTimeout(() => this.heldLong.set(carried), DOCK_MARK_DELAY_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
+  }
+
   protected readonly bandLayer = Z_DOCK_BAND;
   protected readonly labelLayer = Z_DOCK_LABEL;
   protected readonly edgeLayer = Z_DOCK_EDGE;
@@ -175,14 +185,19 @@ export class PanelDockLayerComponent {
     return { box, side, label: this.t(join ? 'ui.panel.dockJoin' : DOCK_SIDE_LABEL[side]) };
   });
 
+  /** What is carried that has been held long enough for the marks to be drawn (`DOCK_MARK_DELAY_MS`). */
+  private readonly heldLong = signal<PanelCarried | null>(null);
+
   /**
-   * The marks at the edges what is carried may be docked at, shown from the moment it is taken hold
-   * of so that the edges are seen before the pointer reaches one (see `PanelDocker.markedSides`). The
-   * one at the edge it would land at is marked as aimed at.
+   * The marks at the edges what is carried may be docked at, drawn once it has been held for
+   * `DOCK_MARK_DELAY_MS`, so that the edges are seen before the pointer reaches one and a click that
+   * takes it up for a moment draws none (see `PanelDocker.markedSides`). Letting go over a mark docks
+   * it there from the moment it is taken up, as letting go at the edge itself does. The one at the
+   * edge it would land at is marked as aimed at.
    */
   protected readonly marks = computed<readonly DockMark[]>(() => {
     const carried = this.drag.carrying();
-    if (!carried) return [];
+    if (!carried || this.heldLong() !== carried) return [];
     const screen = this.dock.screen();
     const aimed = this.drag.dockAim()?.landing.side ?? null;
     return this.docker.markedSides(carried.tool).map((side) => ({

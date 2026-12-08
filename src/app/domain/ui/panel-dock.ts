@@ -285,6 +285,12 @@ export const DOCK_MARK_THICK_PX = 32;
 export const DOCK_MARK_INSET_PX = 8;
 
 /**
+ * How long something is held before the marks at the edges are drawn, in ms: a click on a panel's bar
+ * or on a tool's ground, which takes hold of it for a moment, draws none.
+ */
+export const DOCK_MARK_DELAY_MS = 150;
+
+/**
  * The box of the mark shown at an edge of a screen of this size while something that may be docked
  * there is carried: in the middle along the edge, a little in from it, lying along it.
  */
