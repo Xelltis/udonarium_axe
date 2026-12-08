@@ -1,6 +1,9 @@
-import { inject, Injectable } from '@angular/core';
+import { computed, inject, Injectable, untracked } from '@angular/core';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { ProtocolMarksService } from '@axe/application/sync/protocol-marks.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 
@@ -25,6 +28,16 @@ export type DoorRefusal = 'unreachable' | 'locked';
 export class DoorService {
   private readonly permission = inject(RolePermissionService);
   private readonly pieces = inject(TablePiecesService);
+  private readonly protocolMarks = inject(ProtocolMarksService);
+  private readonly snackbar = inject(SnackbarService);
+  private readonly t = inject(TRANSLATE_FN);
+
+  /**
+   * How many others in the room now run a version that knows nothing of doors locked with a key, nor of
+   * switches that work doors: a locked door opens to their hand, and such a switch does nothing to the
+   * door when they press it. Follows the seats coming and going.
+   */
+  readonly unawareSeats = computed(() => this.protocolMarks.seatsWithout('doorLockProtocol').length);
 
   /**
    * Why this seat's hand may not open or shut a block, or null where it may. It reaches a door on a
@@ -94,6 +107,9 @@ export class DoorService {
     if (!this.mayLock(terrain)) return false;
     terrain.isDoorLocked = locked;
     SoundEffect.playLocal(locked ? PresetSound.lock : PresetSound.unlock);
+    const unaware = untracked(this.unawareSeats);
+    if (locked && unaware > 0)
+      this.snackbar.show(this.t('feature.tabletop.contextMenu.doorLockUnaware', { count: unaware }));
     return true;
   }
 

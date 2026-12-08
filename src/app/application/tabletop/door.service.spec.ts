@@ -1,6 +1,10 @@
 import { TestBed } from '@angular/core/testing';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { DoorService } from '@axe/application/tabletop/door.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
+import type { IPeerContext } from '@axe/core/network/peer-context';
+import { setPeerContextProvider } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -137,6 +141,33 @@ describe('DoorService', () => {
 
     door.setDoor(DoorStyle.SLIDE);
     expect(doors.refusalOf(door)).toBe('locked');
+  });
+
+  it('tells the master locking a door how many in the room run a version a lock does not hold on', () => {
+    setPeerContextProvider({
+      peerContext: { userId: 'door-spec' } as IPeerContext,
+      peerContexts: [],
+      peerIds: ['older'],
+      peerId: 'mine',
+    });
+    PeerCursor.createMyCursor().role = PeerRole.GameMaster;
+    const older = new PeerCursor('door-spec-older');
+    older.initialize();
+    older.peerId = 'older';
+    const snackbar = TestBed.inject(SnackbarService);
+    const door = doorAt(2, 2);
+    vi.spyOn(SoundEffect, 'playLocal').mockImplementation(() => undefined);
+
+    doors.setLocked(door, false);
+    expect(snackbar.current()).toBeNull();
+    doors.setLocked(door, true);
+    expect(snackbar.current()?.message).toContain('1');
+
+    snackbar.dismiss();
+    older.doorLockProtocol = '1';
+    TestBed.inject(ObjectChangeService).notifyChanged(older.identifier);
+    doors.setLocked(door, true);
+    expect(snackbar.current()).toBeNull();
   });
 
   it('locks and unlocks a door for the master alone, the key heard by the master alone', () => {

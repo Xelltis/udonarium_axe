@@ -3278,6 +3278,7 @@
         "doorLocked": "문이 잠겨 있어 열리지 않습니다",
         "doorLock": "문을 열쇠로 잠그기",
         "doorUnlock": "문의 잠금 풀기",
+        "doorLockUnaware": "잠긴 문을 모르는 버전의 참가자가 {{count}}명 있습니다. 그 화면에서는 이 문도 손으로 열립니다.",
         "doorStyle": "문이 열리는 방식",
         "doorStyleNone": "문이 아님",
         "doorStyleSwing": "여닫이",
@@ -7492,6 +7493,7 @@
         "close": "닫기"
       },
       "doorHint": "선택한 문을 열거나 닫습니다. 잠긴 문도 잠긴 채로 움직입니다. 숨긴 문은 움직이지 않으므로 먼저 「숨긴 물체 보이기」로 되돌립니다.",
+      "doorUnaware": "문을 움직이는 스위치를 모르는 버전의 참가자가 {{count}}명 있습니다. 그 사람이 눌러도 문은 움직이지 않습니다.",
       "doorAt": "{{where}}・열 {{col}}・행 {{row}}"
     },
     "soundSettings": {

@@ -3278,6 +3278,7 @@
         "doorLocked": "The door is locked",
         "doorLock": "Lock the door with a key",
         "doorUnlock": "Unlock the door with its key",
+        "doorLockUnaware": "{{count}} people in the room run a version that knows nothing of locked doors. On their screens this door still opens by hand.",
         "doorStyle": "How the door opens",
         "doorStyleNone": "Not a door",
         "doorStyleSwing": "Swings on a hinge",
@@ -7082,6 +7083,7 @@
         "close": "Shut"
       },
       "doorHint": "Opens or shuts the chosen door. A locked door moves too, and stays locked. A hidden door does not move, so reveal it first with \"Reveal a hidden object\".",
+      "doorUnaware": "{{count}} people in the room run a version that knows nothing of switches that work doors. When they press this switch, the door does not move.",
       "doorAt": "{{where}}, col {{col}}, row {{row}}"
     },
     "soundSettings": {

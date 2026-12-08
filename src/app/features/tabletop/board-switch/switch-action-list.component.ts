@@ -3,6 +3,7 @@ import { EffectLibraryService } from '@axe/application/effect/effect-library.ser
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
+import { DoorService } from '@axe/application/tabletop/door.service';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectNode } from '@axe/core/sync/object-node';
@@ -64,6 +65,8 @@ export class SwitchActionListComponent {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly concealment = inject(ConcealmentService);
+  /** How many in the room a switch that works a door does nothing for, as they run an older version. */
+  protected readonly doorUnawareSeats = inject(DoorService).unawareSeats;
 
   readonly actions = input.required<readonly SwitchAction[]>();
   readonly actionsChange = output<SwitchAction[]>();

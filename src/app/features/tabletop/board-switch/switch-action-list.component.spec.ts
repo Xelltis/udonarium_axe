@@ -1,5 +1,7 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
+import { DoorService } from '@axe/application/tabletop/door.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
@@ -163,6 +165,20 @@ describe('SwitchActionListComponent', () => {
       TestBed.inject(ConcealmentService).conceal(block);
       await settle();
       expect(offered()).toEqual(['（選んでください）', '石の扉（伏せ・列2・行2）']);
+    });
+
+    it('tells how many in the room a switch working a door does nothing for, and nothing where none is', () => {
+      const unaware = signal(2);
+      TestBed.overrideProvider(DoorService, { useValue: { unawareSeats: unaware } });
+      render([newSwitchAction('door')]);
+      const note = () =>
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="switch-action-door-unaware"]');
+
+      expect(note()?.textContent).toContain('2');
+
+      unaware.set(0);
+      fixture.detectChanges();
+      expect(note()).toBeNull();
     });
 
     it('points the action at the door picked, by name too, and at what to do to it', () => {

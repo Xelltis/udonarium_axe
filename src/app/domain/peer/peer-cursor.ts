@@ -108,6 +108,12 @@ export class PeerCursor extends GameObject {
    * stamp to put on a line.
    */
   @SyncVar() playLimitsProtocol = '';
+  /**
+   * `1` once this peer's version knows doors locked with a key and switches that work doors. Empty on
+   * a cursor from a version before that, on whose screen a locked door opens to a hand, and a switch
+   * that works a door does nothing to it when pressed there.
+   */
+  @SyncVar() doorLockProtocol = '';
 
   @SyncVar() voteAnswer = -1; // the index of the option chosen in the vote; -2 for an abstention
   @SyncVar() voteId = -1; // the ID of the vote answered

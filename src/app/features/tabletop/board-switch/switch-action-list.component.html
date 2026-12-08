@@ -128,6 +128,11 @@
           (picked)="setDoorMove(index, $event)"
         ></select>
         <p class="text-ui-muted m-0 text-[11px] leading-snug">{{ 'feature.boardSwitch.doorHint' | transloco }}</p>
+        @if (doorUnawareSeats() > 0) {
+          <p class="text-ui-warning m-0 text-[11px] leading-snug" data-testid="switch-action-door-unaware">
+            {{ 'feature.boardSwitch.doorUnaware' | transloco: { count: doorUnawareSeats() } }}
+          </p>
+        }
       } @else if (action.kind === 'spawn') {
         <select
           switchChoice

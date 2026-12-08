@@ -3278,6 +3278,7 @@
         "doorLocked": "鍵がかかっていて開かない",
         "doorLock": "扉に鍵をかける",
         "doorUnlock": "扉の鍵を開ける",
+        "doorLockUnaware": "鍵のかかる扉を知らない版の参加者が{{count}}人います。その画面では、この扉も手で開きます。",
         "doorStyle": "扉の開き方",
         "doorStyleNone": "扉ではない",
         "doorStyleSwing": "開き戸",
@@ -7082,6 +7083,7 @@
         "close": "閉める"
       },
       "doorHint": "選んだ扉を開け閉めします。鍵のかかった扉も、鍵をかけたまま動かします。伏せている扉は動かないので、先に「伏せた物を見せる」で戻します。",
+      "doorUnaware": "扉を動かすスイッチを知らない版の参加者が{{count}}人います。その人が押しても、扉は動きません。",
       "doorAt": "{{where}}・列{{col}}・行{{row}}"
     },
     "soundSettings": {
