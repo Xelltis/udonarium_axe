@@ -824,6 +824,14 @@ describe('CardGameService', () => {
         },
       },
       {
+        name: 'drawing out of the hand of a character this seat owns into its own',
+        enter: () => {
+          const piece = holdingPiece('me');
+          const card = faceUpCard(handLocationOf(characterHolderOf(piece.identifier)));
+          return hands.draw(card, characterHolderOf(piece.identifier)) ? [card] : [];
+        },
+      },
+      {
         name: "being dealt into a character's hand",
         enter: () => {
           const piece = holdingPiece('');
@@ -913,6 +921,7 @@ describe('CardGameService', () => {
         "being put into another's hand off the table": ['down', 'up', 'down'],
         "being given into a character's hand": ['down', 'up', 'down'],
         'being drawn into the hand of a character this seat owns': ['down', 'up', 'down'],
+        'drawing out of the hand of a character this seat owns into its own': ['down', 'up', 'down'],
         "being dealt into a character's hand": ['down', 'up', 'down'],
         'being handed the hand of a character taken away': ['down', 'up', 'down'],
       });
@@ -936,6 +945,7 @@ describe('CardGameService', () => {
           "being put into another's hand off the table": ['down', 'up', 'down'],
           "being given into a character's hand": notEntered,
           'being drawn into the hand of a character this seat owns': notEntered,
+          'drawing out of the hand of a character this seat owns into its own': ['down', 'down', 'down'],
           "being dealt into a character's hand": notEntered,
           'being handed the hand of a character taken away': ['down', 'up', 'down'],
         });

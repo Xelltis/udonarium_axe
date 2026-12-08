@@ -1,6 +1,6 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { CardFlipCutInService } from '@axe/application/card/card-flip-cut-in.service';
-import { keepsFaceUpOutOfAnotherHand } from '@axe/application/card/face-up-draw';
+import { comesOutOfAnotherHand, keepsFaceUpOutOfAnotherHand } from '@axe/application/card/face-up-draw';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -107,8 +107,8 @@ export class CardGameService {
   /**
    * Puts cards into a hand, in the order given after what the hand already holds, ending any peek at
    * them. This is the one way every card enters a hand, and the one place that decides its facing:
-   * face up, shown to everyone, where the room shows every hand, unless it comes out of a hand this
-   * seat does not keep where that may not stay face up; face down, shown to the one keeping the hand
+   * face up, shown to everyone, where the room shows every hand, unless it comes out of another's hand
+   * (`comesOutOfAnotherHand`) where that may not stay face up; face down, shown to the one keeping the hand
    * alone, otherwise. `holder` is whose hand it is, a seat's or a character's. It asks nobody's leave:
    * whoever calls it has.
    */
@@ -117,8 +117,7 @@ export class CardGameService {
     const keepsFaceUp = keepsFaceUpOutOfAnotherHand(PeerCursor.isMyselfGameMaster);
     const baseOrder = Date.now();
     cards.forEach((card, index) => {
-      const outOfAnotherHand = card.isInAnyHand && !card.isKeptByMe;
-      card.toHand(holder, baseOrder + index, entersHandFaceUp(reveal, outOfAnotherHand, keepsFaceUp));
+      card.toHand(holder, baseOrder + index, entersHandFaceUp(reveal, comesOutOfAnotherHand(card), keepsFaceUp));
     });
   }
 
