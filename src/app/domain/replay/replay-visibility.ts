@@ -14,7 +14,6 @@ import {
   resolveSnapshotAt,
 } from '@axe/domain/replay/replay-event';
 import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
-import { objectsPlayedBy } from '@axe/domain/replay/replay-patch';
 import { isPutOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { guestsSeeThroughStealth, isInStealth, usersSeeingThroughStealth } from '@axe/domain/tabletop/stealth-sight';
 import { playersAmong } from '@axe/domain/tabletop/vision-scene';
@@ -24,12 +23,6 @@ const CHARACTER_ALIAS = 'character';
 const CARD_ALIAS = 'card';
 const PARTY_ALIAS = 'party';
 const PEER_CURSOR_ALIAS = 'PeerCursor';
-
-/**
- * The kinds that say who stands in which party and who is in the room as a player: a character by its
- * owner and party, a party by its players, a cursor by the role its user is in the room as.
- */
-const PARTY_KINDS: ReadonlySet<string> = new Set([CHARACTER_ALIAS, PARTY_ALIAS, PEER_CURSOR_ALIAS]);
 
 /** The kinds that are lines said in a tab. */
 const CHAT_LINE_KINDS: ReadonlySet<ReplayEventKind> = new Set([ReplayEventKind.ChatMessage, ReplayEventKind.ChatDice]);
@@ -347,26 +340,45 @@ export function replayPartiesIn(snapshots: Iterable<ReplayObjectSnapshot>): Repl
   const parties: PartyPlayersLike[] = [];
   const cursors: { role: string; userId: string }[] = [];
   for (const snapshot of snapshots) {
-    if (snapshot.aliasName === PEER_CURSOR_ALIAS) {
-      cursors.push({
-        role: textOf(syncValueOf(snapshot.syncData, 'role')),
-        userId: textOf(syncValueOf(snapshot.syncData, 'userId')),
-      });
-      continue;
-    }
-    if (snapshot.aliasName === CHARACTER_ALIAS) {
-      members.push({
-        owner: textOf(syncValueOf(snapshot.syncData, 'owner')),
-        partyIdentifier: textOf(syncValueOf(snapshot.syncData, 'partyIdentifier')),
-      });
-    } else if (snapshot.aliasName === PARTY_ALIAS) {
-      parties.push({
-        identifier: snapshot.identifier,
-        playerIds: readPartyIdentifiers(textOf(syncValueOf(snapshot.syncData, 'players'))),
-      });
-    }
+    const read = rosterReadOf(snapshot);
+    if (read?.kind === 'seat') cursors.push(read.seat);
+    else if (read?.kind === 'member') members.push(read.member);
+    else if (read?.kind === 'party') parties.push(read.party);
   }
   return { members, parties, players: playersAmong(cursors) };
+}
+
+/**
+ * What the roster ({@link replayPartiesIn}) reads of a thing on a recorded board, as one string to compare:
+ * the same for as long as none of it changes, and empty for nothing or a thing of a kind the roster does
+ * not read. A character is read by its owner and party, a party by its players, a cursor by the role its
+ * user is in the room as.
+ */
+export function replayRosterFaceOf(snapshot: ReplayObjectSnapshot | undefined): string {
+  const read = snapshot ? rosterReadOf(snapshot) : null;
+  return read ? JSON.stringify(read) : '';
+}
+
+type RosterRead =
+  | { kind: 'seat'; seat: { role: string; userId: string } }
+  | { kind: 'member'; member: PartyMemberLike }
+  | { kind: 'party'; party: PartyPlayersLike };
+
+function rosterReadOf(snapshot: ReplayObjectSnapshot): RosterRead | null {
+  const read = (name: string) => textOf(syncValueOf(snapshot.syncData, name));
+  if (snapshot.aliasName === PEER_CURSOR_ALIAS) {
+    return { kind: 'seat', seat: { role: read('role'), userId: read('userId') } };
+  }
+  if (snapshot.aliasName === CHARACTER_ALIAS) {
+    return { kind: 'member', member: { owner: read('owner'), partyIdentifier: read('partyIdentifier') } };
+  }
+  if (snapshot.aliasName === PARTY_ALIAS) {
+    return {
+      kind: 'party',
+      party: { identifier: snapshot.identifier, playerIds: readPartyIdentifiers(read('players')) },
+    };
+  }
+  return null;
 }
 
 /**
@@ -415,11 +427,6 @@ export function replayHolderOf(
     at = objects.get(textOf(at.syncData['parentIdentifier']));
   }
   return null;
-}
-
-/** Whether an event plays onto anything on the board that says who stands in which party. */
-export function touchesReplayParties(event: ReplayEvent, objects: ReadonlyMap<string, ReplayObjectSnapshot>): boolean {
-  return objectsPlayedBy(event).some((identifier) => PARTY_KINDS.has(objects.get(identifier)?.aliasName ?? ''));
 }
 
 /**

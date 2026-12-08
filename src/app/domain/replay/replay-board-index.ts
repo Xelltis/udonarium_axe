@@ -1,5 +1,6 @@
 import { groupReplayChildren, REPLAY_DATA_ALIAS } from '@axe/domain/replay/replay-data-tree';
 import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
+import { replayRosterFaceOf } from '@axe/domain/replay/replay-visibility';
 
 /**
  * A recorded board as what reads it looks things up on it: each object by its identifier, the objects
@@ -26,6 +27,12 @@ export interface ReplayBoard {
    * long as none of them is made, changed, taken away or has its sheet changed.
    */
   versionOf(aliasName: string): unknown;
+  /**
+   * What stands for who stands in which party and who is in the room as what, as the roster reads them
+   * (`replayPartiesIn`): the same for as long as no character's owner or party, no party's players and no
+   * seat's role changes, and none of them is made or taken away. A piece crossing the floor leaves it.
+   */
+  rosterVersion(): unknown;
 }
 
 /** A board of the objects given, each way of looking them up worked out the first time it is asked for. */
@@ -46,6 +53,7 @@ export function replayBoardOf(snapshots: readonly ReplayObjectSnapshot[]): Repla
     },
     sheetOf: () => board.childrenOf,
     versionOf: () => board,
+    rosterVersion: () => board,
   };
   return board;
 }
@@ -75,6 +83,7 @@ export class LiveReplayBoard implements ReplayBoard {
   private readonly dataParent = new Map<string, string>();
   private readonly sheets = new Map<string, number>();
   private readonly versions = new Map<string, number>();
+  private roster = 0;
   readonly childrenOf = new Map<string, ReplayObjectSnapshot[]>();
 
   constructor(private readonly objects: ReadonlyMap<string, ReplayObjectSnapshot>) {
@@ -106,6 +115,10 @@ export class LiveReplayBoard implements ReplayBoard {
     return this.versions.get(aliasName) ?? 0;
   }
 
+  rosterVersion(): unknown {
+    return this.roster;
+  }
+
   /** Takes in the objects an event has just made, changed or taken away. */
   played(identifiers: readonly string[]): void {
     for (const identifier of identifiers) this.file(identifier);
@@ -113,6 +126,9 @@ export class LiveReplayBoard implements ReplayBoard {
 
   private file(identifier: string): void {
     const snapshot = this.objects.get(identifier);
+    const was = this.kindOf.get(identifier);
+    const filed = was === undefined ? undefined : this.kinds.get(was)?.get(identifier);
+    if (replayRosterFaceOf(filed) !== replayRosterFaceOf(snapshot)) this.roster++;
     this.fileKind(identifier, snapshot);
     this.fileData(identifier, snapshot);
   }

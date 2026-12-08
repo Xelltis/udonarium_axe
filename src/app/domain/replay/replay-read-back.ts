@@ -23,15 +23,18 @@ import {
   replayBoardContext,
   type ReplayHeldContext,
   replayHolderOf,
-  replayPartiesIn,
   replayVisibilityIn,
   sameVisibility,
-  touchesReplayParties,
   visibilityOfEventOn,
   visibilityOfFront,
   visibilityOfHeld,
 } from '@axe/domain/replay/replay-visibility';
-import { replayGameMastersIn, replayViewTableIn, ReplayVisionCache } from '@axe/domain/replay/replay-vision-scene';
+import {
+  replayGameMastersIn,
+  replayRosterOf,
+  replayViewTableIn,
+  ReplayVisionCache,
+} from '@axe/domain/replay/replay-vision-scene';
 
 /**
  * The detail an event is given as a recording is read back, telling who may be told the name of each
@@ -67,8 +70,6 @@ const REPLAY_FRONT_SEEN_BY = 'frontSeenBy';
 const CHARACTER_ALIAS = 'character';
 const CARD_ALIAS = 'card';
 const TERRAIN_ALIAS = 'terrain';
-const PARTY_ALIAS = 'party';
-const PEER_CURSOR_ALIAS = 'PeerCursor';
 const TABLE_PLACE = 'table';
 
 /**
@@ -165,11 +166,11 @@ export class ReplayReadBack {
     const leaving = judged && removed ? judge.seen(judged, event) : null;
     const namedLeaving = removed ? judge.named(event, judged) : null;
     const origin = judged && event.kind === ReplayEventKind.ObjectMove ? judge.origin(judged, event) : null;
-    if (touchesReplayParties(event, objects)) this.forget();
+    const roster = seats.rosterVersion();
     seats.playing(event);
     playReplayEvent(objects, event);
     seats.played(event);
-    if (touchesReplayParties(event, objects)) this.forget();
+    if (seats.rosterVersion() !== roster) this.forget();
     const seen = judged && !removed ? judge.seen(judged, event) : leaving;
     const visibility = seen ? narrowerVisibility(event.visibility, seen) : event.visibility;
     const named = namedLeaving ?? judge.named(event, judged);
@@ -307,7 +308,7 @@ function sameReadBack(a: unknown, b: unknown): boolean {
  */
 class BoardSeats {
   private witness: ReplayBoardWitness | null = null;
-  private seats: readonly ReplayViewer[] = [];
+  private readers: { version: unknown; seats: readonly ReplayViewer[] } | null = null;
   private readonly cache = new ReplayVisionCache();
   private readonly board: LiveReplayBoard;
   private keeps: boolean | null = null;
@@ -316,6 +317,11 @@ class BoardSeats {
 
   constructor(private readonly objects: ReadonlyMap<string, ReplayObjectSnapshot>) {
     this.board = new LiveReplayBoard(objects);
+  }
+
+  /** What stands for who stands in which party on the board and who is in the room as what (`ReplayBoard.rosterVersion`). */
+  rosterVersion(): unknown {
+    return this.board.rosterVersion();
   }
 
   /** Notes, before an event is played onto the board, whether it touches the tables or which is in view. */
@@ -391,7 +397,7 @@ class BoardSeats {
    * otherwise those players by name, and the guests where a guest does.
    */
   private asVisibility(passes: (viewer: ReplayViewer) => boolean): ReplayVisibility {
-    const players = this.seats.filter((seat) => seat.role === PeerRole.Player);
+    const players = this.seats().filter((seat) => seat.role === PeerRole.Player);
     const passed = players.filter(passes).map((seat) => seat.userId);
     const guests = passes(GUEST_SEAT);
     if (guests && passed.length === players.length) return PUBLIC_VISIBILITY;
@@ -399,11 +405,17 @@ class BoardSeats {
   }
 
   private read(): ReplayBoardWitness {
-    if (!this.witness) {
-      this.witness = replayBoardWitness(this.board, this.cache);
-      this.seats = readerSeatsOf(this.board);
-    }
+    this.witness ??= replayBoardWitness(this.board, this.cache);
     return this.witness;
+  }
+
+  /** The seats a recording may be read from, read again only once the roster changes. */
+  private seats(): readonly ReplayViewer[] {
+    const version = this.board.rosterVersion();
+    if (this.readers && this.readers.version === version) return this.readers.seats;
+    const seats = readerSeatsOf(this.board);
+    this.readers = { version, seats };
+    return seats;
   }
 }
 
@@ -438,15 +450,7 @@ function isTableOrSelecter(snapshot: ReplayObjectSnapshot): boolean {
  * the game master, who sees everything.
  */
 function readerSeatsOf(board: ReplayBoard): ReplayViewer[] {
-  const {
-    members,
-    parties,
-    players: inRoom,
-  } = replayPartiesIn([
-    ...board.ofKind(CHARACTER_ALIAS),
-    ...board.ofKind(PARTY_ALIAS),
-    ...board.ofKind(PEER_CURSOR_ALIAS),
-  ]);
+  const { members, parties, players: inRoom } = replayRosterOf(board);
   const players = new Set([
     ...members.map((member) => member.owner),
     ...parties.flatMap((party) => party.playerIds),

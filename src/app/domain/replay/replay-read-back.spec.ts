@@ -86,6 +86,43 @@ describe('reading a recording back ahead of its events', () => {
     expect(piecesAhead(reading)).toBe(0);
   });
 
+  it('reads who shares a party with a piece in stealth again once another piece joins it', () => {
+    const room: ReplayObjectSnapshot[] = [
+      thing('t1', 'game-table', { width: 20, height: 20, gridSize: 50 }),
+      { identifier: 'selecter', aliasName: 'TableSelecter', syncData: { viewTableIdentifier: 't1' } },
+      cursor('gm', PeerRole.GameMaster),
+      cursor('alice', PeerRole.Player),
+      cursor('carol', PeerRole.Player),
+      thing('scout', 'character', { owner: 'alice', partyIdentifier: 'p1', stealth: '1', location: at(100, 100) }),
+      thing('mate', 'character', { owner: 'carol', partyIdentifier: '', location: at(300, 100) }),
+    ];
+    const joins: ReplayEvent = {
+      seq: 2,
+      at: 2_000,
+      t: 2_000,
+      kind: ReplayEventKind.ObjectUpdate,
+      actorId: 'gm',
+      targetId: 'mate',
+      detail: {},
+      patch: {
+        identifier: 'mate',
+        aliasName: 'character',
+        before: { 'attributes.partyIdentifier': '' },
+        after: { 'attributes.partyIdentifier': 'p1' },
+      },
+      visibility: PUBLIC_VISIBILITY,
+    };
+    const seenBy = (event: ReplayEvent) =>
+      event.visibility.kind === 'direct' ? [...event.visibility.to].sort() : event.visibility.kind;
+
+    const read = keepHeldThingsAsSeen(
+      [moved(1, 'scout', 'character', 150), joins, moved(3, 'scout', 'character', 200)],
+      room
+    );
+
+    expect([seenBy(read[0]), seenBy(read[2])]).toEqual([['alice'], ['alice', 'carol']]);
+  });
+
   it('reads each event back as it reads without reading ahead', () => {
     const reading = new ReplayReadBack(events, board());
     while (reading.done < reading.total) {

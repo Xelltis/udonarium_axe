@@ -128,7 +128,7 @@ export function replaySeatOf(snapshots: readonly ReplayObjectSnapshot[], viewer:
 
 /** The seat a recorded board is read for (see {@link replaySeatOf}). */
 export function replaySeatIn(board: ReplayBoard, viewer: ReplayViewer): SceneViewer {
-  return seatAmong(viewer, () => rosterOf(board));
+  return seatAmong(viewer, () => replayRosterOf(board));
 }
 
 /** The seat of a viewer among those the room holds, asked for only for a seat that turns on them. */
@@ -140,13 +140,24 @@ function seatAmong(viewer: ReplayViewer, room: () => ReplayParties): SceneViewer
   return playerSeatOf(userId, members, parties);
 }
 
-/** Who stands in which party on a recorded board, and who is in the room as a player (`replayPartiesIn`). */
-function rosterOf(board: ReplayBoard): ReplayParties {
-  return replayPartiesIn([
+/** The roster of each board, with what stood for it as it was read (`ReplayBoard.rosterVersion`). */
+const rosters = new WeakMap<ReplayBoard, { version: unknown; roster: ReplayParties }>();
+
+/**
+ * Who stands in which party on a recorded board, and who is in the room as a player (`replayPartiesIn`),
+ * read again only once the board says either changed (`ReplayBoard.rosterVersion`).
+ */
+export function replayRosterOf(board: ReplayBoard): ReplayParties {
+  const version = board.rosterVersion();
+  const kept = rosters.get(board);
+  if (kept && kept.version === version) return kept.roster;
+  const roster = replayPartiesIn([
     ...board.ofKind(CHARACTER_ALIAS),
     ...board.ofKind(PARTY_ALIAS),
     ...board.ofKind(PEER_CURSOR_ALIAS),
   ]);
+  rosters.set(board, { version, roster });
+  return roster;
 }
 
 /**
@@ -480,7 +491,7 @@ export function replaySightOf(
 
 /** What a seat is shown of a recorded board through the dark and the fog (see {@link replaySightOf}). */
 export function replaySightIn(vision: ReplayVision, viewer: ReplayViewer): ReplaySight {
-  const seat = seatAmong(viewer, () => visionRosterOf(vision));
+  const seat = seatAmong(viewer, () => replayRosterOf(vision.board));
   const { table, scene } = vision;
   if (!table || !scene) {
     return { seat, scene: null, plan: null, fog: null, found: NO_PIECES, shines: () => true, sees: () => true };
@@ -520,18 +531,6 @@ export function replaySightIn(vision: ReplayVision, viewer: ReplayViewer): Repla
     },
     sees,
   };
-}
-
-/** Who stands in which party on the board a vision is read against, read once for every seat. */
-const rosters = new WeakMap<ReplayVision, ReplayParties>();
-
-function visionRosterOf(vision: ReplayVision): ReplayParties {
-  let roster = rosters.get(vision);
-  if (!roster) {
-    roster = rosterOf(vision.board);
-    rosters.set(vision, roster);
-  }
-  return roster;
 }
 
 /**
@@ -680,7 +679,7 @@ function eyesOf(vision: ReplayVision, table: ReplayObjectSnapshot, scene: Vision
   const memo = vision.cache.memo;
   const eyes: BoardEyes = {
     grid,
-    owners: partyEyeOwners(visionRosterOf(vision).players, scene.visionSources),
+    owners: partyEyeOwners(replayRosterOf(vision.board).players, scene.visionSources),
     cellsOf: (source) =>
       memo.recall(source.sourceId, sourceKeyOf(source), surroundings, () => computeVisibleCellsFor(source, options)),
     holds: (source) => memo.holds(source.sourceId, sourceKeyOf(source), surroundings),
