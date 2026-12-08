@@ -18,7 +18,9 @@ import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import type { DockTool } from '@axe/application/ui/panel-dock-driver';
 import { PanelDragService } from '@axe/application/ui/panel-drag.service';
 import { pointerOf } from '@axe/application/ui/panel-drag-helpers';
+import { viewSizeOf } from '@axe/core/util/dom-node';
 import { type DockSide, isDockBand, type PanelDocking } from '@axe/domain/ui/panel-dock';
+import { viewportShift } from '@axe/ui/components/ui-panel/panel-geometry';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { buildDockContextMenu } from '@axe/ui/dock-context-menu';
 
@@ -246,12 +248,20 @@ export class ToolDockDirective implements DockTool {
     this.dock.driver()?.draw(this);
   }
 
-  /** Stands the tool floating at a corner, as wide as it is of itself. */
+  /**
+   * Stands the tool floating at a corner, as wide as it is of itself, and inside the window as it is
+   * drawn so (`viewportShift`), as a panel is: the corner was taken on the screen it was docked on, which
+   * may since have narrowed, as a window snapped to half the screen or a tablet turned has.
+   */
   floatAt(box: PanelBox): void {
     this.drawnWidth.set(null);
     this.writeWidth(null);
     this.element.style.left = `${box.left}px`;
     this.element.style.top = `${box.top}px`;
+    const shift = viewportShift(this.element.getBoundingClientRect(), viewSizeOf(this.element));
+    if (shift.x === 0 && shift.y === 0) return;
+    this.element.style.left = `${box.left + shift.x}px`;
+    this.element.style.top = `${box.top + shift.y}px`;
   }
 
   restingBox(): PanelBox {

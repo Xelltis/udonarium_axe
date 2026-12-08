@@ -299,6 +299,33 @@ describe('ToolDockDirective', () => {
     expect({ left: tool().style.left, top: tool().style.top }).toEqual(floated);
   });
 
+  it('floats back inside a window narrowed past where it floated before it was docked', async () => {
+    await dockedAt({ x: 4, y: 400 });
+    const narrowed = 240;
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(narrowed);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const left = parseFloat(this.style.left) || 0;
+      const top = parseFloat(this.style.top) || 0;
+      return {
+        left,
+        top,
+        right: left + TOOL.width,
+        bottom: top + TOOL.height,
+        width: TOOL.width,
+        height: TOOL.height,
+      } as DOMRect;
+    });
+
+    compact.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect({ left: tool().style.left, top: tool().style.top }).toEqual({
+      left: `${narrowed - TOOL.width}px`,
+      top: `${FLOATING.top}px`,
+    });
+  });
+
   it('floats where it was on a narrow screen, and stands docked again once the screen is wide', async () => {
     const floated = { left: tool().style.left, top: tool().style.top };
     await dockedAt({ x: 4, y: 400 });
