@@ -350,7 +350,11 @@ export class AgentPieceTools {
    * puts the order in order where it may move the turn on (`TurnOrderService.canTakeTurns`), and
    * writes only on the sheets it may open and the pieces it may change ({@link pieceToChange}), as the
    * inventory's own cells: a player the room keeps to their own pieces names only theirs and those
-   * everyone may use, and the others keep their places among them.
+   * everyone may use, and the others keep their places among them. It goes by what this seat is told
+   * of the order, as get_turn_order tells it: the values it writes count on past those of the pieces
+   * this seat sees and whose sheets it may open, and whether the order came out as given is read
+   * among the pieces it sees, so neither the numbers written nor the answer tell of a piece kept from
+   * it or a value on a sheet it may not open.
    */
   private async setTurnOrder(references: readonly string[]): Promise<unknown> {
     if (!this.turns.canTakeTurns) {
@@ -378,7 +382,7 @@ export class AgentPieceTools {
     const values = turnSortValuesFor(
       items.map((element) => toSortableValue(element)),
       order
-        .filter((piece) => !given.includes(piece))
+        .filter((piece) => !given.includes(piece) && this.views.sees(piece) && this.views.sheetOpen(piece))
         .map((piece) => {
           const found = sortedItemOf(piece, item);
           return found ? toSortableValue(found) : null;
@@ -396,7 +400,7 @@ export class AgentPieceTools {
       });
     });
     await delay();
-    const now = this.turns.orderedCharacters();
+    const now = this.turns.orderedCharacters().filter((piece) => this.views.sees(piece));
     const asGiven =
       this.turns.turnOrderMode === 'faction'
         ? now.filter((piece) => given.includes(piece)).every((piece, place) => piece === given[place])

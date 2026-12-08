@@ -4,6 +4,7 @@ import { refusalOf } from '@axe/application/agent/agent-tool-runner.service';
 import { AgentViews } from '@axe/application/agent/agent-views.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
 import { agentToolOf } from '@axe/core/agent/agent-tools';
@@ -589,6 +590,37 @@ describe('AgentPieceTools', () => {
         'This seat watches the room and may not change it.'
       );
       expect(goblin.value).toBe(10);
+    });
+
+    it('counts on past the values a player’s seat reads alone, and tells nothing of a piece kept from it', async () => {
+      PeerCursor.myCursor.role = PeerRole.Player;
+      const lurker = pieceAt('潜む者', 1, 1);
+      const lurking = quickness(lurker, 30);
+      const listed = vi
+        .spyOn(TestBed.inject(VisionService), 'mayBeListed')
+        .mockImplementation((piece) => piece !== lurker);
+      const bob = quickness(pieceAt('ボブ', 3, 1), 8);
+      const alice = quickness(pieceAt('アリス', 2, 1), 10);
+      await delay();
+
+      const unseen = (await call('set_turn_order', { pieces: ['ボブ', 'アリス'] })) as Record<string, unknown>;
+      expect(unseen['written']).toEqual([
+        { piece: 'ボブ', before: 8, after: 10 },
+        { piece: 'アリス', before: 10, after: 8 },
+      ]);
+      expect(unseen).not.toHaveProperty('note');
+      for (const kept of ['潜む者', lurker.identifier]) expect(JSON.stringify(unseen)).not.toContain(kept);
+      expect(lurking.value).toBe(30);
+
+      listed.mockRestore();
+      lurker.disclosureMode = DisclosureMode.GameMaster;
+      const closed = (await call('set_turn_order', { pieces: ['アリス', 'ボブ'] })) as Record<string, unknown>;
+      expect(closed['written']).toEqual([
+        { piece: 'アリス', before: 8, after: 10 },
+        { piece: 'ボブ', before: 10, after: 8 },
+      ]);
+      expect(closed['note']).toMatch(/did not come out in the order given/);
+      expect([lurking.value, alice.value, bob.value]).toEqual([30, 10, 8]);
     });
 
     it('refuses a player’s seat a piece whose sheet it may not open, as the inventory keeps its cells, writing nothing', async () => {
