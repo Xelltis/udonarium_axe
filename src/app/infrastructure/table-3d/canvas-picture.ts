@@ -1,4 +1,5 @@
 import { clamp } from '@axe/core/util/clamp';
+import { isHtmlTag } from '@axe/core/util/dom-node';
 import { LONGEST_PICTURE_PX } from '@axe/infrastructure/table-3d/table-3d-port';
 import { closeReadPixels } from '@axe/infrastructure/three-kit/read-pictures';
 import type { Texture } from 'three/webgpu';
@@ -59,6 +60,29 @@ export function fitReadPicture(picture: Texture, longestPx = LONGEST_PICTURE_PX)
   picture.image = copy;
   picture.needsUpdate = true;
   closeReadPixels(image);
+}
+
+/**
+ * Lets go of the pixels a picture read from a file holds, once the card has been sent them, for a
+ * picture nothing sends the card again: a canvas it was brought down onto is emptied, and a decoded
+ * bitmap closed, as the card keeps its own copy and nothing reads them after. An image element is
+ * left to the browser, which lets go of its decoded pixels itself. Pixels the picture has gone on
+ * from by the time it is sent, as to the frames of a moving picture, are left as they are.
+ */
+export function letGoOfPixelsOnceSent(picture: Texture): void {
+  const read = picture.image as unknown;
+  const before = picture.onUpdate;
+  picture.onUpdate = (sent) => {
+    before?.(sent);
+    picture.onUpdate = before;
+    if (picture.image !== read) return;
+    if (isHtmlTag(read, 'canvas')) {
+      read.width = 0;
+      read.height = 0;
+    } else {
+      closeReadPixels(read);
+    }
+  };
 }
 
 /**

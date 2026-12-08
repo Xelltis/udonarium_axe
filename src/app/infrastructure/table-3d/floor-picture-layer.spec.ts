@@ -72,6 +72,36 @@ describe('the pictures laid on the floor of a table drawn on a canvas', () => {
     return layer.group.children as Mesh[];
   }
 
+  it('lets go of the pixels a picture was read into once the card has been sent them, still drawing it', () => {
+    layer.place([pictureOf('map')], square, 'board');
+    const read = document.createElement('canvas');
+    read.width = 4096;
+    read.height = 2048;
+    reads[0].texture.image = read;
+    reads[0].came();
+    expect([layer.shown, read.width]).toEqual([1, 4096]);
+
+    reads[0].texture.onUpdate?.(reads[0].texture);
+
+    expect([read.width, read.height]).toEqual([0, 0]);
+    layer.place([pictureOf('map', { x: 250 })], square, 'board');
+    expect(layer.shown).toBe(1);
+  });
+
+  it('leaves the frames of a moving picture worn by the time it is sent as they are', () => {
+    layer.place([pictureOf('map')], square, 'board');
+    const still = document.createElement('canvas');
+    const frame = document.createElement('canvas');
+    still.width = frame.width = 64;
+    reads[0].texture.image = still;
+    reads[0].came();
+
+    reads[0].texture.image = frame;
+    reads[0].texture.onUpdate?.(reads[0].texture);
+
+    expect([still.width, frame.width]).toEqual([64, 64]);
+  });
+
   it('draws none until its picture has come, and then the picture over the part of the board it lies on', () => {
     layer.place([pictureOf('map')], square, 'board');
     expect(layer.shown).toBe(0);

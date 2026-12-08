@@ -1,5 +1,6 @@
 import type { TableWorldFloorPicture } from '@axe/domain/tabletop/world/floor-pictures';
 import type { TableWorldBoard } from '@axe/domain/tabletop/world/table-world';
+import { letGoOfPixelsOnceSent } from '@axe/infrastructure/table-3d/canvas-picture';
 import { type FloorPull, LAYERS_OVER_BOARD, PICTURES_OVER_BOARD } from '@axe/infrastructure/table-3d/floor-order';
 import { floorPictureShape } from '@axe/infrastructure/table-3d/floor-picture-geometry';
 import { TABLE_3D_QUALITY } from '@axe/infrastructure/table-3d/table-3d-quality';
@@ -26,6 +27,8 @@ const ORDER_STEP = 0.001;
 interface Worn {
   readonly texture: Texture;
   users: number;
+  /** Whether its picture has come, read: what the card is sent, after which the picture holds none. */
+  came: boolean;
 }
 
 /** A picture laid on the floor, as it was last laid. */
@@ -48,7 +51,8 @@ interface Laid {
  * under the grid without leaving any depth of their own, one over another in the order they lie in,
  * whichever way the camera looks. A picture is not drawn until it has come, and is read no longer than
  * the quality the table is drawn at lets it (`floorPicturePx`), its file left as it is; it is let go of
- * once no picture laid wears it.
+ * once no picture laid wears it. The pixels it is read into are let go of once the card holds them, as
+ * a map a few thousand points across would otherwise be held twice, a second time in the page.
  */
 export class FloorPictureLayer {
   /** What the pictures are drawn in, which the scene holds. */
@@ -191,8 +195,7 @@ export class FloorPictureLayer {
 
   /** Shows a picture that lies on the board once its picture has come. */
   private show(laid: Laid): void {
-    const image = this.worn.get(laid.url)?.texture.image as { width?: number } | null | undefined;
-    const visible = laid.shaped && (image?.width ?? 0) > 0;
+    const visible = laid.shaped && this.worn.get(laid.url)?.came === true;
     if (laid.mesh.visible === visible) return;
     laid.mesh.visible = visible;
     this.changed = true;
@@ -202,11 +205,24 @@ export class FloorPictureLayer {
   private wear(url: string): Worn {
     let worn = this.worn.get(url);
     if (!worn) {
-      worn = { texture: this.read(url, this.longestPx, () => this.picturesCame()), users: 0 };
+      const reading: Worn = {
+        texture: this.read(url, this.longestPx, () => this.came(reading)),
+        users: 0,
+        came: false,
+      };
+      worn = reading;
       this.worn.set(url, worn);
     }
     worn.users++;
     return worn;
+  }
+
+  /** Takes in a picture read that has come, read or not, and shows what wears it. */
+  private came(worn: Worn): void {
+    const image = worn.texture.image as { width?: number } | null | undefined;
+    worn.came = (image?.width ?? 0) > 0;
+    if (worn.came) letGoOfPixelsOnceSent(worn.texture);
+    this.picturesCame();
   }
 
   private drop(id: string, laid: Laid): void {
