@@ -182,8 +182,22 @@ export interface GameCharacterContextMenuModel {
 
 /**
  * The menu of a piece the reader may not view, as one kept to the game master: only what aims at it,
- * which says nothing of what it holds, so a player can still take it for a target.
+ * which says nothing of what it holds, so a player can still take it for a target. As a radial menu,
+ * it is the one group of the piece itself, where the full menu puts aiming.
  */
+export function buildUnviewableCharacterContextMenuModel(
+  char: GameCharacter,
+  callbacks: Pick<GameCharacterContextMenuCallbacks, 'onToggleTarget' | 'onClearTargets'>,
+  t: TranslateFn
+): GameCharacterContextMenuModel {
+  const actions = buildUnviewableCharacterContextMenu(char, callbacks, t);
+  return {
+    actions,
+    radialGroups: [{ name: t('feature.character.contextMenu.radialObject'), icon: 'settings', actions }],
+  };
+}
+
+/** The entries of {@link buildUnviewableCharacterContextMenuModel}, as a list. */
 export function buildUnviewableCharacterContextMenu(
   char: GameCharacter,
   callbacks: Pick<GameCharacterContextMenuCallbacks, 'onToggleTarget' | 'onClearTargets'>,

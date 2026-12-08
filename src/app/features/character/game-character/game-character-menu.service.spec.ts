@@ -260,6 +260,30 @@ describe('GameCharacterMenuService', () => {
     expect(args[8]).toBe(0);
   });
 
+  it('opens the menus of a piece the reader may not handle, and of one they may not view, in the radial style chosen too', () => {
+    seeTable(true, 'radial');
+    service.open(character, host(), at);
+    const whole = named(openRadial.mock.calls[0][1]);
+    openRadial.mockClear();
+    const handles = vi.spyOn(TestBed.inject(RolePermissionService), 'canHandle').mockReturnValue(false);
+
+    service.open(character, host(), at, { x: 500, y: 400 }, { x: 120, y: 60 });
+    const readOnly = openRadial.mock.calls[0];
+    expect(open).not.toHaveBeenCalled();
+    expect([readOnly[0], readOnly[3], readOnly[9]]).toEqual([{ x: 500, y: 400 }, '勇者', { x: 120, y: 60 }]);
+    const readOnlyNames = named(readOnly[1]).filter((name) => name !== '');
+    expect(readOnlyNames.length).toBeLessThan(whole.length);
+    expect(readOnly[2].flatMap((group) => named(group.actions))).toEqual(expect.arrayContaining(readOnlyNames));
+
+    openRadial.mockClear();
+    handles.mockRestore();
+    vi.spyOn(TestBed.inject(DisclosureService), 'canView').mockReturnValue(false);
+    service.open(character, host(), at);
+    const unviewable = openRadial.mock.calls[0];
+    expect(open).not.toHaveBeenCalled();
+    expect(unviewable[2].flatMap((group) => named(group.actions))).toEqual(named(unviewable[1]));
+  });
+
   it('opens the radial menu where a right-drag let go, with its line drawn from where the drag began', () => {
     seeTable(true, 'radial');
 

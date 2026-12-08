@@ -56,8 +56,9 @@ import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
 import { buildConditionContextMenu } from '@axe/features/character/game-character/condition-context-menu';
 import {
   buildGameCharacterContextMenuModel,
-  buildUnviewableCharacterContextMenu,
+  buildUnviewableCharacterContextMenuModel,
   FightMenuEntries,
+  type GameCharacterContextMenuModel,
   type ModelMotionEntry,
 } from '@axe/features/character/game-character/game-character-context-menu';
 import {
@@ -72,7 +73,7 @@ import {
   type PieceResetChoice,
   resetRequestOf,
 } from '@axe/features/character/game-character/piece-reset-context-menu';
-import { buildReadOnlyCharacterContextMenu } from '@axe/features/character/game-character/read-only-character-context-menu';
+import { buildReadOnlyCharacterContextMenuModel } from '@axe/features/character/game-character/read-only-character-context-menu';
 import { buildRideContextMenu, RideMenuEntries } from '@axe/features/character/game-character/ride-context-menu';
 import {
   buildZoneContextMenu,
@@ -183,7 +184,7 @@ export class GameCharacterMenuService {
     radialAnchor?: { x: number; y: number }
   ): void {
     if (!this.disclosureService.canView(char)) {
-      this.openUnviewable(char, position);
+      this.openInStyle(char, host, position, this.unviewableMenu(char), radialCenter, radialAnchor);
       return;
     }
 
@@ -197,11 +198,10 @@ export class GameCharacterMenuService {
       this.translateFn
     );
     if (!this.rolePermission.canHandle(char)) {
-      this.openReadOnly(char, position, overlapEntries);
+      this.openInStyle(char, host, position, this.readOnlyMenu(char, overlapEntries), radialCenter, radialAnchor);
       return;
     }
     const table = this.tabletopService.currentTable;
-    const display = this.tabletopService.display();
     const surfaceEntries = [
       ...buildSurfaceSwitchContextMenu(char, table, this.translateFn),
       ...buildConcealMenu(this.boardSwitches.canEdit(), () => this.concealment.conceal(char), this.translateFn),
@@ -275,6 +275,24 @@ export class GameCharacterMenuService {
       surfaceEntries,
       this.fightMenuOf(char)
     );
+    this.openInStyle(char, host, position, menu, radialCenter, radialAnchor);
+  }
+
+  /**
+   * Opens a menu of a piece in the style the reader chose: a list, or, seen from above with a radial
+   * style chosen, a radial menu around the piece, or around `radialCenter` with its line drawn from
+   * `radialAnchor` where a right-drag let go of it. Every menu of a piece opens through here, those of
+   * a piece the reader may not handle or may not view included.
+   */
+  private openInStyle(
+    char: GameCharacter,
+    host: GameCharacterMenuHost,
+    position: PointerCoordinate,
+    menu: GameCharacterContextMenuModel,
+    radialCenter?: { x: number; y: number },
+    radialAnchor?: { x: number; y: number }
+  ): void {
+    const display = this.tabletopService.display();
     if (!this.tabletopService.mode2d() || display.tabletopMenuStyle === 'standard') {
       this.contextMenuService.open(position, menu.actions, this.shownName(char));
       return;
@@ -331,11 +349,11 @@ export class GameCharacterMenuService {
   }
 
   /**
-   * Opens the menu of a piece the reader may view but not handle (`RolePermissionService.canHandle`):
-   * only what reads it or aims from it, as {@link buildReadOnlyCharacterContextMenu} offers.
+   * The menu of a piece the reader may view but not handle (`RolePermissionService.canHandle`): only
+   * what reads it or aims from it, as `buildReadOnlyCharacterContextMenuModel` offers.
    */
-  private openReadOnly(char: GameCharacter, position: PointerCoordinate, overlapEntries: ContextMenuAction[]): void {
-    const actions = buildReadOnlyCharacterContextMenu(
+  private readOnlyMenu(char: GameCharacter, overlapEntries: ContextMenuAction[]): GameCharacterContextMenuModel {
+    return buildReadOnlyCharacterContextMenuModel(
       char,
       {
         onShowDetail: () => this.showDetail(char),
@@ -355,12 +373,11 @@ export class GameCharacterMenuService {
       this.translateFn,
       overlapEntries
     );
-    this.contextMenuService.open(position, actions, this.shownName(char));
   }
 
-  /** Opens the menu of a piece the reader may not view: only what aims at it. */
-  private openUnviewable(char: GameCharacter, position: PointerCoordinate): void {
-    const actions = buildUnviewableCharacterContextMenu(
+  /** The menu of a piece the reader may not view: only what aims at it. */
+  private unviewableMenu(char: GameCharacter): GameCharacterContextMenuModel {
+    return buildUnviewableCharacterContextMenuModel(
       char,
       {
         onToggleTarget: () => this.pieceTarget.toggle(char),
@@ -368,7 +385,6 @@ export class GameCharacterMenuService {
       },
       this.translateFn
     );
-    this.contextMenuService.open(position, actions, this.shownName(char));
   }
 
   /** A piece's name as the reader may be told it: one whose name is kept from them goes unnamed. */

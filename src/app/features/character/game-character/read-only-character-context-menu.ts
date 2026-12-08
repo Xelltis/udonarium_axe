@@ -1,6 +1,11 @@
 import { TranslateFn } from '@axe/application/i18n/translate.token';
-import { ContextMenuAction, ContextMenuSeparator } from '@axe/application/ui/context-menu.service';
+import {
+  ContextMenuAction,
+  type ContextMenuRadialGroup,
+  ContextMenuSeparator,
+} from '@axe/application/ui/context-menu.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import type { GameCharacterContextMenuModel } from '@axe/features/character/game-character/game-character-context-menu';
 
 /** What the menu of a piece the reader may look at but not handle does, each left out where it is not offered. */
 export interface ReadOnlyCharacterContextMenuCallbacks {
@@ -38,24 +43,53 @@ export function buildReadOnlyCharacterContextMenu(
   t: TranslateFn,
   overlapEntries: readonly ContextMenuAction[] = []
 ): ContextMenuAction[] {
+  return buildReadOnlyCharacterContextMenuModel(char, callbacks, t, overlapEntries).actions;
+}
+
+/**
+ * The menu of {@link buildReadOnlyCharacterContextMenu} with its entries in the groups of a radial
+ * menu, each under the group the full menu of a piece puts it in: the detail and the memo as the
+ * piece's basics, looking and measuring with how it is shown, and aiming with the piece itself.
+ */
+export function buildReadOnlyCharacterContextMenuModel(
+  char: GameCharacter,
+  callbacks: ReadOnlyCharacterContextMenuCallbacks,
+  t: TranslateFn,
+  overlapEntries: readonly ContextMenuAction[] = []
+): GameCharacterContextMenuModel {
   const entry = (key: string, run: (() => void) | undefined): ContextMenuAction[] =>
     run ? [{ name: t(`feature.character.contextMenu.${key}`), action: () => run() }] : [];
+  const basics = [...entry('showDetail', callbacks.onShowDetail), ...entry('memo', callbacks.onShowMemo)];
   const sight = [
     ...entry('viewFirstPerson', callbacks.onViewFirstPerson),
     ...entry('followFromBehind', callbacks.onFollowFromBehind),
     ...entry('stopFollowing', callbacks.onStopFollowing),
     ...entry('measureFrom', callbacks.onMeasureFrom),
   ];
-  return [
-    ...(overlapEntries.length > 0 ? [...overlapEntries, ContextMenuSeparator] : []),
-    ...entry('showDetail', callbacks.onShowDetail),
-    ...entry('memo', callbacks.onShowMemo),
-    ...(sight.length > 0 ? [ContextMenuSeparator, ...sight] : []),
-    ContextMenuSeparator,
+  const aiming: ContextMenuAction[] = [
     {
       name: (char.targeted ? '✔ ' : '') + t('feature.character.contextMenu.target'),
       action: () => callbacks.onToggleTarget(),
     },
     ...entry('clearTargets', callbacks.onClearTargets),
   ];
+  const radialGroups: ContextMenuRadialGroup[] = [
+    { name: t('feature.character.contextMenu.radialBasic'), icon: 'badge', actions: basics },
+    { name: t('feature.character.contextMenu.radialDisplay'), icon: 'visibility', actions: sight },
+    {
+      name: t('feature.character.contextMenu.radialObject'),
+      icon: 'settings',
+      actions: [...overlapEntries, ...aiming],
+    },
+  ];
+  return {
+    actions: [
+      ...(overlapEntries.length > 0 ? [...overlapEntries, ContextMenuSeparator] : []),
+      ...basics,
+      ...(sight.length > 0 ? [ContextMenuSeparator, ...sight] : []),
+      ContextMenuSeparator,
+      ...aiming,
+    ],
+    radialGroups,
+  };
 }
