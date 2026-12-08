@@ -50,6 +50,11 @@ describe('AgentCardKinds', () => {
     return call('get_object', { kind, id }) as View;
   }
 
+  /** The id the AI is told a card by now, its own where its face is shown to this seat. */
+  function told(card: Card): string {
+    return TestBed.inject(AgentCardKinds).cardIdOf(card);
+  }
+
   function listed(kind: string): string[] {
     return (call('list_objects', { kind }) as View[]).map((thing) => thing.id);
   }
@@ -163,21 +168,21 @@ describe('AgentCardKinds', () => {
       const title = TestBed.inject(TRANSLATE_FN)('feature.card.title');
       asPlayer();
 
-      const read = get('card', card.identifier);
+      const read = get('card', told(card));
 
       expect(read).toMatchObject({ name: title, face_up: false, face_shown_to_me: false, size: 2 });
       expect(read).not.toHaveProperty('text');
       expect(read).not.toHaveProperty('font_size');
       expect(call('list_objects', { kind: 'card', name: '秘密' })).toEqual([]);
       expect(() => get('card', '秘密の鍵')).toThrow(/There is no card named/);
-      expect(() => change('card', card.identifier, { name: '偽物' })).toThrow(/face of this card is not shown/);
+      expect(() => change('card', told(card), { name: '偽物' })).toThrow(/face of this card is not shown/);
       expect(card.name).toBe('秘密の鍵');
 
       card.owner = 'someone-else';
-      expect(get('card', card.identifier)).toMatchObject({ name: title, face_shown_to_me: false });
+      expect(get('card', told(card))).toMatchObject({ name: title, face_shown_to_me: false });
 
-      act('card', card.identifier, 'peek');
-      expect(get('card', card.identifier)).toMatchObject({
+      act('card', told(card), 'peek');
+      expect(get('card', told(card))).toMatchObject({
         name: '秘密の鍵',
         text: '地下室を開ける',
         face_up: false,
@@ -191,20 +196,18 @@ describe('AgentCardKinds', () => {
       card.faceText = '地下室を開ける';
       card.faceDown();
 
-      expect(change('card', card.identifier, { back_text: '罠' })).toMatchObject({ back_text: '罠' });
+      expect(change('card', told(card), { back_text: '罠' })).toMatchObject({ back_text: '罠' });
       expect(card.backText).toBe('罠');
 
       asPlayer();
-      const read = get('card', card.identifier);
+      const read = get('card', told(card));
       expect(read).toMatchObject({ back_text: '罠', face_shown_to_me: false });
       expect(read).not.toHaveProperty('text');
-      expect(() => change('card', card.identifier, { back_text: 'イベント' })).toThrow(
-        /face of this card is not shown/
-      );
+      expect(() => change('card', told(card), { back_text: 'イベント' })).toThrow(/face of this card is not shown/);
       expect(card.backText).toBe('罠');
 
       card.faceUp();
-      expect(change('card', card.identifier, { back_text: '' })).toMatchObject({
+      expect(change('card', told(card), { back_text: '' })).toMatchObject({
         back_text: '',
         text: '地下室を開ける',
       });
@@ -216,12 +219,12 @@ describe('AgentCardKinds', () => {
       card.faceDown();
       card.owner = 'someone-else';
 
-      expect(get('card', card.identifier)).toMatchObject({
+      expect(get('card', told(card))).toMatchObject({
         name: '秘密の鍵',
         text: '地下室を開ける',
         face_shown_to_me: true,
       });
-      expect(change('card', card.identifier, { name: '偽物' })).toMatchObject({ name: '偽物' });
+      expect(change('card', told(card), { name: '偽物' })).toMatchObject({ name: '偽物' });
     });
 
     it('turns, peeks at and takes no card another seat connected now peeks at, the master no more than a player', () => {
@@ -241,7 +244,7 @@ describe('AgentCardKinds', () => {
       for (const role of [PeerRole.GameMaster, PeerRole.Player]) {
         PeerCursor.myCursor.role = role;
         for (const action of ['face_up', 'face_down', 'peek', 'to_hand']) {
-          expect(() => act('card', card.identifier, action)).toThrow(/Another seat connected now is peeking/);
+          expect(() => act('card', told(card), action)).toThrow(/Another seat connected now is peeking/);
         }
       }
       expect([card.isFront, card.owner, card.location.name]).toEqual([false, 'someone-else', 'table']);
@@ -279,35 +282,35 @@ describe('AgentCardKinds', () => {
       card.disclosureMode = 'gm';
       asPlayer();
 
-      expect(() => change('card', card.identifier, { size: 4 })).toThrow(/sheet is not shown/);
-      expect(() => change('card', card.identifier, { name: '祝福の札' })).toThrow(/sheet is not shown/);
-      expect(change('card', card.identifier, { rotate: 180 })).toMatchObject({ rotate: 180, size: 2 });
+      expect(() => change('card', told(card), { size: 4 })).toThrow(/sheet is not shown/);
+      expect(() => change('card', told(card), { name: '祝福の札' })).toThrow(/sheet is not shown/);
+      expect(change('card', told(card), { rotate: 180 })).toMatchObject({ rotate: 180, size: 2 });
     });
 
     it('turns, peeks at, takes into the hand and plays a card through the screen’s own hands', () => {
       const card = cardOf('女王', GRID, GRID);
       const cutIn = vi.spyOn(TestBed.inject(CardFlipCutInService), 'playFor');
 
-      expect(act('card', card.identifier, 'face_down')).toMatchObject({ face_up: false });
-      expect(act('card', card.identifier, 'face_up')).toMatchObject({ face_up: true, name: '女王' });
+      expect(act('card', told(card), 'face_down')).toMatchObject({ face_up: false });
+      expect(act('card', told(card), 'face_up')).toMatchObject({ face_up: true, name: '女王' });
       expect(cutIn).toHaveBeenCalledWith(card);
-      expect(() => act('card', card.identifier, 'face_up')).toThrow(/already lies face up/);
+      expect(() => act('card', told(card), 'face_up')).toThrow(/already lies face up/);
 
-      act('card', card.identifier, 'to_hand');
-      expect(get('card', card.identifier)).toMatchObject({ in_my_hand: true, face_shown_to_me: true });
-      expect(get('card', card.identifier)).not.toHaveProperty('square');
-      expect(() => act('card', card.identifier, 'face_up')).toThrow(/hand; play it to the table first/);
-      expect(() => change('card', card.identifier, { square: { col: 1, row: 1 } })).toThrow(/hand/);
+      act('card', told(card), 'to_hand');
+      expect(get('card', told(card))).toMatchObject({ in_my_hand: true, face_shown_to_me: true });
+      expect(get('card', told(card))).not.toHaveProperty('square');
+      expect(() => act('card', told(card), 'face_up')).toThrow(/hand; play it to the table first/);
+      expect(() => change('card', told(card), { square: { col: 1, row: 1 } })).toThrow(/hand/);
       expect(() => call('remove_object', { kind: 'card', id: card.identifier })).toThrow(/hand/);
 
-      expect(act('card', card.identifier, 'play', { face_up: false, at: { col: 4, row: 3 } }) as View).toMatchObject({
+      expect(act('card', told(card), 'play', { face_up: false, at: { col: 4, row: 3 } }) as View).toMatchObject({
         in_my_hand: false,
         face_up: false,
         face_shown_to_me: true,
         square: { col: 4, row: 3 },
       });
       expect(card.location.name).toBe('table');
-      expect(() => act('card', card.identifier, 'play', { face_up: true })).toThrow(/not in a hand/);
+      expect(() => act('card', told(card), 'play', { face_up: true })).toThrow(/not in a hand/);
     });
 
     it('copies a card only where no room server keeps its face from this seat', () => {
@@ -315,19 +318,19 @@ describe('AgentCardKinds', () => {
       const copied = cardOf('王');
       copiedAs(copied);
 
-      const copy = act('card', card.identifier, 'copy') as View;
+      const copy = act('card', told(card), 'copy') as View;
       expect(copy).toMatchObject({ id: copied.identifier, name: '王', square: { col: 2, row: 2 } });
 
       vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue('room-server');
       vi.spyOn(Card.prototype, 'isFaceWithheld', 'get').mockReturnValue(true);
-      expect(() => act('card', card.identifier, 'copy')).toThrow(/room server keeps this card's face/);
+      expect(() => act('card', told(card), 'copy')).toThrow(/room server keeps this card's face/);
     });
 
     it('reads and writes whether the words on each side are drawn formatted, the front only where its face is shown', () => {
       const card = cardOf('手紙');
       card.faceText = '# 見出し';
 
-      expect(change('card', card.identifier, { text_formatted: true, back_text_formatted: true })).toMatchObject({
+      expect(change('card', told(card), { text_formatted: true, back_text_formatted: true })).toMatchObject({
         text_formatted: true,
         back_text_formatted: true,
       });
@@ -335,10 +338,10 @@ describe('AgentCardKinds', () => {
 
       card.faceDown();
       asPlayer();
-      const read = get('card', card.identifier);
+      const read = get('card', told(card));
       expect(read).toMatchObject({ back_text_formatted: true });
       expect(read).not.toHaveProperty('text_formatted');
-      expect(() => change('card', card.identifier, { back_text_formatted: false })).toThrow(
+      expect(() => change('card', told(card), { back_text_formatted: false })).toThrow(
         /face of this card is not shown/
       );
       expect(card.backTextFormatted).toBe(true);
@@ -400,13 +403,13 @@ describe('AgentCardKinds', () => {
           name: 'ふたりめ',
           kind: 'seat',
           cards: [
-            { id: theirs.identifier, name: title, face_up: false },
+            { id: told(theirs), name: title, face_up: false },
             { id: shown.identifier, name: '旗', face_up: true },
           ],
         },
       ]);
-      expect(listed('card').sort()).toEqual([mine.identifier, theirs.identifier, shown.identifier].sort());
-      const read = get('card', theirs.identifier);
+      expect(listed('card').sort()).toEqual([mine.identifier, told(theirs), shown.identifier].sort());
+      const read = get('card', told(theirs));
       expect(read).toMatchObject({
         name: title,
         face_shown_to_me: false,
@@ -418,7 +421,40 @@ describe('AgentCardKinds', () => {
       expect(read).not.toHaveProperty('square');
 
       seatAs(PeerRole.GameMaster);
-      expect(get('card', theirs.identifier)).toMatchObject({ name: '槍', face_shown_to_me: true });
+      expect(get('card', told(theirs))).toMatchObject({ name: '槍', face_shown_to_me: true });
+    });
+
+    it('tells a card whose face this seat is not shown by an id that leads back to no earlier one, its own included', () => {
+      const card = cardOf('切り札');
+      const deck = deckOf(['山1', '山2']);
+      expect(listed('card')).toContain(card.identifier);
+
+      card.faceDown();
+      card.toHand('player-2', 1);
+      TestBed.inject(ObjectChangeService).notifyChanged(card.identifier);
+      const inHand = told(card);
+      expect(inHand).not.toBe(card.identifier);
+      expect(hands().find((hand) => hand['id'] === 'player-2')?.['cards']).toEqual([
+        expect.objectContaining({ id: inHand }),
+      ]);
+      expect(get('card', inHand)).toMatchObject({ hand: { id: 'player-2' } });
+      expect(listed('card')).toContain(inHand);
+      expect(JSON.stringify([hands(), call('list_objects', { kind: 'card' })])).not.toContain(card.identifier);
+      expect(() => get('card', card.identifier)).toThrow(/There is no card named/);
+
+      deck.putOnTop(card);
+      deck.shuffle();
+      deck.drawCard(card);
+      card.toHand('player-2', 2);
+      TestBed.inject(ObjectChangeService).notifyChanged(card.identifier);
+      const afterShuffle = told(card);
+      expect(afterShuffle).not.toBe(inHand);
+      expect(afterShuffle).not.toBe(card.identifier);
+      expect(() => get('card', inHand)).toThrow(/There is no card named/);
+      expect(get('card', afterShuffle)).toMatchObject({ hand: { id: 'player-2' } });
+
+      seatAs(PeerRole.GameMaster);
+      expect(told(card)).toBe(card.identifier);
     });
 
     it('tells nothing of the hand of a character this seat may not list, and no hidden name of one it may', () => {
@@ -431,16 +467,16 @@ describe('AgentCardKinds', () => {
       const mine = heldCard('盾', 'ai-user', 1);
       const label = TestBed.inject(PieceNameService).hiddenLabel();
 
-      const told = JSON.stringify(hands());
-      for (const kept of ['かくれ', 'ジョーカー', hidden.identifier, 'ないしょ']) expect(told).not.toContain(kept);
+      const toldHands = JSON.stringify(hands());
+      for (const kept of ['かくれ', 'ジョーカー', hidden.identifier, 'ないしょ']) expect(toldHands).not.toContain(kept);
       expect(hands().map((hand) => hand['name'])).toEqual(['AI', 'ふたりめ', label]);
       expect(listed('card')).not.toContain(secret.identifier);
-      expect(get('card', maskedCard.identifier)).toMatchObject({
+      expect(get('card', told(maskedCard))).toMatchObject({
         hand: { id: characterHolderOf(masked.identifier), name: label },
       });
 
-      expect(() => act('card', mine.identifier, 'give', { to: hidden.identifier })).toThrow(/There is no hand named/);
-      const refusal = () => act('card', mine.identifier, 'give', { to: masked.identifier });
+      expect(() => act('card', told(mine), 'give', { to: hidden.identifier })).toThrow(/There is no hand named/);
+      const refusal = () => act('card', told(mine), 'give', { to: masked.identifier });
       expect(refusal).toThrow(/No card goes into that hand/);
       expect(refusal).not.toThrow(/ないしょ/);
       expect(mine.location.name).toBe(handLocationOf('ai-user'));
@@ -454,33 +490,33 @@ describe('AgentCardKinds', () => {
       const card = heldCard('剣', 'ai-user', 1);
       const theirs = heldCard('槍', 'player-2', 1);
 
-      expect(act('card', card.identifier, 'give', { to: 'ふたりめ' })).toMatchObject({
+      expect(act('card', told(card), 'give', { to: 'ふたりめ' })).toMatchObject({
         hand: { id: 'player-2' },
         face_up: false,
       });
       expect(notice).toHaveBeenCalledTimes(1);
-      expect(act('card', card.identifier, 'draw')).toMatchObject({ in_my_hand: true, in_worked_hand: true });
-      expect(act('card', card.identifier, 'reveal')).toMatchObject({ face_up: true });
-      expect(() => act('card', card.identifier, 'reveal')).toThrow(/shown already/);
-      expect(act('card', card.identifier, 'hide')).toMatchObject({ face_up: false });
+      expect(act('card', told(card), 'draw')).toMatchObject({ in_my_hand: true, in_worked_hand: true });
+      expect(act('card', told(card), 'reveal')).toMatchObject({ face_up: true });
+      expect(() => act('card', told(card), 'reveal')).toThrow(/shown already/);
+      expect(act('card', told(card), 'hide')).toMatchObject({ face_up: false });
 
-      expect(() => act('card', theirs.identifier, 'give', { to: 'AI' })).toThrow(/does not work the hand it is in/);
+      expect(() => act('card', told(theirs), 'give', { to: 'AI' })).toThrow(/does not work the hand it is in/);
       for (const action of ['reveal', 'hide']) {
-        expect(() => act('card', theirs.identifier, action)).toThrow(/does not work that hand/);
+        expect(() => act('card', told(theirs), action)).toThrow(/does not work that hand/);
       }
-      expect(() => act('card', theirs.identifier, 'play', { face_up: true })).toThrow(/does not work that hand/);
-      expect(() => change('card', theirs.identifier, { size: 3 })).toThrow(/hand this seat does not work/);
+      expect(() => act('card', told(theirs), 'play', { face_up: true })).toThrow(/does not work that hand/);
+      expect(() => change('card', told(theirs), { size: 3 })).toThrow(/hand this seat does not work/);
       expect([theirs.location.name, theirs.isFront, theirs.size]).toEqual([handLocationOf('player-2'), false, 2]);
 
       const pet = characterOf('使い魔', 'ai-user');
       const loose = cardOf('盾');
-      act('card', loose.identifier, 'to_hand', { hand: pet.identifier });
+      act('card', told(loose), 'to_hand', { hand: pet.identifier });
       expect(loose.location.name).toBe(handLocationOf(characterHolderOf(pet.identifier)));
-      expect(act('card', loose.identifier, 'play', { face_up: true })).toMatchObject({ face_up: true });
+      expect(act('card', told(loose), 'play', { face_up: true })).toMatchObject({ face_up: true });
       expect(loose.location.name).toBe('table');
 
       seatAs(PeerRole.GameMaster);
-      act('card', theirs.identifier, 'give', { to: characterHolderOf(pet.identifier) });
+      act('card', told(theirs), 'give', { to: characterHolderOf(pet.identifier) });
       expect(theirs.location.name).toBe(handLocationOf(characterHolderOf(pet.identifier)));
     });
 
@@ -490,16 +526,16 @@ describe('AgentCardKinds', () => {
       const first = heldCard('一', 'ai-user', 1);
       heldCard('二', 'ai-user', 2);
 
-      expect(() => act('card', first.identifier, 'reveal')).toThrow(/shows no hand/);
+      expect(() => act('card', told(first), 'reveal')).toThrow(/shows no hand/);
       expect(() => call('act_on_object', { kind: 'card', action: 'reveal_hand' })).toThrow(/shows no hand/);
 
       reveal.mockReturnValue('each');
       expect(call('act_on_object', { kind: 'card', action: 'reveal_hand' })).toEqual({ hand: 'AI', turned: 2 });
       expect(call('act_on_object', { kind: 'card', action: 'hide_hand' })).toEqual({ hand: 'AI', turned: 2 });
-      act('card', first.identifier, 'reveal');
+      act('card', told(first), 'reveal');
 
       reveal.mockReturnValue('all');
-      expect(() => act('card', first.identifier, 'hide')).toThrow(/shows every hand/);
+      expect(() => act('card', told(first), 'hide')).toThrow(/shows every hand/);
       expect(() => call('act_on_object', { kind: 'card', action: 'hide_hand' })).toThrow(/hand_reveal each/);
       expect(first.isFront).toBe(true);
     });
@@ -588,7 +624,7 @@ describe('AgentCardKinds', () => {
       const other = characterOf('相棒', 'ai-user');
       vi.spyOn(TestBed.inject(CardHandsService), 'characterHandsOffered').mockReturnValue(false);
       const loose = cardOf('盾');
-      expect(() => act('card', loose.identifier, 'to_hand', { hand: other.identifier })).toThrow(
+      expect(() => act('card', told(loose), 'to_hand', { hand: other.identifier })).toThrow(
         /does not take characters' hands/
       );
       expect(() => change('character', other.identifier, { holds_hand: false })).toThrow(
@@ -729,7 +765,7 @@ describe('AgentCardKinds', () => {
       for (const role of [PeerRole.GameMaster, PeerRole.Player]) {
         PeerCursor.myCursor.role = role;
         for (const at of ['top', 'bottom']) {
-          expect(() => act('card-stack', stack.identifier, 'put_card', { card: held.identifier, at })).toThrow(
+          expect(() => act('card-stack', stack.identifier, 'put_card', { card: told(held), at })).toThrow(
             /That card: Another seat connected now is peeking/
           );
         }

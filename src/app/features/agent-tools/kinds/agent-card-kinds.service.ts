@@ -22,6 +22,7 @@ import { callShuffleCardStack } from '@axe/core/event/domain-events';
 import { isNetworkIsolated } from '@axe/core/network/network-isolation';
 import { getAuthorityPeerId } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { generateUuid } from '@axe/core/util/uuid';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
 import { CHARACTER_HAND_MARK, handHolderOf } from '@axe/domain/card/hand-location';
@@ -122,6 +123,9 @@ export class AgentCardKinds {
   private readonly cardHands = inject(CardHandsService);
   private readonly t = inject(TRANSLATE_FN);
 
+  /** The ids made up for cards whose face this seat is not shown, each for the card as it was then. */
+  private readonly unseenIds = new WeakMap<Card, { readonly version: number; readonly id: string }>();
+
   private readonly cardKind = this.card();
 
   /** The card, card-stack, dice-symbol and coin kinds, in the order they are described to the AI. */
@@ -166,6 +170,23 @@ export class AgentCardKinds {
   /** A seat by its user, as the label on a card's back or under a die names it. */
   private seatOf(userId: string): string | undefined {
     return userId ? this.views.seatName(userId) : undefined;
+  }
+
+  /**
+   * The id a card goes by to the AI: its own where its face is shown to this seat, and otherwise one
+   * made up for the card as it is now and made afresh whenever the card changes, as it moves, turns,
+   * goes into a hand or a stack and out again. A person at the screen does not know a card whose face
+   * they are not shown again once it has gone out of their sight, as into a stack shuffled and out
+   * into another's hand, and neither does the AI: no id it is told of such a card leads back to the
+   * card's own, or to what it was told of the card before.
+   */
+  cardIdOf(card: Card): string {
+    if (this.cardGame.showsFront(card)) return card.identifier;
+    const known = this.unseenIds.get(card);
+    if (known && known.version === card.version) return known.id;
+    const id = `unseen-card-${generateUuid()}`;
+    this.unseenIds.set(card, { version: card.version, id });
+    return id;
   }
 
   /** A thing as this seat reads it, as the tools show one: its id and name, and every field it is shown. */
@@ -268,7 +289,7 @@ export class AgentCardKinds {
       ...(held.isMine ? { mine: true } : {}),
       ...(held.worked ? { worked: true } : {}),
       cards: cards.map((card) => ({
-        id: card.identifier,
+        id: this.cardIdOf(card),
         name: this.cardKind.nameOf(card),
         face_up: card.isFront,
       })),
@@ -404,7 +425,7 @@ export class AgentCardKinds {
           findOne(
             held,
             reference,
-            (card) => card.identifier,
+            (card) => this.cardIdOf(card),
             (card) => this.cardKind.nameOf(card),
             'card in that hand'
           )
@@ -416,7 +437,7 @@ export class AgentCardKinds {
         return {
           hand: this.cardHands.nameOf(holder),
           cards: this.cardGame.handCardsOf(holder).map((card) => ({
-            id: card.identifier,
+            id: this.cardIdOf(card),
             name: this.cardKind.nameOf(card),
           })),
         };
@@ -508,9 +529,9 @@ export class AgentCardKinds {
     return {
       kind: Card.aliasName,
       description:
-        "A card lying loose on the table, or held in a hand: this seat's own, or another the room lists to this seat (get_room lists the hands, a character's included, with their cards). Where its face is not shown to this seat it goes by a plain title, and its name, the words on its front and how they are drawn are left out, while the words on its back are read all the same; the game master is shown every face. A card face down in a hand shows its face only to the one keeping the hand (and the game master); one shown from a hand lies face up there for everyone. A seat works its own hand and those of the characters it owns, the game master's seat every character's: it plays, gives, shows, hides and arranges the cards of those, and draws cards out of the others into them. The game master hands the hands left behind by those who have gone (get_room's absent_hands) over to a hand still here with hand_over. A card another seat connected now peeks at is theirs: it is not turned over, peeked at or taken into a hand. Cards inside a stack are not listed here: reach them through the card-stack's actions.",
+        "A card lying loose on the table, or held in a hand: this seat's own, or another the room lists to this seat (get_room lists the hands, a character's included, with their cards). Where its face is not shown to this seat it goes by a plain title and by an id that holds only until the card next changes (moves, turns, goes into a hand or a stack), and its name, the words on its front and how they are drawn are left out, while the words on its back are read all the same; the game master is shown every face. A card face down in a hand shows its face only to the one keeping the hand (and the game master); one shown from a hand lies face up there for everyone. A seat works its own hand and those of the characters it owns, the game master's seat every character's: it plays, gives, shows, hides and arranges the cards of those, and draws cards out of the others into them. The game master hands the hands left behind by those who have gone (get_room's absent_hands) over to a hand still here with hand_over. A card another seat connected now peeks at is theirs: it is not turned over, peeked at or taken into a hand. Cards inside a stack are not listed here: reach them through the card-stack's actions.",
       list: () => this.cards(),
-      idOf: (card) => card.identifier,
+      idOf: (card) => this.cardIdOf(card),
       nameOf: (card) => (shown(card) ? card.name : this.t('feature.card.title')),
       fields: [
         {
@@ -917,7 +938,7 @@ export class AgentCardKinds {
     const card = findOne(
       this.cards().filter((each) => !each.isInAnyHand),
       reference,
-      (each) => each.identifier,
+      (each) => this.cardIdOf(each),
       (each) => this.cardKind.nameOf(each),
       'card on the table'
     );
