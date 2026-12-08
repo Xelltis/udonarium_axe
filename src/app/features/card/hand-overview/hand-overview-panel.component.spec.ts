@@ -441,6 +441,32 @@ describe('HandOverviewPanelComponent', () => {
       expect(sendSystemNotice).not.toHaveBeenCalled();
     });
 
+    it('stops carrying a card that leaves its hand while it is carried, and moves it on no later letting go', () => {
+      peer('other', 'あいて');
+      const drawn = card('other');
+      render();
+      const drag = TestBed.inject(HandDragService);
+      const at = (x: number) => ({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: 20 });
+      const moved = () => {
+        TestBed.inject(ObjectChangeService).notifyChanged(drawn.identifier);
+        fixture.detectChanges();
+      };
+      pointerOver(section('me'));
+
+      tileOf(drawn).dispatchEvent(new PointerEvent('pointerdown', at(10)));
+      tileOf(drawn).dispatchEvent(new PointerEvent('pointermove', at(60)));
+      expect(drag.card()).toBe(drawn);
+      drawn.location.name = 'table';
+      moved();
+      expect(drag.card()).toBeNull();
+
+      drawn.toHand('other');
+      moved();
+      tileOf(drawn).dispatchEvent(new PointerEvent('pointerup', at(60)));
+
+      expect(drawn.location.name).toBe(handLocationOf('other'));
+    });
+
     it('lights up the hands that would take the card carried, and no other', () => {
       peer('other', 'あいて');
       peer('third', 'さんにんめ');

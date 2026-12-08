@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { Card } from '@axe/domain/card/card';
 import { HandDragService } from '@axe/features/card/hand-rail/hand-drag.service';
+import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 describe('HandDragService', () => {
@@ -8,16 +10,30 @@ describe('HandDragService', () => {
   let card: Card;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({});
+    TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     service = TestBed.inject(HandDragService);
     card = Card.create('カード', 'front.png', 'back.png');
   });
 
-  afterEach(() => {});
+  afterEach(() => card.destroy());
 
   it('starts with nothing being dragged', () => {
     expect(service.card()).toBeNull();
     expect(service.tableCard()).toBeNull();
+  });
+
+  it('stops carrying a card once it leaves the hand it was taken from', () => {
+    card.toHand('them');
+    service.begin(card, 'them', 10, 20);
+    TestBed.tick();
+    expect(service.card()).toBe(card);
+
+    card.toHand('others');
+    TestBed.inject(ObjectChangeService).notifyChanged(card.identifier);
+    TestBed.tick();
+
+    expect(service.card()).toBeNull();
+    expect(service.from()).toBe('');
   });
 
   it('starts a drag from a hand, follows it and lets go at the end', () => {

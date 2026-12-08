@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, type Signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, type Signal, untracked } from '@angular/core';
 import { CardGameService } from '@axe/application/card/card-game.service';
 import { type AbsentHand, CardHandsService, type HandHolder } from '@axe/application/card/card-hands.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -93,6 +93,13 @@ export class HandOverviewPanelComponent {
   private readonly handSort = inject(HandSortPreferenceService);
   protected readonly drag = inject(HandDragService);
   private readonly t = inject(TRANSLATE_FN);
+
+  constructor() {
+    effect(() => {
+      if (this.drag.card() || !this.pressed?.dragging) return;
+      untracked(() => (this.pressed = null));
+    });
+  }
 
   protected readonly tileWidthPx = TILE_WIDTH_PX;
   protected readonly tileHeightPx = TILE_HEIGHT_PX;
@@ -248,6 +255,11 @@ export class HandOverviewPanelComponent {
     this.cardHands.handOverAbsentHand(hand.holder, to);
   }
 
+  /**
+   * The card a tile was pressed on, carried once the pointer moves past the threshold; null while none
+   * is. Forgotten once `HandDragService` stops carrying it as it left its hand, its tile gone with it and
+   * told of no letting go.
+   */
   private pressed: {
     tile: HandTile;
     from: string;

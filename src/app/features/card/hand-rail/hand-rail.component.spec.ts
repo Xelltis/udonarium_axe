@@ -21,6 +21,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { HandDragService } from '@axe/features/card/hand-rail/hand-drag.service';
 import { fitHandFanOptions, handFanWidthPx } from '@axe/features/card/hand-rail/hand-fan';
 import { HandRailComponent } from '@axe/features/card/hand-rail/hand-rail.component';
 import { HandSortPreferenceService } from '@axe/features/card/hand-rail/hand-sort-preference.service';
@@ -651,6 +652,28 @@ describe('HandRailComponent', () => {
       expect(card.state).toBe(CardState.BACK);
       expect(card.location.x).toBe(300 - card.size * 25);
       expect(card.location.y).toBe(200 - card.size * 25);
+    });
+
+    it('stops carrying a card that leaves the hand while it is carried, and lays it as the others once it is back', async () => {
+      const drag = TestBed.inject(HandDragService);
+      const element = fixture.nativeElement.querySelector('.hand-card') as HTMLElement;
+      const at = (x: number) => ({ pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: 50 });
+      const moved = async () => {
+        TestBed.inject(ObjectChangeService).notifyChanged(card.identifier);
+        fixture.detectChanges();
+        await fixture.whenStable();
+      };
+      element.dispatchEvent(new PointerEvent('pointerdown', at(10)));
+      element.dispatchEvent(new PointerEvent('pointermove', at(60)));
+      expect(drag.card()).toBe(card);
+
+      card.toHand('other');
+      await moved();
+      expect(drag.card()).toBeNull();
+      card.toHand('me');
+      await moved();
+
+      expect(fixture.nativeElement.querySelector('.hand-card').classList).not.toContain('opacity-40');
     });
 
     it('lays nothing once the card has left the hand while the choice was open', () => {

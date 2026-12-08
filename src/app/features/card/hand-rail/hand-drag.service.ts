@@ -1,8 +1,17 @@
-import { Injectable, signal } from '@angular/core';
+import { effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { CardHandsService } from '@axe/application/card/card-hands.service';
 import { Card } from '@axe/domain/card/card';
 
 @Injectable({ providedIn: 'root' })
 export class HandDragService {
+  private readonly cardHands = inject(CardHandsService);
+
+  /**
+   * The card carried out of a hand; null while none is. A card is carried only while it stays in the
+   * hand it was taken up from: one played, given or drawn from there meanwhile, or taken away, stops
+   * being carried, its ghost and the lit hands going with it, as the tile or the card of the rail it was
+   * pressed on is gone and is told of no letting go.
+   */
   readonly card = signal<Card | null>(null);
   /** Whose hand the carried card was taken up from; empty while none is carried. */
   readonly from = signal('');
@@ -15,6 +24,14 @@ export class HandDragService {
   readonly x = signal(0);
   readonly y = signal(0);
   readonly tableCard = signal<Card | null>(null);
+
+  constructor() {
+    effect(() => {
+      const card = this.card();
+      if (!card || this.cardHands.handOf(this.from())().includes(card)) return;
+      untracked(() => this.end());
+    });
+  }
 
   /**
    * Starts carrying a card out of a hand, `from` naming whose, over `page`, with the drag ghost drawn

@@ -120,6 +120,10 @@ export class HandRailComponent {
   private savedTop: string | null = null;
 
   constructor() {
+    effect(() => {
+      if (this.drag.card() || !this.dragPending?.dragging) return;
+      untracked(() => this.forgetDragEndedElsewhere());
+    });
     effect((onCleanup) => {
       const el = this.railRef()?.nativeElement;
       if (!el) return;
@@ -514,6 +518,16 @@ export class HandRailComponent {
     this.dragPending = null;
     this.activePointerId = null;
     this.releaseCapture(event);
+    this.endDragState();
+  }
+
+  /**
+   * Forgets a card carried out of the rail whose carrying `HandDragService` ended as the card left the
+   * hand: the card of the rail it was pressed on is gone, and is told of no letting go.
+   */
+  private forgetDragEndedElsewhere(): void {
+    this.dragPending = null;
+    this.activePointerId = null;
     this.endDragState();
   }
 
