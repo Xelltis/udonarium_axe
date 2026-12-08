@@ -1,6 +1,7 @@
 import {
   documentOf,
   elementsAt,
+  followViewSize,
   isDomNode,
   isElementNode,
   isHtmlElement,
@@ -137,6 +138,30 @@ describe('the size of the window a node stands in', () => {
     expect(viewSizeOf(box)).toEqual({ width: 480, height: 360 });
     expect(viewSizeOf(null)).toEqual({ width: window.innerWidth, height: window.innerHeight });
     vi.restoreAllMocks();
+  });
+});
+
+describe('following the size of the window a node stands in', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('tells it at once and on each resize of that window, never of this one, until stopped', () => {
+    const page = document.implementation.createHTMLDocument('a window of its own');
+    const view = Object.assign(new EventTarget(), { innerWidth: 480, innerHeight: 360 });
+    vi.spyOn(page, 'defaultView', 'get').mockReturnValue(view as unknown as Window & typeof globalThis);
+    const told: { width: number; height: number }[] = [];
+
+    const stop = followViewSize(page.createElement('div'), (size) => told.push(size));
+    window.dispatchEvent(new Event('resize'));
+    view.innerWidth = 320;
+    view.dispatchEvent(new Event('resize'));
+    stop();
+    view.innerWidth = 200;
+    view.dispatchEvent(new Event('resize'));
+
+    expect(told).toEqual([
+      { width: 480, height: 360 },
+      { width: 320, height: 360 },
+    ]);
   });
 });
 

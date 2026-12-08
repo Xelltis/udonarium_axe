@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  signal,
+} from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -7,6 +16,7 @@ import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture'
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clamp } from '@axe/core/util/clamp';
+import { followViewSize } from '@axe/core/util/dom-node';
 import { portraitPicturesOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import {
@@ -121,9 +131,12 @@ export class CutInPortraitFitDialogComponent {
     queueMicrotask(() => {
       this.modalService.title = this.t('feature.inventory.sheet.cutInFitTitle');
     });
-    const onResize = () => this.frameWidth.set(portraitFitFrameWidth(window.innerWidth));
-    window.addEventListener('resize', onResize);
-    inject(DestroyRef).onDestroy(() => window.removeEventListener('resize', onResize));
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      const stop = followViewSize(host, ({ width }) => this.frameWidth.set(portraitFitFrameWidth(width)));
+      destroyRef.onDestroy(stop);
+    });
   }
 
   /** Turns to fitting another of the character's portraits, keeping what was changed on this one. */

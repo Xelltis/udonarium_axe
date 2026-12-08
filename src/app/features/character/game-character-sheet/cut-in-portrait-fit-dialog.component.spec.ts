@@ -155,6 +155,25 @@ describe('CutInPortraitFitDialogComponent', () => {
     expect(hero.cutInPortraitFits).toBe('');
   });
 
+  it('fits its frame to the window it stands in, taken out into one of its own, and follows that window', () => {
+    const page = document.implementation.createHTMLDocument('a window of its own');
+    const view = Object.assign(new EventTarget(), { innerWidth: 400, innerHeight: 700 });
+    vi.spyOn(page, 'defaultView', 'get').mockReturnValue(view as unknown as Window & typeof globalThis);
+    const popped = TestBed.createComponent(CutInPortraitFitDialogComponent);
+    page.body.appendChild(popped.nativeElement);
+    popped.detectChanges();
+    const frameWidth = () => popped.componentInstance['frameWidth']();
+
+    expect(portraitFitFrameWidth(400)).not.toBe(portraitFitFrameWidth(window.innerWidth));
+    expect(frameWidth()).toBe(portraitFitFrameWidth(400));
+    view.innerWidth = 360;
+    view.dispatchEvent(new Event('resize'));
+    window.dispatchEvent(new Event('resize'));
+    expect(frameWidth()).toBe(portraitFitFrameWidth(360));
+    popped.destroy();
+    vi.restoreAllMocks();
+  });
+
   it('writes nothing for a reader who may not handle the character', () => {
     canEdit = false;
     stage().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true }));

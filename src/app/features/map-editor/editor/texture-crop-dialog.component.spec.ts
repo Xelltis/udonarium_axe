@@ -91,6 +91,24 @@ describe('TextureCropDialogComponent', () => {
     expect(modalService.resolve).toHaveBeenCalledWith(blob);
   });
 
+  it('fits its stage to the window it stands in, taken out into one of its own, and follows that window', async () => {
+    await setup({ objectUrl: 'blob:x' });
+    const page = document.implementation.createHTMLDocument('a window of its own');
+    const view = Object.assign(new EventTarget(), { innerWidth: 300, innerHeight: 700 });
+    vi.spyOn(page, 'defaultView', 'get').mockReturnValue(view as unknown as Window & typeof globalThis);
+    page.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+
+    expect(fitCropStage(300)).not.toBe(fitCropStage(window.innerWidth));
+    expect(component['stage']).toBe(fitCropStage(300));
+    view.innerWidth = 280;
+    view.dispatchEvent(new Event('resize'));
+    window.dispatchEvent(new Event('resize'));
+    expect(component['stage']).toBe(fitCropStage(280));
+    fixture.destroy();
+    vi.restoreAllMocks();
+  });
+
   it('resolves nothing on cancel', async () => {
     await setup({ objectUrl: 'blob:x' });
     component['cancel']();

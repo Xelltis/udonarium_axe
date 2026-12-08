@@ -69,6 +69,19 @@ export function viewSizeOf(node: Node | null | undefined): { width: number; heig
 }
 
 /**
+ * Tells the size of the window a node stands in now, and again each time that window is resized,
+ * until the stop it answers is called. The window is the one the node stands in when asked, so a
+ * dialog in a panel taken out into a window of its own follows that window rather than this one.
+ */
+export function followViewSize(node: Node, onSize: (size: { width: number; height: number }) => void): () => void {
+  const view = documentOf(node).defaultView ?? window;
+  const tell = () => onSize(viewSizeOf(node));
+  tell();
+  view.addEventListener('resize', tell);
+  return () => view.removeEventListener('resize', tell);
+}
+
+/**
  * Puts the caret after all an element holds, as the selection of the page the element stands in: the
  * selection of this window cannot take a place in another window's page, and leaves it where it was.
  */
