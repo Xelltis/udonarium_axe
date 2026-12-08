@@ -1,4 +1,4 @@
-import { ASK_GAP_MS, LinkSilence } from '@axe/core/network/server/link-silence';
+import { ASK_GAP_MS, LATE_CHECK_MS, LinkSilence } from '@axe/core/network/server/link-silence';
 import { PING } from '@axe/core/network/server/server-protocol';
 
 /**
@@ -36,7 +36,7 @@ export interface LinkHeartbeatHost {
 
 /**
  * Watches a link for the room server gone silent: it waits WELCOME_TIMEOUT_MS for the seat to be let
- * in, and asks every PING_INTERVAL_MS whether the server is still there, taking the link as lost when
+ * in, a little more where that wait runs out late, and asks every PING_INTERVAL_MS whether the server is still there, taking the link as lost when
  * nothing at all comes back to an ask, as {@link LinkSilence} judges it, rather than wait for a close
  * that a dead link may take a minute to report, or never does. How long the last answer took to come
  * back is kept, and asked for every WATCHED_PING_INTERVAL_MS while somebody looks.
@@ -63,12 +63,24 @@ export class LinkHeartbeat {
   start(socket: WebSocket): void {
     this.stop();
     this.socket = socket;
+    this.awaitWelcome(socket, WELCOME_TIMEOUT_MS, true);
+    this.keepAsking();
+  }
+
+  /**
+   * Waits the time given for the seat to be let in over a link, and takes the link as lost when it is
+   * not by then. A wait that runs out late tells only that the page could not keep time, and that the
+   * welcome may have come meanwhile without being heard yet: it waits LATE_CHECK_MS more, once, and
+   * takes the link as lost after that however late that wait runs out.
+   */
+  private awaitWelcome(socket: WebSocket, ms: number, mayWaitAgain: boolean): void {
+    const dueAt = Date.now() + ms;
     this.welcomeTimer = setTimeout(() => {
       this.welcomeTimer = null;
       if (!this.host.isCurrent(socket) || this.host.welcomed()) return;
-      this.host.lost(socket, 4002, 'no welcome');
-    }, WELCOME_TIMEOUT_MS);
-    this.keepAsking();
+      if (mayWaitAgain && Date.now() - dueAt > LATE_CHECK_MS) this.awaitWelcome(socket, LATE_CHECK_MS, false);
+      else this.host.lost(socket, 4002, 'no welcome');
+    }, ms);
   }
 
   /**

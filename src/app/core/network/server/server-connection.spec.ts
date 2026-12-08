@@ -894,6 +894,18 @@ describe('ServerConnection', () => {
     expect(calls).toContain('reconnect retrying');
   });
 
+  it('lets nobody into the room by a welcome read only after the seat left it', async () => {
+    const socket = await openRoom();
+
+    welcomeBack(socket);
+    connection.close();
+    await settle();
+    await settle();
+
+    expect(calls).not.toContain('open');
+    expect(calls.filter((call) => call.startsWith('connect'))).toEqual([]);
+  });
+
   it('takes a connection the server never lets in as lost, though something answers its pings', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     const socket = await openRoom();

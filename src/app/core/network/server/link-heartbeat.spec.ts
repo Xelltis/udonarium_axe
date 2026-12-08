@@ -5,7 +5,7 @@ import {
   WATCHED_PING_INTERVAL_MS,
   WELCOME_TIMEOUT_MS,
 } from '@axe/core/network/server/link-heartbeat';
-import { ASK_GAP_MS, PONG_TIMEOUT_MS } from '@axe/core/network/server/link-silence';
+import { ASK_GAP_MS, LATE_CHECK_MS, PONG_TIMEOUT_MS } from '@axe/core/network/server/link-silence';
 import { PING } from '@axe/core/network/server/server-protocol';
 
 describe('LinkHeartbeat', () => {
@@ -228,6 +228,43 @@ describe('LinkHeartbeat', () => {
       vi.advanceTimersByTime(PONG_TIMEOUT_MS);
 
       expect(lost).toEqual([]);
+    });
+
+    it('waits a little more for the welcome, and takes the link as lost when the seat is still not let in', () => {
+      current = openSocket();
+      heartbeat.start(current);
+
+      sleepAnHour();
+      vi.advanceTimersByTime(WELCOME_TIMEOUT_MS);
+      expect(lost).not.toContainEqual({ code: 4002, reason: 'no welcome' });
+      vi.advanceTimersByTime(LATE_CHECK_MS - 1);
+      expect(lost).not.toContainEqual({ code: 4002, reason: 'no welcome' });
+      vi.advanceTimersByTime(1);
+      expect(lost).toContainEqual({ code: 4002, reason: 'no welcome' });
+    });
+
+    it('keeps the link when the welcome is heard after waking', () => {
+      current = openSocket();
+      heartbeat.start(current);
+
+      sleepAnHour();
+      vi.advanceTimersByTime(WELCOME_TIMEOUT_MS);
+      welcomed = true;
+      vi.advanceTimersByTime(LATE_CHECK_MS);
+
+      expect(lost).not.toContainEqual({ code: 4002, reason: 'no welcome' });
+    });
+
+    it('waits for the welcome only once more, however late that wait runs out', () => {
+      current = openSocket();
+      heartbeat.start(current);
+
+      holdTimers(60_000);
+      vi.advanceTimersByTime(WELCOME_TIMEOUT_MS);
+      holdTimers(60_000);
+      vi.advanceTimersByTime(LATE_CHECK_MS);
+
+      expect(lost).toContainEqual({ code: 4002, reason: 'no welcome' });
     });
 
     it('takes the link as lost in a tab whose timers are held back a minute, once the ask made to make sure goes unanswered', () => {

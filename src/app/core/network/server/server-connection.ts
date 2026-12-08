@@ -674,10 +674,13 @@ export class ServerConnection implements Connection {
   }
 
   /**
-   * Takes a message from the server as it came on the link given. A refusal counts for that link alone
-   * while it is the one in use: one read only after its link closed was already taken from the close.
+   * Takes a message from the server as it came on the link given, while that link is still the one in
+   * use. One read only after its link closed, or after the seat left the room, is let go, as a frame
+   * that comes in on a link no longer in use is: a refusal on it was already taken from the close, and
+   * a welcome would let into the room a seat that has left it or is on its way back in on another link.
    */
   private handle(message: ServerMessage, socket: WebSocket): void {
+    if (socket !== this.socket) return;
     switch (message.type) {
       case 'welcome':
         this.welcome(message);
@@ -704,7 +707,6 @@ export class ServerConnection implements Connection {
         this.takeSeen(message);
         return;
       case 'error':
-        if (socket !== this.socket) return;
         this.refusal = message.code;
         this.refusalVersion = message.protocolVersion ?? null;
         return;
