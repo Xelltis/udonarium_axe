@@ -181,12 +181,14 @@ interface BoardSight {
 }
 
 /**
- * What a piece may be held in and still stand on the board: anything; its table alone, as what hangs
- * under its table does, so that one moved under anything else, as into the place a table keeps what
- * is out of sight, is drawn for nobody; or nothing in the recording, as a card lies loose, one held in
- * a pile being drawn only as the pile shows it.
+ * What a piece may be held in and still stand on the board: anything; its table alone, as the table
+ * draws only the blocks, covers and pictures hanging under it, so that one held under no table, or
+ * moved under anything else, as into the place a table keeps what is out of sight, is drawn for nobody;
+ * its table or none, as the table shines a light held under no table too (`lightSourcesOn`); or
+ * nothing in the recording, as a card lies loose, one held in a pile being drawn only as the pile
+ * shows it.
  */
-type ReplayBoardHolder = 'anything' | 'its table' | 'nothing';
+type ReplayBoardHolder = 'anything' | 'its table' | 'its table or none' | 'nothing';
 
 /** A kind of piece the board draws. */
 interface ReplayBoardKind {
@@ -235,7 +237,7 @@ const KIND_OF: Readonly<Record<ReplayBoardPieceAlias, ReplayBoardKind>> = {
   'text-note': { shape: ReplayPieceShape.Note, heldIn: 'anything', shownTo: OUT_OF_THE_FOG(() => 1) },
   'dice-symbol': { shape: ReplayPieceShape.Die, heldIn: 'anything', shownTo: OUT_OF_THE_FOG((piece) => piece.size) },
   coin: { shape: ReplayPieceShape.Coin, heldIn: 'anything', shownTo: OUT_OF_THE_FOG((piece) => piece.size) },
-  'light-source': { shape: ReplayPieceShape.Light, heldIn: 'its table', shownTo: OUT_OF_THE_FOG(() => 1) },
+  'light-source': { shape: ReplayPieceShape.Light, heldIn: 'its table or none', shownTo: OUT_OF_THE_FOG(() => 1) },
   'floor-picture': {
     shape: ReplayPieceShape.FloorPicture,
     heldIn: 'its table',
@@ -848,8 +850,10 @@ function isHeldAsItMayBe(
   table: ReplayObjectSnapshot,
   board: Pick<ReplayBoard, 'get'>
 ): boolean {
-  if (parent.length < 1 || heldIn === 'anything') return true;
+  if (heldIn === 'anything') return true;
   if (heldIn === 'its table') return parent === table.identifier;
+  if (parent.length < 1) return true;
+  if (heldIn === 'its table or none') return parent === table.identifier;
   return board.get(parent) === undefined;
 }
 

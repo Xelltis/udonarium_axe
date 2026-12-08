@@ -25,6 +25,7 @@ import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { stealthOpacityOf } from '@axe/domain/tabletop/stealth-sight';
+import type { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { DoorStyle, Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { VisionType } from '@axe/domain/tabletop/vision-types';
@@ -300,10 +301,18 @@ describe('built from real pieces', () => {
       )!;
     }
 
+    /** A block, a cover or a light hung under the table, as the table holds one it draws. */
+    function hungOnTable<T extends TabletopObject>(object: T): T {
+      table.appendChild(object);
+      return onTable(object);
+    }
+
     const guest = { userId: 'guest', role: PeerRole.Guest };
+    let table: GameTable;
 
     beforeEach(() => {
-      ObjectStore.instance.add(keep(new GameTable('board-view-shapes')), false);
+      table = keep(new GameTable('board-view-shapes'));
+      ObjectStore.instance.add(table, false);
     });
 
     it('shows the back of a card lying face down, and its front once turned up', () => {
@@ -349,13 +358,13 @@ describe('built from real pieces', () => {
     });
 
     it('covers as much of the table as a terrain spreads over', () => {
-      const terrain = onTable(Terrain.create('wall', 3, 2, 1, 'wall-img', 'floor-img'));
+      const terrain = hungOnTable(Terrain.create('wall', 3, 2, 1, 'wall-img', 'floor-img'));
 
       expect(pieceOf(terrain)).toMatchObject({ shape: 'terrain', width: 3, height: 2, imageIdentifier: 'floor-img' });
     });
 
     it('fills a mask with its colour and leaves its scratched cells open', () => {
-      const mask = onTable(GameTableMask.create('fog', 4, 3, 100));
+      const mask = hungOnTable(GameTableMask.create('fog', 4, 3, 100));
       mask.paintColor('#223344');
       mask.scratchedGrids = '0:0,1:2';
 
@@ -378,7 +387,7 @@ describe('built from real pieces', () => {
     });
 
     it('reads a dungeon wall: its picture laid a cell to a tile, how tall it stands, which faces show', () => {
-      const wall = onTable(Terrain.create('wall', 4, 1, 3, 'bricks', 'cobbles'));
+      const wall = hungOnTable(Terrain.create('wall', 4, 1, 3, 'bricks', 'cobbles'));
       wall.isTiledTexture = true;
       wall.mode = TerrainViewState.ALL;
 
@@ -392,7 +401,7 @@ describe('built from real pieces', () => {
     });
 
     it('reads a door, how it opens and whether it stands open', () => {
-      const door = onTable(Terrain.create('door', 1, 0.2, 3, 'door', 'door'));
+      const door = hungOnTable(Terrain.create('door', 1, 0.2, 3, 'door', 'door'));
       door.doorStyle = DoorStyle.SWING;
       door.isDoorOpen = true;
 
@@ -400,7 +409,7 @@ describe('built from real pieces', () => {
     });
 
     it('reads a light, its picture and its colour', () => {
-      const light = onTable(LightSource.create('torch'));
+      const light = hungOnTable(LightSource.create('torch'));
       light.imageDataElement!.getFirstElementByName('imageIdentifier')!.value = 'torch-img';
       light.lightColor = '#ffaa33';
 
@@ -422,7 +431,7 @@ describe('built from real pieces', () => {
     });
 
     it('leaves a real block of glass off the board a guest sees, and draws it for the game master', () => {
-      const wall = onTable(Terrain.create('wall', 1, 1, 1, 'bricks', 'cobbles'));
+      const wall = hungOnTable(Terrain.create('wall', 1, 1, 1, 'bricks', 'cobbles'));
       const drawnFor = (viewer: ReplayViewer) =>
         buildReplayBoardScene(snapshotStore(wall), viewer)!.pieces.map((one) => one.identifier);
       expect(drawnFor(guest)).toEqual([wall.identifier]);
@@ -466,6 +475,7 @@ describe('built from real pieces', () => {
     table.darknessLevel = 1;
     ObjectStore.instance.add(table, false);
     const wall = keep(Terrain.create('wall', 1, 10, 3, 'bricks', 'cobbles'));
+    table.appendChild(wall);
     wall.location.name = 'table';
     wall.location.x = 500;
     wall.location.y = 0;
@@ -845,6 +855,24 @@ describe('what the board keeps from whoever the video is for', () => {
       expect(buildReplayBoardScene(boards.kept, THE_GM)!.named.has('k')).toBe(true);
     }
   );
+});
+
+describe('what the board stands under a table', () => {
+  const board = (kind: string, parentIdentifier: string) => [
+    table('t1'),
+    selecter('t1'),
+    cursor('gm-user', PeerRole.GameMaster),
+    parentIdentifier ? under(piece('k', kind), parentIdentifier) : piece('k', kind),
+  ];
+
+  it.each(['terrain', 'table-mask'])('draws a %s only hanging under the table in view, as the table does', (kind) => {
+    expect(drawnFor(board(kind, 't1'), THE_GM)).toContain('k');
+    expect(drawnFor(board(kind, ''), THE_GM)).not.toContain('k');
+  });
+
+  it('draws a light source held under no table, as the table shines one', () => {
+    expect(drawnFor(board('light-source', ''), THE_GM)).toContain('k');
+  });
 });
 
 describe('the characters a seat may be told of by name', () => {

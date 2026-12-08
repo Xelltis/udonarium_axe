@@ -191,6 +191,25 @@ describe('buildReplayVisionScene()', () => {
     expect(isPointVisible(scene, 100, 500, { userId: 'gm', isGameMaster: true })).toBe(true);
   });
 
+  it('stops sight only at a block hanging under the table in view, as the table draws no other', () => {
+    const wall = (parentIdentifier: string) =>
+      snapshot('t1', 'terrain', {
+        location: { name: 'table', x: 600, y: 0, surface: 'floor' },
+        parentIdentifier,
+        width: 1,
+        depth: 20,
+        hasWall: true,
+        blocksSight: true,
+      });
+    const edgesOf = (parentIdentifier: string) =>
+      buildReplayVisionScene([table(), wall(parentIdentifier)])!.sightSegments.length;
+    const bare = buildReplayVisionScene([table()])!.sightSegments.length;
+
+    expect(edgesOf('table-1')).toBeGreaterThan(bare);
+    expect(edgesOf('elsewhere')).toBe(bare);
+    expect(edgesOf('')).toBe(bare);
+  });
+
   it('reads a block that came to rest on something at its real height, and to the floor beneath', () => {
     const shelf = snapshot('t1', 'terrain', {
       location: { name: 'table', x: 600, y: 0, surface: 'floor' },

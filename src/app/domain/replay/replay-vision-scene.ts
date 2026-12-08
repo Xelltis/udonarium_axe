@@ -741,14 +741,15 @@ function charactersOn(board: ReplayBoard): ReplayObjectSnapshot[] {
 
 const onTheFloor = new WeakMap<ReplayObjectSnapshot, boolean>();
 
+/**
+ * The blocks hanging under a recorded table, as the table reads its own (`GameTable.terrains`): one
+ * held under no table, or under anything else, stands on none.
+ */
 function terrainsOf(board: ReplayBoard, tableIdentifier: string): readonly ReplayObjectSnapshot[] {
   const all = board.ofKind(TERRAIN_ALIAS);
   const held = terrainsKept.get(all);
   if (held?.table === tableIdentifier) return held.terrains;
-  const terrains = all.filter((snapshot) => {
-    const parent = String(snapshot.syncData['parentIdentifier'] ?? '');
-    return parent.length < 1 || parent === tableIdentifier;
-  });
+  const terrains = all.filter((snapshot) => snapshot.syncData['parentIdentifier'] === tableIdentifier);
   terrainsKept.set(all, { table: tableIdentifier, terrains });
   return terrains;
 }
