@@ -1,6 +1,8 @@
 import {
   type DockMemory,
+  dockPlaceAmong,
   NO_DOCK_MEMORY,
+  orderAtSide,
   readDockMemory,
   rememberDocks,
   writeDockMemory,
@@ -103,13 +105,13 @@ describe('rememberDocks', () => {
     const next = rememberDocks(memory, {
       panels: [
         ['chatWindow', moved],
-        ['peerMenu', { ...CHAT, slot: 1 }],
+        ['peerMenu', CHAT],
       ],
       tools: [['miniPlayer', { side: 'bottom', slot: 0 }]],
     });
 
     expect(next).toEqual({
-      panels: { chatWindow: moved, peerMenu: { ...CHAT, slot: 1 } },
+      panels: { chatWindow: moved, peerMenu: CHAT },
       tools: { gmToolbar: BAR, miniPlayer: { side: 'bottom', slot: 0 } },
     });
   });
@@ -124,9 +126,78 @@ describe('rememberDocks', () => {
     expect(rememberDocks(memory, { panels: [], tools: [] })).toBe(memory);
   });
 
+  it('keeps the place of each not standing among the others, however few of them stand and in whatever order', () => {
+    const left = (slot: number) => ({ side: 'left', slot }) as const;
+    const four: DockMemory = { panels: {}, tools: { a: left(0), b: left(1), c: left(2), d: left(3) } };
+
+    expect(rememberDocks(four, { panels: [], tools: [['d', left(0)]] })).toBe(four);
+    expect(
+      rememberDocks(four, {
+        panels: [],
+        tools: [
+          ['b', left(0)],
+          ['d', left(1)],
+        ],
+      })
+    ).toBe(four);
+    expect(
+      rememberDocks(four, {
+        panels: [],
+        tools: [
+          ['d', left(0)],
+          ['b', left(1)],
+        ],
+      }).tools
+    ).toEqual({
+      a: left(0),
+      d: left(1),
+      c: left(2),
+      b: left(3),
+    });
+  });
+
   it('answers the memory given where nothing in it changes', () => {
     const seen = { panels: [['chatWindow', { ...CHAT }]], tools: [['gmToolbar', { ...BAR }]] } as const;
 
     expect(rememberDocks(memory, seen)).toBe(memory);
+  });
+});
+
+describe('orderAtSide', () => {
+  it('lays those standing at the places remembered among them, in the order they stand, and the rest where they were', () => {
+    expect(orderAtSide(['tool:a', 'tool:b', 'tool:c', 'tool:d'], ['tool:d', 'tool:b'])).toEqual([
+      'tool:a',
+      'tool:d',
+      'tool:c',
+      'tool:b',
+    ]);
+  });
+
+  it('lays one docked afresh just after the one standing above it, or just before the topmost standing', () => {
+    expect(orderAtSide(['tool:a', 'tool:b', 'tool:c'], ['tool:x', 'tool:b', 'tool:y'])).toEqual([
+      'tool:a',
+      'tool:x',
+      'tool:b',
+      'tool:y',
+      'tool:c',
+    ]);
+    expect(orderAtSide([], ['tool:x', 'tool:y'])).toEqual(['tool:x', 'tool:y']);
+  });
+});
+
+describe('dockPlaceAmong', () => {
+  const memory: DockMemory = {
+    panels: { chatWindow: { ...CHAT, side: 'left', slot: 3 } },
+    tools: { a: { side: 'left', slot: 0 }, b: { side: 'left', slot: 1 }, c: { side: 'right', slot: 2 } },
+  };
+
+  it('docks one just before the first of those docked at its side remembered further down than it', () => {
+    expect(dockPlaceAmong(memory, 'left', 1, ['tool:a', 'panel:chatWindow'])).toBe(1);
+    expect(dockPlaceAmong(memory, 'left', 0, ['panel:chatWindow'])).toBe(0);
+  });
+
+  it('docks one after all those docked there where none is remembered further down, passing over those not remembered there', () => {
+    expect(dockPlaceAmong(memory, 'left', 4, ['tool:a', 'panel:chatWindow'])).toBe(2);
+    expect(dockPlaceAmong(memory, 'left', 1, ['tool:x', 'tool:c', 'tool:a'])).toBe(3);
   });
 });

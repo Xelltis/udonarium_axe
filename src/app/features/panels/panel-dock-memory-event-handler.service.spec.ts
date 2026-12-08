@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
@@ -15,6 +15,22 @@ function dockedAt(at: DockPlace): PanelDocking {
   return { spot: { side: at.side, order: at.place }, before: BOX };
 }
 
+/** A frame or a tool the fakes dock. */
+interface Dockable {
+  readonly docking: WritableSignal<PanelDocking | null>;
+}
+
+/** Those docked at each side by the fakes, top first, as the docking code keeps them. */
+const stacked = new Map<DockSide, Dockable[]>();
+
+/** Docks one before what stands at a place along an edge, as the docking code does, the rest moving down. */
+function dockInto(one: Dockable, at: DockPlace): void {
+  const stack = stacked.get(at.side) ?? [];
+  stack.splice(Math.min(at.place, stack.length), 0, one);
+  stacked.set(at.side, stack);
+  stack.forEach((each, order) => each.docking.set(dockedAt({ side: at.side, place: order })));
+}
+
 /** A frame standing in for the real one, docked as it is asked to be. */
 class FakeFrame {
   readonly docking = signal<PanelDocking | null>(null);
@@ -22,7 +38,7 @@ class FakeFrame {
   heldPanels = () => this.held;
   frameDocument = () => document;
   dockAt = vi.fn((at: DockPlace) => {
-    this.docking.set(dockedAt(at));
+    dockInto(this, at);
     return true;
   });
 }
@@ -47,6 +63,8 @@ class FakeTool {
   readonly docking = signal<PanelDocking | null>(null);
   constructor(readonly name: string) {}
   toolName = () => this.name;
+  toolHeight = () => 40;
+  toolWidth = () => 200;
   mayDock = () => true;
   restingBox = () => BOX;
 }
@@ -67,9 +85,10 @@ describe('PanelDockMemoryEventHandlerService', () => {
     sharesAt: () => CHAT.shares,
     setColumn: vi.fn(),
     dock: vi.fn((tool: FakeTool, at: DockPlace) => {
-      tool.docking.set(dockedAt(at));
+      dockInto(tool, at);
       return true;
     }),
+    frameAt: (at: DockPlace) => stacked.get(at.side)?.[at.place] ?? null,
   };
   const fetched = signal<typeof driver | null>(driver);
   let fetch: () => void;
@@ -84,6 +103,7 @@ describe('PanelDockMemoryEventHandlerService', () => {
   );
 
   beforeEach(() => {
+    stacked.clear();
     standing.set([]);
     tools.set([]);
     asked.set({ left: 0, right: 0, top: 0, bottom: 0 });
@@ -288,13 +308,47 @@ describe('PanelDockMemoryEventHandlerService', () => {
   });
 
   it('docks a panel come again at a place past the second, where an edge holds many', () => {
-    remembering({ panels: { chatWindow: { ...CHAT, slot: 4 } }, tools: {} });
+    const right = (slot: number) => ({ side: 'right', slot }) as const;
+    remembering({
+      panels: { chatWindow: { ...CHAT, slot: 4 } },
+      tools: { t0: right(0), t1: right(1), t2: right(2), t3: right(3), t5: right(5) },
+    });
     const chat = new FakePanel('chatWindow');
     start();
+    tools.set(['t0', 't1', 't2', 't3', 't5'].map((name) => new FakeTool(name)));
+    TestBed.tick();
 
     stand(chat);
 
     expect(chat.frame.dockAt).toHaveBeenCalledWith({ side: 'right', place: 4 });
+  });
+
+  it('docks each come again among those standing at its side as it was remembered among them, in whatever order they come', () => {
+    const right = (slot: number) => ({ side: 'right', slot }) as const;
+    const memory: DockMemory = {
+      panels: { chatWindow: CHAT, peerMenu: { ...CHAT, slot: 3 } },
+      tools: { above: right(1), below: right(2) },
+    };
+    remembering(memory);
+    asked.set({ left: 0, right: CHAT.columnWidth, top: 0, bottom: 0 });
+    const [chat, peers] = [new FakePanel('chatWindow'), new FakePanel('peerMenu')];
+    const [above, below] = [new FakeTool('above'), new FakeTool('below')];
+    start();
+
+    stand(peers);
+    tools.set([below]);
+    TestBed.tick();
+    stand(peers, chat);
+    tools.set([below, above]);
+    TestBed.tick();
+
+    expect([0, 1, 2, 3].map((place) => driver.frameAt({ side: 'right', place }))).toEqual([
+      chat.frame,
+      above,
+      below,
+      peers.frame,
+    ]);
+    expect(remembered()).toEqual(memory);
   });
 
   it('docks a tool come again where it is remembered, and keeps it while it is hidden', () => {

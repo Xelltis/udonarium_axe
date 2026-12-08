@@ -2,19 +2,28 @@ import { DOCUMENT } from '@angular/common';
 import { effect, inject, Injectable, untracked } from '@angular/core';
 import { PanelFrame, PanelService } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
-import type { DockTool } from '@axe/application/ui/panel-dock-driver';
+import {
+  type DockableFrame,
+  type DockTool,
+  isDockTool,
+  type PanelDockDriver,
+} from '@axe/application/ui/panel-dock-driver';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import {
+  type DockKey,
   type DockMemory,
+  dockPlaceAmong,
   type DocksSeen,
   type KeptPanelDock,
   type KeptToolDock,
+  panelDockKey,
   readDockMemory,
   rememberDocks,
+  toolDockKey,
   writeDockMemory,
 } from '@axe/domain/ui/dock-memory';
-import { columnWidthAt, dockLeastAt } from '@axe/domain/ui/panel-dock';
+import { columnWidthAt, DOCK_PLACE_MOST, dockLeastAt, type DockSide } from '@axe/domain/ui/panel-dock';
 import { isPanelLayoutPanel } from '@axe/domain/ui/panel-layout';
 import type { StandingRoomPanelName } from '@axe/domain/ui/room-panel';
 import { PanelLayoutService } from '@axe/features/panels/panel-layout.service';
@@ -123,9 +132,12 @@ export class PanelDockMemoryEventHandlerService {
 
   /**
    * Docks the panels and tools come again where they were remembered as they came, once the docking
-   * code is at hand. Each is then seen as it stands, docked or not. A panel's column is drawn as wide
-   * as it was remembered, unless a panel stands at that side already, whose column it joins as it is;
-   * tools standing there alone do not count, as their own width is not the column's.
+   * code is at hand: each among those docked at its side now as it was remembered among them
+   * (`dockPlaceAmong`), whatever order they come in. Each is then seen as it stands, docked or not. A
+   * panel's column is drawn as wide as it was remembered, unless a panel stands at that side already,
+   * whose column it joins as it is; tools standing there alone do not count, as their own width is not
+   * the column's. A frame come holding several panels, as tabs, floats: each of them is remembered on
+   * its own, and may be remembered at another place.
    */
   private async bringBack(
     panels: readonly (StandingPanel & { readonly kept: KeptPanelDock })[],
@@ -136,7 +148,7 @@ export class PanelDockMemoryEventHandlerService {
       this.comingBack.delete(panel);
       if (!driver || frame.docking() || frame.heldPanels().length !== 1) continue;
       const asked = this.dock.holdsPanel(kept.side) ? this.dock.asked()[kept.side] : 0;
-      if (!frame.dockAt({ side: kept.side, place: kept.slot })) continue;
+      if (!frame.dockAt({ side: kept.side, place: this.placeAmong(driver, kept) })) continue;
       const width = asked > 0 ? asked : Math.max(dockLeastAt(kept.side), kept.columnWidth);
       driver.setColumn(kept.side, width, kept.shares);
       if (kept.stowed) this.dock.stow(kept.side);
@@ -144,8 +156,29 @@ export class PanelDockMemoryEventHandlerService {
     for (const { tool, kept } of tools) {
       this.comingBack.delete(tool);
       if (!driver || tool.docking() || !tool.mayDock()) continue;
-      driver.dock(tool, { side: kept.side, place: kept.slot }, tool.restingBox());
+      driver.dock(tool, { side: kept.side, place: this.placeAmong(driver, kept) }, tool.restingBox());
     }
+  }
+
+  /** The place to dock one remembered at `kept` at, among those docked at its side now. */
+  private placeAmong(driver: PanelDockDriver, kept: KeptToolDock): number {
+    return dockPlaceAmong(this.memory, kept.side, kept.slot, this.dockedAt(driver, kept.side));
+  }
+
+  /** Those docked at a side now, top first, each as it is told there; a frame of panels by one of them. */
+  private dockedAt(driver: PanelDockDriver, side: DockSide): DockKey[] {
+    const names = new Map<DockableFrame, string>();
+    for (const panel of untracked(() => this.panels.standingPanels())) {
+      if (panel.standingFrame) names.set(panel.standingFrame, panel.reopenName);
+    }
+    const docked: DockKey[] = [];
+    for (let place = 0; place < DOCK_PLACE_MOST; place++) {
+      const frame = driver.frameAt({ side, place });
+      if (!frame) break;
+      if (isDockTool(frame)) docked.push(toolDockKey(frame.toolName()));
+      else docked.push(panelDockKey(names.get(frame) ?? ''));
+    }
+    return docked;
   }
 
   private keep(memory: DockMemory): void {
