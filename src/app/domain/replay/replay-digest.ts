@@ -66,6 +66,10 @@ export interface ReplayDigestFortune {
 /** What each piece took. Nothing says who dealt it. */
 export interface ReplayDigestLedgerRow {
   readonly targetId: string;
+  /**
+   * The piece's name as it stood at the last change the reader may be told its name by, and the name
+   * kept back (`SAID_HIDDEN_NAME`) where they may be told it by none.
+   */
   readonly name: string;
   readonly damage: number;
   readonly heal: number;
@@ -344,12 +348,13 @@ function collectLedger(
 
   const row = ledger.get(targetId) ?? {
     targetId,
-    name: mayNameReplayThing(event, targetId, viewer) ? targetNameOf(manifest, targetId, event.seq) : SAID_HIDDEN_NAME,
+    name: SAID_HIDDEN_NAME,
     damage: 0,
     heal: 0,
     biggestHit: 0,
     biggestHitLabel: '',
   };
+  if (mayNameReplayThing(event, targetId, viewer)) row.name = targetNameOf(manifest, targetId, event.seq);
 
   let counted = false;
   for (const change of changes) {

@@ -1,3 +1,4 @@
+import { SAID_HIDDEN_NAME } from '@axe/domain/character/hidden-name';
 import { encodeDiceRollDetail } from '@axe/domain/dice/dice-roll-detail';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import {
@@ -12,6 +13,7 @@ import {
   ReplayEventKind,
   type ReplayManifest,
 } from '@axe/domain/replay/replay-event';
+import { REPLAY_NAMED_TO } from '@axe/domain/replay/replay-read-back';
 
 const MANIFEST: Pick<ReplayManifest, 'roomName' | 'startedAt' | 'endedAt' | 'actors' | 'targets'> = {
   roomName: '洞窟の夜',
@@ -259,6 +261,33 @@ describe('buildReplayDigest()', () => {
       biggestHitLabel: 'HP',
     });
     expect(digest.ledger[1]).toMatchObject({ targetId: 'char-2', damage: 2 });
+  });
+
+  it('names a piece by the last change the reader may be told its name by, and by none where no change may', () => {
+    const keptToMaster = (made: ReplayEvent, identifier: string): ReplayEvent => ({
+      ...made,
+      detail: { ...made.detail, [REPLAY_NAMED_TO]: { [identifier]: GM_ONLY_VISIBILITY } },
+    });
+    const digest = buildReplayDigest(
+      [
+        keptToMaster(change('gm', 'char-1', [{ kind: 'damage', delta: -3, name: 'HP' }]), 'char-1'),
+        change('gm', 'char-1', [{ kind: 'damage', delta: -2, name: 'HP' }]),
+        keptToMaster(change('gm', 'char-2', [{ kind: 'damage', delta: -1, name: 'HP' }]), 'char-2'),
+      ],
+      {
+        ...MANIFEST,
+        targets: [
+          ...MANIFEST.targets,
+          { identifier: 'char-1', aliasName: 'character', name: 'ゴブリンの王', sinceSeq: 2 },
+        ],
+      },
+      PLAYER
+    );
+
+    expect(digest.ledger.map((row) => [row.targetId, row.name, row.damage])).toEqual([
+      ['char-1', 'ゴブリンの王', 5],
+      ['char-2', SAID_HIDDEN_NAME, 1],
+    ]);
   });
 
   it('leaves out what a piece took where its field kept the number back, change by change', () => {
