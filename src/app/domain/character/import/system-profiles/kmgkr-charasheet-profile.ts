@@ -9,6 +9,7 @@ import {
   ImportedSection,
   ImportedStatus,
   isNonEmptyScalar,
+  paletteWords,
   profileSectionOf,
   scalarField,
   toFiniteNumber,
@@ -281,7 +282,7 @@ function buildPalette(record: Record<string, unknown>, params: ImportedParam[]):
   const hits = asArray(record['arms_hit']);
   const weaponLines: string[] = [];
   asArray(record['arms_name']).forEach((rawName, index) => {
-    const name = asString(rawName).replace(/\s+/g, ' ').trim();
+    const name = paletteWords(asString(rawName));
     const hit = toFiniteNumber(hits[index], Number.NaN);
     if (name === '' || !Number.isFinite(hit)) return;
     weaponLines.push(`2D6${hit < 0 ? hit : `+${hit}`} 【${name}】`);

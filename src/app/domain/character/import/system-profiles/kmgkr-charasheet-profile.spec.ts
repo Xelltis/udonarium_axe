@@ -259,6 +259,15 @@ describe('buildKmgkrCharasheetCharacter', () => {
     ]);
   });
 
+  it('writes a weapon named with braces or across lines into the palette on one line, reading as no reference', () => {
+    const result = buildKmgkrCharasheetCharacter({
+      ...sheet,
+      arms_name: ['架空の{刀}\n改', '架空の盾', '', '架空の\n杖'],
+    })!;
+
+    expect(result.commands.split('\n')).toContain('2D6+9 【架空の｛刀｝ 改】');
+  });
+
   it('resolves every reference in the palette to one field of the piece', () => {
     const character = ImportedCharacterFactory.create(parseCharasheetCharacterForSystem(sheet)!, '');
     const palette = character.chatPalette!;

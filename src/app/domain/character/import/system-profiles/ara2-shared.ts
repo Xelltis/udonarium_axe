@@ -5,6 +5,7 @@ import {
   ImportedParam,
   ImportedStatus,
   isNonEmptyScalar,
+  paletteWords,
   scalarField,
 } from '@axe/domain/character/import/imported-character';
 
@@ -186,7 +187,7 @@ export function buildAra2Palette(
 
   const weaponLines: string[] = [];
   for (const weapon of weapons) {
-    const name = weapon.name.trim();
+    const name = paletteWords(weapon.name);
     if (!isAra2NamedSlot(name)) continue;
     const hit = ara2HandHitLabel(weapon.hand);
     const attack = ara2HandAttackLabel(weapon.hand);

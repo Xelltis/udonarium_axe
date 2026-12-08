@@ -4,6 +4,7 @@ import {
   ImportedCharacter,
   ImportedSection,
   ImportedSkillTable,
+  paletteWords,
   profileSectionOf,
 } from '@axe/domain/character/import/imported-character';
 import { labeledSection } from '@axe/domain/character/import/system-profiles/labeled-section';
@@ -145,9 +146,9 @@ function buildPalette(abilities: unknown, targetSkillKey: string): string {
   for (const element of asArray(abilities)) {
     const record = asRecord(element);
     if (!record) continue;
-    const name = asString(record['name']).trim();
+    const name = paletteWords(asString(record['name']));
     if (name === '') continue;
-    const targetSkill = asString(record[targetSkillKey]).trim();
+    const targetSkill = paletteWords(asString(record[targetSkillKey]));
     lines.push(`2D6>=5 【${name}${targetSkill === '' ? '' : `／${targetSkill}`}】`);
   }
   return lines.join('\n');

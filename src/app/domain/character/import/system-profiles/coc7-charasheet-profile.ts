@@ -7,6 +7,7 @@ import {
   ImportedSection,
   ImportedStatus,
   isNonEmptyScalar,
+  paletteWords,
   toFiniteNumber,
 } from '@axe/domain/character/import/imported-character';
 import {
@@ -182,7 +183,7 @@ function buildPalette(
 
   if (statuses.some((status) => status.label === '正気度')) lines.push('◆正気度', 'CC<={正気度} 【正気度ロール】');
 
-  const skillLines = skills.map((skill) => `CC<={${skill.name}} 【${skill.name}】`);
+  const skillLines = skills.map((skill) => `CC<={${skill.name}} 【${paletteWords(skill.name)}】`);
   if (skillLines.length > 0) lines.push('◆技能', ...skillLines);
 
   const damageBonus = asString(record['dmg_bonus']).trim();

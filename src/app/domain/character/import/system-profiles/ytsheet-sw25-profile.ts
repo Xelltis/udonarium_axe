@@ -8,6 +8,7 @@ import {
   ImportedSection,
   ImportedStatus,
   isNonEmptyScalar,
+  paletteWords,
   toFiniteNumber,
 } from '@axe/domain/character/import/imported-character';
 
@@ -202,7 +203,7 @@ function buildPalette(record: Record<string, unknown>, params: ImportedParam[]):
   const count = Math.max(toFiniteNumber(record['weaponNum'], 0), 2);
   const weaponLines: string[] = [];
   for (let i = 1; i <= count; i++) {
-    const name = asString(record[`weapon${i}Name`]).trim();
+    const name = paletteWords(asString(record[`weapon${i}Name`]));
     if (name === '') continue;
     const acc = asString(record[`weapon${i}AccTotal`]).trim();
     if (acc !== '') weaponLines.push(`2d6+${acc} 【${name} 命中】`);

@@ -3,6 +3,7 @@ import {
   ImportedCharacter,
   ImportedParam,
   ImportedSection,
+  paletteWords,
   profileSectionOf,
 } from '@axe/domain/character/import/imported-character';
 import {
@@ -56,7 +57,7 @@ function rollLines(prefix: string, fallbackName: string, record: Record<string, 
   hits.forEach((rawHit, index) => {
     const roll = asString(rawHit).trim();
     if (roll === '' || !/\dd/i.test(roll)) return;
-    const name = asString(names[index]).trim() || fallbackName;
+    const name = paletteWords(asString(names[index])) || fallbackName;
     lines.push(`${roll} 【${name}】`);
   });
   return lines;

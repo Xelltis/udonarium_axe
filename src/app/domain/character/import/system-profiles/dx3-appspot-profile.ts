@@ -9,6 +9,7 @@ import {
   ImportedSection,
   ImportedStatus,
   isNonEmptyScalar,
+  paletteWords,
   toFiniteNumber,
 } from '@axe/domain/character/import/imported-character';
 import { labeledSection } from '@axe/domain/character/import/system-profiles/labeled-section';
@@ -243,7 +244,7 @@ function buildPalette(params: ImportedParam[], skills: Dx3Skill[]): string {
 
   const skillLines = skills
     .filter((skill) => skill.ability !== '')
-    .map((skill) => `{${skill.ability}}DX${skill.level > 0 ? `+${skill.level}` : ''} 【${skill.name}】`);
+    .map((skill) => `{${skill.ability}}DX${skill.level > 0 ? `+${skill.level}` : ''} 【${paletteWords(skill.name)}】`);
   if (skillLines.length > 0) lines.push('◆技能', ...skillLines);
 
   return lines.join('\n');

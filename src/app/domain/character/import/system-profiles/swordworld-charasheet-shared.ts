@@ -7,6 +7,7 @@ import {
   ImportedStatus,
   isNonEmptyScalar,
   normalizeHexColor,
+  paletteWords,
   profileSectionOf,
   toFiniteNumber,
 } from '@axe/domain/character/import/imported-character';
@@ -75,7 +76,7 @@ function buildPalette(record: Record<string, unknown>, params: ImportedParam[]):
   const names = asArray(record['arms_name']);
   const weaponLines: string[] = [];
   names.forEach((rawName, index) => {
-    const name = asString(rawName).trim();
+    const name = paletteWords(asString(rawName));
     if (name === '') return;
     const power = asString(asArray(record['arms_iryoku'])[index]).trim();
     if (power === '' || !Number.isFinite(Number(power))) return;

@@ -317,6 +317,12 @@ describe('buildYtsheetAr2eCharacter', () => {
     ]);
   });
 
+  it('writes a weapon named with braces or across lines into the palette on one line, reading as no reference', () => {
+    const result = buildYtsheetAr2eCharacter({ ...ar2e, armamentHandRName: '杖{命中}\nの改' })!;
+
+    expect(result.commands.split('\n')).toContain('{命中ダイス}d6+{右手命中} 【杖｛命中｝ の改 命中判定】');
+  });
+
   it('fills in every reference of the palette from the piece built out of it', () => {
     const imported = buildYtsheetAr2eCharacter(ar2e)!;
     const character = ImportedCharacterFactory.create(imported, '');

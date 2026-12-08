@@ -110,6 +110,16 @@ export function asString(value: unknown): string {
 }
 
 /**
+ * Text from a sheet as words of a chat palette line, as the name of a weapon, a skill or an ability
+ * in the label of the line it is rolled with: on one line, each run of white space made one space,
+ * and its braces made full width, so that it neither breaks the line in two nor reads as a reference
+ * to a value of the piece. Every importer writes a name from a sheet into a palette line through it.
+ */
+export function paletteWords(text: string): string {
+  return text.replace(/\s+/g, ' ').trim().replace(/\{/g, '｛').replace(/\}/g, '｝');
+}
+
+/**
  * Whether a json value holds something worth a field: a finite number, or text that is not blank.
  */
 export function isNonEmptyScalar(value: unknown): value is string | number {
