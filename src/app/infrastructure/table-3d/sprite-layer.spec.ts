@@ -310,6 +310,22 @@ describe('SpriteLayer', () => {
       expect(disposed).toHaveBeenCalled();
     });
 
+    it('has the halo dressed as light it gives off, which no darkness dims, and the picture as it is drawn', () => {
+      const dressed: [MeshBasicNodeMaterial, string][] = [];
+      const layer = new SpriteLayer(
+        () => new Texture(),
+        (material, taking) => dressed.push([material, taking])
+      );
+
+      layer.set([effected('blob:hero', 'glow:yellow')]);
+      const [glowing] = meshesOf(layer);
+
+      expect(dressed).toEqual([
+        [glowing.mesh.material, 'unlit'],
+        [glowing.halo!.material, 'glow'],
+      ]);
+    });
+
     it('keeps the table drawn while a shown picture’s effects move, thirty times a second where it is drawn lightly', () => {
       const layer = new SpriteLayer(() => new Texture());
 

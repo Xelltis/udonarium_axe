@@ -333,7 +333,7 @@ class ThreeTableEngine implements Table3dEngine {
   private boardBox = { x: 0, y: 0, width: 0, height: 0 };
   private readonly sprites = new SpriteLayer(
     (url) => this.spritePicture(url),
-    (material) => this.veil.cover(material, 'unlit', false)
+    (material, taking) => this.veil.cover(material, taking, false)
   );
   private readonly movingPictures = new MovingPictures(
     (shadows) => {

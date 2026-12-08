@@ -18,6 +18,7 @@ import {
   type PictureGlowDetail,
   type WrittenPictureEffect,
 } from '@axe/infrastructure/table-3d/picture-effect-nodes';
+import type { DarknessTaking } from '@axe/infrastructure/table-3d/veil';
 import { sceneDirection } from '@axe/infrastructure/three-kit/board-space';
 import { colourNode } from '@axe/infrastructure/three-kit/colour-node';
 import { forgetDrawn } from '@axe/infrastructure/three-kit/dispose';
@@ -167,7 +168,7 @@ export class SpriteLayer {
 
   constructor(
     private readonly pictureOf: (url: string) => Texture,
-    private readonly dress: (material: MeshBasicNodeMaterial) => void = () => undefined
+    private readonly dress: (material: MeshBasicNodeMaterial, taking: DarknessTaking) => void = () => undefined
   ) {}
 
   /**
@@ -511,7 +512,7 @@ export class SpriteLayer {
       if (sprite.look.kind === 'picture') material.colorNode = shown(material.map, sprite.brightness);
       else if (sprite.brightness !== 1) material.colorNode = dimmed(material.map, sprite.brightness);
     }
-    this.dress(material);
+    this.dress(material, 'unlit');
     showOnceCome(material);
     this.materials.set(key, material);
     return material;
@@ -544,7 +545,7 @@ export class SpriteLayer {
     material.colorNode = nodes.colour(picture, PICTURE_SHARPNESS, sprite.brightness);
     material.opacityNode = nodes.opacity;
     material.positionNode = nodes.placed(false);
-    this.dress(material);
+    this.dress(material, 'unlit');
     showOnceCome(material);
     let halo: MeshBasicNodeMaterial | null = null;
     if (nodes.glows) {
@@ -558,7 +559,7 @@ export class SpriteLayer {
       halo.colorNode = nodes.halo(picture, this.effectDetail);
       halo.opacityNode = nodes.opacity;
       halo.positionNode = nodes.placed(true);
-      this.dress(halo);
+      this.dress(halo, 'glow');
       showOnceCome(halo);
     }
     nodes.write(nodes.sampleAt(this.effectsAtMs, !this.effectsMove));

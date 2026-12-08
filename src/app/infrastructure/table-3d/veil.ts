@@ -54,8 +54,11 @@ const MOONLIT_TINT = vec3(0.82, 0.92, 1.22);
 const MOONLIT_FROM = 0.18;
 const MOONLIT_TO = 0.55;
 
-/** How a material takes the darkness: in the light it is lit by, or on the colour it is drawn in. */
-export type DarknessTaking = 'lit' | 'unlit';
+/**
+ * How a material takes the darkness: in the light it is lit by, on the colour it is drawn in, or not at
+ * all, as light it gives off itself, as the glow round a picture is.
+ */
+export type DarknessTaking = 'lit' | 'unlit' | 'glow';
 
 /**
  * What the page draws over the scene a canvas draws, read from the canvases it draws them on: the fog
@@ -165,7 +168,8 @@ export class SceneVeil {
   /**
    * Lays the veil and the darkness over a material, taken in its light or on its colour. A lit
    * material that gives off a glow of its own, as a neon tube or a potion does, keeps it however
-   * dark the table is; the veil still hides it.
+   * dark the table is; the veil still hides it. So does one that is nothing but light given off, as
+   * the glow round a picture, which is laid under the veil alone.
    *
    * The world is drawn as by moonlight at night (see {@link setMoonlit}); what the players tell apart
    * by its colour, a piece's picture or model, a die or a coin, is covered with `moonlit` false, and
@@ -191,6 +195,8 @@ export class SceneVeil {
         material.emissiveNode = mirrors && material instanceof MeshStandardNodeMaterial ? own.add(this.mirrored) : own;
       }
       node.outputNode = this.fogged(vec4(night(output.rgb).add(this.glowing), output.a));
+    } else if (taking === 'glow') {
+      node.outputNode = this.fogged(vec4(output.rgb, output.a));
     } else {
       node.outputNode = this.fogged(
         vec4(night(output.rgb.mul(vec3(this.lifted).add(this.lamplit))).add(this.glowing), output.a)
