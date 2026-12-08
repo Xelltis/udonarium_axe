@@ -191,8 +191,8 @@ const SHADOWLESS_HERD = '#shadowless';
 
 interface StoodModel {
   readonly owner: string;
-  /** What the model read it is a copy of is kept by (see `modelReadKeyOf`). */
-  readonly key: string;
+  /** What the model read it is a copy of is kept by (see `modelReadKeyOf`), which a change of its look alone moves on. */
+  key: string;
   /** The faces the copy leaves out, as written on what it was laid for. */
   readonly cut: string;
   /** Whether its meshes throw no shadow, as written on what it was laid for. */
@@ -215,7 +215,7 @@ interface StoodModel {
   /** How fast it wanted drawing when it was last moved on. */
   pace: ActorPace;
   /** What it is drawn with of the effects on its piece's picture, written as it is placed; null for none. */
-  readonly effects: ModelEffectNodes | null;
+  effects: ModelEffectNodes | null;
 }
 
 /**
@@ -543,6 +543,7 @@ export class ModelLayer {
       ) {
         continue;
       }
+      if (one && this.redressed(stood, one)) continue;
       this.group.remove(stood.root);
       forgetDrawn(stood.root);
       releaseCutShapes(stood.root);
@@ -584,6 +585,51 @@ export class ModelLayer {
     this.noteUnused();
     this.tellSpouts();
     this.changed = true;
+  }
+
+  /**
+   * Has a model stood as a copy of its own go on as it stands where its piece is now drawn otherwise
+   * alone, with other effects on its picture or as less or more opaque, as one in stealth or looked
+   * through to what is behind it: the copy, its pose and the motion it is playing go on, its meshes
+   * wearing the materials of the copy read for the new look, and what is drawn first to say where it
+   * lies hung on them or taken off as that look fades it or not. Answers whether it went on; not for a
+   * piece changed in anything else, nor for a look not read yet, nor one drawn with the other copies.
+   */
+  private redressed(stood: StoodModel, one: TableWorldModel): boolean {
+    if (
+      modelBaseKeyOf(one) !== baseKeyOf(stood.key) ||
+      (one.cutFaces ?? '') !== stood.cut ||
+      !!one.throwsNoShadow !== stood.shadowless
+    )
+      return false;
+    const key = modelReadKeyOf(one);
+    if (!this.loaded.has(key))
+      this.read(
+        key,
+        { url: one.url, motions: motionsOfModel(one) },
+        isAppModel(one.model.identifier),
+        moonlitFor(one),
+        lookOf(one.model),
+        modelShownOf(one)
+      );
+    const loaded = this.loaded.get(key);
+    if (!loaded || !this.standsApart(one, loaded)) return false;
+    const worn = meshesOf(loaded.gltf.scene);
+    const meshes = meshesOf(stood.root).filter((mesh) => !mesh.userData[DEPTH_FIRST]) as unknown as Mesh[];
+    for (const mesh of meshes) {
+      for (const twin of mesh.children.filter((child) => child.userData[DEPTH_FIRST])) {
+        mesh.remove(twin);
+        forgetDrawn(twin);
+      }
+      const from = worn[mesh.userData['partMesh'] as number] as unknown as Mesh | undefined;
+      if (!from) continue;
+      mesh.material = from.material;
+      mesh.renderOrder = from.renderOrder;
+    }
+    if (loaded.depths) for (const mesh of meshes) drawDepthFirst(mesh, loaded.depths);
+    stood.key = key;
+    stood.effects = loaded.effects ?? null;
+    return true;
   }
 
   /**
@@ -1180,11 +1226,21 @@ function motionsOfModel(model: TableWorldModel): readonly ModelMotionFile[] {
  * its piece's picture and how opaque it is drawn, where it is drawn with any or less than whole.
  */
 export function modelReadKeyOf(model: TableWorldModel): string {
+  const shown = modelShownOf(model);
+  return `${modelBaseKeyOf(model)}${shown ? `${SHOWN_READ}${shown.code}|${shown.others}` : ''}`;
+}
+
+/** The key a model read is kept by but for what is added for the effects it is drawn with and how opaque. */
+function modelBaseKeyOf(model: TableWorldModel): string {
   const look = lookKeyOf(model.model);
   const motions = motionsReadOf(motionsOfModel(model));
-  const shown = modelShownOf(model);
-  const effects = shown ? `${SHOWN_READ}${shown.code}|${shown.others}` : '';
-  return `${model.url}${moonlitFor(model) ? '' : PIECE_READ}${look ? `${LOOK_READ}${look}` : ''}${motions}${effects}`;
+  return `${model.url}${moonlitFor(model) ? '' : PIECE_READ}${look ? `${LOOK_READ}${look}` : ''}${motions}`;
+}
+
+/** A key a model read is kept by, without what is added for the effects it is drawn with and how opaque. */
+function baseKeyOf(key: string): string {
+  const shown = key.lastIndexOf(SHOWN_READ);
+  return shown < 0 ? key : key.slice(0, shown);
 }
 
 /** Where a model's bytes are read from, and the motions for VRM models it is given. */

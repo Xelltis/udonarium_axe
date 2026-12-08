@@ -1390,6 +1390,36 @@ describe('a piece’s model drawn with the effects on its picture', () => {
     layer.dispose();
   });
 
+  it('goes on as the same copy, its motion playing on, as only its effects or how opaque it is drawn change', async () => {
+    const { layer, internals } = layerReading(box);
+    const glowing = knight({ owner: 'shifting', pictureEffects: 'glow:yellow' });
+    const stoodOf = () => internals.stood.get('shifting') as unknown as { root: Group; actor: unknown; key: string };
+
+    layer.set([glowing]);
+    await vi.waitFor(() => expect(internals.stood.get('shifting')).toBeTruthy());
+    const first = stoodOf();
+    const actor = first.actor;
+    expect(meshesUnder(first.root).depthFirst).toHaveLength(0);
+
+    const thinned = { ...glowing, opacity: 0.3 };
+    layer.set([thinned]);
+    const variant = internals.loaded.get(modelReadKeyOf(thinned))!.gltf.scene.children[0] as Mesh;
+    const { drawn, depthFirst } = meshesUnder(stoodOf().root);
+    expect([stoodOf(), stoodOf().actor, stoodOf().key]).toEqual([first, actor, modelReadKeyOf(thinned)]);
+    expect(drawn[0].material).toBe(variant.material);
+    expect(depthFirst).toHaveLength(1);
+    expect(drawn[0].renderOrder).toBeGreaterThan(depthFirst[0].renderOrder);
+
+    layer.set([{ ...glowing, pictureEffects: 'color:mono' }]);
+    expect(stoodOf().actor).toBe(actor);
+    expect(meshesUnder(stoodOf().root).depthFirst).toHaveLength(0);
+    expect(meshesUnder(stoodOf().root).drawn[0].renderOrder).toBe(0);
+
+    layer.set([{ ...glowing, pictureEffects: 'color:mono', cutFaces: '0:0' }]);
+    expect(stoodOf().actor).not.toBe(actor);
+    layer.dispose();
+  });
+
   it('bends what says where it lies by the same bones, and blends it towards the same shapes', async () => {
     const { layer, internals } = layerReading(() => {
       const geometry = new BoxGeometry();
