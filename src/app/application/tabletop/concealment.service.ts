@@ -9,6 +9,8 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { Coin } from '@axe/domain/coin/coin';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { findByReference } from '@axe/domain/hotbar/hotbar-reference';
+import { Room } from '@axe/domain/peer/room';
+import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { CONCEALED_LOCATION, isPutOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { BoardStash, stashOf } from '@axe/domain/tabletop/board-switch/concealment';
 import { knownHere } from '@axe/domain/tabletop/board-switch/my-sight-seat';
@@ -53,10 +55,7 @@ export class ConcealmentService {
   /** What stands on the table being looked at and could be put out of sight. */
   concealable(): TabletopObject[] {
     this.track();
-    const table = this.tableSelecter.viewTable;
-    const hanging: TabletopObject[] = table ? STASHED_KINDS.flatMap((kind) => hangingOf(table, kind)) : [];
-    for (const object of hanging) this.objectChange.versionOf(object.identifier)();
-    return [...hanging, ...this.placed().filter((object) => object.location.name === 'table')];
+    return this.concealableOn(this.tableSelecter.viewTable);
   }
 
   /** Everything the master has put out of sight, on every table. */
@@ -98,6 +97,39 @@ export class ConcealmentService {
   find(ref: SwitchTargetRef, among: readonly TabletopObject[]): TabletopObject | null {
     if (ref.identifier.length < 1 && ref.name.trim().length < 1) return null;
     return findByReference(among, ref.identifier, ref.name.trim())?.thing ?? null;
+  }
+
+  /**
+   * Points the actions of switches that bring something back or put it out of sight at what they name
+   * by the identifier it has in this room, for the switches of something just read in from a file: all
+   * of them where a whole room was read. Everything read comes in under identifiers of its own, so a
+   * switch would otherwise find what it names by the name alone, which a seat holding only the shell
+   * of a thing put out of sight, as a player's on a room server does, cannot read.
+   *
+   * A thing is looked for as a press would look for it (`find`): among what is out of sight for one
+   * that brings it back, and among what stands on the switch's table for one that puts it away. Where
+   * it is not there, it is looked for where it would be once the other kind of action had moved it,
+   * as a pair of switches showing and hiding the same door name it. What is not found is left named
+   * as it was.
+   */
+  relinkSwitchesOf(read: GameObject | null): void {
+    const switches = read instanceof Room ? this.objectStore.getObjects<BoardSwitch>(BoardSwitch) : switchesUnder(read);
+    for (const one of switches) {
+      const definition = one.def;
+      const table = tableOf(one);
+      let changed = false;
+      const actions = definition.actions.map((action) => {
+        if (action.kind !== 'reveal' && action.kind !== 'conceal') return action;
+        const away = () => this.concealed();
+        const here = () => this.concealableOn(table);
+        const places = action.kind === 'reveal' ? [away, here] : [here, away];
+        const found = firstFound(places, (among) => this.find(action.target, among()));
+        if (!found || found.identifier === action.target.identifier) return action;
+        changed = true;
+        return { ...action, target: { ...action.target, identifier: found.identifier } };
+      });
+      if (changed) one.write({ ...definition, actions });
+    }
   }
 
   /** Puts something out of sight, answering whether it went. */
@@ -159,6 +191,13 @@ export class ConcealmentService {
     return stash;
   }
 
+  /** What stands on a table and could be put out of sight. */
+  private concealableOn(table: GameTable | null): TabletopObject[] {
+    const hanging: TabletopObject[] = table ? STASHED_KINDS.flatMap((kind) => hangingOf(table, kind)) : [];
+    for (const object of hanging) this.objectChange.versionOf(object.identifier)();
+    return [...hanging, ...this.placed().filter((object) => object.location.name === 'table')];
+  }
+
   /**
    * Everything that stands where it stands, each followed: being put out of sight or brought back
    * moves a thing rather than adding or removing it, so a list built from these hears it only
@@ -182,6 +221,32 @@ export class ConcealmentService {
 /** The things of a kind hanging under a table, in the order it holds them. */
 function hangingOf(table: GameTable, kind: (typeof STASHED_KINDS)[number]): TabletopObject[] {
   return table.children.filter((child): child is TabletopObject => child instanceof kind);
+}
+
+/** What the first of several places to look answers, looking no further once one answers. */
+function firstFound<P, T>(places: readonly P[], look: (place: P) => T | null): T | null {
+  for (const place of places) {
+    const found = look(place);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** The switches hung under a thing or anything under it, itself included where it is one. */
+function switchesUnder(read: GameObject | null): BoardSwitch[] {
+  if (read instanceof BoardSwitch) return [read];
+  if (!(read instanceof ObjectNode)) return [];
+  return read.children.flatMap((child) => switchesUnder(child));
+}
+
+/** The table a switch stands on, through whatever it hangs under; null where it stands on none. */
+function tableOf(one: BoardSwitch): GameTable | null {
+  let at: ObjectNode | null = one.parent;
+  for (let depth = 0; at && depth < MOST_HOLDERS_FOLLOWED; depth++) {
+    if (at instanceof GameTable) return at;
+    at = at.parent;
+  }
+  return null;
 }
 
 /** Whether a thing is of a kind put out of sight into its table's stash. */

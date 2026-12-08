@@ -11,10 +11,19 @@ import { Logger } from '@axe/core/logging/logger';
 import { AudioFile } from '@axe/core/storage/audio-file';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { xml2element } from '@axe/core/util/xml-util';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { CutIn } from '@axe/domain/media/cut-in';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
+import {
+  defaultSwitchDefinition,
+  encodeSwitchDefinition,
+  newSwitchAction,
+} from '@axe/domain/tabletop/board-switch/switch-definition';
 import { FilterType, GameTable, GridSnapStyle, GridType } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { PLAIN_TOP_DOWN_LOOK, topDownAdviceOf } from '@axe/domain/tabletop/top-down-look';
@@ -762,6 +771,22 @@ describe('GameTableSettingComponent', () => {
 
       expect(component.selectedTableXml).toBe('');
       expect(component.selectedTable).toBe(table);
+    });
+
+    it('has its switches name what they bring back by the identifiers they have now', () => {
+      const ambush = GameCharacter.create('ゴブリン', 1, '');
+      ambush.setLocation(CONCEALED_LOCATION);
+      const kept = xml2element('<game-table><terrain><board-switch></board-switch></terrain></game-table>')!;
+      const reveal = { ...newSwitchAction('reveal'), target: { identifier: 'deleted-goblin', name: 'ゴブリン' } };
+      kept
+        .querySelector('board-switch')!
+        .setAttribute('definition', encodeSwitchDefinition({ ...defaultSwitchDefinition(), actions: [reveal] }));
+      component.selectedTableXml = kept.outerHTML;
+
+      component.restore();
+
+      const [restored] = ObjectStore.instance.getObjects<BoardSwitch>(BoardSwitch);
+      expect(restored.def.actions).toMatchObject([{ kind: 'reveal', target: { identifier: ambush.identifier } }]);
     });
   });
 });

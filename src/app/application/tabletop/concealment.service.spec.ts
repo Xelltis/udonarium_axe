@@ -5,8 +5,16 @@ import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { ObjectFactory } from '@axe/core/sync/object-factory';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { Room } from '@axe/domain/peer/room';
+import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { BoardStash, stashOf } from '@axe/domain/tabletop/board-switch/concealment';
+import {
+  defaultSwitchDefinition,
+  newSwitchAction,
+  SwitchShowHide,
+  SwitchTargetRef,
+} from '@axe/domain/tabletop/board-switch/switch-definition';
 import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
@@ -152,5 +160,81 @@ describe('ConcealmentService', () => {
     expect(concealment.find({ identifier: wall.identifier, name: '' }, [wall])).toBe(wall);
     expect(concealment.find({ identifier: 'from-another-room', name: '隠し扉' }, [wall])).toBe(wall);
     expect(concealment.find({ identifier: '', name: '' }, [wall])).toBeNull();
+  });
+
+  describe('pointing the switches read in from a file at what they name', () => {
+    /** A switch hung under a block on a table, showing or hiding each thing named, in order. */
+    function switchOn(host: Terrain, ...named: [SwitchShowHide['kind'], SwitchTargetRef][]): BoardSwitch {
+      const one = new BoardSwitch();
+      one.initialize();
+      host.appendChild(one);
+      const actions = named.map(([kind, target]) => ({ ...newSwitchAction(kind), target }));
+      one.write({ ...defaultSwitchDefinition(), actions });
+      return one;
+    }
+
+    const targetsOf = (one: BoardSwitch) =>
+      one.def.actions.map((action) => ('target' in action ? action.target.identifier : ''));
+
+    it('points them at what they name by the identifiers it came in under, where a whole room was read', () => {
+      const lever = wallOnTable();
+      const door = wallOnTable();
+      door.name = '扉';
+      const ambush = goblinOnTable();
+      concealment.conceal(ambush);
+      const one = switchOn(
+        lever,
+        ['reveal', { identifier: 'saved-goblin', name: 'ゴブリン' }],
+        ['conceal', { identifier: 'saved-door', name: '扉' }]
+      );
+
+      concealment.relinkSwitchesOf(new Room());
+
+      expect(targetsOf(one)).toEqual([ambush.identifier, door.identifier]);
+    });
+
+    it('finds what one brings back where it stands yet, and what one puts away where it is away already', () => {
+      const lever = wallOnTable();
+      const door = wallOnTable();
+      door.name = '扉';
+      const ambush = goblinOnTable();
+      concealment.conceal(ambush);
+      const one = switchOn(
+        lever,
+        ['reveal', { identifier: 'saved-door', name: '扉' }],
+        ['conceal', { identifier: 'saved-goblin', name: 'ゴブリン' }]
+      );
+
+      concealment.relinkSwitchesOf(new Room());
+
+      expect(targetsOf(one)).toEqual([door.identifier, ambush.identifier]);
+    });
+
+    it('leaves named as it was what is not found, or found under a name two things go by', () => {
+      const lever = wallOnTable();
+      concealment.conceal(goblinOnTable());
+      concealment.conceal(goblinOnTable());
+      const one = switchOn(
+        lever,
+        ['reveal', { identifier: 'saved-goblin', name: 'ゴブリン' }],
+        ['reveal', { identifier: 'saved-orc', name: 'オーク' }]
+      );
+
+      concealment.relinkSwitchesOf(new Room());
+
+      expect(targetsOf(one)).toEqual(['saved-goblin', 'saved-orc']);
+    });
+
+    it('touches only the switches under what was read, where less than a room was', () => {
+      const ambush = goblinOnTable();
+      concealment.conceal(ambush);
+      const read = wallOnTable();
+      const readSwitch = switchOn(read, ['reveal', { identifier: 'saved-goblin', name: 'ゴブリン' }]);
+      const other = switchOn(wallOnTable(), ['reveal', { identifier: 'saved-goblin', name: 'ゴブリン' }]);
+
+      concealment.relinkSwitchesOf(read);
+
+      expect([targetsOf(readSwitch), targetsOf(other)]).toEqual([[ambush.identifier], ['saved-goblin']]);
+    });
   });
 });

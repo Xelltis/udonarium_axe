@@ -2,6 +2,7 @@ import { computed, DestroyRef, inject, Injectable, Injector, Signal } from '@ang
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
@@ -362,6 +363,7 @@ export class TabletopService {
         this.chatTabList.addChatTab(gameObject);
       }
 
+      this.injector.get(ConcealmentService).relinkSwitchesOf(gameObject);
       this.addWhatRoomArchiveLacks();
     }, this.destroyRef);
   }

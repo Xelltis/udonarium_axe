@@ -17,7 +17,14 @@ import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import { ModelTag } from '@axe/domain/media/model-tag';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { PeerRole } from '@axe/domain/peer/peer-role';
+import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
+import {
+  defaultSwitchDefinition,
+  encodeSwitchDefinition,
+  newSwitchAction,
+} from '@axe/domain/tabletop/board-switch/switch-definition';
 import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { LightSource } from '@axe/domain/tabletop/light-source';
@@ -90,6 +97,34 @@ describe('TabletopService', () => {
 
       carrier.setLocation('table');
       await waitFor(() => service.ranges.includes(range), { description: 'the range to come back with its piece' });
+    });
+  });
+
+  describe('a switch brought in from a file', () => {
+    afterEach(() => {
+      for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+      PeerCursor.myCursor = null!;
+    });
+
+    it('names what it brings back by the identifier that has in this room, not the one it was saved with', () => {
+      TestBed.inject(TabletopService);
+      PeerCursor.createMyCursor().role = PeerRole.GameMaster;
+      const table = new GameTable();
+      table.initialize();
+      TableSelecter.instance.viewTableIdentifier = table.identifier;
+      const ambush = GameCharacter.create('ゴブリン', 1, '');
+      ambush.setLocation(CONCEALED_LOCATION);
+      const block = xml2element('<terrain><board-switch></board-switch></terrain>')!;
+      const reveal = { ...newSwitchAction('reveal'), target: { identifier: 'saved-goblin', name: 'ゴブリン' } };
+      block.firstElementChild!.setAttribute(
+        'definition',
+        encodeSwitchDefinition({ ...defaultSwitchDefinition(), actions: [reveal] })
+      );
+
+      emitXmlLoaded({ xmlElement: block });
+
+      const [brought] = ObjectStore.instance.getObjects<BoardSwitch>(BoardSwitch);
+      expect(brought.def.actions).toMatchObject([{ kind: 'reveal', target: { identifier: ambush.identifier } }]);
     });
   });
 

@@ -7,6 +7,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { GameTableService } from '@axe/application/tabletop/game-table.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { GUEST_PERSONA, VisionService } from '@axe/application/tabletop/vision.service';
@@ -157,6 +158,7 @@ export class GameTableSettingComponent {
   private readonly tables = inject(GameTableService);
   private readonly objectStore = inject(ObjectStore);
   private readonly objectSerializer = inject(ObjectSerializer);
+  private readonly concealment = inject(ConcealmentService);
   private get tableSelecter(): TableSelecter {
     return TableSelecter.instance;
   }
@@ -855,7 +857,8 @@ export class GameTableSettingComponent {
 
   /**
    * Rebuilds the deleted table from its kept XML and picks it; does nothing for a reader who may
-   * not change the board or when nothing is kept.
+   * not change the board or when nothing is kept. Its switches name what they show and hide by the
+   * identifiers it came back under (`ConcealmentService.relinkSwitchesOf`).
    */
   restore() {
     if (!this.rolePermission.canEditBoard()) return;
@@ -863,6 +866,7 @@ export class GameTableSettingComponent {
       const restored = this.objectSerializer.parseXml(this.selectedTableXml);
       this.selectedTableXml = '';
       if (!restored) return;
+      this.concealment.relinkSwitchesOf(restored);
       this.selectGameTable(restored.identifier);
     }
   }
