@@ -24,6 +24,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { WhiteBoardService } from '@axe/application/tabletop/white-board.service';
 import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.service';
 import { sheetPanelTitle } from '@axe/application/ui/sheet-panel';
 import { buildSurfaceSwitchContextMenu } from '@axe/application/ui/surface-switch-context-menu';
@@ -35,7 +36,11 @@ import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { buildTextNoteContextMenuModel } from '@axe/features/tabletop/text-note/text-note-context-menu';
-import { clearToBlankTable, putAwayTutorial } from '@axe/features/tabletop/tutorial/put-away-tutorial';
+import {
+  clearToBlankTable,
+  mayPutAwayTutorial,
+  putAwayTutorial,
+} from '@axe/features/tabletop/tutorial/put-away-tutorial';
 import { AltitudeGuideComponent, altitudeGuideOf } from '@axe/ui/components/altitude-guide/altitude-guide.component';
 import { MovableOption } from '@axe/ui/directives/movable.directive';
 import { MovableDirective } from '@axe/ui/directives/movable.directive';
@@ -117,6 +122,7 @@ export class TextNoteComponent {
   private readonly objectStore = inject(ObjectStore);
   private readonly visionService = inject(VisionService);
   protected readonly tabletopService = inject(TabletopService);
+  private readonly boards = inject(WhiteBoardService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly translateFn = inject(TRANSLATE_FN);
@@ -470,14 +476,18 @@ export class TextNoteComponent {
           this.textNote().isUpright = isUpright;
         },
         onShowDetail: () => this.showDetail(this.textNote()),
-        onPutAwayTutorial: () => {
-          putAwayTutorial(this.tabletopService, this.objectStore);
-          SoundEffect.play(PresetSound.sweep);
-        },
-        onClearToBlankTable: () => {
-          clearToBlankTable(this.tabletopService, this.objectStore);
-          SoundEffect.play(PresetSound.sweep);
-        },
+        ...(mayPutAwayTutorial(this.boards, this.objectStore)
+          ? {
+              onPutAwayTutorial: () => {
+                putAwayTutorial(this.boards, this.objectStore);
+                SoundEffect.play(PresetSound.sweep);
+              },
+              onClearToBlankTable: () => {
+                clearToBlankTable(this.boards, this.objectStore);
+                SoundEffect.play(PresetSound.sweep);
+              },
+            }
+          : {}),
       },
       this.translateFn,
       surfaceEntries

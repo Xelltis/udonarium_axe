@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { PictureSizeService } from '@axe/application/media/picture-size.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { DoorService } from '@axe/application/tabletop/door.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
@@ -560,6 +561,25 @@ describe('AgentBoardKinds', () => {
       expect(goblin.location).toEqual({ name: 'table', x: x + 50, y: y + 100 });
       expect(coin.location).toEqual({ name: 'table', x: x + 20, y: y + 30 });
       expect(lamp.location).toEqual({ name: 'table', x: x + 40, y: y + 10 });
+    });
+
+    it('refuses to take a board away while a piece set on it is not this seat’s to handle, the piece left on it', () => {
+      const made = make('white-board');
+      const board = ObjectStore.instance.get<WhiteBoard>(made.id)!;
+      const goblin = pieceAt('ゴブリン', 1, 1);
+      goblin.location = { name: 'table', x: 50, y: 100, surface: board.identifier };
+      goblin.update();
+      const permission = TestBed.inject(RolePermissionService);
+      const handles = permission.canHandle.bind(permission);
+      const spy = vi
+        .spyOn(permission, 'canHandle')
+        .mockImplementation((object) => object !== goblin && handles(object));
+      onTestFinished(() => spy.mockRestore());
+
+      expect(() => call('remove_object', { kind: 'white-board', id: made.id })).toThrow(/not this seat’s to take off/);
+
+      expect(ObjectStore.instance.get(made.id)).toBe(board);
+      expect(goblin.location).toEqual({ name: 'table', x: 50, y: 100, surface: board.identifier });
     });
   });
 

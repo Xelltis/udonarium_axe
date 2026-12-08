@@ -8,7 +8,7 @@ import { Table3dService } from '@axe/application/tabletop/table-3d.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
-import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { WhiteBoardService } from '@axe/application/tabletop/white-board.service';
 import { TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Matrix3D } from '@axe/core/transform/matrix-3d';
@@ -38,7 +38,7 @@ describe('table test hooks', () => {
       ground: TestBed.inject(GroundService),
       pictures: TestBed.inject(PiecePicturesService),
       dice: TestBed.inject(DiceRenderService),
-      tabletop: TestBed.inject(TabletopService),
+      boards: TestBed.inject(WhiteBoardService),
       store: TestBed.inject(ObjectStore),
       moveCamera,
       refresh,

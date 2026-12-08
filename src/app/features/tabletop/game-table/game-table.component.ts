@@ -49,6 +49,7 @@ import { TabletopActionService } from '@axe/application/tabletop/tabletop-action
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
 import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { WhiteBoardService } from '@axe/application/tabletop/white-board.service';
 import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import { DisplayCalibrationService } from '@axe/application/ui/display-calibration.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
@@ -242,6 +243,7 @@ export class GameTableComponent {
   private readonly imageService = inject(ImageService);
   private readonly motion = inject(MotionService);
   private readonly tabletopService = inject(TabletopService);
+  private readonly boards = inject(WhiteBoardService);
   /**
    * Whether the table shown lays a picture in front of everything. The code that draws it is
    * fetched the first time one does, as most tables never lay any.
@@ -380,7 +382,7 @@ export class GameTableComponent {
         ground: this.ground,
         pictures: this.piecePictures,
         dice: this.diceRender,
-        tabletop: this.tabletopService,
+        boards: this.boards,
         store: this.objectStore,
         moveCamera: (view) => this.gestureService.moveTo(view),
         refresh: () => this.appRef.tick(),

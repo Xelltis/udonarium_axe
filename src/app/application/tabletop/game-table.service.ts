@@ -8,6 +8,7 @@ import { emitSelectGameTable } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 
 /**
  * Showing everyone another table and taking a table away, however this seat asks: the table settings
@@ -29,13 +30,16 @@ export class GameTableService {
 
   /**
    * Whether this seat may take a table away: one still in the room and not its last, on a seat that may
-   * change the board. Read in a computed, it follows tables being made and taken away.
+   * change the board and may take each of the table's boards away (`WhiteBoardService.mayTakeDown`).
+   * Read in a computed, it follows tables and boards being made and taken away.
    */
   mayRemove(table: GameTable | null): boolean {
     this.objectChange.collectionOf(GameTable.aliasName)();
+    this.objectChange.collectionOf(WhiteBoard.aliasName)();
     if (!table || !this.permission.canEditBoard()) return false;
     const tables = this.objectStore.getObjects(GameTable);
-    return tables.length > 1 && tables.includes(table);
+    if (tables.length < 2 || !tables.includes(table)) return false;
+    return table.whiteBoards.every((board) => this.boards.mayTakeDown(board));
   }
 
   /**

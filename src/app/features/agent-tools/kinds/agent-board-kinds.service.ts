@@ -1547,7 +1547,11 @@ export class AgentBoardKinds {
       },
       remove: {
         access: 'write',
-        take: (board) => this.boards.takeDown(board),
+        take: (board) => {
+          if (!this.boards.takeDown(board)) {
+            throw new AgentToolError('not_allowed', 'Something set on this board is not this seat’s to take off.');
+          }
+        },
       },
     };
   }

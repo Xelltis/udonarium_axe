@@ -23,6 +23,7 @@ describe('WhiteBoardLayerDrawerComponent', () => {
     fixture.componentRef.setInput('groupNames', ['Maps']);
     fixture.componentRef.setInput('activeLayerId', sheet.id);
     fixture.componentRef.setInput('standing', []);
+    fixture.componentRef.setInput('takesOff', new Set());
     actions = [];
     fixture.componentInstance.action.subscribe((action) => actions.push(action));
     fixture.detectChanges();

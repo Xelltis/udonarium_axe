@@ -13,6 +13,7 @@ import { TableTriggerService } from '@axe/application/tabletop/table-trigger.ser
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { WhiteBoardService } from '@axe/application/tabletop/white-board.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
 import type { AgentObjectSchema, AgentSchema } from '@axe/core/agent/agent-schema';
 import type { AgentAccess } from '@axe/core/agent/agent-tools';
@@ -303,6 +304,7 @@ export class AgentMapKinds {
   private readonly views = inject(AgentViews);
   private readonly tabletop = inject(TabletopService);
   private readonly tables = inject(GameTableService);
+  private readonly boards = inject(WhiteBoardService);
   private readonly permission = inject(RolePermissionService);
   private readonly vision = inject(VisionService);
   private readonly images = inject(ImageService);
@@ -874,9 +876,14 @@ export class AgentMapKinds {
       remove: {
         access: 'write',
         take: (table) => {
-          if (!this.tables.remove(table)) {
-            throw new AgentToolError('not_allowed', 'The last table cannot be taken away; make another first.');
-          }
+          if (this.tables.remove(table)) return;
+          const kept = table.whiteBoards.some((board) => !this.boards.mayTakeDown(board));
+          throw new AgentToolError(
+            'not_allowed',
+            kept
+              ? 'Something set on one of its boards is not this seat’s to take off.'
+              : 'The last table cannot be taken away; make another first.'
+          );
         },
       },
       actions: [

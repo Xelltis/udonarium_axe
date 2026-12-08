@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
@@ -25,6 +26,7 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { PLAIN_TOP_DOWN_LOOK, TOP_DOWN_ADVICE_ATTRIBUTE, topDownAdviceOf } from '@axe/domain/tabletop/top-down-look';
+import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { zonesOn } from '@axe/domain/tabletop/zone/engagement-zone';
 import { AgentKindTools } from '@axe/features/agent-tools/agent-kind-tools.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -145,6 +147,24 @@ describe('AgentMapKinds', () => {
     it('keeps the last table, as the panel does', () => {
       expect(() => call('remove_object', { kind: 'game-table', id: table.identifier })).toThrow(/last table/);
       expect(ObjectStore.instance.get(table.identifier)).toBe(table);
+    });
+
+    it('keeps a table one of whose boards holds a piece this seat may not handle, and says so', () => {
+      const other = new GameTable();
+      other.initialize();
+      const board = WhiteBoard.create('board', 4, 3, 1);
+      other.appendChild(board);
+      const piece = GameCharacter.create('piece', 1, '');
+      piece.location = { name: 'table', x: 30, y: 40, surface: board.identifier };
+      const permission = TestBed.inject(RolePermissionService);
+      const handles = permission.canHandle.bind(permission);
+      const spy = vi.spyOn(permission, 'canHandle').mockImplementation((object) => object !== piece && handles(object));
+      onTestFinished(() => spy.mockRestore());
+
+      expect(() => call('remove_object', { kind: 'game-table', id: other.identifier })).toThrow(
+        /not this seat’s to take off/
+      );
+      expect(ObjectStore.instance.get(other.identifier)).toBe(other);
     });
 
     it('copies a table with what is laid on it under a name no table has, leaving the view where it was', () => {

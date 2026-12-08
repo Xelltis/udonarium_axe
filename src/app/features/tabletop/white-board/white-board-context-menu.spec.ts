@@ -21,6 +21,11 @@ function handlers() {
   };
 }
 
+/** A board nothing is set on, which this seat may take away, as may it put the tutorial away. */
+const BARE = { takesOff: false, takesDown: true, putsAwayTutorial: true };
+/** A board something this seat may take off is set on. */
+const HOLDING = { ...BARE, takesOff: true };
+
 describe('buildWhiteBoardContextMenu()', () => {
   let board: WhiteBoard;
 
@@ -33,7 +38,7 @@ describe('buildWhiteBoardContextMenu()', () => {
   });
 
   it('offers the drawing, the angle and the lock, and nothing the panel already covers', () => {
-    const menu = names(buildWhiteBoardContextMenu(board, 0, t, handlers()));
+    const menu = names(buildWhiteBoardContextMenu(board, BARE, t, handlers()));
 
     expect(menu).toContain('feature.whiteBoard.contextMenu.draw');
     // Everything a board is set to now lives in the one panel it is drawn on.
@@ -45,7 +50,7 @@ describe('buildWhiteBoardContextMenu()', () => {
 
   it('ticks the angle the board is already at, and moves it when another is picked', () => {
     board.pitch = 90;
-    const menu = buildWhiteBoardContextMenu(board, 0, t, handlers());
+    const menu = buildWhiteBoardContextMenu(board, BARE, t, handlers());
     const angles = menu.find((item) => item.name === 'feature.whiteBoard.contextMenu.pitch')!.subActions!;
 
     expect(angles.find((item) => item.name?.startsWith('✔'))!.name).toContain('feature.whiteBoard.pitch.90');
@@ -55,18 +60,27 @@ describe('buildWhiteBoardContextMenu()', () => {
     expect(board.pitch).toBe(0);
   });
 
-  it('only offers to clear the board when something is on it', () => {
-    expect(names(buildWhiteBoardContextMenu(board, 0, t, handlers()))).not.toContain(
+  it('only offers to clear the board when something set on it is this seat’s to take off', () => {
+    expect(names(buildWhiteBoardContextMenu(board, BARE, t, handlers()))).not.toContain(
       'feature.whiteBoard.contextMenu.detachAll'
     );
-    expect(names(buildWhiteBoardContextMenu(board, 3, t, handlers()))).toContain(
+    expect(names(buildWhiteBoardContextMenu(board, HOLDING, t, handlers()))).toContain(
       'feature.whiteBoard.contextMenu.detachAll'
+    );
+  });
+
+  it('offers to delete the board only to a seat that may take off everything set on it', () => {
+    expect(names(buildWhiteBoardContextMenu(board, HOLDING, t, handlers()))).toContain(
+      'feature.whiteBoard.contextMenu.delete'
+    );
+    expect(names(buildWhiteBoardContextMenu(board, { ...HOLDING, takesDown: false }, t, handlers()))).not.toContain(
+      'feature.whiteBoard.contextMenu.delete'
     );
   });
 
   it('hands each choice to the caller that knows how to do it', () => {
     const spies = handlers();
-    const menu = buildWhiteBoardContextMenu(board, 2, t, spies);
+    const menu = buildWhiteBoardContextMenu(board, HOLDING, t, spies);
 
     for (const key of ['draw', 'detachAll', 'copy', 'delete']) {
       menu.find((item) => item.name === `feature.whiteBoard.contextMenu.${key}`)!.action!();
@@ -80,7 +94,7 @@ describe('buildWhiteBoardContextMenu()', () => {
 
   it('offers to draw on the board, since a board is for drawing on', () => {
     const spies = handlers();
-    const menu = buildWhiteBoardContextMenu(board, 0, t, spies);
+    const menu = buildWhiteBoardContextMenu(board, BARE, t, spies);
 
     menu.find((item) => item.name === 'feature.whiteBoard.contextMenu.draw')!.action!();
 
@@ -90,7 +104,7 @@ describe('buildWhiteBoardContextMenu()', () => {
   it('offers to save the board on its own', () => {
     const acted = handlers();
 
-    const menu = buildWhiteBoardContextMenu(board, 0, t, acted);
+    const menu = buildWhiteBoardContextMenu(board, BARE, t, acted);
     expect(names(menu)).toContain('feature.whiteBoard.contextMenu.save');
 
     menu.find((item) => item.name === 'feature.whiteBoard.contextMenu.save')?.action?.();
@@ -101,15 +115,18 @@ describe('buildWhiteBoardContextMenu()', () => {
     const tutorial = WhiteBoard.create('tutorial', 32, 15, 1, 'tutorialBoard');
     const acted = handlers();
     try {
-      const plain = names(buildWhiteBoardContextMenu(board, 0, t, acted));
+      const plain = names(buildWhiteBoardContextMenu(board, BARE, t, acted));
       expect(plain).not.toContain('feature.tabletop.tutorial.putAway');
       expect(plain).not.toContain('feature.tabletop.tutorial.clearToBlank');
-      const menu = buildWhiteBoardContextMenu(tutorial, 0, t, acted);
+      const menu = buildWhiteBoardContextMenu(tutorial, BARE, t, acted);
       menu.find((item) => item.name === 'feature.tabletop.tutorial.putAway')!.action!();
       menu.find((item) => item.name === 'feature.tabletop.tutorial.clearToBlank')!.action!();
 
       expect(acted.onPutAwayTutorial).toHaveBeenCalled();
       expect(acted.onClearToBlankTable).toHaveBeenCalled();
+      const kept = names(buildWhiteBoardContextMenu(tutorial, { ...BARE, putsAwayTutorial: false }, t, acted));
+      expect(kept).not.toContain('feature.tabletop.tutorial.putAway');
+      expect(kept).not.toContain('feature.tabletop.tutorial.clearToBlank');
     } finally {
       ObjectStore.instance.remove(tutorial);
     }

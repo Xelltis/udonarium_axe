@@ -20,17 +20,28 @@ export interface WhiteBoardMenuHandlers {
   onClearToBlankTable(): void;
 }
 
+/** What this seat may do with what is set on a board, as the boards' service answers it (`WhiteBoardService`). */
+export interface WhiteBoardMenuReach {
+  /** Whether something set on the board is this seat's to take off. */
+  readonly takesOff: boolean;
+  /** Whether this seat may take the board away, which takes off everything set on it first. */
+  readonly takesDown: boolean;
+  /** Whether this seat may put the tutorial away, which takes each of its boards away. */
+  readonly putsAwayTutorial: boolean;
+}
+
 /**
  * A white board's right-click menu: draw, tilt, lock, then save, copy and delete.
  *
  * Tilting and locking act on the board directly; everything else is left to the handlers. The entry
- * that takes everything off the board is offered only while something stands on it, and the two that
- * put the tutorial away, leaving the sample pieces or leaving a blank table, only on the first
- * table's tutorial boards.
+ * that takes everything off the board is offered only while something set on it is this seat's to take
+ * off, and the one that deletes it only where this seat may take off everything set on it. The two that
+ * put the tutorial away, leaving the sample pieces or leaving a blank table, are offered only on the
+ * first table's tutorial boards, to a seat that may take each of them away.
  */
 export function buildWhiteBoardContextMenu(
   board: WhiteBoard,
-  standingCount: number,
+  reach: WhiteBoardMenuReach,
   t: TranslateFn,
   handlers: WhiteBoardMenuHandlers
 ): ContextMenuAction[] {
@@ -57,15 +68,17 @@ export function buildWhiteBoardContextMenu(
     ContextMenuSeparator,
   ];
 
-  if (standingCount > 0) {
+  if (reach.takesOff) {
     menu.push({ name: t('feature.whiteBoard.contextMenu.detachAll'), action: () => handlers.onDetachAll(board) });
   }
 
   menu.push(ContextMenuSeparator);
   menu.push({ name: t('feature.whiteBoard.contextMenu.save'), action: () => handlers.onSave(board) });
   menu.push({ name: t('feature.whiteBoard.contextMenu.copy'), makes: 'thing', action: () => handlers.onCopy(board) });
-  menu.push({ name: t('feature.whiteBoard.contextMenu.delete'), action: () => handlers.onDelete(board) });
-  if (isTutorialPart(board.identifier)) {
+  if (reach.takesDown) {
+    menu.push({ name: t('feature.whiteBoard.contextMenu.delete'), action: () => handlers.onDelete(board) });
+  }
+  if (reach.putsAwayTutorial && isTutorialPart(board.identifier)) {
     menu.push(ContextMenuSeparator);
     menu.push({ name: t('feature.tabletop.tutorial.putAway'), action: () => handlers.onPutAwayTutorial() });
     menu.push({ name: t('feature.tabletop.tutorial.clearToBlank'), action: () => handlers.onClearToBlankTable() });

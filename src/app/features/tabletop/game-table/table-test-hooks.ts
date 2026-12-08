@@ -7,7 +7,7 @@ import { Table3dService } from '@axe/application/tabletop/table-3d.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
-import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { WhiteBoardService } from '@axe/application/tabletop/white-board.service';
 import { TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.service';
 import { effectCast$ } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -177,7 +177,7 @@ export interface TableTestHookSources {
   readonly ground: GroundService;
   readonly pictures: PiecePicturesService;
   readonly dice: DiceRenderService;
-  readonly tabletop: TabletopService;
+  readonly boards: WhiteBoardService;
   readonly store: ObjectStore;
   /** Puts the camera at a view, as the table's gestures would. */
   readonly moveCamera: (view: TableCameraView) => void;
@@ -204,7 +204,7 @@ export function installTableTestHooks(win: Window, sources: TableTestHookSources
     ground,
     pictures,
     dice,
-    tabletop,
+    boards,
     store,
     moveCamera,
     refresh,
@@ -265,8 +265,8 @@ export function installTableTestHooks(win: Window, sources: TableTestHookSources
       };
     },
     partAt,
-    putAwayTutorial: () => putAwayTutorial(tabletop, store),
-    clearToBlankTable: () => clearToBlankTable(tabletop, store),
+    putAwayTutorial: () => putAwayTutorial(boards, store),
+    clearToBlankTable: () => clearToBlankTable(boards, store),
     lookFromNear: () => {
       const layout = camera.layout;
       if (layout) moveCamera(nearView(layout));

@@ -7,8 +7,10 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { FreeMovePlanService } from '@axe/application/tabletop/free-move-plan.service';
+import { GameTableService } from '@axe/application/tabletop/game-table.service';
 import { MovePlanService } from '@axe/application/tabletop/move-plan.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
+import { WhiteBoardService } from '@axe/application/tabletop/white-board.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
@@ -21,7 +23,9 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { HotbarSlotDraft } from '@axe/domain/hotbar/hotbar-draft';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
+import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { GameCharacterMenuService } from '@axe/features/character/game-character/game-character-menu.service';
 import {
   type GameCharacterMenuHost,
@@ -142,11 +146,36 @@ describe('every way the table handles a piece, where the room keeps a player to 
   }
 
   /**
+   * Sets the piece on a board of its own, has `takeOff` do what takes things off that board, and
+   * answers whether the piece came off it; the piece goes back where it was either way.
+   */
+  function cameOffBoard(held: GameCharacter, takeOff: (board: WhiteBoard) => void): boolean {
+    const board = WhiteBoard.create('board', 4, 3, 1);
+    board.location = { name: 'table', x: 100, y: 200 };
+    made.push(board);
+    const was = { ...held.location };
+    held.location = { name: 'table', x: 10, y: 20, surface: board.identifier };
+    takeOff(board);
+    const cameOff = held.location.surface === undefined;
+    held.location = was;
+    return cameOff;
+  }
+
+  /** A table of its own, kept for the spec to take away. */
+  function table(): GameTable {
+    const laid = new GameTable();
+    laid.initialize();
+    made.push(laid);
+    return laid;
+  }
+
+  /**
    * Every way a reader takes a piece in hand on the table: pressed to be dragged, there or on the
    * canvas that draws it, turned by its ring, carried along in a drag of the selection it is in, a
    * move worked out for it, its turn taken, its menu and what its detail offers of it, the menu of the
-   * selection it is in, and the copy and delete entries the menu of every kind shares. A way added to
-   * move, turn, write, copy or take away a piece on the table belongs here.
+   * selection it is in, the copy and delete entries the menu of every kind shares, and taken off the
+   * board it is set on, alone, with everything on it, or as the board or its table is taken away. A way
+   * added to move, turn, write, copy or take away a piece on the table belongs here.
    */
   const WAYS_OF_HANDLING: readonly WayToHandle[] = [
     {
@@ -259,6 +288,28 @@ describe('every way the table handles a piece, where the room keeps a player to 
       handle: (held) =>
         menuOpenedWith([buildCopyAction(held, 50, t), buildDeleteAction(held, t)]).length === 2 &&
         menuOpenedWith([buildDeleteAction(held, t)]).length === 1,
+    },
+    {
+      name: 'taken off the board it is set on',
+      handle: (held) => cameOffBoard(held, (board) => TestBed.inject(WhiteBoardService).takeOff(board, held)),
+    },
+    {
+      name: 'everything taken off the board it is set on',
+      handle: (held) => cameOffBoard(held, (board) => TestBed.inject(WhiteBoardService).clear(board)),
+    },
+    {
+      name: 'the board it is set on taken away',
+      handle: (held) => cameOffBoard(held, (board) => TestBed.inject(WhiteBoardService).takeDown(board)),
+    },
+    {
+      name: 'the table its board stands on taken away',
+      handle: (held) =>
+        cameOffBoard(held, (board) => {
+          const its = table();
+          table();
+          its.appendChild(board);
+          TestBed.inject(GameTableService).remove(its);
+        }),
     },
   ];
 

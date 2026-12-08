@@ -1,22 +1,26 @@
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { boardSurfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
-import { clearBoard, detachFromBoard, standingOnBoard } from '@axe/domain/tabletop/white-board-contents';
+import { detachFromBoard, standingOnBoard } from '@axe/domain/tabletop/white-board-contents';
 
 /**
  * What is set on the white boards, and taking it off them, however this seat asks: the board's menu,
  * its editor, putting the tutorial away, taking a table down, an AI.
  *
  * Every way reads the room through here, so none of them leaves a kind of thing behind on a board that
- * is taken away, to fall to the floor at the place it held on the board.
+ * is taken away, to fall to the floor at the place it held on the board. Taking a thing off writes
+ * where it stands, so this seat takes off only what it may handle (`RolePermissionService.canHandle`),
+ * and takes a board away only where it may take off everything set on it.
  */
 @Injectable({ providedIn: 'root' })
 export class WhiteBoardService {
   private readonly objectStore = inject(ObjectStore);
   private readonly objectChange = inject(ObjectChangeService);
+  private readonly permission = inject(RolePermissionService);
 
   /**
    * The kinds of thing the room has held that can lie out on the table, which a list read in a computed
@@ -41,21 +45,47 @@ export class WhiteBoardService {
     return standingOnBoard(board, this.objectStore.getObjects());
   }
 
-  /** Takes one thing set on a board back to the table, where it appeared to be; nothing for one not on that board. */
+  /** Whether this seat may take a thing set on a board off it: one it may handle. */
+  mayTakeOff(object: TabletopObject): boolean {
+    return this.permission.canHandle(object);
+  }
+
+  /** What this seat may take off a board of all that is set on it (see {@link mayTakeOff}). */
+  takenOffBy(board: WhiteBoard): TabletopObject[] {
+    return this.standingOn(board).filter((object) => this.mayTakeOff(object));
+  }
+
+  /**
+   * Whether this seat may take a board away: only where it may take off everything set on it, which goes
+   * back to the table first, rather than leave a thing it may not handle on a board that is gone.
+   */
+  mayTakeDown(board: WhiteBoard): boolean {
+    return this.standingOn(board).every((object) => this.mayTakeOff(object));
+  }
+
+  /**
+   * Takes one thing set on a board back to the table, where it appeared to be; nothing for one not on
+   * that board, or one this seat may not take off.
+   */
   takeOff(board: WhiteBoard, object: TabletopObject): void {
-    if (boardSurfaceOf(object) !== board.identifier) return;
+    if (boardSurfaceOf(object) !== board.identifier || !this.mayTakeOff(object)) return;
     detachFromBoard(board, object);
   }
 
-  /** Puts everything set on a board back on the table, each where it appeared to be. */
+  /** Puts everything set on a board that this seat may take off back on the table, each where it appeared to be. */
   clear(board: WhiteBoard): void {
-    clearBoard(board, this.objectStore.getObjects());
+    for (const object of this.takenOffBy(board)) detachFromBoard(board, object);
   }
 
-  /** Takes a board away, first putting everything set on it back on the table where it appeared to be. */
-  takeDown(board: WhiteBoard): void {
+  /**
+   * Takes a board away, first putting everything set on it back on the table where it appeared to be,
+   * where this seat may (see {@link mayTakeDown}); answers whether it did.
+   */
+  takeDown(board: WhiteBoard): boolean {
+    if (!this.mayTakeDown(board)) return false;
     this.clear(board);
     board.destroy();
+    return true;
   }
 }
 

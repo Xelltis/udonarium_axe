@@ -1,5 +1,6 @@
 import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { WhiteBoardService } from '@axe/application/tabletop/white-board.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -10,7 +11,7 @@ import { RangeArea } from '@axe/domain/tabletop/range';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { waitFor } from '@axe/testing/wait-for';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 describe('WhiteBoardService', () => {
   let boards: WhiteBoardService;
@@ -52,6 +53,42 @@ describe('WhiteBoardService', () => {
     boards.takeOff(board, piece);
 
     expect(piece.location.surface).toBe(other.identifier);
+  });
+
+  describe('as a thing set on the board is not this seat’s to handle', () => {
+    let coin: Coin;
+    let kept: GameCharacter;
+
+    beforeEach(() => {
+      coin = Coin.create('coin');
+      coin.location = { name: 'table', x: 10, y: 20, surface: board.identifier };
+      kept = GameCharacter.create('kept', 1, '');
+      kept.location = { name: 'table', x: 30, y: 40, surface: board.identifier };
+      const permission = TestBed.inject(RolePermissionService);
+      const handles = permission.canHandle.bind(permission);
+      const spy = vi.spyOn(permission, 'canHandle').mockImplementation((object) => object !== kept && handles(object));
+      onTestFinished(() => spy.mockRestore());
+    });
+
+    it('takes off what this seat may handle and leaves the rest where it stands, however it is asked', () => {
+      boards.takeOff(board, kept);
+      expect(kept.location.surface).toBe(board.identifier);
+
+      boards.clear(board);
+
+      expect([coin.location.surface, coin.location.x, coin.location.y]).toEqual([undefined, 110, 220]);
+      expect([kept.location.surface, kept.location.x, kept.location.y]).toEqual([board.identifier, 30, 40]);
+      expect(boards.takenOffBy(board)).toEqual([]);
+    });
+
+    it('keeps the board and everything on it rather than take it down', () => {
+      expect(boards.mayTakeDown(board)).toBe(false);
+
+      expect(boards.takeDown(board)).toBe(false);
+
+      expect(ObjectStore.instance.get(board.identifier)).toBe(board);
+      expect([coin.location.surface, kept.location.surface]).toEqual([board.identifier, board.identifier]);
+    });
   });
 
   it('follows a thing of a kind already in the room being set on the board, for a list read in a computed', async () => {

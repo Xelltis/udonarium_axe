@@ -423,15 +423,20 @@ describe('every way a thing is made on the table, where the room offers players 
       make: (l) => {
         const nothing = () => undefined;
         pressMakingOf({
-          actions: buildWhiteBoardContextMenu(l.board, 0, t, {
-            onDraw: nothing,
-            onDetachAll: nothing,
-            onCopy: (board) => l.table.appendChild(board.clone()),
-            onSave: nothing,
-            onDelete: nothing,
-            onPutAwayTutorial: nothing,
-            onClearToBlankTable: nothing,
-          }),
+          actions: buildWhiteBoardContextMenu(
+            l.board,
+            { takesOff: false, takesDown: true, putsAwayTutorial: true },
+            t,
+            {
+              onDraw: nothing,
+              onDetachAll: nothing,
+              onCopy: (board) => l.table.appendChild(board.clone()),
+              onSave: nothing,
+              onDelete: nothing,
+              onPutAwayTutorial: nothing,
+              onClearToBlankTable: nothing,
+            }
+          ),
         });
       },
     },

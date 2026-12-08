@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ShortcutScopeService } from '@axe/application/ui/shortcut-scope.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Coin } from '@axe/domain/coin/coin';
@@ -252,6 +254,36 @@ describe('WhiteBoardEditorComponent', () => {
 
     expect([coin.location.surface, coin.location.x, coin.location.y]).toEqual([undefined, 110, 220]);
     expect(listed()).toEqual([light.identifier]);
+  });
+
+  it('lists a thing set on the board that this seat may not handle without offering to take it off', () => {
+    const { fixture, board } = mount();
+    const coin = Coin.create('coin');
+    coin.location = { name: 'table', x: 10, y: 20, surface: board.identifier };
+    const kept = Coin.create('kept');
+    kept.location = { name: 'table', x: 30, y: 40, surface: board.identifier };
+    const permission = TestBed.inject(RolePermissionService);
+    const handles = permission.canHandle.bind(permission);
+    const spy = vi.spyOn(permission, 'canHandle').mockImplementation((object) => object !== kept && handles(object));
+    onTestFinished(() => spy.mockRestore());
+    fixture.detectChanges();
+    const drawer = fixture.debugElement.query(By.directive(WhiteBoardLayerDrawerComponent))
+      .componentInstance as WhiteBoardLayerDrawerComponent;
+
+    expect(drawer.standing().map((object) => object.identifier)).toEqual(
+      expect.arrayContaining([coin.identifier, kept.identifier])
+    );
+    expect([...drawer.takesOff()]).toEqual([coin.identifier]);
+    const takeOff = TestBed.inject(TRANSLATE_FN)('feature.whiteBoard.settings.takeOff');
+    const offers = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button')).filter(
+      (button) => button.textContent?.trim() === takeOff
+    );
+    expect(offers).toHaveLength(1);
+
+    drawer.action.emit({ kind: 'takeOff', object: kept });
+    fixture.detectChanges();
+
+    expect([kept.location.surface, kept.location.x, kept.location.y]).toEqual([board.identifier, 30, 40]);
   });
 
   describe('keyboard', () => {
