@@ -191,6 +191,14 @@ describe('FeatureGuideViewService', () => {
     expect(view.sectionsOf([found[0]]).map((held) => held.section)).toEqual(['media']);
   });
 
+  it('finds the hotbar and the window layouts by handing them out in chat, as both can be', () => {
+    const found = seatedAs(PeerRole.Player)
+      .search('配る')
+      .map((held) => held.entry.id);
+
+    expect(found).toEqual(expect.arrayContaining(['hotbar', 'panelLayouts']));
+  });
+
   it('presses a command as a menu would', () => {
     const view = seatedAs(PeerRole.GameMaster);
     const run = vi.spyOn(TestBed.inject(MenuCommandService), 'run').mockReturnValue('done');

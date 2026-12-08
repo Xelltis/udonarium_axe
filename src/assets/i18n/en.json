@@ -7740,9 +7740,9 @@
         },
         "hotbar": {
           "name": "Hotbar",
-          "summary": "Keeps the lines, rolls and menu entries you use most in slots, each called up with one number key.",
+          "summary": "Keeps the lines, rolls and menu entries you use most in slots, each called up with one number key. A page can be shared in chat, for the others to take in.",
           "way": "Press an empty slot of the bar to set it up. Right-clicking an entry of the menu puts it in a slot too.",
-          "keywords": "shortcut number keys macro quick slots"
+          "keywords": "shortcut number keys macro quick slots share hand out chat"
         },
         "widgets": {
           "name": "Widgets",
@@ -7757,8 +7757,8 @@
         },
         "panelLayouts": {
           "name": "Panel layouts",
-          "summary": "Keeps an arrangement of the panels you use often under a name, and brings it back in one press.",
-          "keywords": "window layout arrangement save restore recall panel workspace"
+          "summary": "Keeps an arrangement of the panels you use often under a name, and brings it back in one press. One can be shared in chat, to set everyone's panels alike.",
+          "keywords": "window layout arrangement save restore recall panel workspace share hand out chat"
         },
         "theme": {
           "name": "Theme and skin",
