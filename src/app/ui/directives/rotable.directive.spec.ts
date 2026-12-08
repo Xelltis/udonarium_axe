@@ -265,6 +265,47 @@ describe('RotableDirective', () => {
       expect(directive.rotate).toBe(90);
     });
 
+    describe('as the reader comes to be kept from handling the piece mid-turn', () => {
+      let range: RangeArea;
+
+      beforeEach(() => {
+        vi.useFakeTimers();
+        range = new RangeArea();
+        range.rotate = 30;
+        const writable = directive as unknown as Record<string, unknown>;
+        writable['tabletopObject'] = range;
+        writable['grabbingSelecter'] = '';
+        directive.rotate = 30;
+        const press = new MouseEvent('mousedown', { cancelable: true });
+        Object.defineProperty(press, 'target', { value: element });
+        directive.onInputStart(press);
+        moveTo(100, false);
+        vi.advanceTimersByTime(200);
+        vi.mocked(TestBed.inject(RolePermissionService).canHandle).mockReturnValue(false);
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      const turnedBack = () => {
+        vi.advanceTimersByTime(200);
+        expect(range.rotate).toBe(30);
+        expect(directive.rotate).toBe(30);
+        expect(directive.turning()).toBe(false);
+      };
+
+      it('turns it back to the angle it was taken up at on the next step', () => {
+        moveTo(140, false);
+        turnedBack();
+      });
+
+      it('turns it back to the angle it was taken up at as it is let go', () => {
+        directive.onInputEnd(new MouseEvent('mouseup', { cancelable: true }));
+        turnedBack();
+      });
+    });
+
     it('writes a turn still waiting to the piece when the element goes, and emits nothing after', () => {
       vi.useFakeTimers();
       const range = new RangeArea();

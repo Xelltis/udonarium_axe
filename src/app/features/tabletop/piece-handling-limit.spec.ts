@@ -85,6 +85,7 @@ describe('every way the table handles a piece, where the room keeps a player to 
   async function drawn(held: GameCharacter): Promise<{
     host: HandledPieceHostComponent;
     movable: MovableDirective;
+    rotable: RotableDirective;
     element: HTMLElement;
     ring: HTMLElement;
     done: () => void;
@@ -100,6 +101,7 @@ describe('every way the table handles a piece, where the room keeps a player to 
     return {
       host: fixture.componentInstance,
       movable,
+      rotable,
       element,
       ring,
       done: () => {
@@ -436,6 +438,26 @@ describe('every way the table handles a piece, where the room keeps a player to 
 
     expect(movable.input?.isGrabbing).toBe(false);
     expect([held.location.x, held.location.y]).toEqual([100, 100]);
+    done();
+  });
+
+  it('lets go of a piece turned as it comes to be another’s, and turns it back to the angle it was taken up at', async () => {
+    keepPlayersToOwnPieces(true);
+    const held = piece('me');
+    held.rotate = 30;
+    const { rotable, ring, done } = await drawn(held);
+    const written = () => (rotable as unknown as { settlePendingUpdate(): void }).settlePendingUpdate();
+    ring.dispatchEvent(press());
+    rotable.rotate = 130;
+    written();
+    expect(held.rotate).toBe(130);
+
+    held.owner = 'someone';
+    rotable.onInputMove(new MouseEvent('mousemove', { buttons: 1 }));
+    written();
+
+    expect(rotable.turning()).toBe(false);
+    expect(held.rotate).toBe(30);
     done();
   });
 });

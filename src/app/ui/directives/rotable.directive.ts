@@ -122,6 +122,8 @@ export class RotableDirective {
   }
 
   private rotateOffset: number = 0;
+  /** The angle a turn under way took the piece up at, which a turn let go as the reader is kept from handling it goes back to. */
+  private turnedFrom: number | null = null;
   /** Where the pointer last put the turn, before any snap. */
   private freeAngle: number = 0;
   /** Whether Alt is held, which snaps the turn while it is under way. */
@@ -213,6 +215,7 @@ export class RotableDirective {
   /** Ends a turn in progress and forgets what was grabbed. */
   cancel() {
     this.input?.cancel();
+    this.turnedFrom = null;
     this.grabbingElement = null;
     this.stopListeningForSnap();
     this.rotationGuide.end(this);
@@ -222,6 +225,20 @@ export class RotableDirective {
   /** Whether this reader may not handle what is turned (`RolePermissionService.canHandle`), as at a drag. */
   private get isReadOnly(): boolean {
     return !this.rolePermission.canHandle(this.tabletopObject);
+  }
+
+  /**
+   * Lets go of a piece being turned as this reader comes to be kept from handling it, as when the room
+   * comes to keep a player to their own pieces, and turns it back to the angle it was taken up at, as a
+   * piece moved is put back where it was taken up from; true where it did. Only the turn of this seat is
+   * undone here: a turn made from elsewhere meanwhile is followed as ever ({@link handleObjectChange}).
+   */
+  private letGoOfUnhandled(): boolean {
+    if (!this.input?.isGrabbing || !this.isReadOnly) return false;
+    const from = this.turnedFrom;
+    if (from !== null && this.rotate !== from) this.rotate = from;
+    this.cancel();
+    return true;
   }
 
   /**
@@ -248,6 +265,7 @@ export class RotableDirective {
     e.stopPropagation();
     this.onstart.emit(e as PointerEvent);
 
+    this.turnedFrom = this.rotate;
     this.rotateOffset = this.calcRotate(pointer, this.rotate);
   }
 
@@ -258,6 +276,7 @@ export class RotableDirective {
    * it has turned all the while.
    */
   onInputMove(e: MouseEvent | TouchEvent) {
+    if (this.letGoOfUnhandled()) return;
     if (this.input?.isGrabbing && !this.pointerDeviceService.isDragging) {
       return this.cancel();
     }
@@ -335,6 +354,7 @@ export class RotableDirective {
 
   /** Called when a turn is let go: ends it, snaps the angle, and emits `rotable.onend`. */
   onInputEnd(e: MouseEvent | TouchEvent) {
+    if (this.letGoOfUnhandled()) return;
     if (this.isDisable() || this.isReadOnly) return this.cancel();
     e.stopPropagation();
     if (this.input?.isDragging) this.ondragend.emit(e as PointerEvent);
@@ -347,6 +367,7 @@ export class RotableDirective {
   onContextMenu(e: MouseEvent | TouchEvent) {
     if (this.isDisable()) return this.cancel();
     if (e.cancelable) e.preventDefault();
+    if (this.letGoOfUnhandled()) return;
     this.cancel();
     this.snapToPolygonal();
   }
