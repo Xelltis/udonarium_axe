@@ -36,6 +36,18 @@ describe('HandDragService', () => {
     expect(service.from()).toBe('');
   });
 
+  it('stops carrying a card taken out of the room while it is carried', () => {
+    card.toHand('them');
+    service.begin(card, 'them', 10, 20);
+    TestBed.tick();
+    expect(service.card()).toBe(card);
+
+    card.destroy();
+    TestBed.tick();
+
+    expect(service.card()).toBeNull();
+  });
+
   it('starts a drag from a hand, follows it and lets go at the end', () => {
     service.begin(card, 'them', 10, 20);
     expect(service.card()).toBe(card);
