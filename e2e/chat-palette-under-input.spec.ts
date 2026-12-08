@@ -1,4 +1,4 @@
-import { expect, Page, test } from '@playwright/test';
+import { expect, Locator, Page, test } from '@playwright/test';
 
 import { chatInput, expectChatText, waitAppReady } from './helpers';
 
@@ -10,6 +10,17 @@ async function chooseSpeaker(page: Page, name: string): Promise<void> {
   await expect(page.locator('.ng-dropdown-panel').getByRole('option', { name, exact: true })).toBeVisible();
   await search.press('Enter');
   await expect(from.locator('.ng-value-label')).toHaveText(name);
+}
+
+/**
+ * Empties the chat input with the editor's own keys. Filling it with nothing presses Delete over a
+ * selection the page has made, which the editor, not having read it yet, takes for the caret at
+ * the end and swallows.
+ */
+async function clearChatInput(input: Locator): Promise<void> {
+  await input.press('ControlOrMeta+a');
+  await input.press('Delete');
+  await expectChatText(input, '');
 }
 
 test.describe("the speaker's palette under the chat window's input", () => {
@@ -38,7 +49,7 @@ test.describe("the speaker's palette under the chat window's input", () => {
     await line.click();
     await expectChatText(input, '2d6 技能表: 技巧/照準');
 
-    await input.fill('');
+    await clearChatInput(input);
     await line.dblclick({ delay: 60 });
     await expectChatText(input, '');
     const said = page.locator('chat-tab chat-message').filter({ hasText: '技能表: 技巧/照準' });
