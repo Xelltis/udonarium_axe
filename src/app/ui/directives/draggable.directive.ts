@@ -190,11 +190,9 @@ export class DraggableDirective {
     this.startPointer = this.input.pointer;
     this.prevTrans = { x: 0, y: 0, z: 0 };
 
-    const isHandle = this.isHandleElement(e.target as HTMLElement);
-    const isUnhandle = this.isUnhandleElement(e.target as HTMLElement);
     const isScrollable = 'touches' in e ? this.isScrollableElement(e.target as HTMLElement) : false;
 
-    if (!isHandle || isUnhandle || isScrollable) {
+    if (!this.grabsAt(e.target as Element) || isScrollable) {
       this.cancel();
       return;
     }
@@ -308,17 +306,27 @@ export class DraggableDirective {
     this.elementRef.nativeElement.style.top = correction.y + current.y + 'px';
   }
 
-  private isHandleElement(target: HTMLElement): boolean {
+  /**
+   * Whether the host is taken hold of at this element of it, which is its bare ground: inside its
+   * handle where it names one (`handleSelector`), and in none of the controls and regions it leaves to
+   * what they hold (`unhandleSelector`). A press there starts a drag, and a tool docked offers its
+   * docking from a right click there (`ToolDockDirective`).
+   */
+  grabsAt(target: Element): boolean {
+    return this.isHandleElement(target) && !this.isUnhandleElement(target);
+  }
+
+  private isHandleElement(target: Element): boolean {
     if (this.handleSelector().length === 0) return true;
     return this.isContainsElement(target, this.handleSelector());
   }
 
-  private isUnhandleElement(target: HTMLElement): boolean {
+  private isUnhandleElement(target: Element): boolean {
     if (this.unhandleSelector().length === 0) return false;
     return this.isContainsElement(target, this.unhandleSelector());
   }
 
-  private isContainsElement(target: HTMLElement, selectors: string): boolean {
+  private isContainsElement(target: Element, selectors: string): boolean {
     const elms = this.elementRef.nativeElement.querySelectorAll<HTMLElement>(selectors);
     for (let i = 0; i < elms.length; i++) {
       if (elms[i].contains(target)) return true;

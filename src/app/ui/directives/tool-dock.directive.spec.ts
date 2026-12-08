@@ -36,7 +36,10 @@ const FLOATING = { left: 300, top: 60 };
         appToolDock="probe"
         [toolDock.enabled]="enabled()"
         [toolDock.ownMenu]="ownMenu()"
-      ></div>
+      >
+        <button type="button">control</button>
+        <input type="text" />
+      </div>
     }
   `,
 })
@@ -221,6 +224,17 @@ describe('ToolDockDirective', () => {
 
     expect(directives().toolDock.docking()).toBeNull();
     expect({ left: tool().style.left, top: tool().style.top }).toEqual(floated);
+  });
+
+  it('leaves a right click on a control in a tool to that control and the browser', async () => {
+    await dockedAt({ x: 4, y: 400 });
+
+    for (const control of [tool().querySelector('button')!, tool().querySelector('input')!]) {
+      const asked = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+      control.dispatchEvent(asked);
+      expect(asked.defaultPrevented).toBe(false);
+    }
+    expect(opened).toBeNull();
   });
 
   it('leaves a right click to a tool with a menu of its own, which offers the way back itself', async () => {

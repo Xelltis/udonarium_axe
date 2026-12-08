@@ -18,7 +18,7 @@ import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import type { DockTool } from '@axe/application/ui/panel-dock-driver';
 import { PanelDragService } from '@axe/application/ui/panel-drag.service';
 import { pointerOf } from '@axe/application/ui/panel-drag-helpers';
-import { viewSizeOf } from '@axe/core/util/dom-node';
+import { isElementNode, viewSizeOf } from '@axe/core/util/dom-node';
 import { type DockSide, isDockBand, type PanelDocking } from '@axe/domain/ui/panel-dock';
 import { viewportShift } from '@axe/ui/components/ui-panel/panel-geometry';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
@@ -356,12 +356,15 @@ export class ToolDockDirective implements DockTool {
   }
 
   /**
-   * Offers the tool's docking (see `menuEntries`) from a right click on its bare ground: the way off
-   * its edge while it is docked, and the edges it may be docked at while it floats. A guest is offered
-   * it too, as docking lays out this screen alone.
+   * Offers the tool's docking (see `menuEntries`) from a right click on its bare ground, where a press
+   * takes hold of it (`DraggableDirective.grabsAt`): the way off its edge while it is docked, and the
+   * edges it may be docked at while it floats. A right click on a control in it, as a field or a
+   * button, is left to that control and the browser. A guest is offered it too, as docking lays out
+   * this screen alone.
    */
   private onContextMenu(event: MouseEvent): void {
     if (this.ownMenu() || event.defaultPrevented) return;
+    if (!isElementNode(event.target) || !this.draggable.grabsAt(event.target)) return;
     if (!this.docking() && !this.mayDock()) return;
     if (!this.pointers.isAllowedToOpenContextMenu) return;
     event.preventDefault();
