@@ -26,6 +26,7 @@ import { RangeArea } from '@axe/domain/tabletop/range';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { AgentGmTools } from '@axe/features/agent-tools/agent-gm-tools.service';
 import { JukeboxPlaybackService } from '@axe/features/media/jukebox-playback.service';
+import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 const GRID = 50;
@@ -246,5 +247,34 @@ describe('AgentGmTools', () => {
 
     await call('remove_range', { range: '火球' });
     expect(tabletop.ranges.map((range) => range.identifier)).not.toContain(placed.id);
+  });
+
+  it("keeps a player kept to their own pieces from taking away a range following another seat's piece", async () => {
+    const cursor = sitAsPlayerInRoom('ai-pl-user');
+    keepPlayersToOwnPieces(true);
+    const boss = pieceHeldBy('gm-user', 'ボス');
+    const mine = pieceHeldBy('ai-pl-user', '勇者');
+    for (const piece of [boss, mine]) piece.location = { name: 'table', x: 0, y: 0 };
+    const [aura, guard] = [
+      ['威圧', boss],
+      ['守り', mine],
+    ].map(([name, piece]) => {
+      const range = RangeArea.create(name as string, 3, 3, 100);
+      range.followingCharacterIdentifier = (piece as GameCharacter).identifier;
+      range.update();
+      return range;
+    });
+    const tabletop = TestBed.inject(TabletopService);
+
+    try {
+      await expect(call('remove_range', { range: '威圧' })).rejects.toMatchObject({ code: 'not_allowed' });
+      expect(tabletop.ranges.map((range) => range.identifier)).toContain(aura.identifier);
+
+      await call('remove_range', { range: '守り' });
+      expect(tabletop.ranges.map((range) => range.identifier)).not.toContain(guard.identifier);
+    } finally {
+      keepPlayersToOwnPieces(false);
+      cursor.destroy();
+    }
   });
 });

@@ -96,6 +96,9 @@ export class AgentGmTools {
     place_range: (args) => this.placeRange(args),
     remove_range: (args) => {
       const range = this.range(textArg(args, 'range'));
+      if (!this.permission.canHandle(range)) {
+        throw new AgentToolError('not_allowed', 'This seat may not change this range here.');
+      }
       const name = range.name;
       range.destroy();
       return { removed: { id: range.identifier, name } };
