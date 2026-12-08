@@ -677,6 +677,10 @@ describe('AgentRoomKinds', () => {
       zone_of_control_reach: 'zocRange',
       engagement_zones: 'zoneEnabled',
       hand_reveal: 'handReveal',
+      players_own_pieces_only: 'plOwnPiecesOnly',
+      board_by_game_master: 'boardByMaster',
+      players_make_nothing: 'plMakesNothing',
+      guests_react: 'guestReactions',
     };
 
     /** What the AI writes into each, which is not what the room starts with. */
@@ -696,6 +700,10 @@ describe('AgentRoomKinds', () => {
       zone_of_control_reach: 2,
       engagement_zones: true,
       hand_reveal: 'none',
+      players_own_pieces_only: true,
+      board_by_game_master: true,
+      players_make_nothing: true,
+      guests_react: true,
     };
 
     const entry = (key: RoomSettingKey) => ROOM_SETTINGS[key] as RoomSetting<RoomSettingKey, unknown>;
@@ -730,6 +738,12 @@ describe('AgentRoomKinds', () => {
         Config.instance.moveRounding,
       ]).toEqual([true, 'stop', 2, 'up']);
       expect([...Config.instance.pieceGaugeNameSet]).toEqual(['HP', 'MP', 'SAN']);
+      expect([
+        Config.instance.plOwnPiecesOnly,
+        Config.instance.boardByMaster,
+        Config.instance.plMakesNothing,
+        Config.instance.guestReactions,
+      ]).toEqual([true, true, true, true]);
     });
   });
 

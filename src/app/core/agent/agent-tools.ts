@@ -177,7 +177,8 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
       'own dice commands and lines, which are worth using when it acts), its pictures: the names given to ' +
       'them in order, empty for one with none, and which it shows on the table, counted from 1, and the effects ' +
       'laid on its picture (picture_effects, as set_piece_effects takes them), with picture_effects_shown where ' +
-      'the states it wears add theirs.',
+      'the states it wears add theirs, and whether this seat may move it or write to it (may_change), as the ' +
+      'room may keep a player to their own pieces.',
     input: input({ piece: PIECE }, ['piece']),
   },
   {

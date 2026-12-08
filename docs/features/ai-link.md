@@ -32,7 +32,7 @@ Axeのタブ（つないだ席の権限で実行する）
 ## 許可
 
 - パネルで選ぶ範囲（`read`・`write`。localStorageの`axe.ai-link`に番号と一緒に覚える。AI GMに`write`を貸している間は、貸す前の範囲も`lentFrom`に覚える）と席の役割で決める（`refusalOf`）。見学は常に`read`で、部屋が見学者のリアクションを許していても、見学の席のAIはスタンプを付けない。`access`が`write`の道具は`write`の範囲で見学でない席、`gm`の道具はさらにGMの席でだけ走る。断ったときは`not_allowed`と理由を返し、道具は走らせない
-- GMが部屋設定でPLを絞っているときは、PLの席の道具も画面と同じ問い（`RolePermissionService`の`canHandle`・`canEditBoard`・`canMake`・`canSpeakAs`）で断る。コマの道具は`AgentPieceTools.pieceToChange`、汎用の道具は種類ごとの`changeable`・`allowKind`・`allowMaking`、持ち主の欄は`DisclosureService.canSetOwnerTo`で聞き、手番を渡す`advance_turn`の`to_piece`は`TurnOrderService.mayTakeTurnFor`で断る。断る文にはコマの名前を見せる名前（`PieceNameService.shown`）でだけ書く。部屋設定の4つの欄は、AIの`config`の種類には出さない
+- GMが部屋設定でPLを絞っているときは、PLの席の道具も画面と同じ問い（`RolePermissionService`の`canHandle`・`canEditBoard`・`canMake`・`canSpeakAs`）で断る。コマの道具は`AgentPieceTools.pieceToChange`、汎用の道具は種類ごとの`changeable`・`allowKind`・`allowMaking`、持ち主の欄は`DisclosureService.canSetOwnerTo`で聞き、手番を渡す`advance_turn`の`to_piece`は`TurnOrderService.mayTakeTurnFor`で断る。断る文にはコマの名前を見せる名前（`PieceNameService.shown`）でだけ書く。部屋設定の4つの欄は、AIの`config`の種類にも画面と同じ`ROOM_SETTINGS`から出し、GMの席でだけ書ける（`players_own_pieces_only`・`board_by_game_master`・`players_make_nothing`・`guests_react`）。`get_piece`の`may_change`は、コマの道具と同じ`canHandle`で答える
 - 読む道具はその席の画面と同じものだけを返す。コマは`VisionService.isTokenVisible`、名前は`PieceNameService.shown`、シートは`DisclosureService.canView`、秘話は`ChatMessage.isShownInChat`で絞り、他人のシークレットダイスは開示まで本文を`null`にする
 - ページを開き直したら自動ではつながない。［つなぐ］を押したあとは、ブリッジが見つからなければ3秒ごとに探し続ける（AIをあとから起動しても、起動し直してもつながる）
 

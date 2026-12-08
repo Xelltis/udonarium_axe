@@ -1540,6 +1540,27 @@ export class AgentRoomKinds {
           'How the room shows the cards held in hands: each, where each holder shows or hides their cards one by one; all, where every card in every hand lies face up for everyone; none, where every card is face down to all but its holder. Changing it turns every card already held to match at once.',
           { type: 'string', enum: HAND_REVEALS }
         ),
+        this.settingField(
+          'plOwnPiecesOnly',
+          'players_own_pieces_only',
+          'Whether a player moves, rewrites, speaks as and takes away only their own pieces and those nobody holds, not those of other seats or the game master. A room server keeps players to it only where it knows of it.',
+          { type: 'boolean' }
+        ),
+        this.settingField(
+          'boardByMaster',
+          'board_by_game_master',
+          'Whether only the game master changes the board: the tables, the terrain, the masks, the floor pictures and the lights laid on it.',
+          { type: 'boolean' }
+        ),
+        this.settingField(
+          'plMakesNothing',
+          'players_make_nothing',
+          'Whether a player makes nothing but a character of their own and a range, as copies, cards, stacks, notes and dice.',
+          { type: 'boolean' }
+        ),
+        this.settingField('guestReactions', 'guests_react', 'Whether guests may put stamps on lines of chat too.', {
+          type: 'boolean',
+        }),
       ],
       actions: [
         {

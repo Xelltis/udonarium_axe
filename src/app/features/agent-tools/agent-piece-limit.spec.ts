@@ -18,6 +18,7 @@ import { TurnState } from '@axe/domain/tabletop/turn-state';
 import { AgentChatTools } from '@axe/features/agent-tools/agent-chat-tools.service';
 import { AgentKindTools } from '@axe/features/agent-tools/agent-kind-tools.service';
 import { AgentPieceTools } from '@axe/features/agent-tools/agent-piece-tools.service';
+import { AgentReadTools } from '@axe/features/agent-tools/agent-read-tools.service';
 import { keepPlayersToOwnPieces, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -167,6 +168,26 @@ describe('every AI tool that changes a piece, where the room keeps a player to t
     keepPlayersToOwnPieces(false);
 
     expect((await outcomes('someone')).outcome).toEqual(each('done'));
+  });
+
+  it('tells in get_piece whether the seat may change a piece, as the tools answer it', async () => {
+    const mayChange = (piece: GameCharacter) =>
+      (
+        TestBed.inject(AgentReadTools).handlers['get_piece']({ piece: piece.identifier }, { signal }) as Record<
+          string,
+          unknown
+        >
+      )['may_change'];
+    keepPlayersToOwnPieces(true);
+
+    expect([pieceOf('someone'), pieceOf('', true), pieceOf('me'), pieceOf('')].map(mayChange)).toEqual([
+      false,
+      false,
+      true,
+      true,
+    ]);
+    keepPlayersToOwnPieces(false);
+    expect(mayChange(pieceOf('someone'))).toBe(true);
   });
 
   it('names a piece whose name is hidden from the seat only as it is shown, in refusing it', async () => {

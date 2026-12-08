@@ -181,10 +181,15 @@ export class AgentReadTools {
     };
   }
 
+  /**
+   * A piece in full as get_piece tells it, with whether this seat may change it, as every tool that
+   * moves or writes to a piece asks (`RolePermissionService.canHandle`).
+   */
   private pieceInFull(piece: GameCharacter): unknown {
     const sheet = this.views.sheet(piece);
     return {
       ...this.views.piece(piece),
+      may_change: this.permission.canHandle(piece),
       sheet: sheet ?? 'This seat may not open the sheet of this piece.',
       palette: sheet ? (piece.chatPalette?.getPalette() ?? []) : [],
       ...(sheet ? { pictures: this.views.pictures(piece) } : {}),
