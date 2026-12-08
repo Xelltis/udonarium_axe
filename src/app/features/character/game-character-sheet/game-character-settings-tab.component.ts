@@ -251,11 +251,12 @@ export class GameCharacterSettingsTabComponent {
 
   /**
    * Writes a size into the size field of a piece's basic information, the field typing a size into
-   * its sheet writes, where it differs from the one there. Nothing for a seat that may not change the
-   * table.
+   * its sheet writes, where it differs from the one there. Nothing where this seat may not handle the
+   * piece written, asked of that piece as it is written (`RolePermissionService.canHandle`), as a size
+   * dragged a moment before is written after the sheet may have turned to another piece.
    */
   private writePieceSize(character: GameCharacter, size: number): void {
-    if (this.isReadOnly() || character.size === size) return;
+    if (!this.rolePermission.canHandle(character) || character.size === size) return;
     character.size = size;
   }
 

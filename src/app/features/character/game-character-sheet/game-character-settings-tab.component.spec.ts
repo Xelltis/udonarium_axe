@@ -315,6 +315,32 @@ describe('GameCharacterSettingsTabComponent', () => {
       }
     });
 
+    it('asks of the piece a size dragged a moment before is written to, not of the one the sheet turned to', () => {
+      vi.useFakeTimers();
+      const other = GameCharacter.create('settings-test-other', 1, '');
+      const handled = new Set<GameCharacter>([character, other]);
+      vi.spyOn(TestBed.inject(RolePermissionService), 'canHandle').mockImplementation((piece) =>
+        handled.has(piece as GameCharacter)
+      );
+      try {
+        component.onPieceSizeInput(given(4));
+        handled.delete(other);
+        componentRef.setInput('character', other);
+        vi.advanceTimersByTime(66);
+        expect(character.size).toBe(4);
+
+        componentRef.setInput('character', character);
+        component.onPieceSizeInput(given(5));
+        handled.delete(character);
+        handled.add(other);
+        componentRef.setInput('character', other);
+        vi.advanceTimersByTime(66);
+        expect(character.size).toBe(4);
+      } finally {
+        other.destroy();
+      }
+    });
+
     it('writes a size still waiting when the sheet closes', () => {
       vi.useFakeTimers();
       component.onPieceSizeInput(given(6));
