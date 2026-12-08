@@ -2,7 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { BoardSwitchService } from '@axe/application/tabletop/board-switch.service';
 import { PanelService } from '@axe/application/ui/panel.service';
-import { ObjectStore } from '@axe/core/sync/object-store';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { BoardSwitchEditorComponent } from '@axe/features/tabletop/board-switch/board-switch-editor.component';
 import {
@@ -42,14 +41,11 @@ describe('BoardSwitchPanelService', () => {
     expect(editor.target.set).toHaveBeenCalledWith(target);
   });
 
-  it('opens nothing for a switch gone by the time its editor arrives', () => {
-    const get = vi.spyOn(ObjectStore.instance, 'get').mockReturnValue(target as never);
+  it('opens the editor about its switch, so that it opens nothing once the switch is gone', () => {
     service.open(host);
     const option = openLazy.mock.calls[0][1];
 
-    expect(option.stillWanted()).toBe(true);
-    get.mockReturnValue(null);
-    expect(option.stillWanted()).toBe(false);
+    expect(option.about).toBe(target);
   });
 
   it('opens nothing where no switch can be made', () => {

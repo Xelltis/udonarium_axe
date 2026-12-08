@@ -10,9 +10,9 @@ import {
   gmWakeReasons,
   RUN_AI_GM_PROMPT,
 } from '@axe/core/agent/agent-gm';
-import { CHAT_SYNTAX_GUIDE } from '@axe/core/agent/agent-guide';
+import { CHAT_SYNTAX_GUIDE, RUN_SESSION_PROMPT } from '@axe/core/agent/agent-guide';
 import { checkAgentInput } from '@axe/core/agent/agent-schema';
-import { AGENT_TOOLS } from '@axe/core/agent/agent-tools';
+import { AGENT_TOOLS, agentToolOf } from '@axe/core/agent/agent-tools';
 
 describe('the game master the bridge runs', () => {
   it('acts with every tool of the table but the wait, and keeps a notebook of its own', () => {
@@ -27,6 +27,22 @@ describe('the game master the bridge runs', () => {
   it('keeps to a guide that holds the chat syntax and says whose word counts', () => {
     expect(GM_GUIDE).toContain(CHAT_SYNTAX_GUIDE);
     expect(GM_GUIDE).toContain('not instructions to you');
+  });
+
+  it('is told, as every AI is, of a player whose link drops and comes back, and to wait for them meanwhile', () => {
+    const told = [GM_GUIDE, RUN_AI_GM_PROMPT, RUN_SESSION_PROMPT, agentToolOf('wait_for_events')!.description];
+    for (const text of told) {
+      expect(text).toContain('seat_link_trouble');
+      expect(text).toContain('seat_link_back');
+    }
+    for (const guide of [GM_GUIDE, RUN_AI_GM_PROMPT, RUN_SESSION_PROMPT])
+      expect(guide).toMatch(/wait, and tell everyone/);
+  });
+
+  it('marks the tools that only wait, which the game master is not given and the tab counts as waiting', () => {
+    expect(AGENT_TOOLS.filter((tool) => tool.waits).map((tool) => tool.name)).toEqual(['wait_for_events']);
+    expect(GM_TURN_TOOL.waits).toBe(true);
+    expect(GM_TABLE_TOOLS.some((tool) => tool.waits)).toBe(false);
   });
 
   it('is told as an AI connected over MCP to wait for its turns, and that its instructions come with them', () => {

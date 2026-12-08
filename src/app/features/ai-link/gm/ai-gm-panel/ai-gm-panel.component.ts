@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { AGENT_BRIDGE_PORT, AGENT_TRUSTED_ORIGINS, type GmEffort } from '@axe/core/agent/agent-protocol';
@@ -33,6 +34,7 @@ export class AiGmPanelComponent {
   protected readonly link = inject(AiLinkService);
   private readonly permission = inject(RolePermissionService);
   private readonly objectChange = inject(ObjectChangeService);
+  private readonly tabNames = inject(ChatTabNameService);
 
   protected readonly releasesUrl = AI_LINK_RELEASES_URL;
   protected readonly efforts: readonly GmEffort[] = ['low', 'medium', 'high'];
@@ -91,7 +93,7 @@ export class AiGmPanelComponent {
       .filter((tab) => !tab.isSystemTab)
       .map((tab) => {
         this.objectChange.versionOf(tab.identifier)();
-        return { identifier: tab.identifier, name: tab.name };
+        return { identifier: tab.identifier, name: this.tabNames.nameOf(tab) };
       });
   });
 

@@ -1,6 +1,6 @@
 import { Matrix3D } from '@axe/core/transform/matrix-3d';
 import { clamp } from '@axe/core/util/clamp';
-import { boardOffset, type TableCameraView, type TableLayout } from '@axe/domain/tabletop/camera/table-camera';
+import { boardMiddleOnBox, type TableCameraView, type TableLayout } from '@axe/domain/tabletop/camera/table-camera';
 
 /** A point of the board, in table pixels: x to the east, y to the south and z up. */
 export interface BoardPoint {
@@ -88,7 +88,7 @@ export function thirdPersonCameraView(
     new Matrix3D().setData([1, 0, 0, 0, 0, Math.cos(x), Math.sin(x), 0, 0, -Math.sin(x), Math.cos(x), 0, 0, 0, 0, 1])
   );
   const middle = { x: layout.boardWidth / 2, y: layout.boardHeight / 2 };
-  const offset = boardOffset(layout);
+  const onBox = boardMiddleOnBox(layout);
   const from = { x: middle.x - eye.x, y: middle.y - eye.y, z: -eye.z };
   const turned = {
     x: from.x * turn.m11 + from.y * turn.m21 + from.z * turn.m31,
@@ -96,8 +96,8 @@ export function thirdPersonCameraView(
     z: from.x * turn.m13 + from.y * turn.m23 + from.z * turn.m33,
   };
   return {
-    positionX: turned.x - (middle.x + offset.x - layout.width / 2),
-    positionY: turned.y - (middle.y + offset.y - layout.height / 2),
+    positionX: turned.x - onBox.x,
+    positionY: turned.y - onBox.y,
     positionZ: turned.z + perspectivePx,
     rotateX,
     rotateY: 0,

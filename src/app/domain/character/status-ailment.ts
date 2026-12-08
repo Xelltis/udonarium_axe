@@ -1,4 +1,5 @@
-import { BUFF_TIMINGS, BuffTiming } from '@axe/domain/character/buff-timing';
+import { BUFF_TIMINGS, BuffTiming } from '@axe/domain/character/buff-timing-names';
+import { readPictureEffects, writePictureEffects } from '@axe/domain/character/picture-effect';
 
 /**
  * One state a room keeps on hand to put on a piece: poisoned, bound, on fire.
@@ -39,6 +40,16 @@ export interface StatusAilment {
   op: string;
   /** How far it moves it, or what it holds it at. */
   amount: string;
+  /**
+   * `buff` for a state that helps the piece wearing it, such as a blessing; left out for one that
+   * hinders it, which a state with no mark is. It is read through `statusAilmentKindOf`.
+   */
+  kind?: 'buff';
+  /**
+   * The effects shown on the picture of a piece wearing the state, where the room asks for them, as
+   * `writePictureEffects` writes them; left out, or empty, for none.
+   */
+  look?: string;
 }
 
 const CODE_PREFIX = {
@@ -49,8 +60,19 @@ const CODE_PREFIX = {
   stat: 'stat:',
   op: 'op:',
   amount: 'amount:',
+  kind: 'kind:',
+  look: 'look:',
   effect: 'effect:',
 } as const;
+
+/**
+ * The words of a state's look as they are written on its line: each family once, in its order. The
+ * fields of a line are parted by spaces, so its words are written parted by commas instead.
+ */
+function lookWordsOf(look: string | undefined): string[] {
+  const code = writePictureEffects(readPictureEffects(look), look ?? '');
+  return code.split(/\s+/).filter((word) => word.length > 0);
+}
 
 /**
  * Whether a word may stand as a state's name: one word with no colon in it. The states are written
@@ -109,8 +131,10 @@ export function newStatusAilment(name: string): StatusAilment {
  * Writes one down as a line; empty for a state whose name {@link isStatusAilmentName} refuses, which
  * could not be read back.
  *
- * Only what differs from what would be assumed is written, so a plain state is its name alone.
- * The effect comes last because it is the only field that may hold spaces.
+ * Only what differs from what would be assumed is written, so a plain state is its name alone, and
+ * a state that hinders carries no mark of its kind. The effect comes last because it is the only
+ * field that may hold spaces; the kind's mark and the look go before it, each as a word of its own
+ * that a reader which does not know it passes over.
  */
 export function encodeStatusAilment(ailment: StatusAilment): string {
   const name = ailment.name.trim();
@@ -127,6 +151,9 @@ export function encodeStatusAilment(ailment: StatusAilment): string {
     codes.push(CODE_PREFIX.op + ailment.op.trim());
     codes.push(CODE_PREFIX.amount + ailment.amount.trim());
   }
+  if (ailment.kind === 'buff') codes.push(CODE_PREFIX.kind + ailment.kind);
+  const look = lookWordsOf(ailment.look);
+  if (look.length > 0) codes.push(CODE_PREFIX.look + look.join(','));
   if (ailment.effect.trim().length > 0) codes.push(CODE_PREFIX.effect + ailment.effect.trim());
   return codes.join(' ');
 }
@@ -135,7 +162,8 @@ export function encodeStatusAilment(ailment: StatusAilment): string {
  * Reads one back. Null for a line with no name on it.
  *
  * A token it has never heard of is passed over rather than throwing the line away, so a room
- * where somebody runs an older build loses the one field it cannot name, not the whole state.
+ * where somebody runs an older build loses the one field it cannot name, not the whole state. A
+ * kind's mark that says anything but `buff`, or nothing, reads as no mark: a state that hinders.
  */
 export function decodeStatusAilment(line: string): StatusAilment | null {
   const tokens = (line ?? '').trim().split(/\s+/);
@@ -164,6 +192,14 @@ export function decodeStatusAilment(line: string): StatusAilment | null {
       ailment.op = token.slice(CODE_PREFIX.op.length);
     } else if (token.startsWith(CODE_PREFIX.amount)) {
       ailment.amount = token.slice(CODE_PREFIX.amount.length);
+    } else if (token.startsWith(CODE_PREFIX.kind)) {
+      if (token.slice(CODE_PREFIX.kind.length) === 'buff') ailment.kind = 'buff';
+    } else if (token.startsWith(CODE_PREFIX.look)) {
+      const look = token
+        .slice(CODE_PREFIX.look.length)
+        .split(',')
+        .filter((word) => word.length > 0);
+      if (look.length > 0) ailment.look = look.join(' ');
     } else if (token.startsWith(CODE_PREFIX.timing)) {
       const timing = token.slice(CODE_PREFIX.timing.length);
       if ((BUFF_TIMINGS as readonly string[]).includes(timing)) {

@@ -18,6 +18,7 @@ import { ChatLogClearService } from '@axe/application/chat/chat-log-clear.servic
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { ChatReactionService } from '@axe/application/chat/chat-reaction.service';
+import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { StampPackService } from '@axe/application/chat/stamp-pack.service';
 import { StampRulesService } from '@axe/application/chat/stamp-rules.service';
 import { SystemAvatarKind, SystemAvatarService } from '@axe/application/chat/system-avatar.service';
@@ -33,6 +34,7 @@ import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-displ
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
+import { PanelService } from '@axe/application/ui/panel.service';
 import { SkinService } from '@axe/application/ui/skin.service';
 import { ThemeService } from '@axe/application/ui/theme.service';
 import { transientSignal } from '@axe/application/ui/transient-signal';
@@ -42,13 +44,17 @@ import { Network } from '@axe/core/network/network';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { isElementNode } from '@axe/core/util/dom-node';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { SAID_HIDDEN_NAME } from '@axe/domain/character/hidden-name';
+import { showsPictureLook } from '@axe/domain/character/picture-look-of';
 import { ChatBookmarkKind } from '@axe/domain/chat/chat-bookmark';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
+import { chatOfferShown } from '@axe/domain/chat/chat-offer';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { emojiAloneCount, LARGE_EMOJI_MAX } from '@axe/domain/chat/emoji-alone';
 import { inlineStampsAlone, inlineStampSites } from '@axe/domain/chat/inline-stamp';
 import { IMAGE_STAMP_PREFIX, isPictureStamp, stampOf } from '@axe/domain/chat/stamp-catalog';
 import { saidWithStamp } from '@axe/domain/chat/stamp-line';
@@ -77,13 +83,16 @@ import {
 } from '@axe/features/chat/chat-message/chat-message-context-menu';
 import { ChatMessageReactionsComponent } from '@axe/features/chat/chat-message/chat-message-reactions.component';
 import { isChatTextHidden, readableChatText } from '@axe/features/chat/chat-message/chat-readable-text';
+import { CHAT_OFFER_BUTTONS, openChatOffer } from '@axe/features/chat/chat-offer/open-chat-offer';
 import { formatChatTickerMessage } from '@axe/features/chat/chat-ticker/chat-ticker-layout';
 import { ChatTickerSelectionService } from '@axe/features/chat/chat-ticker-selection.service';
 import { StampPickerService } from '@axe/features/chat/stamp/stamp-picker.service';
 import { SystemAvatarMenuService } from '@axe/features/chat/system-avatar-menu.service';
 import { DiceRollStageComponent } from '@axe/ui/components/dice-roll-stage/dice-roll-stage.component';
+import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 import { StampComponent } from '@axe/ui/components/stamp/stamp.component';
 import { roomStampViewSource, stampMarkup, stampViewOf } from '@axe/ui/components/stamp/stamp-view';
+import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { ChatColorStylePipe } from '@axe/ui/pipes/chat-color-style.pipe';
 import { LinkifyPipe } from '@axe/ui/pipes/linkify.pipe';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
@@ -125,6 +134,7 @@ interface ChatToolButton {
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ReloadNoticeDirective,
     StampComponent,
     NgClass,
     NgStyle,
@@ -137,6 +147,7 @@ interface ChatToolButton {
     TranslocoModule,
     DiceRollStageComponent,
     ChatLineEditorComponent,
+    EffectPictureComponent,
   ],
 })
 export class ChatMessageComponent {
@@ -158,6 +169,7 @@ export class ChatMessageComponent {
   private readonly drawing = ++linesDrawn;
   private readonly stampPacks = inject(StampPackService);
   private readonly t = inject(TRANSLATE_FN);
+  private readonly tabNames = inject(ChatTabNameService);
   /** The chat tools as this screen has arranged them, each entry with the tool it stands for and its mark. */
   private readonly chatToolEntries = (() => {
     const layout = inject(MenuLayoutService).layoutOf('chatTools');
@@ -185,6 +197,7 @@ export class ChatMessageComponent {
   private readonly confirm = inject(ConfirmService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly viewport = inject(ViewportService);
+  private readonly panels = inject(PanelService);
 
   protected get canRevealSecret(): boolean {
     return this.rolePermission.canSeeHidden();
@@ -208,7 +221,7 @@ export class ChatMessageComponent {
     undoAfterWhisper: () => this.lineEdit.canUndoAfterWhisper(this.chatMessage),
     pseudoDelete: () => this.lineEdit.canPseudoDelete(this.chatMessage),
     react: () => this.reactions.mayReact && this.stampRules.isOn('reaction'),
-    editTable: () => this.rolePermission.canEditTabletop(),
+    editTable: () => this.rolePermission.canMake('thing'),
   };
 
   /** What the reader may do with the line, as {@link chatLineAbilities} works it out. */
@@ -254,8 +267,30 @@ export class ChatMessageComponent {
    */
   protected stampLineSize(stampId: string, compact: boolean): number {
     if (isPictureStamp(stampId)) return compact ? 88 : 128;
+    return this.ownStampLineSize(compact);
+  }
+
+  /** How large a stamp of the app's own is drawn on a line of its own, and so a few emoji standing alone. */
+  private ownStampLineSize(compact: boolean): number {
     return compact ? 64 : 96;
   }
+
+  /**
+   * How large the letters of a line made of a few emoji alone are drawn, in pixels, as large as a
+   * stamp of the app's own sent on its own in either layout; null for any other line, drawn at the
+   * size of the chat's letters. A secret, a whisper, a notice and a dice bot's answer keep that
+   * size, and so does a line sent with a picture. Worked out again only as the line or the layout
+   * changes.
+   */
+  protected readonly emojiLineSize = computed<number | null>(() => {
+    const message = this.chatMessageInput();
+    this.objectChange.versionOf(message.identifier)();
+    if (this.isSecret() || this.isDirect() || message.isSystem || message.isSystemMessage) return null;
+    if (message.attachmentImageIdentifierList.length > 0) return null;
+    const count = emojiAloneCount(vnBodyOf(message.vnEmote, message.text ?? ''));
+    if (count === null || count > LARGE_EMOJI_MAX) return null;
+    return this.ownStampLineSize(this.chatSimpleDispFlag());
+  });
 
   /** The message this row draws, as passed in through the `chatMessage` input. */
   get chatMessage(): ChatMessage {
@@ -461,7 +496,9 @@ export class ChatMessageComponent {
         canPseudoDelete: this.canPseudoDelete,
         canClearBefore: this.linesBefore().length > 0,
         canShowInTicker: this.canShowInTicker(),
-        copyTargets: this.canCopyToTab ? this.copyTargets() : [],
+        copyTargets: this.canCopyToTab
+          ? this.copyTargets().map((tab) => ({ identifier: tab.identifier, name: this.tabNames.nameOf(tab) }))
+          : [],
         hasOriginal: !!(this.replyPreview() || this.quotePreview()),
         hasHistory: this.versions().length > 0,
         isHistoryOpen: this.isHistoryOpen(),
@@ -698,7 +735,7 @@ export class ChatMessageComponent {
 
   private openMenuUnder(event: MouseEvent, actions: ContextMenuAction[], title: string): void {
     event.stopPropagation();
-    const button = event.currentTarget instanceof Element ? event.currentTarget : null;
+    const button = isElementNode(event.currentTarget) ? event.currentTarget : null;
     const box = button?.getBoundingClientRect();
     const at = box ? { x: box.left, y: box.bottom + 2 } : this.pointerDeviceService.pointers[0];
     this.contextMenuService.open(at, actions, title, { forGuests: true });
@@ -712,7 +749,7 @@ export class ChatMessageComponent {
    * mouse; a press held on it on a touch screen opens the line's menu instead.
    */
   private keepsBrowserMenu(target: EventTarget | null): boolean {
-    if (!(target instanceof Element)) return false;
+    if (!isElementNode(target)) return false;
     if (target.closest('a, textarea, input, .message-attachment-image')) return true;
     return !this.viewport.isTouch() && target.closest('img') !== null;
   }
@@ -752,6 +789,16 @@ export class ChatMessageComponent {
     this.objectChange.versionOf(chatMessage.identifier)();
     this.objectChange.fileVersion();
     return chatMessage.image ?? ImageFile.Empty;
+  });
+  /**
+   * The effects the speaker's picture showed as the line was said, which its icon is drawn with,
+   * holding still; empty for a line that kept none, whose icon is drawn as it is.
+   */
+  protected readonly iconEffects = computed(() => {
+    const chatMessage = this.chatMessageInput();
+    this.objectChange.versionOf(chatMessage.identifier)();
+    const effects = `${chatMessage.pictureEffects ?? ''}`;
+    return showsPictureLook(effects) ? effects : '';
   });
   readonly attachmentImageFiles = computed(() => {
     const chatMessage = this.chatMessageInput();
@@ -798,6 +845,24 @@ export class ChatMessageComponent {
   undoReset(): void {
     if (!this.canUndoReset()) return;
     this.pieceReset.takeBack(this.chatMessage);
+  }
+
+  /**
+   * The button a line handing a setting round shows: its mark and words, by what it hands round as
+   * `chatOfferShown` settles it for this reader; null for any other line, and in a window that only
+   * shows lines going past.
+   */
+  protected readonly offerButton = computed(() => {
+    const message = this.chatMessageInput();
+    this.objectChange.versionOf(message.identifier)();
+    if (this.readOnly()) return null;
+    const shown = chatOfferShown(message.offer, message.senderRole, this.rolePermission.role());
+    return shown ? CHAT_OFFER_BUTTONS[shown] : null;
+  });
+
+  /** Opens what the line hands round, to be looked at and taken with a press. */
+  protected openOffer(): void {
+    openChatOffer(this.panels, this.chatMessage.identifier, this.t('feature.chatOffer.title'));
   }
 
   readonly editDraft = signal<string | null>(null);
@@ -919,8 +984,8 @@ export class ChatMessageComponent {
   }
 
   /**
-   * Whether a stamp may be put on the line, which the room may have turned off, and which a guest on
-   * a room server may not.
+   * Whether a stamp may be put on the line, which the room may have turned off, and which a guest may
+   * only where the room lets guests react (`ChatReactionService.mayReact`).
    */
   get canReact(): boolean {
     return this.abilities.react;
@@ -928,7 +993,7 @@ export class ChatMessageComponent {
 
   /** Opens the stamps under the toolbar's button, or under the line on a touch screen. */
   protected openReactionPicker(anchor: EventTarget | null): void {
-    if (!this.canReact || !(anchor instanceof Element)) return;
+    if (!this.canReact || !isElementNode(anchor)) return;
     const message = this.chatMessage;
     this.stampPicker.toggle(anchor, 'reaction', (stampId) => this.reactions.toggle(message, stampId));
   }
@@ -1086,8 +1151,9 @@ export class ChatMessageComponent {
   }
 
   /**
-   * A memo is a note laid on the table, so it is only for those who may put things there.
-   * A guest is at the table to watch, not to put notes on it.
+   * A memo is a note laid on the table, so it is only for those who may make things there
+   * (`RolePermissionService.canMake`). A guest is at the table to watch, not to put notes on it, and a
+   * room may keep its players from making anything.
    */
   get canShareAsMemo(): boolean {
     return this.abilities.shareAsMemo;

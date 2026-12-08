@@ -90,6 +90,30 @@ export class PeerCursor extends GameObject {
    * countdown of its opening given back as it waited. Empty on a cursor from a version before that.
    */
   @SyncVar() turnProtocol = '';
+  /**
+   * `1` once this peer's version knows the hands characters hold, and shows the cards in a hand of a
+   * piece it owns as its own. Empty on a cursor from a version before that, to which such a hand is
+   * the hand of somebody who has left.
+   */
+  @SyncVar() handProtocol = '';
+  /**
+   * `1` once this peer's version knows the pictures laid on the floor of a table. Empty on a cursor
+   * from a version before that, which shows none of them and leaves them out of a room it saves.
+   */
+  @SyncVar() floorPictureProtocol = '';
+  /**
+   * `1` once this peer's version keeps to the limits a room puts on its players and guests (see
+   * `readPlayLimits`). Empty on a cursor from a version before that, on whose screen none of them
+   * holds: a player there handles what the room keeps from players, and a guest there is offered no
+   * stamp to put on a line.
+   */
+  @SyncVar() playLimitsProtocol = '';
+  /**
+   * `1` once this peer's version knows doors locked with a key and switches that work doors. Empty on
+   * a cursor from a version before that, on whose screen a locked door opens to a hand, and a switch
+   * that works a door does nothing to it when pressed there.
+   */
+  @SyncVar() doorLockProtocol = '';
 
   @SyncVar() voteAnswer = -1; // the index of the option chosen in the vote; -2 for an abstention
   @SyncVar() voteId = -1; // the ID of the vote answered

@@ -23,14 +23,16 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PieceQuickAction, PieceQuickActionsService } from '@axe/application/tabletop/piece-quick-actions.service';
 import { OverviewMemoPreferenceService } from '@axe/application/ui/overview-memo-preference.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clampOr } from '@axe/core/util/clamp';
+import { isHtmlTag } from '@axe/core/util/dom-node';
 import { turnCache } from '@axe/core/util/turn-cache';
-import { Card } from '@axe/domain/card/card'; //
+import { Card, CardSideShown } from '@axe/domain/card/card'; //
 import { CardStack } from '@axe/domain/card/card-stack'; //
-import { writeElementField } from '@axe/domain/character/alias-mate-follow';
+import { type ElementValueField, writeElementField } from '@axe/domain/character/alias-mate-follow';
 import { GameCharacter } from '@axe/domain/character/game-character'; //
 import { ResourceSliderRange, resourceSliderRange, steppedResourceValue } from '@axe/domain/character/resource-slider';
 import {
@@ -70,7 +72,7 @@ import { LinkifyPipe } from '@axe/ui/pipes/linkify.pipe';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { edgeDetailAnchor, EdgeDetailSeat } from '@axe/ui/tabletop/edge-detail-layout';
 import { escapeHtml } from '@axe/ui/text-decoration/decorate-chat-text';
-import { formatNoteText } from '@axe/ui/text-decoration/format-note-text';
+import { formattedTextHtml } from '@axe/ui/text-decoration/formatted-text-html';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** How far the mouse may be from where it was as a detail opened and not have moved, in pixels. */
@@ -98,9 +100,6 @@ const TOUCH_SLACK_PX = 2;
   },
 })
 export class OverviewPanelComponent {
-  /** Writes a value typed into a field of a piece, and carries it to the items sharing an alias with it. */
-  protected readonly writeField = writeElementField;
-
   private readonly inventoryService = inject(GameObjectInventoryService);
   protected readonly names = inject(PieceNameService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
@@ -116,13 +115,26 @@ export class OverviewPanelComponent {
   private readonly diceRoll = inject(DiceRollService);
   private readonly destroyRef = inject(DestroyRef);
 
-  /** Whether this seat may edit the table, which moving a resource with its slider needs. */
+  /**
+   * Whether this seat may write what the detail shows: of an object it may handle
+   * (`RolePermissionService.canHandle`), as a guest may none and a player the room keeps to their own
+   * pieces only their own and those everyone may use. Every field, box and slider here asks it.
+   */
   protected get canEdit(): boolean {
-    return this.rolePermission.canEditTabletop();
+    return this.rolePermission.canHandle(this.tabletopObject);
+  }
+
+  /**
+   * Writes a value typed into a field of a piece, and carries it to the items sharing an alias with it,
+   * where this seat may write it ({@link canEdit}).
+   */
+  protected writeField(element: DataElement, field: ElementValueField, value: number | string): void {
+    if (this.canEdit) writeElementField(element, field, value);
   }
 
   private readonly quickActions = inject(PieceQuickActionsService);
   private readonly overlay = inject(PieceOverlayPreferenceService);
+  private readonly dock = inject(PanelDockService);
 
   /** The mark each thing to do with a piece goes by, in the row at the foot of its detail. */
   protected readonly quickActionIcons: Readonly<Record<PieceQuickAction, string>> = {
@@ -265,13 +277,18 @@ export class OverviewPanelComponent {
   readonly hasImage = computed(() => this.imageUrl().length > 0);
 
   /**
-   * The card whose face the panel previews: the card itself where this seat may read its front, a
-   * stack's top card as the table shows it, or null for anything else.
+   * The card the panel previews with the words over its picture, and which side of it the picture
+   * is of: the card's front where this seat may read it, its back where the back carries words this
+   * seat is shown, a stack's top card as the table shows it, or null for anything else, which the
+   * panel shows as a plain picture.
    */
-  get overviewFaceCard(): Card | null {
+  get overviewFace(): { card: Card; side: CardSideShown } | null {
     const object = this.tabletopObject;
-    if (object instanceof Card) return this.cardGame.canReadFront(object) ? object : null;
-    if (object instanceof CardStack) return object.topCard;
+    if (object instanceof Card) {
+      if (this.cardGame.canReadFront(object)) return { card: object, side: 'front' };
+      return object.wordsShownOn('back').length > 0 ? { card: object, side: 'back' } : null;
+    }
+    if (object instanceof CardStack) return object.topCard ? { card: object.topCard, side: 'seen' } : null;
     return null;
   }
 
@@ -300,25 +317,12 @@ export class OverviewPanelComponent {
    * Moves whenever the object or any of its data does, which is what redraws the panel.
    *
    * The panel reads the object straight off the model - whose a die is, whether its face is on
-   * show - so something drawn has to change for those to be read again. Versions only go up,
-   * so their sum changes whenever any one of them does.
+   * show - so something drawn has to change for those to be read again. The object's version moves
+   * with all of its data too, the memo kept with a character among it, however deep.
    */
   readonly objectVersion = computed(() => {
     if (!this.tabletopObject) return 0;
-    let version = this.objectChange.versionOf(this.tabletopObject.identifier)();
-    const trackChildren = (elms: readonly DataElement[]) => {
-      for (const elm of elms) {
-        version += this.objectChange.versionOf(elm.identifier)();
-        if (elm.children.length) trackChildren(elm.children as DataElement[]);
-      }
-    };
-    if (this.tabletopObject.commonDataElement)
-      trackChildren(this.tabletopObject.commonDataElement.children as DataElement[]);
-    if (this.tabletopObject.detailDataElement)
-      trackChildren(this.tabletopObject.detailDataElement.children as DataElement[]);
-    const memo = this.tabletopObject instanceof GameCharacter ? this.tabletopObject.innerNote : null;
-    if (memo) version += this.objectChange.versionOf(memo.identifier)();
-    return version;
+    return this.objectChange.versionOf(this.tabletopObject.identifier)();
   });
 
   /** The character whose memo is being written on the card, kept on show while it is, however short. */
@@ -522,8 +526,7 @@ export class OverviewPanelComponent {
     event.stopPropagation();
     const gapCell = this.getGapTableColumnCell(element, column);
     if (!gapCell) return;
-    const checked =
-      event.target instanceof HTMLInputElement ? event.target.checked : !this.isTableCheckCellChecked(gapCell);
+    const checked = isHtmlTag(event.target, 'input') ? event.target.checked : !this.isTableCheckCellChecked(gapCell);
     gapCell.value = checked ? 1 : 0;
   }
 
@@ -584,7 +587,7 @@ export class OverviewPanelComponent {
    */
   setTableSelectCellValueFromEvent(cell: DataElement, event: Event): void {
     if (!this.canEdit) return;
-    cell.value = event.target instanceof HTMLSelectElement ? event.target.value : '';
+    cell.value = isHtmlTag(event.target, 'select') ? event.target.value : '';
   }
 
   /**
@@ -686,7 +689,8 @@ export class OverviewPanelComponent {
   }
 
   /**
-   * Places a pinned detail against its edge.
+   * Places a pinned detail against its edge of the table's part of the screen, clear of the panels
+   * docked beside it.
    *
    * Everything else that moves the panel — the first render, a picture that finished
    * loading, a window resized under it — ends here, so this is the last word on where a
@@ -698,7 +702,7 @@ export class OverviewPanelComponent {
 
     const panel: HTMLElement = this.draggablePanel().nativeElement;
     const view = panel.ownerDocument.defaultView ?? window;
-    const anchor = edgeDetailAnchor(seat, panel.offsetWidth, panel.offsetHeight, view.innerWidth, view.innerHeight);
+    const anchor = edgeDetailAnchor(seat, panel.offsetWidth, panel.offsetHeight, this.dock.tableRangeIn(view));
     panel.style.left = anchor.left + 'px';
     panel.style.top = anchor.top + 'px';
     this.placementListener?.();
@@ -873,9 +877,12 @@ export class OverviewPanelComponent {
     this.markdown?.changeMarkDownCheckBox((event.target as HTMLElement).id, event.timeStamp);
   }
 
-  /** A shared note's body drawn with formatting, for a note set to be drawn that way. */
-  protected formattedNoteHtml(text: string): string {
-    return formatNoteText(text);
+  /**
+   * Words drawn with formatting, for a shared note's body or a long text item set to be drawn that
+   * way; shown to be read here, and written in the sheet or on the table.
+   */
+  protected formattedHtml(text: string | number): string {
+    return formattedTextHtml(`${text ?? ''}`);
   }
 
   protected editCheckedIds = new Set<string>();

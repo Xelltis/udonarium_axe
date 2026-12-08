@@ -62,7 +62,6 @@ export interface ChatLogEntry {
 }
 
 export type ChatLogImageSrcResolver = (image: ImageFile) => string;
-/** @deprecated Use {@link ChatLogImageSrcResolver}. Kept as alias for backward compatibility. */
 /**
  * A hook that converts the raw name and body before they are escaped.
  * It is mainly for expanding a translation placeholder into the translated string.

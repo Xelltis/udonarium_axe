@@ -41,6 +41,7 @@ import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { browserLocalStorage } from '@axe/core/storage/local-preference';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { isElementNode, isHtmlElement } from '@axe/core/util/dom-node';
 import { joinList } from '@axe/core/util/join-list';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { buildEffectChatToken } from '@axe/domain/effect/effect-chat-token';
@@ -449,8 +450,8 @@ export class EffectLibraryPanelComponent {
   protected moveAmongTiles(event: KeyboardEvent): void {
     if (!movesBetweenTiles(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
     const list = event.currentTarget;
-    const from = event.target instanceof Element ? event.target.closest('[data-effect-tile]') : null;
-    if (!(list instanceof HTMLElement) || !from) return;
+    const from = isElementNode(event.target) ? event.target.closest('[data-effect-tile]') : null;
+    if (!isHtmlElement(list) || !from) return;
 
     const tiles = Array.from(list.querySelectorAll<HTMLElement>('[data-effect-tile]'));
     const boxes = tiles.map((tile) => tile.getBoundingClientRect());
@@ -643,8 +644,8 @@ export class EffectLibraryPanelComponent {
   /** Moves the focus along the buttons of a column that match a selector, as {@link rowAfterKey} has the key go. */
   private moveFocusAlong(event: KeyboardEvent, selector: string): void {
     const column = event.currentTarget;
-    const from = event.target instanceof Element ? event.target.closest(selector) : null;
-    if (!(column instanceof HTMLElement) || !from) return;
+    const from = isElementNode(event.target) ? event.target.closest(selector) : null;
+    if (!isHtmlElement(column) || !from) return;
     const rows = Array.from(column.querySelectorAll<HTMLElement>(selector));
     event.preventDefault();
     event.stopPropagation();
@@ -668,7 +669,7 @@ export class EffectLibraryPanelComponent {
   /** Closes the menu of the list at a press anywhere but on the menu and its button. */
   protected closeMenuFrom(event: Event): void {
     if (!untracked(this.menuOpen)) return;
-    if (event.target instanceof Element && event.target.closest('[data-effect-menu]')) return;
+    if (isElementNode(event.target) && event.target.closest('[data-effect-menu]')) return;
     this.menuOpen.set(false);
   }
 
@@ -861,9 +862,12 @@ export class EffectLibraryPanelComponent {
     this.say(this.t('feature.effect.tokenInserted'));
   }
 
-  /** Leaves a standing effect where the selected piece is. A guest leaves none. */
+  /**
+   * Leaves a standing effect where the selected piece is. A seat that may not make things on the table
+   * (`RolePermissionService.canMake`) leaves none, as a guest, and a player the room offers nothing to make.
+   */
   protected placeField(preset: EffectPreset): void {
-    if (!this.rolePermission.canEditTabletop()) return;
+    if (!this.rolePermission.canMake('thing')) return;
     const [anchor] = this.castService.candidateTargets();
     if (!anchor) {
       this.say(this.t('feature.effect.previewNoTarget'));

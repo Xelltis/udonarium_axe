@@ -142,6 +142,8 @@ export interface TerrainPaintSpec {
   doorStyle: string;
   doorOpen: boolean;
   doorMirrored: boolean;
+  /** Whether the door is locked with a key; a brush saved before doors had locks lays none. */
+  doorLocked: boolean;
   slope: boolean;
   slopeDirection: number;
   /** The sides the slope runs down to, written as their names; empty falls back to the direction. */
@@ -412,6 +414,7 @@ export const DEFAULT_FUNCTION_SPEC: FunctionSpec = {
     doorStyle: 'none',
     doorOpen: false,
     doorMirrored: false,
+    doorLocked: false,
     slope: false,
     slopeDirection: 0,
     slopeSides: '',
@@ -639,6 +642,7 @@ function sanitizeTerrain(value: unknown): TerrainPaintSpec {
     doorStyle: textIn(terrain, 'doorStyle', fallback.doorStyle),
     doorOpen: flagIn(terrain, 'doorOpen', fallback.doorOpen),
     doorMirrored: flagIn(terrain, 'doorMirrored', fallback.doorMirrored),
+    doorLocked: flagIn(terrain, 'doorLocked', fallback.doorLocked),
     slope: flagIn(terrain, 'slope', fallback.slope),
     slopeDirection: countIn(terrain, 'slopeDirection', fallback.slopeDirection, 0, 4),
     slopeSides: encodeSlopeSides(parseSlopeSides(textIn(terrain, 'slopeSides', fallback.slopeSides))),

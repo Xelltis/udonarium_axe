@@ -1,0 +1,52 @@
+import { SPREAD_GAP_PX, type SpreadBox, spreadTools } from '@axe/domain/ui/tool-spread';
+import { describe, expect, it } from 'vitest';
+
+const range = { bottom: 900 };
+
+function box(id: number, left: number, top: number, width: number, height: number, fixed = false): SpreadBox {
+  return { id, left, top, width, height, fixed };
+}
+
+describe('spreadTools', () => {
+  it('leaves tools that come over nothing where they stand', () => {
+    const offsets = spreadTools([box(0, 0, 0, 100, 40), box(1, 200, 0, 100, 40)], range);
+
+    expect(offsets.size).toBe(0);
+  });
+
+  it('moves a tool down past a fixed one it comes over, and never the fixed one', () => {
+    const offsets = spreadTools([box(0, 20, 15, 56, 48, true), box(1, 8, 8, 544, 82)], range);
+
+    expect(offsets.get(1)).toBe(63 + SPREAD_GAP_PX - 8);
+    expect(offsets.has(0)).toBe(false);
+  });
+
+  it('moves each tool past those moved before it, down the screen in turn', () => {
+    const offsets = spreadTools([box(0, 0, 0, 300, 100), box(1, 0, 50, 300, 100), box(2, 0, 120, 300, 100)], range);
+
+    expect(offsets.get(1)).toBe(100 + SPREAD_GAP_PX - 50);
+    expect(offsets.get(2)).toBe(100 + SPREAD_GAP_PX + 100 + SPREAD_GAP_PX - 120);
+  });
+
+  it('places the wider of two tools standing in one row first, so that a toolbar keeps its row', () => {
+    const offsets = spreadTools([box(0, 250, 3, 300, 122), box(1, 8, 8, 544, 82)], range);
+
+    expect(offsets.has(1)).toBe(false);
+    expect(offsets.get(0)).toBe(90 + SPREAD_GAP_PX - 3);
+  });
+
+  it('leaves a tool where it stands where no room is left for it below', () => {
+    const offsets = spreadTools([box(0, 0, 0, 300, 800, true), box(1, 0, 100, 300, 200)], range);
+
+    expect(offsets.has(1)).toBe(false);
+  });
+
+  it('moves a tool past every fixed one it would come over on the way down', () => {
+    const offsets = spreadTools(
+      [box(0, 0, 0, 300, 50, true), box(1, 0, 58, 300, 50, true), box(2, 0, 10, 300, 40)],
+      range
+    );
+
+    expect(offsets.get(2)).toBe(108 + SPREAD_GAP_PX - 10);
+  });
+});

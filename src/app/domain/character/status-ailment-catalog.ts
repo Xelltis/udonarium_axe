@@ -2,6 +2,7 @@ import { SyncObject } from '@axe/core/sync/decorator';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { formatStatusAilments, parseStatusAilments, StatusAilment } from '@axe/domain/character/status-ailment';
+import { asksForStatusAilmentLooks, STATUS_AILMENT_LOOK_ATTRIBUTE } from '@axe/domain/character/status-ailment-looks';
 
 const CATALOG_IDENTIFIER = 'StatusAilmentCatalog';
 /** The attribute that says whether putting a state on a piece plays the effect of the same name. */
@@ -50,9 +51,14 @@ export class StatusAilmentCatalog extends ObjectNode {
   }
 
   /**
-   * The states the catalog holds, read from its one-to-a-line text. Assigning a list rewrites that
-   * text, which travels with the room.
+   * The room's catalog where the store holds one, and null where it holds none, without making one:
+   * what is read where nothing may be made, as while a piece's picture is worked out.
    */
+  static inRoom(): StatusAilmentCatalog | null {
+    const stored = ObjectStore.instance.get(CATALOG_IDENTIFIER);
+    return stored instanceof StatusAilmentCatalog ? stored : null;
+  }
+
   /**
    * The icons of the states, which may each name a picture; a save keeps the ones that do, so that a
    * state whose picture nothing else in the room uses comes back with it.
@@ -61,6 +67,10 @@ export class StatusAilmentCatalog extends ObjectNode {
     return this.ailments.map((ailment) => ailment.icon.trim()).filter((icon) => icon.length > 0);
   }
 
+  /**
+   * The states the catalog holds, read from its one-to-a-line text. Assigning a list rewrites that
+   * text, which travels with the room.
+   */
   get ailments(): StatusAilment[] {
     return parseStatusAilments(`${this.value}`);
   }
@@ -86,6 +96,23 @@ export class StatusAilmentCatalog extends ObjectNode {
   }
 
   /**
+   * Whether the picture of a piece wearing a state shows the look the state is given, beneath the
+   * effects laid on it by hand.
+   *
+   * Off unless the room has asked for it, so that a room saved before this could be asked, and one a
+   * peer of an older version sends, shows every picture as it did. It travels and is saved with the
+   * catalog, as an attribute of it.
+   */
+  get showsLooksOnPictures(): boolean {
+    return asksForStatusAilmentLooks(this.getAttribute(STATUS_AILMENT_LOOK_ATTRIBUTE));
+  }
+
+  set showsLooksOnPictures(shows: boolean) {
+    if (shows === this.showsLooksOnPictures) return;
+    this.setAttribute(STATUS_AILMENT_LOOK_ATTRIBUTE, shows ? 'true' : 'false');
+  }
+
+  /**
    * Reads a catalog from room data into the room's existing catalog and destroys the copy that was
    * loaded, so there is only ever one.
    */
@@ -97,6 +124,7 @@ export class StatusAilmentCatalog extends ObjectNode {
     if (catalog === this) return;
     catalog.value = this.value;
     catalog.playsEffectOnPlant = this.playsEffectOnPlant;
+    catalog.showsLooksOnPictures = this.showsLooksOnPictures;
     catalog.update();
     this.destroy();
   }

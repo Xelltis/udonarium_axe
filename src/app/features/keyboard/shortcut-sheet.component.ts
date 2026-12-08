@@ -1,12 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import { ShortcutScopeService } from '@axe/application/ui/shortcut-scope.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
-import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { shortcutSheetSections } from '@axe/domain/ui/keyboard-shortcuts';
 import { UiShortcutSheetComponent } from '@axe/ui/components/shortcut-sheet/shortcut-sheet.component';
 
@@ -31,20 +30,19 @@ export class ShortcutSheetComponent {
   private readonly overlayMode = inject(OverlayModeService);
   private readonly firstPerson = inject(FirstPersonService);
   private readonly scopes = inject(ShortcutScopeService);
-  private readonly objectChange = inject(ObjectChangeService);
+  private readonly rolePermission = inject(RolePermissionService);
 
   protected readonly shown = computed(
     () => this.guide.shown() && !this.visualNovel.active() && !this.mobile.isActive() && !this.overlayMode.active()
   );
 
   protected readonly sections = computed(() => {
-    this.objectChange.trackMyCursor();
     const lattice = this.firstPerson.lattice().kind;
     return shortcutSheetSections({
       firstPerson: this.firstPerson.showing(),
       openScopes: this.scopes.scopes(),
       grid: lattice === 'flatHex' || lattice === 'pointyHex' ? 'hex' : 'square',
-      role: PeerCursor.myRole,
+      seat: this.rolePermission.menuSeat(),
     });
   });
 }

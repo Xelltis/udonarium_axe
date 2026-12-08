@@ -1,5 +1,7 @@
 import { DestroyRef, inject, Injectable } from '@angular/core';
+import { PictureEffectService } from '@axe/application/character/picture-effect.service';
 import { CharacterMacroService } from '@axe/application/chat/character-macro.service';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { CharacterDiceService } from '@axe/application/dice/character-dice.service';
 import { DiceRollService } from '@axe/application/dice/dice-roll.service';
 import { EffectCastService } from '@axe/application/effect/effect-cast.service';
@@ -8,6 +10,7 @@ import { EffectLibraryService } from '@axe/application/effect/effect-library.ser
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { CutInService } from '@axe/application/media/cut-in.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { BoardSceneLoader } from '@axe/application/tabletop/board-scene-loader';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
@@ -21,11 +24,18 @@ import { Logger } from '@axe/core/logging/logger';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
 import { decodeRangeShapeField } from '@axe/domain/data/range-shape-field';
 import { EffectField } from '@axe/domain/effect/effect-field';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { Hotbar } from '@axe/domain/hotbar/hotbar';
-import { HotbarStep, KEEP_INDEX, KEEP_SIZE, RangeSlotOptions } from '@axe/domain/hotbar/hotbar-payload';
+import {
+  HotbarStep,
+  KEEP_INDEX,
+  KEEP_SIZE,
+  pictureEffectChangeOf,
+  RangeSlotOptions,
+} from '@axe/domain/hotbar/hotbar-payload';
 import { findByReference } from '@axe/domain/hotbar/hotbar-reference';
 import { HotbarCell } from '@axe/domain/hotbar/hotbar-size';
 import { HotbarSlot } from '@axe/domain/hotbar/hotbar-slot';
@@ -70,6 +80,9 @@ export class HotbarRunnerService {
   private readonly piecePlace = inject(PiecePlaceService);
   private readonly audioStorage = inject(AudioStorage);
   private readonly macro = inject(CharacterMacroService);
+  private readonly speakers = inject(ChatSpeakerService);
+  private readonly permissions = inject(RolePermissionService);
+  private readonly pictureEffects = inject(PictureEffectService);
   private readonly effectLibrary = inject(EffectLibraryService);
   private readonly effectCast = inject(EffectCastService);
   private readonly effectTargeting = inject(EffectTargetingService);
@@ -165,6 +178,11 @@ export class HotbarRunnerService {
     }
   }
 
+  /**
+   * Speaks the slot's line as the piece, into the tab the slot names or the one being read. A tab the
+   * reader's role may not speak in is refused as the chat input refuses it, whoever set the slot up,
+   * and so is a piece the room does not let the reader speak as.
+   */
   private runChat(slot: HotbarSlot, character: GameCharacter): HotbarRunResult {
     const line = slot.argument;
     if (!line.trim()) return failed('empty');
@@ -172,6 +190,8 @@ export class HotbarRunnerService {
     const options = slot.options;
     const tab = this.macro.currentTab(options.kind === 'chat' ? options.tab : '');
     if (!tab) return failed('noTab');
+    if (!canRoleSpeakTab(tab, PeerCursor.myRole)) return failed('notAllowed');
+    if (!this.speakers.maySpeakAs(character.identifier)) return failed('notAllowed');
 
     this.macro
       .sendAsCharacter(character, line.replace(/\\n/g, '\n'), {
@@ -208,11 +228,14 @@ export class HotbarRunnerService {
    * Puts the effect on the ground, or takes away the one this slot put there for this piece.
    *
    * The same press does both, as it does for a range: what a slot lays out is the slot's to
-   * take away again, and there is nowhere else to reach a field from once it is down.
+   * take away again, and there is nowhere else to reach a field from once it is down. A seat that may
+   * not make things on the table (`RolePermissionService.canMake`) lays none, and may still take away
+   * what it laid before.
    */
   private layField(preset: EffectPreset, character: GameCharacter, cell: HotbarCell): HotbarRunResult {
     const tag = hotbarSlotTag(Hotbar.ownerId, cell, character.identifier);
     if (this.takeAwayField(tag)) return OK;
+    if (!this.permissions.canMake('thing')) return failed('notAllowed');
 
     const corner = this.piecePlace.fieldCornerOf(character);
     const field = this.effectField.place(preset, corner.x, corner.y, corner.z);
@@ -286,12 +309,6 @@ export class HotbarRunnerService {
     return this.tabletopAction.createRangeArea(this.piecePlace.floorCornerOf(character), typeName);
   }
 
-  /**
-   * Takes down the ranges this slot laid, and says whether there were any.
-   *
-   * The mark is on the ranges themselves, so a slot finds its own again after a reload, in
-   * another window of the same reader, and however many it managed to leave lying about.
-   */
   /** Takes down whatever a trial in the editor laid on the table, its cell belonging to no slot. */
   takeDownRehearsal(cell: HotbarCell, character: GameCharacter | null): boolean {
     if (!character) return false;
@@ -301,6 +318,12 @@ export class HotbarRunnerService {
     return this.takeAwayField(tag) || range;
   }
 
+  /**
+   * Takes down the ranges this slot laid, and says whether there were any.
+   *
+   * The mark is on the ranges themselves, so a slot finds its own again after a reload, in
+   * another window of the same reader, and however many it managed to leave lying about.
+   */
   private takeDownRange(tag: string): boolean {
     const laid = this.objectStore.getObjects<RangeArea>(RangeArea).filter((range) => range.laidByHotbarSlot === tag);
     if (laid.length < 1) return false;
@@ -408,6 +431,9 @@ export class HotbarRunnerService {
     return OK;
   }
 
+  /** What a group has left to do. A step never runs after the room it was pressed in is gone. */
+  private readonly pending = new Set<ReturnType<typeof setTimeout>>();
+
   /**
    * Runs the slots this one names, in the order they were chosen.
    *
@@ -420,9 +446,6 @@ export class HotbarRunnerService {
    * What runs at once is answered for; what waits for its turn is taken as fired, since the
    * answer would arrive long after the reader has looked away.
    */
-  /** What a group has left to do. A step never runs after the room it was pressed in is gone. */
-  private readonly pending = new Set<ReturnType<typeof setTimeout>>();
-
   private runGroup(slot: HotbarSlot, character: GameCharacter | null): HotbarRunResult {
     const options = slot.options;
     if (options.kind !== 'group' || options.steps.length < 1) return failed('empty');
@@ -481,10 +504,7 @@ export class HotbarRunnerService {
 
   /** The slot a step names, by the slot itself and then by where it sat. */
   private stepSlot(hotbar: Hotbar, step: HotbarStep): HotbarSlot | null {
-    const named = step.slotIdentifier
-      ? (hotbar.slots.find((slot) => slot.identifier === step.slotIdentifier) ?? null)
-      : null;
-    const held = named ?? hotbar.slotAt(step.page, step.slotIndex);
+    const held = hotbar.slotOfStep(step);
     return held && held.slotKind !== 'group' ? held : null;
   }
 
@@ -493,17 +513,21 @@ export class HotbarRunnerService {
     if (!slot.characterIdentifier.trim() && !slot.characterName.trim()) return null;
 
     return (
-      findSlotActor(slot, this.objectStore.getObjects<GameCharacter>(GameCharacter), PeerCursor.myCursor?.userId ?? '')
-        ?.character ?? null
+      findSlotActor(slot, this.objectStore.getObjects<GameCharacter>(GameCharacter), (piece) =>
+        this.permissions.canTakeUp(piece)
+      )?.character ?? null
     );
   }
 
   /**
-   * A piece changing what it looks like: its picture, the portrait it speaks with, its size.
+   * A piece changing what it looks like: its picture, the portrait it speaks with, its size, and the
+   * effects on its picture.
    *
    * Each part is left alone unless the slot names one, so a slot that only grows the piece
    * leaves the picture as the reader last set it. Put in a multi-action beside an effect, this
-   * is a transformation.
+   * is a transformation. The effects change only where the reader may change them
+   * (`PictureEffectService.mayChange`); the other parts change all the same, and the slot says it was
+   * not allowed.
    */
   private runAppearance(slot: HotbarSlot, character: GameCharacter): HotbarRunResult {
     const options = slot.options;
@@ -513,7 +537,8 @@ export class HotbarRunnerService {
     const wantsPicture = options.image > KEEP_INDEX && pictures > 0;
     const wantsPortrait = options.portrait > KEEP_INDEX && pictures > 0;
     const wantsSize = options.size > KEEP_SIZE;
-    if (!wantsPicture && !wantsPortrait && !wantsSize) return failed('empty');
+    const effects = pictureEffectChangeOf(options);
+    if (!wantsPicture && !wantsPortrait && !wantsSize && !effects) return failed('empty');
 
     // The picture is the only part that can be missing, and the rest of the slot has nothing to
     // do with it. Asking first means a piece that cannot change its face still changes its size.
@@ -521,9 +546,12 @@ export class HotbarRunnerService {
     // The portrait a reader speaks with is theirs alone, so this one reaches no further.
     if (wantsPortrait) character.selectedPortraitIndex = options.portrait;
     if (wantsSize) character.size = options.size;
+    const refusedEffects = effects !== null && !this.pictureEffects.mayChange(character);
+    if (effects && !refusedEffects) this.pictureEffects.apply(character, effects);
 
     character.update();
-    return missedPicture ? failed('notFound') : OK;
+    if (missedPicture) return failed('notFound');
+    return refusedEffects ? failed('notAllowed') : OK;
   }
 
   private runTurn(slot: HotbarSlot): HotbarRunResult {

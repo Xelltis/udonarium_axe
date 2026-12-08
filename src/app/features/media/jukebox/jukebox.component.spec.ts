@@ -261,7 +261,9 @@ describe('JukeboxComponent', () => {
       PeerCursor.myCursor.role = PeerRole.Guest;
       await fixture.whenStable();
 
-      for (const testId of [...transport, ...modes]) expect(control(testId).disabled, testId).toBe(true);
+      for (const testId of [...transport, ...modes, 'jukebox-play-jingle']) {
+        expect(control(testId).disabled, testId).toBe(true);
+      }
       expect(titled(t('feature.media.jukebox.playBGM')).disabled).toBe(true);
       expect(titled(t('feature.media.jukebox.stop')).disabled).toBe(true);
       expect(titled(t('feature.media.jukebox.preview')).disabled).toBe(false);
@@ -571,6 +573,67 @@ describe('JukeboxComponent', () => {
 
       component.stopBGM(audio);
       expect(stopSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('jingles', () => {
+    const host = () => fixture.nativeElement as HTMLElement;
+    const strip = () => host().querySelector<HTMLElement>('[data-testid="jukebox-jingle"]');
+    const jingleButtons = () =>
+      Array.from(host().querySelectorAll<HTMLButtonElement>('[data-testid="jukebox-play-jingle"]'));
+    /** The jingle button on the library row of the sound with this name. */
+    const jingleButtonOf = (name: string) =>
+      jingleButtons().find((button) => button.parentElement?.parentElement?.textContent?.includes(name))!;
+
+    beforeEach(() => {
+      vi.spyOn(AudioPlayer.prototype, 'play').mockImplementation(() => {});
+      vi.spyOn(AudioPlayer.prototype, 'stop').mockImplementation(() => {});
+      AudioStorage.instance.add(makeReadyAudio('town', 'Town'));
+      AudioStorage.instance.add(makeReadyAudio('fanfare', 'Fanfare'));
+    });
+
+    afterEach(() => {
+      component.jukebox?.stop();
+    });
+
+    it('offers music as a jingle, and neither a sound effect nor a background sound', async () => {
+      AudioStorage.instance.add(makeReadyAudio('click', 'Click'));
+      AudioStorage.instance.add(makeReadyAudio('rain', 'Rain'));
+      AudioTag.create('click').tag = 'SE';
+      AudioTag.create('rain').tag = AUDIO_TAG_BGS;
+      await fixture.whenStable();
+
+      expect(jingleButtons()).toHaveLength(2);
+      expect(jingleButtonOf('Click')).toBeUndefined();
+      expect(jingleButtonOf('Rain')).toBeUndefined();
+    });
+
+    it('plays a track as a jingle over the music from its row, saying the music goes on after it', async () => {
+      const t = TestBed.inject(TRANSLATE_FN);
+      component.jukebox!.play('town');
+      await fixture.whenStable();
+      expect(strip()).toBeNull();
+
+      jingleButtonOf('Fanfare').click();
+      await fixture.whenStable();
+
+      expect(component.jukebox!.jingle?.identifier).toBe('fanfare');
+      expect(strip()?.querySelector('[data-testid="jukebox-jingle-name"]')?.textContent?.trim()).toBe('Fanfare');
+      expect(strip()?.querySelector('[data-testid="jukebox-jingle-then"]')?.textContent?.trim()).toBe(
+        t('feature.media.jukebox.jingleThenResume', { name: 'Town' })
+      );
+    });
+
+    it('skips the jingle from its strip, the music going on and the strip going', async () => {
+      component.jukebox!.play('town');
+      component.playJingle(AudioStorage.instance.get('fanfare')!);
+      await fixture.whenStable();
+
+      strip()!.querySelector<HTMLButtonElement>('[data-testid="jukebox-jingle-skip"]')!.click();
+      await fixture.whenStable();
+
+      expect(component.jukebox!.isPlaying).toBe(true);
+      expect(strip()).toBeNull();
     });
   });
 

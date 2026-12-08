@@ -56,6 +56,27 @@ describe('TableBgmService', () => {
     expect(play).not.toHaveBeenCalled();
   });
 
+  it('lets a jingle sound out over the track it gives back, and puts the track on over one it holds paused', () => {
+    const play = vi.spyOn(jukebox, 'play').mockImplementation(() => undefined);
+    jukebox.audioIdentifier = 'track-a';
+    jukebox.jingleAudioIdentifier = 'track-b';
+    jukebox.jingleCount = 1;
+    jukebox.jingleOver = 'track-a';
+    jukebox.jingleResumes = true;
+    asking('play', 'track-a');
+
+    try {
+      service.playFor(table);
+      expect(play).not.toHaveBeenCalled();
+
+      jukebox.jingleResumes = false;
+      service.playFor(table);
+      expect(play).toHaveBeenCalledWith('track-a');
+    } finally {
+      jukebox.jingleAudioIdentifier = '';
+    }
+  });
+
   it('puts the track on over another that is playing', () => {
     const play = vi.spyOn(jukebox, 'play').mockImplementation(() => undefined);
     jukebox.audioIdentifier = 'track-b';
@@ -73,6 +94,22 @@ describe('TableBgmService', () => {
     asking('stop');
 
     service.playFor(table);
+
+    expect(stop).toHaveBeenCalled();
+  });
+
+  it('stops a jingle sounding over no music where the table asks it to', () => {
+    const stop = vi.spyOn(jukebox, 'stop').mockImplementation(() => undefined);
+    jukebox.jingleAudioIdentifier = 'track-b';
+    jukebox.jingleCount = 1;
+    jukebox.jingleOver = '';
+    asking('stop');
+
+    try {
+      service.playFor(table);
+    } finally {
+      jukebox.jingleAudioIdentifier = '';
+    }
 
     expect(stop).toHaveBeenCalled();
   });

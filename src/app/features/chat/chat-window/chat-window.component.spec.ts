@@ -1,12 +1,14 @@
-import { ChangeDetectorRef } from '@angular/core';
+import { ChangeDetectorRef, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActiveChatTabService } from '@axe/application/chat/active-chat-tab.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
+import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { childrenChanged$, objectChanged$ } from '@axe/core/sync/object-event-extension';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { withdraw } from '@axe/core/sync/object-synchronizer';
@@ -14,6 +16,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { DataElement, DataElementFieldType } from '@axe/domain/data/data-element';
+import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
@@ -23,7 +26,10 @@ import { ChatTabComponent } from '@axe/features/chat/chat-tab/chat-tab.component
 import { ChatTickerSelectionService } from '@axe/features/chat/chat-ticker-selection.service';
 import { ChatWindowComponent } from '@axe/features/chat/chat-window/chat-window.component';
 import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testing/panel-drag-recovery';
+import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { PanelBody } from '@axe/ui/components/ui-panel/panel-body';
+import { TranslocoService } from '@jsverse/transloco';
 
 describe('ChatWindowComponent', () => {
   let component: ChatWindowComponent;
@@ -392,6 +398,27 @@ describe('ChatWindowComponent', () => {
 
       expect(titleOf()).toContain('2');
       expect(titleOf()).not.toContain('5');
+    });
+  });
+
+  describe('naming the tab in its title', () => {
+    it('names the system tab in the reader language, and again once the language is switched', () => {
+      const system = ChatTabList.instance.ensureSystemTab();
+      const title = () => TestBed.inject(PanelService).title;
+      try {
+        fixture.detectChanges();
+        component.chatTabidentifier = system.identifier;
+        TestBed.tick();
+        expect(title()).toContain('システム');
+
+        TestBed.inject(TranslocoService).setActiveLang('en');
+        TestBed.tick();
+
+        expect(title()).toContain('System');
+        expect(title()).not.toContain('システム');
+      } finally {
+        system.destroy();
+      }
     });
   });
 
@@ -1072,5 +1099,188 @@ describe('ChatWindowComponent', () => {
 
       expect(sent[0].attachments).toEqual(['portrait-id']);
     });
+  });
+
+  describe('the speaker’s palette under the input', () => {
+    let tab: ChatTab;
+    const pieces: GameCharacter[] = [];
+
+    const root = () => fixture.nativeElement as HTMLElement;
+    const dock = () => root().querySelector<HTMLElement>('[data-testid="chat-palette-under-input"]');
+    const lines = () => [...(dock()?.querySelectorAll<HTMLElement>('[data-line]') ?? [])].map((row) => row.textContent);
+    const line = (text: string) =>
+      [...(dock()?.querySelectorAll<HTMLElement>('[data-line]') ?? [])].find((row) => row.textContent === text)!;
+    const input = () =>
+      fixture.debugElement.query(By.directive(ChatInputComponent)).componentInstance as ChatInputComponent;
+
+    function pieceWith(name: string, palette: string): GameCharacter {
+      const piece = GameCharacter.create(name, 1, '');
+      piece.chatPalette!.setPalette(palette);
+      pieces.push(piece);
+      return piece;
+    }
+
+    function speakAs(piece: GameCharacter | PeerCursor): void {
+      component.sendFrom = piece.identifier;
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      tab = ChatTabList.instance.addChatTab('パレット');
+      component.chatTabidentifier = tab.identifier;
+      TestBed.inject(ChatPreferencesService).setPaletteUnderInput(true);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      keepPlayersToOwnPieces(false);
+      for (const piece of pieces.splice(0)) piece.destroy();
+      tab.destroy();
+      localStorage.removeItem(STORAGE_KEYS.chatPreferences);
+    });
+
+    it('stands under the input once the reader asks for it from the window’s settings, and goes from its own button', () => {
+      TestBed.inject(ChatPreferencesService).setPaletteUnderInput(false);
+      speakAs(pieceWith('術者', '2d6+3 攻撃'));
+      expect(dock()).toBeNull();
+
+      root().querySelector<HTMLButtonElement>('[data-testid="chat-palette-under-input-toggle"]')!.click();
+      fixture.detectChanges();
+
+      expect(lines()).toEqual(['2d6+3 攻撃']);
+      expect(TestBed.inject(ChatPreferencesService).paletteUnderInput()).toBe(true);
+
+      root().querySelector<HTMLButtonElement>('[data-testid="chat-palette-under-input-close"]')!.click();
+      fixture.detectChanges();
+
+      expect(dock()).toBeNull();
+      expect(TestBed.inject(ChatPreferencesService).paletteUnderInput()).toBe(false);
+    });
+
+    it('lists the palette of the piece the window speaks as, and another’s once the speaker changes', () => {
+      speakAs(pieceWith('術者', '◆戦闘\n2d6+3 攻撃'));
+      expect(lines()).toEqual([expect.stringContaining('戦闘'), '2d6+3 攻撃']);
+
+      speakAs(pieceWith('戦士', '2d6+5 斬撃'));
+
+      expect(lines()).toEqual(['2d6+5 斬撃']);
+    });
+
+    it('says where the palette comes while the reader speaks as themselves', () => {
+      speakAs(PeerCursor.myCursor);
+
+      expect(dock()).not.toBeNull();
+      expect(lines()).toEqual([]);
+      expect(dock()!.textContent).toContain('キャラクターとして話すと');
+    });
+
+    it('puts a line pressed into the input, and sends it pressed again, as the piece and with its references filled in', async () => {
+      vi.spyOn(DiceBot, 'gameSystemForLineAsync').mockResolvedValue(null as never);
+      const speaker = pieceWith('術者', '//修正=2\n2d6+{修正} 攻撃');
+      speakAs(speaker);
+
+      line('2d6+{修正} 攻撃').click();
+      fixture.detectChanges();
+
+      expect(input().text).toBe('2d6+{修正} 攻撃');
+      expect(tab.chatMessages).toHaveLength(0);
+
+      line('2d6+{修正} 攻撃').click();
+      await vi.waitFor(() => expect(tab.chatMessages).toHaveLength(1));
+
+      expect(tab.chatMessages[0].text).toBe('2d6+2 攻撃');
+      expect(tab.chatMessages[0].sendFrom).toBe(speaker.identifier);
+      expect(input().text).toBe('');
+    });
+
+    it('sends a line pressed twice through the check on whom the reader may say lines as', async () => {
+      vi.spyOn(DiceBot, 'gameSystemForLineAsync').mockResolvedValue(null as never);
+      const asked = vi.spyOn(TestBed.inject(ChatMessageService), 'maySendAs');
+      const speaker = pieceWith('術者', '2d6+3 攻撃');
+      speakAs(speaker);
+
+      line('2d6+3 攻撃').click();
+      line('2d6+3 攻撃').click();
+      await vi.waitFor(() => expect(tab.chatMessages).toHaveLength(1));
+
+      expect(asked).toHaveBeenCalledWith(speaker.identifier);
+    });
+
+    it('lists no palette of a piece the room keeps the reader from speaking as', () => {
+      sitAsPlayerInRoom('me');
+      const theirs = pieceHeldBy('someone');
+      theirs.chatPalette!.setPalette('2d6+3 よその攻撃');
+      pieces.push(theirs);
+      keepPlayersToOwnPieces(true);
+
+      speakAs(theirs);
+
+      expect(component.paletteSpeaker()).toBeNull();
+      expect(lines()).not.toContain('2d6+3 よその攻撃');
+    });
+
+    it('lists no palette of a piece whose contents the reader may not see', () => {
+      const kept = pieceWith('秘密の魔物', '2d6+3 秘密の攻撃');
+      vi.spyOn(TestBed.inject(DisclosureService), 'canView').mockImplementation((piece) => piece !== kept);
+
+      speakAs(kept);
+
+      expect(lines()).toEqual([]);
+    });
+
+    it('stands nowhere under a tab the reader may not speak in, where there is no input to press lines into', () => {
+      PeerCursor.myCursor.role = PeerRole.Player;
+      tab.plCanSpeak = false;
+      objectChange.notifyChanged(tab.identifier);
+
+      speakAs(pieceWith('術者', '2d6+3 攻撃'));
+
+      expect(dock()).toBeNull();
+    });
+
+    it('tells the reader a piece’s palette has no lines', () => {
+      speakAs(pieceWith('術者', ''));
+
+      expect(lines()).toEqual([]);
+      expect(dock()!.textContent).toContain('行がありません');
+    });
+  });
+});
+
+describe('ChatWindowComponent in a panel made narrow', () => {
+  const fit = signal({ narrow: true, low: false });
+
+  beforeEach(async () => {
+    PeerCursor.createMyCursor();
+    await TestBed.configureTestingModule({
+      imports: [ChatWindowComponent],
+      providers: [...TEST_PROVIDERS, { provide: PanelBody, useValue: { fit } }],
+    }).compileComponents();
+  });
+
+  it('writes in the box laid out for a slim window while the panel is narrow, and beside the portrait once it is not', () => {
+    const fixture = TestBed.createComponent(ChatWindowComponent);
+    fit.set({ narrow: true, low: false });
+    fixture.detectChanges();
+    const input = () =>
+      fixture.debugElement.query(By.directive(ChatInputComponent)).componentInstance as ChatInputComponent;
+
+    expect(input().narrow()).toBe(true);
+
+    fit.set({ narrow: false, low: false });
+    fixture.detectChanges();
+
+    expect(input().narrow()).toBe(false);
+  });
+
+  it('writes in the box laid out for a low band while the panel is low', () => {
+    const fixture = TestBed.createComponent(ChatWindowComponent);
+    fit.set({ narrow: false, low: true });
+    fixture.detectChanges();
+    const input = () =>
+      fixture.debugElement.query(By.directive(ChatInputComponent)).componentInstance as ChatInputComponent;
+
+    expect(input().low()).toBe(true);
+    expect(input().narrow()).toBe(false);
   });
 });

@@ -5,6 +5,8 @@ import {
   KEEP_SIZE,
   MAX_STEP_DELAY_MS,
   parseHotbarPayload,
+  type PictureEffectAction,
+  pictureEffectChangeOf,
 } from '@axe/domain/hotbar/hotbar-payload';
 import { HOTBAR_SLOT_KINDS } from '@axe/domain/hotbar/hotbar-slot-kind';
 
@@ -178,12 +180,15 @@ describe('hotbar slot payloads', () => {
   });
 
   describe('a look', () => {
-    it('starts with every part left alone', () => {
+    const LEAVES_EFFECTS = { pictureEffect: 'keep', pictureEffectCode: '' } as const;
+
+    it('starts with every part left alone, the effects on the picture too', () => {
       expect(defaultHotbarPayload('appearance')).toEqual({
         kind: 'appearance',
         image: KEEP_INDEX,
         portrait: KEEP_INDEX,
         size: KEEP_SIZE,
+        ...LEAVES_EFFECTS,
       });
     });
 
@@ -193,13 +198,51 @@ describe('hotbar slot payloads', () => {
         image: 2,
         portrait: 0,
         size: 3,
+        ...LEAVES_EFFECTS,
       });
       expect(parseHotbarPayload('appearance', JSON.stringify({ image: -5, portrait: 'x', size: -2 }))).toEqual({
         kind: 'appearance',
         image: KEEP_INDEX,
         portrait: KEEP_INDEX,
         size: KEEP_SIZE,
+        ...LEAVES_EFFECTS,
       });
+    });
+
+    it('reads back the effects it lays or takes off, and leaves them alone where it was told nothing it reads', () => {
+      const laying = parseHotbarPayload(
+        'appearance',
+        JSON.stringify({ pictureEffect: 'lay', pictureEffectCode: 'blink:flash/green' })
+      );
+      expect(laying).toMatchObject({ pictureEffect: 'lay', pictureEffectCode: 'blink:flash/green' });
+      expect(parseHotbarPayload('appearance', encodeHotbarPayload(laying))).toEqual(laying);
+
+      expect(parseHotbarPayload('appearance', JSON.stringify({ pictureEffect: 'clear' }))).toMatchObject({
+        pictureEffect: 'clear',
+      });
+      expect(
+        parseHotbarPayload('appearance', JSON.stringify({ pictureEffect: 'sparkle', pictureEffectCode: 3 }))
+      ).toMatchObject(LEAVES_EFFECTS);
+    });
+  });
+
+  describe('what a slot does to the effects on its piece’s picture', () => {
+    const appearance = (pictureEffect: PictureEffectAction, pictureEffectCode = '') =>
+      parseHotbarPayload('appearance', JSON.stringify({ pictureEffect, pictureEffectCode }));
+
+    it('lays the effects of the code, each family once and in their order, or takes them all off', () => {
+      expect(pictureEffectChangeOf(appearance('lay', 'motion:sway color:mono motion:hop'))).toEqual({
+        kind: 'lay',
+        code: 'color:mono motion:sway',
+      });
+      expect(pictureEffectChangeOf(appearance('clear', 'color:mono'))).toEqual({ kind: 'clear' });
+    });
+
+    it('leaves them alone where told to, where the code names nothing this version knows, and in any other kind of slot', () => {
+      expect(pictureEffectChangeOf(appearance('keep', 'color:mono'))).toBeNull();
+      expect(pictureEffectChangeOf(appearance('lay', 'aura:spin'))).toBeNull();
+      expect(pictureEffectChangeOf(appearance('lay'))).toBeNull();
+      expect(pictureEffectChangeOf(defaultHotbarPayload('effect'))).toBeNull();
     });
   });
 

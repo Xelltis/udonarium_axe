@@ -10,11 +10,11 @@ import { Texture } from 'three/webgpu';
 function source(
   frames: number,
   plays: number,
-  standsMs = 100
+  standsMs = 100,
+  size = { width: 8, height: 8 }
 ): MovingSource & { drawn: number[]; closed: boolean; framesClosed: number } {
   const made = {
-    width: 8,
-    height: 8,
+    ...size,
     frames,
     plays,
     drawn: [] as number[],
@@ -329,6 +329,66 @@ describe('MovingPictures', () => {
     expect(sprite.image).toBe(tiled.image);
     expect(painted).toHaveLength(2);
     expect(face.image).not.toBe(sprite.image);
+  });
+
+  it('paints a texture followed with a painting of its own from each frame, and lets the picture go with the texture', async () => {
+    const moving = source(2, Infinity);
+    const pictures = new MovingPictures(
+      () => undefined,
+      async () => moving
+    );
+    const floor = new Texture();
+    const painted: HTMLCanvasElement[] = [];
+
+    pictures.follow('blob:apng', floor, { paint: (frame) => painted.push(frame) });
+    await settled();
+    await advanceThrough(pictures, [0, 100]);
+
+    expect(painted).toHaveLength(2);
+    expect(floor.image).toBeNull();
+    floor.dispose();
+    expect(moving.closed).toBe(true);
+  });
+
+  it('draws the frames no larger than the longest side a wearer draws them at, and larger once one comes drawing them larger', async () => {
+    const moving = source(3, Infinity, 100, { width: 4000, height: 2000 });
+    const pictures = new MovingPictures(
+      () => undefined,
+      async () => moving
+    );
+    const paint = vi.fn();
+    pictures.follow('blob:apng', new Texture(), { longestPx: 1000, paint });
+    await settled();
+    const sizeOf = (frame: HTMLCanvasElement) => [frame.width, frame.height];
+    expect(paint.mock.calls.map(([frame, told]) => [sizeOf(frame), told])).toEqual([[[1000, 500], moving]]);
+
+    const whole = new Texture();
+    pictures.follow('blob:apng', whole);
+    await settled();
+
+    expect(sizeOf(whole.image as HTMLCanvasElement)).toEqual([4000, 2000]);
+    expect(sizeOf(paint.mock.calls.at(-1)![0])).toEqual([4000, 2000]);
+    expect(moving.drawn).toEqual([0, 0]);
+  });
+
+  it('draws a frame being drawn as a wearer drawing it larger comes on the canvas made larger, going back to none before it', async () => {
+    const moving = source(3, Infinity, 100, { width: 4000, height: 2000 });
+    const pictures = new MovingPictures(
+      () => undefined,
+      async () => moving
+    );
+    pictures.follow('blob:apng', new Texture(), { longestPx: 1000, paint: () => undefined });
+    await settled();
+    await advanceThrough(pictures, [5000, 5100]);
+    expect(moving.drawn).toEqual([0, 1]);
+
+    pictures.advance(5200);
+    const whole = new Texture();
+    pictures.follow('blob:apng', whole);
+    await settled();
+
+    expect(moving.drawn).toEqual([0, 1, 2]);
+    expect((whole.image as HTMLCanvasElement).width).toBe(4000);
   });
 
   it('lets go of a picture once nothing wears it, and moves none that stands still', async () => {

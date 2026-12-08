@@ -1,13 +1,16 @@
 @if (widgets.renderStats()) {
   <div
     #panel
-    class="rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md fixed top-0 left-0 z-100 box-border flex w-64 cursor-grab flex-col border border-solid select-none active:cursor-grabbing"
+    class="rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md docked-band:w-auto docked-band:max-w-[min(70vw,48rem,var(--axe-table-width))] docked-band:flex-row fixed top-0 left-0 z-100 box-border flex w-64 cursor-grab flex-col border border-solid select-none active:cursor-grabbing"
     appDraggable
     [appWidgetPlace]="widgetName"
+    [appToolDock]="widgetName"
     [widgetFallback]="fallback"
     [draggable.unhandle]="'button'"
   >
-    <div class="border-ui-border-panel flex items-center gap-2 border-b border-solid px-2.5 py-1.5">
+    <div
+      class="docked-band:flex-col docked-band:items-start docked-band:border-b-0 docked-band:border-r border-ui-border-panel flex items-center gap-2 border-b border-solid px-2.5 py-1.5"
+    >
       <i class="material-icons text-[18px]!">speed</i>
       <span class="min-w-0 flex-1 truncate text-[12px] font-semibold">Render stats</span>
       <button
@@ -28,68 +31,98 @@
       </button>
     </div>
 
-    <dl class="m-0 grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 px-2.5 py-2 text-[11px] tabular-nums">
-      <dt class="text-ui-muted">Terrains</dt>
-      <dd class="m-0 text-right font-semibold">{{ stats().terrains }}</dd>
+    <dl
+      class="docked-band:grid-flow-col docked-band:grid-cols-none docked-band:grid-rows-[repeat(5,auto)] docked-band:auto-cols-[minmax(9rem,auto)] docked-band:gap-x-5 docked-band:min-w-0 docked-band:overflow-x-auto m-0 grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 px-2.5 py-2 text-[11px] tabular-nums"
+    >
+      <div class="docked-band:flex docked-band:justify-between docked-band:gap-3 contents">
+        <dt class="text-ui-muted">Terrains</dt>
+        <dd class="m-0 text-right font-semibold">{{ stats().terrains }}</dd>
+      </div>
 
-      <dt class="text-ui-muted">Table elements</dt>
-      <dd class="m-0 text-right font-semibold">{{ stats().tableElements }}</dd>
+      <div class="docked-band:flex docked-band:justify-between docked-band:gap-3 contents">
+        <dt class="text-ui-muted">Table elements</dt>
+        <dd class="m-0 text-right font-semibold">{{ stats().tableElements }}</dd>
+      </div>
 
-      <dt class="text-ui-muted">Per terrain</dt>
-      <dd class="m-0 text-right font-semibold">{{ perTerrain() }}</dd>
+      <div class="docked-band:flex docked-band:justify-between docked-band:gap-3 contents">
+        <dt class="text-ui-muted">Per terrain</dt>
+        <dd class="m-0 text-right font-semibold">{{ perTerrain() }}</dd>
+      </div>
 
-      <dt class="text-ui-muted col-span-2 pt-1.5 text-[10px] tracking-wide uppercase">per second</dt>
+      <dt class="text-ui-muted docked-band:pt-0 col-span-2 pt-1.5 text-[10px] tracking-wide uppercase">per second</dt>
 
-      <dt class="text-ui-muted">Terrain updates</dt>
-      <dd class="m-0 text-right font-semibold">
-        {{ stats().profilerAvailable ? stats().updates.TerrainComponent : '—' }}
-      </dd>
+      <div class="docked-band:flex docked-band:justify-between docked-band:gap-3 contents">
+        <dt class="text-ui-muted">Terrain updates</dt>
+        <dd class="m-0 text-right font-semibold">
+          {{ stats().profilerAvailable ? stats().updates.TerrainComponent : '—' }}
+        </dd>
+      </div>
 
-      <dt class="text-ui-muted">Table updates</dt>
-      <dd class="m-0 text-right font-semibold">
-        {{ stats().profilerAvailable ? stats().updates.GameTableComponent : '—' }}
-      </dd>
+      <div class="docked-band:flex docked-band:justify-between docked-band:gap-3 contents">
+        <dt class="text-ui-muted">Table updates</dt>
+        <dd class="m-0 text-right font-semibold">
+          {{ stats().profilerAvailable ? stats().updates.GameTableComponent : '—' }}
+        </dd>
+      </div>
 
-      <dt class="text-ui-muted">Vision scenes</dt>
-      <dd class="m-0 text-right font-semibold">{{ sceneBuilds() }}</dd>
+      <div class="docked-band:flex docked-band:justify-between docked-band:gap-3 contents">
+        <dt class="text-ui-muted">Vision scenes</dt>
+        <dd class="m-0 text-right font-semibold">{{ sceneBuilds() }}</dd>
+      </div>
 
-      <dt class="text-ui-muted">Memo misses</dt>
-      <dd class="m-0 text-right font-semibold">{{ memoMisses() }}</dd>
+      <div class="docked-band:flex docked-band:justify-between docked-band:gap-3 contents">
+        <dt class="text-ui-muted">Memo misses</dt>
+        <dd class="m-0 text-right font-semibold">{{ memoMisses() }}</dd>
+      </div>
 
-      <dt class="text-ui-muted">Grid rasters</dt>
-      <dd class="m-0 text-right font-semibold">{{ gridRasters() }}</dd>
+      <div class="docked-band:flex docked-band:justify-between docked-band:gap-3 contents">
+        <dt class="text-ui-muted">Grid rasters</dt>
+        <dd class="m-0 text-right font-semibold">{{ gridRasters() }}</dd>
+      </div>
 
       @for (counter of otherCounters(); track counter.key) {
-        <dt class="text-ui-muted truncate">{{ counter.key }}</dt>
-        <dd class="m-0 text-right font-semibold">{{ counter.count | number: '1.0-1' }}</dd>
+        <div class="docked-band:flex docked-band:justify-between docked-band:gap-3 contents">
+          <dt class="text-ui-muted truncate">{{ counter.key }}</dt>
+          <dd class="m-0 text-right font-semibold">{{ counter.count | number: '1.0-1' }}</dd>
+        </div>
       }
 
-      <dt class="text-ui-muted col-span-2 pt-1.5 text-[10px] tracking-wide uppercase">since reset</dt>
+      <dt class="text-ui-muted docked-band:pt-0 col-span-2 pt-1.5 text-[10px] tracking-wide uppercase">since reset</dt>
 
       @for (counter of totalCounters(); track counter.key) {
-        <dt class="text-ui-muted truncate">{{ counter.key }}</dt>
-        <dd class="m-0 text-right font-semibold">{{ counter.count | number: '1.0-1' }}</dd>
+        <div class="docked-band:flex docked-band:justify-between docked-band:gap-3 contents">
+          <dt class="text-ui-muted truncate">{{ counter.key }}</dt>
+          <dd class="m-0 text-right font-semibold">{{ counter.count | number: '1.0-1' }}</dd>
+        </div>
       }
 
-      <dt class="text-ui-muted col-span-2 pt-1.5 text-[10px] tracking-wide uppercase">frame ms</dt>
+      <dt class="text-ui-muted docked-band:pt-0 col-span-2 pt-1.5 text-[10px] tracking-wide uppercase">frame ms</dt>
 
-      <dt class="text-ui-muted">p50 / p95</dt>
-      <dd class="m-0 text-right font-semibold">{{ millis(stats().frameP50) }} / {{ millis(stats().frameP95) }}</dd>
+      <div class="docked-band:flex docked-band:justify-between docked-band:gap-3 contents">
+        <dt class="text-ui-muted">p50 / p95</dt>
+        <dd class="m-0 text-right font-semibold">{{ millis(stats().frameP50) }} / {{ millis(stats().frameP95) }}</dd>
+      </div>
 
-      <dt class="text-ui-muted">max / over 50ms</dt>
-      <dd class="m-0 text-right font-semibold">{{ millis(stats().frameMax) }} / {{ stats().slowFrames }}</dd>
+      <div class="docked-band:flex docked-band:justify-between docked-band:gap-3 contents">
+        <dt class="text-ui-muted">max / over 50ms</dt>
+        <dd class="m-0 text-right font-semibold">{{ millis(stats().frameMax) }} / {{ stats().slowFrames }}</dd>
+      </div>
 
-      <dt class="text-ui-muted col-span-2 pt-1.5 text-[10px] tracking-wide uppercase">javascript</dt>
+      <dt class="text-ui-muted docked-band:pt-0 col-span-2 pt-1.5 text-[10px] tracking-wide uppercase">javascript</dt>
 
-      <dt class="text-ui-muted">blocking / s</dt>
-      <dd class="m-0 text-right font-semibold">
-        {{ stats().longTasksAvailable ? millis(stats().longTaskMs) + ' ms' : '—' }}
-      </dd>
+      <div class="docked-band:flex docked-band:justify-between docked-band:gap-3 contents">
+        <dt class="text-ui-muted">blocking / s</dt>
+        <dd class="m-0 text-right font-semibold">
+          {{ stats().longTasksAvailable ? millis(stats().longTaskMs) + ' ms' : '—' }}
+        </dd>
+      </div>
 
-      <dt class="text-ui-muted">long tasks / s</dt>
-      <dd class="m-0 text-right font-semibold">
-        {{ stats().longTasksAvailable ? stats().longTasks : '—' }}
-      </dd>
+      <div class="docked-band:flex docked-band:justify-between docked-band:gap-3 contents">
+        <dt class="text-ui-muted">long tasks / s</dt>
+        <dd class="m-0 text-right font-semibold">
+          {{ stats().longTasksAvailable ? stats().longTasks : '—' }}
+        </dd>
+      </div>
     </dl>
   </div>
 }

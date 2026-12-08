@@ -5,6 +5,8 @@ import {
   type FilesTooLargeEvent,
   imageDropped$,
   type ImageDroppedEvent,
+  stampPackDropped$,
+  type StampPackDroppedEvent,
   xmlLoaded$,
 } from '@axe/core/event/domain-events';
 import { Logger } from '@axe/core/logging/logger';
@@ -24,8 +26,13 @@ import { MAX_MODEL_TRIANGLES } from '@axe/core/storage/gltf-facts';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ModelStorage } from '@axe/core/storage/model-storage';
+import { STAMP_PACK_ENTRY, STAMP_PACK_MARKER } from '@axe/core/storage/stamp-pack-archive';
 import { useFflateLoader } from '@axe/core/storage/zip-archive';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { loadedBy } from '@axe/testing/module-imports';
+import { movingPngBlob } from '@axe/testing/moving-picture-blob';
+import { standInPictures } from '@axe/testing/picture-stand-ins';
+import { stubUnloadableImages } from '@axe/testing/unloadable-image';
 import { zipSync } from 'fflate';
 import { strToU8, zip } from 'fflate';
 
@@ -80,6 +87,7 @@ describe('FileArchiver', () => {
   beforeEach(() => {
     vi.spyOn(ObjectStore.instance, 'get').mockReturnValue({
       isLoadOk: () => true,
+      mayTakeRoomOwn: () => true,
       reloadCheckStart: vi.fn(),
       agreeInAdvance: vi.fn(),
       reset: vi.fn(),
@@ -105,6 +113,7 @@ describe('FileArchiver', () => {
     let ok = true;
     const guard = {
       isLoadOk: () => ok,
+      mayTakeRoomOwn: () => ok,
       reloadCheckStart: vi.fn(),
       agreeInAdvance: vi.fn(),
       reset: vi.fn(),
@@ -217,6 +226,152 @@ describe('FileArchiver', () => {
 
       await vi.waitFor(() => expect(addAsync).toHaveBeenCalled());
       expect(addAsync.mock.calls[0][1]).toEqual({ putBack: true });
+    });
+  });
+
+  describe('a place added to take drops, as a panel’s window of its own', () => {
+    /** The document of a window a panel was taken out into, with nothing in it. */
+    function windowDocument(): Document {
+      return document.implementation.createHTMLDocument('panel');
+    }
+
+    function dropOn(target: EventTarget, files: File[], types: string[] = ['Files']): MouseEvent {
+      const event = new MouseEvent('drop', { bubbles: true, cancelable: true, clientX: 40, clientY: 60 });
+      Object.defineProperty(event, 'dataTransfer', { value: { types, files } });
+      target.dispatchEvent(event);
+      return event;
+    }
+
+    function dragOver(target: EventTarget): Event {
+      const event = new Event('dragover', { bubbles: true, cancelable: true });
+      target.dispatchEvent(event);
+      return event;
+    }
+
+    function stubbedLoad() {
+      return vi.spyOn(FileArchiver.instance, 'load').mockResolvedValue({
+        dataRead: false,
+        images: [],
+        audios: [],
+        models: [],
+      });
+    }
+
+    const picture = () => new File([new Uint8Array([1])], 'a.png', { type: 'image/png' });
+
+    it('hands a drop on it to the same load a drop on the page goes to, with no point on the table', () => {
+      const load = stubbedLoad();
+      const paper = windowDocument();
+      FileArchiver.instance.initialize();
+      FileArchiver.instance.addDropTarget(paper, { onTablePage: false });
+      const onPage = [picture()];
+      const onWindow = [picture()];
+
+      dropOn(document.body, onPage);
+      dropOn(paper.body, onWindow);
+
+      expect(load.mock.calls).toEqual([
+        [onPage, { x: 40, y: 60 }],
+        [onWindow, undefined],
+      ]);
+    });
+
+    it('starts the check of a drop on it once, inside the load, as a drop on the page does', async () => {
+      const guard = {
+        isLoadOk: () => true,
+        mayTakeRoomOwn: () => true,
+        reloadCheckStart: vi.fn(),
+        agreeInAdvance: vi.fn(),
+        reset: vi.fn(),
+        answerWithheldCheck: () => true,
+        answerCheck: () => true,
+      };
+      vi.spyOn(ObjectStore.instance, 'get').mockReturnValue(
+        guard as unknown as ReturnType<typeof ObjectStore.instance.get>
+      );
+      const paper = windowDocument();
+      FileArchiver.instance.addDropTarget(paper, { onTablePage: false });
+
+      dropOn(paper.body, []);
+
+      expect(guard.reloadCheckStart).toHaveBeenCalledOnce();
+      expect(guard.agreeInAdvance).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(guard.reset).toHaveBeenCalledOnce());
+    });
+
+    it('keeps the browser from opening a file dragged over it or dropped on it in place of the panel', () => {
+      stubbedLoad();
+      const paper = windowDocument();
+      FileArchiver.instance.addDropTarget(paper, { onTablePage: false });
+
+      expect(dragOver(paper.body).defaultPrevented).toBe(true);
+      expect(dropOn(paper.body, [picture()]).defaultPrevented).toBe(true);
+    });
+
+    it('takes nothing dropped on it while the reader may not bring files in, as on the page', () => {
+      const load = stubbedLoad();
+      const paper = windowDocument();
+      FileArchiver.instance.addDropTarget(paper, { onTablePage: false });
+      FileArchiver.instance.mayLoadDrops = () => false;
+
+      dropOn(paper.body, [picture()]);
+
+      expect(load).not.toHaveBeenCalled();
+    });
+
+    it('leaves alone a drag begun inside it, as the page leaves its own', () => {
+      const load = stubbedLoad();
+      const paper = windowDocument();
+      FileArchiver.instance.addDropTarget(paper, { onTablePage: false });
+      const start = new Event('dragstart', { bubbles: true, cancelable: true });
+      const setData = vi.fn();
+      Object.defineProperty(start, 'dataTransfer', { value: { setData } });
+
+      paper.body.dispatchEvent(start);
+      dropOn(paper.body, [picture()], ['Files', 'application/x-axe-internal-drag']);
+
+      expect(setData).toHaveBeenCalledWith('application/x-axe-internal-drag', '1');
+      expect(load).not.toHaveBeenCalled();
+    });
+
+    it('takes a drop once, however often the same place is added', () => {
+      const load = stubbedLoad();
+      const paper = windowDocument();
+      FileArchiver.instance.addDropTarget(paper, { onTablePage: false });
+      FileArchiver.instance.addDropTarget(paper, { onTablePage: false });
+
+      dropOn(paper.body, [picture()]);
+
+      expect(load).toHaveBeenCalledOnce();
+    });
+
+    it('takes nothing more from it once it is removed, and leaves the page taking drops', () => {
+      const load = stubbedLoad();
+      const paper = windowDocument();
+      FileArchiver.instance.initialize();
+      FileArchiver.instance.addDropTarget(paper, { onTablePage: false });
+
+      FileArchiver.instance.removeDropTarget(paper);
+      const over = dragOver(paper.body);
+      dropOn(paper.body, [picture()]);
+      dropOn(document.body, [picture()]);
+
+      expect(over.defaultPrevented).toBe(false);
+      expect(load).toHaveBeenCalledOnce();
+      expect(load.mock.calls[0][1]).toEqual({ x: 40, y: 60 });
+    });
+
+    it('lets go of it along with the page when the archiver lets go of everything', () => {
+      const load = stubbedLoad();
+      const paper = windowDocument();
+      FileArchiver.instance.initialize();
+      FileArchiver.instance.addDropTarget(paper, { onTablePage: false });
+
+      FileArchiver.instance.destroy();
+      dropOn(paper.body, [picture()]);
+      dropOn(document.body, [picture()]);
+
+      expect(load).not.toHaveBeenCalled();
     });
   });
 
@@ -540,6 +695,7 @@ describe('FileArchiver', () => {
     it('takes a picture in though the last load of a room was declined', async () => {
       vi.spyOn(ObjectStore.instance, 'get').mockReturnValue({
         isLoadOk: () => false,
+        mayTakeRoomOwn: () => false,
         reloadCheckStart: vi.fn(),
         agreeInAdvance: vi.fn(),
         reset: vi.fn(),
@@ -583,6 +739,7 @@ describe('FileArchiver', () => {
       const asked: string[] = [];
       vi.spyOn(ObjectStore.instance, 'get').mockReturnValue({
         isLoadOk: () => ok,
+        mayTakeRoomOwn: () => ok,
         reloadCheckStart: vi.fn(),
         agreeInAdvance: vi.fn(),
         reset: vi.fn(),
@@ -629,9 +786,53 @@ describe('FileArchiver', () => {
       }
     );
 
+    it.each(['config.xml', 'playlist.xml', 'summary.xml', 'assetowner.xml'])(
+      'reads no %s in where the guard keeps what is the room’s own from this seat, the load going on',
+      async (name) => {
+        vi.spyOn(ObjectStore.instance, 'get').mockReturnValue({
+          isLoadOk: () => true,
+          mayTakeRoomOwn: () => false,
+          reloadCheckStart: vi.fn(),
+          agreeInAdvance: vi.fn(),
+          reset: vi.fn(),
+        } as unknown as ReturnType<typeof ObjectStore.instance.get>);
+        const read: string[] = [];
+        const off = xmlLoaded$.subscribe((event) => read.push(event.xmlElement.tagName));
+
+        await FileArchiver.instance.load([
+          new File(['<kept></kept>'], name, { type: 'text/xml' }),
+          new File(['<character></character>'], 'character.xml', { type: 'text/xml' }),
+        ]);
+        off();
+
+        expect(read).toEqual(['character']);
+      }
+    );
+
+    it.each(['imagetag.xml', 'imagelink.xml', 'audiotag.xml', 'modeltag.xml'])(
+      'reads %s in where the guard keeps only what is the room’s own from this seat, as a piece is saved with it',
+      async (name) => {
+        vi.spyOn(ObjectStore.instance, 'get').mockReturnValue({
+          isLoadOk: () => true,
+          mayTakeRoomOwn: () => false,
+          reloadCheckStart: vi.fn(),
+          agreeInAdvance: vi.fn(),
+          reset: vi.fn(),
+        } as unknown as ReturnType<typeof ObjectStore.instance.get>);
+        const read: string[] = [];
+        const off = xmlLoaded$.subscribe((event) => read.push(event.xmlElement.tagName));
+
+        await FileArchiver.instance.load([new File(['<noted></noted>'], name, { type: 'text/xml' })]);
+        off();
+
+        expect(read).toEqual(['noted']);
+      }
+    );
+
     it('reads no playlists in beside a room whose load was declined', async () => {
       vi.spyOn(ObjectStore.instance, 'get').mockReturnValue({
         isLoadOk: () => false,
+        mayTakeRoomOwn: () => false,
         reloadCheckStart: vi.fn(),
         agreeInAdvance: vi.fn(),
         reset: vi.fn(),
@@ -736,6 +937,145 @@ describe('FileArchiver', () => {
     });
   });
 
+  describe('a picture over the size limit', () => {
+    const STORED = 'b'.repeat(64);
+    const SAVED = 'a'.repeat(64);
+    const heavy = () => new Uint8Array(MAX_LOADED_IMAGE_BYTES + 1);
+    const halfAByteAPixel = (width: number, height: number) => width * height * 0.5;
+    let announced: FilesTooLargeEvent[];
+    let added: File[];
+    let off: () => void;
+
+    beforeEach(() => {
+      announced = [];
+      added = [];
+      off = filesTooLarge$.subscribe((event) => announced.push(event));
+      vi.spyOn(ImageStorage.instance, 'addAsync').mockImplementation(async (file) => {
+        added.push(file as File);
+        return ImageFile.createEmpty(STORED);
+      });
+    });
+
+    afterEach(() => {
+      off();
+      vi.unstubAllGlobals();
+    });
+
+    async function loadedArchive(entries: Record<string, Uint8Array>, stillWanted?: () => boolean): Promise<string[]> {
+      const xml: string[] = [];
+      const offXml = xmlLoaded$.subscribe((event) => xml.push(event.xmlElement.outerHTML));
+      const archive = new File([zipSync(entries).slice()], 'character.zip', { type: 'application/zip' });
+      try {
+        await FileArchiver.instance.load([archive], undefined, stillWanted ? { stillWanted } : {});
+      } finally {
+        offXml();
+      }
+      return xml;
+    }
+
+    function characterNaming(identifier: string): Uint8Array {
+      return strToU8(`<character><data type="image" name="imageIdentifier">${identifier}</data></character>`);
+    }
+
+    it('fetches the code that makes one smaller when it is wanted, rather than with the page', () => {
+      expect(loadedBy('src/app/core/storage/file-archiver.ts')).not.toContain('@axe/core/storage/image-shrink');
+    });
+
+    it('takes one inside an archive in made smaller to fit, its proportions kept, and says so', async () => {
+      const { written } = standInPictures({ width: 4000, height: 2000 }, halfAByteAPixel);
+      const original = await calcSHA256Async(new Blob([heavy()]));
+
+      const xml = await loadedArchive({ 'character.xml': characterNaming(original), 'scenery.png': heavy() });
+
+      expect(added.map((file) => [file.name, file.type])).toEqual([['scenery.webp', 'image/webp']]);
+      const kept = written[written.length - 1];
+      expect(kept.width / kept.height).toBe(2);
+      expect(halfAByteAPixel(kept.width, kept.height)).toBeLessThanOrEqual(MAX_LOADED_IMAGE_BYTES);
+      expect(xml).toHaveLength(1);
+      expect(xml[0]).toContain(STORED);
+      expect(xml[0]).not.toContain(original);
+      expect(announced).toEqual([{ files: [], shrunk: ['scenery.png'] }]);
+    });
+
+    it('takes one saved under its own id in under a name of its own, and reads the room data under the id it was stored as', async () => {
+      standInPictures({ width: 4000, height: 2000 }, halfAByteAPixel);
+
+      const xml = await loadedArchive({ 'character.xml': characterNaming(SAVED), [`${SAVED}.png`]: heavy() });
+
+      expect(added.map((file) => file.name)).toEqual([`${SAVED}-edited.webp`]);
+      expect(xml[0]).toContain(STORED);
+      expect(xml[0]).not.toContain(SAVED);
+      expect(announced).toEqual([{ files: [], shrunk: [`${SAVED}.png`] }]);
+    });
+
+    it('leaves out one that moves, as before, and says so', async () => {
+      const { written } = standInPictures({ width: 4000, height: 2000 }, halfAByteAPixel);
+      const moving = heavy();
+      moving.set(new Uint8Array(await movingPngBlob().arrayBuffer()));
+
+      await loadedArchive({ 'spinning.png': moving });
+
+      expect(added).toEqual([]);
+      expect(written).toEqual([]);
+      expect(announced).toEqual([
+        { files: [{ name: 'spinning.png', kind: 'image', limitBytes: MAX_LOADED_IMAGE_BYTES }] },
+      ]);
+    });
+
+    it('leaves out one that will not fit at the smallest size tried, and says so', async () => {
+      const { written } = standInPictures({ width: 4000, height: 2000 }, () => MAX_LOADED_IMAGE_BYTES + 1);
+
+      await loadedArchive({ 'scenery.png': heavy() });
+
+      expect(written.length).toBeGreaterThan(1);
+      expect(added).toEqual([]);
+      expect(announced).toEqual([
+        { files: [{ name: 'scenery.png', kind: 'image', limitBytes: MAX_LOADED_IMAGE_BYTES }] },
+      ]);
+    });
+
+    it('stores nothing, says nothing and draws no more once the load is no longer wanted', async () => {
+      let wanted = true;
+      const { written } = standInPictures({ width: 4000, height: 2000 }, (width, height) => {
+        wanted = false;
+        return halfAByteAPixel(width, height);
+      });
+
+      const xml = await loadedArchive(
+        { 'character.xml': characterNaming(SAVED), 'scenery.png': heavy() },
+        () => wanted
+      );
+
+      expect(written).toHaveLength(1);
+      expect(added).toEqual([]);
+      expect(announced).toEqual([]);
+      expect(xml).toEqual([]);
+    });
+
+    it('makes none dropped or chosen on its own smaller, handing it back to be edited as before', async () => {
+      const { written } = standInPictures({ width: 4000, height: 2000 }, halfAByteAPixel);
+      const huge = new File([heavy()], 'huge.png', { type: 'image/png' });
+
+      await FileArchiver.instance.load([huge], { x: 120, y: 80 });
+
+      expect(written).toEqual([]);
+      expect(added).toEqual([]);
+      expect(announced).toEqual([
+        {
+          files: [
+            {
+              name: 'huge.png',
+              kind: 'image',
+              limitBytes: MAX_LOADED_IMAGE_BYTES,
+              file: huge,
+              dropPoint: { x: 120, y: 80 },
+            },
+          ],
+        },
+      ]);
+    });
+  });
+
   describe('loadImages', () => {
     function imageFile(name: string, size = 3): File {
       return new File([new Uint8Array(size)], name, { type: 'image/png' });
@@ -805,6 +1145,7 @@ describe('FileArchiver', () => {
     it('takes images even after a room load was declined', async () => {
       vi.spyOn(ObjectStore.instance, 'get').mockReturnValue({
         isLoadOk: () => false,
+        mayTakeRoomOwn: () => false,
         reloadCheckStart: vi.fn(),
         agreeInAdvance: vi.fn(),
         reset: vi.fn(),
@@ -837,7 +1178,10 @@ describe('FileArchiver', () => {
       );
     });
 
-    afterEach(() => off());
+    afterEach(() => {
+      off();
+      vi.unstubAllGlobals();
+    });
 
     it('names the sounds and pictures it left out, together, once the load is done', async () => {
       await FileArchiver.instance.load([
@@ -874,6 +1218,7 @@ describe('FileArchiver', () => {
     });
 
     it('hands back no picture left out from inside an archive, which belongs to what the archive holds', async () => {
+      stubUnloadableImages();
       const archive = zipSync({ 'scenery.png': new Uint8Array(MAX_LOADED_IMAGE_BYTES + 1) });
       const zipFile = new File([archive.slice()], 'room.zip', { type: 'application/zip' });
 
@@ -1027,6 +1372,54 @@ describe('FileArchiver', () => {
       expect(dropped).toHaveLength(1);
       expect(Object.keys(dropped[0].entries).sort()).toEqual(['__data.json', 'aaaa.png']);
       expect(addAsync).not.toHaveBeenCalled();
+    });
+
+    describe('a zip of a room’s stamp set', () => {
+      async function dropped(entries: Record<string, Uint8Array>): Promise<StampPackDroppedEvent[]> {
+        const heard: StampPackDroppedEvent[] = [];
+        const off = stampPackDropped$.subscribe((event) => heard.push(event));
+        try {
+          await FileArchiver.instance.load([
+            new File([zipSync(entries).slice()], 'cats.zip', { type: 'application/zip' }),
+          ]);
+        } finally {
+          off();
+        }
+        return heard;
+      }
+
+      it('is handed on whole, by the mark its description carries, rather than unpacked into the room', async () => {
+        const addAsync = vi
+          .spyOn(ImageStorage.instance, 'addAsync')
+          .mockImplementation(() => Promise.resolve(ImageFile.createEmpty('image')));
+        const marked = strToU8(JSON.stringify({ kind: STAMP_PACK_MARKER, version: 1, name: 'ねこ', stamps: [] }));
+
+        const heard = await dropped({ [STAMP_PACK_ENTRY]: marked, 'a.png': new Uint8Array([0x89, 0x50, 0x4e, 0x47]) });
+
+        expect(heard).toHaveLength(1);
+        expect(heard[0].entries.map((entry) => entry.name).sort()).toEqual(['a.png', STAMP_PACK_ENTRY]);
+        expect(addAsync).not.toHaveBeenCalled();
+      });
+
+      it('is read as any other zip where its description is not marked as a set’s', async () => {
+        const addAsync = vi
+          .spyOn(ImageStorage.instance, 'addAsync')
+          .mockImplementation(() => Promise.resolve(ImageFile.createEmpty('image')));
+
+        const heard = await dropped({
+          [STAMP_PACK_ENTRY]: strToU8('{"kind":"something-else"}'),
+          'a.png': new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
+        });
+
+        expect(heard).toEqual([]);
+        expect(addAsync).toHaveBeenCalledOnce();
+      });
+
+      it('is only told apart here, the set being read by code fetched when one is dropped', () => {
+        const loaded = loadedBy('src/app/core/storage/file-archiver.ts');
+
+        expect(loaded.filter((path) => /stamp/i.test(path))).toEqual(['@axe/core/storage/stamp-pack-archive']);
+      });
     });
   });
 

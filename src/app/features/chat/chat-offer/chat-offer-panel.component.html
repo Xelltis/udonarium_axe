@@ -1,0 +1,210 @@
+@if (line(); as said) {
+  <p class="text-ui-muted m-0 text-[11px]/snug" data-testid="chat-offer-from">
+    {{ 'feature.chatOffer.from' | transloco: { name: said.name } }}
+  </p>
+}
+
+@if (reading(); as read) {
+  @if (!read.ok) {
+    <p class="text-ui-danger m-0" role="alert" data-testid="chat-offer-refused">
+      {{ 'feature.chatOffer.refused.' + read.reason | transloco }}
+    </p>
+  } @else if (!mayTake()) {
+    <p class="text-ui-danger m-0" role="alert" data-testid="chat-offer-refused">
+      {{ 'feature.chatOffer.refused.notAllowed' | transloco }}
+    </p>
+  }
+} @else {
+  <p class="text-ui-muted m-0" data-testid="chat-offer-gone">{{ 'feature.chatOffer.gone' | transloco }}</p>
+}
+
+@if (hotbarPage(); as offer) {
+  <section class="flex flex-col gap-1.5" data-testid="chat-offer-hotbar">
+    <h3 class="m-0 text-[12px] font-semibold">
+      @if (offer.page !== null) {
+        {{ 'feature.chatOffer.hotbar.titleOfPage' | transloco: { page: offer.page + 1 } }}
+      } @else {
+        {{ 'feature.chatOffer.hotbar.title' | transloco }}
+      }
+    </h3>
+    <ul class="m-0 flex list-none flex-col gap-1 p-0">
+      @for (row of slotRows(); track row.key) {
+        <li
+          class="border-ui-border-panel rounded-ui-sm flex items-center gap-1.5 border border-solid px-1.5 py-1"
+          data-testid="chat-offer-slot"
+        >
+          <span class="text-ui-dim w-3 shrink-0 text-center text-[10px]">{{ row.key }}</span>
+          <span
+            class="rounded-ui-sm flex size-6 shrink-0 items-center justify-center"
+            [style.background]="row.color"
+            aria-hidden="true"
+          >
+            <i class="material-icons text-[14px]! text-white">{{ row.icon }}</i>
+          </span>
+          <span class="flex min-w-0 flex-1 flex-col">
+            <span class="truncate" data-testid="chat-offer-slot-label">{{ row.label }}</span>
+            <span class="text-ui-dim truncate text-[10px]">
+              {{ 'feature.hotbar.kind.' + row.kind | transloco }}
+              @if (row.steps !== null) {
+                ・{{ 'feature.chatOffer.hotbar.steps' | transloco: { count: row.steps } }}
+              }
+              @if (row.pictureEffects) {
+                ・{{ 'feature.chatOffer.hotbar.pictureEffects' | transloco: { look: row.pictureEffects } }}
+              }
+              @if (row.actor) {
+                ・{{ 'feature.chatOffer.hotbar.actsAs' | transloco: { name: row.actor } }}
+              } @else if (row.speaker) {
+                ・{{ 'feature.chatOffer.hotbar.actsAsSpeaker' | transloco }}
+              }
+            </span>
+          </span>
+        </li>
+      }
+    </ul>
+    @if (offer.refused.length > 0) {
+      <ul class="text-ui-danger m-0 list-none p-0 text-[11px]/snug" data-testid="chat-offer-slot-refused">
+        @for (refused of offer.refused; track $index) {
+          <li>
+            @if (refused.slotIndex !== null) {
+              {{ 'feature.chatOffer.hotbar.slotOf' | transloco: { key: (refused.slotIndex + 1) % 10 } }}
+            }
+            {{ 'feature.chatOffer.hotbar.refused.' + refused.reason | transloco }}
+          </li>
+        }
+      </ul>
+    }
+
+    @if (mayTake() && offer.slots.length > 0) {
+      <div class="flex flex-col gap-1">
+        <span class="text-ui-muted text-[11px]">{{ 'feature.chatOffer.hotbar.pick' | transloco }}</span>
+        <div class="flex gap-1" role="radiogroup" [attr.aria-label]="'feature.chatOffer.hotbar.pick' | transloco">
+          @for (page of pages; track page) {
+            <button
+              type="button"
+              role="radio"
+              class="rounded-ui-sm border-ui-border-panel flex min-w-0 flex-1 cursor-pointer flex-col items-center border border-solid px-1 py-0.5 text-[11px]"
+              [class.bg-ui-accent-solid]="landing() === page"
+              [class.text-white]="landing() === page"
+              [class.bg-transparent]="landing() !== page"
+              [attr.aria-checked]="landing() === page"
+              data-testid="chat-offer-page"
+              [attr.data-page]="page"
+              (click)="pick(page)"
+            >
+              <span class="font-semibold">{{ page + 1 }}</span>
+              <span class="text-[9px]">
+                @if (fill()[page] > 0) {
+                  {{ 'feature.chatOffer.hotbar.pageUsed' | transloco: { count: fill()[page] } }}
+                } @else {
+                  {{ 'feature.chatOffer.hotbar.pageEmpty' | transloco }}
+                }
+              </span>
+            </button>
+          }
+        </div>
+        <button
+          type="button"
+          class="rounded-ui-sm border-ui-accent bg-ui-accent-bg text-ui-accent cursor-pointer self-start border border-solid px-2 py-1 text-[12px] disabled:cursor-not-allowed disabled:opacity-45"
+          data-testid="chat-offer-take"
+          [disabled]="landingState() === null"
+          (click)="takePage()"
+        >
+          @if (landingState(); as land) {
+            {{
+              (land.replaces ? 'feature.chatOffer.hotbar.replace' : 'feature.chatOffer.hotbar.take')
+                | transloco: { page: land.page + 1 }
+            }}
+          } @else {
+            {{ 'feature.chatOffer.hotbar.pickFirst' | transloco }}
+          }
+        </button>
+      </div>
+    }
+
+    @if (hotbarTaken(); as taken) {
+      <div class="flex flex-wrap items-center gap-1.5 text-[11px]" role="status" data-testid="chat-offer-taken">
+        @if ('put' in taken) {
+          <span>{{ 'feature.chatOffer.hotbar.taken' | transloco: { page: taken.page + 1, count: taken.put } }}</span>
+          <button
+            type="button"
+            class="rounded-ui-sm border-ui-border-panel text-ui-text cursor-pointer border border-solid bg-transparent px-2 py-0.5 text-[11px]"
+            data-testid="chat-offer-put-back"
+            (click)="putBackPage()"
+          >
+            {{ 'feature.chatOffer.hotbar.putBack' | transloco }}
+          </button>
+        } @else {
+          <span class="text-ui-danger">{{ 'feature.chatOffer.refused.' + taken.refused | transloco }}</span>
+        }
+      </div>
+    }
+  </section>
+}
+
+@if (layoutOffer(); as offer) {
+  <section class="flex flex-col gap-1.5" data-testid="chat-offer-layout">
+    <h3 class="m-0 truncate text-[12px] font-semibold">
+      {{ offer.name || ('feature.chatOffer.layout.untitled' | transloco) }}
+    </h3>
+    <ol class="m-0 flex list-none flex-col gap-1 p-0">
+      @for (frame of frameRows(); track $index) {
+        <li
+          class="border-ui-border-panel rounded-ui-sm flex flex-wrap items-center gap-1 border border-solid px-1.5 py-1"
+          data-testid="chat-offer-frame"
+        >
+          @for (panel of frame; track $index) {
+            <span
+              class="rounded-ui-sm bg-ui-elevated px-1 text-[11px]"
+              [class.line-through]="panel.skipped"
+              [class.text-ui-dim]="panel.skipped"
+              [attr.data-skipped]="panel.skipped"
+              data-testid="chat-offer-panel-name"
+              >{{ panel.labelKey | transloco }}</span
+            >
+          }
+        </li>
+      }
+    </ol>
+    @if (offer.unread > 0) {
+      <p class="text-ui-muted m-0 text-[11px]/snug">
+        {{ 'feature.chatOffer.layout.unread' | transloco: { count: offer.unread } }}
+      </p>
+    }
+    <p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.chatOffer.layout.closes' | transloco }}</p>
+
+    @if (mayTake()) {
+      @if (!layouts.canApply()) {
+        <p class="text-ui-danger m-0 text-[11px]/snug" role="alert" data-testid="chat-offer-narrow">
+          {{ 'feature.panelLayout.narrow' | transloco }}
+        </p>
+      }
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          class="rounded-ui-sm border-ui-accent bg-ui-accent-bg text-ui-accent cursor-pointer border border-solid px-2 py-1 text-[12px] disabled:cursor-not-allowed disabled:opacity-45"
+          data-testid="chat-offer-take"
+          [disabled]="!layouts.canApply()"
+          (click)="takeLayout()"
+        >
+          {{ 'feature.chatOffer.layout.take' | transloco }}
+        </button>
+        @if (layouts.canPutBack()) {
+          <button
+            type="button"
+            class="rounded-ui-sm border-ui-border-panel text-ui-text cursor-pointer border border-solid bg-transparent px-2 py-1 text-[12px] disabled:cursor-not-allowed disabled:opacity-45"
+            data-testid="chat-offer-put-back"
+            [disabled]="!layouts.canApply()"
+            (click)="putBackLayout()"
+          >
+            {{ 'feature.chatOffer.layout.putBack' | transloco }}
+          </button>
+        }
+      </div>
+      @if (layoutTaken()) {
+        <p class="text-ui-muted m-0 text-[11px]/snug" role="status" data-testid="chat-offer-taken">
+          {{ 'feature.chatOffer.layout.taken' | transloco }}
+        </p>
+      }
+    }
+  </section>
+}

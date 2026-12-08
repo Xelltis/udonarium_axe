@@ -21,6 +21,7 @@ function menuOf(cardStack: CardStack, onShowDetail: (cs: CardStack) => void = vi
     vi.fn(),
     vi.fn(),
     vi.fn(),
+    vi.fn(),
     onShowDetail,
     t
   );
@@ -43,6 +44,7 @@ describe('buildCardStackContextMenu', () => {
         vi.fn(),
         onSplitStack,
         seats,
+        vi.fn(),
         vi.fn(),
         vi.fn(),
         vi.fn(),
@@ -85,6 +87,7 @@ describe('buildCardStackContextMenu', () => {
         vi.fn(),
         vi.fn(),
         vi.fn(),
+        vi.fn(),
         t
       );
       actions.find((action) => action.name === t('feature.tabletop.contextMenu.copy'))?.action?.();
@@ -116,6 +119,7 @@ describe('buildCardStackContextMenu', () => {
         vi.fn(),
         vi.fn(),
         vi.fn(),
+        vi.fn(),
         t
       );
       const drawIndex = actions.findIndex((action) => action.name === '１枚引く');
@@ -134,7 +138,7 @@ describe('buildCardStackContextMenu', () => {
     }
   });
 
-  it('offers dealing the deck out before splitting it', () => {
+  it('offers dealing the deck out to everyone, then to those picked, before splitting it', () => {
     const cardStack = CardStack.create('test stack');
     try {
       const actions = buildCardStackContextMenu(
@@ -149,12 +153,56 @@ describe('buildCardStackContextMenu', () => {
         vi.fn(),
         vi.fn(),
         vi.fn(),
+        vi.fn(),
         t
       );
       const dealIndex = actions.findIndex((action) => action.name === '全員に配り切る');
 
       expect(dealIndex).toBeGreaterThanOrEqual(0);
-      expect(actions[dealIndex + 1].name).toBe('山札を人数分に分割する');
+      expect(actions.slice(dealIndex - 1, dealIndex + 3).map((action) => action.name)).toEqual([
+        '一番上のカードの項目を全カードにコピー',
+        '全員に配り切る',
+        '相手を選んで配り切る…',
+        '山札を人数分に分割する',
+      ]);
+    } finally {
+      cardStack.destroy();
+    }
+  });
+
+  it('deals to everyone and opens the choice of whom to deal to through their own callbacks, for any seat the menu opens for', () => {
+    const cardStack = CardStack.create('test stack');
+    const onDealAll = vi.fn();
+    const onDealToChosen = vi.fn();
+    try {
+      for (const seats of [0, 1, 2]) {
+        const actions = buildCardStackContextMenu(
+          cardStack,
+          50,
+          vi.fn(),
+          vi.fn(),
+          vi.fn(),
+          vi.fn(),
+          seats,
+          vi.fn(),
+          onDealAll,
+          onDealToChosen,
+          vi.fn(),
+          vi.fn(),
+          t
+        );
+        const dealAll = actions.find((action) => action.name === '全員に配り切る')!;
+        const dealToChosen = actions.find((action) => action.name === '相手を選んで配り切る…')!;
+        expect(Object.keys(dealAll).sort()).toEqual(['action', 'name']);
+        expect(Object.keys(dealToChosen).sort()).toEqual(['action', 'name']);
+
+        dealAll.action!();
+        expect([onDealAll.mock.calls.length, onDealToChosen.mock.calls.length]).toEqual([1, 0]);
+        dealToChosen.action!();
+        expect([onDealAll.mock.calls.length, onDealToChosen.mock.calls.length]).toEqual([1, 1]);
+        onDealAll.mockClear();
+        onDealToChosen.mockClear();
+      }
     } finally {
       cardStack.destroy();
     }
@@ -171,6 +219,7 @@ describe('buildCardStackContextMenu', () => {
         vi.fn(),
         vi.fn(),
         2,
+        vi.fn(),
         vi.fn(),
         vi.fn(),
         vi.fn(),

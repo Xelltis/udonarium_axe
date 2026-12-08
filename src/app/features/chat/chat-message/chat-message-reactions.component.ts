@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { ChatReactionService, ReactionTally } from '@axe/application/chat/chat-reaction.service';
-import { StampRulesService } from '@axe/application/chat/stamp-rules.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
@@ -20,14 +19,13 @@ import { StampComponent } from '@axe/ui/components/stamp/stamp.component';
 export class ChatMessageReactionsComponent {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly reactions = inject(ChatReactionService);
-  private readonly stampRules = inject(StampRulesService);
   private readonly language = inject(LanguageService);
 
   /** The line the stamps are on. */
   readonly message = input.required<ChatMessage>();
   /**
-   * Whether the reader may answer the line with stamps at all, by a guest as much as a player, since
-   * it changes nothing on the table.
+   * Whether the line may be answered with stamps at all, whoever the reader is: what the reader may do
+   * with each stamp is asked of `ChatReactionService`.
    */
   readonly mayAnswer = input(false);
 
@@ -59,12 +57,14 @@ export class ChatMessageReactionsComponent {
   });
 
   /**
-   * Whether the reader may press a stamp on the line: to take back their own, always, and to add
-   * theirs, where the room lets that stamp be put on.
+   * Whether the reader may press a stamp on the line: to take back their own, as `ChatReactionService`
+   * lets them whatever the room says now, and to add theirs, where it lets them put that stamp on
+   * (`ChatReactionService.mayPutOn`).
    */
   protected canPress(tally: ReactionTally): boolean {
-    if (!this.mayAnswer() || !this.reactions.mayReact) return false;
-    return tally.mine || this.stampRules.allows('reaction', tally.stampId);
+    if (!this.mayAnswer()) return false;
+    if (tally.mine) return this.reactions.mayTakeBack;
+    return this.reactions.mayPutOn(this.message(), tally.stampId);
   }
 
   /** Who put a stamp on the line, as the reader's language lists names. */

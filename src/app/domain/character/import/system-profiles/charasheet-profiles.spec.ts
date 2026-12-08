@@ -32,6 +32,12 @@ describe('parseCharasheetCharacterForSystem', () => {
     expect(result.sections.some((section) => section.label === '技能')).toBe(true);
   });
 
+  it('hands one more system to its own', () => {
+    const result = parseCharasheetCharacterForSystem({ pc_name: 'X', game: 'kmgkr', NB1: '3', S1: '2' })!;
+    expect(result.dicebot).toBe('Kamigakari');
+    expect(result.params).toEqual([{ label: '体力', value: '3' }]);
+  });
+
   it('reads an unsupported system through the general path and names no dice bot', () => {
     const result = parseCharasheetCharacterForSystem({ pc_name: 'X', game: 'arianrhod', skillName: ['剣'] })!;
     expect(result.dicebot).toBe('');

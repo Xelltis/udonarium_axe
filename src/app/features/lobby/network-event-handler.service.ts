@@ -3,6 +3,7 @@ import { ChatClockService } from '@axe/application/chat/chat-clock.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { LinkDropHistoryService } from '@axe/application/lobby/link-drop-history.service';
 import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
@@ -10,12 +11,13 @@ import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { PeerReconnectState } from '@axe/core/network/connection';
 import { Network } from '@axe/core/network/network';
 import { isNetworkIsolated } from '@axe/core/network/network-isolation';
-import { networkMessage$ } from '@axe/core/network/network-messaging';
+import { LOBBY_ADRIFT, networkMessage$ } from '@axe/core/network/network-messaging';
 import { IPeerContext, PeerContext } from '@axe/core/network/peer-context';
 import { operatorContactText } from '@axe/core/network/server/operator-contact';
 import { NO_BACKEND, SERVER_UNREACHABLE } from '@axe/core/network/server/server-errors';
 import { AuthorityEvent, MAX_MEMBERS } from '@axe/core/network/server/server-protocol';
 import { ACCOUNT_USER_ID_PREFIX } from '@axe/core/network/server/server-protocol';
+import { ROOM_REJOIN_GAVE_UP_ERROR } from '@axe/core/network/skyway/room-rejoin';
 import { SAME_NAME_MEMBER_ERROR } from '@axe/core/network/skyway/same-name-member';
 import { AssetHttpStore } from '@axe/core/storage/asset-http-store';
 import { guestUserIdAfter, guestUserIdOf, loadIdentity, saveIdentity } from '@axe/core/storage/identity-storage';
@@ -48,6 +50,11 @@ const IDLE_NOTICE_MS = 5 * 60_000;
 const LEFT_ALONE_NOTICE_MS = 24 * 60 * 60_000;
 /** How long the word of uploads the room server's operator held back stays: long enough to read twice. */
 const UPLOAD_NOTICE_MS = 15_000;
+/**
+ * How long this seat's link to a room server is given to come back before the reader is told it
+ * dropped. A link back sooner says nothing at all; the network indicator shows it down meanwhile.
+ */
+const SERVER_DROP_NOTICE_DELAY_MS = 10_000;
 
 @Injectable({ providedIn: 'root' })
 export class NetworkEventHandlerService {
@@ -65,6 +72,7 @@ export class NetworkEventHandlerService {
   private readonly assetHttpStore = inject(AssetHttpStore);
   private readonly roomAssets = inject(RoomAssetSyncService);
   private readonly accountLook = inject(AccountLookService);
+  private readonly linkDrops = inject(LinkDropHistoryService);
 
   /**
    * How often and how slowly it reconnects after a server error, meaning the token backend is out of reach.
@@ -89,6 +97,8 @@ export class NetworkEventHandlerService {
   private serverErrorReconnectAttempts = 0;
   private otherErrorReconnectAttempts = 0;
   private serverErrorReconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The word that the link to the room server dropped, held back until the drop has lasted a while. */
+  private serverDropNotice: ReturnType<typeof setTimeout> | null = null;
   private localMode = false;
   /** The notice saying the seat is about to be let out, to take away once the page is used again. */
   private idleNotice: number | null = null;
@@ -103,6 +113,7 @@ export class NetworkEventHandlerService {
       this.assetHttpStore.onUploadBlocked = () => {};
       this.assetHttpStore.onRoomStorageFull = () => {};
     });
+    this.destroyRef.onDestroy(() => this.callOffServerDropNotice());
     this.assetHttpStore.onUploadsPaused = (paused) => {
       if (!paused) this.roomAssets.resumePaused();
       this.tellUploadsPaused(paused);
@@ -116,6 +127,10 @@ export class NetworkEventHandlerService {
     networkMessage$.subscribe((message) => {
       if (message.eventName !== 'SEAT_IDLE' || !message.isSendFromSelf) return;
       this.tellIdle((message.data as { state?: unknown } | null)?.state);
+    }, this.destroyRef);
+    networkMessage$.subscribe((message) => {
+      if (message.eventName !== LOBBY_ADRIFT || !message.isSendFromSelf || this.overlayMode.active()) return;
+      this.snackbar.show(this.t('feature.lobby.errors.lobbyAdrift'));
     }, this.destroyRef);
     // The room server gave this seat another role: a guest made a player brings its pictures up.
     networkMessage$.subscribe((message) => {
@@ -139,6 +154,7 @@ export class NetworkEventHandlerService {
       Network.openStandby(this.standbyUserId());
     }, this.destroyRef);
     this.objectChange.networkOpen$.subscribe(() => {
+      this.callOffServerDropNotice();
       this.resetServerErrorReconnect();
       const peer = Network.peerContext;
       if (this.seatMissesLogin(peer)) {
@@ -161,6 +177,7 @@ export class NetworkEventHandlerService {
       if (account) this.accountLook.lend(account);
     }, this.destroyRef);
     this.objectChange.networkError$.subscribe((event) => {
+      this.callOffServerDropNotice();
       if (this.localMode) return;
       const { errorType, errorMessage } = event;
       const quietErrorTypes = ['peer-unavailable'];
@@ -188,6 +205,12 @@ export class NetworkEventHandlerService {
       // to waiting and says why, without spending one of the tries the other errors are allowed.
       if (errorType === SAME_NAME_MEMBER_ERROR) {
         this.chatMessageService.sendSystemMessage(encodeI18nMessage('feature.lobby.errors.sameNameMember'));
+        Network.openStandby(this.standbyUserId());
+        return;
+      }
+
+      if (errorType === ROOM_REJOIN_GAVE_UP_ERROR) {
+        this.chatMessageService.sendSystemMessage(encodeI18nMessage('feature.lobby.errors.roomRejoinGaveUp'));
         Network.openStandby(this.standbyUserId());
         return;
       }
@@ -230,11 +253,9 @@ export class NetworkEventHandlerService {
         this.roomAssets.catchUpAfterResume();
       }
       // The link to a room server is this reader's own, so the word of it is shown here alone,
-      // rather than written for the whole room, which a guest may not write to anyway. A screen
-      // made for streaming shows none of it.
+      // rather than written for the whole room, which a guest may not write to anyway.
       if (event.peerId === Network.peerId && Network.authorityPeerId !== null) {
-        const serverKey = NetworkEventHandlerService.SERVER_RECONNECT_MESSAGE_KEYS[event.state];
-        if (serverKey && !this.overlayMode.active()) this.snackbar.show(this.t(serverKey));
+        this.tellServerLink(event.state);
         return;
       }
       const key = NetworkEventHandlerService.RECONNECT_MESSAGE_KEYS[event.state];
@@ -350,6 +371,42 @@ export class NetworkEventHandlerService {
     const key = ROLE_REJECTED_KEYS[reason] ?? 'feature.lobby.roleRejected.other';
     const name = typeof data?.peerId === 'string' ? this.resolvePeerName(data.peerId) : '';
     this.chatMessageService.sendSystemNotice('room', encodeI18nMessage(key, { name, reason }));
+  }
+
+  /**
+   * Tells the reader of their own link to the room server. That it dropped is said only once it has
+   * stayed down for {@link SERVER_DROP_NOTICE_DELAY_MS}, and a link back before then says nothing of
+   * the drop nor of its coming back. Any other link back, as one after the drop was said, is said as it
+   * always was, and a link given up is said at once, calling off a word still held back. A screen made
+   * for streaming shows none of it. A link back that is said goes down in this seat's own history of
+   * drops, on such a screen too.
+   */
+  private tellServerLink(state: PeerReconnectState): void {
+    if (state === 'retrying') {
+      if (this.serverDropNotice !== null) return;
+      this.serverDropNotice = setTimeout(() => {
+        this.serverDropNotice = null;
+        this.showServerLink('retrying');
+      }, SERVER_DROP_NOTICE_DELAY_MS);
+      return;
+    }
+    const backInTime = state !== 'failed' && this.serverDropNotice !== null;
+    this.callOffServerDropNotice();
+    if (backInTime) return;
+    this.linkDrops.record();
+    this.showServerLink(state);
+  }
+
+  private showServerLink(state: PeerReconnectState): void {
+    const key = NetworkEventHandlerService.SERVER_RECONNECT_MESSAGE_KEYS[state];
+    if (key && !this.overlayMode.active()) this.snackbar.show(this.t(key));
+  }
+
+  /** Calls off the word of a drop still held back, as the link came back or the session it was for ended. */
+  private callOffServerDropNotice(): void {
+    if (this.serverDropNotice === null) return;
+    clearTimeout(this.serverDropNotice);
+    this.serverDropNotice = null;
   }
 
   /**

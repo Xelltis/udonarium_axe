@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { GameTableService } from '@axe/application/tabletop/game-table.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -7,7 +8,7 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 describe('GameTableService', () => {
   let tables: GameTableService;
@@ -68,5 +69,24 @@ describe('GameTableService', () => {
     tables.remove(second);
 
     expect(piece.location).toEqual({ name: 'table', x: 130, y: 240 });
+  });
+
+  it('keeps a table one of whose boards holds a piece this seat may not handle, the piece where it stands', () => {
+    const second = table();
+    const board = WhiteBoard.create('board', 4, 3, 1);
+    board.location = { name: 'table', x: 100, y: 200 };
+    second.appendChild(board);
+    const piece = GameCharacter.create('piece', 1, '');
+    piece.location = { name: 'table', x: 30, y: 40, surface: board.identifier };
+    const permission = TestBed.inject(RolePermissionService);
+    const handles = permission.canHandle.bind(permission);
+    const spy = vi.spyOn(permission, 'canHandle').mockImplementation((object) => object !== piece && handles(object));
+    onTestFinished(() => spy.mockRestore());
+
+    expect(tables.mayRemove(second)).toBe(false);
+    expect(tables.remove(second)).toBe(false);
+
+    expect(ObjectStore.instance.get(second.identifier)).toBe(second);
+    expect(piece.location).toEqual({ name: 'table', x: 30, y: 40, surface: board.identifier });
   });
 });

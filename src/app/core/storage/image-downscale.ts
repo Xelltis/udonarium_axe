@@ -50,7 +50,7 @@ export async function downscaleImageBlob(
   let objectUrl: string | null = null;
   try {
     objectUrl = URL.createObjectURL(blob);
-    const img = await loadImage(objectUrl, { timeoutMs: options.loadTimeoutMs ?? LOAD_TIMEOUT_MS });
+    const img = await loadImage(objectUrl, { timeoutMs: options.loadTimeoutMs ?? IMAGE_LOAD_TIMEOUT_MS });
     const naturalW = img.naturalWidth || img.width;
     const naturalH = img.naturalHeight || img.height;
     if (naturalW <= 0 || naturalH <= 0) return blob;
@@ -99,9 +99,11 @@ export async function downscaleImageBlob(
   }
 }
 
-// In case the bytes are broken, or the events never fire under test, this times out.
-// Nothing within three seconds leaves it to the caller to fall back.
-const LOAD_TIMEOUT_MS = 3000;
+/**
+ * How long a picture is given to load before it is written out again, in ms. Bytes that are broken,
+ * or whose load never comes, as under test, are given up after it and left to the caller to fall back.
+ */
+export const IMAGE_LOAD_TIMEOUT_MS = 3000;
 
 const SKIP_WEBP_CONVERT = new Set(['image/gif', 'image/apng', 'image/webp', 'image/svg+xml']);
 
@@ -130,7 +132,7 @@ export async function convertBlobToWebP(blob: Blob, loadTimeoutMs?: number): Pro
   let objectUrl: string | null = null;
   try {
     objectUrl = URL.createObjectURL(blob);
-    const img = await loadImage(objectUrl, { timeoutMs: loadTimeoutMs ?? LOAD_TIMEOUT_MS });
+    const img = await loadImage(objectUrl, { timeoutMs: loadTimeoutMs ?? IMAGE_LOAD_TIMEOUT_MS });
     const w = img.naturalWidth || img.width;
     const h = img.naturalHeight || img.height;
     if (w <= 0 || h <= 0) return blob;

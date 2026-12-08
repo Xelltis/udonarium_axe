@@ -5,7 +5,9 @@ import { PieceTargetService } from '@axe/application/tabletop/piece-target.servi
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { DataElement, DataElementAttribute } from '@axe/domain/data/data-element';
 import { Party } from '@axe/domain/party/party';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { TargetListPanelComponent } from '@axe/features/tabletop/target-list/target-list-panel.component';
@@ -65,6 +67,23 @@ describe('TargetListPanelComponent', () => {
       ['none', ['村人']],
     ]);
     expect(sections[0].rows[0].gauge).toMatch(/^HP \d+\/\d+$/);
+  });
+
+  it('beside a piece, puts the first of the bars the room names where its sheet marks none', () => {
+    const hero = piece('勇者', 'left');
+    const hp = DataElement.findElementByReference(hero.rootDataElement!, 'HP')!;
+    const mp = DataElement.findElementByReference(hero.rootDataElement!, 'MP')!;
+    hp.setAttribute(DataElementAttribute.PIECE_GAUGE, 'false');
+    mp.removeAttribute(DataElementAttribute.PIECE_GAUGE);
+    Config.instance.pieceGaugeNames = 'HP,MP';
+
+    try {
+      const { fixture } = render();
+
+      expect(fixture.componentInstance.sections()[0].rows[0].gauge).toMatch(/^MP \d+\/\d+$/);
+    } finally {
+      Config.instance.pieceGaugeNames = '';
+    }
   });
 
   it('moves the rows of a party’s pieces as the party is put on another side, and a part on its body’s side', () => {

@@ -96,6 +96,17 @@ describe('the menu a hotbar offers', () => {
       expect(afterReading).toContain('feature.hotbar.menu.undoRead');
     });
 
+    it('offers to hand the page in view round the chat only where it may be', () => {
+      const share = vi.fn();
+      const state = { showsLabel: false, showsHint: false, pinned: false };
+      const plain = buildHotbarBarContextMenu(state, callbacks, t).map((action) => action.name);
+      const sharing = buildHotbarBarContextMenu(state, { ...callbacks, onShare: share }, t);
+
+      expect(plain).not.toContain('feature.hotbar.menu.share');
+      sharing.find((action) => action.name === 'feature.hotbar.menu.share')?.action?.();
+      expect(share).toHaveBeenCalledTimes(1);
+    });
+
     it('always offers to put the bar away', () => {
       const names = buildHotbarBarContextMenu({ showsLabel: false, showsHint: false, pinned: false }, callbacks, t).map(
         (action) => action.name

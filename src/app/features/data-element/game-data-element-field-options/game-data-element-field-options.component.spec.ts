@@ -1,3 +1,4 @@
+import { computed } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import {
   DataElement,
@@ -7,6 +8,7 @@ import {
   DataElementType,
   DataElementViewMode,
 } from '@axe/domain/data/data-element';
+import { Config } from '@axe/domain/peer/config';
 import { GameDataElementFieldOptionsComponent } from '@axe/features/data-element/game-data-element-field-options/game-data-element-field-options.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -227,6 +229,19 @@ describe('GameDataElementFieldOptionsComponent', () => {
       expect(component.isTableCellField()).toBe(false);
     });
 
+    it('is told again as the table above it is set to show as a list', async () => {
+      const cell = cellOfTable();
+      show(cell);
+      await Promise.resolve();
+      const isCell = computed(() => component.isTableCellField());
+      expect(isCell()).toBe(true);
+
+      (cell.parent!.parent as DataElement).setAttribute(DataElementAttribute.VIEW_MODE, DataElementViewMode.NORMAL);
+      await Promise.resolve();
+
+      expect(isCell()).toBe(false);
+    });
+
     it('sets the cell metadata', () => {
       const cell = cellOfTable();
       show(cell);
@@ -333,6 +348,77 @@ describe('GameDataElementFieldOptionsComponent', () => {
       const host = show(DataElement.create('メモ', 'テキスト'));
 
       expect(host.querySelector('input[name="data-gauge-color"]')).toBeNull();
+    });
+  });
+
+  describe('the bar a resource shows on its piece', () => {
+    /** Whether a version that knew nothing of the room's names would draw the bar: only for `true`. */
+    const olderVersionDraws = (element: DataElement) =>
+      element.getAttribute(DataElementAttribute.PIECE_GAUGE) === 'true';
+
+    function resource(name: string, own?: string): DataElement {
+      return DataElement.create(name, 20, {
+        type: DataElementType.NUMBER_RESOURCE,
+        currentValue: 20,
+        [DataElementAttribute.FIELD_TYPE]: DataElementFieldType.RESOURCE,
+        ...(own === undefined ? {} : { [DataElementAttribute.PIECE_GAUGE]: own }),
+      });
+    }
+
+    const box = (host: HTMLElement) => host.querySelector('input[name="data-piece-gauge"]') as HTMLInputElement;
+
+    afterEach(() => {
+      Config.instance.pieceGaugeNames = '';
+    });
+
+    it('is ticked for a resource the room names, and unticking it keeps this one resource off, in any version', () => {
+      Config.instance.pieceGaugeNames = 'HP,MP';
+      const element = resource('HP');
+      const host = show(element);
+      expect(box(host).checked).toBe(true);
+
+      box(host).click();
+      fixture.detectChanges();
+
+      expect(element.getAttribute(DataElementAttribute.PIECE_GAUGE)).toBe('false');
+      expect(box(host).checked).toBe(false);
+      expect(olderVersionDraws(element)).toBe(false);
+
+      box(host).click();
+      fixture.detectChanges();
+
+      expect(element.getAttribute(DataElementAttribute.PIECE_GAUGE)).toBe('true');
+      expect(box(host).checked).toBe(true);
+    });
+
+    it('writes the choice down either way where the room names nothing, as it always drew it', () => {
+      const element = resource('SAN', 'true');
+      const host = show(element);
+      expect(box(host).checked).toBe(true);
+
+      box(host).click();
+      fixture.detectChanges();
+
+      expect(element.getAttribute(DataElementAttribute.PIECE_GAUGE)).toBe('false');
+      expect(box(host).checked).toBe(false);
+      expect(olderVersionDraws(element)).toBe(false);
+    });
+
+    it('follows the room naming the resource and taking it off again', async () => {
+      Config.instance.pieceGaugeNames = '';
+      const element = resource('MP');
+      const host = show(element);
+      expect(box(host).checked).toBe(false);
+
+      Config.instance.pieceGaugeNames = 'MP';
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(box(host).checked).toBe(true);
+
+      Config.instance.pieceGaugeNames = '';
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(box(host).checked).toBe(false);
     });
   });
 
@@ -450,19 +536,64 @@ describe('GameDataElementFieldOptionsComponent', () => {
       expect(select.value).toBe('mech');
     });
 
+    it('floats the number of a change to begin with, and keeps it back from a box beside the effect and the sound', async () => {
+      const element = resourceField();
+      const host = show(element);
+      const box = () => host.querySelector<HTMLInputElement>('input[name="data-change-number-hidden"]')!;
+      const boxes = [...host.querySelectorAll('input[type="checkbox"]')].map((input) => input.getAttribute('name'));
+      const effectAt = boxes.indexOf('data-change-effect');
+
+      expect(boxes.slice(effectAt, effectAt + 3)).toEqual([
+        'data-change-effect',
+        'data-change-sound',
+        'data-change-number-hidden',
+      ]);
+      expect(component.hidesNumberOnChange()).toBe(false);
+      expect(box().checked).toBe(false);
+
+      box().dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(element.getAttribute(DataElementAttribute.CHANGE_NUMBER_HIDDEN)).toBe('true');
+      expect(component.hidesNumberOnChange()).toBe(true);
+      expect(box().checked).toBe(true);
+
+      box().dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(element.getAttribute(DataElementAttribute.CHANGE_NUMBER_HIDDEN)).toBe('false');
+      expect(component.hidesNumberOnChange()).toBe(false);
+      expect(box().checked).toBe(false);
+    });
+
+    it('shows the box unticked for a setting another version left empty or wrote in a way this one does not know', () => {
+      for (const value of ['', 'yes', 'TRUE']) {
+        const element = resourceField();
+        element.setAttribute(DataElementAttribute.CHANGE_NUMBER_HIDDEN, value);
+        const host = show(element);
+
+        expect(host.querySelector<HTMLInputElement>('input[name="data-change-number-hidden"]')!.checked, value).toBe(
+          false
+        );
+      }
+    });
+
     it('leaves anything that is not a resource alone', () => {
       const note = DataElement.create('メモ', 'テキスト');
-      show(note);
+      const host = show(note);
 
       component.toggleChangeSound();
       component.setSoundSetOnChange('mech');
       component.togglePieceGauge();
       component.toggleResourceSlider();
+      component.toggleChangeNumberHidden();
 
       expect(note.getAttribute(DataElementAttribute.CHANGE_SOUND)).toBe('');
       expect(note.getAttribute(DataElementAttribute.CHANGE_SOUND_SET)).toBe('');
       expect(note.getAttribute(DataElementAttribute.PIECE_GAUGE)).toBe('');
       expect(note.getAttribute(DataElementAttribute.RESOURCE_SLIDER)).toBe('');
+      expect(note.getAttribute(DataElementAttribute.CHANGE_NUMBER_HIDDEN)).toBe('');
+      expect(host.querySelector('input[name="data-change-number-hidden"]')).toBeNull();
     });
   });
 });

@@ -4,7 +4,10 @@ import { PieceNameService } from '@axe/application/character/piece-name.service'
 import { EffectFieldService } from '@axe/application/effect/effect-field.service';
 import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
 import { ImageTagLockService } from '@axe/application/file/image-tag-lock.service';
+import { PictureSizeService } from '@axe/application/media/picture-size.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { DoorService } from '@axe/application/tabletop/door.service';
+import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
 import { PlacedRulerService } from '@axe/application/tabletop/placed-ruler.service';
 import { RulerReadingService } from '@axe/application/tabletop/ruler-reading.service';
@@ -19,6 +22,7 @@ import { AgentToolError } from '@axe/core/agent/agent-error';
 import type { AgentObjectSchema, AgentSchema } from '@axe/core/agent/agent-schema';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ModelStorage } from '@axe/core/storage/model-storage';
+import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clamp, clamp01 } from '@axe/core/util/clamp';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -32,8 +36,18 @@ import {
   MAX_BACKGROUND_SCROLL_SPEED,
   MIN_BACKGROUND_LAYER_SCALE,
 } from '@axe/domain/tabletop/background-scroll';
+import {
+  FLOOR_PICTURE_LEAST_CELLS,
+  FloorPicture,
+  floorPictureBoxOf,
+  floorPictureNameOf,
+  floorPictureSizeKeptInProportion,
+  hasRoomForFloorPicture,
+  MAX_FLOOR_PICTURES,
+} from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
+import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { MAX_MODEL_SCALE, MIN_MODEL_SCALE, modelScaleOf, modelTurnOf } from '@axe/domain/tabletop/piece-model';
 import type { RulerEnd, RulerLine } from '@axe/domain/tabletop/ruler/ruler-line';
@@ -65,6 +79,8 @@ import {
   setBoardHeightKeepingFoot,
   WhiteBoard,
 } from '@axe/domain/tabletop/white-board';
+import { floorPicturesBackToFront } from '@axe/domain/tabletop/world/floor-pictures';
+import { boardShapeOf, isOnBoardShape, type TableWorldBoardShape } from '@axe/domain/tabletop/world/table-world';
 import { findOne } from '@axe/features/agent-tools/agent-lookup';
 import {
   type AgentArgs,
@@ -74,10 +90,21 @@ import {
   anyKind,
   choiceField,
   flagField,
+  FORMATTING_MARKS,
   numberField,
   objectInput,
   textField,
 } from '@axe/features/agent-tools/kinds/agent-kind';
+import {
+  maskTileCount,
+  maskTilesOver,
+  MAX_TILED_MASKS,
+  nextMaskNumber,
+  rectsOverlap,
+  type SquareStretch,
+  stretchBetween,
+  type TableRect,
+} from '@axe/features/agent-tools/kinds/agent-mask-tiles';
 import { type ModelSetup, modelSetupFields } from '@axe/features/agent-tools/kinds/agent-model-setup-fields';
 import { AgentSquares, SQUARE_SCHEMA } from '@axe/features/agent-tools/kinds/agent-squares.service';
 
@@ -85,6 +112,49 @@ import { AgentSquares, SQUARE_SCHEMA } from '@axe/features/agent-tools/kinds/age
 const AT: AgentSchema = {
   ...SQUARE_SCHEMA,
   description: 'The square to lay its north-west corner in. Leave out for the middle of the table.',
+};
+
+/** The two squares at the corners of a stretch of the table an action on masks is given. */
+const MASK_STRETCH: Readonly<Record<string, AgentSchema>> = {
+  from: { ...SQUARE_SCHEMA, description: 'The square at one corner of the stretch, as its north-west one.' },
+  to: {
+    ...SQUARE_SCHEMA,
+    description: 'The square at the opposite corner, as its south-east one; it is in the stretch too.',
+  },
+};
+
+/** A point of the table in squares, which a picture laid on the floor is put at by its middle. */
+const FLOOR_POINT: AgentObjectSchema = {
+  type: 'object',
+  description:
+    'A point of the table in squares from its north-west corner: x counted east, y south, fractions allowed. On a table of hexes a square is as large as a cell of its grid.',
+  properties: { x: { type: 'number', minimum: 0 }, y: { type: 'number', minimum: 0 } },
+  required: ['x', 'y'],
+  additionalProperties: false,
+};
+
+/** The most squares a side of a picture laid on the floor is set to at once. */
+const MOST_FLOOR_PICTURE_CELLS = 200;
+
+/** The size of a picture laid on the floor, as the AI gives and is given it. */
+const FLOOR_PICTURE_SIZE: AgentObjectSchema = {
+  type: 'object',
+  description: `Its size in squares before it is turned, fractions allowed, at least ${FLOOR_PICTURE_LEAST_CELLS} a side. Give one side to have the other follow in the proportions of its picture, as the sheet does while it keeps them, or both to set each.`,
+  properties: {
+    width: {
+      type: 'number',
+      minimum: FLOOR_PICTURE_LEAST_CELLS,
+      maximum: MOST_FLOOR_PICTURE_CELLS,
+      description: 'How many squares it runs from west to east.',
+    },
+    height: {
+      type: 'number',
+      minimum: FLOOR_PICTURE_LEAST_CELLS,
+      maximum: MOST_FLOOR_PICTURE_CELLS,
+      description: 'How many squares it runs from north to south.',
+    },
+  },
+  additionalProperties: false,
 };
 
 /** One end of a ruler, as the AI gives and is given it. */
@@ -187,9 +257,10 @@ function percentOf(share: number): number {
 }
 
 /**
- * The kinds of the things laid on the table besides pieces and notes: terrain, masks, white boards, lights, ground
- * effects, background layers, rulers and effect fields, as the AI link's generic tools offer them. Each is listed as
- * this seat's screen shows it, and made, changed and taken away as the screen's own hand does it.
+ * The kinds of the things laid on the table besides pieces and notes: terrain, masks, pictures laid on the floor,
+ * white boards, lights, ground effects, background layers, rulers and effect fields, as the AI link's generic tools
+ * offer them. Each is listed as this seat's screen shows it, and made, changed and taken away as the screen's own
+ * hand does it.
  */
 @Injectable({ providedIn: 'root' })
 export class AgentBoardKinds {
@@ -210,13 +281,17 @@ export class AgentBoardKinds {
   private readonly readings = inject(RulerReadingService);
   private readonly effectFields = inject(EffectFieldService);
   private readonly effects = inject(EffectLibraryService);
+  private readonly floorPictures = inject(FloorPictureService);
+  private readonly pictureSizes = inject(PictureSizeService);
   private readonly imageStorage = inject(ImageStorage);
   private readonly modelStorage = inject(ModelStorage);
   private readonly objectStore = inject(ObjectStore);
+  private readonly permission = inject(RolePermissionService);
 
   readonly kinds: readonly AnyAgentKind[] = [
     anyKind(this.terrain()),
     anyKind(this.tableMask()),
+    anyKind(this.floorPicture()),
     anyKind(this.whiteBoard()),
     anyKind(this.lightSource()),
     anyKind(this.tableAmbience()),
@@ -532,8 +607,14 @@ export class AgentBoardKinds {
     };
     const door = (open: boolean) => (terrain: Terrain) => {
       if (!terrain.isDoor) throw new AgentToolError('invalid_input', 'This block is not a door.');
-      if (!this.doors.setOpen(terrain, open)) throw new AgentToolError('not_allowed', 'This seat may not open it.');
-      return { id: terrain.identifier, door_open: terrain.isDoorOpen };
+      if (this.doors.setOpen(terrain, open)) return { id: terrain.identifier, door_open: terrain.isDoorOpen };
+      if (this.doors.refusalOf(terrain) === 'locked') {
+        throw new AgentToolError(
+          'not_allowed',
+          "The door is locked, and no hand opens or shuts it, the game master's included, until the game master's seat unlocks it (door_locked)."
+        );
+      }
+      throw new AgentToolError('not_allowed', 'This seat may not open it.');
     };
     return {
       kind: Terrain.aliasName,
@@ -706,6 +787,19 @@ export class AgentBoardKinds {
         ),
         flagField<Terrain>('door_open', 'Whether the door stands open.', null, (terrain) => terrain.isDoorOpen),
         {
+          ...flagField<Terrain>(
+            'door_locked',
+            "Whether the door is locked with a key, which keeps every hand from opening or shutting it, the game master's included, until it is unlocked. A block that is no door is never locked. Apart from being held in place, which is not a lock on the door.",
+            'gm',
+            (terrain) => terrain.isDoorLocked,
+            (terrain, value) => {
+              this.doors.setLocked(terrain, value);
+            }
+          ),
+          refuse: (terrain) =>
+            terrain.isDoor ? null : 'This block is not a door, so it has no lock; make it a door first (door).',
+        },
+        {
           name: 'pictures',
           description: pictures.description!,
           schema: pictures,
@@ -758,6 +852,7 @@ export class AgentBoardKinds {
           description: 'Opens the door, with the sound of it for the room.',
           access: 'write',
           input: objectInput(),
+          plays: true,
           run: door(true),
         },
         {
@@ -765,6 +860,7 @@ export class AgentBoardKinds {
           description: 'Shuts the door, with the sound of it for the room.',
           access: 'write',
           input: objectInput(),
+          plays: true,
           run: door(false),
         },
       ],
@@ -854,6 +950,15 @@ export class AgentBoardKinds {
             mask.text = value;
           }
         ),
+        flagField<GameTableMask>(
+          'text_formatted',
+          `Whether the words across it are drawn with formatting rather than as typed. ${FORMATTING_MARKS}`,
+          'write',
+          (mask) => mask.textFormatted,
+          (mask, value) => {
+            mask.textFormatted = value;
+          }
+        ),
         numberField<GameTableMask>(
           'text_size',
           'How large the words are, in pixels.',
@@ -935,6 +1040,401 @@ export class AgentBoardKinds {
         },
       },
       remove: { access: 'write', take: (mask) => mask.destroy() },
+      wideActions: [
+        {
+          name: 'tile',
+          description: `Covers a stretch of squares of the table in view with masks, each size squares a side and smaller along the east and south edges where the stretch runs out, as making each from the menu does. They are named the name given followed by a number, counting on from the masks of that name already there, so they can be cleared by name later. At most ${MAX_TILED_MASKS} masks at once. Not on a table of hexes. Answers how many were laid and the first and last names.`,
+          access: 'write',
+          makes: true,
+          input: objectInput(
+            {
+              ...MASK_STRETCH,
+              size: {
+                type: 'integer',
+                minimum: 1,
+                maximum: 100,
+                description: 'How many squares a side each mask covers, 1 if left out.',
+              },
+              name: {
+                type: 'string',
+                maxLength: 100,
+                description: "What the masks are named before their numbers. Leave out for a new mask's name.",
+              },
+            },
+            ['from', 'to']
+          ),
+          run: (args) => this.tileMasks(args),
+        },
+        {
+          name: 'clear',
+          description:
+            'Takes away every mask on the table in view that lies over any square of a stretch, as deleting each from its menu does, or only those whose name starts with the name given. Not on a table of hexes. Answers how many were taken away.',
+          access: 'write',
+          destructive: true,
+          input: objectInput(
+            {
+              ...MASK_STRETCH,
+              name: {
+                type: 'string',
+                maxLength: 100,
+                description: 'Only the masks whose name starts with this.',
+              },
+            },
+            ['from', 'to']
+          ),
+          run: (args) => this.clearMasks(args),
+        },
+      ],
+    };
+  }
+
+  /**
+   * Covers a stretch of the table in view with masks a number of squares a side, each made as the menu
+   * makes one and then laid and sized, numbered on from the masks already named alike.
+   */
+  private tileMasks(args: AgentArgs): unknown {
+    const stretch = this.maskStretch(args);
+    const size = typeof args['size'] === 'number' ? args['size'] : 1;
+    const count = maskTileCount(stretch, size);
+    if (count > MAX_TILED_MASKS) {
+      throw new AgentToolError(
+        'invalid_input',
+        `That would lay ${count} masks, more than the ${MAX_TILED_MASKS} laid at once: give a larger size, or cover the stretch a part at a time.`
+      );
+    }
+    const table = this.tabletop.currentTable;
+    const square = this.views.grid(table).sizePx;
+    const cell = this.grid();
+    const given = typeof args['name'] === 'string' ? args['name'].trim() : '';
+    const taken = this.tabletop.tableMasks.map((mask) => mask.name);
+    return GameObject.batch(() => {
+      const made = maskTilesOver(stretch, size).map((tile) => {
+        const left = (tile.col - 1) * square;
+        const top = (tile.row - 1) * square;
+        const mask = this.laidAt(this.actions.createGameTableMask({ x: left, y: top, z: 0 }), { x: left, y: top });
+        mask.width = Math.round((Math.min(left + tile.cols * square, table.width * cell) - left) / cell);
+        mask.height = Math.round((Math.min(top + tile.rows * square, table.height * cell) - top) / cell);
+        return mask;
+      });
+      const prefix = given || made[0].name;
+      const first = nextMaskNumber(prefix, taken);
+      made.forEach((mask, place) => {
+        mask.name = `${prefix}${first + place}`;
+      });
+      return { made: made.length, first: made[0].name, last: made[made.length - 1].name };
+    });
+  }
+
+  /**
+   * Takes away the masks on the table in view lying over any square of a stretch, those whose name
+   * starts with the name given where one is, as the menu deletes each.
+   */
+  private clearMasks(args: AgentArgs): unknown {
+    const stretch = this.maskStretch(args);
+    const table = this.tabletop.currentTable;
+    const square = this.views.grid(table).sizePx;
+    const cell = this.grid();
+    const over: TableRect = {
+      left: (stretch.west - 1) * square,
+      top: (stretch.north - 1) * square,
+      right: Math.min(stretch.east * square, table.width * cell),
+      bottom: Math.min(stretch.south * square, table.height * cell),
+    };
+    const prefix = typeof args['name'] === 'string' ? args['name'].trim() : '';
+    const cleared = this.tabletop.tableMasks.filter(
+      (mask) =>
+        mask.name.startsWith(prefix) &&
+        rectsOverlap(over, {
+          left: mask.location.x,
+          top: mask.location.y,
+          right: mask.location.x + mask.width * cell,
+          bottom: mask.location.y + mask.height * cell,
+        })
+    );
+    GameObject.batch(() => {
+      for (const mask of cleared) mask.destroy();
+    });
+    return { removed: cleared.length };
+  }
+
+  /**
+   * The stretch of squares an action on masks is given, on the table in view, refused off the table
+   * and on a table of hexes, whose cells a mask's rectangle does not lay over a square at a time.
+   */
+  private maskStretch(args: AgentArgs): SquareStretch {
+    if (isHexGrid(this.tabletop.currentTable.gridType)) {
+      throw new AgentToolError(
+        'invalid_input',
+        'Masks are laid over a stretch a square at a time on a table of squares only; this one is of hexes.'
+      );
+    }
+    const ends = [args['from'], args['to']] as AgentSquare[];
+    for (const end of ends) {
+      if (this.views.cellOf(end) < 0) {
+        throw new AgentToolError('invalid_input', `There is no square ${end.col},${end.row} on the table in view.`);
+      }
+    }
+    return stretchBetween(ends[0], ends[1]);
+  }
+
+  /**
+   * The pictures laid on the floor of the table in view this seat is shown, back to front: those the
+   * table lays (`TabletopService.floorPictures`), as are drawn and taken hold of; none the game master
+   * has put out of sight, and for any other seat none wholly on ground nobody has walked to.
+   */
+  private shownFloorPictures(): FloorPicture[] {
+    return floorPicturesBackToFront(this.tabletop.floorPictures.filter((picture) => this.pieces.isShown(picture)));
+  }
+
+  /** Where a picture laid on the floor lies among those this seat is shown, from 1 at the back. */
+  private floorPicturePlace(picture: FloorPicture): number {
+    return this.shownFloorPictures().indexOf(picture) + 1;
+  }
+
+  /** The board of the table in view, as it is drawn and as a picture laid on the floor is kept to it. */
+  private boardShape(): TableWorldBoardShape {
+    const table = this.tabletop.currentTable;
+    return boardShapeOf(table.width, table.height, this.grid(), table.gridType);
+  }
+
+  /**
+   * Why a point in squares is not one a picture laid on the floor may be put at by its middle, or null
+   * where it may: one on the board as it is drawn (`isOnBoardShape`), which on a table of hexes runs
+   * short of as many squares as the table counts.
+   */
+  private offBoardRefusal(point: { readonly x: number; readonly y: number }): string | null {
+    const table = this.tabletop.currentTable;
+    const grid = this.grid();
+    if (isOnBoardShape(this.boardShape(), { x: point.x * grid, y: point.y * grid })) return null;
+    return isHexGrid(table.gridType)
+      ? `That point is off the table, whose hexes run ${table.width} cells east and ${table.height} south and reach short of as many squares.`
+      : `That point is off the table, which runs ${table.width} squares east and ${table.height} south.`;
+  }
+
+  /** How large a picture is in its own pixels where that has come in, or null; one that will not load measures nothing. */
+  private pictureSizeOf(identifier: string): { width: number; height: number } | null {
+    const url = identifier ? (this.imageStorage.get(identifier)?.url ?? '') : '';
+    const size = url ? this.pictureSizes.sizeOf(url) : null;
+    return size && size.width > 0 && size.height > 0 ? size : null;
+  }
+
+  /** Reads the own sizes of the pictures named that have not come in yet; null where there are none to read. */
+  private picturesRead(identifiers: readonly string[]): Promise<unknown> | null {
+    const unread = identifiers
+      .map((identifier) => (identifier ? (this.imageStorage.get(identifier)?.url ?? '') : ''))
+      .filter((url) => url !== '' && !this.pictureSizes.sizeOf(url));
+    return unread.length > 0 ? Promise.all(unread.map((url) => this.pictureSizes.read(url))) : null;
+  }
+
+  /** The picture a reference names, or none where it is no text or names none, which is refused where it is written. */
+  private pictureOrNone(reference: unknown): string {
+    if (typeof reference !== 'string') return '';
+    try {
+      return this.pictureNamed(reference);
+    } catch (error) {
+      if (error instanceof AgentToolError) return '';
+      throw error;
+    }
+  }
+
+  /**
+   * Lays a picture on the floor of the table in view as laying one from the menu does
+   * (`FloorPictureService.lay`), refusing, and saying why, where the menu would lay nothing.
+   */
+  private layFloorPicture(args: AgentArgs): FloorPicture {
+    if (!this.floorPictures.canEdit()) {
+      throw new AgentToolError('not_allowed', 'This seat may not lay pictures on the floor.');
+    }
+    const table = this.tabletop.currentTable;
+    if (!hasRoomForFloorPicture(table)) {
+      throw new AgentToolError(
+        'not_allowed',
+        `The table ${table.name} already holds ${MAX_FLOOR_PICTURES} pictures on its floor, counting those put out of sight, as many as a table may.`
+      );
+    }
+    const identifier = this.pictureNamed(String(args['picture'] ?? ''));
+    if (!identifier) throw new AgentToolError('invalid_input', 'Give the picture to lay by its id or name.');
+    const point = args['middle'] as { x: number; y: number } | undefined;
+    const off = point ? this.offBoardRefusal(point) : null;
+    if (off) throw new AgentToolError('invalid_input', off);
+    const grid = this.grid();
+    const { box } = this.boardShape();
+    const middle = point
+      ? { x: point.x * grid, y: point.y * grid }
+      : { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const source = {
+      identifier,
+      name: floorPictureNameOf(this.imageStorage.get(identifier)?.name ?? ''),
+      size: this.pictureSizeOf(identifier),
+    };
+    const laid = this.floorPictures.lay(table, source, middle);
+    if (!laid) throw new AgentToolError('not_found', 'No table is in view to lay it on.');
+    return laid;
+  }
+
+  private floorPicture(): AgentKind<FloorPicture> {
+    const reorder = (put: (picture: FloorPicture) => void) => (picture: FloorPicture) => {
+      put(picture);
+      return { id: picture.identifier, place: this.floorPicturePlace(picture) };
+    };
+    return {
+      kind: FloorPicture.aliasName,
+      description: `A picture laid on the floor of the table in view, as large, where and turned as it is set: a map of one room, a rug, a pool of blood. It is drawn on the board under the grid and under everything standing on the board, lit and darkened as the board is, and stops nothing. It is measured in squares with fractions allowed, on a table of hexes as well. A table holds at most ${MAX_FLOOR_PICTURES}, counting those put out of sight; where more came to lie on one, only the ${MAX_FLOOR_PICTURES} in front are drawn and listed. One put out of sight is left out, and so, for a seat other than the game master's, is one wholly on ground nobody has walked to.`,
+      list: () => this.shownFloorPictures(),
+      refuse: () => (this.floorPictures.canEdit() ? null : 'This seat may not change the pictures laid on the floor.'),
+      ready: (picture, fields, options) => {
+        if (!picture)
+          return this.picturesRead([this.pictureOrNone(options?.['picture']), this.pictureOrNone(fields['picture'])]);
+        const size = fields['size'] as { width?: number; height?: number } | undefined;
+        if (!size || (size.width !== undefined) === (size.height !== undefined)) return null;
+        return this.picturesRead([this.pictureOrNone(fields['picture']) || picture.imageIdentifier]);
+      },
+      idOf: (picture) => picture.identifier,
+      nameOf: (picture) => picture.name,
+      fields: [
+        this.nameField<FloorPicture>(),
+        {
+          ...this.pictureField<FloorPicture>(
+            'picture',
+            'The id of the picture it lays, laid at the size it has. Write one by its id or name.',
+            (picture) => picture.imageIdentifier,
+            (picture, identifier) => {
+              picture.imageIdentifier = identifier;
+            }
+          ),
+          schema: { type: 'string', minLength: 1, maxLength: 500 },
+          refuse: (_picture, value) =>
+            (value as string).trim()
+              ? refusalOf(() => this.pictureNamed(value as string))
+              : 'A picture laid on the floor always lays a picture: give one by its id or name.',
+        },
+        {
+          name: 'size',
+          description: FLOOR_PICTURE_SIZE.description!,
+          schema: FLOOR_PICTURE_SIZE,
+          access: 'write',
+          read: (picture) => ({ width: twoPlaces(picture.width), height: twoPlaces(picture.height) }),
+          refuse: (_picture, value) => {
+            const given = value as { width?: number; height?: number };
+            return given.width === undefined && given.height === undefined
+              ? 'Give the width, the height or both.'
+              : null;
+          },
+          put: (picture, value) => {
+            const given = value as { width?: number; height?: number };
+            const own = this.pictureSizeOf(picture.imageIdentifier);
+            const size =
+              given.width !== undefined && given.height !== undefined
+                ? { width: given.width, height: given.height }
+                : given.width !== undefined
+                  ? floorPictureSizeKeptInProportion('width', given.width, picture, own)
+                  : floorPictureSizeKeptInProportion('height', given.height!, picture, own);
+            picture.width = Math.max(FLOOR_PICTURE_LEAST_CELLS, size.width);
+            picture.height = Math.max(FLOOR_PICTURE_LEAST_CELLS, size.height);
+          },
+        },
+        {
+          name: 'middle',
+          description: `Where its middle lies, which it turns about. ${FLOOR_POINT.description} Changing its size keeps its north-west corner where it is, as the sheet does; write the middle with the size to keep the middle instead.`,
+          schema: FLOOR_POINT,
+          access: 'write',
+          read: (picture) => {
+            const grid = this.grid();
+            const box = floorPictureBoxOf(picture, grid);
+            return { x: twoPlaces((box.x + box.width / 2) / grid), y: twoPlaces((box.y + box.height / 2) / grid) };
+          },
+          refuse: (picture, value) =>
+            lockedRefusal(picture.isLock) ?? this.offBoardRefusal(value as { x: number; y: number }),
+          put: (picture, value) => {
+            const point = value as { x: number; y: number };
+            const grid = this.grid();
+            const box = floorPictureBoxOf(picture, grid);
+            picture.location.x = point.x * grid - box.width / 2;
+            picture.location.y = point.y * grid - box.height / 2;
+            picture.update();
+          },
+        },
+        numberField<FloorPicture>(
+          'turn',
+          'How far it is turned clockwise about its middle, in degrees.',
+          'write',
+          { minimum: 0, maximum: 360 },
+          (picture) => Number(picture.rotate) || 0,
+          (picture, value) => {
+            picture.rotate = value;
+          }
+        ),
+        numberField<FloorPicture>(
+          'opacity',
+          'How opaque it is, from 0 (only the board under it shows) to 100.',
+          'write',
+          { minimum: 0, maximum: 100 },
+          (picture) => picture.opacityPercent,
+          (picture, value) => {
+            picture.opacityPercent = value;
+          }
+        ),
+        flagField<FloorPicture>(
+          'locked',
+          'Whether it is locked in place: it is not moved, and a press on it reaches the table under it.',
+          'write',
+          (picture) => picture.isLock,
+          (picture, value) => {
+            picture.isLock = value;
+          }
+        ),
+        numberField<FloorPicture>(
+          'place',
+          'Where it lies among the pictures on the floor this seat is shown, from 1 at the back: one with a larger place lies over one with a smaller. Change it with bring_to_front and send_to_back.',
+          null,
+          {},
+          (picture) => this.floorPicturePlace(picture)
+        ),
+        numberField<FloorPicture>(
+          'older_seats',
+          'How many others in the room now run a version that knows nothing of pictures laid on the floor: their screens show none, and a room one of them saves again loses every one.',
+          null,
+          {},
+          () => this.floorPictures.unawareSeats()
+        ),
+      ],
+      create: {
+        access: 'write',
+        description: `Lays a picture on the floor of the table in view as laying one from the menu does: its middle at the point or the middle of the table, kept on the board; its longer side four squares and the other in the proportions of its picture; named after the picture's file; over every picture there, unlocked, unturned and wholly opaque. A table holds at most ${MAX_FLOOR_PICTURES}.`,
+        input: objectInput(
+          {
+            picture: {
+              type: 'string',
+              minLength: 1,
+              maxLength: 500,
+              description: 'The id or name of the picture to lay, among those this seat may pick.',
+            },
+            middle: {
+              ...FLOOR_POINT,
+              description: `Where to lay its middle. ${FLOOR_POINT.description} Leave out for the middle of the table.`,
+            },
+          },
+          ['picture']
+        ),
+        make: (args) => this.layFloorPicture(args),
+      },
+      remove: { access: 'write', take: (picture) => picture.destroy() },
+      actions: [
+        {
+          name: 'bring_to_front',
+          description: 'Lays it over every other picture on the floor of its table, as its menu does.',
+          access: 'write',
+          input: objectInput(),
+          run: reorder((picture) => this.floorPictures.bringToFront(picture)),
+        },
+        {
+          name: 'send_to_back',
+          description: 'Lays it under every other picture on the floor of its table, as its menu does.',
+          access: 'write',
+          input: objectInput(),
+          run: reorder((picture) => this.floorPictures.sendToBack(picture)),
+        },
+      ],
     };
   }
 
@@ -1047,13 +1547,29 @@ export class AgentBoardKinds {
       },
       remove: {
         access: 'write',
-        take: (board) => this.boards.takeDown(board),
+        take: (board) => {
+          if (!this.boards.takeDown(board)) {
+            throw new AgentToolError('not_allowed', 'Something set on this board is not this seat’s to take off.');
+          }
+        },
       },
     };
   }
 
+  /**
+   * The lamps on the table in view. A lamp is made to follow only a piece this seat sees by name and may
+   * handle (`RolePermissionService.canHandle`), as a lamp following a piece answers for it as the piece
+   * does, and the screen offers no other.
+   */
   private lightSource(): AgentKind<LightSource> {
     const followable = () => this.views.visiblePieces().filter((piece) => !this.names.isKept(piece));
+    const followedPiece = (reference: string) => {
+      const piece = this.pieceNamed(reference, followable());
+      if (!this.permission.canHandle(piece)) {
+        throw new AgentToolError('not_allowed', 'This seat may not make anything follow that piece here.');
+      }
+      return piece;
+    };
     return {
       kind: LightSource.aliasName,
       description:
@@ -1133,13 +1649,13 @@ export class AgentBoardKinds {
               return piece instanceof GameCharacter && this.views.sees(piece) ? followed : undefined;
             },
             (light, value) => {
-              light.followingCharacterIdentifier = value.trim() ? this.pieceNamed(value, followable()).identifier : '';
+              light.followingCharacterIdentifier = value.trim() ? followedPiece(value).identifier : '';
               if (light.followingCharacterIdentifier) light.following(this.grid());
             },
             200
           ),
           refuse: (_light, value) =>
-            (value as string).trim() ? refusalOf(() => this.pieceNamed(value as string, followable())) : null,
+            (value as string).trim() ? refusalOf(() => followedPiece(value as string)) : null,
         },
         this.pictureField<LightSource>(
           'picture',

@@ -7,6 +7,7 @@
     appDraggable
     appTableTool
     [appWidgetPlace]="widgetName"
+    [appToolDock]="widgetName"
     [widgetFallback]="fallback"
     [draggable.unhandle]="'button, input, select, label'"
   >
@@ -110,7 +111,9 @@
     </div>
 
     @if (clock.canEdit()) {
-      <div class="border-ui-border-panel flex items-center gap-0.5 border-t border-solid px-1 py-0.5">
+      <div
+        class="border-ui-border-panel docked-column:flex-wrap flex items-center gap-0.5 border-t border-solid px-1 py-0.5"
+      >
         <button
           type="button"
           data-testid="game-clock-back"
@@ -131,7 +134,10 @@
         >
           <i class="material-icons">chevron_right</i>
         </button>
-        <span class="text-ui-dim min-w-0 flex-1 truncate px-1 text-[11px]" data-testid="game-clock-next">
+        <span
+          class="text-ui-dim docked-column:min-w-[6em] min-w-0 flex-1 truncate px-1 text-[11px]"
+          data-testid="game-clock-next"
+        >
           @if (clock.clock().mode === 'hours') {
             ±{{
               clock.clock().step % 60 === 0

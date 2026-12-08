@@ -8,6 +8,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { PlacingService } from '@axe/application/tabletop/placing.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import { tableRangeCentre } from '@axe/domain/ui/panel-dock';
 import { isOverTable, PLACE_DRAG_SLOP_PX } from '@axe/features/tabletop/place-dock/place-tiles.component';
 import { Z_TABLE_BANDS } from '@axe/ui/z-layers';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -18,8 +20,8 @@ import { TranslocoModule } from '@jsverse/transloco';
  *
  * The table goes on answering every press as it always does, so the view can still be turned and
  * moved to find the spot: a press that ends where it began, on the table, is what puts the thing
- * down, once the table has done with it. The band offers the middle of the screen for whoever has
- * no pointer to press with, and a way out; Escape is the same way out.
+ * down, once the table has done with it. The band offers the middle of the table's part of the
+ * screen for whoever has no pointer to press with, and a way out; Escape is the same way out.
  */
 @Component({
   selector: 'place-band',
@@ -29,6 +31,7 @@ import { TranslocoModule } from '@jsverse/transloco';
 })
 export class PlaceBandComponent {
   protected readonly placing = inject(PlacingService);
+  private readonly dock = inject(PanelDockService);
   protected readonly zIndex = Z_TABLE_BANDS;
 
   private readonly centerRef = viewChild<ElementRef<HTMLButtonElement>>('center');
@@ -50,9 +53,10 @@ export class PlaceBandComponent {
     });
   }
 
-  /** Puts the thing down under the middle of the screen. */
+  /** Puts the thing down under the middle of the table's part of the screen. */
   protected putInTheMiddle(): void {
-    this.placing.putDown(window.innerWidth / 2, window.innerHeight / 2);
+    const middle = tableRangeCentre(this.dock.tableRange());
+    this.placing.putDown(middle.x, middle.y);
   }
 
   private readonly onDown = (event: PointerEvent): void => {

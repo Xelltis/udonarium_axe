@@ -39,6 +39,22 @@ describe('TableTouchGesture', () => {
     expect(moves).toContain(TableTouchGestureEvent.PINCH);
   });
 
+  it('tilts by how far two fingers are dragged up the height of the table, between the bands docked over and under it', () => {
+    Object.defineProperty(table, 'clientHeight', { configurable: true, get: () => 400 });
+    const tilts: number[] = [];
+    gesture.ontransform = (_x, _y, _z, rx, _ry, _rz, event) => {
+      if (event === TableTouchGestureEvent.ROTATE && rx !== 0) tilts.push(rx);
+    };
+    finger('pointerdown', 1, 100, 300);
+    finger('pointerdown', 2, 200, 300);
+    finger('pointermove', 1, 100, 300);
+
+    finger('pointermove', 1, 100, 200);
+
+    expect(tilts).toHaveLength(1);
+    expect(tilts[0]).toBeCloseTo(12.5);
+  });
+
   it('makes no tap of a finger handed over and lifted where it stood', () => {
     const tap = vi.fn();
     gesture.ontap = tap;

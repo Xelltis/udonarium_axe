@@ -3,7 +3,6 @@ import {
   isOnTable,
   isOwnedByUser,
   selectClaimableCharacters,
-  selectControllableCharacters,
   selectOwnedCharacters,
 } from '@axe/domain/character/owned-characters';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -48,17 +47,6 @@ describe('owned-characters', () => {
       const alsoMine = makeCharacter('me', 'common');
 
       expect(selectOwnedCharacters([mine, others, buried, alsoMine], 'me')).toEqual([mine, alsoMine]);
-    });
-  });
-
-  describe('selectControllableCharacters', () => {
-    it('keeps yours and the unclaimed, in the order they were in', () => {
-      const mine = makeCharacter('me', 'table');
-      const unclaimed = makeCharacter('', 'table');
-      const theirs = makeCharacter('other', 'table');
-      const buried = makeCharacter('', 'graveyard');
-
-      expect(selectControllableCharacters([mine, unclaimed, theirs, buried], 'me')).toEqual([mine, unclaimed]);
     });
   });
 

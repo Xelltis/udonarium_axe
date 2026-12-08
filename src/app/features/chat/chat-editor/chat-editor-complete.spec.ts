@@ -43,6 +43,20 @@ describe('chat-editor-complete', () => {
     expect(chatTriggerOptions({ kind: 'buff', from: 0, query: 'ou' }, words)).toEqual(['tough']);
   });
 
+  it('offers the looks of a piece’s picture after the effects and the battle stage’s, as their tokens are written', () => {
+    const withLooks: ChatCompletionWords = { ...words, looks: ['見た目:毒', '見た目:震える', '見た目:なし'] };
+
+    expect(chatTriggerOptions({ kind: 'effect', from: 0, query: '' }, withLooks)).toEqual([
+      '爆炎',
+      'vs',
+      '見た目:毒',
+      '見た目:震える',
+      '見た目:なし',
+    ]);
+    expect(chatTriggerOptions({ kind: 'effect', from: 0, query: '見た目:震' }, withLooks)).toEqual(['見た目:震える']);
+    expect(chatTriggerOptions({ kind: 'effect', from: 0, query: '' }, words)).toEqual(['爆炎', 'vs']);
+  });
+
   it('offers after a colon only the statuses a change can name, keeping the rest to references', () => {
     const spaced = { ...words, statuses: ['HP', 'Max HP', 'HP-max'] };
     expect(chatTriggerOptions({ kind: 'status', from: 0, query: '' }, spaced)).toEqual(['HP']);

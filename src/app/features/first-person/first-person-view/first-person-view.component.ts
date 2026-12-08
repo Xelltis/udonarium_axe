@@ -11,9 +11,11 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { PieceGaugeNamesService } from '@axe/application/character/piece-gauge-names.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { EffectPlaybackService } from '@axe/application/effect/effect-playback.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -25,6 +27,7 @@ import { PieceTargetService } from '@axe/application/tabletop/piece-target.servi
 import { Table3dService } from '@axe/application/tabletop/table-3d.service';
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
 import { TABLE_SCREEN } from '@axe/application/tabletop/table-screen';
+import { TargetSetsService } from '@axe/application/tabletop/target-sets.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { WaterService } from '@axe/application/tabletop/water.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
@@ -41,8 +44,6 @@ import { BUFF_BADGES_PER_ROW, BuffBadge, toBuffBadges } from '@axe/domain/charac
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { HIDDEN_GAUGE_STRIPES, selectPieceGauges, shownGauge } from '@axe/domain/character/piece-gauge';
 import { pieceImageWidthApart } from '@axe/domain/character/piece-image-size';
-import { DataElement } from '@axe/domain/data/data-element';
-import { collectDataElements } from '@axe/domain/data/data-element-tree';
 import { matrixColumns } from '@axe/domain/tabletop/camera/table-camera';
 import {
   clipBillboardToEye,
@@ -108,6 +109,7 @@ import {
   NEAR_CELLS,
   pieceInSight,
 } from '@axe/features/first-person/first-person-view/first-person-view-scene';
+import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
 import { TableWeatherOverlayComponent } from '@axe/features/tabletop/table-weather-overlay/table-weather-overlay.component';
 import { paintMinimap } from '@axe/infrastructure/first-person/minimap-painter';
 import { MAX_MULTI_ANGLE_RESOURCE_GAUGES } from '@axe/ui/tabletop/multi-angle-orbit-decoration';
@@ -252,7 +254,9 @@ export class FirstPersonViewComponent {
   private readonly water = inject(WaterService);
   private readonly ambience = inject(AmbienceService);
   private readonly disclosure = inject(DisclosureService);
+  private readonly gaugeNames = inject(PieceGaugeNamesService);
   private readonly pieceTarget = inject(PieceTargetService);
+  private readonly targetSets = inject(TargetSetsService);
   private readonly effectTargeting = inject(EffectTargetingService);
   private readonly selection = inject(SelectionSignalService);
   private readonly uiSignal = inject(UiSignalService);
@@ -268,6 +272,8 @@ export class FirstPersonViewComponent {
   private readonly table3d = inject(Table3dService);
   private readonly eyes = inject(TableEyeService);
   private readonly screen = inject(FirstPersonScreen);
+  private readonly notices = inject(SwitchNoticeService);
+  private readonly t = inject(TRANSLATE_FN);
 
   /** The ceilings over the rooms the eye stands under, for the canvas, unchanged while the roof and the eye's height are. */
   private readonly ceilings = computed<readonly TableWorldCap[]>(
@@ -551,7 +557,6 @@ export class FirstPersonViewComponent {
     this.objectChange.fileVersion();
     this.uiSignal.targetChange();
     this.objectChange.trackMyCursor();
-    this.objectChange.collectionOf('data')();
     // Numbered as the marks are, among the picks this reader is shown.
     const picks = this.effectTargeting.pickOrder();
     const eye = eyeFrameOf(camera);
@@ -648,12 +653,13 @@ export class FirstPersonViewComponent {
     return views;
   });
 
+  /** The bars of a piece in the view, following the piece, whose version moves with its sheet too. */
   private gaugesOf(piece: GameCharacter): GaugeView[] {
+    this.objectChange.versionOf(piece.identifier)();
     const detail = piece.detailDataElement;
     if (!detail) return [];
-    this.trackTree(detail);
     const readable = this.disclosure.canView(piece);
-    return selectPieceGauges(detail)
+    return selectPieceGauges(detail, this.gaugeNames.roomNames())
       .slice(0, MAX_MULTI_ANGLE_RESOURCE_GAUGES)
       .map((gauge) => {
         const shown = shownGauge(gauge, readable);
@@ -668,16 +674,12 @@ export class FirstPersonViewComponent {
       });
   }
 
+  /** The marks of a piece in the view, following the piece, whose version moves with its buffs too. */
   private badgesOf(piece: GameCharacter): BuffBadge[] {
+    this.objectChange.versionOf(piece.identifier)();
     const buff = piece.buffDataElement;
     if (!buff || piece.hideBuff) return [];
-    this.trackTree(buff);
     return toBuffBadges(buff);
-  }
-
-  private trackTree(root: DataElement): void {
-    this.objectChange.versionOf(root.identifier)();
-    for (const element of collectDataElements(root)) this.objectChange.versionOf(element.identifier)();
   }
 
   /**
@@ -707,7 +709,7 @@ export class FirstPersonViewComponent {
       }))
       .filter((layer) => layer.url !== '');
     if (background || backdrops.length > 0) return { background, backdrops, gradient: null };
-    this.objectChange.versionOf(table.identifier)();
+    this.objectChange.fieldsVersionOf(table.identifier)();
     return table.darknessEnabled ? null : { background: '', backdrops: [], gradient: NIGHT_SKY };
   });
 
@@ -822,7 +824,8 @@ export class FirstPersonViewComponent {
     const command = firstPersonKeyDown(event.code, {
       typing: isTypingTarget(event.target),
       composing: event.isComposing,
-      chord: event.ctrlKey || event.metaKey || event.altKey,
+      chord: event.ctrlKey || event.metaKey,
+      alt: event.altKey,
       busy: this.modal.isShow || this.visualNovel.active() || this.movePlan.isPlanning(),
       shift: event.shiftKey,
       picking: this.effectTargeting.isPicking(),
@@ -843,8 +846,10 @@ export class FirstPersonViewComponent {
     void this.firstPerson.turn(turn);
   }
 
+  /** Opens or shuts the door ahead; one found locked says so beside the pointer for a moment. */
   protected door(): void {
-    this.firstPerson.toggleDoorAhead();
+    if (this.firstPerson.toggleDoorAhead() !== 'locked') return;
+    this.notices.showAtPointer(this.t('feature.tabletop.contextMenu.doorLocked'));
   }
 
   protected torch(): void {
@@ -877,6 +882,12 @@ export class FirstPersonViewComponent {
         return;
       case 'clearTargets':
         this.clearTargets();
+        return;
+      case 'targetAll':
+        this.targetSets.aimAtAll();
+        return;
+      case 'targetSide':
+        this.targetSets.aimAtSideOf(this.firstPerson.piece());
         return;
       case 'endLook':
         this.looking.lookAhead();

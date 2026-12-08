@@ -1,6 +1,6 @@
-<div class="flex flex-col gap-0">
+<div class="low:h-full low:flex-row flex flex-col gap-0">
   <div
-    class="bg-ui-panel border-ui-border-panel sticky -top-2 z-2 -mx-2 -mt-2 flex shrink-0 items-start gap-2 border-b border-solid px-2.5 py-2"
+    class="bg-ui-panel border-ui-border-panel low:w-72 low:shrink-0 low:overflow-y-auto low:border-b-0 low:border-r low:static low:m-0 low:flex-col sticky -top-2 z-2 -mx-2 -mt-2 flex shrink-0 items-start gap-2 border-b border-solid px-2.5 py-2"
   >
     <div class="flex max-h-16 min-w-0 flex-1 flex-wrap gap-1 overflow-y-auto">
       @for (tag of tagList(); track tag) {
@@ -162,7 +162,9 @@
     </div>
   }
 
-  <div class="grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] content-start gap-2 pt-3">
+  <div
+    class="low:min-w-0 low:flex-1 low:overflow-y-auto low:pt-0 low:pl-2 grid grid-cols-[repeat(auto-fill,minmax(112px,1fr))] content-start gap-2 pt-3"
+  >
     @for (file of images(); track file) {
       <div
         class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:border-ui-accent relative flex cursor-pointer flex-col items-center gap-1 border border-solid p-1.5 transition-[background,border-color] select-none hover:shadow-[0_0_0_2px_var(--ui-accent-glow)]"

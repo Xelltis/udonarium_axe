@@ -20,10 +20,11 @@ interface DisclosableObject extends Disclosable {
 }
 
 /**
- * Who may change an object's disclosure and who owns it, as {@link DisclosureService} answers it: the
- * menu offers what these answers allow and decides nothing of its own.
+ * Who may change an object's disclosure and who owns it, and whom it may be handed to, as
+ * {@link DisclosureService} answers it: the menu offers what these answers allow and decides nothing
+ * of its own.
  */
-export type DisclosureRules = Pick<DisclosureService, 'canEdit' | 'canSetOwner'>;
+export type DisclosureRules = Pick<DisclosureService, 'canEdit' | 'canSetOwner' | 'canSetOwnerTo'>;
 
 /** A user an owner or audience choice offers, by user id and the name shown for them. */
 export interface DisclosureCandidate {
@@ -97,8 +98,10 @@ export function ownerCandidates(object: DisclosableObject): DisclosureCandidate[
  * Whoever `rules` lets change the piece's disclosure gets a submenu of who can see it: everyone,
  * chosen players (listing the connected players who are not game masters) or the game master only.
  * Whoever `rules` lets change its owner, the game master, its owner or a seat that may claim it, gets
- * a submenu to set its owner. Every choice writes the piece and sends it to the room. Gives an empty
- * list when neither applies, and otherwise leads with a separator.
+ * a submenu to set its owner, offering only those `rules` lets it be handed to, with the owner it has
+ * now shown, and not to be picked, where it may not be handed back to them. Every choice writes the
+ * piece and sends it to the room. Gives an empty list when neither applies, and otherwise leads with a
+ * separator.
  *
  * `clearOwner`, where given, takes the place of plainly clearing the owner: a die kept to a seat is
  * shown through the dice service, which says the face it shows in the chat.
@@ -156,27 +159,35 @@ export function buildDisclosureContextMenu(
   }
 
   if (canSetOwner) {
+    const choice = (userId: string, name: string, give: () => void): ContextMenuAction[] => {
+      const held = ownerUserId === userId;
+      if (!rules.canSetOwnerTo(object, userId)) return held ? [{ name: mark(true) + name, enabled: false }] : [];
+      return [
+        {
+          name: mark(held) + name,
+          action: () => {
+            if (rules.canSetOwnerTo(object, userId)) give();
+          },
+        },
+      ];
+    };
     entries.push({
       name: t('feature.disclosure.owner'),
       subActions: [
-        {
-          name: mark(ownerUserId === '') + t('feature.disclosure.ownerNone'),
-          action: () => {
-            if (clearOwner) {
-              clearOwner();
-              return;
-            }
-            object.owner = '';
-            object.update();
-          },
-        },
-        ...ownerCandidates(object).map((peer) => ({
-          name: mark(ownerUserId === peer.userId) + peer.name,
-          action: () => {
+        ...choice('', t('feature.disclosure.ownerNone'), () => {
+          if (clearOwner) {
+            clearOwner();
+            return;
+          }
+          object.owner = '';
+          object.update();
+        }),
+        ...ownerCandidates(object).flatMap((peer) =>
+          choice(peer.userId, peer.name, () => {
             object.owner = peer.userId;
             object.update();
-          },
-        })),
+          })
+        ),
       ],
     });
   }

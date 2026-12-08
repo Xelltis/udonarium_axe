@@ -39,9 +39,10 @@ export interface BridgeOptions {
   readonly maxTokens: number;
   /**
    * The folder whose files the AI may have the bridge read and write, for taking a picture into the
-   * room or saving the room to a file: where the bridge was started unless told otherwise.
+   * room or saving the room to a file: where the bridge was started unless told otherwise, and null
+   * where the folder was left empty in the settings that start it, as an extension's are.
    */
-  readonly filesDir: string;
+  readonly filesDir: string | null;
   readonly help: boolean;
   readonly version: boolean;
 }
@@ -91,7 +92,8 @@ Options:
   --max-tokens <count>   With gm, the most tokens a model with no price uses while it runs
                          (default ${GM_MAX_TOKENS_DEFAULT})
   --files-dir <folder>   The folder the AI may read files from and save files to (default: where the
-                         bridge is started); a path leading out of it is refused
+                         bridge is started); a path leading out of it is refused, and so is every
+                         path while the folder is the top of a disk or the home folder itself
   --help                 Show this help
   --version              Show the version
 
@@ -161,7 +163,8 @@ export function readOptions(
   const models: string[] = [];
   let price: BridgeOptions['price'] = null;
   let maxTokens = GM_MAX_TOKENS_DEFAULT;
-  let filesDir = env['AXE_MCP_FILES_DIR']?.trim() || '.';
+  const filesFromEnv = env['AXE_MCP_FILES_DIR'];
+  let filesDir: string | null = filesFromEnv === undefined ? '.' : filesFromEnv.trim() || null;
   const origins = new Set(DEFAULT_ORIGINS);
   let help = false;
   let version = false;

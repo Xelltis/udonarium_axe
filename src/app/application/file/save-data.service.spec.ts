@@ -21,8 +21,10 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { newStatusAilment } from '@axe/domain/character/status-ailment';
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
 import { exportChatLog } from '@axe/domain/chat/chat-log-export';
+import { CHAT_LOG_STYLES } from '@axe/domain/chat/chat-log-style';
 import { ChatReaction } from '@axe/domain/chat/chat-reaction';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
+import { SYSTEM_CHAT_TAB_NAME } from '@axe/domain/chat/constants';
 import { AssetOwner } from '@axe/domain/media/asset-owner';
 import { CutIn } from '@axe/domain/media/cut-in';
 import { CutInLayer } from '@axe/domain/media/cut-in-layer';
@@ -36,6 +38,7 @@ import { BoardScene } from '@axe/domain/scene/board-scene';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TranslocoService } from '@jsverse/transloco';
 
 describe('SaveDataService', () => {
   type SaveDataServicePrivateApi = {
@@ -563,6 +566,30 @@ describe('SaveDataService', () => {
       const text = await saved[0].blob.text();
       expect(text).toContain('誰か：こんにちは');
       expect(text).not.toContain('<script');
+    });
+  });
+
+  describe('the tabs named in a saved log', () => {
+    it('names the system tab in the reader language, in every style', () => {
+      const service = TestBed.inject(SaveDataService);
+      const system = ChatTabList.instance.ensureSystemTab();
+      system.addMessage({ from: 'System', name: '案内', text: 'ノアが入室しました', timestamp: 1000 });
+      TestBed.inject(TranslocoService).setActiveLang('en');
+      try {
+        for (const style of CHAT_LOG_STYLES) {
+          const log = service.renderChatLog(exportChatLog, style, 'tab', [system], {
+            resolver: () => '',
+            registryScript: '',
+          });
+
+          expect(log, style).not.toContain(SYSTEM_CHAT_TAB_NAME);
+        }
+        expect(
+          service.renderChatLog(exportChatLog, 'standard', 'tab', [system], { resolver: () => '', registryScript: '' })
+        ).toContain('System');
+      } finally {
+        system.destroy();
+      }
     });
   });
 

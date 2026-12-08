@@ -7,6 +7,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCount, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { ensureFogMemoryOn, fogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
@@ -580,6 +581,111 @@ describe('VisionService', () => {
     enemy.location.x = 800;
     enemy.location.y = 800;
     expect(service.mayBeListed(enemy)).toBe(true);
+  });
+
+  describe('a piece the game master has put out of sight', () => {
+    function hiddenAway(): GameCharacter {
+      const piece = new GameCharacter();
+      piece.initialize();
+      piece.setLocation(CONCEALED_LOCATION);
+      return piece;
+    }
+
+    it('is listed for the game master', () => {
+      makeMyCursor('gm', PeerRole.GameMaster);
+
+      expect(service.mayBeListed(hiddenAway())).toBe(true);
+    });
+
+    it.each([PeerRole.Player, PeerRole.Guest])('is not listed for a seat of role %s', (role) => {
+      makeMyCursor('p1', role);
+
+      expect(service.mayBeListed(hiddenAway())).toBe(false);
+    });
+
+    it('is not listed for the game master looking at the table as a player would', () => {
+      makeMyCursor('gm', PeerRole.GameMaster);
+      addPeer('p1', PeerRole.Player);
+      const piece = hiddenAway();
+
+      service.previewAsUserId.set('p1');
+
+      expect(service.mayBeListed(piece)).toBe(false);
+    });
+
+    it('is listed for the player who owns it, and for no other player', () => {
+      makeMyCursor('p1', PeerRole.Player);
+      const mine = hiddenAway();
+      mine.owner = 'p1';
+      const theirs = hiddenAway();
+      theirs.owner = 'p2';
+
+      expect(service.mayBeListed(mine)).toBe(true);
+      expect(service.mayBeListed(theirs)).toBe(false);
+    });
+
+    it('is listed for the game master looking at the table as its owner would', () => {
+      makeMyCursor('gm', PeerRole.GameMaster);
+      addPeer('p1', PeerRole.Player);
+      const piece = hiddenAway();
+      piece.owner = 'p1';
+
+      service.previewAsUserId.set('p1');
+
+      expect(service.mayBeListed(piece)).toBe(true);
+    });
+
+    it("is listed again in the graveyard, which is not the table's to hide", () => {
+      makeMyCursor('p1', PeerRole.Player);
+      const piece = hiddenAway();
+
+      piece.setLocation('graveyard');
+
+      expect(service.mayBeListed(piece)).toBe(true);
+    });
+  });
+
+  describe('a piece offered to the reader by name', () => {
+    function pieceOf(owner: string, place: string, hideName = false): GameCharacter {
+      const piece = GameCharacter.create('Piece', 1, '');
+      piece.owner = owner;
+      piece.hideName = hideName;
+      piece.setLocation(place);
+      return piece;
+    }
+
+    it('is offered where it may be listed and its name is not hidden', () => {
+      makeMyCursor('p1', PeerRole.Player);
+
+      expect(service.mayBeNamed(pieceOf('p2', 'graveyard'))).toBe(true);
+    });
+
+    it('is not offered to a seat that neither runs the game nor owns it while its name is hidden', () => {
+      makeMyCursor('p1', PeerRole.Player);
+      const piece = pieceOf('p2', 'graveyard', true);
+
+      expect(service.mayBeListed(piece)).toBe(true);
+      expect(service.mayBeNamed(piece)).toBe(false);
+    });
+
+    it('is offered with its name hidden to the seat that owns it', () => {
+      makeMyCursor('p1', PeerRole.Player);
+
+      expect(service.mayBeNamed(pieceOf('p1', 'graveyard', true))).toBe(true);
+    });
+
+    it('is offered when put out of sight to its owner and the game master, and to no other seat', () => {
+      makeMyCursor('p1', PeerRole.Player);
+      const mine = pieceOf('p1', CONCEALED_LOCATION);
+      const theirs = pieceOf('p2', CONCEALED_LOCATION);
+
+      expect(service.mayBeNamed(mine)).toBe(true);
+      expect(service.mayBeNamed(theirs)).toBe(false);
+
+      makeMyCursor('gm', PeerRole.GameMaster);
+
+      expect(service.mayBeNamed(theirs)).toBe(true);
+    });
   });
 
   it('tells the game master which pieces the players can see, not what the game master sees', () => {
@@ -1311,6 +1417,22 @@ describe('VisionService', () => {
 
       makeMyCursor('gm', PeerRole.GameMaster);
       expect(service.isTerrainHiddenByFog(terrainAt(650, 650, 2, true))).toBe(false);
+    });
+
+    it('hides from a player a box laid on the floor the fog lies over whole, as turned, and not one the party has reached part of', () => {
+      tableRememberingCell('normal', NPC_CELL);
+      makeMyCursor('p1', PeerRole.Player);
+      const strip = { x: 75, y: 350, width: 300, height: 20 };
+
+      expect(service.isFloorBoxHiddenByFog({ x: 500, y: 500, width: 100, height: 100 }, 0)).toBe(true);
+      expect(service.isFloorBoxHiddenByFog({ x: 150, y: 150, width: 100, height: 100 }, 0)).toBe(false);
+      expect(service.isFloorBoxHiddenByFog({ x: 220, y: 220, width: 10, height: 10 }, 0)).toBe(false);
+      expect(service.isFloorBoxHiddenByFog({ x: 520, y: 520, width: 10, height: 10 }, 0)).toBe(true);
+      expect(service.isFloorBoxHiddenByFog(strip, 0)).toBe(true);
+      expect(service.isFloorBoxHiddenByFog(strip, 90)).toBe(false);
+
+      makeMyCursor('gm', PeerRole.GameMaster);
+      expect(service.isFloorBoxHiddenByFog({ x: 500, y: 500, width: 100, height: 100 }, 0)).toBe(false);
     });
 
     function terrainAt(x: number, y: number, cells: number, blocksSight: boolean, deep = cells): Terrain {

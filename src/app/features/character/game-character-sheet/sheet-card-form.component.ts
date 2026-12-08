@@ -2,30 +2,41 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, output }
 import { FormsModule } from '@angular/forms';
 import { CardGameService } from '@axe/application/card/card-game.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { withdrawnWindow } from '@axe/application/ui/withdrawn-window';
 import { clamp } from '@axe/core/util/clamp';
 import { debounce } from '@axe/core/util/debounce';
 import { Card } from '@axe/domain/card/card';
 import { setPopupMaxHeight, setPopupWidth } from '@axe/features/character/game-character-sheet/sheet-popup-size';
 import { SheetSaveButtonsComponent } from '@axe/features/character/game-character-sheet/sheet-save-buttons.component';
 import { GameDataElementComponent } from '@axe/features/data-element/game-data-element/game-data-element.component';
+import { TextFormatSwitchComponent } from '@axe/ui/components/text-format-switch/text-format-switch.component';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
- * The form a card's sheet is made of: its buttons, the pictures of its two faces, its name, size and
- * face text, how large its popup opens, and its game data.
+ * The form a card's sheet is made of: its buttons, the pictures of its two faces, its name, size,
+ * face text and back text, each drawn as typed or with formatting, how large its popup opens, and its
+ * game data.
  *
  * The fields write straight to the card. Its front picture, name, face text and game data are shown
  * and written only while this seat may read the card's front, which another seat can take away while
- * the sheet is open. Switching editing, choosing a picture, adding game data, copying and saving are
- * left to the sheet. The form stands where the sheet puts it, as the component itself takes up no box.
+ * the sheet is open; the back text, which everyone is handed, is not kept back. Switching editing,
+ * choosing a picture, adding game data, copying and saving are left to the sheet. The form stands
+ * where the sheet puts it, as the component itself takes up no box.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'sheet-card-form',
   templateUrl: './sheet-card-form.component.html',
   host: { class: 'contents' },
-  imports: [FormsModule, GameDataElementComponent, SafePipe, SheetSaveButtonsComponent, TranslocoModule],
+  imports: [
+    FormsModule,
+    GameDataElementComponent,
+    SafePipe,
+    SheetSaveButtonsComponent,
+    TextFormatSwitchComponent,
+    TranslocoModule,
+  ],
 })
 export class SheetCardFormComponent {
   private readonly objectChange = inject(ObjectChangeService);
@@ -51,11 +62,15 @@ export class SheetCardFormComponent {
   /** The save button was pressed. */
   readonly savePressed = output<void>();
 
-  private readonly writeFaceTextSoon = debounce(() => this.flushCardOwnFaceText(), 66);
-  private pendingCardFaceText: { card: Card; value: string } | null = null;
+  private readonly writeTextSoon = debounce(() => this.flushCardOwnText(), 66);
+  private pendingCardText: { card: Card; side: 'face' | 'back'; value: string } | null = null;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.flushCardOwnFaceText());
+    const withdrawn = withdrawnWindow();
+    inject(DestroyRef).onDestroy(() => {
+      if (withdrawn()) this.dropCardOwnText();
+      else this.flushCardOwnText();
+    });
   }
 
   /** The card as it stands now, so the form is drawn again when the card changes, here or in the room. */
@@ -117,19 +132,71 @@ export class SheetCardFormComponent {
    */
   setCardOwnFaceText(c: Card, event: Event): void {
     if (!this.canReadCardFace(c)) return;
-    this.pendingCardFaceText = { card: c, value: (event.target as HTMLTextAreaElement).value };
-    this.writeFaceTextSoon();
+    this.holdCardText({ card: c, side: 'face', value: (event.target as HTMLTextAreaElement).value });
+  }
+
+  /** The text on the card's back, which every seat is shown. */
+  cardOwnBackText(c: Card): string {
+    this.objectChange.versionOf(c.identifier)();
+    return c.backText;
   }
 
   /**
-   * Writes face text still waiting on its pause to the card at once, when the field loses focus,
-   * the sheet turns to another piece or the form is taken away.
+   * Takes the text typed into the card's back field, writing it to the card after a short pause, as
+   * the face text is.
    */
-  flushCardOwnFaceText(): void {
-    this.writeFaceTextSoon.cancel();
-    const pending = this.pendingCardFaceText;
-    this.pendingCardFaceText = null;
-    if (pending && this.canReadCardFace(pending.card)) pending.card.faceText = pending.value;
+  setCardOwnBackText(c: Card, event: Event): void {
+    this.holdCardText({ card: c, side: 'back', value: (event.target as HTMLTextAreaElement).value });
+  }
+
+  /** Whether the card's face text is drawn with formatting; as typed for a user who may not read the face. */
+  cardFaceFormatted(c: Card): boolean {
+    this.objectChange.versionOf(c.identifier)();
+    return this.canReadCardFace(c) && c.faceTextFormatted;
+  }
+
+  /** Draws the card's face text with formatting or as typed. Ignored for a user who may not read the face. */
+  setCardFaceFormatted(c: Card, formatted: boolean): void {
+    if (!this.canReadCardFace(c)) return;
+    c.faceTextFormatted = formatted;
+  }
+
+  /** Whether the card's back text is drawn with formatting. */
+  cardBackFormatted(c: Card): boolean {
+    this.objectChange.versionOf(c.identifier)();
+    return c.backTextFormatted;
+  }
+
+  /** Draws the card's back text with formatting or as typed. */
+  setCardBackFormatted(c: Card, formatted: boolean): void {
+    c.backTextFormatted = formatted;
+  }
+
+  private holdCardText(next: { card: Card; side: 'face' | 'back'; value: string }): void {
+    const pending = this.pendingCardText;
+    if (pending && (pending.card !== next.card || pending.side !== next.side)) this.flushCardOwnText();
+    this.pendingCardText = next;
+    this.writeTextSoon();
+  }
+
+  /** Lets go of face or back text still waiting on its pause, unwritten, as a withdrawn sheet does. */
+  private dropCardOwnText(): void {
+    this.writeTextSoon.cancel();
+    this.pendingCardText = null;
+  }
+
+  /**
+   * Writes face or back text still waiting on its pause to the card at once, when the field loses
+   * focus, the sheet turns to another piece or the form is taken away. Face text is written only
+   * while this seat may still read the card's front.
+   */
+  flushCardOwnText(): void {
+    this.writeTextSoon.cancel();
+    const pending = this.pendingCardText;
+    this.pendingCardText = null;
+    if (!pending) return;
+    if (pending.side === 'back') pending.card.backText = pending.value;
+    else if (this.canReadCardFace(pending.card)) pending.card.faceText = pending.value;
   }
 
   /** The font size of the card's face text, or the default for a user who may not read it. */

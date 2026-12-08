@@ -1,4 +1,3 @@
-import { ObjectNode } from '@axe/core/sync/object-node';
 import { BuffAppearance } from '@axe/domain/character/buff-appearance';
 import { buffGroupOf, isBuffGroupMember } from '@axe/domain/character/buff-group';
 import { buffKindMarkOf, writeBuffKindMark } from '@axe/domain/character/buff-kind';
@@ -28,6 +27,7 @@ import {
   writeBuffModifier,
   writeBuffTextModifier,
 } from '@axe/domain/character/buff-modifier';
+import { buffHolderIn, buffRowNamed, isBuffRow } from '@axe/domain/character/buff-rows';
 import { stackBuffEffect } from '@axe/domain/character/buff-stack';
 import {
   buffEffectTimingOf,
@@ -137,8 +137,7 @@ export class BuffManager {
 
   /** The element the buffs are kept in: the first thing in the buff element that is not a buff itself. */
   private get container(): DataElement | null {
-    const children = this.buffDataElement?.children ?? [];
-    return (children.find((child) => !isBuffRow(child)) as DataElement | undefined) ?? null;
+    return buffHolderIn(this.buffDataElement);
   }
 
   /**
@@ -147,7 +146,7 @@ export class BuffManager {
    */
   private strays(): DataElement[] {
     const children = this.buffDataElement?.children ?? [];
-    return children.filter((child) => isBuffRow(child)) as DataElement[];
+    return children.filter((child) => isBuffRow(child));
   }
 
   /**
@@ -860,9 +859,9 @@ export class BuffManager {
     return created;
   }
 
-  /** The buff that goes by this name, once it is there to be found. */
+  /** The buff that goes by this name, once it is there to be found (see `buffRowNamed`). */
   find(name: string): DataElement | null {
-    return this.container?.getFirstElementByName(name) ?? this.strays().find((data) => data.name === name) ?? null;
+    return buffRowNamed(this.buffDataElement, name);
   }
 
   /**
@@ -949,11 +948,6 @@ export class BuffManager {
       data.value = Number.isFinite(standing) ? settle(standing, round) : round;
     });
   }
-}
-
-/** Whether this is one buff rather than something buffs are kept in. */
-function isBuffRow(node: ObjectNode): boolean {
-  return node instanceof DataElement && node.isNumberResource && node.children.length < 1;
 }
 
 function readAppearance(data: DataElement): BuffAppearance {

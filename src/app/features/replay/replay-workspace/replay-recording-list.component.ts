@@ -30,6 +30,9 @@ export class ReplayRecordingListComponent {
   protected readonly isBusy = this.library.isBusy;
   protected readonly isRecording = this.recorder.isRecording;
   protected readonly openedId = this.playback.recordingId;
+  /** The recording being read as it opens, which its row says, with how far the reading has got. */
+  protected readonly openingId = this.playback.openingId;
+  protected readonly openingPercent = computed(() => Math.floor(this.playback.openingProgress() * 100));
   protected readonly withAssets = signal(true);
 
   protected readonly isEmpty = computed(() => this.recordings().length < 1);
@@ -96,7 +99,7 @@ export class ReplayRecordingListComponent {
       danger: true,
     });
     if (!asked) return;
-    if (this.openedId() === meta.id) await this.playback.close();
+    if (this.openedId() === meta.id || this.openingId() === meta.id) await this.playback.close();
     await this.recorder.remove(meta.id);
   }
 }

@@ -1,4 +1,5 @@
 import { BoundedMap } from '@axe/core/util/bounded-map';
+import { playbackMsOf } from '@axe/domain/media/cut-in-playback-window';
 import {
   buildReplayBoardScene,
   collectBoardAssetIds,
@@ -315,6 +316,12 @@ function lookupsOf(manifest: ReplayManifest | null, base: readonly ReplayObjectS
 
   return {
     isCharacter: (identifier: string) => characters.has(identifier),
+    placeOf: (identifier: string) => {
+      const character = byIdentifier.get(identifier);
+      if (!character) return '';
+      const location = syncValueOf(character.syncData, 'location') as Record<string, unknown> | undefined;
+      return String(location?.['name'] ?? '');
+    },
     stageSlotOf: (identifier: string) => {
       const character = byIdentifier.get(identifier);
       return character ? toPortraitSlot(syncValueOf(character.syncData, 'vnPortraitPos')) : null;
@@ -336,6 +343,17 @@ function lookupsOf(manifest: ReplayManifest | null, base: readonly ReplayObjectS
         imageIdentifier: String(syncValueOf(cutIn.syncData, 'imageIdentifier') ?? ''),
         scene,
         durationMs: scene ? replaySceneDurationOf(scene) : outTime > 0 ? outTime * 1000 : 0,
+        playbackMs: playbackMsOf({
+          outTime,
+          isLoop: syncValueOf(cutIn.syncData, 'isLoop') === true,
+          scene: scene
+            ? {
+                layered: scene.layers.length > 0,
+                loops: scene.sceneLoop,
+                durationMs: () => replaySceneDurationOf(scene),
+              }
+            : null,
+        }),
       };
     },
   };

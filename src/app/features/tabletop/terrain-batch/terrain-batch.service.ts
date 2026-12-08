@@ -43,7 +43,7 @@ export class TerrainBatchService {
 
   private readonly grid = computed<CellGrid>(
     () => {
-      const table = this.tabletopService.currentTableVersion();
+      const table = this.tabletopService.currentTableFields();
       return cellGridOf(table.width, table.height, table.gridSize, table.gridType);
     },
     { equal: sameGrid }

@@ -95,6 +95,12 @@
     border-color: var(--ui-accent);
     box-shadow: 0 0 0 3px var(--ui-accent-glow);
   }
+  /* In a panel body made narrow, a select is never wider than the row it stands in, however long its choices are:
+     the text of the chosen one is cut instead of the select standing out of the panel. */
+  [data-panel-narrow] select {
+    max-width: 100%;
+    min-width: 0;
+  }
 
   /* Scrollbars, kept thin and sleek */
   ::-webkit-scrollbar {
@@ -233,6 +239,114 @@ body {
   touch-action: manipulation;
   color-scheme: dark light;
 }
+
+/* The part of the screen the table is drawn in: what the panels docked at its edges leave it. The app writes
+   the widths of the two columns into --axe-table-left and --axe-table-right on the root, and the heights of the
+   bands docked at the top and the bottom into --axe-table-top and --axe-table-bottom, and leaves them out while
+   nothing is docked there. */
+:root {
+  --axe-table-width: calc(100vw - var(--axe-table-left, 0px) - var(--axe-table-right, 0px));
+  --axe-table-height: calc(100vh - var(--axe-table-top, 0px) - var(--axe-table-bottom, 0px));
+}
+
+/* Spans a box across the table's part of the screen. */
+@utility table-inset-x {
+  left: var(--axe-table-left, 0px);
+  right: var(--axe-table-right, 0px);
+}
+
+/* Spans a box down the table's part of the screen, between the bands docked at the top and the bottom. */
+@utility table-inset-y {
+  top: var(--axe-table-top, 0px);
+  bottom: var(--axe-table-bottom, 0px);
+}
+
+/* Stands a fixed box so far up from the foot of the table's part of the screen, over the band docked at the
+   bottom where there is one: table-bottom-28 stands it as high as bottom-28 does with nothing docked. */
+@utility table-bottom-* {
+  bottom: calc(var(--axe-table-bottom, 0px) + --spacing(--value(integer)));
+}
+
+/* Stands a fixed box so far down from the top of the table's part of the screen, under the band docked at the
+   top where there is one: table-top-2 stands it as low as top-2 does with nothing docked. */
+@utility table-top-* {
+  top: calc(var(--axe-table-top, 0px) + --spacing(--value(integer)));
+}
+
+/* Stands a fixed box so far in from the right of the table's part of the screen, clear of the column docked at
+   the right where there is one: table-right-2 stands it as far in as right-2 does with nothing docked. */
+@utility table-right-* {
+  right: calc(var(--axe-table-right, 0px) + --spacing(--value(integer)));
+}
+
+/* Puts a box's left edge at the middle of the table's part of the screen, for a box drawn centred on it with
+   -translate-x-1/2. */
+@utility table-centre-x {
+  left: calc(50% + (var(--axe-table-left, 0px) - var(--axe-table-right, 0px)) / 2);
+}
+
+/* Puts a box's top edge at the middle of the table's part of the screen, for a box drawn centred on it with
+   -translate-y-1/2. */
+@utility table-centre-y {
+  top: calc(50% + (var(--axe-table-top, 0px) - var(--axe-table-bottom, 0px)) / 2);
+}
+
+/* A tool docked at an edge of the screen stands behind the panels that float, on the layer of docked panels
+   (Z_DOCKED_PANEL), and comes back to the layer it floats on while it holds the focus, so that what it opens
+   is seen in front of them. ToolDockDirective marks it, and keeps that layer in --axe-tool-layer. Both win
+   over the layer the tool's own style binds. */
+[data-docked-tool] {
+  z-index: 0 !important;
+}
+
+[data-docked-tool]:focus-within {
+  z-index: var(--axe-tool-layer) !important;
+}
+
+/* A panel or a tool docked in a column or a band put away stands where it stood, out of sight and out of
+   reach, so that what is typed into it and how far it is scrolled are kept until it is brought out again.
+   PanelDocker marks it (see STOWED_ATTRIBUTE). */
+[data-dock-stowed],
+[data-dock-stowed] * {
+  visibility: hidden !important;
+}
+
+/* How wide a tool is drawn at most where it says nothing of its own. They stand in the components layer, so
+   that a tool's own max-width utility wins over them: max-w-screen on a narrow screen, a cap for a band. */
+@layer components {
+  /* A tool floating over the table is drawn no wider than the table's part of the screen, less a gap at each
+     side, so that it neither reaches over the panels docked beside the table nor under the menu button once
+     they narrow the table: a toolbar wraps its row to it. TableBoundDirective and WidgetPlaceDirective mark
+     the tools they keep to the table; a tool docked at an edge is as wide as docking draws it. */
+  [data-table-fit]:not([data-docked-tool]) {
+    max-width: calc(var(--axe-table-width) - 16px);
+  }
+
+  /* A tool docked in a band at the top or the bottom stands beside what else is docked there at the width it
+     is laid out at, which is no wider than the band, between the columns: a toolbar wraps its row to it. */
+  [data-docked-tool='top'],
+  [data-docked-tool='bottom'] {
+    max-width: var(--axe-table-width);
+  }
+}
+
+/* What a panel holds is laid out by how much room the panel gives it, docked at an edge of the screen or floating
+   made small: narrow: in a body too narrow for its usual layout, as a column docked at a side is, and low: in one
+   too low for it, as a band docked at the top or the foot is. PanelTabSlotComponent marks the body (see
+   panelBodyFit). */
+@custom-variant narrow (&:where([data-panel-narrow] *));
+
+@custom-variant low (&:where([data-panel-low] *));
+
+/* A tool docked at an edge of the screen is laid out for the edge it stands at: down a column at the left or
+   the right, along a band at the top or the foot. ToolDockDirective marks the side in data-docked-tool. */
+@custom-variant docked-column (&:where([data-docked-tool='left'], [data-docked-tool='right'], [data-docked-tool='left'] *, [data-docked-tool='right'] *));
+
+@custom-variant docked-band (&:where([data-docked-tool='top'], [data-docked-tool='bottom'], [data-docked-tool='top'] *, [data-docked-tool='bottom'] *));
+
+/* The dense layout a reader may choose on a wide screen: DenseLayoutService marks the root of every document
+   the app draws into with data-dense while it is on, and a class under dense: is what a part draws then. */
+@custom-variant dense (&:where([data-dense] *));
 
 /* The screen laid over a stream. The background is taken out, and the loading display is kept off the
    stream as well. While the root element keeps a background, the canvas is painted in that colour even with

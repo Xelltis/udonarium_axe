@@ -168,13 +168,18 @@ export class JukeboxComponent {
     });
   });
 
-  /** The library's rows: each file listed with the tag it is filed under, looked up once per change. */
+  /**
+   * The library's rows: each file listed with the tag it is filed under, looked up once per change,
+   * and whether it is music, which may also be played as a jingle, rather than an effect or a
+   * background sound.
+   */
   protected readonly rows = computed(() =>
     this.audios().map((audio) => {
       const filed = AudioTag.get(audio.identifier);
       if (filed) this.objectChange.versionOf(filed.identifier)();
       const tag = filed?.tag || 'BGM';
-      return { audio, tag, isBackgroundSound: tag === AUDIO_TAG_BGS };
+      const isBackgroundSound = tag === AUDIO_TAG_BGS;
+      return { audio, tag, isBackgroundSound, isMusic: tag !== 'SE' && !isBackgroundSound };
     })
   );
 
@@ -521,6 +526,14 @@ export class JukeboxComponent {
    */
   playBGM(audio: AudioFile) {
     this.playback.play(audio);
+  }
+
+  /**
+   * Plays a track once for the whole room as a jingle, from its jingle button: the music playing is
+   * held where it is and goes on from there once the jingle is over.
+   */
+  playJingle(audio: AudioFile): void {
+    this.playback.playJingle(audio);
   }
 
   /** Stops the room's BGM, but only if this track is the one playing. */

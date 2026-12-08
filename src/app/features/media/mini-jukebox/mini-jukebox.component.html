@@ -1,10 +1,15 @@
 <div
+  data-screen-edge
   class="player group rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md absolute top-0 left-0 z-100 w-75 overflow-hidden border border-solid text-[13px] [backdrop-filter:blur(24px)_saturate(1.5)] transition-[width,border-radius] duration-150 ease-[ease] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
   [class.rounded-[28px]!]="isMinimized()"
   [style.width.px]="isMinimized() ? 56 : null"
   [style.height.px]="isMinimized() ? 56 : null"
   #playerEl
   appDraggable
+  appTableBound
+  [tableBound.pulls]="true"
+  appToolDock="miniPlayer"
+  [toolDock.enabled]="widgets.miniPlayer()"
   [draggable.handle]="'.player-top'"
   [draggable.stack]="'.player'"
 >
@@ -20,10 +25,10 @@
       class="group/disc border-ui-border-panel bg-ui-elevated text-ui-dim relative flex size-10 shrink-0 items-center justify-center rounded-full border-2 border-solid transition-colors [&_.material-icons]:text-[22px]!"
       [class.w-9.5!]="isMinimized()"
       [class.h-9.5!]="isMinimized()"
-      [class.border-ui-accent!]="isPlaying()"
-      [class.text-ui-accent!]="isPlaying()"
-      [class.shadow-[0_0_0_3px_var(--ui-accent-glow)]]="isPlaying()"
-      [class.animate-disc-spin]="isPlaying() && !artworkUrl()"
+      [class.border-ui-accent!]="isSounding()"
+      [class.text-ui-accent!]="isSounding()"
+      [class.shadow-[0_0_0_3px_var(--ui-accent-glow)]]="isSounding()"
+      [class.animate-disc-spin]="isSounding() && !artworkUrl()"
       [class.cursor-pointer]="isMinimized()"
       (mousedown)="isMinimized() && $event.stopPropagation()"
       (click)="isMinimized() && toggleMinimize()"
@@ -31,7 +36,7 @@
       @if (artworkUrl()) {
         <img class="block size-full rounded-full object-cover" [src]="artworkUrl()" alt="" />
       } @else {
-        <i class="material-icons">{{ isMinimized() && isPlaying() ? 'volume_up' : 'album' }}</i>
+        <i class="material-icons">{{ isMinimized() && isSounding() ? 'volume_up' : 'album' }}</i>
       }
       @if (isMinimized()) {
         <div
@@ -142,7 +147,7 @@
       </span>
     </div>
 
-    <div class="flex items-center gap-0.5 px-2 pt-1 pb-2.5">
+    <div class="docked-column:flex-wrap docked-column:gap-y-1.5 flex items-center gap-0.5 px-2 pt-1 pb-2.5">
       <button
         class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-7.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors hover:border-transparent hover:shadow-none disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[20px]!"
         (click)="playPrev()"
@@ -203,10 +208,12 @@
       >
         <i class="material-icons">{{ repeatMode() === 'one' ? 'repeat_one' : 'repeat' }}</i>
       </button>
-      <div class="flex min-w-0 flex-1 items-center gap-1 pr-1 pl-0.5">
+      <div
+        class="docked-column:order-last docked-column:basis-full docked-column:px-1.5 flex min-w-0 flex-1 items-center gap-1 pr-1 pl-0.5"
+      >
         <i class="material-icons text-ui-dim shrink-0 text-[14px]!">volume_up</i>
         <input
-          class="block h-1 max-w-20 min-w-0 flex-1 [accent-color:var(--ui-accent)]"
+          class="docked-column:max-w-none block h-1 max-w-20 min-w-0 flex-1 [accent-color:var(--ui-accent)]"
           [(ngModel)]="volume"
           type="range"
           min="0"
@@ -224,11 +231,48 @@
       </button>
     </div>
 
+    @if (playback.jingle(); as jingle) {
+      <div
+        class="border-ui-border-panel flex min-w-0 items-center gap-1.5 border-t border-solid py-1 pr-2 pl-3"
+        [title]="
+          jingle.returnsTo === null
+            ? ('feature.media.jukebox.jingleThenStay' | transloco)
+            : jingle.returnsTo
+              ? ('feature.media.jukebox.jingleThenResume' | transloco: { name: jingle.returnsTo })
+              : ('feature.media.jukebox.jingleThenResumeUnnamed' | transloco)
+        "
+        data-testid="mini-jukebox-jingle"
+      >
+        <i class="material-icons text-ui-accent shrink-0 animate-[pulse_1.4s_ease-in-out_infinite] text-[14px]!"
+          >campaign</i
+        >
+        <span class="text-ui-accent shrink-0 text-[9px] font-bold tracking-widest uppercase">{{
+          'feature.media.jukebox.jingleHeading' | transloco
+        }}</span>
+        <span class="text-ui-muted min-w-0 flex-1 truncate text-[11px]" data-testid="mini-jukebox-jingle-name">{{
+          jingle.name || ('feature.media.jukebox.jingleArriving' | transloco)
+        }}</span>
+        <button
+          type="button"
+          class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors hover:border-transparent hover:shadow-none disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[16px]!"
+          (mousedown)="$event.stopPropagation()"
+          (click)="playback.skipJingle()"
+          [disabled]="!canOperate()"
+          [title]="'feature.media.jukebox.jingleSkip' | transloco"
+          data-testid="mini-jukebox-jingle-skip"
+        >
+          <i class="material-icons">skip_next</i>
+        </button>
+      </div>
+    }
+
     @if (isDeckOpen()) {
       @defer (on immediate) {
         <dj-deck></dj-deck>
       } @placeholder {
         <div class="border-ui-border-panel h-40 border-t border-solid"></div>
+      } @error {
+        <ng-container appReloadNotice />
       }
     }
 

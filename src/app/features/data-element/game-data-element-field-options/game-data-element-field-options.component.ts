@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { PieceGaugeNamesService } from '@axe/application/character/piece-gauge-names.service';
 import { ResourceSliderService } from '@axe/application/character/resource-slider.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -11,8 +12,9 @@ import {
   readDefault,
   writeDefault,
 } from '@axe/domain/character/default-value';
-import { fixedGaugeColor, gaugeColor, gaugeFixedColorOf } from '@axe/domain/character/piece-gauge';
+import { fixedGaugeColor, gaugeColor, gaugeFixedColorOf, isGaugeShownOnPiece } from '@axe/domain/character/piece-gauge';
 import {
+  hidesNumberOnChange,
   playsEffectOnChange,
   playsSoundOnChange,
   RESOURCE_SOUND_SET_OPTIONS,
@@ -20,10 +22,7 @@ import {
   soundSetOnChange,
 } from '@axe/domain/character/resource-feedback';
 import { DataElement, DataElementAttribute, DataElementFieldType } from '@axe/domain/data/data-element';
-import {
-  isTableCellField,
-  tableCellLineage,
-} from '@axe/features/data-element/game-data-element/game-data-element-utils';
+import { isTableCellField, tableCellTop } from '@axe/features/data-element/game-data-element/game-data-element-utils';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** How the settings sit beside a row on a wide sheet: small, two to a line. */
@@ -54,6 +53,7 @@ const SHEET_CLASSES =
 export class GameDataElementFieldOptionsComponent {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly resourceSliders = inject(ResourceSliderService);
+  private readonly gaugeNames = inject(PieceGaugeNamesService);
   private readonly t = inject(TRANSLATE_FN);
 
   readonly element = input.required<DataElement>();
@@ -76,7 +76,7 @@ export class GameDataElementFieldOptionsComponent {
   /** Whether the field is a cell of a table, which gives it a column heading and a gap setting. */
   isTableCellField(): boolean {
     const element = this.element();
-    for (const node of tableCellLineage(element)) this.objectChange.versionOf(node.identifier)();
+    this.objectChange.versionOf(tableCellTop(element).identifier)();
     return isTableCellField(element);
   }
 
@@ -271,14 +271,22 @@ export class GameDataElementFieldOptionsComponent {
     return this.element().isNumberResource;
   }
 
-  /** Whether the resource is shown as a bar on the piece on the table. */
+  /** Whether the resource is shown as a bar on the piece on the table, by its own choice or the room's names. */
   isPieceGauge(): boolean {
-    return this.hasFlag(DataElementAttribute.PIECE_GAUGE);
+    const element = this.element();
+    this.objectChange.versionOf(element.identifier)();
+    return isGaugeShownOnPiece(element, this.gaugeNames.roomNames());
   }
 
-  /** Shows the resource as a bar on the piece, or takes the bar away. */
+  /**
+   * Shows the resource as a bar on the piece, or takes the bar away. The choice is written down either
+   * way, so a resource taken off the room's names stays off.
+   */
   togglePieceGauge(): void {
-    if (this.canShowPieceGauge()) this.toggleFlag(DataElementAttribute.PIECE_GAUGE);
+    if (!this.canShowPieceGauge()) return;
+    const element = this.element();
+    element.setAttribute(DataElementAttribute.PIECE_GAUGE, this.isPieceGauge() ? 'false' : 'true');
+    this.objectChange.notifyChanged(element.identifier);
   }
 
   /** Whether the resource grows worse as it rises, so the bar on the piece reads the other way round. */
@@ -385,6 +393,24 @@ export class GameDataElementFieldOptionsComponent {
     if (!this.canShowChangeFeedback()) return;
     const element = this.element();
     element.setAttribute(DataElementAttribute.CHANGE_SOUND, this.playsSoundOnChange() ? 'false' : 'true');
+    this.objectChange.notifyChanged(element.identifier);
+  }
+
+  /** Whether a change to the resource is kept from floating its number over the piece. */
+  hidesNumberOnChange(): boolean {
+    const element = this.element();
+    this.objectChange.versionOf(element.identifier)();
+    return hidesNumberOnChange(element);
+  }
+
+  /**
+   * Keeps the number of a change to the resource from floating over the piece, or lets it float
+   * again. Does nothing for anything but a resource.
+   */
+  toggleChangeNumberHidden(): void {
+    if (!this.canShowChangeFeedback()) return;
+    const element = this.element();
+    element.setAttribute(DataElementAttribute.CHANGE_NUMBER_HIDDEN, this.hidesNumberOnChange() ? 'false' : 'true');
     this.objectChange.notifyChanged(element.identifier);
   }
 

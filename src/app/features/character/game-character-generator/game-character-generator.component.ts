@@ -8,6 +8,7 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { PIECE_SIZE_MAX_CELLS, PIECE_SIZE_MIN_CELLS, PIECE_SIZE_STEP_CELLS } from '@axe/domain/character/piece-size';
 import { DisclosureMode } from '@axe/domain/disclosure/disclosure';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
@@ -41,8 +42,9 @@ export class GameCharacterGeneratorComponent {
   size: number = 1;
   xml: string = '';
 
-  minSize: number = 1;
-  maxSize: number = 20;
+  readonly minSize = PIECE_SIZE_MIN_CELLS;
+  readonly maxSize = PIECE_SIZE_MAX_CELLS;
+  readonly sizeStep = PIECE_SIZE_STEP_CELLS;
 
   readonly tableBackgroundImage = signal<ImageFile>(ImageFile.createEmpty('null'));
 
@@ -54,16 +56,20 @@ export class GameCharacterGeneratorComponent {
     }, this.destroyRef);
   }
 
-  /** Whether this player's role may put pieces on the table, which the create buttons are disabled on. */
+  /**
+   * Whether this seat may bring in a character of its own (`RolePermissionService.canMake`), which the
+   * create button is disabled on: every role but a guest, a player the room offers nothing else to make
+   * among them.
+   */
   get canEdit(): boolean {
-    return this.rolePermission.canEditTabletop();
+    return this.rolePermission.canMake('own-character');
   }
 
   /**
    * Creates a character piece from the name, size and picture entered in the panel.
    *
    * The piece is owned by this player, and a game master's piece starts out shown to the game
-   * master only. Does nothing for a role that may not edit the table.
+   * master only. Does nothing for a seat that may not bring one in ({@link canEdit}).
    */
   createGameCharacter() {
     if (!this.canEdit) return;
@@ -72,9 +78,18 @@ export class GameCharacterGeneratorComponent {
     if (PeerCursor.isMyselfGameMaster) character.disclosureMode = DisclosureMode.GameMaster;
     character.update();
   }
-  /** Lays a 5x5 map mask on the table being viewed; nothing happens without one or without edit rights. */
+  /**
+   * Whether this seat may lay a mask, which the button laying one is disabled on: one that may change the
+   * board (`RolePermissionService.canEditBoard`), a mask being part of it, and may make things on the
+   * table (`RolePermissionService.canMake`), either of which the room may keep from its players.
+   */
+  get canLayMask(): boolean {
+    return this.rolePermission.canEditBoard() && this.rolePermission.canMake('thing');
+  }
+
+  /** Lays a 5x5 map mask on the table being viewed; nothing happens without one or where this seat may not lay one. */
   createGameTableMask() {
-    if (!this.canEdit) return;
+    if (!this.canLayMask) return;
     const viewTable = this.tableSelecter.viewTable;
     if (!viewTable) return;
     const tableMask = GameTableMask.create(this.t('feature.character.generator.defaultMaskName'), 5, 5, 100);

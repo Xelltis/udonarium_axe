@@ -218,6 +218,7 @@ export default defineConfig({
             { text: '画面の見かた', link: '/manual/screen' },
             { text: 'オブジェクトの基本操作', link: '/manual/objects' },
             { text: '視点とテーブル操作', link: '/manual/tabletop' },
+            { text: '卓上ディスプレイの使いかた', link: '/manual/tabletop-display' },
             { text: 'キー操作の一覧', link: '/manual/shortcuts' },
             { text: 'PLツール', link: '/manual/pl-tools' },
             { text: 'ホットバー', link: '/manual/hotbar' },
@@ -257,6 +258,7 @@ export default defineConfig({
             { text: '地形', link: '/manual/terrain' },
             { text: '3Dモデル', link: '/manual/models' },
             { text: 'マップマスク', link: '/manual/map-mask' },
+            { text: '敷き絵', link: '/manual/floor-picture' },
             { text: 'ホワイトボード', link: '/manual/white-board' },
           ],
         },
@@ -357,6 +359,7 @@ export default defineConfig({
           text: 'リリースノート',
           items: [
             { text: '一覧', link: '/release-notes/' },
+            { text: 'v1.85.0', link: '/release-notes/v1.85.0' },
             { text: 'v1.84.0', link: '/release-notes/v1.84.0' },
             { text: 'v1.83.0', link: '/release-notes/v1.83.0' },
             { text: 'v1.82.0', link: '/release-notes/v1.82.0' },

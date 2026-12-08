@@ -112,6 +112,34 @@ describe('RoomMoveRangeSettingsComponent', () => {
     expect(component.diagonalMove.value).toBe('equal');
   });
 
+  it('rounds the part cell a move leaves over as it is chosen, and an unknown way as the default', () => {
+    expect(component.moveRounding.value).toBe('down');
+
+    component.moveRounding.value = 'up';
+    expect(Config.instance.moveRounding).toBe('up');
+    expect(component.moveRounding.value).toBe('up');
+    expect(component.answersFor('moveRange')).toBe(true);
+
+    component.moveRounding.value = 'zigzag' as never;
+    expect(Config.instance.moveRounding).toBe('down');
+  });
+
+  it('asks how a move is rounded on a hex board as well as a square one', async () => {
+    table.gridType = GridType.HEX_VERTICAL;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const select = fixture.nativeElement.querySelector(
+      '[data-testid="room-settings-move-rounding"]'
+    ) as HTMLSelectElement | null;
+
+    expect(select?.value).toBe('down');
+
+    select!.value = 'nearest';
+    select!.dispatchEvent(new Event('change'));
+
+    expect(Config.instance.moveRounding).toBe('nearest');
+  });
+
   it('writes whether a move on a table with no grid is drawn as straight legs', () => {
     component.pathMove.value = true;
     expect(Config.instance.pathMove).toBe(true);
@@ -134,9 +162,11 @@ describe('RoomMoveRangeSettingsComponent', () => {
     component.moveRangeEnabled.value = false;
     component.setPiecePassage('samePartyPassage', 'pass');
     component.cellDistanceUnit.value = 'foot';
+    component.moveRounding.value = 'up';
 
     expect(Config.instance.moveRangeEnabled).toBeNull();
     expect(Config.instance.samePartyPassage).toBeNull();
     expect(Config.instance.cellDistanceUnit).toBeNull();
+    expect(Config.instance.moveRounding).toBeNull();
   });
 });

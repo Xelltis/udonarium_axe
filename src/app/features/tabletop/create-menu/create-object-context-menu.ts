@@ -11,6 +11,7 @@ import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import { GROUND_AMBIENCE_KINDS } from '@axe/domain/effect/ambience/ambience-kind';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { Party } from '@axe/domain/party/party';
+import type { Making } from '@axe/domain/peer/play-limits';
 
 /** The table's create menu at a point, as the menus of the objects standing on the table offer it. */
 export interface CreateObjectMenu {
@@ -27,6 +28,18 @@ export interface CreateMenuHands {
   readonly makeManyDice: (position: PointerCoordinate) => void;
   /** Asks which pictures to make a deck of, then makes it. */
   readonly makeDeck: (position: PointerCoordinate) => void;
+  /** Asks which picture to lay on the floor, then lays it with its middle at the point. */
+  readonly makeFloorPicture: (position: PointerCoordinate) => void;
+  /**
+   * Whether this seat may change the board (`RolePermissionService.canEditBoard`), without which what
+   * is part of it is not offered to make.
+   */
+  readonly editsBoard: () => boolean;
+  /**
+   * Whether this seat may make what an entry makes (`RolePermissionService.canMake`), without which
+   * the entry is not offered.
+   */
+  readonly makes: (making: Making) => boolean;
 }
 
 /**
@@ -48,15 +61,70 @@ export interface CreateEntry {
   readonly standsByItself?: boolean;
   /** Whether only the table's own menu offers it, and not the menus of the objects standing on it. */
   readonly tableOnly?: boolean;
+  /** Whether what it makes is part of the board, which is offered only to a seat that may change the board. */
+  readonly board?: boolean;
+  /**
+   * What making it is to the limits a room puts on its players (`Making`), for it and what it holds:
+   * a range for the ranges, and any other thing where it is not said.
+   */
+  readonly making?: Making;
 }
 
 /**
- * Everything the table can have made on it, in two halves.
+ * Everything the table can have made on it, in two halves, less what this seat may not make: what is
+ * part of the board where it may not change the board (`CreateMenuHands.editsBoard`), as the masks,
+ * the terrain, the pictures laid on the floor, the lights and the ambience, and what the room keeps
+ * it from making (`CreateMenuHands.makes`, by each entry's `making`), as everything but the ranges
+ * where a player is kept from making things. Each entry makes only while it would still be offered,
+ * as a thing taken up from the dock is put down later, and a menu opened before the room changed is
+ * picked from after.
  *
  * The halves let the table's rotating menu spread the create items over two spokes instead of
  * piling them all onto one group; everything else takes them as one list.
  */
 export function createEntryGroups(hands: CreateMenuHands): [CreateEntry[], CreateEntry[]] {
+  const offered = (entries: CreateEntry[]) =>
+    entries
+      .filter((entry) => mayMakeEntry(hands, entry.board === true, entry.making ?? 'thing'))
+      .map((entry) => madeWhileOffered(entry, hands));
+  const [first, second] = everyCreateEntry(hands);
+  return [offered(first), offered(second)];
+}
+
+/** Whether this seat may make what an entry makes: part of the board or not, and what making it is. */
+function mayMakeEntry(hands: CreateMenuHands, board: boolean, making: Making): boolean {
+  return hands.makes(making) && (!board || hands.editsBoard());
+}
+
+/**
+ * An entry, and what it holds, making only while this seat may still make it when it is made, as the
+ * entry it is under may be: part of the board where either is, and the making the entry says, or the
+ * one it is under says.
+ */
+function madeWhileOffered(
+  entry: CreateEntry,
+  hands: CreateMenuHands,
+  board = entry.board === true,
+  making: Making = entry.making ?? 'thing'
+): CreateEntry {
+  const make = entry.make;
+  return {
+    ...entry,
+    ...(make
+      ? { make: (position: PointerCoordinate) => (mayMakeEntry(hands, board, making) ? make(position) : undefined) }
+      : {}),
+    ...(entry.children
+      ? {
+          children: entry.children.map((child) =>
+            madeWhileOffered(child, hands, board || child.board === true, child.making ?? making)
+          ),
+        }
+      : {}),
+  };
+}
+
+/** Everything the table can have made on it, in its two halves, whoever is asking. */
+function everyCreateEntry(hands: CreateMenuHands): [CreateEntry[], CreateEntry[]] {
   const { actions, t, select } = hands;
   const made = (
     id: string,
@@ -85,12 +153,25 @@ export function createEntryGroups(hands: CreateMenuHands): [CreateEntry[], Creat
       madeAndPicked('character', 'person_add', 'feature.tabletop.action.createCharacter', PresetSound.piecePut, (at) =>
         actions.createGameCharacter(at)
       ),
-      made('mask', 'texture', 'feature.tabletop.action.createMask', PresetSound.cardPut, (at) =>
-        actions.createGameTableMask(at)
-      ),
-      made('terrain', 'terrain', 'feature.tabletop.action.createTerrain', PresetSound.blockPut, (at) =>
-        actions.createTerrain(at)
-      ),
+      {
+        ...made('mask', 'texture', 'feature.tabletop.action.createMask', PresetSound.cardPut, (at) =>
+          actions.createGameTableMask(at)
+        ),
+        board: true,
+      },
+      {
+        id: 'floorPicture',
+        icon: 'wallpaper',
+        name: t('feature.tabletop.action.createFloorPicture'),
+        make: (position) => hands.makeFloorPicture(position),
+        board: true,
+      },
+      {
+        ...made('terrain', 'terrain', 'feature.tabletop.action.createTerrain', PresetSound.blockPut, (at) =>
+          actions.createTerrain(at)
+        ),
+        board: true,
+      },
       made('note', 'sticky_note_2', 'feature.tabletop.action.createNote', PresetSound.cardPut, (at) =>
         actions.createTextNote(at)
       ),
@@ -108,9 +189,12 @@ export function createEntryGroups(hands: CreateMenuHands): [CreateEntry[], Creat
       ),
       rangeEntry(hands),
       solidRangeEntry(hands),
-      madeAndPicked('light', 'lightbulb', 'feature.tabletop.action.createLight', PresetSound.cardPut, (at) =>
-        actions.createLightSource(at)
-      ),
+      {
+        ...madeAndPicked('light', 'lightbulb', 'feature.tabletop.action.createLight', PresetSound.cardPut, (at) =>
+          actions.createLightSource(at)
+        ),
+        board: true,
+      },
       {
         ...madeAndPicked('whiteBoard', 'draw', 'feature.whiteBoard.action.create', PresetSound.cardPut, (at) =>
           actions.createWhiteBoard(at)
@@ -121,6 +205,7 @@ export function createEntryGroups(hands: CreateMenuHands): [CreateEntry[], Creat
         id: 'ambience',
         icon: 'water_drop',
         name: t('feature.tabletop.action.createAmbience'),
+        board: true,
         children: GROUND_AMBIENCE_KINDS.map((kind) =>
           made(`ambience-${kind}`, 'water_drop', `feature.ambience.kind.${kind}`, PresetSound.cardPut, (at) =>
             actions.createTableAmbience(at, kind)
@@ -217,6 +302,7 @@ function rangeEntry({ actions, t }: CreateMenuHands): CreateEntry {
     id: 'range',
     icon: 'radar',
     name: t('feature.tabletop.action.createRange'),
+    making: 'range',
     children: getRangeMenuEntries().map((entry) =>
       entry.variants
         ? {
@@ -235,6 +321,7 @@ function solidRangeEntry({ actions, t }: CreateMenuHands): CreateEntry {
     id: 'solidRange',
     icon: 'blur_circular',
     name: t('feature.tabletop.action.createSolidRange'),
+    making: 'range',
     children: getSolidRangeMenuItems().map((item) => ({
       id: `solidRange-${item.typeName}-${item.kind}`,
       icon: 'blur_circular',
@@ -251,6 +338,7 @@ function solidRangeEntry({ actions, t }: CreateMenuHands): CreateEntry {
 export interface GatherPartyHands {
   readonly isGameMaster: boolean;
   readonly parties: readonly Party[];
+  /** The members gathering a party may set out, those the master has put out of sight left out. */
   readonly membersOf: (party: Party) => readonly { readonly isVisibleOnTable: boolean }[];
   readonly gather: (party: Party, bringInAway: boolean) => void;
   readonly t: TranslateFn;

@@ -5,6 +5,7 @@ import {
   battleGaugeChanges,
   isBattleDefeat,
   normalizeBattleScene,
+  withPictureEffects,
 } from '@axe/domain/battle/battle-scene';
 import { AS_MADE, MODEL_AS_MADE, modelLookOf, writeModelLook } from '@axe/domain/tabletop/model-look';
 import { MAX_MODEL_SETUP_TEXT } from '@axe/domain/tabletop/piece-model';
@@ -35,7 +36,7 @@ describe('normalizeBattleScene()', () => {
         identifier: 'hero',
         name: 'hero',
         image: '',
-        gauges: [{ name: 'MP', before: 10, after: 7, max: 20, inverted: false, color: '' }],
+        gauges: [{ name: 'MP', before: 10, after: 7, max: 20, inverted: false, color: '', hidesNumber: false }],
         defeated: false,
         facing: null,
         model: null,
@@ -111,6 +112,21 @@ describe('normalizeBattleScene()', () => {
     expect(gauges({ color: 'red; background: url(x)' })).toBe('');
   });
 
+  it('keeps the number of a bar back only where the sender said so, as an older version says nothing', () => {
+    const hides = (raw: Record<string, unknown>) =>
+      normalizeBattleScene({
+        key: 'k1',
+        attackerSide: 'left',
+        attacker: fighter('hero', { gauges: [{ name: 'HP', before: 10, after: 7, max: 20, inverted: false, ...raw }] }),
+        defenders: [fighter('goblin')],
+      })!.attacker.gauges[0].hidesNumber;
+
+    expect(hides({ hidesNumber: true })).toBe(true);
+    expect(hides({})).toBe(false);
+    expect(hides({ hidesNumber: 'true' })).toBe(false);
+    expect(hides({ hidesNumber: 1 })).toBe(false);
+  });
+
   it('plays nothing without somebody striking or somebody struck', () => {
     expect(normalizeBattleScene(null)).toBeNull();
     expect(normalizeBattleScene({ defenders: [fighter('goblin')] })).toBeNull();
@@ -134,7 +150,9 @@ describe('normalizeBattleScene()', () => {
 
     expect(scene?.attackerSide).toBe('left');
     expect(scene?.theme).toBe('fantasy-day');
-    expect(scene?.attacker.gauges).toEqual([{ name: 'HP', before: 0, after: 0, max: 0, inverted: false, color: '' }]);
+    expect(scene?.attacker.gauges).toEqual([
+      { name: 'HP', before: 0, after: 0, max: 0, inverted: false, color: '', hidesNumber: false },
+    ]);
     expect(scene?.defenders).toHaveLength(1);
     expect(scene?.effect).toBe('');
     expect(scene?.secret).toBe(false);
@@ -153,14 +171,14 @@ describe('battleGaugeChanges()', () => {
         { name: 'HP', before: 12, after: 4, max: 12, inverted: false },
         { name: 'MP', before: 5, after: 5, max: 5, inverted: false },
         { name: '狂気', before: 1, after: 3, max: 10, inverted: true },
-        { name: '気力', before: 1, after: 3, max: 10, inverted: false },
+        { name: '気力', before: 1, after: 3, max: 10, inverted: false, hidesNumber: true },
       ],
     };
 
     expect(battleGaugeChanges(struck)).toEqual([
-      { name: 'HP', delta: -8, hurt: true },
-      { name: '狂気', delta: 2, hurt: true },
-      { name: '気力', delta: 2, hurt: false },
+      { name: 'HP', delta: -8, hurt: true, hidesNumber: false },
+      { name: '狂気', delta: 2, hurt: true, hidesNumber: false },
+      { name: '気力', delta: 2, hurt: false, hidesNumber: true },
     ]);
   });
 });
@@ -212,6 +230,31 @@ describe('the way a fighter faces, carried in a scene', () => {
   it('stands a fighter as drawn where an older version sends no way, or one it does not know', () => {
     expect(scene()?.attacker.facing).toBeNull();
     expect(scene('up')?.attacker.facing).toBeNull();
+  });
+});
+
+describe('the effects on a fighter’s picture, carried in a scene', () => {
+  const scene = (attacker: Record<string, unknown>) =>
+    normalizeBattleScene({ key: 'k', attackerSide: 'left', attacker, defenders: [fighter('goblin')] });
+
+  it('reads the effects its picture showed as they were sent', () => {
+    expect(scene(fighter('hero', { pictureEffects: ' color:silhouette/black glow:yellow ' }))?.attacker).toMatchObject({
+      pictureEffects: 'color:silhouette/black glow:yellow',
+    });
+  });
+
+  it('carries no field for a fighter showing none, as an older version sends it, or one sent as anything but text', () => {
+    for (const sent of [undefined, '', '  ', 7, { kind: 'tint' }]) {
+      expect(scene(fighter('hero', { pictureEffects: sent }))?.attacker).not.toHaveProperty('pictureEffects');
+    }
+    expect(withPictureEffects(fighter('hero') as unknown as BattleFighter, ' ')).not.toHaveProperty('pictureEffects');
+  });
+
+  it('passes over a field it does not know, as an older version passes over the effects', () => {
+    const read = scene(fighter('hero', { pictureEffects: 'color:mono', aura: 'spin' }))?.attacker;
+
+    expect(read).toMatchObject({ identifier: 'hero', pictureEffects: 'color:mono' });
+    expect(read).not.toHaveProperty('aura');
   });
 });
 

@@ -1,3 +1,5 @@
+import { isElementNode } from '@axe/core/util/dom-node';
+
 /** What laying a ruler with the pointer needs of the ruler. */
 export interface RulerHands {
   inHand(): boolean;
@@ -27,7 +29,7 @@ const SWALLOWED = ['mousedown', 'touchstart', 'click', 'dblclick'] as const;
  * none is picked up or moved by laying it; the controls over the table are pressed as ever.
  */
 export function handRulerPressesOn(root: HTMLElement, ruler: RulerHands): () => void {
-  const isControl = (event: Event) => event.target instanceof Element && event.target.closest(CONTROLS) !== null;
+  const isControl = (event: Event) => isElementNode(event.target) && event.target.closest(CONTROLS) !== null;
   const swallow = (event: Event) => {
     event.stopPropagation();
     if (event.cancelable) event.preventDefault();

@@ -8,6 +8,7 @@ import { NamedCueService } from '@axe/application/media/named-cue.service';
 import { TableBgmService } from '@axe/application/media/table-bgm.service';
 import { BoardSceneLoader } from '@axe/application/tabletop/board-scene-loader';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
+import { DoorService } from '@axe/application/tabletop/door.service';
 import { TableTriggerService } from '@axe/application/tabletop/table-trigger.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -31,6 +32,7 @@ import {
   clampSwitchSpawn,
   SwitchAction,
   SwitchDefinition,
+  SwitchDoor,
   SwitchSpawn,
   SwitchTableSetting,
   SwitchTargetRef,
@@ -109,6 +111,7 @@ export class SwitchPressService {
   private readonly objectStore = inject(ObjectStore);
   private readonly triggers = inject(TableTriggerService);
   private readonly concealment = inject(ConcealmentService);
+  private readonly doors = inject(DoorService);
   private readonly fire = inject(TriggerFireService);
   private readonly images = inject(ImageStorage);
   private readonly audios = inject(AudioStorage);
@@ -249,7 +252,7 @@ export class SwitchPressService {
         return;
       case 'reveal': {
         const found = this.concealment.find(action.target, this.concealment.concealed());
-        if (found) this.concealment.reveal(found);
+        if (found) this.concealment.revealByHand(found);
         return;
       }
       case 'conceal': {
@@ -257,6 +260,9 @@ export class SwitchPressService {
         if (found) this.concealment.conceal(found);
         return;
       }
+      case 'door':
+        this.workDoor(action);
+        return;
       case 'removeSelf':
         context.removesSelf = true;
         return;
@@ -319,6 +325,24 @@ export class SwitchPressService {
         this.chat.asMastersWords(() => this.chat.sendSystemMessageToTab(tab, line));
         return;
     }
+  }
+
+  /**
+   * Opens, shuts or turns the door a switch names, as the master's mechanism does (see
+   * `DoorService.setOpenByMechanism`): locked or not, shown to the presser or not.
+   *
+   * The door is found by where it was chosen anywhere in the room, else by its name, and is worked
+   * only where it is still a door standing on the table being looked at. One put out of sight, taken
+   * away or made into something else is left alone without a word, as a thing a reveal or a conceal
+   * cannot find is.
+   */
+  private workDoor(action: SwitchDoor): void {
+    const table = this.tableSelecter.viewTable;
+    const terrains = this.objectStore.getObjects<Terrain>(Terrain);
+    const door = findByReference(terrains, action.target.identifier, action.target.name.trim())?.thing;
+    if (!table || !door || !door.isDoor || door.parent !== table) return;
+    if (action.move === 'toggle') this.doors.toggleByMechanism(door);
+    else this.doors.setOpenByMechanism(door, action.move === 'open');
   }
 
   /** The table a switch names, by where it was chosen, else by its name. */

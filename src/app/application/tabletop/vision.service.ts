@@ -1,4 +1,5 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -16,6 +17,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { Party } from '@axe/domain/party/party';
 import { partyIdsOwnedBy } from '@axe/domain/party/party-membership';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { CONCEALED_LOCATION, knowsOfOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
 import type { CellRect } from '@axe/domain/tabletop/cell-rectangles';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import {
@@ -25,9 +27,9 @@ import {
   cellGridOf,
   cellIndexAt,
   cellIndexOf,
-  forEachCellInBox,
   sameCellGrid,
 } from '@axe/domain/tabletop/fog/cell-grid';
+import { isTurnedBoxUnexplored, isUnexploredAt } from '@axe/domain/tabletop/fog/fog-cover';
 import { fogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
 import {
   DEFAULT_FOG_COLOR,
@@ -42,21 +44,15 @@ import { computeVisibleCellsFor, VisibleCellsOptions } from '@axe/domain/tableto
 import { visibleCellsLightKey, VisibleCellsMemo, visionSourceKey } from '@axe/domain/tabletop/fog/visible-cells-memo';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { groundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
-import {
-  FLAT_GROUND,
-  groundLiftOfBlock,
-  GroundSurface,
-  groundSurfaceOf,
-} from '@axe/domain/tabletop/ground/ground-surface';
+import { FLAT_GROUND, GroundSurface, groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
 import { SegmentIndexes } from '@axe/domain/tabletop/los/segment-index';
 import { groundHeightsOn } from '@axe/domain/tabletop/move/landing-height';
 import { pieceCentreOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
-import { terrainBoxOf } from '@axe/domain/tabletop/terrain-box';
 import { brightestCleared, CoverLighting, terrainCoverOf, TerrainFogCover } from '@axe/domain/tabletop/terrain-cover';
-import { terrainBasePx, terrainTopPx } from '@axe/domain/tabletop/terrain-height';
+import { terrainTopPx } from '@axe/domain/tabletop/terrain-height';
 import { seenByParty, tokenVisibleTo } from '@axe/domain/tabletop/token-sight';
 import {
   computeLightBeam,
@@ -64,12 +60,17 @@ import {
   computeWallLights,
   computeWallSilhouettes,
   darknessAlphaFor,
+  guestSeatOf,
+  isOwnEye,
+  isPartyEye,
   isPointVisible,
   type LightBeam,
   type LightGlow,
   objectBrightnessFor,
   type OverlayVision,
   ownedSources,
+  partyEyeOwners,
+  playersAmong,
   type SceneLight,
   type SceneViewer,
   type SceneVisionSource,
@@ -85,7 +86,7 @@ import {
   collectLights,
   collectSegments,
 } from '@axe/domain/tabletop/vision-scene-assembly';
-import { VisionType } from '@axe/domain/tabletop/vision-types';
+import { collectBlockingCells } from '@axe/domain/tabletop/vision-scene-standing';
 
 const GEOMETRY_THROTTLE_MS = 40;
 
@@ -211,6 +212,7 @@ export class VisionService {
   }
   private readonly destroyRef = inject(DestroyRef);
   private readonly links = inject(PieceLinksService);
+  private readonly names = inject(PieceNameService);
 
   readonly previewAsUserId = signal<string | null>(null);
   private readonly geometryEpoch = signal(0);
@@ -305,30 +307,20 @@ export class VisionService {
       if (preview) {
         const asGuest = preview === GUEST_PERSONA || PeerCursor.findByUserId(preview)?.isGuest;
         return asGuest
-          ? { userId: preview, isGameMaster: false, visionOwnerIds: this.playerVisionOwnerIds() }
+          ? guestSeatOf(preview, this.playerVisionOwnerIds())
           : { userId: preview, isGameMaster: false, partyIds: this.partyIdsOf(preview) };
       }
       const my = PeerCursor.myCursor;
-      if (my?.isGuest) {
-        return { userId: my.userId, isGameMaster: false, visionOwnerIds: this.playerVisionOwnerIds() };
-      }
+      if (my?.isGuest) return guestSeatOf(my.userId, this.playerVisionOwnerIds());
       const userId = my?.userId ?? '';
       return { userId, isGameMaster: my?.isGameMaster ?? false, partyIds: this.partyIdsOf(userId) };
     },
     { equal: sameViewer }
   );
 
-  /**
-   * Whose eyes make up the party's map.
-   *
-   * The players at the table, so that what the game master keeps aside stays theirs to know.
-   * With no player at the table at all every piece counts instead, which is a room being set
-   * up or run by one person: there is nobody for the master to be keeping anything from.
-   */
+  /** Whose eyes make up the party's map (see `partyEyeOwners`). */
   private partyOwnerIds(sources: readonly SceneVisionSource[]): Set<string> {
-    const players = this.playerVisionOwnerIds();
-    if (players.length > 0) return new Set(players);
-    return new Set(sources.map((source) => source.owner).filter((owner) => owner.length > 0));
+    return partyEyeOwners(this.playerVisionOwnerIds(), sources);
   }
 
   private shownVisionIds(): Set<string> {
@@ -340,10 +332,7 @@ export class VisionService {
   }
 
   private playerVisionOwnerIds(): string[] {
-    return this.objectStore
-      .getObjects<PeerCursor>(PeerCursor)
-      .filter((cursor) => cursor.isPlayer && cursor.userId.length > 0)
-      .map((cursor) => cursor.userId);
+    return playersAmong(this.objectStore.getObjects<PeerCursor>(PeerCursor));
   }
 
   /** The parties a user is in, by the characters they own and the parties that name them as players. */
@@ -354,10 +343,15 @@ export class VisionService {
     return partyIdsOwnedBy(this.objectStore.getObjects<GameCharacter>(GameCharacter), userId, parties);
   }
 
+  /**
+   * The table in view, read again as another comes into view or a field of it is written. What stands
+   * on it, the blocks, the ground and the areas, is followed through `standingEpoch` and
+   * `geometryEpoch`, which gather a stroke of the brush into one reading.
+   */
   private currentTable(): GameTable | null {
     this.objectChange.versionOf(this.tableSelecter.identifier)();
     const table = this.tableSelecter.viewTable;
-    if (table) this.objectChange.versionOf(table.identifier)();
+    if (table) this.objectChange.fieldsVersionOf(table.identifier)();
     return table;
   }
 
@@ -424,23 +418,7 @@ export class VisionService {
     const grid = this.cellGrid();
     const table = this.currentTable();
     if (!grid || !table) return null;
-    const ground = this.raisedGround();
-    const cells = new CellBits(cellCount(grid));
-    const tops = new Float32Array(cellCount(grid));
-    const bases = new Float32Array(cellCount(grid)).fill(Infinity);
-    for (const terrain of table.terrains) {
-      if (!terrain.hasWall || !terrain.blocksSightNow || surfaceOf(terrain) !== 'floor') continue;
-      const box = terrainBoxOf(terrain, grid.sizePx);
-      const lift = groundLiftOfBlock(ground, grid.sizePx, terrain);
-      const top = terrainTopPx(terrain, grid.sizePx) + lift;
-      const base = terrainBasePx(terrain, grid.sizePx) + lift;
-      forEachCellInBox(grid, box.minX, box.minY, box.maxX, box.maxY, (cell) => {
-        cells.set(cell);
-        if (top > tops[cell]) tops[cell] = top;
-        if (base < bases[cell]) bases[cell] = base;
-      });
-    }
-    return { cells, tops, bases };
+    return collectBlockingCells(table.terrains, grid, this.raisedGround());
   });
 
   /** How high the raised ground stands under the middle of each cell of the fog, or null where it is flat. */
@@ -496,24 +474,16 @@ export class VisionService {
         const players = this.partyOwnerIds(scene.visionSources);
         const viewer = this.viewer();
         const shown = this.shownVisionIds();
-        // Sight belongs to the piece standing on the table. A piece nobody has claimed is the
-        // party's eyes all the same — user ids change between connections, and nothing on the
-        // piece says whose it is. A piece marked as the game master's is theirs to keep aside,
-        // claimed or not: a monster set out on the board is not one of the party's eyes.
         for (const source of scene.visionSources) {
-          const communal = source.owner === '' && !source.isNpc;
-          const wanted =
-            communal ||
-            players.has(source.owner) ||
-            shown.has(source.sourceId) ||
-            viewerShares(viewer, source.owner, source.partyId);
+          const party = isPartyEye(source, players);
+          const wanted = party || shown.has(source.sourceId) || viewerShares(viewer, source.owner, source.partyId);
           if (!wanted) continue;
           const cells = this.cellsMemo.recall(source.sourceId, visionSourceKey(source), surroundings, () => {
             perfCounters.bump(PERF_VISION_CELLS_MISS);
             return computeVisibleCellsFor(source, options);
           });
           perSource.set(source.sourceId, cells);
-          if (communal || players.has(source.owner)) shared.or(cells);
+          if (party) shared.or(cells);
         }
         this.cellsMemo.keepOnly(new Set(scene.visionSources.map((source) => source.sourceId)));
         return { grid, perSource, shared };
@@ -533,8 +503,7 @@ export class VisionService {
       const mine = new CellBits(cellCount(cells.grid));
       let any = false;
       for (const source of scene.visionSources) {
-        if (source.type === VisionType.BLIND) continue;
-        if (source.owner !== '' && !viewerShares(viewer, source.owner, source.partyId)) continue;
+        if (!isOwnEye(viewer, source)) continue;
         const own = cells.perSource.get(source.sourceId);
         if (!own) continue;
         mine.or(own);
@@ -666,6 +635,25 @@ export class VisionService {
   isTerrainHiddenByFog(terrain: Terrain): boolean {
     const cover = this.terrainFogCover(terrain);
     return cover !== null && !cover.cleared.some((cell) => cell);
+  }
+
+  /**
+   * Whether the fog lies over the whole of a box laid on the floor and turned about its middle, as a
+   * picture laid there is, which is then not drawn for this seat at all: no cell whose middle it covers
+   * is ground the party has walked to, nor, for a box covering the middle of none, the ground under its
+   * own middle, as `isTurnedBoxUnexplored` judges it for the video of a recording too. The box is given
+   * by its corner at the north-west and its size before it was turned, in table pixels. Never for the
+   * game master, nor where there is no fog.
+   */
+  isFloorBoxHiddenByFog(
+    box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number },
+    rotateDeg: number
+  ): boolean {
+    if (this.viewer().isGameMaster) return false;
+    const explored = this.exploredCells();
+    const cells = this.visionCells();
+    if (!explored || !cells) return false;
+    return isTurnedBoxUnexplored({ grid: cells.grid, explored }, box, rotateDeg);
   }
 
   /**
@@ -856,9 +844,7 @@ export class VisionService {
     const explored = this.exploredCells();
     const cells = this.visionCells();
     if (!explored || !cells) return false;
-    const index = cellIndexAt(cells.grid, x, y);
-    if (index < 0) return false;
-    return !explored.get(index);
+    return isUnexploredAt({ grid: cells.grid, explored }, x, y);
   }
 
   /**
@@ -1066,7 +1052,7 @@ export class VisionService {
   isTokenVisible(character: GameCharacter): boolean {
     const scene = this.scene();
     const viewer = this.viewer();
-    const judged = this.links.bodyOf(character) ?? character;
+    const judged = this.links.seenAs(character);
     return tokenVisibleTo(
       {
         scene,
@@ -1107,11 +1093,45 @@ export class VisionService {
    * speakers in the chat.
    *
    * A list would otherwise name what the table keeps in the dark or under the fog, so a piece on
-   * the table is listed only where it is drawn. Anything off the table, in a tab of its own or in
-   * the graveyard, is not the table's to hide. A part is listed where its body would be.
+   * the table is listed only where it is drawn. One the game master has put out of sight is listed
+   * for the game master and for its owner, and for nobody else: a game master looking at the table
+   * as a player would is shown what that player is. Anything else off the table, in a tab of its
+   * own or in the graveyard, is not the table's to hide. A part is listed where its body would be.
    */
   mayBeListed(character: GameCharacter): boolean {
-    return character.location.name !== 'table' || this.isTokenVisible(character);
+    const place = character.location.name;
+    if (place === CONCEALED_LOCATION) return this.knowsOfConcealed(character);
+    return place !== 'table' || this.isTokenVisible(character);
+  }
+
+  /**
+   * Whether a character may be offered by name to this reader, as among the pieces to speak as, to
+   * act as or to aim at: one that may be listed and whose name is not kept from them.
+   */
+  mayBeNamed(character: GameCharacter): boolean {
+    return this.mayBeListed(character) && !this.names.isKept(character);
+  }
+
+  /**
+   * Whether a character may be named in what one seat hands round to the whole room, whoever hands
+   * it: its name is not hidden, and the players between them may list it, as one off the table that
+   * is not put out of sight, or one on the table the party sees (see {@link isSeenByParty}). The game
+   * master who hands it round sees the whole board, so their own view cannot answer.
+   */
+  mayBeNamedToRoom(character: GameCharacter): boolean {
+    if (this.names.said(character) !== character.name) return false;
+    const place = character.location.name;
+    if (place === CONCEALED_LOCATION) return false;
+    return place !== 'table' || this.isSeenByParty(character);
+  }
+
+  /**
+   * Whether this reader knows of a piece the game master has put out of sight: the game master
+   * does, and so does the one who owns it, whose piece it stays while it is away. The same rule
+   * decides which windows about a thing out of sight stay open (`knowsOfOutOfSight`).
+   */
+  knowsOfConcealed(character: GameCharacter): boolean {
+    return knowsOfOutOfSight(character, this.viewer());
   }
 
   /**

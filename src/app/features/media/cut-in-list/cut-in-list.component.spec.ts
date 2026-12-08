@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
@@ -12,6 +13,7 @@ import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { CutInListComponent } from '@axe/features/media/cut-in-list/cut-in-list.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { UiListDetailComponent } from '@axe/ui/components/list-detail/list-detail.component';
 
 /** The first of the samples a room starts with. */
 const SAMPLE = DEFAULT_CUT_IN_SEEDS[0].identifier;
@@ -218,6 +220,21 @@ describe('CutInListComponent', () => {
       expect(root.textContent).not.toContain(t('feature.media.cutIn.selectFromList'));
       expect(hasButton(root, t('feature.media.cutIn.save'))).toBe(true);
       expect(hasButton(root, t('feature.media.cutIn.delete'))).toBe(true);
+    });
+
+    it('turns to a cut-in made from its add button, and keeps the list where the seat may no longer make one', async () => {
+      const root = await drawn();
+      const pane = fixture.debugElement.query(By.directive(UiListDetailComponent))
+        .componentInstance as UiListDetailComponent;
+      const add = root.querySelector<HTMLButtonElement>(`button[title="${t('feature.media.cutIn.createNew')}"]`)!;
+
+      PeerCursor.myCursor = { role: PeerRole.Guest, identifier: 'seat-cursor' } as PeerCursor;
+      add.click();
+      expect([component.cutIns().length, pane.detailShown()]).toEqual([2, false]);
+
+      PeerCursor.myCursor = { role: PeerRole.Player, identifier: 'seat-cursor' } as PeerCursor;
+      add.click();
+      expect([component.cutIns().length, pane.detailShown()]).toEqual([3, true]);
     });
 
     it('adds a cut-in to the list from its add button', async () => {

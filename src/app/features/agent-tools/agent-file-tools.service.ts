@@ -5,6 +5,7 @@ import { RoomFilesService } from '@axe/application/file/room-files.service';
 import { RoomSnapshotService } from '@axe/application/file/room-snapshot.service';
 import { SaveDataService } from '@axe/application/file/save-data.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
 import { type AgentFileContent, MAX_AGENT_FILE_BYTES } from '@axe/core/agent/agent-tools';
@@ -59,6 +60,7 @@ export class AgentFileTools {
   private readonly snapshots = inject(RoomSnapshotService);
   private readonly confirm = inject(ConfirmService);
   private readonly characters = inject(CharacterImportService);
+  private readonly permission = inject(RolePermissionService);
   private readonly t = inject(TRANSLATE_FN);
 
   readonly handlers: Readonly<Record<string, AgentHandler>> = {
@@ -134,13 +136,17 @@ export class AgentFileTools {
 
   /**
    * Puts a saved room in place of the one in play, once the person at the seat agrees on their screen:
-   * a minute is given, and an answer not given, or a call the AI gave up on, loads nothing.
+   * a minute is given, and an answer not given, or a call the AI gave up on, loads nothing. A seat the
+   * room keeps from bringing a room in is refused before anybody is asked.
    */
   private async loadRoom(args: Readonly<Record<string, unknown>>, signal: AbortSignal): Promise<unknown> {
     const snapshot = typeof args['snapshot'] === 'number' ? args['snapshot'] : null;
     const hasFile = args['file'] !== undefined;
     if ((snapshot === null) === !hasFile)
       throw new AgentToolError('invalid_input', 'Give exactly one of path or snapshot.');
+    if (!this.permission.canBringInRoom()) {
+      throw new AgentToolError('not_allowed', 'This room keeps its players from bringing a room in; ask the GM.');
+    }
     let file: File | null = null;
     let withheld = false;
     if (hasFile) {
@@ -176,7 +182,14 @@ export class AgentFileTools {
     }
   }
 
+  /**
+   * Takes in a character sheet as a piece of this seat's own, which a player the room offers nothing
+   * else to make may still do (`RolePermissionService.canMake`), as the import panel does.
+   */
   private async importCharacter(args: Readonly<Record<string, unknown>>): Promise<unknown> {
+    if (!this.permission.canMake('own-character')) {
+      throw new AgentToolError('not_allowed', 'This seat may not bring a character in here.');
+    }
     const url = textArg(args, 'url').trim();
     const text = textArg(args, 'text').trim();
     if (!url === !text) throw new AgentToolError('invalid_input', 'Give exactly one of url or text.');

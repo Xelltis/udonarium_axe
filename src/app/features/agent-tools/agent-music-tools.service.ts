@@ -6,7 +6,7 @@ import type { AudioFile } from '@axe/core/storage/audio-file';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { readAudioAnalysis } from '@axe/domain/media/audio-analysis';
-import { AUDIO_TAG_BGS, AudioTag } from '@axe/domain/media/audio-tag';
+import { AudioTag } from '@axe/domain/media/audio-tag';
 import { Jukebox } from '@axe/domain/media/jukebox';
 import { chooseMusic, moodWords, type MusicCandidate } from '@axe/domain/media/music-choice';
 import { Playlist } from '@axe/domain/media/playlist';
@@ -37,10 +37,7 @@ export class AgentMusicTools {
 
   /** The tracks that can be played as music: every sound this peer holds but sound effects and ambient sounds. */
   private tracks(): AudioFile[] {
-    return this.audioStorage.audios.filter((audio) => {
-      const tag = AudioTag.get(audio.identifier)?.tag ?? '';
-      return !audio.isHidden && tag !== 'SE' && tag !== AUDIO_TAG_BGS;
-    });
+    return this.audioStorage.audios.filter((audio) => !audio.isHidden && AudioTag.isMusic(audio.identifier));
   }
 
   /** The scenes this seat may know of, which are the game master's preparation: none for anyone else. */
@@ -51,13 +48,18 @@ export class AgentMusicTools {
   private list(): unknown {
     const jukebox = this.objectStore.get<Jukebox>('Jukebox');
     const playlists = Playlist.all();
+    const jingle = jukebox?.jingle ?? null;
+    const named = (identifier: string) => this.audioStorage.get(identifier)?.name ?? identifier;
     return {
       playing: jukebox?.audioIdentifier
         ? {
-            track: this.audioStorage.get(jukebox.audioIdentifier)?.name ?? jukebox.audioIdentifier,
+            track: named(jukebox.audioIdentifier),
             playlist: jukebox.playlist ? this.playback.labelOf(jukebox.playlist) : null,
             paused: !jukebox.isPlaying,
           }
+        : null,
+      jingle: jingle
+        ? { track: named(jingle.identifier), returns_to: jingle.resumes ? named(jingle.over) : null }
         : null,
       tracks: this.tracks().map((audio) => {
         const analysis = readAudioAnalysis(AudioTag.get(audio.identifier)?.analysis ?? '');

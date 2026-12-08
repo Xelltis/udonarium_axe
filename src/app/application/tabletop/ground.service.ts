@@ -2,7 +2,6 @@ import { computed, inject, Injectable, untracked } from '@angular/core';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ProtocolMarksService } from '@axe/application/sync/protocol-marks.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
-import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { applyGroundDab, GroundDab } from '@axe/domain/tabletop/ground/ground-brush';
 import { GROUND_SAMPLES_PER_CELL, GroundChunkData } from '@axe/domain/tabletop/ground/ground-chunk-data';
@@ -23,39 +22,35 @@ import {
 export class GroundService {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly tabletop = inject(TabletopService);
-  private readonly objectStore = inject(ObjectStore);
-
-  /** The ground of the table in view; flat where it keeps none. Follows every change to its chunks. */
-  readonly surface = computed<GroundSurface>(() => {
-    const table = this.tabletop.currentTableVersion();
-    this.objectChange.collectionOf('ground-field')();
-    this.objectChange.collectionOf('ground-chunk')();
-    const field = groundFieldOn(table);
-    if (!field) return FLAT_GROUND;
-    this.objectChange.versionOf(field.identifier)();
-    for (const chunk of field.children) this.objectChange.versionOf(chunk.identifier)();
-    return groundSurfaceOf(field.readChunks());
-  });
 
   /**
-   * The others in the room whose version knows nothing of the ground, to whom the table is flat and
-   * what stands on it stands on the board.
+   * The ground of the table in view; flat where it keeps none. Follows every change to its chunks
+   * through the ground they hang on, whose version moves with each of them, and which table is in
+   * view, but not the table's own version, which moves with every block, light or picture on it.
    */
-  readonly unawarePeers = computed<readonly PeerCursor[]>(() => {
-    this.objectChange.collectionOf(PeerCursor.aliasName)();
-    const mine = PeerCursor.myCursor;
-    return this.objectStore.getObjects<PeerCursor>(PeerCursor).filter((cursor) => {
-      this.objectChange.versionOf(cursor.identifier)();
-      return cursor !== mine && cursor.peerId.length > 0 && cursor.groundProtocol !== '1';
-    });
+  readonly surface = computed<GroundSurface>(() => {
+    this.tabletop.tableInView();
+    this.objectChange.collectionOf('ground-field')();
+    this.objectChange.collectionOf('ground-chunk')();
+    const field = groundFieldOn(this.tabletop.currentTable);
+    if (!field) return FLAT_GROUND;
+    this.objectChange.versionOf(field.identifier)();
+    return groundSurfaceOf(field.readChunks());
   });
 
   /** Made here so this seat says it knows the ground from the moment its cursor is here, and a master shaping it knows whom it reaches. */
   private readonly protocolMarks = inject(ProtocolMarksService);
 
+  /**
+   * The others linked to the room now whose version knows nothing of the ground, to whom the table is
+   * flat and what stands on it stands on the board, counted as every such notice counts them
+   * (`ProtocolMarksService.seatsWithout`).
+   */
+  readonly unawarePeers = computed<readonly PeerCursor[]>(() => this.protocolMarks.seatsWithout('groundProtocol'));
+
   /** How high the ground stands at a point of the board, in table pixels. */
   heightPxAt(x: number, y: number): number {
-    const gridSize = untracked(this.tabletop.currentTableVersion).gridSize;
+    const gridSize = this.tabletop.currentTable.gridSize;
     if (!(gridSize > 0)) return 0;
     return untracked(this.surface).heightAt(x / gridSize, y / gridSize) * gridSize;
   }
@@ -65,7 +60,7 @@ export class GroundService {
    * of them in the order of `GROUND_PAINT_LAYERS`, or null where it wears none.
    */
   paintPxAt(x: number, y: number): Uint8Array | null {
-    const gridSize = untracked(this.tabletop.currentTableVersion).gridSize;
+    const gridSize = this.tabletop.currentTable.gridSize;
     if (!(gridSize > 0)) return null;
     return untracked(this.surface).paintAt(
       Math.round((x / gridSize) * GROUND_SAMPLES_PER_CELL),
@@ -75,7 +70,7 @@ export class GroundService {
 
   /** How far the ground under a box of the board lifts what stands on it, in table pixels (`lowestGroundPxIn`). */
   lowestPxIn(x: number, y: number, width: number, height: number): number {
-    const gridSize = untracked(this.tabletop.currentTableVersion).gridSize;
+    const gridSize = this.tabletop.currentTable.gridSize;
     return lowestGroundPxIn(untracked(this.surface), gridSize, x, y, width, height);
   }
 

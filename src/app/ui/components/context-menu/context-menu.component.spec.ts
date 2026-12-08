@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+import { otherWindowPage } from '@axe/testing/other-window-page';
 import { ContextMenuComponent } from '@axe/ui/components/context-menu/context-menu.component';
 
 describe('ContextMenuComponent', () => {
@@ -78,6 +79,27 @@ describe('ContextMenuComponent', () => {
     expect(available.hasAttribute('aria-disabled')).toBe(false);
     expect(action).not.toHaveBeenCalled();
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it('closes at a press elsewhere in the window it was opened in, a window a panel was taken out into', async () => {
+    const other = otherWindowPage();
+    try {
+      other.page.body.appendChild(fixture.nativeElement);
+      const elsewhere = other.page.createElement('div');
+      other.page.body.appendChild(elsewhere);
+      component.contextMenuService.actions = [{ name: 'Action 1', action: vi.fn() }];
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const close = vi.spyOn(component, 'close').mockImplementation(() => undefined);
+
+      component.rootElementRef().nativeElement.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      expect(close).not.toHaveBeenCalled();
+      elsewhere.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      expect(close).toHaveBeenCalledOnce();
+    } finally {
+      fixture.destroy();
+      other.restore();
+    }
   });
 
   it('draws the tick of an item that is not enabled as one that cannot be ticked', () => {

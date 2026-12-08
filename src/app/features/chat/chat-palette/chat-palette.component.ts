@@ -21,22 +21,19 @@ import { ChatLintService } from '@axe/application/chat/chat-lint.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-registry.service';
 import { ChatPaletteWriteService } from '@axe/application/chat/chat-palette-write.service';
-import { PaletteFoldService } from '@axe/application/chat/palette-fold.service';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { VisibleChatTabsService } from '@axe/application/chat/visible-chat-tabs.service';
 import { DiceBotCatalogService } from '@axe/application/dice/dice-bot-catalog.service';
-import { HotbarFillService } from '@axe/application/hotbar/hotbar-fill.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
-import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clamp } from '@axe/core/util/clamp';
-import { debounce } from '@axe/core/util/debounce';
 import { splitSearchTerms } from '@axe/core/util/text-search';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatOutgoing } from '@axe/domain/chat/chat-outgoing';
@@ -44,20 +41,21 @@ import { ChatPalette } from '@axe/domain/chat/chat-palette';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { keptTabOf, tabBeside } from '@axe/domain/chat/chat-tab-cycle';
 import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
-import { headingOverLine, paletteHeadingKeys, rowsUnfolded } from '@axe/domain/chat/palette-fold';
-import { PaletteRow, paletteRowsOf, paletteTabsOf } from '@axe/domain/chat/palette-rows';
+import { PaletteRow } from '@axe/domain/chat/palette-rows';
 import { holdsTargetNumber } from '@axe/domain/chat/target-number';
 import { DataElement } from '@axe/domain/data/data-element';
-import { emptyHotbarSlotDraft } from '@axe/domain/hotbar/hotbar-draft';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ChatComposeService } from '@axe/features/chat/chat-compose.service';
 import { CHAT_HIGHLIGHT_LIMIT } from '@axe/features/chat/chat-editor/chat-editor-loader';
 import { ChatInputComponent } from '@axe/features/chat/chat-input/chat-input.component';
 import { editsTextInPlace } from '@axe/features/chat/chat-input/chat-input-helpers';
 import { ChatSyntaxSourceService } from '@axe/features/chat/chat-input/chat-syntax-source.service';
+import { ChatPaletteListComponent } from '@axe/features/chat/chat-palette/chat-palette-list.component';
 import { PaletteSearchResult, searchPaletteRows } from '@axe/features/chat/chat-palette/chat-palette-search';
-import { ChatPaletteTabService } from '@axe/features/chat/chat-palette/chat-palette-tab.service';
 import { PaletteEditorMount } from '@axe/features/chat/chat-palette/palette-editor-mount';
+import { PaletteLineMenuService } from '@axe/features/chat/chat-palette/palette-line-menu.service';
+import { PaletteLinePicker, paletteLineText } from '@axe/features/chat/chat-palette/palette-line-picker';
+import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
 import { ChatTabStripComponent } from '@axe/features/chat/chat-tab-strip/chat-tab-strip.component';
 import { ChatTickerSelectionService } from '@axe/features/chat/chat-ticker-selection.service';
 import { GameDataElementComponent } from '@axe/features/data-element/game-data-element/game-data-element.component';
@@ -87,6 +85,7 @@ const PALETTE_TEXT_ATTR = 'data-chat-palette-text';
     TextTooltipDirective,
     FormsModule,
     ChatInputComponent,
+    ChatPaletteListComponent,
     ChatTabStripComponent,
     GameDataElementComponent,
     UiEmptyStateComponent,
@@ -98,15 +97,15 @@ const PALETTE_TEXT_ATTR = 'data-chat-palette-text';
 export class ChatPaletteComponent {
   protected readonly isCompact = inject(ViewportService).isCompact;
   private readonly contextMenuService = inject(ContextMenuService);
-  private readonly rolePermission = inject(RolePermissionService);
+  private readonly lineMenu = inject(PaletteLineMenuService);
   private readonly paletteWrite = inject(ChatPaletteWriteService);
   private readonly names = inject(PieceNameService);
-  private readonly hotbarFill = inject(HotbarFillService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   chatMessageService = inject(ChatMessageService);
   private readonly panelService = inject(PanelService);
   private readonly objectStore = inject(ObjectStore);
   private readonly disclosure = inject(DisclosureService);
+  private readonly speakers = inject(ChatSpeakerService);
   private readonly characterMacro = inject(CharacterMacroService);
   private readonly chatTickerSelection = inject(ChatTickerSelectionService);
   private readonly objectChange = inject(ObjectChangeService);
@@ -115,12 +114,10 @@ export class ChatPaletteComponent {
   private readonly injector = inject(Injector);
   private readonly chatPaletteRegistry = inject(ChatPaletteRegistryService);
   private readonly t = inject(TRANSLATE_FN);
-  private readonly tabMemory = inject(ChatPaletteTabService);
-  private readonly folds = inject(PaletteFoldService);
 
   readonly rootElementRef = viewChild.required<ElementRef<HTMLElement>>('root');
   readonly chatInputComponent = viewChild.required<ChatInputComponent>('chatInput');
-  readonly paletteListRef = viewChild<ElementRef<HTMLDivElement>>('paletteList');
+  private readonly paletteList = viewChild(ChatPaletteListComponent);
   readonly completeSelectRef = viewChild<ElementRef<HTMLSelectElement>>('completeSelect');
   readonly editTextRef = viewChild<ElementRef<HTMLTextAreaElement>>('editText');
 
@@ -165,13 +162,11 @@ export class ChatPaletteComponent {
 
   readonly selectedLine = signal<number>(-1);
 
-  readonly paletteRows = computed((): PaletteRow[] => {
-    const char = this.character();
-    const palette = char?.chatPalette ?? null;
-    if (!palette) return [];
-    this.objectChange.versionOf(palette.identifier)();
-    return paletteRowsOf(palette.getPalette());
-  });
+  /** The palette as its list shows it: its lines, the tab open and the headings folded shut. */
+  protected readonly listView = new PaletteListView(() => this.character());
+
+  /** Every line of the palette, read for drawing; see {@link PaletteListView.rows}. */
+  readonly paletteRows = this.listView.rows;
 
   /**
    * Whether a line of the palette, a variable among them, holds a `{目標値}`: the input keeps the room
@@ -188,65 +183,15 @@ export class ChatPaletteComponent {
    * followed in the window the app started in, so over there it lands somewhere the reader
    * cannot see. A plain list needs nowhere to be put.
    */
-  readonly paletteHeadings = computed((): PaletteRow[] => this.shownRows().filter((row) => row.kind === 'heading'));
+  readonly paletteHeadings = this.listView.headings;
 
-  /** The tabs the palette is parted into by its `◆◆name` lines; none for a palette with no such line. */
-  readonly paletteTabs = computed(() => paletteTabsOf(this.paletteRows()));
-
-  /** The tab open, kept for each character while the page is; -1 for a palette with no tabs. */
-  readonly activeTab = computed(() => {
-    const tabs = this.paletteTabs();
-    if (tabs.length < 1) return -1;
-    return Math.min(this.tabMemory.tabOf(this.character()?.identifier ?? ''), tabs.length - 1);
-  });
-
-  /** The rows drawn: those of the tab open, or the whole palette where it has no tabs. */
-  readonly shownRows = computed((): PaletteRow[] => {
-    const at = this.activeTab();
-    return at < 0 ? this.paletteRows() : this.paletteTabs()[at].rows;
-  });
-
-  /** The key each heading of the palette is folded by, by its line, over every tab. */
-  private readonly headingKeys = computed(() => paletteHeadingKeys(this.paletteRows()));
-
-  /** The keys of the headings this reader keeps folded in this piece's palette. */
-  private readonly foldedHeadings = computed(() => this.folds.foldedOf(this.character()?.name ?? ''));
-
-  /** The rows drawn in the list: those of the tab open, with the rows under a folded heading left out. */
-  readonly drawnRows = computed((): PaletteRow[] =>
-    rowsUnfolded(this.shownRows(), this.headingKeys(), this.foldedHeadings())
-  );
-
-  /** Whether a heading of the palette is folded shut. */
-  isFolded(row: PaletteRow): boolean {
-    return this.foldedHeadings().has(this.headingKeys().get(row.lineIndex) ?? '');
-  }
-
-  /** Folds a heading shut, or opens it, for this piece's palette in this browser. */
-  toggleFold(row: PaletteRow): void {
-    const key = this.headingKeys().get(row.lineIndex);
-    if (key === undefined) return;
-    this.folds.setFolded(this.character()?.name ?? '', key, !this.isFolded(row));
-  }
-
-  /** Folds every heading of the palette shut, or opens them all. */
-  private foldAll(folded: boolean): void {
-    this.folds.setAllFolded(this.character()?.name ?? '', [...this.headingKeys().values()], folded);
-  }
-
-  /** The menu of a heading: folding every heading of the palette, and opening them all. */
-  onHeadingMenu(event: MouseEvent): void {
-    event.preventDefault();
-    event.stopPropagation();
-    this.contextMenuService.open({ x: event.clientX, y: event.clientY }, [
-      { name: this.t('feature.chat.palette.foldAll'), action: () => this.foldAll(true) },
-      { name: this.t('feature.chat.palette.unfoldAll'), action: () => this.foldAll(false) },
-    ]);
-  }
-
-  /** Opens a tab of the palette, and keeps it open for this character while the page is. */
-  chooseTab(index: number): void {
-    this.tabMemory.choose(this.character()?.identifier ?? '', index);
+  /**
+   * A heading's name in the headings menu and list: a sub-heading's set in under the heading it
+   * stands under, after the mark it is drawn with in the palette.
+   */
+  headingIndexName(row: PaletteRow, subheadingBullet: string): string {
+    const name = row.headingName ?? '';
+    return row.parent ? `\u3000${subheadingBullet}${name}` : name;
   }
 
   readonly searchResultsRef = viewChild<ElementRef<HTMLElement>>('searchResultsList');
@@ -275,7 +220,7 @@ export class ChatPaletteComponent {
   }
 
   /** Whether this seat may rewrite the palette and its dice bot, as {@link ChatPaletteWriteService.mayWrite} says. */
-  readonly mayEdit = computed(() => this.paletteWrite.mayWrite());
+  readonly mayEdit = computed(() => this.paletteWrite.mayWrite(this.palette));
 
   private readonly _gameType = linkedSignal(() => this.character()?.chatPalette?.dicebot ?? '');
 
@@ -358,8 +303,12 @@ export class ChatPaletteComponent {
     return canRoleSpeakTab(tab, PeerCursor.myRole);
   });
 
-  /** The 400ms after a line is clicked in which a second click on it sends it. */
-  private readonly secondClickWindow = debounce(() => {}, 400);
+  /** Puts a line clicked into the palette's input, and sends it from there on a second click. */
+  private readonly linePicker = new PaletteLinePicker({
+    text: () => this.text(),
+    put: (text) => this.text.set(text),
+    send: () => this.chatInputComponent().sendChat(null),
+  });
   private readonly diceBotCatalog = inject(DiceBotCatalogService);
 
   /** The dice bots there are to choose from, as listed by the dice bot catalog. */
@@ -408,8 +357,8 @@ export class ChatPaletteComponent {
     });
     this.destroyRef.onDestroy(() => {
       this.chatPaletteRegistry.unregister(this);
-      this.secondClickWindow.cancel();
-      if (this.isEdit()) this.toggleEditMode();
+      this.linePicker.cancel();
+      if (this.isEdit() && !this.panelService.isWithdrawn) this.toggleEditMode();
       this.editor.destroy();
     });
     effect(() => this.editor.fetchWhileEditing());
@@ -451,15 +400,17 @@ export class ChatPaletteComponent {
    *
    * An open edit is saved first, and the character's dice bot is taken up when it has one. An
    * identifier that is not a character leaves the selection as it was but still refreshes the
-   * title. A character whose contents this seat may not view is not switched to, as its palette may
-   * not be opened from its piece either.
+   * title. A character whose contents this seat may not view, or that the room does not let it speak
+   * as, is not switched to, as its palette may not be opened from its piece either.
    */
   onSelectedCharacter(identifier: string) {
     const object = this.objectStore.get(identifier);
     if (object instanceof GameCharacter && !this.disclosure.canView(object)) return;
+    if (!this.speakers.maySpeakAs(identifier)) return;
     if (this.isEdit()) this.toggleEditMode();
     if (object instanceof GameCharacter) {
       this.character.set(object);
+      this.panelService.about.set(object);
       const char = this.character()!;
       const gameType = char.chatPalette ? char.chatPalette.dicebot : '';
       if (0 < gameType.length) this.gameType = gameType;
@@ -525,8 +476,7 @@ export class ChatPaletteComponent {
    * clears the autocomplete highlight.
    */
   selectPalette(line: string) {
-    const multiLine = line.replace(/\\n/g, '\n');
-    this.text.set(multiLine);
+    this.text.set(paletteLineText(line));
     const selectObj = this.completeSelectRef()?.nativeElement;
     if (selectObj) {
       selectObj.selectedIndex = -1;
@@ -556,17 +506,10 @@ export class ChatPaletteComponent {
 
   /**
    * Puts a clicked palette line into the input, and sends it when the same line is clicked again
-   * within 400 ms.
+   * within 400 ms; see {@link PaletteLinePicker}.
    */
   clickPalette(line: string) {
-    const multiLine = line.replace(/\\n/g, '\n');
-    if (this.secondClickWindow.pending() && this.text() === multiLine) {
-      this.secondClickWindow.cancel();
-      this.chatInputComponent().sendChat(null);
-    } else {
-      this.text.set(multiLine);
-      this.secondClickWindow();
-    }
+    this.linePicker.press(line);
   }
 
   /**
@@ -657,35 +600,11 @@ export class ChatPaletteComponent {
   }
 
   /**
-   * A line worth pressing twice belongs on the bar, where it can be reached without this panel.
-   *
-   * Only a line that is actually said: a heading names a group and a variable line sets a
-   * number, and putting either on the bar would send the palette's own syntax to the room.
-   * The browser's own menu is left alone where nothing of ours is offered in its place.
+   * A line worth pressing twice belongs on the bar, where it can be reached without this panel; see
+   * {@link PaletteLineMenuService.open}.
    */
   onPaletteRowMenu(row: PaletteRow, event: MouseEvent): void {
-    if (row.kind !== 'command') return;
-    if (!this.rolePermission.canEditTabletop()) return;
-    event.preventDefault();
-    event.stopPropagation();
-
-    const character = this.character();
-    this.contextMenuService.open(
-      { x: event.clientX, y: event.clientY },
-      [
-        {
-          name: this.t('feature.hotbar.menu.fillFromHere'),
-          action: () => {
-            const draft = emptyHotbarSlotDraft('chat');
-            draft.value = row.text.trim();
-            draft.characterIdentifier = character?.identifier ?? '';
-            draft.characterName = character?.name ?? '';
-            this.hotbarFill.fill(draft);
-          },
-        },
-      ],
-      row.text.trim()
-    );
+    this.lineMenu.open(row, this.character(), event);
   }
 
   /** Clears the highlight from the palette list. */
@@ -719,13 +638,12 @@ export class ChatPaletteComponent {
    * opens nothing, and writes nothing back.
    */
   toggleEditMode() {
-    if (!this.isEdit() && !this.paletteWrite.mayWrite()) return;
+    if (!this.isEdit() && !this.paletteWrite.mayWrite(this.palette)) return;
     this.isEdit.update((v) => !v);
     if (!this.palette) return;
     if (this.isEdit()) {
-      const listEl = this.paletteListRef()?.nativeElement;
       this.editPalette.set(this.palette.value + '');
-      this.editor.opened((listEl?.scrollTop ?? 0) / Math.max(1, listEl?.scrollHeight ?? 1));
+      this.editor.opened(this.paletteList()?.scrollShare() ?? 0);
       afterNextRender(() => this.editor.scrollToList(), { injector: this.injector });
     } else {
       this.editor.closed();
@@ -736,26 +654,16 @@ export class ChatPaletteComponent {
   /**
    * Highlights a palette line and scrolls it into view; a heading picked from the headings menu or
    * list lands here, and so does a search result, which may stand in a tab other than the one open:
-   * that tab is opened first, and the line scrolled to once it is drawn.
+   * that tab is opened first, and the line scrolled to once it is drawn. A heading or sub-heading
+   * folded over the line is opened.
    */
   japmIndex(lineNo: number) {
     this.selectedLine.set(lineNo);
-    const over = headingOverLine(this.paletteRows(), lineNo);
-    if (over && this.isFolded(over)) this.toggleFold(over);
-    const tab = this.paletteTabs().findIndex((candidate) => candidate.rows.some((row) => row.lineIndex === lineNo));
-    if (tab >= 0 && tab !== this.activeTab()) {
-      this.chooseTab(tab);
-      afterNextRender(() => this.scrollToLine(lineNo), { injector: this.injector });
+    if (this.listView.openTo(lineNo)) {
+      afterNextRender(() => this.paletteList()?.scrollToLine(lineNo), { injector: this.injector });
       return;
     }
-    this.scrollToLine(lineNo);
-  }
-
-  private scrollToLine(lineNo: number): void {
-    const el = this.paletteListRef()?.nativeElement;
-    if (!el) return;
-    const row = el.querySelector<HTMLElement>(`[data-line="${lineNo}"]`);
-    row?.scrollIntoView({ block: 'nearest' });
+    this.paletteList()?.scrollToLine(lineNo);
   }
 
   /** Takes the entry the user clicked or moved to in the autocomplete dropdown into the input. */
@@ -787,8 +695,9 @@ export class ChatPaletteComponent {
     position.x = panelBox.left - 8;
     position.y = panelBox.top - 8;
 
+    const bullet = this.t('feature.chat.palette.subheadingBullet');
     const index: ContextMenuAction[] = this.paletteHeadings().map((row) => ({
-      name: row.headingName ?? '',
+      name: this.headingIndexName(row, bullet),
       line: row.lineIndex,
       action: () => {
         if (!this.destroyRef.destroyed) this.japmIndex(row.lineIndex);

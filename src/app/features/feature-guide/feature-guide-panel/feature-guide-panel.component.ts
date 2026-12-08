@@ -52,8 +52,11 @@ export class FeatureGuidePanelComponent {
   private readonly panel = inject(PanelService);
   private readonly listRef = viewChild.required<ElementRef<HTMLElement>>('list');
 
-  /** How the cards of a section are laid out: as many columns as fit, none narrower than a card reads well at. */
-  protected readonly cardColumns = 'repeat(auto-fill, minmax(15rem, 1fr))';
+  /**
+   * How the cards of a section are laid out: as many columns as fit, none narrower than a card
+   * reads well at, or than the list where it is narrower still.
+   */
+  protected readonly cardColumns = 'repeat(auto-fill, minmax(min(15rem, 100%), 1fr))';
 
   protected readonly query = signal('');
 

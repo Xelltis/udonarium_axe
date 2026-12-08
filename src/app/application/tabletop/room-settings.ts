@@ -1,10 +1,13 @@
 import { wholeCellsOrNone } from '@axe/core/util/whole-cells';
+import type { Card } from '@axe/domain/card/card';
+import { alignHandCards, asHandReveal, type HandReveal } from '@axe/domain/card/hand-reveal';
 import { asDiceStage } from '@axe/domain/dice/dice-3d/dice-stage';
 import { Config } from '@axe/domain/peer/config';
 import type { ConfigRuleAnswers } from '@axe/domain/peer/config-rule-answers';
 import { asDiagonalMove, DEFAULT_DIAGONAL_MOVE } from '@axe/domain/tabletop/move/diagonal-move';
 import { asBreakOutMode } from '@axe/domain/tabletop/move/engagement';
 import { DEFAULT_CELL_DISTANCE, DEFAULT_CELL_DISTANCE_UNIT } from '@axe/domain/tabletop/move/move-cells';
+import { asMoveRounding, DEFAULT_MOVE_ROUNDING } from '@axe/domain/tabletop/move/move-rounding';
 import { type MoveUnit, parseMoveUnit } from '@axe/domain/tabletop/move/move-units';
 import { asZocMode } from '@axe/domain/tabletop/move/zone-of-control';
 import { DEFAULT_FALL_MIN_M } from '@axe/domain/tabletop/ride/ride-rules';
@@ -29,6 +32,8 @@ export interface RoomSettingSources {
   rules(): RoomRules;
   /** The engagement-zone rules in force. */
   zone(): ZoneRules;
+  /** Every card in the room, wherever it lies, for a setting that turns the cards held in hands. */
+  cards(): readonly Card[];
 }
 
 /**
@@ -163,6 +168,25 @@ function cellDistanceUnit(): RoomSetting<'cellDistanceUnit', MoveUnit> {
   };
 }
 
+/**
+ * How the room shows the cards held in hands, which only the game master changes. Taking another way
+ * turns the cards already held to match it, every hand at once: all face up where every card is shown,
+ * all face down where none is, and each left as it lies where each holder chooses.
+ */
+function handReveal(): RoomSetting<'handReveal', HandReveal> {
+  return {
+    key: 'handReveal',
+    writer: 'shared',
+    source: 'config',
+    read: (from) => from.config().handReveal,
+    write: (to, value) => {
+      const reveal = asHandReveal(value);
+      to.config().handReveal = reveal;
+      alignHandCards(to.cards(), reveal);
+    },
+  };
+}
+
 /** What one cell stands for, in the chosen unit; anything but a positive number is kept as 0. */
 function positiveOrNone(value: number): number {
   const distance = Number(value);
@@ -178,6 +202,7 @@ export const ROOM_SETTINGS = {
   moveRangeEnabled: rule('moveRangeEnabled'),
   moveRangeAlways: rule('moveRangeAlways'),
   diagonalMove: rule('diagonalMove', { written: (move) => asDiagonalMove(move) ?? DEFAULT_DIAGONAL_MOVE }),
+  moveRounding: rule('moveRounding', { written: (rounding) => asMoveRounding(rounding) ?? DEFAULT_MOVE_ROUNDING }),
   piecesShareCells: rule('piecesShareCells'),
   samePartyPassage: rule('samePartyPassage'),
   otherPartyPassage: rule('otherPartyPassage'),
@@ -259,6 +284,14 @@ export const ROOM_SETTINGS = {
   }),
   pieceImageInCell: rule('pieceImageInCell', { writer: 'shared' }),
   resourceSliderByDefault: held('resourceSliderByDefault', 'shared'),
+  pieceGaugeNames: held('pieceGaugeNames', 'shared'),
+
+  handReveal: handReveal(),
+
+  guestReactions: held('guestReactions', 'shared'),
+  plOwnPiecesOnly: held('plOwnPiecesOnly', 'shared'),
+  boardByMaster: held('boardByMaster', 'shared'),
+  plMakesNothing: held('plMakesNothing', 'shared'),
 } satisfies { readonly [K in keyof Config]?: RoomSetting<K, unknown> };
 
 /** The config fields the room settings keep in {@link ROOM_SETTINGS}. */

@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
@@ -15,10 +16,17 @@ import { TranslocoModule } from '@jsverse/transloco';
   imports: [TranslocoModule],
 })
 export class SheetSaveButtonsComponent {
+  private readonly rolePermission = inject(RolePermissionService);
+
   /** Whether a save is running, which keeps the save button from being pressed again. */
   readonly saving = input(false);
   /** How far the running save has come, from 0 to 100. */
   readonly percent = input(0);
+  /**
+   * Whether the copy button is offered: where this seat may make things on the table
+   * (`RolePermissionService.canMake`), which the room may keep from its players.
+   */
+  protected readonly copies = computed(() => this.rolePermission.canMake('thing'));
   /** The copy button was pressed. */
   readonly copyPressed = output<void>();
   /** The save button was pressed. */

@@ -1,4 +1,11 @@
-import { cellsByKind, moveKindNamed, parseMoveKinds, PLAIN_MOVE_KIND } from '@axe/domain/tabletop/move/move-kind';
+import {
+  cellsByKind,
+  MoveKind,
+  moveKindNamed,
+  parseMoveKinds,
+  PLAIN_MOVE_KIND,
+} from '@axe/domain/tabletop/move/move-kind';
+import { MOVE_ROUNDINGS } from '@axe/domain/tabletop/move/move-rounding';
 
 describe('move-kind', () => {
   describe('parseMoveKinds', () => {
@@ -37,6 +44,37 @@ describe('move-kind', () => {
 
     it('does not lose a cell to a fraction a binary number cannot hold', () => {
       expect(cellsByKind({ name: 'c', factor: 1, capM: 0.3 }, 10, 0.1)).toBe(3);
+    });
+
+    describe('the part cell left over, as the room rounds it', () => {
+      const dash: MoveKind = { name: 'dash', factor: 1.5, capM: null };
+      const byEach = (kind: MoveKind, walk: number, metresPerCell: number) =>
+        MOVE_ROUNDINGS.map((rounding) => cellsByKind(kind, walk, metresPerCell, rounding));
+
+      it('drops it where the room has not said', () => {
+        expect(cellsByKind(dash, 3, 1)).toBe(4);
+      });
+
+      it('drops it, counts it whole, or counts it whole from a half, as the room says', () => {
+        expect(byEach(dash, 3, 1)).toEqual([4, 5, 5]);
+        expect(byEach({ name: 'a', factor: 1.1, capM: null }, 3, 1)).toEqual([3, 4, 3]);
+        expect(byEach({ name: 'a', factor: 1.2, capM: null }, 3, 1)).toEqual([3, 4, 4]);
+      });
+
+      it('rounds the count a cap holds a kind to', () => {
+        expect(byEach({ name: 'c', factor: 3, capM: 5 }, 10, 2)).toEqual([2, 3, 3]);
+        expect(byEach({ name: 'c', factor: 3, capM: 5 }, 0.5, 2)).toEqual([1, 2, 2]);
+      });
+
+      it('gains no cell from a cap a binary number cannot hold, rounding up', () => {
+        expect(byEach({ name: 'c', factor: 1, capM: 0.1 * 3 }, 10, 0.1)).toEqual([3, 3, 3]);
+        expect(byEach({ name: 'c', factor: 1, capM: 0.3 }, 10, 0.1)).toEqual([3, 3, 3]);
+      });
+
+      it('gives no cell at all for no movement, whichever way it rounds', () => {
+        expect(byEach(dash, 0, 1)).toEqual([0, 0, 0]);
+        expect(byEach(dash, -2, 1)).toEqual([0, 0, 0]);
+      });
     });
   });
 });

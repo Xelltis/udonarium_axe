@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { emitCcfoliaRoomDropped } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { CcfoliaRoomImportService } from '@axe/features/ccfolia-room-import/ccfolia-room-import.service';
@@ -23,6 +25,8 @@ describe('CcfoliaRoomImportEventHandlerService', () => {
   let chatStub: { sendSystemNotice: ReturnType<typeof vi.fn> };
   let importAsync: ReturnType<typeof vi.fn>;
   let canEditTabletop: boolean;
+  let editsBoard: boolean;
+  let makesThings: boolean;
 
   function setup(): void {
     chatStub = { sendSystemNotice: vi.fn() };
@@ -36,6 +40,12 @@ describe('CcfoliaRoomImportEventHandlerService', () => {
         canEditTabletop() {
           return canEditTabletop;
         },
+        canEditBoard() {
+          return editsBoard;
+        },
+        canMake(making: string) {
+          return making !== 'thing' || makesThings;
+        },
       },
     });
     TestBed.inject(CcfoliaRoomImportEventHandlerService);
@@ -43,6 +53,8 @@ describe('CcfoliaRoomImportEventHandlerService', () => {
 
   beforeEach(() => {
     canEditTabletop = true;
+    editsBoard = true;
+    makesThings = true;
   });
 
   afterEach(() => {
@@ -88,6 +100,22 @@ describe('CcfoliaRoomImportEventHandlerService', () => {
 
     expect(importAsync).not.toHaveBeenCalled();
     expect(chatStub.sendSystemNotice.mock.calls[0][1]).toContain('feature.tabletop.ccfoliaImport.errors.denied');
+  });
+
+  it.each([
+    ['the board is kept to the game master', () => (editsBoard = false)],
+    ['players make nothing', () => (makesThings = false)],
+  ])('imports nothing for a player where %s, and tells the seat alone', async (_name, limit) => {
+    limit();
+    setup();
+    const show = vi.spyOn(TestBed.inject(SnackbarService), 'show');
+
+    emitCcfoliaRoomDropped({ entries: {} });
+    await vi.waitFor(() => expect(show).toHaveBeenCalled());
+
+    expect(importAsync).not.toHaveBeenCalled();
+    expect(chatStub.sendSystemNotice).not.toHaveBeenCalled();
+    expect(show.mock.calls[0][0]).toBe(TestBed.inject(TRANSLATE_FN)('feature.roomSettings.roomKeptFromPlayers'));
   });
 
   it('reports the error alone when it cannot read the file', async () => {

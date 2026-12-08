@@ -5,7 +5,7 @@
   >
     @if (!chatSimpleDispFlag()) {
       <div
-        class="message border-ui-border-panel hover:bg-ui-hover box-border flex w-full flex-nowrap border-b border-solid px-2 py-1.5 wrap-break-word transition-colors"
+        class="message border-ui-border-panel hover:bg-ui-hover dense:py-1 narrow:flex-col narrow:gap-1 box-border flex w-full flex-nowrap border-b border-solid px-2 py-1.5 wrap-break-word transition-colors"
         [ngClass]="{
           'border-l-ui-accent bg-ui-accent-bg hover:bg-ui-accent-glow border-l-[3px] pl-1.25':
             (isDirect() || isSecret()) && !chatMessage.isSystemToPL,
@@ -15,7 +15,7 @@
         (contextmenu)="onMessageContextMenu($event)"
       >
         <div
-          class="rounded-ui-sm [&_img]:rounded-ui-sm size-16 shrink-0 overflow-hidden p-0 align-top [&_img]:size-full [&_img]:object-cover [&_img]:object-[50%_0%] [&_img]:align-bottom"
+          class="rounded-ui-sm [&_img]:rounded-ui-sm dense:size-11 narrow:size-10 narrow:empty:hidden size-16 shrink-0 overflow-hidden p-0 align-top [&_img]:size-full [&_img]:object-cover [&_img]:object-[50%_0%] [&_img]:align-bottom"
         >
           @if (systemAvatarImage(); as avatar) {
             <img
@@ -24,11 +24,22 @@
               (contextmenu)="onSystemAvatarContextMenu($event, avatar.kind)"
             />
           } @else if (!isSystemMessage && imageFile().url) {
-            <img [src]="imageFile().url | safe: 'resourceUrl'" />
+            @if (iconEffects(); as effects) {
+              @defer (on immediate) {
+                <ui-effect-picture framing="icon" [src]="imageFile().url" [effects]="effects" />
+              } @placeholder {
+                <img [src]="imageFile().url | safe: 'resourceUrl'" />
+              } @error {
+                <img [src]="imageFile().url | safe: 'resourceUrl'" />
+                <ng-container appReloadNotice />
+              }
+            } @else {
+              <img [src]="imageFile().url | safe: 'resourceUrl'" />
+            }
           }
         </div>
         <div
-          class="group/body rounded-ui bg-ui-elevated text-ui-text relative ml-2 min-w-0 grow border border-solid border-(--ui-bubble-caret-border) px-1.5 pt-0.75 pb-1.25 [--bubble-bg:var(--ui-elevated)] before:absolute before:top-3 before:-left-2.25 before:border-y-[6px] before:border-r-[9px] before:border-l-0 before:border-solid before:border-y-transparent before:border-r-(--ui-bubble-caret-border) before:content-[''] after:absolute after:top-3.25 after:-left-1.75 after:border-y-[5px] after:border-r-8 after:border-l-0 after:border-solid after:border-y-transparent after:border-r-(--bubble-bg) after:content-['']"
+          class="group/body rounded-ui bg-ui-elevated text-ui-text narrow:ml-0 narrow:before:hidden narrow:after:hidden relative ml-2 min-w-0 grow border border-solid border-(--ui-bubble-caret-border) px-1.5 pt-0.75 pb-1.25 [--bubble-bg:var(--ui-elevated)] before:absolute before:top-3 before:-left-2.25 before:border-y-[6px] before:border-r-[9px] before:border-l-0 before:border-solid before:border-y-transparent before:border-r-(--ui-bubble-caret-border) before:content-[''] after:absolute after:top-3.25 after:-left-1.75 after:border-y-[5px] after:border-r-8 after:border-l-0 after:border-solid after:border-y-transparent after:border-r-(--bubble-bg) after:content-['']"
           [ngStyle]="
             chatMessage.messColor
               | chatColorStyle: theme.resolved() : bubbleFor(chatMessage) : skins.toneOf(theme.resolved())
@@ -279,6 +290,16 @@
         }
       </span>
     }
+    @if (offerButton(); as offer) {
+      <button
+        type="button"
+        class="rounded-ui-sm border-ui-accent bg-ui-accent-bg text-ui-accent ml-1 inline-flex cursor-pointer items-center gap-1 border border-solid px-1.5 py-0.5 align-middle text-[0.9em] [&_.material-icons]:text-[14px]!"
+        data-testid="chat-offer-open"
+        (click)="openOffer()"
+      >
+        <i class="material-icons" aria-hidden="true">{{ offer.icon }}</i>{{ offer.labelKey | transloco }}
+      </button>
+    }
   } @else {
     <span>{{ 'feature.chat.message.secretDice' | transloco }}</span>
   }
@@ -465,7 +486,15 @@
       ></span>
     }
   } @else {
-    <span #messageBody data-chat-search-text [innerHTML]="bodyHtml() | linkify | safe"></span>
+    <!-- A line of a few emoji alone is drawn as large as a stamp sent on its own. -->
+    <span
+      #messageBody
+      data-chat-search-text
+      [class.align-middle]="emojiLineSize() !== null"
+      [class.leading-tight]="emojiLineSize() !== null"
+      [style.font-size.px]="emojiLineSize()"
+      [innerHTML]="bodyHtml() | linkify | safe"
+    ></span>
   }
   @for (badge of emoteBadges(); track $index) {
     <span class="rounded-ui bg-ui-accent-bg text-ui-accent ml-1 px-1 align-middle text-[10px] whitespace-nowrap">{{

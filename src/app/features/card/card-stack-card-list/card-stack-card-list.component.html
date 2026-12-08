@@ -58,12 +58,23 @@
           <div class="flex shrink-0 gap-0.5" [appTooltip]="card">
             @if (withheld) {
               <span
-                class="bg-ui-input border-ui-border-panel rounded-ui-sm relative flex size-14 items-center justify-center overflow-hidden border border-solid bg-contain bg-center bg-no-repeat"
+                class="bg-ui-input border-ui-border-panel rounded-ui-sm relative flex size-14 items-center justify-center overflow-hidden border border-solid"
                 data-testid="card-list-face-withheld"
-                [style.background-image]="'url(' + $safeNavigationMigration(card.backImage?.url) + ')' | safe: 'style'"
                 [attr.title]="'feature.cardStack.list.faceWithheld' | transloco"
               >
-                <i class="material-icons rounded-full bg-black/50 p-0.5 text-[16px]! text-white">visibility_off</i>
+                <!-- The frame is the box inside the border. -->
+                <card-face-preview
+                  class="absolute inset-0 block"
+                  [card]="card"
+                  [imageUrl]="card.backImage?.url ?? ''"
+                  [frameWidth]="54"
+                  [frameHeight]="54"
+                  [framed]="false"
+                  side="back"
+                />
+                <i class="material-icons relative z-3 rounded-full bg-black/50 p-0.5 text-[16px]! text-white"
+                  >visibility_off</i
+                >
               </span>
             } @else {
               <button
@@ -77,6 +88,7 @@
                   [imageUrl]="card.frontImage?.url ?? ''"
                   [frameWidth]="56"
                   [frameHeight]="56"
+                  side="front"
                 />
                 <span
                   class="pointer-events-none absolute inset-0 z-3 flex items-center justify-center bg-black/50 text-white opacity-0 transition-opacity group-hover/thumb:opacity-100 [&_.material-icons]:text-[18px]!"

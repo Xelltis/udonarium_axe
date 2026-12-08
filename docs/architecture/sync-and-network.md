@@ -116,6 +116,17 @@ SkyWayでは`SkyWayDataStream`（`core/network/skyway/skyway-data-stream`）が�
 転送は、次の断片が来ないと時間切れになる。送る側は断片を受け取った知らせ（`FILE_MORE_CHUNK_<識別子>`）を同じように待つ。
 待つ長さは直前の断片にかかった時間の4倍で、10秒より短くも60秒より長くもしない（`transferTimeoutMs`、`core/storage/buffer-sharing-task`）。断片が1つ届くたびに待ち直す。
 
+## SkyWayの部屋とロビーのメンバー
+
+SkyWayでは、席は部屋とロビーのチャンネルにメンバーとして入り、部屋の一覧はロビーのメンバーが載せた部屋名から作る（`core/network/skyway/skyway-facade`）。
+SDKは30秒ごとにkeepaliveを送り、SkyWayは最後のkeepaliveから間隔と猶予を足した時間が過ぎたメンバーを外す。
+猶予は90秒とし、Chromeが裏のタブのタイマーを1分に1回まで間引いても外されないようにする。間隔と猶予は`same-name-member`の`MEMBER_KEEPALIVE`に置き、同じ名前の古いメンバーを待つ長さ（`SAME_NAME_MEMBER_WAIT_MS`）もここから決める。
+
+自分で抜けていないのにメンバーが外れたこと（`onLeft`）、SDKがロビーのメンバーを保てなくなったこと（ロビーの`onFatalError`）、チャンネルが閉じたこと（`onClosed`）を受けると、`SkyWayFacade`の`rejoin`が同じ名前で入り直す。
+部屋に入り直すあいだは相手ごとのつなぎ直しを止め、入り直してデータストリームを公開し直したあとに、つないでいた相手を`onRoomRestore`でつなぎ直す。
+入り直せなければ1・2・4・8・15秒の間を空けて試す。部屋はそれでも入れなければ、最後のエラーを`cause`に持つ`RoomRejoinGaveUpError`（errorType`room-rejoin-gave-up`、`skyway/room-rejoin`）で接続を閉じる。`NetworkEventHandlerService`はそれを受けて専用の文言をチャットに出し、汎用の再試行の回数に数えずに待機に戻る。
+ロビーはそのあとも30秒ごとに試し続け、間を空けて試し終えた所で1回だけ`onLobbyAdrift`を知らせる。知らせは`ConnectionCallback.onLobbyAdrift`から自分だけのイベント`LOBBY_ADRIFT`になり、配信オーバーレイ以外ではスナックバーに出る。入り直せたあとにまた外れれば、また1回知らせる。
+
 ## 部屋のサーバー
 
 ### 切り替え
@@ -139,7 +150,8 @@ SkyWayとは次の3点で動きが変わる。
 3. サーバーの言葉は版より強い。`AUTHORITATIVE_OBJECT`は版を見ずに受け入れて削除の印も外し、その席がしてはいけない変更を戻すときと、見えるようになった物を渡すときに届く。
    `WITHDRAW_GAME_OBJECT`は物とその子を削除の記録に残さずに取り去り、見えなくなった物と、その席が作ってはいけない物に届く。取り去った物は、また届けば入る。
 
-だれに何を見せて何を伏せるかの期待値は`contract/visibility.json`にあり（`full`・`masked`・`hidden`・`pending`）、`application/sync/masked-objects.spec.ts`が読む。
+だれに何を見せて何を伏せるかの期待値は`contract/visibility.json`にあり（`full`・`masked`・`shell`・`hidden`・`pending`）、`application/sync/masked-objects.spec.ts`が読む。
+だれが何を書けるかの期待値は`contract/writes.json`にあり、`domain/peer/server-writes-contract.spec.ts`がAxeの画面の判断と同じ答えになることを確かめる。
 
 ### サーバーに頼む要求
 
@@ -165,9 +177,9 @@ SkyWayとは次の3点で動きが変わる。
 
 ### プロトコルの版と契約
 
-`core/network/server/server-protocol`の`PROTOCOL_VERSION`（いまは7）が、Axeとサーバーのやりとりの版である。
-版の違う`hello`はサーバーが`protocol-mismatch`で断るので、版の違うAxeとサーバーはつながらない。
-封筒やイベントの形を変えたら、省略できる欄を足すだけでも版を上げる。
+`core/network/server/server-protocol`の`PROTOCOL_VERSION`（いまは8）が、Axeとサーバーのやりとりの版である。
+版の違う`hello`はサーバーが`protocol-mismatch`で断り、断りの`error`にサーバーの版を載せる。Axeは、その版を話せるときだけ入り直す（[古い版のサーバーへの入り直し](#古い版のサーバーへの入り直し)）。
+封筒やイベントの形を変えたら、省略できる欄を足すだけでも版を上げる。サーバーの見せ方や書き換えの規則だけを変えたときも上げる。
 
 契約の持ち主は、backend（`udonarium_axe_backend`）の`apps/cloudflare/contracts`である。
 `node scripts/sync-server-contract.mjs <ref>`が、そのコミットのフィクスチャを`core/network/server/contract/`へ写し、`PROTOCOL_VERSION`を`source.json`に書く。
@@ -180,7 +192,35 @@ SkyWayとは次の3点で動きが変わる。
 | `events.json`・`limits.json`   | サーバーとの間だけのイベント、両側でそろえる上限 | `server-protocol.spec.ts`                                                    |
 | `http.json`                    | HTTPの要求と返事の例                             | `server-protocol.spec.ts`・`server-login.spec.ts`・`server-room-api.spec.ts` |
 | `visibility.json`              | 席ごとの見え方                                   | `application/sync/masked-objects.spec.ts`                                    |
+| `writes.json`                  | 席ごとに書ける物                                 | `domain/peer/server-writes-contract.spec.ts`                                 |
 | `source.json`                  | 写したコミットと版                               | `server-protocol.spec.ts`（`PROTOCOL_VERSION`と比べる）                      |
+
+### 古い版のサーバーへの入り直し
+
+Axeが話せる版は`server-protocol`の`SPOKEN_PROTOCOL_VERSIONS`に新しい順に並べる（いまは8と7）。
+先頭は`PROTOCOL_VERSION`で、2つ目からは入り直してよい前の版である。
+前の版は、封筒とイベントの形が同じで、サーバーの見せ方と書き換えの規則だけが違うと確かめてから手で足す。版を上げても、前の版は自動では並ばない。
+
+`ServerConnection`は部屋を開くと先頭の版で`hello`を送る。
+`protocol-mismatch`で断られたら、サーバーが名乗った版が並びにあれば、その版で入り直す（`core/network/server/protocol-versions`の`protocolVersionAfterMismatch`）。
+サーバーの版が分からなかったとき（断りの`error`より先に、接続が閉じた知らせを受けたとき）は、まだ断られていない版を新しい順に試す。
+断られた版は入るまで覚え、同じ版は2度送らない。試す版がなくなれば、これまでどおり版が合わないと知らせて終える。
+部屋に入る前の席は断られるとすぐに入り直す。一度入った席はつなぎ直しの次の1回として入り直すので、待つ間隔と10分で諦めることは変わらない。
+
+つなぎ直しでは最後に入れた版で`hello`を送り、部屋を新しく開くときだけ先頭の版から試す。
+サーバーが数分ごとにつなぎ直しを求めるとき（`rotate`）に、そのたびに断られてから入り直すことにならないためである。
+途中でサーバーが新しくなったときは、古い版の`hello`が断られ、サーバーが名乗った新しい版で入り直す。
+
+版を上げるときは、backendの新しい版が出てから契約を写し、`PROTOCOL_VERSION`を上げ、前の版を並びに足すかを決める。
+契約の写しは先頭の版の分だけを持つ。
+
+### 古い版のサーバーで隠す機能
+
+新しい版のサーバーが要る機能は、`protocol-versions`の`SERVER_FEATURE_VERSIONS`に機能の名前と要る版を書く（いまは`handFaceUpDraw`・`characterHands`・`guestReactions`・`playLimits`が8）。
+使えるかどうかは`featureOffered(機能, つなぎ方, 版)`の1か所で決める。SkyWayでは、どの機能も使えると答える。部屋のサーバーでは入った版で決め、入る前で版が分からない間は使えないと答える。
+画面からは`application/lobby/server-features.service`の`ServerFeaturesService`で`supports(機能)`を読む。サービスを持たない純関数（手札に表向きで入れるかの判断など）は、`featureOffered`を直に呼ぶ。
+入った版を持つsignalから答えるので、テンプレートや`computed`で読むと、版が変わったときに描き直される。
+入った版が`PROTOCOL_VERSION`より古い間は、「接続」パネルの部屋の欄に一部の機能が使えないことを1行で出す。
 
 ## 再描画と起動の順
 
@@ -188,6 +228,9 @@ SkyWayとは次の3点で動きが変わる。
 そこで`receiveEvents`と`localDispatch`は、イベントを流したあと、`setNetworkTick`で渡された関数をマイクロタスクごとに1回呼ぶ。
 `src/main.ts`は起動を終えたあと、その関数として`ChangeDetectionScheduler`（`ɵChangeDetectionScheduler`）の`notify(0)`を渡す。
 物の変更の知らせは、`core/sync/object-event-extension`の`markForChanged`がマイクロタスクに集めて物ごとに1回`objectChanged$`を流し、`ObjectChangeService`が`versionOf()`・`collectionOf()`のsignalを進める。
+ノードが変わると、同じマイクロタスクで祖先のすべてに`childrenChanged$`が流れ、祖先の`versionOf()`も進む。値の書き換えでも、子の追加・削除・並べ替えでも、ほかの席から届いた変更でも同じなので、ノードとその下を読む計算は根の`versionOf()`だけを読み、子孫を1つずつ読まない。
+物の欄だけを読む計算は`fieldsVersionOf()`を読む。この版は物の`objectChanged$`・`notifyChanged()`・削除でだけ進み、子孫の変更では進まない。子の顔ぶれも読む計算は`trackFieldsAndMembers()`で、欄の版と`membershipVersionOf()`を読む。顔ぶれの版は、直接の子が加わったときと外れたときに親だけで進む（`membershipChanged$`）。子の欄を読むなら、子の`versionOf()`を1つずつ読む。卓の欄と顔ぶれは`TabletopService`の`currentTableFields`・`currentTableMembers`から読む。
+版の代わりに知らせを聞く処理は`onTreeChangedFor()`で根を聞く。手で版を進める`notifyChanged()`も、その場で祖先の版を進める。
 このモジュールは読み込まれたときに`GameObject.onUpdate`と`ObjectNode.onChildrenChanged`を差し込むので、2つのクラスの側から読み込まれない所に置く（ストアの出入りの知らせ`objectAdded$`・`objectRemoved$`は`core/sync/object-store-events`に分けた）。こうしておくと、どちらが先に読み込まれても、できあがったクラスに差し込める。
 
 `src/main.ts`は、前のページが頼んだブラウザのデータの消去を済ませてから`bootstrapApplication`を呼ぶ。

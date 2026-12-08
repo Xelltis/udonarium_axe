@@ -40,10 +40,12 @@ export class TurnChatCommandService {
    * text is the last said of the line, which carries what goes with the line as a whole. What
    * comes back is the last said; for a command that waits on an answer, as the next round does
    * while pieces are still to move, the word's line comes back and the rest is said once answered.
+   * A line said as one the seat may not say lines as (`ChatMessageService.maySendAs`) goes to `send`
+   * whole, where it is not said, so no command in it is carried out either.
    */
   say<T>(line: string, sendFrom: string, tab: ChatTab, send: (text: string, last: boolean) => T): T {
     const site = readTurnChatCommand(line);
-    if (!site) return send(line, true);
+    if (!site || !this.chat.maySendAs(sendFrom)) return send(line, true);
 
     const word = line.slice(site.from, site.to);
     const rest = turnChatCommandRest(line, site);

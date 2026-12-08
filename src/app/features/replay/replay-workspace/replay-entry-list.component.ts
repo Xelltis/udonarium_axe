@@ -1,4 +1,3 @@
-import { DOCUMENT } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -20,6 +19,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ReplayPlaybackService } from '@axe/application/replay/replay-playback.service';
 import { ReplayStagingService } from '@axe/application/replay/replay-staging.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { documentOf, isHtmlTag } from '@axe/core/util/dom-node';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import type { ReplayCastMember } from '@axe/domain/replay/replay-cast';
 import {
@@ -94,7 +94,8 @@ export class ReplayEntryListComponent {
   private readonly writingField = viewChild<ElementRef<HTMLInputElement>>('writing');
   private readonly rewriteField = viewChild<ElementRef<HTMLInputElement>>('rewrite');
   private readonly listHost = viewChild(VirtualListComponent, { read: ElementRef });
-  private readonly document = inject(DOCUMENT);
+  /** The page the mouse is waited for in to let go of a drag: the one the drag began in, while one is held. */
+  private dragSettledIn: Document | null = null;
 
   readonly editing = input(false);
 
@@ -160,7 +161,7 @@ export class ReplayEntryListComponent {
 
   constructor() {
     effect(() => this.rewriteField()?.nativeElement.focus());
-    inject(DestroyRef).onDestroy(() => this.document.removeEventListener('mousemove', this.settleDrag));
+    inject(DestroyRef).onDestroy(() => this.dragSettledIn?.removeEventListener('mousemove', this.settleDrag));
   }
 
   private readonly viewer = computed(() => ({
@@ -244,22 +245,28 @@ export class ReplayEntryListComponent {
     return this.t('feature.replay.editor.insertAfter', { time: formatReplayElapsed(before.t) });
   });
 
-  private readonly views = new WeakMap<ReplayEvent, { lang: string; dictionary: object; view: ReplayEntryView }>();
+  private readonly views = new WeakMap<
+    ReplayEvent,
+    { lang: string; dictionary: object; viewer: object; view: ReplayEntryView }
+  >();
 
   /**
-   * What a row shows, in the reader's language.
+   * What a row shows, in the reader's language, as told to this reader.
    *
-   * Kept per event, which an edit hands on unchanged, and worked out again only when the language
-   * or the recording's names change.
+   * Kept per event, which an edit hands on unchanged, and worked out again only when the language,
+   * the recording's names or the reader change.
    */
   protected view(row: ReplayEntryRow): ReplayEntryView {
     const lang = this.language.currentLang();
     const dictionary = this.playback.manifest() ?? EMPTY_REPLAY_DICTIONARY;
+    const viewer = this.viewer();
     const cached = this.views.get(row.event);
-    if (cached && cached.lang === lang && cached.dictionary === dictionary) return cached.view;
+    if (cached && cached.lang === lang && cached.dictionary === dictionary && cached.viewer === viewer) {
+      return cached.view;
+    }
 
     const names = replayNamesAt(dictionary, row.event.seq);
-    const line = toReplayLogLine(row.event, names);
+    const line = toReplayLogLine(row.event, names, viewer);
     const style = replayRowStyle(row.event);
     const detail = row.event.detail;
     const spoken = style === 'speech' || style === 'dice';
@@ -278,7 +285,7 @@ export class ReplayEntryListComponent {
             ? decodeI18nMessage(String(detail['text'] ?? ''), this.t)
             : renderReplayLogLine(style === 'board' ? briefReplayLogLine(line) : line, this.t, lang),
     };
-    this.views.set(row.event, { lang, dictionary, view });
+    this.views.set(row.event, { lang, dictionary, viewer, view });
     return view;
   }
 
@@ -359,7 +366,7 @@ export class ReplayEntryListComponent {
    * arrow moves them a row, Enter rewrites the one chosen, and Escape lets the choice go.
    */
   protected onKeydown(event: KeyboardEvent): void {
-    if (!this.editing() || this.editingSeq() !== null || event.target instanceof HTMLInputElement) return;
+    if (!this.editing() || this.editingSeq() !== null || isHtmlTag(event.target, 'input')) return;
     const chosen = this.chosen();
     if (event.key === 'Escape') {
       this.chosen.set(new Set());
@@ -449,7 +456,9 @@ export class ReplayEntryListComponent {
   protected dragStart(row: ReplayEntryRow, event: DragEvent): void {
     if (!this.editing()) return;
     this.rowDrag.begin(row.seq);
-    this.document.addEventListener('mousemove', this.settleDrag, { once: true });
+    this.dragSettledIn?.removeEventListener('mousemove', this.settleDrag);
+    this.dragSettledIn = documentOf(event.currentTarget);
+    this.dragSettledIn.addEventListener('mousemove', this.settleDrag, { once: true });
     if (!event.dataTransfer) return;
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', String(row.seq));
@@ -478,7 +487,7 @@ export class ReplayEntryListComponent {
 
   protected dragEnd(): void {
     this.rowDrag.cancel();
-    this.document.removeEventListener('mousemove', this.settleDrag);
+    this.dragSettledIn?.removeEventListener('mousemove', this.settleDrag);
   }
 
   protected dropHint(row: ReplayEntryRow): string | null {

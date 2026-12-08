@@ -58,7 +58,6 @@ export const MIN_LAYER_SIZE = 8;
 /** How far above the box the grip that turns it sits, in screen pixels. */
 export const ROTATE_HANDLE_REACH_PX = 22;
 
-/** The scene shrunk to fit and centred, never grown past its own size. */
 /**
  * How far the stage may be leaned into, past the scale that fits it in.
  *

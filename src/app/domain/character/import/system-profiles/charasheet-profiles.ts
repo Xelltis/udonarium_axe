@@ -9,6 +9,7 @@ import { buildDx3CharasheetCharacter } from '@axe/domain/character/import/system
 import { buildElysionCharasheetCharacter } from '@axe/domain/character/import/system-profiles/elysion-charasheet-profile';
 import { buildGorderCharasheetCharacter } from '@axe/domain/character/import/system-profiles/gorder-charasheet-profile';
 import { buildGracreCharasheetCharacter } from '@axe/domain/character/import/system-profiles/gracre-charasheet-profile';
+import { buildKmgkrCharasheetCharacter } from '@axe/domain/character/import/system-profiles/kmgkr-charasheet-profile';
 import { charasheetLabelMap } from '@axe/domain/character/import/system-profiles/label-maps';
 import { buildMkCharasheetCharacter } from '@axe/domain/character/import/system-profiles/mk-charasheet-profile';
 import { buildNechroCharasheetCharacter } from '@axe/domain/character/import/system-profiles/nechro-charasheet-profile';
@@ -39,6 +40,7 @@ const BUILDERS: Record<string, (parsed: unknown) => ImportedCharacter | null> = 
   ryutama: buildRyutamaCharasheetCharacter,
   sengen: buildSengenCharasheetCharacter,
   utakaze: buildUtakazeCharasheetCharacter,
+  kmgkr: buildKmgkrCharasheetCharacter,
 };
 
 /**

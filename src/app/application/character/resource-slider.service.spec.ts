@@ -72,14 +72,14 @@ describe('ResourceSliderService', () => {
     expect(note.getAttribute(DataElementAttribute.RESOURCE_SLIDER)).toBe('');
   });
 
-  it('offers the switch only to a seat that may change the table, and only for a piece with a resource', () => {
+  it('offers the switch only to a seat that may handle the piece, and only for a piece with a resource', () => {
     const piece = GameCharacter.create('戦士', 1, '');
     const bare = new GameCharacter('bare');
     bare.initialize();
     expect(sliders.maySetAll(piece)).toBe(true);
     expect(sliders.maySetAll(bare)).toBe(false);
 
-    vi.spyOn(TestBed.inject(RolePermissionService), 'canEditTabletop').mockReturnValue(false);
+    vi.spyOn(TestBed.inject(RolePermissionService), 'canHandle').mockReturnValue(false);
     sliders.setAll(piece, true);
 
     expect(sliders.maySetAll(piece)).toBe(false);

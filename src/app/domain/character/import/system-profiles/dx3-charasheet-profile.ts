@@ -6,6 +6,7 @@ import {
   ImportedGroup,
   ImportedSection,
   isNonEmptyScalar,
+  paletteWords,
   profileSectionOf,
 } from '@axe/domain/character/import/imported-character';
 import {
@@ -101,7 +102,7 @@ function buildPalette(record: Record<string, unknown>): string {
   SKILLS.forEach((_, index) => {
     const roll = skillRoll(index, record);
     if (roll === '') return;
-    skillLines.push(`${roll} 【${skillDisplayName(index, record)}】`);
+    skillLines.push(`${roll} 【${paletteWords(skillDisplayName(index, record))}】`);
   });
   if (skillLines.length > 0) lines.push('◆技能', ...skillLines);
   return lines.join('\n');

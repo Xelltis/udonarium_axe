@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { encodeCutInTracks } from '@axe/domain/media/cut-in-keyframe';
 import { CutInLayer } from '@axe/domain/media/cut-in-layer';
+import { readLetterDetail } from '@axe/domain/media/cut-in-letter-detail';
 import { CutInLayerPropertiesComponent } from '@axe/features/media/cut-in-editor/cut-in-layer-properties.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -33,6 +35,12 @@ describe('CutInLayerPropertiesComponent', () => {
     fixture.detectChanges();
   }
 
+  /** Redraws the fields after the layer changed, as a change reaching the editor does. */
+  function settle(): void {
+    TestBed.inject(ObjectChangeService).notifyChanged(layer.identifier);
+    fixture.detectChanges();
+  }
+
   it('is drawn taking no typing in any field when it is not editable from the first', async () => {
     const locked = TestBed.createComponent(CutInLayerPropertiesComponent);
     locked.componentRef.setInput('layer', layer);
@@ -46,6 +54,25 @@ describe('CutInLayerPropertiesComponent', () => {
     expect(fields.length).toBeGreaterThan(5);
     expect(fields.filter((field) => !field.disabled).map((field) => field.name)).toEqual([]);
     locked.destroy();
+  });
+
+  it('tells a text layer the words that tell the time, beside the word for the speaker’s name', () => {
+    const hint = () =>
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="cut-in-clock-words-hint"]')?.textContent;
+    expect(layer.kind).not.toBe('text');
+    expect(hint()).toBeUndefined();
+
+    const words = new CutInLayer();
+    words.initialize();
+    words.kind = 'text';
+    fixture.componentRef.setInput('layer', words);
+    fixture.detectChanges();
+
+    expect(hint()).toContain('{time}');
+    expect(hint()).toContain('{elapsed}');
+    expect(hint()).toContain('{remaining}');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('{character}');
+    words.destroy();
   });
 
   it('says nothing without a layer', () => {
@@ -545,6 +572,144 @@ describe('CutInLayerPropertiesComponent', () => {
       fixture.detectChanges();
 
       expect(presetButton('type').disabled).toBe(true);
+    });
+
+    it('sets the motion, its timing and every finer setting at once from a bold ready-made way, and shows it pressed', () => {
+      component.setLetterDetail({ tilt: 12, exit: 'rise' });
+
+      presetButton('slam').click();
+      settle();
+
+      expect(layer.letterMotion).toBe('custom');
+      expect(readLetterDetail(layer.letterDetail)).toMatchObject({ tilt: 0, exit: 'none', order: 'center' });
+      expect(presetButton('slam').getAttribute('aria-pressed')).toBe('true');
+      expect(presetButton('dive').getAttribute('aria-pressed')).toBe('false');
+
+      presetButton('decode').click();
+      settle();
+      expect([layer.letterMotion, readLetterDetail(layer.letterDetail).exit]).toEqual(['decode', 'back']);
+    });
+  });
+
+  describe('the finer settings of a text layer’s letters', () => {
+    const root = () => fixture.nativeElement as HTMLElement;
+    const field = (name: string) => root().querySelector<HTMLInputElement>(`[name="cut-in-layer-letter-${name}"]`);
+    const details = () => root().querySelector<HTMLDetailsElement>('[data-testid="cut-in-letter-detail"]')!;
+    let commits: number;
+
+    beforeEach(() => {
+      layer.kind = 'text';
+      layer.text = 'ドン';
+      fixture.componentRef.setInput('layer', layer);
+      fixture.detectChanges();
+      commits = 0;
+      component.commit.subscribe(() => commits++);
+    });
+
+    function pick(motion: string): void {
+      component.letterMotion = motion;
+      settle();
+    }
+
+    it('asks which way and how far only of popping and sliding letters, keeping what it holds while it does not ask', () => {
+      pick('pop');
+      expect(field('dir')).not.toBeNull();
+      expect(field('dist')).not.toBeNull();
+      component.setLetterDetail({ dir: 'left', dist: 300 });
+
+      pick('fade');
+      expect(field('dir')).toBeNull();
+      expect(field('dist')).toBeNull();
+      expect(field('tilt')).not.toBeNull();
+      expect(field('exit')).not.toBeNull();
+
+      pick('slide');
+      expect(readLetterDetail(layer.letterDetail)).toMatchObject({ dir: 'left', dist: 300 });
+    });
+
+    it('asks where a letter coming on freely starts only of letters coming on freely, and how to lean only for a lean', () => {
+      pick('custom');
+      for (const name of ['from-x', 'from-y', 'from-scale', 'from-rotate', 'from-opacity', 'from-blur', 'curve']) {
+        expect(field(name), name).not.toBeNull();
+      }
+      expect(field('tilt-mode')).toBeNull();
+      expect(field('exit-ms')).toBeNull();
+
+      component.setLetterDetail({ tilt: 5, exit: 'fade' });
+      settle();
+      expect(field('tilt-mode')).not.toBeNull();
+      expect(field('exit-ms')).not.toBeNull();
+
+      pick('decode');
+      expect(field('from-x')).toBeNull();
+    });
+
+    it('shows them folded for a layer with none set, and open for a layer picked with any set', () => {
+      expect(details().open).toBe(false);
+
+      const leaning = new CutInLayer();
+      leaning.initialize();
+      leaning.kind = 'text';
+      leaning.letterDetail = '{"tilt":8}';
+      fixture.componentRef.setInput('layer', leaning);
+      fixture.detectChanges();
+
+      expect(details().open).toBe(true);
+      leaning.destroy();
+    });
+
+    it('takes each change back as a step of its own, a number held to its bounds, and writes nothing that changes nothing', () => {
+      component.setLetterDetail({ tilt: 99 });
+      component.setLetterDetail({ order: 'reverse' });
+      expect(commits).toBe(2);
+      expect(readLetterDetail(layer.letterDetail)).toMatchObject({ tilt: 45, order: 'reverse' });
+
+      component.setLetterDetail({ tilt: 45 });
+      component.setLetterDetail({ fromX: null as unknown as number });
+      expect(commits).toBe(2);
+    });
+
+    it('puts every finer setting back to its default as one step, keeping what a later version wrote', () => {
+      layer.letterDetail = '{"later":1,"tilt":8,"exit":"shrink","fromBlur":20}';
+      settle();
+
+      root().querySelector<HTMLButtonElement>('[data-testid="cut-in-letter-detail-reset"]')!.click();
+
+      expect(commits).toBe(1);
+      expect(layer.letterDetail).toBe('{"later":1}');
+    });
+
+    it('warns of a layer that goes before its last letter has come on', () => {
+      const late = () => root().querySelector('[data-testid="cut-in-letters-late"]');
+      fixture.componentRef.setInput('sceneDurationMs', 3000);
+      layer.text = 'ACCESS 許可';
+      layer.letterMotion = 'fade';
+      layer.letterStaggerMs = 100;
+      layer.endMs = 1200;
+      settle();
+      expect(late()).toBeNull();
+
+      layer.endMs = 1199;
+      settle();
+      expect(late()).not.toBeNull();
+    });
+
+    it('takes nothing typed or pressed where the layer may not be edited', async () => {
+      layer.letterMotion = 'custom';
+      layer.letterDetail = '{"tilt":8,"exit":"fade"}';
+      fixture.componentRef.setInput('isEditable', false);
+      settle();
+      await fixture.whenStable();
+
+      const section = root().querySelector('[data-testid="cut-in-letter-section"]')!;
+      const controls = [...section.querySelectorAll<HTMLInputElement>('input, select, button')];
+      expect(controls.length).toBeGreaterThan(15);
+      expect(
+        controls.filter((control) => !control.disabled).map((control) => control.name || control.textContent)
+      ).toEqual([]);
+      component.setLetterDetail({ tilt: 1 });
+      component.resetLetterDetail();
+      expect(commits).toBe(0);
     });
   });
 

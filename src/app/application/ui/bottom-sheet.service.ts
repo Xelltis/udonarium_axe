@@ -1,6 +1,9 @@
 import { ComponentRef, inject, Injectable, InjectionToken, Injector, Type, ViewContainerRef } from '@angular/core';
+import { withdrawWhenOutOfSight } from '@axe/application/ui/out-of-sight-windows';
 import { BOTTOM_SHEET_FRAME_COMPONENT, ContentFrame } from '@axe/application/ui/overlay-components';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
+import { injectorHoldingDialogs } from '@axe/application/ui/window-dialogs';
+import { GameObject } from '@axe/core/sync/game-object';
 
 /** How a sheet opens: what it is called, how tall it is, and what opened it. */
 export interface BottomSheetOptions {
@@ -13,7 +16,10 @@ export interface BottomSheetOptions {
    * panel it stands in.
    */
   host?: Element | null;
-  /** Inputs set on the content component as it is made. */
+  /**
+   * Inputs set on the content component as it is made. A sheet handed something of the room is about
+   * it, and is withdrawn once this seat may no longer know of it, as a panel about it is.
+   */
   inputs?: Record<string, unknown>;
   /** The injector the content resolves its services from, such as the opener's own. */
   injector?: Injector;
@@ -58,6 +64,7 @@ export class BottomSheetRef<R = unknown> {
   private settle!: (result: R | null) => void;
   private dispose: (() => void) | null = null;
   private isClosed = false;
+  private withdrawnOutOfSight = false;
 
   /** Resolves once the sheet is gone: with what the content answered, or null when it was dismissed. */
   readonly closed: Promise<R | null> = new Promise<R | null>((resolve) => (this.settle = resolve));
@@ -75,6 +82,21 @@ export class BottomSheetRef<R = unknown> {
   /** Whether the sheet has closed. */
   get isOpen(): boolean {
     return !this.isClosed;
+  }
+
+  /**
+   * Whether the sheet was withdrawn because this seat may no longer know of what it was handed. What
+   * the content left half typed is then let go of as it goes, rather than written.
+   */
+  get isWithdrawn(): boolean {
+    return this.withdrawnOutOfSight;
+  }
+
+  /** Closes the sheet unanswered and unwritten, as one about something this seat may no longer know of. */
+  withdraw(): void {
+    if (this.isClosed) return;
+    this.withdrawnOutOfSight = true;
+    this.close(null);
   }
 
   /** Hands the ref the way to take the sheet down, once it is drawn. */
@@ -117,13 +139,11 @@ export class BottomSheetService {
       size: options.size ?? 'auto',
       zIndex: bottomSheetLayer(hostPanelLayer(options.host)),
     };
-    const injector = Injector.create({
-      providers: [
-        { provide: BottomSheetRef, useValue: ref },
-        { provide: BOTTOM_SHEET_FRAME_OPTIONS, useValue: frameOptions },
-      ],
-      parent: options.injector ?? layer.injector,
-    });
+    const ended = new AbortController();
+    const injector = injectorHoldingDialogs(options.injector ?? layer.injector, ended.signal, [
+      { provide: BottomSheetRef, useValue: ref },
+      { provide: BOTTOM_SHEET_FRAME_OPTIONS, useValue: frameOptions },
+    ]);
 
     const frame: ComponentRef<ContentFrame> = layer.createComponent(frameClass, {
       index: layer.length,
@@ -132,10 +152,20 @@ export class BottomSheetService {
     frame.changeDetectorRef.detectChanges();
     const content = frame.instance.content().createComponent(component, { injector });
     for (const [name, value] of Object.entries(options.inputs ?? {})) content.setInput(name, value);
+    const about = Object.values(options.inputs ?? {}).filter((value) => value instanceof GameObject);
+    if (about.length > 0) {
+      const stopWatching = withdrawWhenOutOfSight(
+        content.injector,
+        () => about,
+        () => ref.withdraw()
+      );
+      content.onDestroy(stopWatching);
+    }
 
     this.open$.push(ref as BottomSheetRef);
     ref.attach(() => frame.destroy());
     frame.onDestroy(() => {
+      ended.abort();
       const index = this.open$.indexOf(ref as BottomSheetRef);
       if (index >= 0) this.open$.splice(index, 1);
       ref.close(null);

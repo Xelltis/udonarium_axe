@@ -6,7 +6,9 @@ import { presetModelLook } from '@axe/domain/tabletop/model-look-presets';
 import { MADE_MOTION_MS } from '@axe/domain/tabletop/model-motion-poses';
 import { PIECE_MODEL_AS_MADE } from '@axe/domain/tabletop/piece-model';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
+import { ModelEffectNodes } from '@axe/infrastructure/table-3d/model-effect-nodes';
 import {
+  effectMotionOf,
   materialIndexIn,
   ModelLayer,
   modelPartsOf,
@@ -21,9 +23,11 @@ import {
   standingBoxOf,
   UNUSED_MODEL_KEEP_MS,
 } from '@axe/infrastructure/table-3d/model-layer';
+import { FIRST_LYING, STANDING_ORDER } from '@axe/infrastructure/table-3d/sprite-layer';
 import { meshesOf, triangleCountOf } from '@axe/infrastructure/three-kit/model-faces';
 import {
   AnimationClip,
+  Bone,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
@@ -31,9 +35,12 @@ import {
   type InstancedMesh,
   Matrix4,
   Mesh,
+  type MeshBasicNodeMaterial,
   MeshLambertNodeMaterial,
   MeshStandardMaterial,
   MeshStandardNodeMaterial,
+  Skeleton,
+  SkinnedMesh,
   Vector3,
   type WebGPURenderer,
 } from 'three/webgpu';
@@ -1204,5 +1211,345 @@ describe('ModelLayer', () => {
       expect(wheelAt()).toEqual([100, 75, 200]);
       layer.dispose();
     });
+  });
+
+  describe('a piece drawn throwing no shadow', () => {
+    /** A model of one mesh that throws its shadow, read at once in place of a file, playing a motion or none. */
+    function readFor(layer: ModelLayer, model: TableWorldModel, animated: boolean): void {
+      const scene = new Group();
+      const mesh = new Mesh(new BoxGeometry(), new MeshStandardMaterial());
+      mesh.castShadow = true;
+      scene.add(mesh);
+      const read = {
+        gltf: { scene, animations: animated ? [new AnimationClip('Idle', 1, [])] : [] },
+        size: MADE.size,
+        foot: new Vector3(),
+        animated,
+        made: [],
+        ownGlow: false,
+        parts: [{ mesh, within: new Matrix4() }],
+      };
+      (layer as unknown as { loaded: Map<string, unknown> }).loaded.set(modelReadKeyOf(model), read);
+    }
+
+    /** Whether each mesh the layer draws throws a shadow, and how many copies it draws, for the copies drawn together. */
+    const herdsOf = (layer: ModelLayer) =>
+      (layer.group.children as InstancedMesh[]).map((part) => [part.castShadow, part.count]).sort();
+
+    it('draws its copies apart from those that throw one, and leaves the copies of a block throwing theirs', () => {
+      const layer = new ModelLayer(
+        () => undefined,
+        () => undefined,
+        () => ({}) as WebGPURenderer
+      );
+      const tower = knight({ owner: 'tower', kind: 'terrain' });
+      readFor(layer, tower, false);
+      readFor(layer, knight(), false);
+
+      layer.set([tower, knight({ throwsNoShadow: true }), knight({ owner: 'squire', foot: { x: 0, y: 0, z: 0 } })]);
+      expect(herdsOf(layer)).toEqual([
+        [false, 1],
+        [true, 1],
+        [true, 1],
+      ]);
+
+      layer.set([tower, knight(), knight({ owner: 'squire', foot: { x: 0, y: 0, z: 0 } })]);
+      expect(herdsOf(layer)).toEqual([
+        [true, 1],
+        [true, 2],
+      ]);
+      layer.dispose();
+    });
+
+    it('stands a copy of its own throwing none, and throwing one again once asked', () => {
+      const layer = new ModelLayer(
+        () => undefined,
+        () => undefined,
+        () => ({}) as WebGPURenderer
+      );
+      readFor(layer, knight(), true);
+      const casts = () => meshesOf(layer.group).map((mesh) => mesh.castShadow);
+
+      layer.set([knight({ throwsNoShadow: true })]);
+      expect(casts()).toEqual([false]);
+
+      layer.set([knight()]);
+      expect(casts()).toEqual([true]);
+      layer.dispose();
+    });
+  });
+});
+
+describe('a piece’s model drawn with the effects on its picture', () => {
+  /** A layer reading every model as one box worn in one material, the material it was made with handed back. */
+  function layerReading(made: () => { scene: Group; animations: AnimationClip[] }) {
+    const dressed: unknown[] = [];
+    const layer = new ModelLayer(
+      (material) => dressed.push(material),
+      () => undefined,
+      () => ({}) as WebGPURenderer
+    );
+    const internals = layer as unknown as {
+      reader: { read: (url: string) => Promise<unknown> };
+      loaded: Map<string, { gltf: { scene: Group }; effects?: unknown; depths?: unknown } | null>;
+      stood: Map<string, { root: Group }>;
+      herds: Map<string, { parts: InstancedMesh[]; copies: number }>;
+    };
+    const reads = vi.spyOn(internals.reader, 'read').mockImplementation(() => Promise.resolve(made()));
+    return { layer, internals, reads, dressed };
+  }
+
+  function box(): { scene: Group; animations: AnimationClip[] } {
+    const scene = new Group();
+    scene.add(new Mesh(new BoxGeometry(), new MeshStandardMaterial()));
+    return { scene, animations: [] };
+  }
+
+  /** Every mesh under an object, those drawn only to say where a model lies apart from the rest. */
+  function meshesUnder(root: Group): { drawn: Mesh[]; depthFirst: Mesh[] } {
+    const all: Mesh[] = [];
+    root.traverse((object) => {
+      if (object instanceof Mesh) all.push(object);
+    });
+    return {
+      drawn: all.filter((mesh) => !mesh.userData['depthFirst']),
+      depthFirst: all.filter((mesh) => mesh.userData['depthFirst']),
+    };
+  }
+
+  const lurker = knight({ owner: 'lurker', pictureEffects: 'glow:yellow', opacity: 0.5 });
+
+  it('is kept apart from the model drawn whole without any, by its effects and by how opaque it is drawn', () => {
+    const plain = modelReadKeyOf(knight());
+
+    expect(modelReadKeyOf(knight({ pictureEffects: 'color:mono' }))).not.toBe(plain);
+    expect(modelReadKeyOf(knight({ opacity: 0.5 }))).not.toBe(plain);
+    expect(modelReadKeyOf(knight({ opacity: 0.5 }))).not.toBe(modelReadKeyOf(lurker));
+    expect(modelReadKeyOf(knight({ owner: 'other', pictureEffects: 'glow:yellow', opacity: 0.5 }))).toBe(
+      modelReadKeyOf(lurker)
+    );
+  });
+
+  it('is a copy of the model read once, its shapes shared and its materials its own, the plain one’s left as they were', async () => {
+    const { layer, internals, reads, dressed } = layerReading(box);
+
+    layer.set([knight(), lurker]);
+    await vi.waitFor(() => expect(internals.loaded.size).toBe(2));
+
+    expect(reads).toHaveBeenCalledTimes(1);
+    const meshOf = (model: TableWorldModel) =>
+      internals.loaded.get(modelReadKeyOf(model))!.gltf.scene.children[0] as Mesh<
+        BoxGeometry,
+        MeshStandardNodeMaterial
+      >;
+    const [plain, shown] = [meshOf(knight()), meshOf(lurker)];
+    expect(shown.geometry).toBe(plain.geometry);
+    expect([plain.material.colorNode, plain.material.transparent, plain.renderOrder]).toEqual([null, false, 0]);
+    expect(shown.material.colorNode).not.toBeNull();
+    expect(shown.material.transparent).toBe(true);
+    expect(dressed).toEqual([plain.material, shown.material]);
+    layer.dispose();
+  });
+
+  it('leaves none of what it is drawn with to a plain copy made of it', async () => {
+    const { layer, internals } = layerReading(box);
+
+    layer.set([lurker]);
+    await vi.waitFor(() => expect(internals.loaded.get(modelReadKeyOf(lurker))).toBeTruthy());
+    layer.set([lurker, knight()]);
+
+    const plain = internals.loaded.get(modelReadKeyOf(knight()))!;
+    expect(plain.effects).toBeUndefined();
+    expect(plain.depths).toBeUndefined();
+    const material = (plain.gltf.scene.children[0] as Mesh<BoxGeometry, MeshStandardNodeMaterial>).material;
+    expect([material.colorNode, material.transparent]).toEqual([null, false]);
+    layer.dispose();
+  });
+
+  it('stands as a copy of its own, drawn faded after the pictures standing up, where it lies said first, with no shadow of that', async () => {
+    const { layer, internals } = layerReading(box);
+
+    layer.set([knight({ owner: 'plain', foot: { x: 0, y: 0, z: 0 } }), lurker]);
+    await vi.waitFor(() => expect(internals.stood.get('lurker')).toBeTruthy());
+
+    const { drawn, depthFirst } = meshesUnder(internals.stood.get('lurker')!.root);
+    expect([drawn.length, depthFirst.length]).toEqual([1, 1]);
+    const [mesh, depth] = [drawn[0], depthFirst[0]];
+    expect(depth.parent).toBe(mesh);
+    expect(depth.geometry).toBe(mesh.geometry);
+    expect((depth.material as MeshBasicNodeMaterial).colorWrite).toBe(false);
+    expect([depth.castShadow, depth.receiveShadow]).toEqual([false, false]);
+    expect(depth.renderOrder).toBeLessThan(mesh.renderOrder);
+    expect(depth.renderOrder).toBeGreaterThan(STANDING_ORDER);
+    expect(mesh.renderOrder).toBeLessThan(FIRST_LYING);
+    const [herd] = [...internals.herds.values()];
+    expect([herd.copies, herd.parts[0].renderOrder]).toEqual([1, 0]);
+    expect(meshesUnder(herd.parts[0] as unknown as Group).depthFirst).toEqual([]);
+    expect(layer.meshes).toBe(2);
+    expect(layer.effectedCount).toBe(1);
+    layer.dispose();
+  });
+
+  it('goes on as the same copy, its motion playing on, as only its effects or how opaque it is drawn change', async () => {
+    const { layer, internals } = layerReading(box);
+    const glowing = knight({ owner: 'shifting', pictureEffects: 'glow:yellow' });
+    const stoodOf = () => internals.stood.get('shifting') as unknown as { root: Group; actor: unknown; key: string };
+
+    layer.set([glowing]);
+    await vi.waitFor(() => expect(internals.stood.get('shifting')).toBeTruthy());
+    const first = stoodOf();
+    const actor = first.actor;
+    expect(meshesUnder(first.root).depthFirst).toHaveLength(0);
+
+    const thinned = { ...glowing, opacity: 0.3 };
+    layer.set([thinned]);
+    const variant = internals.loaded.get(modelReadKeyOf(thinned))!.gltf.scene.children[0] as Mesh;
+    const { drawn, depthFirst } = meshesUnder(stoodOf().root);
+    expect([stoodOf(), stoodOf().actor, stoodOf().key]).toEqual([first, actor, modelReadKeyOf(thinned)]);
+    expect(drawn[0].material).toBe(variant.material);
+    expect(depthFirst).toHaveLength(1);
+    expect(drawn[0].renderOrder).toBeGreaterThan(depthFirst[0].renderOrder);
+
+    layer.set([{ ...glowing, pictureEffects: 'color:mono' }]);
+    expect(stoodOf().actor).toBe(actor);
+    expect(meshesUnder(stoodOf().root).depthFirst).toHaveLength(0);
+    expect(meshesUnder(stoodOf().root).drawn[0].renderOrder).toBe(0);
+
+    layer.set([{ ...glowing, pictureEffects: 'color:mono', cutFaces: '0:0' }]);
+    expect(stoodOf().actor).not.toBe(actor);
+    layer.dispose();
+  });
+
+  it('bends what says where it lies by the same bones, and blends it towards the same shapes', async () => {
+    const { layer, internals } = layerReading(() => {
+      const geometry = new BoxGeometry();
+      const corners = geometry.getAttribute('position').count;
+      geometry.setAttribute('skinIndex', new BufferAttribute(new Uint16Array(corners * 4), 4));
+      const weights = new Float32Array(corners * 4);
+      for (let corner = 0; corner < corners; corner++) weights[corner * 4] = 1;
+      geometry.setAttribute('skinWeight', new BufferAttribute(weights, 4));
+      geometry.morphAttributes['position'] = [geometry.getAttribute('position').clone()];
+      const bone = new Bone();
+      const body = new SkinnedMesh(geometry, new MeshStandardMaterial());
+      body.add(bone);
+      body.bind(new Skeleton([bone]));
+      const scene = new Group();
+      scene.add(body);
+      return { scene, animations: [] };
+    });
+    const ghost = knight({ owner: 'ghost', pictureEffects: 'fade:ghost' });
+
+    layer.set([ghost]);
+    await vi.waitFor(() => expect(internals.stood.get('ghost')).toBeTruthy());
+
+    const { drawn, depthFirst } = meshesUnder(internals.stood.get('ghost')!.root);
+    const [body, depth] = [drawn[0] as SkinnedMesh, depthFirst[0] as SkinnedMesh];
+    expect(depth).toBeInstanceOf(SkinnedMesh);
+    expect(depth.skeleton).toBe(body.skeleton);
+    expect(depth.bindMatrix.equals(body.bindMatrix)).toBe(true);
+    expect(depth.morphTargetInfluences).toBe(body.morphTargetInfluences);
+    layer.dispose();
+  });
+
+  describe('as they move it', () => {
+    /** A piece's model of one mesh, read already, drawn with effects, which may move of itself as a reader who lets it does. */
+    function moved(pictureEffects: string) {
+      const layer = new ModelLayer(
+        () => undefined,
+        () => undefined,
+        () => ({}) as WebGPURenderer
+      );
+      const model = knight({ pictureEffects });
+      const body = new Mesh(new BufferGeometry());
+      const scene = new Group();
+      scene.add(body);
+      (layer as unknown as { loaded: Map<string, unknown> }).loaded.set(modelReadKeyOf(model), {
+        gltf: { scene, animations: [] },
+        size: MADE.size,
+        foot: new Vector3(),
+        animated: false,
+        made: [],
+        ownGlow: false,
+        parts: [{ mesh: body, within: new Matrix4() }],
+        effects: new ModelEffectNodes({ code: pictureEffects, others: 1 }),
+      });
+      layer.setTurning(true);
+      layer.set([model]);
+      const stood = (layer as unknown as { stood: Map<string, { root: Group }> }).stood;
+      const footAt = () => {
+        const point = new Vector3(0, 0, 0).applyMatrix4(stood.get('knight')!.root.matrixWorld);
+        return [point.x, point.y, point.z].map((value) => Math.round(value * 1000) / 1000 + 0);
+      };
+      return { layer, footAt };
+    }
+
+    it('lifts it off its foot as far as they lift its picture, by its box’s height, and asks for every frame', () => {
+      const { layer, footAt } = moved('motion:hop');
+
+      expect(layer.advance(350)).toBe(true);
+      expect(footAt()).toEqual([100, 6, 200]);
+      expect(layer.takeChanged()).toBe(true);
+      layer.dispose();
+    });
+
+    it('asks for a frame now and then where the table is drawn lightly', () => {
+      const { layer } = moved('motion:hop');
+      layer.setPictureEffects('light');
+
+      expect(layer.advance(350)).toBe('slowly');
+      layer.dispose();
+    });
+
+    it('holds it in its still look for a reader who asks for less motion, a floating one still floating, and asks for no frame', () => {
+      const { layer, footAt } = moved('motion:float');
+      layer.advance(600);
+
+      layer.setTurning(false);
+
+      expect(layer.advance(1200)).toBe(false);
+      expect(footAt()).toEqual([100, 6, 200]);
+      layer.dispose();
+    });
+
+    it('asks for no frame for effects that hold still', () => {
+      const { layer } = moved('color:tint/green glow:yellow');
+
+      expect(layer.advance(350)).toBe(false);
+      layer.dispose();
+    });
+  });
+});
+
+describe('effectMotionOf', () => {
+  /** The frame a model stands in at a foot, as a piece turned so far clockwise and tipped over so far has it. */
+  const frameAt = (turnDeg = 0, rollDeg = 0) =>
+    new Matrix4()
+      .makeTranslation(100, 0, 200)
+      .multiply(new Matrix4().makeRotationY((-turnDeg * Math.PI) / 180))
+      .multiply(new Matrix4().makeRotationZ((-rollDeg * Math.PI) / 180));
+  const still = { dx: 0, dy: 0, scale: 1, turn: 0 };
+  const at = (matrix: Matrix4, x: number, y: number, z: number) => {
+    const point = new Vector3(x, y, z).applyMatrix4(matrix);
+    return [point.x, point.y, point.z].map((value) => Math.round(value * 1000) / 1000 + 0);
+  };
+
+  it('leaves a model where it stands for effects that hold it still', () => {
+    expect(at(effectMotionOf(still, frameAt(), 50, 100), 100, 40, 200)).toEqual([100, 40, 200]);
+  });
+
+  it('moves it up by so many of its box’s height, and across to the right of one looking at it from the front', () => {
+    expect(at(effectMotionOf({ ...still, dy: 0.06 }, frameAt(), 50, 100), 100, 0, 200)).toEqual([100, 6, 200]);
+    expect(at(effectMotionOf({ ...still, dx: 0.1 }, frameAt(), 50, 100), 100, 0, 200)).toEqual([105, 0, 200]);
+    expect(at(effectMotionOf({ ...still, dx: 0.1 }, frameAt(90), 50, 100), 100, 0, 200)).toEqual([100, 0, 205]);
+  });
+
+  it('grows it and turns it about its foot, clockwise as one looking at it from the front sees it', () => {
+    expect(at(effectMotionOf({ ...still, scale: 1.07 }, frameAt(), 50, 100), 100, 0, 200)).toEqual([100, 0, 200]);
+    expect(at(effectMotionOf({ ...still, scale: 1.07 }, frameAt(), 50, 100), 100, 100, 200)).toEqual([100, 107, 200]);
+    expect(at(effectMotionOf({ ...still, turn: 90 }, frameAt(), 50, 100), 100, 100, 200)).toEqual([200, 0, 200]);
+  });
+
+  it('lifts a model tipped over with its piece along the way its head points, as its picture is lifted', () => {
+    expect(at(effectMotionOf({ ...still, dy: 0.06 }, frameAt(0, 90), 50, 100), 100, 0, 200)).toEqual([106, 0, 200]);
   });
 });

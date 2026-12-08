@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { CutInService } from '@axe/application/media/cut-in.service';
 import { CutInSizingService } from '@axe/application/media/cut-in-sizing.service';
 import { PictureSizeService } from '@axe/application/media/picture-size.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ModelNamesService } from '@axe/application/tabletop/model-names.service';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { emitStartCutIn } from '@axe/core/event/domain-events';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
@@ -47,7 +47,7 @@ export class CutInEditorComponent {
   private readonly imageStorage = inject(ImageStorage);
   private readonly audioStorage = inject(AudioStorage);
   private readonly objectChange = inject(ObjectChangeService);
-  private readonly names = inject(PieceNameService);
+  private readonly vision = inject(VisionService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly cutIns = inject(CutInService);
   private readonly modelNames = inject(ModelNamesService);
@@ -106,12 +106,12 @@ export class CutInEditorComponent {
     });
   });
 
-  /** The characters the cut-in can be tried out as, by name. */
+  /** The characters the cut-in can be tried out as, by name: those this reader may be offered. */
   readonly speakerChoices = computed(() => {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
     return this.objectStore
       .getObjects<GameCharacter>(GameCharacter)
-      .filter((character) => character.location.name !== 'graveyard' && !this.names.isKept(character))
+      .filter((character) => character.location.name !== 'graveyard' && this.vision.mayBeNamed(character))
       .map((character) => ({ identifier: character.identifier, name: character.name }));
   });
 

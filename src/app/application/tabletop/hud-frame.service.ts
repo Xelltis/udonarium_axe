@@ -12,6 +12,7 @@ import {
   blockPageBoxes,
   drawnRanks,
   PageBox,
+  partOutlineBox,
   PiecePageBoxes,
   piecePageBoxes,
   quadMatrix,
@@ -67,6 +68,19 @@ export interface HudAnchor {
    * thing's own parts lies on.
    */
   readonly lay?: HudLay;
+  /**
+   * For an element put below a part, points of another part drawn with one sprite, in that part's own
+   * pixels off its top left, to put the element below as well and in the middle under: as a name hung
+   * under a piece seen from above clears the outline of the cells its pedestal stands on as well as
+   * its picture. The part alone where the other is not drawn so.
+   */
+  readonly clears?: HudClearance;
+}
+
+/** Points of a part an element put below another clears; see {@link HudAnchor.clears}. */
+export interface HudClearance {
+  readonly part: string;
+  readonly points: readonly FacePoint[];
 }
 
 /** A rectangle lying on a face for an element to be laid on; see {@link HudAnchor.lay}. */
@@ -380,8 +394,13 @@ function styleOf(
       zIndex: '',
     };
   }
-  const middle = within.left + within.width / 2;
-  const edge = place === 'above' ? within.top : within.top + within.height;
+  const clearsPart = place === 'below' && anchor.clears ? piece.parts.get(anchor.clears.part) : undefined;
+  const cleared = clearsPart && anchor.clears ? partOutlineBox(clearsPart, anchor.clears.points) : null;
+  const middle = cleared ? cleared.left - whole.left + cleared.width / 2 : within.left + within.width / 2;
+  const edge =
+    place === 'above'
+      ? within.top
+      : Math.max(within.top + within.height, cleared ? cleared.top - whole.top + cleared.height : -Infinity);
   const shift = place === 'above' ? '-100%' : '0';
   return {
     transform: `translate(${px(middle)}, ${px(edge)}) scale(${Math.round(Math.min(largest, part.scale) * 1000) / 1000}) translate(-50%, ${shift})`,

@@ -29,6 +29,26 @@
       {{ 'feature.panelLayout.hint' | transloco: { count: layouts.standingCount() } }}
     }
   </p>
+  @if (handed(); as told) {
+    <p class="m-0 text-[11px]/snug" role="status" data-testid="panel-layout-handed">
+      @if ('refused' in told) {
+        <span class="text-ui-danger">{{ 'feature.chatOffer.sendRefused.' + told.refused | transloco }}</span>
+      } @else {
+        <span class="text-ui-muted">{{ 'feature.panelLayout.handed' | transloco: { name: told.name } }}</span>
+      }
+    </p>
+  }
+  @if (layouts.canPutBack()) {
+    <button
+      type="button"
+      class="rounded-ui-sm border-ui-border-panel text-ui-text flex cursor-pointer items-center gap-1 self-start border border-solid bg-transparent px-2 py-0.5 text-[11px] disabled:cursor-not-allowed disabled:opacity-45 [&_.material-icons]:text-[14px]!"
+      data-testid="panel-layout-put-back"
+      [disabled]="!layouts.canApply()"
+      (click)="putBack()"
+    >
+      <i class="material-icons" aria-hidden="true">undo</i>{{ 'feature.chatOffer.layout.putBack' | transloco }}
+    </button>
+  }
 </form>
 
 <ul
@@ -84,6 +104,14 @@
               'feature.panelLayout.size' | transloco: { count: sizeOf(layout) }
             }}</span>
           </button>
+          @if (mayHandRound()) {
+            <ui-icon-button
+              icon="forum"
+              testId="panel-layout-hand-round"
+              [label]="'feature.panelLayout.handRound' | transloco"
+              (press)="handRound(layout)"
+            />
+          }
           <ui-icon-button
             icon="save"
             testId="panel-layout-keep-over"

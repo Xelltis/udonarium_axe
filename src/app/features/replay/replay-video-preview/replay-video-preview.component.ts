@@ -65,6 +65,10 @@ export class ReplayVideoPreviewComponent {
   private readonly production = signal<ReplayVideoProduction | null>(null);
   protected readonly time = signal(0);
   protected readonly isPlaying = signal(false);
+  /**
+   * Whether the video shown is not yet the one last asked for: from the moment a new one is asked for,
+   * through the wait before it is laid out, until it is in place.
+   */
   protected readonly isBuilding = signal(false);
   protected readonly duration = computed(() => this.production()?.durationMs ?? 0);
   protected readonly elapsed = computed(() => formatReplayElapsed(this.time()));
@@ -123,13 +127,13 @@ export class ReplayVideoPreviewComponent {
   ): void {
     if (this.rebuildTimer) clearTimeout(this.rebuildTimer);
     const generation = ++this.generation;
+    this.isBuilding.set(recording !== null);
     this.rebuildTimer = setTimeout(async () => {
       this.rebuildTimer = null;
       if (!recording) {
         this.replace(null);
         return;
       }
-      this.isBuilding.set(true);
       try {
         const made = await this.studio.produce(recording, settings, () => this.requestPaint());
         if (generation !== this.generation) {

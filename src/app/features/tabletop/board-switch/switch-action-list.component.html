@@ -106,9 +106,33 @@
           [value]="action.target.identifier"
           (picked)="setTarget(index, $event)"
         ></select>
-        <p class="text-ui-muted m-0 text-[11px] leading-snug">
+        <p class="text-ui-muted m-0 text-[11px]/snug">
           {{ 'feature.boardSwitch.' + action.kind + 'Hint' | transloco }}
         </p>
+      } @else if (action.kind === 'door') {
+        <select
+          switchChoice
+          data-testid="switch-action-target"
+          [choices]="targetsFor(action.kind)"
+          [missingName]="action.target.name"
+          [blankLabel]="'feature.boardSwitch.unchosen' | transloco"
+          [value]="action.target.identifier"
+          (picked)="setTarget(index, $event)"
+        ></select>
+        <select
+          switchChoice
+          data-testid="switch-action-door-move"
+          [keys]="doorMoves"
+          keyLabelPrefix="feature.boardSwitch.doorMove."
+          [value]="action.move"
+          (picked)="setDoorMove(index, $event)"
+        ></select>
+        <p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.doorHint' | transloco }}</p>
+        @if (doorUnawareSeats() > 0) {
+          <p class="text-ui-warning m-0 text-[11px]/snug" data-testid="switch-action-door-unaware">
+            {{ 'feature.boardSwitch.doorUnaware' | transloco: { count: doorUnawareSeats() } }}
+          </p>
+        }
       } @else if (action.kind === 'spawn') {
         <select
           switchChoice
@@ -142,7 +166,7 @@
             (picked)="setSpawnPlace(index, $event)"
           ></select>
         </div>
-        <p class="text-ui-muted m-0 text-[11px] leading-snug">{{ 'feature.boardSwitch.spawnHint' | transloco }}</p>
+        <p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.spawnHint' | transloco }}</p>
       } @else if (action.kind === 'showTable') {
         <select
           switchChoice
@@ -152,7 +176,7 @@
           [value]="action.table.identifier"
           (picked)="setRef(index, 'table', $event, tables())"
         ></select>
-        <p class="text-ui-muted m-0 text-[11px] leading-snug">{{ 'feature.boardSwitch.showTableHint' | transloco }}</p>
+        <p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.showTableHint' | transloco }}</p>
       } @else if (action.kind === 'scene') {
         <select
           switchChoice
@@ -171,7 +195,7 @@
           />
           <span>{{ 'feature.scene.menu.applyWithoutBgm' | transloco }}</span>
         </label>
-        <p class="text-ui-muted m-0 text-[11px] leading-snug">{{ 'feature.boardSwitch.sceneHint' | transloco }}</p>
+        <p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.sceneHint' | transloco }}</p>
       } @else if (action.kind === 'carry') {
         <div class="flex items-center gap-2 text-[12px]">
           <label class="text-ui-muted flex items-center gap-1">
@@ -205,7 +229,7 @@
           [value]="action.table.identifier"
           (picked)="setRef(index, 'table', $event, tables())"
         ></select>
-        <p class="text-ui-muted m-0 text-[11px] leading-snug">{{ 'feature.boardSwitch.carryHint' | transloco }}</p>
+        <p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.carryHint' | transloco }}</p>
       } @else if (action.kind === 'tableSetting') {
         @for (key of ['darkness', 'fog']; track key) {
           <label class="text-ui-muted flex items-center gap-2 text-[12px]">
@@ -255,9 +279,9 @@
           <span>{{ 'feature.boardSwitch.setting.bgmStop' | transloco }}</span>
         </label>
       } @else if (action.kind === 'removeSelf') {
-        <p class="text-ui-muted m-0 text-[11px] leading-snug">{{ 'feature.boardSwitch.removeSelfHint' | transloco }}</p>
+        <p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.removeSelfHint' | transloco }}</p>
       } @else if (action.kind === 'battle') {
-        <p class="text-ui-muted m-0 text-[11px] leading-snug">{{ 'feature.boardSwitch.battleHint' | transloco }}</p>
+        <p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.battleHint' | transloco }}</p>
       }
     </div>
   } @empty {

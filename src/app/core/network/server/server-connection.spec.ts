@@ -3,10 +3,10 @@ import { peerStatsUpdated$ } from '@axe/core/network/peer-stats-events';
 import { IDLE_WARNING_MS } from '@axe/core/network/server/idle-watch';
 import {
   PING_INTERVAL_MS,
-  PONG_TIMEOUT_MS,
   WATCHED_PING_INTERVAL_MS,
   WELCOME_TIMEOUT_MS,
 } from '@axe/core/network/server/link-heartbeat';
+import { PONG_TIMEOUT_MS } from '@axe/core/network/server/link-silence';
 import { MAX_HELD_BROADCASTS } from '@axe/core/network/server/outbound-events';
 import { pageActivity } from '@axe/core/network/server/page-activity';
 import {
@@ -19,6 +19,8 @@ import {
   INVITE_TIMEOUT_MS,
   MISSING_MEMBER_GRACE_MS,
   SEND_GATHER_MS,
+  SERVER_RECONNECT_GIVE_UP_MS,
+  SERVER_RECONNECT_STEADY_MS,
   ServerConnection,
 } from '@axe/core/network/server/server-connection';
 import { NO_BACKEND, SERVER_UNREACHABLE } from '@axe/core/network/server/server-errors';
@@ -31,6 +33,7 @@ import {
   Member,
   PROTOCOL_VERSION,
   ServerMessage,
+  SPOKEN_PROTOCOL_VERSIONS,
 } from '@axe/core/network/server/server-protocol';
 import { ServerRoomApiError } from '@axe/core/network/server/server-room-api';
 import { ASSET_TOKEN_MARGIN_MS, ASSET_TOKEN_WAIT_MS, TOKEN_CHECK_MS } from '@axe/core/network/server/token-renewal';
@@ -331,6 +334,241 @@ describe('ServerConnection', () => {
     expect(calls).toContain('close');
     expect(FakeWebSocket.instances.length).toBe(1);
     expect(connection.peer.isOpen).toBe(false);
+  });
+
+  it('ends the session on a refusal for its version where the server names one older than it speaks', async () => {
+    const socket = await openRoom();
+    socket.accept();
+    socket.deliver({
+      type: 'error',
+      code: 'protocol-mismatch',
+      protocolVersion: Math.min(...SPOKEN_PROTOCOL_VERSIONS) - 1,
+    });
+    await settle();
+    socket.close(4000, 'protocol-mismatch');
+    await vi.waitFor(() => expect(errors).toEqual([{ code: 'protocol-mismatch' }]));
+
+    expect(FakeWebSocket.instances.length).toBe(1);
+  });
+
+  it('knows the version the server let it in at only while in the room', async () => {
+    expect(connection.protocolVersion).toBeUndefined();
+    await enterRoom();
+
+    expect(connection.protocolVersion).toBe(PROTOCOL_VERSION);
+    connection.close();
+    expect(connection.protocolVersion).toBeUndefined();
+  });
+
+  describe('speaking an older version too, with a room server of that one', () => {
+    const NEWER = PROTOCOL_VERSION + 1;
+    const OLDER = PROTOCOL_VERSION;
+    /** Waits until what has come from the server so far has been read. */
+    const read = () => (connection as unknown as { inbound: Promise<void> }).inbound;
+
+    /** The version a socket's hello was said at, once it has been written. */
+    async function helloVersionOn(socket: FakeWebSocket): Promise<unknown> {
+      let version: unknown;
+      await vi.waitFor(async () => {
+        version = (await writtenFrames(socket)).find((frame) => frame['type'] === 'hello')?.['protocolVersion'];
+        expect(version).toBeDefined();
+      });
+      return version;
+    }
+
+    /** The server turns a hello down for its version, naming its own where given, and closes the link. */
+    async function refuseVersion(socket: FakeWebSocket, serverVersion?: number): Promise<void> {
+      if (serverVersion !== undefined) {
+        socket.deliver({ type: 'error', code: 'protocol-mismatch', protocolVersion: serverVersion });
+        await read();
+      }
+      socket.close(4000, 'protocol-mismatch');
+    }
+
+    /** The server lets the seat in on a socket, at a version. */
+    async function welcomeAt(socket: FakeWebSocket, version: number): Promise<void> {
+      socket.deliver({
+        type: 'welcome',
+        protocolVersion: version,
+        peerId: connection.peerId,
+        authorityPeerId: AUTHORITY_PEER_ID,
+        role: 'pl',
+        members: [],
+        serverTime: Date.now(),
+        assetToken: 'asset-1',
+        assetTokenExpiresAt: Date.now() + 15 * 60_000,
+      });
+      await read();
+    }
+
+    /** Opens the room on a server of the older version, which lets the seat in after refusing the newer. */
+    async function enterOlderServer(): Promise<FakeWebSocket> {
+      const first = await openRoom();
+      first.accept();
+      await helloVersionOn(first);
+      await refuseVersion(first, OLDER);
+      const second = latest();
+      second.accept();
+      await welcomeAt(second, OLDER);
+      return second;
+    }
+
+    beforeEach(() => {
+      const callback = connection.callback;
+      connection.close();
+      connection = new ServerConnection([NEWER, OLDER]);
+      connection.configure({ backend: { url: BASE_URL } });
+      Object.assign(connection.callback, callback);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('says hello at the newest version first', async () => {
+      const socket = await openRoom();
+      socket.accept();
+
+      expect(await helloVersionOn(socket)).toBe(NEWER);
+    });
+
+    it('says hello again at once at the version a server refusing the newest names, and is let in at it', async () => {
+      const first = await openRoom();
+      first.accept();
+      await refuseVersion(first, OLDER);
+
+      expect(FakeWebSocket.instances.length).toBe(2);
+      const second = latest();
+      second.accept();
+      expect(await helloVersionOn(second)).toBe(OLDER);
+      await welcomeAt(second, OLDER);
+
+      expect(calls).toEqual(['open', 'connect authority']);
+      expect(errors).toEqual([]);
+      expect(connection.protocolVersion).toBe(OLDER);
+    });
+
+    it('ends the session as before where the server names a version it does not speak', async () => {
+      const socket = await openRoom();
+      socket.accept();
+      await refuseVersion(socket, OLDER - 1);
+
+      expect(errors).toEqual([{ code: 'protocol-mismatch' }]);
+      expect(FakeWebSocket.instances.length).toBe(1);
+    });
+
+    it('says each version once at most, ending the session once the older one is refused too', async () => {
+      const first = await openRoom();
+      first.accept();
+      await refuseVersion(first, OLDER);
+      const second = latest();
+      second.accept();
+      await refuseVersion(second, NEWER);
+
+      expect(errors).toEqual([{ code: 'protocol-mismatch' }]);
+      expect(FakeWebSocket.instances.length).toBe(2);
+    });
+
+    it('goes down the versions in turn where the refusal’s word was lost to its close', async () => {
+      const first = await openRoom();
+      first.accept();
+      await refuseVersion(first);
+      const second = latest();
+      second.accept();
+      expect(await helloVersionOn(second)).toBe(OLDER);
+      await refuseVersion(second);
+
+      expect(errors).toEqual([{ code: 'protocol-mismatch' }]);
+      expect(FakeWebSocket.instances.length).toBe(2);
+    });
+
+    it('gives up at once, as on any way in, when the link at the older version never gets in', async () => {
+      const first = await openRoom();
+      first.accept();
+      await refuseVersion(first, OLDER);
+
+      latest().close(1006);
+
+      expect(errors).toEqual([{ code: SERVER_UNREACHABLE }]);
+      expect(FakeWebSocket.instances.length).toBe(2);
+    });
+
+    it('takes a refusal read only after its link closed for that link alone, not for the next', async () => {
+      const first = await openRoom();
+      first.accept();
+      first.deliver({ type: 'error', code: 'protocol-mismatch', protocolVersion: OLDER });
+      first.close(4000, 'protocol-mismatch');
+      await read();
+      const second = latest();
+      second.accept();
+      await welcomeAt(second, OLDER);
+
+      second.close(1006);
+
+      expect(errors).toEqual([]);
+      expect(calls).toContain('reconnect retrying');
+    });
+
+    it('comes back on a link the server asks back at the version it was let in at, telling nobody', async () => {
+      const socket = await enterOlderServer();
+      const before = calls.length;
+
+      socket.close(1012, 'rotate');
+      const again = latest();
+      again.accept();
+
+      expect(await helloVersionOn(again)).toBe(OLDER);
+      await welcomeAt(again, OLDER);
+      expect(calls.slice(before)).toEqual(['reconnect resumed', 'connect authority']);
+    });
+
+    it('gets back in at the version a server brought up to date while the link was down names', async () => {
+      const socket = await enterOlderServer();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+      socket.close(1006);
+      vi.advanceTimersByTime(1000);
+      const stale = latest();
+      stale.accept();
+      expect(await helloVersionOn(stale)).toBe(OLDER);
+
+      await refuseVersion(stale, NEWER);
+      expect(errors).toEqual([]);
+      vi.advanceTimersByTime(2000);
+      const fresh = latest();
+      fresh.accept();
+      expect(await helloVersionOn(fresh)).toBe(NEWER);
+      await welcomeAt(fresh, NEWER);
+
+      expect(calls.filter((call) => call.startsWith('reconnect'))).toEqual([
+        'reconnect retrying',
+        'reconnect recovered',
+      ]);
+      expect(connection.protocolVersion).toBe(NEWER);
+    });
+
+    it('tells of the drop after all when the link it is asked back on is refused for its version, and gets back in at the one named', async () => {
+      const socket = await enterOlderServer();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+      const before = calls.length;
+      socket.close(1012, 'moved');
+      const moved = latest();
+      moved.accept();
+
+      await refuseVersion(moved, NEWER);
+      expect(calls.slice(before)).toEqual(['disconnect authority', 'reconnect retrying']);
+      vi.advanceTimersByTime(1000);
+      latest().accept();
+      expect(await helloVersionOn(latest())).toBe(NEWER);
+      await welcomeAt(latest(), NEWER);
+
+      expect(calls.slice(before)).toEqual([
+        'disconnect authority',
+        'reconnect retrying',
+        'reconnect recovered',
+        'connect authority',
+      ]);
+      expect(errors).toEqual([]);
+    });
   });
 
   describe('asked back by the server', () => {
@@ -656,6 +894,18 @@ describe('ServerConnection', () => {
     expect(calls).toContain('reconnect retrying');
   });
 
+  it('lets nobody into the room by a welcome read only after the seat left it', async () => {
+    const socket = await openRoom();
+
+    welcomeBack(socket);
+    connection.close();
+    await settle();
+    await settle();
+
+    expect(calls).not.toContain('open');
+    expect(calls.filter((call) => call.startsWith('connect'))).toEqual([]);
+  });
+
   it('takes a connection the server never lets in as lost, though something answers its pings', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     const socket = await openRoom();
@@ -679,6 +929,186 @@ describe('ServerConnection', () => {
     vi.advanceTimersByTime(PING_INTERVAL_MS + PONG_TIMEOUT_MS);
 
     expect(calls.slice(-3)).toEqual(['disconnect authority', `disconnect ${OTHER.peerId}`, 'reconnect retrying']);
+  });
+
+  describe('a seat that was in the room, with its link down', () => {
+    /** The timers and the date both, as the tries are given up by how long they have gone on. */
+    const useClock = () =>
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    const retryings = () => calls.filter((call) => call === 'reconnect retrying').length;
+
+    /** Drops the link of a seat in the room, each try after it failing, until the clock has run that long. */
+    function failFor(ms: number): void {
+      for (let passed = 0; passed < ms; passed += 1000) {
+        vi.advanceTimersByTime(1000);
+        latest().close(1006);
+      }
+    }
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('goes on trying past the first few tries, every fifteen seconds', async () => {
+      const socket = await enterRoom();
+      useClock();
+      socket.close(1006);
+
+      failFor(30_000);
+      const afterBackoff = FakeWebSocket.instances.length;
+      failFor(SERVER_RECONNECT_STEADY_MS * 4);
+
+      expect(errors).toEqual([]);
+      expect(FakeWebSocket.instances.length).toBe(afterBackoff + 4);
+    });
+
+    it('ends the session with the server out of reach once it has tried for ten minutes', async () => {
+      const socket = await enterRoom();
+      useClock();
+      socket.close(1006);
+
+      failFor(SERVER_RECONNECT_GIVE_UP_MS - 30_000);
+      expect(errors).toEqual([]);
+      failFor(60_000);
+
+      expect(errors).toEqual([{ code: SERVER_UNREACHABLE }]);
+    });
+
+    it('tells its reader it is getting back in once, however many tries fail, and again after it was back', async () => {
+      const socket = await enterRoom();
+      useClock();
+      socket.close(1006);
+      failFor(60_000);
+      expect(retryings()).toBe(1);
+
+      vi.advanceTimersByTime(SERVER_RECONNECT_STEADY_MS);
+      welcomeBack(latest());
+      await vi.waitFor(() => expect(calls).toContain('reconnect recovered'));
+      latest().close(1006);
+
+      expect(retryings()).toBe(2);
+    });
+
+    it.each(['online', 'pageshow'])(
+      'tries at once when the window hears %s, rather than after the wait',
+      async (type) => {
+        const socket = await enterRoom();
+        useClock();
+        socket.close(1006);
+        failFor(40_000);
+        const before = FakeWebSocket.instances.length;
+
+        window.dispatchEvent(new Event(type));
+
+        expect(FakeWebSocket.instances.length).toBe(before + 1);
+        vi.advanceTimersByTime(SERVER_RECONNECT_STEADY_MS);
+        expect(FakeWebSocket.instances.length).toBe(before + 1);
+      }
+    );
+
+    it('makes no second link for a sign that the network is back while one is being made', async () => {
+      const socket = await enterRoom();
+      useClock();
+      socket.close(1006);
+      vi.advanceTimersByTime(1000);
+      const before = FakeWebSocket.instances.length;
+
+      window.dispatchEvent(new Event('online'));
+
+      expect(FakeWebSocket.instances.length).toBe(before);
+    });
+
+    it('hears no sign that the network is back once it is closed', async () => {
+      const socket = await enterRoom();
+      useClock();
+      socket.close(1006);
+      const before = FakeWebSocket.instances.length;
+
+      connection.close();
+      window.dispatchEvent(new Event('online'));
+
+      expect(FakeWebSocket.instances.length).toBe(before);
+    });
+
+    it('holds no timer once it has given up getting back in', async () => {
+      useClock();
+      const socket = await enterRoom();
+      socket.close(1006);
+
+      failFor(SERVER_RECONNECT_GIVE_UP_MS + 60_000);
+
+      expect(errors).toEqual([{ code: SERVER_UNREACHABLE }]);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
+  describe('a seat in the room, at a sign that the page or the network is back', () => {
+    const useClock = () =>
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    const pings = (socket: FakeWebSocket) => socket.sent.filter((frame) => frame === 'ping').length;
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const signs: [string, () => void][] = [
+      ['the network comes back', () => window.dispatchEvent(new Event('online'))],
+      ['the page is shown from the cache', () => window.dispatchEvent(new Event('pageshow'))],
+      [
+        'the page is shown again',
+        () => {
+          vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+          document.dispatchEvent(new Event('visibilitychange'));
+        },
+      ],
+    ];
+
+    it.each(signs)(
+      'asks at once whether a link that looks open is there when %s, and gets back in when nothing answers',
+      async (_sign, sign) => {
+        useClock();
+        const socket = await enterRoom([OTHER]);
+        expect(pings(socket)).toBe(0);
+
+        sign();
+        expect(pings(socket)).toBe(1);
+        vi.advanceTimersByTime(PONG_TIMEOUT_MS - 1);
+        expect(socket.readyState).toBe(1);
+        vi.advanceTimersByTime(1);
+
+        expect(socket.readyState).toBe(3);
+        expect(calls.slice(-3)).toEqual(['disconnect authority', `disconnect ${OTHER.peerId}`, 'reconnect retrying']);
+      }
+    );
+
+    it('keeps a link that answers', async () => {
+      useClock();
+      const socket = await enterRoom();
+
+      window.dispatchEvent(new Event('online'));
+      socket.onmessage?.({ data: 'pong' });
+      vi.advanceTimersByTime(PONG_TIMEOUT_MS);
+
+      expect(socket.readyState).toBe(1);
+      expect(calls).not.toContain('reconnect retrying');
+    });
+
+    it('asks nothing outside a room, before going in or once it has left, and holds no timer then', async () => {
+      useClock();
+      connection.openStandby('standby-user');
+      await vi.waitFor(() => expect(calls).toContain('open'));
+      window.dispatchEvent(new Event('online'));
+      expect(FakeWebSocket.instances).toEqual([]);
+      expect(vi.getTimerCount()).toBe(0);
+
+      calls = [];
+      const socket = await enterRoom();
+      connection.close();
+      window.dispatchEvent(new Event('online'));
+
+      expect(pings(socket)).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 
   /** Lets the seat back in over the newest socket. */

@@ -55,17 +55,6 @@ export function cellsForRole(scene: MapScene, role: MapFunctionRole): string[] {
 }
 
 /**
- * The blocks a role's painting comes to, layer by layer.
- *
- * Each layer is cut on its own and keeps the look it carries, so two walls of different
- * stone stay two walls of different stone rather than collapsing into whichever came first.
- *
- * Layers are walked from the bottom up, and a cell already built on carries the next layer
- * that high: paint a wall over a wall and it becomes a second storey rather than the two
- * standing inside one another. Cells of a layer that start at different heights are cut
- * apart, since one block can only begin at one height.
- */
-/**
  * The cells of a layer, gathered into as few blocks as will stand for them.
  *
  * On squares a run of cells is a rectangle and one block stands for a dozen. A terrain on a
@@ -82,6 +71,17 @@ function blockRectsOf(cells: readonly string[], hex: boolean): CellRect[] {
   return rects;
 }
 
+/**
+ * The blocks a role's painting comes to, layer by layer.
+ *
+ * Each layer is cut on its own and keeps the look it carries, so two walls of different
+ * stone stay two walls of different stone rather than collapsing into whichever came first.
+ *
+ * Layers are walked from the bottom up, and a cell already built on carries the next layer
+ * that high: paint a wall over a wall and it becomes a second storey rather than the two
+ * standing inside one another. Cells of a layer that start at different heights are cut
+ * apart, since one block can only begin at one height.
+ */
 function terrainBlocksOf(scene: MapScene, cellPx: number, hex: boolean): TerrainBlock[] {
   const blocks: TerrainBlock[] = [];
   const standing = new Map<string, number>();

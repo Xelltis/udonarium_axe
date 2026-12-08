@@ -12,6 +12,7 @@ import {
   nextCheckCellValue,
   type TableColumn,
 } from '@axe/domain/data/table-layout';
+import { otherWindowPage } from '@axe/testing/other-window-page';
 
 function makeCell(name: string, value: string | number = ''): DataElement {
   const cell = DataElement.create(name, value);
@@ -64,6 +65,21 @@ describe('table-layout cell helpers', () => {
     it('flips the current value where there is not', () => {
       expect(nextCheckCellValue(makeCell('chk', '1'))).toBe(0);
       expect(nextCheckCellValue(makeCell('chk', ''))).toBe(1);
+    });
+
+    it('takes the value from a checkbox of a sheet taken out into a window of its own as well', () => {
+      const other = otherWindowPage();
+      try {
+        const inp = other.page.createElement('input');
+        inp.type = 'checkbox';
+        inp.checked = true;
+        const ev = new Event('change');
+        Object.defineProperty(ev, 'target', { value: inp });
+
+        expect(nextCheckCellValue(makeCell('chk', '1'), ev)).toBe(1);
+      } finally {
+        other.restore();
+      }
     });
   });
 

@@ -1,11 +1,23 @@
 import { TestBed } from '@angular/core/testing';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { ObjectFactory } from '@axe/core/sync/object-factory';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { BoardStash, CONCEALED_LOCATION, stashOf } from '@axe/domain/tabletop/board-switch/concealment';
+import { Room } from '@axe/domain/peer/room';
+import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { BoardStash, stashOf } from '@axe/domain/tabletop/board-switch/concealment';
+import {
+  defaultSwitchDefinition,
+  newSwitchAction,
+  SwitchShowHide,
+  SwitchTargetRef,
+} from '@axe/domain/tabletop/board-switch/switch-definition';
+import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -57,6 +69,50 @@ describe('ConcealmentService', () => {
     expect(concealment.concealed()).not.toContain(wall);
   });
 
+  it('lists a block, a cover and a picture laid on the floor in that order, and puts each into the stash and back', () => {
+    const picture = FloorPicture.create('地図', 'map', 4, 3);
+    table.appendChild(picture);
+    const mask = GameTableMask.create('覆い', 2, 2, 100);
+    table.appendChild(mask);
+    const wall = wallOnTable();
+
+    expect(concealment.concealable()).toEqual([wall, mask, picture]);
+    for (const hanging of [wall, mask, picture]) {
+      expect(concealment.conceal(hanging)).toBe(true);
+      expect(hanging.parent).toBeInstanceOf(BoardStash);
+      expect(table.children).not.toContain(hanging);
+      expect(concealment.concealed()).toContain(hanging);
+    }
+    expect(table.floorPictures).toEqual([]);
+
+    expect(concealment.reveal(picture)).toBe(true);
+    expect(table.floorPictures).toEqual([picture]);
+  });
+
+  it('brings a picture laid on the floor back only onto a table that lays fewer than it may, telling a person why', () => {
+    const snackbar = TestBed.inject(SnackbarService);
+    const kept = FloorPicture.create('伏せた地図', 'map', 4, 3);
+    table.appendChild(kept);
+    concealment.conceal(kept);
+    while (table.floorPictures.length < MAX_FLOOR_PICTURES) table.appendChild(FloorPicture.create('敷物', 'rug', 1, 1));
+    const wall = wallOnTable();
+    concealment.conceal(wall);
+
+    expect([concealment.hasRoomToReveal(kept), concealment.hasRoomToReveal(wall)]).toEqual([false, true]);
+    expect(concealment.reveal(kept)).toBe(false);
+    expect(snackbar.current()).toBeNull();
+    expect(concealment.revealByHand(kept)).toBe(false);
+    expect(snackbar.current()?.message).toContain(String(MAX_FLOOR_PICTURES));
+    expect(kept.parent).toBeInstanceOf(BoardStash);
+    expect(table.floorPictures).toHaveLength(MAX_FLOOR_PICTURES);
+    expect(concealment.revealByHand(wall)).toBe(true);
+
+    table.floorPictures[0].destroy();
+    expect(concealment.hasRoomToReveal(kept)).toBe(true);
+    expect(concealment.reveal(kept)).toBe(true);
+    expect(table.floorPictures).toContain(kept);
+  });
+
   it('moves a piece to the concealed place where it stands, and back onto the table', () => {
     const goblin = goblinOnTable();
 
@@ -104,5 +160,81 @@ describe('ConcealmentService', () => {
     expect(concealment.find({ identifier: wall.identifier, name: '' }, [wall])).toBe(wall);
     expect(concealment.find({ identifier: 'from-another-room', name: '隠し扉' }, [wall])).toBe(wall);
     expect(concealment.find({ identifier: '', name: '' }, [wall])).toBeNull();
+  });
+
+  describe('pointing the switches read in from a file at what they name', () => {
+    /** A switch hung under a block on a table, showing or hiding each thing named, in order. */
+    function switchOn(host: Terrain, ...named: [SwitchShowHide['kind'], SwitchTargetRef][]): BoardSwitch {
+      const one = new BoardSwitch();
+      one.initialize();
+      host.appendChild(one);
+      const actions = named.map(([kind, target]) => ({ ...newSwitchAction(kind), target }));
+      one.write({ ...defaultSwitchDefinition(), actions });
+      return one;
+    }
+
+    const targetsOf = (one: BoardSwitch) =>
+      one.def.actions.map((action) => ('target' in action ? action.target.identifier : ''));
+
+    it('points them at what they name by the identifiers it came in under, where a whole room was read', () => {
+      const lever = wallOnTable();
+      const door = wallOnTable();
+      door.name = '扉';
+      const ambush = goblinOnTable();
+      concealment.conceal(ambush);
+      const one = switchOn(
+        lever,
+        ['reveal', { identifier: 'saved-goblin', name: 'ゴブリン' }],
+        ['conceal', { identifier: 'saved-door', name: '扉' }]
+      );
+
+      concealment.relinkSwitchesOf(new Room());
+
+      expect(targetsOf(one)).toEqual([ambush.identifier, door.identifier]);
+    });
+
+    it('finds what one brings back where it stands yet, and what one puts away where it is away already', () => {
+      const lever = wallOnTable();
+      const door = wallOnTable();
+      door.name = '扉';
+      const ambush = goblinOnTable();
+      concealment.conceal(ambush);
+      const one = switchOn(
+        lever,
+        ['reveal', { identifier: 'saved-door', name: '扉' }],
+        ['conceal', { identifier: 'saved-goblin', name: 'ゴブリン' }]
+      );
+
+      concealment.relinkSwitchesOf(new Room());
+
+      expect(targetsOf(one)).toEqual([door.identifier, ambush.identifier]);
+    });
+
+    it('leaves named as it was what is not found, or found under a name two things go by', () => {
+      const lever = wallOnTable();
+      concealment.conceal(goblinOnTable());
+      concealment.conceal(goblinOnTable());
+      const one = switchOn(
+        lever,
+        ['reveal', { identifier: 'saved-goblin', name: 'ゴブリン' }],
+        ['reveal', { identifier: 'saved-orc', name: 'オーク' }]
+      );
+
+      concealment.relinkSwitchesOf(new Room());
+
+      expect(targetsOf(one)).toEqual(['saved-goblin', 'saved-orc']);
+    });
+
+    it('touches only the switches under what was read, where less than a room was', () => {
+      const ambush = goblinOnTable();
+      concealment.conceal(ambush);
+      const read = wallOnTable();
+      const readSwitch = switchOn(read, ['reveal', { identifier: 'saved-goblin', name: 'ゴブリン' }]);
+      const other = switchOn(wallOnTable(), ['reveal', { identifier: 'saved-goblin', name: 'ゴブリン' }]);
+
+      concealment.relinkSwitchesOf(read);
+
+      expect([targetsOf(readSwitch), targetsOf(other)]).toEqual([[ambush.identifier], ['saved-goblin']]);
+    });
   });
 });

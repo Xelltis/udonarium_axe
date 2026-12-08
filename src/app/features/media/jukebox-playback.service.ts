@@ -38,6 +38,19 @@ export function formatTrackLength(seconds: number): string {
 /** How often what the room's track itself knows, such as how far in it is, is read again, in milliseconds. */
 export const JUKEBOX_CLOCK_MS = 250;
 
+/** The jingle sounding over the room's music, as the jukebox's controls show it. */
+export interface JingleView {
+  /** The jingle's sound, by identifier. */
+  identifier: string;
+  /** The jingle's name, or empty while its file has not reached this peer. */
+  name: string;
+  /**
+   * The name of the track that goes on once the jingle is over, empty while its file has not reached
+   * this peer; null when the room stays as it is after the jingle, held or silent.
+   */
+  returnsTo: string | null;
+}
+
 /** A playlist as the jukebox's controls show it. */
 export interface PlaylistView {
   identifier: string;
@@ -154,6 +167,25 @@ export class JukeboxPlaybackService {
     return this.jukebox?.isPaused ?? false;
   });
 
+  /** Whether the room hears music: its track playing, or a jingle sounding over the track it holds. */
+  readonly isSounding = computed(() => {
+    this.objectChange.versionOf('Jukebox')();
+    return this.jukebox?.isSounding ?? false;
+  });
+
+  /** The jingle sounding over the room's music, or null while none does. */
+  readonly jingle = computed<JingleView | null>(() => {
+    this.objectChange.fileVersion();
+    this.objectChange.versionOf('Jukebox')();
+    const jingle = this.jukebox?.jingle ?? null;
+    if (!jingle) return null;
+    return {
+      identifier: jingle.identifier,
+      name: this.audioStorage.get(jingle.identifier)?.name ?? '',
+      returnsTo: jingle.resumes ? (this.audioStorage.get(jingle.over)?.name ?? '') : null,
+    };
+  });
+
   /** The room's repeat mode. */
   readonly repeatMode = computed<RepeatMode>(() => {
     this.objectChange.versionOf('Jukebox')();
@@ -245,6 +277,22 @@ export class JukeboxPlaybackService {
     if (!this.rolePermission.canEditTabletop()) return;
     this.cutInLauncher?.stopBlankTagCutIn();
     this.jukebox?.play(audio.identifier, AudioTag.get(audio.identifier)?.tag !== 'SE');
+  }
+
+  /**
+   * Plays a track once for the room as a jingle over the music, which goes on from where it was held
+   * once the jingle is over. Cut-ins with no tag are stopped first, as for music started from here.
+   */
+  playJingle(audio: AudioFile): void {
+    if (!this.rolePermission.canEditTabletop()) return;
+    this.cutInLauncher?.stopBlankTagCutIn();
+    this.jukebox?.playJingle(audio.identifier);
+  }
+
+  /** Ends the room's jingle now, the music it held going on as it would once the jingle was over. */
+  skipJingle(): void {
+    if (!this.rolePermission.canEditTabletop()) return;
+    this.jukebox?.skipJingle();
   }
 
   /** Plays a track of a playlist for the room and makes that the playlist the room goes on through. */

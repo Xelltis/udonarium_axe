@@ -2,6 +2,7 @@ import { DestroyRef, effect, inject, Injectable } from '@angular/core';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { isTypingTarget } from '@axe/core/input/typing-target';
+import { isElementNode } from '@axe/core/util/dom-node';
 
 /** The layer of the page the table is drawn in. */
 const TABLE_LAYER = '#app-table-layer';
@@ -133,7 +134,7 @@ export class MovePlanEventHandlerService {
    */
   private onTable(event: MouseEvent): boolean {
     const target = event.target;
-    if (!(target instanceof Element) || !target.closest(TABLE_LAYER)) return false;
+    if (!isElementNode(target) || !target.closest(TABLE_LAYER)) return false;
     if (target.closest('[data-move-plan-control]')) return false;
     return this.tablePick.faceAt(event.clientX, event.clientY, { stopsAt: () => true }) !== null;
   }

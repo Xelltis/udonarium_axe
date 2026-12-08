@@ -6,6 +6,8 @@ import {
   buffKindOf,
   markBuffKind,
   parseBuffKindWord,
+  statusAilmentKindOf,
+  withStatusAilmentKind,
   writeBuffKindMark,
 } from '@axe/domain/character/buff-kind';
 import { newStatusAilment } from '@axe/domain/character/status-ailment';
@@ -165,6 +167,45 @@ describe('whether a buff is a buff or a debuff', () => {
         'buff',
       ]);
       expect(buffKindFrom(buffKindMarkPicked('buff', '毒', catalog), '毒', catalog)).toBe('buff');
+    });
+  });
+
+  describe('a state of the room registered as a buff', () => {
+    const blessing = { ...newStatusAilment('加護'), kind: 'buff' as const };
+    const registered = [...catalog, blessing];
+
+    it('makes a buff going by its name with no mark a buff, and one registered a debuff a debuff', () => {
+      expect(buffKindOf(row('加護'), registered)).toBe('buff');
+      expect(buffKindOf(row('毒'), registered)).toBe('debuff');
+      expect(buffKindFrom(null, '加護', registered)).toBe('buff');
+    });
+
+    it('gives way to a mark written on the buff, either way', () => {
+      expect(buffKindOf(row('加護', { [DataElementAttribute.BUFF_KIND]: 'debuff' }), registered)).toBe('debuff');
+      expect(buffKindFrom('debuff', '加護', registered)).toBe('debuff');
+      expect(buffKindFrom('buff', '毒', registered)).toBe('buff');
+    });
+
+    it('is a debuff where the mark of its kind is anything else, or none', () => {
+      expect(statusAilmentKindOf(newStatusAilment('毒'))).toBe('debuff');
+      expect(statusAilmentKindOf({ ...newStatusAilment('毒'), kind: 'debuff' as never })).toBe('debuff');
+      expect(statusAilmentKindOf(blessing)).toBe('buff');
+    });
+
+    it('takes a debuff picked on a form as a mark, and needs none for a buff picked', () => {
+      expect(buffKindMarkPicked('debuff', '加護', registered)).toBe('debuff');
+      expect(buffKindMarkPicked('buff', '加護', registered)).toBeNull();
+      expect(buffKindMarkPicked(null, '加護', registered)).toBeNull();
+      expect(buffKindMarkPicked('buff', '毒', registered)).toBe('buff');
+    });
+
+    it('is registered as either kind, with a mark only for a buff', () => {
+      const made = withStatusAilmentKind(newStatusAilment('加護'), 'buff');
+      const unmade = withStatusAilmentKind(made, 'debuff');
+
+      expect(made).toEqual({ ...newStatusAilment('加護'), kind: 'buff' });
+      expect(unmade).toStrictEqual(newStatusAilment('加護'));
+      expect([statusAilmentKindOf(made), statusAilmentKindOf(unmade)]).toEqual(['buff', 'debuff']);
     });
   });
 

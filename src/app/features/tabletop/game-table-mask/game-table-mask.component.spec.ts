@@ -403,6 +403,29 @@ describe('GameTableMaskComponent', () => {
       fixture.detectChanges();
       expect(words()!.style.textShadow).toBe('');
     });
+
+    it('draws the words formatted where the mask asks, in the same size, colour and outline, and as typed again after', async () => {
+      mask.text = '# 立入禁止\n- 鍵 https://example.com';
+      mask.textSize = 30;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(words()!.querySelector('h1')).toBeNull();
+
+      mask.textFormatted = true;
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(words()!.querySelector('h1')!.textContent).toBe('立入禁止');
+      expect(words()!.querySelector('li')!.textContent).toBe('鍵 https://example.com');
+      expect(words()!.querySelector('a')).toBeNull();
+      expect([words()!.style.fontSize, words()!.style.textShadow === '']).toEqual(['30px', false]);
+
+      mask.textFormatted = false;
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(words()!.querySelector('h1')).toBeNull();
+      expect(words()!.textContent).toBe('# 立入禁止\n- 鍵 https://example.com');
+    });
   });
 
   describe('the layer drawn in the cells scratched open', () => {

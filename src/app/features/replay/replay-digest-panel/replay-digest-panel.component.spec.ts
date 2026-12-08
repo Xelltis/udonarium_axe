@@ -10,6 +10,7 @@ import {
   type ReplayEvent,
   ReplayEventKind,
 } from '@axe/domain/replay/replay-event';
+import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
 import { ReplayDigestPanelComponent } from '@axe/features/replay/replay-digest-panel/replay-digest-panel.component';
 import { ReplayPhotoService } from '@axe/features/replay/replay-digest-panel/replay-photo.service';
 import { ReplayEditorService } from '@axe/features/replay/replay-editor.service';
@@ -53,11 +54,20 @@ function roll(seq: number, value: number, outcome = ''): ReplayEvent {
   };
 }
 
+function pieceAt(identifier: string, place: string, attributes: Record<string, unknown> = {}): ReplayObjectSnapshot {
+  return {
+    identifier,
+    aliasName: 'character',
+    syncData: { attributes: { location: { name: place, x: 0, y: 0 }, ...attributes } },
+  };
+}
+
 describe('ReplayDigestPanelComponent', () => {
   let fixture: ComponentFixture<ReplayDigestPanelComponent>;
   let events: readonly ReplayEvent[];
   let role: PeerRole;
   let cast: { identifier: string; name: string; imageIdentifier: string; chatColor: string; onTable: boolean }[];
+  let startBoard: ReplayObjectSnapshot[];
   let savePhoto: ReturnType<typeof vi.fn>;
 
   function photoButton(): HTMLButtonElement | undefined {
@@ -85,6 +95,7 @@ describe('ReplayDigestPanelComponent', () => {
             events: signal(events).asReadonly(),
             manifest: signal(MANIFEST).asReadonly(),
             cast: signal(cast).asReadonly(),
+            startBoard: signal(startBoard).asReadonly(),
           },
         },
         { provide: ReplayPhotoService, useValue: { save: savePhoto } },
@@ -105,6 +116,11 @@ describe('ReplayDigestPanelComponent', () => {
     cast = [
       { identifier: 'char-1', name: 'ゴブリン', imageIdentifier: 'img-1', chatColor: '', onTable: true },
       { identifier: 'char-9', name: 'しまってあるコマ', imageIdentifier: 'img-9', chatColor: '', onTable: false },
+    ];
+    startBoard = [
+      { identifier: 't1', aliasName: 'game-table', syncData: { attributes: { width: 10, height: 10, gridSize: 50 } } },
+      pieceAt('char-1', 'table'),
+      pieceAt('char-9', 'inventory'),
     ];
     savePhoto = vi.fn().mockResolvedValue({ saved: true, omitted: 0 });
   });
@@ -191,6 +207,23 @@ describe('ReplayDigestPanelComponent', () => {
 
     // Only the pieces that were out are photographed; those put away are not in the group.
     expect(savePhoto).toHaveBeenCalledWith(expect.objectContaining({ cast: [cast[0]], roomName: '第一夜' }));
+  });
+
+  it('leaves out of the photo a piece the table kept from whoever reads it, and keeps it in for the game master', async () => {
+    startBoard = [startBoard[0], pieceAt('char-1', 'table', { disclosureMode: 'gm' }), startBoard[2]];
+    await setup();
+    photoButton()?.click();
+    await fixture.whenStable();
+
+    expect(savePhoto).toHaveBeenLastCalledWith(expect.objectContaining({ cast: [cast[1]] }));
+
+    TestBed.resetTestingModule();
+    role = PeerRole.GameMaster;
+    await setup();
+    photoButton()?.click();
+    await fixture.whenStable();
+
+    expect(savePhoto).toHaveBeenLastCalledWith(expect.objectContaining({ cast: [cast[0]] }));
   });
 
   it('says how many did not fit', async () => {

@@ -113,6 +113,49 @@ describe('lintChatSyntax', () => {
       });
     });
 
+    it('checks a command aimed at a set against the pieces it gathers', () => {
+      const aimOf = (text: string) =>
+        text.includes('ta') ? { pieces: [target], refusal: null } : { pieces: [], refusal: 'none' as const };
+
+      expect(codes('ta:HP-1', { aimOf })).toEqual([]);
+      expect(lint('ta:気力-1', { aimOf })[0]).toMatchObject({
+        code: 'res.unknownStatus',
+        params: { name: '気力', piece: 'ゴブリン' },
+      });
+      expect(codes('t:HP-1', { aimOf })).toEqual(['target.none']);
+    });
+
+    it('says why a line aimed at a set goes to nobody', () => {
+      const nobody = (refusal: 'noneOnTable' | 'noSpeakerPiece' | 'noneInParty') => ({
+        aimOf: () => ({ pieces: [], refusal }),
+      });
+
+      expect(codes('ta&祝福/3', nobody('noneOnTable'))).toEqual(['target.noneOnTable']);
+      expect(codes('2d6 tc:', nobody('noSpeakerPiece'))).toEqual(['target.noSpeakerPiece']);
+      expect(lint('t[前衛]:HP-1', nobody('noneInParty'))[0]).toMatchObject({
+        severity: 'error',
+        code: 'target.noneInParty',
+        params: { name: '前衛' },
+      });
+    });
+
+    it('finds marks that cannot be read as one way to aim the line, in a palette line as well', () => {
+      const ready = { targets: [target] };
+      const palette = { ...ready, path: 'palette' as const, sentLater: true };
+
+      expect(codes('t:HP-1 ta:HP-1', ready)).toEqual(['target.mixed', 'target.mixed']);
+      expect(codes('2d6 t:rand2 t:rand3', palette)).toEqual(['target.picks', 'target.picks']);
+      expect(codes('2d6 t:rand21', palette)).toEqual(['target.count']);
+      expect(codes('2d6 t:範囲 t:rand2重複', palette)).toEqual(['target.repeatsAtOnce', 'target.repeatsAtOnce']);
+      expect(codes('2d6 t:rand2', palette)).toEqual([]);
+    });
+
+    it('finds a set a reference of the speaker’s brings in that the line as typed does not agree with', () => {
+      const speakerFilled = (text: string) => text.replace('{全体攻撃}', '2d6 ta:範囲');
+
+      expect(codes('{全体攻撃} t:HP-1', { targets: [target], speakerFilled })).toContain('target.mixed');
+    });
+
     it('names the pieces it finds wanting as the reader is told them', () => {
       const told = { targets: [target], nameOf: () => '？？？' };
 
@@ -139,6 +182,42 @@ describe('lintChatSyntax', () => {
 
     it('finds one from a speaker who is no piece, which is never filled in from chat', () => {
       expect(codes('{HP}', { speaker: null })).toEqual(['ref.noSpeaker']);
+    });
+
+    it('never takes the count of pieces aimed at for a name nothing answers, from chat or a palette', () => {
+      const unknown = ['ref.unknownKept', 'ref.unknownEmptied', 'ref.noSpeaker'];
+      const told = [
+        codes('2d6+{対象数} t:', { targets: [target] }),
+        codes('2d6+{対象数} t:範囲', { targets: [target], path: 'palette' }),
+        codes('2d+10{対象数} t:', { targets: [target] }),
+        codes(':MP-{対象数}*2'),
+        codes(':MP-{対象数}*2', { path: 'palette' }),
+        codes('{対象数}', { speaker: null }),
+      ].flat();
+
+      expect(told.filter((code) => unknown.includes(code))).toEqual([]);
+    });
+
+    it('says nothing of the count of pieces in a line aimed at them, only of there being none to aim at', () => {
+      expect(codes('2d6+{対象数} t:', { targets: [target] })).toEqual([]);
+      expect(codes('2d6>=t{防護} {対象数}体', { targets: [target], referenceValue: () => '3' })).toEqual([]);
+      expect(codes(':MP-{対象数} t:HP-1', { targets: [target], referenceValue: () => '1' })).toEqual([]);
+      expect(codes('2d6+{対象数} t:')).toEqual(['target.none']);
+      expect(codes('2d6+{対象数} t:', { path: 'palette', sentLater: true })).toEqual([]);
+    });
+
+    it('tells that the count of pieces comes to nought in a line aimed at nobody, as for a number to beat with nothing to fill it', () => {
+      expect(lint(':MP-{対象数}*2')).toEqual([
+        expect.objectContaining({ severity: 'info', code: 'ref.targetCountNone', from: 4, to: 9 }),
+      ]);
+      expect(codes(':MP-{対象数}*2', { path: 'palette', referenceValue: () => '0' })).toEqual(['ref.targetCountNone']);
+      expect(codes('{対象数}体', { speaker: null })).toEqual(['ref.targetCountNone']);
+    });
+
+    it("leaves the count to the speaker's own item of that name, as any reference it answers", () => {
+      const speakerFilled = (text: string) => text.replace('{対象数}', '5');
+
+      expect(codes(':MP-{対象数}*2', { speakerFilled, referenceValue: () => '5' })).toEqual([]);
     });
 
     it('finds one that aims the line at targets through what it is filled in with, as sending does', () => {
@@ -542,6 +621,91 @@ describe('lintChatSyntax', () => {
       expect(codes('《動き:Wave》')).toEqual([]);
       expect(codes('《動き:Wave》《爆炎》', { hasEffect: () => true })).toEqual([]);
       expect(codes('《爆炎》《動き:Wave》《雷》', { hasEffect: () => true })).toEqual(['effect.extra']);
+    });
+
+    describe('a token asking a picture for a look', () => {
+      it('says nothing of a state or a kind named in any language, of having none, or of a code it lays whole', () => {
+        for (const text of [
+          '《見た目:毒》',
+          '《look:Poison》',
+          '《외형:독》',
+          '《見た目:震える》',
+          '《look:Black and white》',
+          '《見た目:なし》',
+          '《見た目:動き:なし》',
+          '《look:color:mono motion:sway》',
+        ]) {
+          expect(codes(text), text).toEqual([]);
+        }
+      });
+
+      describe('naming a state the room lists', () => {
+        afterEach(() => {
+          StatusAilmentCatalog.instance.ailments = [];
+        });
+
+        it('says nothing of a state the room gives a look, and finds one it gives none', () => {
+          StatusAilmentCatalog.instance.ailments = [
+            { ...newStatusAilment('猛毒'), look: 'blink:flash/purple' },
+            newStatusAilment('呪い'),
+          ];
+
+          expect(codes('《見た目:猛毒》')).toEqual([]);
+          expect(lint('《見た目:呪い》')).toEqual([
+            expect.objectContaining({ code: 'look.noLook', severity: 'warning', params: { name: '呪い' } }),
+          ]);
+        });
+
+        it('tells a state of the room laid before a state or a kind of the same name that asks for another look', () => {
+          StatusAilmentCatalog.instance.ailments = [
+            { ...newStatusAilment('毒'), look: 'color:tint/green' },
+            { ...newStatusAilment('睡眠'), look: 'color:dark motion:sway' },
+            { ...newStatusAilment('影'), look: 'color:silhouette/black' },
+            { ...newStatusAilment('なし'), look: 'color:mono' },
+            newStatusAilment('麻痺'),
+          ];
+
+          expect(lint('《見た目:毒》')).toEqual([
+            expect.objectContaining({ code: 'look.roomFirst', severity: 'info', params: { name: '毒' } }),
+          ]);
+          expect(codes('《見た目:影》')).toEqual(['look.roomFirst']);
+          expect(codes('《見た目:睡眠》')).toEqual([]);
+          expect(codes('《見た目:麻痺》')).toEqual([]);
+          expect(lint('《見た目:なし》')).toEqual([
+            expect.objectContaining({ code: 'look.roomShadowed', severity: 'info', params: { name: 'なし' } }),
+          ]);
+        });
+      });
+
+      it('counts as no effect, and lays only the first of a line', () => {
+        expect(codes('《見た目:毒》《爆炎》《雷》', { hasEffect: () => true })).toEqual(['effect.extra']);
+        expect(lint('《見た目:毒》《見た目:麻痺》')).toEqual([
+          expect.objectContaining({ code: 'look.extra', severity: 'info', from: 7 }),
+        ]);
+      });
+
+      it('finds words that name no state, no kind, no state of the room, no having none and no effect', () => {
+        expect(lint('《見た目:猛毒》')).toEqual([
+          expect.objectContaining({ code: 'look.unknown', severity: 'warning', params: { name: '猛毒' } }),
+        ]);
+        expect(codes('《見た目:動き:震える》')).toEqual(['look.unknown']);
+      });
+
+      it('finds the words of a code it passes over, and a second of a family, which would flash with the first', () => {
+        expect(lint('《look:blink:blink aura:spin blink:flash/red》')).toEqual([
+          expect.objectContaining({ code: 'look.dropped', params: { words: 'aura:spin' } }),
+          expect.objectContaining({ code: 'look.sameFamily', params: { words: 'blink:flash/red' } }),
+        ]);
+      });
+
+      it('finds a look with no piece to go on, but not in a line aimed at targets', () => {
+        expect(codes('《見た目:毒》', { speaker: null })).toEqual(['look.noPiece']);
+        expect(codes('t: 《見た目:毒》', { speaker: null, targets: [target] })).toEqual([]);
+      });
+
+      it('tells a seat whose commands are not carried out that it lays nothing', () => {
+        expect(codes('《見た目:毒》', { keptOffTable: true })).toEqual(['edit.keptOffTable']);
+      });
     });
 
     it('finds an effect with no piece targeted or selected to play on, but not in a line aimed at targets', () => {

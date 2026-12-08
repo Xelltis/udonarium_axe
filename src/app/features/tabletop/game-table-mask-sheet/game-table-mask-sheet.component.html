@@ -109,6 +109,13 @@
           [(ngModel)]="maskText"
         ></textarea>
       </div>
+      <div class="mb-2 last:mb-0">
+        <text-format-switch
+          testId="mask-text-format"
+          [formatted]="textFormatted"
+          (formattedChange)="setTextFormatted($event)"
+        />
+      </div>
       <div class="mb-2 flex items-center gap-2 last:mb-0">
         <label class="text-ui-muted min-w-22.5 text-[12px]">{{
           'feature.tabletop.maskSheet.textSize' | transloco
@@ -209,14 +216,16 @@
         <i class="material-icons">list_alt</i>
         {{ 'feature.tabletop.maskSheet.dataSheet' | transloco }}
       </button>
-      <button
-        class="text-ui-muted border-ui-border-panel rounded-ui-sm hover:bg-ui-hover hover:text-ui-text inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid bg-transparent px-1.5 py-0.75 text-[11px] leading-[1.2] whitespace-nowrap transition-[background] [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
-        type="button"
-        (click)="clone()"
-      >
-        <i class="material-icons">content_copy</i>
-        {{ 'feature.tabletop.maskSheet.copy' | transloco }}
-      </button>
+      @if (mayCopy()) {
+        <button
+          class="text-ui-muted border-ui-border-panel rounded-ui-sm hover:bg-ui-hover hover:text-ui-text inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid bg-transparent px-1.5 py-0.75 text-[11px] leading-[1.2] whitespace-nowrap transition-[background] [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
+          type="button"
+          (click)="clone()"
+        >
+          <i class="material-icons">content_copy</i>
+          {{ 'feature.tabletop.maskSheet.copy' | transloco }}
+        </button>
+      }
       <button
         class="bg-ui-accent-solid border-ui-accent rounded-ui-sm inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid px-1.5 py-0.75 text-[11px] leading-[1.2] whitespace-nowrap text-white transition-[background] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
         type="button"

@@ -48,7 +48,7 @@ describe('LightSourceComponent', () => {
     expect(open.mock.calls[0][1]).toEqual({ isAllowedEmpty: true });
   });
 
-  it('opens its settings on this light with every setting shown, unless it is gone when they arrive', async () => {
+  it('opens its settings about this light with every setting shown', async () => {
     const openLazy = vi.spyOn(fixture.debugElement.injector.get(PanelService), 'openLazy').mockImplementation(() => {});
 
     (component as unknown as { openSettings(light: LightSource): void }).openSettings(light);
@@ -63,9 +63,7 @@ describe('LightSourceComponent', () => {
     setup(settings);
     expect(settings.target).toBe(light);
     expect(settings.advanced).toBe(true);
-    expect(option.stillWanted?.()).toBe(true);
-    light.destroy();
-    expect(option.stillWanted?.()).toBe(false);
+    expect(option.about).toBe(light);
   });
 
   describe('context menu display', () => {

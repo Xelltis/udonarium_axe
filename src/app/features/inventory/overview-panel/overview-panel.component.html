@@ -78,9 +78,10 @@
   <div class="max-w-62.5 text-[12px]" [ngClass]="pointerEventsStyle" [ngStyle]="{ width: overViewCardWidth + 'px' }">
     @if (hasImage()) {
       <div class="relative">
-        @if (overviewFaceCard; as faceCard) {
+        @if (overviewFace; as face) {
           <card-face-preview
-            [card]="faceCard"
+            [card]="face.card"
+            [side]="face.side"
             [imageUrl]="imageUrl()"
             [frameWidth]="250"
             [frameHeight]="330"
@@ -168,7 +169,7 @@
         <div
           class="note-formatted text-ui-text wrap-anywhere [word-break:break-word]"
           data-testid="overview-note-formatted"
-          [innerHTML]="formattedNoteHtml(note.text) | safe"
+          [innerHTML]="formattedHtml(note.text) | safe"
         ></div>
       } @else {
         <div class="relative w-full">
@@ -520,7 +521,7 @@
         <div class="col-span-2 box-border max-w-full leading-6">
           <div>
             {{ dataElm.name }}
-            <span [hidden]="!isUrlText(dataElm.value)">
+            <span [hidden]="dataElm.isFormatted || !isUrlText(dataElm.value)">
               &nbsp;&nbsp;{{ 'feature.inventory.overview.urlEdit' | transloco
               }}<input
                 type="checkbox"
@@ -530,30 +531,38 @@
               />
             </span>
           </div>
-          <div class="relative ml-2 text-[1em] leading-[1.8]">
-            <div class="absolute inset-0">
-              <textarea
-                class="text-ui-text hover:bg-ui-hover focus:bg-ui-input box-border size-full resize-none overflow-hidden rounded-xs border-none bg-transparent p-0 font-[inherit] leading-[inherit] wrap-anywhere [word-break:break-word] whitespace-pre-wrap outline-none"
-                name="data-value"
-                [ngModel]="dataElm.value"
-                (ngModelChange)="writeField(dataElm, 'value', $event)"
-                [readonly]="!canEdit"
-                spellcheck="false"
-                (focus)="textFocus(dataElm.myIdentifer)"
-                [hidden]="!isEditUrl(dataElm.myIdentifer) && isUrlText(dataElm.value)"
-              ></textarea>
-              <span
-                class="text-ui-text box-border size-full overflow-hidden rounded-xs border-none bg-transparent p-0 font-[inherit] leading-[inherit] wrap-anywhere [word-break:break-word] whitespace-pre-wrap outline-none"
-                [innerHTML]="escapeHtml(dataElm.value) | linkify"
-                [hidden]="isEditUrl(dataElm.myIdentifer) || !isUrlText(dataElm.value)"
-              ></span>
-            </div>
+          @if (dataElm.isFormatted) {
             <div
-              class="invisible h-auto min-h-6 min-w-12 overflow-hidden wrap-anywhere [word-break:break-word] whitespace-pre-wrap"
-            >
-              {{ dataElm.value }}
+              class="note-formatted text-ui-text ml-2 text-[1em] leading-[1.8] wrap-anywhere [word-break:break-word]"
+              data-testid="overview-long-text-formatted"
+              [innerHTML]="formattedHtml(dataElm.value) | safe"
+            ></div>
+          } @else {
+            <div class="relative ml-2 text-[1em] leading-[1.8]">
+              <div class="absolute inset-0">
+                <textarea
+                  class="text-ui-text hover:bg-ui-hover focus:bg-ui-input box-border size-full resize-none overflow-hidden rounded-xs border-none bg-transparent p-0 font-[inherit] leading-[inherit] wrap-anywhere [word-break:break-word] whitespace-pre-wrap outline-none"
+                  name="data-value"
+                  [ngModel]="dataElm.value"
+                  (ngModelChange)="writeField(dataElm, 'value', $event)"
+                  [readonly]="!canEdit"
+                  spellcheck="false"
+                  (focus)="textFocus(dataElm.myIdentifer)"
+                  [hidden]="!isEditUrl(dataElm.myIdentifer) && isUrlText(dataElm.value)"
+                ></textarea>
+                <span
+                  class="text-ui-text box-border size-full overflow-hidden rounded-xs border-none bg-transparent p-0 font-[inherit] leading-[inherit] wrap-anywhere [word-break:break-word] whitespace-pre-wrap outline-none"
+                  [innerHTML]="escapeHtml(dataElm.value) | linkify"
+                  [hidden]="isEditUrl(dataElm.myIdentifer) || !isUrlText(dataElm.value)"
+                ></span>
+              </div>
+              <div
+                class="invisible h-auto min-h-6 min-w-12 overflow-hidden wrap-anywhere [word-break:break-word] whitespace-pre-wrap"
+              >
+                {{ dataElm.value }}
+              </div>
             </div>
-          </div>
+          }
         </div>
       }
       @case ('markdown') {
@@ -574,7 +583,7 @@
         </div>
       }
       @case ('check') {
-        <div class="box-border truncate pr-4 leading-6">{{ dataElm.name }}</div>
+        <div class="box-border pr-4 leading-6 wrap-anywhere">{{ dataElm.name }}</div>
         <div class="box-border truncate text-right text-[1.2em]/6">
           @if (dataElm.isChecked) {
             <input type="checkbox" checked [disabled]="!canEdit" (click)="setCheckValue(dataElm, 0)" />
@@ -584,7 +593,7 @@
         </div>
       }
       @case ('numberResource') {
-        <div class="box-border truncate pr-4 leading-6">{{ dataElm.name }}</div>
+        <div class="box-border pr-4 leading-6 wrap-anywhere">{{ dataElm.name }}</div>
         <div
           class="grid items-center gap-1 truncate text-right text-[1.2em]/6"
           [class.grid-cols-[minmax(0,1fr)_auto_auto]]="!stepsResources"
@@ -603,8 +612,11 @@
             </button>
           }
           <div class="min-w-0">
+            <div class="invisible h-0 min-w-12 overflow-hidden font-bold whitespace-nowrap">
+              {{ shownCurrentValue(dataElm) }}
+            </div>
             <input
-              class="text-ui-text hover:bg-ui-hover focus:bg-ui-input box-border w-full min-w-12 [appearance:textfield] rounded-xs border-none bg-transparent p-0 text-right font-[inherit] leading-[inherit] font-bold outline-none [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none"
+              class="text-ui-text hover:bg-ui-hover focus:bg-ui-input box-border w-0 min-w-full [appearance:textfield] rounded-xs border-none bg-transparent p-0 text-right font-[inherit] leading-[inherit] font-bold outline-none [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none"
               type="number"
               [style.color]="getPopupCurrentValueColor(dataElm)"
               size="1"
@@ -665,7 +677,7 @@
             </div>
           </div>
         } @else {
-          <div class="box-border truncate pr-4 leading-6">{{ dataElm.name }}</div>
+          <div class="box-border pr-4 leading-6 wrap-anywhere">{{ dataElm.name }}</div>
           <div class="box-border flex justify-end leading-6">
             @if (getTableCellImageUrl(dataElm)) {
               <img
@@ -682,7 +694,7 @@
         }
       }
       @default {
-        <div class="box-border truncate pr-4 leading-6">{{ dataElm.name }}</div>
+        <div class="box-border pr-4 leading-6 wrap-anywhere">{{ dataElm.name }}</div>
         <div class="box-border truncate text-right text-[1.2em]/6">
           @if (isCalcElement(dataElm)) {
             <span class="text-ui-text font-bold">{{ calcText(dataElm) }}</span>
@@ -715,10 +727,11 @@
     @if (faceWhiteBoard; as board) {
       <white-board-face class="size-full" data-testid="enlarged-white-board" [whiteBoard]="board" [padding]="16" />
     } @else {
-      @if (overviewFaceCard; as faceCard) {
+      @if (overviewFace; as face) {
         <card-face-preview
           class="block size-full"
-          [card]="faceCard"
+          [card]="face.card"
+          [side]="face.side"
           [imageUrl]="imageUrl()"
           [padding]="16"
           [framed]="false"

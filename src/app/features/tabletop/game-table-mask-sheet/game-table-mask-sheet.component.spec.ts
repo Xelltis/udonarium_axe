@@ -175,6 +175,24 @@ describe('GameTableMaskSheetComponent', () => {
       expect(mask.textSize).toBe(40);
       expect(field('mask-text-size').value).toBe('40');
     });
+
+    it('switches the words between as typed and formatted, before any are written as after', async () => {
+      const press = async (choice: 'plain' | 'formatted') => {
+        fixture.nativeElement.querySelector(`[data-testid="mask-text-format-${choice}"]`).click();
+        await settle();
+        fixture.detectChanges();
+      };
+
+      await press('formatted');
+      expect(mask.textFormatted).toBe(true);
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="mask-text-format-formatted"]').getAttribute('aria-checked')
+      ).toBe('true');
+
+      component.maskText = '# 扉';
+      await press('plain');
+      expect([mask.textFormatted, mask.text]).toEqual([false, '# 扉']);
+    });
   });
 
   describe('the mask itself', () => {

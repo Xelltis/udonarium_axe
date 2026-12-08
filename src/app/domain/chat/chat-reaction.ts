@@ -1,3 +1,4 @@
+import { MAX_REACTION_STAMP_LENGTH, MAX_REACTION_STAMPS } from '@axe/core/network/server/server-protocol';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { GameObject } from '@axe/core/sync/game-object';
 
@@ -29,6 +30,15 @@ export class ChatReaction extends GameObject {
     return this.stampIds.includes(stampId);
   }
 
+  /**
+   * Whether the stamp may go on beside those on already: one on already always may, and another while
+   * the record holds fewer than it may and the stamp's identifier is no longer than one may be
+   * (`withinReactionLimits`).
+   */
+  mayPutOn(stampId: string): boolean {
+    return this.has(stampId) || withinReactionLimits([...this.stampIds, stampId]);
+  }
+
   /** Puts the stamp on, or takes it off where it is on already. Whether it is now on. */
   toggle(stampId: string): boolean {
     const ids = this.stampIds;
@@ -46,4 +56,13 @@ export class ChatReaction extends GameObject {
     reaction.initialize();
     return reaction;
   }
+}
+
+/**
+ * Whether one seat's record of the stamps on a line may hold these: no more than a room server keeps a
+ * guest to, each no longer than it keeps one to. Every seat is kept to it, a guest's record and anyone
+ * else's alike, so that the stamps one may put on do not hang on the seat one is in.
+ */
+export function withinReactionLimits(stampIds: readonly string[]): boolean {
+  return stampIds.length <= MAX_REACTION_STAMPS && stampIds.every((id) => id.length <= MAX_REACTION_STAMP_LENGTH);
 }

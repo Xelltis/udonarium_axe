@@ -101,6 +101,7 @@ GMとPLが使えます。見学は見るだけで、動かせません。
 | 射程範囲       | [射程範囲](/manual/range)             |
 | 地形           | [地形](/manual/terrain)               |
 | マップマスク   | [マップマスク](/manual/map-mask)      |
+| 敷き絵         | [敷き絵](/manual/floor-picture)       |
 | ホワイトボード | [ホワイトボード](/manual/white-board) |
 
 ## うまくいかないとき

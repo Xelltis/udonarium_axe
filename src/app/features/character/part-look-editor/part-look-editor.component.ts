@@ -92,7 +92,11 @@ export class PartLookEditorComponent {
   readonly erasing = signal(false);
 
   protected readonly brushRange = BRUSH_WIDTH_RANGE;
-  protected readonly canEdit = computed(() => this.rolePermission.canEditTabletop());
+  /**
+   * Whether this reader may work on the parts: of a body they may handle (`RolePermissionService.canHandle`),
+   * which the parts answer as.
+   */
+  protected readonly canEdit = computed(() => this.rolePermission.canHandle(this.body()));
 
   /** A layer or a painting being worked on and not yet let go of, which shows in place of the part's own. */
   private readonly draftLayer = signal<PartLayer | null>(null);

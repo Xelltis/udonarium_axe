@@ -1,4 +1,5 @@
 import { SAID_HIDDEN_NAME } from '@axe/domain/character/hidden-name';
+import { replayShownPictureOf } from '@axe/domain/replay/replay-board-view';
 import { groupReplayChildren, replayValueOfNamed } from '@axe/domain/replay/replay-data-tree';
 import { syncValueOf } from '@axe/domain/replay/replay-diff';
 import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
@@ -15,8 +16,9 @@ export interface ReplayCastMember {
 const CHARACTER_ALIAS = 'character';
 
 /**
- * Every character in the snapshots, with its name, picture, first chat colour and whether it was on the
- * table; a piece whose name was hidden is named as everyone was told it.
+ * Every character in the snapshots, with its name, the picture it shows on the table (the one its
+ * sheet picks), its first chat colour and whether it was on the table; a piece whose name was hidden is
+ * named as everyone was told it.
  */
 export function collectReplayCast(snapshots: readonly ReplayObjectSnapshot[]): ReplayCastMember[] {
   const childrenOf = groupReplayChildren(snapshots);
@@ -29,7 +31,7 @@ export function collectReplayCast(snapshots: readonly ReplayObjectSnapshot[]): R
       name: hidesName(snapshot)
         ? SAID_HIDDEN_NAME
         : replayValueOfNamed(childrenOf, snapshot.identifier, ['common', 'name']),
-      imageIdentifier: replayValueOfNamed(childrenOf, snapshot.identifier, ['image', 'imageIdentifier']),
+      imageIdentifier: replayShownPictureOf(childrenOf, snapshot),
       chatColor: firstChatColor(snapshot),
       onTable: locationNameOf(snapshot) === 'table',
     });
@@ -46,6 +48,17 @@ export function collectReplayCast(snapshots: readonly ReplayObjectSnapshot[]): R
 export function replayCastOnTable(cast: readonly ReplayCastMember[]): ReplayCastMember[] {
   const onTable = cast.filter((member) => member.onTable);
   return onTable.length > 0 ? onTable : [...cast];
+}
+
+/**
+ * Who is in the keepsake photo for one reader: of those the board may tell the reader of by name
+ * (`replayCharactersNamedTo`), as the turn of each is named, those out on the board, or all of them
+ * where none was (see {@link replayCastOnTable}). What the table keeps from the reader, as a piece kept
+ * to the game master, one in stealth, one in the dark or under the fog, or one put out of sight, is
+ * not photographed for them.
+ */
+export function replayPhotoCast(cast: readonly ReplayCastMember[], named: ReadonlySet<string>): ReplayCastMember[] {
+  return replayCastOnTable(cast.filter((member) => named.has(member.identifier)));
 }
 
 /** Whether the piece's name was hidden, which a replay shows as everyone was told it. */

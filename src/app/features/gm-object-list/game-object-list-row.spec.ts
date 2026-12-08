@@ -1,5 +1,6 @@
 import { ImageFile } from '@axe/core/storage/image-file';
 import { Card } from '@axe/domain/card/card';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
@@ -7,6 +8,7 @@ import {
   buildObjectRow,
   isDisclosable,
   matchesObjectRowQuery,
+  OBJECT_LIST_TYPES,
   resolveObjectImageUrl,
   resolveRangeThumbnail,
 } from '@axe/features/gm-object-list/game-object-list-row';
@@ -112,6 +114,13 @@ describe('resolveObjectImageUrl', () => {
 
     expect(resolveObjectImageUrl(walled, 'terrain')).toBe('w.png');
     expect(resolveObjectImageUrl(flat, 'terrain')).toBe('f.png');
+  });
+
+  it('takes the picture a picture laid on the floor lays, listed as a kind of its own', () => {
+    const laid = withPictures(FloorPicture.create('地図', 'map', 4, 4), { imageFile: picture('map.png') });
+
+    expect(resolveObjectImageUrl(laid, 'floor-picture')).toBe('map.png');
+    expect(OBJECT_LIST_TYPES.find((type) => type.alias === FloorPicture.aliasName)?.key).toBe('floor-picture');
   });
 
   it('returns nothing for another kind or no picture at all', () => {

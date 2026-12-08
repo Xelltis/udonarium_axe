@@ -1,4 +1,5 @@
 import { PointerCoordinate } from '@axe/application/input/pointer-device.service';
+import { isHtmlElement } from '@axe/core/util/dom-node';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 
 export interface MovableCoordinateResolver {
@@ -60,7 +61,7 @@ function findNestedCollidableElements(element: HTMLElement, collidableElements: 
   const children = element.children;
   for (let i = 0; i < children.length; i++) {
     const child = children[i];
-    if (!(child instanceof HTMLElement)) continue;
+    if (!isHtmlElement(child)) continue;
     if (resolvePointerEvents(child) !== 'none') {
       collidableElements.push(child);
     }
@@ -70,7 +71,7 @@ function findNestedCollidableElements(element: HTMLElement, collidableElements: 
 
   for (let i = 0; i < children.length; i++) {
     const child = children[i];
-    if (!(child instanceof HTMLElement)) continue;
+    if (!isHtmlElement(child)) continue;
     findNestedCollidableElements(child, collidableElements);
   }
 }

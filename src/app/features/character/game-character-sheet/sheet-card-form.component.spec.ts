@@ -139,7 +139,7 @@ describe('SheetCardFormComponent', () => {
 
       textarea.value = 'Final draft';
       component.setCardOwnFaceText(card, { target: textarea } as unknown as Event);
-      component.flushCardOwnFaceText();
+      component.flushCardOwnText();
       expect(card.faceText).toBe('Final draft');
     } finally {
       vi.useRealTimers();
@@ -188,6 +188,119 @@ describe('SheetCardFormComponent', () => {
     }
   });
 
+  it('writes the back text once typing settles, from the field under the face text', () => {
+    vi.useFakeTimers();
+    const card = Card.create('Back', 'front.png', 'back.png');
+    fixture.componentRef.setInput('card', card);
+
+    try {
+      fixture.detectChanges();
+      const fields = [...root().querySelectorAll('textarea')];
+      const field = root().querySelector('[data-testid="card-back-text"]') as HTMLTextAreaElement;
+      expect(fields.indexOf(field)).toBe(fields.length - 1);
+      expect(field.value).toBe('');
+
+      field.value = '罠';
+      field.dispatchEvent(new Event('input'));
+      expect(card.backText).toBe('');
+      vi.advanceTimersByTime(66);
+
+      expect(card.backText).toBe('罠');
+      expect(card.faceText).toBe('');
+    } finally {
+      vi.useRealTimers();
+      card.destroy();
+    }
+  });
+
+  it('writes face text still waiting before back text typed next, each to its own side', () => {
+    vi.useFakeTimers();
+    const card = Card.create('Both', 'front.png', 'back.png');
+    fixture.componentRef.setInput('card', card);
+    const typed = (value: string) => ({ target: Object.assign(document.createElement('textarea'), { value }) });
+
+    try {
+      component.setCardOwnFaceText(card, typed('表の文') as unknown as Event);
+      component.setCardOwnBackText(card, typed('裏の文') as unknown as Event);
+      expect(card.faceText).toBe('表の文');
+      expect(card.backText).toBe('');
+
+      component.flushCardOwnText();
+
+      expect(card.backText).toBe('裏の文');
+      expect(card.faceText).toBe('表の文');
+    } finally {
+      vi.useRealTimers();
+      card.destroy();
+    }
+  });
+
+  it('shows and writes the back text of a card whose front is kept from the seat, which everyone is handed', () => {
+    vi.useFakeTimers();
+    const card = Card.create('Hidden back', 'front.png', 'back.png');
+    card.backText = 'イベント';
+    card.state = CardState.BACK;
+    card.owner = 'another-user';
+    fixture.componentRef.setInput('card', card);
+
+    try {
+      fixture.detectChanges();
+      const field = root().querySelector('[data-testid="card-back-text"]') as HTMLTextAreaElement;
+      expect(field.value).toBe('イベント');
+
+      component.setCardOwnBackText(card, { target: Object.assign(field, { value: '罠' }) } as unknown as Event);
+      component.flushCardOwnText();
+
+      expect(card.backText).toBe('罠');
+    } finally {
+      vi.useRealTimers();
+      card.destroy();
+    }
+  });
+
+  it('switches the face text and the back text each between as typed and formatted, the words left as they were', () => {
+    const card = Card.create('Formatted', 'front.png', 'back.png');
+    card.faceText = '# 宝';
+    fixture.componentRef.setInput('card', card);
+    const press = (testId: string) => {
+      root().querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)!.click();
+      fixture.detectChanges();
+    };
+
+    try {
+      fixture.detectChanges();
+      press('card-face-format-formatted');
+      expect([card.faceTextFormatted, card.backTextFormatted, card.faceText]).toEqual([true, false, '# 宝']);
+      expect(root().querySelector('[data-testid="card-face-format-formatted"]')!.getAttribute('aria-checked')).toBe(
+        'true'
+      );
+
+      press('card-back-format-formatted');
+      press('card-face-format-plain');
+      expect([card.faceTextFormatted, card.backTextFormatted]).toEqual([false, true]);
+    } finally {
+      card.destroy();
+    }
+  });
+
+  it('keeps the switch for the face text from a seat that may not read the face, and takes no change from it', () => {
+    const card = Card.create('Hidden format', 'front.png', 'back.png');
+    card.state = CardState.BACK;
+    card.owner = 'another-user';
+    fixture.componentRef.setInput('card', card);
+
+    try {
+      fixture.detectChanges();
+      expect(root().querySelector('[data-testid="card-face-format-formatted"]')).toBeNull();
+      expect(root().querySelector('[data-testid="card-back-format-formatted"]')).not.toBeNull();
+
+      component.setCardFaceFormatted(card, true);
+      expect(card.faceTextFormatted).toBe(false);
+    } finally {
+      card.destroy();
+    }
+  });
+
   it('does not put a hidden card face text into the editing DOM', () => {
     const card = Card.create('Hidden card', 'front.png', 'back.png');
     card.faceText = 'secret text';
@@ -198,7 +311,7 @@ describe('SheetCardFormComponent', () => {
     try {
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('[data-card-face-locked]')).toBeTruthy();
-      expect(fixture.nativeElement.querySelector('textarea')).toBeNull();
+      expect(fixture.nativeElement.querySelector('textarea:not([data-testid="card-back-text"])')).toBeNull();
       expect(fixture.nativeElement.textContent).not.toContain('secret text');
       expect(component.cardOwnFaceText(card)).toBe('');
     } finally {

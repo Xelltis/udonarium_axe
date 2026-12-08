@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { ActiveCharacterService } from '@axe/application/character/active-character.service';
@@ -20,6 +21,7 @@ import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
 import { ToolbarFoldService } from '@axe/application/ui/toolbar-fold.service';
 import { ToolbarSceneService } from '@axe/application/ui/toolbar-scene.service';
@@ -41,7 +43,10 @@ import { UiButtonGuideComponent } from '@axe/ui/components/button-guide/button-g
 import { UiIconButtonComponent } from '@axe/ui/components/icon-button/icon-button.component';
 import { UiToolbarScenesComponent } from '@axe/ui/components/toolbar-scenes/toolbar-scenes.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { HangToRoomDirective } from '@axe/ui/directives/hang-to-room.directive';
+import { TableBoundDirective } from '@axe/ui/directives/table-bound.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
+import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TOOLBAR_MOST_WIDTH, ToolbarHome } from '@axe/ui/toolbar-home';
 import { turnIndicatorSignal } from '@axe/ui/turn/turn-indicator.signal';
@@ -53,6 +58,9 @@ import { TranslocoModule } from '@jsverse/transloco';
   templateUrl: './pl-toolbar.component.html',
   imports: [
     DraggableDirective,
+    HangToRoomDirective,
+    TableBoundDirective,
+    ToolDockDirective,
     TableToolDirective,
     SafePipe,
     TranslocoModule,
@@ -85,8 +93,15 @@ export class PlToolbarComponent {
     return this.menuLayouts.layoutOf(scene === 'all' ? 'plToolbar' : sceneSurfaceOf('plToolbar', scene))();
   });
 
-  /** Where the bar was put, kept apart from where a wider lineup has it drawn. */
-  private readonly home = new ToolbarHome();
+  private readonly dock = inject(PanelDockService);
+  /** Where the bar was put, kept apart from where a wider lineup or docked panels have it drawn. */
+  private readonly home = new ToolbarHome(
+    () => this.dock.tableRange(),
+    () => this.toolDock()?.standsDocked() ?? false
+  );
+  private readonly toolDock = viewChild(ToolDockDirective);
+  /** Whether the bar is docked at an edge of the screen, which wraps it in the width it is drawn at there. */
+  protected readonly docked = computed(() => (this.toolDock()?.side() ?? null) !== null);
   protected readonly mostWidth = TOOLBAR_MOST_WIDTH;
 
   /** Leaves the bar to the hand that has taken hold of it, a finger's or a mouse's. */
@@ -191,7 +206,6 @@ export class PlToolbarComponent {
   }
 
   private readonly barRef = viewChild<ElementRef<HTMLElement>>('bar');
-  private savedTop: string | null = null;
 
   readonly isPlayer = computed(() => {
     this.objectChange.trackMyCursor();
@@ -305,12 +319,8 @@ export class PlToolbarComponent {
     effect((onCleanup) => {
       const el = this.barRef()?.nativeElement;
       if (!el) return;
-      el.style.top = this.savedTop ?? '8px';
-      const unfollow = this.home.follow(el);
-      onCleanup(() => {
-        unfollow();
-        this.savedTop = el.style.top;
-      });
+      this.dock.columns();
+      onCleanup(untracked(() => this.home.follow(el)));
     });
   }
 

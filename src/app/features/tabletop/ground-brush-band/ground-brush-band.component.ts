@@ -223,7 +223,7 @@ export class GroundBrushBandComponent {
    * sight meets. Null off the board.
    */
   private groundPointAt(pageX: number, pageY: number): { x: number; y: number } | null {
-    const gridSize = this.tabletop.currentTableVersion().gridSize;
+    const gridSize = this.tabletop.currentTable.gridSize;
     if (!(gridSize > 0)) return null;
     let height = 0;
     let at = this.surfaces.pointOn('floor', pageX, pageY, height);

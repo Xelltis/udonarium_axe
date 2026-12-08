@@ -1,7 +1,9 @@
 <div
   class="pointer-events-none fixed inset-x-0 flex justify-center px-[max(0.75rem,env(safe-area-inset-left))]"
   [style.zIndex]="zIndex"
-  [style.bottom]="'calc(max(1rem, env(safe-area-inset-bottom)) + ' + keyboardInset() + 'px)'"
+  [style.bottom]="
+    'calc(var(--axe-table-bottom, 0px) + max(1rem, env(safe-area-inset-bottom)) + ' + keyboardInset() + 'px)'
+  "
   role="status"
   aria-live="polite"
 >

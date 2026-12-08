@@ -1,12 +1,18 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { PictureEffectService } from '@axe/application/character/picture-effect.service';
+import { PictureLookService } from '@axe/application/character/picture-look.service';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { RideService } from '@axe/application/tabletop/ride.service';
+import { PanelService } from '@axe/application/ui/panel.service';
+import { withdrawnWindow } from '@axe/application/ui/withdrawn-window';
 import { getMyPeerId } from '@axe/core/network/peer-context-source';
 import { clampOr } from '@axe/core/util/clamp';
+import { coalesce } from '@axe/core/util/debounce';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { pictureEffectPresetOf } from '@axe/domain/character/picture-effect';
 import {
   clampPieceImageHeight,
   clampPieceImageWidth,
@@ -18,6 +24,12 @@ import {
   pieceImageWidthApart,
   widthInProportion,
 } from '@axe/domain/character/piece-image-size';
+import {
+  clampPieceSize,
+  PIECE_SIZE_MAX_CELLS,
+  PIECE_SIZE_MIN_CELLS,
+  PIECE_SIZE_STEP_CELLS,
+} from '@axe/domain/character/piece-size';
 import {
   convertLegacyCheckTableElements,
   countConvertibleCheckTableElements,
@@ -38,10 +50,21 @@ import {
   writeSeatHeight,
 } from '@axe/domain/tabletop/ride/ride-rules';
 import { floatOr, roundOr } from '@axe/features/character/game-character-sheet/numeric-input-helpers';
+import { pictureEffectLabels } from '@axe/features/character/picture-effect-panel/picture-effect-choices';
+import { PictureEffectPanelOpenerService } from '@axe/features/character/picture-effect-panel/picture-effect-panel-opener.service';
 import { GameDataElementComponent } from '@axe/features/data-element/game-data-element/game-data-element.component';
 import { PieceModelFieldsComponent } from '@axe/ui/components/piece-model-fields/piece-model-fields.component';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
+
+/** How often a drag of the size slider reaches the piece, which is how often it reaches everyone else. */
+const PIECE_SIZE_DRAG_WRITE_MS = 66;
+
+/** A size the slider was dragged to, and the piece it was dragged for. */
+interface DraggedPieceSize {
+  readonly character: GameCharacter;
+  readonly size: number;
+}
 
 @Component({
   selector: 'game-character-settings-tab',
@@ -55,8 +78,18 @@ export class GameCharacterSettingsTabComponent {
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly ride = inject(RideService);
+  private readonly pictureEffects = inject(PictureEffectService);
+  private readonly pictureLooks = inject(PictureLookService);
+  private readonly pictureEffectPanel = inject(PictureEffectPanelOpenerService);
+  /** The panel the settings stand in, which the panel of the picture's effects opens beside; none outside one. */
+  private readonly panel = inject(PanelService, { optional: true });
 
-  readonly isReadOnly = computed(() => !this.rolePermission.canEditTabletop());
+  /**
+   * Whether this reader may only read the piece's settings: one they may not handle
+   * (`RolePermissionService.canHandle`), as a guest may handle none and a player the room keeps to their
+   * own pieces another's. The settings stay drawn as they are, with nothing in them to press.
+   */
+  readonly isReadOnly = computed(() => !this.rolePermission.canHandle(this.character()));
   /** Whether the reader may hide the piece's name, or show one hidden: a game master alone. */
   protected readonly canHideName = computed(() => this.rolePermission.canSeeHidden());
 
@@ -76,6 +109,29 @@ export class GameCharacterSettingsTabComponent {
       locationY: char.location.y,
     };
   });
+
+  /**
+   * The effects on the piece's picture as the settings tell them, the looks of the states it wears
+   * among them where the room shows those: each with its colour, the state they are exactly one of,
+   * whether they are a body's shown by its part, which has none of its own, and whether this seat
+   * may change them.
+   */
+  protected readonly pictureEffectsShown = computed(() => {
+    const char = this.character();
+    this.objectChange.versionOf(char.identifier)();
+    const code = this.pictureLooks.lookOf(char);
+    return {
+      labels: pictureEffectLabels(code),
+      preset: pictureEffectPresetOf(code),
+      isPart: char.isWrittenAsPart,
+      mayChange: this.pictureEffects.mayChange(char),
+    };
+  });
+
+  /** Opens the panel the effects on the piece's picture are chosen in one by one, beside the settings. */
+  protected openPictureEffects(): void {
+    this.pictureEffectPanel.open(this.character(), this.panel ?? undefined);
+  }
 
   readonly legacyCheckTableCount = computed(() => {
     const char = this.character();
@@ -122,6 +178,86 @@ export class GameCharacterSettingsTabComponent {
     this.chosenSeatUnit.set(unit);
     const char = this.character();
     if (readSeatHeight(char.mountSeatHeight)) this.ride.convertSeatHeight(char, unit);
+  }
+
+  protected readonly pieceSizeMin = PIECE_SIZE_MIN_CELLS;
+  protected readonly pieceSizeMax = PIECE_SIZE_MAX_CELLS;
+  protected readonly pieceSizeStep = PIECE_SIZE_STEP_CELLS;
+
+  /** How many cells across the piece stands on the table now, as the size field of its sheet keeps it. */
+  readonly pieceSize = computed(() => {
+    const char = this.character();
+    this.objectChange.versionOf(char.identifier)();
+    return char.size;
+  });
+
+  private readonly draggedPieceSize = signal<DraggedPieceSize | null>(null);
+  private pendingPieceSize: DraggedPieceSize | null = null;
+  private readonly pieceSizeWrite = coalesce(() => this.writePendingPieceSize(), PIECE_SIZE_DRAG_WRITE_MS);
+
+  /**
+   * The size the slider and the number beside it show: where the slider is being dragged to, until it
+   * is let go, and the piece's own size otherwise.
+   */
+  readonly pieceSizeShown = computed(() => {
+    const dragged = this.draggedPieceSize();
+    return dragged && dragged.character === this.character() ? dragged.size : this.pieceSize();
+  });
+
+  constructor() {
+    const withdrawn = withdrawnWindow();
+    inject(DestroyRef).onDestroy(() => {
+      if (withdrawn()) this.pieceSizeWrite.cancel();
+      else this.pieceSizeWrite.flush();
+    });
+  }
+
+  /**
+   * Follows the size slider as it is dragged, and puts the piece at the size it is at a moment later:
+   * a drag reaches the piece, and the room, a few times a second rather than at every step. Nothing
+   * for a seat that may not change the table.
+   */
+  onPieceSizeInput(event: Event): void {
+    if (this.isReadOnly()) return;
+    const size = clampPieceSize((event.target as HTMLInputElement).valueAsNumber, Number.NaN);
+    if (Number.isNaN(size)) return;
+    const dragged = { character: this.character(), size };
+    this.draggedPieceSize.set(dragged);
+    this.pendingPieceSize = dragged;
+    this.pieceSizeWrite();
+  }
+
+  /**
+   * Puts the piece at once at the size the slider was let go at, or the number typed, held within its
+   * bounds, and shows that size back in the field. A number that cannot be read keeps the size the
+   * piece has; a seat that may not change the table changes nothing.
+   */
+  onPieceSizeChange(event: Event): void {
+    const field = event.target as HTMLInputElement;
+    const character = this.character();
+    this.pieceSizeWrite.cancel();
+    this.pendingPieceSize = null;
+    this.draggedPieceSize.set(null);
+    const size = this.isReadOnly() ? character.size : clampPieceSize(field.valueAsNumber, character.size);
+    this.writePieceSize(character, size);
+    field.value = `${size}`;
+  }
+
+  private writePendingPieceSize(): void {
+    const pending = this.pendingPieceSize;
+    this.pendingPieceSize = null;
+    if (pending) this.writePieceSize(pending.character, pending.size);
+  }
+
+  /**
+   * Writes a size into the size field of a piece's basic information, the field typing a size into
+   * its sheet writes, where it differs from the one there. Nothing where this seat may not handle the
+   * piece written, asked of that piece as it is written (`RolePermissionService.canHandle`), as a size
+   * dragged a moment before is written after the sheet may have turned to another piece.
+   */
+  private writePieceSize(character: GameCharacter, size: number): void {
+    if (!this.rolePermission.canHandle(character) || character.size === size) return;
+    character.size = size;
   }
 
   protected readonly komaHeightMin = PIECE_IMAGE_HEIGHT_MIN_PX;
@@ -300,11 +436,11 @@ export class GameCharacterSettingsTabComponent {
 
   /**
    * Files the character under the folder path typed into the folder field, as {@link fileUnderFolder}
-   * files it, and writes the path as it is stored back into the field. Users who may not edit the table
-   * change nothing.
+   * files it, and writes the path as it is stored back into the field. Users who may not handle the
+   * piece ({@link isReadOnly}) change nothing.
    */
   onSetFolder(event: Event): void {
-    if (!this.rolePermission.canEditTabletop()) return;
+    if (this.isReadOnly()) return;
     const character = this.character();
     const input = event.target as HTMLInputElement;
     fileUnderFolder(character, input.value);

@@ -15,6 +15,7 @@ import { CardStack } from '@axe/domain/card/card-stack';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { markLoadedWithheld } from '@axe/domain/peer/withheld-table';
 import { CardStackComponent } from '@axe/features/card/card-stack/card-stack.component';
+import { beMyself } from '@axe/testing/peer-context-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { MovableDirective } from '@axe/ui/directives/movable.directive';
 import { HudPlaceDirective } from '@axe/ui/tabletop/hud-place.directive';
@@ -97,7 +98,12 @@ describe('CardStackComponent', () => {
         markLoadedWithheld(false, false);
       }
 
-      expect(ask.mock.calls.map(([question]) => String(question).includes(askGm))).toEqual([true, false, false]);
+      expect(ask.mock.calls.map(([question]) => (question as { message: string }).message.includes(askGm))).toEqual([
+        true,
+        false,
+        false,
+      ]);
+      expect(ask.mock.calls.map(([question]) => (question as { about?: unknown }).about)).toEqual([deck, deck, deck]);
       deck.destroy();
     });
 
@@ -299,6 +305,34 @@ describe('CardStackComponent', () => {
         deck.destroy();
       }
     });
+  });
+
+  it('has the canvas draw its top card from a picture taken here, the words on its back while this seat does not see its front', () => {
+    beMyself('me');
+    const deck = CardStack.create('山札');
+    const top = Card.create('秘密', 'front.png', 'back.png');
+    top.faceDown();
+    deck.putOnTop(top);
+    fixture.componentRef.setInput('cardStack', deck);
+    const drawn = () => {
+      TestBed.inject(ObjectChangeService).notifyChanged(top.identifier);
+      fixture.detectChanges();
+      const words = (fixture.nativeElement as HTMLElement).querySelector('card-face-text');
+      return { pictured: component.picturesTop(), words: words?.textContent?.trim() ?? null };
+    };
+
+    try {
+      expect(drawn()).toEqual({ pictured: false, words: null });
+
+      top.backText = '罠';
+      top.faceText = '宝の地図';
+      expect(drawn()).toEqual({ pictured: true, words: '罠' });
+
+      top.faceUp();
+      expect(drawn()).toEqual({ pictured: true, words: '宝の地図' });
+    } finally {
+      deck.destroy();
+    }
   });
 
   it('shuffles its top card on the canvas when the stack is shuffled, and not for another stack', () => {

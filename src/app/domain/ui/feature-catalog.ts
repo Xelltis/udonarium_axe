@@ -111,6 +111,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   entry('basics', 'objects', 'open_with', { manual: 'objects', way: true }),
   entry('basics', 'viewpoint', '3d_rotation', { commands: ['viewMode'], manual: 'tabletop', way: true }),
   entry('basics', 'panels', 'tab', { manual: 'tabletop#panel-tabs', way: true }),
+  entry('basics', 'panelDock', 'view_sidebar', { manual: 'screen#panel-dock', way: true }),
   entry('basics', 'plToolbar', 'person', {
     audience: 'player',
     commands: ['widgetPlToolbar', 'ownedCharacters', 'activeCharacter'],
@@ -148,6 +149,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   }),
   entry('basics', 'theme', 'palette', { commands: ['theme', 'skin', 'motion'], manual: 'theme' }),
   entry('basics', 'rendering', 'speed', { commands: ['renderLite', 'tableQuality'], manual: 'screen' }),
+  entry('basics', 'denseLayout', 'density_small', { commands: ['denseLayout'], manual: 'screen#dense-layout' }),
   entry('basics', 'language', 'translate', { commands: ['language'], manual: 'screen' }),
   entry('basics', 'pieceOverlays', 'label', {
     commands: ['nameLabels', 'resourceBars', 'buffs', 'speechBubbles', 'pieceActions', 'buffView', 'buffIconSize'],
@@ -155,7 +157,12 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   }),
   entry('basics', 'tabletopDisplay', 'tablet', {
     commands: ['tabletopDisplay'],
-    manual: 'tabletop#tabletop-display',
+    manual: 'tabletop-display',
+  }),
+  entry('basics', 'topDownLook', 'north', {
+    commands: ['topDownNorthUp', 'topDownBare', 'topDownLabelsBelow'],
+    manual: 'tabletop#top-down-look',
+    way: true,
   }),
   entry('basics', 'mobile', 'smartphone', { commands: ['useMobileLayout'], manual: 'mobile', way: true }),
 
@@ -197,7 +204,16 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     manual: 'turn-order',
     way: true,
   }),
+  entry('character', 'viewGather', 'filter_center_focus', {
+    commands: ['viewGather'],
+    manual: 'character#コンテキストメニュー',
+    way: true,
+  }),
   entry('character', 'inventory', 'folder_shared', { commands: ['inventory'], manual: 'inventory' }),
+  entry('character', 'characterRoster', 'recent_actors', {
+    commands: ['characterRoster'],
+    manual: 'character#卓上のキャラクター',
+  }),
   entry('character', 'remoteController', 'settings_remote', {
     audience: 'playing',
     manual: 'character',
@@ -211,14 +227,14 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   }),
 
   entry('tableObjects', 'placeDock', 'add_circle', {
-    audience: 'playing',
+    audience: 'maker',
     commands: ['widgetPlaceDock'],
     manual: 'tabletop#place-dock',
     way: true,
   }),
   entry('tableObjects', 'cards', 'style', {
     audience: 'playing',
-    commands: ['handRail'],
+    commands: ['handRail', 'handOverview'],
     manual: 'cards',
     way: true,
     dock: 'trump',
@@ -244,9 +260,25 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     manual: 'ruler',
     shortcut: ['tabletop', 'ruler'],
   }),
-  entry('tableObjects', 'terrain', 'terrain', { audience: 'playing', manual: 'terrain', way: true, dock: 'terrain' }),
+  entry('tableObjects', 'terrain', 'terrain', {
+    audience: 'boardEditor',
+    manual: 'terrain',
+    way: true,
+    dock: 'terrain',
+  }),
   entry('tableObjects', 'models', 'view_in_ar', { commands: ['models'], manual: 'models' }),
-  entry('tableObjects', 'mapMask', 'texture', { audience: 'playing', manual: 'map-mask', way: true, dock: 'mask' }),
+  entry('tableObjects', 'mapMask', 'texture', {
+    audience: 'boardEditor',
+    manual: 'map-mask',
+    way: true,
+    dock: 'mask',
+  }),
+  entry('tableObjects', 'floorPicture', 'wallpaper', {
+    audience: 'boardEditor',
+    manual: 'floor-picture',
+    way: true,
+    dock: 'floorPicture',
+  }),
   entry('tableObjects', 'whiteBoard', 'draw', {
     audience: 'playing',
     manual: 'white-board',
@@ -261,7 +293,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     way: true,
   }),
   entry('environment', 'ambience', 'thunderstorm', { manual: 'map-effects#環境エフェクト', way: true }),
-  entry('environment', 'water', 'water', { audience: 'playing', manual: 'water', way: true }),
+  entry('environment', 'water', 'water', { audience: 'boardEditor', manual: 'water', way: true }),
   entry('environment', 'groundBrush', 'landscape', {
     audience: 'gameMaster',
     commands: ['groundBrush'],

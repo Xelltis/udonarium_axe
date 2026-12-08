@@ -27,6 +27,7 @@ import { MenuRecentService } from '@axe/application/ui/menu-recent.service';
 import { MenuStateService } from '@axe/application/ui/menu-state.service';
 import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { WIDGET_FAB } from '@axe/application/ui/widget-place';
+import { isHtmlElement } from '@axe/core/util/dom-node';
 import { emptyHotbarSlotDraft } from '@axe/domain/hotbar/hotbar-draft';
 import { FeatureSection } from '@axe/domain/ui/feature-catalog';
 import { MENU_SURFACES, MenuCommand } from '@axe/domain/ui/menu-command';
@@ -43,12 +44,22 @@ import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiFabSubmenuComponent } from '@axe/ui/components/fab-submenu/fab-submenu.component';
 import { UiFabSubmenuButtonComponent } from '@axe/ui/components/fab-submenu/fab-submenu-button.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
-import { WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
+import { ToolDockDirective, withDockEntries } from '@axe/ui/directives/tool-dock.directive';
+import { topLeftFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import {
   FAB_COLUMN_CLASSES,
+  FAB_DOCKED_BAND_HEAD_CLASSES,
+  FAB_DOCKED_BAND_ITEM_CLASSES,
+  FAB_DOCKED_COLUMN_HEAD_CLASSES,
+  FAB_DOCKED_COLUMN_ROW_CLASSES,
+  FAB_DOCKED_FRAME_CLASSES,
+  FAB_DOCKED_LIST_CLASSES,
   FAB_GUIDE_DRAWER_CLASSES,
   FAB_GUIDE_ROW_CLASSES,
+  fabBandLabelClasses,
+  fabBandPopoverClasses,
   fabDrawerPlaceClasses,
   FabDrawerSide,
   fabDrawerSide,
@@ -74,10 +85,12 @@ const FAB_MARGIN_PX = 12;
   templateUrl: './fab-drawer.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ReloadNoticeDirective,
     NgClass,
     DraggableDirective,
     TableToolDirective,
     WidgetPlaceDirective,
+    ToolDockDirective,
     UiFabSubmenuComponent,
     UiFabSubmenuButtonComponent,
     TranslocoModule,
@@ -108,23 +121,71 @@ export class FabDrawerComponent {
   /** Whether the menu is out. It starts the way this seat last left it. */
   readonly fabOpen = signal(this.menuState.open());
 
+  private readonly toolDock = viewChild(ToolDockDirective);
+
   /**
-   * Whether the menu is out as the narrow column of marks: the way this seat has it, and whenever
-   * every name is written out, which is written beside that column.
+   * The edge of the screen the menu is docked at, where it stands out as the narrow column of marks
+   * whichever way this seat has it, down a column at the left or the right and across a band at the
+   * top or the bottom; null while it floats.
    */
-  protected readonly navOut = computed(() => this.guide.shown() || (this.fabOpen() && this.menuState.narrow()));
+  protected readonly dockedSide = computed(() => this.toolDock()?.side() ?? null);
+  /** The band at the top or the bottom the menu is docked in; null while it floats or stands in a column. */
+  protected readonly dockedBand = computed(() => {
+    const side = this.dockedSide();
+    return side === 'top' || side === 'bottom' ? side : null;
+  });
+  /** Whether the menu is docked in a column at the left or the right. */
+  protected readonly dockedColumn = computed(() => {
+    const side = this.dockedSide();
+    return side === 'left' || side === 'right';
+  });
+
+  /**
+   * How an item of the drawer is drawn: docked, as a row of its mark and its name down a column or
+   * its mark over its name across a band, the name written out rather than shown as the pointer
+   * rests on it; floating, with the rows made low in a short window while every name is written out.
+   */
+  protected readonly fabItemLook = computed(() => {
+    if (this.dockedColumn()) return FAB_DOCKED_COLUMN_ROW_CLASSES;
+    if (this.dockedBand()) return FAB_DOCKED_BAND_ITEM_CLASSES;
+    return this.guide.shown() ? FAB_GUIDE_ROW_CLASSES : '';
+  });
+
+  /** The frame the menu is drawn in docked, as one with its list, and the list's own frame left off; none floating. */
+  protected readonly fabDockedFrame = computed(() => (this.dockedSide() === null ? '' : FAB_DOCKED_FRAME_CLASSES));
+  protected readonly fabDockedList = computed(() => (this.dockedSide() === null ? '' : FAB_DOCKED_LIST_CLASSES));
+
+  /** How the button is drawn docked: the row at the head of the list down a column, the handle at its left across a band. */
+  protected readonly fabButtonLook = computed(() => {
+    if (this.dockedColumn()) return FAB_DOCKED_COLUMN_HEAD_CLASSES;
+    if (this.dockedBand()) return FAB_DOCKED_BAND_HEAD_CLASSES;
+    return '';
+  });
+
+  /**
+   * Whether the menu is out as the narrow column of marks: the way this seat has it, whenever every
+   * name is written out, which is written beside that column, and while it is docked.
+   */
+  protected readonly navOut = computed(
+    () => this.guide.shown() || this.dockedSide() !== null || (this.fabOpen() && this.menuState.narrow())
+  );
 
   /**
    * Whether the menu is the sheet, out or put away, rather than the column: the column is then kept
-   * out of sight whatever the button says, since the button opens the sheet.
+   * out of sight whatever the button says, since the button opens the sheet. A docked menu is the
+   * column.
    */
-  protected readonly sheetStands = computed(() => !this.menuState.narrow() && !this.guide.shown());
+  protected readonly sheetStands = computed(
+    () => !this.menuState.narrow() && !this.guide.shown() && this.dockedSide() === null
+  );
 
   /** Whether the sheet hangs up from the button, which it does from a button in the lower half of the window. */
   protected readonly sheetHangsUp = computed(() => this.fabSide().up);
 
   /** Whether the menu is out as the sheet that names everything on it. */
-  protected readonly sheetOut = computed(() => this.fabOpen() && !this.menuState.narrow() && !this.guide.shown());
+  protected readonly sheetOut = computed(
+    () => this.fabOpen() && !this.menuState.narrow() && !this.guide.shown() && this.dockedSide() === null
+  );
 
   /** Whether the sheet stays out after an entry is pressed. */
   protected readonly pinned = computed(() => this.menuState.pinned());
@@ -140,7 +201,7 @@ export class FabDrawerComponent {
   protected readonly sheetLabel = (node: MenuNodeView): string => this.fabNodeLabel(node);
 
   protected readonly fabWidget = WIDGET_FAB;
-  protected readonly fabFallback = () => ({ left: FAB_MARGIN_PX, top: FAB_MARGIN_PX });
+  protected readonly fabFallback = topLeftFallback(FAB_MARGIN_PX, FAB_MARGIN_PX);
   private readonly fabMenuRef = viewChild<ElementRef<HTMLElement>>('fabMenu');
   private readonly fabSide = signal<FabDrawerSide>({ up: false, left: false });
   /** How tall the sheet may be where the button now stands, in px; null until the button has been measured. */
@@ -163,7 +224,6 @@ export class FabDrawerComponent {
   /** Whether every button in the drawer and on the toolbars is saying what it is. */
   protected readonly guide = inject(ButtonGuideService);
   protected readonly fabGuideDrawer = FAB_GUIDE_DRAWER_CLASSES;
-  protected readonly fabGuideRow = FAB_GUIDE_ROW_CLASSES;
 
   /** The drawer as this seat is offered it, in the order this screen has it arranged. */
   protected readonly fabNodes = computed<MenuNodeView[]>(() => this.menuCommands.viewOf(this.fabLayout()));
@@ -193,6 +253,20 @@ export class FabDrawerComponent {
 
   /** Where the open menu is pinned, level with the item it was opened from. */
   protected readonly fabSubmenuPlace = signal<FabSubmenuAnchor>({ top: null, bottom: 0 });
+  /** How far across a band the item a small menu is opened from stands, for the menu to hang level with it. */
+  protected readonly fabBandSubmenuLeft = signal(0);
+
+  /** Where a small menu hangs: beside the column, or under or over a band the menu is docked in. */
+  protected readonly fabSubmenuHang = computed(() => {
+    const band = this.dockedBand();
+    return band ? fabBandPopoverClasses(band) : this.fabSubmenuSide();
+  });
+
+  /** The side the names of the items are written on: beside the column, or under or over a band. */
+  protected readonly fabNameSide = computed(() => {
+    const band = this.dockedBand();
+    return band ? fabBandLabelClasses(band) : this.fabLabelSide();
+  });
 
   private readonly zipInput = viewChild<ElementRef<HTMLInputElement>>('zipInput');
 
@@ -208,6 +282,15 @@ export class FabDrawerComponent {
     inject(DestroyRef).onDestroy(takeBack);
 
     afterNextRender(() => this.measureFabSides());
+
+    // Docked or taken off its edge, the drawer stands somewhere else, and opens from there.
+    effect(() => {
+      this.dockedSide();
+      untracked(() => {
+        this.fabSubmenu.set(null);
+        this.measureAfterRender();
+      });
+    });
 
     // The menu is found the next time the way it was left.
     effect(() => this.menuState.setOpen(this.fabOpen()));
@@ -308,20 +391,32 @@ export class FabDrawerComponent {
     if (!this.pointers.isAllowedToOpenContextMenu) return;
     event.preventDefault();
     event.stopPropagation();
-    this.contextMenuService.open(
-      this.pointers.pointers[0],
-      [
-        { name: this.t('feature.menuEditor.title'), action: () => this.roomPanels.open('menuEditor') },
-        { name: this.t('feature.menuEditor.resetAll'), action: () => void this.resetEveryMenu() },
-        { name: this.t('feature.featureGuide.title'), action: () => this.roomPanels.open('featureGuide') },
-        { name: this.t('app.fab.buttonGuide'), action: () => this.guide.show() },
-        this.menuState.narrow()
-          ? { name: this.t('app.fab.sheetWide'), action: () => this.setNarrow(false) }
-          : { name: this.t('app.fab.sheetNarrow'), action: () => this.setNarrow(true) },
-      ],
-      this.t('app.fab.menuOpen')
+    this.openButtonMenu();
+  }
+
+  /** What the button offers, opened at the pointer: by a right click, and by a press while the menu is docked. */
+  private openButtonMenu(): void {
+    const at = { ...this.pointers.pointers[0] };
+    withDockEntries(this.toolDock(), (docking) =>
+      this.contextMenuService.open(
+        at,
+        [
+          { name: this.t('feature.menuEditor.title'), action: () => this.roomPanels.open('menuEditor') },
+          { name: this.t('feature.menuEditor.resetAll'), action: () => void this.resetEveryMenu() },
+          { name: this.t('feature.featureGuide.title'), action: () => this.roomPanels.open('featureGuide') },
+          { name: this.t('app.fab.buttonGuide'), action: () => this.guide.show() },
+          this.menuState.narrow()
+            ? { name: this.t('app.fab.sheetWide'), action: () => this.setNarrow(false) }
+            : { name: this.t('app.fab.sheetNarrow'), action: () => this.setNarrow(true) },
+          ...docking,
+        ],
+        this.t('app.fab.menuOpen')
+      )
     );
   }
+
+  /** Whether the button takes the menu in and out: not while it is docked, where it stands out. */
+  protected readonly buttonToggles = computed(() => this.dockedSide() === null);
 
   /** Puts every menu on this screen back the way it came, once whoever asked has said they mean it. */
   private async resetEveryMenu(): Promise<void> {
@@ -329,7 +424,20 @@ export class FabDrawerComponent {
     for (const surface of MENU_SURFACES) this.menuLayouts.reset(surface);
   }
 
+  /**
+   * Takes the menu in or out as the button is pressed; docked, where it stands out, opens what a
+   * right click on the button offers instead, which a touch could not reach otherwise.
+   */
+  protected pressButton(): void {
+    if (!this.buttonToggles()) {
+      this.openButtonMenu();
+      return;
+    }
+    this.toggleFab();
+  }
+
   protected toggleFab(): void {
+    if (!this.buttonToggles()) return;
     this.measureFabSides();
     this.fabOpen.set(!this.fabOpen());
     if (!this.fabOpen()) this.fabSubmenu.set(null);
@@ -337,13 +445,14 @@ export class FabDrawerComponent {
 
   protected toggleFabSubmenu(kind: string, event: Event): void {
     this.measureFabSides();
-    if (event.currentTarget instanceof HTMLElement) this.anchorFabSubmenu(event.currentTarget);
+    if (isHtmlElement(event.currentTarget)) this.anchorFabSubmenu(event.currentTarget);
     this.fabSubmenu.update((open) => (open === kind ? null : kind));
   }
 
   /** Pins the small menu level with the item it is opened from. */
   private anchorFabSubmenu(opener: HTMLElement): void {
-    if (!(opener.offsetParent instanceof HTMLElement)) return;
+    if (!isHtmlElement(opener.offsetParent)) return;
+    this.fabBandSubmenuLeft.set(opener.offsetLeft);
     const box = opener.getBoundingClientRect();
     this.fabSubmenuPlace.set(
       fabSubmenuAnchor({

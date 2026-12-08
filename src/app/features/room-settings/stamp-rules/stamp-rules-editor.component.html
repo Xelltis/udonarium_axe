@@ -20,6 +20,28 @@
       />
       {{ 'feature.roomSettings.stampUseOn_' + use | transloco }}
     </label>
+    @if (use === 'reaction' && isOn(use)) {
+      <div class="flex flex-col gap-1" data-testid="room-settings-stamps-guest-reactions">
+        <label
+          class="flex cursor-pointer items-center gap-1.5 text-[12px]"
+          [class.opacity-50]="!canChangeGuestReactions()"
+        >
+          <input
+            type="checkbox"
+            class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+            data-testid="room-settings-stamps-guest-reactions-on"
+            [checked]="guestReactions.value"
+            [disabled]="!canChangeGuestReactions()"
+            (change)="setGuestReactions($any($event.target).checked)"
+          />
+          {{ 'feature.roomSettings.guestReactions' | transloco }}
+        </label>
+        <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
+          {{ 'feature.roomSettings.guestReactionsHint' | transloco }}
+        </p>
+        <room-play-limits-notes feature="guestReactions" testId="room-settings-stamps-guest-reactions" />
+      </div>
+    }
     @if (isOn(use)) {
       <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
         {{ 'feature.roomSettings.stampRulesHint' | transloco }}

@@ -1,4 +1,4 @@
-import { GameCharacter } from '@axe/domain/character/game-character';
+import type { GameCharacter } from '@axe/domain/character/game-character';
 import { cellCenterOf, CellGrid, cellIndexAt, cellIndexOf, cellPolygonOf } from '@axe/domain/tabletop/fog/cell-grid';
 import {
   cellPxOf,

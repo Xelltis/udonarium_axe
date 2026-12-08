@@ -1,3 +1,4 @@
+import { statusAilmentKindOf } from '@axe/domain/character/buff-kind';
 import {
   decodeStatusAilment,
   encodeStatusAilment,
@@ -200,5 +201,168 @@ describe('a name and the fields that must read back as written', () => {
     for (const field of ['color', 'icon', 'stat', 'op', 'amount'] as const) {
       expect(isStatusAilmentWritable(ailment({ [field]: 'a b' }))).toBe(false);
     }
+  });
+});
+
+describe('the kind a state is registered as, written down and read back', () => {
+  /** The prefixes every released version before the kind reads a field of a state by. */
+  const FIELDS_READ_BEFORE_THE_KIND = ['color:', 'icon:', 'rounds:', 'timing:', 'stat:', 'op:', 'amount:', 'effect:'];
+  const blessing = (): StatusAilment => ({
+    ...newStatusAilment('加護'),
+    rounds: 3,
+    timing: 'roundEnd',
+    stat: '防御',
+    op: '+',
+    amount: '2',
+    effect: '守りが 固くなる',
+    kind: 'buff',
+  });
+  const asDebuff = (state: StatusAilment): StatusAilment => {
+    const { kind: _kind, ...hinders } = state;
+    return hinders;
+  };
+
+  it('writes a mark for a state registered as a buff, and reads it back', () => {
+    const line = encodeStatusAilment(blessing());
+
+    expect(line).toBe('加護 rounds:3 stat:防御 op:+ amount:2 kind:buff effect:守りが 固くなる');
+    expect(decodeStatusAilment(line)).toEqual(blessing());
+    expect(statusAilmentKindOf(decodeStatusAilment(line)!)).toBe('buff');
+  });
+
+  it('writes a debuff exactly as before there was a kind, not a letter more', () => {
+    expect(encodeStatusAilment(asDebuff(blessing()))).toBe(
+      '加護 rounds:3 stat:防御 op:+ amount:2 effect:守りが 固くなる'
+    );
+    expect(encodeStatusAilment(withRounds({ ...newStatusAilment('毒'), color: 'green' }, 3))).toBe(
+      '毒 color:green rounds:3'
+    );
+  });
+
+  it('reads a state written before there was a kind as a debuff (old saves, route 1)', () => {
+    for (const line of ['毒', '毒 color:green rounds:3', '拘束 stat:移動 op:= amount:0 effect:動けない']) {
+      const read = decodeStatusAilment(line)!;
+
+      expect(read, line).not.toHaveProperty('kind');
+      expect(statusAilmentKindOf(read), line).toBe('debuff');
+    }
+  });
+
+  it('leaves a buff readable to an older version, which passes the mark over as a word unheard of and reads the same state as a debuff (route 2)', () => {
+    const line = encodeStatusAilment(blessing());
+    const words = line.split(' ');
+    const mark = words.indexOf('kind:buff');
+
+    expect(mark).toBeGreaterThan(0);
+    expect(mark).toBeLessThan(words.findIndex((word) => word.startsWith('effect:')));
+    expect(FIELDS_READ_BEFORE_THE_KIND.some((prefix) => 'kind:buff'.startsWith(prefix))).toBe(false);
+    expect(words.filter((word) => word !== 'kind:buff').join(' ')).toBe(encodeStatusAilment(asDebuff(blessing())));
+    const readUnheard = decodeStatusAilment(line.replace('kind:buff', 'unheard:buff'))!;
+    expect(readUnheard).toEqual(asDebuff(blessing()));
+    expect(statusAilmentKindOf(readUnheard)).toBe('debuff');
+  });
+
+  it.each(['kind:', 'kind:debuff', 'kind:BUFF', 'kind:バフ', 'kind:curse', 'kind:buffs'])(
+    'reads the mark "%s" as a debuff (route 3)',
+    (mark) => {
+      const read = decodeStatusAilment(`加護 rounds:3 ${mark} effect:守り`)!;
+
+      expect(read).toMatchObject({ rounds: 3, effect: '守り' });
+      expect(read).not.toHaveProperty('kind');
+      expect(statusAilmentKindOf(read)).toBe('debuff');
+    }
+  );
+
+  it('keeps the kind of each state through a list written and read back', () => {
+    const list = [blessing(), withRounds(newStatusAilment('毒'), 3)];
+
+    expect(parseStatusAilments(formatStatusAilments(list)).map(statusAilmentKindOf)).toEqual(['buff', 'debuff']);
+  });
+});
+
+describe('the look a state shows on a picture, written down and read back', () => {
+  /** The prefixes every released version before the look reads a field of a state by. */
+  const FIELDS_READ_BEFORE_THE_LOOK = [
+    'color:',
+    'icon:',
+    'rounds:',
+    'timing:',
+    'stat:',
+    'op:',
+    'amount:',
+    'kind:',
+    'effect:',
+  ];
+  const BURNING = 'color:tint/orange glow:orange motion:tremble';
+  const burning = (): StatusAilment => ({
+    ...withRounds(newStatusAilment('燃焼'), 2),
+    color: 'orange',
+    effect: '手番終了に HP-4',
+    look: BURNING,
+  });
+  const lookless = (state: StatusAilment): StatusAilment => {
+    const { look: _look, ...rest } = state;
+    return rest;
+  };
+
+  it('writes the look as one word, its effects parted by commas, before the effect, and reads it back', () => {
+    const line = encodeStatusAilment(burning());
+
+    expect(line).toBe(
+      '燃焼 color:orange rounds:2 look:color:tint/orange,glow:orange,motion:tremble effect:手番終了に HP-4'
+    );
+    expect(decodeStatusAilment(line)).toEqual(burning());
+  });
+
+  it('writes each family once, in its order, whatever order the look was given in', () => {
+    const line = encodeStatusAilment({ ...newStatusAilment('燃焼'), look: ' motion:tremble  color:tint/orange ' });
+
+    expect(line).toBe('燃焼 look:color:tint/orange,motion:tremble');
+  });
+
+  it('writes a state with no look exactly as before there was one, not a letter more', () => {
+    for (const look of [undefined, '', '  ', 'color:rainbow']) {
+      expect(encodeStatusAilment({ ...burning(), look }), `${look}`).toBe(encodeStatusAilment(lookless(burning())));
+    }
+  });
+
+  it('keeps the words of a family a later version knows', () => {
+    const line = encodeStatusAilment({ ...newStatusAilment('燃焼'), look: `${BURNING} aura:spin` });
+
+    expect(line).toBe('燃焼 look:color:tint/orange,glow:orange,motion:tremble,aura:spin');
+    expect(decodeStatusAilment(line)!.look).toBe(`${BURNING} aura:spin`);
+  });
+
+  it('reads a state written before there was a look as having none (old saves, route 1)', () => {
+    for (const line of [
+      '毒',
+      '毒 color:green rounds:3',
+      '加護 rounds:3 kind:buff effect:守り',
+      '燃焼 look: effect:熱い',
+    ]) {
+      expect(decodeStatusAilment(line), line).not.toHaveProperty('look');
+    }
+  });
+
+  it('leaves a state with a look readable to an older version, which passes the look over as a word unheard of (route 2)', () => {
+    const line = encodeStatusAilment(burning());
+    const words = line.split(' ');
+    const look = words.findIndex((word) => word.startsWith('look:'));
+
+    expect(look).toBeGreaterThan(0);
+    expect(look).toBeLessThan(words.findIndex((word) => word.startsWith('effect:')));
+    expect(FIELDS_READ_BEFORE_THE_LOOK.some((prefix) => words[look].startsWith(prefix))).toBe(false);
+    expect(words.filter((_, at) => at !== look).join(' ')).toBe(encodeStatusAilment(lookless(burning())));
+    expect(decodeStatusAilment(line.replace('look:', 'unheard:'))).toEqual(lookless(burning()));
+  });
+
+  it('keeps the look of each state through a list written and read back', () => {
+    const list = [burning(), newStatusAilment('毒'), { ...newStatusAilment('魅了'), look: 'glow:pink motion:pulse' }];
+
+    expect(parseStatusAilments(formatStatusAilments(list)).map((state) => state.look ?? '')).toEqual([
+      BURNING,
+      '',
+      'glow:pink motion:pulse',
+    ]);
   });
 });

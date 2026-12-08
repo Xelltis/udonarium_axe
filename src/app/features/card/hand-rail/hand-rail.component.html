@@ -6,20 +6,72 @@
     [class.ring-2]="drag.tableCard()"
     [class.ring-ui-accent]="drag.tableCard()"
     appDraggable
+    appTableBound
+    [tableBound.pulls]="true"
+    appToolDock="handRail"
     [draggable.unhandle]="'button,.hand-card'"
   >
     <div
       class="rounded-t-ui-lg border-ui-border-titlebar bg-ui-titlebar text-ui-titlebar-muted relative box-border h-7 w-full border-b border-solid px-2 text-xs/7 font-medium tracking-[0.02em] select-none"
     >
       <div class="absolute top-0 right-0 flex h-7 items-center gap-0.5 px-1.5">
+        @if (railChoices().length > 0) {
+          <button
+            class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex h-5.5 transform-none items-center justify-center border-none bg-transparent px-1 py-0.5 leading-none shadow-none transition-colors outline-none hover:border-transparent hover:shadow-none"
+            [class.text-ui-accent!]="workedName().length > 0"
+            [title]="'feature.card.hand.whose' | transloco"
+            [attr.aria-label]="'feature.card.hand.whose' | transloco"
+            data-testid="hand-whose"
+            (click)="openRailChoice($event)"
+          >
+            <i class="material-icons text-[14px]!">switch_account</i>
+          </button>
+        }
         <button
           class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex h-5.5 transform-none items-center justify-center border-none bg-transparent px-1 py-0.5 leading-none shadow-none transition-colors outline-none hover:border-transparent hover:shadow-none"
-          [title]="'feature.card.hand.drawFromOther' | transloco"
-          [attr.aria-label]="'feature.card.hand.drawFromOther' | transloco"
-          (click)="openDrawPanel()"
+          [class.text-ui-accent!]="!reordersByHand()"
+          [title]="'feature.card.hand.sortBy' | transloco"
+          [attr.aria-label]="'feature.card.hand.sortBy' | transloco"
+          data-testid="hand-sort"
+          (click)="openSortMenu($event)"
+        >
+          <i class="material-icons text-[14px]!">sort</i>
+        </button>
+        <button
+          class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex h-5.5 transform-none items-center justify-center border-none bg-transparent px-1 py-0.5 leading-none shadow-none transition-colors outline-none hover:border-transparent hover:shadow-none"
+          [title]="'common.panel.handOverview' | transloco"
+          [attr.aria-label]="'common.panel.handOverview' | transloco"
+          data-testid="hand-open-overview"
+          (click)="openHandOverview()"
         >
           <i class="material-icons text-[14px]!">back_hand</i>
         </button>
+        @if (revealOffered()) {
+          <button
+            class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex h-5.5 transform-none items-center justify-center border-none bg-transparent px-1 py-0.5 leading-none shadow-none transition-colors outline-none hover:border-transparent hover:shadow-none disabled:cursor-default disabled:opacity-40"
+            [title]="
+              (revealableCount() > 0 ? 'feature.card.hand.revealHand' : 'feature.card.hand.noneToReveal') | transloco
+            "
+            [attr.aria-label]="'feature.card.hand.revealHand' | transloco"
+            data-testid="hand-reveal-all"
+            [disabled]="revealableCount() < 1"
+            (click)="revealHand()"
+          >
+            <i class="material-icons text-[14px]!">public</i>
+          </button>
+        }
+        @if (hideOffered()) {
+          <button
+            class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex h-5.5 transform-none items-center justify-center border-none bg-transparent px-1 py-0.5 leading-none shadow-none transition-colors outline-none hover:border-transparent hover:shadow-none disabled:cursor-default disabled:opacity-40"
+            [title]="(hideableCount() > 0 ? 'feature.card.hand.hideHand' : 'feature.card.hand.noneToHide') | transloco"
+            [attr.aria-label]="'feature.card.hand.hideHand' | transloco"
+            data-testid="hand-hide-all"
+            [disabled]="hideableCount() < 1"
+            (click)="hideHand()"
+          >
+            <i class="material-icons text-[14px]!">public_off</i>
+          </button>
+        }
         <button
           class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex h-5.5 transform-none items-center justify-center border-none bg-transparent px-1 py-0.5 leading-none shadow-none transition-colors outline-none hover:border-transparent hover:shadow-none disabled:cursor-default disabled:opacity-40"
           [title]="(pairCount() > 0 ? 'feature.card.hand.discardPairs' : 'feature.card.hand.noPairs') | transloco"
@@ -29,6 +81,18 @@
         >
           <i class="material-icons text-[14px]!">filter_2</i>
         </button>
+        @if (layDownOffered()) {
+          <button
+            class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex h-5.5 transform-none items-center justify-center border-none bg-transparent px-1 py-0.5 leading-none shadow-none transition-colors outline-none hover:border-transparent hover:shadow-none disabled:cursor-default disabled:opacity-40"
+            [title]="(cards().length > 0 ? 'feature.card.hand.discardHand' : 'feature.card.hand.empty') | transloco"
+            [attr.aria-label]="'feature.card.hand.discardHand' | transloco"
+            data-testid="hand-discard-all"
+            [disabled]="cards().length < 1"
+            (click)="discardHand()"
+          >
+            <i class="material-icons text-[14px]!">clear_all</i>
+          </button>
+        }
         <button
           class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex h-5.5 transform-none items-center justify-center border-none bg-transparent px-1 py-0.5 leading-none shadow-none transition-colors outline-none hover:border-transparent hover:shadow-none"
           [title]="'feature.gmTools.npcBar.close' | transloco"
@@ -38,14 +102,26 @@
         </button>
       </div>
       <div class="block truncate pr-8">
-        {{ 'feature.card.hand.title' | transloco: { count: cards().length } }}
+        @if (workedName().length > 0) {
+          <span data-testid="hand-title-character">{{
+            'feature.card.hand.titleOf' | transloco: { name: workedName(), count: cards().length }
+          }}</span>
+        } @else {
+          {{ 'feature.card.hand.title' | transloco: { count: cards().length } }}
+        }
       </div>
     </div>
 
     <div class="rounded-b-ui-lg box-content px-3 py-2">
       @if (cards().length) {
-        <div #fan class="relative" [style.width.px]="fanWidthPx()" [style.height.px]="fanHeightPx">
-          @for (card of cards(); track card.identifier) {
+        <div
+          #fan
+          class="relative"
+          data-testid="hand-fan"
+          [style.width.px]="fanWidthPx()"
+          [style.height.px]="fanHeightPx"
+        >
+          @for (card of shownCards(); track card.identifier) {
             <div
               class="hand-card absolute top-0 left-0 origin-bottom cursor-grab touch-none transition-transform duration-150 ease-out active:cursor-grabbing"
               [style.width.px]="cardWidthPx"
@@ -69,7 +145,19 @@
                   [imageUrl]="imageUrl(card)"
                   [frameWidth]="cardWidthPx"
                   [frameHeight]="cardHeightPx"
+                  side="front"
                 />
+                @if (card.isFront) {
+                  <span
+                    class="bg-ui-accent-solid shadow-ui-sm absolute top-0.5 left-0.5 z-2 inline-flex size-4 items-center justify-center rounded-full text-white"
+                    [title]="'feature.card.hand.revealed' | transloco"
+                    [attr.aria-label]="'feature.card.hand.revealed' | transloco"
+                    role="img"
+                    data-testid="hand-card-revealed"
+                  >
+                    <i class="material-icons text-[11px]!">public</i>
+                  </span>
+                }
               </div>
 
               @if (hovered() === card.identifier) {
@@ -96,6 +184,30 @@
                       >visibility_off</i
                     >
                   </button>
+
+                  @if (mayReveal(card)) {
+                    <button
+                      class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex h-5 transform-none cursor-pointer items-center justify-center border-none bg-transparent px-1 leading-none shadow-none transition-colors outline-none hover:border-transparent hover:shadow-none"
+                      [ngClass]="isTouch() ? 'h-8! px-3!' : ''"
+                      [title]="'feature.card.hand.reveal' | transloco"
+                      [attr.aria-label]="'feature.card.hand.reveal' | transloco"
+                      data-testid="hand-card-reveal"
+                      (click)="revealCard(card)"
+                    >
+                      <i class="material-icons text-[13px]!" [ngClass]="isTouch() ? 'text-[18px]!' : ''">public</i>
+                    </button>
+                  } @else if (mayHide(card)) {
+                    <button
+                      class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex h-5 transform-none cursor-pointer items-center justify-center border-none bg-transparent px-1 leading-none shadow-none transition-colors outline-none hover:border-transparent hover:shadow-none"
+                      [ngClass]="isTouch() ? 'h-8! px-3!' : ''"
+                      [title]="'feature.card.hand.hide' | transloco"
+                      [attr.aria-label]="'feature.card.hand.hide' | transloco"
+                      data-testid="hand-card-hide"
+                      (click)="hideCard(card)"
+                    >
+                      <i class="material-icons text-[13px]!" [ngClass]="isTouch() ? 'text-[18px]!' : ''">public_off</i>
+                    </button>
+                  }
 
                   @if (giveTargets().length > 0) {
                     <button

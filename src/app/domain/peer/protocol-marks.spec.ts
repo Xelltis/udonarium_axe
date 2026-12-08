@@ -8,7 +8,15 @@ describe('markProtocols', () => {
 
     markProtocols(cursor);
 
-    expect([cursor.zoneProtocol, cursor.groundProtocol, cursor.turnProtocol]).toEqual(['1', '1', '1']);
+    expect([cursor.zoneProtocol, cursor.groundProtocol, cursor.turnProtocol, cursor.handProtocol]).toEqual([
+      '1',
+      '1',
+      '1',
+      '1',
+    ]);
+    expect(cursor.floorPictureProtocol).toBe('1');
+    expect(cursor.playLimitsProtocol).toBe('1');
+    expect(cursor.doorLockProtocol).toBe('1');
   });
 
   it('writes nothing to a mark already said', () => {

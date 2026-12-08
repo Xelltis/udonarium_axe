@@ -6,6 +6,7 @@ import {
   DataElementAttribute,
   DataElementFieldType,
   DataElementRole,
+  DataElementViewMode,
 } from '@axe/domain/data/data-element';
 import { DataElementFieldEditorComponent } from '@axe/features/data-element/data-element-editor/data-element-field-editor.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -46,6 +47,26 @@ describe('DataElementFieldEditorComponent', () => {
   }
 
   afterEach(() => TestBed.inject(SnackbarService).dismiss());
+
+  it('takes back the settings of a cell as its table is set to show as a list', async () => {
+    const table = DataElement.create('技能表', '', {
+      [DataElementAttribute.ROLE]: DataElementRole.SECTION,
+      [DataElementAttribute.VIEW_MODE]: DataElementViewMode.TABLE,
+    });
+    const row = DataElement.create('ギャップ', '', { [DataElementAttribute.ROLE]: DataElementRole.GROUP });
+    const cell = DataElement.create('備考', '', { [DataElementAttribute.ROLE]: DataElementRole.FIELD });
+    table.appendChild(row);
+    row.appendChild(cell);
+    open(cell);
+    await Promise.resolve();
+    const state = (fixture.componentInstance as unknown as { state: () => { hasOptions: boolean } }).state;
+    expect(state().hasOptions).toBe(true);
+
+    table.setAttribute(DataElementAttribute.VIEW_MODE, DataElementViewMode.NORMAL);
+    await Promise.resolve();
+
+    expect(state().hasOptions).toBe(false);
+  });
 
   const nameBox = (host: HTMLElement) => host.querySelector('[data-testid="field-editor-name"]') as HTMLInputElement;
   const type = (host: HTMLElement, kind: string) =>
@@ -171,6 +192,28 @@ describe('DataElementFieldEditorComponent', () => {
 
     expect(hp.getAttribute(DataElementAttribute.POPUP)).toBe('true');
     expect(host.querySelector('[data-testid="field-editor-popup"]')?.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('switches a long text between as typed and formatted, and offers no such switch for another kind', async () => {
+    const { basic, hp } = sheet();
+    const note = DataElement.create('効果', '# 強打', {
+      [DataElementAttribute.ROLE]: DataElementRole.FIELD,
+      [DataElementAttribute.FIELD_TYPE]: DataElementFieldType.LONG_TEXT,
+    });
+    basic.appendChild(note);
+    const host = open(note);
+
+    press(host, 'field-editor-format-formatted');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect([note.isFormatted, note.value]).toEqual([true, '# 強打']);
+    expect(host.querySelector('[data-testid="field-editor-format-formatted"]')?.getAttribute('aria-checked')).toBe(
+      'true'
+    );
+
+    fixture.componentRef.setInput('element', hp);
+    fixture.detectChanges();
+    expect(host.querySelector('[data-testid="field-editor-format-formatted"]')).toBeNull();
   });
 
   describe('copying the path of the row', () => {

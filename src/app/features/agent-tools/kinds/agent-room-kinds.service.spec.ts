@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { AgentToolRunner } from '@axe/application/agent/agent-tool-runner.service';
 import { ChatTabEditService } from '@axe/application/chat/chat-tab-edit.service';
 import { GameClockService } from '@axe/application/game-clock/game-clock.service';
 import { ROOM_SETTINGS, type RoomSetting, type RoomSettingKey } from '@axe/application/tabletop/room-settings';
@@ -248,6 +249,24 @@ describe('AgentRoomKinds', () => {
       expect(() => act('chat-reaction', 'toggle', { line: line.identifier, stamp: 'sfx:laugh' })).toThrow(
         /may not put stamps/
       );
+      expect(ObjectStore.instance.getObjects(ChatReaction)).toEqual([]);
+    });
+
+    it("leaves a guest's AI to read only, putting no stamp on where the room lets guests put them on by hand", async () => {
+      const tab = ChatTabList.instance.addChatTab('メイン');
+      const line = tab.addMessage({ from: 'user-b', name: 'Bob', text: 'こんにちは', timestamp: 1000 });
+      Config.instance.guestReactions = true;
+      beSeat(PeerRole.Guest);
+      const runner = TestBed.inject(AgentToolRunner);
+      runner.provide(tools.handlers);
+      const toggle = { kind: 'chat-reaction', action: 'toggle', args: { line: line.identifier, stamp: 'sfx:laugh' } };
+
+      for (const scope of ['read', 'write'] as const) {
+        expect(await runner.run('act_on_object', toggle, scope, signal), scope).toEqual({
+          ok: false,
+          error: { code: 'not_allowed', message: expect.stringMatching(/watches the room|read the room only/) },
+        });
+      }
       expect(ObjectStore.instance.getObjects(ChatReaction)).toEqual([]);
     });
 
@@ -632,6 +651,10 @@ describe('AgentRoomKinds', () => {
       expect(() => call('change_object', { kind: 'config', fields: { dice_system: 'DiceBot' } })).toThrow(
         /Only the game master's seat may write the dice_system/
       );
+      expect(() => call('change_object', { kind: 'config', fields: { hand_reveal: 'all' } })).toThrow(
+        /Only the game master's seat may write the hand_reveal/
+      );
+      expect(Config.instance.handReveal).toBe('each');
       expect(call('change_object', { kind: 'config', fields: { jump_squares: 2 } })).toMatchObject({ jump_squares: 2 });
     });
   });
@@ -640,33 +663,47 @@ describe('AgentRoomKinds', () => {
     /** The room settings the AI's config offers, by field, and the config field each is kept in. */
     const OFFERED: Readonly<Record<string, RoomSettingKey>> = {
       dice_system: 'defaultDiceBot',
+      piece_bars: 'pieceGaugeNames',
       turn_order: 'turnOrderMode',
       faction_phase: 'factionPhaseMode',
       faction_skip_unassigned: 'factionSkipUnassigned',
       move_range: 'moveRangeEnabled',
       move_strict: 'moveStrict',
       diagonal_move: 'diagonalMove',
+      move_rounding: 'moveRounding',
       pieces_share_squares: 'piecesShareCells',
       jump_squares: 'jumpCells',
       zone_of_control: 'zocMode',
       zone_of_control_reach: 'zocRange',
       engagement_zones: 'zoneEnabled',
+      hand_reveal: 'handReveal',
+      players_own_pieces_only: 'plOwnPiecesOnly',
+      board_by_game_master: 'boardByMaster',
+      players_make_nothing: 'plMakesNothing',
+      guests_react: 'guestReactions',
     };
 
     /** What the AI writes into each, which is not what the room starts with. */
     const WRITTEN: Readonly<Record<string, unknown>> = {
       dice_system: 'DiceBot',
+      piece_bars: 'HP,MP,SAN',
       turn_order: 'faction',
       faction_phase: 'initiative',
       faction_skip_unassigned: true,
       move_range: false,
       move_strict: true,
       diagonal_move: 'double',
+      move_rounding: 'up',
       pieces_share_squares: false,
       jump_squares: 2,
       zone_of_control: 'stop',
       zone_of_control_reach: 2,
       engagement_zones: true,
+      hand_reveal: 'none',
+      players_own_pieces_only: true,
+      board_by_game_master: true,
+      players_make_nothing: true,
+      guests_react: true,
     };
 
     const entry = (key: RoomSettingKey) => ROOM_SETTINGS[key] as RoomSetting<RoomSettingKey, unknown>;
@@ -694,11 +731,19 @@ describe('AgentRoomKinds', () => {
 
       expect(reads.filter(([, read]) => read.mock.calls.length < 1).map(([key]) => key)).toEqual([]);
       expect(writes.filter(([, write]) => write.mock.calls.length < 1).map(([key]) => key)).toEqual([]);
-      expect([Config.instance.moveStrict, Config.instance.zocMode, Config.instance.jumpCells]).toEqual([
-        true,
-        'stop',
-        2,
-      ]);
+      expect([
+        Config.instance.moveStrict,
+        Config.instance.zocMode,
+        Config.instance.jumpCells,
+        Config.instance.moveRounding,
+      ]).toEqual([true, 'stop', 2, 'up']);
+      expect([...Config.instance.pieceGaugeNameSet]).toEqual(['HP', 'MP', 'SAN']);
+      expect([
+        Config.instance.plOwnPiecesOnly,
+        Config.instance.boardByMaster,
+        Config.instance.plMakesNothing,
+        Config.instance.guestReactions,
+      ]).toEqual([true, true, true, true]);
     });
   });
 
@@ -742,6 +787,32 @@ describe('AgentRoomKinds', () => {
   });
 
   describe('status-ailment-catalog', () => {
+    it('lists the kind of every state, and registers it as a buff or a debuff, a debuff where it is left out', () => {
+      act('status-ailment-catalog', 'add', { name: '毒' });
+      act('status-ailment-catalog', 'add', { name: '加護', kind: 'buff', rounds: 3 });
+      const kinds = () =>
+        (view('status-ailment-catalog').ailments as { name: string; kind: string }[]).map((each) => [
+          each.name,
+          each.kind,
+        ]);
+
+      expect(kinds()).toEqual([
+        ['毒', 'debuff'],
+        ['加護', 'buff'],
+      ]);
+      expect(StatusAilmentCatalog.instance.value).toBe('毒\n加護 rounds:3 kind:buff');
+
+      act('status-ailment-catalog', 'change', { name: '加護', kind: 'debuff' });
+      act('status-ailment-catalog', 'change', { name: '毒', kind: 'buff' });
+      act('status-ailment-catalog', 'change', { name: '毒', rounds: 2 });
+
+      expect(kinds()).toEqual([
+        ['毒', 'buff'],
+        ['加護', 'debuff'],
+      ]);
+      expect(StatusAilmentCatalog.instance.value).toBe('毒 rounds:2 kind:buff\n加護 rounds:3');
+    });
+
     it('adds, changes, moves and removes states as the status ailment panel does', () => {
       beSeat(PeerRole.Player);
 
@@ -778,6 +849,28 @@ describe('AgentRoomKinds', () => {
 
       expect(StatusAilmentCatalog.instance.ailments.map((each) => [each.name, each.icon, each.stat])).toEqual([
         ['毒', '', ''],
+      ]);
+    });
+
+    it('gives a state the look it shows on the pictures, and lets the game master alone have the room show them', () => {
+      beSeat(PeerRole.Player);
+      act('status-ailment-catalog', 'add', { name: '毒', look: 'motion:sway blink:flash/green' });
+
+      expect((view('status-ailment-catalog').ailments as { look?: string }[])[0].look).toBe(
+        'motion:sway blink:flash/green'
+      );
+      expect(() => act('status-ailment-catalog', 'change', { name: '毒', look: 'blink:blink blink:flash' })).toThrow(
+        /blink:flash cannot be laid/
+      );
+      act('status-ailment-catalog', 'change', { name: '毒', look: '' });
+      expect(StatusAilmentCatalog.instance.value).toBe('毒');
+      expect(() => call('change_object', { kind: 'status-ailment-catalog', fields: { shows_looks: true } })).toThrow();
+
+      beSeat(PeerRole.GameMaster);
+      call('change_object', { kind: 'status-ailment-catalog', fields: { shows_looks: true } });
+      expect([StatusAilmentCatalog.instance.showsLooksOnPictures, view('status-ailment-catalog').shows_looks]).toEqual([
+        true,
+        true,
       ]);
     });
   });

@@ -1,0 +1,33 @@
+<div
+  class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-2.5 border border-solid p-3"
+  data-testid="room-settings-play-limits"
+>
+  <div class="min-w-0">
+    <span class="text-ui-muted text-[11px] font-semibold tracking-[0.06em] uppercase">{{
+      'feature.roomSettings.sectionPlayLimits' | transloco
+    }}</span>
+    <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.roomSettings.sharedHint' | transloco }}</p>
+  </div>
+  <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
+    {{ 'feature.roomSettings.playLimitsHint' | transloco }}
+  </p>
+  @for (limit of limits; track limit.key) {
+    <div class="flex flex-col gap-1" [attr.data-testid]="'room-settings-play-limit-' + limit.key">
+      <label class="flex cursor-pointer items-center gap-1.5 text-[12px]" [class.opacity-50]="!canChange()">
+        <input
+          type="checkbox"
+          class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+          [attr.data-testid]="'room-settings-play-limit-' + limit.key + '-on'"
+          [checked]="limit.field.value"
+          [disabled]="!canChange()"
+          (change)="set(limit, $any($event.target).checked)"
+        />
+        {{ 'feature.roomSettings.' + limit.key | transloco }}
+      </label>
+      <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
+        {{ 'feature.roomSettings.' + limit.key + 'Hint' | transloco }}
+      </p>
+    </div>
+  }
+  <room-play-limits-notes feature="playLimits" testId="room-settings-play-limits" />
+</div>

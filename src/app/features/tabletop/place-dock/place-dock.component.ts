@@ -7,6 +7,7 @@ import { PlaceTilesComponent } from '@axe/features/tabletop/place-dock/place-til
 import { UiIconButtonComponent } from '@axe/ui/components/icon-button/icon-button.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
+import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import { topRightFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -30,6 +31,7 @@ const PLACE_DOCK_TOP_PX = 280;
     DraggableDirective,
     TableToolDirective,
     WidgetPlaceDirective,
+    ToolDockDirective,
     PlaceTilesComponent,
     UiIconButtonComponent,
     TranslocoModule,

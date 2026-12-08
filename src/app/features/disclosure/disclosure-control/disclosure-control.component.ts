@@ -85,7 +85,7 @@ export class DisclosureControlComponent {
    */
   setOwner(userId: string): void {
     const object = this.object();
-    if (!this.disclosureService.canSetOwner(object)) return;
+    if (!this.disclosureService.canSetOwnerTo(object, userId)) return;
     if (userId === '' && object instanceof DiceSymbol) {
       this.diceRoll.reveal(object);
       return;
@@ -94,10 +94,17 @@ export class DisclosureControlComponent {
     object.update();
   }
 
-  /** The users the owner menu offers, as {@link ownerCandidatesOf} gives them for the object as it stands. */
+  /**
+   * The users the owner menu offers, as {@link ownerCandidatesOf} gives them for the object as it
+   * stands: those this reader may hand it to (`DisclosureService.canSetOwnerTo`), and the owner it has
+   * now, which the menu shows whether or not it may be handed back.
+   */
   ownerCandidates(): DisclosureCandidate[] {
-    this.owner();
-    return ownerCandidatesOf(this.object());
+    const owner = this.owner();
+    const object = this.object();
+    return ownerCandidatesOf(object).filter(
+      (peer) => peer.userId === owner || this.disclosureService.canSetOwnerTo(object, peer.userId)
+    );
   }
 
   /** The translation key for a disclosure mode's button. */

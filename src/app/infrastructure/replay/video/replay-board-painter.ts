@@ -1,4 +1,5 @@
 import { withAlpha } from '@axe/core/util/hex-color';
+import { type FormattedBlock, formattedBlocksOf } from '@axe/domain/data/formatted-text';
 import {
   footprintOf,
   type ReplayBoardPiece,
@@ -13,6 +14,7 @@ import type { ReplayVideoRect } from '@axe/domain/replay/video/replay-video-layo
 import type { ReplayBoardSegment, ReplayMotion } from '@axe/domain/replay/video/replay-video-timeline';
 import { calcHexFlowerParams } from '@axe/domain/tabletop/hex-flower-geometry';
 import {
+  HEX_CUT_OVERLAP_PX,
   hexCellCenter,
   hexCircumradius,
   hexSpacing,
@@ -22,6 +24,7 @@ import {
   traceHexPath,
 } from '@axe/domain/tabletop/hex-geometry';
 import { computeHexMaskGeometry } from '@axe/domain/tabletop/hex-mask-geometry';
+import type { PictureEffectPainter } from '@axe/infrastructure/replay/picture-effect-painter';
 import {
   type ReplayFrameAssets,
   type ReplayFrameCanvas,
@@ -50,6 +53,17 @@ export interface ReplayBoardPaint {
   labelSize: number;
   popSize: number;
   fontFamily: string;
+  /**
+   * How far into the video the frame is, in milliseconds: the clock the effects on the figures'
+   * pictures run on, so that they move on from one beat to the next as the table's do.
+   */
+  clockMs: number;
+}
+
+/** What draws the effects on the figures' pictures, and the moment they are drawn at. */
+interface FigureEffects {
+  readonly painter: PictureEffectPainter;
+  readonly clockMs: number;
 }
 
 const BACKDROP = '#0b0d12';
@@ -70,14 +84,17 @@ const LAYER_OF_SHAPE: Readonly<Record<string, number>> = {
 };
 
 /**
- * What lies on the ground and is darkened with it: the terrain, masks, notes and cards. Figures,
- * dice, coins and lights stand above the dark, as the table shows them.
+ * What is darkened with the ground, as the table darkens it: the terrain, masks, notes, cards, dice,
+ * coins and lights. Figures stand above the dark, as the board draws only those the seat sees.
  */
 const GROUND_SHAPES: ReadonlySet<string> = new Set([
   ReplayPieceShape.Terrain,
   ReplayPieceShape.Mask,
   ReplayPieceShape.Note,
   ReplayPieceShape.Card,
+  ReplayPieceShape.Die,
+  ReplayPieceShape.Coin,
+  ReplayPieceShape.Light,
 ]);
 
 interface PlacedPiece {
@@ -90,16 +107,20 @@ interface PlacedPiece {
 /**
  * Draws the board as the camera sees it into an area of the frame.
  *
- * The room's background lies behind, the table with its picture and grid on it, then the
- * darkness, then the pieces by kind and height, each as it stands at that moment of the beat.
+ * The room's background lies behind, the table with its picture on it, the pictures laid on its floor
+ * and its grid over them, then what lies on the ground, then the darkness and the fog, then the
+ * figures, each as it stands at that moment of the beat.
  * Names are written under the figures, values rise over their pieces, effects are drawn from
- * caster to target, and the speaker is ringed where they stand.
+ * caster to target, and the speaker is ringed where they stand. A figure's picture shows the effects
+ * laid on it as they look at the frame's moment, where a painter for them is given; it is drawn as it
+ * is where none is.
  */
 export function paintReplayBoard(
   ctx: ReplayFrameCanvas,
   paint: ReplayBoardPaint,
   assets: ReplayFrameAssets,
-  darknessLayerOf: LayerFactory = defaultDarknessLayer
+  darknessLayerOf: LayerFactory = defaultDarknessLayer,
+  pictures: PictureEffectPainter | null = null
 ): void {
   const { area, camera, scene } = paint;
   const scale = area.width / camera.width;
@@ -120,12 +141,15 @@ export function paintReplayBoard(
   ctx.save();
   ctx.translate(area.x - camera.x * scale, area.y - camera.y * scale);
   ctx.scale(scale, scale);
-  paintTable(ctx, scene, assets, scale, camera);
+  paintTable(ctx, scene, assets);
+  paintFloorPictures(ctx, scene, assets, camera);
+  paintGrid(ctx, scene, scale, camera);
 
   const placed = placePieces(paint);
   const ground = placed.filter((one) => GROUND_SHAPES.has(one.piece.shape));
   const standing = placed.filter((one) => !GROUND_SHAPES.has(one.piece.shape));
-  for (const one of ground) paintPiece(ctx, one, scene.gridSize, scene.gridType, assets, scale);
+  const effects = pictures ? { painter: pictures, clockMs: paint.clockMs } : null;
+  for (const one of ground) paintPiece(ctx, one, scene.gridSize, scene.gridType, assets, scale, effects);
   if (scene.overlay) {
     paintReplayDarkness(
       ctx,
@@ -140,8 +164,9 @@ export function paintReplayBoard(
       darknessLayerOf
     );
   }
+  if (scene.fog) paintFog(ctx, scene.fog);
   if (paint.highlight) paintHighlight(ctx, standing, scene.gridSize, paint.highlight);
-  for (const one of standing) paintPiece(ctx, one, scene.gridSize, scene.gridType, assets, scale);
+  for (const one of standing) paintPiece(ctx, one, scene.gridSize, scene.gridType, assets, scale, effects);
   ctx.restore();
 
   for (const one of placed) {
@@ -171,6 +196,20 @@ export function paintReplayBoard(
     ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(1, paint.dim)})`;
     ctx.fillRect(area.x, area.y, area.width, area.height);
   }
+  ctx.restore();
+}
+
+/** The fog over the ground nobody has walked to, laid whole over what lies there, as the table lays it. */
+function paintFog(ctx: ReplayFrameCanvas, fog: NonNullable<ReplayBoardScene['fog']>): void {
+  if (fog.shapes.length < 1) return;
+  ctx.save();
+  ctx.fillStyle = fog.color;
+  ctx.beginPath();
+  for (const shape of fog.shapes) {
+    shape.forEach((point, index) => (index === 0 ? ctx.moveTo(point.x, point.y) : ctx.lineTo(point.x, point.y)));
+    ctx.closePath();
+  }
+  ctx.fill();
   ctx.restore();
 }
 
@@ -214,13 +253,8 @@ function ambientOf(picture: CanvasImageSource & { width: number; height: number 
   return canvas;
 }
 
-function paintTable(
-  ctx: ReplayFrameCanvas,
-  scene: ReplayBoardScene,
-  assets: ReplayFrameAssets,
-  scale: number,
-  camera: ReplayCameraFrame
-) {
+/** The table itself, with its picture stretched over it. */
+function paintTable(ctx: ReplayFrameCanvas, scene: ReplayBoardScene, assets: ReplayFrameAssets): void {
   const width = scene.width * scene.gridSize;
   const height = scene.height * scene.gridSize;
   const surface = assets.imageOf(scene.imageIdentifier);
@@ -232,7 +266,49 @@ function paintTable(
   ctx.fillRect(0, 0, width, height);
   ctx.restore();
   if (surface) ctx.drawImage(surface, 0, 0, width, height);
+}
+
+/**
+ * The pictures laid on the floor, back to front, each as large, turned about its middle and opaque as
+ * it says, cut to the board: to the table as it is drawn, and on a table of hexes to its hexes, as the
+ * table cuts them. One whose picture is not to hand is left out.
+ */
+function paintFloorPictures(
+  ctx: ReplayFrameCanvas,
+  scene: ReplayBoardScene,
+  assets: ReplayFrameAssets,
+  camera: ReplayCameraFrame
+): void {
+  if (scene.floorPictures.length < 1) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, scene.width * scene.gridSize, scene.height * scene.gridSize);
+  ctx.clip();
+  if (isHexGrid(scene.gridType)) {
+    ctx.beginPath();
+    traceBoardHexes(ctx, scene, camera);
+    ctx.clip();
+  }
+  for (const picture of scene.floorPictures) {
+    const drawn = assets.imageOf(picture.imageIdentifier);
+    if (!drawn || !(picture.opacity > 0)) continue;
+    const width = picture.width * scene.gridSize;
+    const height = picture.height * scene.gridSize;
+    ctx.save();
+    ctx.globalAlpha *= picture.opacity;
+    ctx.translate(picture.x + width / 2, picture.y + height / 2);
+    ctx.rotate((picture.rotate * Math.PI) / 180);
+    ctx.drawImage(drawn, -width / 2, -height / 2, width, height);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/** The grid over the table, where the table shows it. */
+function paintGrid(ctx: ReplayFrameCanvas, scene: ReplayBoardScene, scale: number, camera: ReplayCameraFrame): void {
   if (!scene.gridShow) return;
+  const width = scene.width * scene.gridSize;
+  const height = scene.height * scene.gridSize;
 
   ctx.save();
   ctx.beginPath();
@@ -282,7 +358,32 @@ function traceHexGrid(ctx: ReplayFrameCanvas, scene: ReplayBoardScene, camera: R
   }
 }
 
-/** Every piece to draw, in the order to draw them: those on the board now, and those leaving it. */
+/**
+ * The hexes of the board the camera can see, each as the table cuts the board's ground to it: a hair
+ * wider than the hex, so the hexes meet without a seam (`HEX_CUT_OVERLAP_PX`).
+ */
+function traceBoardHexes(ctx: ReplayFrameCanvas, scene: ReplayBoardScene, camera: ReplayCameraFrame): void {
+  const isFlatTop = isFlatTopGrid(scene.gridType);
+  const radius = hexCircumradius(scene.gridSize) + HEX_CUT_OVERLAP_PX;
+  const { colSpacing, rowSpacing } = hexSpacing(scene.gridSize, isFlatTop);
+  const start = hexStartAngle(isFlatTop);
+  const firstColumn = Math.max(0, Math.floor(camera.x / colSpacing) - 1);
+  const lastColumn = Math.min(scene.width - 1, Math.ceil((camera.x + camera.width) / colSpacing) + 1);
+  const firstRow = Math.max(0, Math.floor(camera.y / rowSpacing) - 1);
+  const lastRow = Math.min(scene.height - 1, Math.ceil((camera.y + camera.height) / rowSpacing) + 1);
+  for (let row = firstRow; row <= lastRow; row += 1) {
+    for (let column = firstColumn; column <= lastColumn; column += 1) {
+      const centre = hexCellCenter(column, row, colSpacing, rowSpacing, isFlatTop);
+      traceHexPath(ctx, centre.x, centre.y, radius, start);
+    }
+  }
+}
+
+/**
+ * Every piece to draw, in the order to draw them: those on the board now, and those leaving it. A piece
+ * the board did not draw as the beat began, as one stepping out of stealth or out of the dark, shows
+ * nothing of where it set out from: it comes in where it ends up rather than along its way there.
+ */
 function placePieces(paint: ReplayBoardPaint): PlacedPiece[] {
   const motionsOf = new Map<string, ReplayMotion[]>();
   for (const motion of paint.beat?.segment.motions ?? []) {
@@ -297,9 +398,11 @@ function placePieces(paint: ReplayBoardPaint): PlacedPiece[] {
 
   for (const piece of paint.scene.pieces) {
     present.add(piece.identifier);
-    const motions = motionsOf.get(piece.identifier);
+    const earlier = earlierOf.get(piece.identifier) ?? null;
+    const moves = motionsOf.get(piece.identifier);
+    const motions = moves && !earlier ? moves.map(arrivingWhereItEnds) : moves;
     const state = motions ? replayPieceStateAt(motions, localMs) : STILL_PIECE;
-    placed.push({ piece, state, earlier: earlierOf.get(piece.identifier) ?? null });
+    placed.push({ piece, state, earlier });
   }
   for (const piece of paint.before?.pieces ?? []) {
     if (present.has(piece.identifier)) continue;
@@ -316,6 +419,11 @@ function placePieces(paint: ReplayBoardPaint): PlacedPiece[] {
   );
 }
 
+/** A move of a piece that was not drawn where it set out from, as an arrival where it ends, timed as the move. */
+function arrivingWhereItEnds(motion: ReplayMotion): ReplayMotion {
+  return motion.kind === 'path' ? { ...motion, kind: 'arrive', route: [] } : motion;
+}
+
 function positionOf(one: PlacedPiece): { x: number; y: number } {
   return one.state.position ?? { x: one.piece.x, y: one.piece.y };
 }
@@ -326,7 +434,8 @@ function paintPiece(
   grid: number,
   gridType: number,
   assets: ReplayFrameAssets,
-  scale: number
+  scale: number,
+  effects: FigureEffects | null
 ): void {
   const { state } = one;
   if (state.alpha <= 0.001 || state.scaleX <= 0.001) return;
@@ -347,7 +456,17 @@ function paintPiece(
   const top = -size.height / 2;
   switch (piece.shape) {
     case ReplayPieceShape.Figure:
-      paintFigure(ctx, picture, left, top, size.width, size.height, scale);
+      paintFigure(
+        ctx,
+        picture,
+        left,
+        top,
+        size.width,
+        size.height,
+        scale,
+        piece.opacity,
+        effects && { ...effects, code: piece.pictureEffects }
+      );
       break;
     case ReplayPieceShape.Card:
       paintCard(ctx, piece, picture, left, top, size.width, height, grid);
@@ -386,7 +505,12 @@ function paintPiece(
   ctx.restore();
 }
 
-/** A figure stands on its cells, its picture as wide as they are and rising from their foot. */
+/**
+ * A figure stands on its cells, its picture as wide as they are and rising from their foot, with the
+ * effects laid on it moving, turning and growing it about that foot. Its shadow on the ground stays
+ * where it stands, as the table's does. The whole of it is drawn as faint as `opacity` says, as one in
+ * stealth is, and its picture's effects thin it no further than they may together with that.
+ */
 function paintFigure(
   ctx: ReplayFrameCanvas,
   picture: (CanvasImageSource & { width: number; height: number }) | null,
@@ -394,9 +518,12 @@ function paintFigure(
   top: number,
   width: number,
   height: number,
-  scale: number
+  scale: number,
+  opacity: number,
+  effects: (FigureEffects & { readonly code: string }) | null
 ): void {
   ctx.save();
+  ctx.globalAlpha *= opacity;
   ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
   ctx.beginPath();
   ctx.ellipse(0, top + height * 0.92, width * 0.42, height * 0.12, 0, 0, Math.PI * 2);
@@ -404,6 +531,7 @@ function paintFigure(
   ctx.restore();
 
   if (!picture || picture.width < 1) {
+    ctx.globalAlpha *= opacity;
     ctx.fillStyle = 'rgba(122, 162, 255, 0.9)';
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
     ctx.lineWidth = 2 / scale;
@@ -419,7 +547,13 @@ function paintFigure(
   ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
   ctx.shadowBlur = onScreen(ctx, 12);
   ctx.shadowOffsetY = onScreen(ctx, 4);
-  ctx.drawImage(picture, -drawnWidth / 2, top + height - drawnHeight, drawnWidth, drawnHeight);
+  const rect = { x: -drawnWidth / 2, y: top + height - drawnHeight, width: drawnWidth, height: drawnHeight };
+  if (effects && effects.code.length > 0) {
+    effects.painter.paint(ctx, picture, rect, effects.code, effects.clockMs, {}, opacity);
+  } else {
+    ctx.globalAlpha *= opacity;
+    ctx.drawImage(picture, rect.x, rect.y, rect.width, rect.height);
+  }
   ctx.restore();
 }
 
@@ -457,7 +591,8 @@ function paintCard(
   ctx.save();
   if (roundedRectPath(ctx, left, top, width, height, radius)) ctx.clip();
   if (picture) ctx.drawImage(picture, left, top, width, height);
-  else if (piece.text.length > 0 || piece.name.length > 0) {
+  if (piece.words && piece.text.length > 0) paintCardWords(ctx, piece, piece.words, top, width, height);
+  else if (!picture && piece.name.length > 0) {
     ctx.fillStyle = '#ffffff';
     ctx.font = `700 ${width * 0.16}px sans-serif`;
     ctx.textAlign = 'center';
@@ -480,6 +615,41 @@ function paintCard(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(piece.count), left + width - badge * 0.2, top + badge * 0.24);
+  }
+}
+
+/** How far in from the edges of a card, in px on the table, its words are kept, as the table keeps them. */
+const CARD_WORDS_PAD = 8;
+/** How far apart the lines of a card's words are, against how tall they are written, as on the table. */
+const CARD_LINE_HEIGHT = 1.65;
+
+/**
+ * The words over a card, as the table writes them: in the middle of the card, in its size and colour,
+ * as typed or in the shape of their blocks where formatted, a line too long for the card squeezed in.
+ */
+function paintCardWords(
+  ctx: ReplayFrameCanvas,
+  piece: ReplayBoardPiece,
+  look: NonNullable<ReplayBoardPiece['words']>,
+  top: number,
+  width: number,
+  height: number
+): void {
+  const lines = piece.formatted
+    ? formattedNoteLines(piece.text)
+    : piece.text.split('\n').map((text) => ({ ...PLAIN_NOTE_LINE, text }));
+  const pxOf = (cells: number) => (look.px * cells) / PLAIN_NOTE_LINE.size;
+  const stepOf = (line: NoteLine) => pxOf(line.gapBefore) + pxOf(line.size) * CARD_LINE_HEIGHT;
+  let y = top + height / 2 - lines.reduce((sum, line) => sum + stepOf(line), 0) / 2;
+  ctx.fillStyle = look.color;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const line of lines) {
+    y += pxOf(line.gapBefore);
+    const size = pxOf(line.size);
+    ctx.font = `${line.weight} ${size}px ${line.code ? 'monospace' : 'sans-serif'}`;
+    ctx.fillText(line.text, 0, y + (size * CARD_LINE_HEIGHT) / 2, width - CARD_WORDS_PAD * 2);
+    y += size * CARD_LINE_HEIGHT;
   }
 }
 
@@ -921,14 +1091,85 @@ function paintNote(
   ctx.textBaseline = 'top';
   ctx.font = `700 ${grid * 0.3}px sans-serif`;
   ctx.fillText(piece.title, left + pad, top + pad, width - pad * 2);
-  ctx.font = `400 ${grid * 0.22}px sans-serif`;
-  const lines = piece.text.split('\n');
-  for (const [index, line] of lines.entries()) {
-    const y = top + pad + grid * 0.42 + index * grid * 0.3;
+  const lines = piece.formatted
+    ? formattedNoteLines(piece.text)
+    : piece.text.split('\n').map((text) => ({ ...PLAIN_NOTE_LINE, text }));
+  let y = top + pad + grid * 0.42;
+  for (const line of lines) {
+    y += line.gapBefore * grid;
     if (y > top + height) break;
-    ctx.fillText(line, left + pad, y, width - pad * 2);
+    const indent = line.indent * grid;
+    if (line.quoted) {
+      ctx.fillStyle = 'rgba(43, 38, 32, 0.45)';
+      ctx.fillRect(left + pad, y, grid * 0.04, line.size * grid * 1.2);
+      ctx.fillStyle = '#2b2620';
+    }
+    ctx.font = `${line.weight} ${line.size * grid}px ${line.code ? 'monospace' : 'sans-serif'}`;
+    ctx.fillText(line.text, left + pad + indent, y, width - pad * 2 - indent);
+    y += grid * LINE_STEP * (line.size / PLAIN_NOTE_LINE.size);
   }
   ctx.restore();
+}
+
+/** A line of a note's text as the board writes it, its sizes in cells. */
+interface NoteLine {
+  readonly text: string;
+  readonly size: number;
+  readonly weight: 400 | 700;
+  readonly indent: number;
+  readonly quoted: boolean;
+  readonly code: boolean;
+  /** How much room is left above the line, beyond the line before. */
+  readonly gapBefore: number;
+}
+
+const PLAIN_NOTE_LINE: NoteLine = {
+  text: '',
+  size: 0.22,
+  weight: 400,
+  indent: 0,
+  quoted: false,
+  code: false,
+  gapBefore: 0,
+};
+const HEADING_SIZES = { 1: 0.3, 2: 0.27, 3: 0.24 } as const;
+/** How far apart, in cells, the lines of a note's text in its plain size are written. */
+const LINE_STEP = 0.3;
+
+/** How much room, in cells, is left between the blocks of a note drawn with formatting. */
+const BLOCK_GAP = 0.08;
+
+/**
+ * The lines a note drawn with formatting is written in on the board: the shape of each block from the
+ * same reading the table draws it with, a heading larger and heavier, a list's items behind a bullet
+ * or their numbers, a quote behind a bar, code in an even-width face. The words within a line are
+ * written as they were typed, their decorations and ruby with them, as a note drawn as typed is.
+ */
+function formattedNoteLines(text: string): NoteLine[] {
+  return formattedBlocksOf(text).flatMap((block, index) =>
+    linesOfBlock(block).map((line, at) => (index > 0 && at === 0 ? { ...line, gapBefore: BLOCK_GAP } : line))
+  );
+}
+
+function linesOfBlock(block: FormattedBlock): NoteLine[] {
+  switch (block.kind) {
+    case 'heading':
+      return [{ ...PLAIN_NOTE_LINE, text: block.text, size: HEADING_SIZES[block.level], weight: 700 }];
+    case 'paragraph':
+      return block.lines.map((line) => ({ ...PLAIN_NOTE_LINE, text: line }));
+    case 'bullets':
+      return block.items.map((item) => ({ ...PLAIN_NOTE_LINE, text: `• ${item}`, indent: 0.08 }));
+    case 'numbers':
+      return block.items.map((item, at) => ({
+        ...PLAIN_NOTE_LINE,
+        text: `${block.start + at}. ${item}`,
+        indent: 0.08,
+      }));
+    case 'quote':
+      return block.lines.map((line) => ({ ...PLAIN_NOTE_LINE, text: line, indent: 0.14, quoted: true }));
+    case 'code':
+      return block.text.split('\n').map((line) => ({ ...PLAIN_NOTE_LINE, text: line, size: 0.2, code: true }));
+  }
 }
 
 /** A soft ring round the feet of whoever is speaking, breathing as they talk. */

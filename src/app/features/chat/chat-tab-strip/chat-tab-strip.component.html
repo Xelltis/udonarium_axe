@@ -34,7 +34,7 @@
         class="chat-tab-pill peer-checked:border-ui-accent peer-checked:bg-ui-accent-bg hover:border-ui-accent hover:bg-ui-hover relative inline-flex cursor-pointer items-center rounded-full border border-solid bg-transparent px-2.5 py-0.75 align-middle text-[11px] whitespace-nowrap outline-0 transition-colors peer-checked:font-medium peer-checked:shadow-[0_0_0_1px_var(--ui-accent-glow)]"
         [class]="pillTone()"
       >
-        {{ chatTab.name }}
+        {{ tabNames.nameOf(chatTab) }}
         @if (chatTab.hasUnread) {
           <badge class="pointer-events-none absolute -top-1.5 -right-1.5 z-2" [count]="chatTab.unreadLength"></badge>
         }

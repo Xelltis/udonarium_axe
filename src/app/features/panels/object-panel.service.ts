@@ -1,13 +1,15 @@
 import { inject, Injectable, Injector, ViewContainerRef, WritableSignal } from '@angular/core';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
+import { panelOptionAt, PointerPanelBox, sheetPanelTitle } from '@axe/application/ui/sheet-panel';
 import { GameObject } from '@axe/core/sync/game-object';
-import { isInStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { CharacterSheetTarget } from '@axe/domain/tabletop/character-sheet-target';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { PanelWindowService } from '@axe/features/panels/panel-window.service';
 
 export interface ObjectPanelSize {
@@ -26,6 +28,8 @@ const CHARACTER_SHEET_OFFSET = { x: 800, y: 300 };
 const CHAT_PALETTE_SIZE: ObjectPanelSize = { width: 760, height: 500 };
 const REMOTE_CONTROLLER_SIZE: ObjectPanelSize = { width: 700, height: 600 };
 const REMOTE_CONTROLLER_OFFSET = { x: 250, y: 175 };
+/** The sheet of a picture laid on the floor, opened by the pointer. */
+const FLOOR_PICTURE_SHEET: PointerPanelBox = { width: 360, height: 520, reachLeft: 180, reachUp: 120 };
 
 /** What one of these panels needs said about it to be able to leave for a window of its own. */
 interface DetachRequest {
@@ -40,6 +44,7 @@ interface DetachRequest {
 export class ObjectPanelService {
   private readonly panelService = inject(PanelService);
   private readonly names = inject(PieceNameService);
+  private readonly speakers = inject(ChatSpeakerService);
   private readonly selectionSignalService = inject(SelectionSignalService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly t = inject(TRANSLATE_FN);
@@ -106,11 +111,14 @@ export class ObjectPanelService {
   }
 
   /**
-   * Opens the chat palette of a character, centred on the pointer unless `place` says otherwise.
+   * Opens the chat palette of a character, centred on the pointer unless `place` says otherwise. The
+   * palette speaks as its character, so none is opened for one the room does not let this seat speak
+   * as (`ChatSpeakerService.maySpeakAs`).
    *
    * Like the sheet, it can be moved into a window of its own, and `host` draws it into one.
    */
   openChatPalette(character: GameCharacter, place: ObjectPanelPlace = {}, host?: ViewContainerRef): void {
+    if (!this.speakers.maySpeakAs(character.identifier)) return;
     const load = () =>
       import('@axe/features/chat/chat-palette/chat-palette.component').then((m) => m.ChatPaletteComponent);
     const option = this.option(
@@ -130,11 +138,14 @@ export class ObjectPanelService {
   }
 
   /**
-   * Opens the remote controller for a character, near the pointer unless `place` says otherwise.
+   * Opens the remote controller for a character, near the pointer unless `place` says otherwise. The
+   * controller works for its character and speaks as it, so none is opened for one the room does not
+   * let this seat speak as (`ChatSpeakerService.maySpeakAs`).
    *
    * Like the sheet, it can be moved into a window of its own, and `host` draws it into one.
    */
   openRemoteController(character: GameCharacter, place: ObjectPanelPlace = {}, host?: ViewContainerRef): void {
+    if (!this.speakers.maySpeakAs(character.identifier)) return;
     const load = () =>
       import('@axe/features/controller/remote-controller/remote-controller.component').then(
         (m) => m.RemoteControllerComponent
@@ -155,7 +166,27 @@ export class ObjectPanelService {
     else this.panelService.openLazy(load, option, (component) => component.character.set(character));
   }
 
-  /** The panel's options, for one that opens nothing should what it shows be gone by the time it arrives. */
+  /**
+   * Opens the sheet of a picture laid on the floor around the pointer, about the picture: from the
+   * picture's own menu, from the table's menu over a locked one, and from the master's list of objects.
+   */
+  openFloorPictureSheet(picture: FloorPicture): void {
+    const load = () =>
+      import('@axe/features/tabletop/floor-picture/floor-picture-sheet.component').then(
+        (m) => m.FloorPictureSheetComponent
+      );
+    const option: PanelOption = {
+      title: sheetPanelTitle(this.t('feature.floorPicture.sheet.title'), picture.name),
+      ...panelOptionAt(this.pointerDeviceService.pointers[0], FLOOR_PICTURE_SHEET),
+      about: picture,
+    };
+    this.panelService.openLazy(load, option, (component) => (component.picture = picture));
+  }
+
+  /**
+   * The panel's options, for one about what it shows: it opens nothing should that be gone, or kept
+   * from this seat, by the time it arrives, and is withdrawn once this seat may no longer know of it.
+   */
   private option(
     shown: GameObject,
     title: string,
@@ -173,14 +204,15 @@ export class ObjectPanelService {
       top: at.y - offset.y,
       windowed: detach.taken,
       controls: this.popOutControl(size, detach),
-      stillWanted: () => isInStore(shown),
+      about: shown,
     };
     if (place.single) option.single = place.single;
     return option;
   }
 
   /**
-   * The button that sends this panel to a window of its own.
+   * The button that sends this panel to a window of its own, and the one that puts it into a window
+   * already out as a tab (`PanelWindowService.joinControl`).
    *
    * Offered only on a panel standing on the table: one already in a window has the operating
    * system's frame to close, and closing that brings the panel back here.
@@ -206,10 +238,12 @@ export class ObjectPanelService {
             height: size.height,
             open: detach.open,
             restore: detach.restore,
+            pose: frame?.pose(),
           });
           if (went) owner.close();
         },
       },
+      windows.joinControl(),
     ];
   }
 }

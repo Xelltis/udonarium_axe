@@ -60,6 +60,28 @@ describe('MixEventHandlerService', () => {
     expect(setDucking).toHaveBeenLastCalledWith(false);
   });
 
+  it('ducks a jingle as it ducks the track, over the track it holds and over no music', () => {
+    start();
+
+    jukebox.audioIdentifier = 'town';
+    jukebox.jingleAudioIdentifier = 'fanfare';
+    jukebox.jingleCount = 1;
+    jukebox.jingleOver = 'town';
+    jukebox.jingleResumes = true;
+    changed('Jukebox');
+    expect(setDucking).toHaveBeenLastCalledWith(true);
+
+    jukebox.audioIdentifier = '';
+    jukebox.jingleOver = '';
+    jukebox.jingleCount = 2;
+    changed('Jukebox');
+    expect(setDucking).toHaveBeenLastCalledWith(true);
+
+    jukebox.jingleAudioIdentifier = '';
+    changed('Jukebox');
+    expect(setDucking).toHaveBeenLastCalledWith(false);
+  });
+
   it('puts a change of the room’s volumes on the channels once, made here or by another peer', () => {
     start();
     const applied = vi.spyOn(TestBed.inject(PersonalVolumeService), 'applyToChannels');

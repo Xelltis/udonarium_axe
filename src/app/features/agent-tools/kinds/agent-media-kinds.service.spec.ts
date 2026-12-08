@@ -17,6 +17,7 @@ import { createDefaultCutIns } from '@axe/domain/media/builtin-cut-ins';
 import { CutIn } from '@axe/domain/media/cut-in';
 import { CutInLauncher } from '@axe/domain/media/cut-in-launcher';
 import { CutInLayer } from '@axe/domain/media/cut-in-layer';
+import { LETTER_DETAIL_KEYS, readLetterDetail } from '@axe/domain/media/cut-in-letter-detail';
 import { CutInScene } from '@axe/domain/media/cut-in-scene';
 import { ImageTag } from '@axe/domain/media/image-tag';
 import { ImageTagLock } from '@axe/domain/media/image-tag-lock';
@@ -471,6 +472,81 @@ describe('AgentMediaKinds', () => {
       expect(call('change_object', { kind: 'cut-in-layer', id: made.id, fields: { y: 10 } })).toMatchObject({ y: 10 });
     });
 
+    it('writes each finer setting of a layer’s letters as a field of its own, a number past its bounds held to them', () => {
+      cutInNamed('解読');
+      const made = call('create_object', {
+        kind: 'cut-in-layer',
+        options: { cut_in: '解読', kind: 'text' },
+        fields: {
+          text: 'ACCESS',
+          letter_motion: 'decode',
+          letter_order: 'center',
+          letter_tilt: 90,
+          letter_reach: 5,
+          letter_exit: 'back',
+          letter_from_scale: 3,
+          letter_from_rotate: -5000,
+        },
+      }) as Record<string, unknown> & { id: string };
+
+      expect(made).toMatchObject({
+        letter_motion: 'decode',
+        letter_order: 'center',
+        letter_direction: '',
+        letter_tilt: 45,
+        letter_tilt_mode: 'alternate',
+        letter_reach: 10,
+        letter_exit: 'back',
+        letter_exit_ms: 0,
+        letter_from_scale: 3,
+        letter_from_rotate: -1080,
+        letter_curve: 'outBack',
+      });
+      const layer = ObjectStore.instance.get<CutInLayer>(made.id)!;
+      expect(JSON.parse(layer.letterDetail)).toEqual({
+        order: 'center',
+        tilt: 45,
+        dist: 10,
+        exit: 'back',
+        fromRotate: -1080,
+      });
+
+      call('change_object', {
+        kind: 'cut-in-layer',
+        id: made.id,
+        fields: { letter_motion: 'custom', letter_curve: 'linear' },
+      });
+      expect(readLetterDetail(layer.letterDetail)).toMatchObject({ order: 'center', curve: 'linear' });
+    });
+
+    it('offers every finer setting of a layer’s letters', () => {
+      const fields = TestBed.inject(AgentMediaKinds)
+        .kinds.find((kind) => kind.kind === 'cut-in-layer')!
+        .fields.map((field) => field.name);
+
+      expect(fields).toEqual(
+        expect.arrayContaining([
+          'letter_order',
+          'letter_direction',
+          'letter_reach',
+          'letter_tilt',
+          'letter_tilt_mode',
+          'letter_exit',
+          'letter_exit_ms',
+          'letter_from_x',
+          'letter_from_y',
+          'letter_from_scale',
+          'letter_from_rotate',
+          'letter_from_opacity',
+          'letter_from_blur',
+          'letter_curve',
+        ])
+      );
+      expect(fields.filter((name) => name.startsWith('letter_') && name !== 'letter_spacing')).toHaveLength(
+        3 + LETTER_DETAIL_KEYS.length
+      );
+    });
+
     it('takes a layer of a sample cut-in away like any other, for the samples to be put back whole', () => {
       createDefaultCutIns(ImageStorage.instance);
 
@@ -566,6 +642,34 @@ describe('AgentMediaKinds', () => {
 
       call('act_on_object', { kind: 'jukebox', action: 'stop_sound_effect', args: { sound: '鐘' } });
       expect(stop).toHaveBeenCalledWith('bell');
+    });
+
+    it('plays music once as a jingle over the held track and skips it, but never a sound effect or an ambient sound', () => {
+      useSounds(
+        [sound('field', '草原'), 'BGM'],
+        [sound('fanfare', 'ファンファーレ'), 'BGM'],
+        [sound('bell', '鐘'), 'SE'],
+        [sound('rain', '雨'), 'BGS'],
+        [sound('late', '遅刻', false), 'BGM']
+      );
+      const jingle = (track: string) =>
+        call('act_on_object', { kind: 'jukebox', action: 'play_jingle', args: { track } });
+      call('act_on_object', { kind: 'jukebox', action: 'play', args: { track: '草原' } });
+
+      expect(jingle('ファンファーレ')).toMatchObject({
+        track: { id: 'field' },
+        jingle: { track: { id: 'fanfare', name: 'ファンファーレ' }, returns_to: { id: 'field', name: '草原' } },
+        state: 'paused',
+      });
+      expect(call('get_object', { kind: 'jukebox' })).toMatchObject({ jingle: { track: { id: 'fanfare' } } });
+      for (const track of ['鐘', '雨']) expect(() => jingle(track)).toThrow(/only music plays as a jingle/);
+      expect(() => jingle('遅刻')).toThrow(/has not come in/);
+
+      expect(call('act_on_object', { kind: 'jukebox', action: 'skip_jingle' })).toMatchObject({
+        jingle: null,
+        state: 'playing',
+      });
+      expect(() => call('act_on_object', { kind: 'jukebox', action: 'skip_jingle' })).toThrow(/No jingle is sounding/);
     });
 
     it('moves the track only while the room’s seek bar is unlocked', () => {

@@ -5,19 +5,20 @@ import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.s
 import { PERF_TERRAIN_GRID_RASTER, PERF_VISION_MEMO_MISS, PERF_VISION_SCENE } from '@axe/core/util/perf-counters';
 import { RenderStatsService } from '@axe/features/widgets/render-stats/render-stats.service';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
-import { WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
+import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
+import { topLeftFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'render-stats',
   templateUrl: './render-stats.component.html',
-  imports: [DecimalPipe, DraggableDirective, WidgetPlaceDirective],
+  imports: [DecimalPipe, DraggableDirective, WidgetPlaceDirective, ToolDockDirective],
 })
 export class RenderStatsComponent {
   protected readonly widgets = inject(WidgetVisibilityService);
   private readonly renderStats = inject(RenderStatsService);
   protected readonly widgetName = WIDGET_RENDER_STATS;
-  protected readonly fallback = () => ({ left: 8, top: 96 });
+  protected readonly fallback = topLeftFallback(8, 96);
 
   protected readonly stats = this.renderStats.stats;
 

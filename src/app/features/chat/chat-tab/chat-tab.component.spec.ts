@@ -1,12 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ChatLineEditService } from '@axe/application/chat/chat-line-edit.service';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { emitMessageAdded } from '@axe/core/event/domain-events';
 import { networkMessage$ } from '@axe/core/network/network-messaging';
+import { ImageStorage } from '@axe/core/storage/image-storage';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ChatTabComponent } from '@axe/features/chat/chat-tab/chat-tab.component';
 import { beMyself } from '@axe/testing/peer-context-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -311,6 +315,37 @@ describe('ChatTabComponent', () => {
       const speakers = fixture.componentInstance.writingSpeakers();
       expect(speakers.length).toBe(1);
       expect(speakers[0].name).toBe('入力中の冒険者');
+    });
+
+    it('shows one typing as a piece kept from the reader by their own name and picture, not the piece’s', () => {
+      const images = ImageStorage.instance;
+      const face = images.add('https://example.com/lurker.png');
+      const portrait = images.add('https://example.com/alice.png');
+      const writer = new PeerCursor();
+      writer.peerId = 'remote-peer';
+      writer.name = 'アリス';
+      writer.imageIdentifier = portrait.identifier;
+      writer.initialize();
+      const lurker = GameCharacter.create('闇の魔物', 1, face.identifier);
+      vi.spyOn(TestBed.inject(VisionService), 'mayBeListed').mockImplementation((character) => character !== lurker);
+      try {
+        networkMessage$.emit({
+          eventName: 'WRITING_A_MESSAGE_DETAIL',
+          data: { tabIdentifier: chatTab.identifier, speakerIdentifier: lurker.identifier },
+          sendFrom: 'remote-peer',
+          isSendFromSelf: false,
+        });
+        fixture.detectChanges();
+
+        const [shown] = fixture.componentInstance.writingSpeakers();
+        expect(shown.name).toBe('アリス');
+        expect(shown.imageFile).toBe(portrait);
+      } finally {
+        lurker.destroy();
+        ObjectStore.instance.remove(writer);
+        images.delete(face.identifier);
+        images.delete(portrait.identifier);
+      }
     });
 
     it('takes them off once their message arrives', () => {

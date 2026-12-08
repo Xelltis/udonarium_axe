@@ -1,10 +1,15 @@
 import { TestBed } from '@angular/core/testing';
+import { PartyService } from '@axe/application/party/party.service';
+import { DungeonBuildService } from '@axe/application/tabletop/dungeon-build.service';
 import { MapGenerationService } from '@axe/application/tabletop/map-generation/map-generation.service';
+import { DEFAULT_MAP_SETTINGS } from '@axe/application/tabletop/map-generation/map-settings';
 import { selectGameTable$ } from '@axe/core/event/domain-events';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -92,5 +97,29 @@ describe('MapGenerationService', () => {
     off();
 
     expect(shown).toEqual([second.table.identifier]);
+  });
+
+  it('stands the party at the way in of a dungeon but for a member the master has put out of sight', async () => {
+    const heroes = TestBed.inject(PartyService).create('英雄');
+    const member = (name: string, place: string): GameCharacter => {
+      const character = GameCharacter.create(name, 1, '');
+      character.partyIdentifier = heroes.identifier;
+      character.setLocation(place);
+      return character;
+    };
+    const here = member('花子', 'table');
+    member('伏兵', CONCEALED_LOCATION);
+    const away = member('太郎', 'graveyard');
+    vi.spyOn(maps as unknown as { paintFloor: () => Promise<string> }, 'paintFloor').mockResolvedValue('painted');
+    const build = vi
+      .spyOn(TestBed.inject(DungeonBuildService), 'build')
+      .mockResolvedValue({ table: standing, terrainCount: 0, summary: '' });
+
+    await maps.build(
+      { ...DEFAULT_MAP_SETTINGS, seed: 1 },
+      { name: '', fogEnabled: false, musterParty: heroes.identifier, lightMotion: '' }
+    );
+
+    expect(build.mock.calls[0][3].muster?.map((stand) => stand.piece)).toEqual([here, away]);
   });
 });

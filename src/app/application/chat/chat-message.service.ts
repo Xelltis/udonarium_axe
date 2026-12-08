@@ -1,4 +1,4 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, Injector } from '@angular/core';
 import { ChatClockService } from '@axe/application/chat/chat-clock.service';
 import {
   calcChatTimestamp,
@@ -8,10 +8,13 @@ import {
   resolveMessageColor,
   resolvePortraitIndex,
 } from '@axe/application/chat/chat-message-helpers';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { StampRulesService } from '@axe/application/chat/stamp-rules.service';
 import { MyDiceService } from '@axe/application/dice/my-dice.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { emitDiceTableMessage, emitResourceEditMessage, emitSendMessage } from '@axe/core/event/domain-events';
 import { Network } from '@axe/core/network/network';
 import { ImageStorage } from '@axe/core/storage/image-storage';
@@ -41,6 +44,7 @@ import { inlineStampSites } from '@axe/domain/chat/inline-stamp';
 import { stampOf } from '@axe/domain/chat/stamp-catalog';
 import { joinStampLine, standInForStamp } from '@axe/domain/chat/stamp-line';
 import { DEFAULT_NOTICE_PLACE, NOTICE_OFF, noticeRouteOf, SystemNoticeKind } from '@axe/domain/chat/system-notices';
+import { fillTargetCount, targetCountOf } from '@axe/domain/chat/target-count';
 import { fillTargetNumber, holdsTargetNumber, targetNumberOnce } from '@axe/domain/chat/target-number';
 import { DataElement } from '@axe/domain/data/data-element';
 import { encodeDiceLook } from '@axe/domain/dice/dice-3d/dice-look';
@@ -66,6 +70,8 @@ export class ChatMessageService {
   private readonly myDice = inject(MyDiceService);
   private readonly stampRules = inject(StampRulesService);
   private readonly clock = inject(ChatClockService);
+  private readonly speakers = inject(ChatSpeakerService);
+  private readonly injector = inject(Injector);
 
   gameType: string = 'DiceBot';
 
@@ -243,7 +249,8 @@ export class ChatMessageService {
 
   /**
    * Speaks a notice as whoever this reader last spoke as, with that speaker's portrait where it
-   * still matches.
+   * still matches, or as the reader themselves where they may no longer say lines as that one
+   * ({@link maySendAs}), as a notice of something done is said all the same.
    *
    * It goes to the named tab, or the system tab when none is named or the name is not a tab. A guest
    * on a room server says nothing in a tab guests may not speak in, which the server would take back.
@@ -251,9 +258,8 @@ export class ChatMessageService {
   sendSystemMessageAsLastSpeaker(text: string, chatTabIdentifier?: string) {
     const sysTab = this.resolveChatTab(chatTabIdentifier) ?? this.chatTabList.systemMessageTab!;
     if (PeerCursor.isMyselfKeptOffTable && !sysTab?.guestCanSpeak) return;
-    const sendFrom = PeerCursor.myCursor.lastControlSendFrom
-      ? PeerCursor.myCursor.lastControlSendFrom
-      : PeerCursor.myCursor.identifier;
+    const last = PeerCursor.myCursor.lastControlSendFrom || PeerCursor.myCursor.identifier;
+    const sendFrom = this.maySendAs(last) ? last : PeerCursor.myCursor.identifier;
     let imgIndex = PeerCursor.myCursor.lastControlImageIndex;
     const imageIdentifier = this.findImageIdentifier(sendFrom, imgIndex);
     if (imageIdentifier !== PeerCursor.myCursor.lastControlImageIdentifier) imgIndex = 0;
@@ -286,8 +292,9 @@ export class ChatMessageService {
    *
    * `words` stand in for the stamp wherever it cannot be drawn: in a version that does not know it,
    * in a log, in a video. A stamp that is a picture in the room carries the picture as well, for
-   * those to show. A stamp this version does not know, one the room does not let be sent, or one
-   * from a reader whose role may not speak in the tab, is not sent, and null comes back. A guest on a
+   * those to show. A stamp this version does not know, one the room does not let be sent, one from a
+   * reader whose role may not speak in the tab, or one sent as a piece the reader may not say lines
+   * as ({@link maySendAs}), is not sent, and null comes back; the last is told the reader. A guest on a
    * room server stands no portrait in the tab's slots, which the server would put back.
    */
   sendStamp(
@@ -303,6 +310,7 @@ export class ChatMessageService {
     const stamp = stampOf(stampId);
     if (!stamp || !this.stampRules.allows('line', stampId)) return null;
     if (!canRoleSpeakTab(chatTab, PeerCursor.myRole)) return null;
+    if (!this.passesSpeaker(sendFrom)) return null;
 
     const imgIndex = resolvePortraitIndex(portraitIndex);
     const chatMessage: ChatMessageContext = {
@@ -328,6 +336,31 @@ export class ChatMessageService {
   }
 
   /**
+   * Hands a setting of this reader's own round a tab, as `writeChatOffer` wrote it, on a line said as
+   * the reader themselves rather than as a piece, with `words` saying what it is wherever it cannot
+   * be taken. Nothing is read out of the words: no dice, no resources, no portrait command. The line
+   * is kept out of the script novel mode reads. Null, sending nothing, where the reader has no
+   * cursor yet or their role may not speak in the tab.
+   */
+  sendOffer(chatTab: ChatTab, words: string, offer: string): ChatMessage | null {
+    const cursor = PeerCursor.myCursor;
+    if (!cursor || !canRoleSpeakTab(chatTab, PeerCursor.myRole)) return null;
+    return chatTab.addMessage({
+      from: Network.instance.peerContext.userId,
+      name: this.makeMessageName(cursor.identifier),
+      imageIdentifier: this.findImageIdentifier(cursor.identifier, 0),
+      timestamp: this.calcTimeStamp(chatTab),
+      tag: OUT_OF_STORY_TAG,
+      text: words,
+      messColor: resolveMessageColor(cursor.chatColorCode[0], '#000000'),
+      sendFrom: cursor.identifier,
+      senderRole: PeerCursor.myRole,
+      ...this.speakerMarks(),
+      offer,
+    });
+  }
+
+  /**
    * Speaks a line into a tab as a piece or a peer, and tells the dice table and resource edits
    * about it.
    *
@@ -343,7 +376,11 @@ export class ChatMessageService {
    * the piece's alone. On a room server a guest's portrait also stands in none of the tab's slots. A `{目標値}` nothing else answered is filled in with
    * the number the speaker has to beat, found among the tab's rolls (see {@link findTargetNumber}),
    * or with the one the reader picked where `targetNumber` is given, in the line and in every copy of
-   * it aimed at a target alike.
+   * it aimed at a target alike. A `{対象数}` nothing else answered is filled in after it, alike in the
+   * line and in every copy, with how many pieces the copies go to (see {@link targetCountOf}), nought
+   * for a line aimed at nobody. A line sent as a piece the reader may not say lines as
+   * ({@link maySendAs}) is not sent, nothing of it reaches the room, the reader is told why, and null
+   * comes back.
    */
   sendMessage(
     chatTab: ChatTab,
@@ -361,7 +398,8 @@ export class ChatMessageService {
     vnEmote?: string,
     stamp?: OutgoingStamp,
     targetNumber?: number
-  ): ChatMessage {
+  ): ChatMessage | null {
+    if (!this.passesSpeaker(sendFrom)) return null;
     const speaker = this.objectStore.get(sendFrom);
     const toBeat =
       targetNumber != null
@@ -373,10 +411,11 @@ export class ChatMessageService {
           });
     const answers =
       holdsTargetNumber(text) || (messageTargetContext ?? []).some((context) => holdsTargetNumber(context.text));
-    text = fillTargetNumber(text, toBeat);
+    const targetCount = targetCountOf(messageTargetContext);
+    text = fillTargetCount(fillTargetNumber(text, toBeat), () => targetCount);
     messageTargetContext = messageTargetContext?.map((context) => ({
       ...context,
-      text: fillTargetNumber(context.text, toBeat),
+      text: fillTargetCount(fillTargetNumber(context.text, toBeat), () => targetCount),
     }));
     const resolvedMessage = liftImageReferences(
       text,
@@ -471,7 +510,8 @@ export class ChatMessageService {
    * are rolled for it, and the result comes back under the same name. It leaves alone who this
    * reader last spoke as, since the reader did not say it, and nothing in the line reaches a
    * piece's resources, since no piece is speaking. Its stamps go out as those of a line said anew.
-   * A `{目標値}` in it is filled in with the number to beat for that name, as for a piece.
+   * A `{目標値}` in it is filled in with the number to beat for that name, as for a piece, and a
+   * `{対象数}` with nought, as it is aimed at nobody.
    */
   sendAsNamed(
     chatTab: ChatTab,
@@ -482,7 +522,7 @@ export class ChatMessageService {
   ): ChatMessage {
     const toBeat = targetNumberOnce(chatTab, { identifier: '', name });
     const answers = holdsTargetNumber(text) && toBeat() != null;
-    text = fillTargetNumber(text, toBeat);
+    text = fillTargetCount(fillTargetNumber(text, toBeat), () => targetCountOf(null));
     const stamped = this.inlineStampsGoingOut(text);
     text = stamped.text;
     const dicebot = this.objectStore.get<DiceBot>('DiceBot')!;
@@ -516,8 +556,9 @@ export class ChatMessageService {
    * `1d100` goes out as written however long it is, its last word plays a cut-in as any line's
    * does, and no piece's resources or portrait change. The stamps put in it go out as those of a
    * line said anew. Whispered to the players named, only they and the sender read it. None but the
-   * system speaks where the reader may not speak, nor anyone in the system tab. Said as a piece with
-   * no colour given, it goes out in the piece's first colour and bubbles, as a line typed as it does.
+   * system speaks where the reader may not speak, nor anyone in the system tab, nor a piece the reader
+   * may not say lines as ({@link maySendAs}), which the reader is told. Said as a piece with no colour
+   * given, it goes out in the piece's first colour and bubbles, as a line typed as it does.
    */
   sendVerbatim(
     chatTab: ChatTab,
@@ -526,6 +567,7 @@ export class ChatMessageService {
     options: { to?: readonly string[]; color?: string } = {}
   ): ChatMessage | null {
     if (as.kind !== 'system' && !canRoleSpeakTab(chatTab, PeerCursor.myRole)) return null;
+    if (as.kind === 'character' && !this.passesSpeaker(as.character.identifier)) return null;
     const stamped = this.inlineStampsGoingOut(text);
     const to = (options.to ?? []).filter((identifier) => identifier.length > 0);
     const toNames = to.map((identifier) => this.findObjectName(identifier)).join(', ');
@@ -711,6 +753,50 @@ export class ChatMessageService {
     } finally {
       this.mastersWordsDepth--;
     }
+  }
+
+  /** How deep the sending is in lines the rules of play say for a piece; see {@link asRulesWords}. */
+  private rulesWordsDepth = 0;
+
+  /**
+   * Sends, through `send`, which sends at once, lines the rules of play say for a piece from whichever
+   * seat carries them out, as what a fall does is rolled as the piece that fell: none of them is the
+   * reader's own choice of whom to speak as, so the room's limit on that holds none of them back, as
+   * it holds back none of the master's words ({@link maySendAs}). Nothing marks them.
+   */
+  asRulesWords<T>(send: () => T): T {
+    this.rulesWordsDepth++;
+    try {
+      return send();
+    } finally {
+      this.rulesWordsDepth--;
+    }
+  }
+
+  /**
+   * Whether a line may go out from this seat said as `sendFrom`. Said as the reader, or as anything
+   * that is not a piece, it always may; said as a piece, where the reader may speak as it
+   * (`ChatSpeakerService.maySpeakAs`), or where whom it is said as is not the reader's choice: the
+   * master's words a switch says for whoever presses it ({@link asMastersWords}), and what the rules
+   * of play say for a piece ({@link asRulesWords}). Every way a line is sent asks this before
+   * anything of the line is said or carried out.
+   */
+  maySendAs(sendFrom: string): boolean {
+    if (this.mastersWordsDepth > 0 || this.rulesWordsDepth > 0) return true;
+    return this.speakers.maySpeakAs(sendFrom);
+  }
+
+  /**
+   * Whether a line said as `sendFrom` may go out ({@link maySendAs}), telling the reader at the bottom
+   * of the screen where it may not, without naming whom it was to be said as, which may be a name kept
+   * from them. Every way a line is sent turns it away here, so the reader learns why nothing was said
+   * however it was sent.
+   */
+  private passesSpeaker(sendFrom: string): boolean {
+    if (this.maySendAs(sendFrom)) return true;
+    const t = this.injector.get(TRANSLATE_FN);
+    this.injector.get(SnackbarService).show(t('feature.roomSettings.speakerKeptToOwnPieces'));
+    return false;
   }
 
   /** How deep the sending is in lines an AI linked to this seat sent; see {@link asAiWords}. */

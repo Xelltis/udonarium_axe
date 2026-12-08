@@ -5,6 +5,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ReplayPlaybackService } from '@axe/application/replay/replay-playback.service';
 import { ReplayStagingService } from '@axe/application/replay/replay-staging.service';
 import { AUTHORITY_PEER_ID } from '@axe/core/network/server/server-protocol';
+import { characterOfHolder } from '@axe/domain/card/hand-location';
 import { findActorAt, findTargetAt, type ReplayManifest } from '@axe/domain/replay/replay-event';
 import { ReplayEditorService } from '@axe/features/replay/replay-editor.service';
 import { replayLineParams, type ReplayLogLine, toReplayLogLine } from '@axe/features/replay/replay-log-line';
@@ -51,6 +52,15 @@ export class ReplayStagingBannerComponent {
         line: toReplayLogLine(event, {
           actorName: (userId) => findActorAt(manifest, userId, Infinity)?.name || userId,
           targetName: (identifier) => findTargetAt(manifest, identifier, Infinity)?.name || identifier,
+          holderName: (holder) => {
+            const character = characterOfHolder(holder);
+            const named =
+              character === null
+                ? findActorAt(manifest, holder, Infinity)
+                : findTargetAt(manifest, character, Infinity);
+            return named?.name || '';
+          },
+          kindOf: (identifier) => findTargetAt(manifest, identifier, Infinity)?.aliasName ?? '',
         }),
       }));
   });

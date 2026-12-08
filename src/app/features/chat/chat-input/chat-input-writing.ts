@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { WRITING_MARK_HOLD_MS } from '@axe/application/chat/writing-notice';
 import { ResettableTimeout } from '@axe/core/util/resettable-timeout';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 
@@ -14,7 +15,7 @@ export class WritingPeerManager {
         new ResettableTimeout(() => {
           this.peers.delete(peerId);
           this.updateNames();
-        }, 2000)
+        }, WRITING_MARK_HOLD_MS)
       );
       this.updateNames();
     }

@@ -4,6 +4,7 @@ import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { DEFAULT_AMBIENCE_DENSITY } from '@axe/domain/effect/ambience/ambience-kind';
 import { CutInMultiDirectionMode } from '@axe/domain/tabletop/cut-in-multi-direction';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { DEFAULT_FOG_COLOR, DEFAULT_FOG_MODE, FogMode } from '@axe/domain/tabletop/fog/fog-mode';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { GridSnapStyle } from '@axe/domain/tabletop/grid-snap-style';
@@ -86,6 +87,13 @@ export class GameTable extends ObjectNode {
   @SyncVar() squareSpan: number = 1;
   @SyncVar() imageBillboard: boolean = false;
   @SyncVar() mode2d: boolean = false;
+  /**
+   * How the master advises the seats looking at this table from straight above to show it, as the
+   * words `topDownLookOfWords` reads; read and written through `topDownAdviceOf` and
+   * `adviseTopDownLook`. It has no default, so a table that advises nothing, one saved before there
+   * was any such advice among them, carries no attribute for it.
+   */
+  @SyncVar() topDownLook: string;
   /**
    * The piece whose first-person view the master is sharing with everyone, or nothing.
    *
@@ -237,6 +245,15 @@ export class GameTable extends ObjectNode {
   /** The masks covering parts of this table. */
   get masks(): GameTableMask[] {
     return this.children.filter((o): o is GameTableMask => o instanceof GameTableMask);
+  }
+
+  /**
+   * Every picture hanging under this table to lie on its floor, in the order the table holds them, but
+   * none put out of sight. Where more than a table may hold came to hang here, it lays those in front
+   * alone (`laidFloorPicturesOf`).
+   */
+  get floorPictures(): FloorPicture[] {
+    return this.children.filter((o): o is FloorPicture => o instanceof FloorPicture);
   }
 
   // GameObject Lifecycle

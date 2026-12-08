@@ -152,6 +152,16 @@ describe('the room server protocol, held to the server’s fixtures', () => {
     }
   });
 
+  it('reads from a refusal for protocol-mismatch the version the server speaks, which a hello may be said at again', () => {
+    const mismatch = errors.errors.find((error) => error.code === 'protocol-mismatch');
+
+    expect(readServerMessage(mismatch?.message)).toEqual({
+      type: 'error',
+      code: 'protocol-mismatch',
+      protocolVersion: expect.any(Number),
+    });
+  });
+
   it('says hello as the server expects: plain, with a password, and logged in with an invitation', () => {
     const { hello, helloWithPassword, helloLoggedIn } = messages.client;
 
@@ -184,6 +194,13 @@ describe('the room server protocol, held to the server’s fixtures', () => {
       peerId: 'p',
       userId: 'u',
     });
+  });
+
+  it('says hello at the version given, and at the newest when none is', () => {
+    expect(helloMessage('p', 'u', { protocolVersion: PROTOCOL_VERSION - 1 }).protocolVersion).toBe(
+      PROTOCOL_VERSION - 1
+    );
+    expect(helloMessage('p', 'u').protocolVersion).toBe(PROTOCOL_VERSION);
   });
 
   it('asks for an invitation as the server expects', () => {

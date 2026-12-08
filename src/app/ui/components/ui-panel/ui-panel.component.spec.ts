@@ -6,6 +6,7 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { UIPanelComponent } from '@axe/ui/components/ui-panel/ui-panel.component';
+import { hotbarPanelLayer, Z_FILLED_PANEL, Z_PANEL_OVER_MODAL } from '@axe/ui/z-layers';
 
 @Component({
   standalone: true,
@@ -111,6 +112,7 @@ describe('UIPanelComponent', () => {
 
   describe('shrinking when the content asks', () => {
     it('shrinks the panel to its content when the content asks, without folding it', () => {
+      component.panelService.attachTo(component);
       fixture.detectChanges();
       component.width = 450;
 
@@ -125,11 +127,13 @@ describe('UIPanelComponent', () => {
     });
 
     it('lets it out again to the size it had', () => {
+      component.panelService.attachTo(component);
       fixture.detectChanges();
       component.width = 450;
       const panel = fixture.nativeElement.querySelector('.draggable-panel') as HTMLElement;
       Object.defineProperty(panel, 'offsetWidth', { configurable: true, value: 450 });
       component.panelService.shrinkRequest$.emit(true);
+      expect(component.panelService.isShrunk()).toBe(true);
 
       component.panelService.shrinkRequest$.emit(false);
       fixture.detectChanges();
@@ -177,6 +181,7 @@ describe('UIPanelComponent', () => {
 
   describe('the minimise button', () => {
     it('folds a panel to its bar, and tells the content so', () => {
+      component.panelService.attachTo(component);
       fixture.detectChanges();
 
       component.toggleMinimize();
@@ -184,6 +189,8 @@ describe('UIPanelComponent', () => {
       expect(component.isMinimized()).toBe(true);
       expect(component.panelService.isMinimized()).toBe(true);
       expect(component.contentMinimized).toBe(false);
+      component.toggleMinimize();
+      expect(component.panelService.isMinimized()).toBe(false);
     });
 
     it('lets a panel shrunk to its content out again rather than folding it', () => {
@@ -677,6 +684,45 @@ describe('UIPanelComponent', () => {
 
       const panel = fixture.nativeElement.querySelector('.draggable-panel') as HTMLElement;
       expect(panel.style.zIndex).not.toBe('201');
+    });
+
+    describe('for a panel opened on a layer of its own', () => {
+      const zOf = () => (fixture.nativeElement.querySelector('.draggable-panel') as HTMLElement).style.zIndex;
+
+      it('keeps one on a layer over 201 there while it fills the screen, and after', () => {
+        component.panelService.layer = Z_PANEL_OVER_MODAL;
+        fixture.detectChanges();
+
+        component.toggleFullScreen();
+        fixture.detectChanges();
+        expect(zOf()).toBe(`${Z_PANEL_OVER_MODAL}`);
+        component.toggleFullScreen();
+        fixture.detectChanges();
+
+        expect(zOf()).toBe(`${Z_PANEL_OVER_MODAL}`);
+      });
+
+      it('keeps one on a layer over 201 there on a narrow screen', () => {
+        component.panelService.layer = hotbarPanelLayer(true);
+        const viewport = TestBed.inject(ViewportService);
+        (viewport as unknown as { _isCompact: { set(value: boolean): void } })._isCompact.set(true);
+        fixture.detectChanges();
+
+        expect(zOf()).toBe(`${hotbarPanelLayer(true)}`);
+      });
+
+      it('raises one on a layer under 201 to it while it fills the screen, and lets it back to its layer after', () => {
+        component.panelService.layer = hotbarPanelLayer(false);
+        fixture.detectChanges();
+
+        component.toggleFullScreen();
+        fixture.detectChanges();
+        expect(zOf()).toBe(`${Z_FILLED_PANEL}`);
+        component.toggleFullScreen();
+        fixture.detectChanges();
+
+        expect(zOf()).toBe(`${hotbarPanelLayer(false)}`);
+      });
     });
   });
 

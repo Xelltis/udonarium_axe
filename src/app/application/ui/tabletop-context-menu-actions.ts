@@ -135,7 +135,9 @@ export function copyPartsAlong(original: TabletopObject, copy: TabletopObject): 
 /**
  * The copy entry for a piece, which puts a copy down one cell along and plays a sound, the
  * piece-put sound unless told otherwise. It is greyed out for a piece a room server withholds part
- * of from this user, whose copy would carry the withheld shape to everyone.
+ * of from this user, whose copy would carry the withheld shape to everyone, and marked with the piece
+ * it copies and with the thing it makes, so that a menu offers it only to a reader who may handle that
+ * and may make things (`ContextMenuAction.writes`, `ContextMenuAction.makes`).
  */
 export function buildCopyAction<T extends TabletopObject>(
   obj: T,
@@ -147,6 +149,8 @@ export function buildCopyAction<T extends TabletopObject>(
   return {
     name: t('feature.tabletop.contextMenu.copy'),
     enabled: !isWithheldHere(obj),
+    writes: obj,
+    makes: 'thing',
     action: () => {
       copyBeside(obj, gridSize, afterClone);
       SoundEffect.play(sound);
@@ -154,10 +158,14 @@ export function buildCopyAction<T extends TabletopObject>(
   };
 }
 
-/** The delete entry for a piece, which takes it off the table and plays the sweep. */
+/**
+ * The delete entry for a piece, which takes it off the table and plays the sweep, marked with the
+ * piece, so that a menu offers it only to a reader who may handle that (`ContextMenuAction.writes`).
+ */
 export function buildDeleteAction(obj: TabletopObject, t: TranslateFn): ContextMenuAction {
   return {
     name: t('feature.tabletop.contextMenu.delete'),
+    writes: obj,
     action: () => {
       obj.destroy();
       SoundEffect.play(PresetSound.sweep);

@@ -49,7 +49,6 @@ const SLOT_ATTRIBUTE: Partial<Record<SlotType, string>> = {
   minCorrection: DataElementAttribute.MIN_CORRECTION,
 };
 
-/** The kinds of field on a line of text that hold words rather than a number; a select is told apart before. */
 /**
  * What an item of a sheet takes written into it, by how its field is edited and shown: words for a
  * line of text, prose, a range's shape or an effect's name; one of its choices for a select; numbers

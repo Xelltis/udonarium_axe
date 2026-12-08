@@ -1,5 +1,6 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { readFile, stat, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
 
 import { type AgentFileContent, type AgentToolDefinition, MAX_AGENT_FILE_BYTES } from '@axe/core/agent/agent-tools';
@@ -35,6 +36,34 @@ export class LocalFileRefused extends Error {}
 /** Why the files of the person's computer could not be read or written at a path, as the AI is told. */
 export class LocalFileFailed extends Error {}
 
+/** Why the bridge reads and writes no file at all, whatever the path, as the AI is told. */
+export class LocalFilesShut extends Error {}
+
+/**
+ * Why a folder is too wide to keep the AI's files to, or null for one that is not: none chosen, the top
+ * of a disk, or the home folder itself, each of which would open about every file of the person's
+ * computer to the AI, their keys and their mail included.
+ */
+function tooWide(root: string | null, home: string): string | null {
+  const choose =
+    "Choose a folder of its own for the bridge: 'Folder for files' in the extension's settings, or --files-dir.";
+  if (root === null) return `No folder for files was chosen, so the bridge reads and saves no file. ${choose}`;
+  if (dirname(root) === root)
+    return `The folder for files is ${root}, the top of a disk, so the bridge reads and saves no file. ${choose}`;
+  if (root === home)
+    return `The folder for files is ${root}, the home folder itself, so the bridge reads and saves no file. ${choose}`;
+  return null;
+}
+
+/** The home folder as the file system names it, or none where it cannot be read. */
+function realHome(): string {
+  try {
+    return realpathSync(homedir());
+  } catch {
+    return '';
+  }
+}
+
 /**
  * What a failure of the file system at a path is answered as: a file come to be where one was to be
  * written, as a path refused; any other, as the file not read or written, its reason told. Anything
@@ -53,23 +82,31 @@ function troubleOf(reason: unknown, path: string, doing: 'read' | 'write'): unkn
 
 /**
  * The files of the person's computer a call may read or write: only those inside the folder the
- * bridge was told, a link out of it followed and refused, and none written over. Every way the file
- * system fails is answered as a {@link LocalFileRefused} or a {@link LocalFileFailed}.
+ * bridge was told, a link out of it followed and refused, and none written over; and none at all
+ * while no folder was chosen, or the one chosen is the top of a disk or the home folder itself
+ * ({@link shut}). Every way the file system fails is answered as a {@link LocalFileRefused} or a
+ * {@link LocalFileFailed}, and a folder too wide as a {@link LocalFilesShut}.
  */
 export class LocalFiles {
   private readonly root: string;
 
-  constructor(root: string) {
-    this.root = realpathSync(resolve(root));
+  /** Why no file is read or written at all, or null where the folder keeps them. */
+  readonly shut: string | null;
+
+  /** Takes the folder given, null for none chosen; a folder not there is thrown at. */
+  constructor(root: string | null, home: string = realHome()) {
+    this.root = root === null ? '' : realpathSync(resolve(root));
+    this.shut = tooWide(root === null ? null : this.root, home);
   }
 
-  /** The folder files are kept to, as the AI is told of it. */
+  /** The folder files are kept to, as the AI is told of it; empty where none was chosen. */
   get folder(): string {
     return this.root;
   }
 
   /** Reads a file inside the folder, as it is handed to the tab. */
   async read(path: string): Promise<AgentFileContent> {
+    this.open();
     try {
       return await this.readInside(path);
     } catch (reason) {
@@ -102,6 +139,7 @@ export class LocalFiles {
    * path refused costs the tab nothing, and again as the file is written.
    */
   checkWritable(path: string): string {
+    this.open();
     try {
       return this.writableInside(path);
     } catch (reason) {
@@ -129,6 +167,11 @@ export class LocalFiles {
       throw troubleOf(reason, path, 'write');
     }
     return { path: full, bytes: bytes.length };
+  }
+
+  /** Refuses every path while the folder keeps no file ({@link shut}). */
+  private open(): void {
+    if (this.shut) throw new LocalFilesShut(this.shut);
   }
 
   /** A path as given, resolved against the folder, refused where it leads out of it. */
@@ -177,6 +220,8 @@ export function withLocalFiles(call: ToolCall, files: LocalFiles, tools: readonl
       if (!file) return outcome;
       return { ok: true, value: { ...rest, saved: await files.write(path, file) } };
     } catch (reason) {
+      if (reason instanceof LocalFilesShut)
+        return { ok: false, error: { code: 'not_allowed', message: reason.message } };
       if (reason instanceof LocalFileRefused)
         return { ok: false, error: { code: 'invalid_input', message: reason.message } };
       if (reason instanceof LocalFileFailed) return { ok: false, error: { code: 'failed', message: reason.message } };

@@ -11,7 +11,9 @@ import { guardPressedGround } from '@axe/application/tabletop/functional-paint.s
 import { GameTableService } from '@axe/application/tabletop/game-table.service';
 import { TableTriggerService } from '@axe/application/tabletop/table-trigger.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { WhiteBoardService } from '@axe/application/tabletop/white-board.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
 import type { AgentObjectSchema, AgentSchema } from '@axe/core/agent/agent-schema';
 import type { AgentAccess } from '@axe/core/agent/agent-tools';
@@ -36,6 +38,7 @@ import {
   SWITCH_SPEAKERS,
   type SwitchDefinition,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { type CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { ensureFogMemoryOn, FogMemory, fogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
 import { asFogMode, FOG_MODES } from '@axe/domain/tabletop/fog/fog-mode';
@@ -57,6 +60,13 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { tableSkyKindOf } from '@axe/domain/tabletop/table-sky';
 import { TableTrigger, triggerEffectLine, triggersOn } from '@axe/domain/tabletop/table-trigger';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import {
+  PLAIN_TOP_DOWN_LOOK,
+  TOP_DOWN_LOOK_KEYS,
+  topDownAdviceOf,
+  TopDownLook,
+  TopDownLookKey,
+} from '@axe/domain/tabletop/top-down-look';
 import {
   isPressMoment,
   readSpentBy,
@@ -152,6 +162,16 @@ const FILTER_OF: Readonly<Record<(typeof FILTERS)[number], FilterType>> = {
 
 /** What a table shows past its board, as the AI names it. */
 const SKIES = ['picture', 'clock'] as const;
+
+/** Each choice of the look a table advises those who look down on it flat, as the AI names it. */
+const TOP_DOWN_ADVICE_WORD: Readonly<Record<TopDownLookKey, string>> = {
+  northUp: 'north_up',
+  bare: 'bare',
+  labelsBelow: 'labels_below',
+};
+
+/** Every name the AI may give a choice of the advised look, in the order the screen lists them. */
+const TOP_DOWN_ADVICE_WORDS = TOP_DOWN_LOOK_KEYS.map((key) => TOP_DOWN_ADVICE_WORD[key]);
 
 /** The weather over a whole table, as the AI names it. */
 const WEATHERS = ['none', ...SKY_AMBIENCE_KINDS] as const;
@@ -284,6 +304,7 @@ export class AgentMapKinds {
   private readonly views = inject(AgentViews);
   private readonly tabletop = inject(TabletopService);
   private readonly tables = inject(GameTableService);
+  private readonly boards = inject(WhiteBoardService);
   private readonly permission = inject(RolePermissionService);
   private readonly vision = inject(VisionService);
   private readonly images = inject(ImageService);
@@ -294,6 +315,7 @@ export class AgentMapKinds {
   private readonly switches = inject(BoardSwitchService);
   private readonly concealment = inject(ConcealmentService);
   private readonly zones = inject(EngagementZoneService);
+  private readonly topDownLook = inject(TopDownLookService);
   private readonly t = inject(TRANSLATE_FN);
 
   readonly kinds: readonly AnyAgentKind[] = [
@@ -601,6 +623,41 @@ export class AgentMapKinds {
           }
         ),
         flagField<GameTable>(
+          'advises_top_down_look',
+          'Whether the table advises those who look down on it flat how to see it, as top_down_advice says. Each reader chooses whether to follow the advice, which does nothing for a reader looking in perspective. Setting it on advises the look already in top_down_advice, none of the three if there was none; setting it off takes the advice back. The game master alone may, as on the screen.',
+          'gm',
+          (table) => topDownAdviceOf(table) !== null,
+          (table, value) => {
+            this.topDownLook.advise(value ? (topDownAdviceOf(table) ?? PLAIN_TOP_DOWN_LOOK) : null, table);
+          }
+        ),
+        {
+          name: 'top_down_advice',
+          description:
+            'What the table advises those who look down on it flat: north_up holds the board with north at the top, bare leaves out the rings under the pieces and the shadows they cast, labels_below hangs the names and bars under the pieces. Writing it has the table advise exactly those, an empty list advising none of the three; read empty where the table advises nothing, as advises_top_down_look tells. The game master alone may, as on the screen.',
+          schema: {
+            type: 'array',
+            items: { type: 'string', enum: TOP_DOWN_ADVICE_WORDS },
+            maxItems: TOP_DOWN_ADVICE_WORDS.length,
+          },
+          access: 'gm',
+          read: (table) => {
+            const advice = topDownAdviceOf(table);
+            return advice
+              ? TOP_DOWN_LOOK_KEYS.filter((key) => advice[key]).map((key) => TOP_DOWN_ADVICE_WORD[key])
+              : [];
+          },
+          put: (table, value) => {
+            const said = new Set(value as readonly string[]);
+            const look: TopDownLook = {
+              northUp: said.has(TOP_DOWN_ADVICE_WORD.northUp),
+              bare: said.has(TOP_DOWN_ADVICE_WORD.bare),
+              labelsBelow: said.has(TOP_DOWN_ADVICE_WORD.labelsBelow),
+            };
+            this.topDownLook.advise(look, table);
+          },
+        },
+        flagField<GameTable>(
           'image_billboard',
           "Whether a piece's picture keeps facing the reader in 3D. The game master's to set, as the room settings have it.",
           'gm',
@@ -819,9 +876,14 @@ export class AgentMapKinds {
       remove: {
         access: 'write',
         take: (table) => {
-          if (!this.tables.remove(table)) {
-            throw new AgentToolError('not_allowed', 'The last table cannot be taken away; make another first.');
-          }
+          if (this.tables.remove(table)) return;
+          const kept = table.whiteBoards.some((board) => !this.boards.mayTakeDown(board));
+          throw new AgentToolError(
+            'not_allowed',
+            kept
+              ? 'Something set on one of its boards is not this seat’s to take off.'
+              : 'The last table cannot be taken away; make another first.'
+          );
         },
       },
       actions: [
@@ -1314,7 +1376,7 @@ export class AgentMapKinds {
     return {
       kind: BoardSwitch.aliasName,
       description:
-        'What happens when somebody presses a terrain block or a stretch of pressed ground on the table in view: lines said, sounds and effects played, things shown or hidden, tables shown, pieces carried. The game master writes and reads it; no other seat lists it.',
+        'What happens when somebody presses a terrain block or a stretch of pressed ground on the table in view: lines said, sounds and effects played, things shown or hidden, doors opened or shut, tables shown, pieces carried. The game master writes and reads it; no other seat lists it.',
       list: () => {
         const table = TableSelecter.instance.viewTable;
         if (!table || !this.permission.isGameMaster()) return [];
@@ -1411,7 +1473,7 @@ export class AgentMapKinds {
           {
             name: 'actions',
             description:
-              'What pressing it does, in order, each waiting delayMs (up to 10000) after the one before. Each is an object with a kind and its parts: say {text}; secret {text, to: presser|master}; sound, effect or cutIn {name}; reveal or conceal {target}; spawn {target, count 1-10, place: host|presser}; removeSelf; battle; showTable {table}; scene {scene, keepBgm}; carry {col, row counted from 0, table}; tableSetting {darkness and fog: keep|on|off, image, bgm, bgmStop}. A target, table, scene, image or bgm is {identifier, name}.',
+              'What pressing it does, in order, each waiting delayMs (up to 10000) after the one before. Each is an object with a kind and its parts: say {text}; secret {text, to: presser|master}; sound, effect or cutIn {name}; reveal or conceal {target}; door {target, move: toggle|open|close, toggle where left out}, which works a door on the table in view even when it is locked, leaving the lock as it is; spawn {target, count 1-10, place: host|presser}; removeSelf; battle; showTable {table}; scene {scene, keepBgm}; carry {col, row counted from 0, table}; tableSetting {darkness and fog: keep|on|off, image, bgm, bgmStop}. A target, table, scene, image or bgm is {identifier, name}.',
             schema: {
               type: 'array',
               maxItems: MAX_SWITCH_ACTIONS,
@@ -1508,7 +1570,7 @@ export class AgentMapKinds {
     return {
       kind: BoardStash.aliasName,
       description:
-        'What the game master has put out of sight on the tables: terrain blocks and masks, and pieces, notes, dice, coins and decks, each kept where it stood until it is brought back. One thing of its kind, which only the game master comes across.',
+        'What the game master has put out of sight on the tables: terrain blocks, masks and pictures laid on the floor, and pieces, notes, dice, coins and decks, each kept where it stood until it is brought back. One thing of its kind, which only the game master comes across.',
       list: () => (this.permission.isGameMaster() ? [STASH] : []),
       idOf: (stash) => stash.identifier,
       nameOf: () => 'out of sight',
@@ -1525,7 +1587,7 @@ export class AgentMapKinds {
         {
           name: 'conceal',
           description:
-            'Puts a terrain block or mask of the table in view, or a piece, note, die, coin or deck lying on the table, out of sight where it stands.',
+            'Puts a terrain block, mask or picture laid on the floor of the table in view, or a piece, note, die, coin or deck lying on the table, out of sight where it stands.',
           access: 'gm',
           input: namedInput('id', 'The id or name of the thing to put out of sight.'),
           run: (_stash, args) => {
@@ -1543,7 +1605,7 @@ export class AgentMapKinds {
         },
         {
           name: 'reveal',
-          description: 'Brings something put out of sight back to exactly where it was.',
+          description: `Brings something put out of sight back to exactly where it was. A picture laid on the floor comes back only to a table that lays fewer than ${MAX_FLOOR_PICTURES} on its floor.`,
           access: 'gm',
           input: namedInput('id', 'The id or name of the thing to bring back, among things.'),
           run: (_stash, args) => {
@@ -1554,6 +1616,11 @@ export class AgentMapKinds {
               (each) => each.name,
               'thing out of sight'
             );
+            if (!this.concealment.hasRoomToReveal(thing))
+              throw new AgentToolError(
+                'not_allowed',
+                `${thing.name} could not be brought back: its table already lays ${MAX_FLOOR_PICTURES} pictures on its floor, as many as a table may. Take one of them away first.`
+              );
             if (!this.concealment.reveal(thing))
               throw new AgentToolError('failed', `${thing.name} could not be brought back.`);
             return { revealed: listed(thing) };

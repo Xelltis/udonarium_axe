@@ -66,6 +66,7 @@ export class ModalService {
 
   private readonly overlays = inject(OverlayLayers);
   private readonly loadFailureNotice = inject(LOAD_FAILURE_NOTICE);
+  private readonly injector = inject(Injector);
   /**
    * What the opener passed to `open`, for the dialog content to read its inputs from. Undefined
    * once the dialog has answered.
@@ -87,7 +88,8 @@ export class ModalService {
   async openLazy<T>(
     load: () => Promise<{ new (...args: unknown[]): unknown }>,
     option?: unknown,
-    parentViewContainerRef?: ViewContainerRef
+    parentViewContainerRef?: ViewContainerRef,
+    signal?: AbortSignal
   ): Promise<T | null> {
     // Where and which way round it opens is taken as it is asked for, not once it has arrived.
     const rotationDegrees = this.actionRotationDegrees;
@@ -100,7 +102,7 @@ export class ModalService {
       this.loadFailureNotice();
       return null;
     }
-    return this.runWithInitialRotation(rotationDegrees, () => this.open<T>(childComponent, option, parent));
+    return this.runWithInitialRotation(rotationDegrees, () => this.open<T>(childComponent, option, parent, signal));
   }
 
   /**
@@ -108,8 +110,9 @@ export class ModalService {
    *
    * The component is given a ModalService of its own, through which it reads `option` and calls
    * `resolve` or `reject`. A modal taken away unanswered, such as by closing the window it stood
-   * in, resolves with null. Without a parent container it opens in the focused detached window's
-   * layer, or the app's default layer.
+   * in or by the signal it was opened with aborting, resolves with null; one asked for with a
+   * signal already aborted never opens, and resolves with null as well. Without a parent container
+   * it opens in the focused detached window's layer, or the app's default layer.
    */
   open<T>(
     childComponent: { new (...args: unknown[]): unknown },
@@ -117,6 +120,7 @@ export class ModalService {
     parentViewContainerRef?: ViewContainerRef,
     signal?: AbortSignal
   ): Promise<T> {
+    if (signal?.aborted) return Promise.resolve(null as T);
     const parent = parentViewContainerRef ?? this.overlays.current() ?? this.overlays.main;
     const frameComponent = parent?.injector.get(MODAL_FRAME_COMPONENT);
     if (!parent || !frameComponent) {
@@ -160,7 +164,9 @@ export class ModalService {
       const content = frameRef.instance.content().createComponent(childComponent).instance as ModalContent;
       if (typeof content.modalTitle === 'string') childModalService.title = content.modalTitle;
 
+      const takeAway = () => panelComponentRef.destroy();
       panelComponentRef.onDestroy(() => {
+        signal?.removeEventListener('abort', takeAway);
         this.count--;
         // A dialogue can be taken away without being answered: the window it was opened in is
         // shut, and the layer it stood in goes with it. Whoever is waiting is owed the answer
@@ -175,8 +181,21 @@ export class ModalService {
       });
 
       this.count++;
-      signal?.addEventListener('abort', () => panelComponentRef.destroy(), { once: true });
+      signal?.addEventListener('abort', takeAway, { once: true });
     });
+  }
+
+  /**
+   * What the content of a window is given in place of this service, so that the dialogs it opens go
+   * with the window: a dialog opened through it is taken away unanswered once `ended` aborts, as the
+   * window goes, and one asked for after that never opens (see `open`). The caller is answered as a
+   * dismissal answers it, and writes nothing into what the window showed, which may by then be put
+   * out of this seat's sight or gone from the room.
+   *
+   * Whether a dialog is up, and which way round the next one faces, stay this service's own.
+   */
+  heldUntil(ended: AbortSignal): ModalService {
+    return runInInjectionContext(this.injector, () => new WindowModalService(this, ended));
   }
 
   /**
@@ -216,5 +235,60 @@ export class ModalService {
       this.modalContext.reject(reason);
       this.modalContext = null;
     }
+  }
+}
+
+/**
+ * The dialogs of one window, opened through the service it was made from and taken away as the
+ * window goes (see `ModalService.heldUntil`).
+ */
+class WindowModalService extends ModalService {
+  constructor(
+    private readonly holder: ModalService,
+    private readonly ended: AbortSignal
+  ) {
+    super();
+  }
+
+  override get isShow(): boolean {
+    return this.holder.isShow;
+  }
+
+  override openLazy<T>(
+    load: () => Promise<{ new (...args: unknown[]): unknown }>,
+    option?: unknown,
+    parentViewContainerRef?: ViewContainerRef,
+    signal?: AbortSignal
+  ): Promise<T | null> {
+    return this.untilEnded(signal, (until) => this.holder.openLazy<T>(load, option, parentViewContainerRef, until));
+  }
+
+  override open<T>(
+    childComponent: { new (...args: unknown[]): unknown },
+    option?: unknown,
+    parentViewContainerRef?: ViewContainerRef,
+    signal?: AbortSignal
+  ): Promise<T> {
+    return this.untilEnded(signal, (until) =>
+      this.holder.open<T>(childComponent, option, parentViewContainerRef, until)
+    );
+  }
+
+  override runWithInitialRotation<T>(rotationDegrees: PanelRotationDegrees, action: () => T): T {
+    return this.holder.runWithInitialRotation(rotationDegrees, action);
+  }
+
+  /** Runs an opening with a signal that aborts as the window goes, or as the one it was asked with does. */
+  private untilEnded<R>(asked: AbortSignal | undefined, opening: (until: AbortSignal) => Promise<R>): Promise<R> {
+    if (!asked) return opening(this.ended);
+    const either = new AbortController();
+    const abort = () => either.abort();
+    if (this.ended.aborted || asked.aborted) abort();
+    this.ended.addEventListener('abort', abort, { once: true });
+    asked.addEventListener('abort', abort, { once: true });
+    return opening(either.signal).finally(() => {
+      this.ended.removeEventListener('abort', abort);
+      asked.removeEventListener('abort', abort);
+    });
   }
 }

@@ -37,6 +37,11 @@ export interface GameTableMenuState {
   readonly viewLocked: boolean;
   /** Whether the view can be put back on real size: the screen is measured and drawn without perspective. */
   readonly canSnapToRealSize: boolean;
+  /**
+   * The entries for the pictures laid on the floor and locked in place at the point, which a press there
+   * passes through to the table: empty for a seat that may not change them, and where none lies.
+   */
+  readonly lockedFloorPictures?: readonly ContextMenuAction[];
 }
 
 /** What the table's menu does once an entry is chosen. */
@@ -56,7 +61,10 @@ export interface GameTableMenuHands {
  *
  * It offers making objects there, making a deck, gathering a party for the game master, bringing back
  * what is out of sight and setting pressed ground back, the table's settings and, in 2D, holding the
- * view still. The rotating menu shows the same entries in groups, so the two answer alike.
+ * view still. Over a picture laid on the floor and locked in place, the ways to let it go and to open
+ * it come first, as a press on it reaches the table alone. The rotating menu shows the same entries in
+ * groups, so the two answer alike. A half of what can be made that holds nothing, as for a seat the room
+ * offers nothing to make, is left out of both.
  */
 export function buildGameTableContextMenu(
   state: GameTableMenuState,
@@ -81,20 +89,33 @@ export function buildGameTableContextMenu(
   // does is what keeps the two menus answering alike.
   const revealActions = buildRevealMenu(state.canEditSwitches, state.concealed, t);
   const pressedActions = buildPressedGroundMenu(state.canEditSwitches, state.pressedGround, t);
+  const floorPictureActions = [...(state.lockedFloorPictures ?? [])];
   return {
     actions: [
-      ...primaryCreateActions,
-      ContextMenuSeparator,
-      ...secondaryCreateActions,
-      ContextMenuSeparator,
+      ...(floorPictureActions.length > 0 ? [...floorPictureActions, ContextMenuSeparator] : []),
+      ...(primaryCreateActions.length > 0 ? [...primaryCreateActions, ContextMenuSeparator] : []),
+      ...(secondaryCreateActions.length > 0 ? [...secondaryCreateActions, ContextMenuSeparator] : []),
       ...(partyActions.length > 0 ? [...partyActions, ContextMenuSeparator] : []),
       ...(revealActions.length > 0 ? [...revealActions, ContextMenuSeparator] : []),
       ...(pressedActions.length > 0 ? [...pressedActions, ContextMenuSeparator] : []),
       ...tableSettingActions,
     ],
     rotatingGroups: [
-      { name: t('feature.tabletop.contextMenu.createObject1'), icon: 'add_circle', actions: primaryCreateActions },
-      { name: t('feature.tabletop.contextMenu.createObject2'), icon: 'add_box', actions: secondaryCreateActions },
+      ...(floorPictureActions.length > 0
+        ? [
+            {
+              name: t('feature.tabletop.contextMenu.aliasFloorPicture'),
+              icon: 'wallpaper',
+              actions: floorPictureActions,
+            },
+          ]
+        : []),
+      ...(primaryCreateActions.length > 0
+        ? [{ name: t('feature.tabletop.contextMenu.createObject1'), icon: 'add_circle', actions: primaryCreateActions }]
+        : []),
+      ...(secondaryCreateActions.length > 0
+        ? [{ name: t('feature.tabletop.contextMenu.createObject2'), icon: 'add_box', actions: secondaryCreateActions }]
+        : []),
       ...(partyActions.length > 0
         ? [{ name: t('feature.gmTools.party.title'), icon: 'group', actions: partyActions }]
         : []),

@@ -2,11 +2,30 @@ import { confirmDialog } from '@axe/core/input/confirm-dialog';
 import { SyncObject } from '@axe/core/sync/decorator';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 
+/** What this seat is let do with room data, as the room's limits answer it. */
+export interface RoomDataSeat {
+  /** Whether this seat may put room data in place of the room's. */
+  mayBringIn(): boolean;
+  /** Tells this seat it may not. */
+  tellRefused(): void;
+}
+
+/** A seat let bring in any room data, as one is until the app says what the room lets it do. */
+const ANY_SEAT: RoomDataSeat = { mayBringIn: () => true, tellRefused: () => undefined };
+
 @SyncObject('reload-check')
 export class ReloadCheck extends TabletopObject {
   private reloadOK: boolean = true;
   private isAnswer: boolean = false;
   private isWithheldAnswer: boolean = false;
+  private refusalTold: boolean = false;
+
+  /**
+   * What this seat is let do with room data, asked before every question below and set where the app
+   * is put together: room data a seat may not bring in is refused, and the rest of the load stops as
+   * on declining, however the load came, agreed in advance included. The seat is told so once a load.
+   */
+  seat: RoomDataSeat = ANY_SEAT;
 
   /**
    * Gets ready for a file about to be loaded.
@@ -16,6 +35,7 @@ export class ReloadCheck extends TabletopObject {
    */
   reloadCheckStart(isOnline: boolean) {
     this.isWithheldAnswer = false;
+    this.refusalTold = false;
     if (isOnline) {
       this.reloadOK = true;
       this.isAnswer = false;
@@ -31,6 +51,7 @@ export class ReloadCheck extends TabletopObject {
    * overwrite nor the withheld question is asked again for this load.
    */
   agreeInAdvance() {
+    this.refusalTold = false;
     this.reloadOK = true;
     this.isAnswer = true;
     this.isWithheldAnswer = true;
@@ -42,6 +63,7 @@ export class ReloadCheck extends TabletopObject {
    * Later calls for the same load give the same answer without asking again.
    */
   answerCheck(): boolean {
+    if (!this.seatMayBringIn()) return false;
     if (!this.isAnswer) {
       this.reloadOK = confirmDialog(
         'プレイ中にルーム根幹設定を含むデータが入力されました\nこのデータを本当に読み込んでいいですか？ 古いデータは上書きされます'
@@ -57,6 +79,7 @@ export class ReloadCheck extends TabletopObject {
    * the rest of the load, the chat beside it included.
    */
   answerWithheldCheck(): boolean {
+    if (!this.seatMayBringIn()) return false;
     if (!this.isWithheldAnswer) {
       this.reloadOK =
         this.reloadOK &&
@@ -79,6 +102,34 @@ export class ReloadCheck extends TabletopObject {
     this.reloadOK = true;
     this.isAnswer = false;
     this.isWithheldAnswer = false;
+    this.refusalTold = false;
+  }
+
+  /**
+   * Whether what a load holds beside a room, kept as the room's own, as its settings and its lists,
+   * may go in: where this seat may bring in room data, and the load has not been declined so far.
+   * Refused here, the rest of the load goes on, as what else it holds is asked about on its own.
+   */
+  mayTakeRoomOwn(): boolean {
+    if (this.seat.mayBringIn()) return this.reloadOK;
+    this.tellRefusedOnce();
+    return false;
+  }
+
+  /** Whether this seat may bring in room data, ending the load as declining does where it may not. */
+  private seatMayBringIn(): boolean {
+    if (this.seat.mayBringIn()) return true;
+    this.reloadOK = false;
+    this.isAnswer = true;
+    this.isWithheldAnswer = true;
+    this.tellRefusedOnce();
+    return false;
+  }
+
+  private tellRefusedOnce(): void {
+    if (this.refusalTold) return;
+    this.refusalTold = true;
+    this.seat.tellRefused();
   }
 
   /** The answer so far for the current load, without asking; true until the user declines. */

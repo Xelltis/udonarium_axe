@@ -10,7 +10,8 @@
       "edit": "編集",
       "copy": "コピー",
       "yes": "はい",
-      "no": "いいえ"
+      "no": "いいえ",
+      "back": "戻る"
     },
     "dialog": {
       "confirmTitle": "確認",
@@ -68,10 +69,15 @@
       "characterImport": "キャラクター取り込み",
       "ownedCharacters": "所有キャラクター一覧",
       "targetList": "ターゲット一覧",
+      "characterRoster": "卓上のキャラクター",
+      "handOverview": "全員の手札",
       "roomSnapshot": "自動保存",
       "replay": "リプレイ",
       "popOut": "別のウィンドウで開く",
-      "soundSettings": "音の設定"
+      "joinWindow": "開いている別のウィンドウにタブで入れる",
+      "joinWindowChoose": "タブで入れる先のウィンドウ",
+      "soundSettings": "音の設定",
+      "closedOutOfSight": "見えなくなった物のパネルを閉じました"
     },
     "party": {
       "unnamed": "無名のパーティ"
@@ -275,6 +281,15 @@
       "disconnect": "切る",
       "port": "ブリッジの番号",
       "waiting": "ブリッジが動き出すまで、数秒ごとに探し続けます。",
+      "activity": {
+        "working": "動いています（{{tool}}）",
+        "workingQuiet": "動いています",
+        "waiting": "待っています"
+      },
+      "typing": {
+        "label": "AIが動いている間、チャットに「入力中」を出す",
+        "hint": "AIが発言やコマの移動などをしている間、部屋の全員のチャットに、AIが話す名前で「入力中」が出ます。この設定はこのブラウザにだけ覚えます"
+      },
       "state": {
         "idle": "つないでいません",
         "connecting": "ブリッジを探しています…",
@@ -337,7 +352,27 @@
         "apply_scene": "シーンを適用する",
         "send_scenario_text": "シナリオテキストを送る",
         "place_range": "射程を置く",
-        "remove_range": "射程を消す"
+        "remove_range": "射程を消す",
+        "check_chat": "送る前に確かめる",
+        "list_music": "音楽の一覧",
+        "list_room_snapshots": "スナップショットの一覧",
+        "save_room": "部屋を保存する",
+        "save_room_snapshot": "スナップショットを取る",
+        "describe_kinds": "物の種類を読む",
+        "list_objects": "物の一覧",
+        "get_object": "物を読む",
+        "set_piece_picture": "コマの絵を選ぶ",
+        "set_piece_effects": "コマの画像効果を変える",
+        "set_turn_order": "行動順を並べる",
+        "create_object": "物を作る",
+        "change_object": "物を書き換える",
+        "remove_object": "物を消す",
+        "act_on_object": "物を操作する",
+        "import_asset": "素材を取り込む",
+        "import_character": "キャラクターを取り込む",
+        "load_room": "部屋を読み込む",
+        "play_music": "BGMを流す",
+        "generate_map": "マップを作る"
       },
       "notice": {
         "startedRead": "{{name}} がAI連携をはじめました（読むだけ）",
@@ -629,7 +664,8 @@
         "load": "ホットバーを読み込む",
         "undoRead": "読み込む前のバーに戻す",
         "showHint": "ショートカットの説明を表示",
-        "fillFromHere": "ホットバーに入れる"
+        "fillFromHere": "ホットバーに入れる",
+        "share": "このページをチャットで配る"
       },
       "editor": {
         "title": "スロットの設定",
@@ -686,6 +722,9 @@
         "appearanceSize": "大きさ",
         "appearanceKeep": "変えない",
         "appearanceHint": "空欄の項目はそのままです。コマ画像と立ち絵はキャラクターが持つ画像の番号で、1 から数えます。大きさはマス数です。立ち絵は自分の画面だけに効きます。",
+        "pictureEffect": "画像効果",
+        "pictureEffectOwn": "組み合わせ：{{look}}",
+        "pictureEffectFromPiece": "コマの今の効果を写す",
         "menuCommand": "項目",
         "scene": "シーン"
       },
@@ -826,7 +865,8 @@
         "delete": "削除する"
       },
       "typeLight": "光源",
-      "typeAmbience": "環境エフェクト"
+      "typeAmbience": "環境エフェクト",
+      "typeFloorPicture": "敷き絵"
     },
     "media": {
       "jukebox": {
@@ -909,7 +949,14 @@
         "ownVolumeNote": "自分にだけ効き、このブラウザに保存されます",
         "roomVolumeHeading": "部屋の音量",
         "roomVolumeNote": "部屋の全員に効き、GM だけが変えられます",
-        "remove": "部屋から削除"
+        "remove": "部屋から削除",
+        "playJingle": "ジングルとして流す（1回流して、元の曲の続きに戻る）",
+        "jingleHeading": "ジングル",
+        "jingleArriving": "受信中…",
+        "jingleThenResume": "終わると「{{name}}」の続きに戻ります",
+        "jingleThenResumeUnnamed": "終わると前の曲の続きに戻ります",
+        "jingleThenStay": "終わると止まります",
+        "jingleSkip": "ジングルを飛ばす"
       },
       "miniJukebox": {
         "stopped": "— 停止中 —",
@@ -1186,12 +1233,66 @@
           "pop": "弾む",
           "slide": "すべり込む",
           "wave": "波打つ",
-          "shake": "震える"
+          "shake": "震える",
+          "custom": "自由な入場",
+          "decode": "デコーダー"
         },
+        "letterHeading": "文字ごとの動き",
+        "letterPresets": {
+          "type": "タイプ",
+          "fade": "ふわっと",
+          "pop": "弾む",
+          "wave": "波打つ",
+          "dive": "飛び込み",
+          "slam": "叩きつけ",
+          "decode": "デコード"
+        },
+        "letterDetail": "細かく決める",
+        "letterOrder": "順番",
+        "letterOrders": {
+          "forward": "先頭から",
+          "reverse": "末尾から",
+          "center": "中央から"
+        },
+        "letterDir": "向き",
+        "letterDirs": {
+          "own": "既定",
+          "up": "上へ",
+          "down": "下へ",
+          "left": "左へ",
+          "right": "右へ"
+        },
+        "letterDist": "距離(%)",
+        "letterTilt": "傾き(°)",
+        "letterTiltMode": "傾け方",
+        "letterTiltModes": {
+          "alternate": "交互",
+          "uniform": "そろえる"
+        },
+        "letterExit": "文字の退場",
+        "letterExits": {
+          "none": "なし",
+          "fade": "消える",
+          "shrink": "縮む",
+          "rise": "上へ抜ける",
+          "back": "来た道を戻る"
+        },
+        "letterExitMs": "退場(ms)",
+        "letterFromHeading": "自由な入場の始まりの姿",
+        "letterFromX": "横(字)",
+        "letterFromY": "縦(字)",
+        "letterFromScale": "大きさ(倍)",
+        "letterFromRotate": "回転(°)",
+        "letterFromOpacity": "不透明(%)",
+        "letterFromBlur": "ぼかし(px)",
+        "letterCurve": "入り方",
+        "letterReset": "細かい設定を既定に戻す",
+        "letterLate": "最後の字が出きる前にこのレイヤーが終わります。間隔か長さを縮めるか、レイヤーを長く出してください",
         "portraitSlot": "再生した人の立ち絵を出す",
         "portraitSlotHint": "チャットから再生したときは発言したキャラの立ち絵を出します。いないときはこの層の画像を、それもなければ影絵を出します。",
         "insertSpeakerName": "名前を入れる",
-        "speakerNameHint": "{character} が再生した人の名前になります"
+        "speakerNameHint": "{character} が再生した人の名前になります",
+        "clockWordsHint": "{time} が今の時刻、{elapsed} が出てからの時間、{remaining} が自動で閉じるまでの残り時間になります"
       },
       "djDeck": {
         "open": "DJデッキを開く",
@@ -1274,15 +1375,31 @@
     "card": {
       "hand": {
         "title": "手札 {{count}}枚",
+        "titleOf": "{{name}}の手札 {{count}}枚",
+        "whose": "どの手札を使うか",
         "unnamed": "（無名）",
         "empty": "手札がありません",
         "playFaceUp": "表向きで場に出す",
         "playFaceDown": "裏向きで場に出す",
         "give": "相手に渡す",
         "giveTo": "渡す相手",
-        "drawFromOther": "相手の手札から引く",
         "discardPairs": "ペアを捨てる",
-        "noPairs": "同じ数字の組がありません"
+        "noPairs": "同じ数字の組がありません",
+        "discardHand": "手札を全部捨てる",
+        "discardHandConfirm": "手札の {{count}} 枚を全部捨てます。カードは裏向きのまま 1 つの山にまとめて場に出ます。",
+        "sortBy": "並べ方",
+        "sortManual": "手で並べた順",
+        "sortSuit": "スートの順",
+        "sortRank": "数字の順",
+        "sortName": "名前の順",
+        "reveal": "公開する",
+        "hide": "伏せる",
+        "revealed": "公開中",
+        "revealHand": "手札を公開する",
+        "hideHand": "手札を伏せる",
+        "noneToReveal": "伏せている札がありません",
+        "noneToHide": "公開中の札がありません",
+        "revealHandConfirm": "手札の{{count}}枚を全員に公開します。"
       },
       "title": "カード",
       "settingTitle": "カード設定",
@@ -1296,7 +1413,9 @@
         "text": "カード文章",
         "textHint": "ルビは |漢字《かんじ》、引用は行頭の > で指定できます。",
         "fontSize": "文字サイズ",
-        "fontColor": "文字色"
+        "fontColor": "文字色",
+        "backText": "裏の文字",
+        "backTextHint": "表の見えない人に、裏の絵の上に出ます。全員に届くので、秘密は書かないでください。文字サイズと文字色は表と同じです。"
       },
       "drawDialog": {
         "title": "カードを引く",
@@ -1309,6 +1428,7 @@
         "faceDown": "裏にする",
         "showSelfOnly": "自分だけ見る",
         "toHand": "手札に加える",
+        "toHandOf": "…の手札に加える",
         "createStack": "重なったカードで山札を作る",
         "overlappingToHand": "重なったカードを手札に加える",
         "editCard": "カードを編集",
@@ -1323,19 +1443,30 @@
         "drewFromHand": "{{to}} が {{from}} の手札から 1 枚引きました",
         "gaveFromHand": "{{from}} が {{to}} に手札を 1 枚渡しました",
         "handedOver": "{{name}} が {{from}} の手札 {{count}} 枚を {{to}} に引き継ぎました",
-        "discardedPairs": "{{name}} が {{ranks}} のペアを捨てました"
+        "discardedPairs": "{{name}} が {{ranks}} のペアを捨てました",
+        "discardedHand": "{{name}} が手札を全部捨てました（{{count}} 枚）",
+        "revealedHand": "{{name}} が手札を公開しました（{{count}} 枚）",
+        "hidHand": "{{name}} が手札を伏せました",
+        "movedBetweenHands": "{{name}} が {{from}} の手札から {{to}} の手札へカードを1枚移しました",
+        "putIntoHand": "{{name}} が {{to}} の手札にカードを1枚入れました"
       },
-      "drawPanel": {
-        "title": "相手の手札から引く",
-        "pickPlayer": "引く相手を選んでください",
-        "noPlayers": "手札を持っている参加者がいません",
-        "cardCount": "{{count}} 枚",
-        "back": "相手を選び直す",
-        "pickCard": "引くカードを選んでください",
-        "absentHands": "退室した人の手札",
+      "overview": {
+        "hint": "札をほかの人の欄へドラッグすると渡します。ほかの人の札は、押すか自分の欄へドラッグすると引けます。",
+        "gmHint": "GMはほかの人の札を別の人の欄へ移せます。",
+        "readOnly": "見学のあいだは見るだけです。",
+        "noHands": "手札を持てる参加者がいません",
+        "cardCount": "{{count}}枚",
+        "mine": "自分",
+        "kept": "非公開（表はGMと持ち主にだけ見えています）",
+        "draw": "このカードを引く",
+        "absentHands": "退室した人・消えたキャラクターの手札",
+        "character": "コマ",
+        "goneCharacter": "消えたキャラクター",
+        "characterHandsKept": "このサーバーでは、キャラクターの手札の表が持ち主に届きません。表を見られるのはGMだけです。",
+        "olderSeats": "古い版のAxeで入っている席があります。古い版の席では、自分のコマの手札が見えず、GMにはキャラクターの手札が退室した人の手札に見えます。",
         "handOver": "引き継がせる",
         "handOverTo": "引き継ぐ相手",
-        "handOverConfirm": "{{from}} の手札 {{count}} 枚を {{to}} に引き継ぎます。カードは伏せたまま移ります。"
+        "handOverConfirm": "{{from}} の手札{{count}}枚を {{to}} に引き継ぎます。カードは伏せて移ります（全員公開の部屋では表のまま）。"
       },
       "deckDialog": {
         "hint": "同じタグを付けた画像 1 枚につきカード 1 枚を作り、1 つの山札にまとめます。",
@@ -1363,13 +1494,7 @@
         "width": "幅",
         "height": "高さ",
         "fontSize": "文字サイズ",
-        "altitude": "高度",
-        "format": "表示"
-      },
-      "format": {
-        "plain": "通常",
-        "formatted": "整形",
-        "hint": "行の先頭の # で見出し、- や 1. でリスト、> で引用になります。` で囲むとコードになり、``` の行で挟むとコードの段落になります。"
+        "altitude": "高度"
       }
     },
     "cardStack": {
@@ -1409,13 +1534,20 @@
         "breakStack": "山札を崩す",
         "deleteStack": "山札を削除する",
         "dealAll": "全員に配り切る",
+        "dealToChosen": "相手を選んで配り切る…",
         "copySchema": "一番上のカードの項目を全カードにコピー"
       },
       "message": {
         "dealt": "カードを {{players}} 人に {{count}} 枚配りました",
+        "dealtTo": "カードを {{names}} の {{players}} 人に {{count}} 枚配りました",
         "noSeats": "配れる参加者がいません",
         "dealWithheld": "表の見えないカードがあるため、ジョーカーを見分けられません。ジョーカーも全部配られます。{{askGm}}このまま配りますか？",
         "dealWithheldAskGm": "GMに配ってもらうこともできます。"
+      },
+      "dealPanel": {
+        "title": "相手を選んで配り切る",
+        "pick": "配る相手にチェックを入れてください",
+        "deal": "配る"
       }
     },
     "coin": {
@@ -1866,7 +1998,9 @@
       "own": "手番のコマへ画面を移す: 自分のキャラクターだけ",
       "none": "手番のコマへ画面を移す: 移さない",
       "firstNotice": "手番のコマへ画面を移しました。メニューの「手番のコマへ画面を移す」で、自分のキャラクターだけにしたり移さないようにしたりできます",
-      "stop": "移さない"
+      "stop": "移さない",
+      "gatherOn": "GMの合図で画面を移す: 移す（クリックで移さない）",
+      "gatherOff": "GMの合図で画面を移す: 移さない（クリックで移す）"
     },
     "turnOrder": {
       "title": "行動順",
@@ -2120,6 +2254,9 @@
         "hide": "非表示",
         "nonTalk": "発言しない",
         "pieceSetting": "コマ設定",
+        "pieceSize": "コマの大きさ",
+        "pieceSizeCells": "{{cells}}マス",
+        "pieceSizeHint": "卓の上でコマが何マスぶんの幅になるかです。基本情報のsizeと同じ値で、スライダーでも数字でも変えられます",
         "specifyKomaSize": "コマ画像の大きさを指定",
         "komaWidth": "幅",
         "komaHeight": "高さ",
@@ -2234,6 +2371,12 @@
         "targeted": "{{count}}体をターゲットにしました",
         "targetedOne": "{{name}} をターゲットにしました",
         "targetsCleared": "ターゲットを全部外しました",
+        "targetedAll": "卓のコマ{{count}}体をターゲットにしました",
+        "nothingOnTable": "ターゲットにできるコマが卓にいません",
+        "targetedSide": "{{name}} と同じ陣営の{{count}}体をターゲットにしました",
+        "noSideBase": "陣営の基準にするコマを選んでから Alt+Shift+T を押してください",
+        "onNoSide": "{{name}} はどの陣営にも入っていません",
+        "nothingOnSide": "{{name}} と同じ陣営のコマが卓にいません",
         "nothingToTarget": "キャラクターのコマを選んでから T を押してください",
         "disclosedToAll": "{{count}}個の公開範囲を全員にしました",
         "disclosedToGm": "{{count}}個の公開範囲をGMのみにしました",
@@ -2272,6 +2415,8 @@
           "zoom": "近づく・離れる",
           "target": "選んだキャラクターだけをターゲットにする",
           "clearTargets": "ターゲットを全部外す",
+          "targetAll": "卓のコマを全部ターゲットにする",
+          "targetSide": "選んだコマと同じ陣営のコマを全部ターゲットにする",
           "nextTarget": "反対側のコマを近い順に1体ずつターゲットにする",
           "disclosure": "選んだコマの公開範囲を切り替える（GMのみ⇔全員）",
           "ruler": "物差しを持つ・しまう",
@@ -2288,7 +2433,8 @@
           "snap": "回している間、45°ごと（ヘクスは30°ごと）にそろえる",
           "turnHandle": "台座を囲む輪のつまみで向きを変える",
           "rollHandle": "立ち絵の右のつまみで前後に傾ける",
-          "standUpright": "傾けるつまみで、まっすぐに戻す"
+          "standUpright": "傾けるつまみで、まっすぐに戻す",
+          "openSheet": "コマの詳細（キャラクターシート）を開く"
         },
         "hotbar": {
           "fire": "その番号の枠を撃つ",
@@ -2313,6 +2459,8 @@
           "torch": "明かりを点ける・消す",
           "target": "前にいるコマをターゲットにする",
           "clearTargets": "ターゲットを全部外す",
+          "targetAll": "卓のコマを全部ターゲットにする",
+          "targetSide": "自分のコマと同じ陣営のコマを全部ターゲットにする",
           "cast": "エフェクトの対象選びを決める",
           "escape": "正面に向き直す・対象選びをやめる・卓に戻る",
           "look": "ドラッグで見回す"
@@ -2393,7 +2541,10 @@
         "audioLimit": "音源は{{mb}}MBまで",
         "imageLimit": "画像は{{mb}}MBまで",
         "modelLimit": "3Dモデルは{{mb}}MB・三角形{{triangles}}個まで",
-        "separator": "、"
+        "separator": "、",
+        "shrunkOne": "zipの中の大きすぎた画像1枚を、{{mb}}MBに収まるよう縮めて読み込みました",
+        "shrunkMany": "zipの中の大きすぎた画像{{count}}枚を、{{mb}}MBに収まるよう縮めて読み込みました",
+        "sentenceSeparator": "。"
       },
       "removal": {
         "imageTitle": "画像を削除",
@@ -2444,6 +2595,7 @@
         "viewFirstPerson": "このコマの視点で見る",
         "shareFirstPerson": "全員をこのコマの視点にする",
         "stopSharingFirstPerson": "全員の共有視点を解除する",
+        "gatherViews": "全員の画面をこのコマへ移す",
         "followFromBehind": "このコマを後ろから追う",
         "stopFollowing": "後ろから追うのをやめる",
         "planMove": "移動",
@@ -2458,6 +2610,9 @@
         "hideNameOn": "☑ 名前を隠す",
         "hideNameOff": "☐ 名前を隠す",
         "hideNameGmOnly": "（GMのみ）",
+        "holdHand": "手札を持たせる",
+        "releaseHand": "手札を外す",
+        "releaseHandEmptyOnly": "（手札が空のときだけ）",
         "hideBuffOn": "☑ バフを隠す",
         "hideBuffOff": "☐ バフを隠す",
         "npcOn": "☑ NPC にする",
@@ -2584,7 +2739,7 @@
         "successNoImage": "キャラコマを生成しました（画像は取得できなかったため、後から設定してください）。",
         "systemUnknown": "取り込みました。倉庫のデータは URL を貼ると、特技表とチャットパレットも一緒に入ります。",
         "sourceAppspot": "キャラクターシート倉庫(character-sheets.appspot.com)：JSONまたはキャラURLを貼り付け（自動取得）",
-        "sourceYtsheet": "ゆとシートⅡ(SW2.5)：キャラURLを貼り付け（自動取得）、または ?mode=json のJSONを貼り付け",
+        "sourceYtsheet": "ゆとシートⅡ(SW2.5・AR2E)：キャラURLを貼り付け（自動取得）、または ?mode=json のJSONを貼り付け",
         "unsupported": "対応していないURLです。ココフォリアのコマJSONを貼り付けてください。",
         "unsupportedCharaxiv": "CharaXivのURL取得には未対応です。CharaXivの「ココフォリア用コピー」で出力したJSONを貼り付けてください。",
         "fetchFailed": "取得に失敗しました。通信エラーかURLが正しくない可能性があります。生JSONの貼り付けもお試しください。",
@@ -2623,7 +2778,7 @@
             "ccfolia": "システム非依存（出力元サービスのシステムに依存）",
             "charasheet": "全ホストシステムを汎用取り込み（★は専用最適化）",
             "appspot": "全ホストシステムを汎用取り込み（★は専用最適化・サイフィク系は特技表）",
-            "ytsheet": "ソード・ワールド2.5 専用取り込み",
+            "ytsheet": "ソード・ワールド2.5・アリアンロッドRPG 2E 専用取り込み",
             "charaxiv": "ココフォリア用コピー経由で取り込み"
           }
         }
@@ -2640,6 +2795,79 @@
         "title": "{{name}} のメモ",
         "placeholder": "持ち物やフラグなど、このコマについて書いておくこと",
         "hint": "コマにポインタを乗せたときのカードでも、ステータスと切り替えて読めます。"
+      },
+      "pictureEffect": {
+        "menu": "画像効果",
+        "chooseInDetail": "詳しく選ぶ…",
+        "clear": "外す",
+        "family": {
+          "color": "色",
+          "glow": "縁",
+          "fade": "透け",
+          "motion": "動き",
+          "blink": "明滅"
+        },
+        "kind": {
+          "tint": "色を重ねる",
+          "mono": "白黒",
+          "sepia": "セピア",
+          "silhouette": "影",
+          "dark": "暗く",
+          "invert": "反転",
+          "glow": "光る縁",
+          "ghost": "透ける",
+          "tremble": "震える",
+          "sway": "揺れる",
+          "float": "浮く",
+          "pulse": "脈打つ",
+          "wobble": "ふらつく",
+          "hop": "弾む",
+          "blink": "点滅",
+          "flash": "色の明滅",
+          "shine": "縁の明滅"
+        },
+        "preset": {
+          "poison": "毒",
+          "bleeding": "出血",
+          "burning": "燃焼",
+          "paralysis": "麻痺",
+          "sleep": "睡眠",
+          "petrified": "石化",
+          "confusion": "混乱",
+          "charm": "魅了",
+          "fear": "恐怖",
+          "blind": "暗闇",
+          "silence": "沈黙",
+          "slow": "鈍足",
+          "dying": "瀕死",
+          "invisible": "透明化",
+          "excited": "興奮",
+          "floating": "浮遊",
+          "unidentified": "正体不明",
+          "blessed": "祝福"
+        },
+        "partFollowsBody": "部位は本体の画像効果で描かれます",
+        "colour": {
+          "red": "赤",
+          "orange": "橙",
+          "yellow": "黄",
+          "green": "緑",
+          "blue": "青",
+          "purple": "紫",
+          "pink": "桃",
+          "gray": "灰",
+          "white": "白",
+          "black": "黒"
+        },
+        "panel": {
+          "presets": "状態から選ぶ",
+          "none": "なし",
+          "colour": "色",
+          "ownColour": "ほかの色を選ぶ",
+          "noPicture": "コマに画像がありません",
+          "fromAilments": "状態異常の見た目も重ねています",
+          "fromState": "{{name}}の見た目で表示中"
+        }
       }
     },
     "light": {
@@ -2850,6 +3078,7 @@
       "action": {
         "createCharacter": "キャラクターを作成",
         "createMask": "マップマスクを作成",
+        "createFloorPicture": "敷き絵を作成",
         "createTerrain": "地形を作成",
         "createNote": "共有メモを作成",
         "createBlankCard": "ブランクカードを作成",
@@ -3026,6 +3255,7 @@
         "aliasTerrain": "地形",
         "aliasCharacter": "キャラクター",
         "aliasMask": "マスク",
+        "aliasFloorPicture": "敷き絵",
         "aliasTextNote": "メモ",
         "aliasRange": "射程",
         "aliasDiceSymbol": "ダイス",
@@ -3045,6 +3275,10 @@
         "tiledTextureOff": "テクスチャを引き伸ばしに戻す",
         "doorOpen": "扉を開く",
         "doorClose": "扉を閉じる",
+        "doorLocked": "鍵がかかっていて開かない",
+        "doorLock": "扉に鍵をかける",
+        "doorUnlock": "扉の鍵を開ける",
+        "doorLockUnaware": "鍵のかかる扉を知らない版の参加者が{{count}}人います。その画面では、この扉も手で開きます。",
         "doorStyle": "扉の開き方",
         "doorStyleNone": "扉ではない",
         "doorStyleSwing": "開き戸",
@@ -3669,6 +3903,14 @@
         "empty": "ターゲットにできるコマがありません",
         "emptyHint": "卓の上にいるコマが、ここに並びます。"
       },
+      "characterRoster": {
+        "press": "{{name}} を選んで、視点を移す",
+        "turn": "手番のコマ",
+        "hiddenFromInventory": "インベントリ非表示",
+        "unnamed": "（無名）",
+        "empty": "卓の上に見えるキャラクターがいません",
+        "emptyHint": "卓に置いたキャラクターのうち、自分から見えるものがここに並びます。"
+      },
       "targetBand": {
         "count": "ターゲット {{count}}体",
         "clear": "すべて外す",
@@ -3700,7 +3942,33 @@
         "scopeOwn": "この画面だけ",
         "scopeRoom": "部屋・GM",
         "scopeTable": "テーブル・GM",
-        "whenFlat": "2D のとき"
+        "whenFlat": "2D のとき",
+        "sectionTopDown": "真上から見るときの見せ方",
+        "topDown_northUp": "北を上に固定する",
+        "topDown_bare": "コマの台座と影を隠す",
+        "topDown_labelsBelow": "名前とバーをコマの下に出す",
+        "topDownHint": "真上から見ているあいだだけ効き、この画面だけに残ります。一人称や三人称で見ているあいだは効きません。台座を隠しても、ターゲットや向きの印は残ります。"
+      },
+      "topDownLook": {
+        "advise": "このテーブルで勧める見せ方",
+        "adviseHint": "真上から見ている人にだけ効きます。推奨ビューが3Dのテーブルでも書けます。従うかどうかは、各自が卓上ディスプレイの「テーブルの勧め」で選びます。",
+        "adviceHere": "このテーブルの勧め：{{look}}",
+        "adviceNone": "このテーブルに勧めはありません",
+        "following": "勧めに従って見ています",
+        "notFollowing": "自分の見せ方で見ています",
+        "follow": "このテーブルで従う",
+        "stopFollowing": "従うのをやめる",
+        "treatment": "テーブルの勧め",
+        "treatment_ask": "そのつど聞く",
+        "treatment_always": "いつも従う",
+        "treatment_never": "従わない",
+        "treatmentHint": "「そのつど聞く」では、勧めのあるテーブルを真上から見たときに、従うかを画面の下で尋ねます。従うのはそのテーブルにいるあいだだけで、ページを読み直すと元に戻ります。",
+        "plain": "3つとも使わない",
+        "short_northUp": "北を上に固定",
+        "short_bare": "台座と影を隠す",
+        "short_labelsBelow": "名前とバーを下に",
+        "askNotice": "このテーブルでは、真上から見るときの見せ方として「{{look}}」が勧められています。",
+        "changedNotice": "このテーブルの勧めが「{{look}}」に変わりました。勧めに従って見せています。"
       },
       "trigger": {
         "unnamed": "仕掛け",
@@ -3752,6 +4020,11 @@
       "diagonalMove_alternating": "1 マス・2 マスを交互に数える",
       "diagonalMove_double": "常に 2 マスとして数える",
       "diagonalMoveHint": "交互に数えると、1 回目の斜めが 1 マス、2 回目が 2 マスになる。",
+      "moveRounding": "移動のマス数の端数",
+      "moveRounding_down": "切り捨てる",
+      "moveRounding_up": "切り上げる",
+      "moveRounding_nearest": "四捨五入する",
+      "moveRoundingHint": "移動力を1マスの距離で割ったときや、移動の種類の倍率・上限を当てたときに、マス数が整数にならない場合の扱い。2.5マスなら、切り捨てで2マス、切り上げと四捨五入で3マスになる。グリッドなしの卓で折れ線を引く移動は端数のまま測る。",
       "piecesShareCells": "同じマスに複数のコマを置ける（切ると、他のコマがいるマスは移動先に出さない）",
       "samePartyPassage": "同じパーティのコマ",
       "otherPartyPassage": "別のパーティのコマ",
@@ -3807,6 +4080,12 @@
       "turnTick": "ほかの人の手番でティックを鳴らす",
       "turnTickHint": "ほかの人のキャラクターやNPCの手番が始まると、ほかの全員の画面で控えめに一音鳴ります。",
       "speechBubblesHint": "卓上のキャラクターとして話した公開の行が、そのコマの上に数秒出ます。「」があればその中だけを出します。秘話・シークレット・ダイスやコマンドの行は出ません。各自はツールバーで自分の画面だけ隠せます",
+      "sectionHandReveal": "手札の公開",
+      "handReveal": "手札を見せる方式",
+      "handReveal_each": "各自で選ぶ",
+      "handReveal_all": "全員公開",
+      "handReveal_none": "公開しない",
+      "handRevealHint": "「各自で選ぶ」では、持ち主が手札の札を1枚ずつ公開したり伏せたりできます。「全員公開」では全員の手札がいつも表になり、「公開しない」では誰も公開できません。変えると、今ある手札もすぐにそろいます",
       "sectionControllerResources": "リモコンに出す数値とリソース",
       "controllerResourcesShowAll": "すべて出す",
       "controllerResourcesHideAll": "すべて外す",
@@ -3819,6 +4098,7 @@
       "facingMark_arrow": "矢尻で示す",
       "facingMarkHint": "2Dモードでコマを回せるようにします。矢尻はカメラ追従のまま向きだけを示し、3Dモードでも出ます",
       "tab_general": "一般",
+      "tab_players": "プレイヤーの操作",
       "tab_battle": "戦闘",
       "tab_move": "移動",
       "tab_archive": "自動保存",
@@ -3878,9 +4158,16 @@
       "sectionScreenAndWindows": "画面とウィンドウ",
       "sectionView3d": "3D表示",
       "imageBillboard": "コマ画像を常にカメラに向ける",
+      "sectionAilmentLooks": "状態異常の見た目",
+      "ailmentLooksOnPictures": "状態異常を絵に映す",
+      "ailmentLooksOnPicturesHint": "状態異常の一覧で見た目を決めた状態がコマに付いている間、その画像効果をコマの絵に出します。同じ系統の画像効果を手で付けてあれば、そちらを出します。バフを隠したコマには出しません。",
       "sectionSheet": "キャラクターシート",
       "resourceSliderByDefault": "数値リソースにスライダーを既定で出す",
       "resourceSliderByDefaultHint": "項目ごとに出す・出さないを選んだリソースは、その選択に従います。コマのメニューの「表示と扱い」から、そのコマのリソースをまとめて切り替えられます。",
+      "sectionPieceBars": "コマの頭上のバー",
+      "pieceGaugeNames": "全コマの頭上に出すリソース",
+      "pieceGaugeNamesPlaceholder": "例: HP,MP,SAN",
+      "pieceGaugeNamesHint": "リソースの名前をカンマで区切って並べると、その名前の項目がどのコマでも頭上にバーで出ます。シートの詳細設定で「コマにバーを表示」を外した項目は出ません。空のときは、項目ごとの設定だけで決まります。",
       "tickerHint": "チャット入力欄の「ティッカー」ボタンを入れて送った発言を、画面の四辺へ流します。",
       "sectionMeasure": "画面の実測",
       "measureHint": "ID-1 規格のカードを物差しに、この画面の実寸を測ります。測った値はこの画面のこのセッションにだけ残ります。",
@@ -3960,6 +4247,23 @@
       "stampRulesHint": "スタンプを押すと、使える・使えないが切り替わります。使えなくしても、すでに送られたものはそのまま見えます。",
       "stampAllowAll": "すべて使える",
       "stampDenyAll": "すべて使えない",
+      "guestReactions": "見学もリアクションを付けられるようにする",
+      "guestReactionsHint": "見学は、自分に見える発言にリアクションを付けたり外したりできます。切ったあとも、見学は自分が付けたリアクションを外せます。",
+      "playLimitsServerBehind": "部屋のサーバーの版が古いため、まだ選べず、入っていても効きません。サーバーが更新されると選べるようになります。",
+      "playLimitsOlderSeats": "この設定を知らない古い版のAxeで入っている席があります（{{names}}）。その席の画面では効きません。",
+      "boardKeptToMaster": "この部屋では盤面を変えられるのはGMだけなので、ファイルの中の地形・マップマスク・テーブルなどは置きませんでした。",
+      "makingKeptFromPlayers": "この部屋でプレイヤーが卓に出せるのは自分のキャラクターと射程だけなので、ファイルの中のほかの物は置きませんでした。",
+      "roomKeptFromPlayers": "この部屋ではプレイヤーの操作に制限があるので、部屋のデータは読み込みませんでした。読み込みはGMに頼んでください。",
+      "pieceKeptFromPlayers": "この部屋ではプレイヤーは卓に物を作れないので、コマは作りませんでした。画像やモデルは一覧に入っています。",
+      "speakerKeptToOwnPieces": "この部屋ではPLは自分のコマとみんなのコマとしてだけ発言できるので、この発言は送りませんでした。",
+      "sectionPlayLimits": "プレイヤーの操作を絞る",
+      "playLimitsHint": "どれも、部屋に入っているPLにだけ効きます。GMは何も絞られません。ひとりで遊ぶときと部屋に入る前は効きません。スイッチの動作と、交戦エリアなどのゲームの決まりが起こす変更は、PLの画面で起きても止めません。どれかを入れると、PLは部屋のデータの読み込みとスナップショットの復元もできなくなります。制限はPLの画面が守るもので、改造した画面までは止められません。",
+      "plOwnPiecesOnly": "PLが動かす・書き換える・話者にするのは、自分のコマとみんなのコマだけにする",
+      "plOwnPiecesOnlyHint": "みんなのコマは、オーナーがいなくてNPCの印が無いコマです。ほかのPLのコマとGMのコマ（オーナーがいなくてNPCの印があるコマを含む）は、読めても動かせず、シートも書き換えられず、話者にもできません。自分の物にできるのも、みんなのコマだけです。t:とt&で狙ったコマへの増減は通ります。",
+      "boardByMaster": "盤面を変えられるのはGMだけにする",
+      "boardByMasterHint": "盤面は、地形・マップマスク・テーブル設定・テーブルの作成と切り替え・環境エフェクト・機能塗り・地面・置いた光源です。PLもテーブル設定を開いて読めます。扉の開け閉めとスイッチを押すことは、PLもできます。",
+      "plMakesNothing": "PLに作るメニューを出さない",
+      "plMakesNothingHint": "PLは卓に物を作れず、複製もできません。「重なったカードで山札を作る」「山札を人数分に分割する」「手札を全部捨てる」も、卓に新しい山札を置くのでできません。画像やモデルをドロップしても、コマはできません。自分のキャラクターの持ち込み（作成・シートの取り込み・キャラクターのファイル）と、射程を置くことはできます。",
       "moveKinds": "移動の種類",
       "moveKindsPlaceholder": "例: 全力:3:,通常:1:,制限:1:3",
       "moveKindsHint": "「名前:倍率:上限(m)」をカンマで区切って並べます。移動力に倍率をかけ、上限を書いた種類はその距離までにします。上限が要らなければ空欄にします。先頭の種類が既定で、経路を決めて動かすときに帯で選び替えられます。空欄なら移動力どおりの1種類だけです。",
@@ -4160,7 +4464,8 @@
         "inviteFailed": "部屋のサーバーから招待をもらえませんでした。しばらくしてから開き直してください",
         "inviteExpires": "この招待は{{date}}まで使えます。決まるのは、ログインした人が初めて入るときの役割です",
         "deleteRoom": "部屋を削除",
-        "deleteRoomHint": "部屋にいる全員が退室し、部屋はサーバーから消えます。削除できるのは部屋のGMだけです"
+        "deleteRoomHint": "部屋にいる全員が退室し、部屋はサーバーから消えます。削除できるのは部屋のGMだけです",
+        "serverBehind": "部屋のサーバーが古い版のため、一部の機能は使えません。サーバーが更新されると使えるようになります"
       },
       "lobby": {
         "title": "ロビー",
@@ -4241,6 +4546,8 @@
         "reconnecting": "再接続を試みます...",
         "lastReconnect": "再接続はこれで最後です。つながらないときは、少し置いてからページを再読み込みしてください。",
         "sameNameMember": "別のタブでこの部屋に入っているか、前の接続がまだ切れていません。別のタブを閉じるか、少し待ってから入り直してください",
+        "lobbyAdrift": "部屋の一覧に戻れていません。部屋ではそのまま遊べますが、一覧にこの部屋が出ないことがあります。入り直しは続けています",
+        "roomRejoinGaveUp": "部屋から外れたあと、何度か入り直しましたが戻れませんでした。待機に戻ります。回線を確かめてから、部屋の一覧か招待リンクから入り直してください",
         "roomServerProtocolMismatch": "新しい版のAxeが公開されています。ページを再読み込みしてください",
         "roomServerWrongPassword": "パスワードが違います",
         "roomServerNotFound": "部屋が見つかりません。閉じられたか、保持期間が過ぎて消えました",
@@ -4262,7 +4569,7 @@
         "notGameMaster": "この部屋のGMではないため、削除できません",
         "failed": "部屋を削除できませんでした。しばらくしてから、もう一度試してください"
       },
-      "waitingForPreviousConnection": "前の接続が切れるのを待っています（最長1分ほど）",
+      "waitingForPreviousConnection": "前の接続が切れるのを待っています（最長2分ほど）",
       "peerCursor": {
         "noSignal": "{{name}} さんからあなたへの接続確認信号が{{seconds}}秒以上受信できません。通信障害の可能性があります。",
         "reconnected": "あなたと {{name}} さんの接続を確認しました。",
@@ -4281,7 +4588,14 @@
         "roomServer": "部屋のサーバー",
         "relayed": "中継サーバー経由",
         "heardAt": "部屋のサーバーに最後に応答が届いた時刻",
-        "relayedHint": "中継サーバー経由の接続があります。直接つながらない回線のため、遅くなりやすい状態です。"
+        "relayedHint": "中継サーバー経由の接続があります。直接つながらない回線のため、遅くなりやすい状態です。",
+        "drops": {
+          "title": "切断の履歴",
+          "line": "{{at}} から {{length}}",
+          "seconds": "{{s}}秒",
+          "minutes": "{{m}}分{{s}}秒",
+          "hours": "{{h}}時間{{m}}分"
+        }
       },
       "peerReconnect": {
         "retrying": "{{name}} さんとの接続が切れました。再接続しています…",
@@ -4372,6 +4686,18 @@
         "undoNone": "そのあと変更されたため、元に戻せませんでした",
         "undoneNotice": "リセットを元に戻しました（{{restored}}体）"
       },
+      "aim": {
+        "none": "対象が未選択です",
+        "noneOnTable": "向けられるコマが卓にいません",
+        "noSpeakerPiece": "陣営は発言者のコマで決まります",
+        "speakerOnNoSide": "発言者のコマはどの陣営にも入っていません",
+        "noneOnSide": "同じ陣営のコマが卓にいません",
+        "noneInParty": "パーティ「{{name}}」のコマが卓にいません",
+        "mixed": "1行に書けるターゲットの集め方は1つです",
+        "picks": "1行に書ける rand は1つです",
+        "count": "rand で選べる数は1〜20です",
+        "repeatsAtOnce": "重複ありの rand と範囲は一緒に使えません"
+      },
       "window": {
         "scrollNewCount": "{{count}}件の新着メッセージ",
         "scrollLatest": "最新メッセージへ移動",
@@ -4384,9 +4710,13 @@
         "diceTableSetting": "ダイス表設定",
         "chatSetting": "チャット設定",
         "titleWithTab": "チャットウィンドウ - {{tab}}",
-        "noTarget": "対象が未選択です",
         "writingOthers": "他 {{count}} 人 入力中",
-        "titleWithCount": "{{title}}（{{count}}）"
+        "titleWithCount": "{{title}}（{{count}}）",
+        "paletteUnderInput": "入力欄の下のチャットパレット",
+        "showPaletteUnderInput": "パレットを入力欄の下に出す",
+        "hidePaletteUnderInput": "入力欄の下のパレットを隠す",
+        "paletteUnderInputNoSpeaker": "キャラクターとして話すと、そのチャットパレットがここに出ます",
+        "paletteUnderInputEmpty": "このキャラクターのチャットパレットには行がありません"
       },
       "search": {
         "button": "検索",
@@ -4486,7 +4816,8 @@
       },
       "tab": {
         "unnamedCharacter": "無名のキャラクター",
-        "player": "プレイヤー"
+        "player": "プレイヤー",
+        "systemName": "システム"
       },
       "sample": {
         "tutorialName": "チュートリアル",
@@ -4588,8 +4919,8 @@
         "noCharacterSelected": "キャラクターが選択されていません",
         "inputHint": "行をクリックで入力、2回で送信",
         "indexTitle": "インデックス",
-        "noTarget": "対象が未選択です",
         "headingBullet": "◆",
+        "subheadingBullet": "■",
         "fold": "この見出しを畳む",
         "unfold": "この見出しを開く",
         "foldAll": "すべての見出しを畳む",
@@ -4656,7 +4987,9 @@
         "ruby_size_large": "大きめ",
         "rubyHint": "チャット、ノベルモード、共有メモ、書き出すログのルビに効きます。この設定はこの端末だけのものです",
         "richInput": "書式つきの入力欄を使う",
-        "richInputTooltip": "チャットの入力欄で、太字や色、ルビを送ったあとの見た目のまま書き、記法を種類ごとに色分けして、効かない書き方に印を付けます。オフにすると、記法をそのまま打つ入力欄になります。この画面だけの設定です"
+        "richInputTooltip": "チャットの入力欄で、太字や色、ルビを送ったあとの見た目のまま書き、記法を種類ごとに色分けして、効かない書き方に印を付けます。オフにすると、記法をそのまま打つ入力欄になります。この画面だけの設定です",
+        "paletteUnderInput": "話者のチャットパレットを入力欄の下に出す",
+        "paletteUnderInputTooltip": "チャット窓の入力欄の下に、いま話しているキャラクターのチャットパレットを出します。話者を替えるとパレットも替わります。行を押すと入力欄に入り、続けてもう一度押すと送ります。この画面だけの設定です"
       },
       "systemAvatar": {
         "title": "システムちゃん",
@@ -4868,7 +5201,24 @@
         "emptyPack": "まだスタンプがありません",
         "noPacks": "部屋のスタンプのセットはまだありません",
         "tooLarge": "2MB を超えるため追加できませんでした：{{names}}",
-        "alreadyIn": "その画像はもうこのセットにあります"
+        "alreadyIn": "その画像はもうこのセットにあります",
+        "importZip": "ZIPから読み込む",
+        "exportZip": "このセットをZIPで保存",
+        "imported": "セット「{{name}}」を読み込みました（スタンプ{{count}}個）",
+        "exportLeftOut": "画像がまだ届いていないスタンプ{{count}}個を除いて保存しました",
+        "exportFailed": {
+          "nothingHeld": "スタンプの画像がまだ届いていないため、保存できませんでした",
+          "failed": "ZIPを保存できませんでした"
+        },
+        "importFailed": {
+          "denied": "卓の編集権限がないため、スタンプのセットを読み込めません",
+          "broken": "ZIPを読めませんでした。壊れているかもしれません",
+          "notAPack": "スタンプのセットを保存したZIPではありません",
+          "tooNew": "新しい版のUdonarium Axeで保存されたセットのため読み込めません。アプリを新しくしてから読み込んでください",
+          "missing": "セットの画像が足りないため読み込めません：{{names}}",
+          "tooLarge": "2MBを超える画像があるため読み込めません：{{names}}",
+          "refused": "部屋から削除された画像があるため、セットを足せませんでした：{{names}}"
+        }
       },
       "lint": {
         "list": "記法の指摘",
@@ -4884,10 +5234,20 @@
           "tooManyRepeats": "繰り返しは100回までです"
         },
         "target": {
-          "none": "ターゲットがいないため、この行の代わりに「対象が未選択です」と出ます"
+          "none": "ターゲットがいないため、この行の代わりに「対象が未選択です」と出ます",
+          "noneOnTable": "向けられるコマが卓にいないため、この行の代わりに「向けられるコマが卓にいません」と出ます",
+          "noSpeakerPiece": "tc の陣営は発言者のコマで決まるため、コマとして発言しないと、この行の代わりに「陣営は発言者のコマで決まります」と出ます",
+          "speakerOnNoSide": "発言者のコマがどの陣営にも入っていないため、この行の代わりに「発言者のコマはどの陣営にも入っていません」と出ます",
+          "noneOnSide": "発言者のコマと同じ陣営のコマが卓にいないため、この行の代わりに「同じ陣営のコマが卓にいません」と出ます",
+          "noneInParty": "パーティ「{{name}}」のコマが卓にいないため、この行の代わりに「パーティ「{{name}}」のコマが卓にいません」と出ます",
+          "mixed": "t・ta・tc・t[パーティ名] のうち2つを1行に書いているため、この行の代わりに「1行に書けるターゲットの集め方は1つです」と出ます",
+          "picks": "数の違う rand を1行に書いているため、この行の代わりに「1行に書ける rand は1つです」と出ます",
+          "count": "rand で選べる数は1〜20のため、この行の代わりに「rand で選べる数は1〜20です」と出ます",
+          "repeatsAtOnce": "重複ありの rand は範囲と一緒に使えないため、この行の代わりに「重複ありの rand と範囲は一緒に使えません」と出ます"
         },
         "ref": {
           "targetNumberNone": "{目標値}に入れるダイスの結果がこのタブにまだないため、そのまま送られます",
+          "targetCountNone": "この行はターゲットに向けていないため、{対象数}は0になります",
           "unknownKept": "「{{name}}」はシートにもパレットにもないため、そのまま送られます",
           "unknownEmptied": "「{{name}}」はシートにもパレットにもないため、空になります",
           "noSpeaker": "発言者がコマではないため、参照は埋まりません"
@@ -4969,6 +5329,16 @@
           "extra": "演出は1行に1つです。2つ目からは読まれません",
           "noTarget": "対象のコマがいないため、演出「{{name}}」は起きません。コマをターゲットにするか選んでください"
         },
+        "look": {
+          "unknown": "見た目「{{name}}」は、状態・種類・部屋の状態異常の名前でも、なし・外すでも、画像効果のコードでもありません",
+          "noLook": "状態異常「{{name}}」には見た目が決めてないため、何も付きません。状態異常の一覧で見た目を選ぶと付けられます",
+          "roomFirst": "部屋の状態異常「{{name}}」の見た目を付けます。同じ名前の状態や種類の見た目とは違います",
+          "roomShadowed": "「{{name}}」は効果を外す語のため、部屋の状態異常「{{name}}」の見た目は付きません",
+          "dropped": "画像効果のコードの「{{words}}」は読めないため付きません",
+          "sameFamily": "画像効果は系統ごとに1つです。同じ系統の後の「{{words}}」は付きません",
+          "extra": "見た目は1行に1つです。2つ目からは読まれません",
+          "noPiece": "発言者がコマではないため、見た目は付きません。コマとして話すか、t: で相手に向けてください"
+        },
         "battle": {
           "noSpeaker": "発言者がコマではないため、戦闘カットインは起きません",
           "noTarget": "対象のコマがいないため、戦闘カットインは起きません。コマをターゲットにするか選んでください"
@@ -5035,6 +5405,8 @@
         "portraitHide": "立ち絵を出さない",
         "effect": "演出・カットイン",
         "battle": "戦闘カットイン",
+        "look": "画像効果を付ける",
+        "lookClear": "画像効果を外す",
         "quote": "引用",
         "quoteLine": "引用する",
         "turn": "行動順",
@@ -5080,7 +5452,8 @@
         "readability": "文字の読みやすさ",
         "background": "背景（GM）",
         "layout": "表示レイアウト",
-        "asides": "プレイヤーの雑談"
+        "asides": "プレイヤーの雑談",
+        "balloonPlace": "吹き出しの位置"
       },
       "direction": {
         "title": "進行",
@@ -5226,6 +5599,12 @@
         "bubble": "吹き出し",
         "adv": "ADV",
         "nvl": "全画面"
+      },
+      "balloonPlace": {
+        "fixed": "決まった高さ",
+        "fixedHint": "吹き出しを舞台の決まった高さに出します。端に立つ話し手の吹き出しは、画面の内側に寄せます",
+        "portrait": "話し手の頭の上",
+        "portraitHint": "吹き出しを話している立ち絵の頭の上に出し、端に立つ話し手にも尻尾を向けます"
       },
       "bgmTitle": "BGM",
       "bgmStop": "停止",
@@ -5808,7 +6187,8 @@
         "soloRoom": "ひとりの卓",
         "showIncidental": "付随する音も出す",
         "showSystem": "入退室や設定の変更も出す",
-        "boardGroup": "盤面の動き ×{{count}}"
+        "boardGroup": "盤面の動き ×{{count}}",
+        "loading": "読み込み中 {{percent}}%"
       },
       "face": {
         "front": "表",
@@ -5824,6 +6204,7 @@
         "shuffle": "{{actor}} が {{target}} を切り混ぜた",
         "value": "{{actor}} が {{target}} の {{name}} を {{from}} → {{to}} にした",
         "image": "{{actor}} が {{target}} の見た目を変えた",
+        "look": "{{actor}} が {{target}} の画像効果を変えた",
         "owner": "{{actor}} が {{target}} の持ち主を {{owner}} にした",
         "lock": "{{actor}} が {{target}} を固定した",
         "unlock": "{{actor}} が {{target}} の固定を外した",
@@ -5841,10 +6222,14 @@
         "moveSurface": "{{actor}} が {{target}} を{{fromSurface}}の ({{fromX}}, {{fromY}}) から{{toSurface}}の ({{toX}}, {{toY}}) へ動かした",
         "moveBrief": "{{actor}} が {{target}} を動かした",
         "movePlace": "{{actor}} が {{target}} を{{fromPlace}}から{{toPlace}}へ移した",
+        "moveTo": "{{actor}} が {{target}} を ({{toX}}, {{toY}}) へ動かした",
+        "movePlaceTo": "{{actor}} が {{target}} を{{toPlace}}へ移した",
         "effectOn": "{{actor}} が {{targets}} に〈{{effect}}〉をかけた",
         "effectFrom": "{{actor}} が {{caster}} から {{targets}} へ〈{{effect}}〉を放った",
         "bgmStart": "{{actor}} が BGM を {{target}} に変えた",
         "bgmStop": "{{actor}} が BGM を止めた",
+        "jingle": "{{actor}} がジングル {{target}} を流した",
+        "jingleEnd": "ジングル {{target}} が終わった",
         "bgsStart": "{{actor}} が環境音 {{target}} を流した",
         "bgsStop": "{{actor}} が環境音 {{target}} を止めた",
         "vnScene": "{{actor}} が場面を {{target}} に切り替えた",
@@ -5929,7 +6314,12 @@
         "west-wall": "西の壁"
       },
       "place": {
-        "table": "テーブル"
+        "table": "テーブル",
+        "hand": "手札",
+        "handOf": "{{holder}}の手札"
+      },
+      "target": {
+        "unseenCard": "カード"
       },
       "staging": {
         "title": "収録中 — {{count}} 件",
@@ -6411,7 +6801,12 @@
       "pickIconImage": "画像から選ぶ",
       "stat": "動かす項目",
       "statPlaceholder": "移動",
-      "statHint": "シートの項目名を書くと、付いている間その値を動かし、外すと動かした分だけ戻します。名前の前に:を付けると（:HP）、外しても戻しません。空欄なら何も動かしません"
+      "statHint": "シートの項目名を書くと、付いている間その値を動かし、外すと動かした分だけ戻します。名前の前に:を付けると（:HP）、外しても戻しません。空欄なら何も動かしません",
+      "kindHint": "付けたバフの区分です。「バフだけ外す」「デバフだけ外す」がこれで見分けます。既定はデバフです",
+      "look": "見た目",
+      "lookHint": "この状態異常が付いている間、コマの絵に出す画像効果です。部屋設定の「状態異常を絵に映す」を入れたときだけ出ます",
+      "lookDefaultMark": "（既定）",
+      "lookOwn": "そのほかの組み合わせ"
     },
     "seatDisplay": {
       "title": "この端末の表示",
@@ -6451,7 +6846,70 @@
       "keepOver": "今の配置で上書き",
       "rename": "名前を変える",
       "askForget": "この配置を削除しますか？",
-      "askKeepOver": "今の配置で上書きしますか？"
+      "askKeepOver": "今の配置で上書きしますか？",
+      "handRound": "チャットで配る",
+      "handed": "「{{name}}」をチャットで配りました"
+    },
+    "chatOffer": {
+      "title": "配られた設定",
+      "from": "{{name}}が配りました",
+      "gone": "この行は見つかりません",
+      "open": {
+        "hotbarPage": "ホットバーのページを見る",
+        "panelLayout": "ウィンドウ配置を見る",
+        "unreadable": "中身を確かめる"
+      },
+      "words": {
+        "hotbarPage": "ホットバーの{{page}}ページ目を配ります（{{count}}枠）",
+        "panelLayout": "ウィンドウ配置「{{name}}」を配ります（パネル{{count}}枚）"
+      },
+      "refused": {
+        "tooLarge": "大きすぎるため読みません",
+        "unreadable": "中身が壊れているため読めません",
+        "unknownKind": "この版では取り込めない種類の設定です",
+        "laterForm": "新しい版の形で書かれているため読めません",
+        "notAllowed": "今の役割では取り込めません",
+        "noBar": "ホットバーを用意できませんでした",
+        "nothing": "取り込める枠がありません"
+      },
+      "sendRefused": {
+        "notAllowed": "今の役割では配れません",
+        "noTab": "発言できるチャットタブがありません",
+        "tooLarge": "大きすぎるため配れません",
+        "empty": "配る枠がありません"
+      },
+      "hotbar": {
+        "title": "ホットバーのページ",
+        "titleOfPage": "ホットバーの{{page}}ページ目",
+        "steps": "{{count}}手順",
+        "actsAs": "{{name}}として",
+        "actsAsSpeaker": "話しているキャラクターとして",
+        "pictureEffects": "画像効果：{{look}}",
+        "slotOf": "枠{{key}}：",
+        "refused": {
+          "broken": "形が壊れているため取り込みません",
+          "unknownKind": "この版にない動作のため取り込みません",
+          "tooLarge": "中身が長すぎるため取り込みません",
+          "twice": "同じ枠が重なっているため、後のほうは取り込みません",
+          "overflow": "1ページの枠数を超えた分は取り込みません"
+        },
+        "pick": "取り込むページ",
+        "pageUsed": "{{count}}枠",
+        "pageEmpty": "空き",
+        "pickFirst": "置き換えるページを選んでください",
+        "replace": "{{page}}ページ目を置き換えて取り込む",
+        "take": "{{page}}ページ目に取り込む",
+        "taken": "{{page}}ページ目に{{count}}枠入れました",
+        "putBack": "取り込む前のバーに戻す"
+      },
+      "layout": {
+        "untitled": "名前のない配置",
+        "unread": "この版で開けないパネル{{count}}枚は飛ばします",
+        "closes": "取り込むと、この配置にない部屋のパネルは閉じます。あとで元の並びに戻せます",
+        "take": "この並びにする",
+        "taken": "この並びにしました",
+        "putBack": "受け取る前の並びに戻す"
+      }
     },
     "menuEditor": {
       "title": "メニューの編集",
@@ -6517,6 +6975,7 @@
         "secret": "秘密の結果",
         "reveal": "伏せた物を見せる",
         "conceal": "伏せる",
+        "door": "扉を動かす",
         "removeSelf": "押した物を消す",
         "spawn": "コマを呼び出す",
         "showTable": "テーブルを切り替える",
@@ -6585,7 +7044,8 @@
         "text-note": "共有メモ",
         "dice-symbol": "ダイス",
         "coin": "コイン",
-        "card-stack": "山札"
+        "card-stack": "山札",
+        "floor-picture": "敷き絵"
       },
       "spawnCount": "数",
       "spawnPlace": {
@@ -6617,7 +7077,15 @@
         "off": "オフ"
       },
       "battleHint": "GM が左右に分けたコマで、戦闘カットインを全員に出します。攻撃するのは、組にいるコマのうち手番のコマ、押した人のコマ、左の先頭の順です。",
-      "sceneHint": "押した人の画面でシーンを反映します。PLが押しても反映されます。"
+      "sceneHint": "押した人の画面でシーンを反映します。PLが押しても反映されます。",
+      "doorMove": {
+        "toggle": "開け閉めを切り替える",
+        "open": "開ける",
+        "close": "閉める"
+      },
+      "doorHint": "選んだ扉を開け閉めします。鍵のかかった扉も、鍵をかけたまま動かします。伏せている扉は動かないので、先に「伏せた物を見せる」で戻します。",
+      "doorUnaware": "扉を動かすスイッチを知らない版の参加者が{{count}}人います。その人が押しても、扉は動きません。",
+      "doorAt": "{{where}}・列{{col}}・行{{row}}"
     },
     "soundSettings": {
       "ownHeading": "自分の音量",
@@ -7030,6 +7498,35 @@
       "leaveHint": "この物差しを卓に置いて、全員に見えるように残す",
       "letGoOfPieces": "コマとのつなぎを外す"
     },
+    "floorPicture": {
+      "full": "敷き絵は1つのテーブルに{{count}}枚までです。置けませんでした",
+      "unaware": "敷き絵を知らない版の参加者が{{count}}人います。その画面には敷き絵が映らず、その人が部屋を保存し直すと敷き絵は失われます。",
+      "menu": {
+        "edit": "敷き絵を編集",
+        "changePicture": "画像を替える",
+        "radialLook": "見た目・重なり"
+      },
+      "sheet": {
+        "title": "敷き絵",
+        "basicSection": "基本",
+        "name": "名前",
+        "picture": "画像",
+        "pictureAlt": "敷き絵の画像",
+        "changePicture": "画像を替える",
+        "sizeSection": "大きさ",
+        "width": "幅（マス）",
+        "height": "高さ（マス）",
+        "keepProportion": "縦横比を保つ",
+        "fromPicture": "画像の大きさから決める",
+        "pixelsPerCell": "1マスの画素数",
+        "sizeUnknown": "画像の大きさがまだ分かりません",
+        "lookSection": "見た目",
+        "rotate": "回転（度）",
+        "opacity": "不透明度（%）",
+        "lock": "固定する",
+        "order": "重なり順"
+      }
+    },
     "placeDock": {
       "title": "置く",
       "sheetHint": "置く物を選んでから、卓の置きたい所を押します",
@@ -7057,7 +7554,8 @@
         "light": "光源",
         "whiteBoard": "ホワイトボード",
         "ambience": "環境エフェクト",
-        "deck": "画像から山札"
+        "deck": "画像から山札",
+        "floorPicture": "敷き絵"
       }
     },
     "featureGuide": {
@@ -7222,8 +7720,14 @@
         "panels": {
           "name": "パネルの扱い",
           "summary": "パネルをタブにまとめる・別のウィンドウに出す・畳むといった、窓の扱いです。",
-          "way": "タイトルバーを別のパネルのタイトルバーへ重ねて離すと、タブにまとまります。タイトルバーの「別のウィンドウで開く」で別のウィンドウに出せます。",
-          "keywords": "ウィンドウ うぃんどう タブ たぶ 別窓 べつまど ポップアウト 最小化"
+          "way": "タイトルバーを別のパネルのタイトルバーへ重ねて離すと、タブにまとまります。タイトルバーの「別のウィンドウで開く」で別のウィンドウに出せます。出したあとは、テーブルのパネルの「開いている別のウィンドウにタブで入れる」で、そのウィンドウにタブで足せます。",
+          "keywords": "ウィンドウ うぃんどう タブ たぶ 別窓 べつまど ポップアウト 最小化 あとから足す たす"
+        },
+        "panelDock": {
+          "name": "パネルと道具のドッキング",
+          "summary": "パネルやツールバー・ウィジェットなどの道具を画面の上下左右の端に固定し、テーブルをその分だけ狭めて、重ならずに並べます。",
+          "way": "パネルはタイトルバーを、道具は何もない所をつかみ、画面の端まで運んで離します。右クリックで出る「左にドッキング」などを選んでも、運ばずにその端へドッキングできます。外すときは、右クリックかタイトルバーの「ドッキング解除」を押すか、つかんで引きます。",
+          "keywords": "ドッキング ドック 端 はし 固定 こてい 並べる ならべる 寄せる よせる サイドバー 上下左右 じょうげさゆう 左右 さゆう 帯 おび 列 れつ 道具 どうぐ ツールバー ウィジェット 畳む たたむ 解除 かいじょ"
         },
         "plToolbar": {
           "name": "PLツール",
@@ -7237,9 +7741,9 @@
         },
         "hotbar": {
           "name": "ホットバー",
-          "summary": "よく使う発言・判定・メニューの項目を枠に入れておき、数字キー1つで呼び出します。",
+          "summary": "よく使う発言・判定・メニューの項目を枠に入れておき、数字キー1つで呼び出します。1ページずつチャットで配って、ほかの人に渡すこともできます。",
           "way": "出したバーの空き枠を押して登録します。メニューの項目を右クリックしても登録できます。",
-          "keywords": "ほっとばー ショートカット 数字キー すうじ マクロ まくろ"
+          "keywords": "ほっとばー ショートカット 数字キー すうじ マクロ まくろ 配る くばる 渡す わたす 取り込む とりこむ"
         },
         "widgets": {
           "name": "ウィジェット",
@@ -7254,13 +7758,18 @@
         },
         "panelLayouts": {
           "name": "ウィンドウ配置",
-          "summary": "よく使うパネルの並びに名前を付けて覚えさせ、あとから1回で呼び出します。",
-          "keywords": "ウインドウ うぃんどう 配置 はいち レイアウト れいあうと 保存 ほぞん 呼び出し よびだし パネル ぱねる 並び ならび"
+          "summary": "よく使うパネルの並びに名前を付けて覚えさせ、あとから1回で呼び出します。チャットで配って、全員の並びをそろえることもできます。",
+          "keywords": "ウインドウ うぃんどう 配置 はいち レイアウト れいあうと 保存 ほぞん 呼び出し よびだし パネル ぱねる 並び ならび 配る くばる 渡す わたす そろえる"
         },
         "theme": {
           "name": "テーマとスキン",
           "summary": "ライトとダークの切り替え、パネルの配色（スキン）、演出の動きの有無を決めます。",
           "keywords": "てーま すきん ダークモード だーく ライト 配色 はいしょく 色 いろ アニメーション 背景"
+        },
+        "denseLayout": {
+          "name": "詰めた表示",
+          "summary": "メニューの列、GMツールとPLツールのボタン、チャットのログの顔を小さくして、卓を広く使います。このブラウザだけの設定です。",
+          "keywords": "詰める つめる 詰めた表示 狭い せまい 小さく ちいさく コンパクト 密度 余白 よはく 卓を広く"
         },
         "rendering": {
           "name": "描画の軽さと画質",
@@ -7281,6 +7790,12 @@
           "name": "卓上ディスプレイ",
           "summary": "画面を机に寝かせて囲む遊び方のために、名前やパネルの向きを席に合わせます。",
           "keywords": "たくじょう タブレット たぶれっと 回転 かいてん 90度 対面 たいめん オフラインセッション"
+        },
+        "topDownLook": {
+          "name": "真上から見るときの見せ方",
+          "summary": "2D で見ているあいだ、北を上に固定する・コマの台座と影を隠す・名前とバーをコマの下に出す、をこの画面だけ選べます。",
+          "way": "「卓上ディスプレイ」の「真上から見るときの見せ方」で、3つを別々に入り切りします。",
+          "keywords": "2D 真上 北 きた 固定 回転しない 台座 だいざ 影 かげ 名前 バー 下 した 見下ろし"
         },
         "mobile": {
           "name": "スマートフォンで使う",
@@ -7325,7 +7840,7 @@
         "sheet": {
           "name": "キャラクターシート",
           "summary": "コマの能力値・リソース・メモなどの項目を書き、項目の種類や並びを組み替えます。",
-          "way": "コマを右クリックして「詳細を表示」を選びます。",
+          "way": "コマを右クリックして「詳細を表示」を選びます。マウスでコマをダブルクリックしても開けます。",
           "keywords": "しーと 詳細 しょうさい データ要素 能力値 のうりょくち HP MP ステータス 項目 チェック表 テンプレート"
         },
         "characterImport": {
@@ -7350,10 +7865,21 @@
           "way": "「インベントリ」のタイトルバーのボタンで「ラウンド表示」に切り替えると、行動順のウィジェットになります。チャットで &T と打っても操作できます。",
           "keywords": "イニシアチブ いにしあちぶ 手番 てばん ターン たーん ラウンド 戦闘 せんとう 行動値"
         },
+        "viewGather": {
+          "name": "全員の画面をコマへ移す",
+          "summary": "GMが選んだコマへ部屋の全員の画面を移し、コマを少し光らせます。場面の注目を集めるための、その場かぎりの合図です。",
+          "way": "GMがコマを右クリックして「視界と視点」→「全員の画面をこのコマへ移す」を選びます。合図で画面を移されたくない人は、メニューの「表示」の「GMの合図で画面を移す」を切ります。",
+          "keywords": "がめん 画面 注目 ちゅうもく 合図 あいず 寄せる よせる 集める あつめる カメラ フォーカス 視点"
+        },
         "inventory": {
           "name": "インベントリ",
           "summary": "卓の上と手元のコマを一覧で見て、HPを増減したり、まとめて出し入れしたりします。",
           "keywords": "いんべんとり 一覧 いちらん コマ こま HP リソース フォルダ 控え"
+        },
+        "characterRoster": {
+          "name": "卓上のキャラクター",
+          "summary": "卓の上にいて自分から見えるキャラクターを、絵・名前・リソースのバーで組ごとに並べます。押すとそのコマへ視点を移します。",
+          "keywords": "たくじょう きゃらくたー 一覧 いちらん 並べる ならべる HP バー 組 陣営 視点"
         },
         "remoteController": {
           "name": "リモコン",
@@ -7371,7 +7897,7 @@
           "name": "カード",
           "summary": "トランプや自作のカードの山札を置き、引く・配る・めくる・手札にします。",
           "way": "卓の何もない所を右クリック（スマートフォンは長押し）して「トランプの山札を作成」を選びます。",
-          "keywords": "かーど トランプ とらんぷ 山札 やまふだ 手札 てふだ デッキ TCG 配る"
+          "keywords": "かーど トランプ とらんぷ 山札 やまふだ 手札 てふだ 全員の手札 ぜんいんのてふだ デッキ TCG 配る"
         },
         "dice": {
           "name": "ダイス",
@@ -7412,6 +7938,12 @@
           "summary": "卓の一部を覆って隠し、必要なときに削って見せます。",
           "way": "卓の何もない所を右クリック（スマートフォンは長押し）して「マップマスクを作成」を選びます。",
           "keywords": "ますく 目隠し めかくし 隠す かくす スクラッチ 覆う おおう"
+        },
+        "floorPicture": {
+          "name": "敷き絵",
+          "summary": "卓の床に、好きな大きさと向きで画像を敷きます。部屋ひとつの地図や敷物に使えます。",
+          "way": "卓の何もない所を右クリック（スマートフォンは長押し）して「敷き絵を作成」を選び、画像を選びます。「置く」ドックからも置けます。",
+          "keywords": "しきえ 床画像 ゆかがぞう 地図 ちず マップ 見取り図 みとりず 敷物 しきもの 画像 がぞう"
         },
         "whiteBoard": {
           "name": "ホワイトボード",
@@ -7678,6 +8210,8 @@
       "menuOpen": "メニューを開く",
       "menuHint": "メニューを開く（右クリックで編集・初期化）",
       "menuClose": "メニューを閉じる",
+      "menuDocked": "メニュー（押すか右クリックで編集・ドッキング解除）",
+      "menuName": "メニュー",
       "peerMenu": "接続",
       "chat": "チャット",
       "tableSetting": "テーブル設定",
@@ -7705,6 +8239,8 @@
       "plTools": "PLツール",
       "ownedCharacters": "所有キャラクター一覧",
       "targetList": "ターゲット一覧",
+      "characterRoster": "卓上のキャラクター",
+      "handOverview": "全員の手札",
       "handCards": "手札を開閉",
       "hand": "手札",
       "objectList": "オブジェクト一覧（GM）",
@@ -7755,6 +8291,8 @@
       "sceneHint": "場面に合わせて、ツールバーの道具を切り替えます",
       "sceneFollowsOn": "場面の切り替え: 行動順に合わせる（クリックで手動だけにする）",
       "sceneFollowsOff": "場面の切り替え: 手動だけ（クリックで行動順に合わせる）",
+      "denseOn": "詰めた表示: オン（クリックでオフ）",
+      "denseOff": "詰めた表示: オフ（クリックでオン）",
       "sheetSearch": "機能を探す",
       "sheetRecent": "最近使った",
       "sheetFavorites": "お気に入り",
@@ -7796,6 +8334,9 @@
       "buffColorDefault": "既定",
       "buffInputPlaceholder": "バフ名 [情報] [ラウンド数] [色]",
       "grant": "付与",
+      "remove": "外す",
+      "removeHint": "入力したバフ名のバフを、選んでいる対象から外します。チャットの「&バフ名-」と同じです",
+      "removeNotAName": "「{{name}}」はチャットでは別の命令として読まれるため、名前で外せません",
       "roundManagement": "ラウンド管理",
       "roundDecrease": "R 減少",
       "roundZeroClear": "0R 消去",
@@ -8025,6 +8566,8 @@
       "overResourceHint": "現在値が最大値を超えられるようにします。一時的な補正などを、最大値を戻り先にして管理できます",
       "changeEffect": "増減でエフェクト",
       "changeSound": "増減で効果音",
+      "changeNumberHidden": "増減の数字を出さない",
+      "changeNumberHiddenHint": "増減してもコマの上に数字を浮かべません。戦闘カットインとリプレイ動画でも出しません。閃光・エフェクト・効果音・チャットの行・バーはそのままです。エネミーの減った量を伏せたいときに使います",
       "changeSoundSet": "効果音のタイプ",
       "columnLabel": "列表示",
       "columnLabelPlaceholder": "空なら名前",
@@ -8177,6 +8720,12 @@
   "ui": {
     "placeSpotlight": {
       "here": "ここにあります"
+    },
+    "textFormat": {
+      "label": "表示",
+      "plain": "通常",
+      "formatted": "整形",
+      "hint": "行の先頭の#で見出し、-や1.でリスト、>で引用になります。`で囲むとコードになり、```の行で挟むとコードの段落になります。行の中ではチャットと同じ装飾とルビが使えます。"
     },
     "pieceModel": {
       "model": "3Dモデル",
@@ -8335,7 +8884,19 @@
       "close": "閉じる",
       "transparency": "透過率",
       "ghost": "透明モード",
-      "tabClose": "このパネルを閉じる"
+      "tabClose": "このパネルを閉じる",
+      "undock": "ドッキング解除",
+      "dockLeft": "左にドッキング",
+      "dockRight": "右にドッキング",
+      "dockTop": "上にドッキング",
+      "dockBottom": "下にドッキング",
+      "dockColumnWidth": "ドッキングした列の幅",
+      "dockBandHeight": "ドッキングした所の高さ",
+      "dockColumnSplit": "ドッキングした列の上下の割り振り",
+      "dockBandSplit": "ドッキングした帯の左右の割り振り",
+      "dockJoin": "タブにまとめる",
+      "dockStow": "ドッキングした所を畳む",
+      "dockUnstow": "{{names}}を広げる"
     },
     "iconPicker": {
       "open": "{{name}}（クリックでアイコンを選ぶ）",
@@ -8367,574 +8928,740 @@
         "sfx": {
           "laugh": {
             "label": "ドッ",
-            "name": "笑"
+            "name": "笑",
+            "keywords": "わらい 爆笑 ウケる おもしろい 草 www"
           },
           "shock": {
             "label": "ガーン",
-            "name": "ショック"
+            "name": "ショック",
+            "keywords": "衝撃 がっかり 落胆 絶望 しょんぼり"
           },
           "creepy": {
             "label": "ゾワッ",
-            "name": "こわい"
+            "name": "こわい",
+            "keywords": "怖い 恐怖 ぞっとする 鳥肌 不気味 ホラー"
           },
           "heart": {
             "label": "キュン",
-            "name": "すき"
+            "name": "すき",
+            "keywords": "好き ときめき ハート 恋 胸きゅん かわいい"
           },
           "clap": {
             "label": "パチパチ",
-            "name": "拍手"
+            "name": "拍手",
+            "keywords": "はくしゅ おめでとう すごい ブラボー 称賛"
           },
           "notice": {
             "label": "ハッ!",
-            "name": "気づき"
+            "name": "気づき",
+            "keywords": "きづき 気付く はっとする 発見 そうか なるほど"
           },
           "gulp": {
             "label": "ゴクリ",
-            "name": "緊張"
+            "name": "緊張",
+            "keywords": "きんちょう 固唾 ドキドキ ハラハラ 息をのむ"
           },
           "smirk": {
             "label": "ニヤリ",
-            "name": "企み"
+            "name": "企み",
+            "keywords": "たくらみ 悪だくみ 計画 ほくそ笑む 悪い顔"
           },
           "boom": {
             "label": "ドーン",
-            "name": "衝撃の展開"
+            "name": "衝撃の展開",
+            "keywords": "しょうげき 急展開 どんでん返し まさか 爆発 びっくり"
           },
           "menace": {
             "label": "ゴゴゴゴ",
-            "name": "不穏な気配"
+            "name": "不穏な気配",
+            "keywords": "ふおん 威圧 殺気 オーラ ただならぬ 緊迫"
           },
           "silence": {
             "label": "シーン",
-            "name": "静寂"
+            "name": "静寂",
+            "keywords": "せいじゃく 沈黙 無言 静か スベった"
           },
           "stare": {
             "label": "ジーッ",
-            "name": "じっと見る"
+            "name": "じっと見る",
+            "keywords": "凝視 見つめる 視線 睨む ガン見"
           },
           "thump": {
             "label": "ドキドキ",
-            "name": "胸が高鳴る"
+            "name": "胸が高鳴る",
+            "keywords": "むねがたかなる ときめき 鼓動 緊張 期待"
           },
           "excited": {
             "label": "ワクワク",
-            "name": "楽しみ"
+            "name": "楽しみ",
+            "keywords": "たのしみ 期待 待ちきれない うれしい 待ち遠しい"
           },
           "flop": {
             "label": "ズコー",
-            "name": "ずっこけ"
+            "name": "ずっこけ",
+            "keywords": "ずっこける こける 転ぶ ギャグ 拍子抜け"
           },
           "shine": {
             "label": "キラーン",
-            "name": "キラリ"
+            "name": "キラリ",
+            "keywords": "輝く 光る ひかる ドヤ キメ顔"
           },
           "startle": {
             "label": "ギクッ",
-            "name": "ギクッ"
+            "name": "ギクッ",
+            "keywords": "どきっ 図星 びくっ 動揺 バレた"
           },
           "murmur": {
             "label": "ざわ…",
-            "name": "ざわつき"
+            "name": "ざわつき",
+            "keywords": "ざわざわ ざわめき 騒然 どよめき 不安 動揺"
           },
           "entrance": {
             "label": "バーン",
-            "name": "登場"
+            "name": "登場",
+            "keywords": "とうじょう 見参 参上 ジャジャーン 現れた"
           },
           "glance": {
             "label": "チラッ",
-            "name": "チラ見"
+            "name": "チラ見",
+            "keywords": "ちらみ 横目 様子見 気になる のぞく"
           },
           "huff": {
             "label": "プンプン",
-            "name": "ぷんぷん"
+            "name": "ぷんぷん",
+            "keywords": "怒る おこ ぷんすか むかっ 不機嫌"
           },
           "gloom": {
             "label": "ズーン",
-            "name": "落ち込み"
+            "name": "落ち込み",
+            "keywords": "おちこむ 凹む 憂鬱 しょんぼり 意気消沈 どんより"
           },
           "idea": {
             "label": "ピコーン",
-            "name": "ひらめき"
+            "name": "ひらめき",
+            "keywords": "アイデア ひらめいた 閃き 思いつき 名案 電球"
           },
           "leanin": {
             "label": "ガタッ",
-            "name": "身を乗り出す"
+            "name": "身を乗り出す",
+            "keywords": "みをのりだす 食いつく 興味津々 立ち上がる 前のめり"
           },
           "roll": {
             "label": "コロコロ",
-            "name": "ダイスを振る"
+            "name": "ダイスを振る",
+            "keywords": "さいころ 振る 判定 ロール 転がる"
           },
           "dumbfounded": {
             "label": "ポカーン",
-            "name": "ぽかん"
+            "name": "ぽかん",
+            "keywords": "唖然 あっけにとられる 呆然 ぼうぜん 絶句"
           }
         },
         "seal": {
           "ok": {
             "label": "了解",
-            "name": "了解"
+            "name": "了解",
+            "keywords": "りょうかい 承知 わかった ラジャー オッケー OK"
           },
           "seen": {
             "label": "見た",
-            "name": "見た"
+            "name": "見た",
+            "keywords": "みた 既読 確認 見ました チェック"
           },
           "lol": {
             "label": "草",
-            "name": "笑"
+            "name": "笑",
+            "keywords": "わら くさ www ウケる おもしろい 笑える"
           },
           "wow": {
             "label": "驚",
-            "name": "驚き"
+            "name": "驚き",
+            "keywords": "おどろき びっくり すごい えっ 驚く まじ"
           },
           "fear": {
             "label": "怖",
-            "name": "こわい"
+            "name": "こわい",
+            "keywords": "怖い 恐怖 ひえっ ホラー おそろしい"
           },
           "sob": {
             "label": "泣",
-            "name": "泣ける"
+            "name": "泣ける",
+            "keywords": "なける 涙 泣く 感動 エモい ぐすん"
           },
           "god": {
             "label": "神",
-            "name": "神"
+            "name": "神",
+            "keywords": "かみ 神回 神対応 すごい 最高 レジェンド"
           },
           "precious": {
             "label": "尊",
-            "name": "尊い"
+            "name": "尊い",
+            "keywords": "とうとい 尊み 推し エモい かわいい ありがたい"
           },
           "agree": {
             "label": "そうだね",
-            "name": "そうだね"
+            "name": "そうだね",
+            "keywords": "同意 賛成 たしかに うんうん そうそう"
           },
           "really": {
             "label": "せやろか",
-            "name": "せやろか"
+            "name": "せやろか",
+            "keywords": "そうかな 本当に ほんまに 疑問 うーん 関西弁"
           },
           "fair": {
             "label": "一理ある",
-            "name": "一理ある"
+            "name": "一理ある",
+            "keywords": "いちりある なるほど 確かに もっとも 納得"
           },
           "unfair": {
             "label": "一理ない",
-            "name": "一理ない"
+            "name": "一理ない",
+            "keywords": "いちりない ないわ 反論 納得いかない 違う"
           },
           "noobjection": {
             "label": "異議なし",
-            "name": "異議なし"
+            "name": "異議なし",
+            "keywords": "いぎなし 賛成 同意 異論なし 承認"
           },
           "objection": {
             "label": "異議あり",
-            "name": "異議あり"
+            "name": "異議あり",
+            "keywords": "いぎあり 反対 異論 待った 反論"
           },
           "gotit": {
             "label": "完全理解",
-            "name": "完全に理解した"
+            "name": "完全に理解した",
+            "keywords": "りかい わかった 把握 なるほど 完璧 余裕"
           },
           "thatsit": {
             "label": "それな",
-            "name": "それな"
+            "name": "それな",
+            "keywords": "それ わかる 同意 まさに 激しく同意 ほんとそれ"
           },
           "relate": {
             "label": "わかる",
-            "name": "わかる"
+            "name": "わかる",
+            "keywords": "共感 わかりみ あるある 同感 それな"
           },
           "lmao": {
             "label": "大草原",
-            "name": "大爆笑"
+            "name": "大爆笑",
+            "keywords": "だいばくしょう 爆笑 草 腹筋崩壊 www"
           },
           "genius": {
             "label": "天才",
-            "name": "天才"
+            "name": "天才",
+            "keywords": "てんさい 天才的 頭いい 賢い 名案 すごい"
           },
           "win": {
             "label": "優勝",
-            "name": "優勝"
+            "name": "優勝",
+            "keywords": "ゆうしょう 勝ち 勝利 一位 チャンピオン 最高"
           },
           "best": {
             "label": "最高",
-            "name": "最高"
+            "name": "最高",
+            "keywords": "さいこう 最強 神 すばらしい ベスト 至高"
           },
           "capable": {
             "label": "有能",
-            "name": "有能"
+            "name": "有能",
+            "keywords": "ゆうのう 優秀 できる 仕事ができる 頼もしい プロ"
           },
           "noway": {
             "label": "無理",
-            "name": "無理"
+            "name": "無理",
+            "keywords": "むり 不可能 できない むりむり ギブアップ"
           },
           "approved": {
             "label": "承認",
-            "name": "承認"
+            "name": "承認",
+            "keywords": "しょうにん 許可 OK 合格 可決 了承"
           },
           "rejected": {
             "label": "却下",
-            "name": "却下"
+            "name": "却下",
+            "keywords": "きゃっか 不許可 ボツ 不採用 否決 だめ"
           },
           "foreshadow": {
             "label": "伏線",
-            "name": "伏線"
+            "name": "伏線",
+            "keywords": "ふくせん フラグ 前振り 布石 伏線回収"
           },
           "ominous": {
             "label": "不穏",
-            "name": "不穏"
+            "name": "不穏",
+            "keywords": "ふおん 嫌な予感 怪しい 不吉 フラグ"
           },
           "rip": {
             "label": "南無",
-            "name": "合掌"
+            "name": "合掌",
+            "keywords": "がっしょう なむ 南無三 ご冥福 成仏 ナムアミダブツ"
           },
           "done": {
             "label": "済",
-            "name": "済み"
+            "name": "済み",
+            "keywords": "すみ 完了 終わった おわり 対応済み"
           },
           "congrats": {
             "label": "祝",
-            "name": "おめでとう"
+            "name": "おめでとう",
+            "keywords": "いわい お祝い 祝福 めでたい おめ"
           },
           "thanks": {
             "label": "謝",
-            "name": "感謝"
+            "name": "感謝",
+            "keywords": "かんしゃ ありがとう サンキュー お礼 感謝感激 どうも"
           },
           "secret": {
             "label": "秘",
-            "name": "ないしょ"
+            "name": "ないしょ",
+            "keywords": "内緒 秘密 ひみつ シークレット しー オフレコ"
           },
           "lucky": {
             "label": "吉",
-            "name": "吉"
+            "name": "吉",
+            "keywords": "きち 大吉 おみくじ 幸運 ラッキー 運勢"
           },
           "unlucky": {
             "label": "凶",
-            "name": "凶"
+            "name": "凶",
+            "keywords": "きょう 大凶 おみくじ 不運 アンラッキー 運勢"
           }
         },
         "roll": {
           "critical": {
-            "name": "クリティカル!"
+            "name": "クリティカル!",
+            "keywords": "大成功 クリット 会心の一撃 自動成功 決定的成功 6ゾロ"
           },
           "fumble": {
-            "name": "ファンブル…"
+            "name": "ファンブル…",
+            "keywords": "大失敗 ファン 自動失敗 致命的失敗 ピンゾロ 1ゾロ"
           },
           "success": {
-            "name": "成功!"
+            "name": "成功!",
+            "keywords": "せいこう 判定成功 やった 通った クリア"
           },
           "failure": {
-            "name": "失敗…"
+            "name": "失敗…",
+            "keywords": "しっぱい 判定失敗 だめだった 外れ ミス"
           },
           "pray": {
-            "name": "祈る"
+            "name": "祈る",
+            "keywords": "いのる 祈り お願い 神頼み 頼む 願掛け"
           },
           "throw": {
-            "name": "えいっ"
+            "name": "えいっ",
+            "keywords": "投げる 振る それっ 勝負 いけっ"
           },
           "reroll": {
-            "name": "振り直させて"
+            "name": "振り直させて",
+            "keywords": "ふりなおし 振り直し リロール もう一回 やり直し"
           },
           "shake": {
-            "name": "シャカシャカ"
+            "name": "シャカシャカ",
+            "keywords": "振る 混ぜる シェイク カップ ダイスを振る"
           },
           "blow": {
-            "name": "ダイスに息を"
+            "name": "ダイスに息を",
+            "keywords": "いき ふーっ おまじない 願掛け 祈る"
           },
           "stare": {
-            "name": "出目をにらむ"
+            "name": "出目をにらむ",
+            "keywords": "でめ 睨む 凝視 にらめっこ 念じる"
           },
           "sanity": {
-            "name": "正気度…"
+            "name": "正気度…",
+            "keywords": "しょうきど SAN値 発狂 狂気 正気 恐怖 SANチェック"
           },
           "secret": {
-            "name": "シークレットダイス"
+            "name": "シークレットダイス",
+            "keywords": "秘密 隠し ないしょ 非公開 シークレットロール"
           },
           "count": {
-            "name": "修正値を計算中"
+            "name": "修正値を計算中",
+            "keywords": "しゅうせいち 計算 足し算 ボーナス ペナルティ 修正"
           },
           "clover": {
-            "name": "幸運のお守り"
+            "name": "幸運のお守り",
+            "keywords": "こううん おまもり 四つ葉 クローバー ラッキー 縁起"
           },
           "cursed": {
-            "name": "呪われたダイス"
+            "name": "呪われたダイス",
+            "keywords": "のろい 呪い 不運 出目が悪い ついてない"
           },
           "nervous": {
-            "name": "ドキドキ"
+            "name": "ドキドキ",
+            "keywords": "緊張 ハラハラ そわそわ 判定待ち"
           },
           "aghast": {
-            "name": "えっ…"
+            "name": "えっ…",
+            "keywords": "唖然 まさか 驚き 嘘 絶句"
           },
           "bonus": {
-            "name": "ボーナスだ!"
+            "name": "ボーナスだ!",
+            "keywords": "追加 おまけ 有利 プラス 上乗せ"
           },
           "hoard": {
-            "name": "ダイス大好き"
+            "name": "ダイス大好き",
+            "keywords": "だいすき コレクション 沼 たくさん 愛"
           },
           "doubt": {
-            "name": "このダイス怪しい"
+            "name": "このダイス怪しい",
+            "keywords": "あやしい 疑う いかさま 偏ってる 疑惑"
           }
         },
         "battle": {
           "sword": {
-            "name": "斬る!"
+            "name": "斬る!",
+            "keywords": "きる 剣 斬撃 攻撃 切る ソード"
           },
           "shield": {
-            "name": "守る"
+            "name": "守る",
+            "keywords": "まもる 盾 防御 ガード 守備"
           },
           "magic": {
-            "name": "魔法"
+            "name": "魔法",
+            "keywords": "まほう 呪文 詠唱 魔術 スペル"
           },
           "bow": {
-            "name": "狙い撃つ"
+            "name": "狙い撃つ",
+            "keywords": "ねらいうつ 弓 射撃 遠距離 狙う 矢"
           },
           "charge": {
-            "name": "突撃!"
+            "name": "突撃!",
+            "keywords": "とつげき 突進 突っ込む 攻撃 進め"
           },
           "hurt": {
-            "name": "痛い…"
+            "name": "痛い…",
+            "keywords": "いたい ダメージ 怪我 被弾 負傷 くらう"
           },
           "heal": {
-            "name": "回復"
+            "name": "回復",
+            "keywords": "かいふく 治療 ヒール 癒し 回復魔法 HP"
           },
           "fainted": {
-            "name": "戦闘不能"
+            "name": "戦闘不能",
+            "keywords": "せんとうふのう 気絶 ダウン 倒れた やられた 死亡"
           },
           "dodge": {
-            "name": "回避!"
+            "name": "回避!",
+            "keywords": "かいひ よける 避ける 回避成功 ひらり かわす"
           },
           "victory": {
-            "name": "勝利!"
+            "name": "勝利!",
+            "keywords": "しょうり 勝った 勝ち 戦闘終了 やったー"
           },
           "flee": {
-            "name": "逃げる!"
+            "name": "逃げる!",
+            "keywords": "にげる 逃走 撤退 退却 にげろ"
           },
           "berserk": {
-            "name": "本気モード"
+            "name": "本気モード",
+            "keywords": "ほんき 覚醒 全力 狂戦士 バーサーク"
           },
           "stunned": {
-            "name": "ピヨピヨ"
+            "name": "ピヨピヨ",
+            "keywords": "スタン 気絶 めまい 朦朧 混乱 目が回る"
           },
           "poison": {
-            "name": "毒…"
+            "name": "毒…",
+            "keywords": "どく ポイズン 状態異常 毒状態 苦しい"
           },
           "asleep": {
-            "name": "眠り"
+            "name": "眠り",
+            "keywords": "ねむり 睡眠 眠る 寝る スリープ 状態異常"
           },
           "buff": {
-            "name": "パワーアップ"
+            "name": "パワーアップ",
+            "keywords": "バフ 強化 能力アップ 支援 ブースト"
           },
           "taunt": {
-            "name": "あっかんべー"
+            "name": "あっかんべー",
+            "keywords": "挑発 べー からかう 煽り ヘイト"
           },
           "protect": {
-            "name": "かばう!"
+            "name": "かばう!",
+            "keywords": "庇う 守る 身代わり カバー 盾になる"
           },
           "smash": {
-            "name": "渾身の一撃"
+            "name": "渾身の一撃",
+            "keywords": "こんしん 全力 必殺 大ダメージ 一撃 強打"
           },
           "ready": {
-            "name": "かかってこい"
+            "name": "かかってこい",
+            "keywords": "準備 挑戦 来い 構え 戦闘準備 臨戦"
           },
           "lowhp": {
-            "name": "残りHP1"
+            "name": "残りHP1",
+            "keywords": "のこりHP ピンチ 瀕死 ギリギリ 体力 危ない"
           }
         },
         "explore": {
           "magnifier": {
-            "name": "調べる"
+            "name": "調べる",
+            "keywords": "しらべる 調査 探索 虫眼鏡 捜索 観察"
           },
           "listen": {
-            "name": "聞き耳"
+            "name": "聞き耳",
+            "keywords": "ききみみ 盗み聞き 耳を澄ます 聞く 物音"
           },
           "sneak": {
-            "name": "忍び足"
+            "name": "忍び足",
+            "keywords": "しのびあし 隠密 こっそり ステルス 忍ぶ"
           },
           "found": {
-            "name": "見つけた!"
+            "name": "見つけた!",
+            "keywords": "みつけた 発見 あった 見っけ ゲット"
           },
           "map": {
-            "name": "地図…"
+            "name": "地図…",
+            "keywords": "ちず マップ 道 迷う 現在地"
           },
           "treasure": {
-            "name": "お宝!"
+            "name": "お宝!",
+            "keywords": "おたから 宝箱 財宝 宝 戦利品 ゴールド"
           },
           "trapped": {
-            "name": "罠だ!"
+            "name": "罠だ!",
+            "keywords": "わな トラップ 危険 しまった 引っかかった"
           },
           "lockpick": {
-            "name": "鍵開け"
+            "name": "鍵開け",
+            "keywords": "かぎあけ 解錠 ピッキング 鍵 開錠 盗賊"
           },
           "torch": {
-            "name": "暗いよ…"
+            "name": "暗いよ…",
+            "keywords": "くらい 松明 たいまつ 灯り 暗闇 明かり"
           },
           "think": {
-            "name": "考え中"
+            "name": "考え中",
+            "keywords": "かんがえちゅう 考える 思考 悩む 推理 うーん"
           },
           "idea": {
-            "name": "ひらめいた!"
+            "name": "ひらめいた!",
+            "keywords": "ひらめき アイデア 閃いた 思いついた わかった 名案"
           },
           "puzzled": {
-            "name": "わからない…"
+            "name": "わからない…",
+            "keywords": "困惑 謎 お手上げ はてな 迷宮入り 分からない"
           },
           "shop": {
-            "name": "お買い物"
+            "name": "お買い物",
+            "keywords": "おかいもの 買い物 ショッピング 店 購入 商店"
           },
           "eat": {
-            "name": "ごはん"
+            "name": "ごはん",
+            "keywords": "ご飯 食事 食べる 腹ごしらえ 料理 飯"
           },
           "camp": {
-            "name": "野営"
+            "name": "野営",
+            "keywords": "やえい キャンプ 野宿 休息 焚き火 テント"
           },
           "toast": {
-            "name": "乾杯!"
+            "name": "乾杯!",
+            "keywords": "かんぱい 宴会 酒場 祝杯 飲み"
           },
           "tome": {
-            "name": "文献調査"
+            "name": "文献調査",
+            "keywords": "ぶんけんちょうさ 図書館 本 資料 調べ物 古文書"
           },
           "peek": {
-            "name": "そーっと"
+            "name": "そーっと",
+            "keywords": "のぞく 覗き見 こっそり 偵察 様子見 そっと"
           },
           "lost": {
-            "name": "迷子"
+            "name": "迷子",
+            "keywords": "まいご 迷う 道に迷う 迷った どこ"
           },
           "knock": {
-            "name": "ノック"
+            "name": "ノック",
+            "keywords": "扉 ドア 訪問 コンコン 入室"
           }
         },
         "feel": {
           "smile": {
-            "name": "にこにこ"
+            "name": "にこにこ",
+            "keywords": "笑顔 えがお ほほえみ スマイル うれしい にっこり"
           },
           "laugh": {
-            "name": "大爆笑"
+            "name": "大爆笑",
+            "keywords": "だいばくしょう 爆笑 笑う 笑い 草 ウケる"
           },
           "cry": {
-            "name": "号泣"
+            "name": "号泣",
+            "keywords": "ごうきゅう 泣く 涙 悲しい えーん 大泣き"
           },
           "angry": {
-            "name": "怒"
+            "name": "怒",
+            "keywords": "いかり おこ 怒る 激怒 ムカつく プンプン"
           },
           "shock": {
-            "name": "ガーン"
+            "name": "ガーン",
+            "keywords": "ショック 衝撃 がっかり 落胆 絶望"
           },
           "blush": {
-            "name": "照れる"
+            "name": "照れる",
+            "keywords": "てれる 照れ 恥ずかしい 赤面 はにかむ"
           },
           "smug": {
-            "name": "ドヤ"
+            "name": "ドヤ",
+            "keywords": "どや顔 得意げ 自慢 したり顔 えっへん"
           },
           "love": {
-            "name": "好き!"
+            "name": "好き!",
+            "keywords": "すき 大好き 愛 ラブ ハート 恋"
           },
           "scared": {
-            "name": "こわい"
+            "name": "こわい",
+            "keywords": "怖い 恐怖 びくびく ガクブル おびえる"
           },
           "awkward": {
-            "name": "気まずい"
+            "name": "気まずい",
+            "keywords": "きまずい 微妙 気まずさ 苦笑 ひきつる"
           },
           "confused": {
-            "name": "はて?"
+            "name": "はて?",
+            "keywords": "はて 困惑 疑問 首をかしげる 不思議 わからない"
           },
           "excited": {
-            "name": "ワクワク"
+            "name": "ワクワク",
+            "keywords": "楽しみ 期待 うきうき 興奮 待ちきれない"
           },
           "pout": {
-            "name": "むすっ"
+            "name": "むすっ",
+            "keywords": "不機嫌 ふくれっ面 すねる むくれる ぶすっ"
           },
           "sigh": {
-            "name": "はぁ…"
+            "name": "はぁ…",
+            "keywords": "ため息 はぁ 疲れた やれやれ 呆れ"
           },
           "sleepy": {
-            "name": "ねむい"
+            "name": "ねむい",
+            "keywords": "眠い ねむたい 眠気 あくび おねむ"
           },
           "evil": {
-            "name": "計画通り"
+            "name": "計画通り",
+            "keywords": "けいかくどおり 悪い顔 ゲス顔 企み 黒幕"
           },
           "moved": {
-            "name": "感動"
+            "name": "感動",
+            "keywords": "かんどう 泣ける 感激 胸アツ エモい じーん"
           },
           "blank": {
-            "name": "虚無"
+            "name": "虚無",
+            "keywords": "きょむ 無 放心 魂が抜けた 真顔 無表情"
           },
           "proud": {
-            "name": "えっへん"
+            "name": "えっへん",
+            "keywords": "誇らしい 自慢 ドヤ 胸を張る 得意"
           },
           "panic": {
-            "name": "あわわ"
+            "name": "あわわ",
+            "keywords": "パニック 焦る 慌てる うろたえる あたふた"
           }
         },
         "talk": {
           "ok": {
-            "name": "OK!"
+            "name": "OK!",
+            "keywords": "オッケー 了解 いいよ わかった 大丈夫"
           },
           "no": {
-            "name": "ダメ"
+            "name": "ダメ",
+            "keywords": "駄目 いや 拒否 ノー バツ"
           },
           "wait": {
-            "name": "ちょっと待って"
+            "name": "ちょっと待って",
+            "keywords": "まって 待った ストップ タイム 少々お待ちを"
           },
           "hello": {
-            "name": "こんにちは"
+            "name": "こんにちは",
+            "keywords": "挨拶 あいさつ やあ よろしく おはよう こんばんは はじめまして"
           },
           "goodgame": {
-            "name": "お疲れさま"
+            "name": "お疲れさま",
+            "keywords": "おつかれさま お疲れ おつ 乙 ありがとうございました 終了"
           },
           "thanks": {
-            "name": "ありがとう"
+            "name": "ありがとう",
+            "keywords": "感謝 かんしゃ サンキュー お礼 どうも 助かる"
           },
           "sorry": {
-            "name": "ごめんなさい"
+            "name": "ごめんなさい",
+            "keywords": "すみません 謝罪 申し訳ない 失礼 ごめん"
           },
           "question": {
-            "name": "質問!"
+            "name": "質問!",
+            "keywords": "しつもん 疑問 挙手 聞きたい 教えて"
           },
           "agree": {
-            "name": "うんうん"
+            "name": "うんうん",
+            "keywords": "同意 賛成 そうそう 頷く なるほど"
           },
           "beg": {
-            "name": "お願いします!"
+            "name": "お願いします!",
+            "keywords": "おねがい 頼む 懇願 土下座 拝む"
           },
           "brb": {
-            "name": "ちょっと離席"
+            "name": "ちょっと離席",
+            "keywords": "りせき 席を外す トイレ 少し待って AFK"
           },
           "goodnight": {
-            "name": "おやすみ"
+            "name": "おやすみ",
+            "keywords": "おやすみなさい 寝る 夜 落ち 退出"
           },
           "tea": {
-            "name": "休憩"
+            "name": "休憩",
+            "keywords": "きゅうけい お茶 一服 ひと休み ブレイク コーヒー"
           },
           "clap": {
-            "name": "パチパチ"
+            "name": "パチパチ",
+            "keywords": "拍手 はくしゅ おめでとう すごい ブラボー"
           },
           "cheer": {
-            "name": "がんばれ!"
+            "name": "がんばれ!",
+            "keywords": "がんばって 応援 ファイト 頑張れ エール"
           },
           "popcorn": {
-            "name": "見守り中"
+            "name": "見守り中",
+            "keywords": "みまもり 観戦 見てる 傍観 ポップコーン 見学"
           },
           "memo": {
-            "name": "メモメモ"
+            "name": "メモメモ",
+            "keywords": "記録 書き留める ノート 控え メモる"
           },
           "rules": {
-            "name": "ルール確認"
+            "name": "ルール確認",
+            "keywords": "ルールブック 規則 確認 ルルブ 調べる"
           },
           "hurry": {
-            "name": "時間だよ"
+            "name": "時間だよ",
+            "keywords": "じかん 急いで はやく 時間切れ 締め切り タイムアップ"
           },
           "letsplay": {
-            "name": "遊ぼう!"
+            "name": "遊ぼう!",
+            "keywords": "あそぼう 遊ぶ セッション 始めよう 一緒に"
           },
           "ruling": {
-            "name": "GM判断で!"
+            "name": "GM判断で!",
+            "keywords": "裁定 判断 任せる ゲームマスター GM裁定"
           },
           "oshi": {
-            "name": "推せる!"
+            "name": "推せる!",
+            "keywords": "おせる 推し 推し活 尊い 最推し 好き"
           },
           "foreshadow": {
-            "name": "これは伏線…!"
+            "name": "これは伏線…!",
+            "keywords": "ふくせん フラグ 前振り 布石 怪しい"
           }
         }
       },
       "picture": "スタンプ",
       "standIn": "［{{words}}］",
       "unnamedPack": "（名前なし）",
-      "manage": "スタンプのセットを管理"
+      "manage": "スタンプのセットを管理",
+      "searchPlaceholder": "名前で探す",
+      "noMatch": "一致するスタンプがありません"
     }
   },
   "error": {}

@@ -93,8 +93,8 @@
 <ng-template #hoverDetailBlock>
   <div class="flex flex-col gap-1.5">
     <div class="flex items-center gap-2">
-      <label class="text-ui-text flex flex-1 items-center gap-1.5 text-[13px] select-none">
-        <span class="flex-1">{{ 'feature.roomSettings.hoverDetailPlacement' | transloco }}</span>
+      <label class="text-ui-text narrow:flex-wrap flex min-w-0 flex-1 items-center gap-1.5 text-[13px] select-none">
+        <span class="narrow:basis-full flex-1">{{ 'feature.roomSettings.hoverDetailPlacement' | transloco }}</span>
         <select
           class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1 py-0.5 text-[13px]"
           [(ngModel)]="hoverDetailPlacement.value"
@@ -113,8 +113,8 @@
 
 <ng-template #menusBlock>
   <div class="flex items-center gap-2">
-    <div class="flex flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-      <label class="text-ui-text flex items-center gap-1.5 text-[13px] select-none">
+    <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+      <label class="text-ui-text narrow:flex-wrap flex min-w-0 items-center gap-1.5 text-[13px] select-none">
         <span>{{ 'feature.roomSettings.tabletopMenuStyle' | transloco }}</span>
         <select
           class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1 py-0.5 text-[12px]"
@@ -128,7 +128,7 @@
         </select>
       </label>
       @if (tabletopMenuStyle.value === 'radial') {
-        <label class="text-ui-muted flex items-center gap-1 text-[11px]">
+        <label class="text-ui-muted narrow:flex-wrap flex min-w-0 items-center gap-1 text-[11px]">
           <span>{{ 'feature.roomSettings.radialMenuSpeed' | transloco }}</span>
           <input
             type="range"
@@ -162,7 +162,7 @@
   </div>
 
   <div
-    class="border-ui-border-panel bg-ui-input/35 grid grid-cols-[9.5rem_1fr] items-center gap-2 rounded-md border border-solid p-2"
+    class="border-ui-border-panel bg-ui-input/35 narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[9.5rem_1fr] items-center gap-2 rounded-md border border-solid p-2"
     [class.opacity-45]="!multiAngleEnabled.value"
   >
     <label class="text-ui-text col-span-2 flex cursor-pointer items-center gap-1.5 text-[12px] select-none">
@@ -272,7 +272,7 @@
 <ng-template #tickerBlock>
   <div class="flex flex-col gap-1.5">
     <div class="flex items-center gap-2">
-      <div class="flex flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+      <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
         <label class="text-ui-text flex cursor-pointer items-center gap-1.5 text-[13px] select-none">
           <input
             type="checkbox"
@@ -283,7 +283,7 @@
           />
           {{ 'feature.roomSettings.tickerEnabled' | transloco }}
         </label>
-        <label class="text-ui-muted flex items-center gap-1 text-[11px]">
+        <label class="text-ui-muted narrow:flex-wrap flex min-w-0 items-center gap-1 text-[11px]">
           <span>{{ 'feature.roomSettings.tickerSpeed' | transloco }}</span>
           <input
             type="range"
@@ -337,8 +337,8 @@
 <ng-template #cellSizeBlock>
   <div class="flex flex-col gap-1.5">
     <div class="flex items-center gap-2">
-      <label class="text-ui-text flex flex-1 items-center gap-1.5 text-[13px] select-none">
-        <span class="flex-1">{{ 'feature.roomSettings.realSizeCellMm' | transloco }}</span>
+      <label class="text-ui-text narrow:flex-wrap flex min-w-0 flex-1 items-center gap-1.5 text-[13px] select-none">
+        <span class="narrow:basis-full flex-1">{{ 'feature.roomSettings.realSizeCellMm' | transloco }}</span>
         <input
           type="number"
           class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text box-border w-18 border border-solid px-1 py-0.5 text-[13px]"

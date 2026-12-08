@@ -98,11 +98,18 @@ function scheduleAngularTick(): void {
 export const FIRST_SYNC_SETTLED = 'FIRST_SYNC_SETTLED';
 
 /**
+ * The event a seat tells itself when it could not get back into the lobby it was dropped from and
+ * goes on trying: its room may meanwhile be missing from the list others see.
+ */
+export const LOBBY_ADRIFT = 'LOBBY_ADRIFT';
+
+/**
  * The events this device tells only itself, which no peer may send it. A peer's OPEN_NETWORK or
  * PEER_RECONNECT would pass for this device's own network; its UPDATE_FILE_RESOURE,
  * UPDATE_AUDIO_RESOURE or UPDATE_MODEL_RESOURE would hand in bytes under a picture's, sound's or
  * model's name that no transfer brought; its VN_MODE would turn this screen to novel mode; its
- * FIRST_SYNC_SETTLED would pass for this device's own objects having synced.
+ * FIRST_SYNC_SETTLED would pass for this device's own objects having synced; its LOBBY_ADRIFT would
+ * say this seat is out of the lobby when it is not; its SEAT_IDLE would show this seat as let out of its room.
  */
 export const LOCAL_ONLY_EVENTS: ReadonlySet<string> = new Set([
   'OPEN_NETWORK',
@@ -111,7 +118,9 @@ export const LOCAL_ONLY_EVENTS: ReadonlySet<string> = new Set([
   'DISCONNECT_PEER',
   'PEER_RECONNECT',
   'NETWORK_ERROR',
+  LOBBY_ADRIFT,
   'SERVER_ROLE_CHANGED',
+  'SEAT_IDLE',
   'UPDATE_FILE_RESOURE',
   'UPDATE_AUDIO_RESOURE',
   'UPDATE_MODEL_RESOURE',
@@ -201,6 +210,10 @@ export function initializeNetworkMessaging(): void {
 
   callback.onIdle = (state) => {
     localDispatch('SEAT_IDLE', { state });
+  };
+
+  callback.onLobbyAdrift = () => {
+    localDispatch(LOBBY_ADRIFT, null);
   };
 
   callback.onReconnect = (peer, state) => {

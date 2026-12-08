@@ -54,7 +54,6 @@ export class ResizableDirective {
 
   readonly isDisable = input(false, { alias: 'resizable.disable' });
   readonly boundsSelector = input('body', { alias: 'resizable.bounds' });
-  readonly stackSelector = input('', { alias: 'resizable.stack' });
   readonly minWidth = input(100, { alias: 'resizable.minWidth' });
   readonly minHeight = input(100, { alias: 'resizable.minHeight' });
   readonly rotation = input(0, { alias: 'resizable.rotation' });
@@ -81,10 +80,7 @@ export class ResizableDirective {
   private prevTrans: BoxSize = { left: 0, top: 0, width: 0, height: 0 };
 
   constructor() {
-    afterNextRender(() => {
-      this.initialize();
-      this.setForeground();
-    });
+    afterNextRender(() => this.initialize());
     this.destroyRef.onDestroy(() => {
       this.cancel();
       this.destroy();
@@ -115,7 +111,6 @@ export class ResizableDirective {
   private onResizeStart(e: MouseEvent | TouchEvent, handle: ResizeHandler) {
     if (this.isDisable()) return this.cancel();
     if ((e as MouseEvent).button === 1 || (e as MouseEvent).button === 2) return this.cancel();
-    this.setForeground();
     this.handleMap.forEach((h) => {
       if (h !== handle) h.input.cancel();
     });
@@ -260,25 +255,6 @@ export class ResizableDirective {
       width: CSSNumber.relation(css.width, parentWidth, parentWidth * 0.5),
       height: CSSNumber.relation(css.height, parentHeight, parentHeight * 0.5),
     };
-  }
-
-  private setForeground() {
-    if (this.stackSelector().length < 1) return;
-    const stacks = this.elementRef.nativeElement.ownerDocument.querySelectorAll<HTMLElement>(this.stackSelector());
-    let topZindex: number = 0;
-    let bottomZindex: number = 99999;
-    stacks.forEach((elm) => {
-      const zIndex = parseInt(elm.style.zIndex);
-      if (topZindex < zIndex) topZindex = zIndex;
-      if (zIndex < bottomZindex) bottomZindex = zIndex;
-    });
-
-    if (topZindex <= parseInt(this.elementRef.nativeElement.style.zIndex)) return;
-
-    stacks.forEach((elm) => {
-      elm.style.zIndex = parseInt(elm.style.zIndex) - bottomZindex + '';
-    });
-    this.elementRef.nativeElement.style.zIndex = topZindex + 1 + '';
   }
 }
 

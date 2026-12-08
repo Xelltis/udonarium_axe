@@ -1,8 +1,10 @@
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { takePersistedIdentifierOut, takeUpPersistedIdentifier } from '@axe/core/sync/persisted-identifier';
 import { clamp } from '@axe/core/util/clamp';
 import { generateUuid } from '@axe/core/util/uuid';
 import { BuffManager } from '@axe/domain/character/buff-manager';
@@ -21,6 +23,8 @@ import {
   type DataElementRoleValue,
   DataElementType,
 } from '@axe/domain/data/data-element';
+import { knowsOfOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { mySightSeat } from '@axe/domain/tabletop/board-switch/my-sight-seat';
 import { OwnedTabletopObject } from '@axe/domain/tabletop/owned-tabletop-object';
 import { isPartOf } from '@axe/domain/tabletop/ride/ride-rules';
 import { moveToBottommost, moveToTopmost } from '@axe/domain/tabletop/tabletop-object-util';
@@ -124,6 +128,11 @@ export class GameCharacter extends OwnedTabletopObject {
    * party see it; empty otherwise.
    */
   @SyncVar() stealth: string = '';
+  /**
+   * `1` while the piece holds a hand of cards of its own, the cards in which name it by its identifier
+   * (`hand:@<identifier>`); empty otherwise, as on a piece saved before there were such hands.
+   */
+  @SyncVar() handHeld: string = '';
   /** `1` while the piece is down and cannot act, which keeps it out of every zone; empty otherwise. */
   @SyncVar() downed: string = '';
   /** `1` while the piece is held fast where it stands and cannot move; empty otherwise. */
@@ -220,6 +229,12 @@ export class GameCharacter extends OwnedTabletopObject {
   @SyncVar() modelMotions: string = '';
   /** What its model does with the shapes it can be blended towards, as `writeModelFace` writes it; empty for the model's own. */
   @SyncVar() modelFace: string = '';
+  /**
+   * The effects kept on the piece's picture, as `writePictureEffects` writes them; empty for none,
+   * which draws the picture as it is. Read it through `readPictureEffects`, as a peer of a version
+   * that has never heard of them sends the piece without it. A part shows its body's.
+   */
+  @SyncVar() pictureEffects: string = '';
 
   @SyncVar() chatColorCode: string[] = [...DEFAULT_CHAT_COLOR_CODES];
   /** The bubble each colour is shown on, per theme. An empty entry is worked out instead. */
@@ -515,6 +530,33 @@ export class GameCharacter extends OwnedTabletopObject {
         part.update();
       }
     });
+  }
+
+  /** Whether the piece holds a hand of cards of its own. */
+  get holdsHand(): boolean {
+    return this.handHeld === '1';
+  }
+
+  /**
+   * What a save writes of the piece. One holding a hand writes its identifier too, which the cards in
+   * its hand name it by, so that the room read back finds the hand still held by it.
+   */
+  override toAttributes(): Attributes {
+    const attributes = super.toAttributes();
+    return this.holdsHand ? { ...attributes, identifier: this.identifier } : attributes;
+  }
+
+  /**
+   * Reads the piece back from a file. One saved holding a hand takes up the identifier written with
+   * it, as a room read back brings it, unless something here goes by it already or it was taken away
+   * here: then it is a piece of its own, a copy or one brought in again beside itself, and holds no
+   * hand. The identifier of a piece that holds none is not read.
+   */
+  override parseAttributes(attributes: NamedNodeMap): void {
+    super.parseAttributes(attributes);
+    const persisted = takePersistedIdentifierOut(this.attributes);
+    if (!this.holdsHand) return;
+    if (!takeUpPersistedIdentifier(this, persisted, { whenTaken: 'copy' })) this.attributes['handHeld'] = '';
   }
 
   /** Takes the piece out of the room, and its parts that stood where it stood with it. */
@@ -835,9 +877,13 @@ export class GameCharacter extends OwnedTabletopObject {
 
   /**
    * Copies the piece and names the copy with the next free number, so copying `Goblin` when
-   * `Goblin_2` exists makes `Goblin_3`.
+   * `Goblin_2` exists makes `Goblin_3`. The copy holds no hand, as a piece read back beside the one it
+   * was saved from holds none (see `parseAttributes`).
    *
-   * The numbers already taken are counted across every character outside the graveyard.
+   * The numbers already taken are counted across every character outside the graveyard that this seat
+   * knows of: a piece the master put out of sight is counted by the master and by its owner alone, so
+   * that copying never tells a player there is one by that name. The master may then come to hold two
+   * pieces of one name, one of them out of sight.
    */
   override clone(): this {
     const cloneObject = super.clone();
@@ -856,8 +902,10 @@ export class GameCharacter extends OwnedTabletopObject {
     }
 
     const list = ObjectStore.instance.getObjects(GameCharacter);
+    const seat = mySightSeat();
     for (const character of list) {
       if (character.location.name === 'graveyard') continue;
+      if (!knowsOfOutOfSight(character, seat)) continue;
 
       res = character.name.match(reg);
       if (res !== null && res.length === 3 && res[1] === objectname) {

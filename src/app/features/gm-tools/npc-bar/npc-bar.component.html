@@ -1,5 +1,6 @@
 @if (barService.isOpen()) {
   <div
+    appHangToRoom
     class="npc-bar-dropzone npc-bar-dropdown rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md absolute top-[calc(100%+6px)] left-0 z-10 flex max-w-[90vw] cursor-default flex-col gap-1 border border-solid px-2 py-1.5 [backdrop-filter:blur(24px)_saturate(1.5)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
     [class.ring-2]="drag.character()"
     [class.ring-ui-accent]="drag.character()"

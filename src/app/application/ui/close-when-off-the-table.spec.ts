@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { closeWhenOffTheTable } from '@axe/application/ui/close-when-off-the-table';
@@ -28,6 +28,26 @@ describe('closeWhenOffTheTable', () => {
 
     PeerCursor.myCursor.role = PeerRole.Guest;
     TestBed.inject(ObjectChangeService).notifyChanged(PeerCursor.myCursor.identifier);
+    TestBed.tick();
+
+    expect(closed).toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  it('closes the panel once the narrower rule it is given says this seat may no longer write', () => {
+    const may = signal(true);
+    @Component({ selector: 'narrower-host', template: '' })
+    class NarrowerHostComponent {
+      constructor() {
+        closeWhenOffTheTable(() => may());
+      }
+    }
+    const closed = vi.spyOn(TestBed.inject(PanelService), 'close').mockImplementation(() => {});
+    TestBed.createComponent(NarrowerHostComponent);
+    TestBed.tick();
+    expect(closed).not.toHaveBeenCalled();
+
+    may.set(false);
     TestBed.tick();
 
     expect(closed).toHaveBeenCalled();

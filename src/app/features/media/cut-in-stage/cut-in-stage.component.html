@@ -24,6 +24,7 @@
             @switch (layer.kind) {
               @case ('text') {
                 @if (letterLinesOf(layer); as lines) {
+                  @let scrambles = scramblesOf(layer);
                   <div
                     class="flex size-full items-center justify-center whitespace-pre-wrap"
                     [style.color]="layer.color"
@@ -42,7 +43,16 @@
                     <span>
                       @for (line of lines; track $index; let last = $last) {
                         @for (letter of line; track letter.rank) {
-                          <span class="inline-block" [attr.data-letter-rank]="letter.rank">{{ letter.text }}</span>
+                          @if (scrambles) {
+                            <span class="relative inline-block" #letterElement [attr.data-letter-rank]="letter.rank"
+                              ><span>{{ letter.text }}</span
+                              ><span class="absolute inset-0 text-center whitespace-pre" aria-hidden="true"></span
+                            ></span>
+                          } @else {
+                            <span class="inline-block" #letterElement [attr.data-letter-rank]="letter.rank">{{
+                              letter.text
+                            }}</span>
+                          }
                         }
                         @if (!last) {
                           <br />

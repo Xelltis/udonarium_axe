@@ -21,7 +21,7 @@ canvasが盤のどこにあるかは、canvasの`style.left`・`style.top`・`st
 
 平らな盤では、絵を`heightPx`の高さの水平な面に貼る。起伏のある地面では、地面のメッシュを`heightPx`だけ持ち上げた面（`gridOverGround`）に貼るので、印は丘に沿い、地面と同じように陰に隠れる。
 前に立つ地形も絵を隠す。高さには`ui/tabletop/z-offset`の`Z_OFFSET_*`（卓の画素。大きいほど手前）を使う。
-床と同じ平面にある物の前後は、polygonOffsetの順で決める（`infrastructure/table-3d/floor-order`）。盤、盤に重ねる絵、地形の面、厚みのない地形の面、格子と面に重ねる絵、床に敷くcanvasの順に手前へ出る。見え方の傾きに比例する分（factor）は、床やほかの水平な面と同じ平面に寝る面（厚みのない地形の水平な面と、上面まで床に沈めた地形の上面）にだけ付ける。ほかの地形の面は深度の段（units）だけで手前に出し、2枚の面が接する縁では、傾きによらず手前の面が描かれるようにする。幅・奥行き・高さのどれかが0の地形は、背中合わせになる2枚の面をそれぞれ外側からだけ描き、互いが透けないようにする。
+床と同じ平面にある物の前後は、polygonOffsetの順で決める（`infrastructure/table-3d/floor-order`）。盤、盤に重ねる絵と敷き絵、地形の面、厚みのない地形の面、格子と面に重ねる絵、床に敷くcanvasの順に手前へ出る。敷き絵は、起伏のある地面とヘクスの盤では盤と同じ三角形に貼り、平らな四角の盤では盤の矩形で切った自分の形に貼って、傾きの半分も足して手前に出す（`PICTURES_OVER_BOARD`）。見え方の傾きに比例する分（factor）は、床やほかの水平な面と同じ平面に寝る面（厚みのない地形の水平な面と、上面まで床に沈めた地形の上面）にだけ付ける。ほかの地形の面は深度の段（units）だけで手前に出し、2枚の面が接する縁では、傾きによらず手前の面が描かれるようにする。幅・奥行き・高さのどれかが0の地形は、背中合わせになる2枚の面をそれぞれ外側からだけ描き、互いが透けないようにする。
 床に敷いた絵は当たり判定に入らない。暗闇と霧は`TableVeilService`の別の経路で渡す。
 
 ## 盤に重ねるDOMと視点
@@ -34,6 +34,8 @@ DOMなので地形には隠れず、canvasより常に手前に出る。game-tab
 既定は卓のカメラ（`TableCameraService`）で、一人称のビューは自分の目で写す`FirstPersonScreen`をprovidersで差し込む。
 盤にDOMを重ねる部品（`FloorPlaneDirective`・`table-effect-overlay`・`effect-target-overlay`・`table-altitude-guide-overlay`）は、`TableCameraService`ではなく`TABLE_SCREEN`を注入する。一人称のビューの中に置けば、そのビューの目で写す。
 三人称は`TABLE_SCREEN`を差し替えない。`GameTableGestureService`が`ThirdPersonService.view()`を卓自身の視点の代わりに卓のカメラへ渡すので、HUDも当たり判定もそのまま三人称の視点に合う。
+
+卓がページのどこを占めるか（卓の範囲）は、`PanelDockService.tableRange()`と、ページの根に書く`--axe-table-left`・`--axe-table-right`・`--axe-table-top`・`--axe-table-bottom`の1か所で答える。パネルをドッキングした列と帯のぶん卓の層は狭くなるので、卓の上に描く物と卓に収める物は、ウィンドウの大きさでなくここを読む（[画面とUI](../features/ui.md)のパネルのドッキング。番人は`table-range-guard.spec`）。
 
 ## 画質と軽い描き方
 
@@ -78,11 +80,13 @@ canvasには物の要素が無いので、押下はいったん卓の要素に�
 
 スクリプトが送った押下（`isTrusted`が偽）は、HUDの中の要素に送られても箱やラベルとして扱わない。
 `pressedAt`は、固定した地形を素通りして後ろのコマを当てる。扉とスイッチは素通りしない。固定した地形の後ろで最初に当たる物がコマでなければ、固定した地形そのものを当てる。
+敷き絵の箱（`[data-hud-sheet]`）は床に敷いた絵の上に重なるので、まとめて描く地形に当たった押下は、右クリック以外を卓の根の要素へ送り直す。
 
 ### 当たり判定
 
 `TablePickService`は、卓のカメラの逆行列から画面の点を通る視線を作り、物の形と交わらせる。
-当てる物は、地形、`TablePiecesService`の`sprites()`と`coins()`から作るコマ、環境エフェクトの3種である。
+当てる物は、地形、`TablePiecesService`の`sprites()`と`coins()`から作るコマ、環境エフェクト、敷き絵の4種である。
+敷き絵は、その席が掴める物（`FloorPictureService.canTake`）だけを当て、ほかは卓と同じに素通りする。着地・衝突・三人称のカメラが使う`targets()`と`landingAt`には入れない。
 canvasも当たり判定も同じ`TablePiecesService`を読むので、コマは描かれた所で押される。
 形は`domain/tabletop/pick/pick-geometry`の`PickShape`（prism・quad・cylinder・floor・on-face・draped）で、`pick-index`の`pickAll`が近い順に並べる。
 0.5画素（`SAME_DISTANCE_PX`）以内の差は同じ距離として、`order`の大きい方を手前にする。`opaqueAt`が偽を返す所は透けて後ろに当たる。
@@ -116,15 +120,16 @@ canvasも当たり判定も同じ`TablePiecesService`を読むので、コマは
 卓の層は`isolate`で独立した重ね合わせコンテキストになっているので、卓の中の物は画面の部品より手前に出ない。
 画面の部品の段は、`ui/z-layers.ts`の定数と冒頭のコメントにまとめてある。
 
-| z-index       | 部品                                                                                                           |
-| ------------- | -------------------------------------------------------------------------------------------------------------- |
-| 小さな数      | パネルとカットインの窓。前に出すたびに数え直す。全画面とコンパクト表示のパネルは201                            |
-| 100〜200      | ウィジェット、手札のレール、`Z_SHORTCUT_SHEET`、`Z_HOTBAR`、ノベルモードの覆い、`Z_TABLE_BANDS`、メニューのFAB |
-| 900〜1010     | `Z_BATTLE_CUT_IN`、`Z_BOTTOM_SHEET`、`Z_SNACKBAR`                                                              |
-| 9900〜2000000 | 右クリックメニュー、ドラッグの影、モーダル、`Z_HOTBAR_PINNED`、ドロップダウンと文字のツールチップ              |
+| z-index       | 部品                                                                                                             |
+| ------------- | ---------------------------------------------------------------------------------------------------------------- |
+| 小さな数      | パネルとカットインの窓。前に出すたびに1から数え直す。全画面とコンパクト表示のパネルは201（`Z_FILLED_PANEL`）から |
+| 100〜200      | ウィジェット、手札のレール、`Z_SHORTCUT_SHEET`、`Z_HOTBAR`、ノベルモードの覆い、`Z_TABLE_BANDS`、メニューのFAB   |
+| 900〜1010     | `Z_BATTLE_CUT_IN`、`Z_BOTTOM_SHEET`、`Z_SNACKBAR`                                                                |
+| 9900〜2000000 | 右クリックメニュー、ドラッグの影、モーダル、`Z_HOTBAR_PINNED`、ドロップダウンと文字のツールチップ                |
 
-パネルには決まった段が無い。`DraggableDirective`は、押したパネルを一番上の1つ上に置き、一番下が0になるよう全体をずらす。
-`PanelOption.layer`を渡して開いたパネルは`data-z-layer`を持ち、この並べ替えから外れる。ノベルモードの窓やモーダルの上の画像編集がこれを使い、そこから開いたパネルも同じ段に立つ。
+パネルには決まった段が無い。`DraggableDirective`は、押したパネルを並びの一番上へ移し、並びを1から隙間なく数え直す（`numberStack`。番号を振るのはこの1か所）。縁や角をつかんで大きさを変えるときも、`UIPanelComponent.raise`から同じ処理で前に出す。
+`PanelOption.layer`を渡して開いたパネルは`data-z-layer`を持ち、この並べ替えから外れる。ノベルモードの窓やモーダルの上の画像編集がこれを使い、そこから開いたパネルも同じ段に立つ。全画面とコンパクト表示のあいだは201に立つが、もとの段のほうが高ければその段のままにする。
+画面の端にドッキングしたパネルは0（`Z_DOCKED_PANEL`）に立ち、`data-z-layer`を持ってこの並べ替えから外れるので、ドッキングしていないパネルはいつもその上に出る。パネルがどの段に立つかを決めるのは`UIPanelComponent.restack`の1か所で、`z-index`と`data-z-layer`は`DraggableDirective`が書き、テンプレートの束縛では書かない。全画面とコンパクト表示のあいだは、ドッキングしたパネルも並べ替えに入り、201以上の番号に立つ（`lift`）。そのあいだに開いたり前に出したりしたパネルはその上に出る。戻ると、浮いたパネルは全画面にする前の位置へ、ドッキングしたパネルは0へ戻り、残りを今の重なりの順のまま1から数え直す（`standInStack`・`keepOn`）。全画面のパネルを閉じたときも数え直す。列の縁と上下の境目は1（`Z_DOCK_EDGE`）、ドッキングする場所を示す帯は99（`Z_DOCK_BAND`）に立つ。
 ボトムシートは、開いたパネルが1000以上の段にあればその1つ上に出る（`bottomSheetLayer`）。
 新しい段が要るときは`ui/z-layers.ts`に定数を足し、何より上で何より下かをJSDocに書く。
 
@@ -135,6 +140,9 @@ canvasも当たり判定も同じ`TablePiecesService`を読むので、コマは
 コンポーネントはこのアプリに残り、ノードだけが新しいウィンドウの文書にある。ノードはその文書で作り（`select`の一覧をOSに渡すため）、スタイルシートを写す。
 テーマのクラスやスキンの色のように文書に書く物は、`AttachedDocuments`の全部の文書に書く。
 500ミリ秒ごとにウィンドウを確かめ、閉じられていればパネルを卓へ戻し、パネルが自分で閉じていればウィンドウも閉じる。指だけで操作する画面では出せない。
+ウィンドウの文書は`FileArchiver`の`addDropTarget`でファイルを落とす場所に足し、閉じるときに`removeDropTarget`で外す。落としたファイルは本体と同じ`load`で読み、卓の上ではないので落とした点は渡さない。
+卓のパネルは出ているウィンドウへあとからタブとして足せる（`join`）。入れる先の枠は`PanelService.framesIn`でウィンドウの層から引く。足したパネルは組ごとに覚え、ウィンドウを閉じるときは、ウィンドウ自身のパネルより先に足す前の位置へ移して戻す。
+ウィンドウの中の枠のタブは、引き出した先として測る枠と端が卓の物で別のウィンドウの座標にあるため、列の外へ引き出せない。
 
 メニューやダイアログをどのウィンドウに出すかは、`OverlayLayers`（`application/ui/overlay-layers`）で決める。窓を開くと、その文書と層を`attach`で登録する。
 
@@ -147,7 +155,9 @@ canvasも当たり判定も同じ`TablePiecesService`を読むので、コマは
 
 枠のコンポーネントは、選んだ層のinjectorから`CONTEXT_MENU_COMPONENT`などのトークンで読む。
 起点の要素があるオーバーレイを足すときは、`layerFor(element.ownerDocument)`を先に試す。
-文書で要素を探すときも動きを聞くときも、グローバルの`document`ではなく要素の`ownerDocument`を使う（`InputHandler`・`DraggableDirective`）。
+文書で要素を探すときも、動きを聞くときも、フォーカスや選択を読むときも、グローバルの`document`ではなく要素の文書を使う（`core/util/dom-node`の`documentOf`。`InputHandler`・`DraggableDirective`も同じ）。
+別ウィンドウの要素とイベントはそのウィンドウの型の物で、本体の`Element`や`HTMLInputElement`に`instanceof`で聞くと偽になる。要素かどうかとタグは、同じファイルの`isElementNode`・`isHtmlElement`・`isHtmlTag`・`isSvgElement`で見分け、マウスとポインタのイベントは`isMouseEvent`・`isPointerEvent`で見分ける。別ウィンドウに立つパネルの枠が全画面になるときや画面に収まるときは、本体の窓ではなく枠のある窓の大きさ（`viewSizeOf`）を読む。
+DOMの型とイベントの型への`instanceof`は、ESLintの`no-restricted-syntax`（`eslint.config.ts`の`NO_DOM_INSTANCEOF`）がspecとテスト用の部品を除くsrc/app全体で禁じる。
 
 ## 音の経路
 

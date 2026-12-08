@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ModalService } from '@axe/application/ui/modal.service';
@@ -31,15 +32,40 @@ import { CUT_IN_TRACKS, type CutInTrackName } from '@axe/domain/media/cut-in-key
 import { CUT_IN_TEXT_ALIGNS, CutInLayer, type CutInTextAlign, isCutInTextAlign } from '@axe/domain/media/cut-in-layer';
 import { applyLayerPreset, CUT_IN_LAYER_PRESETS } from '@axe/domain/media/cut-in-layer-presets';
 import {
+  isLetterDetailDefault,
+  LETTER_DETAIL_BOUNDS,
+  LETTER_DETAIL_DEFAULTS,
+  LETTER_DIRECTIONS,
+  LETTER_EXITS,
+  LETTER_ORDERS,
+  LETTER_TILT_MODES,
+  type LetterDetail,
+  readLetterDetail,
+  writeLetterDetail,
+} from '@axe/domain/media/cut-in-letter-detail';
+import {
+  drawsByLetter,
   LETTER_DURATION_MAX_MS,
   LETTER_DURATION_MIN_MS,
   LETTER_MOTIONS,
   LETTER_STAGGER_MAX_MS,
-  type LetterMotion,
   letterMotionOf,
+  type LetterSetting,
+  letterSettingTakes,
+  lettersOf,
+  lettersOutrunLayer,
+  letterSpecOf,
 } from '@axe/domain/media/cut-in-letter-motion';
+import {
+  applyLetterPreset,
+  LETTER_PRESETS,
+  type LetterPreset,
+  letterPresetMatches,
+} from '@axe/domain/media/cut-in-letter-presets';
+import { layerWindow } from '@axe/domain/media/cut-in-scene-timeline';
 import { SPEAKER_NAME_TOKEN } from '@axe/domain/media/cut-in-speaker';
 import { CUT_IN_WIPES, type CutInWipe, isCutInWipe } from '@axe/domain/media/cut-in-wipe';
+import { fillCutInWords } from '@axe/domain/media/cut-in-words';
 import {
   easingAtMoment,
   hasKeyAt,
@@ -71,6 +97,7 @@ export class CutInLayerPropertiesComponent {
   private readonly modalService = inject(ModalService);
   private readonly imageService = inject(ImageService);
   private readonly objectChange = inject(ObjectChangeService);
+  private readonly t = inject(TRANSLATE_FN);
 
   readonly layer = input<CutInLayer | null>(null);
   readonly isEditable = input(false);
@@ -94,9 +121,45 @@ export class CutInLayerPropertiesComponent {
   readonly effects = CUT_IN_EFFECTS;
   /** The ways a text layer's letters can come on, with all at once first. */
   readonly letterMotions: readonly string[] = ['', ...LETTER_MOTIONS];
-  /** The motions offered as quick picks beside the list. */
-  readonly letterPresets: readonly LetterMotion[] = ['type', 'fade', 'pop', 'wave'];
+  /** The ready-made ways offered as quick picks beside the list. */
+  readonly letterPresets = LETTER_PRESETS;
+  readonly letterOrders = LETTER_ORDERS;
+  readonly letterDirections = LETTER_DIRECTIONS;
+  readonly letterTiltModes = LETTER_TILT_MODES;
+  readonly letterExits = LETTER_EXITS;
+  /** The bounds each number among the finer settings is offered within, as it is held to them when written. */
+  readonly letterBounds = LETTER_DETAIL_BOUNDS;
   readonly looks = CUT_IN_LAYER_PRESETS;
+
+  /**
+   * Whether the finer settings of the letters are shown open: open for a layer with any of them set,
+   * as the layer is picked, and then as it is opened or closed by hand.
+   */
+  readonly letterDetailOpen = linkedSignal({
+    source: this.layer,
+    computation: (layer) => (layer ? !isLetterDetailDefault(readLetterDetail(layer.letterDetail)) : false),
+  });
+
+  /**
+   * Whether the layer goes before the last of its letters has come on, as its words read when it comes
+   * up, which coming on is never hurried for.
+   */
+  readonly lettersLate = computed(() => {
+    const layer = this.layer();
+    const sceneMs = this.sceneDurationMs();
+    if (!layer || layer.kind !== 'text' || sceneMs <= 0) return false;
+    this.objectChange.versionOf(layer.identifier)();
+    const words = fillCutInWords(layer.text, {
+      speakerName: null,
+      unknownSpeaker: this.t('feature.media.cutIn.unknownSpeaker'),
+      clock: () => ({ nowMs: 0, elapsedMs: 0, remainingMs: null }),
+    });
+    const spec = letterSpecOf(layer);
+    if (!drawsByLetter(spec, words)) return false;
+    const window = layerWindow(layer, sceneMs);
+    const count = lettersOf(words).reduce((sum, line) => sum + line.length, 0);
+    return lettersOutrunLayer({ spec, count, sizePx: layer.fontSizePx, onScreenMs: window.endMs - window.startMs });
+  });
 
   /** How long an arrival or a departure takes, in ms. */
   presetMs = DEFAULT_PRESET_MS;
@@ -497,25 +560,58 @@ export class CutInLayerPropertiesComponent {
     this.write((layer) => (layer.letterDurationMs = held));
   }
 
-  /** Whether the motion chosen spaces its letters out, which all but shaking do. */
-  get letterTakesStagger(): boolean {
-    const motion = letterMotionOf(this.letterMotion);
-    return motion !== null && motion !== 'shake';
+  /**
+   * Whether a setting of the letters changes how they show, given the rest of what the layer says,
+   * and so is asked for; what one not asked for holds is kept.
+   */
+  letterTakes(setting: LetterSetting): boolean {
+    const layer = this.layer();
+    if (!layer) return false;
+    this.objectChange.versionOf(layer.identifier)();
+    return letterSettingTakes(letterSpecOf(layer), setting);
   }
 
-  /** Whether the motion chosen takes a while for each letter, which typing and shaking do not. */
-  get letterTakesDuration(): boolean {
-    const motion = letterMotionOf(this.letterMotion);
-    return motion !== null && motion !== 'type' && motion !== 'shake';
+  /** The finer settings of the layer's letters, each as it reads. */
+  get letterDetail(): LetterDetail {
+    const layer = this.layer();
+    if (!layer) return LETTER_DETAIL_DEFAULTS;
+    this.objectChange.versionOf(layer.identifier)();
+    return readLetterDetail(layer.letterDetail);
   }
 
-  /** Picks a motion for the letters with its own timing, whatever had been set by hand. */
-  useLetterPreset(motion: LetterMotion): void {
-    this.write((layer) => {
-      layer.letterMotion = motion;
-      layer.letterStaggerMs = 0;
-      layer.letterDurationMs = 0;
-    });
+  /**
+   * Changes finer settings of the layer's letters, a number held to its bounds, as one step to take
+   * back; nothing is written where nothing would change, as for a field left empty.
+   */
+  setLetterDetail(changes: Partial<LetterDetail>): void {
+    const layer = this.target;
+    if (!layer) return;
+    const written = writeLetterDetail(layer.letterDetail, changes);
+    if (written === (layer.letterDetail ?? '')) return;
+    this.write((target) => (target.letterDetail = written));
+  }
+
+  /** Sets every finer setting of the layer's letters back to its default, as one step to take back. */
+  resetLetterDetail(): void {
+    this.setLetterDetail(LETTER_DETAIL_DEFAULTS);
+  }
+
+  /** Sets the letters as a ready-made way does: its motion, its timing and every finer setting at once. */
+  useLetterPreset(preset: LetterPreset): void {
+    this.write((layer) => applyLetterPreset(layer, preset));
+  }
+
+  /** Whether the layer's letters are set just as a ready-made way sets them. */
+  letterPresetOn(preset: LetterPreset): boolean {
+    const layer = this.layer();
+    if (!layer) return false;
+    this.objectChange.versionOf(layer.identifier)();
+    return letterPresetMatches(layer, preset);
+  }
+
+  /** Remembers the finer settings opened or closed by hand. */
+  letterDetailToggled(event: Event): void {
+    this.letterDetailOpen.set((event.target as HTMLDetailsElement).open);
   }
 
   /** Whether the fill chosen repeats, and so has a size worth setting. */

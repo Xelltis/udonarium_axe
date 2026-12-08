@@ -236,6 +236,23 @@ describe('mixReplaySoundtrack()', () => {
     expect(started[0]).toMatchObject({ buffer: 'bgm-1', startedAt: 0, offset: 3, duration: 2, loop: true });
   });
 
+  it('plays a jingle once through from where it had got to, without going round', async () => {
+    const mixed = await mixReplaySoundtrack(track({ music: [{ ...abgm(0, 9000, 0), once: true }] }), read);
+    await mixed!.read(4 * 48_000, 48_000);
+
+    expect(started[0]).toMatchObject({ buffer: 'bgm-1', startedAt: 0, offset: 3, loop: false });
+  });
+
+  it('leaves a jingle out of a stretch past its end, rather than going round to its start', async () => {
+    const mixed = await mixReplaySoundtrack(
+      track({ music: [{ ...abgm(0, 20_000, 0), once: true }], totalMs: 20_000 }),
+      read
+    );
+    await mixed!.read(12 * 48_000, 48_000);
+
+    expect(started).toEqual([]);
+  });
+
   describe('holding decoded sound', () => {
     const music = (identifier: string, startMs: number, endMs: number) => ({
       ...abgm(startMs, endMs, 0),

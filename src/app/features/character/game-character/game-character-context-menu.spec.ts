@@ -13,6 +13,7 @@ import {
 import { saveElementTemplate } from '@axe/domain/data/data-element-templates';
 import { encodeRangeShapeField } from '@axe/domain/data/range-shape-field';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { PeerRole } from '@axe/domain/peer/peer-role';
 import {
   buildGameCharacterContextMenu,
   buildGameCharacterContextMenuModel,
@@ -69,7 +70,7 @@ const names = (a: { name: string }[]) => a.map((x) => x.name);
 const groupOf = (menu: { name: string; subActions?: { name: string }[] }[], name: string) =>
   menu.find((m) => m.name === name)!.subActions! as ReturnType<typeof buildGameCharacterContextMenu>;
 const callbacks = () => ({
-  disclosure: new DisclosureService(),
+  disclosure: TestBed.inject(DisclosureService),
   onShowDetail: vi.fn(),
   onShowMemo: vi.fn(),
   onShowChatPalette: vi.fn(),
@@ -133,6 +134,57 @@ describe('buildGameCharacterContextMenu()', () => {
       expect(names).toContain('全員の共有視点を解除する');
       expect(namesIn(menuWith({}))).not.toContain('全員をこのコマの視点にする');
       expect(namesIn(menuWith({}))).not.toContain('全員の共有視点を解除する');
+    });
+  });
+
+  describe('calling every view to the piece', () => {
+    const GATHER = '全員の画面をこのコマへ移す';
+    type Entry = { name?: unknown; action?: () => void; subActions?: readonly Entry[] };
+
+    function seatAs(role: PeerRole): void {
+      PeerCursor.myCursor = {
+        role,
+        isGameMaster: role === PeerRole.GameMaster,
+        userId: `${role}-1`,
+        name: role,
+      } as unknown as PeerCursor;
+    }
+    function menuFor(place: string, onGatherViews = vi.fn()): ReturnType<typeof buildGameCharacterContextMenuModel> {
+      const char = { ...makeChar(), location: { name: place } };
+      return buildGameCharacterContextMenuModel(
+        char as unknown as GameCharacter,
+        50,
+        makeService(),
+        { ...callbacks(), onGatherViews },
+        t
+      );
+    }
+    const gatherIn = (entries: readonly Entry[]) => entries.find((entry) => entry.name === GATHER);
+
+    it('is offered to the game master among how the piece is seen, and calls the views there', () => {
+      seatAs(PeerRole.GameMaster);
+      const onGatherViews = vi.fn();
+      const menu = menuFor('table', onGatherViews);
+
+      gatherIn(groupOf(menu.actions, '視界と視点'))!.action!();
+
+      expect(onGatherViews).toHaveBeenCalledOnce();
+      expect(gatherIn(menu.radialGroups.find((group) => group.name === '表示')!.actions)).toBeDefined();
+    });
+
+    it('is offered to neither a player nor a watcher', () => {
+      for (const role of [PeerRole.Player, PeerRole.Guest]) {
+        seatAs(role);
+        expect(gatherIn(groupOf(menuFor('table').actions, '視界と視点')), role).toBeUndefined();
+      }
+    });
+
+    it('is not offered for a piece off the table, as one in an inventory', () => {
+      seatAs(PeerRole.GameMaster);
+
+      for (const place of ['common', 'graveyard', 'someone-peer']) {
+        expect(gatherIn(groupOf(menuFor(place).actions, '視界と視点')), place).toBeUndefined();
+      }
     });
   });
 
@@ -469,6 +521,37 @@ describe('buildGameCharacterContextMenu()', () => {
     });
   });
 
+  describe('the effects on the piece’s picture', () => {
+    const build = (extra: object) =>
+      buildGameCharacterContextMenuModel(
+        { ...makeChar(), pictureEffects: '' } as unknown as GameCharacter,
+        50,
+        makeService(),
+        { ...callbacks(), onSelectBuffView: vi.fn(), ...extra },
+        t
+      );
+    const changer = (mayChange: boolean) => ({ mayChange: () => mayChange, applyPreset: vi.fn(), clear: vi.fn() });
+
+    it('are offered with the buffs, after how they are shown, in the list and in the turning menu', () => {
+      const menu = build({ pictureEffects: changer(true) });
+
+      expect(names(groupOf(menu.actions, 'バフ・演出'))).toEqual(['バフ編集', 'バフの表示', '画像効果']);
+      expect(names(menu.radialGroups.find((group) => group.name === 'バフ・演出')!.actions)).toEqual([
+        'バフ編集',
+        'バフの表示',
+        '画像効果',
+      ]);
+    });
+
+    it('are left out where no way to change them is handed in, or the piece may not be changed', () => {
+      expect(names(groupOf(build({}).actions, 'バフ・演出'))).toEqual(['バフ編集', 'バフの表示']);
+      expect(names(groupOf(build({ pictureEffects: changer(false) }).actions, 'バフ・演出'))).toEqual([
+        'バフ編集',
+        'バフの表示',
+      ]);
+    });
+  });
+
   it('offers a group of who may see it and who owns it only to somebody who may change them', () => {
     const plain = buildGameCharacterContextMenu(
       makeChar() as unknown as GameCharacter,
@@ -636,6 +719,64 @@ describe('buildGameCharacterContextMenu()', () => {
     expect(names(display)).toContain('☐ NPC にする');
     display.find((s) => s.name === '☐ NPC にする')!.action!();
     expect(char.isNpc).toBe(true);
+  });
+
+  describe('a hand of cards for the piece', () => {
+    const handEntries = (char: MutableChar & { holdsHand?: boolean }, extra: object) =>
+      names(
+        groupOf(
+          buildGameCharacterContextMenu(
+            char as unknown as GameCharacter,
+            50,
+            makeService(),
+            { ...callbacks(), ...extra },
+            t
+          ),
+          '表示と扱い'
+        )
+      ).filter((name) => name.includes('手札'));
+
+    it('is offered only to a seat that may have the piece hold one', () => {
+      expect(handEntries(makeChar(), {})).toEqual([]);
+      expect(handEntries(makeChar(), { onSetHandHeld: vi.fn() })).toEqual(['手札を持たせる']);
+    });
+
+    it('has the piece hold one, and let go of it only while it is empty', () => {
+      const onSetHandHeld = vi.fn();
+      const holding = { ...makeChar(), holdsHand: true };
+      const group = (handHasCards: boolean) =>
+        groupOf(
+          buildGameCharacterContextMenu(
+            holding as unknown as GameCharacter,
+            50,
+            makeService(),
+            { ...callbacks(), onSetHandHeld, handHasCards },
+            t
+          ),
+          '表示と扱い'
+        );
+
+      const empty = group(false).find((entry) => entry.name === '手札を外す')!;
+      expect(empty.enabled).not.toBe(false);
+      empty.action!();
+      expect(onSetHandHeld).toHaveBeenCalledWith(false);
+
+      const held = group(true).find((entry) => entry.name.startsWith('手札を外す'))!;
+      expect([held.name, held.enabled]).toEqual(['手札を外す（手札が空のときだけ）', false]);
+
+      const bare = groupOf(
+        buildGameCharacterContextMenu(
+          makeChar() as unknown as GameCharacter,
+          50,
+          makeService(),
+          { ...callbacks(), onSetHandHeld },
+          t
+        ),
+        '表示と扱い'
+      );
+      bare.find((entry) => entry.name === '手札を持たせる')!.action!();
+      expect(onSetHandHeld).toHaveBeenLastCalledWith(true);
+    });
   });
 
   it('hides and shows the name and the buffs', () => {

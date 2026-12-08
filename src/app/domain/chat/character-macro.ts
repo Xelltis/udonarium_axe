@@ -1,6 +1,7 @@
 import { aimedAtBonusesOf } from '@axe/domain/character/aimed-at-buff';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
+import { AimMarks, aimSetsAsMarked, readLineAimMarks } from '@axe/domain/chat/aim-set';
 import { ChatMessageTargetContext } from '@axe/domain/chat/chat-message';
 import {
   aimsAtOnce,
@@ -44,32 +45,44 @@ export interface AimedLine {
 }
 
 /**
- * Reads how a line is aimed; see {@link AimedLine}. The speaker's references named in
- * `leftForTargets` are left for each target to fill in, with what its buffs give whoever aims at it
- * (see {@link aimedAtNamesOf}).
+ * Reads how a line is aimed; see {@link AimedLine}. The marks of a set or a draw are read as the `t`
+ * mark they stand for, as typed and as a reference brings them in (see `readAimMarks`). The
+ * speaker's references named in `leftForTargets` are left for each target to fill in, with what its
+ * buffs give whoever aims at it (see {@link aimedAtNamesOf}).
  */
 export function aimLine(
   line: string,
   speaker: GameCharacter | null,
   leftForTargets: ReadonlySet<string> = new Set()
 ): AimedLine {
-  const holdsReference = /[{｛]/.test(line);
+  const typed = aimSetsAsMarked(line);
+  const holdsReference = /[{｛]/.test(typed);
   const whole = holdsReference
-    ? evaluateCharacterReferences(line, speaker, undefined, 'always')
-    : { text: line, attachmentImageIdentifiers: [] };
+    ? evaluateCharacterReferences(typed, speaker, undefined, 'always')
+    : { text: typed, attachmentImageIdentifiers: [] };
   const filled =
     holdsReference && leftForTargets.size > 0
-      ? evaluateCharacterReferences(line, speaker, undefined, 'always', leftForTargets)
+      ? evaluateCharacterReferences(typed, speaker, undefined, 'always', leftForTargets)
       : whole;
-  const targeted = textTargetsCharacter(line) || textTargetsCharacter(whole.text);
-  const said = targeted ? withoutAimMarks(filled.text) : filled.text;
+  const filledText = aimSetsAsMarked(filled.text);
+  const targeted = textTargetsCharacter(typed) || textTargetsCharacter(whole.text);
+  const said = targeted ? withoutAimMarks(filledText) : filledText;
   return {
     targeted,
-    atOnce: targeted && (aimsAtOnce(line) || aimsAtOnce(filled.text)),
+    atOnce: targeted && (aimsAtOnce(typed) || aimsAtOnce(filledText)),
     filled: said,
     repeated: targeted ? DiceBot.deleteMyselfResourceBuff(said) : said,
     attachmentImageIdentifiers: filled.attachmentImageIdentifiers,
   };
+}
+
+/**
+ * How the marks of a line aim it, read as typed and as the speaker's references fill it in, where a
+ * `{全体攻撃}` may read `2d6 ta:範囲` (see `readLineAimMarks`).
+ */
+export function aimMarksOfLine(line: string, speaker: GameCharacter | null): AimMarks {
+  const filled = /[{｛]/.test(line) ? evaluateCharacterReferences(line, speaker, undefined, 'always').text : line;
+  return readLineAimMarks(line, filled);
 }
 
 /**

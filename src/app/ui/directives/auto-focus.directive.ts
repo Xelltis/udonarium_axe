@@ -1,4 +1,5 @@
 import { afterNextRender, Directive, ElementRef, inject } from '@angular/core';
+import { isHtmlTag } from '@axe/core/util/dom-node';
 
 @Directive({ selector: '[appAutoFocus]' })
 export class AutoFocusDirective {
@@ -8,7 +9,7 @@ export class AutoFocusDirective {
     afterNextRender(() => {
       const element = this.elementRef.nativeElement;
       element.focus();
-      if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) element.select();
+      if (isHtmlTag(element, 'input') || isHtmlTag(element, 'textarea')) element.select();
     });
   }
 }

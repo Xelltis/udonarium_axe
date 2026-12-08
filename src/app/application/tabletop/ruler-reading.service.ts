@@ -81,7 +81,8 @@ export class RulerReadingService {
 
   /** What the room's rules make of the ruler between two points, said afresh as the rules change. */
   readingBetween(from: Vec3, to: Vec3): RulerReading {
-    this.tabletop.currentTableVersion();
+    this.tabletop.currentTableFields();
+    this.standing.surface();
     this.objectChange.versionOf('Config')();
     const table = this.tabletop.currentTable;
     const rules = this.roomRules.rulesFor(table);

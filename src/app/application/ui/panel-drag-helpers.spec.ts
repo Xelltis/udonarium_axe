@@ -140,4 +140,13 @@ describe('tearOffBox', () => {
   it('gives up rather than pushing a panel wider than the screen off it', () => {
     expect(tearOffBox({ x: 500, y: 400 }, { width: 1200, height: 900 }, viewport)).toEqual({ left: 0, top: 0 });
   });
+
+  it('holds a turned panel by its bar where the turn carries it', () => {
+    expect(tearOffBox({ x: 500, y: 300 }, size, viewport, 90)).toEqual({ left: 164, top: 150 });
+    expect(tearOffBox({ x: 500, y: 300 }, size, viewport, 180)).toEqual({ left: 300, top: 14 });
+  });
+
+  it('keeps a panel turned sideways on the screen as it is drawn turned', () => {
+    expect(tearOffBox({ x: 5, y: 5 }, size, viewport, 90)).toEqual({ left: -50, top: 50 });
+  });
 });

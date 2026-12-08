@@ -34,7 +34,9 @@
     >
       <option value="" [selected]="!definition().tab">{{ 'feature.boardSwitch.tabOpen' | transloco }}</option>
       @for (tab of tabs(); track tab.identifier) {
-        <option [value]="tab.identifier" [selected]="tab.identifier === definition().tab">{{ tab.name }}</option>
+        <option [value]="tab.identifier" [selected]="tab.identifier === definition().tab">
+          {{ tabNames.nameOf(tab) }}
+        </option>
       }
     </select>
   </label>
@@ -93,6 +95,6 @@
     </select>
   </label>
 
-  <p class="text-ui-muted m-0 text-[11px] leading-snug">{{ 'feature.boardSwitch.actionsHint' | transloco }}</p>
+  <p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.actionsHint' | transloco }}</p>
   <switch-action-list [actions]="definition().actions" (actionsChange)="emit('actions', $event)" />
 </div>

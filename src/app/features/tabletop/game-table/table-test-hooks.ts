@@ -7,7 +7,7 @@ import { Table3dService } from '@axe/application/tabletop/table-3d.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
-import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { WhiteBoardService } from '@axe/application/tabletop/white-board.service';
 import { TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.service';
 import { effectCast$ } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -110,9 +110,12 @@ export interface TableTestHooks {
   surfaceSizeOf(surface: string): { width: number; height: number } | null;
   /**
    * The sprites a piece is drawn with, each named as its part and as large as it is drawn, in table
-   * pixels, with the address of the picture it shows, or null for one drawn in a colour or a frame.
+   * pixels, with the address of the picture it shows, or null for one drawn in a colour or a frame,
+   * and the code of the effects laid on its picture, empty for none.
    */
-  spritesOf(identifier: string): { part: string; widthPx: number; heightPx: number; picture: string | null }[];
+  spritesOf(
+    identifier: string
+  ): { part: string; widthPx: number; heightPx: number; picture: string | null; effects: string }[];
   /** Keeps the dice at rest on the table on show until let go, however slowly frames are drawn. */
   keepDiceResting(on: boolean): void;
   /** Whether the table holds dice and every one of them has come to rest. */
@@ -174,7 +177,7 @@ export interface TableTestHookSources {
   readonly ground: GroundService;
   readonly pictures: PiecePicturesService;
   readonly dice: DiceRenderService;
-  readonly tabletop: TabletopService;
+  readonly boards: WhiteBoardService;
   readonly store: ObjectStore;
   /** Puts the camera at a view, as the table's gestures would. */
   readonly moveCamera: (view: TableCameraView) => void;
@@ -201,7 +204,7 @@ export function installTableTestHooks(win: Window, sources: TableTestHookSources
     ground,
     pictures,
     dice,
-    tabletop,
+    boards,
     store,
     moveCamera,
     refresh,
@@ -262,8 +265,8 @@ export function installTableTestHooks(win: Window, sources: TableTestHookSources
       };
     },
     partAt,
-    putAwayTutorial: () => putAwayTutorial(tabletop, store),
-    clearToBlankTable: () => clearToBlankTable(tabletop, store),
+    putAwayTutorial: () => putAwayTutorial(boards, store),
+    clearToBlankTable: () => clearToBlankTable(boards, store),
     lookFromNear: () => {
       const layout = camera.layout;
       if (layout) moveCamera(nearView(layout));
@@ -277,6 +280,7 @@ export function installTableTestHooks(win: Window, sources: TableTestHookSources
           widthPx: sprite.widthPx,
           heightPx: sprite.heightPx,
           picture: sprite.look.kind === 'picture' ? sprite.look.url : null,
+          effects: sprite.pictureEffects?.code ?? '',
         })),
     sceneBoard: () => {
       const board = scene.world().board;

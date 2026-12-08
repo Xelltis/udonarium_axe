@@ -36,6 +36,12 @@ export interface TableLayout {
   /** The board, as wide and deep as its cells run. */
   readonly boardWidth: number;
   readonly boardHeight: number;
+  /**
+   * How wide the box would be with no panel docked beside it, which the board is laid out across;
+   * the box's own width where not given. A box narrowed by docked panels shows the middle of what
+   * the wider one would, so docking a panel moves nothing that was in the middle of the table.
+   */
+  readonly frameWidth?: number;
 }
 
 /** The camera the table opens with. */
@@ -81,8 +87,13 @@ export function tableCameraAttribute(view: TableCameraView): string {
   ].join(',');
 }
 
+/** How wide the box the board is laid out across is: the box's own width, or wider beside docked panels. */
+function framedWidth(layout: TableLayout): number {
+  return layout.frameWidth ?? layout.width;
+}
+
 /**
- * Where the board's box sits in the box the camera looks through, before the camera moves it.
+ * Where the board's box sits in the box it is laid out across, before the camera moves it.
  *
  * The box is centred. A board wider than the screen is the exception: its side margins come to
  * nothing rather than going below it, so it starts at the left edge. Top and bottom have no such
@@ -90,8 +101,20 @@ export function tableCameraAttribute(view: TableCameraView): string {
  */
 export function boardOffset(layout: TableLayout): { x: number; y: number } {
   return {
-    x: Math.max(0, (layout.width - layout.boardWidth) / 2),
+    x: Math.max(0, (framedWidth(layout) - layout.boardWidth) / 2),
     y: (layout.height - layout.boardHeight) / 2,
+  };
+}
+
+/**
+ * Where the middle of the board stands from the middle of the box the camera looks through, before
+ * the camera moves it, in pixels.
+ */
+export function boardMiddleOnBox(layout: TableLayout): { x: number; y: number } {
+  const offset = boardOffset(layout);
+  return {
+    x: layout.boardWidth / 2 + offset.x - framedWidth(layout) / 2,
+    y: layout.boardHeight / 2 + offset.y - layout.height / 2,
   };
 }
 
@@ -129,13 +152,11 @@ function appendView(out: Matrix3D, view: TableCameraView): void {
  * looks through.
  */
 export function tableEyeMatrix(view: TableCameraView, layout: TableLayout, out: Matrix3D = new Matrix3D()): Matrix3D {
-  const middleX = layout.boardWidth / 2;
-  const middleY = layout.boardHeight / 2;
-  const offset = boardOffset(layout);
+  const middle = boardMiddleOnBox(layout);
   out.identity();
-  out.appendPosition(-middleX, -middleY, 0);
+  out.appendPosition(-layout.boardWidth / 2, -layout.boardHeight / 2, 0);
   appendView(out, view);
-  out.appendPosition(middleX + offset.x - layout.width / 2, middleY + offset.y - layout.height / 2, 0);
+  out.appendPosition(middle.x, middle.y, 0);
   return out;
 }
 

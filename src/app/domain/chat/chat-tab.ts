@@ -4,6 +4,8 @@ import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { InnerXml, ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { GameCharacter } from '@axe/domain/character/game-character';
+import { pictureLookOf } from '@axe/domain/character/picture-look-of';
 import { ChatLogExporter } from '@axe/domain/chat/chat-log-exporter';
 import { ChatMessage, ChatMessageContext } from '@axe/domain/chat/chat-message';
 import { SYSTEM_CHAT_TAB_IDENTIFIER } from '@axe/domain/chat/constants';
@@ -15,6 +17,17 @@ const DEFAULT_IMAGE_IDENTIFIERS: readonly string[] = ['a', 'b', 'c', 'd', 'e', '
 /** Who said it and when, as one key, joined on a character no name of anybody can hold. */
 function speakerMomentKey(from: string, timestamp: number): string {
   return `${timestamp}\0${from}`;
+}
+
+/**
+ * The effects a line keeps a copy of: those the picture of the piece it is said as shows as it is
+ * said. None for a notice from the tool, a dice bot's answer among them, and none for a line said as
+ * no piece, as by somebody under their own name.
+ */
+function pictureLookSaidIn(line: ChatMessage): string {
+  if (line.isSystem || line.isSystemMessage) return '';
+  const speaker = ObjectStore.instance.get(`${line.sendFrom ?? ''}`);
+  return speaker instanceof GameCharacter ? pictureLookOf(speaker) : '';
 }
 
 @SyncObject('chat-tab')
@@ -272,6 +285,33 @@ export class ChatTab extends ObjectNode implements InnerXml {
     this.linesBySpeakerAndMoment = null;
   }
 
+  /** Keeps the lines read back from saved data in the order they were saved; see {@link keepInOrder}. */
+  protected override onChildrenRead(children: readonly ObjectNode[]) {
+    super.onChildrenRead(children);
+    this.keepInOrder(children.filter((child): child is ChatMessage => child instanceof ChatMessage));
+  }
+
+  /**
+   * Puts the lines given that share a moment in the order given, as lines read back or moved in
+   * together stood before. A line's place among those of its moment is a fraction that is not saved,
+   * and one drawn at random as it joins the tab, so each such run of lines is spread evenly over its
+   * moment in turn: drawn at random again, two could come out the same beside a time this large.
+   * Lines of different moments, and lines of the tab not given, keep their places.
+   */
+  keepInOrder(lines: readonly ChatMessage[]): void {
+    const byMoment = new Map<number, ChatMessage[]>();
+    for (const line of lines) {
+      if (line.parent !== this) continue;
+      const run = byMoment.get(line.placedAt);
+      if (run) run.push(line);
+      else byMoment.set(line.placedAt, [line]);
+    }
+    for (const run of byMoment.values()) {
+      if (run.length < 2) continue;
+      run.forEach((line, turn) => line.placeWithinMoment(turn / run.length));
+    }
+  }
+
   /**
    * Adds a line to the tab from a message context and returns it.
    *
@@ -314,6 +354,10 @@ export class ChatTab extends ObjectNode implements InnerXml {
    * A line built from a message context, not yet in the store nor in this tab: for a line somebody
    * else will place, such as the room server rolling its dice. Fields left empty are not copied,
    * and the portrait slot is left for addMessage to fill.
+   *
+   * Every line is made here, whatever said it, so here a line said as a piece takes a copy of the
+   * effects its picture shows (see `pictureLookSaidIn`). A context that names the effects itself, as
+   * a line copied from another tab does, keeps those, an empty one keeping none.
    */
   createMessage(message: ChatMessageContext): ChatMessage {
     const chat = new ChatMessage();
@@ -332,6 +376,10 @@ export class ChatTab extends ObjectNode implements InnerXml {
       } else {
         (chat as unknown as Record<string, unknown>)[key] = value;
       }
+    }
+    if (!Object.hasOwn(message, 'pictureEffects')) {
+      const look = pictureLookSaidIn(chat);
+      if (look) chat.pictureEffects = look;
     }
     return chat;
   }

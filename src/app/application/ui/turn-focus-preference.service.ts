@@ -8,15 +8,24 @@ export type TurnFocusSetting = 'all' | 'own' | 'none';
 const TURN_FOCUS_ORDER: readonly TurnFocusSetting[] = ['all', 'own', 'none'];
 
 /**
- * Whether this reader's view glides to the piece whose turn begins.
+ * Whether this reader's view glides to the piece whose turn begins, and to the piece the game master
+ * calls every view to.
  *
- * A way of looking rather than a rule of the room, so it is this browser's alone. On for every
- * turn until the reader says otherwise: the master follows the pieces they move, and a player the
- * fight as it goes round.
+ * Ways of looking rather than rules of the room, so they are this browser's alone. Both are on until
+ * the reader says otherwise: for every turn, as the master follows the pieces they move and a player
+ * the fight as it goes round, and for the master's call, which is how the master asks the room to look.
  */
 @Injectable({ providedIn: 'root' })
 export class TurnFocusPreferenceService {
   readonly setting = signal<TurnFocusSetting>(storedSetting());
+  /** Whether this reader's view goes to the piece the game master calls every view to. */
+  readonly followsGathering = signal<boolean>(readLocal(STORAGE_KEYS.viewGather) !== 'off');
+
+  /** Says whether this reader's view goes to the piece the game master calls every view to, writing the choice down. */
+  setFollowsGathering(follows: boolean): void {
+    this.followsGathering.set(follows);
+    writeLocal(STORAGE_KEYS.viewGather, follows ? 'on' : 'off');
+  }
 
   /** Moves the setting on through every turn, one's own alone and none, writing the choice down. */
   cycle(): void {

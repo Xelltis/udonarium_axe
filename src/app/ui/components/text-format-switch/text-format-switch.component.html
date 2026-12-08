@@ -1,0 +1,32 @@
+<div class="flex flex-col gap-1.5 text-[0.78em]" data-text-format>
+  <div class="flex items-center gap-2">
+    <span class="text-ui-muted">{{ 'ui.textFormat.label' | transloco }}</span>
+    <div
+      class="border-ui-border-panel bg-ui-input rounded-ui-sm flex gap-0.5 border border-solid p-0.5"
+      role="radiogroup"
+      [attr.aria-label]="'ui.textFormat.label' | transloco"
+    >
+      @for (choice of [false, true]; track choice) {
+        <button
+          type="button"
+          role="radio"
+          class="rounded-ui-sm cursor-pointer border-0 px-2.5 py-0.5 text-[0.95em] transition-[background,color] disabled:cursor-default disabled:opacity-50"
+          [class]="
+            formatted() === choice
+              ? 'bg-ui-accent-solid text-white'
+              : 'text-ui-muted hover:bg-ui-hover hover:text-ui-text bg-transparent'
+          "
+          [disabled]="disabled()"
+          [attr.aria-checked]="formatted() === choice"
+          [attr.data-testid]="testId() + '-' + (choice ? 'formatted' : 'plain')"
+          (click)="choose(choice)"
+        >
+          {{ (choice ? 'ui.textFormat.formatted' : 'ui.textFormat.plain') | transloco }}
+        </button>
+      }
+    </div>
+  </div>
+  @if (hint() && formatted()) {
+    <p class="text-ui-dim m-0">{{ 'ui.textFormat.hint' | transloco }}</p>
+  }
+</div>

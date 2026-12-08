@@ -144,7 +144,8 @@ export class MapGenerationService {
   /**
    * Where each of the party stands once the map is built, or nobody where none was picked. The way in
    * is the break in the outer wall where the dungeon has one, else its stair; open country has no way
-   * in to speak of, so nobody is gathered onto one.
+   * in to speak of, so nobody is gathered onto one. A member the master has put out of sight stays
+   * where the master left it (`PartyService.membersToSetOut`).
    */
   private musterStands(
     settings: MapSettings,
@@ -153,7 +154,7 @@ export class MapGenerationService {
   ): { piece: GameCharacter; cell: DungeonPoint }[] {
     if (!party || settings.kind === 'field') return [];
     const layout = (plan as DungeonPlan).layout;
-    const members = this.partyService.membersOf(party);
+    const members = this.partyService.membersToSetOut(party);
     if (members.length < 1) return [];
     return musterCells(layout, layout.mouth ?? layout.entrance, members.length).map((cell, index) => ({
       piece: members[index],

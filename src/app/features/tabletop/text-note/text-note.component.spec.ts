@@ -127,14 +127,14 @@ describe('TextNoteComponent', () => {
     expect(component.isEditing()).toBe(true);
   });
 
-  it('draws the text at the size the note is given, as the note changes', () => {
+  it('draws the text at the size the note is given, as the note changes', async () => {
     fixture.detectChanges();
     const was = given.fontSize;
     expect(component.fontSize()).toBe(was);
 
     const size = ObjectStore.instance.get<DataElement>(`fontsize_${given.identifier}`)!;
     size.value = was + 4;
-    TestBed.inject(ObjectChangeService).notifyChanged(size.identifier);
+    await new Promise<void>((resolve) => queueMicrotask(resolve));
 
     expect(component.fontSize()).toBe(was + 4);
   });

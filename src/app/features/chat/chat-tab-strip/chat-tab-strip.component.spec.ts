@@ -1,8 +1,10 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { ChatTabStripComponent } from '@axe/features/chat/chat-tab-strip/chat-tab-strip.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TranslocoService } from '@jsverse/transloco';
 
 describe('ChatTabStripComponent', () => {
   let fixture: ComponentFixture<ChatTabStripComponent>;
@@ -277,6 +279,53 @@ describe('ChatTabStripComponent', () => {
       expect(strip().classList).toContain('pt-1.5');
       expect(strip().classList).not.toContain('pt-2');
       expect(strip().classList).toContain('overflow-x-auto');
+    });
+  });
+
+  describe('the name each tab is shown under', () => {
+    let system: ChatTab;
+    let talk: ChatTab;
+
+    function speak(lang: string): void {
+      TestBed.inject(TranslocoService).setActiveLang(lang);
+      fixture.detectChanges();
+    }
+
+    function shownNames(): string[] {
+      const pills = fixture.nativeElement.querySelectorAll('.chat-tab-pill') as NodeListOf<HTMLElement>;
+      return [...pills].map((pill) => pill.textContent?.trim() ?? '');
+    }
+
+    beforeEach(() => {
+      system = ChatTabList.instance.ensureSystemTab();
+      talk = ChatTabList.instance.addChatTab('雑談');
+      showTabs([system, talk]);
+    });
+
+    afterEach(() => {
+      talk.destroy();
+      system.destroy();
+    });
+
+    it('shows the system tab in the reader language and a tab of the room as the room named it', () => {
+      expect(shownNames()).toEqual(['システム', '雑談']);
+
+      speak('en');
+      expect(shownNames()).toEqual(['System', '雑談']);
+
+      speak('ko');
+      expect(shownNames()).toEqual(['시스템', '雑談']);
+    });
+
+    it('names the system tab in the reader language on the menu it opens', () => {
+      const open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
+      speak('en');
+
+      strip.onChatTabContextMenu(new MouseEvent('contextmenu'), system);
+
+      const [, actions, title] = open.mock.calls[0];
+      expect(title).toBe('System');
+      expect(actions[0].name).toContain('System');
     });
   });
 });

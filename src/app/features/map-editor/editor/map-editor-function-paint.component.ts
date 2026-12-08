@@ -86,10 +86,6 @@ import { TranslocoModule } from '@jsverse/transloco';
  */
 const MOVE_COST_ROAD = -1;
 
-/**
- * The settings of the brush that paints what a cell does: which role it paints, and how the wall,
- * the water, the cost of crossing, the mask or the trigger it lays down is set up.
- */
 /** A setting of the terrain brush that is either on or off. */
 type TerrainFlag =
   'blocksSight' | 'blocksLight' | 'blocksClimb' | 'tiledTexture' | 'showsGrid' | 'dropShadow' | 'surfaceShading';
@@ -104,6 +100,10 @@ const TERRAIN_FLAGS: readonly { key: TerrainFlag; labelKey: string }[] = [
   { key: 'surfaceShading', labelKey: 'feature.mapEditor.function.terrainShading' },
 ];
 
+/**
+ * The settings of the brush that paints what a cell does: which role it paints, and how the wall,
+ * the water, the cost of crossing, the mask or the trigger it lays down is set up.
+ */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'map-editor-function-paint',

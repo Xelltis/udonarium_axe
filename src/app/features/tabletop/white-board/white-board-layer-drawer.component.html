@@ -159,13 +159,15 @@
     @for (object of standing(); track object.identifier) {
       <div class="flex items-center justify-between gap-2 px-1 py-0.5">
         <span class="truncate" [appTextTooltip]="nameOf(object)">{{ nameOf(object) }}</span>
-        <button
-          class="text-ui-accent shrink-0 cursor-pointer border-0 bg-transparent p-0"
-          type="button"
-          (click)="emit({ kind: 'takeOff', object })"
-        >
-          {{ 'feature.whiteBoard.settings.takeOff' | transloco }}
-        </button>
+        @if (takesOff().has(object.identifier)) {
+          <button
+            class="text-ui-accent shrink-0 cursor-pointer border-0 bg-transparent p-0"
+            type="button"
+            (click)="emit({ kind: 'takeOff', object })"
+          >
+            {{ 'feature.whiteBoard.settings.takeOff' | transloco }}
+          </button>
+        }
       </div>
     }
   }

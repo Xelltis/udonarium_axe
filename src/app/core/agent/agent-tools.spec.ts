@@ -59,6 +59,7 @@ describe('AGENT_TOOLS', () => {
       'get_piece',
       'get_turn_order',
       'read_chat',
+      'check_chat',
       'list_assets',
       'read_scenario_text',
       'wait_for_events',
@@ -71,6 +72,7 @@ describe('AGENT_TOOLS', () => {
       'get_object',
     ]);
     expect(agentToolOf('send_chat')?.access).toBe('write');
+    expect(agentToolOf('set_turn_order')?.access).toBe(agentToolOf('advance_turn')?.access);
     expect(AGENT_TOOLS.filter((tool) => tool.access === 'gm').map((tool) => tool.name)).toEqual([
       'generate_map',
       'apply_scene',

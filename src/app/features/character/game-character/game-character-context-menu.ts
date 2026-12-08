@@ -1,11 +1,13 @@
 import { TranslateFn } from '@axe/application/i18n/translate.token';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
+import { mayGatherViewsTo } from '@axe/application/tabletop/view-gather.service';
 import {
   ContextMenuAction,
   ContextMenuRadialGroup,
   ContextMenuSeparator,
   ContextMenuType,
 } from '@axe/application/ui/context-menu.service';
+import { buildPictureEffectMenu, type PictureEffectChanger } from '@axe/application/ui/picture-effect-context-menu';
 import {
   buildAltitudeAction,
   buildCopyAction,
@@ -88,6 +90,11 @@ export interface GameCharacterContextMenuCallbacks {
   onMeasureFrom?: () => void;
   onShareFirstPerson?: () => void;
   onStopSharingFirstPerson?: () => void;
+  /**
+   * Calls every screen's view to the piece, as a cue for the room to look at it. Offered only to the
+   * game master, and only for a piece on the table, as {@link mayGatherViewsTo} has it.
+   */
+  onGatherViews?: () => void;
   /** Follows the piece from behind with the table's camera, on a table drawn on a canvas. */
   onFollowFromBehind?: () => void;
   /** Gives the table its own camera back, where the piece is followed from behind. */
@@ -104,6 +111,51 @@ export interface GameCharacterContextMenuCallbacks {
   onResetPiece?: (choice: PieceResetChoice) => void;
   /** The resets that would do something to the piece now; one that would do nothing is not listed. */
   resetOffers?: readonly PieceResetChoice[];
+  /**
+   * Has the piece hold a hand of cards of its own, or let go of it. Left out for a seat that may not:
+   * only the game master and the piece's owner may, and only where characters' hands are offered.
+   */
+  onSetHandHeld?: (held: boolean) => void;
+  /** Whether cards are held in the piece's hand, which keeps it from letting go of the hand. */
+  handHasCards?: boolean;
+  /**
+   * Changes the effects on the piece's picture, offered among the buffs where it may change the
+   * piece's (see {@link buildPictureEffectMenu}). Left out where they are not offered.
+   */
+  pictureEffects?: PictureEffectChanger;
+  /** Opens the panel the effects on the piece's picture are chosen one by one in, offered beside the states. */
+  onChoosePictureEffectsInDetail?: () => void;
+}
+
+/**
+ * The entry that has a piece hold a hand of cards, or let go of one, which it may only while no card
+ * is held in it: shown, and not to be picked, while one is.
+ */
+function buildHandHeldAction(
+  char: GameCharacter,
+  callbacks: Pick<GameCharacterContextMenuCallbacks, 'onSetHandHeld' | 'handHasCards'>,
+  t: TranslateFn
+): ContextMenuAction {
+  if (!char.holdsHand) {
+    return {
+      name: t('feature.character.contextMenu.holdHand'),
+      action: () => {
+        callbacks.onSetHandHeld?.(true);
+        SoundEffect.play(PresetSound.sweep);
+      },
+    };
+  }
+  const held = callbacks.handHasCards === true;
+  return {
+    name:
+      t('feature.character.contextMenu.releaseHand') +
+      (held ? t('feature.character.contextMenu.releaseHandEmptyOnly') : ''),
+    enabled: !held,
+    action: () => {
+      callbacks.onSetHandHeld?.(false);
+      SoundEffect.play(PresetSound.sweep);
+    },
+  };
 }
 
 /**
@@ -130,8 +182,22 @@ export interface GameCharacterContextMenuModel {
 
 /**
  * The menu of a piece the reader may not view, as one kept to the game master: only what aims at it,
- * which says nothing of what it holds, so a player can still take it for a target.
+ * which says nothing of what it holds, so a player can still take it for a target. As a radial menu,
+ * it is the one group of the piece itself, where the full menu puts aiming.
  */
+export function buildUnviewableCharacterContextMenuModel(
+  char: GameCharacter,
+  callbacks: Pick<GameCharacterContextMenuCallbacks, 'onToggleTarget' | 'onClearTargets'>,
+  t: TranslateFn
+): GameCharacterContextMenuModel {
+  const actions = buildUnviewableCharacterContextMenu(char, callbacks, t);
+  return {
+    actions,
+    radialGroups: [{ name: t('feature.character.contextMenu.radialObject'), icon: 'settings', actions }],
+  };
+}
+
+/** The entries of {@link buildUnviewableCharacterContextMenuModel}, as a list. */
 export function buildUnviewableCharacterContextMenu(
   char: GameCharacter,
   callbacks: Pick<GameCharacterContextMenuCallbacks, 'onToggleTarget' | 'onClearTargets'>,
@@ -256,7 +322,7 @@ export function buildGameCharacterContextMenu(
  * off with working a move out, the fight with what else the piece is used for, its state and its
  * being a mount with how it is shown and handled, and managing the zones last. The display toggles
  * write the character directly and tell the inventory to refresh, and the NPC toggle is offered only
- * to the game master.
+ * to the game master, as is calling every view to a piece on the table.
  */
 export function buildGameCharacterContextMenuModel(
   char: GameCharacter,
@@ -331,6 +397,9 @@ export function buildGameCharacterContextMenuModel(
             })),
           },
         ]
+      : []),
+    ...(callbacks.pictureEffects
+      ? buildPictureEffectMenu([char], callbacks.pictureEffects, t, callbacks.onChoosePictureEffectsInDetail)
       : []),
     ...(registeredShapes.length > 0 && callbacks.onInvokeRangeShape
       ? [
@@ -410,6 +479,9 @@ export function buildGameCharacterContextMenuModel(
             action: () => callbacks.onStopSharingFirstPerson?.(),
           },
         ]
+      : []),
+    ...(callbacks.onGatherViews && mayGatherViewsTo(PeerCursor.myRole, char)
+      ? [{ name: t('feature.character.contextMenu.gatherViews'), action: () => callbacks.onGatherViews?.() }]
       : []),
     ...(callbacks.onFollowFromBehind
       ? [{ name: t('feature.character.contextMenu.followFromBehind'), action: () => callbacks.onFollowFromBehind?.() }]
@@ -544,6 +616,7 @@ export function buildGameCharacterContextMenuModel(
             SoundEffect.play(PresetSound.sweep);
           },
         },
+    ...(callbacks.onSetHandHeld ? [buildHandHeldAction(char, callbacks, t)] : []),
     ...(callbacks.onSetResourceSliders
       ? [
           {

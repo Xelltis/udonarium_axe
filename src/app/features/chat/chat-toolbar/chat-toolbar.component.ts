@@ -14,6 +14,7 @@ import {
 } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { chatFontWanted$ } from '@axe/core/event/domain-events';
+import { isHtmlElement, isHtmlTag } from '@axe/core/util/dom-node';
 import {
   CHAT_COLORS,
   CHAT_FONT_KEYS,
@@ -86,9 +87,9 @@ export class ChatToolbarComponent {
   readonly edited = output<void>();
 
   protected readonly buttonClass =
-    'text-(--chat-toolbar-ink,var(--ui-text-muted)) hover:bg-(--chat-toolbar-hover,var(--ui-hover)) hover:text-(--chat-toolbar-ink-hover,var(--ui-text)) aria-pressed:bg-ui-accent-bg aria-pressed:text-ui-accent rounded-ui-sm m-0 flex h-7 min-w-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 transition-colors [&_.material-icons]:text-[17px]! pointer-coarse:h-8 pointer-coarse:min-w-8';
+    'text-(--chat-toolbar-ink,var(--ui-text-muted)) hover:bg-(--chat-toolbar-hover,var(--ui-hover)) hover:text-(--chat-toolbar-ink-hover,var(--ui-text)) aria-pressed:bg-ui-accent-bg aria-pressed:text-ui-accent rounded-ui-sm m-0 flex h-7 min-w-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 transition-colors [&_.material-icons]:text-[17px]! pointer-coarse:h-8 pointer-coarse:min-w-8 dense:pointer-fine:h-6';
   protected readonly wordButtonClass =
-    'text-(--chat-toolbar-ink,var(--ui-text-muted)) hover:bg-(--chat-toolbar-hover,var(--ui-hover)) hover:text-(--chat-toolbar-ink-hover,var(--ui-text)) aria-pressed:bg-ui-accent-bg aria-pressed:text-ui-accent rounded-ui-sm m-0 flex h-7 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent px-1 py-0 text-[11px] font-semibold transition-colors pointer-coarse:h-8 pointer-coarse:min-w-8 pointer-coarse:px-1.5';
+    'text-(--chat-toolbar-ink,var(--ui-text-muted)) hover:bg-(--chat-toolbar-hover,var(--ui-hover)) hover:text-(--chat-toolbar-ink-hover,var(--ui-text)) aria-pressed:bg-ui-accent-bg aria-pressed:text-ui-accent rounded-ui-sm m-0 flex h-7 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent px-1 py-0 text-[11px] font-semibold transition-colors pointer-coarse:h-8 pointer-coarse:min-w-8 pointer-coarse:px-1.5 dense:pointer-fine:h-6';
   protected readonly rowClass =
     'text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 flex w-full cursor-pointer items-center gap-2 border-none bg-transparent px-2 py-1 text-left text-[12px]';
   protected readonly chipClass =
@@ -153,7 +154,7 @@ export class ChatToolbarComponent {
 
   /** Keeps the box's selection while a button is pressed, so what the button does falls on it. */
   protected keepSelection(event: Event): void {
-    if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+    if (!isHtmlTag(event.target, 'input')) event.preventDefault();
   }
 
   protected isOn(kind: 'bold' | 'italic' | 'strike'): boolean {
@@ -215,7 +216,7 @@ export class ChatToolbarComponent {
       );
     }
     this.asked.set(which);
-    const anchor = button instanceof HTMLElement ? button : this.anchorOf(which)?.nativeElement;
+    const anchor = isHtmlElement(button) ? button : this.anchorOf(which)?.nativeElement;
     const panel = this.panel();
     if (!anchor || !panel) return;
     const popover = new AnchoredPopover(

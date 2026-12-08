@@ -12,6 +12,8 @@ import {
 } from '@axe/application/tabletop/room-settings';
 import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
 import { ModalService } from '@axe/application/ui/modal.service';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { Card } from '@axe/domain/card/card';
 import { Config } from '@axe/domain/peer/config';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { RoomRules } from '@axe/domain/tabletop/room-rules';
@@ -38,6 +40,7 @@ export interface SettingField<T> {
 @Injectable({ providedIn: 'root' })
 export class RoomSettingsAccessService {
   private readonly objectChange = inject(ObjectChangeService);
+  private readonly objectStore = inject(ObjectStore);
   private get tableSelecter(): TableSelecter {
     return TableSelecter.instance;
   }
@@ -70,6 +73,7 @@ export class RoomSettingsAccessService {
     config: () => this.config(),
     rules: () => this.rules(),
     zone: () => this.zoneRules(),
+    cards: () => this.objectStore.getObjects<Card>(Card),
   };
 
   /** The room's config, read so that a change to it draws the part again. */
@@ -82,7 +86,7 @@ export class RoomSettingsAccessService {
   viewTable(): GameTable | null {
     this.objectChange.versionOf(this.tableSelecter.identifier)();
     const table = this.tableSelecter.viewTable;
-    if (table) this.objectChange.versionOf(table.identifier)();
+    if (table) this.objectChange.fieldsVersionOf(table.identifier)();
     return table;
   }
 

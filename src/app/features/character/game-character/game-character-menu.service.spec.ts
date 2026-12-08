@@ -25,22 +25,16 @@ import { DataElement } from '@axe/domain/data/data-element';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { TabletopDisplaySettings } from '@axe/domain/tabletop/tabletop-display';
+import { GameCharacterMenuService } from '@axe/features/character/game-character/game-character-menu.service';
 import {
   GameCharacterMenuHost,
-  GameCharacterMenuService,
-  screenCentreOf,
-} from '@axe/features/character/game-character/game-character-menu.service';
+  GameCharacterMenuOpenerService,
+} from '@axe/features/character/game-character/game-character-menu-opener.service';
 import type { PieceResetChoice } from '@axe/features/character/game-character/piece-reset-context-menu';
+import { PictureEffectPanelOpenerService } from '@axe/features/character/picture-effect-panel/picture-effect-panel-opener.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import type { MockInstance } from 'vitest';
-
-describe('screenCentreOf', () => {
-  it('is the middle of the box, or the fallback where there is no box', () => {
-    expect(screenCentreOf(new DOMRect(100, 50, 40, 20), { x: 1, y: 2 })).toEqual({ x: 120, y: 60 });
-    expect(screenCentreOf(undefined, { x: 1, y: 2 })).toEqual({ x: 1, y: 2 });
-  });
-});
 
 describe('GameCharacterMenuService', () => {
   let service: GameCharacterMenuService;
@@ -98,33 +92,40 @@ describe('GameCharacterMenuService', () => {
   });
 
   describe('what a piece’s detail may offer of its menu', () => {
+    let opener: GameCharacterMenuOpenerService;
+
+    beforeEach(async () => {
+      opener = TestBed.inject(GameCharacterMenuOpenerService);
+      await opener.load();
+    });
+
     afterEach(() => {
       PeerCursor.myCursor = null!;
     });
 
     it('is the first things the menu lists, and the menu itself once the piece is drawn for it to open round', () => {
-      expect(service.offered(character)).toEqual(['detail', 'palette', 'remote', 'buff', 'target']);
+      expect(opener.offered(character)).toEqual(['detail', 'palette', 'remote', 'buff', 'target']);
 
-      const takeBack = service.attach(character.identifier, host());
-      expect(service.offered(character)).toEqual(PIECE_QUICK_ACTIONS);
+      const takeBack = opener.attach(character.identifier, host());
+      expect(opener.offered(character)).toEqual(PIECE_QUICK_ACTIONS);
 
       takeBack();
-      expect(service.offered(character)).not.toContain('menu');
+      expect(opener.offered(character)).not.toContain('menu');
     });
 
     it('is nothing for a guest, for whom the menu does not open', () => {
       PeerCursor.myCursor = { role: PeerRole.Guest, identifier: 'guest' } as PeerCursor;
 
-      expect(service.offered(character)).toEqual([]);
-      service.run(character, 'target', at);
+      expect(opener.offered(character)).toEqual([]);
+      opener.run(character, 'target', at);
       expect(character.targeted).toBe(false);
     });
 
     it('is only the aiming for a piece the reader may not view', () => {
       vi.spyOn(TestBed.inject(DisclosureService), 'canView').mockReturnValue(false);
-      service.attach(character.identifier, host());
+      opener.attach(character.identifier, host());
 
-      expect(service.offered(character)).toEqual(['target']);
+      expect(opener.offered(character)).toEqual(['target']);
     });
 
     it('opens the panels the entries of the menu open, and aims as the entry does', () => {
@@ -133,10 +134,10 @@ describe('GameCharacterMenuService', () => {
       const palette = vi.spyOn(panels, 'openChatPalette').mockImplementation(() => undefined as never);
       const remote = vi.spyOn(panels, 'openRemoteController').mockImplementation(() => undefined as never);
 
-      service.run(character, 'detail', at);
-      service.run(character, 'palette', at);
-      service.run(character, 'remote', at);
-      service.run(character, 'target', at);
+      opener.run(character, 'detail', at);
+      opener.run(character, 'palette', at);
+      opener.run(character, 'remote', at);
+      opener.run(character, 'target', at);
 
       expect(sheet).toHaveBeenCalledWith(character, expect.any(String), expect.anything());
       expect(palette).toHaveBeenCalledWith(character);
@@ -147,16 +148,16 @@ describe('GameCharacterMenuService', () => {
 
     it('opens the menu itself where it was asked for, round what draws the piece', () => {
       seeTable(false, 'standard');
-      service.attach(character.identifier, host());
+      opener.attach(character.identifier, host());
 
-      service.run(character, 'menu', at);
+      opener.run(character, 'menu', at);
 
       expect(open).toHaveBeenCalledTimes(1);
       expect(open.mock.calls[0][0]).toBe(at);
     });
 
     it('opens no menu for a piece nothing draws', () => {
-      service.run(character, 'menu', at);
+      opener.run(character, 'menu', at);
 
       expect(open).not.toHaveBeenCalled();
     });
@@ -259,6 +260,30 @@ describe('GameCharacterMenuService', () => {
     expect(args[8]).toBe(0);
   });
 
+  it('opens the menus of a piece the reader may not handle, and of one they may not view, in the radial style chosen too', () => {
+    seeTable(true, 'radial');
+    service.open(character, host(), at);
+    const whole = named(openRadial.mock.calls[0][1]);
+    openRadial.mockClear();
+    const handles = vi.spyOn(TestBed.inject(RolePermissionService), 'canHandle').mockReturnValue(false);
+
+    service.open(character, host(), at, { x: 500, y: 400 }, { x: 120, y: 60 });
+    const readOnly = openRadial.mock.calls[0];
+    expect(open).not.toHaveBeenCalled();
+    expect([readOnly[0], readOnly[3], readOnly[9]]).toEqual([{ x: 500, y: 400 }, '勇者', { x: 120, y: 60 }]);
+    const readOnlyNames = named(readOnly[1]).filter((name) => name !== '');
+    expect(readOnlyNames.length).toBeLessThan(whole.length);
+    expect(readOnly[2].flatMap((group) => named(group.actions))).toEqual(expect.arrayContaining(readOnlyNames));
+
+    openRadial.mockClear();
+    handles.mockRestore();
+    vi.spyOn(TestBed.inject(DisclosureService), 'canView').mockReturnValue(false);
+    service.open(character, host(), at);
+    const unviewable = openRadial.mock.calls[0];
+    expect(open).not.toHaveBeenCalled();
+    expect(unviewable[2].flatMap((group) => named(group.actions))).toEqual(named(unviewable[1]));
+  });
+
   it('opens the radial menu where a right-drag let go, with its line drawn from where the drag began', () => {
     seeTable(true, 'radial');
 
@@ -347,18 +372,38 @@ describe('GameCharacterMenuService', () => {
       expect(resetsIn(buffGroup())).toEqual([]);
     });
 
+    it('offers the effects on the piece’s picture with the buffs to a player and the game master, and not to a guest', () => {
+      expect(buffGroup()).toContain('画像効果');
+      beSeat(PeerRole.GameMaster);
+      expect(buffGroup()).toContain('画像効果');
+      beSeat(PeerRole.Guest);
+      expect(buffGroup()).not.toContain('画像効果');
+    });
+
+    it('opens the panel the effects on the piece’s picture are chosen in one by one, beside the states', () => {
+      const panel = vi.spyOn(TestBed.inject(PictureEffectPanelOpenerService), 'open').mockImplementation(() => {});
+      buffGroup();
+      const group = open.mock.calls[0][1].find((action) => action.name === 'バフ・演出');
+      const effects = group?.subActions?.find((action) => action.name === '画像効果');
+
+      effects?.subActions?.find((action) => action.name === '詳しく選ぶ…')?.action?.();
+
+      expect(panel).toHaveBeenCalledWith(character);
+    });
+
     it('asks first, saying what it reaches, and does nothing where the reader thinks better of it', async () => {
       const ask = vi.spyOn(TestBed.inject(ConfirmService), 'ask').mockResolvedValue(false);
 
       await service.resetPiece(character, 'everything');
 
-      expect(ask).toHaveBeenCalledExactlyOnceWith(
-        TestBed.inject(TRANSLATE_FN)('feature.character.contextMenu.resetConfirm_everything', {
+      expect(ask).toHaveBeenCalledExactlyOnceWith({
+        message: TestBed.inject(TRANSLATE_FN)('feature.character.contextMenu.resetConfirm_everything', {
           name: '勇者',
           buffs: 2,
           items: 1,
-        })
-      );
+        }),
+        about: character,
+      });
       expect([hit.value, buffsOf()]).toEqual([9, ['盾', '呪い']]);
       expect(tab.chatMessages).toHaveLength(0);
     });

@@ -37,6 +37,12 @@ export interface InventoryFoldersHost {
   hasQuery(): boolean;
   /** Whether this reader may file pieces and keep folders, which takes being able to edit the table. */
   canEdit(): boolean;
+  /**
+   * Whether this reader may change a piece, as a player the room keeps to their own pieces may not
+   * another's: filing passes over every piece it may not, and a folder holding one is not renamed or
+   * taken away.
+   */
+  canHandle(character: GameCharacter): boolean;
   /** Adds pieces to the multi-select picks. */
   pick(identifiers: readonly string[]): void;
 }
@@ -240,10 +246,10 @@ export class InventoryFolders {
 
   /**
    * Unfolds a folder and opens its name for editing; ignored for the unfiled group and for a seat
-   * that may not edit the table.
+   * that may not rename it ({@link mayChangeFolder}).
    */
   startFolderRename(folderPath: string): void {
-    if (!this.host.canEdit() || folderPath.length < 1) return;
+    if (folderPath.length < 1 || !this.mayChangeFolder(folderPath)) return;
     this.updateCollapsed((current) => {
       const next = new Set(current);
       next.delete(folderPath);
@@ -311,9 +317,22 @@ export class InventoryFolders {
     this.setDeclaredFolderPaths(kept);
   }
 
-  /** Renames a folder and every folder inside it; false where the name cannot be taken, so the caller can leave the editor open on it. */
-  renameFolder(folderPath: string, name: string): boolean {
+  /**
+   * Whether this reader may rename a folder or take it away, both of which rewrite every piece filed
+   * in it and in the folders inside it: a seat that may edit the table, and may change every one of
+   * those pieces.
+   */
+  mayChangeFolder(folderPath: string): boolean {
     if (!this.host.canEdit()) return false;
+    return this.charactersUnder(folderPath).every((character) => this.host.canHandle(character));
+  }
+
+  /**
+   * Renames a folder and every folder inside it; false where the name cannot be taken, so the caller
+   * can leave the editor open on it, and where this reader may not ({@link mayChangeFolder}).
+   */
+  renameFolder(folderPath: string, name: string): boolean {
+    if (!this.mayChangeFolder(folderPath)) return false;
     const segments = folderSegments(folderPath);
     const renamed = normalizeFolderPath([...segments.slice(0, -1), name].join(FOLDER_SEPARATOR));
     if (renamed.length < 1) return false;
@@ -349,10 +368,10 @@ export class InventoryFolders {
    * Removes a folder and every folder inside it.
    *
    * The pieces filed there become unfiled rather than deleted, and the user is asked first when
-   * there are any. Does nothing for a seat that may not edit the table.
+   * there are any. Does nothing for a seat that may not ({@link mayChangeFolder}).
    */
   async deleteFolder(folderPath: string): Promise<void> {
-    if (!this.host.canEdit()) return;
+    if (!this.mayChangeFolder(folderPath)) return;
     const characters = this.charactersUnder(folderPath);
     if (characters.length > 0) {
       const asked = await this.confirm.ask({
@@ -402,13 +421,16 @@ export class InventoryFolders {
       .filter((character) => isDescendantFolderPath(normalizeFolderPath(character.folderName), folderPath));
   }
 
-  /** Files pieces into a folder, or out of every folder for the empty path; ignored for a seat that may not edit the table. */
+  /**
+   * Files pieces into a folder, or out of every folder for the empty path; ignored for a seat that may
+   * not edit the table, and passing over every piece it may not change.
+   */
   setFolderOf(identifiers: Iterable<string>, folderPath: string): void {
     if (!this.host.canEdit()) return;
     this.leaveFoldedAsFiled();
     for (const identifier of identifiers) {
       const character = this.objectStore.get<GameCharacter>(identifier);
-      if (character instanceof GameCharacter) fileUnderFolder(character, folderPath);
+      if (character instanceof GameCharacter && this.host.canHandle(character)) fileUnderFolder(character, folderPath);
     }
     this.inventory.notifyInventoryUpdate();
   }

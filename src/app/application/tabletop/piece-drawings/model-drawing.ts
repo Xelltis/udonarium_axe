@@ -1,9 +1,17 @@
-import type { DrawnPlace } from '@axe/application/tabletop/piece-drawings/piece-drawing';
+import { characterOpacity } from '@axe/application/tabletop/piece-drawings/character-drawing';
+import type { DrawnPlace, GridLook } from '@axe/application/tabletop/piece-drawings/piece-drawing';
 import type { GameCharacter } from '@axe/domain/character/game-character';
+import { readPictureEffects, writePictureEffects } from '@axe/domain/character/picture-effect';
 import { pieceImageWidthApart } from '@axe/domain/character/piece-image-size';
 import type { ModelMotionFile } from '@axe/domain/media/model-motion-files';
 import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
 import { characterModelBox, type TableWorldModel } from '@axe/domain/tabletop/world/table-models';
+
+/** What every character's model is drawn with alike, as the table in view shows the pieces. */
+export interface ModelDrawLook extends GridLook {
+  /** The character the table's camera looks through, or nothing. */
+  readonly lookedThrough: string;
+}
 
 /** What a character's model is drawn from beyond its own fields: what this seat holds of it. */
 export interface ModelSources {
@@ -13,28 +21,39 @@ export interface ModelSources {
   motionsOf(identifier: string): readonly ModelMotionFile[];
   /** What the parts of a piece stand for of its model, put on what it is drawn with only where any is painted. */
   partFacesOf(character: GameCharacter): Pick<TableWorldModel, 'ownCopy' | 'cutFaces'>;
+  /** The effects its picture shows this seat, as a code `readPictureEffects` reads; none where empty. */
+  pictureLookOf(character: GameCharacter): string;
+  /**
+   * The piece it is seen as (`PieceLinksService.seenAs`), whose stealth draws it faint: the body it is
+   * a part of; itself where not given.
+   */
+  seenAs?(character: GameCharacter): Pick<GameCharacter, 'stealth'>;
 }
 
 /**
  * A character drawn as a 3D model held here, stood at the middle of its footprint on the floor, or
- * nothing for one with no model held or standing off the floor.
+ * nothing for one with no model held or standing off the floor. Its model shows the effects its
+ * picture shows this seat, and is drawn as faint as its picture would be (see `characterOpacity`).
  */
 export function drawModel(
   character: GameCharacter,
   place: DrawnPlace,
   walking: boolean,
-  gridSize: number,
+  look: ModelDrawLook,
   from: ModelSources
 ): TableWorldModel[] {
   const model = pieceModelOf(character);
   const url = model ? from.modelUrlOf(model.identifier) : '';
   if (!model || !url || !place.onFloor) return [];
+  const gridSize = look.gridSize;
   const size = Math.max(0, character.size) * gridSize;
   const box = characterModelBox(
     size,
     character.specifyKomaImageFlag ? character.komaImageHeight : null,
     character.specifyKomaImageFlag ? pieceImageWidthApart(character.komaImageWidth) : null
   );
+  const effects = writePictureEffects(readPictureEffects(from.pictureLookOf(character)));
+  const opacity = characterOpacity(character, look.lookedThrough, from.seenAs?.(character));
   return [
     {
       owner: character.identifier,
@@ -51,6 +70,8 @@ export function drawModel(
       altitudePx: character.altitude * gridSize,
       walking,
       ...from.partFacesOf(character),
+      ...(effects ? { pictureEffects: effects } : {}),
+      ...(opacity < 1 ? { opacity } : {}),
     },
   ];
 }

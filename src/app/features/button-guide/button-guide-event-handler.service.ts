@@ -4,6 +4,7 @@ import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { isTypingTarget } from '@axe/core/input/typing-target';
+import { isElementNode } from '@axe/core/util/dom-node';
 import { buttonGuideKeyDown } from '@axe/features/button-guide/button-guide-shortcut';
 
 /** Marks what a press may land on without putting the guide away, since it answers the press itself. */
@@ -66,7 +67,7 @@ export class ButtonGuideEventHandlerService {
 
   private readonly onPointerDown = (event: PointerEvent): void => {
     const target = event.target;
-    if (target instanceof Element && target.closest(`[${BUTTON_GUIDE_KEEP_ATTRIBUTE}]`)) return;
+    if (isElementNode(target) && target.closest(`[${BUTTON_GUIDE_KEEP_ATTRIBUTE}]`)) return;
     this.guide.hide();
   };
 

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActiveCharacterService } from '@axe/application/character/active-character.service';
 import { TableFocusService } from '@axe/application/tabletop/table-focus.service';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -9,6 +10,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { OwnedCharacterListPanelComponent } from '@axe/features/pl-tools/owned-character-list/owned-character-list-panel.component';
 import { expectClosesForAGuest } from '@axe/testing/closes-for-a-guest';
+import { keepPlayersToOwnPieces, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -55,6 +57,28 @@ describe('OwnedCharacterListPanelComponent', () => {
     makeCharacter('墓場のPC', 'me', 'graveyard');
 
     expect(component.characters()).toEqual([mine]);
+  });
+
+  it('offers to claim only a piece everyone may use where the room keeps a player to their own pieces', () => {
+    const seat = sitAsPlayerInRoom('me');
+    keepPlayersToOwnPieces(true);
+    const everyones = makeCharacter('野良', '', 'table');
+    const masters = makeCharacter('魔物', '', 'table');
+    masters.isNpc = true;
+
+    const offered = () => component.claimable().filter((piece) => piece === everyones || piece === masters);
+
+    try {
+      expect(offered()).toEqual([everyones]);
+      (component as unknown as { claim(character: GameCharacter): void }).claim(masters);
+      expect(masters.owner).toBe('');
+
+      keepPlayersToOwnPieces(false);
+      expect(offered()).toEqual([everyones, masters]);
+    } finally {
+      keepPlayersToOwnPieces(false);
+      for (const object of [everyones, masters, seat]) object.destroy();
+    }
   });
 
   it('moves the camera only to one on the table', () => {
@@ -118,6 +142,20 @@ describe('OwnedCharacterListPanelComponent', () => {
       expect(tooltip).toContain('本隊');
       expect(tooltip).toContain('仲間のPC');
       expect(tooltip).not.toContain('自分のPC');
+    });
+
+    it('names no companion kept from the reader', () => {
+      const party = makeParty('本隊', '#fcd34d');
+      const mine = makeCharacter('自分のPC', 'me', 'table');
+      const ally = makeCharacter('仲間のPC', 'other', 'table');
+      const lurker = makeCharacter('闇の魔物', 'other', 'table');
+      for (const member of [mine, ally, lurker]) member.partyIdentifier = party.identifier;
+      vi.spyOn(TestBed.inject(VisionService), 'mayBeListed').mockImplementation((character) => character !== lurker);
+
+      const tooltip = view().partyTooltip(mine);
+
+      expect(tooltip).toContain('仲間のPC');
+      expect(tooltip).not.toContain('闇の魔物');
     });
 
     it('still names the party when they travel alone', () => {

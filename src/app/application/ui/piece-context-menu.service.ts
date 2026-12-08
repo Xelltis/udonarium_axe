@@ -1,9 +1,12 @@
 import { inject, Injectable } from '@angular/core';
+import { PictureEffectService } from '@axe/application/character/picture-effect.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { CharacterDiceService } from '@axe/application/dice/character-dice.service';
 import { DiceRollService } from '@axe/application/dice/dice-roll.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerCoordinate } from '@axe/application/input/pointer-device.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import {
@@ -12,6 +15,7 @@ import {
   ContextMenuService,
 } from '@axe/application/ui/context-menu.service';
 import { tryBuildMultiSelectionContextMenu } from '@axe/application/ui/multi-selection-context-menu';
+import { PICTURE_EFFECTS_OFFERED } from '@axe/application/ui/picture-effect-context-menu';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -42,6 +46,9 @@ export class PieceContextMenuService {
   private readonly names = inject(PieceNameService);
   private readonly vision = inject(VisionService);
   private readonly tabletopService = inject(TabletopService);
+  private readonly floorPictures = inject(FloorPictureService);
+  private readonly pictureEffects = inject(PictureEffectService);
+  private readonly permissions = inject(RolePermissionService);
 
   /** True when the bulk menu was opened. The caller stops there. */
   openForSelection(self: TabletopObject, gridSize: number, position: PointerCoordinate): boolean {
@@ -51,13 +58,16 @@ export class PieceContextMenuService {
       objectStore: this.objectStore,
       t: this.t,
       gridSize,
+      mayHandle: (object) => this.permissions.canHandle(object),
       rollDice: (dice) => this.diceRollService.roll(dice),
       diceOwners: this.objectStore
         .getObjects<GameCharacter>(GameCharacter)
         .filter((character) => character.isVisibleOnTable && this.vision.isTokenVisible(character))
-        .filter((character) => !this.names.isKept(character))
+        .filter((character) => !this.names.isKept(character) && this.permissions.canHandle(character))
         .map((character) => ({ identifier: character.identifier, name: character.name })),
       storeDice: (dice, ownerIdentifier) => this.storeDice(dice, ownerIdentifier),
+      tellNoRoomForFloorPictures: () => this.floorPictures.tellTableFull(),
+      pictureEffects: PICTURE_EFFECTS_OFFERED ? this.pictureEffects : undefined,
     });
     if (!multi) return false;
 

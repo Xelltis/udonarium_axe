@@ -15,6 +15,19 @@ export function playsSoundOnChange(element: DataElement): boolean {
   return element.getAttribute(DataElementAttribute.CHANGE_SOUND) === 'true';
 }
 
+/**
+ * Whether the resource keeps the number of a change from floating over its piece, as a game master
+ * keeps how much an enemy lost from the players. Only a field that asks for it does: one without the
+ * setting, one left empty, and one holding a value this version does not know float the number as
+ * before. The flash, the shake, the effect, the sound, the chat line and the bar are left as they are.
+ *
+ * It takes anything that reads attributes as an item does, so a recording can ask it of an item as
+ * it was recorded.
+ */
+export function hidesNumberOnChange(element: Pick<DataElement, 'getAttribute'>): boolean {
+  return element.getAttribute(DataElementAttribute.CHANGE_NUMBER_HIDDEN) === 'true';
+}
+
 /** Whose hurt the sound is: a body that bleeds, or a frame that dents. */
 export type ResourceSoundSet = 'flesh' | 'mech';
 

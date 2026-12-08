@@ -5,6 +5,7 @@ import { HotbarStoreService } from '@axe/application/hotbar/hotbar-store.service
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -183,6 +184,33 @@ describe('HotbarSlotEditorComponent', () => {
     }
   });
 
+  it('lists no piece kept from the reader for a slot to act as, but the one the slot acts as already', () => {
+    const seen = GameCharacter.create('勇者', 1, '');
+    const unseen = GameCharacter.create('闇の魔物', 1, '');
+    const bound = GameCharacter.create('潜む影', 1, '');
+    vi.spyOn(TestBed.inject(VisionService), 'mayBeListed').mockImplementation(
+      (piece) => piece !== unseen && piece !== bound
+    );
+    try {
+      component.setFrom(
+        { page: 1, slotIndex: 3 },
+        { ...emptyHotbarSlotDraft('prefill'), characterIdentifier: bound.identifier, characterName: '潜む影' }
+      );
+      fixture.detectChanges();
+
+      const actors = (component as unknown as { actors: () => { value: string }[] })
+        .actors()
+        .map((actor) => actor.value);
+      expect(actors).toContain(seen.identifier);
+      expect(actors).not.toContain(unseen.identifier);
+      expect(actors).toContain(bound.identifier);
+    } finally {
+      seen.destroy();
+      unseen.destroy();
+      bound.destroy();
+    }
+  });
+
   it('opens on the settings the slot already holds', () => {
     component.setFrom(
       { page: 1, slotIndex: 3 },
@@ -234,6 +262,16 @@ describe('HotbarSlotEditorComponent', () => {
 
       expect(groups).toEqual(['A', 'B', 'A']);
       expect(lines).toEqual(['x', 'y', 'z']);
+    });
+
+    it('names the lines under a sub-heading by both headings, and offers a square line only where it is said', async () => {
+      const list = await openPalettePicker('■前置き\n◆戦闘\n2d6 振る\n■攻撃\nk20 ダメージ\n ■構え');
+
+      const groups = [...list.querySelectorAll('.ng-optgroup')].map((group) => group.textContent?.trim());
+      const lines = [...list.querySelectorAll('.ng-option')].map((option) => option.textContent?.trim());
+
+      expect(groups).toEqual(['見出しなし', '戦闘', '戦闘 / 攻撃']);
+      expect(lines).toEqual(['■前置き', '2d6 振る', 'k20 ダメージ', '■構え']);
     });
 
     it('shows the line taken as the one chosen, of two that read the same', async () => {
@@ -580,6 +618,30 @@ describe('HotbarSlotEditorComponent', () => {
       expect(root().querySelector('[data-testid="hotbar-editor-effect-preview"]')).toBeNull();
     });
 
+    it('offers laying an effect to stay only to a reader who may make things, and keeps a slot that does', () => {
+      const makes = vi.spyOn(TestBed.inject(RolePermissionService), 'canMake').mockReturnValue(false);
+      const modes = () =>
+        [...root().querySelectorAll<HTMLOptionElement>('[data-testid="hotbar-editor-effect-mode"] option')].map(
+          (option) => option.value
+        );
+      component.setFrom({ page: 1, slotIndex: 3 }, emptyHotbarSlotDraft('effect'));
+      fixture.detectChanges();
+
+      expect(modes()).toEqual(['cast', 'preview']);
+      expect(makes).toHaveBeenCalledWith('thing');
+
+      const laid = emptyHotbarSlotDraft('effect');
+      laid.payload = { kind: 'effect', mode: 'field', onSelf: false };
+      component.setFrom({ page: 1, slotIndex: 3 }, laid);
+      fixture.detectChanges();
+      expect(modes()).toEqual(['cast', 'field', 'preview']);
+
+      makes.mockReturnValue(true);
+      component.setFrom({ page: 1, slotIndex: 3 }, emptyHotbarSlotDraft('effect'));
+      fixture.detectChanges();
+      expect(modes()).toEqual(['cast', 'field', 'preview']);
+    });
+
     it('asks nothing of a mode that has no targets to ignore', () => {
       const draft = emptyHotbarSlotDraft('effect');
       draft.payload = { kind: 'effect', mode: 'field', onSelf: false };
@@ -587,6 +649,50 @@ describe('HotbarSlotEditorComponent', () => {
       fixture.detectChanges();
 
       expect(root().querySelector('[data-testid="hotbar-editor-effect-on-self"]')).toBeNull();
+    });
+  });
+
+  describe('the effects a slot changing a piece’s look lays on its picture', () => {
+    function effectChoice(): HTMLSelectElement {
+      return root().querySelector<HTMLSelectElement>('[data-testid="hotbar-editor-picture-effect"]')!;
+    }
+
+    function choose(value: string): void {
+      const select = effectChoice();
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      TestBed.inject(ChatSpeakerService).set(character.identifier);
+      component.setFrom({ page: 1, slotIndex: 3 }, emptyHotbarSlotDraft('appearance'));
+      fixture.detectChanges();
+    });
+
+    it('leaves them alone at first, then lays a state chosen, or takes them all off', () => {
+      expect(effectChoice().value).toBe('keep');
+
+      choose('burning');
+      expect(component.draft().payload).toMatchObject({
+        pictureEffect: 'lay',
+        pictureEffectCode: 'color:tint/orange glow:orange motion:tremble',
+      });
+
+      choose('clear');
+      expect(component.draft().payload).toMatchObject({ pictureEffect: 'clear', pictureEffectCode: '' });
+    });
+
+    it('takes the effects laid on the piece it acts as, and shows a combination no state is by what it holds', () => {
+      expect(root().querySelector('[data-testid="hotbar-editor-picture-effect-from-piece"]')).toBeNull();
+
+      character.pictureEffects = 'motion:hop aura:spin';
+      TestBed.inject(ObjectChangeService).notifyChanged(character.identifier);
+      fixture.detectChanges();
+      click('hotbar-editor-picture-effect-from-piece');
+
+      expect(component.draft().payload).toMatchObject({ pictureEffect: 'lay', pictureEffectCode: 'motion:hop' });
+      expect(effectChoice().value).toBe('own');
     });
   });
 });

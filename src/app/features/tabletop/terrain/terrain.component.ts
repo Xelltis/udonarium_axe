@@ -24,7 +24,7 @@ import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
-import { SWITCH_NOTICE_MS } from '@axe/features/tabletop/board-switch/switch-notice.service';
+import { SWITCH_NOTICE_MS, SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
 import { SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
 import { TerrainMenuService } from '@axe/features/tabletop/terrain/terrain-menu.service';
 import { AltitudeGuideComponent, altitudeGuideOf } from '@axe/ui/components/altitude-guide/altitude-guide.component';
@@ -72,6 +72,7 @@ export class TerrainComponent {
   private readonly terrainMenu = inject(TerrainMenuService);
   private readonly switchPresses = inject(SwitchPressService);
   private readonly switches = inject(BoardSwitchService);
+  private readonly notices = inject(SwitchNoticeService);
   private readonly t = inject(TRANSLATE_FN);
   /** Whether every button on the screen is saying what it is, switches on the table among them. */
   protected readonly guide = inject(ButtonGuideService);
@@ -225,7 +226,7 @@ export class TerrainComponent {
    */
   protected onBlockClick(event: MouseEvent): void {
     if (!this.pressable()) {
-      this.onDoorClick();
+      this.onDoorClick(event);
       return;
     }
     const from = this.pressedFrom;
@@ -242,16 +243,24 @@ export class TerrainComponent {
     this.switchNotice.show(this.t(`feature.boardSwitch.refused.${outcome}`));
   }
 
-  /** Whether this seat may open and shut the block, as `DoorService.mayWork` says: a guest none. */
-  protected readonly mayOpenDoor = computed(() => {
+  /**
+   * Whether this seat's hand reaches the block as a door, as `DoorService.reaches` says: a guest none.
+   * A locked one is reached too, so that a click on it is told it is locked.
+   */
+  protected readonly reachesDoor = computed(() => {
     this.terrainVersion();
-    return this.doors.mayWork(this.terrain());
+    return this.doors.reaches(this.terrain());
   });
 
-  /** Opens the door or shuts it, where this seat may, unless the click ends a drag. */
-  protected onDoorClick(): void {
+  /**
+   * Opens the door or shuts it, where this seat may, unless the click ends a drag. A door the hand finds
+   * locked says so beside the pointer for a moment.
+   */
+  protected onDoorClick(event: MouseEvent): void {
     if (this.pointerDeviceService.isDragging) return;
-    this.doors.toggle(this.terrain());
+    const terrain = this.terrain();
+    if (this.doors.toggle(terrain) || this.doors.refusalOf(terrain) !== 'locked') return;
+    this.notices.show(this.t('feature.tabletop.contextMenu.doorLocked'), event.clientX, event.clientY);
   }
 
   readonly isSlope = computed(() => {
@@ -308,11 +317,7 @@ export class TerrainComponent {
   readonly movableOption = signal<MovableOption>({});
   readonly rotableOption = signal<RotableOption>({});
 
-  private readonly gridType = computed(() => {
-    this.objectChange.versionOf(this.tabletopService.tableSelecter.identifier)();
-    this.objectChange.versionOf(this.tabletopService.currentTable.identifier)();
-    return this.tabletopService.currentTable.gridType;
-  });
+  private readonly gridType = this.tabletopService.gridType;
 
   /** Whether the block stands on the hexes of a hex table, which it is turned by a ring round. */
   readonly isHex = computed(() => isHexGrid(this.gridType()) && Math.min(this.width(), this.depth()) >= 1);

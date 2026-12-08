@@ -20,6 +20,7 @@ import { TableSurfaceService } from '@axe/application/tabletop/table-surface.ser
 import { TransientPlacementService } from '@axe/application/tabletop/transient-placement.service';
 import { BatchService } from '@axe/application/ui/batch.service';
 import { MovableLike, MultiMovableService } from '@axe/application/ui/multi-movable.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { PieceFootprint, TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.service';
 import { perfCounters, perfTimed } from '@axe/core/util/perf-counters';
@@ -39,6 +40,7 @@ import { gridSnapPosition } from '@axe/domain/tabletop/grid-snap';
 import { clearRunAlong, MoveBlock } from '@axe/domain/tabletop/move/blocked-path';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { boardSurfaceOf, surfaceKeyOf, surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+import type { TableRange } from '@axe/domain/ui/panel-dock';
 import { InputHandler, isTouchPress } from '@axe/ui/directives/input-handler';
 import {
   applyPointerEvents,
@@ -97,6 +99,12 @@ export interface MovableOption {
    * table snaps to, as a range set to be placed freely. Read each time the piece is let go.
    */
   readonly freeOfGrid?: () => boolean;
+  /**
+   * Whether the piece lies on the floor alone, as a picture laid on it: it is moved over the floor and
+   * never onto a block, a board or a wall, has no height of its own, is not lifted by the wheel nor
+   * said to be in hand, and is put down where it is let go of, off the grid, while Alt is held.
+   */
+  readonly floorOnly?: boolean;
 }
 
 @Directive({
@@ -120,6 +128,7 @@ export class MovableDirective implements MovableInteractionContext {
   private readonly tableSurfaces = inject(TableSurfaceService);
   private readonly transient = inject(TransientPlacementService);
   private readonly rolePermission = inject(RolePermissionService);
+  private readonly dock = inject(PanelDockService);
   private readonly destroyRef = inject(DestroyRef);
 
   private registeredOverlapId: string | null = null;
@@ -156,6 +165,11 @@ export class MovableDirective implements MovableInteractionContext {
   private snapOrigin: { x: number; y: number } | undefined;
   private snapStyle: GridSnapStyle | undefined;
   private snapToSquare: MovableOption['snapToSquare'];
+  private floorOnly = false;
+  /** Whether the press that lets the piece go is made with Alt held, which puts a piece on the floor alone down off the grid. */
+  private letGoFree = false;
+  /** Where the piece stood as it was taken up, while it is held; put back there if it is let go as one this reader may no longer handle. */
+  private takenUpFrom: { x: number; y: number; z: number } | null = null;
 
   readonly option = input.required<MovableOption>({ alias: 'movable.option' });
 
@@ -179,6 +193,11 @@ export class MovableDirective implements MovableInteractionContext {
   /** The element the piece is drawn in, which the directive moves by its transform. */
   get nativeElement(): HTMLElement {
     return this.elementRef.nativeElement;
+  }
+
+  /** The part of the screen the table is drawn in now, which a held piece is not carried out of. */
+  tableRange(): TableRange {
+    return this.dock.tableRange();
   }
 
   private _posX: number = 0;
@@ -242,6 +261,7 @@ export class MovableDirective implements MovableInteractionContext {
     // A board is not ruled into squares. What is stuck to one keeps the spot it was put on
     // it, the way a sticker does, rather than jumping to the nearest line of the table.
     if (this.tabletopObject && boardSurfaceOf(this.tabletopObject)) return false;
+    if (this.floorOnly && this.letGoFree) return false;
     if (this.option().freeOfGrid?.() && !this.leadsGroup()) return false;
     return this.tableSelecter.viewTable?.gridSnap ?? true;
   }
@@ -262,6 +282,7 @@ export class MovableDirective implements MovableInteractionContext {
       this.snapOrigin = opt.snapOrigin;
       this.snapStyle = opt.snapStyle;
       this.snapToSquare = opt.snapToSquare;
+      this.floorOnly = opt.floorOnly === true;
       this.refreshOverlapRegistration();
       this.refreshObjectChangeListener();
       this.refreshMultiMovableRegistration();
@@ -369,6 +390,7 @@ export class MovableDirective implements MovableInteractionContext {
    * level found is remembered, so turning the wheel steps up or down from there.
    */
   contactSupportZ(centerX: number, centerY: number): number {
+    if (this.floorOnly) return 0;
     if (this.contactProbe === null) this.contactProbe = this.buildContactProbe();
     const self = this.tabletopObject;
     if (!self) return findContactSupportZ(this.contactProbe, centerX, centerY);
@@ -553,6 +575,7 @@ export class MovableDirective implements MovableInteractionContext {
    * forgotten until the next drag.
    */
   cancel() {
+    this.takenUpFrom = null;
     window.removeEventListener('wheel', this.onWheelWhileGrabbed, { capture: true });
     this.heldPiece.letGo(this.tabletopObject?.identifier);
     if (this.input) this.input.cancel();
@@ -579,9 +602,39 @@ export class MovableDirective implements MovableInteractionContext {
     this.selectionSignalService.cancelTableGesture();
   }
 
-  /** Whether the local user's role may not edit the tabletop, which locks the piece in place. */
+  /**
+   * Whether this reader may not handle the piece (`RolePermissionService.canHandle`), which locks it in
+   * place: a seat only watching may handle nothing, and one the room keeps to its own pieces not
+   * another's. Asked afresh at every press, move and release, so a piece held as that changes is let go.
+   */
   isReadOnly(): boolean {
-    return !this.rolePermission.canEditTabletop();
+    return !this.rolePermission.canHandle(this.tabletopObject);
+  }
+
+  /**
+   * Lets go of a piece held as this reader comes to be kept from handling it, as when the room comes to
+   * keep a player to their own pieces or the piece changes hands, and puts it back where it was taken up
+   * from, with whatever followed it; true where it did. Only the hold of this seat is undone here: a
+   * move made from elsewhere meanwhile is followed as ever ({@link handleObjectChange}).
+   */
+  private letGoOfUnhandled(): boolean {
+    if (!this.input?.isGrabbing || !this.isReadOnly()) return false;
+    const from = this.takenUpFrom;
+    const self = this.tabletopObject;
+    if (from && self && (movedElsewhere(self, from.x, from.y, from.z) || this.standsElsewhereThan(from))) {
+      this.posX = from.x;
+      this.posY = from.y;
+      this.posZ = from.z;
+      this.commitPosition();
+    }
+    this.cancel();
+    if (this._multiAdapter) this.multiMovableService.endDrag(this._multiAdapter);
+    return true;
+  }
+
+  /** Whether the piece is shown anywhere but at a point. */
+  private standsElsewhereThan(point: { x: number; y: number; z: number }): boolean {
+    return this.posX !== point.x || this.posY !== point.y || this.posZ !== point.z;
   }
 
   /**
@@ -602,9 +655,12 @@ export class MovableDirective implements MovableInteractionContext {
     if (this.collidableElements.length < 1) this.findCollidableElements();
 
     if (this._multiAdapter) this.multiMovableService.beginDrag(this._multiAdapter);
-    window.addEventListener('wheel', this.onWheelWhileGrabbed, { capture: true, passive: false });
-    this.takeUpPiece();
+    if (!this.floorOnly) {
+      window.addEventListener('wheel', this.onWheelWhileGrabbed, { capture: true, passive: false });
+      this.takeUpPiece();
+    }
     handleInputStart(this, e);
+    this.takenUpFrom = this.input?.isGrabbing ? { x: this.posX, y: this.posY, z: this.posZ } : null;
     if (this.input?.isGrabbing) takePress(e);
   }
 
@@ -620,11 +676,16 @@ export class MovableDirective implements MovableInteractionContext {
   }
 
   private onInputMoveNow(e: MouseEvent | TouchEvent) {
+    if (this.letGoOfUnhandled()) return;
     this.moveWhileHeld(e);
     this.followWithHeldPiece();
   }
 
   private moveWhileHeld(e: MouseEvent | TouchEvent) {
+    if (this.floorOnly) {
+      perfTimed('collide', () => handleInputMove(this, e));
+      return;
+    }
     const pointerSurface = this.surfaceUnderPointer();
     const overDifferentSurface = pointerSurface !== null && pointerSurface !== this.currentSurface();
     if (overDifferentSurface && this.input?.isDragging && this.input.pointer) {
@@ -719,7 +780,9 @@ export class MovableDirective implements MovableInteractionContext {
    * including the snap to the grid, and the selection's shared drag is finished.
    */
   onInputEnd(e: MouseEvent | TouchEvent) {
-    if (this.input?.isDragging && !this.isScratchOwner()) {
+    if (this.letGoOfUnhandled()) return;
+    this.letGoFree = e.altKey === true;
+    if (this.input?.isDragging && !this.isScratchOwner() && !this.floorOnly) {
       this.maybeSwitchSurfaceOnDrop();
     }
     this.clearDragPreview();
@@ -787,6 +850,7 @@ export class MovableDirective implements MovableInteractionContext {
 
   /** Called when a context menu is opened while the piece is pressed; ends the drag first. */
   onContextMenu(e: MouseEvent | TouchEvent) {
+    this.letGoFree = e.altKey === true;
     handleContextMenu(this, e);
   }
 

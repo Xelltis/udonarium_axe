@@ -9,6 +9,7 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { Matrix3D } from '@axe/core/transform/matrix-3d';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { dieRadiusOf } from '@axe/domain/dice/dice-3d/polyhedra';
+import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 /** A view of the table turned some way on the screen, about the page's origin. */
@@ -138,6 +139,18 @@ describe('DiceTrayPlacementService', () => {
     concealed = true;
     const { centre } = laid(service.placementsFor(lineFrom(speaker(500, 500)), [1])![0].model);
     expect(centre.x).toBeCloseTo(middle.x, 6);
+  });
+
+  it('throws the dice in the middle of the table beside panels docked at the sides', () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    dockStandIns({ left: 300, right: 200 });
+    const middle = view.toTable({ x: 690, y: window.innerHeight / 2, z: 0 });
+
+    const { centre } = laid(service.placementsFor(lineFrom(null), [1])![0].model);
+
+    expect(centre.x).toBeCloseTo(middle.x, 6);
+    expect(centre.y).toBeCloseTo(middle.y, 6);
+    vi.restoreAllMocks();
   });
 
   it('keeps the tray on the board when the piece that rolled stands at its edge', () => {

@@ -29,6 +29,7 @@ import { CUT_IN_MODEL_STANDS, cutInModelDoing } from '@axe/domain/media/cut-in-m
 import { cutInPlaybackMs } from '@axe/domain/media/cut-in-playback-window';
 import { CutInScene } from '@axe/domain/media/cut-in-scene';
 import type { CutInSpeaker } from '@axe/domain/media/cut-in-speaker';
+import type { CutInClockSpan } from '@axe/domain/media/cut-in-words';
 import { mixLevelOf } from '@axe/domain/media/mix-level';
 import { Config } from '@axe/domain/peer/config';
 import { type CutInSoundHandle, CutInSoundService } from '@axe/features/media/cut-in-sound.service';
@@ -134,6 +135,12 @@ export class CutInWindowComponent {
   private videoPlaybackMs = 0;
   private isVideoPlaying = false;
   protected readonly playbackStarted = signal(false);
+  /**
+   * When the cut-in came up here and how long it stays, which the words of its layers telling the time
+   * read: from the start this window's playback joined, for as long as it plays before closing of itself.
+   * A video's time to stay counts from when the video began to play, as its closing does.
+   */
+  protected readonly clockSpan = signal<CutInClockSpan | null>(null);
 
   cutIn: CutIn | null = null;
   /** Who the cut-in is played for: whose portrait and name its layers show, where they ask. */
@@ -310,11 +317,18 @@ export class CutInWindowComponent {
       this.sceneSound = this.cutInSound.play(scene, sceneSoundOffsetMs ?? this.playbackOffsetMs, scene.sceneLoop);
     }
 
+    const playbackMs = cutInPlaybackMs(this.cutIn, this.cutIn.scene);
+    const shownAtMs = Date.now() - this.playbackOffsetMs;
+    this.clockSpan.set({
+      shownAtMs,
+      playbackMs,
+      countsFromMs: this.cutIn.videoId ? this.videoClock.startedAtMs : shownAtMs,
+    });
+
     this.modelShownAtMs.set(performance.now() - this.playbackOffsetMs);
     this.playbackStarted.set(true);
     if (this.readyVideoTarget && this.isVideoCued) this.startVideo(this.readyVideoTarget);
 
-    const playbackMs = cutInPlaybackMs(this.cutIn, this.cutIn.scene);
     if (this.cutIn.videoId) {
       this.videoPlaybackMs = playbackMs;
       if (playbackMs > 0 && !this.isVideoPlaying) this.closeIn(CUT_IN_VIDEO_START_LIMIT_MS + playbackMs);
@@ -344,6 +358,8 @@ export class CutInWindowComponent {
     this.isVideoPlaying = true;
     const now = Date.now();
     this.videoClock.startedAtMs ??= now;
+    const countsFromMs = this.videoClock.startedAtMs;
+    this.clockSpan.update((span) => span && { ...span, countsFromMs });
     if (this.videoPlaybackMs > 0) this.closeIn(this.videoPlaybackMs - (now - this.videoClock.startedAtMs));
   }
 

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -33,18 +34,27 @@ export class RangeDockingCharacterComponent {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly vision = inject(VisionService);
   private readonly names = inject(PieceNameService);
+  private readonly permission = inject(RolePermissionService);
 
   tabletopObject: RangeArea | null = null;
 
   readonly sendFrom = signal('');
 
+  /**
+   * The pieces the range may be docked to: those on the table this seat sees, by name, and may handle
+   * (`RolePermissionService.canHandle`). A range following a piece answers for it as the piece does, so
+   * one docked to a piece this seat may not handle would be out of its reach from then on.
+   */
   readonly gameCharacters = computed(() => {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
     const all = this.objectStore.getObjects<GameCharacter>(GameCharacter);
     for (const c of all) this.objectChange.versionOf(c.identifier)();
     return all.filter(
       (character) =>
-        character.isVisibleOnTable && this.vision.isTokenVisible(character) && !this.names.isKept(character)
+        character.isVisibleOnTable &&
+        this.vision.isTokenVisible(character) &&
+        !this.names.isKept(character) &&
+        this.permission.canHandle(character)
     );
   });
 
@@ -75,12 +85,13 @@ export class RangeDockingCharacterComponent {
 
   /**
    * Docks the range to the character picked in the list, so it follows that piece about the table,
-   * and closes the panel. With no character picked the panel only closes.
+   * and closes the panel. With no character picked, or one this seat may no longer dock it to
+   * ({@link gameCharacters}), the panel only closes.
    */
   follow() {
     if (!this.tabletopObject) return;
     const object = this.objectStore.get(this.sendFrom());
-    if (object instanceof GameCharacter) {
+    if (object instanceof GameCharacter && this.gameCharacters().includes(object)) {
       SoundEffect.play(PresetSound.lock);
       this.tabletopObject.followingCharacterIdentifier = object.identifier;
       this.piecePlace.follow(this.tabletopObject);

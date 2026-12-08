@@ -41,7 +41,6 @@ import {
   writeBuffEffectTiming,
 } from '@axe/domain/character/buff-timing';
 import { buffTriggerOptions, selectedTriggerValue } from '@axe/domain/character/buff-trigger-options';
-import { sheetItemsOf } from '@axe/domain/character/default-value';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import type { ResetCount } from '@axe/domain/character/piece-reset';
 import { DataElement, DataElementAttribute } from '@axe/domain/data/data-element';
@@ -104,7 +103,6 @@ export class BuffManagerPanelComponent {
 
   readonly rows = computed<BuffTimelineRow[]>(() => {
     this.objectChange.collectionOf('character')();
-    this.objectChange.collectionOf('data')();
     this.bumped();
 
     const rows: BuffTimelineRow[] = [];
@@ -128,7 +126,7 @@ export class BuffManagerPanelComponent {
     this.objectChange.collectionOf('character')();
     this.bumped();
     return (this.inventory.tableInventory.tabletopObjects as GameCharacter[])
-      .filter((character) => this.vision.mayBeListed(character) && !this.names.isKept(character))
+      .filter((character) => this.vision.mayBeNamed(character))
       .map((character) => ({ identifier: character.identifier, name: character.name }));
   });
 
@@ -207,6 +205,21 @@ export class BuffManagerPanelComponent {
     return this.objectStore.get<DataElement>(identifier) ?? null;
   });
 
+  /**
+   * Whether this reader may change the picked buff: one on a piece they may handle
+   * (`RolePermissionService.canHandle`), as a player the room keeps to their own pieces may not
+   * another's. Every change to the picked buff asks it, and the form stands read-only without it.
+   */
+  readonly mayEditSelected = computed<boolean>(() => {
+    const element = this.selectedElement();
+    return element !== null && this.rolePermission.canHandle(element);
+  });
+
+  /** The picked buff where this reader may change it ({@link mayEditSelected}), and none otherwise. */
+  private editedElement(): DataElement | null {
+    return this.mayEditSelected() ? this.selectedElement() : null;
+  }
+
   readonly selectedBar = computed<BuffTimelineBar | null>(() => {
     const identifier = this.selected();
     for (const row of this.rows()) {
@@ -242,7 +255,7 @@ export class BuffManagerPanelComponent {
    * Renames the picked buff, trimmed of surrounding space. Does nothing while no buff is picked.
    */
   setName(value: string): void {
-    const element = this.selectedElement();
+    const element = this.editedElement();
     if (!element) return;
     element.name = value.trim();
     this.touch(element);
@@ -250,7 +263,7 @@ export class BuffManagerPanelComponent {
 
   /** Sets the modifier text the picked buff applies. Does nothing while no buff is picked. */
   setEffect(value: string): void {
-    const element = this.selectedElement();
+    const element = this.editedElement();
     if (!element) return;
     element.currentValue = value;
     this.touch(element);
@@ -263,7 +276,7 @@ export class BuffManagerPanelComponent {
    * number, such as an emptied box, is ignored.
    */
   setRounds(value: number): void {
-    const element = this.selectedElement();
+    const element = this.editedElement();
     if (!element || !Number.isFinite(value)) return;
     element.value = Math.max(0, Math.round(value));
     this.touch(element);
@@ -276,7 +289,7 @@ export class BuffManagerPanelComponent {
    * buff had.
    */
   setTiming(value: BuffTiming): void {
-    const element = this.selectedElement();
+    const element = this.editedElement();
     if (!element) return;
     element.setAttribute(DataElementAttribute.BUFF_TIMING, value);
     if (value === 'roundEnd') element.removeAttribute(DataElementAttribute.BUFF_TRIGGER);
@@ -288,7 +301,7 @@ export class BuffManagerPanelComponent {
    * moves as the buff is counted down, or at the end of the round for a buff that never is.
    */
   setEffectTiming(value: BuffEffectTiming | ''): void {
-    const element = this.selectedElement();
+    const element = this.editedElement();
     if (!element) return;
     writeBuffEffectTiming(element, value);
     this.touch(element);
@@ -299,7 +312,7 @@ export class BuffManagerPanelComponent {
    * trigger.
    */
   setTrigger(value: string): void {
-    const element = this.selectedElement();
+    const element = this.editedElement();
     if (!element) return;
     const trimmed = value.trim();
     if (trimmed.length > 0) element.setAttribute(DataElementAttribute.BUFF_TRIGGER, trimmed);
@@ -308,8 +321,8 @@ export class BuffManagerPanelComponent {
   }
 
   /**
-   * Whether the picked buff is a buff or a debuff: as it is marked, or, unmarked, a debuff where it
-   * goes by the name of a state the room keeps.
+   * Whether the picked buff is a buff or a debuff: as it is marked, or, unmarked, the kind of the
+   * state the room keeps that it goes by the name of, and a buff for any other name.
    */
   readonly selectedKind = computed<BuffKind>(() => {
     const element = this.selectedElement();
@@ -320,8 +333,8 @@ export class BuffManagerPanelComponent {
 
   /** Marks the picked buff a buff or a debuff by hand. Does nothing while no buff is picked. */
   setKind(kind: BuffKind): void {
-    const element = this.selectedElement();
-    if (!element || !this.rolePermission.canEditTabletop()) return;
+    const element = this.editedElement();
+    if (!element) return;
     markBuffKind(element, kind);
     this.touch(element);
   }
@@ -331,7 +344,7 @@ export class BuffManagerPanelComponent {
    * belongs to none, and clears the pick.
    */
   removeSelected(): void {
-    const element = this.selectedElement();
+    const element = this.editedElement();
     if (!element) return;
     const owner = this.ownerOf(element);
     if (owner) owner.buffs.removeWhole(element);
@@ -355,7 +368,6 @@ export class BuffManagerPanelComponent {
 
   private piecesOnTable(): GameCharacter[] {
     this.objectChange.collectionOf('character')();
-    this.objectChange.collectionOf('data')();
     this.bumped();
     const pieces = this.inventory.tableInventory.tabletopObjects as GameCharacter[];
     for (const piece of pieces) this.objectChange.versionOf(piece.identifier)();
@@ -407,14 +419,12 @@ export class BuffManagerPanelComponent {
   /**
    * What the sweep would reach with the values put back as well: the pieces, the buffs, and the items
    * that do not stand at the default they keep. The items are counted as they stand now, so the line
-   * reporting the sweep may give another number once the buffs are off.
+   * reporting the sweep may give another number once the buffs are off. The items are followed
+   * through their pieces, whose versions move with everything in their sheets.
    */
   readonly sweepReach = computed<ResetCount>(() => {
     const rule = this.sweepRule();
     const pieces = this.piecesOnTable();
-    for (const piece of pieces) {
-      for (const item of sheetItemsOf(piece)) this.objectChange.versionOf(item.identifier)();
-    }
     return this.pieceReset.count(pieces, { rule, values: this.sweepWithValues() });
   });
 
@@ -511,7 +521,8 @@ export class BuffManagerPanelComponent {
   readonly builderKindPicked = signal<BuffKind | null>(null);
   /**
    * The kind the builder's choice shows: the one picked by hand, or, left as it came, the kind the
-   * buff's name makes it, a debuff for a state the room keeps and a buff for anything else.
+   * buff's name makes it, the kind a state the room keeps is registered as and a buff for anything
+   * else.
    */
   readonly builderKind = computed<BuffKind>(
     () => this.builderKindPicked() ?? buffKindFrom(null, this.builderNameWritten(), this.statusAilments.ailments())
@@ -578,9 +589,9 @@ export class BuffManagerPanelComponent {
    * written together for several. A slash typed in an amount divides there, but the command is cut
    * into its fields at every slash, so it is written as ÷, which reads the same. A kind picked by
    * hand is marked after the timing, with the word `debuff`, or with `buff` where the name is a
-   * state the room keeps and would otherwise make the buff a debuff; a choice left as it came writes
-   * no word. A moment chosen for the effect is written last, behind `tick:`, where any status moves
-   * again at every count.
+   * state the room keeps registered as a debuff and would otherwise make the buff one; a choice left
+   * as it came writes no word. A moment chosen for the effect is written last, behind `tick:`, where
+   * any status moves again at every count.
    */
   readonly builderCommand = computed(() => {
     const rows = this.builderRows();

@@ -1,6 +1,10 @@
 import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { ObjectNode } from '@axe/core/sync/object-node';
+import { DataElementType, type DataElementTypeValue } from '@axe/domain/data/data-element-type';
+import { FORMATTED_TEXT, isFormattedText, TEXT_FORMAT_ATTRIBUTE } from '@axe/domain/data/formatted-text';
+
+export { DataElementType, type DataElementTypeValue } from '@axe/domain/data/data-element-type';
 
 const SAN_PATTERN = /^[SsＳｓ][AaＡａ][NnＮn]$/i;
 const SANITY_PATTERN = /^正気度$/i;
@@ -13,18 +17,6 @@ const SAN_WARNING_COLOR = '#D22';
  * reader's theme had chosen, and a dark theme would be handed a dark grey on a dark panel.
  */
 const NO_VALUE_COLOR = '';
-
-export const DataElementType = {
-  NUMBER_RESOURCE: 'numberResource',
-  TEXT: '',
-  NOTE: 'note',
-  CHECK_TABLE: 'checktable',
-  MARKDOWN: 'markdown',
-  CHECK: 'check',
-  IMAGE: 'image',
-} as const;
-
-export type DataElementTypeValue = (typeof DataElementType)[keyof typeof DataElementType];
 
 export const DataElementRole = {
   SECTION: 'section',
@@ -91,6 +83,7 @@ export const DataElementAttribute = {
   CHANGE_EFFECT: 'cs-change-effect',
   CHANGE_SOUND: 'cs-change-sound',
   CHANGE_SOUND_SET: 'cs-change-sound-set',
+  CHANGE_NUMBER_HIDDEN: 'cs-change-number-hidden',
   BUFF_ICON: 'cs-buff-icon',
   BUFF_COLOR: 'cs-buff-color',
   BUFF_TIMING: 'cs-buff-timing',
@@ -138,6 +131,11 @@ export const DataElementAttribute = {
   LOOP_HORIZONTAL: 'cs-loop-horizontal',
   LOOP_VERTICAL: 'cs-loop-vertical',
   BASE_DIFFICULTY: 'cs-base-difficulty',
+  /**
+   * On an item that holds words, `formatted` where they are drawn with formatting (see
+   * `formatted-text`); left out where they are drawn as typed, as every item saved before reads.
+   */
+  TEXT_FORMAT: TEXT_FORMAT_ATTRIBUTE,
 } as const;
 
 const DATA_ELEMENT_ROLE_VALUES = new Set<string>(Object.values(DataElementRole));
@@ -206,6 +204,23 @@ export class DataElement extends ObjectNode {
   /** Whether this is a multi-line note. */
   get isNote(): boolean {
     return this.type != null && this.type === DataElementType.NOTE;
+  }
+
+  /**
+   * Whether the words the element holds are drawn with formatting: headings, lists, quotes and code
+   * read from the marks that start their lines. The words themselves are the same either way, and a
+   * version that knows no formatting shows them as typed. Drawing them as typed again takes the
+   * attribute away rather than keeping an empty one.
+   */
+  get isFormatted(): boolean {
+    return isFormattedText(this.getAttribute(DataElementAttribute.TEXT_FORMAT));
+  }
+  set isFormatted(formatted: boolean) {
+    if (formatted) {
+      this.setAttribute(DataElementAttribute.TEXT_FORMAT, FORMATTED_TEXT);
+    } else if (this.getAttribute(DataElementAttribute.TEXT_FORMAT) !== '') {
+      this.removeAttribute(DataElementAttribute.TEXT_FORMAT);
+    }
   }
 
   /** Whether a check field is ticked; any value other than 0 or `'0'` counts as ticked. */

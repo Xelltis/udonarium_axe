@@ -145,7 +145,7 @@ export class MenuEditorPanelComponent {
         .map((row) => row.command?.key)
         .filter((key): key is string => key !== undefined)
     );
-    return menuCommandsFor(this.surface(), this.commands.role()).filter((command) => !used.has(command.key));
+    return menuCommandsFor(this.surface(), this.commands.seat()).filter((command) => !used.has(command.key));
   });
 
   protected choose(surface: MenuSurface): void {

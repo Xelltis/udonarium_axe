@@ -9,6 +9,7 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { pictureEffectNamesInRoom } from '@axe/domain/character/picture-look-of';
 import { resourceCatalogOf } from '@axe/domain/character/resource-catalog';
 import type { ChatTagLanguage } from '@axe/domain/chat/chat-decoration';
 import {
@@ -19,6 +20,7 @@ import {
 import { DataElement } from '@axe/domain/data/data-element';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { diceCommandExamples } from '@axe/domain/dice/dice-roll-line';
+import { LOOK_TOKEN_OPENINGS } from '@axe/domain/effect/effect-chat-token';
 import { CutIn } from '@axe/domain/media/cut-in';
 import { cutInNamedAtLineEnd } from '@axe/domain/media/cut-in-chat-tail';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -86,18 +88,21 @@ export class ChatSyntaxSourceService {
   private readonly diceExamples = new WeakMap<object, string[]>();
 
   /**
-   * The names the editor offers as a line is written, the speaker's buffs and the round commands
-   * the reader may use among them. They hold no dice commands, so no game system is fetched or rolled
-   * for them as a key is typed.
+   * The names the editor offers as a line is written, the speaker's buffs, the round commands the
+   * reader may use and the looks of a piece's picture among them, a look written in the words of the
+   * reader's language. They hold no dice commands, so no game system is fetched or rolled for them as
+   * a key is typed.
    */
   completionWordsFor(sendFrom: string): ChatCompletionWords {
     const speaker = this.speakerOf(sendFrom);
     const names = this.namesFor(speaker);
+    const language = this.language.currentLang();
     return {
       ...names,
       statuses: names.statuses.map((status) => status.name),
       buffs: speaker?.buffs.list().map((buff) => buff.name) ?? [],
       turnCommands: this.turnOrder.canTakeTurns ? TURN_CHAT_COMMANDS.flatMap((entry) => [entry.short, entry.word]) : [],
+      looks: pictureEffectNamesInRoom(language).map((name) => `${LOOK_TOKEN_OPENINGS[language]}${name}`),
     };
   }
 

@@ -27,7 +27,7 @@ function log(line: string): void {
 function filesOf(options: BridgeOptions): LocalFiles | null {
   try {
     const files = new LocalFiles(options.filesDir);
-    log(`Files the AI reads and saves are kept to ${files.folder}`);
+    log(files.shut ?? `Files the AI reads and saves are kept to ${files.folder}`);
     return files;
   } catch {
     log(`--files-dir names no folder there is: ${options.filesDir}`);

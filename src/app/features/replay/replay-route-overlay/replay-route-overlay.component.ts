@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { ReplayPlaybackService } from '@axe/application/replay/replay-playback.service';
+import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { clamp } from '@axe/core/util/clamp';
 import { distanceBetween, type ReplayRoutePoint, routeLength } from '@axe/domain/replay/replay-route';
 import { type FloorMarkLayer, floorMarkLayersOf, layFloorMarks } from '@axe/ui/tabletop/floor-marks';
@@ -71,7 +71,7 @@ export function replayRouteMarksOf(
   host: { class: 'contents' },
 })
 export class ReplayRouteOverlayComponent {
-  private readonly playback = inject(ReplayPlaybackService);
+  private readonly playback = inject(ReplayStateService);
 
   protected readonly segments = computed<ReplayRouteSegment[]>(() => {
     const trail = this.playback.routeTrail();

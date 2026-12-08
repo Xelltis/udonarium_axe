@@ -61,6 +61,17 @@ describe('BuffBadgeComponent', () => {
     expect(debuffMark(host)).toBeNull();
   });
 
+  it('shows a state the room registers as a buff as a buff, and follows the room’s choice', () => {
+    TestBed.inject(StatusAilmentService).save([{ ...newStatusAilment('毒'), kind: 'buff' }]);
+    const host = show(buff('毒'));
+    expect(debuffMark(host)).toBeNull();
+
+    TestBed.inject(StatusAilmentService).save([newStatusAilment('毒')]);
+    fixture.detectChanges();
+
+    expect(debuffMark(host)).not.toBeNull();
+  });
+
   it('shows a state of the room marked a buff by hand as a buff', () => {
     expect(debuffMark(show(buff('毒', 'buff')))).toBeNull();
   });

@@ -14,6 +14,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { CoordinateService } from '@axe/application/input/coordinate.service';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
@@ -25,11 +26,9 @@ import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { sheetPanelBox, sheetPanelTitle } from '@axe/application/ui/sheet-panel';
 import { ImageFile, imageFileEqual } from '@axe/core/storage/image-file';
-import { isInStore } from '@axe/core/sync/object-store';
 import { debounce } from '@axe/core/util/debounce';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { GridType } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { hexCircumradius, isFlatTopGrid, isHexGrid, pixelToHexCell } from '@axe/domain/tabletop/hex-geometry';
 import { computeHexMaskGeometry } from '@axe/domain/tabletop/hex-mask-geometry';
@@ -54,11 +53,14 @@ import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { HudPlaceDirective } from '@axe/ui/tabletop/hud-place.directive';
 import { pictureForCanvas } from '@axe/ui/tabletop/picture-for-canvas';
 import { setupInputHandler, setupMovableForPiece } from '@axe/ui/tabletop/setup-tabletop-piece';
+import { formattedTextHtml } from '@axe/ui/text-decoration/formatted-text-html';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** Words written across a mask, as they are drawn. */
 interface MaskWriting {
   readonly text: string;
+  /** The words drawn with formatting, as html, or null where they are drawn as typed. */
+  readonly formatted: string | null;
   readonly size: number;
   readonly color: string;
   readonly outline: boolean;
@@ -111,6 +113,7 @@ export class GameTableMaskComponent {
   private readonly tabletopService = inject(TabletopService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translateFn = inject(TRANSLATE_FN);
+  private readonly permission = inject(RolePermissionService);
 
   /**
    * What the mask shows, laid out here for the table's canvas to draw the mask from a picture of it:
@@ -318,12 +321,19 @@ export class GameTableMaskComponent {
       this.objectChange.versionOf(mask.identifier)();
       const text = mask.text;
       if (text.trim().length < 1) return null;
-      return { text, size: mask.textSize, color: mask.textColor, outline: mask.textOutline };
+      const formatted = mask.textFormatted ? formattedTextHtml(text, { links: false }) : null;
+      return { text, formatted, size: mask.textSize, color: mask.textColor, outline: mask.textOutline };
     },
     {
       equal: (a, b) =>
         a === b ||
-        (!!a && !!b && a.text === b.text && a.size === b.size && a.color === b.color && a.outline === b.outline),
+        (!!a &&
+          !!b &&
+          a.text === b.text &&
+          a.formatted === b.formatted &&
+          a.size === b.size &&
+          a.color === b.color &&
+          a.outline === b.outline),
     }
   );
 
@@ -443,12 +453,7 @@ export class GameTableMaskComponent {
     return this.tabletopService.gridSize();
   }
 
-  readonly gridType = computed(() => {
-    const table = this.tableSelecter.viewTable;
-    if (!table) return GridType.SQUARE;
-    this.objectChange.versionOf(table.identifier)();
-    return table.gridType;
-  });
+  readonly gridType = this.tabletopService.gridType;
 
   /**
    * Half the hex circumradius, the reach of the cross markers drawn on hex cells while scratching.
@@ -604,7 +609,7 @@ export class GameTableMaskComponent {
   }
   /**
    * Toggles the cell under the pointer in the scratch in progress; only the peer scratching the
-   * mask can.
+   * mask can, while it may change the board (`RolePermissionService.canHandle`).
    *
    * While dragging, a cell is toggled once as the pointer enters it; a fresh press may toggle the
    * same cell again. Picks are written to the mask after 250 ms without a new one, so a drag
@@ -612,7 +617,7 @@ export class GameTableMaskComponent {
    */
   scratching(isStart: boolean, position: { offsetX: number; offsetY: number } | null = null) {
     const mask = this.gameTableMask();
-    if (!mask || !mask.isMine) return;
+    if (!mask || !mask.isMine || !this.permission.canHandle(mask)) return;
     let offsetX;
     let offsetY;
     if (position) {
@@ -763,8 +768,10 @@ export class GameTableMaskComponent {
   /**
    * Applies the scratch in progress, clears the picks and the preview, and releases the mask.
    *
-   * Only the peer scratching the mask can finish it. It returns false either way, so a bound event
-   * goes no further.
+   * Only the peer scratching the mask can finish it, and only while it may change the board
+   * (`RolePermissionService.canHandle`): one the room has come to keep from the board meanwhile lets
+   * the mask go as {@link scratchCancel} does, applying nothing. It returns false either way, so a
+   * bound event goes no further.
    */
   scratchDone(e: Event | null = null) {
     if (e) {
@@ -773,6 +780,7 @@ export class GameTableMaskComponent {
     }
     const mask = this.gameTableMask();
     if (!mask || !mask.isMine) return false;
+    if (!this.permission.canHandle(mask)) return this.scratchCancel();
     this.scratched();
     mask.owner = '';
     this.scratchingGrids = '';
@@ -810,7 +818,7 @@ export class GameTableMaskComponent {
     const option: PanelOption = {
       title: sheetPanelTitle(this.translateFn('feature.tabletop.panel.mask'), gameObject.name),
       ...sheetPanelBox(this.pointerDeviceService.pointers[0], 500, 600),
-      stillWanted: () => isInStore(gameObject),
+      about: gameObject,
     };
     this.panelService.openLazy(
       () =>

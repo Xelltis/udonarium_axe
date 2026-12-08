@@ -5,6 +5,13 @@ import type { AgentAccess } from '@axe/core/agent/agent-tools';
 export type AgentArgs = Readonly<Record<string, unknown>>;
 
 /**
+ * The marks words drawn with formatting are read from, as `formattedBlocksOf` reads them, told to the
+ * AI beside every field that draws words so.
+ */
+export const FORMATTING_MARKS =
+  'Drawn with formatting, a line starting with # to ### and a space is a heading, "- " a bullet, "1. " a numbered item and ">" a quote; a line of three backticks opens and closes a block of code, and `words` between backticks are code within a line. The words are kept as typed either way.';
+
+/**
  * One field of a kind of thing in the room as an AI reads and writes it: its name, what it holds, the
  * shape a value of it takes, and who may write it, as the screen lets whom change it (null for a field
  * only read). `read` answers what this seat is shown of it, and undefined where the field is kept
@@ -60,7 +67,38 @@ export interface AgentKindAction<T> {
   readonly access: AgentAccess;
   readonly input: AgentObjectSchema;
   readonly destructive?: boolean;
+  /**
+   * Whether it uses the thing as the game plays it rather than changing it, as a door is opened: what
+   * the room keeps from a seat that may not change the thing (`RolePermissionService.canHandle`) does
+   * not hold it back, and the hand the screen holds it to answers instead, as it does on the screen.
+   */
+  readonly plays?: boolean;
+  /**
+   * Whether it makes another thing on the table, as a copy is made, which the room may keep from a
+   * player (`RolePermissionService.canMake`) as the screen keeps the copy entry from them.
+   */
+  readonly makes?: boolean;
   run(object: T, args: AgentArgs): unknown;
+}
+
+/**
+ * Something done to the things of a kind as a whole rather than to one of them, as a stretch of the
+ * table is covered with masks or cleared of them at once, which the screen does a thing at a time:
+ * who may, what it takes, and the doing, which answers what came of it. It names no thing, so it is
+ * done where the kind has none yet.
+ */
+export interface AgentKindWideAction {
+  readonly name: string;
+  readonly description: string;
+  readonly access: AgentAccess;
+  readonly input: AgentObjectSchema;
+  readonly destructive?: boolean;
+  /**
+   * Whether it makes things of the kind on the table, as a stretch is covered with masks, which the
+   * room may keep from a player (`RolePermissionService.canMake`) as it keeps the making of one.
+   */
+  readonly makes?: boolean;
+  run(args: AgentArgs): unknown;
 }
 
 /**
@@ -83,15 +121,18 @@ export interface AgentKind<T> {
   refuse?(object: T): string | null;
   /**
    * What has to come in before fields are written into a thing of the kind, or one made with them
-   * (null for one being made), as a picture's own size its kept aspect is worked out from; null where
-   * nothing has to. The fields are written once it has, on the thing as it then stands.
+   * (null for one being made, given the options it is made with besides), as a picture's own size its
+   * kept aspect is worked out from; null where nothing has to. The fields are written once it has, on
+   * the thing as it then stands.
    */
-  ready?(object: T | null, fields: AgentArgs): Promise<unknown> | null;
+  ready?(object: T | null, fields: AgentArgs, options?: AgentArgs): Promise<unknown> | null;
   idOf(object: T): string;
   nameOf(object: T): string;
   readonly create?: AgentKindCreate<T>;
   readonly remove?: AgentKindRemove<T>;
   readonly actions?: readonly AgentKindAction<T>[];
+  /** What is done to the things of the kind as a whole, listed among its actions as taking no id. */
+  readonly wideActions?: readonly AgentKindWideAction[];
 }
 
 /** A kind of any thing, as the tools hold them side by side. */

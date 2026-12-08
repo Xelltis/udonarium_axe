@@ -73,6 +73,7 @@ export function buildCoinContextMenu(
   });
   menuArray.push({
     name: t('feature.tabletop.contextMenu.copy'),
+    makes: 'thing',
     action: () => {
       const cloneObject = coin.clone() as Coin;
       cloneObject.location.x += gridSize;

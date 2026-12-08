@@ -98,7 +98,7 @@ export class MoveRangeService {
     this.objectChange.versionOf(this.tableSelecter.identifier)();
     this.objectChange.versionOf('Config')();
     const table = this.tableSelecter.viewTable;
-    if (table) this.objectChange.versionOf(table.identifier)();
+    if (table) this.objectChange.trackFieldsAndMembers(table.identifier);
     const chosen = this.selection.selectedObject();
     if (chosen) this.objectChange.versionOf(chosen.identifier)();
     // The pieces are not children of the table, so their comings and goings and their walks
@@ -274,7 +274,9 @@ export class MoveRangeService {
     const opened = this.opening(character);
     const kind = opened ? this.zones.kindFor(character, kindName) : null;
     if (!opened || kind === null) return false;
-    return cellsByKind(moveKindNamed(this.zones.moveKinds(), kind), opened.walk, metresPerCell(opened.rules)) >= 1;
+    const { walk, rules } = opened;
+    const moveKind = moveKindNamed(this.zones.moveKinds(), kind);
+    return cellsByKind(moveKind, walk, metresPerCell(rules), rules.moveRounding) >= 1;
   }
 
   /**
@@ -329,7 +331,7 @@ export class MoveRangeService {
       this.objectChange.versionOf(this.tableSelecter.identifier)();
       const table = this.tableSelecter.viewTable;
       if (!table) return [];
-      this.objectChange.versionOf(table.identifier)();
+      this.objectChange.trackFieldsAndMembers(table.identifier);
       return table.terrains;
     },
     { equal: sameList }
@@ -348,7 +350,7 @@ export class MoveRangeService {
       this.objectChange.versionOf(this.tableSelecter.identifier)();
       const table = this.tableSelecter.viewTable;
       if (!table) return [];
-      this.objectChange.versionOf(table.identifier)();
+      this.objectChange.trackFieldsAndMembers(table.identifier);
       return moveCostsOn(table);
     },
     { equal: sameList }
@@ -396,7 +398,6 @@ export class MoveRangeService {
     return this.prices.costs;
   }
 
-  /** How high the ground stands in each cell, kept against the terrain as it stands. */
   /** How high the raised ground stands under every cell of a grid, or null where it is flat; kept per ground and grid. */
   private groundHeightsFor(grid: CellGrid): Float64Array | null {
     const surface = this.ground.surface();
@@ -458,11 +459,12 @@ export class MoveRangeService {
     this.objectChange.versionOf(this.tableSelecter.identifier)();
     this.objectChange.versionOf('Config')();
     const table = this.tableSelecter.viewTable;
-    if (table) this.objectChange.versionOf(table.identifier)();
+    if (table) this.objectChange.trackFieldsAndMembers(table.identifier);
     this.standingPieces();
     this.partyToken();
     this.terrainToken();
     this.dearToken();
+    this.ground.surface();
     // What tells a piece the reader cannot see from one they can, which shapes the ground held
     // against them.
     this.vision.scene();
@@ -500,8 +502,8 @@ export class MoveRangeService {
 
   /**
    * What a reach needs before any ground is walked: a table, the rules for it, and a piece that moves,
-   * with its movement as the sheet gives it, not yet rounded down to whole cells: a kind of move
-   * multiplies it first, as a move measured along a line does.
+   * with its movement as the sheet gives it, not yet made whole cells: a kind of move multiplies it
+   * first, as a move measured along a line does, and the room's rounding is done after.
    */
   private opening(character: GameCharacter): { table: GameTable; rules: RoomRules; walk: number } | null {
     const table = this.tableSelecter.viewTable;
@@ -529,7 +531,7 @@ export class MoveRangeService {
     perfCounters.bump(PERF_MOVE_REACH_BUILD);
     const { table, rules } = opened;
     const kind = moveKindNamed(this.zones.moveKinds(), kindName);
-    const walk = cellsByKind(kind, opened.walk, metresPerCell(rules));
+    const walk = cellsByKind(kind, opened.walk, metresPerCell(rules), rules.moveRounding);
     if (walk < 1) return null;
 
     const grid = moveGridOf(table);

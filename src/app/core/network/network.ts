@@ -110,6 +110,13 @@ export class Network {
     return Network.instance.keptRole;
   }
   /**
+   * The protocol version the room server let this seat in at, which may be older than the newest
+   * this client speaks; null with SkyWay, outside a room, or before the server has let it in.
+   */
+  static get serverProtocolVersion(): number | null {
+    return Network.instance.serverProtocolVersion;
+  }
+  /**
    * Lets the page be left without the browser asking whether to, for a reload or a leave the reader
    * has already chosen and been told of.
    */
@@ -253,6 +260,9 @@ export class Network {
   }
   get keptRole(): ServerRole | null {
     return this.connection?.keptRole ?? null;
+  }
+  get serverProtocolVersion(): number | null {
+    return this.connection?.protocolVersion ?? null;
   }
 
   private config: Record<string, unknown> = {};
@@ -605,6 +615,7 @@ export class Network {
     };
     connection.callback.onRoleChange = (role) => this.callback.onRoleChange?.(role);
     connection.callback.onIdle = (state) => this.callback.onIdle?.(state);
+    connection.callback.onLobbyAdrift = () => this.callback.onLobbyAdrift?.();
 
     if (this.queue.size > 0 && this.sendInterval === null) this.sendInterval = setZeroTimeout(this.sendCallback);
 

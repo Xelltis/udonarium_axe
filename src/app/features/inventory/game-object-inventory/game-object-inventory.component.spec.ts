@@ -10,7 +10,7 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
-import { PanelService } from '@axe/application/ui/panel.service';
+import { PanelFrame, PanelService } from '@axe/application/ui/panel.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { Network } from '@axe/core/network/network';
@@ -34,6 +34,11 @@ import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testing/panel-drag-recovery';
 import { installPanelLayer } from '@axe/testing/panel-layer';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+
+/** Stands the panel in a frame shrunk to its content or let out, which it reads as its own (see `PanelService.isShrunk`). */
+function standShrunk(panel: PanelService, shrunk: boolean, folded = false): void {
+  panel.attachTo({ isFolded: () => folded, isShrunk: () => shrunk } as unknown as PanelFrame);
+}
 
 describe('GameObjectInventoryComponent', () => {
   function drag(panel: GameObjectInventoryComponent): InventoryObjectDrag {
@@ -183,7 +188,7 @@ describe('GameObjectInventoryComponent', () => {
       knight.ridingOn = horse.identifier;
       squire.ridingOn = horse.identifier;
       squire.rideSeat = 'passenger';
-      TestBed.inject(PanelService).isShrunk.set(true);
+      standShrunk(TestBed.inject(PanelService), true);
 
       fixture.detectChanges();
       await fixture.whenStable();
@@ -196,7 +201,7 @@ describe('GameObjectInventoryComponent', () => {
       expect(riding).toContain('一緒に動く: 馬, 従者');
       expect(rounds.some((round) => round.startsWith('馬'))).toBe(false);
       expect(element.querySelectorAll('[data-testid="turn-companions"] > span')).toHaveLength(2);
-      TestBed.inject(PanelService).isShrunk.set(false);
+      standShrunk(TestBed.inject(PanelService), false);
     });
   });
 
@@ -267,7 +272,7 @@ describe('GameObjectInventoryComponent', () => {
       putOnTable('魔物', monsters.identifier);
       Config.instance.turnOrderMode = 'faction';
       Config.instance.factionSkipUnassigned = true;
-      TestBed.inject(PanelService).isShrunk.set(true);
+      standShrunk(TestBed.inject(PanelService), true);
 
       fixture.detectChanges();
       await fixture.whenStable();
@@ -1995,9 +2000,7 @@ describe('GameObjectInventoryComponent', () => {
         TestBed.inject(PanelService).isGhost.set(true);
         fixture.detectChanges();
 
-        const strip = fixture.nativeElement.querySelector('form[name="game-object-inventory"]')
-          ?.parentElement as HTMLElement;
-        const content = strip.parentElement as HTMLElement;
+        const content = fixture.nativeElement.querySelector('[data-testid="inventory-content"]') as HTMLElement;
         const table = fixture.nativeElement.querySelector('thead th')?.closest('table') as HTMLElement;
 
         expect(content.className).toContain('bg-ui-ghost');
@@ -2076,11 +2079,12 @@ describe('GameObjectInventoryComponent', () => {
       it('stays on its list when folded to its bar, the turn order being a way of showing it apart from that', () => {
         fixture.detectChanges();
 
-        TestBed.inject(PanelService).isMinimized.set(true);
+        standShrunk(TestBed.inject(PanelService), false, true);
+        expect(TestBed.inject(PanelService).isMinimized()).toBe(true);
 
         expect(component.isRoundView()).toBe(false);
 
-        TestBed.inject(PanelService).isShrunk.set(true);
+        standShrunk(TestBed.inject(PanelService), true, true);
 
         expect(component.isRoundView()).toBe(true);
       });
@@ -2449,7 +2453,7 @@ describe('GameObjectInventoryComponent', () => {
         pressViewButton();
         expect(asked).toEqual([false, true]);
 
-        panel.isShrunk.set(true);
+        standShrunk(panel, true);
         fixture.detectChanges();
         await fixture.whenStable();
 
@@ -2464,7 +2468,7 @@ describe('GameObjectInventoryComponent', () => {
         expect(rounds).toEqual(expect.arrayContaining(['先手', '後手']));
       } finally {
         off();
-        panel.isShrunk.set(false);
+        standShrunk(panel, false);
         for (const piece of pieces) piece.destroy();
         PeerCursor.myCursor = seat;
       }

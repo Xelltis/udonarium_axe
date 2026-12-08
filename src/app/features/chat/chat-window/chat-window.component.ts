@@ -16,29 +16,36 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AlarmService } from '@axe/application/alarm/alarm.service';
+import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { ActiveChatTabService } from '@axe/application/chat/active-chat-tab.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
+import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { ScenarioTextService } from '@axe/application/chat/scenario-text.service';
 import { VisibleChatTabsService } from '@axe/application/chat/visible-chat-tabs.service';
+import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
+import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { sheetPanelBox } from '@axe/application/ui/sheet-panel';
+import { ViewportService } from '@axe/application/ui/viewport.service';
 import { VoteService } from '@axe/application/vote/vote.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { coalesce } from '@axe/core/util/debounce';
 import { delay } from '@axe/core/util/delay';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { withoutChatDecoration } from '@axe/domain/chat/chat-decoration';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { keptTabOf, tabBeside } from '@axe/domain/chat/chat-tab-cycle';
 import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { PaletteRow } from '@axe/domain/chat/palette-rows';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ScenarioText, scenarioTextsMatching } from '@axe/domain/scenario-text/scenario-text';
 import { ChatBookmarkService } from '@axe/features/chat/chat-bookmark.service';
@@ -48,6 +55,9 @@ import { ChatInputComponent } from '@axe/features/chat/chat-input/chat-input.com
 import { editsTextInPlace } from '@axe/features/chat/chat-input/chat-input-helpers';
 import { CHAT_INPUT_ATTR } from '@axe/features/chat/chat-input/chat-text-field';
 import { ChatMessageSettingComponent } from '@axe/features/chat/chat-message-setting/chat-message-setting.component';
+import { ChatPaletteListComponent } from '@axe/features/chat/chat-palette/chat-palette-list.component';
+import { PaletteLinePicker } from '@axe/features/chat/chat-palette/palette-line-picker';
+import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
 import { ChatPortraitComponent } from '@axe/features/chat/chat-portrait/chat-portrait.component';
 import { isChatSearchShortcut } from '@axe/features/chat/chat-search/chat-search';
 import { ChatSearchBarComponent } from '@axe/features/chat/chat-search/chat-search-bar.component';
@@ -57,6 +67,7 @@ import { ChatTabComponent } from '@axe/features/chat/chat-tab/chat-tab.component
 import { ChatTabSettingComponent } from '@axe/features/chat/chat-tab-setting/chat-tab-setting.component';
 import { ChatTabStripComponent } from '@axe/features/chat/chat-tab-strip/chat-tab-strip.component';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -90,6 +101,7 @@ const STREAM_CONTROL_ICON = 'forum';
     ChatTabStripComponent,
     ChatSearchBarComponent,
     ChatBookmarkListComponent,
+    ChatPaletteListComponent,
   ],
   host: {
     class: 'block h-full min-h-0 min-w-0',
@@ -122,8 +134,12 @@ export class ChatWindowComponent {
   private readonly votes = inject(VoteService);
   private readonly alarms = inject(AlarmService);
   private readonly t = inject(TRANSLATE_FN);
+  private readonly language = inject(LanguageService);
+  private readonly tabNames = inject(ChatTabNameService);
   private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
+  /** How the panel the chat is drawn in is laid out: narrow, it writes in the box laid out for a slim window. */
+  protected readonly bodyFit = injectPanelBodyFit();
 
   private readonly _sendFrom = signal('Guest');
   get sendFrom(): string {
@@ -199,6 +215,62 @@ export class ChatWindowComponent {
 
   private readonly logScroll = viewChild.required<ElementRef<HTMLDivElement>>('logScroll');
   private readonly chatInput = viewChild(ChatInputComponent);
+  private readonly disclosure = inject(DisclosureService);
+  protected readonly names = inject(PieceNameService);
+  protected readonly isCompact = inject(ViewportService).isCompact;
+
+  /**
+   * Whether this reader has the speaker's chat palette stand under the input; see
+   * `ChatPreferencesService.paletteUnderInput`.
+   */
+  readonly paletteUnderInput = this.chatPrefs.paletteUnderInput;
+
+  /**
+   * The piece whose palette stands under the input: whoever the window speaks as, where that is a
+   * piece whose palette its own panel would open for this reader - one whose contents they may see,
+   * and that the room lets them speak as. Null while they speak as themselves.
+   */
+  readonly paletteSpeaker = computed(() => {
+    const identifier = this._sendFrom();
+    this.objectChange.versionOf(identifier)();
+    this.objectChange.trackMyCursor();
+    const piece = this.objectStore.get(identifier);
+    if (!(piece instanceof GameCharacter)) return null;
+    return this.disclosure.canView(piece) && this.chatSpeaker.maySpeakAs(identifier) ? piece : null;
+  });
+
+  /** The speaker's palette as it is listed under the input, with the tab open and the folds of its panel. */
+  protected readonly speakerPalette = new PaletteListView(() => this.paletteSpeaker());
+
+  /** The line of the speaker's palette last pressed, picked out in the list until the speaker changes. */
+  protected readonly pressedLine = linkedSignal({ source: this.paletteSpeaker, computation: () => -1 });
+
+  /**
+   * Puts a line of the speaker's palette pressed into this window's input, and sends it from there on
+   * a second press, as the palette's panel does with its own input: the line goes out as any line
+   * written in the window does, as the speaker, with the window's dice bot, through all that a line
+   * of the window goes through.
+   */
+  private readonly paletteLines = new PaletteLinePicker({
+    text: () => this.chatInput()?.text ?? '',
+    put: (text) => {
+      const input = this.chatInput();
+      if (input) input.text = text;
+    },
+    send: () => this.chatInput()?.sendChat(null),
+  });
+
+  /** Picks out a line of the speaker's palette pressed under the input; see {@link paletteLines}. */
+  protected pressPaletteLine(row: PaletteRow): void {
+    this.pressedLine.set(row.lineIndex);
+    this.paletteLines.press(row.text);
+  }
+
+  /** Puts the speaker's palette under the input, or takes it away, for this reader in this browser. */
+  togglePaletteUnderInput(): void {
+    this.chatPrefs.setPaletteUnderInput(!this.paletteUnderInput());
+  }
+
   private readonly suggestionList = viewChild<ElementRef<HTMLSelectElement>>('suggestionBox');
   private readonly scenarioTexts = inject(ScenarioTextService);
 
@@ -489,7 +561,9 @@ export class ChatWindowComponent {
     // The title carries a count where the reader asked for one, so it is retitled as lines come
     // and go rather than only as the tab is switched. Nothing is watched while none is asked
     // for: a room saying a hundred lines an hour would be retitling a title that never changes.
+    // It is in the reader's language, the system tab's name with it, so a switch retitles it too.
     effect(() => {
+      this.language.currentLang();
       const counts = this.chatPrefs.showMessageCount();
       const tab = this.chatTab();
       if (counts && tab) {
@@ -518,6 +592,7 @@ export class ChatWindowComponent {
     });
     this.panelService.activated$.subscribe(() => this.onPanelShown(), this.destroyRef);
     this.destroyRef.onDestroy(() => {
+      this.paletteLines.cancel();
       this.stopListeningForSearch();
       if (this.scrollListener && this.panelService.scrollablePanel) {
         this.panelService.scrollablePanel.removeEventListener('scroll', this.scrollListener);
@@ -631,7 +706,7 @@ export class ChatWindowComponent {
       this.panelService.chatTab = null;
       return;
     }
-    const title = this.t('feature.chat.window.titleWithTab', { tab: tab.name });
+    const title = this.t('feature.chat.window.titleWithTab', { tab: this.tabNames.nameOf(tab) });
     this.panelService.title = this.chatPrefs.showMessageCount()
       ? this.t('feature.chat.window.titleWithCount', { title, count: tab.countDisplayableMessages() })
       : title;

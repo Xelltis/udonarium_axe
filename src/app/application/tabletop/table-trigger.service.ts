@@ -29,7 +29,7 @@ export class TableTriggerService {
     this.objectChange.collectionOf(TableTrigger.aliasName)();
     this.objectChange.versionOf(this.tableSelecter.identifier)();
     const table = this.tableSelecter.viewTable;
-    if (table) this.objectChange.versionOf(table.identifier)();
+    if (table) this.objectChange.trackFieldsAndMembers(table.identifier);
     const triggers = triggersOn(table);
     for (const trigger of triggers) this.objectChange.versionOf(trigger.identifier)();
     return triggers;

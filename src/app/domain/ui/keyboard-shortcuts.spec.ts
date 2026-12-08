@@ -10,6 +10,7 @@ import {
   shortcutSheetSections,
   ShortcutSituation,
 } from '@axe/domain/ui/keyboard-shortcuts';
+import { seatOf } from '@axe/testing/menu-seat';
 
 function dictionary(language: string): Record<string, unknown> {
   return JSON.parse(readFileSync(`src/assets/i18n/${language}.json`, 'utf-8'));
@@ -79,6 +80,8 @@ describe('the list of keys', () => {
     expect(shortcutProbesOf('tabletop').map((shortcut) => shortcut.id)).toEqual([
       'target',
       'clearTargets',
+      'targetAll',
+      'targetSide',
       'nextTarget',
       'disclosure',
       'ruler',
@@ -95,7 +98,7 @@ describe('the sections of the cheat sheet', () => {
     firstPerson: false,
     openScopes: [],
     grid: 'square',
-    role: PeerRole.GameMaster,
+    seat: seatOf(PeerRole.GameMaster),
   };
 
   function scopesOf(situation: ShortcutSituation) {
@@ -129,14 +132,14 @@ describe('the sections of the cheat sheet', () => {
   });
 
   it('keeps a game master’s lines from a player', () => {
-    const player = { ...onTheTable, role: PeerRole.Player, openScopes: ['mapEditor' as const] };
+    const player = { ...onTheTable, seat: seatOf(PeerRole.Player), openScopes: ['mapEditor' as const] };
     expect(scopesOf(player)).not.toContain('mapEditor');
     expect(idsIn(player, 'tabletop')).toContain('disclosure');
-    expect(idsIn({ ...onTheTable, role: PeerRole.Guest }, 'tabletop')).not.toContain('disclosure');
+    expect(idsIn({ ...onTheTable, seat: seatOf(PeerRole.Guest) }, 'tabletop')).not.toContain('disclosure');
   });
 
   it('lists a guest none of the hotbar, nor rotating or settling what an effect falls on', () => {
-    const guest = { ...onTheTable, role: PeerRole.Guest };
+    const guest = { ...onTheTable, seat: seatOf(PeerRole.Guest) };
 
     expect(scopesOf(guest)).not.toContain('hotbar');
     expect(idsIn(guest, 'selection')).not.toContain('snap');
@@ -147,10 +150,17 @@ describe('the sections of the cheat sheet', () => {
   });
 
   it('lists a guest in the first person view only looking around and aiming, which is all it may do there', () => {
-    const guest = { ...onTheTable, role: PeerRole.Guest, firstPerson: true };
+    const guest = { ...onTheTable, seat: seatOf(PeerRole.Guest), firstPerson: true };
 
-    expect(idsIn(guest, 'firstPerson')).toEqual(['target', 'clearTargets', 'escape', 'look']);
-    expect(idsIn({ ...guest, role: PeerRole.Player }, 'firstPerson')).toContain('door');
+    expect(idsIn(guest, 'firstPerson')).toEqual([
+      'target',
+      'clearTargets',
+      'targetAll',
+      'targetSide',
+      'escape',
+      'look',
+    ]);
+    expect(idsIn({ ...guest, seat: seatOf(PeerRole.Player) }, 'firstPerson')).toContain('door');
   });
 
   it('lists the moves of the grid being looked at', () => {

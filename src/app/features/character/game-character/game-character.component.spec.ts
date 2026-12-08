@@ -11,9 +11,11 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { GroundService } from '@axe/application/tabletop/ground.service';
 import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
+import type { HudClearance } from '@axe/application/tabletop/hud-frame.service';
 import { MovePlanService } from '@axe/application/tabletop/move-plan.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
 import { PieceMotionsService } from '@axe/application/tabletop/piece-motions.service';
+import { PiecePartPickService } from '@axe/application/tabletop/piece-part-pick.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
@@ -28,11 +30,13 @@ import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay
 import { RotationGuideService } from '@axe/application/ui/rotation-guide.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.service';
+import { TopDownLookPreferenceService } from '@axe/application/ui/top-down-look-preference.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { VolumeType } from '@axe/core/storage/audio-output';
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import { markForChanged } from '@axe/core/sync/object-event-extension';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PERF_HEX_PEDESTAL_OUTLINE, perfCounters } from '@axe/core/util/perf-counters';
 import { BUFF_BADGES_PER_ROW } from '@axe/domain/character/buff-badge';
@@ -49,9 +53,12 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable, GridSnapStyle, GridType } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { PLAIN_TOP_DOWN_LOOK, type TopDownLook } from '@axe/domain/tabletop/top-down-look';
 import type { TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
 import { GameCharacterComponent } from '@axe/features/character/game-character/game-character.component';
 import { GameCharacterMenuService } from '@axe/features/character/game-character/game-character-menu.service';
+import { GameCharacterMenuOpenerService } from '@axe/features/character/game-character/game-character-menu-opener.service';
+import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { MovableDirective } from '@axe/ui/directives/movable.directive';
 import { RotableDirective } from '@axe/ui/directives/rotable.directive';
@@ -66,6 +73,7 @@ describe('GameCharacterComponent', () => {
       imports: [GameCharacterComponent],
       providers: [...TEST_PROVIDERS],
     }).compileComponents();
+    await TestBed.inject(GameCharacterMenuOpenerService).load();
   });
 
   beforeEach(() => {
@@ -126,9 +134,7 @@ describe('GameCharacterComponent', () => {
 
       expect(panel).toBe(LightSettingsComponent);
       expect(settings).toEqual({ target: character, showVision: true });
-      expect(option.stillWanted?.()).toBe(true);
-      character.destroy();
-      expect(option.stillWanted?.()).toBe(false);
+      expect(option.about).toBe(character);
     });
 
     it.each([
@@ -142,8 +148,7 @@ describe('GameCharacterComponent', () => {
       setup({ [field]: given });
 
       expect(given()).toBe(character.identifier);
-      character.destroy();
-      expect(option.stillWanted?.()).toBe(false);
+      expect(option.about).toBe(character);
     });
   });
 
@@ -1091,6 +1096,120 @@ describe('GameCharacterComponent', () => {
     expect(() => fixture.detectChanges()).not.toThrow();
   });
 
+  describe('a double click on the piece', () => {
+    let character: GameCharacter;
+    let openSheet: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      character = GameCharacter.create('ダブルクリック', 1, '');
+      fixture.componentRef.setInput('gameCharacter', character);
+      fixture.detectChanges();
+      vi.spyOn(TestBed.inject(RolePermissionService), 'canEditTabletop').mockReturnValue(true);
+      openSheet = vi.spyOn(TestBed.inject(ObjectPanelService), 'openSheet').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => character.destroy());
+
+    const host = () => fixture.nativeElement as HTMLElement;
+    const pedestal = () => host().querySelector('[data-part="pedestal"] [data-hud-box]') as HTMLElement;
+
+    /** Presses the element with a pointer of the kind given and lets go where it pressed, twice, as a double click does. */
+    function doubleClick(target: Element, pointerType = 'mouse', init: MouseEventInit = {}): void {
+      for (let press = 0; press < 2; press++) {
+        target.dispatchEvent(
+          new PointerEvent('pointerdown', { bubbles: true, pointerType, clientX: 120, clientY: 160 })
+        );
+        TestBed.inject(PointerDeviceService).primeForContextMenu(120, 160);
+      }
+      target.dispatchEvent(
+        new MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: 120, clientY: 160, ...init })
+      );
+    }
+
+    it('opens the detail of the piece, as the entry of its menu does', () => {
+      const run = vi.spyOn(TestBed.inject(GameCharacterMenuService), 'run');
+
+      doubleClick(pedestal());
+
+      expect(run).toHaveBeenCalledWith(character, 'detail', expect.anything());
+      expect(openSheet).toHaveBeenCalledTimes(1);
+      expect(openSheet.mock.calls[0][0]).toBe(character);
+    });
+
+    it('opens it from the box the canvas hands a press on what it draws of the piece to', () => {
+      doubleClick(component.rootElementRef()!.nativeElement);
+
+      expect(openSheet).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens it with a pen, which passes over the piece as a mouse does', () => {
+      doubleClick(pedestal(), 'pen');
+
+      expect(openSheet).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not open it on a finger’s double tap', () => {
+      doubleClick(pedestal(), 'touch');
+
+      expect(openSheet).not.toHaveBeenCalled();
+    });
+
+    it('does not open it on a handle, nor on a label hung over the piece', () => {
+      const ring = host().querySelector('[data-testid="turn-ring"]');
+      const bar = host().querySelector('[data-testid="piece-gauge"]');
+      expect(ring).toBeTruthy();
+      expect(bar).toBeTruthy();
+
+      doubleClick(ring!);
+      doubleClick(bar!);
+
+      expect(openSheet).not.toHaveBeenCalled();
+    });
+
+    it('does not open it at the end of a drag, nor with a key held', () => {
+      doubleClick(pedestal(), 'mouse', { altKey: true });
+      doubleClick(pedestal(), 'mouse', { ctrlKey: true });
+      doubleClick(pedestal(), 'mouse', { shiftKey: true });
+      vi.spyOn(TestBed.inject(PointerDeviceService), 'isAllowedToOpenContextMenu', 'get').mockReturnValue(false);
+      doubleClick(pedestal());
+
+      expect(openSheet).not.toHaveBeenCalled();
+    });
+
+    it('does not open it while presses on pieces pick the targets of an effect', () => {
+      const targeting = TestBed.inject(EffectTargetingService);
+      vi.spyOn(targeting, 'isPicking').mockReturnValue(true);
+
+      doubleClick(pedestal());
+
+      expect(openSheet).not.toHaveBeenCalled();
+    });
+
+    it('does not open it for a piece kept from the reader, nor for a seat that only watches, as its menu would not', () => {
+      const canView = vi.spyOn(TestBed.inject(DisclosureService), 'canView').mockReturnValue(false);
+      doubleClick(pedestal());
+      canView.mockReturnValue(true);
+      vi.spyOn(TestBed.inject(RolePermissionService), 'canEditTabletop').mockReturnValue(false);
+      doubleClick(pedestal());
+
+      expect(openSheet).not.toHaveBeenCalled();
+    });
+
+    it('opens the detail of a part drawn on the picture where the press lands on it, as its menu would', () => {
+      const part = GameCharacter.create('頭', 1, '');
+      vi.spyOn(TestBed.inject(PiecePartPickService), 'partAt').mockReturnValue(part);
+
+      try {
+        doubleClick(pedestal());
+
+        expect(openSheet).toHaveBeenCalledTimes(1);
+        expect(openSheet.mock.calls[0][0]).toBe(part);
+      } finally {
+        part.destroy();
+      }
+    });
+  });
+
   describe('character context menu display', () => {
     function pointerEvent(type: string, x: number, y: number): PointerEvent {
       return new PointerEvent(type, {
@@ -1568,20 +1687,66 @@ describe('GameCharacterComponent', () => {
       }
     });
 
-    it('takes a resource off the piece once its bar is turned off', () => {
+    it('takes a resource off the piece once its bar is turned off', async () => {
       const character = GameCharacter.create('ゲージ', 1, '');
       fixture.componentRef.setInput('gameCharacter', character);
-      const objectChange = TestBed.inject(ObjectChangeService);
       const hp = DataElement.findElementByReference(character.rootDataElement!, 'HP')!;
 
       try {
         expect(component.pieceGauges()).toHaveLength(2);
 
         hp.removeAttribute(DataElementAttribute.PIECE_GAUGE);
-        objectChange.notifyChanged(hp.identifier);
+        await new Promise<void>((resolve) => queueMicrotask(resolve));
 
         expect(component.pieceGauges().map((gauge) => gauge.name)).toEqual(['MP']);
       } finally {
+        character.destroy();
+      }
+    });
+
+    it('shows the resources the room names, leaves off one its sheet takes off, and follows the room', async () => {
+      const character = GameCharacter.create('部屋のバー', 1, '');
+      const hp = DataElement.findElementByReference(character.rootDataElement!, 'HP')!;
+      const mp = DataElement.findElementByReference(character.rootDataElement!, 'MP')!;
+      hp.removeAttribute(DataElementAttribute.PIECE_GAUGE);
+      mp.setAttribute(DataElementAttribute.PIECE_GAUGE, 'false');
+      const san = DataElement.create('SAN', 60, { type: DataElementType.NUMBER_RESOURCE, currentValue: 45 });
+      (hp.parent as DataElement).appendChild(san);
+      fixture.componentRef.setInput('gameCharacter', character);
+
+      try {
+        expect(component.pieceGauges()).toEqual([]);
+
+        Config.instance.pieceGaugeNames = 'HP,MP,SAN';
+        await fixture.whenStable();
+        expect(component.pieceGauges().map((gauge) => gauge.name)).toEqual(['HP', 'SAN']);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelectorAll('[data-testid="piece-gauge"]')).toHaveLength(2);
+
+        Config.instance.pieceGaugeNames = '';
+        await fixture.whenStable();
+        expect(component.pieceGauges()).toEqual([]);
+      } finally {
+        Config.instance.pieceGaugeNames = '';
+        character.destroy();
+      }
+    });
+
+    it('keeps the numbers of a bar the room names from a reader who may not read the piece', async () => {
+      const character = GameCharacter.create('伏せたバー', 1, '');
+      const hp = DataElement.findElementByReference(character.rootDataElement!, 'HP')!;
+      hp.removeAttribute(DataElementAttribute.PIECE_GAUGE);
+      vi.spyOn(TestBed.inject(DisclosureService), 'canView').mockReturnValue(false);
+      fixture.componentRef.setInput('gameCharacter', character);
+
+      try {
+        Config.instance.pieceGaugeNames = 'HP';
+        await fixture.whenStable();
+
+        const hpRow = component.gaugeRows().find((row) => row.gauge.name === 'HP');
+        expect(hpRow).toMatchObject({ numbers: '???/???', kept: true });
+      } finally {
+        Config.instance.pieceGaugeNames = '';
         character.destroy();
       }
     });
@@ -1652,7 +1817,7 @@ describe('GameCharacterComponent', () => {
       }
     });
 
-    it('takes its bars down once its detail is taken away', () => {
+    it('takes its bars down once its detail is taken away, as the change is told', async () => {
       const character = GameCharacter.create('ゲージ', 1, '');
       fixture.componentRef.setInput('gameCharacter', character);
 
@@ -1660,6 +1825,7 @@ describe('GameCharacterComponent', () => {
         expect(component.pieceGauges()).toHaveLength(2);
 
         character.detailDataElement!.destroy();
+        await Promise.resolve();
 
         expect(component.pieceGauges()).toEqual([]);
       } finally {
@@ -1794,6 +1960,24 @@ describe('GameCharacterComponent', () => {
 
           expect(component.buffBadges()[0].rounds).toBe(2);
           expect(component.pieceGauges()).toBe(gauges);
+        } finally {
+          character.destroy();
+        }
+      });
+
+      it('counts the buffs again as one is put under a row of them, deep in the data', async () => {
+        const { character } = await pieceWithBuff();
+
+        try {
+          const row = DataElement.create('能力', '', {});
+          character.buffDataElement!.appendChild(row);
+          await settle();
+          const count = component['buffNum']();
+
+          row.appendChild(DataElement.create('加護', 2, { type: DataElementType.NUMBER_RESOURCE }));
+          await settle();
+
+          expect(component['buffNum']()).toBe(count + 1);
         } finally {
           character.destroy();
         }
@@ -1968,10 +2152,15 @@ describe('GameCharacterComponent', () => {
   });
 
   describe('showing a resource change', () => {
+    /** Lets the word of the changes made go out, as it does a moment after them, and the piece take it in. */
+    const noticed = async () => {
+      await new Promise<void>((resolve) => queueMicrotask(resolve));
+      await fixture.whenStable();
+    };
+
     it('shows a red number and a flash of damage as a value falls', async () => {
       const character = GameCharacter.create('被弾', 1, '');
       fixture.componentRef.setInput('gameCharacter', character);
-      const objectChange = TestBed.inject(ObjectChangeService);
       const hp = DataElement.findElementByReference(character.rootDataElement!, 'HP')!;
 
       try {
@@ -1979,8 +2168,7 @@ describe('GameCharacterComponent', () => {
         expect(component.floatingChanges()).toEqual([]);
 
         hp.currentValue = 170;
-        objectChange.notifyChanged(hp.identifier);
-        await fixture.whenStable();
+        await noticed();
 
         expect(component.floatingChanges()).toEqual([
           expect.objectContaining({ kind: 'damage', label: '-30', name: 'HP' }),
@@ -1999,7 +2187,6 @@ describe('GameCharacterComponent', () => {
       head.ridingOn = character.identifier;
       head.rideSeat = 'part';
       fixture.componentRef.setInput('gameCharacter', character);
-      const objectChange = TestBed.inject(ObjectChangeService);
       const hp = DataElement.findElementByReference(head.rootDataElement!, 'HP')!;
 
       try {
@@ -2008,8 +2195,7 @@ describe('GameCharacterComponent', () => {
         expect(component.floatingChanges()).toEqual([]);
 
         hp.currentValue = Number(hp.currentValue) - 30;
-        objectChange.notifyChanged(hp.identifier);
-        await fixture.whenStable();
+        await noticed();
 
         expect(component.floatingChanges()).toEqual([
           expect.objectContaining({ kind: 'damage', label: '頭 -30', name: 'HP', part: head.identifier }),
@@ -2018,9 +2204,7 @@ describe('GameCharacterComponent', () => {
 
         head.hideName = true;
         hp.currentValue = Number(hp.currentValue) - 5;
-        objectChange.notifyChanged(head.identifier);
-        objectChange.notifyChanged(hp.identifier);
-        await fixture.whenStable();
+        await noticed();
         expect(component.floatingChanges().at(-1)).toEqual(expect.objectContaining({ label: '部位 -5' }));
       } finally {
         head.destroy();
@@ -2031,7 +2215,6 @@ describe('GameCharacterComponent', () => {
     it('stays quiet for a value replaced by a load or a sync', async () => {
       const character = GameCharacter.create('復元', 1, '');
       fixture.componentRef.setInput('gameCharacter', character);
-      const objectChange = TestBed.inject(ObjectChangeService);
       const hp = DataElement.findElementByReference(character.rootDataElement!, 'HP')!;
 
       try {
@@ -2043,8 +2226,8 @@ describe('GameCharacterComponent', () => {
         (context.syncData as Record<string, unknown>)['currentValue'] = 999;
         context.majorVersion += 1;
         hp.apply(context);
-        objectChange.notifyChanged(hp.identifier);
-        await fixture.whenStable();
+        markForChanged(hp, 'a-peer');
+        await noticed();
 
         expect(component.floatingChanges()).toEqual([]);
         expect(component.hitFlash()).toBeNull();
@@ -2056,19 +2239,16 @@ describe('GameCharacterComponent', () => {
     it('shows a green number and a flash of healing as it rises', async () => {
       const character = GameCharacter.create('回復', 1, '');
       fixture.componentRef.setInput('gameCharacter', character);
-      const objectChange = TestBed.inject(ObjectChangeService);
       const hp = DataElement.findElementByReference(character.rootDataElement!, 'HP')!;
       hp.currentValue = 100;
 
       try {
         fixture.detectChanges();
-        objectChange.notifyChanged(hp.identifier);
-        await fixture.whenStable();
+        await noticed();
         component.floatingChanges.set([]);
 
         hp.currentValue = 160;
-        objectChange.notifyChanged(hp.identifier);
-        await fixture.whenStable();
+        await noticed();
 
         expect(component.floatingChanges()).toEqual([
           expect.objectContaining({ kind: 'heal', label: '+60', name: 'HP' }),
@@ -2082,7 +2262,6 @@ describe('GameCharacterComponent', () => {
     it('picks the sound by how large the change is', async () => {
       const character = GameCharacter.create('鳴り分け', 1, '');
       fixture.componentRef.setInput('gameCharacter', character);
-      const objectChange = TestBed.inject(ObjectChangeService);
       const hp = DataElement.findElementByReference(character.rootDataElement!, 'HP')!;
       const played: string[] = [];
       const kinds: (VolumeType | undefined)[] = [];
@@ -2095,16 +2274,13 @@ describe('GameCharacterComponent', () => {
         fixture.detectChanges();
 
         hp.currentValue = 190;
-        objectChange.notifyChanged(hp.identifier);
-        await fixture.whenStable();
+        await noticed();
 
         hp.currentValue = 130;
-        objectChange.notifyChanged(hp.identifier);
-        await fixture.whenStable();
+        await noticed();
 
         hp.currentValue = 10;
-        objectChange.notifyChanged(hp.identifier);
-        await fixture.whenStable();
+        await noticed();
 
         expect(played).toEqual([PresetSound.damageSmall, PresetSound.damageMedium, PresetSound.damageLarge]);
         expect(kinds).toEqual([VolumeType.EFFECT, VolumeType.EFFECT, VolumeType.EFFECT]);
@@ -2116,7 +2292,6 @@ describe('GameCharacterComponent', () => {
     it('sounds like a machine when the resource asks for it', async () => {
       const character = GameCharacter.create('自律機械', 1, '');
       fixture.componentRef.setInput('gameCharacter', character);
-      const objectChange = TestBed.inject(ObjectChangeService);
       const hp = DataElement.findElementByReference(character.rootDataElement!, 'HP')!;
       hp.setAttribute(DataElementAttribute.CHANGE_SOUND_SET, 'mech');
       const played: string[] = [];
@@ -2131,8 +2306,7 @@ describe('GameCharacterComponent', () => {
         fixture.detectChanges();
 
         hp.currentValue = 10;
-        objectChange.notifyChanged(hp.identifier);
-        await fixture.whenStable();
+        await noticed();
 
         expect(played).toEqual(['mech-damage-large']);
       } finally {
@@ -2144,7 +2318,6 @@ describe('GameCharacterComponent', () => {
     it('counts a rise as damage on a resource that runs the other way', async () => {
       const character = GameCharacter.create('狂気', 1, '');
       fixture.componentRef.setInput('gameCharacter', character);
-      const objectChange = TestBed.inject(ObjectChangeService);
       const hp = DataElement.findElementByReference(character.rootDataElement!, 'HP')!;
       hp.setAttribute(DataElementAttribute.GAUGE_INVERTED, 'true');
       const played: string[] = [];
@@ -2156,8 +2329,7 @@ describe('GameCharacterComponent', () => {
         fixture.detectChanges();
 
         hp.currentValue = 260;
-        objectChange.notifyChanged(hp.identifier);
-        await fixture.whenStable();
+        await noticed();
 
         expect(component.floatingChanges()).toEqual([
           expect.objectContaining({ kind: 'damage', label: '+60', name: 'HP' }),
@@ -2172,7 +2344,6 @@ describe('GameCharacterComponent', () => {
     it('stays quiet for the portrait slot and the piece image', async () => {
       const character = GameCharacter.create('立ち絵', 1, '');
       fixture.componentRef.setInput('gameCharacter', character);
-      const objectChange = TestBed.inject(ObjectChangeService);
       character.addExtendData();
       const played: string[] = [];
       vi.spyOn(SoundEffect, 'playLocal').mockImplementation((arg) => {
@@ -2183,14 +2354,11 @@ describe('GameCharacterComponent', () => {
         fixture.detectChanges();
 
         character.portraitPosition = 7;
-        const pos = character.detailDataElement!.getFirstElementByName('POS')!;
-        objectChange.notifyChanged(pos.identifier);
-        await fixture.whenStable();
+        await noticed();
 
         const icon = character.detailDataElement!.getFirstElementByName('ICON')!;
         icon.currentValue = 3;
-        objectChange.notifyChanged(icon.identifier);
-        await fixture.whenStable();
+        await noticed();
 
         expect(component.floatingChanges()).toEqual([]);
         expect(component.hitFlash()).toBeNull();
@@ -2748,7 +2916,7 @@ describe('GameCharacterComponent', () => {
     it('shows a seat only watching no handles, and lets no double click of it stand the piece upright', () => {
       const character = withPicture('turn-watching');
       character.roll = 30;
-      vi.spyOn(TestBed.inject(RolePermissionService), 'canEditTabletop').mockReturnValue(false);
+      vi.spyOn(TestBed.inject(RolePermissionService), 'canHandle').mockReturnValue(false);
 
       try {
         choose(character);
@@ -3517,6 +3685,184 @@ describe('GameCharacterComponent', () => {
       fixture.destroy();
       expect(turn).toHaveBeenLastCalledWith(character.identifier, null);
       character.destroy();
+    });
+  });
+
+  describe('the look of a table seen from straight above', () => {
+    const look = () => TestBed.inject(TopDownLookPreferenceService);
+    const lookStraightDown = (own: Partial<TopDownLook>) => {
+      TestBed.inject(ViewModePreferenceService).choose('flat');
+      look().setOwn({ ...PLAIN_TOP_DOWN_LOOK, ...own });
+    };
+    const root = () => fixture.nativeElement as HTMLElement;
+    /** The pedestal drawn out of sight for the canvas to take a picture of. */
+    const pedestal = () => root().querySelector('.fixed [data-part="pedestal"]')!;
+    const rings = () => ({
+      shown: pedestal().querySelector('[class*="border-[#ffcc80]"]') !== null,
+      edge: pedestal().querySelector('[data-testid="multi-angle-rotating-pedestal"]') !== null,
+      target: pedestal().querySelector('[data-testid="target-ring"]') !== null,
+    });
+    const made: GameCharacter[] = [];
+    function piece(name: string, picture = true, size = 1): GameCharacter {
+      if (picture) ImageStorage.instance.add('top-down-picture');
+      const character = GameCharacter.create(name, size, picture ? 'top-down-picture' : '');
+      made.push(character);
+      fixture.componentRef.setInput('gameCharacter', character);
+      return character;
+    }
+
+    afterEach(() => {
+      for (const character of made.splice(0)) character.destroy();
+    });
+
+    describe('bare of pedestals and shadows', () => {
+      it('pictures the pedestal of a piece with a picture without its rings, the target ring kept', () => {
+        const character = piece('素');
+        character.targeted = true;
+        lookStraightDown({ bare: true });
+        fixture.detectChanges();
+
+        expect(rings()).toEqual({ shown: false, edge: false, target: true });
+
+        look().setOwn(PLAIN_TOP_DOWN_LOOK);
+        fixture.detectChanges();
+        expect(rings()).toEqual({ shown: true, edge: true, target: true });
+      });
+
+      it('keeps the rings of a piece with no picture, which would otherwise be left unseen', () => {
+        piece('台座だけ', false);
+        lookStraightDown({ bare: true });
+        fixture.detectChanges();
+
+        expect(rings()).toEqual({ shown: true, edge: true, target: false });
+      });
+
+      it('keeps the rings while the table is looked at along its length', () => {
+        piece('斜め');
+        look().setOwn({ ...PLAIN_TOP_DOWN_LOOK, bare: true });
+        TestBed.inject(ViewModePreferenceService).choose('perspective');
+        fixture.detectChanges();
+
+        expect(rings()).toEqual({ shown: true, edge: true, target: false });
+      });
+    });
+
+    describe('with the names and bars under the pieces', () => {
+      const over = () => root().querySelector('[data-testid="piece-body"]')!;
+      const under = () => root().querySelector('[data-testid="piece-under"]');
+
+      it('hangs the name and then the bars under the piece, and leaves the target mark over it', () => {
+        const character = piece('下札', false);
+        character.targeted = true;
+        lookStraightDown({ labelsBelow: true });
+        fixture.detectChanges();
+
+        expect(under()!.firstElementChild?.querySelector('[data-testid="piece-name"]')?.textContent).toContain('下札');
+        expect(under()!.querySelectorAll('[data-testid="piece-gauge"]').length).toBeGreaterThan(0);
+        expect(over().querySelector('[data-testid="piece-name"]')).toBeNull();
+        expect(over().querySelector('[data-testid="piece-gauge"]')).toBeNull();
+        expect(over().querySelector('[data-testid="target-marker"]')).not.toBeNull();
+        expect(root().querySelectorAll('[data-testid="piece-name"]')).toHaveLength(1);
+      });
+
+      it('hangs nothing under a piece while the table is looked at along its length', () => {
+        piece('上札', false);
+        look().setOwn({ ...PLAIN_TOP_DOWN_LOOK, labelsBelow: true });
+        fixture.detectChanges();
+
+        expect(under()).toBeNull();
+        expect(over().querySelector('[data-testid="piece-name"]')).not.toBeNull();
+      });
+
+      it('leaves the name running round a piece where names run round it, and hangs only the bars under it', () => {
+        TestBed.inject(TabletopService).currentTable.multiAngleEnabled = true;
+        piece('周回', false);
+        lookStraightDown({ labelsBelow: true });
+        fixture.detectChanges();
+
+        expect(root().querySelector('[data-testid="multi-angle-name-orbit"]')).not.toBeNull();
+        expect(under()!.querySelector('[data-testid="piece-name"]')).toBeNull();
+        expect(under()!.querySelectorAll('[data-testid="piece-gauge"]').length).toBeGreaterThan(0);
+      });
+
+      it('hangs the riding card under a mount turned upside down, each row its name first', () => {
+        const horse = GameCharacter.create('馬', 2, '');
+        horse.setLocation('table');
+        horse.mountable = '1';
+        const knight = GameCharacter.create('騎士', 1, '');
+        knight.setLocation('table');
+        knight.ridingOn = horse.identifier;
+        made.push(horse, knight);
+        fixture.componentRef.setInput('gameCharacter', horse);
+        lookStraightDown({ labelsBelow: true });
+        fixture.detectChanges();
+
+        const card = under()!.querySelector('[data-testid="riding-label"]')!;
+        const names = [...card.querySelectorAll('[data-testid="riding-label-name"], [data-testid="piece-name"]')];
+        expect(names.map((name) => name.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+          '馬 person1',
+          'upgrade 騎士',
+        ]);
+        expect(names.map((name) => (name as HTMLElement).style.order)).toEqual(['-1', '-1']);
+        expect(over().querySelector('[data-testid="riding-label"]')).toBeNull();
+      });
+
+      it('clears the outline of the hexes a piece stands on, which reaches past its square', async () => {
+        const table = TestBed.inject(TabletopService).currentTable;
+        table.gridType = GridType.HEX_VERTICAL;
+        await Promise.resolve();
+        piece('六角', false, 2);
+        fixture.detectChanges();
+        const outline = (component as unknown as { footOutline(): HudClearance }).footOutline();
+        const width = 2 * table.gridSize;
+
+        try {
+          expect(outline.part).toBe('pedestal');
+          expect(Math.max(...outline.points.map((point) => point.y))).toBeGreaterThan(width);
+        } finally {
+          table.gridType = GridType.SQUARE;
+        }
+      });
+
+      it('clears the round its foot sweeps while the piece turns on its own, the same whichever way it points', async () => {
+        const table = TestBed.inject(TabletopService).currentTable;
+        piece('回る', false);
+        lookStraightDown({ labelsBelow: true });
+        fixture.detectChanges();
+        const foot = () => (component as unknown as { footOutline(): HudClearance }).footOutline().points;
+        const middle = table.gridSize / 2;
+        const reach = () => foot().map((point) => Math.hypot(point.x - middle, point.y - middle));
+        expect(foot()).toEqual([
+          { x: 0, y: 0 },
+          { x: table.gridSize, y: 0 },
+          { x: table.gridSize, y: table.gridSize },
+          { x: 0, y: table.gridSize },
+        ]);
+
+        table.multiAngleEnabled = true;
+        await Promise.resolve();
+        fixture.detectChanges();
+
+        expect(foot().length).toBeGreaterThan(4);
+        expect(Math.min(...reach())).toBeCloseTo(middle * Math.SQRT2, 6);
+        expect(Math.max(...reach())).toBeCloseTo(middle * Math.SQRT2, 6);
+      });
+
+      it('reads the angle out over the piece while it is turned, clear of the name under it', async () => {
+        TestBed.inject(TabletopService).currentTable.facingMark = 'arrow';
+        await Promise.resolve();
+        piece('回す');
+        lookStraightDown({ labelsBelow: true });
+        fixture.detectChanges();
+        const ring = (component as unknown as { turnRotable(): RotableDirective | undefined }).turnRotable()!;
+        (ring as unknown as { inTurn: WritableSignal<boolean> }).inTurn.set(true);
+        TestBed.inject(RotationGuideService).report(ring, { angle: 90, step: 45, snapping: false });
+        fixture.detectChanges();
+
+        expect(over().querySelector('[data-testid="turn-readout"]')?.textContent?.trim()).toBe('90°');
+        expect(root().querySelectorAll('[data-testid="turn-readout"]')).toHaveLength(1);
+        ring.cancel();
+      });
     });
   });
 });

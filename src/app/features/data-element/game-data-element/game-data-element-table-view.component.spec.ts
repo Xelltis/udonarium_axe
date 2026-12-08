@@ -7,6 +7,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { DataElementEditService } from '@axe/features/data-element/game-data-element/data-element-edit.service';
 import { GameDataElementTableViewComponent } from '@axe/features/data-element/game-data-element/game-data-element-table-view.component';
+import { type OtherWindowPage, otherWindowPage } from '@axe/testing/other-window-page';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 function makeTableElement(): DataElement {
@@ -108,6 +109,57 @@ describe('GameDataElementTableViewComponent', () => {
       component.setTableColumnChecked(columnNamed('skill'), { stopPropagation: () => undefined } as Event);
 
       expect(cellsIn('skill').some((cell) => component.isTableCheckCellChecked(cell))).toBe(false);
+    });
+  });
+
+  describe('on a sheet taken out into a window of its own', () => {
+    let other: OtherWindowPage;
+
+    beforeEach(() => {
+      other = otherWindowPage();
+    });
+
+    afterEach(() => {
+      other.restore();
+    });
+
+    it('stores the choice picked in a select cell, rather than nothing', () => {
+      const cell = DataElement.create('rank', 'A', { fieldType: DataElementFieldType.SELECT });
+      const select = other.page.createElement('select');
+      select.innerHTML = '<option value="A">A</option><option value="B">B</option>';
+      select.value = 'B';
+      const event = new Event('change');
+      Object.defineProperty(event, 'target', { value: select });
+
+      component.setTableSelectCellValueFromEvent(cell, event);
+
+      expect(cell.value).toBe('B');
+    });
+
+    it('puts a ticked box back as the stored value says while values are locked', () => {
+      componentRef.setInput('isValueLocked', true);
+      const cell = component.getTableCell(component.tableBodyRows()[0], 'skill')!;
+      const box = other.page.createElement('input');
+      box.type = 'checkbox';
+      box.checked = true;
+      const event = new Event('change');
+      Object.defineProperty(event, 'target', { value: box });
+
+      component.toggleTableCheckCell(cell, event);
+
+      expect(box.checked).toBe(false);
+      expect(component.isTableCheckCellChecked(cell)).toBe(false);
+    });
+
+    it('scrolls the table sideways from the wheel', () => {
+      const scrollElement = other.page.createElement('div');
+      Object.defineProperty(scrollElement, 'clientWidth', { configurable: true, value: 200 });
+      Object.defineProperty(scrollElement, 'scrollWidth', { configurable: true, value: 600 });
+      const event = { currentTarget: scrollElement, deltaX: 0, deltaY: 120, preventDefault: vi.fn() };
+
+      component.onTableWheel(event as unknown as WheelEvent);
+
+      expect(scrollElement.scrollLeft).toBe(120);
     });
   });
 
@@ -376,6 +428,31 @@ describe('GameDataElementTableViewComponent', () => {
 
       await press(find('table-edit-remove-row')[0]);
       expect(component.tableBodyRows().map((row) => row.name)).toEqual(['row1', 'row2']);
+    });
+  });
+
+  describe('a calculating cell', () => {
+    it('works its result out again as a field outside the table, in the sheet it reads, changes or is put in', async () => {
+      const detail = DataElement.create('detail', '');
+      const hp = DataElement.create('HP', '30');
+      const table = DataElement.create('表', '');
+      const row = DataElement.create('row1', '');
+      const cell = DataElement.create('合計', '', { fieldType: DataElementFieldType.CALC, formula: 'HP + MP' });
+      detail.appendChild(hp);
+      detail.appendChild(table);
+      table.appendChild(row);
+      row.appendChild(cell);
+      componentRef.setInput('element', table);
+      await Promise.resolve();
+      expect(component.getTableCellDisplayText(cell)).toBe('?');
+
+      detail.appendChild(DataElement.create('MP', '5'));
+      await Promise.resolve();
+      expect(component.getTableCellDisplayText(cell)).toBe('35');
+
+      hp.value = '40';
+      await Promise.resolve();
+      expect(component.getTableCellDisplayText(cell)).toBe('45');
     });
   });
 });

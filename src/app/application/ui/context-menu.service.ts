@@ -3,6 +3,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { CONTEXT_MENU_COMPONENT, FOUR_WAY_RADIAL_MENU_LOADER } from '@axe/application/ui/overlay-components';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { PanelRotationDegrees } from '@axe/application/ui/panel.service';
+import type { Making } from '@axe/domain/peer/play-limits';
 import { DEFAULT_RADIAL_MENU_ROTATION_SPEED } from '@axe/domain/tabletop/radial-menu';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 
@@ -31,6 +32,17 @@ export interface ContextMenuAction {
   altitudeHandle?: TabletopObject;
   type?: ContextMenuType;
   subActions?: ContextMenuAction[];
+  /**
+   * What the entry changes, copies or takes away, where a part shared by every kind's menu builds it:
+   * the menu offers it only to a reader who may handle that (`RolePermissionService.canHandle`). Read on
+   * the entries a menu opens with, those of its rotating groups, and those of every list they open.
+   */
+  writes?: unknown;
+  /**
+   * What the entry makes on the table, as a copy or the menu of things to make does: the menu offers it
+   * only to a reader who may make that (`RolePermissionService.canMake`). Read where `writes` is.
+   */
+  makes?: Making;
 }
 
 export interface ContextMenuRadialGroup {
@@ -220,6 +232,12 @@ export class ContextMenuService {
   ) {
     this.close();
     if (!forGuests && !this.rolePermission.canEditTabletop()) return;
+    const offeredActions = actions ? this.offered(actions) : actions;
+    const offeredGroups = (radialGroups ?? []).map((group) => {
+      const kept = this.offered(group.actions);
+      return kept === group.actions ? group : { ...group, actions: kept };
+    });
+    if (isEmptied(actions, offeredActions) && offeredGroups.every((group) => group.actions.length < 1)) return;
 
     const parent = parentViewContainerRef ?? this.overlays.front();
     // Null asks for the plain menu, as the layer it opens in names it.
@@ -235,10 +253,10 @@ export class ContextMenuService {
     const childPanelService: ContextMenuService = panelComponentRef.injector.get(ContextMenuService);
 
     childPanelService.panelComponentRef = panelComponentRef;
-    if (actions) {
-      childPanelService.actions = actions;
+    if (offeredActions) {
+      childPanelService.actions = offeredActions;
     }
-    childPanelService.radialGroups = radialGroups;
+    childPanelService.radialGroups = offeredGroups;
     childPanelService.radialMenuEnabled = radialMenuEnabled;
     childPanelService.radialMenuRotationSpeed = radialMenuRotationSpeed;
     childPanelService.radialMenuClearanceRadius = radialMenuClearanceRadius;
@@ -261,6 +279,43 @@ export class ContextMenuService {
     });
   }
 
+  /**
+   * The entries of a menu offered to this reader, however deep in its lists they sit: of those marked
+   * with what they write, only the ones whose object the reader may handle
+   * (`RolePermissionService.canHandle`), and of those marked with what they make, only the ones the
+   * reader may make (`RolePermissionService.canMake`), with no separator left leading, trailing or
+   * doubled where an entry was taken out. An entry that only opens a list goes where nothing is left in
+   * the list. Entries nothing is taken out of are handed on as they were given.
+   */
+  private offered(entries: ContextMenuAction[]): ContextMenuAction[] {
+    let changed = false;
+    const kept: ContextMenuAction[] = [];
+    for (const entry of entries) {
+      if (!this.mayOffer(entry)) {
+        changed = true;
+        continue;
+      }
+      const list = entry.subActions;
+      const offeredList = list ? this.offered(list) : list;
+      if (offeredList === list) {
+        kept.push(entry);
+        continue;
+      }
+      changed = true;
+      if (offeredList && offeredList.length > 0) kept.push({ ...entry, subActions: offeredList });
+      else if (entry.action) kept.push({ ...entry, subActions: undefined });
+    }
+    return changed ? withoutStraySeparators(kept) : entries;
+  }
+
+  /** Whether an entry itself is offered to this reader, by what it is marked as writing or making. */
+  private mayOffer(entry: ContextMenuAction): boolean {
+    return (
+      (entry.writes === undefined || this.rolePermission.canHandle(entry.writes)) &&
+      (entry.makes === undefined || this.rolePermission.canMake(entry.makes))
+    );
+  }
+
   /** Closes the menu this service opened, if it is still up. */
   close() {
     if (this.panelComponentRef) {
@@ -268,4 +323,24 @@ export class ContextMenuService {
       this.panelComponentRef = null;
     }
   }
+}
+
+/**
+ * Whether a menu had entries and none is left of them for this reader, as for a menu every entry of
+ * which writes to what the reader may not handle: such a menu opens nothing rather than an empty box.
+ */
+function isEmptied(given: ContextMenuAction[] | undefined, offered: ContextMenuAction[] | undefined): boolean {
+  return (given?.length ?? 0) > 0 && (offered?.length ?? 0) < 1;
+}
+
+/** The entries with no separator leading, trailing or following another. */
+function withoutStraySeparators(entries: readonly ContextMenuAction[]): ContextMenuAction[] {
+  const isSeparator = (entry: ContextMenuAction) => entry.type === ContextMenuType.SEPARATOR;
+  const result: ContextMenuAction[] = [];
+  for (const entry of entries) {
+    if (isSeparator(entry) && (result.length < 1 || isSeparator(result[result.length - 1]))) continue;
+    result.push(entry);
+  }
+  while (result.length > 0 && isSeparator(result[result.length - 1])) result.pop();
+  return result;
 }

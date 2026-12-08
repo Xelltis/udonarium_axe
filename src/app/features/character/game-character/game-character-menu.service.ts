@@ -1,5 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { BattleLaunchLoaderService } from '@axe/application/battle/battle-launch-loader.service';
+import { CardHandsService } from '@axe/application/card/card-hands.service';
+import { PictureEffectService } from '@axe/application/character/picture-effect.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { PieceResetService } from '@axe/application/character/piece-reset.service';
 import { ResourceSliderService } from '@axe/application/character/resource-slider.service';
@@ -23,30 +25,28 @@ import { ModelNamesService } from '@axe/application/tabletop/model-names.service
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
 import { hasPartLook, PiecePartsService } from '@axe/application/tabletop/piece-parts.service';
-import {
-  PIECE_QUICK_ACTIONS,
-  PieceQuickAction,
-  PieceQuickActionsPort,
-  PieceQuickActionsService,
-} from '@axe/application/tabletop/piece-quick-actions.service';
+import { PieceQuickAction } from '@axe/application/tabletop/piece-quick-actions.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { RangeShapeInvokeService } from '@axe/application/tabletop/range-shape-invoke.service';
 import { RideMenuModel, RideService } from '@axe/application/tabletop/ride.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
+import { ViewGatherService } from '@axe/application/tabletop/view-gather.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { buildOverlapContextMenu } from '@axe/application/ui/overlap-context-menu';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
+import { PICTURE_EFFECTS_OFFERED } from '@axe/application/ui/picture-effect-context-menu';
 import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.service';
 import { sheetPanelBox, sheetPanelTitle } from '@axe/application/ui/sheet-panel';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { buildSurfaceSwitchContextMenu } from '@axe/application/ui/surface-switch-context-menu';
 import { TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.service';
 import { ModelStorage } from '@axe/core/storage/model-storage';
-import { isInStore, ObjectStore } from '@axe/core/sync/object-store';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { putOnBattleSide, standingBattleSide } from '@axe/domain/battle/battle-side';
+import { characterHolderOf } from '@axe/domain/card/hand-location';
 import { type BuffViewMode } from '@axe/domain/character/buff-view-mode';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
@@ -56,10 +56,16 @@ import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
 import { buildConditionContextMenu } from '@axe/features/character/game-character/condition-context-menu';
 import {
   buildGameCharacterContextMenuModel,
-  buildUnviewableCharacterContextMenu,
+  buildUnviewableCharacterContextMenuModel,
   FightMenuEntries,
+  type GameCharacterContextMenuModel,
   type ModelMotionEntry,
 } from '@axe/features/character/game-character/game-character-context-menu';
+import {
+  type GameCharacterMenuHost,
+  GameCharacterMenuOpenerService,
+  screenCentreOf,
+} from '@axe/features/character/game-character/game-character-menu-opener.service';
 import { buildPartContextMenu } from '@axe/features/character/game-character/part-context-menu';
 import {
   doesAnything,
@@ -67,12 +73,14 @@ import {
   type PieceResetChoice,
   resetRequestOf,
 } from '@axe/features/character/game-character/piece-reset-context-menu';
+import { buildReadOnlyCharacterContextMenuModel } from '@axe/features/character/game-character/read-only-character-context-menu';
 import { buildRideContextMenu, RideMenuEntries } from '@axe/features/character/game-character/ride-context-menu';
 import {
   buildZoneContextMenu,
   buildZoneManageContextMenu,
 } from '@axe/features/character/game-character/zone-context-menu';
 import { GameCharacterBuffViewComponent } from '@axe/features/character/game-character-buff-view/game-character-buff-view.component';
+import { PictureEffectPanelOpenerService } from '@axe/features/character/picture-effect-panel/picture-effect-panel-opener.service';
 import { buildConcealMenu } from '@axe/features/disclosure/concealment-context-menu';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
@@ -80,27 +88,6 @@ import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 /** What the battle stage's panel is asked, once it is open, without loading it to know its type. */
 interface BattleCutInPanelHandle {
   focusOn(identifier: string): void;
-}
-
-/** What a character's menu reads of the piece as it is drawn on the table. */
-export interface GameCharacterMenuHost {
-  /** How the buffs over the piece are drawn, which its menu switches. */
-  buffViewMode(): BuffViewMode;
-  setBuffViewMode(mode: BuffViewMode): void;
-  /** The piece's box on screen, or undefined where it is not drawn. */
-  bounds(): DOMRect | undefined;
-  /** How far from the piece's middle, on screen, a radial menu keeps clear of what is drawn round it. */
-  clearanceRadius(bounds: DOMRect): number;
-}
-
-/** The middle of a box on screen, or the fallback where there is no box. */
-export function screenCentreOf(
-  bounds: DOMRect | undefined,
-  fallback: { x: number; y: number }
-): { x: number; y: number } {
-  return bounds
-    ? { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }
-    : { x: fallback.x, y: fallback.y };
 }
 
 /** How many of a model's own motions the menu of a piece offers to play. */
@@ -111,8 +98,9 @@ const MOST_MODEL_MOTIONS = 24;
  * that the menu opens in turn.
  */
 @Injectable({ providedIn: 'root' })
-export class GameCharacterMenuService implements PieceQuickActionsPort {
+export class GameCharacterMenuService {
   private readonly contextMenuService = inject(ContextMenuService);
+  private readonly cardHands = inject(CardHandsService);
   private readonly boardSwitches = inject(BoardSwitchService);
   private readonly concealment = inject(ConcealmentService);
   private readonly pieceContextMenu = inject(PieceContextMenuService);
@@ -133,6 +121,7 @@ export class GameCharacterMenuService implements PieceQuickActionsPort {
   private readonly movePlan = inject(MovePlannerService);
   private readonly firstPerson = inject(FirstPersonService);
   private readonly thirdPerson = inject(ThirdPersonService);
+  private readonly viewGather = inject(ViewGatherService);
   private readonly effectLibrary = inject(EffectLibraryService);
   private readonly effectCast = inject(EffectCastService);
   private readonly effectTargeting = inject(EffectTargetingService);
@@ -145,45 +134,23 @@ export class GameCharacterMenuService implements PieceQuickActionsPort {
   private readonly ride = inject(RideService);
   private readonly parts = inject(PiecePartsService);
   private readonly stealth = inject(StealthService);
+  private readonly pictureEffects = inject(PictureEffectService);
+  private readonly pictureEffectPanel = inject(PictureEffectPanelOpenerService);
   private readonly resourceSliders = inject(ResourceSliderService);
   private readonly disclosureService = inject(DisclosureService);
   private readonly battle = inject(BattleLaunchLoaderService);
   private readonly roomPanels = inject(RoomPanelService);
   private readonly pieceReset = inject(PieceResetService);
   private readonly confirm = inject(ConfirmService);
-
-  /** What draws each piece on the table just now, by the piece, which its menu is opened round. */
-  private readonly hosts = new Map<string, GameCharacterMenuHost>();
-
-  constructor() {
-    inject(PieceQuickActionsService).provide(this);
-  }
+  /** What says which pieces are drawn, and what a piece's detail may offer of this menu. */
+  private readonly opener = inject(GameCharacterMenuOpenerService);
 
   /**
-   * Says what draws a piece, so that the piece's menu can be opened from its detail as well as from
-   * a right-click on it. The function returned takes it back, once the piece is drawn no more.
+   * Does one of the things a piece's detail offers of its menu (see
+   * {@link GameCharacterMenuOpenerService.offered}), through what the entry of the menu itself calls.
    */
-  attach(identifier: string, host: GameCharacterMenuHost): () => void {
-    this.hosts.set(identifier, host);
-    return () => {
-      if (this.hosts.get(identifier) === host) this.hosts.delete(identifier);
-    };
-  }
-
-  /**
-   * What a piece's detail may offer of its menu: nothing to a seat the menu does not open for, only
-   * the aiming for a piece the reader may not view, and otherwise the first things the menu lists,
-   * with the menu itself where the piece is drawn for it to open round.
-   */
-  offered(char: GameCharacter): readonly PieceQuickAction[] {
-    if (!this.rolePermission.canEditTabletop()) return [];
-    if (!this.disclosureService.canView(char)) return ['target'];
-    return PIECE_QUICK_ACTIONS.filter((action) => action !== 'menu' || this.hosts.has(char.identifier));
-  }
-
-  /** Does one of them, through what the entry of the menu itself calls. */
   run(char: GameCharacter, action: PieceQuickAction, at: PointerCoordinate): void {
-    if (!this.offered(char).includes(action)) return;
+    if (!this.opener.offered(char).includes(action)) return;
     switch (action) {
       case 'detail':
         return this.showDetail(char);
@@ -196,7 +163,7 @@ export class GameCharacterMenuService implements PieceQuickActionsPort {
       case 'target':
         return this.pieceTarget.toggle(char);
       case 'menu': {
-        const host = this.hosts.get(char.identifier);
+        const host = this.opener.hostOf(char.identifier);
         if (host) this.open(char, host, at);
       }
     }
@@ -217,7 +184,7 @@ export class GameCharacterMenuService implements PieceQuickActionsPort {
     radialAnchor?: { x: number; y: number }
   ): void {
     if (!this.disclosureService.canView(char)) {
-      this.openUnviewable(char, position);
+      this.openInStyle(char, host, position, this.unviewableMenu(char), radialCenter, radialAnchor);
       return;
     }
 
@@ -230,8 +197,11 @@ export class GameCharacterMenuService implements PieceQuickActionsPort {
       position.y,
       this.translateFn
     );
+    if (!this.rolePermission.canHandle(char)) {
+      this.openInStyle(char, host, position, this.readOnlyMenu(char, overlapEntries), radialCenter, radialAnchor);
+      return;
+    }
     const table = this.tabletopService.currentTable;
-    const display = this.tabletopService.display();
     const surfaceEntries = [
       ...buildSurfaceSwitchContextMenu(char, table, this.translateFn),
       ...buildConcealMenu(this.boardSwitches.canEdit(), () => this.concealment.conceal(char), this.translateFn),
@@ -279,6 +249,7 @@ export class GameCharacterMenuService implements PieceQuickActionsPort {
           this.firstPerson.isGameMaster() && this.firstPerson.sharedPiece() === char.identifier
             ? () => this.firstPerson.share(null)
             : undefined,
+        onGatherViews: () => void this.viewGather.gatherTo(char),
         onFollowFromBehind:
           this.firstPerson.canLookOutOf(char) && !this.thirdPerson.isFollowing(char.identifier)
             ? () => this.thirdPerson.follow(char.identifier)
@@ -291,6 +262,12 @@ export class GameCharacterMenuService implements PieceQuickActionsPort {
         resetOffers: this.rolePermission.canEditTabletop()
           ? offeredPieceResets((request) => this.pieceReset.count(this.pieceReset.withParts(char), request))
           : [],
+        onSetHandHeld: this.cardHands.mayHoldHandFor(char)
+          ? (held) => (held ? this.cardHands.holdHand(char) : this.cardHands.releaseHand(char))
+          : undefined,
+        handHasCards: this.cardHands.handOf(characterHolderOf(char.identifier))().length > 0,
+        pictureEffects: PICTURE_EFFECTS_OFFERED ? this.pictureEffects : undefined,
+        onChoosePictureEffectsInDetail: () => this.pictureEffectPanel.open(char),
       },
       this.translateFn,
       overlapEntries,
@@ -298,6 +275,24 @@ export class GameCharacterMenuService implements PieceQuickActionsPort {
       surfaceEntries,
       this.fightMenuOf(char)
     );
+    this.openInStyle(char, host, position, menu, radialCenter, radialAnchor);
+  }
+
+  /**
+   * Opens a menu of a piece in the style the reader chose: a list, or, seen from above with a radial
+   * style chosen, a radial menu around the piece, or around `radialCenter` with its line drawn from
+   * `radialAnchor` where a right-drag let go of it. Every menu of a piece opens through here, those of
+   * a piece the reader may not handle or may not view included.
+   */
+  private openInStyle(
+    char: GameCharacter,
+    host: GameCharacterMenuHost,
+    position: PointerCoordinate,
+    menu: GameCharacterContextMenuModel,
+    radialCenter?: { x: number; y: number },
+    radialAnchor?: { x: number; y: number }
+  ): void {
+    const display = this.tabletopService.display();
     if (!this.tabletopService.mode2d() || display.tabletopMenuStyle === 'standard') {
       this.contextMenuService.open(position, menu.actions, this.shownName(char));
       return;
@@ -341,7 +336,7 @@ export class GameCharacterMenuService implements PieceQuickActionsPort {
       buffs: reach.buffs,
       items: reach.items,
     });
-    if (!(await this.confirm.ask(asked))) return;
+    if (!(await this.confirm.ask({ message: asked, about: char }))) return;
     this.pieceReset.run(this.pieceReset.withParts(char), request, (done) =>
       doesAnything(done)
         ? encodeI18nMessage(`feature.character.contextMenu.resetDone_${choice}`, {
@@ -353,9 +348,36 @@ export class GameCharacterMenuService implements PieceQuickActionsPort {
     );
   }
 
-  /** Opens the menu of a piece the reader may not view: only what aims at it. */
-  private openUnviewable(char: GameCharacter, position: PointerCoordinate): void {
-    const actions = buildUnviewableCharacterContextMenu(
+  /**
+   * The menu of a piece the reader may view but not handle (`RolePermissionService.canHandle`): only
+   * what reads it or aims from it, as `buildReadOnlyCharacterContextMenuModel` offers.
+   */
+  private readOnlyMenu(char: GameCharacter, overlapEntries: ContextMenuAction[]): GameCharacterContextMenuModel {
+    return buildReadOnlyCharacterContextMenuModel(
+      char,
+      {
+        onShowDetail: () => this.showDetail(char),
+        onShowMemo: () => this.showMemo(char),
+        onToggleTarget: () => this.pieceTarget.toggle(char),
+        onClearTargets: this.pieceTarget.anything() ? () => this.pieceTarget.clear() : undefined,
+        onViewFirstPerson: this.firstPerson.canLookOutOf(char)
+          ? () => this.firstPerson.enterSeat(char.identifier)
+          : undefined,
+        onFollowFromBehind:
+          this.firstPerson.canLookOutOf(char) && !this.thirdPerson.isFollowing(char.identifier)
+            ? () => this.thirdPerson.follow(char.identifier)
+            : undefined,
+        onStopFollowing: this.thirdPerson.isFollowing(char.identifier) ? () => this.thirdPerson.stop() : undefined,
+        onMeasureFrom: this.rolePermission.canEditTabletop() ? () => this.ruler.startFrom(char) : undefined,
+      },
+      this.translateFn,
+      overlapEntries
+    );
+  }
+
+  /** The menu of a piece the reader may not view: only what aims at it. */
+  private unviewableMenu(char: GameCharacter): GameCharacterContextMenuModel {
+    return buildUnviewableCharacterContextMenuModel(
       char,
       {
         onToggleTarget: () => this.pieceTarget.toggle(char),
@@ -363,7 +385,6 @@ export class GameCharacterMenuService implements PieceQuickActionsPort {
       },
       this.translateFn
     );
-    this.contextMenuService.open(position, actions, this.shownName(char));
   }
 
   /** A piece's name as the reader may be told it: one whose name is kept from them goes unnamed. */
@@ -598,7 +619,7 @@ export class GameCharacterMenuService implements PieceQuickActionsPort {
         width: 320,
         height: 260,
         single: `character-memo:${gameObject.identifier}`,
-        stillWanted: () => isInStore(gameObject),
+        about: gameObject,
       },
       (memo) => memo.target.set(gameObject)
     );
@@ -629,6 +650,7 @@ export class GameCharacterMenuService implements PieceQuickActionsPort {
       top: coordinate.y,
       width: 420,
       height: 300,
+      about: gameObject,
     };
     option.title = this.translateFn('feature.character.panel.buffEditWithName', { name: this.names.shown(gameObject) });
     const component = this.panelService.open<GameCharacterBuffViewComponent>(GameCharacterBuffViewComponent, option);
@@ -650,7 +672,7 @@ export class GameCharacterMenuService implements PieceQuickActionsPort {
         import('@axe/features/character/battle-placement-panel/battle-placement-panel.component').then(
           (m) => m.BattlePlacementPanelComponent
         ),
-      { ...option, stillWanted: () => isInStore(gameObject) },
+      { ...option, about: gameObject },
       (component) => component.leaderIdentifier.set(gameObject.identifier)
     );
   }
@@ -666,7 +688,7 @@ export class GameCharacterMenuService implements PieceQuickActionsPort {
       {
         title: this.translateFn('feature.ride.part.look.title', { name: this.shownName(body) }),
         ...sheetPanelBox(coordinate, 380, 560),
-        stillWanted: () => isInStore(body),
+        about: body,
       },
       (component) => {
         component.bodyIdentifier.set(body.identifier);
@@ -690,7 +712,7 @@ export class GameCharacterMenuService implements PieceQuickActionsPort {
         import('@axe/features/character/line-of-fire-panel/line-of-fire-panel.component').then(
           (m) => m.LineOfFirePanelComponent
         ),
-      { ...option, stillWanted: () => isInStore(gameObject) },
+      { ...option, about: gameObject },
       (component) => component.shooterIdentifier.set(gameObject.identifier)
     );
   }
@@ -703,7 +725,7 @@ export class GameCharacterMenuService implements PieceQuickActionsPort {
     };
     this.panelService.openLazy(
       () => import('@axe/features/light-settings/light-settings.component').then((m) => m.LightSettingsComponent),
-      { ...option, stillWanted: () => isInStore(gameObject) },
+      { ...option, about: gameObject },
       (component) => {
         component.target = gameObject;
         component.showVision = true;

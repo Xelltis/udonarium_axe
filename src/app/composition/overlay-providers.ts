@@ -10,6 +10,7 @@ import {
   MODAL_FRAME_COMPONENT,
   PANEL_FRAME_COMPONENT,
 } from '@axe/application/ui/overlay-components';
+import { PANEL_DOCK_DRIVER_LOADER } from '@axe/application/ui/panel-dock-driver';
 import { ReloadNoticeService } from '@axe/application/ui/reload-notice.service';
 import { CardStackListImageComponent } from '@axe/features/card/card-stack-list-img/card-stack-list-img.component';
 import { ChatPortraitImageComponent } from '@axe/features/chat/chat-portrait-img/chat-portrait-img.component';
@@ -45,6 +46,18 @@ export const OVERLAY_PROVIDERS: Provider[] = [
       ),
   },
 
+  {
+    provide: PANEL_DOCK_DRIVER_LOADER,
+    useFactory: () => {
+      const injector = inject(Injector);
+      return () =>
+        injector
+          .get(ReloadNoticeService)
+          .noticingFailure(() =>
+            import('@axe/ui/components/panel-dock-layer/panel-docker').then((m) => injector.get(m.PanelDocker))
+          )();
+    },
+  },
   {
     provide: TOOLTIP_PANEL_LOADER,
     useFactory: () => {

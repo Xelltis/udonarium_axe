@@ -52,7 +52,9 @@ zipはfflateで、workerの`core/storage/zip-archive.worker`が詰めて開き�
 画像は`convertBlobToWebP`でWebP（書けないブラウザではPNG）に変え、小さくなったときだけ変えた方を持つ。GIF・APNG・WebP・SVGは変えない。
 ただし`<64桁の16進>.<拡張子>`の名前の画像は、名前のハッシュを識別子にしてバイトを変えないので、読み込んだ部屋のコマがそのまま画像を見つける。
 zipの中のほかの名前の画像は先に取り込み、変換で識別子が元のバイトのハッシュと変われば控えて、XMLの中のその識別子を置き換えてから読む（`withImagesRenamed`）。
+zipの中の上限を超える画像は、ハッシュの名前の物も先に取り込む。`core/storage/image-shrink`の`shrinkImageToFit`（使うときに`import()`で読む）が、`convertBlobToWebP`で書き直しても収まらなければ`downscaleImageBlob`で縦横比を保って少しずつ縮め、収まった物を別の名前で取り込んで、元の識別子（バイトのハッシュか名前のハッシュ）を新しい識別子に控える。動く画像・SVG・読めない画像と、縮めても収まらない画像は外す。直接落とした画像は縮めず、編集画面へ回す。
 `__data.json`を持つzipはほかのツールの部屋として取り込みへ回す。
+印の付いた`stamp-pack.json`を持つzipは部屋のスタンプのセットとして、読み込みへ回す（`core/storage/stamp-pack-archive`、[チャット](../features/chat.md)の「スタンプ集のZIP」）。
 
 XMLをどのクラスで読むかは、ファイル名ではなく根の要素のタグで決まる（`ObjectFactory.create`）。
 `handleText`は名前の一覧（`config.xml`・`imagetag.xml`など）にあるXMLを、部屋を読む前の確認で断られたときは読まない。保存するファイルを足したら、この一覧にも足す。
@@ -93,6 +95,8 @@ zipでは画像を取り込む前に、`data.xml`の頭4096バイトから`<room
 | 古い席から物が届く            | `syncData`が丸ごと置き換わり、無い欄は`undefined`になる        | [同期する物を足すとき](sync-and-network.md#同期する物を足すとき) |
 | 版の混ざった卓で古い席が書く  | 古い席は知っている欄だけを読んで書き換える                     | 古い席が読む欄も一緒に書く                                       |
 
+敷き絵（`floor-picture`、テーブルの子）は、知らない版では読み飛ばされて描かれず、その版で保存し直した部屋・自動保存・テーブルの複製から消える。席の版は`PeerCursor.floorPictureProtocol`で見分け、敷き絵を置くときとシートで人数を知らせる（[テーブルに置く物](../features/table-objects.md#敷き絵)）。
+
 保存して読み戻す往復と「…より前に保存した部屋」を読む場合は、`testing/save-load-roundtrip.spec.ts`で固定している。
 本家のUdonariumの保存データを読むspecやフィクスチャは無い。
 属性名は保存データの一部なので、`@SyncVar('followingCharctorIdentifier')`・`@SyncVar('imageCharactorName')`のように綴りの違うキーも残す。
@@ -102,6 +106,13 @@ zipでは画像を取り込む前に、`data.xml`の頭4096バイトから`<room
 項目の既定値の`cs-default`・`cs-default-max`・`cs-default-max-correction`・`cs-default-min-correction`は、無い・空文字・空白・数として読めない値を「既定値なし」と読み、0とは読まない。0を既定値にするときは`"0"`を書く（`domain/character/default-value`の`readDefault`）。
 新しい部屋のコマと見本の部屋のコマには、この5つを書かない。これらの属性ができる前の保存は、区分を一覧だけで決め、リセットで値を1つも変えない。
 属性を知らない版のAxeは、`ObjectNode`の属性としてそのまま持ち、保存にも書き出す。新しい物も新しいSyncVarも足していないので、部屋のサーバーの封筒の形は変わらない。
+
+テーブルの「このテーブルで勧める見せ方」（`GameTable`の`topDownLook`）も、無いことに意味がある属性である。
+初期値の無いSyncVarなので、欄の無い保存（それより前の保存とフォークの保存）を読むと、どのテーブルにも勧めは無い。
+勧めを消すときは`removeAttribute`で属性ごと外すので、勧めの無いテーブルの保存には欄が出ない。全部切りの勧めは`plain`と書き、勧めの無いテーブルと区別する。
+フォークの部屋設定にある同じ趣旨の設定は読み替えない。本家やほかのツールの形式から取り込んだテーブルにも勧めは付かない。
+属性を知らない版のAxeは、上と同じく属性のまま持って書き戻し、古い席がテーブル設定を変えても勧めは消えない。部屋のサーバーはテーブルの中身を読まないので、版を上げずに届く。
+部屋の保存・テーブルだけの保存・複製は同じ書き出しを通るので、勧めも一緒に入る。往復は`testing/save-load-roundtrip.spec.ts`で固定している。
 
 今のコードにある読み替えは次のとおり。
 

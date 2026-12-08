@@ -1,4 +1,3 @@
-import { isControllableByUser } from '@axe/domain/character/character-control';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { findByReference } from '@axe/domain/hotbar/hotbar-reference';
 
@@ -19,17 +18,15 @@ export interface SlotActor {
  * The identifier is asked for first. A bar carried into another room, or into a game played
  * with other pieces, holds identifiers that mean nothing there, so the name the slot was
  * saved with is tried next: where exactly one piece the reader may work goes by that name,
- * the slot takes it and says so, and the caller writes the new identifier down.
+ * the slot takes it and says so, and the caller writes the new identifier down. Which pieces the
+ * reader may work is `takesUp`'s to say (`RolePermissionService.canTakeUp`).
  */
 export function findSlotActor(
   slot: SlotActorRef,
   characters: readonly GameCharacter[],
-  userId: string
+  takesUp: (character: GameCharacter) => boolean
 ): SlotActor | null {
-  return findSlotActorAmong(
-    slot,
-    characters.filter((character) => isControllableByUser(character, userId))
-  );
+  return findSlotActorAmong(slot, characters.filter(takesUp));
 }
 
 /**

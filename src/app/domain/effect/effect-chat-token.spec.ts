@@ -3,6 +3,8 @@ import {
   buildEffectChatToken,
   effectTokenSites,
   hasBattleChatToken,
+  lookOfChatTokenName,
+  looksAskedIn,
   motionOfChatTokenName,
   motionsAskedIn,
   parseEffectChatToken,
@@ -130,5 +132,39 @@ describe('a token that asks the speaker’s model for a motion', () => {
     expect(motionsAskedIn('《動き:Wave》 ok 《motion:Bow》')).toEqual(['Wave', 'Bow']);
     expect(motionsAskedIn('|手《動き:Wave》')).toEqual([]);
     expect(motionsAskedIn('《爆炎》')).toEqual([]);
+  });
+});
+
+describe('a token that asks a piece’s picture for a look', () => {
+  it('gives the words after what opens it, in either width and either case, in each language the screen speaks', () => {
+    expect(lookOfChatTokenName('見た目:毒')).toBe('毒');
+    expect(lookOfChatTokenName('見た目： なし ')).toBe('なし');
+    expect(lookOfChatTokenName('LOOK:Poison')).toBe('Poison');
+    expect(lookOfChatTokenName('외형:독')).toBe('독');
+    expect(lookOfChatTokenName('look:color:mono motion:sway')).toBe('color:mono motion:sway');
+    expect(lookOfChatTokenName('ｌｏｏｋ：ｃｏｌｏｒ：ｍｏｎｏ')).toBe('color:mono');
+  });
+
+  it('asks for none without a word after what opens it, nor in the name of an effect or a motion', () => {
+    expect(lookOfChatTokenName('見た目:')).toBeNull();
+    expect(lookOfChatTokenName('毒')).toBeNull();
+    expect(lookOfChatTokenName('動き:Wave')).toBeNull();
+  });
+
+  it('is placed with the words it asks for, and is passed over as an effect', () => {
+    const text = '《見た目:毒》《爆炎》';
+
+    expect(effectTokenSites(text).map((site) => [site.name, site.look])).toEqual([
+      ['見た目:毒', '毒'],
+      ['爆炎', undefined],
+    ]);
+    expect(parseEffectChatToken(text)).toEqual({ name: '爆炎', text: '' });
+    expect(parseEffectChatToken('t:HP-1《見た目:毒》')).toBeNull();
+  });
+
+  it('is found in a line in the order it is asked for, never in the reading of a ruby', () => {
+    expect(looksAskedIn('《見た目:毒》 ok 《look:none》')).toEqual(['毒', 'none']);
+    expect(looksAskedIn('|毒《見た目:毒》')).toEqual([]);
+    expect(looksAskedIn('《動き:Wave》《爆炎》')).toEqual([]);
   });
 });

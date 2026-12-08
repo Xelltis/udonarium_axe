@@ -10,8 +10,28 @@
  * ever `ping`, answered with `pong` without waking the server.
  */
 
-/** Raised whenever an envelope changes; a hello at another version is refused with protocol-mismatch. */
-export const PROTOCOL_VERSION = 7;
+/**
+ * Raised whenever an envelope changes, and whenever what the server shows or lets through does; a
+ * hello at another version is refused with protocol-mismatch. Each time it is raised, whether the
+ * version before it goes on SPOKEN_PROTOCOL_VERSIONS is decided by hand.
+ */
+export const PROTOCOL_VERSION = 8;
+
+/**
+ * The versions this client says hello at, newest first: PROTOCOL_VERSION, then the older ones it may
+ * come back in at when a room server not yet brought up to date refuses the newest with
+ * protocol-mismatch. An older version goes on only by hand, once it is checked to carry every
+ * envelope and event exactly as PROTOCOL_VERSION does and to differ only in what the server shows
+ * each seat and lets through, so that whatever this client sends and reads means the same to a
+ * server of either version. A version whose envelopes or events differ never goes on, and nothing
+ * steps down to the version before by itself. What needs a newer server than the one the seat got in
+ * at is in SERVER_FEATURE_VERSIONS (`protocol-versions`), and is kept from the reader there.
+ *
+ * Version 7 is on: version 8 changed no envelope or event, only what the server shows each seat and
+ * lets through, and added the limits on the stamps a guest puts on lines, which only a server of 8
+ * keeps and only one of 8 is offered guest reactions by (`guestReactions`).
+ */
+export const SPOKEN_PROTOCOL_VERSIONS: readonly number[] = [PROTOCOL_VERSION, 7];
 
 /** The room server's own peer id, a shape no client id can take. */
 export const AUTHORITY_PEER_ID = '@authority';
@@ -47,6 +67,10 @@ export const ACCESS_TOKEN_SECONDS = 15 * 60;
 export const ASSET_TOKEN_SECONDS = 15 * 60;
 /** How long an invitation lasts, in seconds. */
 export const INVITE_SECONDS = 30 * 24 * 60 * 60;
+/** The most stamps one seat's record of the stamps on one line may hold, as a server keeps a guest to. */
+export const MAX_REACTION_STAMPS = 32;
+/** The longest identifier of a stamp in a record of the stamps on a line, as a server keeps a guest to. */
+export const MAX_REACTION_STAMP_LENGTH = 256;
 
 /** The WebSocket close code the server closes with after an error message. */
 export const CLOSE_CODE = 4000;
@@ -318,6 +342,7 @@ export function isRetryableError(code: string): boolean {
 export interface ErrorMessage {
   type: 'error';
   code: string;
+  /** The server's own version, which on protocol-mismatch says which version it takes a hello at. */
   protocolVersion?: number;
 }
 
@@ -582,14 +607,17 @@ export interface HelloOptions {
   accessToken?: string;
   invite?: string;
   idleMs?: number;
+  /** The version it is said at, one of SPOKEN_PROTOCOL_VERSIONS; PROTOCOL_VERSION when not given. */
+  protocolVersion?: number;
 }
 
 /**
  * The hello for a peer, carrying the password, access token and invitation only when there are some,
- * and how long the page has gone unused whenever that is given.
+ * and how long the page has gone unused whenever that is given, at the version given or the newest.
  */
 export function helloMessage(peerId: string, userId: string, options: HelloOptions = {}): HelloMessage {
-  const hello: HelloMessage = { type: 'hello', protocolVersion: PROTOCOL_VERSION, peerId, userId };
+  const protocolVersion = options.protocolVersion ?? PROTOCOL_VERSION;
+  const hello: HelloMessage = { type: 'hello', protocolVersion, peerId, userId };
   if (options.password) hello.password = options.password;
   if (options.accessToken) hello.accessToken = options.accessToken;
   if (options.invite) hello.invite = options.invite;

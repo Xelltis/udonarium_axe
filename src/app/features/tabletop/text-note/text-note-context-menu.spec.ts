@@ -1,3 +1,4 @@
+import { TestBed } from '@angular/core/testing';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ContextMenuType } from '@axe/application/ui/context-menu.service';
@@ -7,7 +8,7 @@ import { buildTextNoteContextMenuModel } from '@axe/features/tabletop/text-note/
 import { createSyncTranslate } from '@axe/testing/transloco-testing';
 
 const t = createSyncTranslate('ja');
-const disclosure = new DisclosureService();
+let disclosure: DisclosureService;
 
 function makeService(): GameObjectInventoryService {
   return { notifyInventoryUpdate: vi.fn() } as unknown as GameObjectInventoryService;
@@ -42,6 +43,7 @@ const names = (a: { name: string }[]) => a.map((x) => x.name);
 
 describe('buildTextNoteContextMenuModel()', () => {
   beforeEach(() => {
+    disclosure = TestBed.inject(DisclosureService);
     PeerCursor.myCursor = null!;
   });
 

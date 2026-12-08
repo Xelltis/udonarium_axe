@@ -1,25 +1,23 @@
 import { SyncObject } from '@axe/core/sync/decorator';
 import { ObjectNode } from '@axe/core/sync/object-node';
-
-/**
- * Where a piece, a note or a die put out of sight by the master is kept.
- *
- * Kept where it stood, only under a place no view of the table draws: whatever brings it back sets
- * it down exactly where the master left it. A version that has never heard of the place lists what
- * is in it with the room's shared things, which is where it lists any place it does not know.
- */
-export const CONCEALED_LOCATION = 'concealed';
+import { BOARD_STASH_ALIAS } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { knownHere } from '@axe/domain/tabletop/board-switch/my-sight-seat';
 
 /**
  * Where a table keeps the blocks and covers the master has put out of sight.
  *
  * A table draws only what hangs directly under it, so a block moved in here is gone from the view,
  * from the way pieces walk and from what can be seen, and comes back as it was when it is moved out
- * again. It is saved with its table. A version that has never heard of it passes over it, and what
- * it holds with it: out of sight stays out of sight there too.
+ * again. It is saved with its table, holding only what the seat saving knows of (`knownHere`): all of
+ * it at the master's, none of it at a player's or a guest's but what they own. A version that has
+ * never heard of it passes over it, and what it holds with it: out of sight stays out of sight there too.
  */
-@SyncObject('board-stash')
-export class BoardStash extends ObjectNode {}
+@SyncObject(BOARD_STASH_ALIAS)
+export class BoardStash extends ObjectNode {
+  protected override writtenChildren(): readonly ObjectNode[] {
+    return this.children.filter((child) => knownHere(child));
+  }
+}
 
 /** The place a table keeps what is out of sight, or null where it keeps nothing yet. */
 export function stashOf(table: ObjectNode | null | undefined): BoardStash | null {

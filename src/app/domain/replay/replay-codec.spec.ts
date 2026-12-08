@@ -50,10 +50,11 @@ describe('isSupportedReplayFormat()', () => {
   });
 
   it('takes every earlier format', () => {
-    expect(REPLAY_FORMAT_VERSION).toBe(4);
+    expect(REPLAY_FORMAT_VERSION).toBe(5);
     expect(isSupportedReplayFormat(1)).toBe(true);
     expect(isSupportedReplayFormat(2)).toBe(true);
     expect(isSupportedReplayFormat(3)).toBe(true);
+    expect(isSupportedReplayFormat(4)).toBe(true);
   });
 
   it('turns away a later format and a broken value', () => {
@@ -98,6 +99,14 @@ describe('encodeReplayEvents() / decodeReplayEvents()', () => {
     expect('merged' in decoded[0]).toBe(false);
     expect('parts' in decoded[0]).toBe(false);
     expect('removedParts' in decoded[0]).toBe(false);
+  });
+
+  it('carries an event seen by the guests besides those it names, and grows the guests on no other', () => {
+    const seen: ReplayEvent = { ...moveEvent, visibility: { kind: 'direct', to: ['alice'], guests: true } };
+    const [carried, named] = decodeReplayEvents(encodeReplayEvents([seen, chatEvent]));
+
+    expect(carried.visibility).toEqual({ kind: 'direct', to: ['alice'], guests: true });
+    expect(named.visibility).toEqual({ kind: 'direct', to: ['alice'] });
   });
 
   it('carries the parts that came and went with a piece', () => {

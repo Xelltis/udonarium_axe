@@ -2,7 +2,7 @@ import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { draftOfSlot, HotbarSlotDraft } from '@axe/domain/hotbar/hotbar-draft';
-import { encodeHotbarPayload } from '@axe/domain/hotbar/hotbar-payload';
+import { encodeHotbarPayload, HotbarStep } from '@axe/domain/hotbar/hotbar-payload';
 import { holdsHotbarCell, HotbarCell } from '@axe/domain/hotbar/hotbar-size';
 import { HotbarSlot } from '@axe/domain/hotbar/hotbar-slot';
 
@@ -97,12 +97,38 @@ export class Hotbar extends ObjectNode {
    * bar having been emptied twice and only the last emptying remembered.
    */
   displace(): void {
-    const standing = this.slots.map((slot) => ({
+    this.setAside();
+    for (const slot of this.slots) slot.destroy();
+  }
+
+  /**
+   * Puts slots onto one page in place of whatever stood there, as a page taken from the chat lands,
+   * and answers how many were put. What stood on the bar is kept first, for putting straight back
+   * with `restoreDisplaced`, as a file read in keeps it; the rest of the bar is left as it is.
+   */
+  replacePage(page: number, slots: readonly { slotIndex: number; draft: HotbarSlotDraft }[]): number {
+    if (!this.holds(page, 0)) return 0;
+    this.setAside();
+    for (const slot of this.slotsOn(page)) slot.destroy();
+    return slots.filter((slot) => this.put(page, slot.slotIndex, slot.draft) !== null).length;
+  }
+
+  /** Keeps what stands on the bar now for putting back, unless what the reader built is kept already. */
+  private setAside(): void {
+    if (this.displaced !== null) return;
+    this.displaced = this.slots.map((slot) => ({
       cell: { page: slot.pageNo, slotIndex: slot.slotNo },
       draft: draftOfSlot(slot),
     }));
-    if (this.displaced === null) this.displaced = standing;
-    for (const slot of this.slots) slot.destroy();
+  }
+
+  /**
+   * The slot a step of a group names: the slot itself, and failing that the cell it sat in, as a
+   * bar read in from a file made its slots afresh under new identifiers.
+   */
+  slotOfStep(step: HotbarStep): HotbarSlot | null {
+    const named = step.slotIdentifier ? this.slots.find((slot) => slot.identifier === step.slotIdentifier) : undefined;
+    return named ?? this.slotAt(step.page, step.slotIndex);
   }
 
   /** Puts back what the last file read displaced, and says whether there was anything. */

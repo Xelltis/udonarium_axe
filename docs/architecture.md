@@ -12,7 +12,7 @@
 | [同期と通信](architecture/sync-and-network.md)               | 同期オブジェクトの版、カタログの交換、送り方、部屋のサーバー、再描画と起動の順   |
 | [保存と素材](architecture/save-and-assets.md)                | 保存データの形、旧データとの互換、素材の識別と共有、新しい種類のファイルの足し方 |
 | [役割・公開範囲・言語](architecture/permissions-and-i18n.md) | 役割、公開範囲と秘匿、新しい機能で決めること、i18n                               |
-| [卓の描画・入力・音](architecture/rendering-and-input.md)    | 床に敷く絵、画質、canvasの卓の押下、重ね順、別ウィンドウ、音の経路               |
+| [卓の描画・入力・音](architecture/rendering-and-input.md)    | 床に敷く絵、卓の範囲、画質、canvasの卓の押下、重ね順、別ウィンドウ、音の経路     |
 
 ## 全体像
 
@@ -212,7 +212,7 @@ this.objectChange.onObjectChangedForAlias(
 として純関数で実装する。コンポーネント本体は短く保ち、メニュー構築はspecを書いて挙動を固定する。
 複数のfeatureが使う項目の組み立ては`application/ui/`に置く。ロック・オンオフ・高さの項目（`tabletop-context-menu-actions.ts`）、
 壁のある卓で別の面へ移す項目（`surface-switch-context-menu.ts`）、一覧の行の並べ替え（`reorder-context-menu.ts`）、
-重なったコマ（`overlap-context-menu.ts`）、複数選択（`multi-selection-context-menu.ts`）がある。
+重なったコマ（`overlap-context-menu.ts`）、複数選択（`multi-selection-context-menu.ts`）、コマの絵の画像効果（`picture-effect-context-menu.ts`。コマ1つのメニューと複数選択が使う）がある。
 
 ```typescript
 export function buildXxxContextMenu(
@@ -244,18 +244,19 @@ export function buildXxxContextMenu(
 
 どの層でも要る小さな処理は、写しを作らず次の部品を使う。
 
-| 用途                           | 部品                                                                                                                | 決まり                                                                                                                                                |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| localStorageの読み書き         | `core/storage/local-preference`の`readLocal` / `writeLocal`                                                         | 保存を拒むブラウザでも例外を投げない。キーは`core/storage/storage-keys`の`STORAGE_KEYS`に足す。利用者の設定が読めなくなるため、キーの文字列は変えない |
-| 呼び出しをまとめる             | `core/util/debounce`の`debounce` / `coalesce`                                                                       | `debounce`は最後の呼び出しから待って1回呼ぶ。`coalesce`は最初の呼び出しから待ち、その間の呼び出しを1回にまとめる                                      |
-| 待つ                           | `core/util/delay`の`delay`                                                                                          | 描画を待つときは`afterNextRender`を使う                                                                                                               |
-| 値を範囲に収める               | `core/util/clamp`の`clamp` / `clamp01` / `clampOr`                                                                  |                                                                                                                                                       |
-| 色の分解と透明度               | `core/util/hex-color`の`hexChannels` / `withAlpha`                                                                  |                                                                                                                                                       |
-| 画像の読み込み                 | `core/util/load-image`の`loadImage` / `ImageCache`                                                                  |                                                                                                                                                       |
-| 要素の大きさの監視             | `core/util/observe-size`の`observeSize`                                                                             |                                                                                                                                                       |
-| UUID                           | `core/util/uuid`の`generateUuid`                                                                                    |                                                                                                                                                       |
-| ポインタの捕捉とドラッグの判定 | `core/input/pointer-capture`の`capturePointer` / `releasePointer`、`core/input/drag-threshold`の`DRAG_THRESHOLD_PX` |                                                                                                                                                       |
-| コマの中心                     | `domain/tabletop/move/piece-on-grid`の`pieceCentreOf`                                                               | サイズ0のコマは点として扱う                                                                                                                           |
-| ヘクス卓かどうか               | `domain/tabletop/hex-geometry`の`isHexGrid` / `isFlatTopGrid`                                                       | `GridType`の値を直接比べない                                                                                                                          |
-| 部屋のルール                   | `application/tabletop/room-rules.service`の`RoomRulesService`                                                       |                                                                                                                                                       |
-| 役割による可否                 | `application/permission/role-permission.service`の`RolePermissionService`                                           |                                                                                                                                                       |
+| 用途                           | 部品                                                                                                                 | 決まり                                                                                                                                                |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| localStorageの読み書き         | `core/storage/local-preference`の`readLocal` / `writeLocal`                                                          | 保存を拒むブラウザでも例外を投げない。キーは`core/storage/storage-keys`の`STORAGE_KEYS`に足す。利用者の設定が読めなくなるため、キーの文字列は変えない |
+| 呼び出しをまとめる             | `core/util/debounce`の`debounce` / `coalesce`                                                                        | `debounce`は最後の呼び出しから待って1回呼ぶ。`coalesce`は最初の呼び出しから待ち、その間の呼び出しを1回にまとめる                                      |
+| 待つ                           | `core/util/delay`の`delay`                                                                                           | 描画を待つときは`afterNextRender`を使う                                                                                                               |
+| 値を範囲に収める               | `core/util/clamp`の`clamp` / `clamp01` / `clampOr`                                                                   |                                                                                                                                                       |
+| 色の分解と透明度               | `core/util/hex-color`の`hexChannels` / `withAlpha`                                                                   |                                                                                                                                                       |
+| 画像の読み込み                 | `core/util/load-image`の`loadImage` / `ImageCache`                                                                   |                                                                                                                                                       |
+| 要素の大きさの監視             | `core/util/observe-size`の`observeSize`                                                                              |                                                                                                                                                       |
+| UUID                           | `core/util/uuid`の`generateUuid`                                                                                     |                                                                                                                                                       |
+| ポインタの捕捉とドラッグの判定 | `core/input/pointer-capture`の`capturePointer` / `releasePointer`、`core/input/drag-threshold`の`DRAG_THRESHOLD_PX`  |                                                                                                                                                       |
+| 要素かどうかとその文書         | `core/util/dom-node`の`isElementNode` / `isHtmlElement` / `isHtmlTag` / `isMouseEvent` / `documentOf` / `elementsAt` | 別ウィンドウの要素はそのウィンドウの型の物なので、DOMの型に`instanceof`で聞かない。グローバルの`document`も読まない                                   |
+| コマの中心                     | `domain/tabletop/move/piece-on-grid`の`pieceCentreOf`                                                                | サイズ0のコマは点として扱う                                                                                                                           |
+| ヘクス卓かどうか               | `domain/tabletop/hex-geometry`の`isHexGrid` / `isFlatTopGrid`                                                        | `GridType`の値を直接比べない                                                                                                                          |
+| 部屋のルール                   | `application/tabletop/room-rules.service`の`RoomRulesService`                                                        |                                                                                                                                                       |
+| 役割による可否                 | `application/permission/role-permission.service`の`RolePermissionService`                                            |                                                                                                                                                       |

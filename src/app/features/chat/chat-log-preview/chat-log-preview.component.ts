@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { VisibleChatTabsService } from '@axe/application/chat/visible-chat-tabs.service';
 import { SaveDataService } from '@axe/application/file/save-data.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -38,6 +39,7 @@ export class ChatLogPreviewComponent {
   private readonly visibleTabs = inject(VisibleChatTabsService);
   private readonly preference = inject(ChatLogStylePreferenceService);
   private readonly t = inject(TRANSLATE_FN);
+  private readonly tabNames = inject(ChatTabNameService);
 
   readonly styles = CHAT_LOG_STYLES;
   readonly swatches = CHAT_LOG_STYLE_SWATCHES;
@@ -113,7 +115,7 @@ export class ChatLogPreviewComponent {
     if (tabs.length < 1 || this.isSaving()) return;
     this.isSaving.set(true);
     try {
-      const label = scope === 'all' ? this.t('feature.chat.tabSetting.allTabsLogName') : tabs[0].name;
+      const label = scope === 'all' ? this.t('feature.chat.tabSetting.allTabsLogName') : this.tabNames.nameOf(tabs[0]);
       await this.saveDataService.saveChatLog(this.effectiveStyle(), scope, tabs, label, {
         omitDeleted: this.omitDeleted(),
       });
@@ -146,7 +148,7 @@ export class ChatLogPreviewComponent {
     }));
     const sample = trimmed.every((each) => each.chatMessages.length === 0);
     const limited = !sample && spoken.some((each) => each.chatMessages.length > CHAT_LOG_PREVIEW_LIMIT);
-    const tabs = sample ? [buildChatLogPreviewSample(this.t, tab?.name ?? '')] : trimmed;
+    const tabs = sample ? [buildChatLogPreviewSample(this.t, tab ? this.tabNames.nameOf(tab) : '')] : trimmed;
 
     const images = await this.saveDataService.prepareChatLogImages(tabs);
     if (count !== this.loadCount) return;

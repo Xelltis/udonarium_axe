@@ -27,9 +27,19 @@
 
 ## 共有メモ
 
-- **整形表示** — `TextNote.textFormat`（`''`は通常、`'formatted'`は整形）。本文は書き換えないので、切り替えても文字は1字も変わらない。描画は自前の行単位のレンダラ`ui/text-decoration/format-note-text`で、行頭の`#`〜`###`の見出し、`- `と`1. `のリスト、`> `の引用、バッククォートのコードとフェンス、ルビ、URLのリンクを読む。`*`や`_`の強調は読まない（`2*3`のような式を崩すため）。先に全文をエスケープしてから決まったタグで包むので、書いた内容がスクリプトの実行や画像の読み込みにならない。リンクは生の文から`linkifyjs`の`find`で拾い、できたHTMLを読み直さない。markedを入れなかったのは、卓上のメモの部品が初期バンドルに入り、予算の残りをほぼ使い切るため。卓上・シート・概要パネルで同じ表示になる
+- **整形表示** — 本文を整形して描くかは`TextNote.textFormat`（`''`は通常、`'formatted'`は整形）に持つ。読み方と描き方はシートの長文・カード・マスクと同じ部品を通る（[長い文の整形表示](#長い文の整形表示)）
 - **高さの制限** — `limitHeight`のときは、読む表示の外枠にも`max-height`（`height`×マス）を付け、本文は枠の中でスクロールする。編集中の入力欄は中身に合わせて伸び、同じ上限で止まる
 - **裏から見たメモ** — 直立させたメモを裏から見ると、題名と本文は見えず、メモの紙の色（パネルの背景色、テーマの`--ui-panel-bg`）がその不透明度で見える。メモの部品が絵を撮るときにパネルの背景色を読んで渡し（`pictureForCanvas`の`paper`、`paintedColorOf`）、canvasは表の絵と同じ位置に逆向きの色だけのスプライト（`#back`）を重ねる（`textNoteSprites`）。背景に画像を敷いたメモも、裏は色だけにする。寝かせたメモには裏を描かない
+
+## 長い文の整形表示
+
+- **選んだ物だけ** — 共有メモの本文、シートの長文の項目、カードの表の文章と裏の文字、マップマスクの文字は、物や項目ごとに「整形」を選んだときだけ整形して描く。選ばなければ前と同じ描き方のまま。共有メモは`TextNote.textFormat`に、ほかは文字を持つ`DataElement`の属性`cs-text-format`（`DataElement.isFormatted`）に`formatted`を書き、通常に戻すと属性を消す。文字そのものは書き換えないので、切り替えても1字も変わらない
+- **読み方は1か所** — 行頭の記号は`domain/data/formatted-text`の`formattedBlocksOf`だけが読む。読むのは`#`〜`###`の見出し、`- `と`1. `のリスト、`>`の引用、` ``` `で挟んだコード、空行で分かれる段落で、番号付きのリストは最初の項目の数字から振る。行の中のバッククォートのコードは`formattedRunsOf`が切り出す。`*`や`_`の強調は読まない（`2*3`のような式を崩すため）
+- **HTMLにする所** — `ui/text-decoration/formatted-text-html`の`formattedTextHtml`。行の中はチャットと同じ装飾とルビ（`decorateChatRuns`・`rubyAndStampMarkup`）を通すので、チャットと別の読み方を持たない。段落と引用は複数の行を1つの文として装飾するので、`[赤]`を次の行で閉じてもチャットと同じく効く。先に全文をエスケープし、決まったタグだけで包むので、書いた内容がスクリプトの実行や画像の読み込みにならない。リンクは生の文から`linkifyjs`の`find`で拾い、できたHTMLを読み直さない。カードとマスクは押せない絵の上に描くので、リンクを作らない（`links: false`）。markedを入れなかったのは、卓上のメモの部品が初期バンドルに入り、予算の残りをほぼ使い切るため
+- **卓の上の見た目** — メモ・カード・マスクはページに描いた部品を絵にしてcanvasに貼る（`pictureForCanvas`）ので、3Dの卓・ヘクスの卓・一人称・2Dモードのどれでも同じ見た目になる。カードとマスクは中央揃えの文字に合わせて`.note-formatted-compact`で描き、リストの印を内側に置き、引用は文字の色のままにする
+- **シートと切り替え** — 切り替えは共通の`ui/components/text-format-switch`で、共有メモとカードとマスクのシート、編集中の長文欄の上、行の「⋯」から開く項目の設定にある。シートの長文は整形した文を押すと入力欄に替わり、欄から離れると整形に戻る。リンクを押したときと値を固定した行（チャットパレットの表示）では替わらない。見学のシートとポップアップは整形した文を読むだけ
+- **リプレイ動画** — 動画のメモはcanvasに直接書くので、出せるのはブロックの形だけにした。見出しは大きく太く、リストは`•`か番号、引用は左の線と字下げ、コードは等幅で書く。行の中の装飾とルビは、整形しないメモと同じく書いたとおりの記号で出す（`replay-board-painter`の`formattedNoteLines`）。マスクとカードの文字は、もとから動画に描かない
+- **セーブ互換** — 属性は省ける値なので、属性の無い古い部屋は通常で読む。古い版は知らない属性を持ったまま送り返すので、版の混ざった卓でも整形の印は消えない。古い版の画面では記号のまま見える。部屋のサーバーは属性の中身を見ずに運ぶので、プロトコルの版は上げない
 
 ## ホワイトボード
 
@@ -48,3 +58,15 @@
 - **コイン** — `Coin`（`domain/coin/coin`、`@SyncObject('coin')`）。SyncVarは`face`（`front`か`back`、既定`front`）・`isLock`・`rotate`・`zindex`で、大きさ（未設定は1マス）は共通データに、表と裏の画像は画像データに持つ。卓の右クリック「コインを作成」で置き、コインの右クリックの「コインを投げる」、今の面に応じた「表にする」か「裏にする」、「コインを編集」で扱う
 - **投げる** — `CoinFlipService.flip`（`application/coin/coin-flip.service`）が表と裏を1/2ずつの確率で選ぶので、前と同じ面が出ることもある。`callFlipCoin`で全員の画面のコインを回し、自分の画面ではネットワークの往復を待たずに回し始める（`ObjectChangeService.notifyCoinFlipped`）。900ms後、投げた人が読んでいるチャットタブへ「{{who}} が {{name}} を投げました → {{face}}」をシステムメッセージとして送り、その時点でコインが消えていれば送らない。表か裏かは2面のダイスと同じなので、ダイスと同じく読んでいるタブに出す
 - **絵のない面** — 画像を設定しない面は金色のコインとして描き、表には星と光の筋を、裏には月桂樹の葉を刻む（`domain/coin/coin-emblem`。描くのは`infrastructure/table-3d/coin-sides`）
+
+## 敷き絵
+
+- **種類** — `FloorPicture`（`domain/tabletop/floor-picture`、`@SyncObject('floor-picture')`、テーブルの子）。SyncVarは`isLock`・`rotate`・`zindex`で、名前・幅と高さ（マス）・不透明度は共通データに、画像は画像データに持つ（マスクと同じ形）。位置は回す前の北西の角（`location`）で、回転は中心のまわりにかける。高さ・重力・面の切り替えは持たない
+- **決まりの置き場** — 置く・変える・消すことのできる席は`FloorPictureService.canEdit`の1か所で決める（今は卓を変えられる席で、GMとPL）。動かす・回す・自分のメニューを開くために掴めるのは`canTake`で、変えられる席にとって固定していない敷き絵だけになる。作成メニュー・ドック・シート・メニュー・GMの一覧・AIの種類・範囲選択・HUDの部品・当たり判定は、この2つを読む。置くのは`lay`だけで、見ているテーブルが替わったときと満杯のときは置かない。中心は、盤を描く形（`boardShapeOf`）の中に`nearestPointOnBoardShape`で保つ（ヘクスの盤では外周の外の点を一番近いマスの中心へ寄せる）。満杯かどうかは`hasRoomForFloorPicture`（伏せた物を含めて1テーブル64枚、`MAX_FLOOR_PICTURES`）で決め、置く・コピー・選択をまとめたコピー（1枚写すごとに数え直す）・AIの作成・1つの物のXMLのドロップがここを通る。`lay`は画面に何も出さない。満杯の知らせは人の操作の入口が`hasRoomOn`で出す
+- **64枚を超えたテーブル** — 2つの席が同時に置いたときや、部屋の読み込み・ほかのクライアントからの同期で64枚を超えたときは、重なり順で手前の64枚だけを敷く（`laidFloorPicturesOf`）。`TabletopService.floorPictures`がこの64枚を答え、描く物・当たり判定・範囲選択・HUDの部品・AIの一覧はどれもここを読む。GMのオブジェクト一覧には全部が出るので、どれかを消せば残りが敷かれる
+- **当たり判定** — `TablePickService.floorPictureTargets`は、`canTake`の敷き絵だけを、絵の透明な所を抜いた形で`everyTarget`と`targetsOf`に載せる。着地・衝突・三人称のカメラが使う`targets()`と`landingAt`には載せない。固定した敷き絵は当てず、卓のメニューに添える「敷き絵: 名前」の項は`lockedFloorPicturesAt`が拾う。押下の行き先は[卓の描画・入力・音](../architecture/rendering-and-input.md)にある
+- **描く順** — `floorPicturesOf`（`domain/tabletop/world/floor-pictures`）が重なり順（`zindex`。同じ値は識別子の順）で後ろから並べ、`FloorPictureLayer`（`infrastructure/table-3d/floor-picture-layer`）が盤の直後、地形の面より前に描く（`FLOOR_PICTURE_ORDER`）。盤と同じに光・影・暗闇を受け、深度は書かない。盤の形で切り、起伏に沿わせる。テクスチャの長辺は画質の組の`floorPicturePx`（標準と高は4096、軽は2048）まで縮め、元の画像は変えない。読み込んだ画素は、GPUに送ったあとページの側では手放す（`letGoOfPixelsOnceSent`。動く絵の各コマは除く）。盤・格子・地形との前後の決め方は[卓の描画・入力・音](../architecture/rendering-and-input.md)にある
+- **霧** — `TablePiecesService.isShown`は`VisionService.isFloorBoxHiddenByFog`で、全体が未踏の敷き絵をGMでない席から外す。描く物・当たり判定・範囲選択・AIの一覧は、どれもこの答えを読む。一部だけ未踏の敷き絵は描き、盤と同じ霧が掛かる
+- **伏せる** — `ConcealmentService`の`STASHED_KINDS`に入れ、テーブルの`BoardStash`へ移す。伏せた敷き絵はテーブルの子でなくなるので、`GameTable.floorPictures`に入らないが、枚数には数える（`floorPicturesHeldBy`）。戻すのはテーブルに敷いた敷き絵が64枚未満のときだけ（`ConcealmentService.hasRoomToReveal`）で、卓のメニューとスイッチは`revealByHand`で理由を知らせ、AIには理由を返す
+- **古い版** — 敷き絵を知る版は、`PeerCursor.floorPictureProtocol`を`1`にする（`markProtocols`）。`FloorPictureService.unawareSeats`は`ProtocolMarksService.seatsWithout`で、つながっているほかの席のうち印のない席を数える。その人数を、作成メニューとドックで置いたあとのスナックバー（`tellUnawareSeats`）とシートの欄の下に出し、卓の上・AIの道具・コピー・読み込みでは出さない（AIには`older_seats`の欄で返す）。地面の起伏と手札の一覧の知らせも、同じ`seatsWithout`で数える。古い版は`floor-picture`を読み飛ばすので、その席の保存・自動保存・テーブルの複製からは敷き絵が消える（[保存と素材](../architecture/save-and-assets.md#互換を守る決まり)）
+- **AI連携** — 汎用の道具の種類は`AgentBoardKinds`の`floor-picture`で、画面と同じ`FloorPictureService`を通る（[AI連携](ai-link.md)）

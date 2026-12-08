@@ -10,6 +10,7 @@ import {
   nameResources,
 } from '@axe/domain/character/import/system-profiles/psychofiction-appspot';
 import { PF_APPSPOT_SYSTEMS } from '@axe/domain/character/import/system-profiles/psychofiction-systems';
+import { buildSatasupeAppspotCharacter } from '@axe/domain/character/import/system-profiles/satasupe-appspot-profile';
 import { buildStellarAppspotCharacter } from '@axe/domain/character/import/system-profiles/stellar-appspot-profile';
 
 /**
@@ -35,6 +36,10 @@ export function parseAppspotCharacterForSystem(parsed: unknown, systemHint?: str
   }
   if (slug === 'bbt') {
     const profile = buildBbtAppspotCharacter(parsed);
+    if (profile) return fillFromGeneral(profile, general);
+  }
+  if (slug === 'satasupe') {
+    const profile = buildSatasupeAppspotCharacter(parsed);
     if (profile) return fillFromGeneral(profile, general);
   }
   const pfConfig = PF_APPSPOT_SYSTEMS[slug];

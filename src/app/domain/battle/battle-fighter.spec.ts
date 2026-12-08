@@ -1,6 +1,8 @@
 import { fighterBetween } from '@axe/domain/battle/battle-fighter';
 import { FighterSource, readFighter, readingsDiffer } from '@axe/domain/battle/battle-reading';
+import { readPieceGaugeNames } from '@axe/domain/character/piece-gauge';
 import { DataElement, DataElementAttribute, DataElementType } from '@axe/domain/data/data-element';
+import { Config } from '@axe/domain/peer/config';
 
 describe('reading a fighter', () => {
   const created: DataElement[] = [];
@@ -47,6 +49,25 @@ describe('reading a fighter', () => {
       ['HP', 12, 20, true],
       ['所持金', 300, 9999, false],
     ]);
+  });
+
+  it('reads as bars the resources the room shows over every piece, its own names unless others are given', () => {
+    const san = resource('SAN', 40, 99, false);
+    const hp = resource('HP', 12, 20, false);
+    hp.setAttribute(DataElementAttribute.PIECE_GAUGE, 'false');
+    const hero = piece(resource('MP', 3, 9, false), san, hp);
+    const bars = (gaugeNames?: ReturnType<typeof readPieceGaugeNames>) =>
+      [...readFighter(hero, gaugeNames).resources.values()].filter((entry) => entry.bar).map((entry) => entry.name);
+
+    expect(bars(readPieceGaugeNames('MP,SAN,HP'))).toEqual(['MP', 'SAN']);
+
+    try {
+      Config.instance.pieceGaugeNames = 'SAN';
+      expect(bars()).toEqual(['SAN']);
+    } finally {
+      Config.instance.pieceGaugeNames = '';
+    }
+    expect(bars()).toEqual([]);
   });
 
   it('reads the picture the piece shows on the table, as the ICON of the sheet picks it', () => {
@@ -96,11 +117,29 @@ describe('reading a fighter', () => {
 
     expect(readingsDiffer(before, after)).toBe(true);
     expect(fighter.gauges).toEqual([
-      { name: 'HP', before: 12, after: 0, max: 20, inverted: false, color: '' },
-      { name: 'MP', before: 5, after: 5, max: 10, inverted: false, color: '' },
-      { name: '弾', before: 6, after: 5, max: 6, inverted: false, color: '' },
+      { name: 'HP', before: 12, after: 0, max: 20, inverted: false, color: '', hidesNumber: false },
+      { name: 'MP', before: 5, after: 5, max: 10, inverted: false, color: '', hidesNumber: false },
+      { name: '弾', before: 6, after: 5, max: 6, inverted: false, color: '', hidesNumber: false },
     ]);
     expect(fighter.defeated).toBe(true);
+  });
+
+  it('carries onto the stage which resources keep the number of a change back, each for its own field', () => {
+    const hp = resource('HP', 12, 20, true);
+    hp.setAttribute(DataElementAttribute.CHANGE_NUMBER_HIDDEN, 'true');
+    const mp = resource('MP', 5, 10, true);
+    mp.setAttribute(DataElementAttribute.CHANGE_NUMBER_HIDDEN, 'yes');
+    const hero = piece(hp, mp);
+    const before = readFighter(hero);
+    hp.currentValue = 4;
+    mp.currentValue = 2;
+
+    const fighter = fighterBetween(before, readFighter(hero), { enabled: false, resource: '' });
+
+    expect(fighter.gauges.map((gauge) => [gauge.name, gauge.hidesNumber])).toEqual([
+      ['HP', true],
+      ['MP', false],
+    ]);
   });
 
   it('brings nobody down while the room has going down turned off, or by another resource', () => {

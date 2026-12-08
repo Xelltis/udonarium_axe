@@ -66,7 +66,7 @@ export class AmbienceService {
   });
 
   readonly weather = computed<WeatherAmbience | null>(() => {
-    const table = this.tabletopService.currentTableVersion();
+    const table = this.tabletopService.currentTableFields();
     if (!isAmbienceKind(table.weatherKind)) return null;
     return {
       kind: table.weatherKind,

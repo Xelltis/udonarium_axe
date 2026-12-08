@@ -26,6 +26,17 @@ export interface Table3dQualityPlan {
   readonly modelDetail: 'full' | 'plain';
   /** Whether a model plays the motion it stands in, rather than holds its first pose. */
   readonly standingMotion: boolean;
+  /**
+   * The longest side a picture laid on the floor is drawn at, in pixels: one larger is drawn brought
+   * down to it, its file left as it is.
+   */
+  readonly floorPicturePx: number;
+  /**
+   * How the effects laid on the pieces' pictures are drawn, on the pictures and on the pieces' models:
+   * moving with every frame, an edge glowing round a picture read from twelve points round each point
+   * of it, or moving thirty times a second, the edge read from four and fainter.
+   */
+  readonly pictureEffects: 'full' | 'light';
 }
 
 export const TABLE_3D_QUALITY: Readonly<Record<Table3dQuality, Table3dQualityPlan>> = {
@@ -36,6 +47,8 @@ export const TABLE_3D_QUALITY: Readonly<Record<Table3dQuality, Table3dQualityPla
     bloom: true,
     modelDetail: 'full',
     standingMotion: true,
+    floorPicturePx: 4096,
+    pictureEffects: 'full',
   },
   standard: {
     shadowedLights: 2,
@@ -44,6 +57,8 @@ export const TABLE_3D_QUALITY: Readonly<Record<Table3dQuality, Table3dQualityPla
     bloom: true,
     modelDetail: 'full',
     standingMotion: true,
+    floorPicturePx: 4096,
+    pictureEffects: 'full',
   },
   light: {
     shadowedLights: 0,
@@ -52,6 +67,8 @@ export const TABLE_3D_QUALITY: Readonly<Record<Table3dQuality, Table3dQualityPla
     bloom: false,
     modelDetail: 'plain',
     standingMotion: false,
+    floorPicturePx: 2048,
+    pictureEffects: 'light',
   },
 };
 

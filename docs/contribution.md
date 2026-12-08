@@ -121,6 +121,7 @@ Web Workerは起動する側のファイルと一緒に読み込まれるもの�
 演出の見た目は`e2e/visual/`のスクリーンショット比較で守る。
 `npx playwright test --project=visual-webgl2`と`--project=visual-webgpu`が、卓をWebGL2とWebGPUで描いて
 `e2e/visual/__screenshots__/webgl2/`と`webgpu/`の基準画像と比べる。2つは順に1つずつ流す。パネルやツールバーのようにページだけを撮る場面は、卓の描き方で絵が変わらないのでWebGL2側でだけ撮る。時計を止め、アニメーションを終端まで送ってから撮るので、同じ機械なら同じ絵になる。
+撮る前に描き上がったかを確かめるときは、canvasを直接読まず、写しから読む`canvasPrint`（`e2e/visual/fixtures.ts`）を使う。Chromeは何度も読み出された2Dのcanvasを以後CPUで描くので、直接読むと、待った長さしだいで文字や縁の描かれ方が変わる。
 基準画像は手元のChromiumで作ってコミットし、CIでは回さない。
 見た目を変えるつもりの変更で差分が出たら`--update-snapshots`で撮り直し、何がどう変わったかを
 コミット本文に書く。差分の理由が言えないなら、それは退行として直す。
@@ -220,8 +221,8 @@ Web Workerは起動する側のファイルと一緒に読み込まれるもの�
 - **`npm audit`は0件を保つ**（`website/`も同じ）
 - 直せるものは`overrides`に固定版を書いて上げる（`npm audit fix`に任せると別の依存まで動く）
 - **`npm`は`tools/npm-stub`に差し替えてある**。`@semantic-release/npm`が同梱するnpm CLIの
-  `bundleDependencies`（`tar` / `undici` / `ip-address` / `brace-expansion`）は`overrides`が届かず、
-  修正済みの同梱物を持つnpmもまだ出ていないため。差し替えても動く理由と戻し方は
+  `bundleDependencies`（`tar` / `glob` / `minimatch`など）は`overrides`が届かず、
+  修正済みの同梱物を持つnpmもまだ出ていないため。差し替えの書き方、差し替えても動く理由と戻し方は
   [tools/npm-stub/README.md](../tools/npm-stub/README.md)を参照
 - **`semantic-release`をdevDependenciesから外さないこと**。`npx semantic-release`はローカルの解決を
   使うので、外すと`overrides`の`undici`が効かなくなり、リリース時のzipアップロードが落ちる

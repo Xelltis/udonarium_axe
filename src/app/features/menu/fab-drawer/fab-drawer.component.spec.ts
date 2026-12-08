@@ -22,6 +22,7 @@ import { MenuCommandService } from '@axe/features/menu/menu-command.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
+import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import type { MockInstance } from 'vitest';
 
 describe('FabDrawerComponent', () => {
@@ -76,7 +77,7 @@ describe('FabDrawerComponent', () => {
       expect(fixture.nativeElement.querySelectorAll('[data-testid^="fab-entry-"]').length).toBe(0);
     });
 
-    it('offers the editor and a way to put every menu back, with nothing left on any of them', () => {
+    it('offers the editor and a way to put every menu back, with nothing left on any of them', async () => {
       emptyEveryMenu();
       fixture.detectChanges();
       const offered: string[] = [];
@@ -90,6 +91,7 @@ describe('FabDrawerComponent', () => {
       const button: HTMLElement = fixture.nativeElement.querySelector('[data-testid="fab-toggle"]');
       button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
 
+      await vi.waitFor(() => expect(offered).not.toEqual([]));
       expect(offered).toEqual([
         'メニューの編集',
         'すべてのメニューを初期配置に戻す',
@@ -99,7 +101,7 @@ describe('FabDrawerComponent', () => {
       ]);
     });
 
-    it('opens the guide to the features from there, whatever the arrangement says', () => {
+    it('opens the guide to the features from there, whatever the arrangement says', async () => {
       emptyEveryMenu();
       fixture.detectChanges();
       const opened: string[] = [];
@@ -116,10 +118,10 @@ describe('FabDrawerComponent', () => {
       const button: HTMLElement = fixture.nativeElement.querySelector('[data-testid="fab-toggle"]');
       button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
 
-      expect(opened).toEqual(['featureGuide']);
+      await vi.waitFor(() => expect(opened).toEqual(['featureGuide']));
     });
 
-    it('opens the editor from there, whatever the arrangement says', () => {
+    it('opens the editor from there, whatever the arrangement says', async () => {
       emptyEveryMenu();
       fixture.detectChanges();
       const opened: string[] = [];
@@ -136,7 +138,7 @@ describe('FabDrawerComponent', () => {
       const button: HTMLElement = fixture.nativeElement.querySelector('[data-testid="fab-toggle"]');
       button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
 
-      expect(opened).toEqual(['menuEditor']);
+      await vi.waitFor(() => expect(opened).toEqual(['menuEditor']));
     });
 
     describe('an entry of the drawer, right-clicked', () => {
@@ -329,6 +331,174 @@ describe('FabDrawerComponent', () => {
       expect(nav.querySelector('[data-testid="fab-entry-media"]')).toBeTruthy();
       expect(toggle.getAttribute('aria-expanded')).toBe('false');
       expect(toggle.getAttribute('aria-label')).toBe('メニューを開く');
+    });
+
+    it('stands at the edge of the screen while it is out, as passing, as its button always does, lasting', () => {
+      const drawer = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="fab-menu"]')!;
+      const nav = drawer.querySelector('nav')!;
+      fixture.componentInstance.fabOpen.set(true);
+      fixture.detectChanges();
+      expect(nav.getAttribute('data-screen-edge')).toBe('passing');
+      expect(drawer.hasAttribute('data-screen-edge')).toBe(true);
+      expect(drawer.getAttribute('data-screen-edge')).not.toBe('passing');
+
+      fixture.componentInstance.fabOpen.set(false);
+      fixture.detectChanges();
+
+      expect(nav.hasAttribute('data-screen-edge')).toBe(false);
+      expect(drawer.hasAttribute('data-screen-edge')).toBe(true);
+    });
+  });
+
+  describe('the drawer docked at an edge of the screen', () => {
+    let fixture: ComponentFixture<FabDrawerComponent>;
+    let root: HTMLElement;
+
+    const drawer = () => root.querySelector<HTMLElement>('[data-testid="fab-menu"]')!;
+    const nav = () => drawer().querySelector('nav')!;
+    const toggle = () => root.querySelector<HTMLButtonElement>('[data-testid="fab-toggle"]')!;
+
+    beforeEach(async () => {
+      localStorage.setItem(STORAGE_KEYS.menuState, JSON.stringify({ open: false, narrow: false, pinned: false }));
+      await TestBed.configureTestingModule({
+        imports: [FabDrawerComponent],
+        providers: [...TEST_PROVIDERS],
+      }).compileComponents();
+      PeerCursor.createMyCursor().role = PeerRole.Player;
+      fixture = TestBed.createComponent(FabDrawerComponent);
+      root = fixture.nativeElement as HTMLElement;
+      fixture.detectChanges();
+      await fixture.whenStable();
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    /** Stands the drawer docked at a side, as docking it there does. */
+    async function dockAt(side: 'left' | 'right' | 'top' | 'bottom'): Promise<void> {
+      const toolDock = fixture.debugElement.query(By.directive(ToolDockDirective)).injector.get(ToolDockDirective);
+      toolDock.docking.set({ spot: { side, order: 0 }, before: { left: 40, top: 40, width: 56, height: 56 } });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    it('stands out as the column of marks down a column, under its button, whichever way the seat has it', async () => {
+      await dockAt('left');
+
+      expect(drawer().classList).toContain('open');
+      expect(drawer().classList).toContain('flex-col-reverse');
+      expect(nav().classList).toContain('static!');
+      expect(nav().classList).not.toContain('invisible');
+      expect(root.querySelector('[data-testid="menu-sheet"]')).toBeNull();
+    });
+
+    it('stays out when its button is pressed, which opens what a right click on it offers, the way off its edge among it', async () => {
+      const offered: string[] = [];
+      vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(((
+        _point: unknown,
+        actions: { name: string }[]
+      ) => {
+        offered.push(...actions.map((action) => action.name));
+      }) as never);
+      await dockAt('right');
+      toggle().click();
+      fixture.detectChanges();
+
+      expect(drawer().classList).toContain('open');
+      expect(toggle().getAttribute('aria-expanded')).toBe('true');
+      expect(toggle().getAttribute('aria-label')).toBe('メニュー（押すか右クリックで編集・ドッキング解除）');
+      expect(offered).toContain('メニューの編集');
+      expect(offered.at(-1)).toBe('ドッキング解除');
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.menuState)!)).toMatchObject({ open: false });
+    });
+
+    it('stands its button at the head of the list as a row down a column and a handle across a band, named', async () => {
+      await dockAt('left');
+
+      expect(drawer().classList).toContain('border-ui-border-panel');
+      expect(nav().classList).toContain('border-0!');
+      expect(toggle().classList).toContain('w-full!');
+      expect(toggle().querySelector('[data-testid="fab-docked-head-name"]')?.textContent?.trim()).toBe('メニュー');
+
+      await dockAt('bottom');
+
+      expect(toggle().classList).toContain('flex-col!');
+      expect(toggle().classList).toContain('border-r!');
+      expect(toggle().querySelector('[data-testid="fab-docked-head-name"]')?.textContent?.trim()).toBe('メニュー');
+    });
+
+    it('lays its items out across a band, each mark with its name written under it', async () => {
+      await dockAt('top');
+      const items = [...nav().querySelectorAll<HTMLElement>('li[data-fab-node]')];
+
+      expect(drawer().classList).toContain('flex-row-reverse');
+      expect(nav().querySelector('ul')!.classList).toContain('flex');
+      expect(items.length).toBeGreaterThan(0);
+      for (const item of items) {
+        expect(item.classList).toContain('flex-col');
+        expect(item.classList).toContain('after:hidden');
+        expect(item.querySelector('[data-testid="fab-docked-name"]')?.textContent?.trim()).toBe(
+          item.getAttribute('aria-label')
+        );
+      }
+    });
+
+    it('lays its items out down a column as rows of a mark and its name, as wide as the column', async () => {
+      await dockAt('right');
+      const items = [...nav().querySelectorAll<HTMLElement>('li[data-fab-node]')];
+
+      expect(drawer().classList).toContain('items-stretch');
+      expect(nav().classList).toContain('w-full!');
+      expect(items.length).toBeGreaterThan(0);
+      for (const item of items) {
+        expect(item.classList).toContain('w-full!');
+        expect(item.classList).toContain('justify-start!');
+        expect(item.classList).toContain('after:hidden');
+        expect(item.querySelector('[data-testid="fab-docked-name"]')?.textContent?.trim()).toBe(
+          item.getAttribute('aria-label')
+        );
+      }
+    });
+
+    it('writes no names beside its marks while it floats, which show as the pointer rests on them', async () => {
+      await dockAt('left');
+      fixture.debugElement.query(By.directive(ToolDockDirective)).injector.get(ToolDockDirective).docking.set(null);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(nav().querySelector('[data-testid="fab-docked-name"]')).toBeNull();
+      expect(toggle().querySelector('[data-testid="fab-docked-head-name"]')).toBeNull();
+      expect(drawer().classList).not.toContain('border-ui-border-panel');
+      expect(toggle().classList).toContain('rounded-full');
+      expect(toggle().classList).not.toContain('w-full!');
+      expect(nav().querySelector('li[data-fab-node]')!.classList).not.toContain('after:hidden');
+    });
+
+    it('offers the way off its edge from its button, among what the button offers', async () => {
+      vi.spyOn(TestBed.inject(PointerDeviceService), 'isAllowedToOpenContextMenu', 'get').mockReturnValue(true);
+      const offered: string[] = [];
+      vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(((
+        _point: unknown,
+        actions: { name: string }[]
+      ) => {
+        offered.push(...actions.map((action) => action.name));
+      }) as never);
+      await dockAt('left');
+
+      toggle().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+
+      expect(offered.at(-1)).toBe('ドッキング解除');
+    });
+
+    it('goes back to the way the seat has it once it floats again', async () => {
+      await dockAt('bottom');
+      fixture.debugElement.query(By.directive(ToolDockDirective)).injector.get(ToolDockDirective).docking.set(null);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(drawer().classList).not.toContain('open');
+      expect(nav().classList).not.toContain('static!');
+      expect(toggle().getAttribute('aria-label')).toBe('メニューを開く');
     });
   });
 
@@ -610,6 +780,13 @@ describe('FabDrawerComponent', () => {
       expect(sheet()!.style.maxHeight).toBe(`${window.innerHeight - 60 + 48 - 12}px`);
     });
 
+    it('stands at the edge of the screen while it is out, rather than the column it keeps out of sight', async () => {
+      await drawn({ open: true, narrow: false, pinned: false });
+
+      expect(sheet()!.closest('menu-sheet')!.hasAttribute('data-screen-edge')).toBe(true);
+      expect(root.querySelector('nav')!.hasAttribute('data-screen-edge')).toBe(false);
+    });
+
     it('is made the narrow column of marks and back, kept for the next time', async () => {
       await drawn({ open: true, narrow: false, pinned: false });
 
@@ -826,7 +1003,7 @@ describe('FabDrawerComponent', () => {
         fixture.detectChanges();
       }
 
-      it('is still brought out by the key and from the drawer button, with the entry taken off', () => {
+      it('is still brought out by the key and from the drawer button, with the entry taken off', async () => {
         arrange([{ id: 'chat', command: 'chat' }]);
         expect(fixture.nativeElement.querySelector('[data-testid="fab-entry-buttonGuide"]')).toBeNull();
         // The key is heard by the guide's own handler, which the app starts beside the drawer.
@@ -846,7 +1023,7 @@ describe('FabDrawerComponent', () => {
         const button: HTMLElement = fixture.nativeElement.querySelector('[data-testid="fab-toggle"]');
         button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
 
-        expect(guide.shown()).toBe(true);
+        await vi.waitFor(() => expect(guide.shown()).toBe(true));
       });
 
       it('brings the guide out from inside a small menu it was moved into, under the name it was given', () => {

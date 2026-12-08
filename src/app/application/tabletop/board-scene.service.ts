@@ -181,7 +181,8 @@ export class BoardSceneService {
 
   /**
    * The table as it stands and what the room hears, as the fields of a scene: the table shown and
-   * every part of its look, and the music and background sounds only where the room plays any.
+   * every part of its look, and the music and background sounds only where the room plays any, a
+   * track held under a jingle that gives it back counted as playing.
    */
   capture(): Partial<BoardSceneFields> {
     const table = TableSelecter.instance.viewTable;
@@ -189,7 +190,7 @@ export class BoardSceneService {
       ? { tableIdentifier: table.identifier, tableName: table.name, ...captureTableLook(table) }
       : {};
     const jukebox = this.objectStore.get<Jukebox>('Jukebox');
-    if (jukebox && jukebox.isPlaying === true && jukebox.audioIdentifier) {
+    if (jukebox?.keepsPlaying && jukebox.audioIdentifier) {
       const chosen = jukebox.playlistIdentifier ? jukebox.playlist : null;
       if (chosen && !chosen.isDefault && chosen.hasEntry(jukebox.audioIdentifier)) {
         Object.assign(fields, {
@@ -243,20 +244,20 @@ export class BoardSceneService {
   }
 
   /**
-   * Puts the scene's music on, leaving a track already playing to go on rather than start again,
-   * and a playlist already playing through to go on with it.
+   * Puts the scene's music on, leaving a track that goes on, playing or held under a jingle that
+   * gives it back, to go on rather than start again, and a playlist playing through to go on with it.
    */
   private putOnMusic(bgm: SceneBgm): void {
     const jukebox = this.objectStore.get<Jukebox>('Jukebox');
     if (!jukebox) return;
     const launcher = this.objectStore.get<CutInLauncher>('CutInLauncher');
     if (bgm.mode === 'stop') {
-      if (jukebox.isPlaying === true || jukebox.audioIdentifier) jukebox.stop();
+      if (jukebox.isSounding || jukebox.audioIdentifier) jukebox.stop();
       return;
     }
     if (bgm.mode === 'track') {
       if (jukebox.audioIdentifier === bgm.identifier) {
-        if (jukebox.isPlaying !== true) jukebox.resume();
+        if (!jukebox.keepsPlaying) jukebox.resume();
         return;
       }
       if (!isMusic(bgm.identifier)) return;
@@ -267,7 +268,7 @@ export class BoardSceneService {
     const playlist = findByReference(Playlist.all(), bgm.identifier, bgm.name)?.thing ?? null;
     if (!playlist || playlist.entries.length < 1) return;
     const goesOn =
-      jukebox.isPlaying === true &&
+      jukebox.keepsPlaying &&
       jukebox.playlist?.identifier === playlist.identifier &&
       jukebox.queue.includes(jukebox.audioIdentifier);
     if (goesOn) return;

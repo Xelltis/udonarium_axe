@@ -1,7 +1,8 @@
-import { computed, inject, Injectable, InjectionToken, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { readKeyframeBytes } from '@axe/application/replay/replay-keyframe-bytes';
 import { ReplayLibraryService } from '@axe/application/replay/replay-library.service';
 import { ReplayStagingService } from '@axe/application/replay/replay-staging.service';
+import { BEFORE_BOARD_MODE, ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { MotionService } from '@axe/application/ui/motion.service';
 import { Logger } from '@axe/core/logging/logger';
 import { setNetworkIsolated } from '@axe/core/network/network-isolation';
@@ -36,6 +37,7 @@ import {
   type ReplayObjectSnapshot,
 } from '@axe/domain/replay/replay-keyframe';
 import { applyReplayEvents, applyReplayPatch, indexOfSeq } from '@axe/domain/replay/replay-patch';
+import { mayTellReplayOrigin } from '@axe/domain/replay/replay-read-back';
 import {
   buildReplayRoute,
   easeInOut,
@@ -49,18 +51,6 @@ export const REPLAY_SLIDE_BASE_MS = 260;
 export const REPLAY_SLIDE_PER_PX_MS = 1.4;
 export const REPLAY_SLIDE_MAX_MS = 1_600;
 export const REPLAY_TRAIL_LINGER_MS = 900;
-
-export interface ReplayRouteTrail {
-  identifier: string;
-  points: readonly ReplayRoutePoint[];
-  progress: number;
-}
-
-/**
- * Takes what is still due of the table's automatic save, before a replay's board is shown in its
- * place: nothing is saved while the board is, and a reload or a leave meanwhile would lose it.
- */
-export const BEFORE_BOARD_MODE = new InjectionToken<() => Promise<void>>('BEFORE_BOARD_MODE');
 
 export const REPLAY_AUTO_PLAY_BASE_MS = 1_200;
 export const REPLAY_AUTO_PLAY_MAX_MS = 4_000;
@@ -80,17 +70,20 @@ export class ReplayPlaybackService {
   private readonly beforeBoardMode = inject(BEFORE_BOARD_MODE, { optional: true });
   private readonly imageStorage = inject(ImageStorage);
   private readonly audioStorage = inject(AudioStorage);
+  private readonly written = inject(ReplayStateService).playbackSignals();
 
-  private readonly _recordingId = signal<number | null>(null);
+  private readonly _recordingId = this.written.recordingId;
   private readonly _manifest = signal<ReplayManifest | null>(null);
   private readonly _events = signal<readonly ReplayEvent[]>([]);
   private readonly _cursor = signal(-1);
-  private readonly _isBoardMode = signal(false);
+  private readonly _isBoardMode = this.written.boardMode;
   private readonly _isEnteringBoardMode = signal(false);
   private readonly _isSeeking = signal(false);
   private readonly _autoPlay = signal(false);
-  private readonly _routeTrail = signal<ReplayRouteTrail | null>(null);
+  private readonly _routeTrail = this.written.routeTrail;
   private readonly _cast = signal<readonly ReplayCastMember[]>([]);
+  private readonly _startBoard = signal<readonly ReplayObjectSnapshot[]>([]);
+  private readonly _opening = signal<{ readonly id: number; readonly progress: number } | null>(null);
 
   readonly recordingId = this._recordingId.asReadonly();
   readonly manifest = this._manifest.asReadonly();
@@ -103,12 +96,21 @@ export class ReplayPlaybackService {
   readonly autoPlay = this._autoPlay.asReadonly();
   readonly routeTrail = this._routeTrail.asReadonly();
   readonly cast = this._cast.asReadonly();
+  /** The board as it stood when the recording opens, which the cast is read from. Empty where none was saved. */
+  readonly startBoard = this._startBoard.asReadonly();
+  /** The recording being opened, while it is read; null while none is. */
+  readonly openingId = computed(() => this._opening()?.id ?? null);
+  /** How far the recording being opened has been read, from 0 to 1; 0 while none is being opened. */
+  readonly openingProgress = computed(() => this._opening()?.progress ?? 0);
 
   readonly isOpen = computed(() => this._recordingId() !== null);
   readonly currentEvent = computed(() => this._events()[this._cursor()] ?? null);
   readonly isAtStart = computed(() => this._cursor() <= 0);
   readonly isAtEnd = computed(() => this._cursor() >= this._events().length - 1);
 
+  /** The opening under way, which a later opening or a close stops. */
+  private opening: { readonly id: number; readonly stop: AbortController; readonly done: Promise<boolean> } | null =
+    null;
   private savedBoard: ReplayObjectSnapshot[] | null = null;
   /** The versions the live table's objects had as the board was first shown, to be put back as they were. */
   private savedVersions: Map<string, ObjectVersion> | null = null;
@@ -131,11 +133,44 @@ export class ReplayPlaybackService {
   /**
    * Opens a stored recording at its first event, closing whatever was open first.
    *
-   * Answers false, leaving nothing open, when the recording has no events.
+   * The recording is read a stretch at a time, the page going on meanwhile, with how far it has got told
+   * by {@link openingProgress}. Opening another, or closing, stops the reading where it has got to, and
+   * nothing of it is opened; opening the same one again while it is read waits for that reading.
+   * Answers false, leaving nothing open, when the recording has no events or its opening was stopped.
    */
-  async open(id: number): Promise<boolean> {
-    await this.close();
-    const { manifest, events } = await this.library.load(id);
+  open(id: number): Promise<boolean> {
+    if (this.opening?.id === id) return this.opening.done;
+    this.stopOpening();
+    const stop = new AbortController();
+    const done = this.read(id, stop.signal);
+    this.opening = { id, stop, done };
+    this._opening.set({ id, progress: 0 });
+    const settled = () => {
+      if (this.opening?.stop !== stop) return;
+      this.opening = null;
+      this._opening.set(null);
+    };
+    void done.then(settled, settled);
+    return done;
+  }
+
+  private async read(id: number, signal: AbortSignal): Promise<boolean> {
+    await this.closeRecording();
+    if (signal.aborted) return false;
+    let loaded: { manifest: ReplayManifest | null; events: ReplayEvent[] };
+    try {
+      loaded = await this.library.load(id, {
+        signal,
+        progress: (progress) => {
+          if (!signal.aborted) this._opening.set({ id, progress });
+        },
+      });
+    } catch (reason) {
+      if (signal.aborted) return false;
+      throw reason;
+    }
+    if (signal.aborted) return false;
+    const { manifest, events } = loaded;
     if (events.length < 1) {
       Logger.warn('[ReplayPlayback] 記録が空でした', id);
       return false;
@@ -144,8 +179,15 @@ export class ReplayPlaybackService {
     this._manifest.set(manifest);
     this._events.set(events);
     this._cursor.set(0);
-    await this.loadCast(id, events);
-    return true;
+    await this.loadCast(id, events, signal);
+    return !signal.aborted;
+  }
+
+  /** Stops the opening under way, if any, where its reading has got to. */
+  private stopOpening(): void {
+    this.opening?.stop.abort();
+    this.opening = null;
+    this._opening.set(null);
   }
 
   /**
@@ -160,8 +202,17 @@ export class ReplayPlaybackService {
     if (added.length > 0) this._manifest.set({ ...manifest, targets: [...manifest.targets, ...added] });
   }
 
-  /** Closes the recording, putting the live table back first if the board was being replayed. */
+  /**
+   * Closes the recording, putting the live table back first if the board was being replayed, and stops
+   * any recording still being opened.
+   */
   async close(): Promise<void> {
+    this.stopOpening();
+    await this.closeRecording();
+  }
+
+  /** Closes the recording that is open, leaving any opening under way as it is. */
+  private async closeRecording(): Promise<void> {
     this.stopAutoPlay();
     if (this._isBoardMode()) await this.exitBoardMode();
     this.staging.discard();
@@ -172,13 +223,17 @@ export class ReplayPlaybackService {
     this._events.set([]);
     this._cursor.set(-1);
     this._cast.set([]);
+    this._startBoard.set([]);
   }
 
-  private async loadCast(id: number, events: readonly ReplayEvent[]): Promise<void> {
+  /** Reads who is on the board the recording opens on, unless its opening was stopped meanwhile. */
+  private async loadCast(id: number, events: readonly ReplayEvent[], signal: AbortSignal): Promise<void> {
     try {
       const keyframe = await this.library.keyframeBefore(id, events[0]?.seq ?? 0);
       if (!keyframe) return;
       const snapshots = decodeReplayKeyframe(await readKeyframeBytes(keyframe.blob));
+      if (signal.aborted) return;
+      this._startBoard.set(snapshots);
       this._cast.set(collectReplayCast(snapshots));
     } catch (reason) {
       Logger.warn('[ReplayPlayback] 登場人物を読めませんでした', reason);
@@ -531,8 +586,13 @@ export class ReplayPlaybackService {
     });
   }
 
+  /**
+   * Slides a moved piece along its route, drawing the route behind it. A piece this reader could not see
+   * where it set out from (`mayTellReplayOrigin`) does not slide, and nothing of its route is drawn: it
+   * is set down where it went, as the table shows one stepping out of stealth or out of the dark.
+   */
   private startSlide(event: ReplayEvent): boolean {
-    if (!event.patch || !this.motion.enabled()) return false;
+    if (!event.patch || !this.motion.enabled() || !mayTellReplayOrigin(event, this.reader())) return false;
     const object = this.objectStore.get(event.patch.identifier);
     if (!object) return false;
 

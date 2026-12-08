@@ -95,6 +95,48 @@ export const FAB_GUIDE_DRAWER_CLASSES = '[@media(max-height:760px)]:w-14!';
 export const FAB_GUIDE_ROW_CLASSES = '[@media(max-height:760px)]:h-7!';
 
 /**
+ * One item of the drawer docked in a column at the left or the right: a row of its mark and its
+ * name, as wide as the column, the name written out in full and wrapped where it is long.
+ */
+export const FAB_DOCKED_COLUMN_ROW_CLASSES =
+  'size-auto! min-h-9 w-full! justify-start! gap-2 px-2 py-1 text-left text-[12px]/4 [&_i]:shrink-0';
+
+/**
+ * One item of the drawer docked in a band at the top or the bottom: its mark with its name under it,
+ * the name wrapped where it is long.
+ */
+export const FAB_DOCKED_BAND_ITEM_CLASSES =
+  'h-auto! min-h-11 w-auto! max-w-28 min-w-16 flex-col gap-0.5 px-1 py-1 text-center text-[10px]/3';
+
+/**
+ * The menu docked at an edge, drawn as one frame with its list: the frame the list floats in of
+ * itself is left off the list, and the button stands at its head.
+ *
+ * The frame cuts off nothing it holds. A small menu opened from an item hangs outside it, beside a
+ * column or under or over a band, and is placed against the frame itself, so a frame that cut off
+ * what overflows it would leave the small menu nowhere to be seen or pressed.
+ */
+export const FAB_DOCKED_FRAME_CLASSES =
+  'rounded-ui-lg border border-solid border-ui-border-panel bg-ui-panel shadow-ui-md';
+
+/** The list of the menu docked at an edge, which stands in the frame of the menu (see {@link FAB_DOCKED_FRAME_CLASSES}). */
+export const FAB_DOCKED_LIST_CLASSES = 'border-0! rounded-none! shadow-none! bg-transparent!';
+
+/**
+ * The button of the menu docked in a column: the row at the head of the list, its mark and the
+ * word for the menu, ruled off from the list under it.
+ */
+export const FAB_DOCKED_COLUMN_HEAD_CLASSES =
+  'm-0! size-auto! h-9! w-full! justify-start! gap-2 rounded-none! border-x-0! border-t-0! border-b! bg-transparent! px-3 text-left text-[12px] text-ui-dim! shadow-none! hover:text-ui-accent! [&_i]:text-[20px]!';
+
+/**
+ * The button of the menu docked in a band: a handle at the left of the list, its mark over the word
+ * for the menu, ruled off from the list beside it.
+ */
+export const FAB_DOCKED_BAND_HEAD_CLASSES =
+  'm-0! size-auto! min-w-16 flex-col! gap-0.5 self-stretch rounded-none! border-y-0! border-l-0! border-r! bg-transparent! px-2 text-[10px]/3 text-ui-dim! shadow-none! hover:text-ui-accent! [&_i]:text-[20px]!';
+
+/**
  * Where something opened from an item in the drawer is hung: beside the drawer, on the same side
  * the names of its items are written on, so it opens onto the screen rather than off it.
  */
@@ -132,4 +174,26 @@ export function fabSubmenuAnchor(opener: FabSubmenuOpenerBox): FabSubmenuAnchor 
     return { top: null, bottom: opener.drawerHeight - (opener.offsetTop + opener.height) };
   }
   return { top: opener.offsetTop, bottom: null };
+}
+
+/**
+ * Where something opened from an item of a drawer docked in a band at the top or the bottom of the
+ * screen is hung: under the band at the top and over the one at the bottom, onto the table, as far
+ * across as the item it is opened from (see `FabBandAnchor`).
+ */
+export function fabBandPopoverClasses(side: 'top' | 'bottom'): string {
+  return side === 'top' ? 'top-[calc(100%+10px)]' : 'bottom-[calc(100%+10px)]';
+}
+
+/**
+ * The side the names of the items of a drawer docked in a band are written on: under the items in
+ * the band at the top and over them in the one at the bottom, in the middle across each, as written
+ * beside them they would be written over the next.
+ */
+export function fabBandLabelClasses(side: 'top' | 'bottom'): string {
+  const across =
+    '[&_[data-label]]:after:left-1/2! [&_[data-label]]:after:-translate-x-1/2! [&_[data-label]]:after:translate-y-0!';
+  return side === 'top'
+    ? `${across} [&_[data-label]]:after:top-[calc(100%+10px)]!`
+    : `${across} [&_[data-label]]:after:top-auto! [&_[data-label]]:after:bottom-[calc(100%+10px)]!`;
 }

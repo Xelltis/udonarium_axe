@@ -1,5 +1,6 @@
 import { type DiceRollOutcome, parseDiceRollDetail } from '@axe/domain/dice/dice-roll-detail';
-import { isReplayBoardPieceAlias } from '@axe/domain/replay/replay-board-view';
+import { canRoleSeeHidden } from '@axe/domain/peer/peer-role';
+import { isReplayBoardPieceAlias } from '@axe/domain/replay/replay-board-kinds';
 import type { ReplayCutInScene } from '@axe/domain/replay/replay-cut-in-scene';
 import { expandSyncPaths, syncValueOf } from '@axe/domain/replay/replay-diff';
 import {
@@ -8,7 +9,12 @@ import {
   ReplayEventKind,
   type ReplayViewer,
 } from '@axe/domain/replay/replay-event';
-import { ReplayEventCategory, replayEventCategory } from '@axe/domain/replay/replay-event-category';
+import {
+  REPLAY_HIDDEN_NUMBER_FLAG,
+  ReplayEventCategory,
+  replayEventCategory,
+} from '@axe/domain/replay/replay-event-category';
+import { mayNameReplayThing } from '@axe/domain/replay/replay-read-back';
 import {
   buildReplayRoute,
   distanceBetween,
@@ -67,7 +73,13 @@ export interface ReplaySubtitleBox {
 export interface ReplayVideoCutIn {
   imageIdentifier: string;
   scene: ReplayCutInScene | null;
+  /** How long it is shown in the video, before the video's own bounds; 0 where it says nothing. */
   durationMs: number;
+  /**
+   * How long it stayed up on the day, in ms, as the room plays it (`playbackMsOf`), 0 where it stayed
+   * until closed: what its words telling the time count down from.
+   */
+  playbackMs: number;
 }
 
 export interface ReplayVideoTimelineOptions {
@@ -86,6 +98,8 @@ export interface ReplayVideoTimelineOptions {
   opening?: { title: string; subtitle: string } | null;
   /** Whether a line was said as a character, so their portrait may stand on the novel stage. */
   isCharacter?: (identifier: string) => boolean;
+  /** The name of the place a character was in as the recording began, such as the table or the graveyard. */
+  placeOf?: (identifier: string) => string;
   /** Where a character stands on the novel stage when the line does not say. */
   stageSlotOf?: (identifier: string) => number | null;
   /** The piece a part belonged to at a point in the recording, so its change shows over the piece. */
@@ -111,6 +125,11 @@ export interface ReplayStageFigure {
   isActive: boolean;
   isFlipped: boolean;
   isLeaving: boolean;
+  /**
+   * The effects its picture is drawn with, as the line it stands for kept them; empty for none, as
+   * for a line of a recording made before lines kept them.
+   */
+  pictureEffects: string;
 }
 
 interface ReplaySegmentBase {
@@ -138,6 +157,8 @@ export interface ReplayLineSegment extends ReplaySegmentBase {
   color: string;
   /** The speaker's own picture, for a face beside the subtitle. */
   portrait: string;
+  /** The effects the face is drawn with, as the line kept them; empty for none. */
+  portraitEffects: string;
   pages: readonly ReplayTimedPage[];
   stage: readonly ReplayStageFigure[];
 }
@@ -148,6 +169,8 @@ export interface ReplayDiceSegment extends ReplaySegmentBase {
   speaker: string;
   color: string;
   portrait: string;
+  /** The effects the face is drawn with, as the line its picture came from kept them; empty for none. */
+  portraitEffects: string;
   /** What the roll was for, as its roller wrote it. */
   comment: string;
   /** The working of the roll, each step as the dice bot wrote it. */
@@ -166,10 +189,20 @@ export interface ReplayChapterSegment extends ReplaySegmentBase {
   subtitle: string;
 }
 
-/** A short notice over the picture: a new round, whose turn it is. */
+/**
+ * A short notice over the picture: a new round, whose turn it is. Whose turn it is is named only where
+ * the line tells the viewer the name (`mayNameReplayThing`), and the board of that moment then too.
+ */
 export interface ReplayBannerSegment extends ReplaySegmentBase {
   kind: 'banner';
   text: string;
+  /**
+   * The piece the notice names, and what it says without the name, which is said instead where the
+   * board of that moment may not tell the viewer of the piece by name: one on the table it does not draw
+   * for them, or one off it that the table keeps from them (`ReplayBoardScene.named`). Absent where it
+   * names nobody, or the video is made for one who sees what is kept back.
+   */
+  subject?: { identifier: string; nameless: string };
 }
 
 /** A cut-in played across the screen. */
@@ -177,6 +210,10 @@ export interface ReplayCutInSegment extends ReplaySegmentBase {
   kind: 'cut-in';
   imageIdentifier: string;
   scene: ReplayCutInScene | null;
+  /** When it was played on the day, in ms since the epoch, which its words telling the time read from. */
+  recordedAt: number;
+  /** How long it stayed up on the day, in ms, 0 where it stayed until closed (`ReplayVideoCutIn.playbackMs`). */
+  playbackMs: number;
 }
 
 /** How a piece moves in a beat of the board. */
@@ -287,6 +324,8 @@ interface ChatLine {
   text: string;
   color: string;
   imageIdentifier: string;
+  /** The effects the speaker's picture showed as the line was said, as the line kept them; empty for none. */
+  pictureEffects: string;
   sendFrom: string;
   source: VnStageSource;
 }
@@ -296,6 +335,10 @@ class TimelineBuilder {
   private readonly timeOfSeq = new Map<number, number>();
   private readonly images = new Set<string>();
   private readonly stageWindow: VnStageSource[] = [];
+  /** Each character lines were said as, kept where the recording has moved it by the moment being laid out. */
+  private readonly speakers = new Map<string, { location: { name: string } }>();
+  /** Moves made while a line waited to be laid out, carried on once it is, so it is staged as it was said. */
+  private readonly movesWaiting: { speaker: { location: { name: string } }; place: string }[] = [];
   private readonly pacing: ReplayVideoPacing;
   private readonly speed: number;
   private readonly quietCapMs: number;
@@ -347,6 +390,7 @@ class TimelineBuilder {
   }
 
   private read(event: ReplayEvent, index: number): void {
+    this.followMove(event);
     if (event.kind === ReplayEventKind.MediaSoundEffect) {
       const roll = this.lastRoll;
       if (roll && event.t - roll.t <= DICE_SOUND_WINDOW_MS) this.timeOfSeq.set(event.seq, roll.startMs);
@@ -415,10 +459,22 @@ class TimelineBuilder {
         return;
       }
       case ReplayEventKind.TurnChange: {
-        const text = this.turnText(event);
+        const round = Number(event.detail['round'] ?? 0);
+        const told = event.targetId ? mayNameReplayThing(event, event.targetId, this.options.viewer) : false;
+        const name = event.targetId && told ? (this.options.nameOf?.(event.targetId, event.seq) ?? '').trim() : '';
+        const text = this.turnText(round, name);
         if (text.length < 1) return;
         const focus = event.targetId ? [event.targetId] : [];
-        this.push({ ...this.base(event.seq, index + 1, REPLAY_BANNER_MS, focus), kind: 'banner', text });
+        const subject =
+          event.targetId && name.length > 0 && !canRoleSeeHidden(this.options.viewer.role)
+            ? { identifier: event.targetId, nameless: this.turnText(round, '') }
+            : null;
+        this.push({
+          ...this.base(event.seq, index + 1, REPLAY_BANNER_MS, focus),
+          kind: 'banner',
+          text,
+          ...(subject ? { subject } : {}),
+        });
         return;
       }
       case ReplayEventKind.MediaCutIn: {
@@ -433,6 +489,8 @@ class TimelineBuilder {
           kind: 'cut-in',
           imageIdentifier: cutIn.imageIdentifier,
           scene: cutIn.scene,
+          recordedAt: event.at,
+          playbackMs: cutIn.playbackMs,
         });
         return;
       }
@@ -441,9 +499,7 @@ class TimelineBuilder {
     }
   }
 
-  private turnText(event: ReplayEvent): string {
-    const round = Number(event.detail['round'] ?? 0);
-    const name = event.targetId ? (this.options.nameOf?.(event.targetId, event.seq) ?? '').trim() : '';
+  private turnText(round: number, name: string): string {
     const { t } = this.options.text;
     if (name.length > 0 && round > 0) return t('feature.replay.video.roundTurn', { round, name });
     if (name.length > 0) return t('feature.replay.video.turn', { name });
@@ -465,6 +521,7 @@ class TimelineBuilder {
     const name = isSystem ? this.options.text.decode(rawName) : rawName;
     const sendFrom = String(field('sendFrom') ?? '');
     const imageIdentifier = String(event.detail['imageIdentifier'] ?? '');
+    const pictureEffects = String(field('pictureEffects') ?? '').trim();
     const isDice = event.kind === ReplayEventKind.ChatDice;
     if (text.length < 1) return null;
 
@@ -475,6 +532,7 @@ class TimelineBuilder {
       text,
       color: String(event.detail['messColor'] ?? ''),
       imageIdentifier,
+      pictureEffects,
       sendFrom,
       source: {
         name,
@@ -485,11 +543,48 @@ class TimelineBuilder {
         vnPortraitPos: Number(field('vnPortraitPos') ?? -1),
         isSystemMessage: isSystem,
         isDicebot: isDice,
-        isGameCharacter: sendFrom.length > 0 && (this.options.isCharacter?.(sendFrom) ?? false),
+        speaker: this.isCharacter(sendFrom) ? this.speakerAt(sendFrom) : null,
         isDiceCommand: false,
         emote: vnEmoteOf(code, raw),
+        pictureEffects,
       },
     };
+  }
+
+  private isCharacter(identifier: string): boolean {
+    return identifier.length > 0 && (this.options.isCharacter?.(identifier) ?? false);
+  }
+
+  /**
+   * A character as the stage reads it: the one record kept of it, which a move later in the
+   * recording carries on, so the stage of each moment stands it where it is by then.
+   */
+  private speakerAt(identifier: string): { location: { name: string } } {
+    let speaker = this.speakers.get(identifier);
+    if (!speaker) {
+      speaker = { location: { name: this.options.placeOf?.(identifier) ?? '' } };
+      this.speakers.set(identifier, speaker);
+    }
+    return speaker;
+  }
+
+  /**
+   * Carries a character to the place it goes, moved there or made there ({@link placeGoneTo}),
+   * whoever the video is made for: the stage is the same for everyone, as the novel mode's is, so a
+   * piece put out of sight, or made out of sight, is off it for all. A going made while a line waits
+   * to be laid out waits with it.
+   */
+  private followMove(event: ReplayEvent): void {
+    const identifier = event.targetId ?? '';
+    if (!this.isCharacter(identifier)) return;
+    const place = placeGoneTo(event);
+    if (place === null) return;
+    this.movesWaiting.push({ speaker: this.speakerAt(identifier), place });
+    if (!this.pendingCommand) this.carryMoves();
+  }
+
+  private carryMoves(): void {
+    for (const { speaker, place } of this.movesWaiting.splice(0)) speaker.location = { name: place };
   }
 
   /**
@@ -505,6 +600,7 @@ class TimelineBuilder {
     if (command.event.actorId !== dice.actorId || !sameTab || !soon) return null;
     if (!DICE_COMMAND.test(command.text.split(/\s+/)[0] ?? '')) return null;
     this.pendingCommand = null;
+    this.carryMoves();
     command.source.isDiceCommand = true;
     this.stageWindow.push(command.source);
     return command;
@@ -515,6 +611,7 @@ class TimelineBuilder {
     if (!line) return;
     this.pendingCommand = null;
     this.pushLine(line);
+    this.carryMoves();
   }
 
   private pushLine(line: ChatLine): void {
@@ -542,6 +639,7 @@ class TimelineBuilder {
       speaker: mode === 'speech' ? line.name : '',
       color: line.color,
       portrait: line.imageIdentifier,
+      portraitEffects: line.pictureEffects,
       pages: timed,
       stage,
     });
@@ -561,7 +659,8 @@ class TimelineBuilder {
     const result = steps.length > 1 ? steps[steps.length - 1] : (steps[0] ?? '');
     const speaker = command?.name || (roller ? roller[2].trim() : line.name);
     const comment = command ? commentOf(command.text) : '';
-    const portrait = command?.imageIdentifier || line.imageIdentifier;
+    const portraitLine = command?.imageIdentifier ? command : line;
+    const portrait = portraitLine.imageIdentifier;
     this.images.add(portrait);
     const sendFrom = command?.sendFrom ?? line.sendFrom;
     const rollerId = sendFrom || speaker;
@@ -580,6 +679,7 @@ class TimelineBuilder {
       speaker,
       color: command?.color || line.color,
       portrait,
+      portraitEffects: portraitLine.pictureEffects,
       comment,
       steps: steps.slice(0, -1),
       result,
@@ -605,6 +705,7 @@ class TimelineBuilder {
       isActive: figure.isActive,
       isFlipped: figure.isFlipped,
       isLeaving: figure.isLeaving,
+      pictureEffects: figure.pictureEffects,
     }));
   }
 
@@ -684,7 +785,7 @@ class TimelineBuilder {
   }
 
   private popOf(event: ReplayEvent): Omit<ReplayValuePop, 'startMs'> | null {
-    if (event.kind !== ReplayEventKind.ObjectValue) return null;
+    if (event.kind !== ReplayEventKind.ObjectValue || event.detail[REPLAY_HIDDEN_NUMBER_FLAG] === true) return null;
     const change = (event.detail['current'] ?? event.detail['value']) as { from?: unknown; to?: unknown } | undefined;
     if (!change) return null;
     const from = Number(change.from);
@@ -778,6 +879,26 @@ function beamOf(event: ReplayEvent): Omit<ReplayBeam, 'startMs'> | null {
 
 function placeOf(value: unknown): string {
   return String(((value ?? {}) as Record<string, unknown>)['name'] ?? '');
+}
+
+/**
+ * The place a piece goes to in an event: where a move puts it, or where it is made, as a copy made
+ * in the graveyard or a piece read in out of sight is, as its fields say as it is made. Null for any
+ * other event, and for one that names no place.
+ */
+function placeGoneTo(event: ReplayEvent): string | null {
+  const place =
+    event.kind === ReplayEventKind.ObjectMove
+      ? nameOfPlace(event.detail['to'])
+      : event.kind === ReplayEventKind.ObjectCreate && event.patch
+        ? nameOfPlace(syncValueOf(expandSyncPaths(event.patch.after), 'location'))
+        : undefined;
+  return typeof place === 'string' ? place : null;
+}
+
+/** The name a place is written with, where it is written as one. */
+function nameOfPlace(place: unknown): unknown {
+  return place !== null && typeof place === 'object' ? (place as Record<string, unknown>)['name'] : undefined;
 }
 
 /** What a dice command says besides the command itself: `2d6+3 attack` is for the attack. */

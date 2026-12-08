@@ -7,6 +7,7 @@ import {
   REPLAY_BGM_GAIN,
   REPLAY_BGS_FADE_MS,
   REPLAY_BGS_GAIN,
+  REPLAY_JINGLE_FADE_MS,
   REPLAY_SE_GAIN,
 } from '@axe/domain/replay/replay-soundtrack';
 import type { ReplayStoryboard } from '@axe/domain/replay/replay-storyboard';
@@ -107,6 +108,57 @@ describe('buildReplaySoundtrack()', () => {
       ['bgm-1', 0, 4000],
       ['bgm-2', 4000, 10_000],
     ]);
+  });
+
+  it('plays a jingle once over the track it cuts, until the track comes back from where it was held', () => {
+    const track = buildReplaySoundtrack(
+      [
+        event(1, ReplayEventKind.MediaBgm, { isPlaying: true, startTime: 0 }, 'town'),
+        event(2, ReplayEventKind.MediaBgm, { isPlaying: true, startTime: 0, once: true }, 'fanfare'),
+        event(3, ReplayEventKind.MediaBgm, { isPlaying: true, startTime: 42 }, 'town'),
+      ],
+      storyboard(
+        [
+          [1, 0],
+          [2, 4000],
+          [3, 9000],
+        ],
+        20_000
+      )
+    );
+
+    expect(track.music).toEqual([
+      expect.objectContaining({ audioIdentifier: 'town', startMs: 0, endMs: 4000, offsetMs: 0 }),
+      {
+        audioIdentifier: 'fanfare',
+        startMs: 4000,
+        endMs: 9000,
+        offsetMs: 0,
+        gain: REPLAY_BGM_GAIN,
+        fadeMs: REPLAY_JINGLE_FADE_MS,
+        once: true,
+      },
+      expect.objectContaining({ audioIdentifier: 'town', startMs: 9000, endMs: 20_000, offsetMs: 42_000 }),
+    ]);
+    expect(track.music[0].once).toBeUndefined();
+  });
+
+  it('cuts a jingle where it was let go, over nothing', () => {
+    const track = buildReplaySoundtrack(
+      [
+        event(1, ReplayEventKind.MediaBgm, { isPlaying: true, startTime: 0, once: true }, 'fanfare'),
+        event(2, ReplayEventKind.MediaBgm, { isPlaying: false, startTime: 0, once: true }, 'fanfare'),
+      ],
+      storyboard(
+        [
+          [1, 1000],
+          [2, 4000],
+        ],
+        20_000
+      )
+    );
+
+    expect(track.music).toEqual([expect.objectContaining({ audioIdentifier: 'fanfare', startMs: 1000, endMs: 4000 })]);
   });
 
   it('lays background sounds over the music and one another, each from its start to its stop', () => {

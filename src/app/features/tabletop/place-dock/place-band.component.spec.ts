@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PlacingService, PlacingThing } from '@axe/application/tabletop/placing.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { PlaceBandComponent } from '@axe/features/tabletop/place-dock/place-band.component';
+import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('PlaceBandComponent', () => {
@@ -119,6 +120,17 @@ describe('PlaceBandComponent', () => {
     root.querySelector<HTMLButtonElement>('[data-testid="place-band-center"]')!.click();
 
     expect(coin.make).toHaveBeenCalledWith({ x: window.innerWidth / 2, y: window.innerHeight / 2, z: 0 });
+  });
+
+  it('puts the thing down under the middle of the table beside panels docked at the sides', () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    dockStandIns({ left: 300, right: 200 });
+    armed();
+
+    root.querySelector<HTMLButtonElement>('[data-testid="place-band-center"]')!.click();
+
+    expect(coin.make).toHaveBeenCalledWith({ x: 690, y: window.innerHeight / 2, z: 0 });
+    vi.restoreAllMocks();
   });
 
   it('hands the focus to that button for a thing taken up from the keyboard, and keeps out of the way otherwise', () => {

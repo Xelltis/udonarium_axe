@@ -1,19 +1,26 @@
+import { TestBed } from '@angular/core/testing';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { Network } from '@axe/core/network/network';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { TextNote } from '@axe/domain/tabletop/text-note';
+import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 
 function setMe(userId: string, role: PeerRole) {
   PeerCursor.myCursor = { userId, role, isGameMaster: role === PeerRole.GameMaster } as PeerCursor;
 }
 
 describe('DisclosureService', () => {
-  const service = new DisclosureService();
+  let service: DisclosureService;
   const original = PeerCursor.myCursor;
+
+  beforeEach(() => {
+    service = TestBed.inject(DisclosureService);
+  });
 
   afterEach(() => {
     PeerCursor.myCursor = original;
@@ -122,5 +129,51 @@ describe('DisclosureService', () => {
     setMe('gm', PeerRole.GameMaster);
     expect(service.canSetOwner({ ...shown, disclosureMode: 'gm' })).toBe(true);
     expect(service.canSetOwner({ ...shown, owner: 'p2' })).toBe(true);
+  });
+
+  describe('a piece, where the room may keep a player to their own pieces', () => {
+    const made: { destroy(): void }[] = [];
+
+    afterEach(() => {
+      keepPlayersToOwnPieces(false);
+      for (const object of made.splice(0)) object.destroy();
+    });
+
+    /** One piece of each standing to a player going by `p1`: own, everyone's, the game master's and another's. */
+    function pieces(): GameCharacter[] {
+      const held = [pieceHeldBy('p1'), pieceHeldBy(''), pieceHeldBy(''), pieceHeldBy('p2')];
+      held[2].isNpc = true;
+      made.push(...held);
+      return held;
+    }
+
+    it('lets a player kept to them take only one everyone may use, for themselves alone, and hand on their own', () => {
+      made.push(sitAsPlayerInRoom('p1'));
+      keepPlayersToOwnPieces(true);
+      const [own, everyones, masters, theirs] = pieces();
+
+      expect([own, everyones, masters, theirs].map((piece) => service.canSetOwner(piece))).toEqual([
+        true,
+        true,
+        false,
+        false,
+      ]);
+      expect(['p1', 'p2', ''].map((to) => service.canSetOwnerTo(own, to))).toEqual([true, true, true]);
+      expect(['p1', 'p2', ''].map((to) => service.canSetOwnerTo(everyones, to))).toEqual([true, false, false]);
+      expect(['p1', ''].map((to) => service.canSetOwnerTo(masters, to))).toEqual([false, false]);
+    });
+
+    it('lets a player take any piece nobody holds and hand it to anybody, as before, where the room keeps nobody back', () => {
+      made.push(sitAsPlayerInRoom('p1'));
+      const [own, everyones, masters, theirs] = pieces();
+
+      expect([own, everyones, masters, theirs].map((piece) => service.canSetOwner(piece))).toEqual([
+        true,
+        true,
+        true,
+        false,
+      ]);
+      expect(['p1', 'p2', ''].map((to) => service.canSetOwnerTo(masters, to))).toEqual([true, true, true]);
+    });
   });
 });

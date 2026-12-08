@@ -4,12 +4,14 @@
   </div>
 } @else {
   <div
-    class="text-ui-text relative grid h-full grid-cols-[56px_230px_1fr_210px] grid-rows-[1fr_auto] text-[12px]"
+    class="text-ui-text narrow:grid-cols-1 narrow:grid-rows-[auto_auto_minmax(10rem,1fr)_auto_auto] relative grid h-full grid-cols-[56px_230px_1fr_210px] grid-rows-[1fr_auto] text-[12px]"
     [ngClass]="isCompact() ? 'grid-cols-[66px_1fr]!' : ''"
   >
-    <div class="bg-ui-panel border-ui-border-panel row-span-2 flex flex-col gap-1 border-r border-solid p-1">
+    <div
+      class="bg-ui-panel border-ui-border-panel narrow:row-span-1 narrow:flex-row narrow:flex-wrap narrow:border-r-0 narrow:border-b row-span-2 flex flex-col gap-1 border-r border-solid p-1"
+    >
       <button
-        class="hover:bg-ui-hover rounded-ui-sm flex w-full flex-col items-center gap-0.5 border border-solid px-0 py-1"
+        class="hover:bg-ui-hover rounded-ui-sm narrow:w-12 flex w-full flex-col items-center gap-0.5 border border-solid px-0 py-1"
         [class.bg-ui-accent-bg]="state.tool() === settingsTool.tool"
         [class.text-ui-accent]="state.tool() === settingsTool.tool"
         [class.border-ui-accent]="state.tool() === settingsTool.tool"
@@ -22,10 +24,10 @@
           'feature.mapEditor.tools.settings' | transloco
         }}</span>
       </button>
-      <div class="bg-ui-border-panel mx-1 my-0.5 h-px"></div>
+      <div class="bg-ui-border-panel narrow:hidden mx-1 my-0.5 h-px"></div>
       @for (def of tools; track def.tool) {
         <button
-          class="hover:bg-ui-hover rounded-ui-sm flex w-full flex-col items-center gap-0.5 border border-solid px-0 py-1"
+          class="hover:bg-ui-hover rounded-ui-sm narrow:w-12 flex w-full flex-col items-center gap-0.5 border border-solid px-0 py-1"
           [class.bg-ui-accent-bg]="isToolInHand(def)"
           [class.text-ui-accent]="isToolInHand(def)"
           [class.border-ui-accent]="isToolInHand(def)"
@@ -50,7 +52,7 @@
     }
 
     <div
-      class="bg-ui-panel border-ui-border-panel flex flex-col gap-3 overflow-auto border-r border-solid p-2"
+      class="bg-ui-panel border-ui-border-panel narrow:max-h-64 narrow:border-r-0 narrow:border-b flex flex-col gap-3 overflow-auto border-r border-solid p-2"
       [ngClass]="isCompact() ? 'shadow-ui-lg absolute inset-y-0 left-16.5 z-30 w-[min(19rem,74vw)]' : ''"
       [hidden]="isCompact() && mobileDrawer() !== 'props'"
     >
@@ -514,7 +516,7 @@
       @if (state.tool() === 'text') {
         <div class="flex flex-col gap-2">
           <div class="font-semibold">{{ 'feature.mapEditor.props.text' | transloco }}</div>
-          <p class="text-ui-muted text-[11px] leading-snug">{{ 'feature.mapEditor.props.textHint' | transloco }}</p>
+          <p class="text-ui-muted text-[11px]/snug">{{ 'feature.mapEditor.props.textHint' | transloco }}</p>
           <label class="flex items-center justify-between gap-2">
             <span class="text-ui-muted">{{ 'feature.mapEditor.props.fontSize' | transloco }}</span>
             <input
@@ -628,7 +630,7 @@
     />
 
     <div
-      class="bg-ui-panel border-ui-border-panel col-span-3 flex items-center gap-x-2 gap-y-1 border-t border-solid px-2 py-1"
+      class="bg-ui-panel border-ui-border-panel narrow:col-span-1 col-span-3 flex items-center gap-x-2 gap-y-1 border-t border-solid px-2 py-1"
       [ngClass]="isCompact() ? 'col-span-1! overflow-x-auto' : 'flex-wrap'"
     >
       @if (isCompact()) {

@@ -200,6 +200,41 @@ describe('Terrain', () => {
       expect(terrain.isDoorOpen).toBe(false);
     });
 
+    it('starts with its door unlocked, and its lock apart from being held in place', () => {
+      const terrain = Terrain.create('t', 1, 1, 1, '', '');
+      terrain.doorStyle = DoorStyle.SWING;
+
+      expect(terrain.doorLocked).toBe('');
+      expect(terrain.isDoorLocked).toBe(false);
+
+      terrain.isLocked = true;
+      expect(terrain.isDoorLocked).toBe(false);
+
+      terrain.isDoorLocked = true;
+      expect(terrain.doorLocked).toBe('1');
+      expect(terrain.isDoorLocked).toBe(true);
+
+      terrain.isLocked = false;
+      expect(terrain.isDoorLocked).toBe(true);
+
+      terrain.isDoorLocked = false;
+      expect(terrain.doorLocked).toBe('');
+    });
+
+    it('reads a lock only on a door, keeping it while the block is no door', () => {
+      const terrain = Terrain.create('t', 1, 1, 1, '', '');
+      terrain.isDoorLocked = true;
+      expect(terrain.isDoorLocked).toBe(false);
+
+      terrain.setDoor(DoorStyle.SWING);
+      expect(terrain.isDoorLocked).toBe(true);
+
+      terrain.setDoor(DoorStyle.NONE);
+      expect(terrain.isDoorLocked).toBe(false);
+      terrain.setDoor(DoorStyle.LIFT);
+      expect(terrain.isDoorLocked).toBe(true);
+    });
+
     it('does not open a wall that was never a door', () => {
       const terrain = Terrain.create('t', 1, 1, 1, '', '');
       terrain.isDoorOpen = true;

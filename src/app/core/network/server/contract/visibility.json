@@ -1,5 +1,5 @@
 {
-  "description": "見え方の期待値。objects を部屋に置いたとき、viewer から identifier がどう見えるか（full：そのまま、masked：一部を伏せる、hidden：届けない、pending：親や発言がまだ無く、だれにも届けない）。ObjectNode の SyncVar は syncData.attributes に入る",
+  "description": "見え方の期待値。objects を部屋に置いたとき、viewer から identifier がどう見えるか（full：そのまま、masked：一部を伏せる、shell：伏せた物の殻だけを届ける、hidden：届けない、pending：親や発言がまだ無く、だれにも届けない）。ObjectNode の SyncVar は syncData.attributes に入る",
   "viewers": {
     "gm": {
       "userId": "u-gm",
@@ -15,6 +15,10 @@
     },
     "guest": {
       "userId": "u-guest",
+      "role": "guest"
+    },
+    "impostor": {
+      "userId": "@char1",
       "role": "guest"
     }
   },
@@ -475,6 +479,694 @@
           "darkness": "on"
         }
       }
+    ],
+    "revealedHandCard": [
+      {
+        "aliasName": "card",
+        "identifier": "card1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "state": 0,
+            "owner": "",
+            "location": {
+              "name": "hand:u-pl"
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "root1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "card1",
+          "value": "",
+          "attributes": {
+            "name": "card"
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "image1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "root1",
+          "value": "",
+          "attributes": {
+            "name": "image"
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "front1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "image1",
+          "value": "front.webp",
+          "attributes": {
+            "name": "front"
+          }
+        }
+      }
+    ],
+    "characterHandCard": [
+      {
+        "aliasName": "character",
+        "identifier": "char1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "char1",
+            "owner": "u-owner",
+            "isNpc": false,
+            "location": {
+              "name": "table",
+              "x": 120,
+              "y": 80
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "card",
+        "identifier": "card1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "state": 1,
+            "owner": "",
+            "location": {
+              "name": "hand:@char1"
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "root1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "card1",
+          "value": "",
+          "attributes": {
+            "name": "card"
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "image1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "root1",
+          "value": "",
+          "attributes": {
+            "name": "image"
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "front1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "image1",
+          "value": "front.webp",
+          "attributes": {
+            "name": "front"
+          }
+        }
+      }
+    ],
+    "npcHandCard": [
+      {
+        "aliasName": "character",
+        "identifier": "char1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "char1",
+            "owner": "",
+            "isNpc": true,
+            "location": {
+              "name": "table",
+              "x": 120,
+              "y": 80
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "card",
+        "identifier": "card1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "state": 1,
+            "owner": "",
+            "location": {
+              "name": "hand:@char1"
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "root1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "card1",
+          "value": "",
+          "attributes": {
+            "name": "card"
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "image1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "root1",
+          "value": "",
+          "attributes": {
+            "name": "image"
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "front1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "image1",
+          "value": "front.webp",
+          "attributes": {
+            "name": "front"
+          }
+        }
+      }
+    ],
+    "goneCharacterHandCard": [
+      {
+        "aliasName": "card",
+        "identifier": "card1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "state": 1,
+            "owner": "",
+            "location": {
+              "name": "hand:@char1"
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "root1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "card1",
+          "value": "",
+          "attributes": {
+            "name": "card"
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "image1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "root1",
+          "value": "",
+          "attributes": {
+            "name": "image"
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "front1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "image1",
+          "value": "front.webp",
+          "attributes": {
+            "name": "front"
+          }
+        }
+      }
+    ],
+    "revealedCharacterHandCard": [
+      {
+        "aliasName": "character",
+        "identifier": "char1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "char1",
+            "owner": "u-owner",
+            "isNpc": false,
+            "location": {
+              "name": "table",
+              "x": 120,
+              "y": 80
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "card",
+        "identifier": "card1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "state": 0,
+            "owner": "",
+            "location": {
+              "name": "hand:@char1"
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "root1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "card1",
+          "value": "",
+          "attributes": {
+            "name": "card"
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "image1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "root1",
+          "value": "",
+          "attributes": {
+            "name": "image"
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "front1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "image1",
+          "value": "front.webp",
+          "attributes": {
+            "name": "front"
+          }
+        }
+      }
+    ],
+    "gmOwnedCharacterHandCard": [
+      {
+        "aliasName": "character",
+        "identifier": "char1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "char1",
+            "owner": "u-gm",
+            "isNpc": false,
+            "location": {
+              "name": "table",
+              "x": 120,
+              "y": 80
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "card",
+        "identifier": "card1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "state": 1,
+            "owner": "",
+            "location": {
+              "name": "hand:@char1"
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "root1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "card1",
+          "value": "",
+          "attributes": {
+            "name": "card"
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "image1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "root1",
+          "value": "",
+          "attributes": {
+            "name": "image"
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "front1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "image1",
+          "value": "front.webp",
+          "attributes": {
+            "name": "front"
+          }
+        }
+      }
+    ],
+    "guestOwnedCharacterHandCard": [
+      {
+        "aliasName": "character",
+        "identifier": "char1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "char1",
+            "owner": "u-guest",
+            "isNpc": false,
+            "location": {
+              "name": "table",
+              "x": 120,
+              "y": 80
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "card",
+        "identifier": "card1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "state": 1,
+            "owner": "",
+            "location": {
+              "name": "hand:@char1"
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "root1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "card1",
+          "value": "",
+          "attributes": {
+            "name": "card"
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "image1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "root1",
+          "value": "",
+          "attributes": {
+            "name": "image"
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "front1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "image1",
+          "value": "front.webp",
+          "attributes": {
+            "name": "front"
+          }
+        }
+      }
+    ],
+    "concealedPiece": [
+      {
+        "aliasName": "character",
+        "identifier": "piece1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "piece1",
+            "owner": "u-owner",
+            "isNpc": false,
+            "location": {
+              "name": "concealed",
+              "x": 120,
+              "y": 80
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "pieceName",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "piece1",
+          "value": "Rook",
+          "attributes": {
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "concealedNpc": [
+      {
+        "aliasName": "character",
+        "identifier": "piece1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "piece1",
+            "owner": "",
+            "isNpc": true,
+            "location": {
+              "name": "concealed",
+              "x": 120,
+              "y": 80
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "pieceName",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "piece1",
+          "value": "Bandit",
+          "attributes": {
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "guestOwnedConcealedPiece": [
+      {
+        "aliasName": "character",
+        "identifier": "piece1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "piece1",
+            "owner": "u-guest",
+            "isNpc": false,
+            "location": {
+              "name": "concealed",
+              "x": 120,
+              "y": 80
+            }
+          }
+        }
+      }
+    ],
+    "concealedDeck": [
+      {
+        "aliasName": "card-stack",
+        "identifier": "deck1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "owner": "",
+            "location": {
+              "name": "concealed",
+              "x": 40,
+              "y": 40
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "card",
+        "identifier": "card1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "deck1",
+          "attributes": {
+            "state": 0,
+            "owner": "",
+            "location": {
+              "name": "deck1"
+            }
+          }
+        }
+      }
+    ],
+    "stashedBlock": [
+      {
+        "aliasName": "game-table",
+        "identifier": "table1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "main"
+          }
+        }
+      },
+      {
+        "aliasName": "board-stash",
+        "identifier": "stash1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "table1",
+          "attributes": {}
+        }
+      },
+      {
+        "aliasName": "terrain",
+        "identifier": "block1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "stash1",
+          "attributes": {
+            "owner": "",
+            "location": {
+              "name": "table",
+              "x": 0,
+              "y": 0
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "blockImage",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "block1",
+          "value": "",
+          "attributes": {
+            "name": "image"
+          }
+        }
+      }
+    ],
+    "revealedPiece": [
+      {
+        "aliasName": "character",
+        "identifier": "piece1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "piece1",
+            "owner": "u-owner",
+            "isNpc": false,
+            "location": {
+              "name": "table",
+              "x": 120,
+              "y": 80
+            }
+          }
+        }
+      },
+      {
+        "aliasName": "data",
+        "identifier": "pieceName",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "piece1",
+          "value": "Rook",
+          "attributes": {
+            "name": "name"
+          }
+        }
+      }
     ]
   },
   "cases": [
@@ -651,6 +1343,218 @@
     {
       "room": "gmPreparations",
       "identifier": "nightScene",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "full",
+        "guest": "full"
+      }
+    },
+    {
+      "room": "revealedHandCard",
+      "identifier": "front1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "full",
+        "guest": "full"
+      }
+    },
+    {
+      "room": "characterHandCard",
+      "identifier": "front1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "hidden",
+        "guest": "hidden",
+        "impostor": "hidden"
+      }
+    },
+    {
+      "room": "characterHandCard",
+      "identifier": "card1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "full",
+        "guest": "full"
+      }
+    },
+    {
+      "room": "npcHandCard",
+      "identifier": "front1",
+      "expect": {
+        "gm": "full",
+        "owner": "hidden",
+        "player": "hidden",
+        "guest": "hidden"
+      }
+    },
+    {
+      "room": "goneCharacterHandCard",
+      "identifier": "front1",
+      "expect": {
+        "gm": "full",
+        "owner": "hidden",
+        "player": "hidden",
+        "guest": "hidden",
+        "impostor": "hidden"
+      }
+    },
+    {
+      "room": "revealedCharacterHandCard",
+      "identifier": "front1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "full",
+        "guest": "full"
+      }
+    },
+    {
+      "room": "gmOwnedCharacterHandCard",
+      "identifier": "front1",
+      "expect": {
+        "gm": "full",
+        "owner": "hidden",
+        "player": "hidden",
+        "guest": "hidden"
+      }
+    },
+    {
+      "room": "guestOwnedCharacterHandCard",
+      "identifier": "front1",
+      "expect": {
+        "gm": "full",
+        "owner": "hidden",
+        "player": "hidden",
+        "guest": "full"
+      }
+    },
+    {
+      "room": "concealedPiece",
+      "identifier": "piece1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "shell",
+        "guest": "shell"
+      }
+    },
+    {
+      "room": "concealedPiece",
+      "identifier": "pieceName",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "hidden",
+        "guest": "hidden"
+      }
+    },
+    {
+      "room": "concealedNpc",
+      "identifier": "piece1",
+      "expect": {
+        "gm": "full",
+        "owner": "shell",
+        "player": "shell",
+        "guest": "shell"
+      }
+    },
+    {
+      "room": "concealedNpc",
+      "identifier": "pieceName",
+      "expect": {
+        "gm": "full",
+        "owner": "hidden",
+        "player": "hidden",
+        "guest": "hidden"
+      }
+    },
+    {
+      "room": "guestOwnedConcealedPiece",
+      "identifier": "piece1",
+      "expect": {
+        "gm": "full",
+        "owner": "shell",
+        "player": "shell",
+        "guest": "full"
+      }
+    },
+    {
+      "room": "concealedDeck",
+      "identifier": "deck1",
+      "expect": {
+        "gm": "full",
+        "owner": "shell",
+        "player": "shell",
+        "guest": "shell"
+      }
+    },
+    {
+      "room": "concealedDeck",
+      "identifier": "card1",
+      "expect": {
+        "gm": "full",
+        "owner": "hidden",
+        "player": "hidden",
+        "guest": "hidden"
+      }
+    },
+    {
+      "room": "stashedBlock",
+      "identifier": "table1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "full",
+        "guest": "full"
+      }
+    },
+    {
+      "room": "stashedBlock",
+      "identifier": "stash1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "full",
+        "guest": "full"
+      }
+    },
+    {
+      "room": "stashedBlock",
+      "identifier": "block1",
+      "expect": {
+        "gm": "full",
+        "owner": "shell",
+        "player": "shell",
+        "guest": "shell"
+      }
+    },
+    {
+      "room": "stashedBlock",
+      "identifier": "blockImage",
+      "expect": {
+        "gm": "full",
+        "owner": "hidden",
+        "player": "hidden",
+        "guest": "hidden"
+      }
+    },
+    {
+      "room": "revealedPiece",
+      "identifier": "piece1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "full",
+        "guest": "full"
+      }
+    },
+    {
+      "room": "revealedPiece",
+      "identifier": "pieceName",
       "expect": {
         "gm": "full",
         "owner": "full",

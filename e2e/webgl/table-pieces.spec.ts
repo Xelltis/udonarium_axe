@@ -1,6 +1,17 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { closePanels, createCharacter, createCoin, createDiceSymbol, idleOnCanvas, waitAppReady } from '../helpers';
+import {
+  closePanels,
+  createCharacter,
+  createCoin,
+  createDiceSymbol,
+  idleOnCanvas,
+  openFirstPersonView,
+  openPanel,
+  revealMenuEntry,
+  waitAppReady,
+  whenTableIdle,
+} from '../helpers';
 import {
   createDeck,
   createMask,
@@ -165,5 +176,33 @@ test.describe('pieces drawn on a canvas', () => {
       await takeAway(page, piece.tag, id, piece.takenAwayBy);
       if (left) await takeAway(page, piece.leavesBehind!.tag, left, piece.leavesBehind!.takenAwayBy);
     }
+  });
+
+  test('draw a piece put back on the table from the inventory while the first-person view is up', async ({ page }) => {
+    const drawn = () => page.evaluate(() => window.__axeTable.sceneStats()?.sprites ?? 0);
+    const id = (await page
+      .locator('game-character')
+      .filter({ hasText: 'キャラクターB' })
+      .getAttribute('data-object-id'))!;
+    await idleOnCanvas(page);
+    const whole = await drawn();
+    await takeAway(page, 'game-character', id, '墓場に移動');
+    await expect.poll(drawn).toBeLessThan(whole);
+    const ofThePiece = whole - (await drawn());
+
+    await openPanel(page, 'インベントリ');
+    const inventory = page.locator('game-object-inventory');
+    await inventory.locator('[data-inventory-tab="graveyard"]').click();
+    await openFirstPersonView(page);
+    await whenTableIdle(page);
+    const inTheView = await drawn();
+    await inventory
+      .getByTestId('inventory-item')
+      .filter({ hasText: 'キャラクターB' })
+      .click({ button: 'right', position: { x: 6, y: 6 } });
+    const menu = page.locator('context-menu');
+    await (await revealMenuEntry(page, menu, 'テーブルに移動')).click();
+
+    await expect.poll(drawn, { timeout: 10000 }).toBe(inTheView + ofThePiece);
   });
 });

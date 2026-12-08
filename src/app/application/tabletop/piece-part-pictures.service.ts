@@ -15,7 +15,6 @@ import {
   partMaskOf,
   writePartFaces,
 } from '@axe/domain/character/part-look';
-import { collectDataElements } from '@axe/domain/data/data-element-tree';
 
 /** A picture drawn for a piece, and how large it is. */
 export interface PartPicture {
@@ -227,13 +226,9 @@ export class PiecePartPicturesService {
     };
   }
 
+  /** A part's look, following the part alone, whose version moves with everything in its sheet too. */
   private lookOf(part: GameCharacter): PartLookWritten {
     this.objectChange.versionOf(part.identifier)();
-    const detail = part.detailDataElement ?? null;
-    if (detail) {
-      this.objectChange.versionOf(detail.identifier)();
-      for (const element of collectDataElements(detail)) this.objectChange.versionOf(element.identifier)();
-    }
     return {
       url: this.images.getEmptyOr(part.imageFile).url,
       layer: partLayerOf(part.partLayer),

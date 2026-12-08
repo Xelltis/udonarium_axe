@@ -17,6 +17,7 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { sheetPanelTitle } from '@axe/application/ui/sheet-panel';
 import { callShuffleCardStack } from '@axe/core/event/domain-events';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
+import { documentOf, elementsAt } from '@axe/core/util/dom-node';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
@@ -121,11 +122,13 @@ export class CardStackCardListComponent {
 
   /**
    * Whether this seat may see and change a card's front from its row: its picture, its name and the
-   * label read off its picture. Only the game master looks through the fronts of a stack's cards, and
-   * nobody those a room server keeps back; anyone else sees the backs.
+   * label read off its picture, as `CardGameService.showsFront` answers. Only the game master looks
+   * through the fronts of a stack's cards, and nobody those a room server keeps back; anyone else
+   * sees the backs.
    */
   readsFront(card: Card): boolean {
-    return !this.isFaceWithheld(card) && this.cardGame.canReadFront(card);
+    this.objectChange.versionOf(card.identifier)();
+    return this.cardGame.showsFront(card);
   }
 
   /** Whether this seat may open a card's own sheet from its row. */
@@ -193,7 +196,7 @@ export class CardStackCardListComponent {
     if (this.activePointerId !== event.pointerId) return;
     if (this.cardDrag.held() === null) return;
 
-    const found = this.findCardRowUnderPointer(event.clientX, event.clientY);
+    const found = this.findCardRowUnderPointer(event.clientX, event.clientY, documentOf(event.currentTarget));
     if (!found) {
       this.cardDrag.leave();
       return;
@@ -231,10 +234,12 @@ export class CardStackCardListComponent {
     this.cardDrag.cancel();
   }
 
-  private findCardRowUnderPointer(x: number, y: number): { id: string; rect: DOMRect } | null {
-    const elements = document.elementsFromPoint(x, y);
-    for (const el of elements) {
-      if (!(el instanceof HTMLElement)) continue;
+  /**
+   * The row of a card under a point of the page the list stands in, a window's own where it was moved
+   * out into one, as `elementsAt` looks there.
+   */
+  private findCardRowUnderPointer(x: number, y: number, page: Document): { id: string; rect: DOMRect } | null {
+    for (const el of elementsAt(x, y, page)) {
       const row = el.closest<HTMLElement>('[data-card-id]');
       if (row) {
         const id = row.dataset['cardId'];

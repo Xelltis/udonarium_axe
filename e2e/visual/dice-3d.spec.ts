@@ -1,7 +1,7 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
 import { chatInput, openPanel } from '../helpers';
-import { becomeGm, closePanels, prepare, reseedRandom, waitChatEditor } from './fixtures';
+import { becomeGm, canvasPrint, closePanels, prepare, reseedRandom, waitChatEditor } from './fixtures';
 
 // The dice are drawn with WebGL, which headless Chromium gives through SwiftShader.
 test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
@@ -45,19 +45,9 @@ async function rollSeeded(page: Page, command: string) {
 }
 
 /** A fingerprint of the dice a canvas holds, or '' while it holds none. */
-function diceOn(canvas: Locator): Promise<string> {
-  return canvas.evaluate((element: HTMLCanvasElement) => {
-    const context = element.getContext('2d');
-    if (!context || element.width < 2) return '';
-    const data = context.getImageData(0, 0, element.width, element.height).data;
-    let hash = 0;
-    let drawn = 0;
-    for (let i = 3; i < data.length; i += 4 * 5) {
-      hash = (hash * 31 + data[i] + data[i - 1]) | 0;
-      if (data[i] > 250) drawn++;
-    }
-    return drawn > 20 ? String(hash) : '';
-  });
+async function diceOn(canvas: Locator): Promise<string> {
+  const print = await canvasPrint(canvas);
+  return print && print.opaque > 20 ? String(print.hash) : '';
 }
 
 /** Waits until a canvas holds dice and stops changing, which is when they have come to rest. */

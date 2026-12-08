@@ -17,7 +17,8 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { BottomSheetRef } from '@axe/application/ui/bottom-sheet.service';
 import { closeSheetWhenOffTheTable } from '@axe/application/ui/close-sheet-when-off-the-table';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
-import { DataElement, type DataElementFieldTypeValue } from '@axe/domain/data/data-element';
+import { withdrawnWindow } from '@axe/application/ui/withdrawn-window';
+import { DataElement, DataElementFieldType, type DataElementFieldTypeValue } from '@axe/domain/data/data-element';
 import { DataElementTypeGridComponent } from '@axe/features/data-element/data-element-editor/data-element-type-grid.component';
 import { DataElementEditService } from '@axe/features/data-element/game-data-element/data-element-edit.service';
 import type { MoveTarget } from '@axe/features/data-element/game-data-element/game-data-element-structure-drop';
@@ -25,11 +26,9 @@ import {
   SIBLING_MOVES,
   type SiblingMove,
 } from '@axe/features/data-element/game-data-element/game-data-element-structure-ops';
-import {
-  fieldHasOptions,
-  tableCellLineage,
-} from '@axe/features/data-element/game-data-element/game-data-element-utils';
+import { fieldHasOptions, tableCellTop } from '@axe/features/data-element/game-data-element/game-data-element-utils';
 import { GameDataElementFieldOptionsComponent } from '@axe/features/data-element/game-data-element-field-options/game-data-element-field-options.component';
+import { TextFormatSwitchComponent } from '@axe/ui/components/text-format-switch/text-format-switch.component';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -46,7 +45,13 @@ let nextEditorId = 0;
   selector: 'data-element-field-editor',
   templateUrl: './data-element-field-editor.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TextTooltipDirective, DataElementTypeGridComponent, GameDataElementFieldOptionsComponent, TranslocoModule],
+  imports: [
+    TextTooltipDirective,
+    DataElementTypeGridComponent,
+    GameDataElementFieldOptionsComponent,
+    TextFormatSwitchComponent,
+    TranslocoModule,
+  ],
   host: { class: 'block' },
 })
 export class DataElementFieldEditorComponent {
@@ -72,12 +77,14 @@ export class DataElementFieldEditorComponent {
   /** What the row is now, read again whenever it or the rows beside it change. */
   protected readonly state = computed(() => {
     const element = this.current();
-    for (const node of tableCellLineage(element)) this.objectChange.versionOf(node.identifier)();
+    this.objectChange.versionOf(tableCellTop(element).identifier)();
     return {
       name: element.name,
       fieldType: element.fieldType,
       isPopup: this.edit.isPopup(element),
       hasOptions: fieldHasOptions(element),
+      isLongText: element.fieldType === DataElementFieldType.LONG_TEXT,
+      isFormatted: element.isFormatted,
       canAddAfter: this.edit.canAddFieldAfter(element),
       canDuplicate: this.edit.canDuplicate(element),
       canMove: Object.fromEntries(SIBLING_MOVES.map((move) => [move.id, this.edit.canMove(element, move.id)])),
@@ -99,9 +106,13 @@ export class DataElementFieldEditorComponent {
     afterNextRender(() => {
       if (this.focusName()) this.focusNameBox();
     });
-    // A name left half typed when the sheet goes is still taken, as leaving the box would take it.
+    // A name left half typed when the sheet goes is still taken, as leaving the box would take it,
+    // unless the sheet was withdrawn from a seat that may no longer know of the row.
     const destroyRef = inject(DestroyRef);
-    destroyRef.onDestroy(() => this.commitName());
+    const withdrawn = withdrawnWindow();
+    destroyRef.onDestroy(() => {
+      if (!withdrawn()) this.commitName();
+    });
     // A row deleted by someone else takes its editor with it.
     this.objectChange.objectDeleted$.subscribe((event) => {
       if (event.identifier === this.current().identifier) {
@@ -143,6 +154,11 @@ export class DataElementFieldEditorComponent {
   /** The names that lead to a group, as the list of places to move to shows them. */
   pathOf(target: MoveTarget): string {
     return target.path.join(' › ');
+  }
+
+  /** Draws the row's long text with formatting or as typed; the words themselves stay as they are. */
+  setFormatted(formatted: boolean): void {
+    this.current().isFormatted = formatted;
   }
 
   /** Shows the row in its piece's popup, or stops showing it there. */

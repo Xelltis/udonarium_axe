@@ -1,3 +1,4 @@
+import { computed } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
@@ -26,6 +27,7 @@ import {
   STEP_COMMIT_MS,
 } from '@axe/features/data-element/game-data-element/game-data-element.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { loadLinkify } from '@axe/ui/text-decoration/linkify-loader';
 
 function createDragEvent(clientY: number = 15): DragEvent {
   return {
@@ -155,6 +157,102 @@ describe('GameDataElementComponent', () => {
 
       expect(textarea.classList).toContain('resize-none');
       expect(textarea.classList.contains('resize-y')).toBe(false);
+    });
+  });
+
+  describe('a long text drawn with formatting', () => {
+    let field: DataElement;
+
+    beforeAll(() => loadLinkify());
+
+    function show(options: { edit?: boolean; locked?: boolean } = {}): HTMLElement {
+      fixture.componentRef.setInput('isEdit', options.edit ?? false);
+      fixture.componentRef.setInput('isValueLocked', options.locked ?? false);
+      fixture.componentRef.setInput('gameDataElement', field);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    const formatted = () => (fixture.nativeElement as HTMLElement).querySelector('[data-testid="long-text-formatted"]');
+    const textarea = () =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLTextAreaElement>('textarea[name="data-value"]')!;
+
+    beforeEach(() => {
+      field = DataElement.create('効果', '# 強打\n- https://example.com', {
+        [DataElementAttribute.ROLE]: DataElementRole.FIELD,
+        [DataElementAttribute.FIELD_TYPE]: DataElementFieldType.LONG_TEXT,
+      });
+    });
+
+    afterEach(() => field.destroy());
+
+    it('is chosen from a switch over the field being edited, and leaves the words as they were', async () => {
+      const host = show({ edit: true });
+      expect(formatted()).toBeNull();
+
+      host.querySelector<HTMLButtonElement>('[data-testid="long-text-format-formatted"]')!.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect([field.isFormatted, field.value]).toEqual([true, '# 強打\n- https://example.com']);
+      expect(formatted()).toBeNull();
+      expect(textarea().hidden).toBe(false);
+    });
+
+    it('cannot be chosen while the values are locked', () => {
+      const host = show({ edit: true, locked: true });
+      const button = host.querySelector<HTMLButtonElement>('[data-testid="long-text-format-formatted"]')!;
+
+      expect(button.disabled).toBe(true);
+      button.click();
+      expect(field.isFormatted).toBe(false);
+    });
+
+    it('is drawn formatted outside editing, opened to be written in from a press, and drawn so again once left', async () => {
+      field.isFormatted = true;
+      show();
+
+      expect(formatted()!.querySelector('h1')!.textContent).toBe('強打');
+      expect(textarea().hidden).toBe(true);
+
+      const link = formatted()!.querySelector('a')!;
+      link.addEventListener('click', (event) => event.preventDefault());
+      link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+      expect(formatted()).not.toBeNull();
+
+      (formatted() as HTMLElement).click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(formatted()).toBeNull();
+      expect(textarea().hidden).toBe(false);
+      expect(textarea().value).toBe('# 強打\n- https://example.com');
+
+      textarea().dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+      expect(formatted()).not.toBeNull();
+    });
+
+    it('stays drawn formatted for a locked value, and is drawn so for a guest', () => {
+      field.isFormatted = true;
+      show({ locked: true });
+      (formatted() as HTMLElement).click();
+      fixture.detectChanges();
+      expect(formatted()).not.toBeNull();
+
+      PeerCursor.createMyCursor().role = PeerRole.Guest;
+      try {
+        const guest = TestBed.createComponent(GameDataElementComponent);
+        guest.componentRef.setInput('gameDataElement', field);
+        guest.detectChanges();
+        const host = guest.nativeElement as HTMLElement;
+
+        expect(host.querySelector('[data-testid="long-text-formatted"] h1')!.textContent).toBe('強打');
+        expect(host.querySelector('[data-testid="long-text-read-only"]')).toBeNull();
+        guest.destroy();
+      } finally {
+        PeerCursor.myCursor = null!;
+      }
     });
   });
 
@@ -1174,6 +1272,32 @@ describe('GameDataElementComponent', () => {
       expect(component.shouldShowFieldOptions()).toBe(true);
     });
 
+    it('takes the advanced settings back from a cell as its table is set to show as a list', async () => {
+      const table = DataElement.create('技能表', '', {
+        role: DataElementRole.SECTION,
+        viewMode: DataElementViewMode.TABLE,
+      });
+      const row = DataElement.create('ギャップ', '', { role: DataElementRole.GROUP });
+      const cell = DataElement.create('備考', '', {
+        role: DataElementRole.FIELD,
+        fieldType: DataElementFieldType.TEXT,
+      });
+      table.appendChild(row);
+      row.appendChild(cell);
+      fixture.componentRef.setInput('isEdit', true);
+      fixture.componentRef.setInput('gameDataElement', cell);
+      fixture.detectChanges();
+      await Promise.resolve();
+      const offered = computed(() => component.shouldShowFieldOptions());
+      const isCell = computed(() => component.isTableCellField());
+      expect([offered(), isCell()]).toEqual([true, true]);
+
+      table.setAttribute(DataElementAttribute.VIEW_MODE, DataElementViewMode.NORMAL);
+      await Promise.resolve();
+
+      expect([offered(), isCell()]).toEqual([false, false]);
+    });
+
     it('offers the table settings to a table being edited', () => {
       const table = DataElement.create('技能表タイプ2', '', {
         role: DataElementRole.SECTION,
@@ -1257,6 +1381,44 @@ describe('GameDataElementComponent', () => {
       TestBed.inject(ObjectChangeService).notifyChanged(hp.identifier);
 
       expect(component.calcResult()).toBe('41');
+    });
+
+    it.each<[string, string, (sheet: { detail: DataElement; hp: DataElement }) => void, string, string]>([
+      ['a field elsewhere in its sheet is written', 'HP + 1', ({ hp }) => (hp.value = '40'), '31', '41'],
+      [
+        'a field it names is put in',
+        'HP + MP + 1',
+        ({ detail }) => detail.appendChild(DataElement.create('MP', '5', { fieldType: DataElementFieldType.NUMBER })),
+        '?',
+        '36',
+      ],
+      ['a field it names is taken out', 'HP + 1', ({ detail, hp }) => detail.removeChild(hp), '31', '?'],
+      [
+        'the sheet it reads is renamed, so its names no longer reach it',
+        'HP + 1',
+        ({ detail }) => (detail.name = '旧'),
+        '31',
+        '?',
+      ],
+    ])('works itself out again, a moment later, as %s', async (_, formula, change, before, after) => {
+      const root = DataElement.create('character', '');
+      const detail = DataElement.create('detail', '');
+      const section = DataElement.create('能力', '');
+      const hp = DataElement.create('HP', '30');
+      const calc = DataElement.create('合計', '', { fieldType: DataElementFieldType.CALC, formula });
+      root.appendChild(detail);
+      detail.appendChild(hp);
+      detail.appendChild(section);
+      section.appendChild(calc);
+      fixture.componentRef.setInput('gameDataElement', calc);
+      fixture.detectChanges();
+      await Promise.resolve();
+      expect(component.calcResult()).toBe(before);
+
+      change({ detail, hp });
+      await Promise.resolve();
+
+      expect(component.calcResult()).toBe(after);
     });
 
     it('reads a resource at what it is now rather than at the top of its bar', () => {

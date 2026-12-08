@@ -1,4 +1,7 @@
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { BoardStash } from '@axe/domain/tabletop/board-switch/concealment';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import {
   clampCellPx,
@@ -37,6 +40,47 @@ describe('moving what is on a table when its cells change size', () => {
 
     expect([terrain.location.x, terrain.location.y, terrain.posZ]).toEqual([200, 300, 100]);
     expect([onTable.location.x, onTable.location.y]).toEqual([500, 100]);
+  });
+
+  it('keeps a picture laid on the floor to the cells it covers, its size kept in cells', () => {
+    const picture = FloorPicture.create('地図', 'map', 4, 2);
+    picture.location = { ...picture.location, x: 100, y: 50 };
+    table.appendChild(picture);
+
+    rescaleTableContents(table, 50, 100, []);
+
+    expect([picture.location.x, picture.location.y, picture.width, picture.height]).toEqual([200, 100, 4, 2]);
+    picture.destroy();
+  });
+
+  it('keeps what the table holds out of sight to its cells, so that it comes back where it was put away', () => {
+    const stash = new BoardStash();
+    stash.initialize();
+    table.appendChild(stash);
+    const picture = FloorPicture.create('地図', 'map', 4, 2);
+    picture.location = { ...picture.location, x: 100, y: 50 };
+    stash.appendChild(picture);
+    const block = Terrain.create('隠し扉', 1, 1, 2, '', '');
+    block.location = { ...block.location, x: 200, y: 0 };
+    block.posZ = 25;
+    stash.appendChild(block);
+
+    rescaleTableContents(table, 50, 100, []);
+
+    expect([picture.location.x, picture.location.y]).toEqual([200, 100]);
+    expect([block.location.x, block.location.y, block.posZ]).toEqual([400, 0, 50]);
+    for (const object of [picture, block, stash]) object.destroy();
+  });
+
+  it('keeps a shared piece the master put out of sight to its cells, so that it comes back where it was', () => {
+    const hidden = GameCharacter.create('伏兵', 1, '');
+    hidden.location = { ...hidden.location, name: CONCEALED_LOCATION, x: 150, y: 100 };
+    hidden.posZ = 50;
+
+    rescaleTableContents(table, 50, 100, [hidden]);
+
+    expect([hidden.location.x, hidden.location.y, hidden.posZ]).toEqual([300, 200, 100]);
+    hidden.destroy();
   });
 
   it('leaves sizes kept in cells as they were', () => {

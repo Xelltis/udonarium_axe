@@ -152,6 +152,21 @@ describe('AssetRemovalService', () => {
     expect(AssetRemoval.get(trackId)?.kind).toBe('audio');
   });
 
+  it('ends a jingle whose sound is being removed as though it had played out, and leaves one with another sound', () => {
+    const jukebox = new Jukebox('Jukebox');
+    jukebox.initialize();
+    jukebox.jingleAudioIdentifier = trackId;
+    jukebox.jingleCount = 1;
+    jukebox.jingleOver = '';
+    const skip = vi.spyOn(jukebox, 'skipJingle').mockImplementation(() => {});
+
+    service.remove('audio', [otherId]);
+    expect(skip).not.toHaveBeenCalled();
+    service.remove('audio', [trackId]);
+
+    expect(skip).toHaveBeenCalledTimes(1);
+  });
+
   it('stops the cut-in shown when it plays a sound being removed, and leaves one with another sound', () => {
     const launcher = new CutInLauncher('CutInLauncher');
     launcher.initialize();

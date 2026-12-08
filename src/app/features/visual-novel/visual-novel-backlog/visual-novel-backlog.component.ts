@@ -20,6 +20,8 @@ import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
+import { isElementNode } from '@axe/core/util/dom-node';
+import { showsPictureLook } from '@axe/domain/character/picture-look-of';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { saidWithStamp } from '@axe/domain/chat/stamp-line';
 import {
@@ -45,6 +47,7 @@ import { VisualNovelDirectorService } from '@axe/features/visual-novel/visual-no
 import { VisualNovelEmoteSelectionService } from '@axe/features/visual-novel/visual-novel-emote-selection.service';
 import { readableMessageName, readableMessageText } from '@axe/features/visual-novel/visual-novel-message';
 import { VisualNovelPlaybackService } from '@axe/features/visual-novel/visual-novel-playback.service';
+import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { RubyTextComponent } from '@axe/ui/components/ruby-text/ruby-text.component';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
@@ -64,6 +67,8 @@ export interface VnBacklogEntry {
   parts: readonly RubyPart[];
   suffix: string;
   imageUrl: string;
+  /** The effects the icon is drawn with, holding still: those the line kept; empty for none. */
+  pictureEffects: string;
 }
 
 @Component({
@@ -79,6 +84,7 @@ export interface VnBacklogEntry {
     SafePipe,
     TranslocoModule,
     UiEmptyStateComponent,
+    EffectPictureComponent,
   ],
 })
 export class VisualNovelBacklogComponent {
@@ -142,6 +148,7 @@ export class VisualNovelBacklogComponent {
       const text = vnBodyOf(message.vnEmote, readable);
       const suffix = vnEmoteLabel(vnEmoteOf(message.vnEmote, readable), this.translate);
       const hasPortrait = !message.isSystemMessage && !message.isDicebot;
+      const effects = `${message.pictureEffects ?? ''}`;
       return {
         message,
         index,
@@ -150,6 +157,7 @@ export class VisualNovelBacklogComponent {
         parts: splitRubyNotation(text),
         suffix,
         imageUrl: hasPortrait ? this.imageService.getEmptyOr(message.imageIdentifier).url : '',
+        pictureEffects: hasPortrait && showsPictureLook(effects) ? effects : '',
       };
     });
   });
@@ -264,7 +272,7 @@ export class VisualNovelBacklogComponent {
 
   /** Whether any of the words picked out on the page reach into this line of the log. */
   private wordsPickedOutReach(row: EventTarget | null): boolean {
-    if (!(row instanceof Element)) return false;
+    if (!isElementNode(row)) return false;
     const selection = row.ownerDocument.getSelection();
     if (!selection || selection.isCollapsed || selection.toString().trim().length === 0) return false;
     return Array.from({ length: selection.rangeCount }, (_, index) => selection.getRangeAt(index)).some((range) =>

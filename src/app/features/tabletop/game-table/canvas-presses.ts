@@ -1,13 +1,17 @@
 import type { TabletopOverlapRegistryEntry } from '@axe/application/ui/tabletop-overlap.service';
+import { isElementNode, isPointerEvent } from '@axe/core/util/dom-node';
+import { HUD_CONTROLS } from '@axe/ui/tabletop/hud-controls';
 
 /** The screen of pieces laid over the canvas. */
 const HUD = '[data-testid="table-hud"]';
 
 /**
- * What on the screen over the canvas is pressed for itself, wherever it lies: the controls, and
- * whatever a piece marks as pressed for itself, as the row of a part in its body's card.
+ * The box of a sheet laid on the floor under everything on it, as a picture laid on the floor, which
+ * reaches under what is drawn over it: a press on it that picking says lands on something drawn with
+ * no element of its own, as a block drawn together with others, is the table's, as it is where the box
+ * is not.
  */
-const CONTROLS = 'button, a, input, select, textarea, [contenteditable], .rotate-grab, [data-hud-control]';
+const SHEET_BOX = '[data-hud-sheet]';
 
 /**
  * The presses a block drawn on the canvas is handed, as the page would have handed them to it: a
@@ -46,7 +50,8 @@ export interface CanvasPressRoutes {
  * it lands on, or to the table where it lands on nothing. A press on a label of the piece that lands
  * on something else drawn, as a name hanging over the piece behind, is handed to that; one that lands
  * on nothing is the piece's own, as is a press on a control of it and one a script sends to it, which
- * is aimed at it rather than at a point.
+ * is aimed at it rather than at a point. A press on the box of a sheet laid on the floor that lands on
+ * a block drawn with others is handed to the table too (see {@link SHEET_BOX}).
  */
 export function handCanvasPressesOn(root: HTMLElement, routes: CanvasPressRoutes): () => void {
   const handed = new WeakSet<Event>();
@@ -54,11 +59,11 @@ export function handCanvasPressesOn(root: HTMLElement, routes: CanvasPressRoutes
   const handOn = (event: Event) => {
     if (handed.has(event)) return;
     if (event.type === 'pointerdown') pressedAt = pointOf(event as MouseEvent);
-    const target = event.target instanceof Element ? event.target : null;
+    const target = isElementNode(event.target) ? event.target : null;
     const aimed = routes.aimedAtTarget ? routes.aimedAtTarget(event) : !event.isTrusted;
     const onScreen = !aimed && target?.closest(HUD) ? target : null;
     const boxed = onScreen?.matches('[data-part], [data-hud-box]') ? onScreen : null;
-    const label = !boxed && onScreen && !onScreen.closest(CONTROLS) ? onScreen : null;
+    const label = !boxed && onScreen && !onScreen.closest(HUD_CONTROLS) ? onScreen : null;
     if (!boxed && !label && target?.closest('[data-object-id], white-board')) return;
     const point = samePress(pointOf(event as MouseEvent | TouchEvent), event.type, pressedAt);
     if (!point) return;
@@ -72,7 +77,10 @@ export function handCanvasPressesOn(root: HTMLElement, routes: CanvasPressRoutes
       return;
     }
     if (!entry.element) {
-      if (event.type !== 'contextmenu' || !entry.openMenu) return;
+      if (event.type !== 'contextmenu' || !entry.openMenu) {
+        if (boxed?.closest(SHEET_BOX)) handTo(event, root);
+        return;
+      }
       event.stopPropagation();
       event.preventDefault();
       entry.openMenu();
@@ -150,7 +158,7 @@ function copyOf(event: MouseEvent | TouchEvent): Event {
     metaKey: mouse.metaKey,
     shiftKey: mouse.shiftKey,
   };
-  if (typeof PointerEvent === 'function' && event instanceof PointerEvent) {
+  if (isPointerEvent(event)) {
     return new PointerEvent(event.type, {
       ...init,
       pointerId: event.pointerId,

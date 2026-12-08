@@ -32,7 +32,7 @@ export class TableForegroundOverlayComponent {
 
   /** The picture to lay, as drawn here, or null for none or one not yet held. */
   protected readonly shown = computed(() => {
-    const foreground = tableForegroundOf(this.tabletop.currentTableVersion());
+    const foreground = tableForegroundOf(this.tabletop.currentTableFields());
     if (!foreground) return null;
     this.objectChange.fileVersion();
     const image = this.imageService.getEmptyOr(foreground.imageIdentifier);

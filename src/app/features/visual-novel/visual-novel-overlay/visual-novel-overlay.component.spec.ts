@@ -1,3 +1,11 @@
+import {
+  ApplicationRef,
+  ChangeDetectionStrategy,
+  Component,
+  createComponent as createAngularComponent,
+  EnvironmentInjector,
+  signal,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ChatLineEditService } from '@axe/application/chat/chat-line-edit.service';
@@ -11,11 +19,14 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import { ViewportService } from '@axe/application/ui/viewport.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { GRAVEYARD_LOCATION } from '@axe/domain/character/character-control';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
@@ -24,9 +35,12 @@ import { DataElement } from '@axe/domain/data/data-element';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { AudioTag } from '@axe/domain/media/audio-tag';
 import { Jukebox } from '@axe/domain/media/jukebox';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
+import { tableRangeOf } from '@axe/domain/ui/panel-dock';
 import { leftOfSlot, VN_STAGE_SLOT_COUNT } from '@axe/domain/visual-novel/vn-stage-cast';
 import { chatStreamPanelName } from '@axe/features/chat/chat-stream/chat-stream-panel.service';
 import { VisualNovelOverlayComponent } from '@axe/features/visual-novel/visual-novel-overlay/visual-novel-overlay.component';
@@ -42,8 +56,21 @@ import { VisualNovelSceneService } from '@axe/features/visual-novel/visual-novel
 import { VisualNovelSettingsService } from '@axe/features/visual-novel/visual-novel-settings.service';
 import { VisualNovelSoundBoardComponent } from '@axe/features/visual-novel/visual-novel-sound-board/visual-novel-sound-board.component';
 import { installPanelLayer } from '@axe/testing/panel-layer';
+import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
+import { TranslocoService } from '@jsverse/transloco';
 import GameSystemClass from 'bcdice/lib/game_system';
+
+/** A menu that stands down the edge of the screen once it is brought out, drawn apart from novel mode. */
+@Component({
+  selector: 'vn-spec-standing-menu',
+  template: '@if (out()) {<nav data-screen-edge></nav>}',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class StandingMenuComponent {
+  readonly out = signal(false);
+}
 
 describe('VisualNovelOverlayComponent', () => {
   let component: VisualNovelOverlayComponent;
@@ -136,6 +163,22 @@ describe('VisualNovelOverlayComponent', () => {
     createComponent();
     expect(component.chatTabIdentifier).toBe(tab.identifier);
     expect(component.chatTab()).toBe(tab);
+  });
+
+  it('offers the system tab to read under its name in the reader language', () => {
+    const system = ChatTabList.instance.ensureSystemTab();
+    try {
+      TestBed.inject(TranslocoService).setActiveLang('en');
+      createComponent();
+
+      const offered = [...(fixture.nativeElement as HTMLElement).querySelectorAll('option')].map((option) =>
+        option.textContent?.trim()
+      );
+      expect(offered).toContain('System');
+      expect(offered).not.toContain('システム');
+    } finally {
+      system.destroy();
+    }
   });
 
   it('follows the newest message', () => {
@@ -403,6 +446,73 @@ describe('VisualNovelOverlayComponent', () => {
     expect(stage.querySelectorAll('img[alt="ボブ"]')).toHaveLength(1);
   });
 
+  describe('the effects a portrait on the stage is drawn with', () => {
+    const effectPictures = () =>
+      fixture.debugElement.queryAll(By.directive(EffectPictureComponent)).map((drawn) => ({
+        element: drawn.nativeElement as HTMLElement,
+        picture: drawn.componentInstance as EffectPictureComponent,
+      }));
+
+    it('are those of the line it stands for, moving until the staging is turned down; the rest stand as they were', () => {
+      characterFor('アリス').pictureEffects = 'color:mono motion:float';
+      addMessage('こんにちは', 'アリス', addImage());
+      addMessage('やあ', 'ボブ', addImage());
+      createComponent();
+      characterFor('アリス').pictureEffects = '';
+      fixture.detectChanges();
+
+      const [alice] = effectPictures();
+      expect(effectPictures()).toHaveLength(1);
+      expect([alice.picture.effects(), alice.picture.moving(), alice.picture.alt()]).toEqual([
+        'color:mono motion:float',
+        true,
+        'アリス',
+      ]);
+      expect((fixture.nativeElement as HTMLElement).querySelector('img[alt="ボブ"]')?.parentElement?.tagName).toBe(
+        'DIV'
+      );
+
+      TestBed.inject(VisualNovelSettingsService).setReduceMotion(true);
+      fixture.detectChanges();
+      expect(alice.picture.moving()).toBe(false);
+    });
+
+    it('lie inside the flip and the emphasis, which go on as they did', () => {
+      tab.addMessage({
+        from: 'test-user',
+        name: 'アリス',
+        text: 'ふふ',
+        timestamp: nextTimestamp++,
+        imageIdentifier: addImage(),
+        sendFrom: characterFor('アリス').identifier,
+        vnEmote: 'flip',
+        pictureEffects: 'blink:flash/green',
+      });
+      createComponent();
+      fixture.detectChanges();
+
+      const [alice] = effectPictures();
+      expect(alice.element.classList).toContain('-scale-x-100');
+      expect(alice.element.parentElement?.parentElement?.classList).toContain('scale-105');
+    });
+
+    it('colour the canvas of a speaker standing as a model, the model inside the picture', () => {
+      characterFor('アリス').pictureEffects = 'color:tint/blue';
+      addMessage('こんにちは', 'アリス', addImage());
+      characterFor('アリス').modelIdentifier = 'knight';
+      vi.spyOn(TestBed.inject(ModelStorage), 'get').mockImplementation(
+        (identifier) => (identifier === 'knight' ? { isReady: true, url: 'blob:knight' } : null) as never
+      );
+      createComponent();
+      fixture.detectChanges();
+
+      const [alice] = effectPictures();
+      expect(alice.picture.effects()).toBe('color:tint/blue');
+      expect(alice.element.querySelectorAll('[data-testid="vn-stage-model"]')).toHaveLength(1);
+      expect(alice.element.querySelector('img')).toBeNull();
+    });
+  });
+
   it('keeps a player off it', () => {
     // keeps a player's line off it even with a picture
     tab.addMessage({
@@ -444,7 +554,270 @@ describe('VisualNovelOverlayComponent', () => {
     createComponent();
     const anchor = component.bubbleAnchor();
     expect(anchor?.left).toBeCloseTo(leftOfSlot(4), 3);
-    expect(anchor?.bottom).toBe('58vh');
+    expect(anchor?.bottom).toBe('calc(57.4dvh + 12px)');
+  });
+
+  describe('where the reader puts the balloon', () => {
+    const balloon = () => fixture.nativeElement.querySelector('[data-testid="vn-balloon"]') as HTMLElement | null;
+    const style = (name: string) => balloon()?.style.getPropertyValue(name);
+
+    it('stands it on the head of the speaker, one at the very edge too, until the reader puts it at one height', () => {
+      addMessage('こんにちは', 'アリス', addImage(), 0);
+      createComponent();
+
+      expect(component.bubbleAnchor()).toEqual({
+        left: leftOfSlot(0),
+        bottom: 'calc(57.4dvh + 12px)',
+        reach: { side: 0, above: 28, below: 12 },
+      });
+      expect(balloon()?.classList).toContain('vn-balloon');
+      expect(balloon()?.style.left).toBe(`${leftOfSlot(0)}%`);
+      expect(style('--vn-speaker-x')).toBe(`${leftOfSlot(0)}vw`);
+      expect(style('--vn-balloon-foot')).toBe('calc(57.4dvh + 12px)');
+      expect(style('--vn-balloon-reach-below')).toBe('12px');
+    });
+
+    it('stands it at one height, held off the edges of the stage, once the reader puts it there', () => {
+      TestBed.inject(VisualNovelSettingsService).setBalloonPlace('fixed');
+      addMessage('こんにちは', 'アリス', addImage(), 0);
+      createComponent();
+
+      expect(balloon()?.classList).toContain('vn-balloon');
+      expect(balloon()?.style.left).toBe('17%');
+      expect(style('--vn-speaker-x')).toBe('17vw');
+      expect(style('--vn-balloon-foot')).toBe('58vh');
+    });
+
+    it('stands it on the head of a portrait drawn smaller on a compact screen', () => {
+      Object.assign(TestBed.inject(ViewportService), { isCompact: signal(true) });
+      addMessage('こんにちは', 'アリス', addImage(), 4);
+      createComponent();
+
+      expect(component.bubbleAnchor()?.bottom).toBe('calc(47.15dvh + 12px)');
+    });
+  });
+
+  describe('the room the balloon is kept to', () => {
+    const stood: HTMLElement[] = [];
+    const room = (side: string) =>
+      (fixture.nativeElement.querySelector('[data-testid="vn-balloon"]') as HTMLElement).style.getPropertyValue(
+        `--vn-room-${side}`
+      );
+
+    /** Stands something marked as standing at an edge of the screen, drawn in the box given. */
+    function standAtEdge(rect: DOMRect): void {
+      const element = document.createElement('div');
+      element.setAttribute('data-screen-edge', '');
+      vi.spyOn(element, 'getBoundingClientRect').mockReturnValue(rect);
+      document.body.appendChild(element);
+      stood.push(element);
+    }
+
+    afterEach(() => {
+      for (const element of stood.splice(0)) element.remove();
+    });
+
+    it('keeps clear of what stands at the edges of the screen, the menu down the left among them, wherever the balloon is put', () => {
+      standAtEdge(new DOMRect(12, 70, 56, 540));
+      standAtEdge(new DOMRect(300, 8, 400, 44));
+      standAtEdge(new DOMRect(200, window.innerHeight - 95, 600, 83));
+
+      for (const place of ['portrait', 'fixed'] as const) {
+        TestBed.inject(VisualNovelSettingsService).setBalloonPlace(place);
+        addMessage('こんにちは', 'アリス', addImage(), 0);
+        createComponent();
+
+        expect(room('left')).toBe('76px');
+        expect(room('right')).toBe(`${window.innerWidth - 8}px`);
+        expect(room('top')).toBe(`${window.innerHeight - 60}px`);
+        expect(room('bottom')).toBe('103px');
+        fixture.destroy();
+      }
+    });
+
+    it('follows the menu brought out once the balloon is up, as the menu is drawn', () => {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        return this.localName === 'nav' ? new DOMRect(12, 70, 56, 540) : new DOMRect();
+      });
+      addMessage('こんにちは', 'アリス', addImage(), 0);
+      createComponent();
+      const menu = createAngularComponent(StandingMenuComponent, {
+        environmentInjector: TestBed.inject(EnvironmentInjector),
+      });
+      TestBed.inject(ApplicationRef).attachView(menu.hostView);
+      document.body.appendChild(menu.location.nativeElement);
+      TestBed.tick();
+      expect(room('left')).toBe('8px');
+
+      menu.instance.out.set(true);
+      TestBed.tick();
+
+      expect(room('left')).toBe('76px');
+      menu.destroy();
+      menu.location.nativeElement.remove();
+    });
+
+    it('follows the window resized once the balloon is up', () => {
+      addMessage('こんにちは', 'アリス', addImage(), 0);
+      createComponent();
+
+      standAtEdge(new DOMRect(12, 70, 56, 540));
+      window.dispatchEvent(new Event('resize'));
+
+      expect(room('left')).toBe('76px');
+    });
+
+    it('keeps to the table between the panels docked at its sides', () => {
+      const screen = { width: window.innerWidth, height: window.innerHeight };
+      vi.spyOn(TestBed.inject(PanelDockService), 'tableRange').mockReturnValue(
+        tableRangeOf(screen, { left: 300, right: 240, top: 0, bottom: 0 })
+      );
+      addMessage('こんにちは', 'アリス', addImage(), 0);
+      createComponent();
+
+      expect(room('left')).toBe('308px');
+      expect(room('right')).toBe(`${screen.width - 248}px`);
+    });
+
+    it('keeps between the bands docked at the top and the bottom, counted up from the foot of the screen', () => {
+      const screen = { width: window.innerWidth, height: window.innerHeight };
+      vi.spyOn(TestBed.inject(PanelDockService), 'tableRange').mockReturnValue(
+        tableRangeOf(screen, { left: 0, right: 0, top: 150, bottom: 200 })
+      );
+      addMessage('こんにちは', 'アリス', addImage(), 0);
+      createComponent();
+
+      expect(room('bottom')).toBe('208px');
+      expect(room('top')).toBe(`${screen.height - 158}px`);
+    });
+
+    it('takes in the bars novel mode itself stands at the edges of the screen, its line to type in among them', () => {
+      createComponent();
+      const host = fixture.nativeElement as HTMLElement;
+      const marked = (element: Element | null | undefined) => element?.closest('[data-screen-edge]') ?? null;
+      const icon = (name: string) => [...host.querySelectorAll('i.material-icons')].find((i) => i.textContent === name);
+
+      expect(marked(icon('history'))).not.toBeNull();
+      expect(marked(icon('close'))).not.toBeNull();
+      expect(marked(host.querySelector('[data-testid="vn-message"]'))).not.toBeNull();
+    });
+  });
+
+  describe('a line too long for the box it is read in', () => {
+    const texts = () => [...fixture.nativeElement.querySelectorAll('[data-vn-message-text]')] as HTMLElement[];
+    const text = () => texts()[0];
+    const reading = () => component.currentFullText();
+
+    /** Each place a line is typed out in, and how a line comes to be read there. */
+    const places: readonly { readonly place: string; readonly say: (line: string) => void }[] = [
+      { place: 'a balloon', say: (line) => addMessage(line, 'アリス', addImage(), 0) },
+      { place: 'the window at the foot of the screen', say: (line) => addMessage(line) },
+      {
+        place: 'the whole screen',
+        say: (line) => {
+          TestBed.inject(VisualNovelSettingsService).setLayout('nvl');
+          addMessage(line);
+        },
+      },
+      { place: 'narration', say: (line) => addMessage(`${line} 〔地の文〕`) },
+      {
+        place: 'a notice of the room',
+        say: (line) =>
+          tab.addMessage({
+            from: 'System',
+            name: 'System',
+            text: line,
+            tag: 'system-message',
+            timestamp: nextTimestamp++,
+          }),
+      },
+    ];
+
+    /** Has the text of the line run this far past what it shows, scrolled down this far. */
+    function overflow(height: number, scrolled: number): void {
+      Object.defineProperty(text(), 'scrollHeight', { configurable: true, value: height + 300 });
+      Object.defineProperty(text(), 'clientHeight', { configurable: true, value: height });
+      Object.defineProperty(text(), 'scrollTop', { configurable: true, writable: true, value: scrolled });
+    }
+
+    function wheel(deltaY: number): WheelEvent {
+      const event = new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true });
+      text().dispatchEvent(event);
+      return event;
+    }
+
+    /** Presses on the text this far across it and lets go, its content drawn 290px wide beside a scrollbar. */
+    function clickAcross(x: number): void {
+      vi.spyOn(text(), 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 100, 300, 200));
+      Object.defineProperty(text(), 'clientWidth', { configurable: true, value: 290 });
+      Object.defineProperty(text(), 'clientHeight', { configurable: true, value: 200 });
+      const at = { bubbles: true, clientX: 100 + x, clientY: 150 };
+      text().dispatchEvent(new PointerEvent('pointerdown', at));
+      text().dispatchEvent(new MouseEvent('click', at));
+    }
+
+    it.each(places)('is read in a text of its own in $place', ({ say }) => {
+      say('一つ目');
+      createComponent();
+      component.advance();
+      fixture.detectChanges();
+
+      expect(texts()).toHaveLength(1);
+      expect(text().querySelector('ruby-text')?.textContent).toBe('一つ目');
+    });
+
+    it.each(places)(
+      'is scrolled under the wheel before the wheel reads on, from either end of it, in $place',
+      ({ say }) => {
+        say('一つ目');
+        say('二つ目');
+        createComponent();
+        component.advance();
+        fixture.detectChanges();
+
+        overflow(100, 150);
+        expect(wheel(-100).defaultPrevented).toBe(false);
+        expect(reading()).toBe('二つ目');
+
+        overflow(100, 0);
+        expect(wheel(-100).defaultPrevented).toBe(true);
+        expect(reading()).toBe('一つ目');
+      }
+    );
+
+    it.each(places)(
+      'keeps its end in sight while it is typed out, and is left where the reader scrolls it once it is, in $place',
+      ({ say }) => {
+        vi.useFakeTimers();
+        say('あいうえおかきくけこさしすせそ');
+        createComponent();
+        overflow(100, 0);
+
+        vi.advanceTimersByTime(60);
+        fixture.detectChanges();
+        expect(text().scrollTop).toBe(400);
+
+        component.advance();
+        fixture.detectChanges();
+        text().scrollTop = 0;
+        fixture.detectChanges();
+        expect(text().scrollTop).toBe(0);
+      }
+    );
+
+    it.each(places)('reads nothing on from a press on the scrollbar of its text, in $place', ({ say }) => {
+      say('一つ目');
+      say('二つ目');
+      createComponent();
+      component.jumpTo(0);
+      fixture.detectChanges();
+
+      clickAcross(295);
+      expect(reading()).toBe('一つ目');
+
+      clickAcross(200);
+      expect(reading()).toBe('二つ目');
+    });
   });
 
   it('shows a line in the window at the foot of the screen when its speaker is not on stage', () => {
@@ -967,6 +1340,34 @@ describe('VisualNovelOverlayComponent', () => {
     chatMessageService.gameType = 'DiceBot';
   });
 
+  describe('with the room set to a game system', () => {
+    let before: string;
+
+    beforeEach(() => {
+      before = Config.instance.defaultDiceBot;
+      Config.instance.defaultDiceBot = 'SwordWorld2.5';
+    });
+
+    afterEach(() => {
+      Config.instance.defaultDiceBot = before;
+      TestBed.inject(ChatMessageService).gameType = 'DiceBot';
+    });
+
+    it('rolls with the room default until a game system is picked here', () => {
+      createComponent();
+
+      expect(component.gameType).toBe('SwordWorld2.5');
+    });
+
+    it('keeps the plain dice bot picked here', () => {
+      createComponent();
+
+      component.gameType = 'DiceBot';
+
+      expect(component.gameType).toBe('DiceBot');
+    });
+  });
+
   it('holds no more than six on stage', () => {
     for (let i = 0; i < 8; i++) {
       addMessage(`発言${i}`, `キャラ${i}`, addImage());
@@ -1439,6 +1840,55 @@ describe('VisualNovelOverlayComponent', () => {
     npc.destroy();
   });
 
+  describe('where the room keeps a player to their own pieces', () => {
+    const held: GameCharacter[] = [];
+
+    function heldBy(owner: string, name: string): GameCharacter {
+      const piece = pieceHeldBy(owner, name);
+      held.push(piece);
+      return piece;
+    }
+
+    beforeEach(() => {
+      sitAsPlayerInRoom('me');
+    });
+
+    afterEach(() => {
+      keepPlayersToOwnPieces(false);
+      for (const piece of held.splice(0)) piece.destroy();
+    });
+
+    it('offers no piece the reader may not speak as, and gives way to one it may once the room says so', () => {
+      const own = heldBy('me', '自分の駒');
+      const theirs = heldBy('someone', 'よその駒');
+      createComponent();
+      component.sendFrom = theirs.identifier;
+      expect(component.sendFrom).toBe(theirs.identifier);
+
+      keepPlayersToOwnPieces(true);
+      fixture.detectChanges();
+
+      expect(component.gameCharacters()).toContain(own);
+      expect(component.gameCharacters()).not.toContain(theirs);
+      expect(component.speakerOptions().map((option) => option.identifier)).not.toContain(theirs.identifier);
+      expect(component.sendFrom).not.toBe(theirs.identifier);
+      expect(component.gameCharacters().map((character) => character.identifier)).toContain(component.sendFrom);
+    });
+
+    it('follows no piece chosen in the non-player tool that the reader may not speak as', () => {
+      const own = heldBy('me', '自分の駒');
+      const theirs = heldBy('someone', 'よその駒');
+      keepPlayersToOwnPieces(true);
+      createComponent();
+      const registry = TestBed.inject(ChatPaletteRegistryService);
+      registry.active()!.setCharacterById(own.identifier);
+
+      registry.active()!.setCharacterById(theirs.identifier);
+
+      expect(component.sendFrom).toBe(own.identifier);
+    });
+  });
+
   it('waits less at a higher speed', () => {
     vi.useFakeTimers();
     TestBed.inject(VisualNovelSettingsService).setAutoPlaySpeed(2);
@@ -1570,6 +2020,95 @@ describe('VisualNovelOverlayComponent', () => {
       expect(component.stageCharacters()).toHaveLength(1);
     });
   });
+  describe('pieces off the table', () => {
+    function speakersOnStage(): string[] {
+      return component.stageCharacters().map((chara) => chara.name);
+    }
+
+    async function moveTo(name: string, place: string): Promise<void> {
+      characterFor(name).setLocation(place);
+      await Promise.resolve();
+      fixture.detectChanges();
+    }
+
+    it('takes a piece put out of sight off the stage, and reads its line in the window as a person’s', async () => {
+      addMessage('こんにちは', 'アリス', addImage());
+      addMessage('……', '闇の魔物', addImage());
+      createComponent();
+      expect(speakersOnStage()).toEqual(['アリス', '闇の魔物']);
+      expect(component.speechLayout()).toBe('bubble');
+
+      await moveTo('闇の魔物', CONCEALED_LOCATION);
+
+      expect(speakersOnStage()).toEqual(['アリス']);
+      expect(component.messages().map((message) => message.text)).toEqual(['こんにちは', '……']);
+      expect(component.currentMessage()?.text).toBe('……');
+      expect(component.speechLayout()).toBe('adv');
+      expect(component.bubbleAnchor()).toBeNull();
+      expect(component.speakerName()).toBe('闇の魔物');
+    });
+
+    it('stands it again once it is brought back to the table', async () => {
+      addMessage('……', '闇の魔物', addImage());
+      createComponent();
+
+      await moveTo('闇の魔物', CONCEALED_LOCATION);
+      expect(speakersOnStage()).toEqual([]);
+
+      await moveTo('闇の魔物', 'table');
+      expect(speakersOnStage()).toEqual(['闇の魔物']);
+      expect(component.activeStageCharacter()?.name).toBe('闇の魔物');
+      expect(component.speechLayout()).toBe('bubble');
+    });
+
+    it('follows the piece itself while it is off the stage, not only the list of pieces', () => {
+      addMessage('……', '闇の魔物', addImage());
+      const lurker = characterFor('闇の魔物');
+      lurker.location.name = CONCEALED_LOCATION;
+      createComponent();
+      expect(speakersOnStage()).toEqual([]);
+
+      lurker.location.name = 'table';
+      TestBed.inject(ObjectChangeService).notifyChanged(lurker.identifier);
+      fixture.detectChanges();
+
+      expect(speakersOnStage()).toEqual(['闇の魔物']);
+    });
+
+    it('takes a piece sent to the graveyard off the stage, its model too, for the game master as for anyone', async () => {
+      addMessage('やあ', 'アリス', addImage());
+      addMessage('ぐふっ', 'ボブ', addImage());
+      characterFor('ボブ').modelIdentifier = 'knight';
+      vi.spyOn(TestBed.inject(ModelStorage), 'get').mockImplementation(
+        (identifier) => (identifier === 'knight' ? { isReady: true, url: 'blob:knight' } : null) as never
+      );
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      createComponent();
+      fixture.detectChanges();
+      expect((fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="vn-stage-model"]')).toHaveLength(1);
+
+      await moveTo('ボブ', GRAVEYARD_LOCATION);
+
+      expect(speakersOnStage()).toEqual(['アリス']);
+      expect((fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="vn-stage-model"]')).toHaveLength(0);
+      expect(component.messages().map((message) => message.text)).toContain('ぐふっ');
+
+      await moveTo('ボブ', 'table');
+      expect(speakersOnStage()).toEqual(['アリス', 'ボブ']);
+    });
+
+    it('keeps a piece put away in an inventory on the stage', async () => {
+      addMessage('やあ', 'アリス', addImage());
+      addMessage('どうも', 'ボブ', addImage());
+      createComponent();
+
+      await moveTo('アリス', 'common');
+      await moveTo('ボブ', PeerCursor.myCursor.peerId || 'my-peer');
+
+      expect(speakersOnStage()).toEqual(['アリス', 'ボブ']);
+    });
+  });
+
   describe('what the game master says as themselves', () => {
     function gameMasterSpeaks(text: string): void {
       PeerCursor.myCursor.role = PeerRole.GameMaster;

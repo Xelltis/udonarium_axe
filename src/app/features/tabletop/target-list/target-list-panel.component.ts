@@ -1,9 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { PieceGaugeNamesService } from '@axe/application/character/piece-gauge-names.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
+import { type ListedSide, sectionsBySide } from '@axe/domain/battle/side-sections';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { selectPieceGauges, shownGauge } from '@axe/domain/character/piece-gauge';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
@@ -22,7 +24,7 @@ export interface TargetRow {
 
 /** The pieces of one side of a fight the list offers, in the order they stand in the room. */
 export interface TargetSection {
-  readonly side: 'left' | 'right' | 'none';
+  readonly side: ListedSide;
   readonly rows: readonly TargetRow[];
 }
 
@@ -46,6 +48,7 @@ export class TargetListPanelComponent {
   private readonly pieceTarget = inject(PieceTargetService);
   private readonly names = inject(PieceNameService);
   private readonly disclosure = inject(DisclosureService);
+  private readonly gaugeNames = inject(PieceGaugeNamesService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly uiSignal = inject(UiSignalService);
 
@@ -53,16 +56,12 @@ export class TargetListPanelComponent {
   readonly sections = computed<TargetSection[]>(() => {
     this.uiSignal.targetChange();
     this.objectChange.trackMyCursor();
-    const rows: Record<TargetSection['side'], TargetRow[]> = { left: [], right: [], none: [] };
     const aimable = this.pieceTarget.aimable();
     const listed = new Set(aimable);
     const aimedOffField = this.pieceTarget.onTable().filter((piece) => !listed.has(piece));
-    for (const piece of [...aimable, ...aimedOffField]) {
-      rows[this.pieceTarget.sideOf(piece) ?? 'none'].push(this.rowOf(piece));
-    }
-    return (['left', 'right', 'none'] as const)
-      .filter((side) => rows[side].length > 0)
-      .map((side) => ({ side, rows: rows[side] }));
+    return sectionsBySide([...aimable, ...aimedOffField], (piece) => this.pieceTarget.sideOf(piece)).map(
+      ({ side, items }) => ({ side, rows: items.map((piece) => this.rowOf(piece)) })
+    );
   });
 
   /** Aims at the piece of a row, or lets go of it where it is aimed at; a piece off the field is only let go of. */
@@ -72,7 +71,7 @@ export class TargetListPanelComponent {
   }
 
   private rowOf(piece: GameCharacter): TargetRow {
-    const [first] = selectPieceGauges(piece.detailDataElement ?? null);
+    const [first] = selectPieceGauges(piece.detailDataElement ?? null, this.gaugeNames.roomNames());
     const shown = first ? shownGauge(first, this.disclosure.canView(piece)) : null;
     return {
       piece,

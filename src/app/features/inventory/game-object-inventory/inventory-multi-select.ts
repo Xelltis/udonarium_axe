@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import { isHtmlTag } from '@axe/core/util/dom-node';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 
@@ -6,6 +7,11 @@ import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 export interface InventoryMultiSelectHost {
   /** Whether this seat may edit the table, which every change to the picked pieces takes. */
   canEdit(): boolean;
+  /**
+   * Whether this seat may change a piece, as a player the room keeps to their own pieces may not
+   * another's: a change to the picked pieces passes over every piece it may not.
+   */
+  canHandle(object: unknown): boolean;
   /** The identifiers of the rows listed on the tab on view, after the search and the filters. */
   listedIdentifiers(): readonly string[];
   /** The object an identifier names, or nothing where there is none. */
@@ -25,7 +31,7 @@ export interface InventoryMultiSelectHost {
  * done to all of them at once.
  *
  * Leaving multi-select drops every pick. Each change to the picked pieces is ignored for a seat that
- * may not edit the table.
+ * may not edit the table, and passes over each piece the seat may not change.
  */
 export class InventoryMultiSelect {
   /** The identifiers of the picked pieces. */
@@ -49,7 +55,7 @@ export class InventoryMultiSelect {
 
   /** Picks or unpicks a piece from its row's checkbox. */
   setPickedFrom(event: Event, piece: { identifier: string }): void {
-    if (!(event.target instanceof HTMLInputElement)) return;
+    if (!isHtmlTag(event.target, 'input')) return;
     this.setPicked(piece.identifier, event.target.checked);
   }
 
@@ -153,11 +159,12 @@ export class InventoryMultiSelect {
     });
   }
 
+  /** The characters among the identifiers that this seat may change, which every change to the picks goes through. */
   private charactersOf(identifiers: Iterable<string>): GameCharacter[] {
     const characters = new Set<GameCharacter>();
     for (const identifier of identifiers) {
       const object = this.host.objectOf(identifier);
-      if (object instanceof GameCharacter) characters.add(object);
+      if (object instanceof GameCharacter && this.host.canHandle(object)) characters.add(object);
     }
     return [...characters];
   }

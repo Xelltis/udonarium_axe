@@ -1,7 +1,8 @@
-import { inject, Injectable, linkedSignal } from '@angular/core';
+import { computed, inject, Injectable, linkedSignal } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { CoordinateService } from '@axe/application/input/coordinate.service';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
+import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
@@ -12,6 +13,7 @@ import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { type MarqueeRect, SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { clamp } from '@axe/core/util/clamp';
+import { isElementNode, isHtmlElement, isMouseEvent } from '@axe/core/util/dom-node';
 import { CAMERA_GLIDE_MS, easeOut } from '@axe/domain/tabletop/camera/camera-glide';
 import { tableCameraAttribute, TableCameraView, type TableLayout } from '@axe/domain/tabletop/camera/table-camera';
 import { TABLE_PERSPECTIVE_PX } from '@axe/domain/tabletop/physical-scale';
@@ -103,6 +105,7 @@ const ORBIT_DEG_PER_PX = 0.25;
 export class GameTableGestureService {
   private readonly contextMenuService = inject(ContextMenuService);
   private readonly pieces = inject(TablePiecesService);
+  private readonly floorPictureRules = inject(FloorPictureService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly uiSignalService = inject(UiSignalService);
   private readonly backdropFrame = inject(BackdropFrameService);
@@ -134,6 +137,11 @@ export class GameTableGestureService {
   viewRotateZ = 10;
 
   tiltLocked = false;
+  /**
+   * Whether the view is held with the board's north at the top of the screen: any turn about the
+   * vertical asked of it is dropped, and the next change of view puts it straight back at none.
+   */
+  turnLocked = false;
   orthographicProjection = false;
   /** A display lying flat under miniatures is touched constantly; the view holds still. */
   viewLocked = false;
@@ -150,11 +158,15 @@ export class GameTableGestureService {
   private rootEl: HTMLElement | null = null;
   private getGridShow: (() => boolean) | null = null;
 
+  /** Whether the table in view shows its grid, told only as that changes, not as anything on the table moves. */
+  private readonly gridShown = computed(() => this.tabletopService.currentTableFields().gridShow);
+
   /**
-   * How opaque the board's grid is shown, from 0 to 1: as the table has it, following every change
-   * to the table, and wholly while a piece is pressed.
+   * How opaque the board's grid is shown, from 0 to 1: as the table has it, following each change to
+   * whether it shows its grid, and wholly while a piece is pressed, however much moves on the table
+   * meanwhile.
    */
-  readonly gridOpacity = linkedSignal(() => (this.tabletopService.currentTableVersion().gridShow ? 1 : 0));
+  readonly gridOpacity = linkedSignal(() => (this.gridShown() ? 1 : 0));
 
   /**
    * Wires the mouse, touch and marquee gestures to the table's elements, once the view is built.
@@ -248,6 +260,7 @@ export class GameTableGestureService {
       rX = -this.viewRotateX;
       rY = -this.viewRotateY;
     }
+    if (this.turnLocked) rZ = -this.viewRotateZ;
     this.viewRotateX += rX;
     this.viewRotateY += rY;
     this.viewRotateZ += rZ;
@@ -383,7 +396,7 @@ export class GameTableGestureService {
    * away; the selection is left as it was, as a tap has always left it.
    */
   private onTableTap(pressedOn: EventTarget | null): void {
-    if (pressedOn instanceof Element && this.isBareTable(pressedOn)) {
+    if (isElementNode(pressedOn) && this.isBareTable(pressedOn)) {
       this.selectionSignalService.forgetPressedObject();
     }
   }
@@ -514,10 +527,9 @@ export class GameTableGestureService {
     srcEvent: TouchEvent | MouseEvent | PointerEvent | KeyboardEvent
   ): void {
     if (this.marqueeGesture && (this.marqueeGesture.isArmed || this.marqueeGesture.isActive)) {
-      const pointer =
-        srcEvent instanceof MouseEvent
-          ? { x: srcEvent.pageX, y: srcEvent.pageY }
-          : this.pointerDeviceService.pointers[0];
+      const pointer = isMouseEvent(srcEvent)
+        ? { x: srcEvent.pageX, y: srcEvent.pageY }
+        : this.pointerDeviceService.pointers[0];
       this.marqueeGesture.updatePointer(pointer.x, pointer.y);
       if (this.marqueeGesture.isActive) {
         if ((srcEvent as Event).cancelable) (srcEvent as Event).preventDefault();
@@ -594,7 +606,8 @@ export class GameTableGestureService {
   /**
    * What a drawn box takes in: of the pieces, those this reader is shown as the canvas draws them for
    * this seat (`TablePiecesService.isShown`), not one kept from sight in the dark, under the fog or in
-   * stealth, nor a part, which is drawn as its body, nor a block of glass the seat is not shown.
+   * stealth, nor a part, which is drawn as its body, nor a block of glass the seat is not shown; and of
+   * the pictures laid on the floor, those this seat may take hold of (`FloorPictureService.canTake`).
    */
   private collectSelectableObjects(): TabletopObject[] {
     return [
@@ -605,6 +618,7 @@ export class GameTableGestureService {
       ...this.tabletopService.textNotes,
       ...this.tabletopService.cards,
       ...this.tabletopService.cardStacks,
+      ...this.tabletopService.floorPictures.filter((picture) => this.floorPictureRules.canTake(picture)),
     ].filter((object) => this.pieces.isShown(object));
   }
 
@@ -616,7 +630,7 @@ export class GameTableGestureService {
   }
 
   private removeFocus(): void {
-    if (document.activeElement instanceof HTMLElement) {
+    if (isHtmlElement(document.activeElement)) {
       document.activeElement.blur();
     }
   }

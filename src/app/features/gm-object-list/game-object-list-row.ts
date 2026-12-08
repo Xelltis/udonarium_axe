@@ -1,5 +1,6 @@
 import { Card } from '@axe/domain/card/card';
 import { Disclosable, normalizeDisclosureMode } from '@axe/domain/disclosure/disclosure';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { buildRangeShapeThumbnail, ThumbnailCell } from '@axe/domain/tabletop/range-shape-editor-utils';
 import { surfaceOf, TableSurface, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
@@ -33,6 +34,12 @@ export const OBJECT_LIST_TYPES: readonly ObjectListTypeConfig[] = [
     alias: 'table-ambience',
     icon: 'blur_on',
     labelKey: 'feature.gmObjectList.typeAmbience',
+  },
+  {
+    key: 'floor-picture',
+    alias: 'floor-picture',
+    icon: 'wallpaper',
+    labelKey: 'feature.gmObjectList.typeFloorPicture',
   },
 ];
 
@@ -73,9 +80,13 @@ export function isDisclosable(object: TabletopObject): object is TabletopObject 
   return hasProp(object, 'disclosureMode');
 }
 
-/** The picture for the row: a character's piece, the face of a card, the table view of terrain. Empty for anything else. */
+/**
+ * The picture for the row: a character's piece, the face of a card, the table view of terrain, the
+ * picture a picture laid on the floor lays. Empty for anything else.
+ */
 export function resolveObjectImageUrl(object: TabletopObject, typeKey: string): string {
   if (object instanceof Card) return object.frontImage?.url ?? '';
+  if (object instanceof FloorPicture) return object.imageFile.url;
   if (object instanceof Terrain) {
     const wall = object.wallImage;
     const floor = object.floorImage;

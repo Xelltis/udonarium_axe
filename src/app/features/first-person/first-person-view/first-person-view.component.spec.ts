@@ -15,6 +15,7 @@ import { DataElement, DataElementAttribute, DataElementType } from '@axe/domain/
 import { DisclosureMode } from '@axe/domain/disclosure/disclosure';
 import { effectBlowsOf } from '@axe/domain/effect/effect-blows';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
@@ -27,6 +28,7 @@ import { TableEffectOverlayComponent } from '@axe/features/effect/table-effect-o
 import { FirstPersonLookService, LOOK_RETURN_MS } from '@axe/features/first-person/first-person-look.service';
 import { scaleOf } from '@axe/features/first-person/first-person-style';
 import { FirstPersonViewComponent } from '@axe/features/first-person/first-person-view/first-person-view.component';
+import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
 import { TableWeatherOverlayComponent } from '@axe/features/tabletop/table-weather-overlay/table-weather-overlay.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { MAX_MULTI_ANGLE_RESOURCE_GAUGES } from '@axe/ui/tabletop/multi-angle-orbit-decoration';
@@ -544,6 +546,22 @@ describe('FirstPersonViewComponent', () => {
     await vi.waitFor(() => expect(piece.location.x).toBe(5 * GRID));
   });
 
+  it('says beside the pointer that the door ahead is locked, when Space finds it so', () => {
+    const door = Terrain.create('扉', 0.25, 1, 2, 'stone', 'slab');
+    door.location = { name: 'table', x: 5 * GRID + 0.375 * GRID, y: 7 * GRID };
+    door.doorStyle = 'swing';
+    door.isDoorLocked = true;
+    table.appendChild(door);
+    lookOutOf(pieceAt(4, 7, 90));
+    mount();
+    const notices = TestBed.inject(SwitchNoticeService);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', bubbles: true, cancelable: true }));
+
+    expect(door.isDoorOpen).toBe(false);
+    expect(notices.notice()?.text).toBe('鍵がかかっていて開かない');
+  });
+
   it('goes back to the table from the button', () => {
     lookOutOf(pieceAt(4, 7));
     const view = element(mount());
@@ -800,6 +818,30 @@ describe('FirstPersonViewComponent', () => {
     expect(head.targeted).toBe(true);
     expect(dragon.targeted).toBe(false);
     head.targeted = false;
+  });
+
+  it('moves the readings and marks of a piece and its parts as the data deep under them changes, nobody saying so', async () => {
+    const dragon = pieceAt(4, 4);
+    const head = pieceAt(4, 4);
+    head.ridingOn = dragon.identifier;
+    head.rideSeat = 'part';
+    const blessing = DataElement.create('加護', 3, { type: DataElementType.NUMBER_RESOURCE });
+    dragon.buffDataElement!.appendChild(blessing);
+    lookOutOf(pieceAt(4, 7));
+    const fixture = mount();
+    const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+    const view = () => fixture.componentInstance['pieceViews']().find((one) => one.id === dragon.identifier)!;
+    await settle();
+    expect(view().badges[0].rounds).toBe(3);
+
+    dragon.detailDataElement!.getFirstElementByName('HP')!.currentValue = 7;
+    head.detailDataElement!.getFirstElementByName('HP')!.currentValue = 5;
+    blessing.value = 1;
+    await settle();
+
+    expect(view().gauges[0].numbers).toContain('7/');
+    expect(view().parts[0].gauges[0].numbers).toContain('5/');
+    expect(view().badges[0].rounds).toBe(1);
   });
 
   it('keeps back the readings of a piece that is not the reader to look at', () => {
@@ -1084,6 +1126,27 @@ describe('FirstPersonViewComponent', () => {
       expect(billboard.querySelectorAll('[data-testid="first-person-gauge"]')).toHaveLength(
         MAX_MULTI_ANGLE_RESOURCE_GAUGES
       );
+    });
+
+    it('hangs on it the bars the room names, as the table does, and none its sheet takes off', () => {
+      const enemy = pieceAt(4, 4);
+      const san = DataElement.create('SAN', 10, { type: DataElementType.NUMBER_RESOURCE }, '10');
+      enemy.detailDataElement!.appendChild(san);
+      const mp = DataElement.findElementByReference(enemy.rootDataElement!, 'MP')!;
+      mp.setAttribute(DataElementAttribute.PIECE_GAUGE, 'false');
+      Config.instance.pieceGaugeNames = 'MP,SAN';
+
+      try {
+        lookOutOf(pieceAt(4, 7));
+        const billboard = element(mount()).querySelector<HTMLElement>(`[data-piece="${enemy.identifier}"]`)!;
+        const names = [...billboard.querySelectorAll('[data-testid="first-person-gauge"]')].map((gauge) =>
+          gauge.getAttribute('title')
+        );
+
+        expect(names).toEqual(['HP', 'SAN']);
+      } finally {
+        Config.instance.pieceGaugeNames = '';
+      }
     });
 
     it('stands its marks in one row and counts the rest off on a chip', () => {

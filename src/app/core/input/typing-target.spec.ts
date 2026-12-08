@@ -1,4 +1,5 @@
 import { isTypingTarget, takesTypedText } from '@axe/core/input/typing-target';
+import { type OtherWindowPage, otherWindowPage } from '@axe/testing/other-window-page';
 
 /** An element of the page made from a line of markup. */
 function made(markup: string): HTMLElement {
@@ -45,5 +46,30 @@ describe('takesTypedText', () => {
   it('counts nothing that the screen keys are not kept off as typed in', () => {
     expect(takesTypedText(made('<button></button>'))).toBe(false);
     expect(takesTypedText(null)).toBe(false);
+  });
+});
+
+describe('a field of a panel taken out into a window of its own', () => {
+  let other: OtherWindowPage;
+
+  beforeEach(() => {
+    other = otherWindowPage();
+  });
+
+  afterEach(() => {
+    other.restore();
+  });
+
+  it('keeps the screen keys off as a field of this window does, and counts as typed in by the same kinds', () => {
+    const text = other.page.createElement('input');
+    const slider = other.page.createElement('input');
+    slider.type = 'range';
+    const words = other.page.createElement('textarea');
+
+    expect(isTypingTarget(text)).toBe(true);
+    expect(isTypingTarget(words)).toBe(true);
+    expect(takesTypedText(text)).toBe(true);
+    expect(takesTypedText(slider)).toBe(false);
+    expect(isTypingTarget(other.page.createElement('button'))).toBe(false);
   });
 });

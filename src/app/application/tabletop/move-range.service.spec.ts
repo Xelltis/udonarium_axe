@@ -478,6 +478,22 @@ describe('MoveRangeService', () => {
       expect(after.cells.get(cellIndexOf(after.grid, 7, 5))).toBe(true);
     });
 
+    it('answers again once the ground is raised in its way', async () => {
+      table.moveRangeAlways = true;
+      groundRaisedFrom(6, 0);
+      const piece = pieceAt(5, 5, 3);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      pick(piece);
+      const view = service.range()!;
+      expect(view.cells.get(cellIndexOf(view.grid, 6, 5))).toBe(true);
+
+      groundRaisedFrom(6, 2);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      const after = service.range()!;
+      expect(after.cells.get(cellIndexOf(after.grid, 6, 5))).toBe(false);
+    });
+
     it('gives way to the piece in hand', () => {
       table.moveRangeAlways = true;
       const picked = pieceAt(5, 5, 2);
@@ -1731,6 +1747,7 @@ describe('MoveRangeService with kinds of move and engagement zones', () => {
   afterEach(() => {
     Config.instance.moveKinds = null;
     Config.instance.zoneEnabled = null;
+    Config.instance.moveRounding = null;
     vi.restoreAllMocks();
     for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
   });
@@ -1771,6 +1788,17 @@ describe('MoveRangeService with kinds of move and engagement zones', () => {
     expect(service.canPlan(slow, '全力')).toBe(true);
     service.show(slow, '全力');
     expect(reaches(service.range()?.cells, 3, 2)).toBe(true);
+  });
+
+  it('reaches a cell further where the room counts the part cell left over as a whole one', () => {
+    Config.instance.moveRounding = 'up';
+    const piece = pieceAt(5, 5, 2.5);
+
+    service.show(piece, '全力');
+    expect(reaches(service.range()?.cells, 13, 5)).toBe(true);
+    expect(reaches(service.range()?.cells, 14, 5)).toBe(false);
+
+    expect(service.canPlan(pieceAt(2, 2, 0.4), '通常')).toBe(true);
   });
 
   it('holds a kind to its cap in metres, whatever the movement says', () => {

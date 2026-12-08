@@ -19,6 +19,23 @@
           {{ meta.roomName || ('feature.replay.panel.soloRoom' | transloco) }} ・
           {{ 'feature.replay.panel.entries' | transloco: { count: meta.eventCount } }} ・ {{ byteSizeLabel(meta) }}
         </span>
+        @if (meta.id === openingId()) {
+          <span class="flex flex-col gap-0.5" data-testid="replay-recording-loading">
+            <span class="text-ui-muted text-[0.68rem]" aria-live="polite">
+              {{ 'feature.replay.panel.loading' | transloco: { percent: openingPercent() } }}
+            </span>
+            <span
+              class="h-1 w-full overflow-hidden rounded-full bg-(--ui-elevated)"
+              role="progressbar"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              [attr.aria-valuenow]="openingPercent()"
+              [attr.aria-label]="'feature.replay.panel.loading' | transloco: { percent: openingPercent() }"
+            >
+              <span class="block h-full rounded-full bg-(--ui-accent)" [style.width.%]="openingPercent()"></span>
+            </span>
+          </span>
+        }
         <span class="mt-0.5 flex gap-1">
           <button
             class="rounded-ui-sm cursor-pointer px-[0.6em] py-[0.15em] text-[0.68rem]"

@@ -1,3 +1,4 @@
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { marqueeApply, normalizeRect, selectByRect } from '@axe/features/tabletop/game-table/rect-hit-test';
 import { makeFakeTabletopObject } from '@axe/testing/factories/tabletop-object.factory';
@@ -40,6 +41,19 @@ describe('selectByRect', () => {
     });
 
     expect(selectByRect([locked, free], { x1: 0, y1: 0, x2: 100, y2: 100 })).toEqual(['pond']);
+  });
+
+  it('leaves out a picture laid on the floor once it is held in place, and catches one free to move, by its middle', () => {
+    const held = FloorPicture.create('map', 'held', 2, 2);
+    held.location = { name: 'table', x: 0, y: 0 };
+    held.isLock = true;
+    const free = FloorPicture.create('rug', 'free', 2, 2);
+    free.location = { name: 'table', x: 60, y: 0 };
+    const away = FloorPicture.create('rug', 'away', 2, 2);
+    away.location = { name: 'table', x: 120, y: 0 };
+
+    expect(selectByRect([held, free, away], { x1: 0, y1: 0, x2: 120, y2: 120 })).toEqual([free.identifier]);
+    for (const picture of [held, free, away]) picture.destroy();
   });
 
   it('returns the objects on the table whose centres fall inside the rectangle', () => {

@@ -1,11 +1,14 @@
-<div class="flex flex-col gap-2.5" data-testid="skin-picker">
+<div
+  class="low:h-full low:flex-row low:*:w-72 low:*:shrink-0 low:*:overflow-y-auto low:*:max-h-full flex flex-col gap-2.5"
+  data-testid="skin-picker"
+>
   <div class="border-ui-accent border-l-2 border-solid pl-2">
     <span class="text-ui-text text-[12px] font-semibold tracking-wide">{{ 'feature.skin.title' | transloco }}</span>
   </div>
 
   <p class="text-ui-dim m-0 text-[11px] leading-relaxed">{{ 'feature.skin.hint' | transloco }}</p>
 
-  <div class="flex gap-1.5" role="group">
+  <div class="narrow:flex-col flex gap-1.5" role="group">
     @for (ladder of ladders(); track ladder.mode) {
       <button
         type="button"
@@ -107,11 +110,11 @@
       ];
       track slider.field
     ) {
-      <label class="text-ui-text flex items-center gap-2 text-[12px] select-none">
-        <span class="w-[7.5em] shrink-0">{{ 'feature.skin.' + slider.field | transloco }}</span>
+      <label class="text-ui-text narrow:flex-wrap narrow:gap-y-0.5 flex items-center gap-2 text-[12px] select-none">
+        <span class="narrow:basis-full w-[7.5em] shrink-0">{{ 'feature.skin.' + slider.field | transloco }}</span>
         <input
           type="range"
-          class="flex-1 [accent-color:var(--ui-accent)]"
+          class="min-w-0 flex-1 [accent-color:var(--ui-accent)]"
           [min]="slider.min"
           [max]="slider.max"
           [step]="slider.step"
@@ -183,7 +186,7 @@
             <span class="w-[5em] shrink-0">{{ 'feature.skin.opacity' | transloco }}</span>
             <input
               type="range"
-              class="flex-1 [accent-color:var(--ui-accent)]"
+              class="min-w-0 flex-1 [accent-color:var(--ui-accent)]"
               min="0"
               max="100"
               step="5"

@@ -45,7 +45,7 @@ export class PlacedRulerService {
 
   readonly placed = computed<readonly PlacedRuler[]>(() => {
     this.objectChange.collectionOf(TableRuler.aliasName)();
-    this.tabletop.currentTableVersion();
+    this.tabletop.currentTableFields();
     const holds = this.holds();
     const placed: PlacedRuler[] = [];
     for (const ruler of this.objectStore.getObjects<TableRuler>(TableRuler)) {

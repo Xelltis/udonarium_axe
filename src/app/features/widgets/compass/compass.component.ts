@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, linkedSignal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  linkedSignal,
+  untracked,
+  viewChild,
+} from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
@@ -18,6 +27,7 @@ import {
 } from '@axe/domain/ui/compass';
 import { COMPASS_FACES } from '@axe/domain/ui/compass-face';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { ToolDockDirective, withDockEntries } from '@axe/ui/directives/tool-dock.directive';
 import { topRightFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -35,7 +45,7 @@ const SWING_SECONDS = 0.06;
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'compass',
   templateUrl: './compass.component.html',
-  imports: [DraggableDirective, WidgetPlaceDirective, TranslocoModule],
+  imports: [DraggableDirective, WidgetPlaceDirective, ToolDockDirective, TranslocoModule],
 })
 export class CompassComponent {
   protected readonly widgets = inject(WidgetVisibilityService);
@@ -51,10 +61,11 @@ export class CompassComponent {
   protected readonly face = this.faces.face;
 
   protected readonly widgetName = WIDGET_COMPASS;
+  private readonly toolDock = viewChild(ToolDockDirective);
   protected readonly fallback = topRightFallback(96);
 
   /** Whether the table this seat is looking at has a field the needle cannot read. */
-  protected readonly anomalous = computed(() => this.tabletop.currentTableVersion().magneticAnomaly);
+  protected readonly anomalous = computed(() => this.tabletop.currentTableFields().magneticAnomaly);
 
   /** Which way the top of the screen looks, in whole degrees. */
   protected readonly bearing = computed(() => Math.round(screenBearingOf(this.uiSignal.tableViewRotationZ())) % 360);
@@ -107,13 +118,19 @@ export class CompassComponent {
     if (!this.pointers.isAllowedToOpenContextMenu) return;
     event.preventDefault();
     event.stopPropagation();
-    this.contextMenu.open(
-      this.pointers.pointers[0],
-      COMPASS_FACES.map((face) => ({
-        name: this.t(`feature.compass.face.${face}`),
-        action: () => this.faces.choose(face),
-      })),
-      this.t('app.fab.compass')
+    const at = { ...this.pointers.pointers[0] };
+    withDockEntries(this.toolDock(), (docking) =>
+      this.contextMenu.open(
+        at,
+        [
+          ...COMPASS_FACES.map((face) => ({
+            name: this.t(`feature.compass.face.${face}`),
+            action: () => this.faces.choose(face),
+          })),
+          ...docking,
+        ],
+        this.t('app.fab.compass')
+      )
     );
   }
 

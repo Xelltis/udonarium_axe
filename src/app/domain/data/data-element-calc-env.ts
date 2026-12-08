@@ -1,5 +1,6 @@
 import { DataElement, DataElementAttribute, DataElementFieldType } from '@axe/domain/data/data-element';
 import { type CalcEnv, type CalcLookup, evalCalcFormula } from '@axe/domain/data/data-element-calc';
+import { findOwnerRootElement } from '@axe/domain/data/data-element-templates';
 
 /**
  * What one round of working out already knows.
@@ -70,18 +71,13 @@ export function evaluateCalcElement(element: DataElement, pass: CalcPass = creat
 }
 
 /**
- * Everything the result is worked out from, so a screen showing it can watch them all.
- * A field reads the whole of the sheet it belongs to, not only what its formula names.
+ * The element everything the result is worked out from lies under, so a screen showing it can follow
+ * that element's version alone: the outermost data element above the field. A field reads the whole
+ * of the sheet it belongs to, not only what its formula names, and which sheet that is turns on the
+ * names of every element above it (`DataElement.getDetailNameScope`).
  */
-export function calcSourceIdentifiers(element: DataElement): string[] {
-  const root = DataElement.getDetailNameScope(element);
-  const identifiers: string[] = [];
-  const collect = (node: DataElement): void => {
-    identifiers.push(node.identifier);
-    for (const child of node.children) collect(child);
-  };
-  collect(root);
-  return identifiers;
+export function calcSourceRoot(element: DataElement): DataElement {
+  return findOwnerRootElement(element);
 }
 
 /** The value of one field, settled once and remembered for the rest of the pass. */

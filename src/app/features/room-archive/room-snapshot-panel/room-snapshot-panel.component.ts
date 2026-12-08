@@ -38,6 +38,11 @@ export class RoomSnapshotPanelComponent {
     return this.rolePermission.canEditTabletop();
   }
 
+  /** Whether this seat may put a snapshot back, which brings a room in (`canBringInRoom`). */
+  protected get canRestore(): boolean {
+    return this.rolePermission.canBringInRoom();
+  }
+
   protected savedAtLabel(meta: RoomSnapshotMeta): string {
     return formatSnapshotSavedAt(meta.savedAt);
   }
@@ -52,7 +57,7 @@ export class RoomSnapshotPanelComponent {
   }
 
   protected async restore(meta: RoomSnapshotMeta): Promise<void> {
-    if (!this.canEdit) return;
+    if (!this.canRestore) return;
     if (
       !(await this.confirm.ask(
         this.t('feature.roomArchive.panel.restoreConfirm', { savedAt: this.savedAtLabel(meta) })

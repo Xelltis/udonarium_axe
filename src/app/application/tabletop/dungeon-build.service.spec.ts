@@ -675,6 +675,24 @@ describe('DungeonBuildService', () => {
     });
   });
 
+  it('locks with a key every door the plan locks, under the name of one, and no other', async () => {
+    const { plan, result } = await build();
+    let locked = 0;
+
+    plan.blocks.blocks.forEach((block, index) => {
+      const terrain = result.table.terrains[index];
+      if (block.kind !== 'door') {
+        expect(terrain.isDoorLocked).toBe(false);
+        return;
+      }
+      expect(terrain.isDoorLocked).toBe(block.locked);
+      if (!block.locked) return;
+      locked++;
+      if (!block.disguised) expect(terrain.name).toBe('扉（施錠）');
+    });
+    expect(locked).toBeGreaterThan(0);
+  });
+
   it('leaves the walls and floors alone, which are not doors', async () => {
     const { plan, result } = await build();
 

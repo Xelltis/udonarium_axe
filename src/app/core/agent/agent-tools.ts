@@ -32,6 +32,12 @@ export interface AgentToolDefinition {
   readonly timeoutMs?: number;
   /** Whether the tool reaches out to sites beyond the room and the person's computer. */
   readonly openWorld?: true;
+  /**
+   * Whether the tool only waits for something to happen before it answers, as the wait for what
+   * happens in the room does: it is given as long as it asks to wait, and an AI calling it is waiting
+   * rather than at work.
+   */
+  readonly waits?: true;
 }
 
 /**
@@ -168,8 +174,11 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     access: 'read',
     description:
       "Read one piece in full: its sheet as a tree of named values, its buffs, its chat palette (the piece's " +
-      'own dice commands and lines, which are worth using when it acts), and its pictures: the names given to ' +
-      'them in order, empty for one with none, and which it shows on the table, counted from 1.',
+      'own dice commands and lines, which are worth using when it acts), its pictures: the names given to ' +
+      'them in order, empty for one with none, and which it shows on the table, counted from 1, and the effects ' +
+      'laid on its picture (picture_effects, as set_piece_effects takes them), with picture_effects_shown where ' +
+      'the states it wears add theirs, and whether this seat may move it or write to it (may_change), as the ' +
+      'room may keep a player to their own pieces.',
     input: input({ piece: PIECE }, ['piece']),
   },
   {
@@ -192,6 +201,31 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
       limit: { type: 'integer', description: 'How many lines, 50 if left out.', minimum: 1, maximum: 200 },
       before: { type: 'string', description: 'Only the lines before the line with this id, to read further back.' },
     }),
+  },
+  {
+    name: 'check_chat',
+    title: 'Check chat lines before sending',
+    access: 'read',
+    description:
+      'Check a chat line, or the lines of a chat palette, against the chat syntax and the room before it is sent, ' +
+      'as the chat box marks what it finds. Nothing is said, rolled or changed, and nobody is shown this seat typing. ' +
+      'It is checked as said by `as` in `tab`, which are refused as send_chat refuses them. Returns ok (false where ' +
+      'something will not work), the findings (from and to count characters from 0, the text they cover, its ' +
+      'severity error, warning or info, a code, and the message in the language of this seat), what each ' +
+      '{reference} would be filled in with, and the cut-ins a line would start.',
+    input: input(
+      {
+        text: { type: 'string', minLength: 1, maxLength: 20000 },
+        as: SPEAKER,
+        tab: TAB,
+        palette: {
+          type: 'boolean',
+          description:
+            'Check the text as the lines of a chat palette, each sent on its own and a reference nothing answers emptied out, rather than as one chat line.',
+        },
+      },
+      ['text']
+    ),
   },
   {
     name: 'list_assets',
@@ -240,10 +274,14 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     name: 'wait_for_events',
     title: 'Wait for what happens',
     access: 'read',
+    waits: true,
     description:
       'Wait for things to happen in the room and return them: chat lines (dice results included), turns and rounds ' +
       'changing, pieces coming, going and moving (a move comes once, at the square it ended on), the table in view ' +
-      'switching, and seats joining and leaving. To carry on from where the last call left off, pass the `cursor` it ' +
+      'switching, seats joining and leaving, the link of a seat that plays dropping (seat_link_trouble, with reason ' +
+      'away for a seat out of the room a minute, or unstable for one in and out of it often) and coming back ' +
+      '(seat_link_back), and the role of this seat changing (seat_role_changed, with the role it now has and the one ' +
+      'it had). To carry on from where the last call left off, pass the `cursor` it ' +
       'returned as `after` (at first, the `events_cursor` get_room returned); without `after` it starts from now. ' +
       'Give `tabs` to be told chat lines from those tabs alone; everything else is told whatever the tabs. It ' +
       'returns as soon as anything it tells happens, or empty once the time is up. Call it again and again to ' +
@@ -453,6 +491,64 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     ),
   },
   {
+    name: 'set_piece_effects',
+    title: "Change the effects on a piece's picture",
+    access: 'write',
+    description:
+      'Lay effects on the picture a piece shows, or take them off, saying nothing in chat; the table, the chat ' +
+      'icon and the stage show them. Give one of three. `preset`, a state shown by name, lays its effects in place ' +
+      'of those laid before. `effects`, a code of words parted by spaces, one of each family at most, does the ' +
+      'same: color:tint/<colour>, color:mono, color:sepia, color:silhouette/<colour>, color:dark, color:invert, ' +
+      'glow:<colour>, fade:ghost, motion:tremble, motion:sway, motion:float, motion:pulse, motion:wobble, ' +
+      'motion:hop, blink:blink, blink:flash/<colour>, blink:shine/<colour>, and <family>:none for a family with ' +
+      'none. A colour is red, orange, yellow, green, blue, purple, pink, gray, white, black or #rrggbb, and may be ' +
+      'left out with its slash. An empty `effects` takes every effect off. `name` is read as a chat line reads ' +
+      '《look:name》: a state of the room’s list that has a look lays that look in place of those before, and so ' +
+      'does a state or a code; a kind (tremble, or its name on the screen) changes its family alone; ' +
+      '<family>:none (motion:none) takes that family off alone; none takes them all off. Refused for a name that ' +
+      'names none of these or a state of the room with no look, for a code with a word it cannot read or two of ' +
+      'one family, for a piece this seat may not change, and for a part, which shows its body’s. Returns the ' +
+      'effects laid, and those shown.',
+    input: input(
+      {
+        piece: PIECE,
+        preset: {
+          type: 'string',
+          enum: [
+            'poison',
+            'bleeding',
+            'burning',
+            'paralysis',
+            'sleep',
+            'petrified',
+            'confusion',
+            'charm',
+            'fear',
+            'blind',
+            'silence',
+            'slow',
+            'dying',
+            'invisible',
+            'excited',
+            'floating',
+            'unidentified',
+            'blessed',
+          ],
+          description: 'A state the picture shows.',
+        },
+        effects: { type: 'string', maxLength: 200, description: 'A code of effects; empty takes them all off.' },
+        name: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 200,
+          description:
+            'A state of the room’s list, a state, a kind, <family>:none or none, as 《look:name》 in chat reads it.',
+        },
+      },
+      ['piece']
+    ),
+  },
+  {
     name: 'add_buff',
     title: 'Add a buff',
     access: 'write',
@@ -503,12 +599,37 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     ),
   },
   {
+    name: 'set_turn_order',
+    title: 'Put the turn order in order',
+    access: 'write',
+    description:
+      'Put pieces of the turn order in the order given, in one go, by writing the sheet item the turn order is ' +
+      "sorted by (the first step of the inventory's order, see summary-setting) on their sheets, as writing it in " +
+      'the inventory does. The pieces given take the values they hold now where those already fall in the order ' +
+      'given, and new whole numbers where not; the pieces left out keep their values and come after them. Where ' +
+      'turns go side by side, each side keeps its place and its pieces go in the order given. Refused where the ' +
+      'order goes by no sheet item. Returns what was written and the turn order.',
+    input: input(
+      {
+        pieces: {
+          type: 'array',
+          description: 'The pieces, the first to act first.',
+          items: PIECE,
+          minItems: 1,
+          maxItems: 100,
+        },
+      },
+      ['pieces']
+    ),
+  },
+  {
     name: 'create_piece',
     title: 'Put a new piece on the table',
     access: 'write',
     description:
       'Put a new piece on the table in view at a square, with a picture from the images (see list_assets) and ' +
-      'values for its sheet. A piece a game master puts is hidden from players until shown, as by hand.',
+      'values for its sheet. A piece a game master puts stands in plain view with its sheet kept to the game ' +
+      'master, as by hand: to keep the piece itself from the players, set its stealth with change_object.',
     input: input(
       {
         name: { type: 'string', minLength: 1, maxLength: 100 },
@@ -577,7 +698,7 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     title: 'Act on a thing',
     access: 'write',
     description:
-      'Do one of the actions describe_kinds lists for a kind to a thing of it, as turning a card over or rolling a die, with the args that action takes. For a kind with only one thing, the id may be left out.',
+      'Do one of the actions describe_kinds lists for a kind to a thing of it, as turning a card over or rolling a die, with the args that action takes. For a kind with only one thing, the id may be left out. An action describe_kinds marks whole_kind is done to the things of the kind as a whole, as laying many at once: give it no id.',
     input: input(
       {
         kind: KIND,

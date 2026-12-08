@@ -1,0 +1,203 @@
+@if (picture) {
+  <div class="flex flex-col gap-4" [attr.data-version]="version()">
+    <section class="bg-ui-accent-bg border-ui-border-panel rounded-ui-sm box-border border p-3">
+      <h3
+        class="text-ui-accent border-ui-border-panel m-0 mb-2.5 flex items-center gap-1.5 border-b pb-1.5 text-[13px] font-semibold [&_.material-icons]:text-[16px]!"
+      >
+        <i class="material-icons">wallpaper</i>
+        {{ 'feature.floorPicture.sheet.basicSection' | transloco }}
+      </h3>
+      <div class="mb-2 flex items-center gap-2 last:mb-0">
+        <label class="text-ui-muted min-w-22.5 text-[12px]" for="floor-picture-name">{{
+          'feature.floorPicture.sheet.name' | transloco
+        }}</label>
+        <input
+          id="floor-picture-name"
+          class="bg-ui-input border-ui-border-panel rounded-ui-sm text-ui-text box-border min-w-0 flex-1 border px-2 py-1 text-[13px]"
+          type="text"
+          data-field="name"
+          [(ngModel)]="name"
+        />
+      </div>
+      <div class="mb-2 flex items-start gap-2 last:mb-0">
+        <span class="text-ui-muted min-w-22.5 pt-2 text-[12px]">{{
+          'feature.floorPicture.sheet.picture' | transloco
+        }}</span>
+        <div class="flex min-w-0 flex-1 flex-col items-start gap-1.5">
+          @if (pictureUrl()) {
+            <img
+              class="border-ui-border-panel max-h-24 max-w-full rounded-sm border border-solid bg-black/10 object-contain"
+              draggable="false"
+              [src]="pictureUrl() | safe: 'resourceUrl'"
+              [alt]="'feature.floorPicture.sheet.pictureAlt' | transloco"
+            />
+          }
+          <button
+            class="text-ui-muted border-ui-border-panel rounded-ui-sm hover:bg-ui-hover hover:text-ui-text inline-flex cursor-pointer items-center gap-0.5 border border-solid bg-transparent px-1.5 py-0.75 text-[11px] [&_.material-icons]:text-[13px]!"
+            type="button"
+            data-action="change-picture"
+            (click)="changePicture()"
+          >
+            <i class="material-icons">image</i>
+            {{ 'feature.floorPicture.sheet.changePicture' | transloco }}
+          </button>
+        </div>
+      </div>
+      <label class="text-ui-muted flex cursor-pointer items-center gap-1.5 text-[12px] select-none">
+        <input
+          class="size-3.5 [accent-color:var(--ui-accent)]"
+          type="checkbox"
+          data-field="lock"
+          [(ngModel)]="isLock"
+        />
+        {{ 'feature.floorPicture.sheet.lock' | transloco }}
+      </label>
+    </section>
+
+    <section class="bg-ui-accent-bg border-ui-border-panel rounded-ui-sm box-border border p-3">
+      <h3
+        class="text-ui-accent border-ui-border-panel m-0 mb-2.5 flex items-center gap-1.5 border-b pb-1.5 text-[13px] font-semibold [&_.material-icons]:text-[16px]!"
+      >
+        <i class="material-icons">aspect_ratio</i>
+        {{ 'feature.floorPicture.sheet.sizeSection' | transloco }}
+      </h3>
+      <div class="mb-2 flex items-center gap-2 last:mb-0">
+        <label class="text-ui-muted min-w-22.5 text-[12px]" for="floor-picture-width">{{
+          'feature.floorPicture.sheet.width' | transloco
+        }}</label>
+        <input
+          id="floor-picture-width"
+          class="bg-ui-input border-ui-border-panel rounded-ui-sm text-ui-text box-border w-20 flex-none border px-2 py-1 text-[13px]"
+          type="number"
+          min="0.1"
+          step="0.1"
+          data-field="width"
+          [ngModel]="width"
+          (ngModelChange)="width = $event"
+          [ngModelOptions]="{ updateOn: 'blur' }"
+        />
+      </div>
+      <div class="mb-2 flex items-center gap-2 last:mb-0">
+        <label class="text-ui-muted min-w-22.5 text-[12px]" for="floor-picture-height">{{
+          'feature.floorPicture.sheet.height' | transloco
+        }}</label>
+        <input
+          id="floor-picture-height"
+          class="bg-ui-input border-ui-border-panel rounded-ui-sm text-ui-text box-border w-20 flex-none border px-2 py-1 text-[13px]"
+          type="number"
+          min="0.1"
+          step="0.1"
+          data-field="height"
+          [ngModel]="height"
+          (ngModelChange)="height = $event"
+          [ngModelOptions]="{ updateOn: 'blur' }"
+        />
+      </div>
+      <label class="text-ui-muted mb-2 flex cursor-pointer items-center gap-1.5 text-[12px] select-none">
+        <input
+          class="size-3.5 [accent-color:var(--ui-accent)]"
+          type="checkbox"
+          data-field="keep-proportion"
+          [checked]="keepsProportion()"
+          (change)="keepsProportion.set($any($event.target).checked)"
+        />
+        {{ 'feature.floorPicture.sheet.keepProportion' | transloco }}
+      </label>
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="text-ui-muted text-[12px]" for="floor-picture-pixels">{{
+          'feature.floorPicture.sheet.pixelsPerCell' | transloco
+        }}</label>
+        <input
+          #pixels
+          id="floor-picture-pixels"
+          class="bg-ui-input border-ui-border-panel rounded-ui-sm text-ui-text box-border w-20 flex-none border px-2 py-1 text-[13px]"
+          type="number"
+          min="1"
+          step="1"
+          data-field="pixels-per-cell"
+          [value]="shownPixelsPerCell()"
+          (change)="setPixelsPerCell(pixels.value)"
+        />
+        <button
+          class="text-ui-muted border-ui-border-panel rounded-ui-sm hover:bg-ui-hover hover:text-ui-text inline-flex cursor-pointer items-center gap-0.5 border border-solid bg-transparent px-1.5 py-0.75 text-[11px] disabled:cursor-not-allowed disabled:opacity-60"
+          type="button"
+          data-action="size-from-picture"
+          [disabled]="!pictureSize()"
+          (click)="sizeFromPicture()"
+        >
+          {{ 'feature.floorPicture.sheet.fromPicture' | transloco }}
+        </button>
+      </div>
+      @if (!pictureSize()) {
+        <p class="text-ui-dim m-0 mt-1.5 text-[11px]">{{ 'feature.floorPicture.sheet.sizeUnknown' | transloco }}</p>
+      }
+    </section>
+
+    <section class="bg-ui-accent-bg border-ui-border-panel rounded-ui-sm box-border border p-3">
+      <h3
+        class="text-ui-accent border-ui-border-panel m-0 mb-2.5 flex items-center gap-1.5 border-b pb-1.5 text-[13px] font-semibold [&_.material-icons]:text-[16px]!"
+      >
+        <i class="material-icons">tune</i>
+        {{ 'feature.floorPicture.sheet.lookSection' | transloco }}
+      </h3>
+      <div class="mb-2 flex items-center gap-2 last:mb-0">
+        <label class="text-ui-muted min-w-22.5 text-[12px]" for="floor-picture-rotate">{{
+          'feature.floorPicture.sheet.rotate' | transloco
+        }}</label>
+        <input
+          id="floor-picture-rotate"
+          class="bg-ui-input border-ui-border-panel rounded-ui-sm text-ui-text box-border w-20 flex-none border px-2 py-1 text-[13px]"
+          type="number"
+          step="1"
+          data-field="rotate"
+          [ngModel]="rotate"
+          (ngModelChange)="rotate = $event"
+          [ngModelOptions]="{ updateOn: 'blur' }"
+        />
+      </div>
+      <div class="mb-2 flex items-center gap-2 last:mb-0">
+        <label class="text-ui-muted min-w-22.5 text-[12px]" for="floor-picture-opacity">{{
+          'feature.floorPicture.sheet.opacity' | transloco
+        }}</label>
+        <input class="accent-ui-accent min-w-0 flex-1" type="range" min="0" max="100" step="1" [(ngModel)]="opacity" />
+        <input
+          id="floor-picture-opacity"
+          class="bg-ui-input border-ui-border-panel rounded-ui-sm text-ui-text box-border w-17.5 flex-none border px-2 py-1 text-[13px]"
+          type="number"
+          min="0"
+          max="100"
+          step="1"
+          data-field="opacity"
+          [(ngModel)]="opacity"
+        />
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="text-ui-muted min-w-22.5 text-[12px]">{{ 'feature.floorPicture.sheet.order' | transloco }}</span>
+        <button
+          class="text-ui-muted border-ui-border-panel rounded-ui-sm hover:bg-ui-hover hover:text-ui-text inline-flex cursor-pointer items-center gap-0.5 border border-solid bg-transparent px-1.5 py-0.75 text-[11px] [&_.material-icons]:text-[13px]!"
+          type="button"
+          data-action="bring-to-front"
+          (click)="bringToFront()"
+        >
+          <i class="material-icons">flip_to_front</i>
+          {{ 'feature.tabletop.contextMenu.moveToTopmost' | transloco }}
+        </button>
+        <button
+          class="text-ui-muted border-ui-border-panel rounded-ui-sm hover:bg-ui-hover hover:text-ui-text inline-flex cursor-pointer items-center gap-0.5 border border-solid bg-transparent px-1.5 py-0.75 text-[11px] [&_.material-icons]:text-[13px]!"
+          type="button"
+          data-action="send-to-back"
+          (click)="sendToBack()"
+        >
+          <i class="material-icons">flip_to_back</i>
+          {{ 'feature.tabletop.contextMenu.moveToBottommost' | transloco }}
+        </button>
+      </div>
+    </section>
+
+    @if (unawareSeats() > 0) {
+      <p class="text-ui-warning m-0 text-[11px]" data-testid="floor-picture-unaware">
+        {{ 'feature.floorPicture.unaware' | transloco: { count: unawareSeats() } }}
+      </p>
+    }
+  </div>
+}

@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { SaveDataService } from '@axe/application/file/save-data.service';
 import { SaveProgress } from '@axe/application/file/save-progress';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { copyMask } from '@axe/application/tabletop/copy-mask';
@@ -18,6 +19,7 @@ import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { MaskPictureFieldComponent } from '@axe/features/tabletop/game-table-mask-sheet/mask-picture-field.component';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
+import { TextFormatSwitchComponent } from '@axe/ui/components/text-format-switch/text-format-switch.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** What a colour picker can show for a stored colour: a six-digit hex, or the fallback for anything else. */
@@ -35,7 +37,7 @@ const SCRATCHED_COLOR_FALLBACK = '#808080';
   templateUrl: './game-table-mask-sheet.component.html',
   host: { class: 'block box-border h-full overflow-y-auto p-3 text-ui-text bg-ui-panel' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, MaskPictureFieldComponent, TranslocoModule],
+  imports: [FormsModule, MaskPictureFieldComponent, TextFormatSwitchComponent, TranslocoModule],
 })
 export class GameTableMaskSheetComponent {
   private readonly modalService = inject(ModalService);
@@ -46,6 +48,7 @@ export class GameTableMaskSheetComponent {
   private readonly tabletopService = inject(TabletopService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly objectPanels = inject(ObjectPanelService);
+  private readonly permission = inject(RolePermissionService);
   private readonly t = inject(TRANSLATE_FN);
 
   private readonly _gameTableMask = signal<GameTableMask | null>(null);
@@ -93,7 +96,7 @@ export class GameTableMaskSheetComponent {
   readonly progressPercent = this.saveProgress.percent;
 
   constructor() {
-    closeWhenOffTheTable();
+    closeWhenOffTheTable(() => this.permission.canHandle(this._gameTableMask()));
     this.objectChange.objectDeleted$.subscribe((e) => {
       const mask = this._gameTableMask();
       if (mask && mask.identifier === e.identifier) this.panelService.close();
@@ -168,6 +171,17 @@ export class GameTableMaskSheetComponent {
   set maskText(text: string) {
     const mask = this._gameTableMask();
     if (mask) mask.text = text ?? '';
+  }
+
+  /** Whether the words are drawn with formatting rather than as typed. */
+  get textFormatted(): boolean {
+    return this._gameTableMask()?.textFormatted ?? false;
+  }
+
+  /** Draws the words with formatting or as typed; the words themselves stay as they are. */
+  setTextFormatted(formatted: boolean): void {
+    const mask = this._gameTableMask();
+    if (mask) mask.textFormatted = formatted;
   }
 
   /** The size of the words in pixels. */
@@ -278,12 +292,18 @@ export class GameTableMaskSheetComponent {
   }
 
   /**
+   * Whether this seat may copy the mask, which the copy button is offered by: one that may make things
+   * on the table (`RolePermissionService.canMake`), which the room may keep from its players.
+   */
+  readonly mayCopy = computed(() => this.permission.canMake('thing'));
+
+  /**
    * Places an unlocked copy of the mask one cell down and to the right of the original, and plays the
-   * put-down sound.
+   * put-down sound; nothing where this seat may not copy it ({@link mayCopy}).
    */
   clone() {
     const mask = this._gameTableMask();
-    if (!mask) return;
+    if (!mask || !this.mayCopy()) return;
     copyMask(mask, this.tabletopService.gridSize());
     SoundEffect.play(PresetSound.cardPut);
   }

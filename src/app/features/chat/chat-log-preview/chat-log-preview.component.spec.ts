@@ -12,6 +12,7 @@ import {
 } from '@axe/features/chat/chat-log-preview/chat-log-preview.component';
 import { beMyself } from '@axe/testing/peer-context-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TranslocoService } from '@jsverse/transloco';
 
 describe('ChatLogPreviewComponent', () => {
   let fixture: ComponentFixture<ChatLogPreviewComponent>;
@@ -190,6 +191,20 @@ describe('ChatLogPreviewComponent', () => {
     component.chooseScope('all');
 
     expect(component.effectiveScope()).toBe('tab');
+  });
+
+  it('names the system tab in the reader language, on show and in the name of the file saved', async () => {
+    const systemTab = ChatTabList.instance.ensureSystemTab();
+    tabs.push(systemTab);
+    systemTab.addMessage({ from: 'System', name: '案内', text: 'ノアが入室しました', timestamp: 1000 });
+    TestBed.inject(TranslocoService).setActiveLang('en');
+    component.tab.set(systemTab);
+
+    expect(await shown()).not.toContain('システム');
+
+    const spy = vi.spyOn(saveData, 'saveChatLog').mockResolvedValue(undefined);
+    await component.save();
+    expect(spy.mock.calls[0][3]).toBe('System');
   });
 
   describe('for a player', () => {

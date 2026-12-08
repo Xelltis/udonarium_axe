@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ChatLintService, type ChatLintSource } from '@axe/application/chat/chat-lint.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { Network } from '@axe/core/network/network';
@@ -208,6 +209,129 @@ describe('ChatLintService', () => {
     });
   });
 
+  describe('the count of pieces a line goes to', () => {
+    const made: GameCharacter[] = [];
+
+    function marked(name: string): GameCharacter {
+      const piece = GameCharacter.create(name, 1, '');
+      piece.location.name = 'table';
+      piece.targeted = true;
+      made.push(piece);
+      return piece;
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      for (const piece of made.splice(0)) piece.destroy();
+    });
+
+    it('shows the pieces marked for a line aimed at them, and says nothing of it', () => {
+      marked('ゴブリンA');
+      marked('ゴブリンB');
+
+      const { session } = watch('2d6+{対象数} t:範囲');
+
+      expect(session.annotations()).toEqual([{ kind: 'value', label: '2', from: 4, to: 9 }]);
+      expect(codesOf(session)).toEqual([]);
+    });
+
+    it('counts every piece on the table for a line written with ta, the speaker among them', () => {
+      marked('ゴブリンA');
+      made.push(GameCharacter.create('ゴブリンB', 1, ''));
+
+      const { session } = watch('2d6+{対象数} ta:範囲');
+
+      expect(session.annotations()).toEqual([{ kind: 'value', label: '3', from: 4, to: 9 }]);
+      expect(codesOf(session)).toEqual([]);
+    });
+
+    it('counts again, and tells again, as the pieces a line is aimed at change, the line typed once', () => {
+      marked('ゴブリンA');
+      const other = GameCharacter.create('ゴブリンB', 1, '');
+      made.push(other);
+      const { session } = watch('2d6+{対象数} ta:範囲');
+      expect(session.annotations().map((annotation) => annotation.label)).toEqual(['3']);
+      expect(codesOf(session)).toEqual([]);
+
+      other.offField = '1';
+      TestBed.inject(ObjectChangeService).notifyChanged(other.identifier);
+      expect(session.annotations().map((annotation) => annotation.label)).toEqual(['2']);
+      expect(codesOf(session)).toEqual([]);
+    });
+
+    it('counts as many pieces as a draw takes', () => {
+      marked('ゴブリンA');
+      marked('ゴブリンB');
+      marked('ゴブリンC');
+
+      const { session } = watch('2d6+{対象数} t:rand2');
+
+      expect(session.annotations().map((annotation) => annotation.label)).toEqual(['2']);
+    });
+
+    it('tells why a line written with tc goes to nobody where it is said as no piece', () => {
+      marked('ゴブリンA');
+
+      const { session } = watch('tc:HP+1', { sendFrom: signal('someone-else') });
+
+      expect(codesOf(session)).toEqual(['target.noSpeakerPiece']);
+    });
+
+    it('shows nought for a line aimed at nobody, and tells that it comes to nought', () => {
+      marked('ゴブリンA');
+
+      const { session } = watch(':MP-{対象数}*2');
+
+      expect(session.annotations()).toEqual([{ kind: 'value', label: '0', from: 4, to: 9 }]);
+      expect(codesOf(session)).toEqual(['ref.targetCountNone']);
+    });
+
+    it('counts each line of a palette by whether that line is aimed', () => {
+      marked('ゴブリンA');
+      marked('ゴブリンB');
+      marked('ゴブリンC');
+
+      const { session } = watch('2d6+{対象数} t:\n:MP-{対象数}', { path: 'palette', mode: 'palette' });
+
+      expect(session.annotations().map((annotation) => annotation.label)).toEqual(['3', '0']);
+      expect(codesOf(session)).toEqual(['ref.targetCountNone']);
+    });
+
+    it('rolls a line with the count filled in, as it is sent', () => {
+      const roll = vi.fn((command: string) => ({ text: `(${command}) ＞ 7` }));
+      const system = { ID: 'FakeSystem', COMMAND_PATTERN: null, eval: roll };
+      vi.spyOn(DiceBot, 'loadedGameSystem').mockReturnValue(
+        system as unknown as ReturnType<typeof DiceBot.loadedGameSystem>
+      );
+      marked('ゴブリンA');
+      marked('ゴブリンB');
+
+      const { session } = watch('2d6+{対象数} t:');
+      session.rolls();
+
+      expect(roll.mock.calls.map(([command]) => command.split(/\s/)[0])).toEqual(['2d6+2']);
+    });
+
+    it('counts for a line said as no piece too, as sending it does', () => {
+      marked('ゴブリンA');
+
+      const { session } = watch('{対象数}体 t:', { sendFrom: signal('someone-else') });
+
+      expect(session.annotations()).toEqual([{ kind: 'value', label: '1', from: 0, to: 5 }]);
+      expect(codesOf(session)).toEqual([]);
+    });
+
+    it("shows the speaker's own item of that name instead, and says nothing of it", () => {
+      marked('ゴブリンA');
+      speaker.rootDataElement?.appendChild(DataElement.create('対象数', 7, {}, '対象数_' + speaker.identifier));
+
+      const { session } = watch(':MP-{対象数}');
+
+      expect(session.annotations()).toEqual([{ kind: 'value', label: '7', from: 4, to: 9 }]);
+      expect(codesOf(session)).toEqual([]);
+    });
+  });
+
   it('checks a roll once the game system has arrived', async () => {
     const notHereYet = vi.spyOn(DiceBot, 'loadedGameSystem').mockReturnValue(null);
     try {
@@ -385,6 +509,23 @@ describe('ChatLintService', () => {
     expect(codesOf(session)).toEqual([]);
   });
 
+  it("checks a look again as the room's list of states changes, the line typed once", async () => {
+    const { session } = watch('《見た目:猛毒》');
+    try {
+      expect(codesOf(session)).toEqual(['look.unknown']);
+
+      StatusAilmentCatalog.instance.ailments = [{ ...newStatusAilment('猛毒'), look: 'blink:flash/purple' }];
+      await Promise.resolve();
+      expect(codesOf(session)).toEqual([]);
+
+      StatusAilmentCatalog.instance.ailments = [newStatusAilment('猛毒')];
+      await Promise.resolve();
+      expect(codesOf(session)).toEqual(['look.noLook']);
+    } finally {
+      StatusAilmentCatalog.instance.ailments = [];
+    }
+  });
+
   it('looks the room over again for a change to the room, not for each letter typed', () => {
     const text = signal('{HP} :HP-1');
     const { session } = watch('', { text });
@@ -432,6 +573,20 @@ describe('ChatLintService', () => {
       TestBed.inject(ObjectChangeService).notifyChanged(piece.identifier);
 
       expect(codesOf(session)).toEqual([]);
+    } finally {
+      piece.destroy();
+    }
+  });
+
+  it('knows no dice token put onto the name of a piece kept from the reader', () => {
+    vi.spyOn(TestBed.inject(VisionService), 'mayBeListed').mockImplementation(
+      (character) => character.name !== 'ゴブリン'
+    );
+    const piece = GameCharacter.create('ゴブリン', 1, '');
+    try {
+      const { session } = watch('2d6 dice:ゴブリン');
+
+      expect(codesOf(session)).toEqual(['diceToken.unknown']);
     } finally {
       piece.destroy();
     }

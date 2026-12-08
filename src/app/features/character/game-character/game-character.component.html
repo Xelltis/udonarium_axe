@@ -167,17 +167,12 @@
           }
         }
       </div>
-      @if (!isLock && canTurn() && turning() === 'turn') {
+      @if (!isLock && canTurn() && turning() === 'turn' && !labelsBelow()) {
         <div
           class="pointer-events-none whitespace-nowrap"
           [appHudPlace]="{ owner: id, part: 'pedestal', place: 'below' }"
         >
-          <div
-            class="bg-ui-panel text-ui-text shadow-ui-sm mt-1 rounded-full px-2 py-0.5 text-xs/snug font-medium tabular-nums"
-            data-testid="turn-readout"
-          >
-            {{ turnAngle() }}°
-          </div>
+          <ng-container *ngTemplateOutlet="turnReadoutView"></ng-container>
         </div>
       }
       @if (multiAngleOrbitVisible()) {
@@ -555,6 +550,8 @@
                 @if (shown.stamp) {
                   @defer (on immediate) {
                     <ui-stamp [stampId]="shown.stamp" [size]="hudSpeechStampPx" />
+                  } @error {
+                    <ng-container appReloadNotice />
                   }
                 }
                 @if (shown.text) {
@@ -649,90 +646,67 @@
                 }
               </div>
             }
-            @if (labelsInRidingCard()) {
-              <div
-                data-testid="riding-label"
-                class="box-border flex flex-col items-center rounded-[0.9em] bg-black/35 px-[0.6em] py-[0.35em]"
-              >
-                @for (label of ridingCard(); track label.identifier; let first = $first) {
-                  @if (!first) {
-                    <div class="my-[0.35em] h-[0.1em] w-full shrink-0 bg-white/40"></div>
-                  }
-                  <ng-container *ngTemplateOutlet="ridingLabelView; context: { $implicit: label }"></ng-container>
-                }
-              </div>
+            @if (labelsInRidingCard() && !labelsBelow()) {
+              <ng-container
+                *ngTemplateOutlet="labelCardView; context: { $implicit: ridingCard(), testId: 'riding-label' }"
+              ></ng-container>
             }
-            @if (partCardInOrbit().length > 0) {
-              <div
-                data-testid="part-label-card"
-                class="box-border flex flex-col items-center rounded-[0.9em] bg-black/35 px-[0.6em] py-[0.35em]"
-              >
-                @for (label of partCardInOrbit(); track label.identifier; let first = $first) {
-                  @if (!first) {
-                    <div class="my-[0.35em] h-[0.1em] w-full shrink-0 bg-white/40"></div>
-                  }
-                  <ng-container *ngTemplateOutlet="ridingLabelView; context: { $implicit: label }"></ng-container>
-                }
-              </div>
+            @if (partCardInOrbit().length > 0 && !labelsBelow()) {
+              <ng-container
+                *ngTemplateOutlet="labelCardView; context: { $implicit: partCardInOrbit(), testId: 'part-label-card' }"
+              ></ng-container>
             }
-            @if (
-              pieceGauges().length > 0 &&
-              !multiAngleResourceBuffOrbitEnabled() &&
-              !ridingMount() &&
-              !labelsInRidingCard()
-            ) {
-              <div class="pointer-events-auto flex flex-col items-center gap-[0.15em]">
-                @for (row of gaugeRows(); track row.gauge.identifier) {
-                  <ng-container *ngTemplateOutlet="gaugeRowView; context: { $implicit: row }"></ng-container>
-                }
-              </div>
+            @if (gaugesShown() && !labelsBelow()) {
+              <ng-container *ngTemplateOutlet="gaugesView"></ng-container>
             }
           </div>
-          @if (name() && !hideName() && !multiAngleNameOrbitEnabled() && !ridingMount() && !labelsInRidingCard()) {
-            <div class="pointer-events-auto" [style.font-size.px]="hudNameFontSizePx">
-              @if (this.gameCharacter()!.nonTalkFlag) {
-                <div
-                  class="box-border rounded-[1.6em] px-[0.6em] py-[0.2em]"
-                  [ngStyle]="{
-                    'background-color': 'rgba(255,255,255, 0.6)',
-                    color: '#333',
-                    border: 'solid 0.07em #555',
-                  }"
-                >
-                  <div class="max-w-[24em] truncate">
-                    {{ name() }}
-                    @if (isLock) {
-                      <i class="material-icons inline align-middle text-[1em]!">lock</i>
-                    }
-                    @if (ridersAboard() > 0) {
-                      <span class="text-ui-muted whitespace-nowrap" data-testid="piece-riders"
-                        ><i class="material-icons inline align-middle text-[1em]!">person</i>{{ ridersAboard() }}</span
-                      >
-                    }
-                  </div>
-                </div>
-              } @else {
-                <div
-                  class="bg-ui-panel text-ui-text box-border rounded-[1.6em] px-[0.6em] py-[0.2em]"
-                  data-testid="piece-name"
-                >
-                  <div class="max-w-[24em] truncate">
-                    {{ name() }}
-                    @if (isLock) {
-                      <i class="material-icons inline align-middle text-[1em]!">lock</i>
-                    }
-                    @if (ridersAboard() > 0) {
-                      <span class="text-ui-muted whitespace-nowrap" data-testid="piece-riders"
-                        ><i class="material-icons inline align-middle text-[1em]!">person</i>{{ ridersAboard() }}</span
-                      >
-                    }
-                  </div>
-                </div>
-              }
-            </div>
+          @if (nameShown() && !labelsBelow()) {
+            <ng-container *ngTemplateOutlet="nameView"></ng-container>
+          }
+          @if (!isLock && canTurn() && turning() === 'turn' && labelsBelow()) {
+            <ng-container *ngTemplateOutlet="turnReadoutView"></ng-container>
           }
         </div>
       </div>
+      @if (hangsBelow()) {
+        <!-- What hangs under the piece seen from straight above, nearest it first: the name, the bars, the cards. -->
+        <div
+          class="pointer-events-none whitespace-nowrap"
+          [style.font-size.px]="hudDecorFontSizePx"
+          [appHudPlace]="{ owner: id, part: labelledPart(), place: 'below', clears: footOutline() }"
+        >
+          <div
+            data-testid="piece-under"
+            class="flex flex-col items-center gap-[0.3em] pt-[0.3em]"
+            [class.animate-hit-shake]="hitFlash() === 'damage' && !defeatReaction()"
+          >
+            @if (nameShown()) {
+              <ng-container *ngTemplateOutlet="nameView"></ng-container>
+            }
+            <div class="flex flex-col items-start gap-[0.3em]">
+              @if (gaugesShown()) {
+                <ng-container *ngTemplateOutlet="gaugesView"></ng-container>
+              }
+              @if (partCardInOrbit().length > 0) {
+                <ng-container
+                  *ngTemplateOutlet="
+                    labelCardView;
+                    context: { $implicit: partCardBelow(), testId: 'part-label-card', flipped: true }
+                  "
+                ></ng-container>
+              }
+              @if (labelsInRidingCard()) {
+                <ng-container
+                  *ngTemplateOutlet="
+                    labelCardView;
+                    context: { $implicit: ridingCardBelow(), testId: 'riding-label', flipped: true }
+                  "
+                ></ng-container>
+              }
+            </div>
+          </div>
+        </div>
+      }
     </div>
   </div>
   <div
@@ -763,23 +737,25 @@
           />
         </svg>
       }
-      @if (!this.gameCharacter()!.hideInventory) {
+      @if (!pedestalBare()) {
+        @if (!this.gameCharacter()!.hideInventory) {
+          <div
+            class="absolute box-border size-full rounded-[25px] border-[6px] border-solid border-[#ffcc80] backface-hidden"
+            [ngStyle]="pedestalStyleShown()"
+          ></div>
+        }
+        @if (this.gameCharacter()!.hideInventory) {
+          <div
+            class="absolute box-border size-full rounded-[25px] border-[6px] border-solid border-[#A0E0FF] backface-hidden"
+            [ngStyle]="pedestalStyleHidden()"
+          ></div>
+        }
         <div
-          class="absolute box-border size-full rounded-[25px] border-[6px] border-solid border-[#ffcc80] backface-hidden"
-          [ngStyle]="pedestalStyleShown()"
+          data-testid="multi-angle-rotating-pedestal"
+          class="absolute box-border size-full rounded-[25px] border-2 border-solid border-[#212121] backface-hidden"
+          [ngStyle]="pedestalOuterStyle()"
         ></div>
       }
-      @if (this.gameCharacter()!.hideInventory) {
-        <div
-          class="absolute box-border size-full rounded-[25px] border-[6px] border-solid border-[#A0E0FF] backface-hidden"
-          [ngStyle]="pedestalStyleHidden()"
-        ></div>
-      }
-      <div
-        data-testid="multi-angle-rotating-pedestal"
-        class="absolute box-border size-full rounded-[25px] border-2 border-solid border-[#212121] backface-hidden"
-        [ngStyle]="pedestalOuterStyle()"
-      ></div>
       @if (isTargeted()) {
         <div
           data-testid="target-ring"
@@ -802,19 +778,23 @@
 <ng-template #buffsView let-mode="mode" let-badges="badges" let-rows="rows" let-count="count">
   @switch (mode) {
     @case ('detail') {
-      <div
-        class="animate-buff-swap flex w-max flex-col items-start justify-end whitespace-nowrap [-webkit-font-smoothing:antialiased] [text-rendering:optimizeLegibility]"
-      >
-        @for (childElement of rows; track childElement.identifier) {
-          <div
-            class="block w-max whitespace-nowrap"
-            game-data-element-buff
-            [gameDataElement]="childElement"
-            [isEdit]="false"
-            [isPieceMode]="true"
-          ></div>
-        }
-      </div>
+      @defer (on immediate) {
+        <div
+          class="animate-buff-swap flex w-max flex-col items-start justify-end whitespace-nowrap [-webkit-font-smoothing:antialiased] [text-rendering:optimizeLegibility]"
+        >
+          @for (childElement of rows; track childElement.identifier) {
+            <div
+              class="block w-max whitespace-nowrap"
+              game-data-element-buff
+              [gameDataElement]="childElement"
+              [isEdit]="false"
+              [isPieceMode]="true"
+            ></div>
+          }
+        </div>
+      } @error {
+        <ng-container appReloadNotice />
+      }
     }
     @case ('count') {
       <span
@@ -835,6 +815,78 @@
       </div>
     }
   }
+</ng-template>
+
+<ng-template #nameView>
+  <div class="pointer-events-auto" [style.font-size.px]="hudNameFontSizePx">
+    @if (this.gameCharacter()!.nonTalkFlag) {
+      <div
+        class="box-border rounded-[1.6em] px-[0.6em] py-[0.2em]"
+        [ngStyle]="{
+          'background-color': 'rgba(255,255,255, 0.6)',
+          color: '#333',
+          border: 'solid 0.07em #555',
+        }"
+      >
+        <div class="max-w-[24em] truncate">
+          {{ name() }}
+          @if (isLock) {
+            <i class="material-icons inline align-middle text-[1em]!">lock</i>
+          }
+          @if (ridersAboard() > 0) {
+            <span class="text-ui-muted whitespace-nowrap" data-testid="piece-riders"
+              ><i class="material-icons inline align-middle text-[1em]!">person</i>{{ ridersAboard() }}</span
+            >
+          }
+        </div>
+      </div>
+    } @else {
+      <div class="bg-ui-panel text-ui-text box-border rounded-[1.6em] px-[0.6em] py-[0.2em]" data-testid="piece-name">
+        <div class="max-w-[24em] truncate">
+          {{ name() }}
+          @if (isLock) {
+            <i class="material-icons inline align-middle text-[1em]!">lock</i>
+          }
+          @if (ridersAboard() > 0) {
+            <span class="text-ui-muted whitespace-nowrap" data-testid="piece-riders"
+              ><i class="material-icons inline align-middle text-[1em]!">person</i>{{ ridersAboard() }}</span
+            >
+          }
+        </div>
+      </div>
+    }
+  </div>
+</ng-template>
+
+<ng-template #gaugesView>
+  <div class="pointer-events-auto flex flex-col items-center gap-[0.15em]">
+    @for (row of gaugeRows(); track row.gauge.identifier) {
+      <ng-container *ngTemplateOutlet="gaugeRowView; context: { $implicit: row }"></ng-container>
+    }
+  </div>
+</ng-template>
+
+<ng-template #labelCardView let-labels let-testId="testId" let-flipped="flipped">
+  <div
+    class="box-border flex flex-col items-center rounded-[0.9em] bg-black/35 px-[0.6em] py-[0.35em]"
+    [attr.data-testid]="testId"
+  >
+    @for (label of labels; track label.identifier; let first = $first) {
+      @if (!first) {
+        <div class="my-[0.35em] h-[0.1em] w-full shrink-0 bg-white/40"></div>
+      }
+      <ng-container *ngTemplateOutlet="ridingLabelView; context: { $implicit: label, flipped: flipped }"></ng-container>
+    }
+  </div>
+</ng-template>
+
+<ng-template #turnReadoutView>
+  <div
+    class="bg-ui-panel text-ui-text shadow-ui-sm mt-1 rounded-full px-2 py-0.5 text-xs/snug font-medium tabular-nums"
+    data-testid="turn-readout"
+  >
+    {{ turnAngle() }}°
+  </div>
 </ng-template>
 
 <ng-template #gaugeRowView let-row>
@@ -863,7 +915,8 @@
   </div>
 </ng-template>
 
-<ng-template #ridingLabelView let-label>
+<!-- Flipped, as it hangs under the piece, the name comes first and what is over it in a label under it. -->
+<ng-template #ridingLabelView let-label let-flipped="flipped">
   <div
     class="ring-ui-accent flex flex-col items-center gap-[0.15em] rounded-[0.6em]"
     data-testid="riding-label-piece"
@@ -882,6 +935,7 @@
         class="flex size-[1.6em] items-center justify-center rounded-full leading-none font-bold text-[#1b1b1b]"
         [style.background]="pickColor()"
         [style.font-size.em]="ridingNameEm"
+        [style.order]="flipped ? 2 : null"
       >
         {{ label.pick }}
       </div>
@@ -890,6 +944,7 @@
       <div
         data-testid="riding-label-buffs"
         class="flex w-max justify-start"
+        [style.order]="flipped ? 1 : null"
         [attr.data-buff-view]="label.buffView"
         [ngClass]="
           label.buffView === 'detail'
@@ -913,6 +968,7 @@
         class="bg-ui-panel text-ui-text box-border max-w-[24em] truncate rounded-[1.6em] px-[0.6em] py-[0.2em]"
         data-testid="riding-label-name"
         [style.font-size.em]="ridingNameEm"
+        [style.order]="flipped ? -1 : null"
       >
         <i class="material-icons text-ui-muted inline align-middle text-[1em]!">{{ label.icon }}</i>
         {{ label.name }}
@@ -922,6 +978,7 @@
         class="bg-ui-panel text-ui-text pointer-events-auto box-border rounded-[1.6em] px-[0.6em] py-[0.2em]"
         data-testid="piece-name"
         [style.font-size.em]="ridingNameEm"
+        [style.order]="flipped ? -1 : null"
       >
         <div class="max-w-[24em] truncate">
           {{ label.name }}

@@ -1,16 +1,7 @@
+import { BUFF_TIMINGS, type BuffTiming, DEFAULT_BUFF_TIMING } from '@axe/domain/character/buff-timing-names';
 import { DataElement, DataElementAttribute } from '@axe/domain/data/data-element';
 
-/**
- * When a buff's remaining rounds are counted down.
- *
- * `none` is never: a state that holds until somebody takes it away, which is what a status
- * ailment with no duration is. Nothing counts it down, by the clock or by hand.
- */
-export const BUFF_TIMINGS = ['roundEnd', 'turnStart', 'turnEnd', 'none'] as const;
-
-export type BuffTiming = (typeof BUFF_TIMINGS)[number];
-
-export const DEFAULT_BUFF_TIMING: BuffTiming = 'roundEnd';
+export { BUFF_TIMINGS, type BuffTiming, DEFAULT_BUFF_TIMING } from '@axe/domain/character/buff-timing-names';
 
 const TIMING_TOKENS: Record<string, BuffTiming> = {
   roundend: 'roundEnd',

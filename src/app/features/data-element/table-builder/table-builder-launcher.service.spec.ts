@@ -20,7 +20,7 @@ describe('TableBuilderLauncher', () => {
 
   beforeEach(() => {
     PeerCursor.myCursor = { role: PeerRole.Player, userId: 'me', identifier: 'seat' } as PeerCursor;
-    TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
+    TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS, TableBuilderLauncher] });
     opened = [];
     answer = (option) => option.shape;
     vi.spyOn(TestBed.inject(ModalService), 'openLazy').mockImplementation(async (load, option) => {

@@ -1,0 +1,212 @@
+@for (mark of marks(); track mark.side) {
+  <div
+    data-testid="panel-dock-mark"
+    class="rounded-ui shadow-ui-md pointer-events-none fixed box-border flex items-center justify-center border border-solid transition-[opacity,background-color] duration-150 [&_i]:text-[20px]!"
+    [class.border-ui-border-panel]="!mark.aimed"
+    [class.bg-ui-panel]="!mark.aimed"
+    [class.text-ui-accent]="!mark.aimed"
+    [class.border-ui-accent]="mark.aimed"
+    [class.bg-ui-accent-solid]="mark.aimed"
+    [class.text-white]="mark.aimed"
+    [attr.data-side]="mark.side"
+    [attr.data-aimed]="mark.aimed ? '' : null"
+    [title]="mark.label"
+    [style.left.px]="mark.box.left"
+    [style.top.px]="mark.box.top"
+    [style.width.px]="mark.box.width"
+    [style.height.px]="mark.box.height"
+    [style.z-index]="labelLayer"
+    aria-hidden="true"
+  >
+    <i class="material-icons">{{ mark.icon }}</i>
+  </div>
+}
+@if (band(); as band) {
+  <div
+    data-testid="panel-dock-band"
+    class="rounded-ui border-ui-accent bg-ui-accent/20 pointer-events-none fixed box-border border-2 border-dashed"
+    [style.left.px]="band.box.left"
+    [style.top.px]="band.box.top"
+    [style.width.px]="band.box.width"
+    [style.height.px]="band.box.height"
+    [style.z-index]="bandLayer"
+    aria-hidden="true"
+  ></div>
+  <div
+    class="pointer-events-none fixed flex items-center"
+    [class.flex-row-reverse]="band.side === 'right'"
+    [style.left.px]="band.box.left"
+    [style.top.px]="band.box.top"
+    [style.width.px]="band.box.width"
+    [style.height.px]="band.box.height"
+    [style.z-index]="labelLayer"
+    aria-hidden="true"
+  >
+    <span
+      data-testid="panel-dock-band-label"
+      class="rounded-ui bg-ui-panel text-ui-text shadow-ui-md mx-auto shrink-0 px-3 py-1 text-sm font-medium whitespace-nowrap"
+      >{{ band.label }}</span
+    >
+  </div>
+}
+<!--
+  What every edge and every line between two docked frames is drawn with, whether or not the pointer
+  is over it: a thin line where it runs, and a grip of three short strokes at its middle, so that it
+  reads as something to draw before it is reached for. `down` is whether it runs from top to bottom,
+  and `at` where the line lies in what holds it (see `gripPlaceOf`). The grip takes the press that
+  starts a drag too, as it stands half off an edge's strip.
+-->
+<ng-template #grip let-down let-at="at">
+  @let place = gripPlaceOf(down, at);
+  <span aria-hidden="true" class="bg-ui-border-separator pointer-events-none absolute" [ngClass]="place.line"></span>
+  <span
+    aria-hidden="true"
+    data-testid="panel-dock-grip"
+    class="border-ui-border-panel bg-ui-panel shadow-ui-sm absolute box-border flex items-center justify-center gap-0.5 rounded-full border border-solid"
+    [ngClass]="[down ? 'h-7 w-2.5 flex-row' : 'h-2.5 w-7 flex-col', place.grip]"
+  >
+    @for (stroke of gripStrokes; track stroke) {
+      <span class="bg-ui-muted shrink-0 rounded-full" [ngClass]="down ? 'h-3.5 w-px' : 'h-px w-3.5'"></span>
+    }
+  </span>
+</ng-template>
+@for (edge of edges(); track edge.side) {
+  @if (edge.across) {
+    <div
+      data-testid="panel-dock-edge"
+      role="separator"
+      aria-orientation="horizontal"
+      class="hover:bg-ui-accent/60 active:bg-ui-accent fixed cursor-row-resize touch-none transition-colors duration-150"
+      [style.left.px]="edge.left"
+      [style.width.px]="edge.width"
+      [style.height.px]="grabWidth"
+      [style.top.px]="edge.side === 'top' ? edge.inset : null"
+      [style.bottom.px]="edge.side === 'bottom' ? edge.inset : null"
+      [style.z-index]="edgeLayer"
+      [attr.data-side]="edge.side"
+      [attr.aria-label]="bandEdgeLabel"
+      [attr.aria-valuenow]="edge.inset"
+      (pointerdown)="onGrab($event, 'edge', edge.side)"
+      (pointermove)="onDrag($event)"
+      (pointerup)="onLetGo($event)"
+      (pointercancel)="onLetGo($event)"
+    >
+      <ng-container *ngTemplateOutlet="grip; context: { $implicit: false, at: edge.side }" />
+    </div>
+  } @else {
+    <div
+      data-testid="panel-dock-edge"
+      role="separator"
+      aria-orientation="vertical"
+      class="hover:bg-ui-accent/60 active:bg-ui-accent fixed inset-y-0 cursor-col-resize touch-none transition-colors duration-150"
+      [style.width.px]="grabWidth"
+      [style.left.px]="edge.side === 'left' ? edge.inset : null"
+      [style.right.px]="edge.side === 'right' ? edge.inset : null"
+      [style.z-index]="edgeLayer"
+      [attr.data-side]="edge.side"
+      [attr.aria-label]="edgeLabel"
+      [attr.aria-valuenow]="edge.inset"
+      (pointerdown)="onGrab($event, 'edge', edge.side)"
+      (pointermove)="onDrag($event)"
+      (pointerup)="onLetGo($event)"
+      (pointercancel)="onLetGo($event)"
+    >
+      <ng-container *ngTemplateOutlet="grip; context: { $implicit: true, at: edge.side }" />
+    </div>
+  }
+  <button
+    type="button"
+    data-testid="panel-dock-stow"
+    class="border-ui-border-panel bg-ui-panel text-ui-muted shadow-ui-sm hover:bg-ui-hover hover:text-ui-text fixed box-border flex size-5 cursor-pointer items-center justify-center rounded-full border border-solid p-0 transition-colors duration-150 [&_i]:text-[16px]!"
+    [ngClass]="edge.across ? '' : 'top-[calc(50%+22px)]'"
+    [style.left.px]="edge.across ? edge.left + edge.width / 2 + 22 : edge.side === 'left' ? edge.inset : null"
+    [style.right.px]="edge.side === 'right' ? edge.inset : null"
+    [style.top.px]="edge.side === 'top' ? edge.inset : null"
+    [style.bottom.px]="edge.side === 'bottom' ? edge.inset : null"
+    [style.z-index]="edgeLayer"
+    [attr.data-side]="edge.side"
+    [title]="stowLabel"
+    [attr.aria-label]="stowLabel"
+    (click)="onStow(edge.side)"
+  >
+    <i class="material-icons" aria-hidden="true">{{ stowIcon(edge.side) }}</i>
+  </button>
+}
+<!--
+  A column's strip writes the names of its panels down it turned on their side, laid out by how wide
+  each letter is across: a font a browser falls back on for kanji may say nothing of how tall a letter
+  stands upright, and names written upright in it would be given no room at all.
+-->
+@for (strip of strips(); track strip.side) {
+  <button
+    type="button"
+    data-testid="panel-dock-strip"
+    class="bg-ui-panel border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text fixed box-border flex cursor-pointer items-center gap-3 overflow-hidden border-0 border-solid p-0 transition-colors duration-150 [&_i]:text-[18px]!"
+    [ngClass]="stripClass[strip.side]"
+    [attr.data-side]="strip.side"
+    [style.left.px]="strip.box.left"
+    [style.top.px]="strip.box.top"
+    [style.width.px]="strip.box.width"
+    [style.height.px]="strip.box.height"
+    [style.z-index]="edgeLayer"
+    [title]="strip.label"
+    [attr.aria-label]="strip.label"
+    (click)="onUnstow(strip.side)"
+  >
+    <i class="material-icons shrink-0" aria-hidden="true">{{ strip.icon }}</i>
+    @for (name of strip.names; track $index) {
+      <span
+        aria-hidden="true"
+        data-testid="panel-dock-strip-name"
+        class="shrink-0 truncate text-xs/tight"
+        [ngClass]="strip.across ? 'max-w-60' : 'max-h-60 [text-orientation:sideways] [writing-mode:vertical-rl]'"
+        >{{ name }}</span
+      >
+    }
+  </button>
+}
+@for (split of splits(); track split.side + ':' + split.after) {
+  @if (split.down) {
+    <div
+      data-testid="panel-dock-split"
+      role="separator"
+      aria-orientation="vertical"
+      class="hover:bg-ui-accent/60 active:bg-ui-accent fixed cursor-col-resize touch-none transition-colors duration-150"
+      [style.left.px]="split.left - grabWidth / 2"
+      [style.width.px]="grabWidth"
+      [style.top.px]="split.top"
+      [style.height.px]="split.height"
+      [style.z-index]="edgeLayer"
+      [attr.data-side]="split.side"
+      [attr.aria-label]="bandSplitLabel"
+      [attr.aria-valuenow]="split.left"
+      (pointerdown)="onGrab($event, 'split', split.side, split.after)"
+      (pointermove)="onDrag($event)"
+      (pointerup)="onLetGo($event)"
+      (pointercancel)="onLetGo($event)"
+    >
+      <ng-container *ngTemplateOutlet="grip; context: { $implicit: true }" />
+    </div>
+  } @else {
+    <div
+      data-testid="panel-dock-split"
+      role="separator"
+      aria-orientation="horizontal"
+      class="hover:bg-ui-accent/60 active:bg-ui-accent fixed cursor-row-resize touch-none transition-colors duration-150"
+      [style.left.px]="split.left"
+      [style.width.px]="split.width"
+      [style.top.px]="split.top - grabWidth / 2"
+      [style.height.px]="grabWidth"
+      [style.z-index]="edgeLayer"
+      [attr.data-side]="split.side"
+      [attr.aria-label]="splitLabel"
+      [attr.aria-valuenow]="split.top"
+      (pointerdown)="onGrab($event, 'split', split.side, split.after)"
+      (pointermove)="onDrag($event)"
+      (pointerup)="onLetGo($event)"
+      (pointercancel)="onLetGo($event)"
+    >
+      <ng-container *ngTemplateOutlet="grip; context: { $implicit: false }" />
+    </div>
+  }
+}

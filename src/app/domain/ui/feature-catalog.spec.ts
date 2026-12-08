@@ -15,6 +15,7 @@ import {
 import { canIconFontDraw } from '@axe/domain/ui/icon-font';
 import { KEYBOARD_SHORTCUTS } from '@axe/domain/ui/keyboard-shortcuts';
 import { isAudienceOffered, MENU_COMMANDS, MenuAudience, menuCommandOf } from '@axe/domain/ui/menu-command';
+import { seatOf } from '@axe/testing/menu-seat';
 
 const LANGUAGES = ['ja', 'en', 'ko'];
 
@@ -63,6 +64,8 @@ function headingStands(page: string, anchor: string): boolean {
 const ROLE_OF: Record<Exclude<MenuAudience, 'anyone' | 'playing'>, PeerRole> = {
   player: PeerRole.Player,
   gameMaster: PeerRole.GameMaster,
+  boardEditor: PeerRole.Player,
+  maker: PeerRole.Player,
 };
 
 describe('the catalog of features', () => {
@@ -111,7 +114,7 @@ describe('the catalog of features', () => {
             : entry.audience === 'playing'
               ? PeerRole.Player
               : ROLE_OF[entry.audience];
-        return !entry.commands.some((key) => isAudienceOffered(menuCommandOf(key)!.audience, role));
+        return !entry.commands.some((key) => isAudienceOffered(menuCommandOf(key)!.audience, seatOf(role)));
       });
 
       expect(unreachable.map((entry) => entry.id)).toEqual([]);

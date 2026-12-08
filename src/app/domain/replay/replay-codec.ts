@@ -181,7 +181,10 @@ function asVisibility(value: unknown): ReplayVisibility {
   if (!isRecord(value)) return PUBLIC_VISIBILITY;
   if (value['kind'] === 'gm-only') return GM_ONLY_VISIBILITY;
   if (value['kind'] === 'players') return PLAYERS_VISIBILITY;
-  if (value['kind'] === 'direct') return { kind: 'direct', to: asArray<string>(value['to']) };
+  if (value['kind'] === 'direct') {
+    const to = asArray<string>(value['to']);
+    return value['guests'] === true ? { kind: 'direct', to, guests: true } : { kind: 'direct', to };
+  }
   return PUBLIC_VISIBILITY;
 }
 

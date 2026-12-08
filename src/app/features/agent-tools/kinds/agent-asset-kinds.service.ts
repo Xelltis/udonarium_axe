@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { type AgentSquare, AgentViews } from '@axe/application/agent/agent-views.service';
+import { CardHandsService } from '@axe/application/card/card-hands.service';
 import { StealthService } from '@axe/application/character/stealth.service';
 import { AssetOwnershipService } from '@axe/application/file/asset-ownership.service';
 import { AssetRemovalService } from '@axe/application/file/asset-removal.service';
@@ -26,8 +27,12 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import { type ModelFile, modelNameOf } from '@axe/core/storage/model-file';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { Card } from '@axe/domain/card/card';
+import { selectHandCardsOf } from '@axe/domain/card/hand-cards';
+import { characterHolderOf } from '@axe/domain/card/hand-location';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import type { DataElement } from '@axe/domain/data/data-element';
+import { PIECE_SIZE_MAX_CELLS, PIECE_SIZE_MIN_CELLS } from '@axe/domain/character/piece-size';
+import { type DataElement, DataElementFieldType } from '@axe/domain/data/data-element';
 import { DisclosureMode, normalizeDisclosureMode } from '@axe/domain/disclosure/disclosure';
 import { fileUnderFolder } from '@axe/domain/folder/folder-path';
 import { ASSET_OWNER_ALIAS, AssetOwner } from '@axe/domain/media/asset-owner';
@@ -64,6 +69,7 @@ import {
   anyKind,
   choiceField,
   flagField,
+  FORMATTING_MARKS,
   numberField,
   objectInput,
   textField,
@@ -172,6 +178,7 @@ export class AgentAssetKinds {
   private readonly parties = inject(PartyService);
   private readonly ride = inject(RideService);
   private readonly parts = inject(PiecePartsService);
+  private readonly cardHands = inject(CardHandsService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly squares = inject(AgentSquares);
 
@@ -552,6 +559,19 @@ export class AgentAssetKinds {
     );
   }
 
+  /**
+   * A piece on the table this seat sees, by its id or name, that a range may be made to follow: one this
+   * seat may handle (`RolePermissionService.canHandle`), as a range following a piece answers for it as
+   * the piece does, and the screen offers no other. Refused without saying whose the piece is.
+   */
+  private followablePiece(reference: string): GameCharacter {
+    const piece = this.seenPiece(reference);
+    if (!this.permission.canHandle(piece)) {
+      throw new AgentToolError('not_allowed', 'This seat may not make anything follow that piece here.');
+    }
+    return piece;
+  }
+
   /** The id of a piece as this seat may be told it: empty for none, and left out for one it does not see. */
   private seenId(piece: GameCharacter | null): string | undefined {
     if (!piece) return '';
@@ -689,7 +709,7 @@ export class AgentAssetKinds {
         'size',
         'How many squares wide it is.',
         'write',
-        { minimum: 0.5, maximum: 20 },
+        { minimum: PIECE_SIZE_MIN_CELLS, maximum: PIECE_SIZE_MAX_CELLS },
         (piece) => piece.size,
         (piece, value) => {
           piece.size = value;
@@ -713,6 +733,16 @@ export class AgentAssetKinds {
         this.onSheet((piece) => piece.rotate),
         (piece, value) => {
           piece.rotate = value;
+        }
+      ),
+      numberField<GameCharacter>(
+        'roll',
+        'How far it is tipped over forward or back, in degrees, as the handle beside its picture tips it: 0 stands it upright, 90 or -90 lays it down.',
+        'write',
+        { minimum: -360, maximum: 360 },
+        this.onSheet((piece) => piece.roll),
+        (piece, value) => {
+          piece.roll = value;
         }
       ),
       {
@@ -792,7 +822,7 @@ export class AgentAssetKinds {
       {
         ...textField<GameCharacter>(
           'owner',
-          'The seat it belongs to, by name, empty for nobody. The game master and its owner give it away; a player may take one nobody owns.',
+          'The seat it belongs to, by name, empty for nobody. The game master and its owner give it away; a player may take one nobody owns. Where the room keeps players to their own pieces, a player gives up or hands on only their own, and takes for themselves only one nobody owns that is no NPC.',
           'write',
           (piece) => (piece.owner ? this.views.seatName(piece.owner) : ''),
           (piece, value) => {
@@ -804,7 +834,12 @@ export class AgentAssetKinds {
         refuse: (piece, value) => {
           if (!this.disclosure.canSetOwner(piece))
             return "Whose a piece is, is its owner's and the game master's to say.";
-          return value === '' ? null : this.seatRefusal(this.ownerCandidates(piece), value as string);
+          const seats = this.ownerCandidates(piece);
+          const named = value === '' ? null : this.seatRefusal(seats, value as string);
+          if (named) return named;
+          return this.disclosure.canSetOwnerTo(piece, value === '' ? '' : this.seatNamed(seats, value as string))
+            ? null
+            : 'The room keeps players to their own pieces: a player gives up or hands on only their own, and takes for themselves only one nobody owns that is no NPC.';
         },
       },
       {
@@ -940,6 +975,30 @@ export class AgentAssetKinds {
           piece.isLock = value;
         }
       ),
+      {
+        ...flagField<GameCharacter>(
+          'holds_hand',
+          "Whether it holds a hand of cards of its own, which cards may be given and dealt into and which the seat owning it and the game master's seat work (see card). It lets go of one only while the hand is empty.",
+          'write',
+          (piece) => piece.holdsHand,
+          (piece, value) => {
+            if (value) this.cardHands.holdHand(piece);
+            else this.cardHands.releaseHand(piece);
+          }
+        ),
+        refuse: (piece, value) => {
+          if (!this.cardHands.characterHandsOffered()) {
+            return "The room server this room is on does not take characters' hands.";
+          }
+          if (!this.cardHands.mayHoldHandFor(piece)) {
+            return "Only the game master and the piece's owner have it hold a hand or let go of one.";
+          }
+          const holder = characterHolderOf(piece.identifier);
+          return value === false && selectHandCardsOf(this.objectStore.getObjects<Card>(Card), holder).length > 0
+            ? 'Its hand still holds cards: give, play or discard them first.'
+            : null;
+        },
+      },
       flagField<GameCharacter>(
         'drop_shadow',
         'Whether it casts a drop shadow on the table.',
@@ -1271,6 +1330,35 @@ export class AgentAssetKinds {
           return { part_of: '' };
         },
       },
+      {
+        name: 'format_sheet_item',
+        description: `Draws a long text item of its sheet with formatting, or as typed again, as the sheet's own switch does; get_piece marks the items drawn formatted. ${FORMATTING_MARKS}`,
+        access: 'write',
+        input: objectInput(
+          {
+            item: { type: 'string', minLength: 1, description: 'The name of the item on the sheet.' },
+            formatted: { type: 'boolean', description: 'True to draw it with formatting, false as typed.' },
+          },
+          ['item', 'formatted']
+        ),
+        run: (piece, args) => {
+          const item = this.views.sheetItemNamed(piece, String(args['item']));
+          if (!item) {
+            throw new AgentToolError(
+              'not_found',
+              `${this.views.nameOf(piece)} has no sheet item named ${args['item']}.`
+            );
+          }
+          if (item.fieldType !== DataElementFieldType.LONG_TEXT) {
+            throw new AgentToolError(
+              'invalid_input',
+              `${item.name} is no long text, and only a long text is drawn formatted.`
+            );
+          }
+          item.isFormatted = args['formatted'] === true;
+          return { item: item.name, formatted: item.isFormatted };
+        },
+      },
     ];
   }
 
@@ -1444,7 +1532,7 @@ export class AgentAssetKinds {
               return this.seenId(piece instanceof GameCharacter ? piece : null);
             },
             (range, value) => {
-              range.followingCharacterIdentifier = value === '' ? '' : this.seenPiece(value).identifier;
+              range.followingCharacterIdentifier = value === '' ? '' : this.followablePiece(value).identifier;
               if (value !== '') this.piecePlace.follow(range);
             },
             200
@@ -1454,7 +1542,7 @@ export class AgentAssetKinds {
             if (!range.isSolid && !FOLLOWABLE_RANGE_TYPES.includes(range.type)) {
               return `A flat ${shapeOf(range)} cannot follow a piece.`;
             }
-            return lookupRefusal(() => this.seenPiece(value as string));
+            return lookupRefusal(() => this.followablePiece(value as string));
           },
         },
         flagField<RangeArea>(

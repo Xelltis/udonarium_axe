@@ -9,14 +9,17 @@ import { TableBgmService } from '@axe/application/media/table-bgm.service';
 import { BoardSceneService } from '@axe/application/tabletop/board-scene.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { Network } from '@axe/core/network/network';
 import { IPeerContext } from '@axe/core/network/peer-context';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import { ObjectNode } from '@axe/core/sync/object-node';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { Jukebox } from '@axe/domain/media/jukebox';
+import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { BoardScene } from '@axe/domain/scene/board-scene';
@@ -25,16 +28,19 @@ import {
   defaultSwitchDefinition,
   SwitchAction,
   SwitchDefinition,
+  SwitchDoorMove,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCount, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger, triggersOn } from '@axe/domain/tabletop/table-trigger';
-import { Terrain } from '@axe/domain/tabletop/terrain';
+import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
 import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
 import { SWITCH_COOLDOWN_MS, SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import type { MockInstance } from 'vitest';
 
 const GRID = 50;
 
@@ -349,6 +355,26 @@ describe('SwitchPressService', () => {
       expect(concealment.isConcealed(goblin)).toBe(true);
     });
 
+    it('leaves a picture laid on the floor out of sight on a table that lays as many as it may, and tells the presser', async () => {
+      const concealment = TestBed.inject(ConcealmentService);
+      const map = FloorPicture.create('隠し部屋', 'map', 4, 4);
+      table.appendChild(map);
+      concealment.conceal(map);
+      while (table.floorPictures.length < MAX_FLOOR_PICTURES)
+        table.appendChild(FloorPicture.create('敷物', 'rug', 1, 1));
+
+      await presses.press(
+        switchWith({
+          actions: [
+            { kind: 'reveal', target: { identifier: map.identifier, name: '隠し部屋' }, delayMs: 0, extra: {} },
+          ],
+        })
+      );
+
+      expect(concealment.isConcealed(map)).toBe(true);
+      expect(TestBed.inject(SnackbarService).current()?.message).toContain(String(MAX_FLOOR_PICTURES));
+    });
+
     it('takes away the block it sits on once everything else is done, but not on a trial', async () => {
       vi.useFakeTimers();
       const chest = chestAt(3, 3, { actions: [{ kind: 'removeSelf', delayMs: 0, extra: {} }, say('opened', 500)] });
@@ -383,6 +409,142 @@ describe('SwitchPressService', () => {
       expect(made.retired).toBe(true);
       expect(triggersOn(table)).toContain(ground);
     });
+  });
+
+  describe('working a door', () => {
+    let played: MockInstance<(typeof SoundEffect)['play']>;
+    let told: MockInstance<SwitchNoticeService['showAtPointer']>;
+
+    function doorOn(parent: GameTable | ObjectNode, col: number, row: number, name: string, pictured = true): Terrain {
+      const door = Terrain.create(name, 1, 1, 2, pictured ? 'wall.png' : '', pictured ? 'floor.png' : '');
+      door.doorStyle = DoorStyle.SWING;
+      door.location = { name: 'table', x: col * GRID, y: row * GRID } as never;
+      parent.appendChild(door);
+      return door;
+    }
+
+    function leverFor(door: { identifier: string; name: string }, move: SwitchDoorMove): BoardSwitch {
+      const target = { identifier: door.identifier, name: door.name };
+      return switchWith({ actions: [{ kind: 'door', target, move, delayMs: 0, extra: {} }] });
+    }
+
+    beforeEach(() => {
+      played = vi.spyOn(SoundEffect, 'play').mockImplementation(() => undefined);
+      told = vi.spyOn(TestBed.inject(SwitchNoticeService), 'showAtPointer');
+    });
+
+    it('opens, shuts and turns a locked door for a player on a square and a hex table, leaving it locked, with the sound a hand makes', async () => {
+      for (const gridType of [GridType.SQUARE, GridType.HEX_VERTICAL]) {
+        table.gridType = gridType;
+        const gate = doorOn(table, 3, 3, `鉄格子${gridType}`);
+        gate.isDoorLocked = true;
+
+        expect(await presses.press(leverFor(gate, 'open'))).toBe('pressed');
+        expect(gate.isDoorOpen).toBe(true);
+        expect(played).toHaveBeenLastCalledWith(PresetSound.unlock);
+
+        await presses.press(leverFor(gate, 'close'));
+        expect(gate.isDoorOpen).toBe(false);
+        expect(played).toHaveBeenLastCalledWith(PresetSound.lock);
+
+        await presses.press(leverFor(gate, 'toggle'));
+        expect(gate.isDoorOpen).toBe(true);
+        expect(gate.isDoorLocked).toBe(true);
+      }
+    });
+
+    it('works a door of glass the presser is not shown, for a watcher the switch lets press it', async () => {
+      PeerCursor.myCursor.role = PeerRole.Guest;
+      const glass = doorOn(table, 2, 2, 'ガラスの扉', false);
+      glass.isDoorLocked = true;
+      const lever = leverFor(glass, 'open');
+      lever.write({ ...lever.def, guests: true });
+
+      expect(await presses.press(lever)).toBe('pressed');
+      expect(glass.isDoorOpen).toBe(true);
+    });
+
+    it('finds the door by its name where it was chosen in another room', async () => {
+      const gate = doorOn(table, 3, 3, '鉄格子');
+
+      await presses.press(leverFor({ identifier: 'from-another-room', name: '鉄格子' }, 'open'));
+
+      expect(gate.isDoorOpen).toBe(true);
+    });
+
+    it('leaves alone, without a word, a door put out of sight, one taken away, one made into no door and one on another table', async () => {
+      const concealment = TestBed.inject(ConcealmentService);
+      const hidden = doorOn(table, 1, 1, '扉');
+      concealment.conceal(hidden);
+      const namesake = doorOn(table, 5, 5, '扉');
+      const gone = doorOn(table, 2, 2, '崩れた扉');
+      const goneRef = { identifier: gone.identifier, name: gone.name };
+      gone.destroy();
+      const wall = doorOn(table, 3, 3, '塞いだ扉');
+      wall.setDoor(DoorStyle.NONE);
+      const cellar = new GameTable();
+      cellar.initialize();
+      const below = doorOn(cellar, 1, 1, '地下の扉');
+
+      for (const target of [hidden, goneRef, wall, below]) {
+        expect(await presses.press(leverFor(target, 'open'))).toBe('pressed');
+      }
+
+      expect([hidden, namesake, wall, below].map((door) => door.isDoorOpen)).toEqual([false, false, false, false]);
+      expect(played).not.toHaveBeenCalled();
+      expect(told).not.toHaveBeenCalled();
+    });
+
+    it('does nothing for a door action that names no door, and goes on with the rest', async () => {
+      const gate = doorOn(table, 3, 3, '鉄格子');
+
+      await presses.press(
+        switchWith({
+          actions: [
+            { kind: 'door', target: { identifier: '', name: '' }, move: 'open', delayMs: 0, extra: {} },
+            say('after'),
+          ],
+        })
+      );
+
+      expect(gate.isDoorOpen).toBe(false);
+      expect(said).toEqual(['self:after']);
+    });
+
+    it('opens a door a reveal before it in the same switch brought back', async () => {
+      const hidden = doorOn(table, 1, 1, '隠し扉');
+      TestBed.inject(ConcealmentService).conceal(hidden);
+      const ref = { identifier: hidden.identifier, name: '隠し扉' };
+
+      await presses.press(
+        switchWith({
+          actions: [
+            { kind: 'reveal', target: ref, delayMs: 0, extra: {} },
+            { kind: 'door', target: ref, move: 'open', delayMs: 0, extra: {} },
+          ],
+        })
+      );
+
+      expect(table.terrains).toContain(hidden);
+      expect(hidden.isDoorOpen).toBe(true);
+    });
+  });
+
+  it('passes over an action it does not know without a word and does the rest, as every version before it does', async () => {
+    const told = vi.spyOn(TestBed.inject(SwitchNoticeService), 'showAtPointer');
+
+    await presses.press(
+      switchWith({
+        actions: [
+          say('before'),
+          { kind: 'unknown', raw: { kind: 'door', target: { identifier: 'x', name: '扉' } }, delayMs: 0, extra: {} },
+          say('after'),
+        ],
+      })
+    );
+
+    expect(said).toEqual(['self:before', 'self:after']);
+    expect(told).not.toHaveBeenCalled();
   });
 
   describe('calling pieces up', () => {

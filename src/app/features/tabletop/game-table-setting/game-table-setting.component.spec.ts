@@ -1,23 +1,36 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { SaveDataService } from '@axe/application/file/save-data.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { CutInService } from '@axe/application/media/cut-in.service';
 import { TableBgmService } from '@axe/application/media/table-bgm.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { Logger } from '@axe/core/logging/logger';
 import { AudioFile } from '@axe/core/storage/audio-file';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { xml2element } from '@axe/core/util/xml-util';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { CutIn } from '@axe/domain/media/cut-in';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
+import {
+  defaultSwitchDefinition,
+  encodeSwitchDefinition,
+  newSwitchAction,
+} from '@axe/domain/tabletop/board-switch/switch-definition';
 import { FilterType, GameTable, GridSnapStyle, GridType } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { PLAIN_TOP_DOWN_LOOK, topDownAdviceOf } from '@axe/domain/tabletop/top-down-look';
 import { GameTableSettingComponent } from '@axe/features/tabletop/game-table-setting/game-table-setting.component';
 import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testing/panel-drag-recovery';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { UiListDetailComponent } from '@axe/ui/components/list-detail/list-detail.component';
 
 describe('GameTableSettingComponent', () => {
   let component: GameTableSettingComponent;
@@ -289,6 +302,42 @@ describe('GameTableSettingComponent', () => {
     });
   });
 
+  describe('the look the picked table advises those looking straight down', () => {
+    let table: GameTable;
+
+    beforeEach(async () => {
+      PeerCursor.createMyCursor();
+      table = new GameTable();
+      table.initialize();
+      component.selectGameTable(table.identifier);
+      fixture.detectChanges();
+      await fixture.whenStable();
+    });
+
+    afterEach(() => {
+      table.destroy();
+    });
+
+    const advising = () =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('[data-testid="top-down-advice"]')!;
+
+    it('is written on the picked table by the master', () => {
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      fixture.detectChanges();
+
+      advising().click();
+
+      expect(topDownAdviceOf(table)).toEqual(PLAIN_TOP_DOWN_LOOK);
+    });
+
+    it('is out of reach of a player, who may change the rest of the table', () => {
+      PeerCursor.myCursor.role = PeerRole.Player;
+      fixture.detectChanges();
+
+      expect(advising().disabled).toBe(true);
+    });
+  });
+
   describe('how many cells make a square', () => {
     let table: GameTable;
 
@@ -463,6 +512,49 @@ describe('GameTableSettingComponent', () => {
 
       expect(launchForTable).toHaveBeenCalledWith(table);
       expect(music).toHaveBeenCalledWith(table);
+    });
+
+    it('turns to the detail of a table clicked only where it shows it, and keeps the list for a seat kept from the board', async () => {
+      watchLaunch();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const pane = fixture.debugElement.query(By.directive(UiListDetailComponent))
+        .componentInstance as UiListDetailComponent;
+      const clickRow = () => {
+        const rows = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[role="option"]');
+        rows[component.getGameTables().indexOf(table)].click();
+      };
+      const before = component.selectedTable?.identifier;
+      const mayEdit = vi.spyOn(TestBed.inject(RolePermissionService), 'canEditBoard').mockReturnValue(false);
+
+      clickRow();
+      expect([component.selectedTable?.identifier, pane.detailShown()]).toEqual([before, false]);
+
+      mayEdit.mockReturnValue(true);
+      clickRow();
+      expect([component.selectedTable?.identifier, pane.detailShown()]).toEqual([table.identifier, true]);
+    });
+
+    it('turns to a table made from its add button, and keeps the list for a seat kept from the board', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const pane = fixture.debugElement.query(By.directive(UiListDetailComponent))
+        .componentInstance as UiListDetailComponent;
+      const title = TestBed.inject(TRANSLATE_FN)('feature.tabletop.tableSetting.addTable');
+      const add = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(`button[title="${title}"]`)!;
+      const tablesBefore = new Set(ObjectStore.instance.getObjects(GameTable));
+      const mayEdit = vi.spyOn(TestBed.inject(RolePermissionService), 'canEditBoard').mockReturnValue(false);
+
+      try {
+        add.click();
+        expect([component.getGameTables().length, pane.detailShown()]).toEqual([tablesBefore.size, false]);
+
+        mayEdit.mockReturnValue(true);
+        add.click();
+        expect([component.getGameTables().length, pane.detailShown()]).toEqual([tablesBefore.size + 1, true]);
+      } finally {
+        for (const made of ObjectStore.instance.getObjects(GameTable)) if (!tablesBefore.has(made)) made.destroy();
+      }
     });
 
     it('leaves the music alone when a table is only created', () => {
@@ -679,6 +771,22 @@ describe('GameTableSettingComponent', () => {
 
       expect(component.selectedTableXml).toBe('');
       expect(component.selectedTable).toBe(table);
+    });
+
+    it('has its switches name what they bring back by the identifiers they have now', () => {
+      const ambush = GameCharacter.create('ゴブリン', 1, '');
+      ambush.setLocation(CONCEALED_LOCATION);
+      const kept = xml2element('<game-table><terrain><board-switch></board-switch></terrain></game-table>')!;
+      const reveal = { ...newSwitchAction('reveal'), target: { identifier: 'deleted-goblin', name: 'ゴブリン' } };
+      kept
+        .querySelector('board-switch')!
+        .setAttribute('definition', encodeSwitchDefinition({ ...defaultSwitchDefinition(), actions: [reveal] }));
+      component.selectedTableXml = kept.outerHTML;
+
+      component.restore();
+
+      const [restored] = ObjectStore.instance.getObjects<BoardSwitch>(BoardSwitch);
+      expect(restored.def.actions).toMatchObject([{ kind: 'reveal', target: { identifier: ambush.identifier } }]);
     });
   });
 });

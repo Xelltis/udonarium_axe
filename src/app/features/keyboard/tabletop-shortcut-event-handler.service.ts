@@ -5,10 +5,11 @@ import { EffectTargetingService } from '@axe/application/effect/effect-targeting
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
-import { ReplayPlaybackService } from '@axe/application/replay/replay-playback.service';
+import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
+import { TargetSetsService } from '@axe/application/tabletop/target-sets.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { ModalService } from '@axe/application/ui/modal.service';
@@ -40,7 +41,9 @@ function isDisclosablePiece(object: GameObject): object is DisclosablePiece {
 
 /**
  * The keys that act on the pieces picked out on the table: T to aim at them, Shift+T to take every
- * aim away, and G to switch who they are disclosed to; M, which takes the ruler up or puts it away;
+ * aim away, Alt+T to aim at every piece on the table and Alt+Shift+T at every piece on the side of
+ * the first picked, or else of the one the player tools act for, and G to switch who they are
+ * disclosed to; M, which takes the ruler up or puts it away;
  * and Tab and Shift+Tab, which aim at the pieces of the other side one at a time, nearest first.
  *
  * The picked pieces are the ones gathered with Ctrl+click or a dragged box, or else the one piece
@@ -54,6 +57,7 @@ export class TabletopShortcutEventHandlerService {
   private readonly selection = inject(SelectionSignalService);
   private readonly objectStore = inject(ObjectStore);
   private readonly targets = inject(PieceTargetService);
+  private readonly targetSets = inject(TargetSetsService);
   private readonly effectTargeting = inject(EffectTargetingService);
   private readonly disclosure = inject(DisclosureService);
   private readonly snackbar = inject(SnackbarService);
@@ -61,7 +65,7 @@ export class TabletopShortcutEventHandlerService {
   private readonly visualNovel = inject(VisualNovelModeService);
   private readonly mobile = inject(MobileLayoutService);
   private readonly overlayMode = inject(OverlayModeService);
-  private readonly replay = inject(ReplayPlaybackService);
+  private readonly replay = inject(ReplayStateService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly ruler = inject(RulerService);
   private readonly permission = inject(RolePermissionService);
@@ -124,6 +128,8 @@ export class TabletopShortcutEventHandlerService {
   run(command: TabletopShortcutCommand): void {
     if (command === 'target') this.aimAtPicked();
     else if (command === 'clearTargets') this.takeAimsAway();
+    else if (command === 'targetAll') this.targetSets.aimAtAll();
+    else if (command === 'targetSide') this.targetSets.aimAtSideOf(this.sideBase());
     else if (command === 'nextTarget') this.aimOnward(1);
     else if (command === 'previousTarget') this.aimOnward(-1);
     else if (command === 'toggleRuler') this.takeRuler();
@@ -147,8 +153,10 @@ export class TabletopShortcutEventHandlerService {
       modal: this.modal.isShow || document.querySelector('[aria-modal="true"]') !== null,
       typing: isTypingTarget(event.target),
       composing: event.isComposing,
-      chord: event.ctrlKey || event.metaKey || event.altKey,
+      chord: event.ctrlKey || event.metaKey,
+      alt: event.altKey,
       shift: event.shiftKey,
+      code: event.code,
     });
     if (!command) return;
     if (
@@ -174,6 +182,14 @@ export class TabletopShortcutEventHandlerService {
     return identifiers
       .map((identifier) => this.objectStore.get(identifier))
       .filter((object): object is GameObject => object != null);
+  }
+
+  /** The piece whose side Alt+Shift+T aims at: the first character picked, else the one the player tools act for. */
+  private sideBase(): GameCharacter | null {
+    const picked = this.pickedPieces().find((piece) => piece instanceof GameCharacter);
+    if (picked instanceof GameCharacter) return picked;
+    const playing = this.objectStore.get(this.activeCharacter.identifier() ?? '');
+    return playing instanceof GameCharacter ? playing : null;
   }
 
   private aimAtPicked(): void {

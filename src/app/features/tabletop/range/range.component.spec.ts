@@ -16,6 +16,7 @@ import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.
 import { objectChanged$ } from '@axe/core/sync/object-event-extension';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { DataElement } from '@axe/domain/data/data-element';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
@@ -129,7 +130,7 @@ describe('RangeComponent', () => {
   });
 
   describe('the panel for choosing whom the range follows', () => {
-    it('opens on this range, and opens nothing for a range gone by the time it arrives', () => {
+    it('opens about this range', () => {
       const range = RangeArea.create('テスト範囲', 3, 5, 1);
       fixture.componentRef.setInput('range', range);
       const openLazy = vi.spyOn(TestBed.inject(PanelService), 'openLazy').mockImplementation(() => {});
@@ -140,9 +141,7 @@ describe('RangeComponent', () => {
       const panel = { tabletopObject: null as RangeArea | null };
       setup!(panel as never);
       expect(panel.tabletopObject).toBe(range);
-      expect(option!.stillWanted!()).toBe(true);
-      ObjectStore.instance.remove(range);
-      expect(option!.stillWanted!()).toBe(false);
+      expect(option!.about).toBe(range);
     });
   });
 
@@ -196,6 +195,40 @@ describe('RangeComponent', () => {
     await Promise.resolve();
 
     expect(asked).toHaveBeenCalled();
+  });
+
+  describe('drawing itself anew for a change to it or beneath it', () => {
+    it.each<[string, (range: RangeArea) => void]>([
+      ['a field of its own', (range) => (range.rotate = 30)],
+      ['a value written in its sheet', (range) => (range.commonDataElement!.getFirstElementByName('width')!.value = 7)],
+      ['an element put in its sheet', (range) => range.commonDataElement!.appendChild(DataElement.create('メモ', ''))],
+      [
+        'an element taken from its sheet',
+        (range) => range.commonDataElement!.removeChild(range.commonDataElement!.getFirstElementByName('opacity')!),
+      ],
+    ])('draws again for %s', async (_, change) => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const drawn = vi.spyOn(component as unknown as { setRange(): void }, 'setRange');
+
+      change(given as RangeArea);
+      await Promise.resolve();
+
+      expect(drawn).toHaveBeenCalled();
+    });
+
+    it('does not draw again for a change to another range', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const other = RangeArea.create('別の範囲', 3, 5, 1);
+      await Promise.resolve();
+      const drawn = vi.spyOn(component as unknown as { setRange(): void }, 'setRange');
+
+      other.commonDataElement!.getFirstElementByName('width')!.value = 7;
+      await Promise.resolve();
+
+      expect(drawn).not.toHaveBeenCalled();
+    });
   });
 
   describe('the clip version signal', () => {
@@ -399,6 +432,36 @@ describe('RangeComponent', () => {
     component.targetInside(range);
 
     expect(aimed).toHaveBeenCalledWith(range, 100);
+  });
+
+  it('draws itself anew at once as the shape editor saves', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const range = given as RangeArea;
+    let save: (result: unknown) => void = () => undefined;
+    const editor = {
+      initialize: vi.fn(),
+      saved: {
+        subscribe: vi.fn((next: (result: unknown) => void) => {
+          save = next;
+          return { unsubscribe: vi.fn() };
+        }),
+      },
+    };
+    vi.spyOn(TestBed.inject(PanelService), 'open').mockReturnValue(editor as never);
+    await (component as unknown as { openCellEditor(range: RangeArea): Promise<void> }).openCellEditor(range);
+    const drawn = vi.spyOn(component as unknown as { setRange(): void }, 'setRange');
+
+    save({
+      cellPattern: '0,0',
+      gridType: 'square',
+      gridColor: '#000',
+      rangeColor: '#fff',
+      isRotatable: false,
+      name: '',
+    });
+
+    expect(drawn).toHaveBeenCalledOnce();
   });
 
   it('lets go of what the shape editor says on saving once the range is gone', async () => {

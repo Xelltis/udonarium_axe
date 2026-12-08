@@ -42,7 +42,8 @@ export function writeBuffKindMark(data: DataElement, kind: BuffKind | ''): void 
  * Whether a buff is a buff or a debuff, given the states the room keeps on hand.
  *
  * The mark on the buff says, where it has one. Without a mark, a buff going by the name of one of
- * the room's states is a debuff, and any other is a buff: neither its colour nor the way it moves a
+ * the room's states is the kind that state is registered as, a debuff unless it says otherwise (see
+ * {@link statusAilmentKindOf}), and any other is a buff: neither its colour nor the way it moves a
  * status is read for a sign. A further row of a buff that moves several statuses is whatever the
  * first row of that buff is; where that row is gone it answers for itself, by the buff's name.
  */
@@ -56,19 +57,35 @@ export function buffKindOf(data: DataElement, ailments: readonly StatusAilment[]
 /**
  * Whether a buff of this name is a buff or a debuff, given the mark its first row carries, if any,
  * and the states the room keeps: the mark says where there is one, and without one a name among the
- * room's states is a debuff. This is {@link buffKindOf} for a buff already read off its rows.
+ * room's states is the kind that state is registered as. This is {@link buffKindOf} for a buff
+ * already read off its rows.
  */
 export function buffKindFrom(mark: BuffKind | null, name: string, ailments: readonly StatusAilment[]): BuffKind {
   if (mark) return mark;
-  return findStatusAilment(ailments, name) ? 'debuff' : 'buff';
+  const state = findStatusAilment(ailments, name);
+  return state ? statusAilmentKindOf(state) : 'buff';
+}
+
+/**
+ * The kind a state of the room is registered as, which a buff laid from it is: a buff where the
+ * state says so, and a debuff otherwise.
+ */
+export function statusAilmentKindOf(ailment: StatusAilment): BuffKind {
+  return ailment.kind === 'buff' ? 'buff' : 'debuff';
+}
+
+/** The state registered as the kind given, which carries a mark only where it is a buff. */
+export function withStatusAilmentKind(ailment: StatusAilment, kind: BuffKind): StatusAilment {
+  const { kind: _was, ...rest } = ailment;
+  return kind === 'buff' ? { ...rest, kind } : rest;
 }
 
 /**
  * The mark a buff laid from a form is to carry, given the kind picked on the form, or null where it
  * is to carry none. A form left untouched picks nothing and marks nothing, so the buff is whatever
  * its name makes it. A debuff picked is always marked. A buff picked is marked only where the name
- * is one of the room's states, which would otherwise make it a debuff; any other buff is laid with
- * no mark, as a plain command lays one.
+ * is one of the room's states registered as a debuff, which would otherwise make it one; any other
+ * buff is laid with no mark, as a plain command lays one.
  */
 export function buffKindMarkPicked(
   picked: BuffKind | null,
@@ -76,7 +93,7 @@ export function buffKindMarkPicked(
   ailments: readonly StatusAilment[]
 ): BuffKind | null {
   if (picked === 'debuff') return 'debuff';
-  if (picked === 'buff' && findStatusAilment(ailments, name)) return 'buff';
+  if (picked === 'buff' && buffKindFrom(null, name, ailments) === 'debuff') return 'buff';
   return null;
 }
 

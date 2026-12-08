@@ -4,6 +4,7 @@ import { ChatClockService } from '@axe/application/chat/chat-clock.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { AssetRemovalService } from '@axe/application/file/asset-removal.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { LinkDropHistoryService } from '@axe/application/lobby/link-drop-history.service';
 import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import {
@@ -16,8 +17,10 @@ import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { EventChannel } from '@axe/core/event/event-channel';
 import { Network } from '@axe/core/network/network';
 import { setNetworkIsolated } from '@axe/core/network/network-isolation';
-import { localDispatch } from '@axe/core/network/network-messaging';
+import { LOBBY_ADRIFT, localDispatch } from '@axe/core/network/network-messaging';
+import { SERVER_UNREACHABLE } from '@axe/core/network/server/server-errors';
 import { Account } from '@axe/core/network/server/server-protocol';
+import { ROOM_REJOIN_GAVE_UP_ERROR } from '@axe/core/network/skyway/room-rejoin';
 import { AssetHttpStore } from '@axe/core/storage/asset-http-store';
 import { ASSET_RETRY_DELAY_MS } from '@axe/core/storage/asset-retries';
 import { AudioSharingSystem } from '@axe/core/storage/audio-sharing-system';
@@ -37,8 +40,10 @@ import { isTableWithheld, markLoadedWithheld, markSeatWithheld } from '@axe/doma
 import { IdleSeatService } from '@axe/features/lobby/idle-seat.service';
 import { NetworkEventHandlerService } from '@axe/features/lobby/network-event-handler.service';
 import { NetworkReachService } from '@axe/features/lobby/network-reach.service';
+import { RoomAssetSyncService } from '@axe/features/lobby/room-asset-sync.service';
 import { ServerWatchService } from '@axe/features/lobby/server-watch.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import type { MockInstance } from 'vitest';
 
 /**
  * The open, error and connect channels are private to the change service and fire
@@ -281,6 +286,39 @@ describe('NetworkEventHandlerService', () => {
     expect(chatStub.sendSystemMessage.mock.calls.at(-1)?.[0] as string).toContain('feature.lobby.errors.reconnecting');
   });
 
+  it('says this seat could not get back into its room, and goes back to waiting without using up a try', () => {
+    const openStandbySpy = vi.spyOn(Network, 'openStandby').mockImplementation(() => {});
+
+    for (let i = 0; i < 5; i++) {
+      stubChange.networkError$.emit({ errorType: ROOM_REJOIN_GAVE_UP_ERROR, errorMessage: '' });
+    }
+
+    expect(openStandbySpy).toHaveBeenCalledTimes(5);
+    expect(chatStub.sendSystemMessage).toHaveBeenCalledTimes(5);
+    expect(chatStub.sendSystemMessage.mock.calls.map(([text]) => text as string)).toEqual(
+      Array(5).fill(expect.stringContaining('feature.lobby.errors.roomRejoinGaveUp'))
+    );
+  });
+
+  it('tells this seat alone, in a snackbar, that it could not get back into the lobby', () => {
+    const shown = vi.spyOn(TestBed.inject(SnackbarService), 'show');
+
+    localDispatch(LOBBY_ADRIFT, null, 'someone-else');
+    localDispatch(LOBBY_ADRIFT, null);
+
+    expect(shown).toHaveBeenCalledExactlyOnceWith(TestBed.inject(TRANSLATE_FN)('feature.lobby.errors.lobbyAdrift'));
+    expect(chatStub.sendSystemMessage).not.toHaveBeenCalled();
+  });
+
+  it('keeps the word of the lobby off a stream overlay', () => {
+    vi.spyOn(TestBed.inject(OverlayModeService), 'active').mockReturnValue(true);
+    const shown = vi.spyOn(TestBed.inject(SnackbarService), 'show');
+
+    localDispatch(LOBBY_ADRIFT, null);
+
+    expect(shown).not.toHaveBeenCalled();
+  });
+
   it('backs off and reconnects after a server error, up to a limit', async () => {
     vi.useFakeTimers();
     try {
@@ -432,32 +470,225 @@ describe('NetworkEventHandlerService', () => {
     expect(chatStub.sendSystemNotice.mock.calls[0][1]).toContain('feature.lobby.peerReconnect.failed');
   });
 
-  it('tells the reader alone, naming the room server, when the link to it drops and comes back', () => {
+  it('writes the line of its own link coming and going in the chat at once on SkyWay, with no wait', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     vi.spyOn(Network, 'peerId', 'get').mockReturnValue('my-seat');
-    vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue('@authority');
     const shown = vi.spyOn(TestBed.inject(SnackbarService), 'show').mockImplementation(() => {});
 
     stubChange.peerReconnect$.emit({ peerId: 'my-seat', state: 'retrying' });
     stubChange.peerReconnect$.emit({ peerId: 'my-seat', state: 'recovered' });
 
-    expect(shown.mock.calls.map(([text]) => text)).toEqual([
-      '部屋のサーバーとの接続が切れました。再接続しています…',
-      '部屋のサーバーとの接続を復旧しました。',
+    expect(chatStub.sendSystemNotice.mock.calls.map(([, text]) => text as string)).toEqual([
+      expect.stringContaining('feature.lobby.peerReconnect.retrying'),
+      expect.stringContaining('feature.lobby.peerReconnect.recovered'),
     ]);
-    expect(chatStub.sendSystemNotice).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(20_000);
+    expect(shown).not.toHaveBeenCalled();
   });
 
-  it('shows nothing of the link to the room server on a screen made for streaming', () => {
-    vi.spyOn(Network, 'peerId', 'get').mockReturnValue('my-seat');
-    vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue('@authority');
-    vi.spyOn(TestBed.inject(OverlayModeService), 'active').mockReturnValue(true);
-    const shown = vi.spyOn(TestBed.inject(SnackbarService), 'show').mockImplementation(() => {});
+  describe('the link to a room server', () => {
+    const RETRYING = '部屋のサーバーとの接続が切れました。再接続しています…';
+    const RECOVERED = '部屋のサーバーとの接続を復旧しました。';
+    const FAILED = '部屋のサーバーとの再接続に失敗しました。復帰しないときは接続パネルから再接続してください。';
+    let shown: MockInstance<SnackbarService['show']>;
+    const said = () => shown.mock.calls.map(([text]) => text);
+    const link = (state: PeerReconnectEvent['state']) => stubChange.peerReconnect$.emit({ peerId: 'my-seat', state });
 
-    stubChange.peerReconnect$.emit({ peerId: 'my-seat', state: 'retrying' });
-    stubChange.peerReconnect$.emit({ peerId: 'my-seat', state: 'recovered' });
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      vi.spyOn(Network, 'peerId', 'get').mockReturnValue('my-seat');
+      vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue('@authority');
+      shown = vi.spyOn(TestBed.inject(SnackbarService), 'show').mockImplementation(() => {});
+    });
 
-    expect(shown).not.toHaveBeenCalled();
-    expect(chatStub.sendSystemNotice).not.toHaveBeenCalled();
+    it('tells the reader alone that it dropped once it has stayed down ten seconds, then that it came back', () => {
+      const broughtIn = vi.spyOn(TestBed.inject(RoomAssetSyncService), 'bringIntoRoom').mockImplementation(() => {});
+
+      link('retrying');
+      vi.advanceTimersByTime(9_999);
+      expect(said()).toEqual([]);
+      vi.advanceTimersByTime(1);
+      expect(said()).toEqual([RETRYING]);
+
+      link('recovered');
+
+      expect(said()).toEqual([RETRYING, RECOVERED]);
+      expect(broughtIn.mock.invocationCallOrder[0]).toBeLessThan(shown.mock.invocationCallOrder[1]);
+      expect(chatStub.sendSystemNotice).not.toHaveBeenCalled();
+    });
+
+    it.each(['recovered', 'resumed'] as const)(
+      'says nothing at all of a link %s within ten seconds, then or later',
+      (state) => {
+        link('retrying');
+        vi.advanceTimersByTime(9_999);
+        link(state);
+        vi.advanceTimersByTime(60_000);
+
+        expect(shown).not.toHaveBeenCalled();
+        expect(chatStub.sendSystemNotice).not.toHaveBeenCalled();
+      }
+    );
+
+    it('takes its role and the room’s pictures and sounds up again on a link back within ten seconds, saying nothing', () => {
+      const sync = TestBed.inject(RoomAssetSyncService);
+      const broughtIn = vi.spyOn(sync, 'bringIntoRoom').mockImplementation(() => {});
+      const fetched = vi.spyOn(sync, 'fetchRoomAssets').mockImplementation(() => {});
+      const caughtUp = vi.spyOn(sync, 'catchUpAfterResume').mockImplementation(() => {});
+      vi.spyOn(Network, 'serverRole', 'get').mockReturnValue('pl');
+      PeerCursor.myCursor = new PeerCursor();
+      PeerCursor.myCursor.role = 'guest';
+
+      link('retrying');
+      link('recovered');
+      expect(PeerCursor.myCursor.role).toBe('pl');
+      expect(broughtIn).toHaveBeenCalledOnce();
+      expect(fetched).toHaveBeenCalledOnce();
+
+      PeerCursor.myCursor.role = 'guest';
+      link('retrying');
+      link('resumed');
+      expect(PeerCursor.myCursor.role).toBe('pl');
+      expect(caughtUp).toHaveBeenCalledOnce();
+
+      vi.advanceTimersByTime(60_000);
+      expect(shown).not.toHaveBeenCalled();
+    });
+
+    it('says the drop once though told of it again while holding it back', () => {
+      link('retrying');
+      vi.advanceTimersByTime(5_000);
+      link('retrying');
+      vi.advanceTimersByTime(60_000);
+
+      expect(said()).toEqual([RETRYING]);
+    });
+
+    it('says a link given up at once, and nothing more of the drop held back', () => {
+      link('retrying');
+      vi.advanceTimersByTime(5_000);
+      link('failed');
+      vi.advanceTimersByTime(60_000);
+
+      expect(said()).toEqual([FAILED]);
+    });
+
+    it('says nothing of the drop held back once the session ends with an error', () => {
+      vi.spyOn(Network, 'transport', 'get').mockReturnValue('server');
+      vi.spyOn(Network, 'openStandby').mockImplementation(() => {});
+
+      link('retrying');
+      stubChange.networkError$.emit({ errorType: 'room-deleted', errorMessage: '' });
+      vi.advanceTimersByTime(60_000);
+
+      expect(shown).not.toHaveBeenCalled();
+    });
+
+    it('says nothing of the drop held back once the seat has opened another session', () => {
+      vi.spyOn(Network, 'peerContext', 'get').mockReturnValue({ peerId: 'p', userId: 'u', isRoom: false } as never);
+      PeerCursor.myCursor = new PeerCursor();
+
+      link('retrying');
+      stubChange.networkOpen$.emit({ peerId: 'p' });
+      vi.advanceTimersByTime(60_000);
+
+      expect(shown).not.toHaveBeenCalled();
+    });
+
+    it('says nothing of the drop held back once it is gone, leaving no timer behind', () => {
+      link('retrying');
+      TestBed.resetTestingModule();
+
+      expect(vi.getTimerCount()).toBe(0);
+      vi.advanceTimersByTime(60_000);
+      expect(shown).not.toHaveBeenCalled();
+    });
+
+    it('shows none of it on a screen made for streaming', () => {
+      vi.spyOn(TestBed.inject(OverlayModeService), 'active').mockReturnValue(true);
+
+      link('retrying');
+      vi.advanceTimersByTime(10_000);
+      link('recovered');
+      link('retrying');
+      link('failed');
+
+      expect(shown).not.toHaveBeenCalled();
+      expect(chatStub.sendSystemNotice).not.toHaveBeenCalled();
+    });
+
+    describe('its own history of drops', () => {
+      const DROPPED_AT = new Date(2026, 11, 2, 21, 5, 0).getTime();
+      const drops = () => TestBed.inject(LinkDropHistoryService).drops();
+
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], now: DROPPED_AT });
+      });
+
+      it('records when a drop past ten seconds began and how long it lasted, as the link back is said', () => {
+        const sync = TestBed.inject(RoomAssetSyncService);
+        vi.spyOn(sync, 'bringIntoRoom').mockImplementation(() => {});
+        const fetched = vi.spyOn(sync, 'fetchRoomAssets').mockImplementation(() => {});
+        const recorded = vi.spyOn(TestBed.inject(LinkDropHistoryService), 'record');
+
+        link('retrying');
+        vi.advanceTimersByTime(42_000);
+        link('recovered');
+
+        expect(drops()).toEqual([{ at: DROPPED_AT, ms: 42_000 }]);
+        expect(fetched.mock.invocationCallOrder[0]).toBeLessThan(recorded.mock.invocationCallOrder[0]);
+        expect(recorded.mock.invocationCallOrder[0]).toBeLessThan(shown.mock.invocationCallOrder[1]);
+        expect(said()).toEqual([RETRYING, RECOVERED]);
+      });
+
+      it.each(['recovered', 'resumed'] as const)('records nothing of a link %s within ten seconds', (state) => {
+        link('retrying');
+        vi.advanceTimersByTime(9_999);
+        link(state);
+        vi.advanceTimersByTime(60_000);
+
+        expect(drops()).toEqual([]);
+      });
+
+      it('records nothing of a link given up, nor once the seat is back outside the room after trying for long', () => {
+        vi.spyOn(Network, 'transport', 'get').mockReturnValue('server');
+        vi.spyOn(Network, 'openStandby').mockImplementation(() => {});
+
+        link('retrying');
+        vi.advanceTimersByTime(30_000);
+        link('failed');
+        expect(drops()).toEqual([]);
+
+        link('retrying');
+        vi.advanceTimersByTime(10 * 60_000);
+        stubChange.networkError$.emit({ errorType: SERVER_UNREACHABLE, errorMessage: '' });
+        expect(drops()).toEqual([]);
+      });
+
+      it('records a drop on a screen made for streaming too, which shows none of it', () => {
+        vi.spyOn(TestBed.inject(OverlayModeService), 'active').mockReturnValue(true);
+
+        link('retrying');
+        vi.advanceTimersByTime(15_000);
+        link('recovered');
+
+        expect(drops()).toEqual([{ at: DROPPED_AT, ms: 15_000 }]);
+        expect(shown).not.toHaveBeenCalled();
+      });
+
+      it('forgets every drop once the seat opens another session', () => {
+        vi.spyOn(Network, 'peerContext', 'get').mockReturnValue({ peerId: 'p', userId: 'u', isRoom: false } as never);
+        PeerCursor.myCursor = new PeerCursor();
+        link('retrying');
+        vi.advanceTimersByTime(15_000);
+        link('recovered');
+        expect(drops()).toHaveLength(1);
+
+        stubChange.networkOpen$.emit({ peerId: 'p' });
+
+        expect(drops()).toEqual([]);
+      });
+    });
   });
 
   describe('uploads the room server’s operator held back', () => {

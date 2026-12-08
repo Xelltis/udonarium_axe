@@ -10,7 +10,8 @@
       "edit": "편집",
       "copy": "복사",
       "yes": "예",
-      "no": "아니요"
+      "no": "아니요",
+      "back": "뒤로"
     },
     "dialog": {
       "confirmTitle": "확인",
@@ -68,10 +69,15 @@
       "characterImport": "캐릭터 가져오기",
       "ownedCharacters": "내 캐릭터 목록",
       "targetList": "타깃 목록",
+      "characterRoster": "테이블 위의 캐릭터",
+      "handOverview": "모두의 패",
       "roomSnapshot": "자동 저장",
       "replay": "리플레이",
       "popOut": "별도 창으로 열기",
-      "soundSettings": "소리 설정"
+      "joinWindow": "열려 있는 다른 창에 탭으로 넣기",
+      "joinWindowChoose": "탭으로 넣을 창",
+      "soundSettings": "소리 설정",
+      "closedOutOfSight": "볼 수 없게 된 대상의 패널을 닫았습니다"
     },
     "party": {
       "unnamed": "이름 없는 파티"
@@ -275,6 +281,15 @@
       "disconnect": "끊기",
       "port": "브리지 번호",
       "waiting": "브리지가 시작될 때까지 몇 초마다 계속 찾습니다.",
+      "activity": {
+        "working": "움직이고 있습니다 ({{tool}})",
+        "workingQuiet": "움직이고 있습니다",
+        "waiting": "기다리고 있습니다"
+      },
+      "typing": {
+        "label": "AI가 움직이는 동안 채팅에 \"입력 중\" 표시",
+        "hint": "AI가 발언하거나 말을 옮기는 등의 동안, 방 전원의 채팅에 AI가 말하는 이름으로 \"입력 중\"이 표시됩니다. 이 설정은 이 브라우저에만 기억합니다"
+      },
       "state": {
         "idle": "연결되어 있지 않습니다",
         "connecting": "브리지를 찾는 중…",
@@ -337,7 +352,27 @@
         "apply_scene": "장면 적용",
         "send_scenario_text": "시나리오 텍스트 보내기",
         "place_range": "사거리 놓기",
-        "remove_range": "사거리 지우기"
+        "remove_range": "사거리 지우기",
+        "check_chat": "보내기 전에 확인하기",
+        "list_music": "음악 목록",
+        "list_room_snapshots": "스냅숏 목록",
+        "save_room": "방 저장하기",
+        "save_room_snapshot": "스냅숏 찍기",
+        "describe_kinds": "물건 종류 읽기",
+        "list_objects": "물건 목록",
+        "get_object": "물건 읽기",
+        "set_piece_picture": "말 그림 고르기",
+        "set_piece_effects": "말 이미지 효과 바꾸기",
+        "set_turn_order": "행동 순서 정렬",
+        "create_object": "물건 만들기",
+        "change_object": "물건 바꾸기",
+        "remove_object": "물건 지우기",
+        "act_on_object": "물건 조작하기",
+        "import_asset": "소재 가져오기",
+        "import_character": "캐릭터 가져오기",
+        "load_room": "방 불러오기",
+        "play_music": "BGM 틀기",
+        "generate_map": "맵 만들기"
       },
       "notice": {
         "startedRead": "{{name}} 님이 AI 연동을 시작했습니다(읽기만)",
@@ -629,7 +664,8 @@
         "load": "핫바 불러오기",
         "undoRead": "불러오기 전 핫바로 되돌리기",
         "showHint": "단축키 설명 표시",
-        "fillFromHere": "핫바에 넣기"
+        "fillFromHere": "핫바에 넣기",
+        "share": "이 페이지를 채팅으로 배포"
       },
       "editor": {
         "title": "칸 설정",
@@ -686,6 +722,9 @@
         "appearanceSize": "크기",
         "appearanceKeep": "그대로",
         "appearanceHint": "비워 둔 항목은 그대로입니다. 말 그림과 서 있는 그림은 캐릭터가 가진 이미지의 번호이며 1부터 셉니다. 크기는 칸 수입니다. 서 있는 그림은 이 화면에만 적용됩니다.",
+        "pictureEffect": "이미지 효과",
+        "pictureEffectOwn": "조합: {{look}}",
+        "pictureEffectFromPiece": "말의 지금 효과 가져오기",
         "menuCommand": "항목",
         "scene": "장면"
       },
@@ -826,7 +865,8 @@
         "delete": "삭제하기"
       },
       "typeLight": "광원",
-      "typeAmbience": "환경 효과"
+      "typeAmbience": "환경 효과",
+      "typeFloorPicture": "바닥 그림"
     },
     "media": {
       "jukebox": {
@@ -909,7 +949,14 @@
         "ownVolumeNote": "나에게만 적용되며 이 브라우저에 저장됩니다",
         "roomVolumeHeading": "방 음량",
         "roomVolumeNote": "방에 있는 모두에게 적용되며 GM만 바꿀 수 있습니다",
-        "remove": "방에서 삭제"
+        "remove": "방에서 삭제",
+        "playJingle": "징글로 재생(한 번 재생하고 원래 곡을 멈춘 곳부터 이어서 재생)",
+        "jingleHeading": "징글",
+        "jingleArriving": "수신 중…",
+        "jingleThenResume": "끝나면 \"{{name}}\"을(를) 멈춘 곳부터 이어서 재생합니다",
+        "jingleThenResumeUnnamed": "끝나면 이전 곡을 멈춘 곳부터 이어서 재생합니다",
+        "jingleThenStay": "끝나면 멈춥니다",
+        "jingleSkip": "징글 건너뛰기"
       },
       "miniJukebox": {
         "stopped": "— 정지 중 —",
@@ -1186,12 +1233,66 @@
           "pop": "통통",
           "slide": "미끄러져 들어옴",
           "wave": "물결",
-          "shake": "떨림"
+          "shake": "떨림",
+          "custom": "자유 등장",
+          "decode": "디코더"
         },
+        "letterHeading": "글자별 움직임",
+        "letterPresets": {
+          "type": "타자",
+          "fade": "스르륵",
+          "pop": "통통",
+          "wave": "물결",
+          "dive": "뛰어들기",
+          "slam": "내리꽂기",
+          "decode": "디코드"
+        },
+        "letterDetail": "세부 설정",
+        "letterOrder": "순서",
+        "letterOrders": {
+          "forward": "앞에서부터",
+          "reverse": "뒤에서부터",
+          "center": "가운데부터"
+        },
+        "letterDir": "방향",
+        "letterDirs": {
+          "own": "기본",
+          "up": "위로",
+          "down": "아래로",
+          "left": "왼쪽으로",
+          "right": "오른쪽으로"
+        },
+        "letterDist": "거리(%)",
+        "letterTilt": "기울기(°)",
+        "letterTiltMode": "기울이기",
+        "letterTiltModes": {
+          "alternate": "번갈아",
+          "uniform": "같은 방향"
+        },
+        "letterExit": "글자 퇴장",
+        "letterExits": {
+          "none": "없음",
+          "fade": "사라짐",
+          "shrink": "줄어듦",
+          "rise": "위로 빠짐",
+          "back": "온 길로 돌아감"
+        },
+        "letterExitMs": "퇴장(ms)",
+        "letterFromHeading": "자유 등장의 시작 모습",
+        "letterFromX": "가로(자)",
+        "letterFromY": "세로(자)",
+        "letterFromScale": "크기(배)",
+        "letterFromRotate": "회전(°)",
+        "letterFromOpacity": "불투명(%)",
+        "letterFromBlur": "흐림(px)",
+        "letterCurve": "보간",
+        "letterReset": "세부 설정을 기본으로",
+        "letterLate": "마지막 글자가 다 나오기 전에 이 레이어가 끝납니다. 간격이나 길이를 줄이거나 레이어를 더 길게 표시하세요.",
         "portraitSlot": "재생한 사람의 스탠딩 표시",
         "portraitSlotHint": "채팅에서 재생하면 발언한 캐릭터의 스탠딩을 표시합니다. 없으면 이 레이어의 이미지를, 그것도 없으면 실루엣을 표시합니다.",
         "insertSpeakerName": "이름 넣기",
-        "speakerNameHint": "{character}가 재생한 사람의 이름이 됩니다"
+        "speakerNameHint": "{character}가 재생한 사람의 이름이 됩니다",
+        "clockWordsHint": "{time}은 지금 시각, {elapsed}는 나온 뒤 지난 시간, {remaining}은 자동으로 닫힐 때까지 남은 시간이 됩니다"
       },
       "djDeck": {
         "open": "DJ 덱 열기",
@@ -1274,15 +1375,31 @@
     "card": {
       "hand": {
         "title": "패 {{count}}장",
+        "titleOf": "{{name}}의 패 {{count}}장",
+        "whose": "사용할 패",
         "unnamed": "(이름 없음)",
         "empty": "패가 없습니다",
         "playFaceUp": "앞면으로 내려놓기",
         "playFaceDown": "뒷면으로 내려놓기",
         "give": "상대에게 건네기",
         "giveTo": "건넬 상대",
-        "drawFromOther": "상대의 패에서 뽑기",
         "discardPairs": "페어 버리기",
-        "noPairs": "같은 숫자의 짝이 없습니다"
+        "noPairs": "같은 숫자의 짝이 없습니다",
+        "discardHand": "패 전부 버리기",
+        "discardHandConfirm": "패 {{count}}장을 전부 버립니다. 카드는 뒷면인 채로 덱 하나로 모아 내려놓습니다.",
+        "sortBy": "패 정렬",
+        "sortManual": "직접 놓은 순서",
+        "sortSuit": "무늬 순",
+        "sortRank": "숫자 순",
+        "sortName": "이름 순",
+        "reveal": "공개하기",
+        "hide": "엎어 두기",
+        "revealed": "공개 중",
+        "revealHand": "패 공개하기",
+        "hideHand": "패 엎어 두기",
+        "noneToReveal": "엎어 둔 카드가 없습니다",
+        "noneToHide": "공개 중인 카드가 없습니다",
+        "revealHandConfirm": "패 {{count}}장을 모두에게 공개합니다."
       },
       "title": "카드",
       "settingTitle": "카드 설정",
@@ -1296,7 +1413,9 @@
         "text": "카드 문장",
         "textHint": "루비는 |한자《읽기》, 인용은 줄 맨 앞의 > 로 지정할 수 있습니다.",
         "fontSize": "글자 크기",
-        "fontColor": "글자 색"
+        "fontColor": "글자 색",
+        "backText": "뒷면 문구",
+        "backTextHint": "앞면을 볼 수 없는 사람에게 뒷면 그림 위에 표시됩니다. 모두에게 전달되므로 비밀은 적지 마세요. 글자 크기와 색은 앞면과 같습니다."
       },
       "drawDialog": {
         "title": "카드 뽑기",
@@ -1309,6 +1428,7 @@
         "faceDown": "뒷면으로",
         "showSelfOnly": "나만 보기",
         "toHand": "패에 넣기",
+        "toHandOf": "…의 패에 넣기",
         "createStack": "겹친 카드로 덱 만들기",
         "overlappingToHand": "겹친 카드를 패에 넣기",
         "editCard": "카드 편집",
@@ -1323,19 +1443,30 @@
         "drewFromHand": "{{to}}이(가) {{from}}의 패에서 1장 뽑았습니다",
         "gaveFromHand": "{{from}}이(가) {{to}}에게 패를 1장 건넸습니다",
         "handedOver": "{{name}}이(가) {{from}}의 패 {{count}}장을 {{to}}에게 넘겼습니다",
-        "discardedPairs": "{{name}}이(가) {{ranks}} 페어를 버렸습니다"
+        "discardedPairs": "{{name}}이(가) {{ranks}} 페어를 버렸습니다",
+        "discardedHand": "{{name}}이(가) 패를 전부 버렸습니다({{count}}장)",
+        "revealedHand": "{{name}}이(가) 패를 공개했습니다({{count}}장)",
+        "hidHand": "{{name}}이(가) 패를 엎어 두었습니다",
+        "movedBetweenHands": "{{name}}이(가) {{from}}의 패에서 {{to}}의 패로 카드를 1장 옮겼습니다",
+        "putIntoHand": "{{name}}이(가) {{to}}의 패에 카드를 1장 넣었습니다"
       },
-      "drawPanel": {
-        "title": "상대의 패에서 뽑기",
-        "pickPlayer": "뽑을 상대를 골라 주세요",
-        "noPlayers": "패를 가진 참가자가 없습니다",
+      "overview": {
+        "hint": "카드를 다른 사람의 칸으로 끌면 건넵니다. 다른 사람의 카드는 누르거나 내 칸으로 끌면 뽑습니다.",
+        "gmHint": "GM은 다른 사람의 카드를 또 다른 사람의 칸으로 옮길 수 있습니다.",
+        "readOnly": "관전 중에는 보기만 할 수 있습니다.",
+        "noHands": "패를 가질 수 있는 참가자가 없습니다",
         "cardCount": "{{count}}장",
-        "back": "상대 다시 고르기",
-        "pickCard": "뽑을 카드를 골라 주세요",
-        "absentHands": "나간 사람의 패",
+        "mine": "나",
+        "kept": "비공개(앞면은 GM과 주인에게만 보입니다)",
+        "draw": "이 카드 뽑기",
+        "absentHands": "나간 사람·사라진 캐릭터의 패",
+        "character": "말",
+        "goneCharacter": "사라진 캐릭터",
+        "characterHandsKept": "이 서버에서는 캐릭터 패의 앞면이 주인에게 전해지지 않습니다. 앞면은 GM만 볼 수 있습니다.",
+        "olderSeats": "이전 버전의 Axe로 들어온 자리가 있습니다. 이전 버전의 자리에서는 자기 말의 패가 보이지 않고, GM에게는 캐릭터의 패가 나간 사람의 패로 보입니다.",
         "handOver": "넘겨주기",
         "handOverTo": "넘겨받을 사람",
-        "handOverConfirm": "{{from}}의 패 {{count}}장을 {{to}}에게 넘깁니다. 카드는 뒷면인 채로 옮겨집니다."
+        "handOverConfirm": "{{from}}의 패 {{count}}장을 {{to}}에게 넘깁니다. 카드는 뒷면으로 옮겨집니다(모두 공개인 방에서는 앞면 그대로)."
       },
       "deckDialog": {
         "hint": "같은 태그가 붙은 이미지 1장당 카드 1장을 만들어 하나의 덱으로 묶습니다.",
@@ -1363,13 +1494,7 @@
         "width": "너비",
         "height": "높이",
         "fontSize": "글자 크기",
-        "altitude": "고도",
-        "format": "표시"
-      },
-      "format": {
-        "plain": "그대로",
-        "formatted": "서식",
-        "hint": "줄 앞의 #은 제목, - 나 1.은 목록, >는 인용이 됩니다. `로 감싸면 코드, ``` 줄로 감싸면 코드 단락이 됩니다."
+        "altitude": "고도"
       }
     },
     "cardStack": {
@@ -1409,13 +1534,20 @@
         "breakStack": "덱 풀기",
         "deleteStack": "덱 삭제하기",
         "dealAll": "전원에게 모두 나눠주기",
+        "dealToChosen": "상대를 골라 모두 나눠주기…",
         "copySchema": "맨 위 카드의 항목을 모든 카드에 복사"
       },
       "message": {
         "dealt": "카드를 {{players}}명에게 {{count}}장 나눠줬습니다",
+        "dealtTo": "카드를 {{names}} {{players}}명에게 {{count}}장 나눠줬습니다",
         "noSeats": "나눠줄 참가자가 없습니다",
         "dealWithheld": "앞면이 보이지 않는 카드가 있어 조커를 구별할 수 없습니다. 조커도 모두 나눠줍니다. {{askGm}}그래도 나눠주시겠습니까?",
         "dealWithheldAskGm": "GM에게 나눠 달라고 할 수도 있습니다. "
+      },
+      "dealPanel": {
+        "title": "상대를 골라 모두 나눠주기",
+        "pick": "나눠줄 상대를 체크해 주세요",
+        "deal": "나눠주기"
       }
     },
     "coin": {
@@ -1866,7 +1998,9 @@
       "own": "차례인 말로 화면 이동: 내 캐릭터만",
       "none": "차례인 말로 화면 이동: 이동하지 않음",
       "firstNotice": "차례인 말로 화면을 옮겼습니다. 메뉴의 \"차례인 말로 화면 이동\"에서 내 캐릭터만 또는 이동하지 않음으로 바꿀 수 있습니다",
-      "stop": "이동하지 않음"
+      "stop": "이동하지 않음",
+      "gatherOn": "GM의 신호로 화면 이동: 이동함(클릭하여 이동하지 않음)",
+      "gatherOff": "GM의 신호로 화면 이동: 이동하지 않음(클릭하여 이동함)"
     },
     "turnOrder": {
       "title": "행동 순서",
@@ -2120,6 +2254,9 @@
         "hide": "숨김",
         "nonTalk": "발언하지 않음",
         "pieceSetting": "말 설정",
+        "pieceSize": "말 크기",
+        "pieceSizeCells": "{{cells}}칸",
+        "pieceSizeHint": "테이블 위에서 말이 몇 칸 너비인지입니다. 기본 정보의 size와 같은 값이며, 슬라이더나 숫자로 바꿀 수 있습니다",
         "specifyKomaSize": "말 이미지 크기 지정",
         "komaWidth": "너비",
         "komaHeight": "높이",
@@ -2234,6 +2371,12 @@
         "targeted": "캐릭터 {{count}}명을 타깃으로 지정했습니다",
         "targetedOne": "{{name}}을(를) 타깃으로 삼았습니다",
         "targetsCleared": "타깃을 모두 해제했습니다",
+        "targetedAll": "테이블의 말 {{count}}개를 타깃으로 지정했습니다",
+        "nothingOnTable": "타깃으로 삼을 수 있는 말이 테이블에 없습니다",
+        "targetedSide": "{{name}}과(와) 같은 진영의 말 {{count}}개를 타깃으로 지정했습니다",
+        "noSideBase": "진영의 기준이 될 말을 선택한 뒤 Alt+Shift+T를 누르세요",
+        "onNoSide": "{{name}}은(는) 어느 진영에도 속해 있지 않습니다",
+        "nothingOnSide": "{{name}}과(와) 같은 진영의 말이 테이블에 없습니다",
         "nothingToTarget": "캐릭터 말을 선택한 뒤 T를 누르세요",
         "disclosedToAll": "말 {{count}}개의 공개 범위를 전원으로 했습니다",
         "disclosedToGm": "말 {{count}}개의 공개 범위를 GM만으로 했습니다",
@@ -2272,6 +2415,8 @@
           "zoom": "확대·축소",
           "target": "선택한 캐릭터만 타깃으로 지정",
           "clearTargets": "타깃을 모두 해제",
+          "targetAll": "테이블의 말을 모두 타깃으로 지정",
+          "targetSide": "선택한 말과 같은 진영의 말을 모두 타깃으로 지정",
           "nextTarget": "반대편 말을 가까운 순으로 하나씩 타깃으로 삼기",
           "disclosure": "선택한 말의 공개 범위 전환(GM만 ⇔ 전원)",
           "ruler": "자를 들기・넣기",
@@ -2288,7 +2433,8 @@
           "snap": "회전하는 동안 45°(헥스는 30°) 단위로 맞추기",
           "turnHandle": "받침을 두른 고리의 손잡이로 방향 바꾸기",
           "rollHandle": "그림 오른쪽 손잡이로 앞뒤로 기울이기",
-          "standUpright": "기울이기 손잡이로 똑바로 세우기"
+          "standUpright": "기울이기 손잡이로 똑바로 세우기",
+          "openSheet": "말의 상세(캐릭터 시트) 열기"
         },
         "hotbar": {
           "fire": "그 번호의 슬롯 실행",
@@ -2313,6 +2459,8 @@
           "torch": "불을 켜거나 끄기",
           "target": "앞에 있는 말을 타깃으로 지정",
           "clearTargets": "타깃을 모두 해제",
+          "targetAll": "테이블의 말을 모두 타깃으로 지정",
+          "targetSide": "자신의 말과 같은 진영의 말을 모두 타깃으로 지정",
           "cast": "이펙트 대상 선택 확정",
           "escape": "정면으로 돌아보기·대상 선택 중지·탁자로 돌아가기",
           "look": "드래그해서 둘러보기"
@@ -2393,7 +2541,10 @@
         "audioLimit": "음원은 {{mb}}MB까지",
         "imageLimit": "이미지는 {{mb}}MB까지",
         "modelLimit": "3D 모델은 {{mb}}MB·삼각형 {{triangles}}개까지",
-        "separator": ", "
+        "separator": ", ",
+        "shrunkOne": "zip 안의 너무 큰 이미지 1개를 {{mb}}MB에 맞게 줄여서 불러왔습니다",
+        "shrunkMany": "zip 안의 너무 큰 이미지 {{count}}개를 {{mb}}MB에 맞게 줄여서 불러왔습니다",
+        "sentenceSeparator": ". "
       },
       "removal": {
         "imageTitle": "이미지 삭제",
@@ -2444,6 +2595,7 @@
         "viewFirstPerson": "이 캐릭터의 시점으로 보기",
         "shareFirstPerson": "모두를 이 캐릭터의 시점으로",
         "stopSharingFirstPerson": "모두의 공유 시점 해제",
+        "gatherViews": "모두의 화면을 이 캐릭터로 이동",
         "followFromBehind": "이 캐릭터를 뒤에서 따라가기",
         "stopFollowing": "뒤에서 따라가기 그만두기",
         "planMove": "이동",
@@ -2458,6 +2610,9 @@
         "hideNameOn": "☑ 이름 숨기기",
         "hideNameOff": "☐ 이름 숨기기",
         "hideNameGmOnly": " (GM 전용)",
+        "holdHand": "패 갖게 하기",
+        "releaseHand": "패 떼어 내기",
+        "releaseHandEmptyOnly": " (패가 비었을 때만)",
         "hideBuffOn": "☑ 버프 숨기기",
         "hideBuffOff": "☐ 버프 숨기기",
         "npcOn": "☑ NPC로 지정",
@@ -2584,7 +2739,7 @@
         "successNoImage": "캐릭터 말을 만들었습니다(이미지를 가져오지 못했으니 나중에 설정해 주세요).",
         "systemUnknown": "가져왔습니다. 창고 데이터는 URL을 붙여넣으면 특기표와 채팅 팔레트도 함께 들어옵니다.",
         "sourceAppspot": "캐릭터 시트 창고(character-sheets.appspot.com): JSON 또는 캐릭터 URL 붙여넣기(자동 취득)",
-        "sourceYtsheet": "유토시트Ⅱ(SW2.5): 캐릭터 URL 붙여넣기(자동 취득), 또는 ?mode=json 의 JSON 붙여넣기",
+        "sourceYtsheet": "유토시트Ⅱ(SW2.5·AR2E): 캐릭터 URL 붙여넣기(자동 취득), 또는 ?mode=json 의 JSON 붙여넣기",
         "unsupported": "지원하지 않는 URL입니다. 코코포리아 말 JSON을 붙여넣어 주세요.",
         "unsupportedCharaxiv": "CharaXiv의 URL 취득은 지원하지 않습니다. CharaXiv의 \"코코포리아용 복사\"로 출력한 JSON을 붙여넣어 주세요.",
         "fetchFailed": "취득에 실패했습니다. 통신 오류이거나 URL이 올바르지 않을 수 있습니다. 원본 JSON 붙여넣기도 시도해 보세요.",
@@ -2623,7 +2778,7 @@
             "ccfolia": "시스템 비의존(출력한 서비스의 시스템에 따름)",
             "charasheet": "모든 호스팅 시스템을 범용 가져오기(★는 전용 최적화)",
             "appspot": "모든 호스팅 시스템을 범용 가져오기(★는 전용 최적화·사이코로 픽션 계열은 특기표)",
-            "ytsheet": "소드 월드 2.5 전용 가져오기",
+            "ytsheet": "소드 월드 2.5·아리안로드 RPG 2E 전용 가져오기",
             "charaxiv": "코코포리아용 복사를 거쳐 가져오기"
           }
         }
@@ -2640,6 +2795,79 @@
         "title": "{{name}}의 메모",
         "placeholder": "소지품이나 플래그 등 이 말에 대해 적어 둘 것",
         "hint": "말에 포인터를 올렸을 때 나오는 카드에서도 스테이터스와 바꿔 가며 읽을 수 있습니다."
+      },
+      "pictureEffect": {
+        "menu": "이미지 효과",
+        "chooseInDetail": "자세히 고르기…",
+        "clear": "해제",
+        "family": {
+          "color": "색",
+          "glow": "테두리",
+          "fade": "투명",
+          "motion": "움직임",
+          "blink": "깜빡임"
+        },
+        "kind": {
+          "tint": "색 입히기",
+          "mono": "흑백",
+          "sepia": "세피아",
+          "silhouette": "그림자",
+          "dark": "어둡게",
+          "invert": "반전",
+          "glow": "빛나는 테두리",
+          "ghost": "비치게",
+          "tremble": "떨림",
+          "sway": "흔들림",
+          "float": "떠오름",
+          "pulse": "맥동",
+          "wobble": "비틀거림",
+          "hop": "통통 튀기",
+          "blink": "깜빡임",
+          "flash": "색 깜빡임",
+          "shine": "테두리 깜빡임"
+        },
+        "preset": {
+          "poison": "독",
+          "bleeding": "출혈",
+          "burning": "연소",
+          "paralysis": "마비",
+          "sleep": "수면",
+          "petrified": "석화",
+          "confusion": "혼란",
+          "charm": "매료",
+          "fear": "공포",
+          "blind": "암흑",
+          "silence": "침묵",
+          "slow": "둔화",
+          "dying": "빈사",
+          "invisible": "투명화",
+          "excited": "흥분",
+          "floating": "부유",
+          "unidentified": "정체불명",
+          "blessed": "축복"
+        },
+        "partFollowsBody": "부위는 본체의 이미지 효과로 그려집니다",
+        "colour": {
+          "red": "빨강",
+          "orange": "주황",
+          "yellow": "노랑",
+          "green": "초록",
+          "blue": "파랑",
+          "purple": "보라",
+          "pink": "분홍",
+          "gray": "회색",
+          "white": "하양",
+          "black": "검정"
+        },
+        "panel": {
+          "presets": "상태에서 고르기",
+          "none": "없음",
+          "colour": "색",
+          "ownColour": "다른 색 고르기",
+          "noPicture": "말에 이미지가 없습니다",
+          "fromAilments": "상태 이상의 외형도 겹쳐 표시 중",
+          "fromState": "{{name}}의 외형으로 표시 중"
+        }
       }
     },
     "light": {
@@ -2850,6 +3078,7 @@
       "action": {
         "createCharacter": "캐릭터 만들기",
         "createMask": "맵 마스크 만들기",
+        "createFloorPicture": "바닥 그림 만들기",
         "createTerrain": "지형 만들기",
         "createNote": "공유 메모 만들기",
         "createBlankCard": "빈 카드 만들기",
@@ -3026,6 +3255,7 @@
         "aliasTerrain": "지형",
         "aliasCharacter": "캐릭터",
         "aliasMask": "마스크",
+        "aliasFloorPicture": "바닥 그림",
         "aliasTextNote": "메모",
         "aliasRange": "사거리",
         "aliasDiceSymbol": "주사위",
@@ -3045,6 +3275,10 @@
         "tiledTextureOff": "텍스처를 다시 늘이기",
         "doorOpen": "문 열기",
         "doorClose": "문 닫기",
+        "doorLocked": "문이 잠겨 있어 열리지 않습니다",
+        "doorLock": "문을 열쇠로 잠그기",
+        "doorUnlock": "문의 잠금 풀기",
+        "doorLockUnaware": "잠긴 문을 모르는 버전의 참가자가 {{count}}명 있습니다. 그 화면에서는 이 문도 손으로 열립니다.",
         "doorStyle": "문이 열리는 방식",
         "doorStyleNone": "문이 아님",
         "doorStyleSwing": "여닫이",
@@ -3669,6 +3903,14 @@
         "empty": "타깃으로 삼을 수 있는 말이 없습니다.",
         "emptyHint": "테이블 위에 있는 말이 여기에 나열됩니다."
       },
+      "characterRoster": {
+        "press": "{{name}}을(를) 선택하고 시점을 옮깁니다",
+        "turn": "차례인 말",
+        "hiddenFromInventory": "인벤토리 숨김",
+        "unnamed": "(이름 없음)",
+        "empty": "테이블 위에 보이는 캐릭터가 없습니다.",
+        "emptyHint": "테이블에 놓은 캐릭터 가운데 내게 보이는 캐릭터가 여기에 나열됩니다."
+      },
       "targetBand": {
         "count": "타깃 {{count}}개",
         "clear": "모두 해제",
@@ -3700,7 +3942,33 @@
         "scopeOwn": "이 화면만",
         "scopeRoom": "방·GM",
         "scopeTable": "탁자·GM",
-        "whenFlat": "2D일 때"
+        "whenFlat": "2D일 때",
+        "sectionTopDown": "위에서 내려다볼 때의 표시",
+        "topDown_northUp": "북쪽을 위로 고정",
+        "topDown_bare": "말의 받침대와 그림자 숨기기",
+        "topDown_labelsBelow": "이름과 바를 말 아래에 표시",
+        "topDownHint": "위에서 내려다보는 동안에만 적용되며 이 화면에만 저장됩니다. 1인칭이나 3인칭으로 보는 동안에는 적용되지 않습니다. 받침대를 숨겨도 타깃과 방향 표시는 남습니다."
+      },
+      "topDownLook": {
+        "advise": "이 테이블에서 권하는 표시",
+        "adviseHint": "위에서 내려다보는 사람에게만 적용됩니다. 권장 뷰가 3D인 테이블에서도 쓸 수 있습니다. 따를지는 각자가 탁상 디스플레이의 \"테이블의 권장\"에서 고릅니다.",
+        "adviceHere": "이 테이블의 권장: {{look}}",
+        "adviceNone": "이 테이블에는 권장이 없습니다",
+        "following": "권장에 따라 보고 있습니다",
+        "notFollowing": "자신의 표시로 보고 있습니다",
+        "follow": "이 테이블에서 따르기",
+        "stopFollowing": "따르지 않기",
+        "treatment": "테이블의 권장",
+        "treatment_ask": "그때마다 묻기",
+        "treatment_always": "항상 따르기",
+        "treatment_never": "따르지 않기",
+        "treatmentHint": "\"그때마다 묻기\"에서는 권장이 있는 테이블을 위에서 내려다볼 때 따를지를 화면 아래에서 묻습니다. 따르는 것은 그 테이블에 있는 동안뿐이며, 페이지를 다시 읽으면 원래대로 돌아갑니다.",
+        "plain": "셋 다 쓰지 않음",
+        "short_northUp": "북쪽을 위로 고정",
+        "short_bare": "받침대와 그림자 숨기기",
+        "short_labelsBelow": "이름과 바를 아래에",
+        "askNotice": "이 테이블에서는 위에서 내려다볼 때의 표시로 \"{{look}}\"을(를) 권하고 있습니다.",
+        "changedNotice": "이 테이블의 권장이 \"{{look}}\"(으)로 바뀌었습니다. 권장에 따라 표시하고 있습니다."
       },
       "trigger": {
         "unnamed": "장치",
@@ -3752,6 +4020,11 @@
       "diagonalMove_alternating": "한 칸과 두 칸을 번갈아 계산",
       "diagonalMove_double": "항상 두 칸으로 계산",
       "diagonalMoveHint": "번갈아 계산하면 첫 대각선은 한 칸, 두 번째는 두 칸이 됩니다.",
+      "moveRounding": "이동 칸 수의 끝수",
+      "moveRounding_down": "버림",
+      "moveRounding_up": "올림",
+      "moveRounding_nearest": "반올림",
+      "moveRoundingHint": "이동력을 한 칸의 거리로 나누거나 이동 종류의 배율·상한을 적용해 칸 수가 정수가 되지 않을 때의 처리입니다. 2.5칸이면 버림은 2칸, 올림과 반올림은 3칸이 됩니다. 그리드 없는 탁자에서 꺾은선으로 긋는 이동은 끝수를 그대로 잽니다.",
       "piecesShareCells": "같은 칸에 여러 말을 놓을 수 있음 (끄면 다른 말이 있는 칸은 이동 대상에서 제외)",
       "samePartyPassage": "같은 파티의 말",
       "otherPartyPassage": "다른 파티의 말",
@@ -3807,6 +4080,12 @@
       "turnTick": "다른 사람의 차례에 틱 울리기",
       "turnTickHint": "다른 사람의 캐릭터나 NPC의 차례가 시작되면 나머지 모두의 화면에서 작게 한 번 울립니다.",
       "speechBubblesHint": "테이블 위 캐릭터로 말한 공개 발언이 그 말 위에 몇 초간 표시됩니다. 「」가 있으면 그 안만 표시합니다. 귓속말·시크릿·주사위나 명령 발언은 표시되지 않습니다. 각자 툴바에서 자기 화면에서만 숨길 수 있습니다",
+      "sectionHandReveal": "패 공개",
+      "handReveal": "패를 보여주는 방식",
+      "handReveal_each": "각자 선택",
+      "handReveal_all": "모두 공개",
+      "handReveal_none": "공개 안 함",
+      "handRevealHint": "각자 선택에서는 주인이 패의 카드를 한 장씩 공개하거나 엎어 둘 수 있습니다. 모두 공개에서는 모든 사람의 패가 늘 앞면이 되고, 공개 안 함에서는 아무도 공개할 수 없습니다. 바꾸면 지금 있는 패도 바로 맞춰집니다",
       "sectionControllerResources": "리모컨에 표시할 수치와 리소스",
       "controllerResourcesShowAll": "모두 표시",
       "controllerResourcesHideAll": "모두 끄기",
@@ -3819,6 +4098,7 @@
       "facingMark_arrow": "화살촉으로 표시",
       "facingMarkHint": "2D 모드에서 말을 회전할 수 있게 합니다. 화살촉은 그림을 카메라 쪽으로 둔 채 방향만 나타내며 3D 모드에서도 보입니다",
       "tab_general": "일반",
+      "tab_players": "플레이어 조작",
       "tab_battle": "전투",
       "tab_move": "이동",
       "tab_archive": "자동 저장",
@@ -3878,9 +4158,16 @@
       "sectionScreenAndWindows": "화면과 창",
       "sectionView3d": "3D 표시",
       "imageBillboard": "말 이미지를 항상 카메라 쪽으로",
+      "sectionAilmentLooks": "상태 이상의 외형",
+      "ailmentLooksOnPictures": "상태 이상을 그림에 표시",
+      "ailmentLooksOnPicturesHint": "상태 이상 목록에서 외형을 정한 상태가 말에 붙어 있는 동안 그 이미지 효과를 말 그림에 표시합니다. 같은 계통의 이미지 효과를 직접 붙여 두었다면 그쪽을 표시합니다. 버프를 숨긴 말에는 표시하지 않습니다.",
       "sectionSheet": "캐릭터 시트",
       "resourceSliderByDefault": "수치 리소스에 슬라이더를 기본으로 표시",
       "resourceSliderByDefaultHint": "항목마다 표시 여부를 고른 리소스는 그 선택을 따릅니다. 말 메뉴의 「표시와 취급」에서 그 말의 리소스를 한꺼번에 바꿀 수 있습니다.",
+      "sectionPieceBars": "말 머리 위의 막대",
+      "pieceGaugeNames": "모든 말의 머리 위에 표시할 리소스",
+      "pieceGaugeNamesPlaceholder": "예: HP,MP,SAN",
+      "pieceGaugeNamesHint": "리소스 이름을 쉼표로 구분해 나열하면 그 이름의 항목이 모든 말의 머리 위에 막대로 표시됩니다. 시트의 상세 설정에서 「말에 막대 표시」를 끈 항목은 표시되지 않습니다. 비워 두면 항목마다의 설정만으로 정해집니다.",
       "tickerHint": "채팅 입력란의 \"티커\" 버튼을 켜고 보낸 발언을 화면 네 변으로 흘려보냅니다.",
       "sectionMeasure": "화면 실측",
       "measureHint": "ID-1 규격 카드를 자로 삼아 이 화면의 실제 크기를 측정합니다. 측정값은 이 화면의 이번 세션에만 남습니다.",
@@ -3960,6 +4247,23 @@
       "stampRulesHint": "스탬프를 누르면 사용 가능/불가가 바뀝니다. 이미 보낸 스탬프는 그대로 보입니다.",
       "stampAllowAll": "모두 사용 가능",
       "stampDenyAll": "모두 사용 불가",
+      "guestReactions": "관전자도 리액션을 달 수 있게 하기",
+      "guestReactionsHint": "관전자는 자신에게 보이는 발언에 리액션을 달거나 뗄 수 있습니다. 끈 뒤에도 관전자는 자신이 단 리액션을 뗄 수 있습니다.",
+      "playLimitsServerBehind": "방 서버의 버전이 오래되어 아직 선택할 수 없으며, 켜져 있어도 적용되지 않습니다. 서버가 업데이트되면 선택할 수 있습니다.",
+      "playLimitsOlderSeats": "이 설정을 모르는 이전 버전의 Axe로 들어온 자리가 있습니다({{names}}). 그 자리의 화면에서는 적용되지 않습니다.",
+      "boardKeptToMaster": "이 방에서는 GM만 판을 바꿀 수 있으므로, 파일 속 지형·맵 마스크·테이블 등은 놓지 않았습니다.",
+      "makingKeptFromPlayers": "이 방에서 플레이어가 탁자에 놓을 수 있는 것은 자신의 캐릭터와 사거리뿐이므로, 파일 속 다른 것은 놓지 않았습니다.",
+      "roomKeptFromPlayers": "이 방은 플레이어의 조작을 제한하고 있으므로 방 데이터를 불러오지 않았습니다. 불러오기는 GM에게 부탁하세요.",
+      "pieceKeptFromPlayers": "이 방에서는 플레이어가 탁자에 물건을 만들 수 없으므로 말을 만들지 않았습니다. 이미지나 모델은 목록에 들어 있습니다.",
+      "speakerKeptToOwnPieces": "이 방에서 플레이어는 자신의 말과 모두의 말로만 발언할 수 있으므로, 이 발언은 보내지 않았습니다.",
+      "sectionPlayLimits": "플레이어 조작 제한",
+      "playLimitsHint": "모두 방에 들어와 있는 플레이어에게만 적용됩니다. GM은 아무 제한도 받지 않습니다. 혼자 놀 때와 방에 들어가기 전에는 적용되지 않습니다. 스위치의 동작과 교전 구역 등 게임 규칙이 일으키는 변경은 플레이어의 화면에서 일어나도 막지 않습니다. 하나라도 켜면 플레이어는 방 데이터 불러오기와 스냅숏 복원도 할 수 없습니다. 제한은 플레이어의 화면이 지키는 것이므로, 개조한 화면까지는 막을 수 없습니다.",
+      "plOwnPiecesOnly": "플레이어가 움직이고 고쳐 쓰고 화자로 삼는 것은 자신의 말과 모두의 말만으로 하기",
+      "plOwnPiecesOnlyHint": "모두의 말은 주인이 없고 NPC 표시가 없는 말입니다. 다른 플레이어의 말과 GM의 말(주인이 없고 NPC 표시가 있는 말 포함)은 읽을 수는 있어도 움직일 수 없고, 시트를 고쳐 쓸 수 없으며, 화자로 삼을 수도 없습니다. 자신의 것으로 삼을 수 있는 것도 모두의 말뿐입니다. t:와 t&로 노린 말에 대한 증감은 통과됩니다.",
+      "boardByMaster": "판을 바꿀 수 있는 것은 GM만으로 하기",
+      "boardByMasterHint": "판은 지형·맵 마스크·테이블 설정·테이블 작성과 전환·환경 효과·기능 칠하기·지면·놓은 광원입니다. 플레이어도 테이블 설정을 열어 읽을 수 있습니다. 문을 여닫는 것과 스위치를 누르는 것은 플레이어도 할 수 있습니다.",
+      "plMakesNothing": "플레이어에게 만들기 메뉴를 표시하지 않기",
+      "plMakesNothingHint": "플레이어는 탁자에 물건을 만들 수 없고 복제도 할 수 없습니다. 「겹친 카드로 덱 만들기」「덱을 인원수만큼 나누기」「패 전부 버리기」도 탁자에 새 덱을 놓기 때문에 할 수 없습니다. 이미지나 모델을 드롭해도 말은 생기지 않습니다. 자신의 캐릭터 반입(작성·시트 가져오기·캐릭터 파일)과 사거리를 놓는 것은 할 수 있습니다.",
       "moveKinds": "이동 종류",
       "moveKindsPlaceholder": "예: 전력:3:,보통:1:,제한:1:3",
       "moveKindsHint": "「이름:배율:상한(m)」을 쉼표로 구분해 나열합니다. 이동력에 배율을 곱하고, 상한을 적은 종류는 그 거리까지로 합니다. 상한이 필요 없으면 비워 둡니다. 맨 앞 종류가 기본이며, 경로를 정해 움직일 때 띠에서 바꿀 수 있습니다. 비워 두면 이동력대로의 한 종류만 씁니다.",
@@ -4160,7 +4464,8 @@
         "inviteFailed": "방 서버에서 초대를 받지 못했습니다. 잠시 후 다시 열어 주세요.",
         "inviteExpires": "이 초대는 {{date}}까지 쓸 수 있습니다. 로그인한 사람이 처음 들어올 때의 역할을 정합니다.",
         "deleteRoom": "방 삭제",
-        "deleteRoomHint": "방에 있는 모든 사람이 퇴장하고, 방은 서버에서 사라집니다. 방의 GM만 삭제할 수 있습니다."
+        "deleteRoomHint": "방에 있는 모든 사람이 퇴장하고, 방은 서버에서 사라집니다. 방의 GM만 삭제할 수 있습니다.",
+        "serverBehind": "방 서버의 버전이 오래되어 일부 기능을 사용할 수 없습니다. 서버가 업데이트되면 사용할 수 있습니다."
       },
       "lobby": {
         "title": "로비",
@@ -4241,6 +4546,8 @@
         "reconnecting": "재접속을 시도합니다...",
         "lastReconnect": "이번이 마지막 재접속 시도입니다. 연결되지 않으면 잠시 후 페이지를 새로 고침해 주세요.",
         "sameNameMember": "다른 탭에서 이 방에 들어가 있거나 이전 연결이 아직 끊기지 않았습니다. 다른 탭을 닫거나 잠시 기다린 뒤 다시 들어와 주세요",
+        "lobbyAdrift": "방 목록으로 돌아가지 못하고 있습니다. 이 방에서는 그대로 놀 수 있지만, 목록에 이 방이 나오지 않을 수 있습니다. 다시 들어가기를 계속 시도하고 있습니다",
+        "roomRejoinGaveUp": "방에서 끊긴 뒤 여러 번 다시 들어가려 했지만 돌아가지 못해 대기 상태로 돌아갑니다. 회선을 확인한 뒤 방 목록이나 초대 링크로 다시 들어와 주세요",
         "roomServerProtocolMismatch": "새 버전의 Axe가 공개되었습니다. 페이지를 새로 고쳐 주세요",
         "roomServerWrongPassword": "비밀번호가 다릅니다",
         "roomServerNotFound": "방을 찾을 수 없습니다. 닫혔거나 보관 기간이 지나 삭제되었습니다",
@@ -4262,7 +4569,7 @@
         "notGameMaster": "이 방의 GM이 아니므로 삭제할 수 없습니다",
         "failed": "방을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요."
       },
-      "waitingForPreviousConnection": "이전 연결이 끊기기를 기다리고 있습니다 (최대 1분 정도)",
+      "waitingForPreviousConnection": "이전 연결이 끊기기를 기다리고 있습니다 (최대 2분 정도)",
       "peerCursor": {
         "noSignal": "{{name}}님에게서 당신에게 오는 접속 확인 신호를 {{seconds}}초 이상 받지 못했습니다. 통신 장애일 수 있습니다.",
         "reconnected": "당신과 {{name}}님의 접속을 확인했습니다.",
@@ -4281,7 +4588,14 @@
         "roomServer": "방 서버",
         "relayed": "중계 서버 경유",
         "heardAt": "방 서버에 마지막으로 응답이 도착한 시각",
-        "relayedHint": "중계 서버를 거치는 접속이 있습니다. 직접 연결되지 않는 회선이라 느려지기 쉬운 상태입니다."
+        "relayedHint": "중계 서버를 거치는 접속이 있습니다. 직접 연결되지 않는 회선이라 느려지기 쉬운 상태입니다.",
+        "drops": {
+          "title": "연결 끊김 기록",
+          "line": "{{at}}부터 {{length}}",
+          "seconds": "{{s}}초",
+          "minutes": "{{m}}분 {{s}}초",
+          "hours": "{{h}}시간 {{m}}분"
+        }
       },
       "peerReconnect": {
         "retrying": "{{name}}님과의 접속이 끊겼습니다. 재접속하고 있습니다…",
@@ -4372,6 +4686,18 @@
         "undoNone": "그 뒤에 변경되어 되돌릴 수 없습니다",
         "undoneNotice": "리셋을 되돌렸습니다({{restored}}명)"
       },
+      "aim": {
+        "none": "대상이 선택되지 않았습니다",
+        "noneOnTable": "대상으로 삼을 수 있는 말이 테이블에 없습니다",
+        "noSpeakerPiece": "진영은 발언자의 말로 정해집니다",
+        "speakerOnNoSide": "발언자의 말은 어느 진영에도 속해 있지 않습니다",
+        "noneOnSide": "같은 진영의 말이 테이블에 없습니다",
+        "noneInParty": "파티 \"{{name}}\"의 말이 테이블에 없습니다",
+        "mixed": "한 줄에 쓸 수 있는 타깃 모으는 방법은 하나입니다",
+        "picks": "한 줄에 쓸 수 있는 rand는 하나입니다",
+        "count": "rand로 고를 수 있는 수는 1~20입니다",
+        "repeatsAtOnce": "중복 있는 rand와 범위는 함께 쓸 수 없습니다"
+      },
       "window": {
         "scrollNewCount": "새 메시지 {{count}}건",
         "scrollLatest": "최신 메시지로 이동",
@@ -4384,9 +4710,13 @@
         "diceTableSetting": "주사위 표 설정",
         "chatSetting": "채팅 설정",
         "titleWithTab": "채팅 창 - {{tab}}",
-        "noTarget": "대상이 선택되지 않았습니다",
         "writingOthers": "외 {{count}}명 입력 중",
-        "titleWithCount": "{{title}} ({{count}})"
+        "titleWithCount": "{{title}} ({{count}})",
+        "paletteUnderInput": "입력란 아래의 채팅 팔레트",
+        "showPaletteUnderInput": "입력란 아래에 팔레트 표시",
+        "hidePaletteUnderInput": "입력란 아래의 팔레트 숨기기",
+        "paletteUnderInputNoSpeaker": "캐릭터로 말하면 그 채팅 팔레트가 여기에 나옵니다",
+        "paletteUnderInputEmpty": "이 캐릭터의 채팅 팔레트에는 줄이 없습니다"
       },
       "search": {
         "button": "검색",
@@ -4486,7 +4816,8 @@
       },
       "tab": {
         "unnamedCharacter": "이름 없는 캐릭터",
-        "player": "플레이어"
+        "player": "플레이어",
+        "systemName": "시스템"
       },
       "sample": {
         "tutorialName": "튜토리얼",
@@ -4588,8 +4919,8 @@
         "noCharacterSelected": "캐릭터가 선택되지 않았습니다",
         "inputHint": "줄을 클릭하면 입력, 두 번이면 전송",
         "indexTitle": "인덱스",
-        "noTarget": "대상이 선택되지 않았습니다",
         "headingBullet": "◆",
+        "subheadingBullet": "■",
         "fold": "이 제목 접기",
         "unfold": "이 제목 펼치기",
         "foldAll": "모든 제목 접기",
@@ -4656,7 +4987,9 @@
         "ruby_size_large": "크게",
         "rubyHint": "채팅, 노벨 모드, 공유 메모, 내보내는 로그의 루비에 적용됩니다. 이 설정은 이 기기에만 적용됩니다",
         "richInput": "서식 입력란 사용",
-        "richInputTooltip": "채팅 입력란에서 굵은 글씨, 색, 루비를 보낸 뒤의 모습 그대로 쓰고, 표기를 종류별로 색으로 구분하며, 효과가 없는 표기에 표시를 합니다. 끄면 표기를 그대로 입력하는 입력란이 됩니다. 이 화면만의 설정입니다"
+        "richInputTooltip": "채팅 입력란에서 굵은 글씨, 색, 루비를 보낸 뒤의 모습 그대로 쓰고, 표기를 종류별로 색으로 구분하며, 효과가 없는 표기에 표시를 합니다. 끄면 표기를 그대로 입력하는 입력란이 됩니다. 이 화면만의 설정입니다",
+        "paletteUnderInput": "화자의 채팅 팔레트를 입력란 아래에 표시",
+        "paletteUnderInputTooltip": "채팅 창의 입력란 아래에 지금 말하고 있는 캐릭터의 채팅 팔레트를 표시합니다. 화자를 바꾸면 팔레트도 바뀝니다. 줄을 누르면 입력란에 들어가고, 이어서 한 번 더 누르면 보냅니다. 이 화면만의 설정입니다"
       },
       "systemAvatar": {
         "title": "시스템쨩",
@@ -4868,7 +5201,24 @@
         "emptyPack": "아직 스탬프가 없습니다",
         "noPacks": "방의 스탬프 세트가 아직 없습니다",
         "tooLarge": "2MB를 넘어 추가하지 못했습니다: {{names}}",
-        "alreadyIn": "그 이미지는 이미 이 세트에 있습니다"
+        "alreadyIn": "그 이미지는 이미 이 세트에 있습니다",
+        "importZip": "ZIP에서 불러오기",
+        "exportZip": "이 세트를 ZIP으로 저장",
+        "imported": "세트 \"{{name}}\"을(를) 불러왔습니다 (스탬프 {{count}}개)",
+        "exportLeftOut": "이미지가 아직 도착하지 않은 스탬프 {{count}}개를 빼고 저장했습니다",
+        "exportFailed": {
+          "nothingHeld": "스탬프의 이미지가 아직 도착하지 않아 저장하지 못했습니다",
+          "failed": "ZIP을 저장하지 못했습니다"
+        },
+        "importFailed": {
+          "denied": "탁상 편집 권한이 없어 스탬프 세트를 불러올 수 없습니다",
+          "broken": "ZIP을 읽지 못했습니다. 손상되었을 수 있습니다",
+          "notAPack": "스탬프 세트를 저장한 ZIP이 아닙니다",
+          "tooNew": "새 버전의 Udonarium Axe로 저장된 세트라 불러올 수 없습니다. 앱을 업데이트한 뒤 불러와 주세요",
+          "missing": "세트의 이미지가 부족해 불러올 수 없습니다: {{names}}",
+          "tooLarge": "2MB를 넘는 이미지가 있어 불러올 수 없습니다: {{names}}",
+          "refused": "방에서 삭제된 이미지가 있어 세트를 추가하지 못했습니다: {{names}}"
+        }
       },
       "lint": {
         "list": "표기 지적",
@@ -4884,10 +5234,20 @@
           "tooManyRepeats": "반복은 100번까지입니다"
         },
         "target": {
-          "none": "타깃이 없으므로 이 줄 대신 \"대상이 선택되지 않았습니다\"가 나옵니다"
+          "none": "타깃이 없으므로 이 줄 대신 \"대상이 선택되지 않았습니다\"가 나옵니다",
+          "noneOnTable": "대상으로 삼을 수 있는 말이 테이블에 없으므로 이 줄 대신 \"대상으로 삼을 수 있는 말이 테이블에 없습니다\"가 나옵니다",
+          "noSpeakerPiece": "tc의 진영은 발언자의 말로 정해지므로, 말로서 발언하지 않으면 이 줄 대신 \"진영은 발언자의 말로 정해집니다\"가 나옵니다",
+          "speakerOnNoSide": "발언자의 말이 어느 진영에도 속해 있지 않으므로 이 줄 대신 \"발언자의 말은 어느 진영에도 속해 있지 않습니다\"가 나옵니다",
+          "noneOnSide": "발언자의 말과 같은 진영의 말이 테이블에 없으므로 이 줄 대신 \"같은 진영의 말이 테이블에 없습니다\"가 나옵니다",
+          "noneInParty": "파티 \"{{name}}\"의 말이 테이블에 없으므로 이 줄 대신 \"파티 \"{{name}}\"의 말이 테이블에 없습니다\"가 나옵니다",
+          "mixed": "t・ta・tc・t[파티 이름] 중 두 가지를 한 줄에 썼으므로 이 줄 대신 \"한 줄에 쓸 수 있는 타깃 모으는 방법은 하나입니다\"가 나옵니다",
+          "picks": "수가 다른 rand를 한 줄에 썼으므로 이 줄 대신 \"한 줄에 쓸 수 있는 rand는 하나입니다\"가 나옵니다",
+          "count": "rand로 고를 수 있는 수는 1~20이므로 이 줄 대신 \"rand로 고를 수 있는 수는 1~20입니다\"가 나옵니다",
+          "repeatsAtOnce": "중복 있는 rand는 범위와 함께 쓸 수 없으므로 이 줄 대신 \"중복 있는 rand와 범위는 함께 쓸 수 없습니다\"가 나옵니다"
         },
         "ref": {
           "targetNumberNone": "{目標値}에 넣을 주사위 결과가 이 탭에 아직 없어서 그대로 보내집니다",
+          "targetCountNone": "이 줄은 타깃을 향하지 않으므로 {対象数}은(는) 0이 됩니다",
           "unknownKept": "\"{{name}}\"은(는) 시트에도 팔레트에도 없으므로 그대로 보내집니다",
           "unknownEmptied": "\"{{name}}\"은(는) 시트에도 팔레트에도 없으므로 비게 됩니다",
           "noSpeaker": "발언자가 말이 아니므로 참조가 채워지지 않습니다"
@@ -4969,6 +5329,16 @@
           "extra": "연출은 한 줄에 하나입니다. 두 번째부터는 읽히지 않습니다",
           "noTarget": "대상 말이 없어 연출 「{{name}}」이(가) 일어나지 않습니다. 말을 타깃으로 하거나 선택하세요"
         },
+        "look": {
+          "unknown": "\"{{name}}\"은(는) 상태·종류·방의 상태 이상 이름도, 없음·해제도, 이미지 효과 코드도 아닙니다",
+          "noLook": "상태 이상 \"{{name}}\"에는 외형이 정해져 있지 않아 아무것도 적용되지 않습니다. 상태 이상 목록에서 외형을 고르면 적용할 수 있습니다",
+          "roomFirst": "방의 상태 이상 \"{{name}}\"의 외형을 적용합니다. 같은 이름의 상태나 종류의 외형과는 다릅니다",
+          "roomShadowed": "\"{{name}}\"은(는) 효과를 해제하는 말이므로 방의 상태 이상 \"{{name}}\"의 외형은 적용되지 않습니다",
+          "dropped": "코드의 \"{{words}}\"은(는) 읽을 수 없어 적용되지 않습니다",
+          "sameFamily": "이미지 효과는 계통마다 하나입니다. 같은 계통의 뒤쪽 \"{{words}}\"은(는) 적용되지 않습니다",
+          "extra": "외형은 한 줄에 하나입니다. 두 번째부터는 읽히지 않습니다",
+          "noPiece": "발언자가 말이 아니므로 외형이 적용되지 않습니다. 말로 발언하거나 t:로 상대를 향하세요"
+        },
         "battle": {
           "noSpeaker": "발언자가 말이 아니므로 전투 컷인이 일어나지 않습니다",
           "noTarget": "대상 말이 없어 전투 컷인이 일어나지 않습니다. 말을 타깃으로 하거나 선택하세요"
@@ -5035,6 +5405,8 @@
         "portraitHide": "스탠딩 숨기기",
         "effect": "연출・컷인",
         "battle": "전투 컷인",
+        "look": "이미지 효과 적용",
+        "lookClear": "이미지 효과 해제",
         "quote": "인용",
         "quoteLine": "인용하기",
         "turn": "행동 순서",
@@ -5080,7 +5452,8 @@
         "readability": "글자 가독성",
         "background": "배경(GM)",
         "layout": "표시 레이아웃",
-        "asides": "플레이어의 잡담"
+        "asides": "플레이어의 잡담",
+        "balloonPlace": "말풍선 위치"
       },
       "direction": {
         "title": "진행",
@@ -5226,6 +5599,12 @@
         "bubble": "말풍선",
         "adv": "ADV",
         "nvl": "전체 화면"
+      },
+      "balloonPlace": {
+        "fixed": "고정 높이",
+        "fixedHint": "말풍선을 무대의 정해진 높이에 표시합니다. 가장자리에 선 화자의 말풍선은 화면 안쪽으로 옮깁니다",
+        "portrait": "화자의 머리 위",
+        "portraitHint": "말풍선을 말하고 있는 입화의 머리 위에 표시하고, 가장자리에 선 화자에게도 꼬리를 향합니다"
       },
       "bgmTitle": "BGM",
       "bgmStop": "정지",
@@ -5808,7 +6187,8 @@
         "soloRoom": "혼자인 탁상",
         "showIncidental": "딸린 소리도 내기",
         "showSystem": "입퇴장과 설정 변경도 표시",
-        "boardGroup": "보드 움직임 ×{{count}}"
+        "boardGroup": "보드 움직임 ×{{count}}",
+        "loading": "불러오는 중 {{percent}}%"
       },
       "face": {
         "front": "앞면",
@@ -5824,6 +6204,7 @@
         "shuffle": "{{actor}}이(가) {{target}}을(를) 섞었습니다",
         "value": "{{actor}}이(가) {{target}}의 {{name}}을(를) {{from}} → {{to}}로 바꿨습니다",
         "image": "{{actor}}이(가) {{target}}의 모습을 바꿨습니다",
+        "look": "{{actor}}이(가) {{target}}의 이미지 효과를 바꿨습니다",
         "owner": "{{actor}}이(가) {{target}}의 주인을 {{owner}}(으)로 했습니다",
         "lock": "{{actor}}이(가) {{target}}을(를) 고정했습니다",
         "unlock": "{{actor}}이(가) {{target}}의 고정을 풀었습니다",
@@ -5841,10 +6222,14 @@
         "moveSurface": "{{actor}}이(가) {{target}}을(를) {{fromSurface}}의 ({{fromX}}, {{fromY}})에서 {{toSurface}}의 ({{toX}}, {{toY}})로 옮겼습니다",
         "moveBrief": "{{actor}}이(가) {{target}}을(를) 옮겼습니다",
         "movePlace": "{{actor}}이(가) {{target}}을(를) {{fromPlace}}에서 {{toPlace}}(으)로 옮겼습니다",
+        "moveTo": "{{actor}}이(가) {{target}}을(를) ({{toX}}, {{toY}})(으)로 옮겼습니다",
+        "movePlaceTo": "{{actor}}이(가) {{target}}을(를) {{toPlace}}(으)로 옮겼습니다",
         "effectOn": "{{actor}}이(가) {{targets}}에게 〈{{effect}}〉을(를) 걸었습니다",
         "effectFrom": "{{actor}}이(가) {{caster}}에게서 {{targets}}(으)로 〈{{effect}}〉을(를) 날렸습니다",
         "bgmStart": "{{actor}}이(가) BGM을 {{target}}(으)로 바꿨습니다",
         "bgmStop": "{{actor}}이(가) BGM을 멈췄습니다",
+        "jingle": "{{actor}}이(가) {{target}}을(를) 징글로 재생했습니다",
+        "jingleEnd": "징글 {{target}}이(가) 끝났습니다",
         "bgsStart": "{{actor}}이(가) 환경음 {{target}}을(를) 틀었습니다",
         "bgsStop": "{{actor}}이(가) 환경음 {{target}}을(를) 멈췄습니다",
         "vnScene": "{{actor}}이(가) 장면을 {{target}}(으)로 바꿨습니다",
@@ -5931,7 +6316,12 @@
         "west-wall": "서쪽 벽"
       },
       "place": {
-        "table": "테이블"
+        "table": "테이블",
+        "hand": "패",
+        "handOf": "{{holder}}의 패"
+      },
+      "target": {
+        "unseenCard": "카드"
       },
       "staging": {
         "title": "수록 중 — {{count}}건",
@@ -6250,6 +6640,9 @@
         "buffColorDefault": "기본",
         "buffInputPlaceholder": "버프 이름 [정보] [라운드 수] [색]",
         "grant": "부여",
+        "remove": "해제",
+        "removeHint": "입력한 이름의 버프를 선택한 대상에게서 해제합니다. 채팅의 「&버프이름-」과 같습니다",
+        "removeNotAName": "「{{name}}」은(는) 채팅에서 다른 명령으로 읽히므로 이름으로 해제할 수 없습니다",
         "roundManagement": "라운드 관리",
         "roundDecrease": "R 감소",
         "roundZeroClear": "0R 삭제",
@@ -6479,6 +6872,8 @@
         "overResourceHint": "현재값이 최댓값을 넘을 수 있게 합니다. 일시적인 보정 등을 최댓값을 돌아갈 값으로 삼아 관리할 수 있습니다",
         "changeEffect": "증감 시 이펙트",
         "changeSound": "증감 시 효과음",
+        "changeNumberHidden": "증감 숫자 숨기기",
+        "changeNumberHiddenHint": "증감해도 말 위에 숫자를 띄우지 않습니다. 전투 컷인과 리플레이 동영상에서도 내지 않습니다. 섬광·이펙트·효과음·채팅 줄·막대는 그대로입니다. 적이 잃은 양을 감추고 싶을 때 씁니다",
         "changeSoundSet": "효과음 타입",
         "columnLabel": "열 표시",
         "columnLabelPlaceholder": "비우면 이름",
@@ -6816,7 +7211,12 @@
       "pickIconImage": "이미지에서 고르기",
       "stat": "변경할 항목",
       "statPlaceholder": "이동",
-      "statHint": "시트의 항목 이름을 쓰면 붙어 있는 동안 그 값을 움직이고, 떼면 움직인 만큼 되돌립니다. 이름 앞에 :를 붙이면(:HP) 떼어도 되돌리지 않습니다. 비워 두면 아무것도 움직이지 않습니다"
+      "statHint": "시트의 항목 이름을 쓰면 붙어 있는 동안 그 값을 움직이고, 떼면 움직인 만큼 되돌립니다. 이름 앞에 :를 붙이면(:HP) 떼어도 되돌리지 않습니다. 비워 두면 아무것도 움직이지 않습니다",
+      "kindHint": "붙인 버프의 구분입니다. 「버프만 해제」「디버프만 해제」가 이것으로 구분합니다. 기본은 디버프입니다",
+      "look": "외형",
+      "lookHint": "이 상태 이상이 붙어 있는 동안 말 그림에 표시할 이미지 효과입니다. 방 설정의 「상태 이상을 그림에 표시」를 켰을 때만 표시됩니다",
+      "lookDefaultMark": " (기본)",
+      "lookOwn": "그 밖의 조합"
     },
     "seatDisplay": {
       "title": "이 기기의 표시",
@@ -6856,7 +7256,70 @@
       "keepOver": "지금 배치로 덮어쓰기",
       "rename": "이름 바꾸기",
       "askForget": "이 배치를 삭제할까요?",
-      "askKeepOver": "지금 배치로 덮어쓸까요?"
+      "askKeepOver": "지금 배치로 덮어쓸까요?",
+      "handRound": "채팅으로 배포",
+      "handed": "「{{name}}」을(를) 채팅으로 배포했습니다"
+    },
+    "chatOffer": {
+      "title": "배포된 설정",
+      "from": "{{name}} 님이 배포했습니다",
+      "gone": "이 행을 찾을 수 없습니다",
+      "open": {
+        "hotbarPage": "핫바 페이지 보기",
+        "panelLayout": "창 배치 보기",
+        "unreadable": "내용 확인"
+      },
+      "words": {
+        "hotbarPage": "핫바 {{page}}페이지를 배포합니다({{count}}칸)",
+        "panelLayout": "창 배치 「{{name}}」을(를) 배포합니다(패널 {{count}}개)"
+      },
+      "refused": {
+        "tooLarge": "너무 커서 읽지 않습니다",
+        "unreadable": "내용이 손상되어 읽을 수 없습니다",
+        "unknownKind": "이 버전에서는 가져올 수 없는 종류의 설정입니다",
+        "laterForm": "새 버전의 형식으로 작성되어 읽을 수 없습니다",
+        "notAllowed": "현재 역할로는 가져올 수 없습니다",
+        "noBar": "핫바를 준비하지 못했습니다",
+        "nothing": "가져올 칸이 없습니다"
+      },
+      "sendRefused": {
+        "notAllowed": "현재 역할로는 배포할 수 없습니다",
+        "noTab": "발언할 수 있는 채팅 탭이 없습니다",
+        "tooLarge": "너무 커서 배포할 수 없습니다",
+        "empty": "배포할 칸이 없습니다"
+      },
+      "hotbar": {
+        "title": "핫바 페이지",
+        "titleOfPage": "핫바 {{page}}페이지",
+        "steps": "{{count}}단계",
+        "actsAs": "{{name}}(으)로",
+        "actsAsSpeaker": "발언 중인 캐릭터로",
+        "pictureEffects": "이미지 효과: {{look}}",
+        "slotOf": "{{key}}번 칸: ",
+        "refused": {
+          "broken": "형식이 손상되어 가져오지 않습니다",
+          "unknownKind": "이 버전에 없는 동작이라 가져오지 않습니다",
+          "tooLarge": "내용이 너무 길어 가져오지 않습니다",
+          "twice": "같은 칸이 겹쳐서 뒤의 것은 가져오지 않습니다",
+          "overflow": "한 페이지의 칸 수를 넘는 부분은 가져오지 않습니다"
+        },
+        "pick": "가져올 페이지",
+        "pageUsed": "{{count}}칸",
+        "pageEmpty": "비어 있음",
+        "pickFirst": "교체할 페이지를 선택하세요",
+        "replace": "{{page}}페이지를 교체해 가져오기",
+        "take": "{{page}}페이지로 가져오기",
+        "taken": "{{page}}페이지에 {{count}}칸을 넣었습니다",
+        "putBack": "가져오기 전의 핫바로 되돌리기"
+      },
+      "layout": {
+        "untitled": "이름 없는 배치",
+        "unread": "이 버전에서 열 수 없는 패널 {{count}}개는 건너뜁니다",
+        "closes": "가져오면 이 배치에 없는 방의 패널은 닫힙니다. 나중에 원래 배치로 되돌릴 수 있습니다",
+        "take": "이 배치로 하기",
+        "taken": "이 배치로 바꿨습니다",
+        "putBack": "받기 전의 배치로 되돌리기"
+      }
     },
     "menuEditor": {
       "title": "메뉴 편집",
@@ -6922,6 +7385,7 @@
         "secret": "비밀 결과",
         "reveal": "숨긴 물체 보이기",
         "conceal": "숨기기",
+        "door": "문 여닫기",
         "removeSelf": "누른 물체 지우기",
         "spawn": "말 불러내기",
         "showTable": "테이블 전환",
@@ -6990,7 +7454,8 @@
         "text-note": "공유 메모",
         "dice-symbol": "주사위",
         "coin": "코인",
-        "card-stack": "덱"
+        "card-stack": "덱",
+        "floor-picture": "바닥 그림"
       },
       "spawnCount": "수",
       "spawnPlace": {
@@ -7022,7 +7487,15 @@
         "off": "끄기"
       },
       "battleHint": "GM이 좌우로 나눈 말로 전투 컷인을 모두에게 표시합니다. 공격하는 말은 편성에 있는 말 중 차례인 말, 누른 사람의 말, 왼쪽 첫 번째 말 순입니다.",
-      "sceneHint": "누른 사람의 화면에서 장면을 반영합니다. PL이 눌러도 반영됩니다."
+      "sceneHint": "누른 사람의 화면에서 장면을 반영합니다. PL이 눌러도 반영됩니다.",
+      "doorMove": {
+        "toggle": "닫혀 있으면 열고, 열려 있으면 닫기",
+        "open": "열기",
+        "close": "닫기"
+      },
+      "doorHint": "선택한 문을 열거나 닫습니다. 잠긴 문도 잠긴 채로 움직입니다. 숨긴 문은 움직이지 않으므로 먼저 「숨긴 물체 보이기」로 되돌립니다.",
+      "doorUnaware": "문을 움직이는 스위치를 모르는 버전의 참가자가 {{count}}명 있습니다. 그 사람이 눌러도 문은 움직이지 않습니다.",
+      "doorAt": "{{where}}・열 {{col}}・행 {{row}}"
     },
     "soundSettings": {
       "ownHeading": "내 음량",
@@ -7435,6 +7908,35 @@
       "leaveHint": "이 자를 테이블에 두어 모두에게 보이게 남기기",
       "letGoOfPieces": "말과의 연결 끊기"
     },
+    "floorPicture": {
+      "full": "바닥 그림은 테이블 하나에 {{count}}장까지입니다. 놓지 못했습니다",
+      "unaware": "바닥 그림을 모르는 버전의 참가자가 {{count}}명 있습니다. 그 화면에는 바닥 그림이 보이지 않고, 그 사람이 방을 다시 저장하면 바닥 그림은 사라집니다.",
+      "menu": {
+        "edit": "바닥 그림 편집",
+        "changePicture": "그림 바꾸기",
+        "radialLook": "모양·겹침 순서"
+      },
+      "sheet": {
+        "title": "바닥 그림",
+        "basicSection": "기본",
+        "name": "이름",
+        "picture": "그림",
+        "pictureAlt": "바닥 그림의 그림",
+        "changePicture": "그림 바꾸기",
+        "sizeSection": "크기",
+        "width": "너비(칸)",
+        "height": "높이(칸)",
+        "keepProportion": "가로세로 비율 유지",
+        "fromPicture": "그림 크기로 정하기",
+        "pixelsPerCell": "1칸의 픽셀 수",
+        "sizeUnknown": "그림 크기를 아직 알 수 없습니다",
+        "lookSection": "모양",
+        "rotate": "회전(도)",
+        "opacity": "불투명도(%)",
+        "lock": "고정",
+        "order": "겹침 순서"
+      }
+    },
     "placeDock": {
       "title": "놓기",
       "sheetHint": "놓을 것을 고른 뒤 테이블에서 놓을 곳을 누릅니다",
@@ -7462,7 +7964,8 @@
         "light": "광원",
         "whiteBoard": "화이트보드",
         "ambience": "환경 이펙트",
-        "deck": "이미지로 덱"
+        "deck": "이미지로 덱",
+        "floorPicture": "바닥 그림"
       }
     },
     "featureGuide": {
@@ -7627,8 +8130,14 @@
         "panels": {
           "name": "패널 다루기",
           "summary": "패널을 탭으로 묶거나, 별도 창으로 내보내거나, 접는 등 창을 다루는 방법입니다.",
-          "way": "제목 표시줄을 다른 패널의 제목 표시줄에 겹쳐 놓으면 탭으로 묶입니다. 제목 표시줄의 「별도 창으로 열기」(으)로 별도 창에 내보낼 수 있습니다.",
-          "keywords": "창 윈도우 탭 별도 창 팝아웃 최소화"
+          "way": "제목 표시줄을 다른 패널의 제목 표시줄에 겹쳐 놓으면 탭으로 묶입니다. 제목 표시줄의 「별도 창으로 열기」(으)로 별도 창에 내보낼 수 있습니다. 내보낸 뒤에는 테이블에 있는 패널의 「열려 있는 다른 창에 탭으로 넣기」로 그 창에 탭으로 더할 수 있습니다.",
+          "keywords": "창 윈도우 탭 별도 창 팝아웃 최소화 나중에 추가"
+        },
+        "panelDock": {
+          "name": "패널과 도구 도킹",
+          "summary": "패널이나 도구 모음·위젯 같은 도구를 화면의 위아래 왼쪽 오른쪽 끝에 고정하고, 테이블을 그만큼 좁혀 겹치지 않게 나란히 놓습니다.",
+          "way": "패널은 제목 표시줄을, 도구는 빈 곳을 잡고 화면 끝까지 옮겨 놓습니다. 오른쪽 클릭으로 나오는 「왼쪽에 도킹」 등을 골라도 옮기지 않고 그 끝에 도킹할 수 있습니다. 떼어 낼 때는 오른쪽 클릭이나 제목 표시줄의 「도킹 해제」를 누르거나 잡아서 끌어냅니다.",
+          "keywords": "도킹 도크 끝 가장자리 고정 나란히 사이드바 위아래 좌우 띠 열 도구 위젯 접기 해제"
         },
         "plToolbar": {
           "name": "PL 도구",
@@ -7642,9 +8151,9 @@
         },
         "hotbar": {
           "name": "핫바",
-          "summary": "자주 쓰는 발언·판정·메뉴 항목을 칸에 넣어 두고 숫자 키 하나로 불러냅니다.",
+          "summary": "자주 쓰는 발언·판정·메뉴 항목을 칸에 넣어 두고 숫자 키 하나로 불러냅니다. 한 페이지씩 채팅으로 배포해 다른 사람에게 건넬 수도 있습니다.",
           "way": "꺼낸 바의 빈 칸을 눌러 등록합니다. 메뉴의 항목을 우클릭해도 등록할 수 있습니다.",
-          "keywords": "단축키 숫자 키 매크로"
+          "keywords": "단축키 숫자 키 매크로 배포 공유 채팅"
         },
         "widgets": {
           "name": "위젯",
@@ -7659,13 +8168,18 @@
         },
         "panelLayouts": {
           "name": "창 배치",
-          "summary": "자주 쓰는 패널 배치에 이름을 붙여 기억시키고, 나중에 한 번에 불러옵니다.",
-          "keywords": "창 윈도우 배치 레이아웃 저장 불러오기 패널 정렬"
+          "summary": "자주 쓰는 패널 배치에 이름을 붙여 기억시키고, 나중에 한 번에 불러옵니다. 채팅으로 배포해 모두의 배치를 맞출 수도 있습니다.",
+          "keywords": "창 윈도우 배치 레이아웃 저장 불러오기 패널 정렬 배포 공유 채팅"
         },
         "theme": {
           "name": "테마와 스킨",
           "summary": "라이트와 다크 전환, 패널 배색(스킨), 연출의 움직임 여부를 정합니다.",
           "keywords": "다크 모드 라이트 배색 색 애니메이션 배경"
+        },
+        "denseLayout": {
+          "name": "촘촘한 배치",
+          "summary": "메뉴 열, GM 도구와 PL 도구의 버튼, 채팅 로그의 얼굴을 작게 해서 테이블을 넓게 씁니다. 이 브라우저에만 적용되는 설정입니다.",
+          "keywords": "촘촘 촘촘한 배치 좁게 작게 컴팩트 밀도 여백 넓게"
         },
         "rendering": {
           "name": "가벼운 그리기와 화질",
@@ -7686,6 +8200,12 @@
           "name": "탁상 디스플레이",
           "summary": "화면을 책상에 눕혀 둘러앉아 노는 방식을 위해 이름과 패널의 방향을 자리에 맞춥니다.",
           "keywords": "태블릿 회전 90도 대면 오프라인 세션"
+        },
+        "topDownLook": {
+          "name": "위에서 내려다볼 때의 표시",
+          "summary": "2D로 보는 동안 북쪽을 위로 고정, 말의 받침대와 그림자 숨기기, 이름과 바를 말 아래에 표시를 이 화면에서만 고를 수 있습니다.",
+          "way": "'탁상 디스플레이'의 '위에서 내려다볼 때의 표시'에서 세 가지를 따로 켜고 끕니다.",
+          "keywords": "2D 위 내려다보기 북쪽 고정 회전 받침대 그림자 이름 바 아래"
         },
         "mobile": {
           "name": "스마트폰으로 쓰기",
@@ -7730,7 +8250,7 @@
         "sheet": {
           "name": "캐릭터 시트",
           "summary": "말의 능력치·리소스·메모 등의 항목을 적고 항목의 종류와 순서를 바꿉니다.",
-          "way": "말을 우클릭하고 「자세히 보기」을(를) 고릅니다.",
+          "way": "말을 우클릭하고 「자세히 보기」을(를) 고릅니다. 마우스로 말을 더블클릭해도 열 수 있습니다.",
           "keywords": "시트 상세 데이터 요소 능력치 HP MP 스테이터스 항목 체크표 템플릿"
         },
         "characterImport": {
@@ -7755,10 +8275,21 @@
           "way": "「인벤토리」의 제목 표시줄 버튼으로 「라운드 표시」(으)로 바꾸면 행동 순서 위젯이 됩니다. 채팅에 &T라고 쳐도 조작할 수 있습니다.",
           "keywords": "이니셔티브 차례 턴 라운드 전투 행동치"
         },
+        "viewGather": {
+          "name": "모두의 화면을 말로 이동",
+          "summary": "GM이 고른 말로 방의 모두의 화면을 옮기고 말을 잠깐 빛나게 합니다. 장면의 주목을 모으는 그 자리 한정의 신호입니다.",
+          "way": "GM이 말을 우클릭하고 「시야와 시점」→「모두의 화면을 이 캐릭터로 이동」을 고릅니다. 신호로 화면이 옮겨지지 않게 하려면 메뉴의 「표시」에서 「GM의 신호로 화면 이동」을 끕니다.",
+          "keywords": "화면 주목 신호 시점 카메라 포커스 모으기"
+        },
         "inventory": {
           "name": "인벤토리",
           "summary": "테이블 위와 손에 있는 말을 목록으로 보고 HP를 늘리고 줄이거나 한꺼번에 꺼내고 넣습니다.",
           "keywords": "목록 말 HP 리소스 폴더"
+        },
+        "characterRoster": {
+          "name": "테이블 위의 캐릭터",
+          "summary": "테이블 위에 있고 내게 보이는 캐릭터를 그림·이름·리소스 바와 함께 편별로 나열합니다. 누르면 그 말로 시점을 옮깁니다.",
+          "keywords": "캐릭터 목록 말 HP 바 편 진영 시점"
         },
         "remoteController": {
           "name": "리모컨",
@@ -7776,7 +8307,7 @@
           "name": "카드",
           "summary": "트럼프나 직접 만든 카드의 덱을 놓고 뽑고, 나눠 주고, 뒤집고, 패로 듭니다.",
           "way": "테이블의 빈 곳을 우클릭(스마트폰은 길게 누르기)하고 「트럼프 덱 만들기」을(를) 고릅니다.",
-          "keywords": "카드 트럼프 덱 패 TCG 나눠 주기"
+          "keywords": "카드 트럼프 덱 패 모두의 패 TCG 나눠 주기"
         },
         "dice": {
           "name": "주사위",
@@ -7817,6 +8348,12 @@
           "summary": "테이블의 일부를 덮어 가려 두고 필요할 때 긁어내어 보여 줍니다.",
           "way": "테이블의 빈 곳을 우클릭(스마트폰은 길게 누르기)하고 「맵 마스크 만들기」을(를) 고릅니다.",
           "keywords": "마스크 가리개 숨기기 스크래치 덮기"
+        },
+        "floorPicture": {
+          "name": "바닥 그림",
+          "summary": "테이블 바닥에 원하는 크기와 방향으로 그림을 깝니다. 방 하나의 지도나 깔개에 쓸 수 있습니다.",
+          "way": "테이블의 빈 곳을 우클릭(스마트폰은 길게 누르기)하고 「바닥 그림 만들기」를 고른 뒤 그림을 고릅니다. 「놓기」 독에서도 놓을 수 있습니다.",
+          "keywords": "바닥 그림 지도 맵 평면도 깔개 이미지 床画像"
         },
         "whiteBoard": {
           "name": "화이트보드",
@@ -8083,6 +8620,8 @@
       "menuOpen": "메뉴 열기",
       "menuHint": "메뉴 열기 (우클릭으로 편집·초기화)",
       "menuClose": "메뉴 닫기",
+      "menuDocked": "메뉴(누르거나 우클릭으로 편집·도킹 해제)",
+      "menuName": "메뉴",
       "peerMenu": "접속",
       "chat": "채팅",
       "tableSetting": "테이블 설정",
@@ -8110,6 +8649,8 @@
       "plTools": "PL 도구",
       "ownedCharacters": "내 캐릭터 목록",
       "targetList": "타깃 목록",
+      "characterRoster": "테이블 위의 캐릭터",
+      "handOverview": "모두의 패",
       "handCards": "패 열고 닫기",
       "hand": "패",
       "objectList": "오브젝트 목록(GM)",
@@ -8160,6 +8701,8 @@
       "sceneHint": "장면에 맞춰 툴바의 도구를 바꿉니다",
       "sceneFollowsOn": "장면 전환: 행동 순서에 맞춤(클릭하여 수동만)",
       "sceneFollowsOff": "장면 전환: 수동만(클릭하여 행동 순서에 맞춤)",
+      "denseOn": "촘촘한 배치: 켬(클릭하면 끔)",
+      "denseOff": "촘촘한 배치: 끔(클릭하면 켬)",
       "sheetSearch": "기능 찾기",
       "sheetRecent": "최근 사용",
       "sheetFavorites": "즐겨찾기",
@@ -8179,6 +8722,12 @@
   "ui": {
     "placeSpotlight": {
       "here": "여기에 있습니다"
+    },
+    "textFormat": {
+      "label": "표시",
+      "plain": "그대로",
+      "formatted": "서식",
+      "hint": "줄 앞의 #은 제목, - 나 1.은 목록, >는 인용이 됩니다. `로 감싸면 코드, ``` 줄로 감싸면 코드 단락이 됩니다. 줄 안에서는 채팅과 같은 장식과 루비를 쓸 수 있습니다."
     },
     "pieceModel": {
       "model": "3D 모델",
@@ -8337,7 +8886,19 @@
       "close": "닫기",
       "transparency": "투명도",
       "ghost": "투명 모드",
-      "tabClose": "이 패널 닫기"
+      "tabClose": "이 패널 닫기",
+      "undock": "도킹 해제",
+      "dockLeft": "왼쪽에 도킹",
+      "dockRight": "오른쪽에 도킹",
+      "dockTop": "위에 도킹",
+      "dockBottom": "아래에 도킹",
+      "dockColumnWidth": "도킹한 열의 너비",
+      "dockBandHeight": "도킹한 곳의 높이",
+      "dockColumnSplit": "도킹한 열의 위아래 나눔",
+      "dockBandSplit": "도킹한 띠의 좌우 나눔",
+      "dockJoin": "탭으로 묶기",
+      "dockStow": "도킹한 곳 접기",
+      "dockUnstow": "{{names}} 펼치기"
     },
     "iconPicker": {
       "open": "{{name}} (클릭하여 아이콘 선택)",
@@ -8369,574 +8930,740 @@
         "sfx": {
           "laugh": {
             "label": "푸핫",
-            "name": "웃음"
+            "name": "웃음",
+            "keywords": "ㅋㅋ 웃겨 폭소 재밌다 빵터짐 하하"
           },
           "shock": {
             "label": "쿵",
-            "name": "충격"
+            "name": "충격",
+            "keywords": "쇼크 충격적 멘붕 경악 헐"
           },
           "creepy": {
             "label": "오싹",
-            "name": "무서움"
+            "name": "무서움",
+            "keywords": "오싹오싹 소름 공포 호러 으스스 섬뜩"
           },
           "heart": {
             "label": "두근",
-            "name": "좋아"
+            "name": "좋아",
+            "keywords": "설렘 하트 사랑 귀여워 심쿵 반함"
           },
           "clap": {
             "label": "짝짝",
-            "name": "박수"
+            "name": "박수",
+            "keywords": "박수갈채 짝짝짝 브라보 대단해 축하"
           },
           "notice": {
             "label": "헉!",
-            "name": "깨달음"
+            "name": "깨달음",
+            "keywords": "깨닫다 알아챔 앗 아하 눈치챔"
           },
           "gulp": {
             "label": "꿀꺽",
-            "name": "긴장"
+            "name": "긴장",
+            "keywords": "긴장감 조마조마 마른침 떨림 초조"
           },
           "smirk": {
             "label": "씨익",
-            "name": "음모"
+            "name": "음모",
+            "keywords": "음흉 꿍꿍이 계략 흐흐 미소"
           },
           "boom": {
             "label": "쾅",
-            "name": "충격 전개"
+            "name": "충격 전개",
+            "keywords": "반전 급전개 폭발 대박 깜짝"
           },
           "menace": {
             "label": "고고고",
-            "name": "불길한 기운"
+            "name": "불길한 기운",
+            "keywords": "위압감 살기 오라 불온 고고고고"
           },
           "silence": {
             "label": "썰렁",
-            "name": "정적"
+            "name": "정적",
+            "keywords": "조용 침묵 고요 싸늘 무반응"
           },
           "stare": {
             "label": "빤히",
-            "name": "빤히"
+            "name": "빤히",
+            "keywords": "응시 째려보기 시선 뚫어지게 주시"
           },
           "thump": {
             "label": "두근두근",
-            "name": "두근두근"
+            "name": "두근두근",
+            "keywords": "심장 콩닥콩닥 설렘 떨림 쿵쾅"
           },
           "excited": {
             "label": "설렘",
-            "name": "기대돼"
+            "name": "기대돼",
+            "keywords": "기대 두근두근 신나 기다려져 들뜸"
           },
           "flop": {
             "label": "꽈당",
-            "name": "꽈당"
+            "name": "꽈당",
+            "keywords": "넘어짐 허탈 개그 헛웃음 자빠짐"
           },
           "shine": {
             "label": "반짝",
-            "name": "반짝"
+            "name": "반짝",
+            "keywords": "반짝반짝 빛남 번쩍 멋짐 광채"
           },
           "startle": {
             "label": "뜨끔",
-            "name": "뜨끔"
+            "name": "뜨끔",
+            "keywords": "들켰다 찔림 움찔 당황 깜짝"
           },
           "murmur": {
             "label": "웅성",
-            "name": "웅성웅성"
+            "name": "웅성웅성",
+            "keywords": "술렁 수군수군 소란 동요 시끌"
           },
           "entrance": {
             "label": "짠",
-            "name": "등장"
+            "name": "등장",
+            "keywords": "짜잔 나타났다 등판 입장 출현"
           },
           "glance": {
             "label": "힐끔",
-            "name": "힐끔"
+            "name": "힐끔",
+            "keywords": "힐끔힐끔 곁눈질 흘끗 슬쩍 눈치"
           },
           "huff": {
             "label": "흥",
-            "name": "흥"
+            "name": "흥",
+            "keywords": "흥칫뿡 삐짐 화남 짜증 뿔남"
           },
           "gloom": {
             "label": "털썩",
-            "name": "침울"
+            "name": "침울",
+            "keywords": "우울 처짐 의기소침 낙담 다운"
           },
           "idea": {
             "label": "번뜩",
-            "name": "번뜩"
+            "name": "번뜩",
+            "keywords": "아이디어 번뜩임 영감 떠올랐다 유레카"
           },
           "leanin": {
             "label": "벌떡",
-            "name": "벌떡"
+            "name": "벌떡",
+            "keywords": "솔깃 관심 흥미진진 일어서다 몸을내밀다"
           },
           "roll": {
             "label": "데굴데굴",
-            "name": "주사위 굴림"
+            "name": "주사위 굴림",
+            "keywords": "다이스 굴리기 판정 던지기 데굴"
           },
           "dumbfounded": {
             "label": "멍",
-            "name": "멍"
+            "name": "멍",
+            "keywords": "멍때림 어이없음 벙찜 황당 할말잃음"
           }
         },
         "seal": {
           "ok": {
             "label": "확인",
-            "name": "확인"
+            "name": "확인",
+            "keywords": "오케이 알겠어 접수 ㅇㅋ 라저"
           },
           "seen": {
             "label": "봤음",
-            "name": "봤음"
+            "name": "봤음",
+            "keywords": "읽음 확인함 봤어 체크"
           },
           "lol": {
             "label": "ㅋㅋ",
-            "name": "웃음"
+            "name": "웃음",
+            "keywords": "ㅋㅋㅋ 웃김 하하 개웃김 빵터짐"
           },
           "wow": {
             "label": "놀람",
-            "name": "놀람"
+            "name": "놀람",
+            "keywords": "깜짝 대박 헐 와우 놀라워"
           },
           "fear": {
             "label": "무섭",
-            "name": "무서움"
+            "name": "무서움",
+            "keywords": "무서워 공포 겁나 덜덜 섬뜩"
           },
           "sob": {
             "label": "눈물",
-            "name": "눈물"
+            "name": "눈물",
+            "keywords": "울컥 감동 훌쩍 슬퍼 울어"
           },
           "god": {
             "label": "갓",
-            "name": "최고"
+            "name": "최고",
+            "keywords": "신 레전드 대박 짱 갓벽"
           },
           "precious": {
             "label": "존귀",
-            "name": "소중해"
+            "name": "소중해",
+            "keywords": "존귀해 귀여워 사랑스러워 최애 소중"
           },
           "agree": {
             "label": "그러네",
-            "name": "그러네"
+            "name": "그러네",
+            "keywords": "동의 맞아 그렇지 찬성 응응"
           },
           "really": {
             "label": "글쎄",
-            "name": "글쎄"
+            "name": "글쎄",
+            "keywords": "글쎄요 과연 의심 정말 흠"
           },
           "fair": {
             "label": "일리있음",
-            "name": "일리 있어"
+            "name": "일리 있어",
+            "keywords": "일리 그럴듯 납득 맞는말 타당"
           },
           "unfair": {
             "label": "일리없음",
-            "name": "일리 없어"
+            "name": "일리 없어",
+            "keywords": "말도안돼 반박 아닌데 납득불가 억지"
           },
           "noobjection": {
             "label": "이의없음",
-            "name": "이의 없음"
+            "name": "이의 없음",
+            "keywords": "찬성 동의 좋아요 이견없음 승낙"
           },
           "objection": {
             "label": "이의있음",
-            "name": "이의 있음"
+            "name": "이의 있음",
+            "keywords": "반대 이의제기 잠깐 반론 이의"
           },
           "gotit": {
             "label": "완전이해",
-            "name": "완전히 이해했어"
+            "name": "완전히 이해했어",
+            "keywords": "이해 완벽 알았다 파악 납득"
           },
           "thatsit": {
             "label": "인정",
-            "name": "인정"
+            "name": "인정",
+            "keywords": "그거 맞아 ㅇㅈ 바로그거 동감"
           },
           "relate": {
             "label": "공감",
-            "name": "공감"
+            "name": "공감",
+            "keywords": "인정 나도 그맘알아 동감 맞아"
           },
           "lmao": {
             "label": "폭소",
-            "name": "폭소"
+            "name": "폭소",
+            "keywords": "대폭소 개웃겨 배꼽 ㅋㅋㅋㅋ 빵터짐"
           },
           "genius": {
             "label": "천재",
-            "name": "천재"
+            "name": "천재",
+            "keywords": "천재적 똑똑해 대단해 머리좋아 명안"
           },
           "win": {
             "label": "우승",
-            "name": "우승"
+            "name": "우승",
+            "keywords": "승리 1등 챔피언 이겼다 일등"
           },
           "best": {
             "label": "최고",
-            "name": "최고"
+            "name": "최고",
+            "keywords": "최고야 짱 베스트 최강 굿"
           },
           "capable": {
             "label": "유능",
-            "name": "유능"
+            "name": "유능",
+            "keywords": "유능해 능력자 프로 일잘러 믿음직"
           },
           "noway": {
             "label": "무리",
-            "name": "무리"
+            "name": "무리",
+            "keywords": "무리야 불가능 안돼 못해 포기"
           },
           "approved": {
             "label": "승인",
-            "name": "승인"
+            "name": "승인",
+            "keywords": "허가 합격 통과 오케이 승낙"
           },
           "rejected": {
             "label": "기각",
-            "name": "기각"
+            "name": "기각",
+            "keywords": "거절 불허 반려 탈락 퇴짜"
           },
           "foreshadow": {
             "label": "복선",
-            "name": "복선"
+            "name": "복선",
+            "keywords": "떡밥 플래그 암시 깔아두기 복선회수"
           },
           "ominous": {
             "label": "불길",
-            "name": "불길해"
+            "name": "불길해",
+            "keywords": "불안 수상해 찜찜 예감 불길한"
           },
           "rip": {
             "label": "명복",
-            "name": "명복을"
+            "name": "명복을",
+            "keywords": "명복 묵념 합장 고인 나무아미타불"
           },
           "done": {
             "label": "완료",
-            "name": "완료"
+            "name": "완료",
+            "keywords": "끝 다했다 처리완료 마침 완료됨"
           },
           "congrats": {
             "label": "축",
-            "name": "축하해"
+            "name": "축하해",
+            "keywords": "축하 축하해요 경축 추카 ㅊㅋ"
           },
           "thanks": {
             "label": "감사",
-            "name": "감사"
+            "name": "감사",
+            "keywords": "감사해요 고마워 땡큐 ㄳ 감사합니다"
           },
           "secret": {
             "label": "비밀",
-            "name": "비밀"
+            "name": "비밀",
+            "keywords": "쉿 쉬쉬 기밀 몰래 비밀이야"
           },
           "lucky": {
             "label": "길",
-            "name": "길"
+            "name": "길",
+            "keywords": "길함 행운 운세 대길 럭키"
           },
           "unlucky": {
             "label": "흉",
-            "name": "흉"
+            "name": "흉",
+            "keywords": "흉함 불운 운세 대흉 액운"
           }
         },
         "roll": {
           "critical": {
-            "name": "크리티컬!"
+            "name": "크리티컬!",
+            "keywords": "크리 대성공 치명타 자동성공 결정적성공"
           },
           "fumble": {
-            "name": "펌블…"
+            "name": "펌블…",
+            "keywords": "대실패 자동실패 치명적실패 망함 꽝"
           },
           "success": {
-            "name": "성공!"
+            "name": "성공!",
+            "keywords": "판정성공 해냈다 통과 성공했다 합격"
           },
           "failure": {
-            "name": "실패…"
+            "name": "실패…",
+            "keywords": "판정실패 실패했다 망했다 빗나감 꽝"
           },
           "pray": {
-            "name": "기도"
+            "name": "기도",
+            "keywords": "빌기 제발 소원 부탁 기원"
           },
           "throw": {
-            "name": "에잇"
+            "name": "에잇",
+            "keywords": "던지기 굴린다 간다 승부 받아라"
           },
           "reroll": {
-            "name": "다시 굴리게 해줘"
+            "name": "다시 굴리게 해줘",
+            "keywords": "다시굴림 리롤 한번더 재굴림"
           },
           "shake": {
-            "name": "달그락달그락"
+            "name": "달그락달그락",
+            "keywords": "흔들기 주사위 섞기 컵 쉐이크"
           },
           "blow": {
-            "name": "주사위에 후~"
+            "name": "주사위에 후~",
+            "keywords": "입김 부적 주문 기원 후"
           },
           "stare": {
-            "name": "주사위 노려보기"
+            "name": "주사위 노려보기",
+            "keywords": "째려보기 노려봄 눈싸움 주사위눈 염원"
           },
           "sanity": {
-            "name": "이성 판정…"
+            "name": "이성 판정…",
+            "keywords": "이성 SAN치 광기 발광 공포 정신"
           },
           "secret": {
-            "name": "시크릿 다이스"
+            "name": "시크릿 다이스",
+            "keywords": "비밀 숨김 몰래 비공개 시크릿롤"
           },
           "count": {
-            "name": "보정치 계산 중"
+            "name": "보정치 계산 중",
+            "keywords": "보정 계산 더하기 보너스 페널티"
           },
           "clover": {
-            "name": "행운의 부적"
+            "name": "행운의 부적",
+            "keywords": "행운 네잎클로버 럭키 클로버 부적"
           },
           "cursed": {
-            "name": "저주받은 주사위"
+            "name": "저주받은 주사위",
+            "keywords": "저주 불운 재수없음 망한주사위 징크스"
           },
           "nervous": {
-            "name": "조마조마"
+            "name": "조마조마",
+            "keywords": "긴장 두근두근 떨림 초조 걱정"
           },
           "aghast": {
-            "name": "엥…"
+            "name": "엥…",
+            "keywords": "헐 설마 황당 말도안돼 어이없음"
           },
           "bonus": {
-            "name": "보너스!"
+            "name": "보너스!",
+            "keywords": "추가 이득 플러스 덤 가산"
           },
           "hoard": {
-            "name": "주사위 최고"
+            "name": "주사위 최고",
+            "keywords": "수집 컬렉션 덕질 사랑 다이스"
           },
           "doubt": {
-            "name": "이 주사위 수상해"
+            "name": "이 주사위 수상해",
+            "keywords": "의심 수상 조작 이상해 사기"
           }
         },
         "battle": {
           "sword": {
-            "name": "베기!"
+            "name": "베기!",
+            "keywords": "검 칼 공격 베다 참격"
           },
           "shield": {
-            "name": "방어"
+            "name": "방어",
+            "keywords": "방패 가드 막기 수비 지키기"
           },
           "magic": {
-            "name": "마법"
+            "name": "마법",
+            "keywords": "주문 영창 마술 스펠 마법사"
           },
           "bow": {
-            "name": "조준"
+            "name": "조준",
+            "keywords": "활 화살 사격 저격 원거리"
           },
           "charge": {
-            "name": "돌격!"
+            "name": "돌격!",
+            "keywords": "돌진 공격 전진 돌파 진격"
           },
           "hurt": {
-            "name": "아파…"
+            "name": "아파…",
+            "keywords": "아야 데미지 부상 피해 통증"
           },
           "heal": {
-            "name": "회복"
+            "name": "회복",
+            "keywords": "힐 치유 치료 회복마법 HP"
           },
           "fainted": {
-            "name": "전투 불능"
+            "name": "전투 불능",
+            "keywords": "기절 다운 쓰러짐 전투불능 사망"
           },
           "dodge": {
-            "name": "회피!"
+            "name": "회피!",
+            "keywords": "피하기 닷지 회피성공 휙 슥"
           },
           "victory": {
-            "name": "승리!"
+            "name": "승리!",
+            "keywords": "이겼다 승전 전투종료 만세 승리했다"
           },
           "flee": {
-            "name": "도망!"
+            "name": "도망!",
+            "keywords": "도주 후퇴 철수 튀어 도망쳐"
           },
           "berserk": {
-            "name": "진심 모드"
+            "name": "진심 모드",
+            "keywords": "각성 전력 광전사 버서커 풀파워"
           },
           "stunned": {
-            "name": "어질어질"
+            "name": "어질어질",
+            "keywords": "기절 스턴 어지러움 혼란 빙글빙글"
           },
           "poison": {
-            "name": "독…"
+            "name": "독…",
+            "keywords": "중독 상태이상 포이즌 독상태 독"
           },
           "asleep": {
-            "name": "수면"
+            "name": "수면",
+            "keywords": "잠 졸음 쿨쿨 상태이상 잠듦"
           },
           "buff": {
-            "name": "파워 업"
+            "name": "파워 업",
+            "keywords": "버프 강화 파워업 부스트 지원"
           },
           "taunt": {
-            "name": "메롱"
+            "name": "메롱",
+            "keywords": "도발 놀리기 약올리기 어그로 메롱메롱"
           },
           "protect": {
-            "name": "감싸기!"
+            "name": "감싸기!",
+            "keywords": "보호 지키기 대신맞기 커버 감싸"
           },
           "smash": {
-            "name": "혼신의 일격"
+            "name": "혼신의 일격",
+            "keywords": "일격 필살 전력 강타 큰데미지"
           },
           "ready": {
-            "name": "덤벼라"
+            "name": "덤벼라",
+            "keywords": "덤벼 준비 도전 붙자 전투준비"
           },
           "lowhp": {
-            "name": "남은 HP 1"
+            "name": "남은 HP 1",
+            "keywords": "빈사 위기 아슬아슬 체력 위험"
           }
         },
         "explore": {
           "magnifier": {
-            "name": "조사"
+            "name": "조사",
+            "keywords": "탐색 돋보기 수색 관찰 조사하기"
           },
           "listen": {
-            "name": "엿듣기"
+            "name": "엿듣기",
+            "keywords": "귀기울이기 듣기 소리 도청"
           },
           "sneak": {
-            "name": "은밀 이동"
+            "name": "은밀 이동",
+            "keywords": "잠입 살금살금 스텔스 몰래 은신"
           },
           "found": {
-            "name": "찾았다!"
+            "name": "찾았다!",
+            "keywords": "발견 찾음 있다 득템 찾았어"
           },
           "map": {
-            "name": "지도…"
+            "name": "지도…",
+            "keywords": "맵 길찾기 위치 경로 지도보기"
           },
           "treasure": {
-            "name": "보물!"
+            "name": "보물!",
+            "keywords": "보물상자 전리품 골드 득템 보상"
           },
           "trapped": {
-            "name": "함정이다!"
+            "name": "함정이다!",
+            "keywords": "함정 트랩 위험 걸렸다 덫"
           },
           "lockpick": {
-            "name": "자물쇠 따기"
+            "name": "자물쇠 따기",
+            "keywords": "열쇠 따기 해제 도적 잠금해제"
           },
           "torch": {
-            "name": "어두워…"
+            "name": "어두워…",
+            "keywords": "어둠 횃불 불빛 깜깜 랜턴"
           },
           "think": {
-            "name": "생각 중"
+            "name": "생각 중",
+            "keywords": "생각 고민 추리 흠 궁리"
           },
           "idea": {
-            "name": "번뜩였다!"
+            "name": "번뜩였다!",
+            "keywords": "아이디어 번뜩 깨달음 알았다 유레카"
           },
           "puzzled": {
-            "name": "모르겠어…"
+            "name": "모르겠어…",
+            "keywords": "모름 막힘 수수께끼 난감 곤란"
           },
           "shop": {
-            "name": "쇼핑"
+            "name": "쇼핑",
+            "keywords": "상점 구매 가게 장보기 쇼핑하기"
           },
           "eat": {
-            "name": "밥"
+            "name": "밥",
+            "keywords": "식사 밥먹기 음식 배고파 먹방"
           },
           "camp": {
-            "name": "야영"
+            "name": "야영",
+            "keywords": "캠프 노숙 휴식 모닥불 텐트"
           },
           "toast": {
-            "name": "건배!"
+            "name": "건배!",
+            "keywords": "축배 술자리 파티 주점 짠"
           },
           "tome": {
-            "name": "문헌 조사"
+            "name": "문헌 조사",
+            "keywords": "문헌 도서관 책 자료 고서"
           },
           "peek": {
-            "name": "슬쩍"
+            "name": "슬쩍",
+            "keywords": "엿보기 살짝 정찰 몰래보기 훔쳐보기"
           },
           "lost": {
-            "name": "길 잃음"
+            "name": "길 잃음",
+            "keywords": "길잃음 미아 헤맴 어디야 방향치"
           },
           "knock": {
-            "name": "노크"
+            "name": "노크",
+            "keywords": "문 방문 똑똑 계세요 문두드리기"
           }
         },
         "feel": {
           "smile": {
-            "name": "방긋"
+            "name": "방긋",
+            "keywords": "미소 웃음 행복 방긋방긋 스마일"
           },
           "laugh": {
-            "name": "대폭소"
+            "name": "대폭소",
+            "keywords": "폭소 웃음 ㅋㅋ 빵터짐 개웃김"
           },
           "cry": {
-            "name": "오열"
+            "name": "오열",
+            "keywords": "울음 눈물 슬픔 엉엉 통곡"
           },
           "angry": {
-            "name": "화났어"
+            "name": "화났어",
+            "keywords": "분노 화남 빡침 열받아 짜증"
           },
           "shock": {
-            "name": "충격"
+            "name": "충격",
+            "keywords": "쇼크 멘붕 절망 헐 충격받음"
           },
           "blush": {
-            "name": "부끄러워"
+            "name": "부끄러워",
+            "keywords": "부끄 수줍 홍조 쑥스러워 민망"
           },
           "smug": {
-            "name": "의기양양"
+            "name": "의기양양",
+            "keywords": "우쭐 뿌듯 자랑 으쓱 잘난척"
           },
           "love": {
-            "name": "좋아!"
+            "name": "좋아!",
+            "keywords": "좋아해 사랑 하트 러브 최애"
           },
           "scared": {
-            "name": "무서워"
+            "name": "무서워",
+            "keywords": "무서움 공포 덜덜 겁먹음 오들오들"
           },
           "awkward": {
-            "name": "어색해"
+            "name": "어색해",
+            "keywords": "어색 민망 뻘쭘 썰렁 난감"
           },
           "confused": {
-            "name": "응?"
+            "name": "응?",
+            "keywords": "갸웃 혼란 의문 뭐지 모르겠어"
           },
           "excited": {
-            "name": "설레"
+            "name": "설레",
+            "keywords": "설렘 신나 기대 두근 흥분"
           },
           "pout": {
-            "name": "뾰로통"
+            "name": "뾰로통",
+            "keywords": "삐짐 시무룩 토라짐 부루퉁 뚱"
           },
           "sigh": {
-            "name": "하아…"
+            "name": "하아…",
+            "keywords": "한숨 피곤 지침 휴 에휴"
           },
           "sleepy": {
-            "name": "졸려"
+            "name": "졸려",
+            "keywords": "졸림 잠와 하품 피곤 쿨쿨"
           },
           "evil": {
-            "name": "계획대로"
+            "name": "계획대로",
+            "keywords": "악당 흑막 음흉 사악 꿍꿍이"
           },
           "moved": {
-            "name": "감동"
+            "name": "감동",
+            "keywords": "뭉클 울컥 감격 찡 감동적"
           },
           "blank": {
-            "name": "멍…"
+            "name": "멍…",
+            "keywords": "멍때림 허무 공허 무표정 영혼가출"
           },
           "proud": {
-            "name": "에헴"
+            "name": "에헴",
+            "keywords": "자랑 뿌듯 의기양양 으쓱 자부심"
           },
           "panic": {
-            "name": "허둥지둥"
+            "name": "허둥지둥",
+            "keywords": "패닉 당황 어쩌지 멘붕 우왕좌왕"
           }
         },
         "talk": {
           "ok": {
-            "name": "OK!"
+            "name": "OK!",
+            "keywords": "오케이 좋아 알겠어 괜찮아 ㅇㅋ"
           },
           "no": {
-            "name": "안 돼"
+            "name": "안 돼",
+            "keywords": "안돼 노 거절 싫어 금지"
           },
           "wait": {
-            "name": "잠깐만"
+            "name": "잠깐만",
+            "keywords": "잠깐 기다려 스톱 멈춰 대기"
           },
           "hello": {
-            "name": "안녕!"
+            "name": "안녕!",
+            "keywords": "안녕하세요 하이 인사 반가워 처음뵙겠습니다"
           },
           "goodgame": {
-            "name": "수고했어"
+            "name": "수고했어",
+            "keywords": "수고 수고하셨습니다 ㅅㄱ 고생했어 끝"
           },
           "thanks": {
-            "name": "고마워"
+            "name": "고마워",
+            "keywords": "감사 고마워요 땡큐 ㄳ 감사합니다"
           },
           "sorry": {
-            "name": "미안해"
+            "name": "미안해",
+            "keywords": "미안 죄송 사과 쏘리 실례"
           },
           "question": {
-            "name": "질문!"
+            "name": "질문!",
+            "keywords": "궁금 손들기 물어봐 알려줘 질문있어요"
           },
           "agree": {
-            "name": "응응"
+            "name": "응응",
+            "keywords": "동의 끄덕끄덕 맞아 찬성 그래"
           },
           "beg": {
-            "name": "부탁드립니다!"
+            "name": "부탁드립니다!",
+            "keywords": "부탁 제발 애원 빌기 굽신"
           },
           "brb": {
-            "name": "잠깐 자리 비움"
+            "name": "잠깐 자리 비움",
+            "keywords": "자리비움 잠시 화장실 금방올게 afk"
           },
           "goodnight": {
-            "name": "잘 자"
+            "name": "잘 자",
+            "keywords": "잘자요 굿나잇 취침 자러감 잘자"
           },
           "tea": {
-            "name": "휴식"
+            "name": "휴식",
+            "keywords": "쉬는시간 차 커피 브레이크 쉬자"
           },
           "clap": {
-            "name": "짝짝"
+            "name": "짝짝",
+            "keywords": "박수 짝짝짝 브라보 대단해 축하"
           },
           "cheer": {
-            "name": "힘내!"
+            "name": "힘내!",
+            "keywords": "파이팅 응원 화이팅 할수있어 힘내요"
           },
           "popcorn": {
-            "name": "관전 중"
+            "name": "관전 중",
+            "keywords": "관전 구경 팝콘 지켜보기 눈팅"
           },
           "memo": {
-            "name": "메모 메모"
+            "name": "메모 메모",
+            "keywords": "기록 노트 필기 적기 메모하기"
           },
           "rules": {
-            "name": "룰 확인"
+            "name": "룰 확인",
+            "keywords": "규칙 룰북 확인 규정 룰"
           },
           "hurry": {
-            "name": "시간 됐어"
+            "name": "시간 됐어",
+            "keywords": "시간 서둘러 빨리 마감 타임업"
           },
           "letsplay": {
-            "name": "놀자!"
+            "name": "놀자!",
+            "keywords": "게임 세션 시작 같이 놀아요"
           },
           "ruling": {
-            "name": "GM 판단으로!"
+            "name": "GM 판단으로!",
+            "keywords": "판정 결정 재량 게임마스터 GM재량"
           },
           "oshi": {
-            "name": "입덕"
+            "name": "입덕",
+            "keywords": "최애 덕질 팬 추천 입덕각"
           },
           "foreshadow": {
-            "name": "이건 복선…!"
+            "name": "이건 복선…!",
+            "keywords": "복선 떡밥 플래그 암시 의미심장"
           }
         }
       },
       "picture": "스탬프",
       "standIn": "[{{words}}]",
       "unnamedPack": "(이름 없음)",
-      "manage": "스탬프 세트 관리"
+      "manage": "스탬프 세트 관리",
+      "searchPlaceholder": "이름으로 검색",
+      "noMatch": "일치하는 스탬프가 없습니다"
     }
   }
 }

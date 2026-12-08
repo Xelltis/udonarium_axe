@@ -2,6 +2,7 @@ import { AuthorityEvent } from '@axe/core/network/server/server-protocol';
 import type { GameObject, ObjectContext } from '@axe/core/sync/game-object';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { isReplayBoardSourceAlias } from '@axe/domain/replay/replay-board-kinds';
 import { canMergeReplayEvents, mergeReplayEvents } from '@axe/domain/replay/replay-coalescer';
 import { cloneSyncData, type SyncData, syncValueOf } from '@axe/domain/replay/replay-diff';
 import {
@@ -20,16 +21,21 @@ import {
   interpretObjectRemove,
   interpretSignal,
   isIgnoredReplayEvent,
-  isRecordableKind,
+  isRecordableDraft,
   type ReplayDraft,
   shouldDiffObjectChange,
 } from '@axe/domain/replay/replay-interpreter';
 import { replayObjectSnapshotsOf } from '@axe/domain/replay/replay-keyframe';
 import { pieceOf, targetNameOf } from '@axe/domain/replay/replay-piece';
 import {
+  characterHeldIn,
+  describesReplayThing,
+  heldOfSyncData,
+  type ReplayHeld,
+  type ReplayHeldContext,
+  type ReplayParties,
   visibilityOfChatLine,
-  visibilityOfDisclosure,
-  visibilityOfSyncData,
+  visibilityOfEventOn,
 } from '@axe/domain/replay/replay-visibility';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 
@@ -39,6 +45,8 @@ export const REPLAY_BASELINE_GRACE_MS = 5_000;
 export const REPLAY_CLOCK_SKEW_MS = 2_000;
 const CHAT_ALIAS = 'chat';
 const PEER_CURSOR_ALIAS = 'PeerCursor';
+/** The detail of a change kept only to rebuild the board, as the detail kept is asked of it. */
+const BOARD_ONLY_DETAIL: Readonly<Record<string, unknown>> = { [REPLAY_CAUGHT_UP_FLAG]: true };
 
 /** What the builder reads of the room as it stands now. */
 export interface ReplayRoom {
@@ -50,6 +58,8 @@ export interface ReplayRoom {
   selfPeerId(): string;
   /** How much of what happens is kept, from now on. */
   detailLevel(): ReplayDetailLevel;
+  /** Who stands in which party in the room now, which says who sees through a piece in stealth. */
+  parties(): ReplayParties;
 }
 
 /**
@@ -102,6 +112,11 @@ export class ReplayEventBuilder {
   private readonly openPieceEvents = new Map<string, ReplayEvent>();
   /** The names of the pieces on the table when recording began, for naming one removed untouched. */
   private readonly namesAtStart = new Map<string, string>();
+  /** What the room is asked of to judge who may see a thing: its parties, and its characters as they stand. */
+  private readonly held: ReplayHeldContext = {
+    parties: () => this.room.parties(),
+    character: (identifier) => characterHeldIn(this.room.get(identifier)),
+  };
 
   constructor(private readonly room: ReplayRoom) {}
 
@@ -170,7 +185,7 @@ export class ReplayEventBuilder {
    * added to where it can be, or begun as a new one. Null where the detail kept leaves it out.
    */
   record(draft: ReplayDraft, sendFrom: string, at: number): ReplayStep | null {
-    if (!isRecordableKind(draft.kind, this.room.detailLevel())) return null;
+    if (!isRecordableDraft(draft, this.room.detailLevel())) return null;
 
     const actor = this.rememberActor(sendFrom);
     if (draft.targetIdentifier) this.rememberTarget(draft.targetIdentifier);
@@ -286,6 +301,9 @@ export class ReplayEventBuilder {
       after,
     });
     if (!draft) return null;
+    if (this.keepsOnlyForTheBoard(draft, context.aliasName, context.identifier)) {
+      draft.detail[REPLAY_CAUGHT_UP_FLAG] = true;
+    }
     if (!before && this.notePart(context.identifier, after, draft) && this.foldPartArrival(context.identifier, draft)) {
       return null;
     }
@@ -297,6 +315,23 @@ export class ReplayEventBuilder {
       if (again || (!fresh && sendFrom === this.room.authorityPeerId())) draft.detail[REPLAY_CAUGHT_UP_FLAG] = true;
     }
     return this.record(draft, this.actorOf(context.aliasName, after, sendFrom, draft.detail['revealed'] === true), at);
+  }
+
+  /**
+   * Whether a change is kept only so the recorded board can be rebuilt with it: a bare change, which
+   * the detail kept would otherwise leave out, to anything the board is drawn from or read against
+   * (`isReplayBoardSourceAlias`), or to a part of such a thing, as the picture a character's sheet picks
+   * is. Every field of such a change is kept, so whatever of it the board reads, now or later, reaches
+   * the board; it is told as no event of its own.
+   */
+  private keepsOnlyForTheBoard(draft: ReplayDraft, aliasName: string, identifier: string): boolean {
+    const level = this.room.detailLevel();
+    if (isRecordableDraft(draft, level) || !isRecordableDraft({ ...draft, detail: BOARD_ONLY_DETAIL }, level)) {
+      return false;
+    }
+    if (isReplayBoardSourceAlias(aliasName)) return true;
+    const piece = pieceOf(this.room.get(identifier));
+    return piece !== null && isReplayBoardSourceAlias(piece.aliasName);
   }
 
   /**
@@ -391,7 +426,14 @@ export class ReplayEventBuilder {
   private noteRemovedVisibility(identifier: string, owner: string | undefined): void {
     const holder = owner || identifier;
     const shadow = this.shadows.get(holder);
-    const visibility = shadow ? visibilityOfSyncData(shadow) : this.lastVisibility.get(holder);
+    const parent = shadow ? this.room.get(String(shadow['parentIdentifier'] ?? '')) : null;
+    const visibility = shadow
+      ? visibilityOfEventOn(
+          heldOfSyncData(shadow, parent, this.room.get(holder)?.aliasName),
+          { part: holder !== identifier, detail: {} },
+          this.held
+        )
+      : this.lastVisibility.get(holder);
     if (visibility) this.lastVisibility.set(identifier, visibility);
   }
 
@@ -481,18 +523,24 @@ export class ReplayEventBuilder {
     // Taken out of the room before the word arrived, it is judged as it was last seen.
     if (!object) return (target && this.lastVisibility.get(target)) || PUBLIC_VISIBILITY;
     // A part such as a piece's HP has no disclosure of its own and is kept as its piece is.
-    const holder = (isDisclosable(object) ? object : pieceOf(object)) as Disclosing | null;
-    const visibility = visibilityOfDisclosure(holder?.disclosureMode, holder?.disclosureUserIds);
+    const holder = (isDisclosable(object) ? object : pieceOf(object)) as ReplayHeld | null;
+    if (namesPieceInPassing(draft, holder)) return PUBLIC_VISIBILITY;
+    const visibility = visibilityOfEventOn(holder, { part: holder !== object, detail: draft.detail }, this.held);
     if (target) this.lastVisibility.set(target, visibility);
     return visibility;
   }
 }
 
-interface Disclosing {
-  disclosureMode?: unknown;
-  disclosureUserIds?: unknown;
-}
-
 function isDisclosable(object: unknown): boolean {
   return typeof object === 'object' && object !== null && 'disclosureMode' in object;
+}
+
+/**
+ * Whether an event names a piece set out on the board only in passing, as whose turn it is does
+ * (`describesReplayThing`): such a line is the room's to read, as the table tells the whole room whose
+ * turn it is, and only the name in it is kept, as the recording is read back, from whoever the table
+ * keeps the piece from.
+ */
+export function namesPieceInPassing(draft: Pick<ReplayDraft, 'kind'>, holder: unknown): boolean {
+  return !describesReplayThing(draft.kind) && holder instanceof TabletopObject;
 }

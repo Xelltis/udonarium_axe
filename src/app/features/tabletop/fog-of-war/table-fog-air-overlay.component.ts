@@ -67,7 +67,7 @@ export class TableFogAirOverlayComponent {
 
   readonly sheets = computed<Sheet[]>(() => {
     const vision = this.visionService.overlayVision();
-    const table = this.tabletopService.currentTableVersion();
+    const table = this.tabletopService.currentTableFields();
     if (!vision?.fogEnabled || table.gridSize <= 0) return [];
     const widthPx = table.width * table.gridSize;
     const heightPx = table.height * table.gridSize;
@@ -99,7 +99,7 @@ export class TableFogAirOverlayComponent {
         untracked(() => this.tableVeil.forgetFogAir());
         return;
       }
-      const table = this.tabletopService.currentTableVersion();
+      const table = this.tabletopService.currentTableFields();
       for (let i = 0; i < canvases.length && i < sheets.length; i++) {
         paintFogAirSheet(canvases[i].nativeElement, vision, table.gridSize, i);
       }

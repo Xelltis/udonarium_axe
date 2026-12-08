@@ -4,6 +4,7 @@ import {
   computed,
   inject,
   Injectable,
+  Injector,
   reflectComponentType,
   Signal,
   signal,
@@ -11,14 +12,18 @@ import {
   untracked,
   ViewContainerRef,
 } from '@angular/core';
+import { mayOpenWindowAbout, withdrawWhenOutOfSight } from '@axe/application/ui/out-of-sight-windows';
 import { LOAD_FAILURE_NOTICE, PANEL_FRAME_COMPONENT } from '@axe/application/ui/overlay-components';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { isTabbablePanel } from '@axe/application/ui/panel-drag-helpers';
+import { injectorHoldingDialogs } from '@axe/application/ui/window-dialogs';
 import { EventChannel } from '@axe/core/event/event-channel';
 import { Logger } from '@axe/core/logging/logger';
+import { GameObject } from '@axe/core/sync/game-object';
 import { clamp } from '@axe/core/util/clamp';
 import { CardStack } from '@axe/domain/card/card-stack';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
+import type { DockPlace, DockSide, PanelDocking } from '@axe/domain/ui/panel-dock';
 
 export type PanelRotationDegrees = 0 | 90 | 180 | 270;
 
@@ -52,8 +57,11 @@ export interface PanelFrameControl {
   icon: string;
   label: string;
   press: (panel: PanelService) => void;
-  /** Whether it is drawn just now; always, where this is left out. Read as a signal, so it can come and go. */
-  shown?: () => boolean;
+  /**
+   * Whether it is drawn just now on the panel its frame is showing, which it is handed; always, where
+   * this is left out. Read as a signal, so it can come and go.
+   */
+  shown?: (panel: PanelService) => boolean;
 }
 
 /** A panel's size in pixels. */
@@ -112,10 +120,12 @@ export interface PanelOption {
   single?: string;
 
   /**
-   * Asked when a panel fetched with `openLazy` arrives: it opens only while this says so, as for
-   * the thing it is about, deleted while the panel was on its way.
+   * The thing in the room the panel is about, as a piece's sheet is about the piece. A panel fetched
+   * with `openLazy` opens only while the thing is still in the room and this seat may know of it, and
+   * a panel about something is withdrawn once this seat may no longer know of it (see
+   * `PanelService.about`).
    */
-  stillWanted?: () => boolean;
+  about?: GameObject;
 
   /**
    * The name the panel can be opened again by, for whatever keeps which panels stand where. Left
@@ -130,6 +140,17 @@ export interface PanelBox {
   readonly top: number;
   readonly width: number;
   readonly height: number;
+}
+
+/**
+ * How a frame stands floating on the table, which the panels it holds take with them where they are
+ * moved out to another window: the box it floats at, whether it is folded to its bar, and its
+ * quarter-turn. Panels coming back stand in a frame posed as the one they left (see `PanelFrame.pose`).
+ */
+export interface PanelPose {
+  readonly box: PanelBox;
+  readonly folded: boolean;
+  readonly rotation: PanelRotationDegrees;
 }
 
 /** A panel on its way from one frame to another. What it holds belongs to the frame. */
@@ -161,8 +182,6 @@ export interface PanelFrame {
   panelCount: () => number;
   /** How big the frame is standing right now, which a panel's own remembered size is not. */
   frameSize: () => { width: number; height: number };
-  /** Where the frame is standing right now, read off the screen rather than off the panel. */
-  framePlace: () => { left: number; top: number };
   /** The document the frame is drawn in, which is another window's once it has been taken out. */
   frameDocument: () => Document;
   /** The frame goes, whatever it is holding. */
@@ -190,8 +209,16 @@ export interface PanelFrame {
   isAtRest: () => boolean;
   /** Where the frame stands and how large it is at rest, whatever way it shows its panel just now. */
   restingBox: () => PanelBox;
-  /** Whether it is folded to its bar. */
+  /**
+   * How the frame stands floating, whatever way it shows its panels just now: at the box it stood at
+   * before it was docked, while it is docked, and at the box it comes back to, while it fills the
+   * screen or is shrunk to its content; folded or not, and turned as it keeps.
+   */
+  pose: () => PanelPose;
+  /** Whether it is folded to its bar, read as a signal. */
   isFolded: () => boolean;
+  /** Whether it is shrunk to its content, read as a signal. */
+  isShrunk: () => boolean;
   /**
    * Stands a frame at rest at a box, folded to its bar or not, in front of the other panels: kept
    * inside the window and no smaller than any panel it holds allows, with no word to its panels of
@@ -203,6 +230,23 @@ export interface PanelFrame {
   stackOrder: () => number;
   /** Brings the frame in front of the other panels as it is, neither unfolding it nor changing its tab. */
   raise: () => void;
+  /**
+   * Where the frame is docked at a side of the screen, and the box it stood at before, floating;
+   * null while it floats. Read as a signal. A frame comes away from its side by itself once it holds
+   * a panel that may not be docked, as one turned see-through.
+   */
+  docking: () => PanelDocking | null;
+  /**
+   * Docks the frame at a place of a column at a side of the screen, or under the panel docked at a
+   * side where only the side is given, behind every panel that floats: unfolded, or folded to its
+   * bar where `folded` asks and the panel beside it is not. `before` is the box it stands at once it
+   * comes away again: its box at rest, where that is left out. Answers whether it docked: not where
+   * it may not be docked just now, the docking code is not at hand, or the column holds as many
+   * panels as it may.
+   */
+  dockAt: (at: DockSide | DockPlace, before?: PanelBox, folded?: boolean) => boolean;
+  /** Takes the frame off the side it is docked at, back to the box it stood at before, in front of the other panels. */
+  undock: () => void;
 }
 
 type PanelServiceAssignableKey =
@@ -221,13 +265,24 @@ type PanelServiceAssignableKey =
   | 'frameless'
   | 'leastSize';
 
+/** The least a panel may be made high where it is opened saying nothing of it. */
+export const PANEL_LEAST_HEIGHT_PX = 100;
+
 @Injectable()
 export class PanelService {
   private readonly overlays = inject(OverlayLayers);
   private readonly document = inject(DOCUMENT);
   /** Told when the code of a panel opened by `openLazy` cannot be fetched. */
   private readonly loadFailureNotice = inject(LOAD_FAILURE_NOTICE);
-  private frame: PanelFrame | null = null;
+  private readonly injector = inject(Injector);
+  /** The frame this panel stands in, followed as it moves from one frame to another; null once it is closed. */
+  private readonly heldIn = signal<PanelFrame | null>(null);
+  private get frame(): PanelFrame | null {
+    return this.heldIn();
+  }
+  private set frame(frame: PanelFrame | null) {
+    this.heldIn.set(frame);
+  }
   private actionRotationDegrees: PanelRotationDegrees = 0;
   private static readonly singles = new Map<string, PanelService>();
   /** The single names asked for and not arrived yet, each with the latest request for it. */
@@ -245,8 +300,31 @@ export class PanelService {
   private static readonly standing = new Set<PanelService>();
   /** Bumped whenever a panel comes to stand or goes, so that `standingPanels` can be followed. */
   private static readonly standingVersion = signal(0);
+  /** The frames put up in each layer, in the order they were put up, each until it goes (see `framesIn`). */
+  private static readonly framesByLayer = new Map<ViewContainerRef, Set<PanelFrame>>();
   /** The name this panel can be opened again by, empty for one that has none (see `PanelOption.reopenAs`). */
   reopenName = '';
+  /**
+   * The thing in the room this panel is about, or null for one about nothing in particular: set from
+   * `PanelOption.about` as it opens, and by content that comes to show something else, as a palette
+   * switched to another piece does.
+   *
+   * The panel is withdrawn once this seat may no longer know of the thing: the master puts it out of
+   * sight, or puts away what holds it, while this seat is neither the master nor the one who owns it;
+   * the seat stops being the master; or the thing passes to another owner while it is away. A master
+   * looking at the table as a player would keeps theirs. It does not open again once the thing comes
+   * back into sight.
+   */
+  readonly about = signal<GameObject | null>(null);
+  private withdrawnOutOfSight = false;
+  /**
+   * Whether the panel was withdrawn because this seat may no longer know of what it is about (see
+   * `about`). What the content left half typed is then let go of as it goes, rather than written as it
+   * is when the reader closes the panel.
+   */
+  get isWithdrawn(): boolean {
+    return this.withdrawnOutOfSight;
+  }
   private readonly _title = signal('');
   /** The title shown in the panel's title bar. */
   get title(): string {
@@ -269,7 +347,7 @@ export class PanelService {
   width: number = 100;
   height: number = 100;
   minWidth: number = 100;
-  minHeight: number = 100;
+  minHeight: number = PANEL_LEAST_HEIGHT_PX;
   isCutIn: boolean = false;
   cutInIdentifier: string = '';
   /** Zero for a panel that takes its turn among the others, which is nearly all of them. */
@@ -285,10 +363,18 @@ export class PanelService {
   frameless: boolean = false;
   /** The least size the panel's content needs, as {@link PanelOption.leastSize} gives it; null for none. */
   leastSize: (() => PanelSize | null) | null = null;
-  /** Whether the panel is folded to its title bar. */
-  readonly isMinimized = signal(false);
-  /** Whether the panel is shrunk to its content, which the content asks for with `shrinkRequest$`. */
-  readonly isShrunk = signal(false);
+  /**
+   * Whether the panel is folded to its title bar: whether the frame it stands in is, read from that
+   * frame as it folds and unfolds, by whatever way, and as the panel moves from one frame to another.
+   * False while it stands in none.
+   */
+  readonly isMinimized: Signal<boolean> = computed(() => this.heldIn()?.isFolded() ?? false);
+  /**
+   * Whether the panel is shrunk to its content, which the content asks for with `shrinkRequest$`:
+   * whether the frame it stands in is, read from that frame as it shrinks and is let out, and as the
+   * panel moves from one frame to another. False while it stands in none.
+   */
+  readonly isShrunk: Signal<boolean> = computed(() => this.heldIn()?.isShrunk() ?? false);
   /**
    * Whether the panel, shrunk to its content, stands as wide as the content is, as the turn order
    * laid across does, rather than as the narrow bar every shrunk panel is. The content says so.
@@ -477,6 +563,9 @@ export class PanelService {
    * window, and anywhere else on the table. A `single` name closes the panel already holding it
    * first. A rotation set by `runWithInitialRotation` applies when the option names none, and the
    * position is kept inside the viewport. The panel is among `standingPanels` until its content goes.
+   * One opened `about` a thing this seat may not know of is withdrawn at once (see `about`). A
+   * `single` panel opened again while the one it replaces stands docked at a side takes that one's
+   * place in its frame, and is brought forward there, docked still.
    */
   open<T>(childComponent: Type<T>, option?: PanelOption, parentViewContainerRef?: ViewContainerRef): T {
     const windowLayer = parentViewContainerRef ? null : this.windowLayer();
@@ -484,15 +573,19 @@ export class PanelService {
     if (!parentViewContainerRef) {
       parentViewContainerRef = windowLayer ?? this.overlays.mainLayer();
     }
-    const injector = parentViewContainerRef.injector;
+    const ended = new AbortController();
+    const injector = injectorHoldingDialogs(parentViewContainerRef.injector, ended.signal);
 
-    if (option?.single) PanelService.singles.get(option.single)?.close();
+    const replaced = option?.single ? PanelService.singles.get(option.single) : undefined;
+    const dockedHome = replaced?.frame?.docking() ? replaced.frame : null;
+    if (!dockedHome) replaced?.close();
 
     const panelComponentRef = parentViewContainerRef.createComponent(this.panelFrame(parentViewContainerRef), {
       index: parentViewContainerRef.length,
       injector,
     });
     panelComponentRef.instance.claimSelf(panelComponentRef);
+    PanelService.holdInLayer(parentViewContainerRef, panelComponentRef);
 
     const childPanelService: PanelService = panelComponentRef.injector.get(PanelService);
     childPanelService.frame = panelComponentRef.instance;
@@ -510,11 +603,22 @@ export class PanelService {
       PanelService.noteSingles();
     }
     childPanelService.reopenName = option?.reopenAs ?? '';
+    childPanelService.about.set(option?.about ?? null);
+    const stopWatchingSight = withdrawWhenOutOfSight(
+      childPanelService.injector,
+      () => {
+        const about = childPanelService.about();
+        return about ? [about] : [];
+      },
+      () => childPanelService.withdraw()
+    );
     PanelService.standing.add(childPanelService);
     PanelService.standingVersion.update((version) => version + 1);
     // Hung on the body rather than on the frame, since a panel may outlive the frame it was
     // opened in without ever having gone away.
     bodyComponentRef.onDestroy(() => {
+      stopWatchingSight();
+      ended.abort();
       childPanelService.frame = null;
       if (PanelService.standing.delete(childPanelService)) {
         PanelService.standingVersion.update((version) => version + 1);
@@ -525,8 +629,29 @@ export class PanelService {
         PanelService.noteSingles();
       }
     });
+    if (replaced && dockedHome) PanelService.replaceDocked(replaced, dockedHome, childPanelService);
 
     return bodyComponentRef.instance as T;
+  }
+
+  /**
+   * Puts a panel just opened in the place of the one it replaces in a docked frame, and brings it
+   * forward there, then closes the one replaced. A panel that may not stand there, as one opened in
+   * a window of its own, is left in its own frame, and the one replaced is closed all the same.
+   */
+  private static replaceDocked(replaced: PanelService, home: PanelFrame, panel: PanelService): void {
+    const own = panel.frame;
+    if (own && panel.isTabbable && own.frameDocument() === home.frameDocument()) {
+      for (const handoff of own.handOverAll()) home.takeIn(handoff);
+      own.dismissFrame();
+      const order = home
+        .heldPanels()
+        .filter((held) => held !== panel)
+        .map((held) => (held === replaced ? panel : held));
+      home.arrangeTabs(order, panel);
+      home.bringForward(panel);
+    }
+    replaced.close();
   }
 
   /**
@@ -542,6 +667,7 @@ export class PanelService {
       injector: parent.injector,
     });
     panelComponentRef.instance.claimSelf(panelComponentRef);
+    PanelService.holdInLayer(parent, panelComponentRef);
     if (option) {
       this.applyPanelOption(panelComponentRef, panelComponentRef.injector.get(PanelService), option);
     }
@@ -549,13 +675,33 @@ export class PanelService {
   }
 
   /**
+   * The frames standing in a layer, in the order they were put up there; none for a layer that holds
+   * none. A window of its own draws its panels in the one frame of a layer of its own, which is how
+   * that frame is found to take more panels in.
+   */
+  framesIn(layer: ViewContainerRef): readonly PanelFrame[] {
+    return [...(PanelService.framesByLayer.get(layer) ?? [])];
+  }
+
+  /** Counts a frame among those standing in the layer it was put up in, until it goes. */
+  private static holdInLayer(layer: ViewContainerRef, ref: ComponentRef<PanelFrame>): void {
+    const held = PanelService.framesByLayer.get(layer) ?? new Set<PanelFrame>();
+    held.add(ref.instance);
+    PanelService.framesByLayer.set(layer, held);
+    ref.onDestroy(() => {
+      held.delete(ref.instance);
+      if (held.size === 0 && PanelService.framesByLayer.get(layer) === held) PanelService.framesByLayer.delete(layer);
+    });
+  }
+
+  /**
    * Fetches a panel component and opens it once it arrives, running `setup` on the instance.
    *
    * A `single` name counts as open while the code is on its way, so `closeSingle` in the meantime
    * stops it opening at all, and asking for it again meanwhile has the latest request open in place
-   * of the earlier. A panel no longer `stillWanted` once it arrives opens nothing. A failed fetch is
-   * logged, opens nothing and goes to `loadFailureNotice`; a panel that arrives but fails to open
-   * is only logged.
+   * of the earlier. A panel `about` a thing gone from the room, or kept from this seat, by the time it
+   * arrives opens nothing. A failed fetch is logged, opens nothing and goes to `loadFailureNotice`; a
+   * panel that arrives but fails to open is only logged.
    */
   openLazy<T>(
     factory: () => Promise<Type<T>>,
@@ -583,7 +729,7 @@ export class PanelService {
             if (!isLatest()) return;
             PanelService.opening.delete(single);
           }
-          if (option?.stillWanted && !option.stillWanted()) return;
+          if (option?.about && !mayOpenWindowAbout(option.about, this.injector)) return;
 
           const instance = this.open(childComponent, inheritedOption, parentViewContainerRef);
           setup?.(instance);
@@ -750,6 +896,12 @@ export class PanelService {
     this.frame = frame;
     // Which frame a panel stands in is part of what `standingPanels` is followed for.
     PanelService.standingVersion.update((version) => version + 1);
+  }
+
+  /** Puts this panel away unwritten, as one about something this seat may no longer know of (see `about`). */
+  private withdraw(): void {
+    this.withdrawnOutOfSight = true;
+    this.close();
   }
 
   /** Puts this panel away through its frame. Does nothing once it is already closed. */

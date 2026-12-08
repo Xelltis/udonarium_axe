@@ -1,6 +1,7 @@
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ReplayPreferenceService } from '@axe/application/replay/replay-preference.service';
+import { partiesInRoom } from '@axe/application/replay/replay-room-parties';
 import { Logger } from '@axe/core/logging/logger';
 import { Network } from '@axe/core/network/network';
 import { isNetworkIsolated } from '@axe/core/network/network-isolation';
@@ -19,6 +20,7 @@ import {
   type ReplayManifest,
 } from '@axe/domain/replay/replay-event';
 import { ReplayEventBuilder, type ReplayStep } from '@axe/domain/replay/replay-event-builder';
+import { countToldReplayEvents, isToldReplayEvent } from '@axe/domain/replay/replay-event-category';
 import { encodeReplayKeyframe, replayObjectSnapshotsOf } from '@axe/domain/replay/replay-keyframe';
 
 export const REPLAY_CHUNK_EVENT_LIMIT = 500;
@@ -49,6 +51,7 @@ export class ReplayRecorderService {
     authorityPeerId: () => Network.authorityPeerId,
     selfPeerId: () => this.selfPeerId(),
     detailLevel: () => this.preference.detailLevel(),
+    parties: () => partiesInRoom(this.objectStore),
   });
 
   private readonly _isRecording = signal(false);
@@ -60,6 +63,12 @@ export class ReplayRecorderService {
   private readonly _roomName = signal('');
 
   readonly isRecording = this._isRecording.asReadonly();
+  /**
+   * How many of the recording's events are told as its lines (`countToldReplayEvents`), as the recording
+   * pill shows it, and as the list of recordings shows it once it is kept: those only rebuilding the
+   * board, as the parts arriving with a piece and a change kept for the board alone, are kept but not
+   * counted.
+   */
   readonly eventCount = this._eventCount.asReadonly();
   readonly startedAt = this._startedAt.asReadonly();
   readonly recentEvents = this._recentEvents.asReadonly();
@@ -260,7 +269,7 @@ export class ReplayRecorderService {
 
   private settle(event: ReplayEvent): void {
     this.buffer.push(event);
-    this._eventCount.update((count) => count + 1);
+    if (isToldReplayEvent(event)) this._eventCount.update((count) => count + 1);
     this.publishRecent();
     if (this.buffer.length >= REPLAY_CHUNK_EVENT_LIMIT) void this.flushBuffer();
   }
@@ -277,7 +286,7 @@ export class ReplayRecorderService {
       index: this.chunkIndex++,
       seqStart: events[0].seq,
       seqEnd: events[events.length - 1].seq,
-      eventCount: events.length,
+      eventCount: countToldReplayEvents(events),
       byteSize: bytes.byteLength,
     };
     this.chunks.push(chunk);

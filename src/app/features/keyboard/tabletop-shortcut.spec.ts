@@ -8,7 +8,9 @@ describe('tabletopKeyDown', () => {
     typing: false,
     composing: false,
     chord: false,
+    alt: false,
     shift: false,
+    code: '',
   };
 
   it('aims at the picked pieces on T', () => {
@@ -18,6 +20,24 @@ describe('tabletopKeyDown', () => {
 
   it('takes every aim away on Shift+T', () => {
     expect(tabletopKeyDown('T', { ...idle, shift: true })).toBe('clearTargets');
+  });
+
+  it('aims at every piece on the table on Alt+T, and at every piece on a side on Alt+Shift+T, by where the T stands', () => {
+    const alt = { ...idle, alt: true, code: 'KeyT' };
+
+    expect(tabletopKeyDown('t', alt)).toBe('targetAll');
+    expect(tabletopKeyDown('†', alt)).toBe('targetAll');
+    expect(tabletopKeyDown('T', { ...alt, shift: true })).toBe('targetSide');
+    expect(tabletopKeyDown('t', { ...alt, focus: 'pressed' })).toBeNull();
+    expect(tabletopKeyDown('t', { ...alt, chord: true })).toBeNull();
+  });
+
+  it('reads no other key with Alt down', () => {
+    const alt = { ...idle, alt: true };
+
+    expect(tabletopKeyDown('g', { ...alt, code: 'KeyG' })).toBeNull();
+    expect(tabletopKeyDown('m', { ...alt, code: 'KeyM' })).toBeNull();
+    expect(tabletopKeyDown('Tab', { ...alt, code: 'Tab' })).toBeNull();
   });
 
   it('switches who the picked pieces are disclosed to on G', () => {
@@ -79,8 +99,10 @@ describe('the table’s lines on the list of keys', () => {
         modal: false,
         typing: false,
         composing: false,
-        chord: !!(probe.ctrl || probe.alt),
+        chord: !!probe.ctrl,
+        alt: !!probe.alt,
         shift: !!probe.shift,
+        code: probe.code ?? '',
       };
       expect(tabletopKeyDown(probe.key ?? '', context)).toBe(probe.command);
     });

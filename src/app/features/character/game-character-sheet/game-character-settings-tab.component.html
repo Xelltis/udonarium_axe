@@ -49,6 +49,52 @@
     >
       <i class="material-icons">person_pin</i>{{ 'feature.inventory.settingsTab.pieceSetting' | transloco }}
     </div>
+    <div
+      class="mb-1 flex flex-col gap-1"
+      [title]="'feature.inventory.settingsTab.pieceSizeHint' | transloco"
+      data-testid="piece-size"
+    >
+      <div class="flex items-center gap-1.5 text-[0.82em]">
+        <span class="text-ui-muted min-w-[6em] shrink-0 text-[0.85em] whitespace-nowrap">{{
+          'feature.inventory.settingsTab.pieceSize' | transloco
+        }}</span>
+        <span
+          class="text-ui-text ml-auto shrink-0 text-[0.85em] whitespace-nowrap tabular-nums"
+          data-testid="piece-size-cells"
+          >{{ 'feature.inventory.settingsTab.pieceSizeCells' | transloco: { cells: pieceSize() } }}</span
+        >
+      </div>
+      <div
+        class="flex items-center gap-1.5 text-[0.82em] [&_input[type=range]]:min-w-0 [&_input[type=range]]:flex-[1_1_0]"
+      >
+        <input
+          type="range"
+          name="pieceSizeRange"
+          [min]="pieceSizeMin"
+          [max]="pieceSizeMax"
+          [step]="pieceSizeStep"
+          [value]="pieceSizeShown()"
+          [disabled]="isReadOnly()"
+          [attr.aria-label]="'feature.inventory.settingsTab.pieceSize' | transloco"
+          (input)="onPieceSizeInput($event)"
+          (change)="onPieceSizeChange($event)"
+          data-testid="piece-size-range"
+        />
+        <input
+          class="bg-ui-input border-ui-border-input text-ui-text rounded-ui-sm w-[4.5em] border border-solid px-1.25 py-0.5 text-right text-[0.82em]"
+          type="number"
+          name="pieceSize"
+          [min]="pieceSizeMin"
+          [max]="pieceSizeMax"
+          [step]="pieceSizeStep"
+          [value]="pieceSizeShown()"
+          [disabled]="isReadOnly()"
+          [attr.aria-label]="'feature.inventory.settingsTab.pieceSize' | transloco"
+          (change)="onPieceSizeChange($event)"
+          data-testid="piece-size-number"
+        />
+      </div>
+    </div>
     <label
       class="text-ui-muted inline-flex cursor-pointer items-center gap-1.25 text-[0.82em] select-none [&_input[type=checkbox]]:cursor-pointer [&_input[type=checkbox]]:[accent-color:var(--ui-accent)]"
     >
@@ -308,6 +354,62 @@
       <i class="material-icons">view_in_ar</i>{{ 'ui.pieceModel.model' | transloco }}
     </div>
     <piece-model-fields [target]="character()" />
+  </div>
+
+  @let shownEffects = pictureEffectsShown();
+  <div
+    class="bg-ui-elevated border-ui-border-panel flex flex-col gap-1.5 rounded-sm border border-solid px-3 py-2.5"
+    data-testid="settings-picture-effects"
+  >
+    <div
+      class="border-ui-border-panel text-ui-accent mt-0 mb-2 flex items-center gap-1.25 border-b border-solid pb-1.25 text-[0.72em] font-semibold tracking-[0.06em] uppercase [&_.material-icons]:text-[14px]!"
+    >
+      <i class="material-icons">auto_awesome</i>{{ 'feature.character.pictureEffect.menu' | transloco }}
+    </div>
+    @if (shownEffects.labels.length > 0) {
+      <ul
+        class="m-0 flex list-none flex-wrap items-center gap-1 p-0 text-[0.82em]"
+        data-testid="settings-picture-effect-list"
+      >
+        @if (shownEffects.preset) {
+          <li class="text-ui-text font-semibold">
+            {{ 'feature.character.pictureEffect.preset.' + shownEffects.preset | transloco }}
+          </li>
+        }
+        @for (label of shownEffects.labels; track label.kind) {
+          <li
+            class="border-ui-border-panel text-ui-text inline-flex items-center gap-1 rounded-full border border-solid px-2 py-px"
+            [title]="
+              label.named ? ('feature.character.pictureEffect.colour.' + label.colour | transloco) : label.colour
+            "
+          >
+            @if (label.css) {
+              <span class="size-2.5 shrink-0 rounded-full" aria-hidden="true" [style.background]="label.css"></span>
+            }
+            {{ 'feature.character.pictureEffect.kind.' + label.kind | transloco }}
+          </li>
+        }
+      </ul>
+    } @else {
+      <span class="text-ui-muted text-[0.82em]" data-testid="settings-picture-effect-none">{{
+        'feature.character.pictureEffect.panel.none' | transloco
+      }}</span>
+    }
+    @if (shownEffects.isPart) {
+      <span class="text-ui-muted text-[0.78em]">{{
+        'feature.character.pictureEffect.partFollowsBody' | transloco
+      }}</span>
+    }
+    @if (shownEffects.mayChange) {
+      <button
+        class="text-ui-text border-ui-border-panel hover:border-ui-accent hover:text-ui-accent inline-flex cursor-pointer items-center gap-1 self-start rounded-xs border border-solid bg-transparent px-2 py-px text-[0.78em] leading-[1.6] [&_.material-icons]:text-[14px]!"
+        type="button"
+        (click)="openPictureEffects()"
+        data-testid="settings-picture-effect-open"
+      >
+        <i class="material-icons">tune</i>{{ 'feature.character.pictureEffect.chooseInDetail' | transloco }}
+      </button>
+    }
   </div>
 
   @if (legacyCheckTableCount() > 0) {

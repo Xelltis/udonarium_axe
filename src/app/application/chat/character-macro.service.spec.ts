@@ -3,6 +3,7 @@ import { ActiveChatTabService } from '@axe/application/chat/active-chat-tab.serv
 import { CharacterMacroService } from '@axe/application/chat/character-macro.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
+import { sendMessage$ } from '@axe/core/event/domain-events';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
@@ -294,6 +295,117 @@ describe('CharacterMacroService', () => {
 
       expect(sendMessage.mock.calls.map((call: unknown[]) => call[1])).toEqual(['&RS/効果/3']);
       expect(TurnState.instance.round).toBe(0);
+    });
+  });
+
+  describe('a line counting the pieces it goes to', () => {
+    let speaker: GameCharacter;
+    let rolled: string[];
+    let off: () => void;
+
+    beforeEach(() => {
+      sendMessage.mockRestore();
+      PeerCursor.createMyCursor();
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      speaker = character('術者');
+      rolled = [];
+      off = sendMessage$.subscribe((event) => {
+        const target = event.messageTarget;
+        rolled.push(target?.text ?? '', ...(target?.alike ?? []).map((alike) => alike.text));
+      });
+    });
+
+    afterEach(() => {
+      off();
+      PeerCursor.myCursor = null!;
+    });
+
+    function marked(...names: string[]): GameCharacter[] {
+      return names.map((name) => markOnTable(character(name)));
+    }
+
+    it('comes to every piece marked in each line a `t:` line sends one at a time', () => {
+      marked('ゴブリンA', 'ゴブリンB');
+      character('見ているだけ');
+
+      const said = service.send(speaker, '2d6+{対象数} 攻撃 :MP-{対象数}*2 t:', { tab });
+
+      expect(said?.text).toBe('2d6+2 攻撃 :MP-2*2 [ゴブリンA]\n2d6+2 攻撃 [ゴブリンB]');
+      expect(rolled.map((text) => text.trim())).toEqual(['2d6+2 攻撃 :MP-2*2', '2d6+2 攻撃']);
+    });
+
+    it('comes to all of them in every line a `t:範囲` line is split into for them', () => {
+      const [first, second, third] = marked('ゴブリンA', 'ゴブリンB', 'ゴブリンC');
+      first.chatPalette!.setPalette('//防護=0');
+      second.chatPalette!.setPalette('//防護=1');
+      third.chatPalette!.setPalette('//防護=2');
+
+      const said = service.send(speaker, '2d6+{対象数}+t{防護} 魔法行使 t:範囲', { tab });
+
+      expect(said?.text).toBe('2d6+3+0 魔法行使 [ゴブリンA、ゴブリンB、ゴブリンC]');
+      expect(rolled).toEqual(['2d6+3+0 魔法行使', '2d6+3+0 魔法行使', '2d6+3+1 魔法行使', '2d6+3+2 魔法行使']);
+    });
+
+    it('comes to the pieces a `t{}` line reads from, aimed at them by naming their value', () => {
+      const pieces = marked('ゴブリンA', 'ゴブリンB', 'ゴブリンC');
+      for (const piece of pieces) piece.chatPalette!.setPalette('//弱点=4');
+
+      const said = service.send(speaker, '2d6>=t{弱点} 見破る {対象数}体', { tab });
+
+      expect(said?.text.split('\n')).toEqual([
+        '2d6>=4 見破る 3体 [ゴブリンA]',
+        '2d6>=4 見破る 3体 [ゴブリンB]',
+        '2d6>=4 見破る 3体 [ゴブリンC]',
+      ]);
+    });
+
+    it('comes to every piece on the table in a line written with `ta`, marked or not', () => {
+      marked('ゴブリンA');
+      character('ゴブリンB');
+
+      const said = service.send(speaker, '2d6+{対象数} 祝福 ta:', { tab });
+
+      expect(said?.text.split('\n')).toEqual(['2d6+3 祝福 [術者]', '2d6+3 祝福 [ゴブリンA]', '2d6+3 祝福 [ゴブリンB]']);
+    });
+
+    it('comes to the pieces on the speaker’s side in a line written with `tc`', () => {
+      character('僧侶');
+      character('ゴブリン').isNpc = true;
+
+      const said = service.send(speaker, '2d6+{対象数} 呪歌 tc:範囲', { tab });
+
+      expect(said?.text).toBe('2d6+2 呪歌 [術者、僧侶]');
+    });
+
+    it('comes to the pieces drawn in a line with a draw', () => {
+      marked('ゴブリンA', 'ゴブリンB', 'ゴブリンC');
+
+      const said = service.send(speaker, '2d6+{対象数} 攻撃 t:rand2', { tab });
+
+      expect(said?.text.split('\n').map((line) => line.replace(/ \[.*\]$/, ''))).toEqual(['2d6+2 攻撃', '2d6+2 攻撃']);
+    });
+
+    it('comes to the pieces the caller names in place of those marked', () => {
+      marked('ゴブリンA', 'ゴブリンB', 'ゴブリンC');
+      const named = [character('オーク')];
+
+      const said = service.send(speaker, ':MP-{対象数} t:HP-1', { tab, targets: named });
+
+      expect(said?.text).toBe(':MP-1 t:HP-1 [オーク]');
+    });
+
+    it('comes to nought in a line aimed at nobody, with pieces marked or none', () => {
+      marked('ゴブリンA');
+
+      expect(service.send(speaker, ':MP-{対象数}*2 祈る', { tab })?.text).toBe(':MP-0*2 祈る');
+      expect(rolled).toEqual([':MP-0*2 祈る']);
+    });
+
+    it("is answered first by the speaker's own item of that name, as `{目標値}` is", () => {
+      marked('ゴブリンA', 'ゴブリンB');
+      speaker.chatPalette!.setPalette('//対象数=5');
+
+      expect(service.send(speaker, '2d6+{対象数} t:範囲', { tab })?.text).toBe('2d6+5 [ゴブリンA、ゴブリンB]');
     });
   });
 });

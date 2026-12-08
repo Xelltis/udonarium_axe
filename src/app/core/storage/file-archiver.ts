@@ -3,6 +3,7 @@ import {
   emitFileLoaded,
   emitFilesTooLarge,
   emitImageDropped,
+  emitStampPackDropped,
   emitXmlLoaded,
   type FileTooLarge,
 } from '@axe/core/event/domain-events';
@@ -19,6 +20,7 @@ import * as MimeType from '@axe/core/storage/mime-type';
 import { MODEL_TYPE } from '@axe/core/storage/model-file';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ccfoliaRoomFolderOf } from '@axe/core/storage/room-archive';
+import { stampPackFolderOf } from '@axe/core/storage/stamp-pack-archive';
 import { createZipBlob, readZipEntries, ZipCodeUnavailableError } from '@axe/core/storage/zip-archive';
 import type { ZipEntry } from '@axe/core/storage/zip-archive-message';
 import { GameObject } from '@axe/core/sync/game-object';
@@ -37,11 +39,33 @@ interface LoadGuard extends GameObject {
   agreeInAdvance(): void;
   reset(): void;
   isLoadOk(): boolean;
+  mayTakeRoomOwn(): boolean;
   answerWithheldCheck(): boolean;
   answerCheck(): boolean;
 }
 
 const MEGA_BYTE = 1024 * 1024;
+
+/**
+ * What only a whole room is saved with, kept as the room's own: its settings, its lists and who
+ * added what. A seat the room keeps from bringing a room in is kept from these too.
+ */
+const ROOM_OWN_FILES: ReadonlySet<string> = new Set([
+  'config.xml',
+  'playlist.xml',
+  'assetowner.xml',
+  'imagelock.xml',
+  'summary.xml',
+  'ailment.xml',
+]);
+
+/** What is noted of the pictures, sounds and models a save carries, a piece saved on its own included. */
+const ASSET_NOTE_FILES: ReadonlySet<string> = new Set([
+  'imagetag.xml',
+  'imagelink.xml',
+  'audiotag.xml',
+  'modeltag.xml',
+]);
 
 /** The largest image a load takes in. */
 export const MAX_LOADED_IMAGE_BYTES = 2 * MEGA_BYTE;
@@ -55,6 +79,23 @@ const XML_MIME_TYPE = 'text/xml';
 /** The file a save keeps beside its data and hands along with it: the parts of a piece saved with it. */
 export const ALONG_DATA_FILE = 'parts.xml';
 const INTERNAL_DRAG_TYPE = 'application/x-axe-internal-drag';
+
+/** One listener a place files are dropped on is given, kept to be taken off it again. */
+type DropListener = readonly [
+  type: 'dragstart' | 'dragenter' | 'dragover' | 'drop',
+  listener: EventListener,
+  capture: boolean,
+];
+
+/** How a place added with {@link FileArchiver.addDropTarget} takes what is dropped on it. */
+export interface DropTargetOptions {
+  /**
+   * Whether a point within the place is a point on the page the table is drawn on, so a drop there
+   * hands on where it was let go of; true unless said. A panel's window of its own has no table
+   * under it, so what is dropped there is loaded with no drop point, as a load from a panel is.
+   */
+  readonly onTablePage?: boolean;
+}
 
 /** What a load found out as it went. */
 export interface LoadResult {
@@ -84,6 +125,8 @@ export type LoadCheck = 'ask' | 'agreed' | 'quiet';
 /** What one load carries along from file to file. */
 interface LoadRun {
   readonly tooLarge: FileTooLarge[];
+  /** The names of the pictures inside a zip that were over the size limit and were taken in made smaller. */
+  readonly shrunk: string[];
   /** Asked before each file inside a zip; once it answers false, the rest of the load is left. */
   readonly stillWanted: () => boolean;
   dataRead: boolean;
@@ -155,10 +198,8 @@ export class FileArchiver {
     return ObjectStore.instance.get<LoadGuard>('ReloadCheck');
   }
 
-  private callbackOnDragStart: ((this: HTMLElement, e: DragEvent) => void) | null = null;
-  private callbackOnDragEnter: ((this: HTMLElement, e: DragEvent) => void) | null = null;
-  private callbackOnDragOver: ((this: HTMLElement, e: DragEvent) => void) | null = null;
-  private callbackOnDrop: ((this: HTMLElement, e: DragEvent) => void) | null = null;
+  /** Every place files are taken from when dropped, with the listeners it was given. */
+  private readonly dropTargets = new Map<EventTarget, readonly DropListener[]>();
 
   private constructor() {}
 
@@ -169,39 +210,45 @@ export class FileArchiver {
    * ignored when they are dropped.
    */
   initialize() {
-    this.destroy();
-    this.addEventListeners();
+    this.addDropTarget(document.body);
   }
 
-  /** Lets go of the page again, which a test that started one has to be able to ask for. */
+  /**
+   * Lets go of every place files were taken from, the page and any window added, which a test that
+   * started one has to be able to ask for.
+   */
   destroy() {
-    this.removeEventListeners();
+    for (const target of [...this.dropTargets.keys()]) this.removeDropTarget(target);
   }
 
-  private addEventListeners() {
-    this.removeEventListeners();
-    this.callbackOnDragStart = (e) => this.onDragStart(e);
-    this.callbackOnDragEnter = (e) => this.onDragEnter(e);
-    this.callbackOnDragOver = (e) => this.onDragOver(e);
-    this.callbackOnDrop = (e) => this.onDrop(e);
-    document.body.addEventListener('dragstart', this.callbackOnDragStart as EventListener, true);
-    document.body.addEventListener('dragenter', this.callbackOnDragEnter as EventListener, false);
-    document.body.addEventListener('dragover', this.callbackOnDragOver as EventListener, false);
-    document.body.addEventListener('drop', this.callbackOnDrop as EventListener, false);
+  /**
+   * Starts taking files dropped on `target`, the page's body or the document of a window a panel was
+   * taken out into, and loading them with `load`, so a drop is taken in by the same rules wherever it
+   * lands. Dragging over it stops the browser opening the file in place of the page, and a drag begun
+   * inside it is marked as the app's own and left alone when it is dropped.
+   *
+   * Adding a place already added takes its earlier listeners off first, so no drop is taken twice;
+   * {@link removeDropTarget} takes them off again.
+   */
+  addDropTarget(target: EventTarget, options: DropTargetOptions = {}): void {
+    this.removeDropTarget(target);
+    const onTablePage = options.onTablePage ?? true;
+    const listeners: DropListener[] = [
+      ['dragstart', (e) => this.onDragStart(e as DragEvent), true],
+      ['dragenter', (e) => this.onDragEnter(e as DragEvent), false],
+      ['dragover', (e) => this.onDragOver(e as DragEvent), false],
+      ['drop', (e) => this.onDrop(e as DragEvent, onTablePage), false],
+    ];
+    for (const [type, listener, capture] of listeners) target.addEventListener(type, listener, capture);
+    this.dropTargets.set(target, listeners);
   }
 
-  private removeEventListeners() {
-    if (this.callbackOnDragStart)
-      document.body.removeEventListener('dragstart', this.callbackOnDragStart as EventListener, true);
-    if (this.callbackOnDragEnter)
-      document.body.removeEventListener('dragenter', this.callbackOnDragEnter as EventListener, false);
-    if (this.callbackOnDragOver)
-      document.body.removeEventListener('dragover', this.callbackOnDragOver as EventListener, false);
-    if (this.callbackOnDrop) document.body.removeEventListener('drop', this.callbackOnDrop as EventListener, false);
-    this.callbackOnDragStart = null;
-    this.callbackOnDragEnter = null;
-    this.callbackOnDragOver = null;
-    this.callbackOnDrop = null;
+  /** Stops taking files dropped on a place {@link addDropTarget} added, and holds it no longer; nothing for any other. */
+  removeDropTarget(target: EventTarget): void {
+    const listeners = this.dropTargets.get(target);
+    if (!listeners) return;
+    this.dropTargets.delete(target);
+    for (const [type, listener, capture] of listeners) target.removeEventListener(type, listener, capture);
   }
 
   private onDragStart(event: DragEvent) {
@@ -216,7 +263,7 @@ export class FileArchiver {
     event.preventDefault();
   }
 
-  private onDrop(event: DragEvent) {
+  private onDrop(event: DragEvent, onTablePage: boolean) {
     event.preventDefault();
     // A drop made up rather than made by a browser may carry no list of types at all.
     if (event.dataTransfer?.types?.includes(INTERNAL_DRAG_TYPE)) return;
@@ -224,7 +271,7 @@ export class FileArchiver {
 
     const files = event.dataTransfer?.files;
     if (!files) return;
-    this.load(files, { x: event.clientX, y: event.clientY });
+    this.load(files, onTablePage ? { x: event.clientX, y: event.clientY } : undefined);
   }
 
   /**
@@ -234,9 +281,12 @@ export class FileArchiver {
    * Images over 2 MB and audio over 10 MB are left out, those inside a zip included, and once the
    * load is done they are announced together, so the reader learns why they did not appear. An
    * image left out that was not inside a zip is announced with the file itself and where it was
-   * dropped, so it can be made smaller and added after all. Given a drop point, each image is
+   * dropped, so it can be made smaller and added after all. An image inside a zip over the limit is
+   * made smaller to fit and taken in instead where it can be, and announced along with the rest as
+   * made smaller; one that cannot be is left out as before. Given a drop point, each image is
    * announced for placing on the table, the next one offset a little from the last. Images inside
-   * a zip are not placed, and a zip exported as a CCFOLIA room is handed on whole instead.
+   * a zip are not placed, and a zip exported as a CCFOLIA room, or as a room's stamp set, is handed on
+   * whole instead.
    *
    * The room data a load carries is asked about as `check` says (see {@link LoadCheck}), afresh for
    * every load, an earlier load's answers holding nothing here.
@@ -277,6 +327,7 @@ export class FileArchiver {
   ): Promise<LoadResult> {
     const run: LoadRun = {
       tooLarge: [],
+      shrunk: [],
       stillWanted: options.stillWanted ?? (() => true),
       dataRead: false,
       images: [],
@@ -290,7 +341,9 @@ export class FileArchiver {
       Logger.warn('[FileArchiver] parts.xml は data.xml と一緒に読み込んでください');
     }
     await this.loadFiles(loose, dropPoint, true, run, along ?? undefined);
-    if (run.tooLarge.length > 0) emitFilesTooLarge({ files: run.tooLarge });
+    if (run.tooLarge.length > 0 || run.shrunk.length > 0) {
+      emitFilesTooLarge({ files: run.tooLarge, ...(run.shrunk.length > 0 ? { shrunk: run.shrunk } : {}) });
+    }
     return { dataRead: run.dataRead, images: run.images, audios: run.audios, models: run.models };
   }
 
@@ -333,7 +386,15 @@ export class FileArchiver {
    * reader is there to make it so.
    */
   async loadAssets(files: readonly File[]): Promise<LoadResult & { readonly tooLarge: readonly string[] }> {
-    const run: LoadRun = { tooLarge: [], stillWanted: () => true, dataRead: false, images: [], audios: [], models: [] };
+    const run: LoadRun = {
+      tooLarge: [],
+      shrunk: [],
+      stillWanted: () => true,
+      dataRead: false,
+      images: [],
+      audios: [],
+      models: [],
+    };
     for (const file of files) {
       if (file.type.startsWith('image/')) await this.takeImage(file, undefined, run, false);
       await this.handleAudio(file, run);
@@ -475,23 +536,13 @@ export class FileArchiver {
   ): Promise<void> {
     if (!isXmlCandidateFile(file)) return;
 
-    let isLoadOk = true;
     const name = baseNameOf(file.name);
     // room data passes here and is confirmed later, once its contents are known
-    if (
-      name === 'config.xml' ||
-      name === 'imagetag.xml' ||
-      name === 'imagelink.xml' ||
-      name === 'audiotag.xml' ||
-      name === 'modeltag.xml' ||
-      name === 'playlist.xml' ||
-      name === 'assetowner.xml' ||
-      name === 'imagelock.xml' ||
-      name === 'summary.xml' ||
-      name === 'ailment.xml'
-    ) {
-      isLoadOk = this.reloadCheck?.isLoadOk() ?? true;
-    }
+    const isLoadOk = ROOM_OWN_FILES.has(name)
+      ? (this.reloadCheck?.mayTakeRoomOwn() ?? true)
+      : ASSET_NOTE_FILES.has(name)
+        ? (this.reloadCheck?.isLoadOk() ?? true)
+        : true;
 
     if (isLoadOk) {
       try {
@@ -525,6 +576,10 @@ export class FileArchiver {
       emitCcfoliaRoomDropped({ entries: await toUnzipped(inFolder) });
       return;
     }
+    if ((await stampPackFolderOf(entries)) !== null) {
+      emitStampPackDropped({ entries });
+      return;
+    }
 
     if (!(await this.roomLoadAgreed(entries))) return;
     const isolated = isNetworkIsolated();
@@ -539,7 +594,7 @@ export class FileArchiver {
         const name = baseNameOf(entry.name);
         const saved = type.startsWith('image/') && SAVED_IMAGE_NAME.test(name);
         const file = new File([entry.blob], name, { type });
-        if (type.startsWith('image/') && !saved) {
+        if (type.startsWith('image/') && (!saved || file.size > MAX_LOADED_IMAGE_BYTES)) {
           await this.loadArchivedImage(file, renamed, run);
         } else {
           rest.push(file);
@@ -611,18 +666,46 @@ export class FileArchiver {
    * elsewhere may name the picture by the hash of the bytes it came as instead; where the two
    * differ, the one is noted against the other in `renamed`, for that data to be read under the id
    * the picture is kept under.
+   *
+   * A picture over the size limit, one saved under its own id among them, is made smaller to fit
+   * first ({@link fitArchivedImage}) and stored under the id of what it became, noted against the id
+   * the room data names it by: the hash of the bytes it came as, or the one it was saved under. One
+   * that cannot be made to fit is left out as too large, and nothing is stored or said of one whose
+   * load stopped being wanted while it was made smaller.
    */
   private async loadArchivedImage(file: File, renamed: Map<string, string>, run: LoadRun): Promise<void> {
     if (!(this.reloadCheck?.isLoadOk() ?? true)) return;
-    const original = await FileReaderUtil.calcSHA256Async(file);
-    const image = await this.storeImage(file);
+    const original = SAVED_IMAGE_NAME.exec(file.name)?.[1] ?? (await FileReaderUtil.calcSHA256Async(file));
+    let fitting: File | null = file;
+    if (file.size > MAX_LOADED_IMAGE_BYTES) {
+      fitting = await this.fitArchivedImage(file, run);
+      if (!run.stillWanted()) return;
+    }
+    const image = await this.storeImage(fitting ?? file);
     if (image === 'oversized') {
       run.tooLarge.push({ name: file.name, kind: 'image', limitBytes: MAX_LOADED_IMAGE_BYTES });
     } else if (image) {
       run.images.push(image.identifier);
+      if (fitting !== file) run.shrunk.push(file.name);
       if (image.identifier !== original) renamed.set(original, image.identifier);
     }
     emitFileLoaded();
+  }
+
+  /**
+   * A picture from an archive that is over the size limit, written out again smaller to fit under a
+   * name of its own, or null for one that cannot be made to fit (see `shrinkFileToFit`) or whose code
+   * for it could not be fetched. The code is fetched the first time it is wanted, and the drawing
+   * stops once the load is no longer wanted.
+   */
+  private async fitArchivedImage(file: File, run: LoadRun): Promise<File | null> {
+    try {
+      const { shrinkFileToFit } = await fetchImageShrink();
+      return await shrinkFileToFit(file, MAX_LOADED_IMAGE_BYTES, { stillWanted: run.stillWanted });
+    } catch (reason) {
+      Logger.warn('[FileArchiver] 画像を縮められませんでした', file.name, reason);
+      return null;
+    }
   }
 
   /** Unpacks a zip into its entries, in a worker where one can be used. */
@@ -692,7 +775,15 @@ function baseNameOf(name: string): string {
 const ROOM_HEAD_BYTES = 4096;
 
 /** The name a picture is saved under in a room's archive: the hash it is known by, then its extension. */
-const SAVED_IMAGE_NAME = /^[0-9a-f]{64}\./;
+const SAVED_IMAGE_NAME = /^([0-9a-f]{64})\./;
+
+/**
+ * The code that makes a picture smaller to fit the size limit, fetched only when an archive holds a
+ * picture over it, as nothing needs it at start.
+ */
+function fetchImageShrink(): Promise<typeof import('@axe/core/storage/image-shrink')> {
+  return import('@axe/core/storage/image-shrink');
+}
 
 /** A picture's id, as a run of 64 hex digits standing on its own. */
 const IMAGE_ID = /(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/g;

@@ -1,3 +1,4 @@
+import { pictureEffectPresetCode } from '@axe/domain/character/picture-effect';
 import { StatusAilment } from '@axe/domain/character/status-ailment';
 
 /**
@@ -13,6 +14,9 @@ import { StatusAilment } from '@axe/domain/character/status-ailment';
  * are worn. What that comes to is that a piece under one of them is drawn no reach at all, since
  * a reach is read off the sheet. The rest are notes: `鈍足` halves a piece's movement, and half
  * of something is not a thing the three fields can say.
+ *
+ * Each carries the look of the state of the same name the picture effects offer, which the
+ * pictures of the pieces wearing it show where the room asks for that.
  */
 export const DEFAULT_STATUS_AILMENTS: readonly StatusAilment[] = [
   {
@@ -25,6 +29,7 @@ export const DEFAULT_STATUS_AILMENTS: readonly StatusAilment[] = [
     stat: '',
     op: '',
     amount: '',
+    look: pictureEffectPresetCode('poison'),
   },
   {
     name: '出血',
@@ -36,6 +41,7 @@ export const DEFAULT_STATUS_AILMENTS: readonly StatusAilment[] = [
     stat: '',
     op: '',
     amount: '',
+    look: pictureEffectPresetCode('bleeding'),
   },
   {
     name: '燃焼',
@@ -47,6 +53,7 @@ export const DEFAULT_STATUS_AILMENTS: readonly StatusAilment[] = [
     stat: '',
     op: '',
     amount: '',
+    look: pictureEffectPresetCode('burning'),
   },
   {
     name: '麻痺',
@@ -58,6 +65,7 @@ export const DEFAULT_STATUS_AILMENTS: readonly StatusAilment[] = [
     stat: '移動',
     op: '=',
     amount: '0',
+    look: pictureEffectPresetCode('paralysis'),
   },
   {
     name: '睡眠',
@@ -69,6 +77,7 @@ export const DEFAULT_STATUS_AILMENTS: readonly StatusAilment[] = [
     stat: '移動',
     op: '=',
     amount: '0',
+    look: pictureEffectPresetCode('sleep'),
   },
   {
     name: '石化',
@@ -80,6 +89,7 @@ export const DEFAULT_STATUS_AILMENTS: readonly StatusAilment[] = [
     stat: '移動',
     op: '=',
     amount: '0',
+    look: pictureEffectPresetCode('petrified'),
   },
   {
     name: '混乱',
@@ -91,6 +101,7 @@ export const DEFAULT_STATUS_AILMENTS: readonly StatusAilment[] = [
     stat: '',
     op: '',
     amount: '',
+    look: pictureEffectPresetCode('confusion'),
   },
   {
     name: '魅了',
@@ -102,6 +113,7 @@ export const DEFAULT_STATUS_AILMENTS: readonly StatusAilment[] = [
     stat: '',
     op: '',
     amount: '',
+    look: pictureEffectPresetCode('charm'),
   },
   {
     name: '恐怖',
@@ -113,6 +125,7 @@ export const DEFAULT_STATUS_AILMENTS: readonly StatusAilment[] = [
     stat: '',
     op: '',
     amount: '',
+    look: pictureEffectPresetCode('fear'),
   },
   {
     name: '暗闇',
@@ -124,6 +137,7 @@ export const DEFAULT_STATUS_AILMENTS: readonly StatusAilment[] = [
     stat: '',
     op: '',
     amount: '',
+    look: pictureEffectPresetCode('blind'),
   },
   {
     name: '沈黙',
@@ -135,6 +149,7 @@ export const DEFAULT_STATUS_AILMENTS: readonly StatusAilment[] = [
     stat: '',
     op: '',
     amount: '',
+    look: pictureEffectPresetCode('silence'),
   },
   {
     name: '鈍足',
@@ -146,6 +161,7 @@ export const DEFAULT_STATUS_AILMENTS: readonly StatusAilment[] = [
     stat: '',
     op: '',
     amount: '',
+    look: pictureEffectPresetCode('slow'),
   },
 ];
 
@@ -159,6 +175,14 @@ export function createDefaultStatusAilments(catalog: { ailments: StatusAilment[]
   if (catalog.ailments.length > 0) return catalog.ailments;
   catalog.ailments = [...DEFAULT_STATUS_AILMENTS];
   return catalog.ailments;
+}
+
+/**
+ * The look a room starts a state of that name with, as `writePictureEffects` writes it: the look of
+ * the state of that name a room starts with, and none for a name no such state goes by.
+ */
+export function defaultStatusAilmentLook(name: string): string {
+  return DEFAULT_STATUS_AILMENTS.find((ailment) => ailment.name === name)?.look ?? '';
 }
 
 /** What the states are called, in the order a table would want their columns. */

@@ -1,6 +1,11 @@
 import { computed, DestroyRef, inject, Injectable, Injector, Signal } from '@angular/core';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
+import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
@@ -14,7 +19,10 @@ import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { Coin } from '@axe/domain/coin/coin';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
+import { limitSubjectOfKind, makingOfKind } from '@axe/domain/peer/limit-subject';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { isCarriedAway } from '@axe/domain/tabletop/carried-away';
+import { FloorPicture, laidFloorPicturesOf } from '@axe/domain/tabletop/floor-picture';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { LightSource } from '@axe/domain/tabletop/light-source';
@@ -39,16 +47,26 @@ const TABLE_CHILD_ALIASES = [
   TableAmbience.aliasName,
   LightSource.aliasName,
   WhiteBoard.aliasName,
+  FloorPicture.aliasName,
 ];
+
+/** The kinds of thing that may follow a piece, and are on the table only while it is. */
+const CARRIED_ALIASES = [RangeArea.aliasName, LightSource.aliasName];
 
 type ObjectIdentifier = string;
 type LocationName = string;
 
+/**
+ * The kinds kept in the room rather than under a table, which every table shows at the same place:
+ * moved with the table in view as its cells change size, out on it or put out of sight from it.
+ */
+const SHARED_KINDS = [GameCharacter, Card, CardStack, RangeArea, TextNote, Coin, DiceSymbol] as const;
+
 @Injectable({ providedIn: 'root' })
 export class TabletopService {
   /**
-   * Fetches what picking needs only when a piece is dropped: picking reads the table through this
-   * service, so it cannot be asked for while this one is being made.
+   * Fetches what picking and laying pictures on the floor need only when a piece is dropped: picking
+   * reads the table through this service, so it cannot be asked for while this one is being made.
    */
   private readonly injector = inject(Injector);
   private readonly objectStore = inject(ObjectStore);
@@ -72,23 +90,47 @@ export class TabletopService {
   }
 
   /**
-   * Read the version, then hand back the table.
-   *
-   * It hands back the same table every time, so under the default equality a new version never reaches anything downstream.
-   * Grid size and weather both have to show the moment they change, so this always counts as changed.
+   * The table in view, told again as another table comes into view or a field of the table itself is
+   * written, and not as anything on it changes, a block, a light or the ground as it is painted: what
+   * reads the table's own fields alone, its grid, walls or weather, follows this. It hands back the same
+   * table every time, so it always counts as changed, or a new field would never reach anything
+   * downstream. What finds the blocks, the pictures or the layers under the table follows
+   * {@link currentTableMembers}, and what needs only which table is in view {@link tableInView}.
    */
-  readonly currentTableVersion = computed(
+  readonly currentTableFields = computed(
     () => {
       this.objectChange.versionOf(this.tableSelecter.identifier)();
       const table = this.currentTable;
-      this.objectChange.versionOf(table.identifier)();
+      this.objectChange.fieldsVersionOf(table.identifier)();
       return table;
     },
     { equal: () => false }
   );
 
+  /**
+   * The table in view, told again as another table comes into view, a field of the table itself is
+   * written, or something is put directly under it or taken from under it; not as anything written on
+   * what is under it. What finds the things under the table follows this, and reads the version of
+   * each thing it reads.
+   */
+  readonly currentTableMembers = computed(
+    () => {
+      this.objectChange.versionOf(this.tableSelecter.identifier)();
+      const table = this.currentTable;
+      this.objectChange.trackFieldsAndMembers(table.identifier);
+      return table;
+    },
+    { equal: () => false }
+  );
+
+  /**
+   * Which table is in view, by its identifier: told only as another table comes into view, not as the
+   * table or anything on it changes.
+   */
+  readonly tableInView: Signal<string> = computed(() => this.currentTableFields().identifier);
+
   /** The view the table is best read in, which a reader following the table is given. */
-  readonly recommendsFlat: Signal<boolean> = computed(() => this.currentTableVersion().mode2d);
+  readonly recommendsFlat: Signal<boolean> = computed(() => this.currentTableFields().mode2d);
   /** What this seat asked for, which is 'auto' until a reader takes the choice from the table. */
   readonly seatViewMode = this.viewMode.mode;
   readonly mode2d: Signal<boolean> = computed(() => laysFlat(this.seatViewMode(), this.recommendsFlat()));
@@ -99,20 +141,20 @@ export class TabletopService {
    * never been told.
    */
   readonly display: Signal<TabletopDisplaySettings> = computed(() =>
-    resolveTabletopDisplay(this.currentTableVersion(), this.seatDisplay.own())
+    resolveTabletopDisplay(this.currentTableFields(), this.seatDisplay.own())
   );
   /** Perspective is only ever dropped for a table being looked straight down on. */
   readonly orthographicProjection: Signal<boolean> = computed(
     () => this.mode2d() && this.display().orthographicProjection
   );
-  readonly imageBillboard: Signal<boolean> = computed(() => this.currentTableVersion().imageBillboard);
+  readonly imageBillboard: Signal<boolean> = computed(() => this.currentTableFields().imageBillboard);
   /** How wide one square is meant to measure on the glass. */
   readonly cellMm: Signal<number> = computed(() => this.display().cellMm);
-  readonly gridSize: Signal<number> = computed(() => this.currentTableVersion().gridSize);
+  readonly gridSize: Signal<number> = computed(() => this.currentTableFields().gridSize);
   /** The size of a square in px: a cell, or several across where the table counts squares of several. */
-  readonly squarePx: Signal<number> = computed(() => squarePxOf(this.currentTableVersion()));
+  readonly squarePx: Signal<number> = computed(() => squarePxOf(this.currentTableFields()));
   /** What shape the table's cells are, which anything cut to a cell is shaped by. */
-  readonly gridType: Signal<GridType> = computed(() => this.currentTableVersion().gridType);
+  readonly gridType: Signal<GridType> = computed(() => this.currentTableFields().gridType);
 
   private locationMap: Map<ObjectIdentifier, LocationName> = new Map();
   private surfaceMap: Map<ObjectIdentifier, string> = new Map();
@@ -131,7 +173,9 @@ export class TabletopService {
     return viewTable ? viewTable.masks : [];
   });
   private rangeCache = new TabletopCache<RangeArea>(() =>
-    this.objectStore.getObjects(RangeArea).filter((obj) => obj.isVisibleOnTable)
+    this.objectStore
+      .getObjects(RangeArea)
+      .filter((obj) => obj.isVisibleOnTable && !isCarriedAway(obj.followingCharacterIdentifier))
   );
   private lightSourceCache = new TabletopCache<LightSource>(() => lightSourcesOn(this.tableSelecter.viewTable));
   private whiteBoardCache = new TabletopCache<WhiteBoard>(() => {
@@ -146,11 +190,19 @@ export class TabletopService {
     const viewTable = this.tableSelecter.viewTable;
     return viewTable ? viewTable.ambiences : [];
   });
-  private textNoteCache = new TabletopCache<TextNote>(() => this.objectStore.getObjects(TextNote));
+  private floorPictureCache = new TabletopCache<FloorPicture>(() => {
+    const viewTable = this.tableSelecter.viewTable;
+    return viewTable ? viewTable.floorPictures : [];
+  });
+  private textNoteCache = new TabletopCache<TextNote>(() =>
+    this.objectStore.getObjects(TextNote).filter((obj) => obj.isVisibleOnTable)
+  );
   private coinCache = new TabletopCache<Coin>(() =>
     this.objectStore.getObjects(Coin).filter((obj) => obj.isVisibleOnTable)
   );
-  private diceSymbolCache = new TabletopCache<DiceSymbol>(() => this.objectStore.getObjects(DiceSymbol));
+  private diceSymbolCache = new TabletopCache<DiceSymbol>(() =>
+    this.objectStore.getObjects(DiceSymbol).filter((obj) => obj.isVisibleOnTable)
+  );
 
   /** The characters out on the table rather than put away. */
   get characters(): GameCharacter[] {
@@ -188,11 +240,22 @@ export class TabletopService {
   get ambiences(): TableAmbience[] {
     return this.ambienceCache.objects;
   }
-  /** Every note in the room, wherever it is. */
+  /**
+   * The pictures the table in view lays on its floor (`laidFloorPicturesOf`): every one under it, but
+   * where more came to lie there than a table may hold, those in front alone. What draws them, what a
+   * press takes hold of, what a drawn box takes in and what the AI is shown all read them here. Read in
+   * a computed, it follows the order each says it lies in, as one from behind may come forward.
+   */
+  get floorPictures(): FloorPicture[] {
+    const pictures = this.floorPictureCache.objects;
+    for (const picture of pictures) this.objectChange.versionOf(picture.identifier)();
+    return laidFloorPicturesOf(pictures);
+  }
+  /** The notes out on the table rather than put out of sight or sent to the graveyard. */
   get textNotes(): TextNote[] {
     return this.textNoteCache.objects;
   }
-  /** Every die in the room, wherever it is. */
+  /** The dice out on the table rather than put out of sight or sent to the graveyard. */
   get diceSymbols(): DiceSymbol[] {
     return this.diceSymbolCache.objects;
   }
@@ -203,8 +266,9 @@ export class TabletopService {
 
   /**
    * Gives a table cells of `size` px across, kept to the bounds a cell may take, and moves what is
-   * on it to keep to the same cells. The pieces every table shares, such as characters, are moved
-   * only when it is the table in view, as that is the table they were placed for.
+   * on it to keep to the same cells, what the master has put out of sight among it. The pieces every
+   * table shares, such as characters, are moved only when it is the table in view, as that is the table
+   * they were placed for (see `rescaleTableContents`).
    */
   changeCellSize(table: GameTable, size: number): void {
     const to = clampCellPx(size);
@@ -212,15 +276,7 @@ export class TabletopService {
     if (to === from) return;
     const shared: TabletopObject[] =
       table === this.tableSelecter.viewTable
-        ? [
-            ...this.characters,
-            ...this.cards,
-            ...this.cardStacks,
-            ...this.ranges,
-            ...this.textNotes,
-            ...this.coins,
-            ...this.diceSymbols,
-          ]
+        ? SHARED_KINDS.flatMap((kind) => this.objectStore.getObjects<TabletopObject>(kind))
         : [];
     rescaleTableContents(table, from, to, shared);
     table.gridSize = to;
@@ -261,6 +317,7 @@ export class TabletopService {
         this.refreshCache(event.aliasName);
         this.updateMap(object);
         this.objectChange.notifyCollectionChanged(event.aliasName);
+        if (object instanceof GameCharacter) this.refreshCarried();
       }
     }, this.destroyRef);
     this.objectChange.objectDeleted$.subscribe((event) => {
@@ -282,10 +339,13 @@ export class TabletopService {
     this.objectChange.xmlLoaded$.subscribe((event) => {
       const xmlElement: Element = event.xmlElement;
       if (xmlElement.tagName === 'chat-tab') this.takeUpSavedNames(xmlElement);
+      if (!this.mayBringIn(xmlElement)) return;
 
       const gameObject = this.objectSerializer.parseXml(xmlElement);
 
-      if (gameObject instanceof TabletopObject) {
+      if (gameObject instanceof FloorPicture && !this.injector.get(FloorPictureService).hasRoomOn(this.currentTable)) {
+        gameObject.destroy();
+      } else if (gameObject instanceof TabletopObject) {
         const pick = this.injector.get(TablePickService);
         const pointer = event.dropPoint
           ? pick.landingAt(event.dropPoint.x, event.dropPoint.y)
@@ -303,8 +363,32 @@ export class TabletopService {
         this.chatTabList.addChatTab(gameObject);
       }
 
+      this.injector.get(ConcealmentService).relinkSwitchesOf(gameObject);
       this.addWhatRoomArchiveLacks();
     }, this.destroyRef);
+  }
+
+  /**
+   * Whether this seat may bring in what a file holds, by the name it is written under: a part of the
+   * board, as a table, a terrain, a mask or a light, only where it may change the board
+   * (`RolePermissionService.canEditBoard`); a thing laid on the table only where it may make what that
+   * makes (`makingOfKind`, `RolePermissionService.canMake`), a character of its own and a range as a
+   * player offered nothing else to make may; anything else as whatever reads it answers. This seat is
+   * told where it may not. It is asked before anything is read, as reading it would make it in the room.
+   */
+  private mayBringIn(xmlElement: Element): boolean {
+    const permission = this.injector.get(RolePermissionService);
+    const tag = xmlElement.tagName;
+    const making = makingOfKind(tag);
+    const refused =
+      limitSubjectOfKind(tag).kind === 'board' && !permission.canEditBoard()
+        ? 'feature.roomSettings.boardKeptToMaster'
+        : making !== null && !permission.canMake(making)
+          ? 'feature.roomSettings.makingKeptFromPlayers'
+          : null;
+    if (refused === null) return true;
+    this.injector.get(SnackbarService).show(this.injector.get(TRANSLATE_FN)(refused));
+    return false;
   }
 
   /**
@@ -383,6 +467,8 @@ export class TabletopService {
         return this.terrainCache;
       case TableAmbience.aliasName:
         return this.ambienceCache;
+      case FloorPicture.aliasName:
+        return this.floorPictureCache;
       case TextNote.aliasName:
         return this.textNoteCache;
       case DiceSymbol.aliasName:
@@ -399,6 +485,14 @@ export class TabletopService {
     if (cache) cache.refresh();
   }
 
+  /** Reads again what may follow a piece, which is on the table or off it as the piece is. */
+  private refreshCarried(): void {
+    for (const aliasName of CARRIED_ALIASES) {
+      this.refreshCache(aliasName);
+      this.objectChange.notifyCollectionChanged(aliasName);
+    }
+  }
+
   private refreshCacheAll() {
     this.characterCache.refresh();
     this.cardCache.refresh();
@@ -409,6 +503,7 @@ export class TabletopService {
     this.whiteBoardCache.refresh();
     this.terrainCache.refresh();
     this.ambienceCache.refresh();
+    this.floorPictureCache.refresh();
     this.textNoteCache.refresh();
     this.diceSymbolCache.refresh();
     this.coinCache.refresh();
@@ -448,6 +543,9 @@ export class TabletopService {
       // falls through
       case TableAmbience.aliasName:
         if (gameObject instanceof TableAmbience) gameObject.isLock = false;
+      // falls through
+      case FloorPicture.aliasName:
+        if (gameObject instanceof FloorPicture) gameObject.isLock = false;
         if (!this.tableSelecter || !this.tableSelecter.viewTable) return;
         this.tableSelecter.viewTable.appendChild(gameObject);
         break;

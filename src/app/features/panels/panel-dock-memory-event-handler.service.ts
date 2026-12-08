@@ -1,0 +1,231 @@
+import { DOCUMENT } from '@angular/common';
+import { effect, inject, Injectable, untracked } from '@angular/core';
+import { PanelFrame, PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import {
+  type DockableFrame,
+  type DockTool,
+  isDockTool,
+  type PanelDockDriver,
+} from '@axe/application/ui/panel-dock-driver';
+import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
+import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
+import {
+  type DockKey,
+  type DockMemory,
+  dockPlaceAmong,
+  type DocksSeen,
+  type KeptPanelDock,
+  type KeptToolDock,
+  panelDockKey,
+  readDockMemory,
+  rememberDocks,
+  toolDockKey,
+  writeDockMemory,
+} from '@axe/domain/ui/dock-memory';
+import { columnWidthAt, DOCK_PLACE_MOST, dockLeastAt, type DockSide } from '@axe/domain/ui/panel-dock';
+import { isPanelLayoutPanel } from '@axe/domain/ui/panel-layout';
+import type { StandingRoomPanelName } from '@axe/domain/ui/room-panel';
+import { PanelLayoutService } from '@axe/features/panels/panel-layout.service';
+
+/**
+ * A room panel standing now, with the frame it stands in and where that is docked; `away` for one
+ * standing in a window of its own, which is not docked.
+ */
+interface StandingPanel {
+  readonly panel: PanelService;
+  readonly name: StandingRoomPanelName;
+  readonly frame: PanelFrame;
+  readonly dock: KeptPanelDock | null;
+  readonly away: boolean;
+}
+
+/** A tool that may be docked now, with where it is docked. */
+interface StandingTool {
+  readonly tool: DockTool;
+  readonly dock: KeptToolDock | null;
+}
+
+/**
+ * Remembers in this browser where each of the room's panels and each tool was last docked, and
+ * docks it there again the next time it comes: a panel opened again, the page loaded afresh, a tool
+ * shown again (see `DockMemory`).
+ *
+ * What stands now is seen each time it changes. A panel or tool docked is remembered where it
+ * stands; one that floats where it stood docked before, as one taken off its edge by a hand, is
+ * forgotten; one gone, as a panel closed or a tool hidden while docked, is remembered. One come
+ * since it was last seen is docked again where it is remembered, unless it was docked already or
+ * may not be docked now, and is not forgotten for coming afloat. The first panel docked again at
+ * an empty side has its column drawn as wide as remembered. Each panel docked again has the
+ * unfolded panels at its edge shared as remembered, which they are once as many stand there again
+ * as were remembered sharing it (see `dockSharesOf`), and evenly till then. A panel remembered in a
+ * column or a band put away has it put away again as it is docked there.
+ *
+ * While an arrangement of the windows is brought back, the arrangement says where everything
+ * stands: nothing is docked again, and what stands is remembered once it is done. A panel taken
+ * out to a window of its own is forgotten, as it comes back afloat. While nothing may be docked on
+ * this screen, as a narrow one, nothing is remembered or forgotten, and what stands once it may be
+ * again is docked again as come.
+ */
+@Injectable({ providedIn: 'root' })
+export class PanelDockMemoryEventHandlerService {
+  private readonly panels = inject(PanelService);
+  private readonly dock = inject(PanelDockService);
+  private readonly layouts = inject(PanelLayoutService);
+  private readonly document = inject(DOCUMENT);
+
+  private memory: DockMemory = readDockMemory(readLocal(STORAGE_KEYS.dockMemory));
+  private lastPanels = new Set<PanelService>();
+  private lastTools = new Set<DockTool>();
+  /**
+   * The panels and tools come again and not docked yet where they are remembered: each floats until
+   * the docking code is at hand, and is not forgotten for that meanwhile.
+   */
+  private readonly comingBack = new Set<PanelService | DockTool>();
+
+  constructor() {
+    effect(() => {
+      const panels = this.standingPanels();
+      const tools = this.standingTools();
+      const applying = this.layouts.applying() !== null;
+      const allowed = this.dock.allowed();
+      untracked(() => (allowed ? this.follow(panels, tools, applying) : this.standAside()));
+    });
+  }
+
+  /**
+   * Leaves the memory alone while nothing may be docked on this screen, and takes all that stands
+   * once it may again as come since it was last seen.
+   */
+  private standAside(): void {
+    this.lastPanels = new Set();
+    this.lastTools = new Set();
+  }
+
+  private follow(panels: readonly StandingPanel[], tools: readonly StandingTool[], applying: boolean): void {
+    const comePanels = panels.filter((one) => !one.away && !this.lastPanels.has(one.panel));
+    const comeTools = tools.filter((one) => !this.lastTools.has(one.tool));
+    this.lastPanels = new Set(panels.map((one) => one.panel));
+    this.lastTools = new Set(tools.map((one) => one.tool));
+    if (applying) return;
+    const panelsBack = comePanels.flatMap((one) => {
+      const kept = one.dock ? undefined : this.memory.panels[one.name];
+      return kept ? [{ ...one, kept }] : [];
+    });
+    const toolsBack = comeTools.flatMap((one) => {
+      const kept = one.dock ? undefined : this.memory.tools[one.tool.toolName()];
+      return kept ? [{ ...one, kept }] : [];
+    });
+    for (const one of panelsBack) this.comingBack.add(one.panel);
+    for (const one of toolsBack) this.comingBack.add(one.tool);
+    const seen: DocksSeen = {
+      panels: panels
+        .filter((one) => one.dock || !this.comingBack.has(one.panel))
+        .map((one) => [one.name, one.dock] as const),
+      tools: tools
+        .filter((one) => one.dock || !this.comingBack.has(one.tool))
+        .map((one) => [one.tool.toolName(), one.dock] as const),
+    };
+    this.keep(rememberDocks(this.memory, seen));
+    if (panelsBack.length > 0 || toolsBack.length > 0) void this.bringBack(panelsBack, toolsBack);
+  }
+
+  /**
+   * Docks the panels and tools come again where they were remembered as they came, once the docking
+   * code is at hand: each among those docked at its side now as it was remembered among them
+   * (`dockPlaceAmong`), whatever order they come in. Each is then seen as it stands, docked or not. A
+   * panel's column is drawn as wide as it was remembered, unless a panel stands at that side already,
+   * whose column it joins as it is; tools standing there alone do not count, as their own width is not
+   * the column's. A frame come holding several panels, as tabs, floats: each of them is remembered on
+   * its own, and may be remembered at another place.
+   */
+  private async bringBack(
+    panels: readonly (StandingPanel & { readonly kept: KeptPanelDock })[],
+    tools: readonly (StandingTool & { readonly kept: KeptToolDock })[]
+  ): Promise<void> {
+    const driver = this.dock.driver() ?? (await this.dock.load());
+    for (const { panel, frame, kept } of panels) {
+      this.comingBack.delete(panel);
+      if (!driver || frame.docking() || frame.heldPanels().length !== 1) continue;
+      const asked = this.dock.holdsPanel(kept.side) ? this.dock.asked()[kept.side] : 0;
+      if (!frame.dockAt({ side: kept.side, place: this.placeAmong(driver, kept) })) continue;
+      const width = asked > 0 ? asked : Math.max(dockLeastAt(kept.side), kept.columnWidth);
+      driver.setColumn(kept.side, width, kept.shares);
+      if (kept.stowed) this.dock.stow(kept.side);
+    }
+    for (const { tool, kept } of tools) {
+      this.comingBack.delete(tool);
+      if (!driver || tool.docking() || !tool.mayDock()) continue;
+      driver.dock(tool, { side: kept.side, place: this.placeAmong(driver, kept) }, tool.restingBox());
+    }
+  }
+
+  /** The place to dock one remembered at `kept` at, among those docked at its side now. */
+  private placeAmong(driver: PanelDockDriver, kept: KeptToolDock): number {
+    return dockPlaceAmong(this.memory, kept.side, kept.slot, this.dockedAt(driver, kept.side));
+  }
+
+  /** Those docked at a side now, top first, each as it is told there; a frame of panels by one of them. */
+  private dockedAt(driver: PanelDockDriver, side: DockSide): DockKey[] {
+    const names = new Map<DockableFrame, string>();
+    for (const panel of untracked(() => this.panels.standingPanels())) {
+      if (panel.standingFrame) names.set(panel.standingFrame, panel.reopenName);
+    }
+    const docked: DockKey[] = [];
+    for (let place = 0; place < DOCK_PLACE_MOST; place++) {
+      const frame = driver.frameAt({ side, place });
+      if (!frame) break;
+      if (isDockTool(frame)) docked.push(toolDockKey(frame.toolName()));
+      else docked.push(panelDockKey(names.get(frame) ?? ''));
+    }
+    return docked;
+  }
+
+  private keep(memory: DockMemory): void {
+    if (memory === this.memory) return;
+    this.memory = memory;
+    writeLocal(STORAGE_KEYS.dockMemory, writeDockMemory(memory));
+  }
+
+  /** The room's panels standing, each with where its frame is docked; read as a signal. */
+  private standingPanels(): StandingPanel[] {
+    const standing: StandingPanel[] = [];
+    for (const panel of this.panels.standingPanels()) {
+      const frame = panel.standingFrame;
+      if (!frame || !isPanelLayoutPanel(panel.reopenName)) continue;
+      const away = panel.windowed() || frame.frameDocument() !== this.document;
+      const dock = away ? null : this.panelDockOf(frame);
+      standing.push({ panel, name: panel.reopenName, frame, dock, away });
+    }
+    return standing;
+  }
+
+  /** The tools that may be docked now, each with where it is docked; read as a signal. */
+  private standingTools(): StandingTool[] {
+    return this.dock
+      .tools()
+      .filter((tool) => tool.mayDock())
+      .map((tool) => ({ tool, dock: this.toolDockOf(tool) }));
+  }
+
+  private panelDockOf(frame: PanelFrame): KeptPanelDock | null {
+    const docking = frame.docking();
+    const driver = this.dock.driver();
+    if (!docking || !driver) return null;
+    const { side } = docking.spot;
+    return {
+      side,
+      slot: driver.placeOf(frame),
+      columnWidth: columnWidthAt(this.dock.asked(), side),
+      shares: [...driver.sharesAt(side)],
+      ...(this.dock.isStowed(side) ? { stowed: true as const } : {}),
+    };
+  }
+
+  private toolDockOf(tool: DockTool): KeptToolDock | null {
+    const docking = tool.docking();
+    const driver = this.dock.driver();
+    if (!docking || !driver) return null;
+    return { side: docking.spot.side, slot: driver.placeOf(tool) };
+  }
+}

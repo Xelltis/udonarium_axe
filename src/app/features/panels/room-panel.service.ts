@@ -1,9 +1,11 @@
+import { DOCUMENT } from '@angular/common';
 import { inject, Injectable, Injector, Type, ViewContainerRef } from '@angular/core';
 import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { EFFECT_LIBRARY_MIN_SIZE, readEffectLibrarySize } from '@axe/application/effect/effect-library-size';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
-import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
+import { PANEL_LEAST_HEIGHT_PX, PanelOption, PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { Logger } from '@axe/core/logging/logger';
 import { browserLocalStorage } from '@axe/core/storage/local-preference';
 import {
@@ -14,12 +16,19 @@ import {
   STATUS_AILMENT_PANEL,
 } from '@axe/domain/ui/room-panel';
 import { PanelWindowService } from '@axe/features/panels/panel-window.service';
+import { roomClearOf, screenEdgeBoxes } from '@axe/ui/screen-edge';
 
 /**
  * How far down the first panel without a place of its own opens: clear of the toolbars along the
  * top of the screen, which stand over panels and would hide the buttons at the right of a title bar.
  */
 const FIRST_PANEL_TOP = 64;
+
+/** How far a panel given no place opens from the tools standing at the edges of the table's part of the screen. */
+const OPENING_GAP_PX = 8;
+
+/** How wide a panel given no size of its own is taken to open, for the tools it would open under. */
+const OPENING_WIDTH_PX = 400;
 
 /** How far in from the left of the screen the panels the room opens with stand, clear of the menu down that side. */
 export const START_PANEL_LEFT = 80;
@@ -97,6 +106,8 @@ export class RoomPanelService {
   private readonly injector = inject(Injector);
   private readonly aiLinkView = inject(AiLinkViewService);
   private readonly loadFailureNotice = inject(LOAD_FAILURE_NOTICE);
+  private readonly dock = inject(PanelDockService);
+  private readonly document = inject(DOCUMENT);
 
   private opened = 0;
 
@@ -203,7 +214,13 @@ export class RoomPanelService {
     else this.panelService.openLazy(load, option);
   }
 
-  /** What one of the room's panels is opened with, however its code comes: its title, its place, and what its bar offers. */
+  /**
+   * What one of the room's panels is opened with, however its code comes: its title, its place, and
+   * what its bar offers. A panel given no place opens a step down and across from the last (see
+   * `openingCorner`), and as much lower than it is drawn as the tools over the table put it below
+   * where it would open without them, so that it reaches no further down than it would: what stands
+   * below it, as the chat, is left in view. It is no lower than it may be made.
+   */
   private optionFor<T>(
     name: StandingRoomPanelName,
     extra: PanelOption,
@@ -211,14 +228,19 @@ export class RoomPanelService {
     host?: ViewContainerRef
   ): PanelOption {
     const panel = this.panelOf(name);
+    const given = { ...panel.option, ...extra };
+    const { left, top, lowered } = this.openingCorner(given.width ?? OPENING_WIDTH_PX);
     const option: PanelOption = {
       title: this.t(panelLabelKey(name)),
       windowed: host !== undefined,
       controls: host ? [] : this.popOutControl(name, extra, setup),
       ...panel.option,
-      top: FIRST_PANEL_TOP + (this.opened % 10) * 20,
-      left: 100 + ((this.opened % 20) + 1) * 5,
+      left,
+      top,
       ...extra,
+      ...(extra.top === undefined && given.height !== undefined && lowered > 0
+        ? { height: Math.max(given.minHeight ?? PANEL_LEAST_HEIGHT_PX, given.height - lowered) }
+        : {}),
       ...(setup === undefined && asksOnlyForPlace(extra) ? { reopenAs: name } : {}),
     };
     this.opened += 1;
@@ -226,9 +248,34 @@ export class RoomPanelService {
   }
 
   /**
-   * The button that sends a panel to a window of its own.
+   * Where a panel this wide given no place opens: a step down and across from the last, counted
+   * from the top left of the table's part of the screen, and below the tools standing over the
+   * table across the width it opens at (see `roomClearOf`), which stand over panels and would hide
+   * what a panel opened under them shows. A tool off to the side of it is left out, and so is a
+   * part out only while it is used, as the menu's drawer the panel is opened from (see
+   * `SCREEN_EDGE_PASSING`). Its bar is kept within the table's part of the screen. `lowered` is how
+   * far below where it would open without the tools that is.
+   */
+  private openingCorner(width: number): { readonly left: number; readonly top: number; readonly lowered: number } {
+    const range = this.dock.tableRange();
+    const left = Math.max(
+      range.left,
+      Math.min(range.left + 100 + ((this.opened % 20) + 1) * 5, range.right - FIRST_PANEL_TOP)
+    );
+    const across = screenEdgeBoxes(this.document, true).filter((box) => box.right > left && box.left < left + width);
+    const clear = roomClearOf(range, across, OPENING_GAP_PX);
+    const step = (this.opened % 10) * 20;
+    const onTable = (top: number) => Math.max(range.top, Math.min(top, range.bottom - FIRST_PANEL_TOP));
+    const usual = onTable(range.top + FIRST_PANEL_TOP + step);
+    const top = onTable(Math.max(range.top + FIRST_PANEL_TOP, clear.top) + step);
+    return { top, left, lowered: Math.max(0, top - usual) };
+  }
+
+  /**
+   * The button that sends a panel to a window of its own, and the one that puts it into a window
+   * already out as a tab (`PanelWindowService.joinControl`).
    *
-   * It is offered only on a panel standing on the table: one already in a window has the
+   * They are offered only on a panel standing on the table: one already in a window has the
    * operating system's own frame to close, and closing it brings the panel back here.
    */
   private popOutControl<T>(
@@ -255,12 +302,14 @@ export class RoomPanelService {
             // title of its own or something to set up keeps all of it on the way out and back.
             open: (host) => this.open(name, { ...extra, left: 0, top: 0 }, setup, host),
             restore: () => this.open(name, extra, setup),
+            pose: frame?.pose(),
           });
           // Closed only once the window is really there: one the browser refuses would
           // otherwise take the panel with it.
           if (went) owner.close();
         },
       },
+      windows.joinControl(),
     ];
   }
 
@@ -390,6 +439,22 @@ export class RoomPanelService {
               (m) => m.TargetListPanelComponent
             ),
           option: { width: 320, height: 480, single: 'target-list' },
+        };
+      case 'characterRoster':
+        return {
+          load: () =>
+            import('@axe/features/tabletop/character-roster/character-roster-panel.component').then(
+              (m) => m.CharacterRosterPanelComponent
+            ),
+          option: { width: 360, height: 480, minWidth: 200, minHeight: 160, single: 'character-roster' },
+        };
+      case 'handOverview':
+        return {
+          load: () =>
+            import('@axe/features/card/hand-overview/hand-overview-panel.component').then(
+              (m) => m.HandOverviewPanelComponent
+            ),
+          option: { width: 480, height: 520, minWidth: 260, minHeight: 200, single: 'hand-overview' },
         };
       case 'partyList':
         return {

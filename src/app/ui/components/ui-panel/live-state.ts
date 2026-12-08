@@ -1,3 +1,5 @@
+import { isHtmlElement, isHtmlTag } from '@axe/core/util/dom-node';
+
 /** Somewhere the reader had scrolled to, and what they were typing in. */
 interface LiveState {
   scrolls: { element: Element; top: number; left: number }[];
@@ -6,7 +8,7 @@ interface LiveState {
 }
 
 function isTextField(element: Element | null): element is HTMLInputElement | HTMLTextAreaElement {
-  return element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement;
+  return isHtmlTag(element, 'input') || isHtmlTag(element, 'textarea');
 }
 
 /**
@@ -25,7 +27,7 @@ function read(root: HTMLElement): LiveState {
     }
   }
   const active = root.ownerDocument.activeElement;
-  const focused = active instanceof HTMLElement && root.contains(active) ? active : null;
+  const focused = isHtmlElement(active) && root.contains(active) ? active : null;
   return { scrolls, focused, selection: caretIn(focused) };
 }
 

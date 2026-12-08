@@ -205,14 +205,38 @@
             </div>
           }
           @case ('longText') {
-            @if (isReadOnly()) {
+            @if (isReadOnly() && longTextFormatted()) {
+              <div
+                class="note-formatted text-ui-text w-full min-w-12.5 text-[0.8em] leading-normal wrap-anywhere [word-break:break-word]"
+                data-testid="long-text-formatted"
+                [innerHTML]="longTextFormattedHtml() | safe"
+              ></div>
+            } @else if (isReadOnly()) {
               <div
                 class="textarea-url w-full min-w-12.5 text-[0.8em] wrap-break-word whitespace-pre-wrap"
                 data-testid="long-text-read-only"
                 [innerHTML]="escapeHtml(value) | linkify"
               ></div>
             } @else {
-              <span [hidden]="!isUrlText(value)" class="text-[0.8em]">
+              @if (isLongTextEditing) {
+                <text-format-switch
+                  testId="long-text-format"
+                  [formatted]="longTextFormatted()"
+                  [disabled]="isValueLocked()"
+                  (formattedChange)="setLongTextFormatted($event)"
+                />
+              }
+              @if (showsLongTextFormatted()) {
+                <div
+                  class="note-formatted text-ui-text w-full min-w-12.5 cursor-text text-[0.8em] leading-normal wrap-anywhere [word-break:break-word]"
+                  data-testid="long-text-formatted"
+                  [attr.tabindex]="isValueLocked() ? null : 0"
+                  [innerHTML]="longTextFormattedHtml() | safe"
+                  (click)="openLongText($event)"
+                  (keydown.enter)="openLongText($event)"
+                ></div>
+              }
+              <span [hidden]="longTextFormatted() || !isUrlText(value)" class="text-[0.8em]">
                 &nbsp;&nbsp;{{ 'feature.dataElement.urlEditLabel' | transloco
                 }}<input
                   type="checkbox"
@@ -228,15 +252,26 @@
                     : 'h-[5em] resize-none text-[0.8em]'
                 "
                 name="data-value"
+                #longTextArea
                 [(ngModel)]="value"
                 [readonly]="isValueLocked()"
                 placeholder="Note"
-                [hidden]="!isEditUrl(gameDataElement().myIdentifer + '_elm') && isUrlText(gameDataElement().value)"
+                [hidden]="
+                  showsLongTextFormatted() ||
+                  (!longTextFormatted() &&
+                    !isEditUrl(gameDataElement().myIdentifer + '_elm') &&
+                    isUrlText(gameDataElement().value))
+                "
                 (focus)="textFocus(gameDataElement().myIdentifer + '_elm')"
+                (blur)="longTextOpen.set(false)"
               >
               </textarea>
               <div
-                [hidden]="isEditUrl(gameDataElement().myIdentifer + '_elm') || !isUrlText(gameDataElement().value)"
+                [hidden]="
+                  longTextFormatted() ||
+                  isEditUrl(gameDataElement().myIdentifer + '_elm') ||
+                  !isUrlText(gameDataElement().value)
+                "
                 class="w-full max-w-50 min-w-12.5"
               >
                 <span

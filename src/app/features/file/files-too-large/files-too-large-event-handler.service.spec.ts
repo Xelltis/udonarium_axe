@@ -6,6 +6,7 @@ import { emitFilesTooLarge, imageDropped$, ImageDroppedEvent } from '@axe/core/e
 import { MAX_LOADED_IMAGE_BYTES } from '@axe/core/storage/file-archiver';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { FilesTooLargeEventHandlerService } from '@axe/features/file/files-too-large/files-too-large-event-handler.service';
+import { loadedBy } from '@axe/testing/module-imports';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { ImageAdded, ImageEditQueue } from '@axe/ui/components/image-editor/image-edit-queue.service';
 
@@ -97,11 +98,26 @@ describe('FilesTooLargeEventHandlerService', () => {
     await vi.waitFor(() => expect(placed).toHaveLength(1));
   });
 
+  it('fetches the editor with the first picture it opens, rather than with the page', () => {
+    expect(loadedBy('src/app/features/file/files-too-large/files-too-large-event-handler.service.ts')).not.toContain(
+      '@axe/ui/components/image-editor/image-edit-queue.service'
+    );
+  });
+
   it('names a picture from inside an archive rather than opening it', () => {
     emitFilesTooLarge({ files: [{ name: 'scenery.png', kind: 'image', limitBytes: MAX_LOADED_IMAGE_BYTES }] });
 
     expect(editAll).not.toHaveBeenCalled();
     expect(shown()).toContain('scenery.png');
+  });
+
+  it('says how many pictures from inside an archive were made smaller to fit, opening nothing', () => {
+    const t = TestBed.inject(TRANSLATE_FN);
+
+    emitFilesTooLarge({ files: [], shrunk: ['a.png', 'b.png'] });
+
+    expect(editAll).not.toHaveBeenCalled();
+    expect(shown()).toBe(t('feature.file.tooLarge.shrunkMany', { count: 2, mb: 2 }));
   });
 
   it('opens nothing for a seat that may not edit the table, and names the picture instead', () => {

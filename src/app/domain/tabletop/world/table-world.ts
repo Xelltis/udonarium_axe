@@ -1,3 +1,4 @@
+import { clamp } from '@axe/core/util/clamp';
 import { firstPersonWorldOf } from '@axe/domain/tabletop/first-person/first-person-world';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { FLAT_GROUND, groundLiftOfBlock, GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
@@ -15,6 +16,7 @@ import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TerrainFogCover } from '@axe/domain/tabletop/terrain-cover';
 import { beamFacesOf } from '@axe/domain/tabletop/world/beam-faces';
 import { blockFacesOf } from '@axe/domain/tabletop/world/block-faces';
+import type { TableWorldFloorPicture } from '@axe/domain/tabletop/world/floor-pictures';
 import { GroundMesh, hexGroundMesh, squareGroundMesh } from '@axe/domain/tabletop/world/ground-mesh';
 import { TableWorldCoin } from '@axe/domain/tabletop/world/table-coins';
 import type { TableWorldBackdrop, TableWorldLayer } from '@axe/domain/tabletop/world/table-layers';
@@ -161,6 +163,8 @@ export interface TableWorld {
   readonly coins: readonly TableWorldCoin[];
   /** The pictures drifting under and over the board, those under first. */
   readonly layers: readonly TableWorldLayer[];
+  /** The pictures laid on the board's floor, back to front. */
+  readonly floorPictures: readonly TableWorldFloorPicture[];
   /** The water lying on the table. */
   readonly water: TableWorldWater;
   /** The pictures laid behind everything, which a scene with a sky stands round the board. */
@@ -190,6 +194,7 @@ export function sameTableWorld(a: TableWorld, b: TableWorld): boolean {
       sameValue(a.solids, b.solids) &&
       sameValue(a.guides, b.guides) &&
       sameValue(a.layers, b.layers) &&
+      sameValue(a.floorPictures, b.floorPictures) &&
       sameValue(a.backdrops, b.backdrops) &&
       sameValue(a.water, b.water))
   );
@@ -219,6 +224,7 @@ export const EMPTY_TABLE_WORLD: TableWorld = {
   sprites: [],
   coins: [],
   layers: [],
+  floorPictures: [],
   water: NO_WATER,
   backdrops: [],
   models: [],
@@ -229,7 +235,7 @@ export const EMPTY_TABLE_WORLD: TableWorld = {
 /**
  * The scene of a table, or the empty scene where there is none in view, with the blocks given
  * standing on it and no pieces: the sprites the pieces are drawn with, the layers drifting past the
- * board and behind it and the water, are worked out apart.
+ * board and behind it, the pictures laid on its floor and the water, are worked out apart.
  * `pictureOf` says where the picture an identifier names is to be read from, or nothing for one
  * there is no picture for.
  *
@@ -277,6 +283,7 @@ export function tableWorldOf(
     sprites: [],
     coins: [],
     layers: [],
+    floorPictures: [],
     water: NO_WATER,
     backdrops: [],
     models: [],
@@ -345,4 +352,55 @@ export function boardShapeOf(cols: number, rows: number, gridSize: number, gridT
     }
   }
   return { box: { x: -geo.offsetX, y: -geo.offsetY, width: geo.pixelW, height: geo.pixelH }, hexes };
+}
+
+/**
+ * Whether a point of the table, in table pixels, lies on the board a shape is cut to: within its box,
+ * and on a board of hexes within one of its cells, as the board and what is laid over it are drawn.
+ */
+export function isOnBoardShape(shape: TableWorldBoardShape, point: TableWorldPoint): boolean {
+  const { box } = shape;
+  if (point.x < box.x || point.y < box.y || point.x > box.x + box.width || point.y > box.y + box.height) return false;
+  return !shape.hexes || shape.hexes.some((hex) => isWithinHex(hex, point));
+}
+
+/**
+ * The point of the board a shape is cut to that is nearest a point of the table, in table pixels: the
+ * point itself where it lies on the board; otherwise the nearest point of the box of a board of squares,
+ * and the middle of the nearest cell of a board of hexes.
+ */
+export function nearestPointOnBoardShape(shape: TableWorldBoardShape, point: TableWorldPoint): TableWorldPoint {
+  const { box, hexes } = shape;
+  if (!hexes) {
+    return { x: clamp(point.x, box.x, box.x + box.width), y: clamp(point.y, box.y, box.y + box.height) };
+  }
+  if (isOnBoardShape(shape, point)) return { x: point.x, y: point.y };
+  let nearest: TableWorldPoint = { x: point.x, y: point.y };
+  let shortest = Infinity;
+  for (const hex of hexes) {
+    const middle = {
+      x: hex.reduce((sum, corner) => sum + corner.x, 0) / hex.length,
+      y: hex.reduce((sum, corner) => sum + corner.y, 0) / hex.length,
+    };
+    const distance = (middle.x - point.x) ** 2 + (middle.y - point.y) ** 2;
+    if (distance < shortest) {
+      shortest = distance;
+      nearest = middle;
+    }
+  }
+  return nearest;
+}
+
+/** Whether a point lies within a cell that goes round without turning back, on no side of it outside. */
+function isWithinHex(hex: readonly TableWorldPoint[], point: TableWorldPoint): boolean {
+  let side = 0;
+  for (let i = 0; i < hex.length; i++) {
+    const from = hex[i];
+    const to = hex[(i + 1) % hex.length];
+    const cross = Math.sign((to.x - from.x) * (point.y - from.y) - (to.y - from.y) * (point.x - from.x));
+    if (cross === 0) continue;
+    if (side === 0) side = cross;
+    else if (cross !== side) return false;
+  }
+  return true;
 }

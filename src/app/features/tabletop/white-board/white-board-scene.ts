@@ -4,6 +4,7 @@ export * from '@axe/features/tabletop/white-board/white-board-guides';
 export * from '@axe/features/tabletop/white-board/white-board-marks';
 export * from '@axe/features/tabletop/white-board/white-board-sheets';
 
+import { isTypingTarget } from '@axe/core/input/typing-target';
 import { ShapeGeneratorKind } from '@axe/domain/map-editor/editor-tool';
 
 /**
@@ -76,11 +77,7 @@ export function overlaysWanted(bare: boolean, gridVisible: boolean): Overlays {
  * are. Nothing may be acted on until the composing is over.
  */
 export function isTypingKey(target: EventTarget | null, composing: boolean): boolean {
-  if (composing) return true;
-  if (target instanceof HTMLInputElement) return true;
-  if (target instanceof HTMLTextAreaElement) return true;
-  if (target instanceof HTMLSelectElement) return true;
-  return target instanceof HTMLElement && target.isContentEditable;
+  return composing || isTypingTarget(target);
 }
 
 /**

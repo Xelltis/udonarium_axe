@@ -44,6 +44,22 @@ describe('StampPackService', () => {
     ]);
   });
 
+  it('adds pictures under the names given, dots and all, in the order given', () => {
+    const pack = service.create('ねこ')!;
+
+    const added = service.addStamps(pack, [
+      { identifier: 'picture-b', name: ' Mr.Cat ' },
+      { identifier: 'picture-a', name: 'にゃー' },
+      { identifier: 'picture-b', name: 'again' },
+    ]);
+
+    expect(added).toBe(2);
+    expect(service.packs()[0].stamps.map(({ imageIdentifier, name }) => [imageIdentifier, name])).toEqual([
+      ['picture-b', 'Mr.Cat'],
+      ['picture-a', 'にゃー'],
+    ]);
+  });
+
   it('names a picture as a stamp by the name it has in a set', () => {
     const pack = service.create('ねこ')!;
     service.addImages(pack, [{ identifier: 'picture-a', name: 'にゃー.png' }]);
@@ -71,6 +87,7 @@ describe('StampPackService', () => {
     expect(service.canManage).toBe(false);
     expect(service.create('いぬ')).toBeNull();
     expect(service.addImages(pack, [{ identifier: 'picture-a', name: 'a.png' }])).toBe(0);
+    expect(service.addStamps(pack, [{ identifier: 'picture-a', name: 'a' }])).toBe(0);
     service.rename(pack, 'いぬ');
     service.remove(pack);
 

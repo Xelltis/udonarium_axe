@@ -1,3 +1,5 @@
+import { isElementNode, isHtmlElement, isHtmlTag, isSvgElement } from '@axe/core/util/dom-node';
+
 /** How many times finer than the page lays it out an element is pictured. */
 const DETAIL = 2;
 
@@ -91,16 +93,15 @@ async function fontsSettled(): Promise<void> {
  * Everything is copied seen, as the element may be hidden from the screen while it is pictured.
  */
 async function styledCopyOf(element: Element, families: Set<string>): Promise<Element> {
-  const copy =
-    element instanceof HTMLCanvasElement ? document.createElement('img') : (element.cloneNode(false) as Element);
-  if (element instanceof HTMLCanvasElement && copy instanceof HTMLImageElement) {
+  const copy = isHtmlTag(element, 'canvas') ? document.createElement('img') : (element.cloneNode(false) as Element);
+  if (isHtmlTag(element, 'canvas') && isHtmlTag(copy, 'img')) {
     try {
       copy.src = element.toDataURL();
     } catch {
       copy.removeAttribute('src');
     }
   }
-  if (copy instanceof HTMLElement || copy instanceof SVGElement) {
+  if (isHtmlElement(copy) || isSvgElement(copy)) {
     const style = getComputedStyle(element);
     const written: string[] = [];
     for (let i = 0; i < style.length; i++) {
@@ -118,16 +119,16 @@ async function styledCopyOf(element: Element, families: Set<string>): Promise<El
     }
     if (background !== style.backgroundImage) copy.style.backgroundImage = background;
   }
-  if (copy instanceof HTMLImageElement && copy.src) {
+  if (isHtmlTag(copy, 'img') && copy.src) {
     const data = await carriedUrlOf(copy.src);
     if (data && data !== copy.src) copy.src = data;
   }
-  if (copy instanceof HTMLImageElement) {
+  if (isHtmlTag(copy, 'img')) {
     copy.setAttribute('decoding', 'sync');
     copy.removeAttribute('loading');
   }
   for (const child of Array.from(element.childNodes)) {
-    if (child instanceof Element) copy.appendChild(await styledCopyOf(child, families));
+    if (isElementNode(child)) copy.appendChild(await styledCopyOf(child, families));
     else if (child.nodeType === Node.TEXT_NODE) copy.appendChild(child.cloneNode());
   }
   return copy;

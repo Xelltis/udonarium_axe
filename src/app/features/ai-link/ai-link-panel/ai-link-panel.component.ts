@@ -15,9 +15,10 @@ import { TranslocoModule } from '@jsverse/transloco';
 export type AiLinkStateKey = 'idle' | 'connecting' | 'connected' | 'unreachable' | 'lost' | 'busy' | 'protocol';
 
 /**
- * The panel a seat links an AI from. Whether it is linked stands at the top, over two halves: the
- * link itself (the port the bridge waits on, what the AI is let do, what it has done, and how to set
- * up the bridge the AI is started with, written for this page), and having the AI be the game master.
+ * The panel a seat links an AI from. Whether it is linked, what the AI does now, what it is let do and
+ * whether it is shown typing stand at the top, over two halves: the link itself (the port the bridge
+ * waits on, what the AI has done, and how to set up the bridge the AI is started with, written for
+ * this page), and having the AI be the game master.
  */
 @Component({
   selector: 'ai-link-panel',
@@ -62,6 +63,17 @@ export class AiLinkPanelComponent {
   protected readonly bridge = computed(() => {
     const state = this.link.state();
     return state.kind === 'connected' || state.kind === 'refused' ? state.bridge : '';
+  });
+
+  /**
+   * What the AI does now, as the panel says it in a line: waiting, or at work with the key of the tool
+   * it called last where it called one since it waited. None while it does neither, nor on the game
+   * master's half while a game master runs, which says how that stands itself.
+   */
+  protected readonly activityLine = computed<{ kind: 'working' | 'waiting'; tool: string | null } | null>(() => {
+    const activity = this.link.activity();
+    if (activity.kind === 'idle' || (this.tab() === 'gm' && this.link.gmRuns())) return null;
+    return { kind: activity.kind, tool: activity.tool ? this.nameKeyOf(activity.tool) : null };
   });
 
   /** Whether the link is on, or being looked for: the button then lets go of it. */

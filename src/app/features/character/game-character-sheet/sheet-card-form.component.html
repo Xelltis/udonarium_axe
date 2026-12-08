@@ -101,10 +101,15 @@
               class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent min-h-20 w-full resize-y border border-solid px-2 py-1 outline-none"
               [value]="cardOwnFaceText(c)"
               (input)="setCardOwnFaceText(c, $event)"
-              (blur)="flushCardOwnFaceText()"
+              (blur)="flushCardOwnText()"
             ></textarea>
             <span class="text-ui-dim text-[0.72em]">{{ 'feature.card.field.textHint' | transloco }}</span>
           </label>
+          <text-format-switch
+            testId="card-face-format"
+            [formatted]="cardFaceFormatted(c)"
+            (formattedChange)="setCardFaceFormatted(c, $event)"
+          />
           <label class="flex items-center gap-2 text-[0.78em]">
             <span class="text-ui-muted">{{ 'feature.card.field.fontSize' | transloco }}</span>
             <input
@@ -134,6 +139,22 @@
             <span>{{ 'feature.disclosure.locked' | transloco }}</span>
           </div>
         }
+        <label class="flex flex-col gap-1 text-[0.78em]">
+          <span class="text-ui-muted">{{ 'feature.card.field.backText' | transloco }}</span>
+          <textarea
+            class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent min-h-12 w-full resize-y border border-solid px-2 py-1 outline-none"
+            data-testid="card-back-text"
+            [value]="cardOwnBackText(c)"
+            (input)="setCardOwnBackText(c, $event)"
+            (blur)="flushCardOwnText()"
+          ></textarea>
+          <span class="text-ui-dim text-[0.72em]">{{ 'feature.card.field.backTextHint' | transloco }}</span>
+        </label>
+        <text-format-switch
+          testId="card-back-format"
+          [formatted]="cardBackFormatted(c)"
+          (formattedChange)="setCardBackFormatted(c, $event)"
+        />
       </div>
     </div>
   </section>

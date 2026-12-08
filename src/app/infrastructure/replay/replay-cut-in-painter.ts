@@ -1,10 +1,17 @@
 import { clamp } from '@axe/core/util/clamp';
 import { clipPoints } from '@axe/domain/media/cut-in-clip';
 import { fillScaleOf, fillStops, rayDegOf } from '@axe/domain/media/cut-in-fill';
-import { layoutCutInText } from '@axe/domain/media/cut-in-letter-layout';
-import { letterMotionOf, letterPoseAt, letterTimingOf } from '@axe/domain/media/cut-in-letter-motion';
-import { withSpeakerName } from '@axe/domain/media/cut-in-speaker';
+import { glyphShiftOver, letterGlyphAt, scrambleSeedOf } from '@axe/domain/media/cut-in-letter-glyph';
+import { type CutInTextBox, type CutInTextLayout, layoutCutInText } from '@axe/domain/media/cut-in-letter-layout';
+import { drawsByLetter, letterPoseAt, type LetterRun, letterSpecOf } from '@axe/domain/media/cut-in-letter-motion';
+import { layerSpanOf } from '@axe/domain/media/cut-in-scene-timeline';
 import { wipePoints } from '@axe/domain/media/cut-in-wipe';
+import {
+  cutInClockAt,
+  type CutInClockReading,
+  type CutInClockSpan,
+  fillCutInWords,
+} from '@axe/domain/media/cut-in-words';
 import {
   layerFill,
   type ReplayCutInLayer,
@@ -24,8 +31,10 @@ import {
  * A cut-in built out of layers, drawn as it stands `elapsedMs` into its playing.
  *
  * The scene was laid out in the cut-in's own coordinates, which nothing here knows, so the layers
- * are fitted into `area` by the box they take up between them, never blown up past their size.
- * A looping scene starts over; one that does not holds its last moment.
+ * are fitted into `area` by the box they take up between them, never blown up past their size,
+ * and cut off at the edge of that box, as the playing window cuts them off at its edges. A looping
+ * scene starts over; one that does not holds its last moment. Its words telling the time read
+ * `elapsedMs` into `shown`, the span it was played over.
  */
 export function paintReplayCutInScene(
   ctx: ReplayFrameCanvas,
@@ -33,15 +42,22 @@ export function paintReplayCutInScene(
   scene: ReplayCutInScene,
   assets: ReplayFrameAssets,
   elapsedMs: number,
+  shown: CutInClockSpan,
   fontFamily: string = REPLAY_FRAME_FONT_FAMILY
 ): void {
   const durationMs = replaySceneDurationOf(scene);
   const ms = scene.sceneLoop ? elapsedMs % durationMs : Math.min(elapsedMs, durationMs);
+  const clock = () => cutInClockAt(shown.shownAtMs + elapsedMs, shown);
 
   const stage = replaySceneSizeOf(scene);
   const fit = Math.min(area.width / stage.width, area.height / stage.height, 1);
   const originX = area.x + (area.width - stage.width * fit) / 2;
   const originY = area.y + (area.height - stage.height * fit) / 2;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(originX, originY, stage.width * fit, stage.height * fit);
+  ctx.clip();
 
   if (scene.backgroundColor.length > 0) {
     ctx.fillStyle = scene.backgroundColor;
@@ -81,11 +97,28 @@ export function paintReplayCutInScene(
     clipTo(ctx, layer, left, top);
     wipeTo(ctx, layer, layer.wipeShape, sample.wipe, left, top);
     wipeTo(ctx, layer, layer.crumbleShape, sample.crumble, left, top);
-    const sinceMs = ms - clamp(layer.startMs, 0, durationMs);
-    paintLayer(ctx, layer, left, top, assets, fontFamily, sinceMs);
+    const span = layerSpanOf(layer.startMs, layer.endMs, durationMs);
+    const moment: LetterMoment = {
+      sinceMs: ms - span.startMs,
+      onScreenMs: span.endMs - span.startMs,
+      layerBlurPx: sample.blur > 0 ? sample.blur * fit : 0,
+      fit,
+    };
+    paintLayer(ctx, layer, left, top, assets, fontFamily, moment, clock);
 
     ctx.restore();
   }
+  ctx.restore();
+}
+
+/** Where a text layer's letters are in their time: how long since the layer came on and how long it stays. */
+interface LetterMoment {
+  readonly sinceMs: number;
+  readonly onScreenMs: number;
+  /** How soft the layer itself is drawn, on the frame, which a soft letter's own softness is added to. */
+  readonly layerBlurPx: number;
+  /** How far the scene is scaled to fit the frame. */
+  readonly fit: number;
 }
 
 /** The same lean the browser applies as skew(), written as a matrix. */
@@ -121,9 +154,11 @@ function clipTo(ctx: ReplayFrameCanvas, layer: ReplayCutInLayer, left: number, t
 const UNKNOWN_SPEAKER = '？？？';
 
 /**
- * The words of a text layer, drawn where `layoutCutInText` lays them out. A layer whose letters
- * come on one at a time has each letter drawn where `letterPoseAt` puts it, `sinceMs` after the
- * layer came on, as the stage does.
+ * The words of a text layer, drawn where `layoutCutInText` lays them out, with the words telling the
+ * time read off `clock`. A layer whose letters are drawn one at a time has each letter drawn where
+ * `letterPoseAt` puts it, as the glyph `letterGlyphAt` gives it, set over its own letter's box as the
+ * stage sets it (`glyphShiftOver`): centred where it fits, and from the start of the box where it is
+ * wider. Down a column every glyph is a square as tall as its letter, and is centred.
  */
 function paintWords(
   ctx: ReplayFrameCanvas,
@@ -131,7 +166,8 @@ function paintWords(
   left: number,
   top: number,
   fontFamily: string,
-  sinceMs: number
+  moment: LetterMoment,
+  clock: () => CutInClockReading
 ): void {
   ctx.font = `${layer.fontWeight} ${layer.fontSizePx}px ${fontFamily}`;
   const spaced = 'letterSpacing' in ctx;
@@ -139,40 +175,76 @@ function paintWords(
   if (spaced) ctx.letterSpacing = `${layer.letterSpacingPx}px`;
 
   // A video does not know who a cut-in was played for, so a name asked for is left unknown.
-  const words = withSpeakerName(layer.text, null, UNKNOWN_SPEAKER);
+  const words = fillCutInWords(layer.text, { speakerName: null, unknownSpeaker: UNKNOWN_SPEAKER, clock });
   const stroked = layer.strokeWidthPx > 0 && layer.strokeColor.length > 0;
   ctx.strokeStyle = layer.strokeColor;
   ctx.lineWidth = layer.strokeWidthPx * 2;
   ctx.fillStyle = layer.color;
   ctx.textBaseline = 'middle';
 
-  const motion = letterMotionOf(layer.letterMotion);
-  const timing = motion ? letterTimingOf(motion, layer.letterStaggerMs, layer.letterDurationMs) : null;
+  const spec = letterSpecOf(layer);
+  const byLetter = drawsByLetter(spec, words);
   const box = { left, top, width: layer.width, height: layer.height };
-  const { align, runs } = layoutCutInText(words, box, layer, !!motion, (text) => ctx.measureText(text).width);
+  const { align, runs } = layoutOf(ctx, layer, words, box, byLetter);
   ctx.textAlign = align;
 
+  const letters: LetterRun = { spec, count: runs.length, sizePx: layer.fontSizePx, onScreenMs: moment.onScreenMs };
+  const seed = byLetter ? scrambleSeedOf(layer.text) : 0;
   for (const run of runs) {
-    if (!motion || !timing) {
+    if (!byLetter) {
       if (stroked) ctx.strokeText(run.text, run.x, run.y);
       ctx.fillText(run.text, run.x, run.y);
       continue;
     }
-    const pose = letterPoseAt(motion, run.rank, sinceMs, layer.fontSizePx, timing);
+    const pose = letterPoseAt(letters, run.rank, moment.sinceMs);
     if (pose.opacity <= 0) continue;
     ctx.save();
     ctx.globalAlpha *= pose.opacity;
+    if (pose.blurPx > 0) {
+      ctx.filter = `blur(${Math.hypot(moment.layerBlurPx, pose.blurPx * moment.fit * Math.abs(pose.scale))}px)`;
+    }
     ctx.translate(run.x + pose.dx, run.y + pose.dy);
     ctx.rotate((pose.rotateDeg * Math.PI) / 180);
     ctx.scale(pose.scale, pose.scale);
-    if (stroked) ctx.strokeText(run.text, 0, 0);
-    ctx.fillText(run.text, 0, 0);
+    const glyph = letterGlyphAt(letters, seed, run.rank, run.text, moment.sinceMs);
+    const shift =
+      glyph === run.text || layer.vertical
+        ? 0
+        : glyphShiftOver(ctx.measureText(run.text).width, ctx.measureText(glyph).width);
+    if (stroked) ctx.strokeText(glyph, shift, 0);
+    ctx.fillText(glyph, shift, 0);
     ctx.restore();
   }
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   if (spaced) ctx.letterSpacing = wasSpaced;
+}
+
+/** A text the width of which tells one face from another, so a layout made before a face came in is not kept. */
+const FACE_PROBE = '永Ag';
+
+/** The layout each text layer was last drawn with, and what it was made from. */
+const layouts = new WeakMap<ReplayCutInLayer, { made: string; layout: CutInTextLayout }>();
+
+/**
+ * Where a text layer's words are drawn, laid out again only when its words, its face or its spacing
+ * have changed since the frame before, rather than measured afresh on every frame.
+ */
+function layoutOf(
+  ctx: ReplayFrameCanvas,
+  layer: ReplayCutInLayer,
+  words: string,
+  box: CutInTextBox,
+  byLetter: boolean
+): CutInTextLayout {
+  const spacing = 'letterSpacing' in ctx ? ctx.letterSpacing : '';
+  const made = [byLetter, ctx.font, spacing, ctx.measureText(FACE_PROBE).width, words].join('\u0000');
+  const kept = layouts.get(layer);
+  if (kept?.made === made) return kept.layout;
+  const layout = layoutCutInText(words, box, layer, byLetter, (text) => ctx.measureText(text).width);
+  layouts.set(layer, { made, layout });
+  return layout;
 }
 
 /** What has been let in so far, cut over whatever outline the layer already has. */
@@ -207,7 +279,8 @@ function paintLayer(
   top: number,
   assets: ReplayFrameAssets,
   fontFamily: string,
-  sinceMs: number
+  moment: LetterMoment,
+  clock: () => CutInClockReading
 ): void {
   if (layer.kind === 'fill') {
     paintBand(ctx, layer, left, top);
@@ -215,7 +288,7 @@ function paintLayer(
   }
 
   if (layer.kind === 'text') {
-    paintWords(ctx, layer, left, top, fontFamily, sinceMs);
+    paintWords(ctx, layer, left, top, fontFamily, moment, clock);
     return;
   }
 

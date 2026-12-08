@@ -43,6 +43,13 @@ export interface JukeboxPlayback {
   playSE(audio: AudioFile): void;
   /** Cuts a sound effect off. */
   stopSE(identifier: string): void;
+  /**
+   * Plays the room's jingle once from its top through the music's channel, cutting any jingle
+   * sounding, and tells the room once it has played to its end here.
+   */
+  startJingle(): void;
+  /** Cuts the jingle sounding, fading it out over the time given; nothing while none sounds. */
+  stopJingle(fadeMs?: number): void;
   /** Stops whatever sounds and listens for nothing more, as the jukebox leaves the room. */
   dispose(): void;
 }
@@ -63,5 +70,7 @@ export const SILENT_PLAYBACK: JukeboxPlayback = {
   applyEffects: () => undefined,
   playSE: () => undefined,
   stopSE: () => undefined,
+  startJingle: () => undefined,
+  stopJingle: () => undefined,
   dispose: () => undefined,
 };

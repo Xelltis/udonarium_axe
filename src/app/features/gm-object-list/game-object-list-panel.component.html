@@ -1,6 +1,8 @@
 @if (isGameMaster()) {
-  <div class="bg-ui-elevated text-ui-text flex h-full flex-col overflow-hidden text-[13px]">
-    <div class="border-ui-border-panel flex shrink-0 flex-col gap-2 border-b border-solid p-2.5">
+  <div class="bg-ui-elevated text-ui-text low:flex-row flex h-full flex-col overflow-hidden text-[13px]">
+    <div
+      class="border-ui-border-panel low:w-72 low:shrink-0 low:overflow-y-auto low:border-b-0 low:border-r flex shrink-0 flex-col gap-2 border-b border-solid p-2.5"
+    >
       <div class="flex items-center gap-2">
         <i class="material-icons text-ui-muted text-[18px]!">search</i>
         <input
@@ -72,7 +74,7 @@
           (contextmenu)="openRowMenu($event, row)"
         >
           <div
-            class="flex items-start gap-2 select-none [-moz-user-drag:none] [-webkit-user-drag:none]"
+            class="narrow:flex-wrap narrow:justify-end flex items-start gap-2 select-none [-moz-user-drag:none] [-webkit-user-drag:none]"
             (pointerdown)="onRowPointerDown($event, row)"
             (pointermove)="onRowPointerMove($event)"
             (pointerup)="onRowPointerUp($event)"
@@ -131,7 +133,7 @@
                 >{{ typeIcon(row.typeKey) }}</i
               >
             }
-            <div class="min-w-0 flex-1 cursor-pointer" (click)="onRowClick(row)">
+            <div class="narrow:min-w-[7em] min-w-0 flex-1 cursor-pointer" (click)="onRowClick(row)">
               <div class="flex items-center gap-1.5">
                 <span class="text-ui-text truncate text-[13px]">{{
                   row.name || ('feature.gmObjectList.unnamed' | transloco)
@@ -248,19 +250,21 @@
             <div
               class="border-ui-border-panel mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-solid pt-1.5 pl-10 text-[11px]"
             >
-              <label class="text-ui-muted inline-flex items-center gap-1">
-                {{ 'feature.gmObjectList.surface' | transloco }}
-                <select
-                  class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1.5 py-0.75 text-[11px] outline-none"
-                  [ngModel]="row.surface"
-                  (ngModelChange)="setSurface(row.object, $event)"
-                  [name]="'surface-' + row.identifier"
-                >
-                  @for (s of availableSurfaces(); track s) {
-                    <option [value]="s">{{ surfaceLabelKey(s) | transloco }}</option>
-                  }
-                </select>
-              </label>
+              @if (row.typeKey !== 'floor-picture') {
+                <label class="text-ui-muted inline-flex items-center gap-1">
+                  {{ 'feature.gmObjectList.surface' | transloco }}
+                  <select
+                    class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1.5 py-0.75 text-[11px] outline-none"
+                    [ngModel]="row.surface"
+                    (ngModelChange)="setSurface(row.object, $event)"
+                    [name]="'surface-' + row.identifier"
+                  >
+                    @for (s of availableSurfaces(); track s) {
+                      <option [value]="s">{{ surfaceLabelKey(s) | transloco }}</option>
+                    }
+                  </select>
+                </label>
+              }
               <label class="text-ui-muted inline-flex items-center gap-1">
                 X
                 <input

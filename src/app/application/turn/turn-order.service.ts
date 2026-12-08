@@ -18,6 +18,7 @@ import { ExpiredBuffEntry, formatExpiredBuffs } from '@axe/domain/character/buff
 import { BuffSnapshotEntry } from '@axe/domain/character/buff-manager';
 import { BuffTiming, BuffTurnActor } from '@axe/domain/character/buff-timing';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { SAID_HIDDEN_NAME } from '@axe/domain/character/hidden-name';
 import { Party } from '@axe/domain/party/party';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -215,6 +216,16 @@ export class TurnOrderService {
     return this.rolePermission.canEditTabletop();
   }
 
+  /**
+   * Whether this reader may take the turn for a piece, as its own to play: a seat that moves the round,
+   * and a piece it may handle (`RolePermissionService.canHandle`), so that a player the room keeps to
+   * their own pieces takes no turn for another's or the game master's. Ending the turn of whoever is up
+   * and the round's own presses are not taking one.
+   */
+  mayTakeTurnFor(identifier: string): boolean {
+    return this.canTakeTurns && this.rolePermission.canHandle(this.objectStore.get(identifier));
+  }
+
   /** Turns buff countdown on or off for the whole room. Does nothing for a reader who may not take turns. */
   setBuffDecay(enabled: boolean): void {
     if (!this.canTakeTurns) return;
@@ -294,19 +305,20 @@ export class TurnOrderService {
 
   /**
    * Whether the piece may step in now, which a piece still waiting may while the round is under way
-   * and still reaches it.
+   * and still reaches it, where this reader may take the turn for it.
    */
   mayInterrupt(identifier: string): boolean {
-    return this.canTakeTurns && mayInterruptTurn(this.snapshot(), this.turnTable().order, identifier);
+    return this.mayTakeTurnFor(identifier) && mayInterruptTurn(this.snapshot(), this.turnTable().order, identifier);
   }
 
   /**
    * Has a waiting piece step in at once. The turn it steps into is not counted as had, and is taken
    * up again when the next press of the round closes the one that stepped in. Taken side by side,
-   * the phase stays the side's it was: the piece steps into it rather than opening its own.
+   * the phase stays the side's it was: the piece steps into it rather than opening its own. Nothing
+   * for a piece this reader may not take the turn for ({@link mayTakeTurnFor}).
    */
   interrupt(identifier: string): void {
-    if (!this.canTakeTurns) return;
+    if (!this.mayTakeTurnFor(identifier)) return;
     this.press((state, table, live) => roundInterrupt(state, table, identifier, live));
   }
 
@@ -412,10 +424,11 @@ export class TurnOrderService {
    *
    * Taken side by side, this is how a piece takes its turn rather than a way of pointing at
    * one: whoever was up is closed off first and the piece named is opened, so every piece
-   * gets its start and its end exactly once however freely the side moves.
+   * gets its start and its end exactly once however freely the side moves. Nothing for a piece
+   * this reader may not take the turn for ({@link mayTakeTurnFor}).
    */
   setCurrent(identifier: string): void {
-    if (!this.canTakeTurns) return;
+    if (!this.mayTakeTurnFor(identifier)) return;
     this.press((state, table, live) => roundGiveTurn(state, table, identifier, live));
   }
 
@@ -748,7 +761,7 @@ export class TurnOrderService {
         const step = this.ranOut;
         if (step) step.set(character.identifier, new Map([...(step.get(character.identifier) ?? []), ...ranOut]));
       }
-      if (buffNames.length > 0) entries.push({ characterName: this.names.said(character), buffNames });
+      if (buffNames.length > 0) entries.push({ characterName: this.saidTo(character), buffNames });
     }
     if (opening) this.turnState.turnOpening = writeTurnOpening(opening);
 
@@ -756,6 +769,15 @@ export class TurnOrderService {
     if (detail !== '') {
       this.chat.sendSystemNotice('round', encodeI18nMessage('feature.turnOrder.buffExpired', { detail }));
     }
+  }
+
+  /**
+   * The name a piece goes by in a line everyone reads: its own where the players can see it, and the
+   * marks a hidden name goes by where they cannot, as a name would give away what stands in the dark
+   * or has been put out of sight.
+   */
+  private saidTo(character: GameCharacter): string {
+    return this.vision.isSeenByParty(character) ? this.names.said(character) : SAID_HIDDEN_NAME;
   }
 
   /**

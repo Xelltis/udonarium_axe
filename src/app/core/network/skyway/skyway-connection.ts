@@ -111,6 +111,10 @@ export class SkyWayConnection implements Connection {
   private httpRequestInterval: number = performance.now() + 500;
   private outboundQueue: Promise<void> = Promise.resolve();
 
+  /**
+   * The peers dialled again once this seat is back in its room: those whose stream opened, and
+   * those whose stream went while the seat was out of the room.
+   */
   private readonly trustedPeerIds: Set<PeerId> = new Set();
   private readonly relayingPeerIds: Map<string, string[]> = new Map();
   /** The peers each peer last named among the users it is connected to, itself among them. */
@@ -357,6 +361,8 @@ export class SkyWayConnection implements Connection {
       this.connectStream(stream);
     };
 
+    this.skyWay.onLobbyAdrift = () => this.callback.onLobbyAdrift?.();
+
     this.skyWay.onRoomRestore = (_peer) => {
       for (const peerId of this.trustedPeerIds) {
         const restoredPeer = PeerContext.parse(peerId);
@@ -439,6 +445,7 @@ export class SkyWayConnection implements Connection {
 
   private scheduleReconnect(peer: PeerContext) {
     if (!this.skyWay.isOpen) return;
+    if (this.leftToRoomRestore(peer.peerId)) return;
 
     const target = PeerContext.parse(peer.peerId);
     target.userId = peer.userId;
@@ -475,11 +482,25 @@ export class SkyWayConnection implements Connection {
   }
 
   /**
+   * Leaves a peer to the restore of the room, and says whether it did, while this seat is joining
+   * its room again: nobody can be dialled till it is back in, and the restore then redials every
+   * peer it had, so the peer is not tried on its own meanwhile.
+   */
+  private leftToRoomRestore(peerId: PeerId): boolean {
+    if (!this.skyWay.isRejoiningRoom) return false;
+    this.reconnectScheduler.reset(peerId);
+    this.trustedPeerIds.add(peerId);
+    return true;
+  }
+
+  /**
    * Dials a peer again. One that can no longer be dialled, having left the room or the session
    * having closed, is given up, and reported as failed unless it has been already. One with a
-   * stream open or opening by now is left to that stream.
+   * stream open or opening by now is left to that stream, and one whose turn comes while this seat
+   * is joining its room again to the restore of the room.
    */
   private async tryReconnect(peer: PeerContext) {
+    if (this.leftToRoomRestore(peer.peerId)) return;
     if (await this.connect(peer)) return;
     if (this.hasLiveStream(peer.peerId)) return;
 

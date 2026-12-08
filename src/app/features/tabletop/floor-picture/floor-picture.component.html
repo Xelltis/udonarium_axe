@@ -1,0 +1,32 @@
+<!--
+  The picture is a box on the screen round where the table's canvas draws it, its face laid there in
+  perspective to be pointed at, under everything else on the screen, and the frame that turns it lying
+  round it. A press on its face that lands on something drawn over it reaches that through picking.
+-->
+@let id = picture().identifier;
+<div
+  class="group pointer-events-none size-full select-none [-moz-user-drag:none] [-webkit-user-drag:none]"
+  data-hud-box
+  appMovable
+  [movable.option]="movableOption()"
+  [appSelectable]="picture()"
+  (movable.ondragstart)="onMove()"
+  (movable.ondragend)="onMoved()"
+>
+  <div
+    class="pointer-events-none size-full"
+    appRotable
+    [rotable.option]="rotableOption()"
+    (rotable.ondragstart)="onMove()"
+    (rotable.ondragend)="onMoved()"
+  >
+    <div
+      class="pointer-events-auto cursor-grab"
+      data-part="top"
+      data-hud-sheet
+      data-testid="floor-picture-face"
+      [appHudPlace]="{ owner: id, part: 'top', place: 'cover' }"
+    ></div>
+    <turn-frame [owner]="id" [stand]="turnStand()" />
+  </div>
+</div>

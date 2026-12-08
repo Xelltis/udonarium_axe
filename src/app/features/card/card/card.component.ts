@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { CardFlipCutInService } from '@axe/application/card/card-flip-cut-in.service';
 import { CardGameService } from '@axe/application/card/card-game.service';
+import { CardHandsService } from '@axe/application/card/card-hands.service';
 import { CardTargetService } from '@axe/application/card/card-target.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
@@ -18,19 +19,26 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ImageService } from '@axe/application/storage/image.service';
 import { PictureSizeService } from '@axe/application/storage/picture-size.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { cardPeekPictureId } from '@axe/application/tabletop/piece-drawings/card-drawings';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ContextMenuSeparator, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.service';
 import { sheetPanelTitle } from '@axe/application/ui/sheet-panel';
 import { buildSurfaceSwitchContextMenu } from '@axe/application/ui/surface-switch-context-menu';
+import { elementsAt } from '@axe/core/util/dom-node';
 import { Card } from '@axe/domain/card/card';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { buildCardContextMenu } from '@axe/features/card/card/card-context-menu';
 import { selectOverlappingCards } from '@axe/features/card/card/overlapping-cards';
 import { CardDropService } from '@axe/features/card/card-drop.service';
-import { elementsAt } from '@axe/features/card/hand-rail/elements-at';
+import {
+  carryOutHandDrop,
+  handDropMove,
+  type HandDropTarget,
+  handDropTargetOf,
+} from '@axe/features/card/hand-drop-target';
 import { HandDragService } from '@axe/features/card/hand-rail/hand-drag.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { CardFaceTextComponent } from '@axe/ui/components/card-face-text/card-face-text.component';
@@ -75,6 +83,7 @@ export class CardComponent {
   private readonly pieceContextMenu = inject(PieceContextMenuService);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly cardGame = inject(CardGameService);
+  private readonly cardHands = inject(CardHandsService);
   private readonly objectPanels = inject(ObjectPanelService);
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly tabletopService = inject(TabletopService);
@@ -193,7 +202,7 @@ export class CardComponent {
     this.objectChange.fileVersion();
     const card = this.card();
     this.objectChange.versionOf(card.identifier)();
-    return this.imageService.getSkeletonOr(card.isFront ? card.frontImage : card.backImage).url;
+    return this.imageService.getSkeletonOr(card.laidImage).url;
   });
 
   /** The face the owner is allowed to peek at, read the same way. */
@@ -212,16 +221,28 @@ export class CardComponent {
   });
 
   /**
-   * Whether the canvas draws the card's face from a picture taken of it here, as it does of a face
-   * that carries words: the canvas draws only the card's own pictures.
+   * Whether the canvas draws the card from a picture taken of it here, as it does of a card that
+   * carries words over the side it lies on: the canvas draws only the card's own pictures.
    */
   readonly picturesFace = computed(() => {
     const card = this.card();
     this.objectChange.versionOf(card.identifier)();
     this.objectChange.networkVersion();
-    return card.isVisible && card.faceText.length > 0;
+    return card.wordsShownOn('laid').length > 0;
   });
   private readonly pictured = viewChild<ElementRef<HTMLElement>>('pictured');
+
+  /**
+   * Whether the canvas draws the front this seat peeks at from a picture taken of it here, as it does
+   * of a front that carries words, apart from the picture of the back the card lies on.
+   */
+  readonly picturesPeek = computed(() => {
+    const card = this.card();
+    this.objectChange.versionOf(card.identifier)();
+    this.objectChange.networkVersion();
+    return card.isPeeking && card.wordsShownOn('front').length > 0;
+  });
+  private readonly peekPictured = viewChild<ElementRef<HTMLElement>>('peekPictured');
 
   readonly canPeek = computed(() => {
     const card = this.card();
@@ -276,6 +297,15 @@ export class CardComponent {
       follows: () => {
         this.objectChange.versionOf(this.card().identifier)();
         this.displayedImageUrl();
+      },
+    });
+    pictureForCanvas({
+      identifier: () => cardPeekPictureId(this.card().identifier),
+      element: () => this.peekPictured()?.nativeElement,
+      pictured: () => this.picturesPeek(),
+      follows: () => {
+        this.objectChange.versionOf(this.card().identifier)();
+        this.peekImageUrl();
       },
     });
   }
@@ -349,13 +379,15 @@ export class CardComponent {
       {
         onCreateStack: () => this.createStack(),
         onOverlappingToHand: () => this.overlappingToHand(),
+        onToHandOf: (holder: string) => this.cardHands.takeFromTable(this.card(), holder),
         onShowDetail: () => this.showDetail(this.card()),
         onAssignCutIn: (cutInIdentifier: string) => this.flipCutIn.assign(this.card(), cutInIdentifier),
         onPickTarget: () => this.cardTarget.beginPicking(this.card()),
         onClearTarget: () => this.cardTarget.clearTarget(this.card()),
       },
       this.flipCutIn.cutIns(),
-      this.translateFn
+      this.translateFn,
+      this.cardHands.receivers(this.cardHands.myHolder())
     );
     this.contextMenuService.open(
       position,
@@ -378,30 +410,44 @@ export class CardComponent {
   /**
    * Finishes a drag or rotation of the card.
    *
-   * Let go of over the hand rail, the card returns to where it lay and goes into this user's hand,
-   * where this seat may take it. Anywhere else, or where another seat peeks at it, it stays where it
-   * landed and is offered to what it landed on, so a stack can take it in.
+   * Let go of over the hand rail, the card returns to where it lay and goes into the hand the rail
+   * works, where this seat may take it; where another seat peeks at it, it stays where it landed. Let
+   * go of over the list of everyone's hands, it returns to where it lay, and goes into the hand it was
+   * let go of over where it may. Both go as `handDropMove` says and `CardHandsService.takeFromTable`
+   * checks again. Anywhere else it stays where it landed and is offered to what it landed on, so a
+   * stack can take it in.
    */
   onMoved() {
     this.handDrag.disarmTableDrag();
     const origin = this.positionBeforeDrag;
     this.positionBeforeDrag = null;
     const card = this.card();
-    if (origin && this.isDroppedOnHandRail() && this.cardGame.takeToHand([card]).length > 0) {
-      card.location.x = origin.x;
-      card.location.y = origin.y;
-      card.update();
-      this.objectChange.notifyChanged(card.identifier);
-      return;
+    const target = this.dropTarget();
+    if (origin && target.kind !== 'none') {
+      const move = handDropMove({ kind: 'table' }, target, this.cardHands.carrier());
+      if (carryOutHandDrop(move, card, this.cardHands) || target.kind !== 'rail') {
+        this.putBack(card, origin);
+        return;
+      }
     }
     SoundEffect.play(PresetSound.cardPut);
     this.movableRef()?.commitPosition();
     this.cardDrop.drop(this.card());
   }
 
-  private isDroppedOnHandRail(): boolean {
+  /** Where the card was let go of, as far as the hands are concerned. */
+  private dropTarget(): HandDropTarget {
     const pointer = this.pointerDeviceService.pointers[0];
-    return elementsAt(pointer.x, pointer.y).some((element) => element.closest('.hand-rail') != null);
+    return handDropTargetOf(elementsAt(pointer.x, pointer.y));
+  }
+
+  /** Puts the card back where it lay before it was dragged, the drag's own last move written first. */
+  private putBack(card: Card, origin: { x: number; y: number }): void {
+    this.movableRef()?.commitPosition();
+    card.location.x = origin.x;
+    card.location.y = origin.y;
+    card.update();
+    this.objectChange.notifyChanged(card.identifier);
   }
 
   private createStack() {

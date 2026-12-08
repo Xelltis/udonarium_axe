@@ -12,13 +12,15 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { DiceTablePalette } from '@axe/domain/chat/chat-palette';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
+import { matchesDiceBotSearch } from '@axe/domain/dice/dice-bot-search';
 import { DiceTable } from '@axe/domain/dice/dice-table';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
+import { UiListDetailComponent } from '@axe/ui/components/list-detail/list-detail.component';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
-import { NgOptionComponent, NgSelectComponent } from '@ng-select/ng-select';
+import { NgSelectComponent } from '@ng-select/ng-select';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,10 +28,10 @@ import { NgOptionComponent, NgSelectComponent } from '@ng-select/ng-select';
   templateUrl: './dice-table-setting.component.html',
   host: { class: 'block h-full' },
   imports: [
+    UiListDetailComponent,
     TextTooltipDirective,
     FormsModule,
     NgSelectComponent,
-    NgOptionComponent,
     NgSelectWindowDirective,
     UiEmptyStateComponent,
     UiEmptyActionComponent,
@@ -60,7 +62,7 @@ export class DiceTableSettingComponent {
   private readSyncVar<T>(read: (table: DiceTable) => T): T | '' {
     const table = this.selectedTable;
     if (!this.isEditable || !table) return '';
-    this.objectChange.versionOf(table.identifier)();
+    this.objectChange.fieldsVersionOf(table.identifier)();
     return read(table);
   }
 
@@ -117,7 +119,7 @@ export class DiceTableSettingComponent {
   readonly palettes = computed<readonly string[]>(() => {
     const table = this.selectedTable;
     if (!this.isEditable || !table) return [];
-    this.objectChange.versionOf(table.identifier)();
+    this.objectChange.trackFieldsAndMembers(table.identifier);
     const palette = this.findDiceTablePalette(table);
     if (!palette) return [];
     this.objectChange.versionOf(palette.identifier)();
@@ -138,6 +140,9 @@ export class DiceTableSettingComponent {
   get diceBotInfos() {
     return this.diceBotCatalog.infos();
   }
+
+  /** How the dice bot selector finds a game system from what is typed into it. */
+  readonly searchDiceBot = matchesDiceBotSearch;
 
   isEdit = signal(false);
   private readonly _selectedTable = signal<DiceTable | null>(null);
@@ -200,6 +205,16 @@ export class DiceTableSettingComponent {
     this._selectedTable.set(this.objectStore.get<DiceTable>(identifier));
   }
 
+  /**
+   * Picks a dice table clicked in the list, and says whether it did: not while the palette is being
+   * edited, which keeps the table it edits. The list turns to the detail only where it did.
+   */
+  chooseDiceTable(identifier: string): boolean {
+    if (this.isEdit()) return false;
+    this.selectDiceTable(identifier);
+    return true;
+  }
+
   /** Every dice table in the room, followed as tables are made and thrown away at any seat. */
   readonly tables = computed<DiceTable[]>(() => {
     this.objectChange.collectionOf(DiceTable.aliasName)();
@@ -208,12 +223,13 @@ export class DiceTableSettingComponent {
 
   /**
    * Adds a new dice table to the room and picks it; does nothing for a seat that may not change
-   * tables.
+   * tables. Says whether it made one, as the list turns to the detail only where it did.
    */
-  createDiceTable() {
-    if (!this.canEditTables) return;
+  createDiceTable(): boolean {
+    if (!this.canEditTables) return false;
     const diceTable = DiceTable.create();
     this.selectDiceTable(diceTable.identifier);
+    return true;
   }
 
   /**

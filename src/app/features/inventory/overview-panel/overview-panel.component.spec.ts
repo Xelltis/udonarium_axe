@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import {
   PIECE_QUICK_ACTIONS,
   PieceQuickAction,
@@ -32,6 +34,7 @@ import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { OverviewPanelComponent } from '@axe/features/inventory/overview-panel/overview-panel.component';
 import { beMyself } from '@axe/testing/peer-context-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { CardFacePreviewComponent } from '@axe/ui/components/card-face-preview/card-face-preview.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 
 describe('OverviewPanelComponent', () => {
@@ -105,15 +108,54 @@ describe('OverviewPanelComponent', () => {
         await fixture.whenStable();
         expect(read()).not.toContain('秘密の鍵');
         expect(component.imageUrl()).toBe(card.backImage?.url ?? '');
-        expect(component.overviewFaceCard).toBeNull();
+        expect(component.overviewFace).toBeNull();
 
         PeerCursor.myCursor.role = PeerRole.GameMaster;
         fixture.detectChanges();
         await fixture.whenStable();
         expect(read()).toContain('秘密の鍵');
-        expect(component.overviewFaceCard).toBe(card);
+        expect(component.overviewFace).toEqual({ card, side: 'front' });
       } finally {
         card.destroy();
+      }
+    });
+
+    it('shows a player the words on the back of a card face down, and the game master its front without them', async () => {
+      const front = ImageStorage.instance.add('card-words-front.png');
+      const back = ImageStorage.instance.add('card-words-back.png');
+      const card = Card.create('鍵の札', front.identifier, back.identifier);
+      card.location.name = 'table';
+      card.backText = '罠';
+      card.faceDown();
+      const loadedPreview = async (): Promise<HTMLElement> => {
+        TestBed.inject(ObjectChangeService).notifyChanged(card.identifier);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const preview = fixture.debugElement.query(By.directive(CardFacePreviewComponent));
+        (preview.componentInstance as unknown as { onImageLoad(image: HTMLImageElement): void }).onImageLoad({
+          naturalWidth: 200,
+          naturalHeight: 300,
+        } as HTMLImageElement);
+        fixture.detectChanges();
+        expect((preview.nativeElement as HTMLElement).querySelector('card-face-text')).not.toBeNull();
+        return preview.nativeElement;
+      };
+      try {
+        component.tabletopObject = card;
+        const player = await loadedPreview();
+        expect(component.overviewFace).toEqual({ card, side: 'back' });
+        expect(player.querySelector('img')?.getAttribute('src')).toBe(back.url);
+        expect(player.textContent).toContain('罠');
+
+        PeerCursor.myCursor.role = PeerRole.GameMaster;
+        const master = await loadedPreview();
+        expect(component.overviewFace).toEqual({ card, side: 'front' });
+        expect(master.querySelector('img')?.getAttribute('src')).toBe(front.url);
+        expect(master.textContent).not.toContain('罠');
+      } finally {
+        card.destroy();
+        ImageStorage.instance.delete(front.identifier);
+        ImageStorage.instance.delete(back.identifier);
       }
     });
 
@@ -128,7 +170,7 @@ describe('OverviewPanelComponent', () => {
 
         expect(card.isFront).toBe(true);
         expect(read()).not.toContain('切り札');
-        expect(component.overviewFaceCard).toBeNull();
+        expect(component.overviewFace).toBeNull();
       } finally {
         stack.destroy();
       }
@@ -552,7 +594,7 @@ describe('OverviewPanelComponent', () => {
     component.tabletopObject = stack;
 
     try {
-      expect(component.overviewFaceCard).toBe(card);
+      expect(component.overviewFace).toEqual({ card, side: 'seen' });
     } finally {
       stack.destroy();
     }
@@ -1234,6 +1276,27 @@ describe('OverviewPanelComponent', () => {
 
       expect(typed.some((field) => field.readOnly)).toBe(false);
       expect(checks.some((check) => check.disabled)).toBe(false);
+    });
+
+    it('draws a long text set to be formatted with its formatting in place of its field, and as typed again after', async () => {
+      PeerCursor.myCursor = { role: PeerRole.Player, identifier: 'player-cursor' } as PeerCursor;
+      const note = character.detailDataElement!.getFirstElementByName('所持品')!;
+      note.value = '- ロープ\n- たいまつ';
+      note.isFormatted = true;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const formatted = () => root.querySelector('[data-testid="overview-long-text-formatted"]');
+
+      expect([...formatted()!.querySelectorAll('li')].map((item) => item.textContent)).toEqual(['ロープ', 'たいまつ']);
+      expect(root.querySelector('textarea[name="data-value"]')).toBeNull();
+
+      note.isFormatted = false;
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(formatted()).toBeNull();
+      expect(root.querySelector<HTMLTextAreaElement>('textarea[name="data-value"]')).not.toBeNull();
     });
   });
 

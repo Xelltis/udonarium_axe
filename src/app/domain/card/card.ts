@@ -3,7 +3,15 @@ import { getAuthorityPeerId } from '@axe/core/network/peer-context-source';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
-import { clamp } from '@axe/core/util/clamp';
+import {
+  CARD_FONT_COLOR,
+  CARD_FONT_SIZE,
+  cardFontColorOf,
+  cardFontSizeOf,
+  cardFrontShownTo,
+  laidWordsElementOf,
+} from '@axe/domain/card/card-front';
+import { isKeptBy, keeperOfLocation } from '@axe/domain/card/hand-keeper';
 import { handLocationOf, isHandLocation, isHandOf } from '@axe/domain/card/hand-location';
 import { DataElement, DataElementType } from '@axe/domain/data/data-element';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -11,17 +19,23 @@ import { isTableWithheld } from '@axe/domain/peer/withheld-table';
 import { OwnedTabletopObject } from '@axe/domain/tabletop/owned-tabletop-object';
 import { moveToTopmost } from '@axe/domain/tabletop/tabletop-object-util';
 
-const FACE_FONT_COLOR = /^#[0-9a-f]{6}$/i;
-
 export enum CardState {
   FRONT,
   BACK,
 }
 
+/**
+ * Which side of a card a place lays the words over: the side this seat sees; the side the card lies
+ * on, whatever this seat sees, for the table, which lays a card face down with its back up and draws
+ * a front peeked at over it apart; or the front or the back whatever this seat sees, for a place that
+ * shows one side alone.
+ */
+export type CardSideShown = 'seen' | 'laid' | 'front' | 'back';
+
 @SyncObject('card')
 export class Card extends OwnedTabletopObject {
-  static readonly DEFAULT_FACE_FONT_SIZE = 18;
-  static readonly DEFAULT_FACE_FONT_COLOR = '#16171c';
+  static readonly DEFAULT_FACE_FONT_SIZE = CARD_FONT_SIZE;
+  static readonly DEFAULT_FACE_FONT_COLOR = CARD_FONT_COLOR;
   @SyncVar() isLock: boolean = false;
   @SyncVar() dispLockMark: boolean = true;
 
@@ -54,12 +68,63 @@ export class Card extends OwnedTabletopObject {
   }
   /** Text drawn over the front face. Legacy cards without the element read as empty. */
   get faceText(): string {
-    return this.getCommonValue('text', '');
+    return this.commonNoteOf('text');
   }
   set faceText(value: string) {
-    this.setOrCreateCommonValue('text', value, { type: DataElementType.NOTE, currentValue: value });
-    const element = this.commonDataElement?.getFirstElementByName('text');
-    if (element && element.currentValue !== value) element.currentValue = value;
+    this.setCommonNote('text', value);
+  }
+  /**
+   * Text written over the back, such as the kind of card it is, for telling cards apart while they
+   * lie face down. It is no secret: everyone is handed it, whoever may see the front. Cards made
+   * before there was such text, and cards never given any, read as empty and hold no element for it.
+   */
+  get backText(): string {
+    return this.commonNoteOf('backtext');
+  }
+  set backText(value: string) {
+    if (value.length < 1 && !this.getElement('backtext', this.commonDataElement)) return;
+    this.setCommonNote('backtext', value);
+  }
+  /**
+   * The words a place draws over the card for this seat. Over the side this seat sees, they are the
+   * face text where it sees the front ({@link isVisible}) and the back text where it does not, so the
+   * back text never lies over a front or its words. A place that shows the front alone, as it does
+   * where this seat may read the front, draws the face text only where the front is open to this
+   * seat as {@link isFrontOpenTo} answers, which it is to a seat that sees what is kept back
+   * (`seesHidden`) whichever way the card lies, and nothing otherwise. A place that shows the back
+   * alone, as it does where this seat may not look at the front there, draws the back text, which is
+   * no secret. Over the side the card lies on, they are the face text while it lies face up and the
+   * back text while it lies face down, as {@link laidImage} is the picture of that side.
+   */
+  wordsShownOn(side: CardSideShown = 'seen', seesHidden = false): string {
+    const name = this.wordsElementOn(side, seesHidden);
+    return name ? this.commonNoteOf(name) : '';
+  }
+  /** Whether the words {@link wordsShownOn} picks for a side are drawn with formatting rather than as typed. */
+  wordsFormattedOn(side: CardSideShown = 'seen', seesHidden = false): boolean {
+    const name = this.wordsElementOn(side, seesHidden);
+    return name ? this.isNoteFormatted(name) : false;
+  }
+  /**
+   * Whether the face text is drawn with formatting rather than as typed, kept on the element that
+   * holds it, as an item of a sheet keeps its own (`DataElement.isFormatted`).
+   */
+  get faceTextFormatted(): boolean {
+    return this.isNoteFormatted('text');
+  }
+  set faceTextFormatted(formatted: boolean) {
+    this.setNoteFormatted('text', formatted);
+  }
+  /**
+   * Whether the back text is drawn with formatting rather than as typed. A card that never had back
+   * text reads as typed; asking for formatting on one adds the empty element for the words to be
+   * written into, and asking for none adds nothing.
+   */
+  get backTextFormatted(): boolean {
+    return this.isNoteFormatted('backtext');
+  }
+  set backTextFormatted(formatted: boolean) {
+    this.setNoteFormatted('backtext', formatted);
   }
   /**
    * Font size of the face text, kept between 1 and 120 and rounded to a whole number.
@@ -67,20 +132,44 @@ export class Card extends OwnedTabletopObject {
    * A value that is not a number reads and writes as the default size.
    */
   get faceFontSize(): number {
-    const value = Number(this.getCommonValue('fontsize', Card.DEFAULT_FACE_FONT_SIZE));
-    return Number.isFinite(value) ? clamp(Math.round(value), 1, 120) : Card.DEFAULT_FACE_FONT_SIZE;
+    return cardFontSizeOf(this.getCommonValue('fontsize', Card.DEFAULT_FACE_FONT_SIZE));
   }
   set faceFontSize(value: number) {
-    const normalized = Number.isFinite(value) ? clamp(Math.round(value), 1, 120) : Card.DEFAULT_FACE_FONT_SIZE;
-    this.setOrCreateCommonValue('fontsize', normalized);
+    this.setOrCreateCommonValue('fontsize', cardFontSizeOf(value));
   }
   /** Colour of the face text as `#rrggbb`; anything else reads and writes as the default colour. */
   get faceFontColor(): string {
-    const value = String(this.getCommonValue('fontcolor', Card.DEFAULT_FACE_FONT_COLOR));
-    return FACE_FONT_COLOR.test(value) ? value : Card.DEFAULT_FACE_FONT_COLOR;
+    return cardFontColorOf(this.getCommonValue('fontcolor', Card.DEFAULT_FACE_FONT_COLOR));
   }
   set faceFontColor(value: string) {
-    this.setOrCreateCommonValue('fontcolor', FACE_FONT_COLOR.test(value) ? value : Card.DEFAULT_FACE_FONT_COLOR);
+    this.setOrCreateCommonValue('fontcolor', cardFontColorOf(value));
+  }
+  private commonNoteOf(name: string): string {
+    const value = this.getElement(name, this.commonDataElement)?.value;
+    return value == null ? '' : `${value}`;
+  }
+  /** The element the words a side shows are kept in, or null where the side shows none. */
+  private wordsElementOn(side: CardSideShown, seesHidden: boolean): 'text' | 'backtext' | null {
+    if (side === 'back') return 'backtext';
+    if (side === 'laid') return laidWordsElementOf(this.isFront);
+    if (side === 'front') return this.isFrontOpenTo(seesHidden) ? 'text' : null;
+    return this.isVisible ? 'text' : 'backtext';
+  }
+  private isNoteFormatted(name: string): boolean {
+    return this.getElement(name, this.commonDataElement)?.isFormatted ?? false;
+  }
+  private setNoteFormatted(name: string, formatted: boolean): void {
+    if (!this.getElement(name, this.commonDataElement)) {
+      if (!formatted) return;
+      this.setCommonNote(name, '');
+    }
+    const element = this.getElement(name, this.commonDataElement);
+    if (element) element.isFormatted = formatted;
+  }
+  private setCommonNote(name: string, value: string): void {
+    this.setOrCreateCommonValue(name, value, { type: DataElementType.NOTE, currentValue: value });
+    const element = this.commonDataElement?.getFirstElementByName(name);
+    if (element && element.currentValue !== value) element.currentValue = value;
   }
   private setOrCreateCommonValue(name: string, value: string | number, attributes: Attributes = {}): void {
     const existing = this.commonDataElement?.getFirstElementByName(name);
@@ -102,6 +191,14 @@ export class Card extends OwnedTabletopObject {
     return this.getImageFile('back');
   }
 
+  /**
+   * The image of the side the card lies on, whoever looks: the front while it lies face up and the
+   * back while it lies face down, as the table lays it, a front peeked at being drawn over it apart.
+   */
+  get laidImage(): ImageFile | null {
+    return this.isFront ? this.frontImage : this.backImage;
+  }
+
   /** The image this user sees: the front when the card is visible to them, the back otherwise. */
   override get imageFile(): ImageFile {
     return this.isVisible ? (this.frontImage ?? ImageFile.Empty) : (this.backImage ?? ImageFile.Empty);
@@ -115,28 +212,46 @@ export class Card extends OwnedTabletopObject {
   get isFront(): boolean {
     return this.state === CardState.FRONT;
   }
-  /** Whether the card is in this user's hand; false before a room has been joined. */
+  /** Whether the card is in this seat's own hand, not a character's; false before a room has been joined. */
   get isInMyHand(): boolean {
     return isHandOf(this.location.name, PeerCursor.myUserId);
   }
-  /** Whether the card is in any player's hand rather than on the table. */
+  /**
+   * Whether the card is in a hand this user keeps, as `keeperOfHolder` answers: their own, or that of
+   * a character they own. False before a room has been joined.
+   */
+  get isKeptByMe(): boolean {
+    return isKeptBy(this.location.name, PeerCursor.myUserId);
+  }
+  /** Whether the card is in any hand, a seat's or a character's, rather than on the table. */
   get isInAnyHand(): boolean {
     return isHandLocation(this.location.name);
   }
-  /** Whether this user can see the card's front: it is face up, they are peeking, or it is in their hand. */
+  /**
+   * Whether this user can see the card's front: it is face up, they are peeking, or it is in a hand
+   * they keep.
+   */
   get isVisible(): boolean {
-    return this.isPeeking || this.isFront || this.isInMyHand;
+    return this.isPeeking || this.isFront || this.isKeptByMe;
   }
 
   /**
    * Whether a seat may see and change the card's front: its picture, its name, its words and its
    * data. A seat that sees what is kept back always may. Any other may for a card lying on its own
    * that shows it the face and that no other seat is peeking at, and never for a card inside a stack,
-   * whose fronts only the game master looks through.
+   * whose fronts only the game master looks through, as `cardFrontShownTo` answers for a recording too.
+   * The seat is this user unless another user id is given, as for a reader the game master looks at
+   * the table as.
    */
-  isFrontOpenTo(seesHidden: boolean): boolean {
+  isFrontOpenTo(seesHidden: boolean, userId: string = PeerCursor.myUserId): boolean {
     if (seesHidden) return true;
-    return this.isLoose && this.isVisible && !(this.hasOwner && !this.isMine);
+    const shown = cardFrontShownTo({
+      loose: this.isLoose,
+      faceUp: this.isFront,
+      owner: this.owner,
+      keeper: keeperOfLocation(this.location.name),
+    });
+    return shown === 'everyone' || (userId.length > 0 && shown.includes(userId));
   }
 
   /**
@@ -171,15 +286,18 @@ export class Card extends OwnedTabletopObject {
   }
 
   /**
-   * Moves the card into a player's hand, face down so only that player sees its front.
+   * Moves the card into a hand, a seat's by its user id or a character's (`characterHolderOf`), ending
+   * any peek at it: face down so only the one keeping the hand sees its front, or face up, shown to
+   * everyone, where the room shows hands. The facing and the move are one write, so a peer or a room
+   * server is never handed the one without the other.
    *
    * The hand is sorted by `handOrder`, which defaults to now so the card joins the end of the hand.
    */
-  toHand(userId: string, handOrder: number = Date.now()) {
+  toHand(holder: string, handOrder: number = Date.now(), faceUp = false) {
     this.owner = '';
-    this.state = CardState.BACK;
+    this.state = faceUp ? CardState.FRONT : CardState.BACK;
     this.handOrder = handOrder;
-    this.setLocation(handLocationOf(userId));
+    this.setLocation(handLocationOf(holder));
   }
 
   /** Puts the card on the table face up, as when playing it from a hand. */

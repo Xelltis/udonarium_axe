@@ -12,21 +12,27 @@ import { HandRailService } from '@axe/application/card/hand-rail.service';
 import { ChatFontService } from '@axe/application/chat/chat-font.service';
 import { SpeechBubbleService } from '@axe/application/chat/speech-bubble.service';
 import { DiceThrowService } from '@axe/application/dice/dice-throw.service';
+import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { AudioAnalysisService } from '@axe/application/media/audio-analysis.service';
 import { CutInService } from '@axe/application/media/cut-in.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
-import { ReplayStagingService } from '@axe/application/replay/replay-staging.service';
+import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { GravityService } from '@axe/application/tabletop/gravity.service';
 import { GroundBrushService } from '@axe/application/tabletop/ground-brush.service';
 import { LegacyScratchMaskMigrationService } from '@axe/application/tabletop/legacy-scratch-mask-migration.service';
+import { MoveInterruptService } from '@axe/application/tabletop/move-interrupt.service';
+import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
+import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { PlacingService } from '@axe/application/tabletop/placing.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
+import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
+import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
 import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { MotionService } from '@axe/application/ui/motion.service';
@@ -34,6 +40,8 @@ import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import type { PanelOption } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import { PanelDragService } from '@axe/application/ui/panel-drag.service';
 import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { RenderLiteService } from '@axe/application/ui/render-lite.service';
 import { SkinService } from '@axe/application/ui/skin.service';
@@ -60,10 +68,12 @@ import { CardEventHandlerService } from '@axe/features/card/card-event-handler.s
 import { HandDragGhostComponent } from '@axe/features/card/hand-rail/hand-drag-ghost.component';
 import { HandRailComponent } from '@axe/features/card/hand-rail/hand-rail.component';
 import { CcfoliaRoomImportEventHandlerService } from '@axe/features/ccfolia-room-import/ccfolia-room-import-event-handler.service';
+import { PictureEffectChatEventHandlerService } from '@axe/features/character/picture-effect-chat/picture-effect-chat-event-handler.service';
 import { ResetUndoEventHandlerService } from '@axe/features/character/reset-undo/reset-undo-event-handler.service';
 import { ChatSettingsEventHandlerService } from '@axe/features/chat/chat-settings-event-handler.service';
 import { ChatSoundEventHandlerService } from '@axe/features/chat/chat-sound-event-handler.service';
 import { ChatTickerComponent } from '@axe/features/chat/chat-ticker/chat-ticker.component';
+import { StampPackDropEventHandlerService } from '@axe/features/chat/stamp-pack-panel/stamp-pack-drop-event-handler.service';
 import { DiceChatEventHandlerService } from '@axe/features/dice/dice-chat-event-handler.service';
 import { DiceThrowEventHandlerService } from '@axe/features/dice/dice-throw-event-handler.service';
 import { SealedDiceEventHandlerService } from '@axe/features/dice/sealed-dice-event-handler.service';
@@ -93,6 +103,7 @@ import { FabDrawerComponent } from '@axe/features/menu/fab-drawer/fab-drawer.com
 import { SurfaceSpotlightEventHandlerService } from '@axe/features/menu/surface-spotlight-event-handler.service';
 import { ToolbarSceneEventHandlerService } from '@axe/features/menu/toolbar-scene-event-handler.service';
 import { MobileShellComponent } from '@axe/features/mobile/mobile-shell/mobile-shell.component';
+import { PanelDockMemoryEventHandlerService } from '@axe/features/panels/panel-dock-memory-event-handler.service';
 import {
   RoomPanelService,
   START_CHAT_BOTTOM_GAP,
@@ -125,7 +136,9 @@ import { RulerBandComponent } from '@axe/features/tabletop/ruler/ruler-band.comp
 import { MovePlanEventHandlerService } from '@axe/features/tabletop/table-move-range-overlay/move-plan-event-handler.service';
 import { TargetBandComponent } from '@axe/features/tabletop/target-band/target-band.component';
 import { TargetReleaseEventHandlerService } from '@axe/features/tabletop/target-release/target-release-event-handler.service';
+import { TopDownLookEventHandlerService } from '@axe/features/tabletop/top-down-look/top-down-look-event-handler.service';
 import { TurnFocusEventHandlerService } from '@axe/features/tabletop/turn-focus/turn-focus-event-handler.service';
+import { ViewGatherEventHandlerService } from '@axe/features/tabletop/view-gather/view-gather-event-handler.service';
 import { VisualNovelEventHandlerService } from '@axe/features/visual-novel/visual-novel-event-handler.service';
 import { VisualNovelOverlayComponent } from '@axe/features/visual-novel/visual-novel-overlay/visual-novel-overlay.component';
 import { VoteEventHandlerService } from '@axe/features/vote/vote-event-handler.service';
@@ -135,6 +148,7 @@ import { ConnectionQualityComponent } from '@axe/features/widgets/connection-qua
 import { DigitalClockComponent } from '@axe/features/widgets/digital-clock/digital-clock.component';
 import { GameClockWidgetComponent } from '@axe/features/widgets/game-clock/game-clock-widget.component';
 import { RenderStatsComponent } from '@axe/features/widgets/render-stats/render-stats.component';
+import { PanelDockLayerComponent } from '@axe/ui/components/panel-dock-layer/panel-dock-layer.component';
 import { PieceDragGhostComponent } from '@axe/ui/components/piece-drag-ghost/piece-drag-ghost.component';
 import { UiPlaceSpotlightComponent } from '@axe/ui/components/place-spotlight/place-spotlight.component';
 import { SnackbarComponent } from '@axe/ui/components/snackbar/snackbar.component';
@@ -183,6 +197,7 @@ import { version as APP_VERSION } from '@pkg';
     FabDrawerComponent,
     FeatureSearchComponent,
     UiPlaceSpotlightComponent,
+    PanelDockLayerComponent,
     PlaceDockComponent,
     PlaceBandComponent,
     VisualNovelOverlayComponent,
@@ -194,6 +209,7 @@ export class AppComponent {
   // Built with the shell, whether or not anything shows them: each dresses the page in this
   // seat's setting as it starts, before the first screen is drawn.
   private readonly theme = inject(ThemeService);
+  private readonly dense = inject(DenseLayoutService);
   private readonly motion = inject(MotionService);
   private readonly renderLite = inject(RenderLiteService);
   private readonly language = inject(LanguageService);
@@ -204,8 +220,29 @@ export class AppComponent {
   /** The brush that shapes the ground, whose band is fetched the first time it is taken up. */
   protected readonly groundBrush = inject(GroundBrushService);
   protected readonly ruler = inject(RulerService);
-  /** The staging of a replay's scene, whose banner is fetched the first time a scene is staged. */
-  protected readonly replayStaging = inject(ReplayStagingService);
+  /** The names written beside every button, whose cheat sheet is fetched the first time they come out. */
+  protected readonly buttonGuide = inject(ButtonGuideService);
+  /** The working out of a move, whose band is fetched the first time a move is worked out. */
+  protected readonly movePlanner = inject(MovePlannerService);
+  private readonly pieceTarget = inject(PieceTargetService);
+  private readonly effectTargeting = inject(EffectTargetingService);
+  /**
+   * Whether the band of aims has anything to say: a piece on the table is aimed at, or an effect is
+   * held ready. Its code is fetched the first time it has.
+   */
+  protected readonly targetBandWanted = computed(
+    () => this.effectTargeting.isPicking() || this.pieceTarget.onTable().length > 0
+  );
+  private readonly interrupts = inject(MoveInterruptService);
+  /**
+   * Whether a move waits on the room to step into it, as this peer's own or as one it may answer or
+   * rule on; the band that asks is fetched the first time one does.
+   */
+  protected readonly interruptAsked = computed(
+    () => this.interrupts.waiting() !== null || this.interrupts.offer() !== null
+  );
+  /** The playing of replays, whose banner for the board is fetched the first time one is played on it. */
+  protected readonly replay = inject(ReplayStateService);
   /** Whether the page was opened from an invitation, which the join is fetched for only then. */
   protected readonly invited = parseInviteLink(location.hash) !== null;
   protected readonly widgets = inject(WidgetVisibilityService);
@@ -218,12 +255,13 @@ export class AppComponent {
   /** The putting of a thing on the table from the dock, whose band is fetched the first time a thing is taken up. */
   protected readonly placing = inject(PlacingService);
   /**
-   * Whether this seat draws the dock of things to place: a seat that may place things, while it has
-   * not hidden it; its code is fetched the first time it is wanted.
+   * Whether this seat draws the dock of things to place: a seat that may make anything on the table
+   * (`RolePermissionService.canMakeAnything`), as a range where the room keeps players from making
+   * other things, while it has not hidden it; its code is fetched the first time it is wanted.
    */
   protected readonly placeDockWanted = computed(() => {
     this.objectChange.trackMyCursor();
-    return this.rolePermission.canEditTabletop() && this.widgets.placeDock();
+    return this.rolePermission.canMakeAnything() && this.widgets.placeDock();
   });
   /** The same for a player's bar. */
   protected readonly plToolbarWanted = computed(() => {
@@ -237,6 +275,15 @@ export class AppComponent {
   protected readonly featureGuide = inject(FeatureGuideService);
   /** The light on a place, fetched the first time somebody is shown where something is. */
   protected readonly spotlight = inject(PlaceSpotlightService);
+  private readonly dock = inject(PanelDockService);
+  private readonly panelDrag = inject(PanelDragService);
+  /**
+   * Whether what docking panels draws besides them is wanted: a panel is carried by its bar, which
+   * may be docked, or a column of docked panels stands. Its code is fetched the first time it is.
+   */
+  protected readonly dockLayerWanted = computed(
+    () => this.panelDrag.carrying() !== null || this.panelDrag.dockAim() !== null || this.dock.docked()
+  );
   protected readonly firstPerson = inject(FirstPersonService);
   protected readonly thirdPerson = inject(ThirdPersonService);
 
@@ -272,6 +319,7 @@ export class AppComponent {
     inject(FeatureGuideEventHandlerService);
     inject(SurfaceSpotlightEventHandlerService);
     inject(ToolbarSceneEventHandlerService);
+    inject(PanelDockMemoryEventHandlerService);
     inject(PlaceSheetEventHandlerService);
     inject(TabletopShortcutEventHandlerService);
     inject(DiceChatEventHandlerService);
@@ -282,8 +330,11 @@ export class AppComponent {
     inject(ChatSoundEventHandlerService);
     inject(TurnSoundEventHandlerService);
     inject(TurnFocusEventHandlerService);
+    inject(ViewGatherEventHandlerService);
     inject(TargetReleaseEventHandlerService);
+    inject(TopDownLookEventHandlerService);
     inject(EffectChatEventHandlerService);
+    inject(PictureEffectChatEventHandlerService);
     inject(StatusAilmentEffectEventHandlerService);
     inject(ResetUndoEventHandlerService);
     inject(BattleCutInEventHandlerService);
@@ -305,6 +356,7 @@ export class AppComponent {
     inject(AssetRemovalEventHandlerService);
     inject(MovePlanEventHandlerService);
     inject(CcfoliaRoomImportEventHandlerService);
+    inject(StampPackDropEventHandlerService);
     inject(FogMemoryEventHandlerService);
     inject(CutInService);
     inject(AudioAnalysisService);

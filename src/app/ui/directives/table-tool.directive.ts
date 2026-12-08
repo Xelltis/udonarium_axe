@@ -1,11 +1,12 @@
 import { DestroyRef, Directive, ElementRef, inject } from '@angular/core';
 import { takesTypedText } from '@axe/core/input/typing-target';
+import { isDomNode, isElementNode, isHtmlElement } from '@axe/core/util/dom-node';
 
 /** What a label names, where the target of a press is among the words of one; null anywhere else. */
 function labelledBy(target: EventTarget | null): HTMLElement | null {
-  const label = target instanceof Element ? target.closest('label') : null;
+  const label = isElementNode(target) ? target.closest('label') : null;
   const control = label?.control;
-  return control && target instanceof Node && !control.contains(target) ? control : null;
+  return control && isDomNode(target) && !control.contains(target) ? control : null;
 }
 
 /**
@@ -117,8 +118,8 @@ export class TableToolDirective {
    */
   private giveFocusBack(pressed: EventTarget | null): void {
     const held = this.element.ownerDocument.activeElement;
-    if (!(held instanceof HTMLElement) || !this.element.contains(held) || takesTypedText(held)) return;
-    if (!(pressed instanceof Node)) return;
+    if (!isHtmlElement(held) || !this.element.contains(held) || takesTypedText(held)) return;
+    if (!isDomNode(pressed)) return;
     if (held.contains(pressed) || labelledBy(pressed) === held) held.blur();
   }
 }

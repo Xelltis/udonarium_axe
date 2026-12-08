@@ -1,7 +1,10 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ChatOfferService } from '@axe/application/chat/chat-offer.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { PeerRole } from '@axe/domain/peer/peer-role';
 import { PanelLayout } from '@axe/domain/ui/panel-layout';
 import { PanelLayoutService } from '@axe/features/panels/panel-layout.service';
 import { PanelLayoutPanelComponent } from '@axe/features/panels/panel-layout-panel/panel-layout-panel.component';
@@ -21,12 +24,16 @@ describe('PanelLayoutPanelComponent', () => {
   let full: ReturnType<typeof signal<boolean>>;
   let canApply: ReturnType<typeof signal<boolean>>;
   let applying: ReturnType<typeof signal<string | null>>;
+  let canPutBack: ReturnType<typeof signal<boolean>>;
+  let handRound: ReturnType<typeof vi.fn>;
   let layouts: {
     keep: ReturnType<typeof vi.fn>;
     keepOver: ReturnType<typeof vi.fn>;
     rename: ReturnType<typeof vi.fn>;
     forget: ReturnType<typeof vi.fn>;
     apply: ReturnType<typeof vi.fn>;
+    putBack: ReturnType<typeof vi.fn>;
+    offerOf: ReturnType<typeof vi.fn>;
   };
   let raise: ReturnType<typeof vi.fn>;
 
@@ -53,21 +60,27 @@ describe('PanelLayoutPanelComponent', () => {
     full = signal(false);
     canApply = signal(true);
     applying = signal<string | null>(null);
+    canPutBack = signal(false);
+    handRound = vi.fn(() => ({ sent: {} }));
     raise = vi.fn();
+    PeerCursor.createMyCursor().role = PeerRole.Player;
     layouts = {
       keep: vi.fn((name: string) => layoutOf('new', name)),
       keepOver: vi.fn(),
       rename: vi.fn(() => true),
       forget: vi.fn(),
       apply: vi.fn((_id: string, settled?: () => void) => settled?.()),
+      putBack: vi.fn((settled?: () => void) => settled?.()),
+      offerOf: vi.fn((layout: PanelLayout) => ({ name: layout.name, frames: layout.frames })),
     };
     await TestBed.configureTestingModule({
       imports: [PanelLayoutPanelComponent],
       providers: [...TEST_PROVIDERS],
     }).compileComponents();
     TestBed.overrideProvider(PanelLayoutService, {
-      useValue: { ...layouts, layouts: kept, isFull: full, canApply, applying, standingCount: () => 4 },
+      useValue: { ...layouts, layouts: kept, isFull: full, canApply, applying, canPutBack, standingCount: () => 4 },
     });
+    TestBed.overrideProvider(ChatOfferService, { useValue: { handRound } });
     TestBed.overrideProvider(PanelService, { useValue: { standingFrame: { raise } } });
     fixture = TestBed.createComponent(PanelLayoutPanelComponent);
     fixture.detectChanges();
@@ -212,5 +225,52 @@ describe('PanelLayoutPanelComponent', () => {
 
     press('panel-layout-keep-over');
     expect(find('panel-layout-ask')).toBeNull();
+  });
+
+  describe('handing an arrangement round the chat', () => {
+    it('hands it round from its row, under words naming it, and says it did', () => {
+      kept.set([layoutOf('a', '戦闘用', 3)]);
+      fixture.detectChanges();
+
+      press('panel-layout-hand-round');
+
+      expect(handRound).toHaveBeenCalledTimes(1);
+      expect(handRound.mock.calls[0][0]).toBe('panelLayout');
+      expect(layouts.offerOf.mock.calls[0][0]).toMatchObject({ id: 'a' });
+      expect(handRound.mock.calls[0][2]).toContain('戦闘用');
+      expect(find('panel-layout-handed')!.textContent).toContain('戦闘用');
+    });
+
+    it('says why where it went nowhere', () => {
+      handRound.mockReturnValue({ refused: 'noTab' });
+      kept.set([layoutOf('a', '戦闘用')]);
+      fixture.detectChanges();
+
+      press('panel-layout-hand-round');
+
+      expect(find('panel-layout-handed')!.textContent).toContain(
+        TestBed.inject(TRANSLATE_FN)('feature.chatOffer.sendRefused.noTab')
+      );
+    });
+
+    it('is not offered to a guest, who hands nothing round', () => {
+      PeerCursor.myCursor.role = PeerRole.Guest;
+      fixture = TestBed.createComponent(PanelLayoutPanelComponent);
+      kept.set([layoutOf('a', '戦闘用')]);
+      fixture.detectChanges();
+
+      expect(find('panel-layout-hand-round')).toBeNull();
+    });
+  });
+
+  it('puts back what stood before an arrangement was taken from the chat, only once there is something to', () => {
+    expect(find('panel-layout-put-back')).toBeNull();
+
+    canPutBack.set(true);
+    fixture.detectChanges();
+    press('panel-layout-put-back');
+
+    expect(layouts.putBack).toHaveBeenCalledTimes(1);
+    expect(raise).toHaveBeenCalledTimes(1);
   });
 });

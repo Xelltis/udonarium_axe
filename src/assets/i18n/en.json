@@ -10,7 +10,8 @@
       "edit": "Edit",
       "copy": "Copy",
       "yes": "Yes",
-      "no": "No"
+      "no": "No",
+      "back": "Back"
     },
     "dialog": {
       "confirmTitle": "Confirm",
@@ -68,10 +69,15 @@
       "characterImport": "Import Character",
       "ownedCharacters": "My characters",
       "targetList": "Targets",
+      "characterRoster": "Characters on the table",
+      "handOverview": "Everyone's hands",
       "roomSnapshot": "Auto Save",
       "replay": "Replay",
       "popOut": "Open in its own window",
-      "soundSettings": "Sound settings"
+      "joinWindow": "Add to a window already open, as a tab",
+      "joinWindowChoose": "Window to add it to",
+      "soundSettings": "Sound settings",
+      "closedOutOfSight": "Closed a panel about something you can no longer see"
     },
     "party": {
       "unnamed": "Unnamed party"
@@ -275,6 +281,15 @@
       "disconnect": "Disconnect",
       "port": "Bridge port",
       "waiting": "Looking for the bridge every few seconds until it starts.",
+      "activity": {
+        "working": "At work ({{tool}})",
+        "workingQuiet": "At work",
+        "waiting": "Waiting"
+      },
+      "typing": {
+        "label": "Show the AI typing in the chat while it is at work",
+        "hint": "While the AI speaks, moves pieces and so on, everyone in the room sees the name it speaks as typing in the chat. Kept in this browser only"
+      },
       "state": {
         "idle": "Not connected",
         "connecting": "Looking for the bridge…",
@@ -337,7 +352,27 @@
         "apply_scene": "Set a scene",
         "send_scenario_text": "Send a scenario text",
         "place_range": "Place a range",
-        "remove_range": "Remove a range"
+        "remove_range": "Remove a range",
+        "check_chat": "Check chat lines before sending",
+        "list_music": "List the music",
+        "list_room_snapshots": "List the room snapshots",
+        "save_room": "Save the room to a file",
+        "save_room_snapshot": "Take a room snapshot",
+        "describe_kinds": "Describe the kinds of things",
+        "list_objects": "List the things of a kind",
+        "get_object": "Read a thing",
+        "set_piece_picture": "Switch the picture a piece shows",
+        "set_piece_effects": "Change the effects on a piece's picture",
+        "set_turn_order": "Put the turn order in order",
+        "create_object": "Make a thing",
+        "change_object": "Change a thing",
+        "remove_object": "Take a thing away",
+        "act_on_object": "Act on a thing",
+        "import_asset": "Take in a picture, sound or model",
+        "import_character": "Take in a character sheet",
+        "load_room": "Load a room",
+        "play_music": "Put music on",
+        "generate_map": "Make a map"
       },
       "notice": {
         "startedRead": "{{name}} linked an AI (read only)",
@@ -629,7 +664,8 @@
         "load": "Read a hotbar in",
         "undoRead": "Put back the bar the file replaced",
         "showHint": "Show what the keys do",
-        "fillFromHere": "Put it on the hotbar"
+        "fillFromHere": "Put it on the hotbar",
+        "share": "Share this page in chat"
       },
       "editor": {
         "title": "Slot",
@@ -686,6 +722,9 @@
         "appearanceSize": "Size",
         "appearanceKeep": "Leave",
         "appearanceHint": "A box left empty is left alone. The picture and the portrait are numbered from one, in the order the character carries them. The size is in cells. The portrait reaches this screen alone.",
+        "pictureEffect": "Picture effects",
+        "pictureEffectOwn": "Combination: {{look}}",
+        "pictureEffectFromPiece": "Take the piece's effects",
         "menuCommand": "Entry",
         "scene": "Scene"
       },
@@ -826,7 +865,8 @@
         "delete": "Delete"
       },
       "typeLight": "Lights",
-      "typeAmbience": "Ambience"
+      "typeAmbience": "Ambience",
+      "typeFloorPicture": "Floor picture"
     },
     "media": {
       "jukebox": {
@@ -909,7 +949,14 @@
         "ownVolumeNote": "Only you hear it; saved in this browser",
         "roomVolumeHeading": "Room volume",
         "roomVolumeNote": "Applies to everyone in the room; only the GM can change it",
-        "remove": "Delete from the room"
+        "remove": "Delete from the room",
+        "playJingle": "Play as a jingle (once, then back to the music where it left off)",
+        "jingleHeading": "Jingle",
+        "jingleArriving": "Receiving…",
+        "jingleThenResume": "Then back to “{{name}}” where it left off",
+        "jingleThenResumeUnnamed": "Then back to the music where it left off",
+        "jingleThenStay": "Then the music stays stopped",
+        "jingleSkip": "Skip the jingle"
       },
       "miniJukebox": {
         "stopped": "— Stopped —",
@@ -1186,12 +1233,66 @@
           "pop": "Pop",
           "slide": "Slide in",
           "wave": "Wave",
-          "shake": "Shake"
+          "shake": "Shake",
+          "custom": "Free entrance",
+          "decode": "Decoder"
         },
+        "letterHeading": "Each letter",
+        "letterPresets": {
+          "type": "Type",
+          "fade": "Fade in",
+          "pop": "Pop",
+          "wave": "Wave",
+          "dive": "Dive in",
+          "slam": "Slam",
+          "decode": "Decode"
+        },
+        "letterDetail": "Fine-tune",
+        "letterOrder": "Order",
+        "letterOrders": {
+          "forward": "From the first",
+          "reverse": "From the last",
+          "center": "From the middle"
+        },
+        "letterDir": "Way",
+        "letterDirs": {
+          "own": "Default",
+          "up": "Up",
+          "down": "Down",
+          "left": "Left",
+          "right": "Right"
+        },
+        "letterDist": "Reach (%)",
+        "letterTilt": "Lean (°)",
+        "letterTiltMode": "Leaning",
+        "letterTiltModes": {
+          "alternate": "Alternate",
+          "uniform": "All alike"
+        },
+        "letterExit": "Letters go",
+        "letterExits": {
+          "none": "Stay",
+          "fade": "Fade",
+          "shrink": "Shrink",
+          "rise": "Rise away",
+          "back": "Go back"
+        },
+        "letterExitMs": "Going (ms)",
+        "letterFromHeading": "Where a free entrance starts",
+        "letterFromX": "X (em)",
+        "letterFromY": "Y (em)",
+        "letterFromScale": "Size (×)",
+        "letterFromRotate": "Turn (°)",
+        "letterFromOpacity": "Shown (%)",
+        "letterFromBlur": "Blur (px)",
+        "letterCurve": "Easing",
+        "letterReset": "Reset the fine-tuning",
+        "letterLate": "The layer ends before its last letter is in. Shorten the gap or the length, or keep the layer on longer.",
         "portraitSlot": "Show the player's portrait",
         "portraitSlotHint": "Played from chat, this shows the speaking character's portrait; otherwise this layer's own picture, or a silhouette.",
         "insertSpeakerName": "Insert name",
-        "speakerNameHint": "{character} becomes the name of whoever played it"
+        "speakerNameHint": "{character} becomes the name of whoever played it",
+        "clockWordsHint": "{time} becomes the time of day, {elapsed} how long it has been up, and {remaining} how long until it closes by itself"
       },
       "djDeck": {
         "open": "Open the DJ deck",
@@ -1274,15 +1375,31 @@
     "card": {
       "hand": {
         "title": "Hand ({{count}})",
+        "titleOf": "{{name}}'s hand ({{count}})",
+        "whose": "Whose hand to use",
         "unnamed": "(unnamed)",
         "empty": "Your hand is empty",
         "playFaceUp": "Play face up",
         "playFaceDown": "Play face down",
         "give": "Give to someone",
         "giveTo": "Give to",
-        "drawFromOther": "Draw from a hand",
         "discardPairs": "Discard pairs",
-        "noPairs": "No matching pair"
+        "noPairs": "No matching pair",
+        "discardHand": "Discard whole hand",
+        "discardHandConfirm": "Discard all {{count}} cards in your hand? They go to the table face down, as one stack.",
+        "sortBy": "Sort the hand",
+        "sortManual": "As arranged by hand",
+        "sortSuit": "By suit",
+        "sortRank": "By rank",
+        "sortName": "By name",
+        "reveal": "Show to everyone",
+        "hide": "Hide again",
+        "revealed": "Shown to everyone",
+        "revealHand": "Show your hand",
+        "hideHand": "Hide your hand",
+        "noneToReveal": "No card is hidden",
+        "noneToHide": "No card is shown",
+        "revealHandConfirm": "Show all {{count}} cards in your hand to everyone?"
       },
       "title": "Card",
       "settingTitle": "Card settings",
@@ -1296,7 +1413,9 @@
         "text": "Card text",
         "textHint": "Use |word《reading》 for ruby text and start a line with > for a quotation.",
         "fontSize": "Font size",
-        "fontColor": "Font colour"
+        "fontColor": "Font colour",
+        "backText": "Back text",
+        "backTextHint": "Shown over the back to anyone who cannot see the front. Everyone receives it, so keep secrets out of it. It takes the same font size and colour as the face."
       },
       "drawDialog": {
         "title": "Draw cards",
@@ -1309,6 +1428,7 @@
         "faceDown": "Face down",
         "showSelfOnly": "Show to self only",
         "toHand": "Take into hand",
+        "toHandOf": "Put into the hand of…",
         "createStack": "Create stack from overlapping cards",
         "overlappingToHand": "Take overlapping cards into hand",
         "editCard": "Edit card",
@@ -1323,19 +1443,30 @@
         "drewFromHand": "{{to}} drew a card from {{from}}",
         "gaveFromHand": "{{from}} gave a card to {{to}}",
         "handedOver": "{{name}} handed {{from}}'s {{count}} cards over to {{to}}",
-        "discardedPairs": "{{name}} discarded pairs of {{ranks}}"
+        "discardedPairs": "{{name}} discarded pairs of {{ranks}}",
+        "discardedHand": "{{name}} discarded their whole hand ({{count}} cards)",
+        "revealedHand": "{{name}} showed their hand to everyone ({{count}} cards)",
+        "hidHand": "{{name}} hid their hand",
+        "movedBetweenHands": "{{name}} moved a card from {{from}}'s hand to {{to}}'s",
+        "putIntoHand": "{{name}} put a card into {{to}}'s hand"
       },
-      "drawPanel": {
-        "title": "Draw from a hand",
-        "pickPlayer": "Pick whose hand to draw from",
-        "noPlayers": "Nobody is holding cards",
+      "overview": {
+        "hint": "Drag a card onto someone else's hand to give it. Press a card in another hand, or drag it onto yours, to draw it.",
+        "gmHint": "As the GM you can also move a card from one person's hand to another's.",
+        "readOnly": "While watching you can only look.",
+        "noHands": "Nobody can hold cards",
         "cardCount": "{{count}} cards",
-        "back": "Pick another player",
-        "pickCard": "Pick a card to draw",
-        "absentHands": "Hands of people who left",
+        "mine": "You",
+        "kept": "Hidden (only the GM and its holder see the front)",
+        "draw": "Draw this card",
+        "absentHands": "Hands of people who left and characters removed",
+        "character": "Piece",
+        "goneCharacter": "Removed character",
+        "characterHandsKept": "This server does not hand the fronts of a character's hand to its owner. Only the GM sees them.",
+        "olderSeats": "Someone is here on an older version of Axe. On that seat, an owner does not see the hand of their own piece, and a GM sees a character's hand as the hand of somebody who left.",
         "handOver": "Hand over",
         "handOverTo": "Hand over to",
-        "handOverConfirm": "Hand {{from}}'s {{count}} cards over to {{to}}? They move face down."
+        "handOverConfirm": "Hand {{from}}'s {{count}} cards over to {{to}}? They move face down, or face up where the room shows every hand."
       },
       "deckDialog": {
         "hint": "Makes one card per image carrying the tag, gathered into a single deck.",
@@ -1363,13 +1494,7 @@
         "width": "Width",
         "height": "Height",
         "fontSize": "Font size",
-        "altitude": "Altitude",
-        "format": "Display"
-      },
-      "format": {
-        "plain": "As typed",
-        "formatted": "Formatted",
-        "hint": "Start a line with # for a heading, - or 1. for a list, > for a quote. Wrap words in ` for code, or put ``` lines around a block of it."
+        "altitude": "Altitude"
       }
     },
     "cardStack": {
@@ -1409,13 +1534,20 @@
         "breakStack": "Break stack",
         "deleteStack": "Delete stack",
         "dealAll": "Deal to everyone",
+        "dealToChosen": "Deal to chosen players…",
         "copySchema": "Copy the top card fields to every card"
       },
       "message": {
         "dealt": "Dealt {{count}} cards to {{players}} players",
+        "dealtTo": "Dealt {{count}} cards to {{players}} players: {{names}}",
         "noSeats": "Nobody can be dealt cards",
         "dealWithheld": "Some cards are face down to you, so jokers cannot be told apart, and every joker will be dealt too. {{askGm}}Deal anyway?",
         "dealWithheldAskGm": "You can ask the GM to deal instead. "
+      },
+      "dealPanel": {
+        "title": "Deal to chosen players",
+        "pick": "Tick the players to deal to",
+        "deal": "Deal"
       }
     },
     "coin": {
@@ -1866,7 +1998,9 @@
       "own": "Move the view to whose turn it is: My characters only",
       "none": "Move the view to whose turn it is: Off",
       "firstNotice": "The view moved to whose turn it is. Change it from \"Move the view to whose turn it is\" in the menu: your characters only, or off",
-      "stop": "Turn off"
+      "stop": "Turn off",
+      "gatherOn": "Move the view when the GM calls: On (click to turn off)",
+      "gatherOff": "Move the view when the GM calls: Off (click to turn on)"
     },
     "turnOrder": {
       "title": "Turn order",
@@ -2120,6 +2254,9 @@
         "hide": "Hidden",
         "nonTalk": "Don't speak",
         "pieceSetting": "Piece settings",
+        "pieceSize": "Piece size",
+        "pieceSizeCells": "{{cells}} cells",
+        "pieceSizeHint": "How many cells across the piece stands on the table. It is the same value as size in its basic information, changed here by the slider or by number",
         "specifyKomaSize": "Set the piece image size",
         "komaWidth": "Width",
         "komaHeight": "Height",
@@ -2234,6 +2371,12 @@
         "targeted": "Aiming at {{count}} characters",
         "targetedOne": "Targeted {{name}}",
         "targetsCleared": "Stopped aiming at everything",
+        "targetedAll": "Aiming at all {{count}} pieces on the table",
+        "nothingOnTable": "No piece on the table can be aimed at",
+        "targetedSide": "Aiming at {{count}} pieces on the side of {{name}}",
+        "noSideBase": "Pick a piece whose side to aim at, then press Alt+Shift+T",
+        "onNoSide": "{{name}} is on no side",
+        "nothingOnSide": "No piece on the side of {{name}} is on the table",
         "nothingToTarget": "Pick character pieces, then press T",
         "disclosedToAll": "Disclosed {{count}} pieces to everyone",
         "disclosedToGm": "Disclosed {{count}} pieces to the GM only",
@@ -2272,6 +2415,8 @@
           "zoom": "Zoom in or out",
           "target": "Aim at the picked characters only",
           "clearTargets": "Stop aiming at everything",
+          "targetAll": "Target every piece on the table",
+          "targetSide": "Target every piece on the side of the picked piece",
           "nextTarget": "Target the pieces of the other side one at a time, nearest first",
           "disclosure": "Switch who the picked pieces are disclosed to (GM only ⇔ everyone)",
           "ruler": "Take up or put away the ruler",
@@ -2288,7 +2433,8 @@
           "snap": "While turning a piece, snap to 45° (30° on hexes)",
           "turnHandle": "Turn a piece by the knob on the ring round its pedestal",
           "rollHandle": "Tip a piece forward or back by the handle right of its picture",
-          "standUpright": "Stand a tipped piece upright by its tipping handle"
+          "standUpright": "Stand a tipped piece upright by its tipping handle",
+          "openSheet": "Open a piece's details (its character sheet)"
         },
         "hotbar": {
           "fire": "Fire the slot with that number",
@@ -2313,6 +2459,8 @@
           "torch": "Light or put out the torch",
           "target": "Aim at the piece ahead",
           "clearTargets": "Stop aiming at everything",
+          "targetAll": "Target every piece on the table",
+          "targetSide": "Target every piece on the side of your piece",
           "cast": "Confirm the targets picked for an effect",
           "escape": "Face ahead again, stop picking targets, or go back to the table",
           "look": "Drag to look around"
@@ -2393,7 +2541,10 @@
         "audioLimit": "sounds up to {{mb}} MB",
         "imageLimit": "images up to {{mb}} MB",
         "modelLimit": "3D models up to {{mb}} MB and {{triangles}} triangles",
-        "separator": ", "
+        "separator": ", ",
+        "shrunkOne": "1 image in the zip was too large and was made smaller to fit {{mb}} MB",
+        "shrunkMany": "{{count}} images in the zip were too large and were made smaller to fit {{mb}} MB",
+        "sentenceSeparator": ". "
       },
       "removal": {
         "imageTitle": "Delete images",
@@ -2444,6 +2595,7 @@
         "viewFirstPerson": "Look out of this piece",
         "shareFirstPerson": "Put everyone in this piece's view",
         "stopSharingFirstPerson": "Release everyone from the shared view",
+        "gatherViews": "Move everyone's view to this piece",
         "followFromBehind": "Follow this piece from behind",
         "stopFollowing": "Stop following from behind",
         "planMove": "Move",
@@ -2458,6 +2610,9 @@
         "hideNameOn": "☑ Hide name",
         "hideNameOff": "☐ Hide name",
         "hideNameGmOnly": " (GM only)",
+        "holdHand": "Give a hand of cards",
+        "releaseHand": "Take the hand away",
+        "releaseHandEmptyOnly": " (only while it is empty)",
         "hideBuffOn": "☑ Hide buffs",
         "hideBuffOff": "☐ Hide buffs",
         "npcOn": "☑ Mark as NPC",
@@ -2584,7 +2739,7 @@
         "successNoImage": "Character piece created (image could not be fetched; set it manually later).",
         "systemUnknown": "Taken in. A warehouse sheet pasted as its address brings its skill table and palette too.",
         "sourceAppspot": "Character Sheet Vault (character-sheets.appspot.com): paste JSON or the character URL (auto-fetched)",
-        "sourceYtsheet": "Yuto-sheet II (SW2.5): paste the character URL (auto-fetched), or its ?mode=json JSON",
+        "sourceYtsheet": "Yuto-sheet II (SW2.5, AR2E): paste the character URL (auto-fetched), or its ?mode=json JSON",
         "unsupported": "Unsupported URL. Paste a CCFOLIA character JSON instead.",
         "unsupportedCharaxiv": "CharaXiv URL fetching is not supported. Paste the JSON from CharaXiv’s \"Copy for CCFOLIA\" output.",
         "fetchFailed": "Fetch failed. A network error or invalid URL may be the cause. Try pasting the raw JSON instead.",
@@ -2623,7 +2778,7 @@
             "ccfolia": "System-agnostic (depends on the exporting service)",
             "charasheet": "All hosted systems via generic import (★ optimized)",
             "appspot": "All hosted systems via generic import (★ optimized; Saikoro Fiction gets a skill table)",
-            "ytsheet": "Dedicated import for Sword World 2.5",
+            "ytsheet": "Dedicated import for Sword World 2.5 and Arianrhod RPG 2E",
             "charaxiv": "Imported via \"Copy for CCFOLIA\""
           }
         }
@@ -2640,6 +2795,79 @@
         "title": "Memo: {{name}}",
         "placeholder": "What to keep with this piece: belongings, flags and the like",
         "hint": "It can also be read on the card that opens on the piece, switched with the status."
+      },
+      "pictureEffect": {
+        "menu": "Picture effects",
+        "chooseInDetail": "Choose one by one…",
+        "clear": "Remove",
+        "family": {
+          "color": "Colour",
+          "glow": "Edge",
+          "fade": "Fade",
+          "motion": "Motion",
+          "blink": "Blink"
+        },
+        "kind": {
+          "tint": "Tint",
+          "mono": "Black and white",
+          "sepia": "Sepia",
+          "silhouette": "Silhouette",
+          "dark": "Darken",
+          "invert": "Invert",
+          "glow": "Glowing edge",
+          "ghost": "See-through",
+          "tremble": "Tremble",
+          "sway": "Sway",
+          "float": "Float",
+          "pulse": "Pulse",
+          "wobble": "Stagger",
+          "hop": "Bounce",
+          "blink": "Blink",
+          "flash": "Colour flash",
+          "shine": "Edge flash"
+        },
+        "preset": {
+          "poison": "Poison",
+          "bleeding": "Bleeding",
+          "burning": "Burning",
+          "paralysis": "Paralysis",
+          "sleep": "Sleep",
+          "petrified": "Petrified",
+          "confusion": "Confusion",
+          "charm": "Charm",
+          "fear": "Fear",
+          "blind": "Blind",
+          "silence": "Silence",
+          "slow": "Slow",
+          "dying": "Dying",
+          "invisible": "Invisible",
+          "excited": "Excited",
+          "floating": "Floating",
+          "unidentified": "Unidentified",
+          "blessed": "Blessed"
+        },
+        "partFollowsBody": "A part is drawn with its body's picture effects",
+        "colour": {
+          "red": "Red",
+          "orange": "Orange",
+          "yellow": "Yellow",
+          "green": "Green",
+          "blue": "Blue",
+          "purple": "Purple",
+          "pink": "Pink",
+          "gray": "Grey",
+          "white": "White",
+          "black": "Black"
+        },
+        "panel": {
+          "presets": "Start from a state",
+          "none": "None",
+          "colour": "Colour",
+          "ownColour": "Pick another colour",
+          "noPicture": "This piece has no picture",
+          "fromAilments": "Also showing the looks of",
+          "fromState": "Shown by {{name}}"
+        }
       }
     },
     "light": {
@@ -2850,6 +3078,7 @@
       "action": {
         "createCharacter": "Create character",
         "createMask": "Create map mask",
+        "createFloorPicture": "Create floor picture",
         "createTerrain": "Create terrain",
         "createNote": "Create shared note",
         "createBlankCard": "Create blank card",
@@ -3026,6 +3255,7 @@
         "aliasTerrain": "Terrain",
         "aliasCharacter": "Character",
         "aliasMask": "Mask",
+        "aliasFloorPicture": "Floor picture",
         "aliasTextNote": "Note",
         "aliasRange": "Range",
         "aliasDiceSymbol": "Dice",
@@ -3045,6 +3275,10 @@
         "tiledTextureOff": "Stretch the texture again",
         "doorOpen": "Open the door",
         "doorClose": "Close the door",
+        "doorLocked": "The door is locked",
+        "doorLock": "Lock the door with a key",
+        "doorUnlock": "Unlock the door with its key",
+        "doorLockUnaware": "{{count}} people in the room run a version that knows nothing of locked doors. On their screens this door still opens by hand.",
         "doorStyle": "How the door opens",
         "doorStyleNone": "Not a door",
         "doorStyleSwing": "Swings on a hinge",
@@ -3669,6 +3903,14 @@
         "empty": "No piece can be targeted.",
         "emptyHint": "The pieces on the table are listed here."
       },
+      "characterRoster": {
+        "press": "Select {{name}} and move the view to it",
+        "turn": "Whose turn it is",
+        "hiddenFromInventory": "Hidden from the inventory",
+        "unnamed": "(unnamed)",
+        "empty": "No character on the table is in view.",
+        "emptyHint": "The characters on the table that you can see are listed here."
+      },
       "targetBand": {
         "count": "{{count}} targeted",
         "clear": "Clear all",
@@ -3700,7 +3942,33 @@
         "scopeOwn": "this screen",
         "scopeRoom": "room, master",
         "scopeTable": "table, master",
-        "whenFlat": "in 2D"
+        "whenFlat": "in 2D",
+        "sectionTopDown": "Looking straight down",
+        "topDown_northUp": "Keep north at the top",
+        "topDown_bare": "Hide piece pedestals and shadows",
+        "topDown_labelsBelow": "Show names and bars under pieces",
+        "topDownHint": "Applies only while you look straight down, and is kept on this screen alone. It does nothing in first or third person. Hiding pedestals keeps the target and facing marks."
+      },
+      "topDownLook": {
+        "advise": "Advise a look for this table",
+        "adviseHint": "Applies only to those looking straight down, and may be set even where the recommended view is 3D. Each reader chooses whether to follow it under \"Table advice\" in \"Tabletop display\".",
+        "adviceHere": "This table advises: {{look}}",
+        "adviceNone": "This table advises no look",
+        "following": "Following the advice",
+        "notFollowing": "Using your own look",
+        "follow": "Follow on this table",
+        "stopFollowing": "Stop following",
+        "treatment": "Table advice",
+        "treatment_ask": "Ask each time",
+        "treatment_always": "Always follow",
+        "treatment_never": "Never follow",
+        "treatmentHint": "With \"Ask each time\", looking straight down on a table that advises a look asks at the bottom of the screen whether to follow it. Following lasts while you are on that table, and ends when the page is reloaded.",
+        "plain": "none of the three",
+        "short_northUp": "north at the top",
+        "short_bare": "no pedestals or shadows",
+        "short_labelsBelow": "names and bars below",
+        "askNotice": "Looking straight down, this table advises: {{look}}.",
+        "changedNotice": "This table now advises: {{look}}. You are following it."
       },
       "trigger": {
         "unnamed": "Trap",
@@ -3752,6 +4020,11 @@
       "diagonalMove_alternating": "Counted one cell, then two, by turns",
       "diagonalMove_double": "Always counted as two cells",
       "diagonalMoveHint": "Counting by turns charges the first corner one cell and the second two.",
+      "moveRounding": "Part of a cell left over from a move",
+      "moveRounding_down": "Dropped (rounded down)",
+      "moveRounding_up": "Counted as a whole cell (rounded up)",
+      "moveRounding_nearest": "Rounded to the nearest cell",
+      "moveRoundingHint": "A movement divided by what one cell stands for, or put through the factor or cap of a kind of move, may not come to whole cells. Two and a half cells walk two rounded down, and three rounded up or to the nearest. A move drawn as straight legs on a table with no grid keeps the fraction.",
       "piecesShareCells": "Let two pieces stand on one cell; off, a cell somebody is on is no place to stop",
       "samePartyPassage": "Pieces of its own party",
       "otherPartyPassage": "Pieces of another party",
@@ -3807,6 +4080,12 @@
       "turnTick": "Play a tick on other turns",
       "turnTickHint": "When another player's character or an NPC begins its turn, a quiet single note plays on everyone else's screen.",
       "speechBubblesHint": "A public line said as a character on the table shows over its piece for a few seconds, only the words in 「」 where there are any. Whispers, secret lines, and dice or command lines do not show. Each person can hide them on their own screen from the toolbar",
+      "sectionHandReveal": "Showing hands",
+      "handReveal": "How hands are shown",
+      "handReveal_each": "Each player chooses",
+      "handReveal_all": "Every hand shown",
+      "handReveal_none": "No hand shown",
+      "handRevealHint": "Where each player chooses, a holder shows or hides the cards in their hand one by one. Every hand shown keeps every hand face up, and no hand shown lets nobody show a card. Changing it turns the cards already held to match at once",
       "sectionControllerResources": "Values and resources on the remote",
       "controllerResourcesShowAll": "Show all",
       "controllerResourcesHideAll": "Hide all",
@@ -3819,6 +4098,7 @@
       "facingMark_arrow": "Show an arrowhead",
       "facingMarkHint": "Lets a piece be turned in 2D. An arrowhead leaves the picture facing you and shows the facing on its own, in 3D as well",
       "tab_general": "General",
+      "tab_players": "Players",
       "tab_battle": "Battle",
       "tab_move": "Movement",
       "tab_archive": "Auto-save",
@@ -3878,9 +4158,16 @@
       "sectionScreenAndWindows": "The screen and its windows",
       "sectionView3d": "Seen along the table",
       "imageBillboard": "Keep piece images facing the reader",
+      "sectionAilmentLooks": "Looks of status ailments",
+      "ailmentLooksOnPictures": "Show status ailments on piece pictures",
+      "ailmentLooksOnPicturesHint": "While a piece wears a status ailment that the list of status ailments gives a look, its picture shows that picture effect. A picture effect of the same family laid on the piece by hand is shown instead. Pieces that hide their buffs show none.",
       "sectionSheet": "Character sheets",
       "resourceSliderByDefault": "Give number resources a slider by default",
       "resourceSliderByDefaultHint": "A resource set to show or not show its own slider keeps to that. A piece's menu can switch every resource of the piece at once, under Display and handling.",
+      "sectionPieceBars": "Bars over pieces",
+      "pieceGaugeNames": "Resources every piece shows as a bar",
+      "pieceGaugeNamesPlaceholder": "e.g. HP,MP,SAN",
+      "pieceGaugeNamesHint": "Name resources separated by commas, and every piece shows those it has as bars over its head. A resource whose \"Show a bar on the piece\" is unticked in its sheet stays off. Left empty, each resource keeps to its own setting.",
       "tickerHint": "Runs a line sent with the ticker button in the chat input around the four edges of the screen.",
       "sectionMeasure": "Measuring this screen",
       "measureHint": "Measures this screen against an ID-1 card. What is measured stays on this screen for this session alone.",
@@ -3960,6 +4247,23 @@
       "stampRulesHint": "Press a stamp to allow or deny it. Stamps already sent stay as they are.",
       "stampAllowAll": "Allow all",
       "stampDenyAll": "Deny all",
+      "guestReactions": "Let guests put stamps on lines too",
+      "guestReactionsHint": "Guests can put stamps on the lines they are shown and take them off. Once this is turned off, a guest can still take off the stamps they put on.",
+      "playLimitsServerBehind": "The room server runs an older version, so this cannot be chosen yet, and has no effect even where it is on. It can be chosen once the server is updated.",
+      "playLimitsOlderSeats": "Some seats are on an older version of Axe that does not know this setting ({{names}}). It has no effect on their screens.",
+      "boardKeptToMaster": "Only the GM may change the board in this room, so the terrain, map masks, tables and other parts of the board in the file were not put out.",
+      "makingKeptFromPlayers": "Players may put out only their own characters and ranges in this room, so the other things in the file were not put out.",
+      "roomKeptFromPlayers": "This room puts limits on its players, so the room data was not loaded. Ask the GM to load it.",
+      "pieceKeptFromPlayers": "Players may not make things on the table in this room, so no piece was made. The picture or model is in its list.",
+      "speakerKeptToOwnPieces": "Players speak only as their own pieces and everyone's in this room, so the line was not sent.",
+      "sectionPlayLimits": "What players may do",
+      "playLimitsHint": "Each holds back only a player in the room. The GM is held to none of them, and none holds while playing alone or before going into a room. What switches do and what the rules of play do, as engagement zones, still go ahead from a player's screen. With any of them on, players can no longer load room data or restore a snapshot. Each player's own screen keeps to the limits, so a modified one is not held back.",
+      "plOwnPiecesOnly": "Players move, rewrite and speak as only their own pieces and everyone's",
+      "plOwnPiecesOnlyHint": "Everyone's pieces are those nobody owns that are not marked as NPCs. Another player's pieces and the GM's, among them those nobody owns that are marked as NPCs, can be read but not moved, rewritten or spoken as. Only everyone's can be taken as one's own. Changes aimed at a target with t: and t& still go through.",
+      "boardByMaster": "Only the GM changes the board",
+      "boardByMasterHint": "The board is the terrain, map masks, table settings, making and switching tables, ambience, function paint, ground and the lights laid on it. Players can still open the table settings to read them, open and close doors, and press switches.",
+      "plMakesNothing": "Offer players nothing to make",
+      "plMakesNothingHint": "Players make nothing on the table and copy nothing, and a picture or model they drop makes no piece. Nor can they create a stack from overlapping cards, split a deck by peer count or discard a whole hand, as each lays a new stack on the table. They can still bring in a character of their own, made, imported from a sheet or read from a character file, and lay ranges.",
       "moveKinds": "Kinds of move",
       "moveKindsPlaceholder": "e.g. Full:3:,Normal:1:,Limited:1:3",
       "moveKindsHint": "Rows of \"name:factor:cap (m)\" separated by commas. Movement is multiplied by the factor, and a kind with a cap goes no further than that. Leave the cap empty for none. The first kind is the default, and another can be chosen from the band while a move is worked out. Leave empty for a single kind that goes as far as the movement says.",
@@ -4160,7 +4464,8 @@
         "inviteFailed": "The room server gave no invitation. Please open this again later.",
         "inviteExpires": "This invitation works until {{date}}. It sets the role of someone logged in on their first visit.",
         "deleteRoom": "Delete room",
-        "deleteRoomHint": "Everyone in the room leaves, and the room is removed from the server. Only a GM of the room can delete it."
+        "deleteRoomHint": "Everyone in the room leaves, and the room is removed from the server. Only a GM of the room can delete it.",
+        "serverBehind": "The room server runs an older version, so some features are unavailable until it is updated."
       },
       "lobby": {
         "title": "Lobby",
@@ -4241,6 +4546,8 @@
         "reconnecting": "Attempting to reconnect...",
         "lastReconnect": "This is the last attempt. If it does not connect, wait a little, then reload the page.",
         "sameNameMember": "You are in this room in another tab, or your previous connection has not dropped yet. Close the other tab, or wait a little and join again",
+        "lobbyAdrift": "Could not get back into the room list. You can keep playing in this room, but it may be missing from the list. Still trying to get back in",
+        "roomRejoinGaveUp": "This seat dropped out of the room and could not get back in after several tries, so it went back to waiting. Check your connection, then join again from the room list or the invitation link",
         "roomServerProtocolMismatch": "A newer version of Axe is out. Reload the page",
         "roomServerWrongPassword": "The password is wrong",
         "roomServerNotFound": "The room was not found. It was closed, or removed after being kept for a while",
@@ -4262,7 +4569,7 @@
         "notGameMaster": "You are not a GM of this room, so you cannot delete it",
         "failed": "Could not delete the room. Please try again in a while."
       },
-      "waitingForPreviousConnection": "Waiting for your previous connection to drop (up to about a minute)",
+      "waitingForPreviousConnection": "Waiting for your previous connection to drop (up to about two minutes)",
       "peerCursor": {
         "noSignal": "No keepalive signal from {{name}} for over {{seconds}}s. Connection may be unstable.",
         "reconnected": "Reconnected to {{name}}.",
@@ -4281,7 +4588,14 @@
         "roomServer": "Room server",
         "relayed": "Via relay server",
         "heardAt": "When the room server last heard from them",
-        "relayedHint": "Some links go through a relay server. Those peers could not connect directly, so they tend to be slower."
+        "relayedHint": "Some links go through a relay server. Those peers could not connect directly, so they tend to be slower.",
+        "drops": {
+          "title": "Disconnections",
+          "line": "{{at}} for {{length}}",
+          "seconds": "{{s}}s",
+          "minutes": "{{m}}m {{s}}s",
+          "hours": "{{h}}h {{m}}m"
+        }
       },
       "peerReconnect": {
         "retrying": "Lost the connection to {{name}}. Reconnecting…",
@@ -4372,6 +4686,18 @@
         "undoNone": "Could not undo: the pieces have changed since",
         "undoneNotice": "Undid the reset ({{restored}} piece(s))"
       },
+      "aim": {
+        "none": "No target selected",
+        "noneOnTable": "No piece on the table can be aimed at",
+        "noSpeakerPiece": "The side is told by the speaker's piece",
+        "speakerOnNoSide": "The speaker's piece is on no side",
+        "noneOnSide": "No piece on the same side is on the table",
+        "noneInParty": "No piece of the party \"{{name}}\" is on the table",
+        "mixed": "A line can gather its targets only one way",
+        "picks": "A line can hold only one rand",
+        "count": "rand picks from 1 to 20",
+        "repeatsAtOnce": "A rand with repeats cannot go with an area"
+      },
       "window": {
         "scrollNewCount": "{{count}} new messages",
         "scrollLatest": "Scroll to latest",
@@ -4384,9 +4710,13 @@
         "diceTableSetting": "Dice tables",
         "chatSetting": "Chat settings",
         "titleWithTab": "Chat - {{tab}}",
-        "noTarget": "No target selected",
         "writingOthers": "{{count}} more typing",
-        "titleWithCount": "{{title}} ({{count}})"
+        "titleWithCount": "{{title}} ({{count}})",
+        "paletteUnderInput": "Chat palette under the input",
+        "showPaletteUnderInput": "Show the palette under the input",
+        "hidePaletteUnderInput": "Hide the palette under the input",
+        "paletteUnderInputNoSpeaker": "Speak as a character to see its chat palette here",
+        "paletteUnderInputEmpty": "This character's chat palette has no lines"
       },
       "search": {
         "button": "Search",
@@ -4486,7 +4816,8 @@
       },
       "tab": {
         "unnamedCharacter": "Unnamed character",
-        "player": "Player"
+        "player": "Player",
+        "systemName": "System"
       },
       "sample": {
         "tutorialName": "Tutorial",
@@ -4588,8 +4919,8 @@
         "noCharacterSelected": "No character selected",
         "inputHint": "Click a line to fill in, twice to send",
         "indexTitle": "Index",
-        "noTarget": "No target selected",
         "headingBullet": "◆",
+        "subheadingBullet": "■",
         "fold": "Fold this heading",
         "unfold": "Open this heading",
         "foldAll": "Fold every heading",
@@ -4656,7 +4987,9 @@
         "ruby_size_large": "Large",
         "rubyHint": "Applies to ruby in the chat, novel mode, shared notes and saved logs. This setting is for this device only",
         "richInput": "Use the formatted chat input",
-        "richInputTooltip": "Write bold, colours and ruby in the chat input as they will look, with each syntax coloured and what will not work marked. Off, the input takes the syntax as typed. This screen only"
+        "richInputTooltip": "Write bold, colours and ruby in the chat input as they will look, with each syntax coloured and what will not work marked. Off, the input takes the syntax as typed. This screen only",
+        "paletteUnderInput": "Show the speaker's chat palette under the input",
+        "paletteUnderInputTooltip": "Lists the chat palette of the character you are speaking as under the chat window's input. Change the speaker and the palette changes too. Press a line to put it in the input, and press it again to send it. This screen only"
       },
       "systemAvatar": {
         "title": "System-chan",
@@ -4868,7 +5201,24 @@
         "emptyPack": "No stamps yet",
         "noPacks": "The room has no stamp sets yet",
         "tooLarge": "Over 2MB and not added: {{names}}",
-        "alreadyIn": "That picture is in this set already"
+        "alreadyIn": "That picture is in this set already",
+        "importZip": "Load from a ZIP",
+        "exportZip": "Save this set as a ZIP",
+        "imported": "Loaded the set \"{{name}}\" ({{count}} stamps)",
+        "exportLeftOut": "Saved without {{count}} stamps whose pictures have not arrived yet",
+        "exportFailed": {
+          "nothingHeld": "Not saved: the pictures of the stamps have not arrived yet",
+          "failed": "The ZIP could not be saved"
+        },
+        "importFailed": {
+          "denied": "You do not have permission to edit this table, so the stamp set was not loaded",
+          "broken": "The ZIP could not be read. It may be damaged",
+          "notAPack": "This ZIP is not a saved stamp set",
+          "tooNew": "This set was saved by a newer version of Udonarium Axe and cannot be loaded. Update the app, then load it again",
+          "missing": "Not loaded: pictures of the set are missing: {{names}}",
+          "tooLarge": "Not loaded: pictures over 2MB: {{names}}",
+          "refused": "The set was not added: pictures removed from the room: {{names}}"
+        }
       },
       "lint": {
         "list": "Syntax notes",
@@ -4884,10 +5234,20 @@
           "tooManyRepeats": "A roll repeats up to 100 times"
         },
         "target": {
-          "none": "No target is picked out, so \"No target selected\" is sent in place of this line"
+          "none": "No target is picked out, so \"No target selected\" is sent in place of this line",
+          "noneOnTable": "No piece on the table can be aimed at, so \"No piece on the table can be aimed at\" is sent in place of this line",
+          "noSpeakerPiece": "tc takes its side from the speaker's piece; unless you speak as a piece, \"The side is told by the speaker's piece\" is sent in place of this line",
+          "speakerOnNoSide": "The speaker's piece is on no side, so \"The speaker's piece is on no side\" is sent in place of this line",
+          "noneOnSide": "No piece on the speaker's side is on the table, so \"No piece on the same side is on the table\" is sent in place of this line",
+          "noneInParty": "No piece of the party \"{{name}}\" is on the table, so \"No piece of the party \"{{name}}\" is on the table\" is sent in place of this line",
+          "mixed": "The line holds two of t, ta, tc and t[party], so \"A line can gather its targets only one way\" is sent in place of it",
+          "picks": "The line holds rand with two different counts, so \"A line can hold only one rand\" is sent in place of it",
+          "count": "rand picks from 1 to 20, so \"rand picks from 1 to 20\" is sent in place of this line",
+          "repeatsAtOnce": "A rand with repeats cannot go with an area, so \"A rand with repeats cannot go with an area\" is sent in place of this line"
         },
         "ref": {
           "targetNumberNone": "No roll in this tab yet to fill {目標値} with, so it is sent as typed",
+          "targetCountNone": "This line is aimed at no target, so {対象数} comes to 0",
           "unknownKept": "\"{{name}}\" is on neither the sheet nor the palette, so it is sent as typed",
           "unknownEmptied": "\"{{name}}\" is on neither the sheet nor the palette, so it comes out empty",
           "noSpeaker": "The speaker is no piece, so references are not filled in"
@@ -4969,6 +5329,16 @@
           "extra": "One effect plays per line; the rest are not read",
           "noTarget": "No piece is targeted or selected, so the effect “{{name}}” does not play"
         },
+        "look": {
+          "unknown": "\"{{name}}\" is not the name of a state, a kind or a state of this room, nor None or Remove, nor a code of picture effects",
+          "noLook": "The state \"{{name}}\" has no look, so nothing is laid. Choose its look in the list of states to lay it",
+          "roomFirst": "This lays the look of the room's state \"{{name}}\", which differs from that of the state or kind of the same name",
+          "roomShadowed": "\"{{name}}\" takes the effects off, so the look of the room's state \"{{name}}\" is not laid",
+          "dropped": "\"{{words}}\" in the code cannot be read, so it is not laid",
+          "sameFamily": "A picture takes one effect of each family; the later \"{{words}}\" is not laid",
+          "extra": "One look per line; the rest are not read",
+          "noPiece": "The speaker is no piece, so no look is laid. Speak as a piece, or aim the line with t:"
+        },
         "battle": {
           "noSpeaker": "The speaker is no piece, so no battle cut-in plays",
           "noTarget": "No piece is targeted or selected, so the battle cut-in does not play"
@@ -5035,6 +5405,8 @@
         "portraitHide": "No portrait",
         "effect": "Effects and cut-ins",
         "battle": "Battle cut-in",
+        "look": "Lay a picture effect",
+        "lookClear": "Remove picture effects",
         "quote": "Quote",
         "quoteLine": "Quote",
         "turn": "Turn order",
@@ -5080,7 +5452,8 @@
         "readability": "Readability",
         "background": "Background (GM)",
         "layout": "Layout",
-        "asides": "Table talk"
+        "asides": "Table talk",
+        "balloonPlace": "Balloon position"
       },
       "direction": {
         "title": "Direction",
@@ -5226,6 +5599,12 @@
         "bubble": "Bubble",
         "adv": "ADV",
         "nvl": "Full"
+      },
+      "balloonPlace": {
+        "fixed": "Fixed height",
+        "fixedHint": "Shows the balloon at one height over the stage, moved inwards for a speaker standing at an edge",
+        "portrait": "On the speaker",
+        "portraitHint": "Shows the balloon on the speaking portrait's head, its tail on the speaker even at an edge"
       },
       "bgmTitle": "BGM",
       "bgmStop": "Stop",
@@ -5808,7 +6187,8 @@
         "soloRoom": "Solo table",
         "showIncidental": "Show incidental sounds",
         "showSystem": "Show joins and setting changes",
-        "boardGroup": "Board moves ×{{count}}"
+        "boardGroup": "Board moves ×{{count}}",
+        "loading": "Loading {{percent}}%"
       },
       "face": {
         "front": "face up",
@@ -5824,6 +6204,7 @@
         "shuffle": "{{actor}} shuffled {{target}}",
         "value": "{{actor}} changed {{name}} of {{target}} from {{from}} to {{to}}",
         "image": "{{actor}} changed the look of {{target}}",
+        "look": "{{actor}} changed the picture effects of {{target}}",
         "owner": "{{actor}} gave {{target}} to {{owner}}",
         "lock": "{{actor}} locked {{target}}",
         "unlock": "{{actor}} unlocked {{target}}",
@@ -5841,10 +6222,14 @@
         "moveSurface": "{{actor}} moved {{target}} from ({{fromX}}, {{fromY}}) on the {{fromSurface}} to ({{toX}}, {{toY}}) on the {{toSurface}}",
         "moveBrief": "{{actor}} moved {{target}}",
         "movePlace": "{{actor}} moved {{target}} from {{fromPlace}} to {{toPlace}}",
+        "moveTo": "{{actor}} moved {{target}} to ({{toX}}, {{toY}})",
+        "movePlaceTo": "{{actor}} moved {{target}} to {{toPlace}}",
         "effectOn": "{{actor}} cast {{effect}} on {{targets}}",
         "effectFrom": "{{actor}} cast {{effect}} from {{caster}} at {{targets}}",
         "bgmStart": "{{actor}} put on {{target}}",
         "bgmStop": "{{actor}} stopped the music",
+        "jingle": "{{actor}} played {{target}} as a jingle",
+        "jingleEnd": "The jingle {{target}} ended",
         "bgsStart": "{{actor}} started the ambience {{target}}",
         "bgsStop": "{{actor}} stopped the ambience {{target}}",
         "vnScene": "{{actor}} changed the scene to {{target}}",
@@ -5929,7 +6314,12 @@
         "west-wall": "west wall"
       },
       "place": {
-        "table": "the table"
+        "table": "the table",
+        "hand": "a hand",
+        "handOf": "{{holder}}'s hand"
+      },
+      "target": {
+        "unseenCard": "a card"
       },
       "staging": {
         "title": "Staging — {{count}} entries",
@@ -6411,7 +6801,12 @@
       "pickIconImage": "Pick a picture",
       "stat": "Status it moves",
       "statPlaceholder": "Speed",
-      "statHint": "Name a status on the sheet and the state moves it while it is worn, giving back exactly that much when it comes off. A : before the name (:HP) leaves it moved when the state comes off. Empty moves nothing"
+      "statHint": "Name a status on the sheet and the state moves it while it is worn, giving back exactly that much when it comes off. A : before the name (:HP) leaves it moved when the state comes off. Empty moves nothing",
+      "kindHint": "The kind of the buff it puts on, which removing only buffs or only debuffs goes by. A debuff unless changed",
+      "look": "Look",
+      "lookHint": "The picture effect shown on the picture of a piece while it wears this state. Shown only while the room settings show status ailments on pictures",
+      "lookDefaultMark": " (default)",
+      "lookOwn": "Another combination"
     },
     "seatDisplay": {
       "title": "Display on this device",
@@ -6451,7 +6846,70 @@
       "keepOver": "Overwrite with the panels open now",
       "rename": "Rename",
       "askForget": "Delete this layout?",
-      "askKeepOver": "Overwrite it with the panels open now?"
+      "askKeepOver": "Overwrite it with the panels open now?",
+      "handRound": "Share in chat",
+      "handed": "Shared \"{{name}}\" in chat"
+    },
+    "chatOffer": {
+      "title": "Shared setting",
+      "from": "Shared by {{name}}",
+      "gone": "This line is no longer here",
+      "open": {
+        "hotbarPage": "View hotbar page",
+        "panelLayout": "View window layout",
+        "unreadable": "Check contents"
+      },
+      "words": {
+        "hotbarPage": "Sharing page {{page}} of my hotbar ({{count}} slots)",
+        "panelLayout": "Sharing the window layout \"{{name}}\" ({{count}} panels)"
+      },
+      "refused": {
+        "tooLarge": "Too large to read",
+        "unreadable": "The contents are broken and cannot be read",
+        "unknownKind": "This version cannot take this kind of setting",
+        "laterForm": "Written in a newer version's form and cannot be read",
+        "notAllowed": "Your current role cannot take this",
+        "noBar": "The hotbar could not be prepared",
+        "nothing": "There are no slots to take"
+      },
+      "sendRefused": {
+        "notAllowed": "Your current role cannot share this",
+        "noTab": "There is no chat tab you can speak in",
+        "tooLarge": "Too large to share",
+        "empty": "There are no slots to share"
+      },
+      "hotbar": {
+        "title": "Hotbar page",
+        "titleOfPage": "Hotbar page {{page}}",
+        "steps": "{{count}} steps",
+        "actsAs": "as {{name}}",
+        "actsAsSpeaker": "as the character you speak as",
+        "pictureEffects": "picture effects: {{look}}",
+        "slotOf": "Slot {{key}}: ",
+        "refused": {
+          "broken": "not taken, as it is broken",
+          "unknownKind": "not taken, as this version has no such action",
+          "tooLarge": "not taken, as its contents are too long",
+          "twice": "the same slot appears twice, so the later one is not taken",
+          "overflow": "Entries beyond the slots of one page are not taken"
+        },
+        "pick": "Page to take it to",
+        "pageUsed": "{{count}} used",
+        "pageEmpty": "Empty",
+        "pickFirst": "Choose a page to replace",
+        "replace": "Replace page {{page}} with it",
+        "take": "Take it to page {{page}}",
+        "taken": "Put {{count}} slots on page {{page}}",
+        "putBack": "Restore the bar as it was"
+      },
+      "layout": {
+        "untitled": "Unnamed layout",
+        "unread": "{{count}} panels this version cannot open are skipped",
+        "closes": "Room panels not in this layout will close. You can go back to your previous layout later.",
+        "take": "Use this layout",
+        "taken": "Switched to this layout",
+        "putBack": "Restore the previous layout"
+      }
     },
     "menuEditor": {
       "title": "Arrange the menus",
@@ -6517,6 +6975,7 @@
         "secret": "Secret result",
         "reveal": "Reveal a hidden object",
         "conceal": "Hide an object",
+        "door": "Open or shut a door",
         "removeSelf": "Remove what was pressed",
         "spawn": "Call up pieces",
         "showTable": "Switch the table",
@@ -6585,7 +7044,8 @@
         "text-note": "Shared note",
         "dice-symbol": "Dice",
         "coin": "Coin",
-        "card-stack": "Deck"
+        "card-stack": "Deck",
+        "floor-picture": "Floor picture"
       },
       "spawnCount": "Count",
       "spawnPlace": {
@@ -6617,7 +7077,15 @@
         "off": "Off"
       },
       "battleHint": "Plays a battle cut-in for everyone with the pieces the GM put on the left and right. The attacker is, of the pieces in the lineup, the one whose turn it is, then the presser's piece, then the first on the left.",
-      "sceneHint": "Applies the scene from the screen of whoever presses it, a player as well."
+      "sceneHint": "Applies the scene from the screen of whoever presses it, a player as well.",
+      "doorMove": {
+        "toggle": "Open if shut, shut if open",
+        "open": "Open",
+        "close": "Shut"
+      },
+      "doorHint": "Opens or shuts the chosen door. A locked door moves too, and stays locked. A hidden door does not move, so reveal it first with \"Reveal a hidden object\".",
+      "doorUnaware": "{{count}} people in the room run a version that knows nothing of switches that work doors. When they press this switch, the door does not move.",
+      "doorAt": "{{where}}, col {{col}}, row {{row}}"
     },
     "soundSettings": {
       "ownHeading": "Your volume",
@@ -7030,6 +7498,35 @@
       "leaveHint": "Leave this ruler lying on the table for everyone",
       "letGoOfPieces": "Let go of the pieces"
     },
+    "floorPicture": {
+      "full": "A table holds no more than {{count}} floor pictures, so none was laid",
+      "unaware": "{{count}} in the room are on a version that knows nothing of floor pictures; their screens show none, and a room one of them saves again loses them.",
+      "menu": {
+        "edit": "Edit floor picture",
+        "changePicture": "Change picture",
+        "radialLook": "Look and order"
+      },
+      "sheet": {
+        "title": "Floor picture",
+        "basicSection": "Basics",
+        "name": "Name",
+        "picture": "Picture",
+        "pictureAlt": "The floor picture’s picture",
+        "changePicture": "Change picture",
+        "sizeSection": "Size",
+        "width": "Width (cells)",
+        "height": "Height (cells)",
+        "keepProportion": "Keep proportions",
+        "fromPicture": "Size from the picture",
+        "pixelsPerCell": "Pixels per cell",
+        "sizeUnknown": "The picture’s size is not known yet",
+        "lookSection": "Look",
+        "rotate": "Rotation (°)",
+        "opacity": "Opacity (%)",
+        "lock": "Lock in place",
+        "order": "Order"
+      }
+    },
     "placeDock": {
       "title": "Place",
       "sheetHint": "Choose what to place, then press the spot on the table",
@@ -7057,7 +7554,8 @@
         "light": "Light source",
         "whiteBoard": "Whiteboard",
         "ambience": "Ambient effect",
-        "deck": "Deck from images"
+        "deck": "Deck from images",
+        "floorPicture": "Floor picture"
       }
     },
     "featureGuide": {
@@ -7222,8 +7720,14 @@
         "panels": {
           "name": "Handling panels",
           "summary": "Gathering panels into tabs, sending one to a window of its own, folding one away.",
-          "way": "Drop a title bar on another panel’s title bar to gather the two into tabs. “Open in its own window” on the title bar sends a panel to its own window.",
-          "keywords": "window tab pop out minimise dock"
+          "way": "Drop a title bar on another panel’s title bar to gather the two into tabs. “Open in its own window” on the title bar sends a panel to its own window. Once one is out, “Add to a window already open, as a tab” on a panel on the table adds that panel to it as a tab.",
+          "keywords": "window tab pop out minimise dock join add later"
+        },
+        "panelDock": {
+          "name": "Docking panels and tools",
+          "summary": "Fixes a panel, or a tool such as a toolbar or a widget, to any edge of the screen, narrowing the table so they sit side by side.",
+          "way": "Take a panel by its title bar, or a tool by a bare spot of it, carry it to an edge of the screen and let go. Choosing “Dock left” or another edge from its right click docks it there without carrying it. To take it off, press “Undock” from its right click or on its title bar, or pull it away.",
+          "keywords": "dock undock edge side top bottom left right sidebar band pin column split tool toolbar widget stow"
         },
         "plToolbar": {
           "name": "PL tools",
@@ -7237,9 +7741,9 @@
         },
         "hotbar": {
           "name": "Hotbar",
-          "summary": "Keeps the lines, rolls and menu entries you use most in slots, each called up with one number key.",
+          "summary": "Keeps the lines, rolls and menu entries you use most in slots, each called up with one number key. A page can be shared in chat, for the others to take in.",
           "way": "Press an empty slot of the bar to set it up. Right-clicking an entry of the menu puts it in a slot too.",
-          "keywords": "shortcut number keys macro quick slots"
+          "keywords": "shortcut number keys macro quick slots share hand out chat"
         },
         "widgets": {
           "name": "Widgets",
@@ -7254,13 +7758,18 @@
         },
         "panelLayouts": {
           "name": "Panel layouts",
-          "summary": "Keeps an arrangement of the panels you use often under a name, and brings it back in one press.",
-          "keywords": "window layout arrangement save restore recall panel workspace"
+          "summary": "Keeps an arrangement of the panels you use often under a name, and brings it back in one press. One can be shared in chat, to set everyone's panels alike.",
+          "keywords": "window layout arrangement save restore recall panel workspace share hand out chat"
         },
         "theme": {
           "name": "Theme and skin",
           "summary": "Light or dark, the colours of the panels (the skin), and whether effects move.",
           "keywords": "dark mode light colours colors palette animation reduced motion background"
+        },
+        "denseLayout": {
+          "name": "Dense layout",
+          "summary": "Makes the menu column, the buttons of the GM and PL tools and the faces in the chat log smaller, so more of the table shows. Kept in this browser alone.",
+          "keywords": "dense compact tight small smaller buttons padding density space"
         },
         "rendering": {
           "name": "Lighter drawing and quality",
@@ -7281,6 +7790,12 @@
           "name": "Tabletop display",
           "summary": "For a screen laid flat with everyone sat round it: turns names and panels to face each seat.",
           "keywords": "tablet flat screen rotate 90 in person offline session"
+        },
+        "topDownLook": {
+          "name": "Looking straight down",
+          "summary": "While the table is in 2D, keep north at the top, hide piece pedestals and shadows, and show names and bars under pieces, on this screen alone.",
+          "way": "Switch each of the three on or off under \"Looking straight down\" in \"Tabletop display\".",
+          "keywords": "2D top down north lock rotation pedestal base shadow names bars below under"
         },
         "mobile": {
           "name": "On a phone",
@@ -7325,7 +7840,7 @@
         "sheet": {
           "name": "Character sheet",
           "summary": "Holds a piece’s abilities, resources and notes, with lines whose kind and order you arrange yourself.",
-          "way": "Right-click the piece and choose “Show details”.",
+          "way": "Right-click the piece and choose “Show details”, or double-click the piece with the mouse.",
           "keywords": "details stats abilities HP MP status data elements check table template"
         },
         "characterImport": {
@@ -7350,10 +7865,21 @@
           "way": "Switch the “Inventory” to “Round” with the button on its title bar and it becomes the turn order. Typing &T in chat works it too.",
           "keywords": "initiative turn round combat battle order"
         },
+        "viewGather": {
+          "name": "Everyone's view to a piece",
+          "summary": "The GM moves the whole room's view to a piece and makes it flash for a moment: a cue for everyone to look at it, kept nowhere.",
+          "way": "The GM right-clicks a piece and chooses “Sight and view” → “Move everyone's view to this piece”. Anyone who would rather keep their view where it is turns off “Move the view when the GM calls” under “Display” in the menu.",
+          "keywords": "view camera focus attention cue call look gather"
+        },
         "inventory": {
           "name": "Inventory",
           "summary": "Lists the pieces on the table and off it, to change their HP or bring several on and off together.",
           "keywords": "list pieces HP resources folders bench"
+        },
+        "characterRoster": {
+          "name": "Characters on the table",
+          "summary": "Lists the characters on the table that you can see, by side, with their pictures, names and resource bars. Press one to move the view to it.",
+          "keywords": "roster list characters pieces HP bars sides view"
         },
         "remoteController": {
           "name": "Remote controller",
@@ -7371,7 +7897,7 @@
           "name": "Cards",
           "summary": "Puts down a deck of playing cards or your own, to draw from, deal, turn over and hold in a hand.",
           "way": "Right-click an empty spot on the table (long-press on a phone) and choose “Create trump deck”.",
-          "keywords": "deck playing cards hand draw deal TCG"
+          "keywords": "deck playing cards hand everyone's hands draw deal TCG"
         },
         "dice": {
           "name": "Dice",
@@ -7412,6 +7938,12 @@
           "summary": "Covers part of the table, to be scratched away when it is time to show it.",
           "way": "Right-click an empty spot on the table (long-press on a phone) and choose “Create map mask”.",
           "keywords": "mask cover hide scratch reveal"
+        },
+        "floorPicture": {
+          "name": "Floor pictures",
+          "summary": "Lays a picture on the table’s floor at any size and angle, such as a map of one room or a rug.",
+          "way": "Right-click an empty spot on the table (long-press on a phone), choose “Create floor picture” and pick a picture. You can also place one from the Place dock.",
+          "keywords": "floor picture image map room plan rug decal 床画像"
         },
         "whiteBoard": {
           "name": "Whiteboard",
@@ -7678,6 +8210,8 @@
       "menuOpen": "Open menu",
       "menuHint": "Open the menu (right click to arrange or put back)",
       "menuClose": "Close menu",
+      "menuDocked": "Menu (press or right-click to edit or undock)",
+      "menuName": "Menu",
       "peerMenu": "Connection",
       "chat": "Chat",
       "tableSetting": "Table",
@@ -7705,6 +8239,8 @@
       "plTools": "PL tools",
       "ownedCharacters": "My characters",
       "targetList": "Targets",
+      "characterRoster": "Characters on the table",
+      "handOverview": "Everyone's hands",
       "handCards": "Toggle my hand",
       "hand": "Hand",
       "objectList": "Object list (GM)",
@@ -7755,6 +8291,8 @@
       "sceneHint": "Turns the toolbar to the tools of a scene of play",
       "sceneFollowsOn": "Toolbar scene: follows the turn order (click to turn by hand only)",
       "sceneFollowsOff": "Toolbar scene: by hand only (click to follow the turn order)",
+      "denseOn": "Dense layout: on (click to turn off)",
+      "denseOff": "Dense layout: off (click to turn on)",
       "sheetSearch": "Search for a feature",
       "sheetRecent": "Used lately",
       "sheetFavorites": "Favourites",
@@ -7796,6 +8334,9 @@
       "buffColorDefault": "Default",
       "buffInputPlaceholder": "Buff name [info] [rounds] [colour]",
       "grant": "Apply",
+      "remove": "Remove",
+      "removeHint": "Removes the buff of the typed name from the selected targets, as “&name-” does in chat",
+      "removeNotAName": "“{{name}}” reads as another command in chat, so it cannot be removed by name",
       "roundManagement": "Round controls",
       "roundDecrease": "Decrease R",
       "roundZeroClear": "Clear 0R",
@@ -8025,6 +8566,8 @@
       "overResourceHint": "Lets the current value go over the maximum, so a temporary bonus can be tracked with the maximum as the value it returns to",
       "changeEffect": "Effect on change",
       "changeSound": "Sound on change",
+      "changeNumberHidden": "No number on change",
+      "changeNumberHiddenHint": "Floats no number over the piece when it changes, nor in battle cut-ins and replay videos. The flash, effect, sound, chat line and bar stay as they are. Use it to keep how much an enemy lost from the players",
       "changeSoundSet": "Sound type",
       "columnLabel": "Column label",
       "columnLabelPlaceholder": "Empty: use name",
@@ -8177,6 +8720,12 @@
   "ui": {
     "placeSpotlight": {
       "here": "It is here"
+    },
+    "textFormat": {
+      "label": "Display",
+      "plain": "As typed",
+      "formatted": "Formatted",
+      "hint": "Start a line with # for a heading, - or 1. for a list, > for a quote. Wrap words in ` for code, or put ``` lines around a block of it. Within a line, the chat's decorations and ruby work as in chat."
     },
     "pieceModel": {
       "model": "3D model",
@@ -8335,7 +8884,19 @@
       "close": "Close",
       "transparency": "Transparency",
       "ghost": "Ghost mode",
-      "tabClose": "Close this panel"
+      "tabClose": "Close this panel",
+      "undock": "Undock",
+      "dockLeft": "Dock left",
+      "dockRight": "Dock right",
+      "dockTop": "Dock at the top",
+      "dockBottom": "Dock at the bottom",
+      "dockColumnWidth": "Width of the docked column",
+      "dockBandHeight": "Height of the docked panel",
+      "dockColumnSplit": "Split of the docked column",
+      "dockBandSplit": "Split of the docked band",
+      "dockJoin": "Group as tabs",
+      "dockStow": "Fold the docked panels away",
+      "dockUnstow": "Bring out {{names}}"
     },
     "iconPicker": {
       "open": "{{name}} (click to choose a mark)",
@@ -8367,574 +8928,740 @@
         "sfx": {
           "laugh": {
             "label": "HAHA",
-            "name": "Laugh"
+            "name": "Laugh",
+            "keywords": "lol funny laughter crack up hilarious"
           },
           "shock": {
             "label": "WHAM",
-            "name": "Shock"
+            "name": "Shock",
+            "keywords": "shocked stunned dismay devastated oh no"
           },
           "creepy": {
             "label": "EEK",
-            "name": "Creepy"
+            "name": "Creepy",
+            "keywords": "scary spooky chills goosebumps horror eerie"
           },
           "heart": {
             "label": "AWW",
-            "name": "Love it"
+            "name": "Love it",
+            "keywords": "heart crush cute adorable smitten"
           },
           "clap": {
             "label": "CLAP",
-            "name": "Applause"
+            "name": "Applause",
+            "keywords": "clapping bravo well done congrats"
           },
           "notice": {
             "label": "GASP",
-            "name": "Realised"
+            "name": "Realised",
+            "keywords": "realize notice aha dawned noticed"
           },
           "gulp": {
             "label": "GULP",
-            "name": "Nervous"
+            "name": "Nervous",
+            "keywords": "tense anxious swallow nerves jittery uneasy"
           },
           "smirk": {
             "label": "HEH",
-            "name": "Scheming"
+            "name": "Scheming",
+            "keywords": "smirk grin sly plotting mischievous"
           },
           "boom": {
             "label": "BOOM",
-            "name": "Big reveal"
+            "name": "Big reveal",
+            "keywords": "plot twist explosion surprise shocking"
           },
           "menace": {
             "label": "RUMBLE",
-            "name": "Menacing"
+            "name": "Menacing",
+            "keywords": "dread threatening aura ominous intimidating tension"
           },
           "silence": {
             "label": "SILENCE",
-            "name": "Silence"
+            "name": "Silence",
+            "keywords": "quiet crickets awkward hush tumbleweed"
           },
           "stare": {
             "label": "STARE",
-            "name": "Staring"
+            "name": "Staring",
+            "keywords": "gaze watching eyeing glare look eyes"
           },
           "thump": {
             "label": "THUMP",
-            "name": "Heart racing"
+            "name": "Heart racing",
+            "keywords": "heartbeat pounding excited nervous pulse"
           },
           "excited": {
             "label": "YAY",
-            "name": "Can’t wait"
+            "name": "Can’t wait",
+            "keywords": "excited eager looking forward hype can't"
           },
           "flop": {
             "label": "D’OH",
-            "name": "Pratfall"
+            "name": "Pratfall",
+            "keywords": "doh fall over facepalm slapstick trip"
           },
           "shine": {
             "label": "SHINE",
-            "name": "Shine"
+            "name": "Shine",
+            "keywords": "sparkle twinkle gleam cool glint shiny"
           },
           "startle": {
             "label": "EEP",
-            "name": "Caught out"
+            "name": "Caught out",
+            "keywords": "startled busted flinch uh oh jumpy"
           },
           "murmur": {
             "label": "MURMUR",
-            "name": "Uneasy stir"
+            "name": "Uneasy stir",
+            "keywords": "buzz whispering commotion restless chatter"
           },
           "entrance": {
             "label": "TA-DA",
-            "name": "Grand entrance"
+            "name": "Grand entrance",
+            "keywords": "tada appear arrival enter debut"
           },
           "glance": {
             "label": "PEEK",
-            "name": "Glance"
+            "name": "Glance",
+            "keywords": "side-eye sneak look glimpse curious"
           },
           "huff": {
             "label": "HMPH",
-            "name": "Huff"
+            "name": "Huff",
+            "keywords": "angry annoyed grumpy pouting sulk"
           },
           "gloom": {
             "label": "GLOOM",
-            "name": "Gloom"
+            "name": "Gloom",
+            "keywords": "depressed down sad bummed glum"
           },
           "idea": {
             "label": "DING",
-            "name": "Got an idea"
+            "name": "Got an idea",
+            "keywords": "lightbulb eureka inspiration brainwave aha"
           },
           "leanin": {
             "label": "WHOA",
-            "name": "Leaning in"
+            "name": "Leaning in",
+            "keywords": "interested intrigued keen hooked curious"
           },
           "roll": {
             "label": "CLATTER",
-            "name": "Rolling the dice"
+            "name": "Rolling the dice",
+            "keywords": "roll dice d20 throw toss"
           },
           "dumbfounded": {
             "label": "HUH?",
-            "name": "Dumbfounded"
+            "name": "Dumbfounded",
+            "keywords": "speechless baffled stunned blank gobsmacked what"
           }
         },
         "seal": {
           "ok": {
             "label": "OK",
-            "name": "Got it"
+            "name": "Got it",
+            "keywords": "okay roger understood copy noted sure"
           },
           "seen": {
             "label": "SEEN",
-            "name": "Seen"
+            "name": "Seen",
+            "keywords": "read checked viewed noticed"
           },
           "lol": {
             "label": "LOL",
-            "name": "LOL"
+            "name": "LOL",
+            "keywords": "haha funny laughing laugh"
           },
           "wow": {
             "label": "WOW",
-            "name": "Wow"
+            "name": "Wow",
+            "keywords": "amazing surprise whoa omg astonished"
           },
           "fear": {
             "label": "EEK",
-            "name": "Scary"
+            "name": "Scary",
+            "keywords": "fear afraid terrifying spooky scared"
           },
           "sob": {
             "label": "SOB",
-            "name": "Teary"
+            "name": "Teary",
+            "keywords": "cry crying tears moving touching"
           },
           "god": {
             "label": "GOD",
-            "name": "Amazing"
+            "name": "Amazing",
+            "keywords": "goat legendary awesome epic godlike"
           },
           "precious": {
             "label": "AWW",
-            "name": "Precious"
+            "name": "Precious",
+            "keywords": "adorable wholesome cute treasure dear"
           },
           "agree": {
             "label": "TRUE",
-            "name": "True"
+            "name": "True",
+            "keywords": "agree yes indeed right exactly"
           },
           "really": {
             "label": "HMM",
-            "name": "Is that so?"
+            "name": "Is that so?",
+            "keywords": "really doubt skeptical not sure"
           },
           "fair": {
             "label": "FAIR",
-            "name": "Fair point"
+            "name": "Fair point",
+            "keywords": "reasonable makes sense valid good"
           },
           "unfair": {
             "label": "NAH",
-            "name": "No point"
+            "name": "No point",
+            "keywords": "nonsense disagree wrong pointless"
           },
           "noobjection": {
             "label": "AGREED",
-            "name": "No objection"
+            "name": "No objection",
+            "keywords": "approve consent fine objections"
           },
           "objection": {
             "label": "OBJECT",
-            "name": "Objection"
+            "name": "Objection",
+            "keywords": "disagree protest hold it"
           },
           "gotit": {
             "label": "GOT IT",
-            "name": "Totally get it"
+            "name": "Totally get it",
+            "keywords": "understood clear figured makes sense gotcha"
           },
           "thatsit": {
             "label": "THIS",
-            "name": "That’s it"
+            "name": "That’s it",
+            "keywords": "that's exactly same agree yes"
           },
           "relate": {
             "label": "SAME",
-            "name": "I feel you"
+            "name": "I feel you",
+            "keywords": "relate me too relatable"
           },
           "lmao": {
             "label": "ROFL",
-            "name": "ROFL"
+            "name": "ROFL",
+            "keywords": "lmao hilarious dying laughing crying"
           },
           "genius": {
             "label": "GENIUS",
-            "name": "Genius"
+            "name": "Genius",
+            "keywords": "brilliant smart clever mastermind wise"
           },
           "win": {
             "label": "WIN",
-            "name": "Winner"
+            "name": "Winner",
+            "keywords": "champion first place victory won"
           },
           "best": {
             "label": "BEST",
-            "name": "The best"
+            "name": "The best",
+            "keywords": "awesome greatest top excellent perfect"
           },
           "capable": {
             "label": "PRO",
-            "name": "Capable"
+            "name": "Capable",
+            "keywords": "skilled competent reliable talented"
           },
           "noway": {
             "label": "NOPE",
-            "name": "No way"
+            "name": "No way",
+            "keywords": "impossible can't give up never"
           },
           "approved": {
             "label": "APPROVED",
-            "name": "Approved"
+            "name": "Approved",
+            "keywords": "approval accepted ok pass yes"
           },
           "rejected": {
             "label": "DENIED",
-            "name": "Rejected"
+            "name": "Rejected",
+            "keywords": "refuse no veto declined"
           },
           "foreshadow": {
             "label": "FLAG",
-            "name": "Foreshadowing"
+            "name": "Foreshadowing",
+            "keywords": "setup hint clue foreshadow"
           },
           "ominous": {
             "label": "UH-OH",
-            "name": "Ominous"
+            "name": "Ominous",
+            "keywords": "bad feeling sinister foreboding"
           },
           "rip": {
             "label": "RIP",
-            "name": "Rest in peace"
+            "name": "Rest in peace",
+            "keywords": "farewell condolences pray dead"
           },
           "done": {
             "label": "DONE",
-            "name": "Done"
+            "name": "Done",
+            "keywords": "finished complete completed over"
           },
           "congrats": {
             "label": "YAY",
-            "name": "Congrats"
+            "name": "Congrats",
+            "keywords": "congratulations celebrate cheers party"
           },
           "thanks": {
             "label": "THX",
-            "name": "Thanks"
+            "name": "Thanks",
+            "keywords": "thank you appreciate grateful ty"
           },
           "secret": {
             "label": "SHH",
-            "name": "Secret"
+            "name": "Secret",
+            "keywords": "hush confidential private hidden"
           },
           "lucky": {
             "label": "LUCK",
-            "name": "Lucky"
+            "name": "Lucky",
+            "keywords": "fortune good omen blessed"
           },
           "unlucky": {
             "label": "DOOM",
-            "name": "Unlucky"
+            "name": "Unlucky",
+            "keywords": "bad luck misfortune cursed jinxed"
           }
         },
         "roll": {
           "critical": {
-            "name": "Critical!"
+            "name": "Critical!",
+            "keywords": "crit nat 20 natural great success"
           },
           "fumble": {
-            "name": "Fumble..."
+            "name": "Fumble...",
+            "keywords": "critical failure nat 1 botch disaster"
           },
           "success": {
-            "name": "Made it!"
+            "name": "Made it!",
+            "keywords": "success pass succeeded made win"
           },
           "failure": {
-            "name": "Missed..."
+            "name": "Missed...",
+            "keywords": "fail failure failed miss"
           },
           "pray": {
-            "name": "Praying"
+            "name": "Praying",
+            "keywords": "pray please hope fingers crossed"
           },
           "throw": {
-            "name": "Here goes!"
+            "name": "Here goes!",
+            "keywords": "throw roll toss go"
           },
           "reroll": {
-            "name": "One more roll?"
+            "name": "One more roll?",
+            "keywords": "reroll re-roll again redo retry"
           },
           "shake": {
-            "name": "Shaking the dice"
+            "name": "Shaking the dice",
+            "keywords": "shake rattle cup roll"
           },
           "blow": {
-            "name": "Blowing on the dice"
+            "name": "Blowing on the dice",
+            "keywords": "blow luck charm breath kiss"
           },
           "stare": {
-            "name": "Glaring at the dice"
+            "name": "Glaring at the dice",
+            "keywords": "glare stare result willing"
           },
           "sanity": {
-            "name": "Sanity check"
+            "name": "Sanity check",
+            "keywords": "san madness insanity horror mind"
           },
           "secret": {
-            "name": "Secret roll"
+            "name": "Secret roll",
+            "keywords": "hidden blind gm private"
           },
           "count": {
-            "name": "Adding up modifiers"
+            "name": "Adding up modifiers",
+            "keywords": "modifier math adding calculate bonus penalty"
           },
           "clover": {
-            "name": "Lucky charm"
+            "name": "Lucky charm",
+            "keywords": "clover four leaf good fortune talisman"
           },
           "cursed": {
-            "name": "Cursed dice"
+            "name": "Cursed dice",
+            "keywords": "curse bad luck unlucky jinxed"
           },
           "nervous": {
-            "name": "Nervous"
+            "name": "Nervous",
+            "keywords": "anxious tense waiting jittery suspense"
           },
           "aghast": {
-            "name": "Wait, what?"
+            "name": "Wait, what?",
+            "keywords": "aghast shocked disbelief seriously huh"
           },
           "bonus": {
-            "name": "Bonus!"
+            "name": "Bonus!",
+            "keywords": "extra advantage plus perk boost"
           },
           "hoard": {
-            "name": "Love my dice"
+            "name": "Love my dice",
+            "keywords": "dice collection hoard hoarder lots"
           },
           "doubt": {
-            "name": "Suspicious dice"
+            "name": "Suspicious dice",
+            "keywords": "doubt rigged loaded cheating weighted"
           }
         },
         "battle": {
           "sword": {
-            "name": "Slash!"
+            "name": "Slash!",
+            "keywords": "sword attack strike cut blade"
           },
           "shield": {
-            "name": "Guard"
+            "name": "Guard",
+            "keywords": "shield defend defense block protect"
           },
           "magic": {
-            "name": "Casting"
+            "name": "Casting",
+            "keywords": "magic spell sorcery wizard cast"
           },
           "bow": {
-            "name": "Taking aim"
+            "name": "Taking aim",
+            "keywords": "aim bow arrow shoot ranged archer"
           },
           "charge": {
-            "name": "Charge!"
+            "name": "Charge!",
+            "keywords": "rush attack forward onward"
           },
           "hurt": {
-            "name": "Ouch..."
+            "name": "Ouch...",
+            "keywords": "hurt damage pain injured wounded"
           },
           "heal": {
-            "name": "Healing"
+            "name": "Healing",
+            "keywords": "heal cure recover hp restore"
           },
           "fainted": {
-            "name": "Knocked out"
+            "name": "Knocked out",
+            "keywords": "fainted ko down defeated unconscious"
           },
           "dodge": {
-            "name": "Dodge!"
+            "name": "Dodge!",
+            "keywords": "evade avoid sidestep miss"
           },
           "victory": {
-            "name": "Victory!"
+            "name": "Victory!",
+            "keywords": "win won triumph we did it"
           },
           "flee": {
-            "name": "Run away!"
+            "name": "Run away!",
+            "keywords": "flee escape retreat run"
           },
           "berserk": {
-            "name": "Going all out"
+            "name": "Going all out",
+            "keywords": "berserk serious rage awakened full power"
           },
           "stunned": {
-            "name": "Seeing stars"
+            "name": "Seeing stars",
+            "keywords": "stunned dizzy stun dazed confused"
           },
           "poison": {
-            "name": "Poisoned"
+            "name": "Poisoned",
+            "keywords": "poison toxic status venom"
           },
           "asleep": {
-            "name": "Asleep"
+            "name": "Asleep",
+            "keywords": "sleep sleeping zzz status"
           },
           "buff": {
-            "name": "Powered up"
+            "name": "Powered up",
+            "keywords": "buff boost strengthen enhance power"
           },
           "taunt": {
-            "name": "Taunt"
+            "name": "Taunt",
+            "keywords": "provoke tease mock aggro"
           },
           "protect": {
-            "name": "I’ll cover you!"
+            "name": "I’ll cover you!",
+            "keywords": "protect cover shield ally bodyguard"
           },
           "smash": {
-            "name": "Full-power strike"
+            "name": "Full-power strike",
+            "keywords": "smash finisher big hit heavy blow"
           },
           "ready": {
-            "name": "Bring it on"
+            "name": "Bring it on",
+            "keywords": "ready come at me fight challenge"
           },
           "lowhp": {
-            "name": "1 HP left"
+            "name": "1 HP left",
+            "keywords": "low hp danger dying close call"
           }
         },
         "explore": {
           "magnifier": {
-            "name": "Investigating"
+            "name": "Investigating",
+            "keywords": "investigate search examine magnifying glass clue"
           },
           "listen": {
-            "name": "Listening"
+            "name": "Listening",
+            "keywords": "listen eavesdrop hear sound"
           },
           "sneak": {
-            "name": "Sneaking"
+            "name": "Sneaking",
+            "keywords": "sneak stealth quiet tiptoe"
           },
           "found": {
-            "name": "Found it!"
+            "name": "Found it!",
+            "keywords": "found discover discovered spotted aha"
           },
           "map": {
-            "name": "Reading the map"
+            "name": "Reading the map",
+            "keywords": "map navigation route directions"
           },
           "treasure": {
-            "name": "Treasure!"
+            "name": "Treasure!",
+            "keywords": "chest loot gold reward"
           },
           "trapped": {
-            "name": "It’s a trap!"
+            "name": "It’s a trap!",
+            "keywords": "trap trapped ambush danger"
           },
           "lockpick": {
-            "name": "Picking the lock"
+            "name": "Picking the lock",
+            "keywords": "lockpick unlock thief key"
           },
           "torch": {
-            "name": "So dark..."
+            "name": "So dark...",
+            "keywords": "dark torch light darkness lantern"
           },
           "think": {
-            "name": "Thinking"
+            "name": "Thinking",
+            "keywords": "think pondering hmm considering"
           },
           "idea": {
-            "name": "I’ve got it!"
+            "name": "I’ve got it!",
+            "keywords": "idea eureka aha figured lightbulb"
           },
           "puzzled": {
-            "name": "Stumped"
+            "name": "Stumped",
+            "keywords": "puzzled confused clueless lost baffled"
           },
           "shop": {
-            "name": "Shopping"
+            "name": "Shopping",
+            "keywords": "shop buy store market purchase"
           },
           "eat": {
-            "name": "Meal time"
+            "name": "Meal time",
+            "keywords": "eat food dinner lunch hungry"
           },
           "camp": {
-            "name": "Making camp"
+            "name": "Making camp",
+            "keywords": "camp camping rest campfire tent"
           },
           "toast": {
-            "name": "Cheers!"
+            "name": "Cheers!",
+            "keywords": "toast drink party tavern celebrate"
           },
           "tome": {
-            "name": "Research"
+            "name": "Research",
+            "keywords": "library book tome lore study"
           },
           "peek": {
-            "name": "Peeking"
+            "name": "Peeking",
+            "keywords": "peek peep sneak look scout"
           },
           "lost": {
-            "name": "Lost"
+            "name": "Lost",
+            "keywords": "where wrong way confused"
           },
           "knock": {
-            "name": "Knock knock"
+            "name": "Knock knock",
+            "keywords": "door visit anyone there"
           }
         },
         "feel": {
           "smile": {
-            "name": "Smile"
+            "name": "Smile",
+            "keywords": "smiling happy grin cheerful"
           },
           "laugh": {
-            "name": "LOL"
+            "name": "LOL",
+            "keywords": "laugh haha laughing hilarious funny"
           },
           "cry": {
-            "name": "Sobbing"
+            "name": "Sobbing",
+            "keywords": "cry crying tears sad sob"
           },
           "angry": {
-            "name": "Angry"
+            "name": "Angry",
+            "keywords": "mad furious rage annoyed"
           },
           "shock": {
-            "name": "Shocked"
+            "name": "Shocked",
+            "keywords": "shock stunned devastated dismay"
           },
           "blush": {
-            "name": "Embarrassed"
+            "name": "Embarrassed",
+            "keywords": "blush shy flustered bashful"
           },
           "smug": {
-            "name": "Smug"
+            "name": "Smug",
+            "keywords": "proud showing off bragging cocky"
           },
           "love": {
-            "name": "Love it!"
+            "name": "Love it!",
+            "keywords": "love heart adore like crush"
           },
           "scared": {
-            "name": "Scared"
+            "name": "Scared",
+            "keywords": "afraid fear frightened terrified"
           },
           "awkward": {
-            "name": "Awkward"
+            "name": "Awkward",
+            "keywords": "cringe uncomfortable embarrassing yikes"
           },
           "confused": {
-            "name": "Huh?"
+            "name": "Huh?",
+            "keywords": "confused puzzled what question"
           },
           "excited": {
-            "name": "Excited"
+            "name": "Excited",
+            "keywords": "thrilled eager hyped can't wait"
           },
           "pout": {
-            "name": "Sulking"
+            "name": "Sulking",
+            "keywords": "pout sulk grumpy moody"
           },
           "sigh": {
-            "name": "Sigh"
+            "name": "Sigh",
+            "keywords": "tired weary exhausted ugh"
           },
           "sleepy": {
-            "name": "Sleepy"
+            "name": "Sleepy",
+            "keywords": "tired yawn drowsy zzz"
           },
           "evil": {
-            "name": "All according to plan"
+            "name": "All according to plan",
+            "keywords": "evil scheme villain sinister grin"
           },
           "moved": {
-            "name": "So moved"
+            "name": "So moved",
+            "keywords": "touched emotional teary heartwarming"
           },
           "blank": {
-            "name": "Soul has left"
+            "name": "Soul has left",
+            "keywords": "blank empty void numb dead inside"
           },
           "proud": {
-            "name": "Proud"
+            "name": "Proud",
+            "keywords": "pride smug accomplished confident"
           },
           "panic": {
-            "name": "Panic"
+            "name": "Panic",
+            "keywords": "panicking freaking out flustered"
           }
         },
         "talk": {
           "ok": {
-            "name": "OK!"
+            "name": "OK!",
+            "keywords": "okay sure alright fine"
           },
           "no": {
-            "name": "No"
+            "name": "No",
+            "keywords": "nope nah refuse not allowed"
           },
           "wait": {
-            "name": "Wait a sec"
+            "name": "Wait a sec",
+            "keywords": "hold on second stop moment"
           },
           "hello": {
-            "name": "Hello!"
+            "name": "Hello!",
+            "keywords": "hi hey greetings welcome"
           },
           "goodgame": {
-            "name": "Good game"
+            "name": "Good game",
+            "keywords": "gg well played thanks everyone bye"
           },
           "thanks": {
-            "name": "Thank you"
+            "name": "Thank you",
+            "keywords": "thanks thx appreciate grateful"
           },
           "sorry": {
-            "name": "Sorry"
+            "name": "Sorry",
+            "keywords": "apologize apology my bad oops"
           },
           "question": {
-            "name": "Question!"
+            "name": "Question!",
+            "keywords": "ask hand up query help"
           },
           "agree": {
-            "name": "Agreed"
+            "name": "Agreed",
+            "keywords": "agree yes nod uh huh"
           },
           "beg": {
-            "name": "Please!"
+            "name": "Please!",
+            "keywords": "beg begging pretty please plead"
           },
           "brb": {
-            "name": "BRB"
+            "name": "BRB",
+            "keywords": "be right back afk away toilet"
           },
           "goodnight": {
-            "name": "Good night"
+            "name": "Good night",
+            "keywords": "goodnight sleep bed bye"
           },
           "tea": {
-            "name": "Tea break"
+            "name": "Tea break",
+            "keywords": "break rest pause coffee breather"
           },
           "clap": {
-            "name": "Applause"
+            "name": "Applause",
+            "keywords": "clap clapping bravo well done"
           },
           "cheer": {
-            "name": "You can do it!"
+            "name": "You can do it!",
+            "keywords": "cheer go fight good luck encourage support"
           },
           "popcorn": {
-            "name": "Just watching"
+            "name": "Just watching",
+            "keywords": "watching popcorn spectating audience lurking"
           },
           "memo": {
-            "name": "Taking notes"
+            "name": "Taking notes",
+            "keywords": "memo note notes writing record"
           },
           "rules": {
-            "name": "Checking the rules"
+            "name": "Checking the rules",
+            "keywords": "rules rulebook rule lookup check"
           },
           "hurry": {
-            "name": "Time’s ticking"
+            "name": "Time’s ticking",
+            "keywords": "hurry time up quick deadline clock"
           },
           "letsplay": {
-            "name": "Let’s play!"
+            "name": "Let’s play!",
+            "keywords": "let's play game session start together"
           },
           "ruling": {
-            "name": "GM’s call!"
+            "name": "GM’s call!",
+            "keywords": "ruling call decide game master judgment"
           },
           "oshi": {
-            "name": "I stan this"
+            "name": "I stan this",
+            "keywords": "fan favorite fave love bias oshi"
           },
           "foreshadow": {
-            "name": "That’s foreshadowing…!"
+            "name": "That’s foreshadowing…!",
+            "keywords": "flag setup hint suspicious"
           }
         }
       },
       "picture": "Stamp",
       "standIn": "[{{words}}]",
       "unnamedPack": "(unnamed)",
-      "manage": "Manage stamp sets"
+      "manage": "Manage stamp sets",
+      "searchPlaceholder": "Search by name",
+      "noMatch": "No stamp matches"
     }
   },
   "error": {}

@@ -110,6 +110,10 @@ describe('FunctionalPaintService', () => {
 
     expect(block.spec.doorStyle).toBe('swing');
     expect(block.spec.doorOpen).toBe(true);
+    expect(block.spec.doorLocked).toBe(false);
+
+    door.isDoorLocked = true;
+    expect(service.snapshot()!.terrainBlocks[0].spec.doorLocked).toBe(true);
   });
 
   it('says nothing of a placement for a wall that sits square on its cells', () => {
@@ -342,6 +346,7 @@ describe('FunctionalPaintService', () => {
       door.location = { name: 'table', x: 0, y: 0 };
       door.doorStyle = 'swing';
       door.doorMirrored = true;
+      door.isDoorLocked = true;
       table.appendChild(door);
       const read = service.snapshot()!.terrainBlocks[0];
       door.destroy();
@@ -350,6 +355,7 @@ describe('FunctionalPaintService', () => {
 
       expect(terrainOn()[0].doorStyle).toBe('swing');
       expect(terrainOn()[0].doorMirrored).toBe(true);
+      expect(terrainOn()[0].isDoorLocked).toBe(true);
     });
 
     it('lays a ramp back as a ramp, with its light still on it', () => {

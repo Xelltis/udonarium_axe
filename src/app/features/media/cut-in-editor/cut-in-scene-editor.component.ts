@@ -27,6 +27,7 @@ import { observeSize } from '@axe/core/util/observe-size';
 import { CutIn } from '@axe/domain/media/cut-in';
 import { KEY_TOLERANCE_MS } from '@axe/domain/media/cut-in-keyframe';
 import { CutInLayer, type CutInLayerKind } from '@axe/domain/media/cut-in-layer';
+import { cutInPlaybackMs } from '@axe/domain/media/cut-in-playback-window';
 import { CutInScene } from '@axe/domain/media/cut-in-scene';
 import {
   cloneSceneSnapshot,
@@ -284,17 +285,23 @@ export class CutInSceneEditorComponent {
     const scene = this.scene();
     if (!scene) return 0;
     this.objectChange.versionOf(scene.identifier)();
-    for (const layer of this.layers()) this.objectChange.versionOf(layer.identifier)();
     return sceneDurationOf(scene);
   });
 
-  /** Where the scene sits inside the room the stage has, so a pointer can be read back. */
+  /** How long the cut-in stays up once played, which words telling the time count down to in the preview. */
+  protected readonly playbackMs = computed(() => {
+    const cutIn = this.watchCutIn();
+    this.durationMs();
+    return cutIn ? cutInPlaybackMs(cutIn, this.scene()) : 0;
+  });
+
   /** How far the stage is leaned into, past the scale that fits the cut-in in. */
   protected readonly stageZoom = signal(MIN_STAGE_ZOOM);
   protected readonly stagePercent = computed(() => Math.round(this.stageZoom() * 100));
   protected readonly canStageZoomIn = computed(() => this.stageZoom() < MAX_STAGE_ZOOM);
   protected readonly canStageZoomOut = computed(() => this.stageZoom() > MIN_STAGE_ZOOM);
 
+  /** Where the scene sits inside the room the stage has, so a pointer can be read back. */
   readonly fit = computed(() =>
     stageFit({ width: this.sceneWidth(), height: this.sceneHeight() }, this.stageSize(), this.stageZoom())
   );

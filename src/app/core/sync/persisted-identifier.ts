@@ -48,18 +48,42 @@ export function parseAttributesKeepingIdentifier(
   const context = gameObject.toContext();
   const syncData = context.syncData as Record<string, unknown>;
   ObjectSerializer.parseAttributes(syncData, attributes);
-
-  const persisted = syncData[IDENTIFIER_ATTRIBUTE];
-  // The context is the one place an identifier belongs; it is no part of what is synchronised.
-  delete syncData[IDENTIFIER_ATTRIBUTE];
+  const persisted = takePersistedIdentifierOut(syncData);
   gameObject.apply(context);
+  takeUpPersistedIdentifier(gameObject, persisted, options);
+}
+
+/**
+ * Takes the identifier written with an object's fields out of the fields read back, where it was
+ * read in among them, and gives it back. The object's context is the one place an identifier
+ * belongs; it is no part of what is synchronised.
+ */
+export function takePersistedIdentifierOut(fields: Record<string, unknown>): unknown {
+  const persisted = fields[IDENTIFIER_ATTRIBUTE];
+  delete fields[IDENTIFIER_ATTRIBUTE];
+  return persisted;
+}
+
+/**
+ * Has an object read back from a file, not yet in the store, take up the identifier written with it,
+ * by the rules {@link parseAttributesKeepingIdentifier} reads by, and says whether it did. An object
+ * whose fields are kept some other way than in its sync data, as a node keeps them in its attributes,
+ * reads them itself and asks here.
+ */
+export function takeUpPersistedIdentifier(
+  gameObject: GameObject,
+  persisted: unknown,
+  options: KeepIdentifierOptions = {}
+): boolean {
   if (
-    typeof persisted === 'string' &&
-    persisted.length > 0 &&
-    !ObjectStore.instance.isDeleted(persisted) &&
-    !(options.whenTaken === 'copy' && ObjectStore.instance.get(persisted))
+    typeof persisted !== 'string' ||
+    persisted.length < 1 ||
+    ObjectStore.instance.isDeleted(persisted) ||
+    (options.whenTaken === 'copy' && ObjectStore.instance.get(persisted))
   ) {
-    gameObject.takeIdentifier(persisted);
-    if (!ObjectStore.instance.get(persisted)) ObjectStore.instance.announceComingBack([persisted]);
+    return false;
   }
+  gameObject.takeIdentifier(persisted);
+  if (!ObjectStore.instance.get(persisted)) ObjectStore.instance.announceComingBack([persisted]);
+  return true;
 }

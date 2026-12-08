@@ -24,6 +24,7 @@ import { stampLabel } from '@axe/application/chat/stamp-words';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { isElementNode } from '@axe/core/util/dom-node';
 import { inlineStampToken, isInlineStampId } from '@axe/domain/chat/inline-stamp';
 import { type ChatLintContext, lintChatSyntax } from '@axe/domain/chat-syntax/chat-lint';
 import { scanChatSyntax, type SyntaxKind } from '@axe/domain/chat-syntax/chat-syntax';
@@ -35,6 +36,7 @@ import { type ChatTextField, TextareaChatField } from '@axe/features/chat/chat-i
 import { ChatToolbarComponent } from '@axe/features/chat/chat-toolbar/chat-toolbar.component';
 import { StampPickerService } from '@axe/features/chat/stamp/stamp-picker.service';
 import { ComposingMarkDirective, whenNotComposing } from '@axe/ui/directives/composing-mark.directive';
+import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { followPlainBox, type PlainBoxStand } from '@axe/ui/plain-box-handover';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -67,7 +69,7 @@ const LINE_EDIT_ATTR = 'data-chat-line-edit';
   selector: 'chat-line-editor',
   templateUrl: './chat-line-editor.component.html',
   host: { class: 'block w-full min-w-0' },
-  imports: [ComposingMarkDirective, FormsModule, TranslocoModule, ChatToolbarComponent],
+  imports: [ReloadNoticeDirective, ComposingMarkDirective, FormsModule, TranslocoModule, ChatToolbarComponent],
 })
 export class ChatLineEditorComponent {
   private readonly preferences = inject(ChatPreferencesService);
@@ -99,7 +101,7 @@ export class ChatLineEditorComponent {
   readonly abandoned = output<void>();
 
   protected readonly stampButtonClass =
-    'text-(--chat-toolbar-ink) hover:bg-(--chat-toolbar-hover) hover:text-(--chat-toolbar-ink-hover) rounded-ui-sm m-0 flex h-7 min-w-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 transition-colors hover:shadow-none [&_.material-icons]:text-[17px]!';
+    'text-(--chat-toolbar-ink) hover:bg-(--chat-toolbar-hover) hover:text-(--chat-toolbar-ink-hover) rounded-ui-sm m-0 flex h-7 min-w-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 transition-colors hover:shadow-none [&_.material-icons]:text-[17px]! dense:pointer-fine:h-6';
 
   private readonly module = signal<ChatEditorModule | null>(null);
   /** Whether the line is edited in the editor rather than in the plain box. */
@@ -304,7 +306,7 @@ export class ChatLineEditorComponent {
 
   /** Opens the stamps over their button, the one picked going in at the caret. */
   protected openStamps(anchor: EventTarget | null): void {
-    if (!(anchor instanceof Element)) return;
+    if (!isElementNode(anchor)) return;
     this.stampPicker.toggle(anchor, 'line', (stampId) => this.putStamp(stampId), 'end');
   }
 

@@ -1,6 +1,6 @@
 import { MAX_MODEL_TRIANGLES } from '@axe/core/storage/gltf-facts';
 import { clamp } from '@axe/core/util/clamp';
-import { isGaugeSpent, selectPieceGauges } from '@axe/domain/character/piece-gauge';
+import { firstMarkedGauge, isGaugeSpent } from '@axe/domain/character/piece-gauge';
 import type { DataElement } from '@axe/domain/data/data-element';
 
 /**
@@ -266,13 +266,15 @@ export interface LosablePart {
 }
 
 /**
- * Whether a part is lost, as a head cut off or an arm broken: the first resource it shows on its
- * piece, as its life most often is, has run out, or it is marked down. Healed, or the mark taken off,
- * it is whole again.
+ * Whether a part is lost, as a head cut off or an arm broken: the first resource its own sheet marks
+ * to show on its piece, as its life most often is, has run out, or it is marked down. Healed, or the
+ * mark taken off, it is whole again. The names the room gives the bars every piece shows choose what
+ * is shown, not what a part lives by, so a resource of those names that is not marked on the part
+ * never cuts it off.
  */
 export function isPartLost(part: LosablePart): boolean {
   if (part.downed === '1') return true;
-  const first = part.detailDataElement ? selectPieceGauges(part.detailDataElement)[0] : undefined;
+  const first = firstMarkedGauge(part.detailDataElement ?? null);
   return first ? isGaugeSpent(first.current, first.max, first.inverted) : false;
 }
 

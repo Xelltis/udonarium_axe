@@ -1,21 +1,39 @@
+import { computed } from '@angular/core';
 import { inject, TestBed } from '@angular/core/testing';
+import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { emitXmlLoaded } from '@axe/core/event/domain-events';
+import { childrenChanged$, membershipChanged$, objectChanged$ } from '@axe/core/sync/object-event-extension';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { xml2element } from '@axe/core/util/xml-util';
+import { CardStack } from '@axe/domain/card/card-stack';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
+import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import { ModelTag } from '@axe/domain/media/model-tag';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { PeerRole } from '@axe/domain/peer/peer-role';
+import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
+import {
+  defaultSwitchDefinition,
+  encodeSwitchDefinition,
+  newSwitchAction,
+} from '@axe/domain/tabletop/board-switch/switch-definition';
+import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { LightSource } from '@axe/domain/tabletop/light-source';
+import { RangeArea } from '@axe/domain/tabletop/range';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { TextNote } from '@axe/domain/tabletop/text-note';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { waitFor } from '@axe/testing/wait-for';
 
 describe('TabletopService', () => {
   beforeEach(() => {
@@ -27,6 +45,88 @@ describe('TabletopService', () => {
   it('should be created', inject([TabletopService], (service: TabletopService) => {
     expect(service).toBeTruthy();
   }));
+
+  describe('what lies out on the table', () => {
+    afterEach(() => {
+      for (const note of ObjectStore.instance.getObjects(TextNote)) note.destroy();
+      for (const die of ObjectStore.instance.getObjects(DiceSymbol)) die.destroy();
+    });
+
+    it.each([CONCEALED_LOCATION, 'graveyard'])('leaves out a note and a die moved to %s', async (away) => {
+      const service = TestBed.inject(TabletopService);
+      const note = TextNote.create('note', 'words', 5, 4, 3);
+      const die = DiceSymbol.create('die', DiceType.D6, 1);
+      note.setLocation('table');
+      die.setLocation('table');
+      await waitFor(() => service.textNotes.includes(note) && service.diceSymbols.includes(die), {
+        description: 'the note and the die to reach the table',
+      });
+
+      note.setLocation(away);
+      die.setLocation(away);
+      await waitFor(() => !service.textNotes.includes(note) && !service.diceSymbols.includes(die), {
+        description: 'the note and the die to leave the table',
+      });
+
+      note.setLocation('table');
+      die.setLocation('table');
+      await waitFor(() => service.textNotes.includes(note) && service.diceSymbols.includes(die), {
+        description: 'the note and the die to come back',
+      });
+    });
+  });
+
+  describe('a range fixed to a piece', () => {
+    afterEach(() => {
+      for (const range of ObjectStore.instance.getObjects(RangeArea)) range.destroy();
+      for (const character of ObjectStore.instance.getObjects(GameCharacter)) character.destroy();
+    });
+
+    it.each([CONCEALED_LOCATION, 'graveyard'])('is off the table while its piece is in %s', async (away) => {
+      const service = TestBed.inject(TabletopService);
+      const carrier = new GameCharacter();
+      carrier.initialize();
+      carrier.setLocation('table');
+      const range = RangeArea.create('range', 1, 1, 100);
+      range.setLocation('table');
+      range.followingCharacterIdentifier = carrier.identifier;
+      await waitFor(() => service.ranges.includes(range), { description: 'the range to reach the table' });
+
+      carrier.setLocation(away);
+      await waitFor(() => !service.ranges.includes(range), { description: 'the range to leave with its piece' });
+
+      carrier.setLocation('table');
+      await waitFor(() => service.ranges.includes(range), { description: 'the range to come back with its piece' });
+    });
+  });
+
+  describe('a switch brought in from a file', () => {
+    afterEach(() => {
+      for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+      PeerCursor.myCursor = null!;
+    });
+
+    it('names what it brings back by the identifier that has in this room, not the one it was saved with', () => {
+      TestBed.inject(TabletopService);
+      PeerCursor.createMyCursor().role = PeerRole.GameMaster;
+      const table = new GameTable();
+      table.initialize();
+      TableSelecter.instance.viewTableIdentifier = table.identifier;
+      const ambush = GameCharacter.create('ゴブリン', 1, '');
+      ambush.setLocation(CONCEALED_LOCATION);
+      const block = xml2element('<terrain><board-switch></board-switch></terrain>')!;
+      const reveal = { ...newSwitchAction('reveal'), target: { identifier: 'saved-goblin', name: 'ゴブリン' } };
+      block.firstElementChild!.setAttribute(
+        'definition',
+        encodeSwitchDefinition({ ...defaultSwitchDefinition(), actions: [reveal] })
+      );
+
+      emitXmlLoaded({ xmlElement: block });
+
+      const [brought] = ObjectStore.instance.getObjects<BoardSwitch>(BoardSwitch);
+      expect(brought.def.actions).toMatchObject([{ kind: 'reveal', target: { identifier: ambush.identifier } }]);
+    });
+  });
 
   describe('a character brought in from a file', () => {
     afterEach(() => {
@@ -190,6 +290,61 @@ describe('TabletopService', () => {
     });
   });
 
+  describe('the pictures laid on the floor', () => {
+    it('brings those of the table being looked at, and leaves the other table its own', async () => {
+      const service = TestBed.inject(TabletopService);
+      const here = new GameTable();
+      here.initialize();
+      const there = new GameTable();
+      there.initialize();
+      const picture = FloorPicture.create('地図', 'map', 4, 3);
+      there.appendChild(picture);
+      TableSelecter.instance.viewTableIdentifier = here.identifier;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(service.floorPictures).toEqual([]);
+
+      TableSelecter.instance.viewTableIdentifier = there.identifier;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(service.floorPictures.map((laid) => laid.identifier)).toEqual([picture.identifier]);
+
+      here.destroy();
+      there.destroy();
+    });
+
+    it('lays one brought in from a file on the table in view, not held where it was saved held', async () => {
+      TestBed.inject(TabletopService);
+      const table = new GameTable();
+      table.initialize();
+      TableSelecter.instance.viewTableIdentifier = table.identifier;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      emitXmlLoaded({ xmlElement: xml2element('<floor-picture isLock="true" rotate="15"></floor-picture>')! });
+
+      expect(table.floorPictures.map((laid) => [laid.isLock, laid.rotate])).toEqual([[false, 15]]);
+      table.destroy();
+    });
+
+    it('lays none brought in from a file on a table that holds as many as it may, and says why', async () => {
+      TestBed.inject(TabletopService);
+      const table = new GameTable();
+      table.initialize();
+      TableSelecter.instance.viewTableIdentifier = table.identifier;
+      while (table.floorPictures.length < MAX_FLOOR_PICTURES)
+        table.appendChild(FloorPicture.create('敷物', 'rug', 1, 1));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      const before = ObjectStore.instance.getObjects(FloorPicture).length;
+
+      emitXmlLoaded({ xmlElement: xml2element('<floor-picture rotate="15"></floor-picture>')! });
+
+      expect(table.floorPictures).toHaveLength(MAX_FLOOR_PICTURES);
+      expect(ObjectStore.instance.getObjects(FloorPicture)).toHaveLength(before);
+      expect(TestBed.inject(SnackbarService).current()?.message).toContain(String(MAX_FLOOR_PICTURES));
+      table.destroy();
+    });
+  });
+
   describe("changing the size of a table's cells", () => {
     let here: GameTable;
     let there: GameTable;
@@ -223,6 +378,31 @@ describe('TabletopService', () => {
       expect([goblin.location.x, goblin.location.y]).toEqual([200, 300]);
     });
 
+    it('moves the pieces the master put out of sight from the table in view, to come back to their cells', () => {
+      const concealment = TestBed.inject(ConcealmentService);
+      const note = TextNote.create('メモ', 'メモ');
+      note.location = { ...note.location, name: 'table', x: 0, y: 50 };
+      const stack = CardStack.create('山札');
+      stack.location = { ...stack.location, name: 'table', x: 150, y: 50 };
+      expect([concealment.conceal(goblin), concealment.conceal(note), concealment.conceal(stack)]).toEqual([
+        true,
+        true,
+        true,
+      ]);
+
+      try {
+        TestBed.inject(TabletopService).changeCellSize(here, 100);
+
+        expect([goblin.location.x, goblin.location.y]).toEqual([200, 300]);
+        expect([note.location.x, note.location.y]).toEqual([0, 100]);
+        expect([stack.location.x, stack.location.y]).toEqual([300, 100]);
+        concealment.reveal(goblin);
+        expect([goblin.location.name, goblin.location.x]).toEqual(['table', 200]);
+      } finally {
+        for (const object of [stack, note]) object.destroy();
+      }
+    });
+
     it('moves only the pieces of a table that is not in view', () => {
       TestBed.inject(TabletopService).changeCellSize(there, 25);
 
@@ -238,7 +418,7 @@ describe('TabletopService', () => {
     });
   });
 
-  describe('currentTableVersion', () => {
+  describe('the table in view', () => {
     let table: GameTable;
 
     beforeEach(() => {
@@ -265,6 +445,27 @@ describe('TabletopService', () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
 
       expect(service.gridSize()).toBe(77);
+    });
+
+    it('tells what reads the table’s own fields of a field written, and what finds what is under it also of that coming or going', () => {
+      const service = TestBed.inject(TabletopService);
+      let fieldsRead = 0;
+      let membersRead = 0;
+      const fields = TestBed.runInInjectionContext(() => computed(() => (service.currentTableFields(), ++fieldsRead)));
+      const members = TestBed.runInInjectionContext(() =>
+        computed(() => (service.currentTableMembers(), ++membersRead))
+      );
+      const both = () => [fields(), members()];
+      both();
+
+      childrenChanged$.emit({ identifier: table.identifier });
+      expect(both()).toEqual([1, 1]);
+
+      membershipChanged$.emit({ identifier: table.identifier });
+      expect(both()).toEqual([1, 2]);
+
+      objectChanged$.emit({ identifier: table.identifier, aliasName: GameTable.aliasName, isSendFromSelf: true });
+      expect(both()).toEqual([2, 3]);
     });
 
     it('lies flat where this reader asked for that, whatever the table recommends', () => {

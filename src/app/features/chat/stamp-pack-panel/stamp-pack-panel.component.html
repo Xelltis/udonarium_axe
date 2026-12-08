@@ -26,12 +26,28 @@
     >
       <i class="material-icons">add</i>{{ 'feature.chat.stampPack.create' | transloco }}
     </button>
+    <label
+      class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text inline-flex shrink-0 cursor-pointer items-center gap-1 border border-solid px-2 py-0.5 text-xs whitespace-nowrap transition-colors [&_.material-icons]:text-[14px]!"
+    >
+      <i class="material-icons">library_add</i>{{ 'feature.chat.stampPack.importZip' | transloco }}
+      <input
+        type="file"
+        class="hidden"
+        accept=".zip,application/zip"
+        data-testid="stamp-pack-import-zip"
+        (change)="importZip($event)"
+      />
+    </label>
   }
 </div>
 
+@if (notice(); as message) {
+  <p class="m-0 text-[11px] text-amber-400" data-testid="stamp-pack-notice">{{ message }}</p>
+}
+
 @if (chosen(); as pack) {
-  @if (canManage()) {
-    <div class="flex items-center gap-1.5">
+  <div class="flex items-center gap-1.5">
+    @if (canManage()) {
       <input
         class="bg-ui-input border-ui-border-panel rounded-ui-sm text-ui-text focus:border-ui-accent min-w-0 flex-1 border border-solid px-2 py-1 text-xs outline-none"
         data-testid="stamp-pack-name"
@@ -39,6 +55,20 @@
         [value]="pack.name"
         (change)="renamePack($any($event.target).value)"
       />
+    } @else {
+      <span class="min-w-0 flex-1"></span>
+    }
+    <button
+      type="button"
+      class="border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text inline-flex shrink-0 cursor-pointer items-center border border-solid bg-transparent p-1 transition-colors [&_.material-icons]:text-[16px]!"
+      data-testid="stamp-pack-export-zip"
+      [title]="'feature.chat.stampPack.exportZip' | transloco"
+      [attr.aria-label]="'feature.chat.stampPack.exportZip' | transloco"
+      (click)="exportPack()"
+    >
+      <i class="material-icons">file_download</i>
+    </button>
+    @if (canManage()) {
       <button
         type="button"
         class="border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text inline-flex shrink-0 cursor-pointer items-center border border-solid bg-transparent p-1 transition-colors [&_.material-icons]:text-[16px]!"
@@ -49,7 +79,9 @@
       >
         <i class="material-icons">delete</i>
       </button>
-    </div>
+    }
+  </div>
+  @if (canManage()) {
     <div class="flex flex-wrap items-center gap-1.5">
       <button
         type="button"
@@ -72,9 +104,6 @@
           (change)="addFromFiles($event)"
         />
       </label>
-      @if (notice(); as message) {
-        <span class="text-[11px] text-amber-400" data-testid="stamp-pack-notice">{{ message }}</span>
-      }
     </div>
   }
 

@@ -96,6 +96,12 @@ describe('sanitizeFunctionSpec()', () => {
     expect(spec.mask.color).toBe('#112233');
   });
 
+  it('keeps the lock of a door laid by a brush, reading one saved before doors had locks, or unreadable, as none', () => {
+    expect(sanitizeFunctionSpec({ terrain: { doorStyle: 'swing', doorLocked: true } }).terrain.doorLocked).toBe(true);
+    expect(sanitizeFunctionSpec({ terrain: { doorStyle: 'swing' } }).terrain.doorLocked).toBe(false);
+    expect(sanitizeFunctionSpec({ terrain: { doorStyle: 'swing', doorLocked: '1' } }).terrain.doorLocked).toBe(false);
+  });
+
   it('keeps whether a stretch of ground lets anything through', () => {
     expect(sanitizeFunctionSpec({ moveCost: { blocks: true } }).moveCost.blocks).toBe(true);
     expect(sanitizeFunctionSpec({}).moveCost.blocks).toBe(false);

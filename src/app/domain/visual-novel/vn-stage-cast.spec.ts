@@ -1,3 +1,5 @@
+import { GRAVEYARD_LOCATION } from '@axe/domain/character/character-control';
+import { BOARD_STASH_ALIAS, CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { VN_EMOTE_DEFAULT, VnEmote, VnMessageKind } from '@axe/domain/visual-novel/vn-emote';
 import {
   buildVnStage,
@@ -8,6 +10,7 @@ import {
   slotLabelLeftInBand,
   spreadStagePositions,
   stageCutFor,
+  standsOnNovelStage,
   VN_STAGE_MAX,
   VN_STAGE_MIN_GAP,
   VN_STAGE_SLOT_COUNT,
@@ -31,7 +34,7 @@ function source(overrides: Partial<VnStageSource> = {}): VnStageSource {
     vnPortraitPos: -1,
     isSystemMessage: false,
     isDicebot: false,
-    isGameCharacter: true,
+    speaker: { location: { name: 'table' } },
     isDiceCommand: false,
     emote: emote(),
     ...overrides,
@@ -57,6 +60,34 @@ describe('buildVnStage()', () => {
     expect(stage.map((chara) => chara.name)).toEqual(['アリス', 'ボブ']);
     expect(stage.map((chara) => chara.isActive)).toEqual([true, false]);
     expect(stage[0].url).toBe('url://image-alice');
+  });
+
+  it('stands each with the effects of the line it stands for, and none for a line that kept none', () => {
+    const stage = buildVnStage(
+      [
+        source({ name: 'ボブ', imageIdentifier: 'image-bob', imagePos: 6, pictureEffects: 'color:mono' }),
+        source({ name: 'アリス', imagePos: 0, pictureEffects: 'blink:flash/green' }),
+        source({ name: 'ボブ', imageIdentifier: 'image-bob', imagePos: 6 }),
+      ],
+      resolveUrl
+    );
+
+    expect(stage.map((chara) => [chara.name, chara.pictureEffects])).toEqual([
+      ['アリス', 'blink:flash/green'],
+      ['ボブ', ''],
+    ]);
+  });
+
+  it('stands the one leaving on the line they leave on with that line’s effects', () => {
+    const stage = buildVnStage(
+      [
+        source({ pictureEffects: 'color:mono' }),
+        source({ pictureEffects: 'fade:ghost', emote: emote({ exited: true }) }),
+      ],
+      resolveUrl
+    );
+
+    expect(stage.map((chara) => [chara.isLeaving, chara.pictureEffects])).toEqual([[true, 'fade:ghost']]);
   });
 
   it('orders them by their place and keeps only the latest line of a name', () => {
@@ -199,7 +230,7 @@ describe('buildVnStage()', () => {
   it('leaves out anything but a character, anything without a picture and any picture it cannot resolve', () => {
     const stage = buildVnStage(
       [
-        source({ name: 'プレイヤー', isGameCharacter: false }),
+        source({ name: 'プレイヤー', speaker: null }),
         source({ name: '画像なし', imageIdentifier: '' }),
         source({ name: '欠番', imageIdentifier: 'missing' }),
         source({ name: 'アリス' }),
@@ -208,6 +239,30 @@ describe('buildVnStage()', () => {
     );
 
     expect(stage.map((chara) => chara.name)).toEqual(['アリス']);
+  });
+
+  it('stands nobody the game master put out of sight or sent to the graveyard, and keeps the rest', () => {
+    const stage = buildVnStage(
+      [
+        source({ name: '伏せた', speaker: { location: { name: CONCEALED_LOCATION } } }),
+        source({ name: '墓場', speaker: { location: { name: GRAVEYARD_LOCATION } } }),
+        source({ name: '共有', speaker: { location: { name: 'common' } } }),
+        source({ name: '個人', speaker: { location: { name: 'peer-1' } } }),
+        source({ name: 'アリス' }),
+      ],
+      resolveUrl
+    );
+
+    expect(stage.map((chara) => chara.name).sort()).toEqual(['アリス', '個人', '共有'].sort());
+  });
+
+  it('leaves the line of a piece off the stage unmarked as the one speaking', () => {
+    const stage = buildVnStage(
+      [source({ name: 'アリス' }), source({ name: '墓場', speaker: { location: { name: GRAVEYARD_LOCATION } } })],
+      resolveUrl
+    );
+
+    expect(stage.map((chara) => [chara.name, chara.isActive])).toEqual([['アリス', false]]);
   });
 
   it('marks nobody while the current line is a dice command', () => {
@@ -407,5 +462,23 @@ describe('VN_STAGE_SLOT_INDEXES', () => {
     expect(VN_STAGE_SLOT_INDEXES).toHaveLength(VN_STAGE_SLOT_COUNT);
     expect(VN_STAGE_SLOT_INDEXES[0]).toBe(0);
     expect(VN_STAGE_SLOT_INDEXES.at(-1)).toBe(VN_STAGE_SLOT_COUNT - 1);
+  });
+});
+
+describe('standsOnNovelStage()', () => {
+  it('stands a piece on the table or put away in an inventory', () => {
+    expect(standsOnNovelStage({ location: { name: 'table' } })).toBe(true);
+    expect(standsOnNovelStage({ location: { name: 'common' } })).toBe(true);
+    expect(standsOnNovelStage({ location: { name: 'peer-1' } })).toBe(true);
+  });
+
+  it('stands no piece in the graveyard or put out of sight, whether moved there or kept by its table', () => {
+    expect(standsOnNovelStage({ location: { name: GRAVEYARD_LOCATION } })).toBe(false);
+    expect(standsOnNovelStage({ location: { name: CONCEALED_LOCATION } })).toBe(false);
+    expect(standsOnNovelStage({ location: { name: 'table' }, parent: { aliasName: BOARD_STASH_ALIAS } })).toBe(false);
+  });
+
+  it('stands nobody a line was not said as a piece', () => {
+    expect(standsOnNovelStage(null)).toBe(false);
   });
 });

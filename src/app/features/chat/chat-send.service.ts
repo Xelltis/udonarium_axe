@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
-import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { LineAimService } from '@axe/application/chat/line-aim.service';
 import { TurnChatCommandService } from '@axe/application/turn/turn-chat-command.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -24,7 +24,7 @@ export class ChatSendService {
   private readonly objectStore = inject(ObjectStore);
   private readonly chatTickerSelection = inject(ChatTickerSelectionService);
   private readonly turnCommands = inject(TurnChatCommandService);
-  private readonly t = inject(TRANSLATE_FN);
+  private readonly lineAim = inject(LineAimService);
 
   /** Who the line is spoken as. Speaking as yourself rather than as a piece leaves nothing to read. */
   private speakingCharacterOf(sendFrom: string): GameCharacter | null {
@@ -32,28 +32,17 @@ export class ChatSendService {
     return object instanceof GameCharacter ? object : null;
   }
 
-  private targeted(gameCharacter: GameCharacter): boolean {
-    if (gameCharacter.location.name !== 'table') return false;
-    return gameCharacter.targeted;
-  }
-
-  private targetedGameCharacterList(): GameCharacter[] {
-    const objects = this.objectStore
-      .getObjects<GameCharacter>(GameCharacter)
-      .filter((character) => this.targeted(character));
-    return objects;
-  }
-
   /**
    * Sends a line from a chat input to a tab.
    *
    * Character references in the text are filled in from the speaker. A line that targets characters,
    * as typed or once the speaker's references in it are filled in (see `aimLine`), is sent once for
-   * each targeted piece on the table, filled in against that piece and tagged with
+   * each piece it goes to (see `LineAimService.aim`), filled in against that piece and tagged with
    * its name, with the parts that change the speaker's own resources or buffs taken out after the
    * first copy so they apply once, or once for them all where it is aimed at them all at once, as
-   * `t:範囲` aims it (see `aimedAt`); with nothing targeted, the line says so. Nothing is sent when
-   * the reader may not speak in the tab. A line marked for the ticker is also shown there. A stamp
+   * `t:範囲` aims it (see `aimedAt`); where it goes to none, what is said in its place tells why. Nothing is sent when
+   * the reader may not speak in the tab, nor as a piece they may not say lines as
+   * (`ChatMessageService.maySendAs`). A line marked for the ticker is also shown there. A stamp
    * with nothing said goes as a line of its own, with nothing read out of the words standing in for
    * it; a stamp with words goes under them, the line going through all the rest as any line does.
    * A line that opens with a round command, `&T`, is said as the command, which moves the round,
@@ -91,14 +80,14 @@ export class ChatSendService {
       return evaluated.text;
     };
 
-    const marked = this.targetedGameCharacterList();
-    const aimed = aimLine(value.text, speaker, aimedAtNamesOf(marked));
+    const aim = this.lineAim.aim(value.text, speaker);
+    const aimed = aimLine(value.text, speaker, aimedAtNamesOf(aim.targets));
     if (aimed.targeted) {
-      if (marked.length === 0) {
-        outtext += this.t('feature.chat.window.noTarget');
+      if (aim.targets.length === 0) {
+        outtext += aim.refusal;
       } else {
         appendAttachmentImages(aimed.attachmentImageIdentifiers);
-        const sent = aimedAt(aimed, marked, fillIn);
+        const sent = aimedAt(aimed, aim.targets, fillIn);
         outtext = sent.text;
         messageTargetContext.push(...sent.contexts);
       }
@@ -123,6 +112,6 @@ export class ChatSendService {
       value.stamp,
       value.targetNumber
     );
-    if (value.toTicker) this.chatTickerSelection.showMessage(sent.identifier);
+    if (sent && value.toTicker) this.chatTickerSelection.showMessage(sent.identifier);
   }
 }

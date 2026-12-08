@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
 import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
+import { TopDownLookPreferenceService } from '@axe/application/ui/top-down-look-preference.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Config } from '@axe/domain/peer/config';
@@ -11,9 +13,17 @@ import {
   TABLETOP_MODE_SETTINGS,
   TabletopDisplayKey,
 } from '@axe/domain/tabletop/tabletop-display';
+import {
+  adviseTopDownLook,
+  PLAIN_TOP_DOWN_LOOK,
+  TOP_DOWN_ADVICE_ATTRIBUTE,
+  TOP_DOWN_ADVICE_TREATMENTS,
+  topDownAdviceOf,
+} from '@axe/domain/tabletop/top-down-look';
 import { TabletopDisplaySettingComponent } from '@axe/features/tabletop/tabletop-display-setting/tabletop-display-setting.component';
 import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testing/panel-drag-recovery';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { waitFor } from '@axe/testing/wait-for';
 
 /** What the panel calls each of the settings a flat table has. */
 const CONTROLS: Record<TabletopDisplayKey, string> = {
@@ -262,5 +272,131 @@ describe('TabletopDisplaySettingComponent', () => {
     component.multiAngleMotionMode = 'quarter-turn';
 
     expect(component.multiAnglePieceRevolutionSeconds).toBe(5);
+  });
+
+  describe('how a table seen from straight above is shown', () => {
+    const box = (key: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(`[data-testid="top-down-${key}"]`)!;
+    const section = () => (fixture.nativeElement as HTMLElement).querySelector('[data-testid="top-down-look"]')!;
+
+    it('takes each of the three on this screen apart from the others, for a seat that may change nothing shared', () => {
+      PeerCursor.myCursor.role = PeerRole.Guest;
+      fixture.detectChanges();
+
+      box('labelsBelow').click();
+      fixture.detectChanges();
+
+      expect(TestBed.inject(TopDownLookPreferenceService).own()).toEqual({
+        northUp: false,
+        bare: false,
+        labelsBelow: true,
+      });
+      expect([box('northUp').checked, box('bare').checked, box('labelsBelow').checked]).toEqual([false, false, true]);
+    });
+
+    it('shows the three faint, marked for 2D, while the table is not looked at straight down', () => {
+      TestBed.inject(ViewModePreferenceService).choose('perspective');
+      fixture.detectChanges();
+      expect(section().classList).toContain('opacity-60');
+
+      TestBed.inject(ViewModePreferenceService).choose('flat');
+      fixture.detectChanges();
+      expect(section().classList).not.toContain('opacity-60');
+    });
+
+    it('puts the three back, with the way of taking the table’s advice, when this screen is told to forget', () => {
+      const preference = TestBed.inject(TopDownLookPreferenceService);
+      preference.setOwn({ northUp: true, bare: true, labelsBelow: true });
+      preference.setTreatment('never');
+
+      component.forgetOwnDisplay();
+
+      expect(preference.own()).toEqual(PLAIN_TOP_DOWN_LOOK);
+      expect(preference.treatment()).toBe('ask');
+    });
+
+    it('is not put in by asking for what a screen sat around wants', () => {
+      component.tabletopRecommended = true;
+
+      expect(TestBed.inject(TopDownLookPreferenceService).own()).toEqual(PLAIN_TOP_DOWN_LOOK);
+    });
+  });
+
+  describe('the look the table in view advises', () => {
+    const find = <T extends HTMLElement>(testId: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector<T>(`[data-testid="${testId}"]`);
+    const ALL = { northUp: true, bare: true, labelsBelow: true };
+
+    async function advised(): Promise<void> {
+      adviseTopDownLook(table, ALL);
+      await waitFor(() => TestBed.inject(TopDownLookService).advice() !== null, {
+        description: 'the advice to reach the seat',
+      });
+      fixture.detectChanges();
+    }
+
+    it('is written by the master on the table in view, and taken back as the box is let go of', async () => {
+      fixture.detectChanges();
+
+      find<HTMLInputElement>('top-down-advice')!.click();
+      expect(topDownAdviceOf(table)).toEqual(PLAIN_TOP_DOWN_LOOK);
+      await waitFor(() => TestBed.inject(TopDownLookService).advice() !== null, {
+        description: 'the advice to reach the seat',
+      });
+      fixture.detectChanges();
+
+      find<HTMLInputElement>('top-down-advice-northUp')!.click();
+      expect(topDownAdviceOf(table)).toEqual({ northUp: true, bare: false, labelsBelow: false });
+
+      find<HTMLInputElement>('top-down-advice')!.click();
+      expect(TOP_DOWN_ADVICE_ATTRIBUTE in table.toAttributes()).toBe(false);
+    });
+
+    it('is shown to a player, out of reach', async () => {
+      PeerCursor.myCursor.role = PeerRole.Player;
+      await advised();
+
+      expect(find<HTMLInputElement>('top-down-advice')!.disabled).toBe(true);
+      expect(find<HTMLInputElement>('top-down-advice-bare')!.disabled).toBe(true);
+      expect(find<HTMLInputElement>('top-down-advice-bare')!.checked).toBe(true);
+    });
+
+    it('is named, and followed on this table or let go of from here', async () => {
+      PeerCursor.myCursor.role = PeerRole.Player;
+      TestBed.inject(ViewModePreferenceService).choose('flat');
+      await advised();
+      const service = TestBed.inject(TopDownLookService);
+
+      expect(find('top-down-advice-here')!.textContent).toContain('北を上に固定、台座と影を隠す、名前とバーを下に');
+      expect(service.followsAdvice()).toBe(false);
+
+      find<HTMLButtonElement>('top-down-follow')!.click();
+      fixture.detectChanges();
+      expect(service.followsAdvice()).toBe(true);
+      expect(service.look()).toEqual(ALL);
+
+      find<HTMLButtonElement>('top-down-decline')!.click();
+      fixture.detectChanges();
+      expect(service.followsAdvice()).toBe(false);
+      expect(find('top-down-follow')).not.toBeNull();
+    });
+
+    it('offers nothing to follow to a seat that never follows', async () => {
+      TestBed.inject(TopDownLookPreferenceService).setTreatment('never');
+      await advised();
+
+      expect(find('top-down-follow')).toBeNull();
+      expect(find('top-down-decline')).toBeNull();
+    });
+
+    it('takes the way this seat takes advice, remembered in this browser', () => {
+      fixture.detectChanges();
+      const select = find<HTMLSelectElement>('top-down-advice-treatment')!;
+
+      select.selectedIndex = TOP_DOWN_ADVICE_TREATMENTS.indexOf('always');
+      select.dispatchEvent(new Event('change'));
+
+      expect(TestBed.inject(TopDownLookPreferenceService).treatment()).toBe('always');
+    });
   });
 });

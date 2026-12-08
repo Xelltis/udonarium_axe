@@ -1,4 +1,7 @@
+import { characterOfHolder, handHolderOf } from '@axe/domain/card/hand-location';
+import { hidesNumberOnChange } from '@axe/domain/character/resource-feedback';
 import { backgroundSoundLevel } from '@axe/domain/media/background-sound-level';
+import { liveJingleIn } from '@axe/domain/media/jingle';
 import {
   diffSyncData,
   flattenSyncData,
@@ -13,6 +16,7 @@ import {
   type ReplayPatch,
   type ReplaySignal,
 } from '@axe/domain/replay/replay-event';
+import { REPLAY_CAUGHT_UP_FLAG, REPLAY_HIDDEN_NUMBER_FLAG } from '@axe/domain/replay/replay-event-category';
 
 export interface ReplayDraft {
   kind: ReplayEventKind;
@@ -68,6 +72,9 @@ const VOTE_ALIAS = 'Vote';
 const GAME_TABLE_ALIAS = 'game-table';
 const PEER_CURSOR_ALIAS = 'PeerCursor';
 const TABLE_SELECTER_ALIAS = 'TableSelecter';
+const CHARACTER_ALIAS = 'character';
+/** The field a piece keeps the effects laid on its picture in. */
+const PICTURE_EFFECTS_KEY = 'pictureEffects';
 
 const TABLE_SCENE_KEYS: readonly string[] = [
   'imageIdentifier',
@@ -120,6 +127,20 @@ export function isRecordableKind(kind: ReplayEventKind, level: ReplayDetailLevel
   if (level === ReplayDetailLevel.Full) return true;
   if (level === ReplayDetailLevel.ChatOnly) return CHAT_ONLY_KINDS.has(kind);
   return kind !== ReplayEventKind.ObjectUpdate;
+}
+
+/**
+ * Whether a draft is kept at the given level of detail: its kind is (see {@link isRecordableKind}),
+ * or, at the notable level, it is a bare object update flagged as belonging to the board alone, which
+ * is kept so the board can be rebuilt with it and is told as no event of its own.
+ */
+export function isRecordableDraft(draft: Pick<ReplayDraft, 'kind' | 'detail'>, level: ReplayDetailLevel): boolean {
+  if (isRecordableKind(draft.kind, level)) return true;
+  return (
+    level === ReplayDetailLevel.Notable &&
+    draft.kind === ReplayEventKind.ObjectUpdate &&
+    draft.detail[REPLAY_CAUGHT_UP_FLAG] === true
+  );
 }
 
 /**
@@ -214,7 +235,7 @@ export function interpretSignal(eventName: string, data: unknown): ReplayDraft |
 function describeChange(
   input: ObjectChangeInput,
   diff: SyncDataDiff
-): { kind: ReplayEventKind; detail: Record<string, unknown>; targetIdentifier?: string } {
+): Pick<ReplayDraft, 'kind' | 'detail' | 'targetIdentifier' | 'relatedIdentifiers'> {
   const { aliasName, before, after } = input;
   const keys = new Set(diff.keys);
 
@@ -230,7 +251,7 @@ function describeChange(
     if (cutIn) return cutIn;
   }
   if (aliasName === JUKEBOX_ALIAS && before) {
-    const bgm = describeBgm(after, keys);
+    const bgm = describeBgm(before, after, keys);
     if (bgm) return bgm;
   }
   if (aliasName === VN_STAGE_ALIAS && before) {
@@ -285,6 +306,11 @@ function describeChange(
     return {
       kind: ReplayEventKind.ObjectImage,
       detail: fromTo(syncValueOf(before, 'imageIdentifier'), syncValueOf(after, 'imageIdentifier')),
+    };
+  if (aliasName === CHARACTER_ALIAS && hasChangedKey(keys, PICTURE_EFFECTS_KEY))
+    return {
+      kind: ReplayEventKind.ObjectLook,
+      detail: fromTo(syncValueOf(before, PICTURE_EFFECTS_KEY), syncValueOf(after, PICTURE_EFFECTS_KEY)),
     };
 
   return { kind: ReplayEventKind.ObjectUpdate, detail: { keys: [...keys] } };
@@ -378,7 +404,14 @@ function describeVnStage(
   return null;
 }
 
+/**
+ * A change of the room's music: a sound effect played, a jingle come in over the music, which plays
+ * once rather than going round, or the track changed, started or stopped. A jingle over is told by the
+ * music going on after it where it does, and where the music stays as it was, by the jingle stopped,
+ * cut short or heard to its end alike (`liveJingleIn`), so that what plays the recording cuts it there.
+ */
 function describeBgm(
+  before: SyncData,
   after: SyncData,
   keys: ReadonlySet<string>
 ): { kind: ReplayEventKind; detail: Record<string, unknown>; targetIdentifier?: string } | null {
@@ -388,7 +421,23 @@ function describeBgm(
       detail: { identifier: asString(syncValueOf(after, 'seIdentifier')) },
     };
   }
-  if (!hasChangedKey(keys, 'audioIdentifier') && !hasChangedKey(keys, 'isPlaying')) return null;
+  const jingle = hasChangedKey(keys, 'jingleCount') ? liveJingleIn((name) => syncValueOf(after, name)) : null;
+  if (jingle) {
+    return {
+      kind: ReplayEventKind.MediaBgm,
+      targetIdentifier: jingle.identifier,
+      detail: { isPlaying: true, startTime: 0, once: true },
+    };
+  }
+  if (!hasChangedKey(keys, 'audioIdentifier') && !hasChangedKey(keys, 'isPlaying')) {
+    const over = liveJingleIn((name) => syncValueOf(before, name));
+    if (!over || liveJingleIn((name) => syncValueOf(after, name))) return null;
+    return {
+      kind: ReplayEventKind.MediaBgm,
+      targetIdentifier: over.identifier,
+      detail: { isPlaying: false, startTime: 0, once: true },
+    };
+  }
 
   return {
     kind: ReplayEventKind.MediaBgm,
@@ -478,10 +527,20 @@ function describeTableChange(
   return { kind: ReplayEventKind.TableChange, targetIdentifier: to, detail: { from, to } };
 }
 
-function describeMove(before: SyncData, after: SyncData): { kind: ReplayEventKind; detail: Record<string, unknown> } {
+/**
+ * A move from one place to another, with the characters whose hands it takes a card out of or puts one
+ * in, so the recording knows them by name.
+ */
+function describeMove(before: SyncData, after: SyncData): Pick<ReplayDraft, 'kind' | 'detail' | 'relatedIdentifiers'> {
+  const from = positionOf(before);
+  const to = positionOf(after);
+  const holders = [from, to]
+    .map((place) => characterOfHolder(handHolderOf(asString(place['name'])) ?? ''))
+    .filter((identifier): identifier is string => identifier !== null);
   return {
     kind: ReplayEventKind.ObjectMove,
-    detail: { from: positionOf(before), to: positionOf(after) },
+    detail: { from, to },
+    ...(holders.length > 0 ? { relatedIdentifiers: holders } : {}),
   };
 }
 
@@ -510,6 +569,9 @@ function describeValue(
   if (hasChangedKey(keys, 'value')) detail['value'] = fromTo(before['value'], after['value']);
   if (hasChangedKey(keys, 'currentValue'))
     detail['current'] = fromTo(syncValueOf(before, 'currentValue'), syncValueOf(after, 'currentValue'));
+  if (hidesNumberOnChange({ getAttribute: (name) => asString(syncValueOf(after, name)) })) {
+    detail[REPLAY_HIDDEN_NUMBER_FLAG] = true;
+  }
   return { kind: ReplayEventKind.ObjectValue, detail };
 }
 

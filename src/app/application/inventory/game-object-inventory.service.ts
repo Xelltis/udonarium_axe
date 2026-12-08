@@ -1,4 +1,5 @@
-import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { PieceGaugeNamesService } from '@axe/application/character/piece-gauge-names.service';
 import { ObjectInventory } from '@axe/application/inventory/object-inventory';
 import { readPersonalFolders, writePersonalFolders } from '@axe/application/inventory/personal-folders';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -11,7 +12,7 @@ import { isResourceElement } from '@axe/domain/character/resource-catalog';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DataSummarySetting, type SortKey, SortOrder } from '@axe/domain/data/data-summary-setting';
 import { watchedLeafNames } from '@axe/domain/data/element-alias';
-import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealment';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 
 type ObjectIdentifier = string;
 type LocationName = string;
@@ -27,6 +28,7 @@ export class GameObjectInventoryService {
   }
   private readonly objectChange = inject(ObjectChangeService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly gaugeNames = inject(PieceGaugeNamesService);
 
   readonly inventoryVersion = signal(0);
 
@@ -247,6 +249,13 @@ export class GameObjectInventoryService {
     this.objectChange.fileSyncList$.subscribe((e) => {
       if (e.isSendFromSelf) this.callInventoryUpdate();
     }, this.destroyRef);
+    effect(() => {
+      this.gaugeNames.roomNames();
+      untracked(() => {
+        this.refreshDataElements();
+        this.callInventoryUpdate();
+      });
+    });
   }
 
   /**

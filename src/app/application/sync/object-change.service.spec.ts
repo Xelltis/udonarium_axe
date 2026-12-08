@@ -3,9 +3,14 @@ import { TestBed } from '@angular/core/testing';
 import { NetworkPeerEvent, ObjectChangeService, ObjectDeleteEvent } from '@axe/application/sync/object-change.service';
 import { fileLoaded$ } from '@axe/core/event/domain-events';
 import { EventChannel } from '@axe/core/event/event-channel';
+import { Network } from '@axe/core/network/network';
 import { localDispatch } from '@axe/core/network/network-messaging';
-import { childrenChanged$, objectChanged$ } from '@axe/core/sync/object-event-extension';
+import { GameObject, type ObjectContext } from '@axe/core/sync/game-object';
+import { childrenChanged$, membershipChanged$, objectChanged$ } from '@axe/core/sync/object-event-extension';
+import { ObjectNode } from '@axe/core/sync/object-node';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { objectAdded$, objectRemoved$ } from '@axe/core/sync/object-store-events';
+import { ObjectSynchronizer } from '@axe/core/sync/object-synchronizer';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 
@@ -172,6 +177,67 @@ describe('ObjectChangeService', () => {
     });
   });
 
+  describe('fieldsVersionOf()', () => {
+    it('moves as a field of the object itself is written, and not as anything beneath it changes', () => {
+      const fields = service.fieldsVersionOf('fields-1');
+
+      childrenChanged$.emit({ identifier: 'fields-1' });
+      expect(fields()).toBe(0);
+
+      objectChanged$.emit({ identifier: 'fields-1', aliasName: 'TestAlias', isSendFromSelf: false });
+      expect(fields()).toBe(1);
+    });
+
+    it('moves as the object is changed by hand, and not as something beneath it is', () => {
+      const parent = new ObjectNode('fields-parent');
+      const child = new ObjectNode('fields-child');
+      parent.initialize();
+      child.initialize();
+      parent.appendChild(child);
+      const fields = service.fieldsVersionOf('fields-parent');
+      const tree = service.versionOf('fields-parent');
+
+      service.notifyChanged('fields-child');
+      expect(fields()).toBe(0);
+      expect(tree()).toBe(1);
+
+      service.notifyChanged('fields-parent');
+      expect(fields()).toBe(1);
+      parent.destroy();
+    });
+
+    it('moves as the object is removed, and is dropped with it', () => {
+      const fields = service.fieldsVersionOf('fields-removed');
+
+      objectRemoved$.emit({ identifier: 'fields-removed', aliasName: 'TestAlias' });
+
+      expect(fields()).toBe(1);
+      expect(service.fieldsVersionOf('fields-removed')).not.toBe(fields);
+    });
+  });
+
+  describe('membershipVersionOf()', () => {
+    it('moves as a child comes or goes, and not as a field of the node or of a child is written', () => {
+      const members = service.membershipVersionOf('members-1');
+
+      objectChanged$.emit({ identifier: 'members-1', aliasName: 'TestAlias', isSendFromSelf: true });
+      childrenChanged$.emit({ identifier: 'members-1' });
+      expect(members()).toBe(0);
+
+      membershipChanged$.emit({ identifier: 'members-1' });
+      expect(members()).toBe(1);
+    });
+
+    it('moves as the node is removed, and is dropped with it', () => {
+      const members = service.membershipVersionOf('members-removed');
+
+      objectRemoved$.emit({ identifier: 'members-removed', aliasName: 'TestAlias' });
+
+      expect(members()).toBe(1);
+      expect(service.membershipVersionOf('members-removed')).not.toBe(members);
+    });
+  });
+
   describe('versionOf()', () => {
     it('exposes the method', () => {
       expect(typeof service.versionOf).toBe('function');
@@ -265,6 +331,182 @@ describe('ObjectChangeService', () => {
       expect(typeof (sig as unknown as Record<string, unknown>)['set']).not.toBe('function');
       expect(typeof (sig as unknown as Record<string, unknown>)['update']).not.toBe('function');
     });
+
+    describe('of a node, for everything beneath it', () => {
+      interface Tree {
+        readonly root: ObjectNode;
+        readonly middle: ObjectNode;
+        readonly leaf: ObjectNode;
+        readonly sibling: ObjectNode;
+      }
+
+      const PEER_MADE = 'node-a-peer-made';
+      const made: ObjectNode[] = [];
+      const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+
+      function node(): ObjectNode {
+        const one = new ObjectNode();
+        one.initialize();
+        made.push(one);
+        return one;
+      }
+
+      /** A root, a node under it, and two leaves under that, every change to which has been told. */
+      async function tree(): Promise<Tree> {
+        const root = node();
+        const middle = node();
+        const leaf = node();
+        const sibling = node();
+        root.appendChild(middle);
+        middle.appendChild(leaf);
+        middle.appendChild(sibling);
+        await settle();
+        return { root, middle, leaf, sibling };
+      }
+
+      /** Watches a node both ways a change beneath it reaches: its version, and a listener for its tree. */
+      function watch(root: ObjectNode): { readonly moved: () => boolean; readonly told: string[] } {
+        const version = service.versionOf(root.identifier);
+        const before = version();
+        const told: string[] = [];
+        service.onTreeChangedFor(
+          () => [root.identifier],
+          (identifier) => told.push(identifier)
+        );
+        return { moved: () => version() > before, told };
+      }
+
+      /** Sends a node as a peer has changed it, at a version past the one held here. */
+      function fromPeer(one: ObjectNode, change: (syncData: Record<string, unknown>) => void): void {
+        const context: ObjectContext = one.toContext();
+        change(context.syncData as Record<string, unknown>);
+        context.majorVersion += 1;
+        localDispatch('UPDATE_GAME_OBJECT', context, 'peer-a');
+      }
+
+      beforeEach(() => {
+        vi.spyOn(Network.instance, 'send').mockImplementation(() => {});
+        ObjectSynchronizer.instance.initialize();
+      });
+
+      afterEach(() => {
+        ObjectSynchronizer.instance.destroy();
+        for (const one of made.splice(0)) ObjectStore.instance.remove(one);
+        const peerMade = ObjectStore.instance.get(PEER_MADE);
+        if (peerMade) ObjectStore.instance.remove(peerMade);
+        ObjectStore.instance.clearDeleteHistory();
+        vi.restoreAllMocks();
+      });
+
+      it.each<[string, (tree: Tree) => void]>([
+        ['a field written two levels down', ({ leaf }) => (leaf.value = 'written')],
+        ['a node put two levels down', ({ middle }) => middle.appendChild(node())],
+        ['a node taken out from two levels down', ({ middle, leaf }) => middle.removeChild(leaf)],
+        ['a node deleted two levels down', ({ leaf }) => leaf.destroy()],
+        [
+          'nodes two levels down put in another order',
+          ({ middle, leaf, sibling }) => middle.insertBefore(sibling, leaf),
+        ],
+        ['a node moved from two levels down to another root', ({ leaf }) => node().appendChild(leaf)],
+        ['a field written in a batch', ({ leaf }) => GameObject.batch(() => (leaf.value = 'batched'))],
+        ['a field a peer writes two levels down', ({ leaf }) => fromPeer(leaf, (data) => (data['value'] = 'sent'))],
+        [
+          'a node a peer puts two levels down',
+          ({ middle }) =>
+            localDispatch('UPDATE_GAME_OBJECT', new ObjectNode(PEER_MADE).contextAsLastChildOf(middle), 'peer-a'),
+        ],
+        [
+          'a node a peer deletes two levels down',
+          ({ leaf }) =>
+            localDispatch('DELETE_GAME_OBJECT', { aliasName: leaf.aliasName, identifier: leaf.identifier }, 'peer-a'),
+        ],
+        [
+          'nodes a peer puts in another order two levels down',
+          ({ sibling }) => fromPeer(sibling, (data) => (data['majorIndex'] = -1)),
+        ],
+      ])('moves and tells its listeners for %s', async (_, change) => {
+        const nodes = await tree();
+        const watched = watch(nodes.root);
+
+        change(nodes);
+        await settle();
+
+        expect(watched.moved()).toBe(true);
+        expect(watched.told).toContain(nodes.root.identifier);
+      });
+
+      it('moves and tells its listeners for a node moved in under it from another root', async () => {
+        const { root, middle } = await tree();
+        const stranger = node();
+        node().appendChild(stranger);
+        await settle();
+        const watched = watch(root);
+
+        middle.appendChild(stranger);
+        await settle();
+
+        expect(watched.moved()).toBe(true);
+        expect(watched.told).toContain(root.identifier);
+      });
+
+      it('moves and tells its listeners for a node a peer moves in under it from another root', async () => {
+        const { root, middle } = await tree();
+        const stranger = node();
+        node().appendChild(stranger);
+        await settle();
+        const watched = watch(root);
+
+        fromPeer(stranger, (data) => (data['parentIdentifier'] = middle.identifier));
+        await settle();
+
+        expect(watched.moved()).toBe(true);
+        expect(watched.told).toContain(root.identifier);
+      });
+
+      it('moves at once, and tells its listeners, for a change told by hand two levels down', async () => {
+        const { root, middle, leaf } = await tree();
+        const watched = watch(root);
+        const middleVersion = service.versionOf(middle.identifier);
+        const middleBefore = middleVersion();
+
+        service.notifyChanged(leaf.identifier);
+
+        expect(watched.moved()).toBe(true);
+        expect(middleVersion()).toBeGreaterThan(middleBefore);
+        expect(watched.told).toEqual([root.identifier]);
+      });
+
+      it('tells its listeners of a field of its own, once a batch however much beneath it changed', async () => {
+        const { root, leaf, sibling } = await tree();
+        const watched = watch(root);
+
+        root.value = 'own';
+        await settle();
+        leaf.value = 'one';
+        sibling.value = 'two';
+        await settle();
+
+        expect(watched.told).toEqual([root.identifier, root.identifier]);
+      });
+
+      it('tells its listeners nothing of a change beside it, nor anything once they let go', async () => {
+        const { root, leaf } = await tree();
+        const other = await tree();
+        const told: string[] = [];
+        const off = service.onTreeChangedFor(
+          () => [root.identifier],
+          (identifier) => told.push(identifier)
+        );
+
+        other.leaf.value = 'beside';
+        await settle();
+        off();
+        leaf.value = 'after';
+        await settle();
+
+        expect(told).toEqual([]);
+      });
+    });
   });
 
   describe('trackMyCursor()', () => {
@@ -304,6 +546,20 @@ describe('ObjectChangeService', () => {
   });
 
   describe('collectionOf()', () => {
+    it('takes the word of an object first made in the middle of a computation, for whatever else follows its kind', () => {
+      const followed = service.collectionOf('made-while-reading');
+      const counted = computed(() => followed() * 10);
+      const making = computed(() => {
+        objectAdded$.emit({ identifier: 'made-1', aliasName: 'made-while-reading' });
+        return 'made';
+      });
+      expect(counted()).toBe(0);
+
+      expect(() => making()).not.toThrow();
+
+      expect(counted()).toBe(10);
+    });
+
     it('exposes the method', () => {
       expect(typeof service.collectionOf).toBe('function');
     });

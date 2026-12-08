@@ -708,7 +708,7 @@ export class DiceBot extends GameObject {
     const chatTab = ObjectStore.instance.get<ChatTab>(originalMessage.tabIdentifier);
     if (chatTab) {
       const chat = chatTab.addMessage(diceBotMessage);
-      chat.placeAmongAnswers(this.answerOrder(originalMessage));
+      chat.placeWithinMoment(this.answerOrder(originalMessage));
       emitSendMessage({ messageIdentifier: chat.identifier, messageTarget: null });
       // What the dice showed lives on the answer and the notation on the line it answered,
       // so anything that ties the two together needs both.

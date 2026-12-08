@@ -34,6 +34,16 @@ describe('parseAppspotCharacterForSystem', () => {
     expect(result.sections.some((section) => section.label === 'アビリティ')).toBe(true);
   });
 
+  it('hands a fourth to its own when the data has its shape', () => {
+    const result = parseAppspotCharacterForSystem(
+      { base: { name: '架空', gift: { body: { value: '4' } } }, cond: { wallet: { value: '0' } } },
+      'satasupe'
+    )!;
+    expect(result.dicebot).toBe('Satasupe');
+    expect(result.params).toContainEqual({ label: '肉体', value: '4' });
+    expect(result.sections.some((section) => section.label === '状態')).toBe(true);
+  });
+
   it('still names the dice bot for a system with no profile', () => {
     const result = parseAppspotCharacterForSystem(dx3, 'mglg')!;
     expect(result.sourceFormat).toBe('appspot');

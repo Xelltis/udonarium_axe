@@ -22,9 +22,11 @@ import { PieceNameService } from '@axe/application/character/piece-name.service'
 import { ChatLintService } from '@axe/application/chat/chat-lint.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { StampPackService } from '@axe/application/chat/stamp-pack.service';
 import { StampRulesService } from '@axe/application/chat/stamp-rules.service';
 import { stampLabel, stampWords } from '@axe/application/chat/stamp-words';
+import { WRITING_NOTICE_SEND, WritingNotice, writingNoticePeerOf } from '@axe/application/chat/writing-notice';
 import { DiceBotCatalogService } from '@axe/application/dice/dice-bot-catalog.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -34,16 +36,16 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { BatchService } from '@axe/application/ui/batch.service';
+import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
-import { callWritingAMessage } from '@axe/core/event/domain-events';
 import { Logger } from '@axe/core/logging/logger';
-import { PeerContext } from '@axe/core/network/peer-context';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { coalesce, debounce } from '@axe/core/util/debounce';
+import { coalesce } from '@axe/core/util/debounce';
+import { isElementNode, isHtmlElement } from '@axe/core/util/dom-node';
 import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { withoutChatDecoration } from '@axe/domain/chat/chat-decoration';
@@ -57,11 +59,14 @@ import { holdsTargetNumber, mayPinTargetNumber } from '@axe/domain/chat/target-n
 import type { ChatDiagnostic } from '@axe/domain/chat-syntax/chat-lint';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
+import { matchesDiceBotSearch } from '@axe/domain/dice/dice-bot-search';
+import { gameTypeRolled } from '@axe/domain/dice/room-game-type';
 import { mayBeChosen } from '@axe/domain/peer/chosen-seat';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { canRoleEdit } from '@axe/domain/peer/peer-role';
+import { isPutOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { ChatComposeService } from '@axe/features/chat/chat-compose.service';
 import type { ChatEditorField } from '@axe/features/chat/chat-editor/chat-editor';
 import { CHAT_HIGHLIGHT_LIMIT } from '@axe/features/chat/chat-editor/chat-editor-loader';
@@ -88,6 +93,7 @@ import { PortraitChoice, PortraitPickerComponent } from '@axe/ui/components/port
 import { PortraitSliderComponent } from '@axe/ui/components/portrait-slider/portrait-slider.component';
 import { ComposingMarkDirective } from '@axe/ui/directives/composing-mark.directive';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
+import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { RovingToolbarDirective } from '@axe/ui/directives/roving-toolbar.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
@@ -103,6 +109,7 @@ const LIST_ROOM = 240;
   templateUrl: './chat-input.component.html',
   host: { class: 'block min-w-0 [container-type:inline-size]' },
   imports: [
+    ReloadNoticeDirective,
     ComposingMarkDirective,
     TextTooltipDirective,
     NgClass,
@@ -124,9 +131,10 @@ const LIST_ROOM = 240;
 export class ChatInputComponent {
   protected readonly isCompact = inject(ViewportService).isCompact;
   private readonly mobileLayout = inject(MobileLayoutService);
+  private readonly denseLayout = inject(DenseLayoutService);
   protected readonly barButtonClass = CHAT_INPUT_BAR_BUTTON_CLASS;
   protected readonly barWordButtonClass =
-    'text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm m-0 flex h-7 min-w-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent px-1 py-0 text-[12px] font-semibold transition-colors hover:shadow-none pointer-coarse:h-8 pointer-coarse:min-w-8';
+    'text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm m-0 flex h-7 min-w-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent px-1 py-0 text-[12px] font-semibold transition-colors hover:shadow-none pointer-coarse:h-8 pointer-coarse:min-w-8 dense:pointer-fine:h-5.5';
   protected readonly ruleClass = 'bg-ui-border-panel h-4 w-px shrink-0 @max-[420px]:hidden';
   protected readonly findingsChipClass =
     'border-ui-border-panel bg-ui-elevated text-ui-muted shadow-ui-sm data-[severity=error]:text-ui-danger data-[severity=warning]:text-ui-warning data-[severity=info]:text-ui-accent absolute right-5 bottom-1 z-1 m-0 flex h-4.5 min-h-4.5! cursor-pointer after:absolute after:-inset-x-1 after:-inset-y-2 items-center gap-0.5 rounded-full border border-solid px-1.5 text-[11px] leading-none font-semibold hover:shadow-none [&_i]:text-[13px]!';
@@ -135,7 +143,7 @@ export class ChatInputComponent {
    * the room it keeps for one does not change as it fills.
    */
   protected readonly targetNumberBandClass =
-    'border-ui-border-panel text-ui-text rounded-ui-sm mb-1.5 box-border flex min-h-7 min-w-0 items-center gap-2 border border-solid px-2 py-0 text-[11px]';
+    'border-ui-border-panel text-ui-text rounded-ui-sm box-border flex min-h-7 min-w-0 items-center gap-2 border border-solid px-2 py-0 text-[11px]';
   protected readonly findingRowClass =
     'text-ui-text hover:bg-ui-hover data-[severity=error]:[&_i]:text-ui-danger data-[severity=warning]:[&_i]:text-ui-warning data-[severity=info]:[&_i]:text-ui-accent rounded-ui-sm m-0 flex w-full cursor-pointer items-start gap-2 border-none bg-transparent px-2 py-1 text-left text-[12px] leading-snug [&_i]:mt-px [&_i]:text-[15px]!';
 
@@ -195,7 +203,7 @@ export class ChatInputComponent {
    * it is pressed or focused, since it reads the way at the moment it opens.
    */
   protected aimList(select: NgSelectComponent, event: Event): void {
-    if (!(event.currentTarget instanceof HTMLElement)) return;
+    if (!isHtmlElement(event.currentTarget)) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const below = (event.currentTarget.ownerDocument.defaultView?.innerHeight ?? 0) - rect.bottom;
     select.dropdownPosition.set(rect.top >= LIST_ROOM || rect.top >= below ? 'top' : 'bottom');
@@ -290,6 +298,7 @@ export class ChatInputComponent {
   private readonly vision = inject(VisionService);
   protected readonly names = inject(PieceNameService);
   private readonly disclosure = inject(DisclosureService);
+  private readonly speakers = inject(ChatSpeakerService);
   private readonly imageStorage = inject(ImageStorage);
   private readonly uiSignalService = inject(UiSignalService);
   /**
@@ -510,6 +519,12 @@ export class ChatInputComponent {
    */
   readonly narrow = input(false);
   /**
+   * Lays the input out for a band too low for rows over the box, as a panel docked at the top or the
+   * foot is: the bar of buttons that edit the line in the row of the selects, a slim portrait, and a
+   * box that starts a line high, so the box shows under the one row and is written in at once.
+   */
+  readonly low = input(false);
+  /**
    * Whether the input is laid out for a phone, where the room above the box is one row and no more:
    * a small picture of the speaker, the speaker, whom it is said to and the dice bot along it, the
    * buttons for how the line goes out along the top of the box with those for what it says, and the
@@ -518,10 +533,26 @@ export class ChatInputComponent {
   protected readonly onPhone = computed(() => !this.narrow() && this.mobileLayout.isActive());
   /**
    * Whether the box runs the full width, a small picture of the speaker before the speaker's name in
-   * place of the portrait's column beside it and the send button inside it: where the input is
-   * narrow, and on a phone.
+   * place of the portrait's column beside it: where the input is narrow, and on a phone. The send
+   * button stands inside the frame of the box either way.
    */
   protected readonly boxFullWidth = computed(() => this.narrow() || this.onPhone());
+  /**
+   * Whether the bar of buttons that edit the line stands in the row of the speaker, whom it is said to
+   * and the dice bot rather than along the top of the box, which then has the bar's height as well:
+   * in the dense layout and in a low band, beside the portrait. Where the row has too little width
+   * left for it, the bar goes on to a line of its own under the selects, still over the box and always
+   * to be pressed.
+   */
+  protected readonly barInSpeakerRow = computed(
+    () => (this.denseLayout.active() || this.low()) && !this.boxFullWidth()
+  );
+  /**
+   * Whether the box keeps room for the mark on findings beside its text rather than under it, either
+   * only while there are findings: a palette's box running the full width is a line tall, and growing
+   * under the mark would move the list under the pointer. Every other box keeps the room under its text.
+   */
+  protected readonly findingsMarkBeside = computed(() => this.dense() && this.boxFullWidth());
   /**
    * Keeps the room of the bar over the box telling what `{目標値}` comes to while the line holds
    * none, the bar standing faded in it, for a palette some of whose lines hold one: a line clicked
@@ -530,9 +561,10 @@ export class ChatInputComponent {
   readonly keepsTargetNumberPlace = input(false);
   /**
    * Whether the bar of tools over the box keeps to one row, scrolling sideways where its tools run past
-   * the box's width, as on a small screen, where rows of tools would leave little of the box to write in.
+   * the box's width, as on a small screen and in a low band, where rows of tools would leave little of
+   * the box to write in.
    */
-  protected readonly oneRowBar = computed(() => this.isCompact() || this.narrow());
+  protected readonly oneRowBar = computed(() => this.isCompact() || this.narrow() || this.low());
   /** What the empty box says in place of its keys, for a panel that fills the box its own way. */
   readonly placeholder = input('');
   readonly canSpeak = input(true);
@@ -551,10 +583,8 @@ export class ChatInputComponent {
    */
   readonly rolledGameType = computed(() => {
     this.objectChange.versionOf('Config')();
-    const own = this._gameType();
-    return own === 'DiceBot' && !this.gameTypeByUser()
-      ? (this.objectStore.get<Config>('Config')?.defaultDiceBot ?? own)
-      : own;
+    const room = this.objectStore.get<Config>('Config')?.defaultDiceBot;
+    return gameTypeRolled(this._gameType(), this.gameTypeByUser(), room);
   });
 
   /**
@@ -684,16 +714,13 @@ export class ChatInputComponent {
       (event) => {
         if (event.identifier !== this.sendFrom) return;
         const gameCharacter = this.objectStore.get<GameCharacter>(event.identifier);
-        if (gameCharacter && !allowsChat(gameCharacter, this.myPeer.peerId, this.onlyCharacters())) {
-          if (0 < this.gameCharacters().length && this.onlyCharacters()) {
-            this.sendFrom = this.gameCharacters()[0].identifier;
-          } else {
-            this.sendFrom = this.myPeer.identifier;
-          }
-        }
+        if (gameCharacter && !this.maySpeakOn(gameCharacter)) this.giveWay();
       },
       this.destroyRef
     );
+    this.speakers.followWhoMaySpeak(() => {
+      if (!this.speakers.maySpeakAs(this.sendFrom)) this.giveWay();
+    }, this.destroyRef);
     this.objectChange.peerDisconnect$.subscribe((event) => {
       const object = this.objectStore.get(this.sendTo);
       if (object instanceof PeerCursor && object.peerId === event.peerId) {
@@ -710,13 +737,13 @@ export class ChatInputComponent {
     }, this.destroyRef);
     this.destroyRef.onDestroy(() => {
       this.batchService.remove(this);
-      this.writingNoticeRest.cancel();
       this.kickCalcFitHeight.cancel();
     });
     effect(() => {
       if (this.canSpeak() && this.chatPreferences.richInput()) untracked(() => this.requestEditor());
     });
     effect(() => this.editor.follow());
+    this.refitAcrossLayouts();
     // Written on the box itself rather than bound, so that letting go of it leaves a height the
     // reader gave the box by its corner as it is: a height on the box other than the one last written
     // there was given it by hand, as the browser writes one as the corner is dragged.
@@ -932,11 +959,12 @@ export class ChatInputComponent {
   }
 
   /**
-   * The characters this seat may speak as. A piece on the table it cannot see is left out, so the
-   * list does not name what the dark or the fog is keeping back; the one already chosen stays. Where
-   * only characters are listed, as a chat palette lists the pieces whose palettes it opens, a piece
-   * whose contents this seat may not view is left out too, as its palette may not be opened. A piece
-   * whose name is kept from this seat is left out, as the list would name it.
+   * The characters this seat may speak as. A piece the room keeps this seat from speaking as is left
+   * out, the one chosen as well, which gives way. A piece on the table it cannot see is left out, so
+   * the list does not name what the dark or the fog is keeping back; the one already chosen stays.
+   * Where only characters are listed, as a chat palette lists the pieces whose palettes it opens, a
+   * piece whose contents this seat may not view is left out too, as its palette may not be opened. A
+   * piece whose name is kept from this seat is left out, as the list would name it.
    */
   readonly gameCharacters = computed(() => {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
@@ -949,15 +977,32 @@ export class ChatInputComponent {
     return all.filter(
       (character) =>
         allowsChat(character, this.myPeer.peerId, ignoreNonTalk) &&
+        this.speakers.maySpeakAs(character.identifier) &&
         (character.identifier === chosen ||
-          (this.vision.mayBeListed(character) &&
-            !this.names.isKept(character) &&
-            (!ignoreNonTalk || this.disclosure.canView(character))))
+          (this.vision.mayBeNamed(character) && (!ignoreNonTalk || this.disclosure.canView(character))))
     );
   });
 
-  /** The 200ms after a typing notice in which no other goes out. */
-  private readonly writingNoticeRest = debounce(() => {}, 200);
+  /**
+   * Lets the one chosen to speak give way, as one that may no longer be spoken as does: to the first
+   * character listed where only characters are, else to this seat itself.
+   */
+  private giveWay(): void {
+    const listed = this.gameCharacters();
+    this.sendFrom = this.onlyCharacters() && listed.length > 0 ? listed[0].identifier : this.myPeer.identifier;
+  }
+
+  /**
+   * Whether the character chosen to speak may go on being spoken as: one that may speak from where
+   * it is, and not one the game master has since put out of sight of this seat.
+   */
+  private maySpeakOn(character: GameCharacter): boolean {
+    if (!allowsChat(character, this.myPeer.peerId, this.onlyCharacters())) return false;
+    return !isPutOutOfSight(character) || this.vision.mayBeListed(character);
+  }
+
+  /** This box's typing notices, which rest a while after each (`WRITING_NOTICE_REST_MS`). */
+  private readonly writingNotice = new WritingNotice(inject(WRITING_NOTICE_SEND));
   private previousWritingLength: number = 0;
 
   private readonly diceBotCatalog = inject(DiceBotCatalogService);
@@ -966,6 +1011,8 @@ export class ChatInputComponent {
   get diceBotInfos() {
     return this.diceBotCatalog.infos();
   }
+  /** How the dice bot selector finds a game system from what is typed into it. */
+  readonly searchDiceBot = matchesDiceBotSearch;
   /** This seat's own peer cursor. */
   get myPeer(): PeerCursor {
     return PeerCursor.myCursor;
@@ -999,17 +1046,9 @@ export class ChatInputComponent {
    */
   onInput() {
     this.openUp();
-    if (!this.writingNoticeRest.pending() && this.previousWritingLength <= this.text.length) {
-      let sendTo: string | undefined;
-      if (this.isDirect) {
-        const object = this.objectStore.get(this.sendTo);
-        if (object instanceof PeerCursor) {
-          const peer = PeerContext.parse(object.peerId);
-          if (peer) sendTo = peer.peerId;
-        }
-      }
-      callWritingAMessage(this.chatTabidentifier(), sendTo, this.sendFrom);
-      this.writingNoticeRest();
+    if (!this.writingNotice.resting && this.previousWritingLength <= this.text.length) {
+      const sendTo = this.isDirect ? writingNoticePeerOf(this.sendTo) : undefined;
+      if (sendTo !== null) this.writingNotice.tell(this.chatTabidentifier(), sendTo, this.sendFrom);
     }
     this.previousWritingLength = this.text.length;
     this.calcFitHeight();
@@ -1121,7 +1160,7 @@ export class ChatInputComponent {
 
   /** Opens the stamps over their button in the bar, the one picked going in at the caret. */
   protected openStamps(anchor: EventTarget | null): void {
-    if (!(anchor instanceof Element)) return;
+    if (!isElementNode(anchor)) return;
     this.stampPicker.toggle(anchor, 'line', (stampId) => this.putStamp(stampId), 'end', 'up');
   }
 
@@ -1202,6 +1241,20 @@ export class ChatInputComponent {
   calcFitHeight() {
     if (this.dense() && this.putIn() && this.text.length > 0) return;
     this.textField()?.refit();
+  }
+
+  /**
+   * Fits the box to its line again as the dense layout is turned on or off. The height the plain box
+   * was fitted to is written on the box itself, and would hold it at the height of the layout it was
+   * fitted in until something is typed. The box is left as it is when the input is first drawn.
+   */
+  private refitAcrossLayouts(): void {
+    let wasDense: boolean | null = null;
+    effect(() => {
+      const dense = this.denseLayout.active();
+      if (wasDense !== null && wasDense !== dense) untracked(() => this.kickCalcFitHeight());
+      wasDense = dense;
+    });
   }
 
   /**

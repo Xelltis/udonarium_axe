@@ -27,6 +27,17 @@ export interface EdgeDetailAnchor {
   readonly top: number;
 }
 
+/**
+ * The part of the screen whose edges the details stand against: the table's, which panels docked at
+ * the sides of the screen leave it, so that no detail is drawn over them.
+ */
+export interface EdgeDetailArea {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
 const EDGES: readonly EdgeDetailEdge[] = ['bottom', 'left', 'top', 'right'];
 
 /** The edges carry the same headings the ticker and the four-way menus already use. */
@@ -99,15 +110,14 @@ function centerAcrossAxis(extent: number, length: number, inset: number, farEdge
 }
 
 /**
- * Where to place a panel that is rotated about its top left corner, so that the box it
- * ends up covering sits centred on its edge and clear of the screen edge by {@link EDGE_DETAIL_INSET_PX}.
+ * Where to place a panel that is rotated about its top left corner, so that the box it ends up
+ * covering sits centred on its edge of the area, and clear of that edge by {@link EDGE_DETAIL_INSET_PX}.
  */
 export function edgeDetailAnchor(
   seat: EdgeDetailSeat,
   panelWidth: number,
   panelHeight: number,
-  viewportWidth: number,
-  viewportHeight: number,
+  area: EdgeDetailArea,
   inset: number = EDGE_DETAIL_INSET_PX
 ): EdgeDetailAnchor {
   const width = Math.max(0, panelWidth);
@@ -119,18 +129,18 @@ export function edgeDetailAnchor(
 
   const alongCenter = centerAlongAxis(
     horizontal ? visualWidth : visualHeight,
-    horizontal ? viewportWidth : viewportHeight,
+    horizontal ? area.width : area.height,
     seat.alongEdgeRatio
   );
   const acrossCenter = centerAcrossAxis(
     horizontal ? visualHeight : visualWidth,
-    horizontal ? viewportHeight : viewportWidth,
+    horizontal ? area.height : area.width,
     Math.max(0, inset),
     isFarEdge(seat.edge)
   );
 
-  const visualLeft = (horizontal ? alongCenter : acrossCenter) - visualWidth / 2;
-  const visualTop = (horizontal ? acrossCenter : alongCenter) - visualHeight / 2;
+  const visualLeft = area.left + (horizontal ? alongCenter : acrossCenter) - visualWidth / 2;
+  const visualTop = area.top + (horizontal ? acrossCenter : alongCenter) - visualHeight / 2;
 
   // Rotating about the top left corner moves the box away from its anchor, so put that back.
   switch (seat.rotationDegrees) {

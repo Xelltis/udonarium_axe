@@ -1,3 +1,4 @@
+import { LONGEST_PICTURE_PX } from '@axe/infrastructure/table-3d/table-3d-port';
 import { TABLE_3D_QUALITY, table3dQualityOf } from '@axe/infrastructure/table-3d/table-3d-quality';
 
 describe('the qualities the table is drawn at', () => {
@@ -27,5 +28,12 @@ describe('the qualities the table is drawn at', () => {
       expect(TABLE_3D_QUALITY[quality]).toMatchObject({ modelDetail: 'full', standingMotion: true });
     }
     expect(TABLE_3D_QUALITY.light).toMatchObject({ modelDetail: 'plain', standingMotion: false });
+  });
+
+  it('draws a picture laid on the floor no longer than 4096 pixels a side, and 2048 for a screen that draws lightly, under what the card takes', () => {
+    expect(TABLE_3D_QUALITY.high.floorPicturePx).toBe(4096);
+    expect(TABLE_3D_QUALITY.standard.floorPicturePx).toBe(4096);
+    expect(TABLE_3D_QUALITY.light.floorPicturePx).toBe(2048);
+    for (const plan of Object.values(TABLE_3D_QUALITY)) expect(plan.floorPicturePx).toBeLessThan(LONGEST_PICTURE_PX);
   });
 });

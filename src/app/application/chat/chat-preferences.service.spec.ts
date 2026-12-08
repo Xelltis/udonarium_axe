@@ -80,6 +80,27 @@ describe('ChatPreferencesService', () => {
     expect(make().showMessageCount()).toBe(true);
   });
 
+  describe('whether the speaker’s palette stands under the input', () => {
+    it('leaves it out until the reader asks for it', () => {
+      expect(make().paletteUnderInput()).toBe(false);
+    });
+
+    it('keeps the choice either way for the next visit', () => {
+      make().setPaletteUnderInput(true);
+      TestBed.tick();
+      expect(make().paletteUnderInput()).toBe(true);
+
+      make().setPaletteUnderInput(false);
+      TestBed.tick();
+      expect(make().paletteUnderInput()).toBe(false);
+    });
+
+    it('leaves it out for anything kept that is not a plain yes', () => {
+      localStorage.setItem(STORAGE_KEYS.chatPreferences, '{"paletteUnderInput": "yes"}');
+      expect(make().paletteUnderInput()).toBe(false);
+    });
+  });
+
   describe('whether lines are typed into the editor', () => {
     it('starts with the editor for a reader who has not chosen', () => {
       expect(make().richInput()).toBe(true);

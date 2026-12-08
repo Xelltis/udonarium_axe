@@ -16,6 +16,7 @@ import { PieceNameService } from '@axe/application/character/piece-name.service'
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { isDomNode } from '@axe/core/util/dom-node';
 import { observeSize } from '@axe/core/util/observe-size';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { AttachedDocuments } from '@axe/domain/ui/attached-documents';
@@ -274,7 +275,7 @@ export class InventoryRoundViewComponent {
     // the turn order stands in, rather than at every press anywhere on the page.
     const afterDrag = (event: PointerEvent) => {
       const panel = this.host.nativeElement.closest('ui-panel');
-      if (panel && event.target instanceof Node && !panel.contains(event.target)) return;
+      if (panel && isDomNode(event.target) && !panel.contains(event.target)) return;
       (event.view ?? page.defaultView)?.requestAnimationFrame(measure);
     };
     // Listened for in every window the app draws into, as the panel the turn order stands in may be
@@ -451,9 +452,12 @@ export class InventoryRoundViewComponent {
     return one.companions.map((companion) => this.names.shown(companion)).join(', ');
   }
 
-  /** Hands a piece the turn, where this reader may move the round on and it is not its turn already. */
+  /**
+   * Hands a piece the turn, where this reader may give it the turn
+   * (`InventoryRoundService.mayGiveTurnTo`) and it is not its turn already.
+   */
   protected give(identifier: string): void {
-    if (!this.canEdit()) return;
+    if (!this.turns.mayGiveTurnTo(identifier)) return;
     const one = this.laid().find((laid) => laid.kind === 'piece' && laid.piece.identifier === identifier);
     if (one?.kind === 'piece' && one.current) return;
     this.turns.giveTurnTo(identifier);

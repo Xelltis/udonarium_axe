@@ -1,15 +1,17 @@
 @if (shown()) {
   <div
     #bar
-    class="pl-toolbar rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md fixed top-0 left-0 z-150 flex cursor-grab items-center gap-1 border border-solid px-2 py-1.5 [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing"
+    data-screen-edge
+    class="pl-toolbar rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md dense:py-1 fixed top-0 left-0 z-150 flex w-max cursor-grab flex-wrap items-center gap-1 border border-solid px-2 py-1.5 [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing"
     [attr.data-spot]="barSpot"
     [class.max-w-screen]="isCompact()"
-    [class.flex-wrap]="isCompact() || named()"
-    [style.max-width]="named() ? mostWidth : null"
+    [style.max-width]="named() && !docked() ? mostWidth : null"
     (draggable.start)="holdBar($event)"
     (draggable.end)="releaseBar()"
     (draggable.cancelled)="releaseBar()"
     appDraggable
+    appTableBound
+    appToolDock="plToolbar"
     appTableTool
     [draggable.unhandle]="'button,.pl-range-dropdown,.pl-first-person-dropdown'"
   >
@@ -46,6 +48,7 @@
 
               @if (rangeOpen()) {
                 <ul
+                  appHangToRoom
                   class="pl-range-dropdown border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md rounded-ui absolute top-[calc(100%+6px)] left-0 z-10 m-0 flex w-48 list-none flex-col gap-0.5 border border-solid p-1 [backdrop-filter:blur(24px)_saturate(1.5)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
                 >
                   @for (item of rangeMenuItems; track item.typeName) {
@@ -84,6 +87,7 @@
 
               @if (firstPersonOpen()) {
                 <ul
+                  appHangToRoom
                   class="pl-first-person-dropdown border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md rounded-ui absolute top-[calc(100%+6px)] left-0 z-10 m-0 flex max-h-64 w-48 list-none flex-col gap-0.5 overflow-y-auto border border-solid p-1 [backdrop-filter:blur(24px)_saturate(1.5)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
                 >
                   @for (seat of firstPersonSeats(); track seat.identifier) {
@@ -102,7 +106,7 @@
           @case ('turnIndicator') {
             @if (turnIndicator(); as turn) {
               <span
-                class="border-ui-border-panel text-ui-muted flex h-8 shrink-0 items-center gap-1.5 border-l border-solid pl-2 text-[12px]"
+                class="border-ui-border-panel text-ui-muted dense:h-7 flex h-8 shrink-0 items-center gap-1.5 border-l border-solid pl-2 text-[12px]"
                 data-testid="pl-turn"
                 [class.w-36]="!turn.bySide"
                 [class.w-52]="turn.bySide"
@@ -173,7 +177,7 @@
             @if (activeCharacter(); as character) {
               <button
                 type="button"
-                class="rounded-ui-sm bg-ui-accent-bg text-ui-accent hover:bg-ui-menu-hover flex h-8 max-w-44 cursor-pointer items-center gap-1.5 border-none px-1.5 transition-colors"
+                class="rounded-ui-sm bg-ui-accent-bg text-ui-accent hover:bg-ui-menu-hover dense:h-7 flex h-8 max-w-44 cursor-pointer items-center gap-1.5 border-none px-1.5 transition-colors"
                 [attr.data-spot]="spotOf(entry)"
                 [title]="'feature.plTools.active.openChatPalette' | transloco: { name: character.name }"
                 [attr.data-guide-label]="'feature.plTools.active.openChatPalette' | transloco: { name: character.name }"

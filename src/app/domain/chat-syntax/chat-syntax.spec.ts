@@ -104,6 +104,24 @@ describe('scanChatSyntax', () => {
     expect(textsOf(scan, 'sweep')).toEqual(['&&毒-']);
   });
 
+  it('reads a command aimed at a set where it was typed, the letters of the set in its marker', () => {
+    const scan = scanChatSyntax('呪歌 sta:MP-1 tc&呪歌/防護+2/3 t[前衛]:HP+3');
+
+    expect(textsOf(scan, 'resource')).toEqual(['sta:MP-1', 't[前衛]:HP+3']);
+    expect(markersOf(scan, 'resource')).toEqual(['sta:', 't[前衛]:']);
+    expect(textsOf(scan, 'buff')).toEqual(['tc&呪歌/防護+2/3']);
+    expect(markersOf(scan, 'buff')).toEqual(['tc&', '/', '/']);
+    const [buff] = scan.spans.filter((span) => span.kind === 'buff');
+    expect(buff).toMatchObject({ command: 't&呪歌/防護+2/3', targeted: true });
+  });
+
+  it('reads the lone marks of a set and a draw, each over the whole of its word', () => {
+    const scan = scanChatSyntax('2d6+5 命中 ta:範囲 ta:rand2 x');
+
+    expect(textsOf(scan, 'aim')).toEqual(['ta:範囲', 'ta:rand2']);
+    expect(textsOf(scan, 'roll')).toEqual(['2d6+5']);
+  });
+
   it('reads a sweep with the s that keeps it secret, in either case', () => {
     const scan = scanChatSyntax('s&&毒- S&&呪い-');
     expect(textsOf(scan, 'sweep')).toEqual(['s&&毒-', 'S&&呪い-']);

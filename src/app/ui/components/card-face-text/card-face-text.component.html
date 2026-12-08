@@ -1,12 +1,21 @@
 @if (visibleText()) {
   <div
-    class="pointer-events-none absolute inset-0 z-2 flex items-center justify-center overflow-hidden text-center leading-[1.65] wrap-anywhere whitespace-pre-line"
+    class="pointer-events-none absolute inset-0 z-2 flex items-center justify-center overflow-hidden text-center leading-[1.65] wrap-anywhere"
+    [class.whitespace-pre-line]="!formatted()"
     [style.color]="fontColor()"
     [style.font-size.px]="fontSize()"
     [style.padding.px]="padding()"
     [style.transform]="transformCss()"
   >
-    <!-- Keep ruby and surrounding text in one inline formatting context instead of separate flex items. -->
-    <span [innerHTML]="decoratedText() | safe: 'html'"></span>
+    @if (formatted()) {
+      <div
+        class="note-formatted note-formatted-compact max-w-full min-w-0"
+        data-formatted
+        [innerHTML]="decoratedText() | safe: 'html'"
+      ></div>
+    } @else {
+      <!-- Keep ruby and surrounding text in one inline formatting context instead of separate flex items. -->
+      <span [innerHTML]="decoratedText() | safe: 'html'"></span>
+    }
   </div>
 }

@@ -118,7 +118,8 @@ export class TableCameraService implements TableScreen {
       was.width === layout.width &&
       was.height === layout.height &&
       was.boardWidth === layout.boardWidth &&
-      was.boardHeight === layout.boardHeight
+      was.boardHeight === layout.boardHeight &&
+      was.frameWidth === layout.frameWidth
     ) {
       return;
     }

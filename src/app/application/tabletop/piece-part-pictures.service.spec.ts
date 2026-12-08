@@ -153,6 +153,24 @@ describe('PiecePartPicturesService', () => {
     }
   });
 
+  it('draws the body again as a resource deep in a part’s sheet runs out, nobody saying so', async () => {
+    const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+    const { body, part } = bodyWithPart();
+    part.partLayer = writePartLayer({ x: 0.5, y: 0.2, width: 0.3, order: 1 });
+    await settle();
+    const shown = computed(() => pictures.pictureOf(body));
+    shown();
+    expect(drawn).toHaveLength(1);
+    expect(drawn[0].looks[0].lost).toBe(false);
+
+    part.detailDataElement!.getFirstElementByName('HP')!.currentValue = 0;
+    await settle();
+    shown();
+
+    expect(drawn).toHaveLength(2);
+    expect(drawn[1].looks[0].lost).toBe(true);
+  });
+
   it('draws a piece put back under the same identifier from the piece as it now is, not the one taken out', () => {
     const { body, part } = bodyWithPart();
     part.partLayer = writePartLayer({ x: 0.5, y: 0.2, width: 0.3, order: 1 });

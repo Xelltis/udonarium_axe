@@ -54,7 +54,7 @@ export class PieceResetService {
    * where the room sends notices of rounds; in a room that sends those nowhere it is written for
    * this seat alone, so whoever reset still reads what went and may take it back, and nobody else is
    * told against the room's choice. Nothing is done, and null comes back, for a seat that may not
-   * edit the table.
+   * edit the table; a piece it may not handle (`RolePermissionService.canHandle`) is passed over.
    */
   run(
     pieces: readonly GameCharacter[],
@@ -62,9 +62,10 @@ export class PieceResetService {
     report: (count: ResetCount) => string | null
   ): ResetCount | null {
     if (!this.rolePermission.canEditTabletop()) return null;
+    const handled = pieces.filter((piece) => this.rolePermission.canHandle(piece));
     const recorder = new ResetRecorder();
-    recorder.watch(pieces);
-    const count = resetAcross(pieces, request, this.statusAilments.ailments());
+    recorder.watch(handled);
+    const count = resetAcross(handled, request, this.statusAilments.ailments());
     const text = report(count);
     const posted = text ? this.reportTo(text) : null;
     const record = recorder.finish();

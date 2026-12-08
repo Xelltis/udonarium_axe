@@ -2,7 +2,16 @@ import { REPLAY_STAGE_FADE_MS, stageFigureRect, stageFiguresAt } from '@axe/doma
 import type { ReplayStageFigure } from '@axe/domain/replay/video/replay-video-timeline';
 
 function figure(id: string, left: number, partial: Partial<ReplayStageFigure> = {}): ReplayStageFigure {
-  return { id, imageIdentifier: `face-${id}`, left, isActive: false, isFlipped: false, isLeaving: false, ...partial };
+  return {
+    id,
+    imageIdentifier: `face-${id}`,
+    left,
+    isActive: false,
+    isFlipped: false,
+    isLeaving: false,
+    pictureEffects: '',
+    ...partial,
+  };
 }
 
 const frame = { width: 1920, height: 1080, portraitHeight: 900 };

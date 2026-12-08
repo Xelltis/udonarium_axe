@@ -1319,6 +1319,24 @@ describe('ResourceEditProcessor', () => {
       });
     });
 
+    it('takes a command as often as a line goes to the piece, as a draw that repeats sends it', async () => {
+      const rolling = new ResourceEditProcessor(
+        DiceBot.diceRollAsync.bind(DiceBot),
+        DiceBot.loadGameSystemAsync.bind(DiceBot)
+      );
+      const ogre = GameCharacter.create('オーガ', 1, '');
+      const goblin = GameCharacter.create('ゴブリン', 1, '');
+      const drawn = [ogre, goblin, ogre];
+
+      await rolling.checkResourceEditCommand(
+        speak('t:HP-5'),
+        drawn.map((object) => ({ text: 't:HP-5', object }))
+      );
+
+      expect(ogre.status.getValue('HP', 'now')).toBe(190);
+      expect(goblin.status.getValue('HP', 'now')).toBe(195);
+    });
+
     it('says which command it could not work out', async () => {
       mockDiceRollAsync.mockResolvedValue({ id: 'DiceBot', result: '', isSecret: false });
 

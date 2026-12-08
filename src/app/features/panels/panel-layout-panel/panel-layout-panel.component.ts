@@ -1,7 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ChatOfferSendRefusal, ChatOfferService } from '@axe/application/chat/chat-offer.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { transientSignal } from '@axe/application/ui/transient-signal';
+import { mayHandRound } from '@axe/domain/chat/chat-offer';
 import {
   defaultPanelLayoutName,
   MAX_PANEL_LAYOUT_NAME,
@@ -21,7 +25,9 @@ type RowAsk = { readonly id: string; readonly act: 'keepOver' | 'forget' | 'rena
  * The panel a seat keeps arrangements of the room's panels from: a name and a button to keep the
  * panels standing now, and under them the arrangements kept, each brought back by a press of its
  * name, with buttons to keep the panels standing now over it, to rename it and to stop keeping it.
- * Keeping over one and forgetting one ask first, in the row itself.
+ * Keeping over one and forgetting one ask first, in the row itself. A row hands its arrangement round
+ * the chat for the others to take, and once an arrangement was taken from the chat, the panels that
+ * stood before can be brought back from here.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,6 +40,8 @@ export class PanelLayoutPanelComponent {
   protected readonly layouts = inject(PanelLayoutService);
   private readonly panel = inject(PanelService);
   private readonly t = inject(TRANSLATE_FN);
+  private readonly chatOffers = inject(ChatOfferService);
+  private readonly rolePermission = inject(RolePermissionService);
 
   protected readonly maxName = MAX_PANEL_LAYOUT_NAME;
   protected readonly max = MAX_PANEL_LAYOUTS;
@@ -51,6 +59,14 @@ export class PanelLayoutPanelComponent {
   protected readonly asked = signal<RowAsk | null>(null);
   /** The name being typed for the arrangement that is being renamed. */
   protected readonly renamed = signal('');
+
+  /** How handing the last arrangement round went: the one handed round, or why it went nowhere. */
+  protected readonly handed = transientSignal<
+    { readonly name: string } | { readonly refused: ChatOfferSendRefusal } | null
+  >(null, 4000);
+
+  /** Whether this seat's role may hand an arrangement round the chat. */
+  protected readonly mayHandRound = computed(() => mayHandRound('panelLayout', this.rolePermission.role()));
 
   protected sizeOf(layout: PanelLayout): number {
     return panelLayoutSize(layout);
@@ -75,6 +91,18 @@ export class PanelLayoutPanelComponent {
   protected apply(layout: PanelLayout): void {
     this.asked.set(null);
     this.layouts.apply(layout.id, () => this.panel.standingFrame?.raise());
+  }
+
+  /** Hands an arrangement round the chat being read, for the others to bring their screens to. */
+  protected handRound(layout: PanelLayout): void {
+    const words = this.t('feature.chatOffer.words.panelLayout', { name: layout.name, count: panelLayoutSize(layout) });
+    const result = this.chatOffers.handRound('panelLayout', this.layouts.offerOf(layout), words);
+    this.handed.show('sent' in result ? { name: layout.name } : result);
+  }
+
+  /** Brings back the panels that stood before an arrangement was taken from the chat, this panel's frame in front once they stand. */
+  protected putBack(): void {
+    this.layouts.putBack(() => this.panel.standingFrame?.raise());
   }
 
   protected ask(layout: PanelLayout, act: RowAsk['act']): void {

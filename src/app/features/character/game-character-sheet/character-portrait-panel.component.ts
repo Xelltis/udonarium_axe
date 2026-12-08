@@ -187,6 +187,7 @@ export class CharacterPortraitPanelComponent {
       width: 350,
       height: 250,
       title: this.translateFn('feature.inventory.sheet.imageCopyTitle', { name: char.name }),
+      about: char,
     };
     const component = this.panelService.open<ImportCharacterImgComponent>(ImportCharacterImgComponent, option);
     component.tabletopObject = char;

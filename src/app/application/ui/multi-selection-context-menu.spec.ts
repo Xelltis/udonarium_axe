@@ -3,12 +3,16 @@ import {
   buildMultiSelectionContextMenu,
   tryBuildMultiSelectionContextMenu,
 } from '@axe/application/ui/multi-selection-context-menu';
+import { type PictureEffectChanger } from '@axe/application/ui/picture-effect-context-menu';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { PICTURE_EFFECT_PRESETS } from '@axe/domain/character/picture-effect';
 import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
+import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { beMyself } from '@axe/testing/peer-context-stub';
 
@@ -16,6 +20,8 @@ const t = ((key: string, params?: Record<string, unknown>) => {
   if (params?.count != null) return `${key}(${params.count})`;
   return key;
 }) as Parameters<typeof buildMultiSelectionContextMenu>[1]['t'];
+/** A seat that may handle everything selected, as every seat but a guest may while the room keeps nobody back. */
+const handlesAll = () => true;
 
 function makeObj(id: string, opts: { isLock?: boolean } = {}): TabletopObject {
   const cloneCalls = { x: 0, y: 0 };
@@ -68,13 +74,40 @@ describe('buildMultiSelectionContextMenu', () => {
     const selection = new SelectionSignalService();
     const objs = [makeObj('a'), makeObj('b'), makeObj('c')];
     selection.replaceSelection(['a', 'b', 'c']);
-    const menu = buildMultiSelectionContextMenu(objs, { t, selectionSignalService: selection, gridSize: 50 });
+    const menu = buildMultiSelectionContextMenu(objs, {
+      t,
+      selectionSignalService: selection,
+      gridSize: 50,
+      mayHandle: handlesAll,
+    });
 
     expect(menu[0].name).toContain('countLabel(3)');
     expect(menu[1]).toBe(ContextMenuSeparator);
     expect((menu[2] as ContextMenuAction).name).toContain('copyAll');
     expect((menu[3] as ContextMenuAction).name).toContain('moveAllGraveyard');
     expect((menu[5] as ContextMenuAction).name).toContain('clear');
+  });
+
+  it('copies and puts away only what the seat may handle, and offers neither where it may handle none', () => {
+    const selection = new SelectionSignalService();
+    const mine = makeObj('mine');
+    const theirs = makeObj('theirs');
+    selection.replaceSelection(['mine', 'theirs']);
+    const mayHandle = (object: TabletopObject) => object === mine;
+    const deps = { t, selectionSignalService: selection, gridSize: 50, mayHandle };
+    const putIn = (object: TabletopObject) => (object as unknown as { lastSetLocation?: string }).lastSetLocation;
+
+    (buildMultiSelectionContextMenu([mine, theirs], deps)[2] as ContextMenuAction).action?.();
+    expect([...selection.selectedObjects()]).toEqual(['mine-clone']);
+    (buildMultiSelectionContextMenu([mine, theirs], deps)[3] as ContextMenuAction).action?.();
+    expect([putIn(mine), putIn(theirs)]).toEqual(['graveyard', undefined]);
+
+    const none = buildMultiSelectionContextMenu([theirs, makeObj('also-theirs')], deps);
+    expect(none.map((entry) => entry.name)).toEqual([
+      'feature.tabletop.selection.countLabel(2)',
+      '',
+      'feature.tabletop.selection.clear',
+    ]);
   });
 
   it('clears the selection from the clear action', () => {
@@ -84,6 +117,7 @@ describe('buildMultiSelectionContextMenu', () => {
       t,
       selectionSignalService: selection,
       gridSize: 50,
+      mayHandle: handlesAll,
     });
     const clearAction = menu[5] as ContextMenuAction;
     clearAction.action?.();
@@ -96,7 +130,12 @@ describe('buildMultiSelectionContextMenu', () => {
     (one as unknown as { parent: unknown }).parent = table;
     const selection = new SelectionSignalService();
     selection.replaceSelection(['a']);
-    const menu = buildMultiSelectionContextMenu([one], { t, selectionSignalService: selection, gridSize: 50 });
+    const menu = buildMultiSelectionContextMenu([one], {
+      t,
+      selectionSignalService: selection,
+      gridSize: 50,
+      mayHandle: handlesAll,
+    });
 
     (menu[2] as ContextMenuAction).action?.();
 
@@ -115,7 +154,12 @@ describe('buildMultiSelectionContextMenu', () => {
     copiedByHand(arm);
     const selection = new SelectionSignalService();
     selection.replaceSelection([body.identifier, arm.identifier]);
-    const menu = buildMultiSelectionContextMenu([body, arm], { t, selectionSignalService: selection, gridSize: 50 });
+    const menu = buildMultiSelectionContextMenu([body, arm], {
+      t,
+      selectionSignalService: selection,
+      gridSize: 50,
+      mayHandle: handlesAll,
+    });
 
     (menu[2] as ContextMenuAction).action?.();
 
@@ -132,11 +176,99 @@ describe('buildMultiSelectionContextMenu', () => {
     const a = makeObj('a');
     const b = makeObj('b', { isLock: true });
     selection.replaceSelection(['a', 'b']);
-    const menu = buildMultiSelectionContextMenu([a, b], { t, selectionSignalService: selection, gridSize: 50 });
+    const menu = buildMultiSelectionContextMenu([a, b], {
+      t,
+      selectionSignalService: selection,
+      gridSize: 50,
+      mayHandle: handlesAll,
+    });
     const moveAll = menu[3] as ContextMenuAction;
     moveAll.action?.();
     expect((a as unknown as { lastSetLocation?: string }).lastSetLocation).toBe('graveyard');
     expect((b as unknown as { lastSetLocation?: string }).lastSetLocation).toBeUndefined();
+  });
+
+  describe('a picture laid on the floor among the selection', () => {
+    let table: GameTable;
+
+    beforeEach(() => {
+      table = new GameTable();
+      table.initialize();
+    });
+
+    afterEach(() => table.destroy());
+
+    /** A picture on the table, copied by hand as a piece is: happy-dom refuses the dotted names a copy is made through. */
+    function laidOnTable(name: string): FloorPicture {
+      const picture = FloorPicture.create(name, 'map', 2, 2);
+      table.appendChild(picture);
+      vi.spyOn(picture, 'clone').mockImplementation(() => FloorPicture.create(name, 'map', 2, 2) as never);
+      return picture;
+    }
+
+    it('stays where it lies as the rest go to the graveyard', () => {
+      const picture = laidOnTable('地図');
+      const piece = makeObj('a');
+      const selection = new SelectionSignalService();
+      selection.replaceSelection([picture.identifier, 'a']);
+      const menu = buildMultiSelectionContextMenu([picture, piece], {
+        t,
+        selectionSignalService: selection,
+        gridSize: 50,
+        mayHandle: handlesAll,
+      });
+
+      (menu[3] as ContextMenuAction).action?.();
+
+      expect(picture.location.name).toBe('table');
+      expect((piece as unknown as { lastSetLocation?: string }).lastSetLocation).toBe('graveyard');
+    });
+
+    it('is copied while its table has room for one more, and not once the table holds as many as it may', () => {
+      const picture = laidOnTable('地図');
+      for (let more = 1; more < MAX_FLOOR_PICTURES - 1; more++)
+        table.appendChild(FloorPicture.create('敷物', 'rug', 1, 1));
+      const selection = new SelectionSignalService();
+      selection.replaceSelection([picture.identifier]);
+      const copyAll = () =>
+        (
+          buildMultiSelectionContextMenu([picture], {
+            t,
+            selectionSignalService: selection,
+            gridSize: 50,
+            mayHandle: handlesAll,
+          })[2] as ContextMenuAction
+        ).action?.();
+
+      copyAll();
+      expect(table.floorPictures).toHaveLength(MAX_FLOOR_PICTURES);
+
+      copyAll();
+      expect(table.floorPictures).toHaveLength(MAX_FLOOR_PICTURES);
+    });
+
+    it('copies several one after another while their table has room, and says once that the rest were left out', () => {
+      const pictures = [laidOnTable('東'), laidOnTable('西'), laidOnTable('南')];
+      while (table.floorPictures.length < MAX_FLOOR_PICTURES - 1)
+        table.appendChild(FloorPicture.create('敷物', 'rug', 1, 1));
+      const piece = makeObj('a');
+      const selection = new SelectionSignalService();
+      selection.replaceSelection([...pictures.map((picture) => picture.identifier), 'a']);
+      const full = vi.fn();
+      const menu = buildMultiSelectionContextMenu([...pictures, piece], {
+        t,
+        selectionSignalService: selection,
+        gridSize: 50,
+        mayHandle: handlesAll,
+        tellNoRoomForFloorPictures: full,
+      });
+
+      (menu[2] as ContextMenuAction).action?.();
+
+      expect(table.floorPictures).toHaveLength(MAX_FLOOR_PICTURES);
+      expect(selection.selectedObjects().has('a-clone')).toBe(true);
+      expect(full).toHaveBeenCalledTimes(1);
+    });
   });
 });
 
@@ -162,6 +294,7 @@ describe('the dice among a selection', () => {
       t,
       selectionSignalService: selection,
       gridSize: 50,
+      mayHandle: handlesAll,
       rollDice: () => undefined,
     });
 
@@ -176,6 +309,7 @@ describe('the dice among a selection', () => {
       t,
       selectionSignalService: selection,
       gridSize: 50,
+      mayHandle: handlesAll,
       diceOwners: owners,
       storeDice: () => undefined,
     });
@@ -193,6 +327,7 @@ describe('the dice among a selection', () => {
       t,
       selectionSignalService: selection,
       gridSize: 50,
+      mayHandle: handlesAll,
       diceOwners: owners,
       storeDice: (dice, owner) => stored.push({ count: dice.length, owner }),
     });
@@ -217,6 +352,7 @@ describe('the dice among a selection', () => {
         t,
         selectionSignalService: new SelectionSignalService(),
         gridSize: 50,
+        mayHandle: handlesAll,
         rollDice: () => undefined,
         diceOwners: owners,
         storeDice: () => undefined,
@@ -247,6 +383,7 @@ describe('the dice among a selection', () => {
       t,
       selectionSignalService: selection,
       gridSize: 50,
+      mayHandle: handlesAll,
       rollDice: () => undefined,
       diceOwners: owners,
       storeDice: () => undefined,
@@ -263,12 +400,114 @@ describe('the dice among a selection', () => {
       t,
       selectionSignalService: selection,
       gridSize: 50,
+      mayHandle: handlesAll,
       storeDice: () => undefined,
     });
 
     expect(menu.map((entry) => (entry as ContextMenuAction).name)).not.toContain(
       'feature.tabletop.selection.storeAllDice(1)'
     );
+  });
+});
+
+describe('the effects on the pictures of the characters among a selection', () => {
+  const created: GameCharacter[] = [];
+  const PICTURE_EFFECTS = 'feature.character.pictureEffect.menu';
+
+  function character(name: string, pictureEffects = ''): GameCharacter {
+    const made = GameCharacter.create(name, 1, '');
+    made.pictureEffects = pictureEffects;
+    created.push(made);
+    return made;
+  }
+
+  /** A changer that lets the pieces given be changed, writing a state's code and taking every effect off as the service does. */
+  function changer(mayChange: (piece: GameCharacter) => boolean): PictureEffectChanger {
+    return {
+      mayChange,
+      applyPreset: (piece, preset) => {
+        piece.pictureEffects = PICTURE_EFFECT_PRESETS.find((one) => one.id === preset)!.code;
+      },
+      clear: (piece) => (piece.pictureEffects = ''),
+    };
+  }
+
+  function menuOf(objects: TabletopObject[], pictureEffects?: PictureEffectChanger): ContextMenuAction[] {
+    return buildMultiSelectionContextMenu(objects, {
+      t,
+      selectionSignalService: new SelectionSignalService(),
+      gridSize: 50,
+      mayHandle: handlesAll,
+      pictureEffects,
+    });
+  }
+
+  const entryOf = (menu: ContextMenuAction[], name: string) =>
+    menu.find((entry) => (entry as ContextMenuAction).name === name) as ContextMenuAction | undefined;
+
+  afterEach(() => {
+    for (const one of created.splice(0)) one.destroy();
+  });
+
+  it('lays a state on every character that may be changed, passing over the rest and what is no character', () => {
+    const [hero, part, villain] = [character('勇者'), character('頭'), character('魔王', 'color:mono')];
+    const menu = menuOf(
+      [hero, part, villain, makeObj('a')].map((one) => one as unknown as TabletopObject),
+      changer((one) => one !== part)
+    );
+
+    entryOf(entryOf(menu, PICTURE_EFFECTS)!.subActions!, 'feature.character.pictureEffect.preset.poison')!.action!();
+
+    expect([hero, part, villain].map((one) => one.pictureEffects)).toEqual([
+      'blink:flash/green',
+      '',
+      'blink:flash/green',
+    ]);
+  });
+
+  it('takes the effects off every character that may be changed', () => {
+    const [hero, kept] = [character('勇者', 'glow:yellow'), character('他人のコマ', 'motion:sway')];
+    const menu = menuOf(
+      [hero, kept] as unknown as TabletopObject[],
+      changer((one) => one === hero)
+    );
+
+    entryOf(entryOf(menu, PICTURE_EFFECTS)!.subActions!, 'feature.character.pictureEffect.clear')!.action!();
+
+    expect([hero.pictureEffects, kept.pictureEffects]).toEqual(['', 'motion:sway']);
+  });
+
+  it('offers it apart from the rest of the menu, and before copying the selection', () => {
+    const names = menuOf(
+      [character('勇者'), character('魔王')] as unknown as TabletopObject[],
+      changer(() => true)
+    ).map((entry) => (entry as ContextMenuAction).name);
+
+    expect(names.indexOf(PICTURE_EFFECTS)).toBeGreaterThan(-1);
+    expect(names.indexOf(PICTURE_EFFECTS)).toBeLessThan(names.indexOf('feature.tabletop.selection.copyAll'));
+  });
+
+  it('offers nothing where no character among them may be changed, none is among them, or they are not offered', () => {
+    const pieces = [character('勇者'), character('魔王')] as unknown as TabletopObject[];
+    const names = (menu: ContextMenuAction[]) => menu.map((entry) => (entry as ContextMenuAction).name);
+
+    expect(
+      names(
+        menuOf(
+          pieces,
+          changer(() => false)
+        )
+      )
+    ).not.toContain(PICTURE_EFFECTS);
+    expect(
+      names(
+        menuOf(
+          [makeObj('a'), makeObj('b')],
+          changer(() => true)
+        )
+      )
+    ).not.toContain(PICTURE_EFFECTS);
+    expect(names(menuOf(pieces))).not.toContain(PICTURE_EFFECTS);
   });
 });
 
@@ -279,7 +518,14 @@ describe('tryBuildMultiSelectionContextMenu', () => {
     const objectStore = ObjectStore.instance;
     const obj = makeObj('a');
     expect(
-      tryBuildMultiSelectionContextMenu({ self: obj, selectionSignalService: selection, objectStore, t, gridSize: 50 })
+      tryBuildMultiSelectionContextMenu({
+        self: obj,
+        selectionSignalService: selection,
+        objectStore,
+        t,
+        gridSize: 50,
+        mayHandle: handlesAll,
+      })
     ).toBeNull();
   });
 
@@ -295,6 +541,7 @@ describe('tryBuildMultiSelectionContextMenu', () => {
         objectStore,
         t,
         gridSize: 50,
+        mayHandle: handlesAll,
       })
     ).toBeNull();
   });

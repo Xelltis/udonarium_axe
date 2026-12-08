@@ -14,8 +14,9 @@ import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
  * - `story`: what was said and staged — lines, dice, chapters, scenes, music, cut-ins, turns, votes
  * - `board`: what happened to the pieces — moves, arrivals, removals, flips, rolls, values, effects
  * - `system`: the running of the room — joins, roles, owners, locks, looks, bare edits
- * - `hidden`: what only rebuilds the board — the parts of a piece arriving with it, and the cue
- *   for a change of value that is already recorded as that change
+ * - `hidden`: what only rebuilds the board — the parts of a piece arriving with it, the cue for a
+ *   change of value that is already recorded as that change, and whatever is flagged as the board's
+ *   alone (`REPLAY_CAUGHT_UP_FLAG`)
  */
 export const ReplayEventCategory = {
   Story: 'story',
@@ -58,9 +59,19 @@ export const REPLAY_PART_FLAG = 'part';
 /**
  * The detail flag that marks what belongs to the board, not the story: a chat line said before
  * recording began, or told already, handed over only later, as a room server does with a tab that
- * comes into view, and what a room server takes away of its own accord.
+ * comes into view; what a room server takes away of its own accord; and a bare change to what the
+ * board is drawn from, which the standard detail keeps only so the board can be rebuilt with it, such
+ * as a piece going into stealth. Every version that reads format 4 knows the flag and lists nothing
+ * flagged with it, so a recording carrying such changes reads the same in a version older than them.
  */
 export const REPLAY_CAUGHT_UP_FLAG = 'caughtUp';
+
+/**
+ * The detail flag that marks a change of value whose number is kept from floating over its piece, as
+ * the item asked when it was recorded, so the video floats no number for it either. A recording made
+ * before the flag floats every number.
+ */
+export const REPLAY_HIDDEN_NUMBER_FLAG = 'hidesNumber';
 
 /**
  * Where an event belongs when the session is read back or turned into a video.
@@ -79,10 +90,26 @@ export function replayEventCategory(event: ReplayEvent): ReplayEventCategory {
 
 /**
  * Whether the viewer is shown the event as one of the session's lines, as the player stops on and
- * the log lists: one they may see, and no part of a piece or line kept to the board.
+ * the log lists: one they may see, and told as a line ({@link isToldReplayEvent}).
  */
 export function isShownReplayEvent(event: ReplayEvent, viewer: ReplayViewer): boolean {
-  return canViewReplayEvent(event, viewer) && replayEventCategory(event) !== ReplayEventCategory.Hidden;
+  return canViewReplayEvent(event, viewer) && isToldReplayEvent(event);
+}
+
+/**
+ * Whether an event is told as one of the session's lines to whoever may see it, rather than kept for
+ * the board alone, as the parts arriving with a piece and a change kept to rebuild the board are.
+ */
+export function isToldReplayEvent(event: ReplayEvent): boolean {
+  return replayEventCategory(event) !== ReplayEventCategory.Hidden;
+}
+
+/**
+ * How many of a run of events are told as lines ({@link isToldReplayEvent}): the count a recording
+ * goes by, as the recording pill shows it while it is made and the list of recordings once it is kept.
+ */
+export function countToldReplayEvents(events: readonly ReplayEvent[]): number {
+  return events.reduce((count, event) => (isToldReplayEvent(event) ? count + 1 : count), 0);
 }
 
 /** Whether a chat line was written by the tool rather than by anyone at the table, as the chat itself tells them apart. */
@@ -106,6 +133,13 @@ export const REPLAY_PARTS_FLAGGED_SINCE_FORMAT = 3;
 
 /** The first format whose recorder keeps a line to those who could read its tab. */
 export const REPLAY_TAB_VIEWS_SINCE_FORMAT = 4;
+
+/**
+ * The first format whose recorder tells the whole room a line naming a piece in passing, as whose turn
+ * it is, leaving the name in it to be kept as the recording is read back; an earlier one kept the whole
+ * line to those who could see the piece.
+ */
+export const REPLAY_PASSING_NAMES_SINCE_FORMAT = 5;
 
 /** Whether an object was part of a piece at a point in a recording. */
 export type ReplayPartJudge = (identifier: string, seq: number) => boolean;

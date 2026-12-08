@@ -1,7 +1,9 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { clamp } from '@axe/core/util/clamp';
+import type { TableRange } from '@axe/domain/ui/panel-dock';
 
 export interface WidgetSpot {
   left: number;
@@ -37,6 +39,7 @@ export function parseWidgetLayout(raw: string | null): WidgetLayout {
 
 @Injectable({ providedIn: 'root' })
 export class WidgetLayoutService {
+  private readonly dock = inject(PanelDockService);
   private layout: Record<string, WidgetSpot> = { ...parseWidgetLayout(readLocal(STORAGE_KEYS.widgetLayout)) };
 
   /** Where a widget was last left, or null if it has never been moved. */
@@ -63,13 +66,28 @@ export class WidgetLayoutService {
 
   /**
    * A position for a widget of the given size, pulled back so it stays at least 8px inside the
-   * window.
+   * table's part of the screen: the window, less the panels docked at its sides.
    */
   keepInView(spot: WidgetSpot, width: number, height: number): WidgetSpot {
-    const margin = 8;
-    return {
-      left: clamp(spot.left, margin, Math.max(margin, window.innerWidth - width - margin)),
-      top: clamp(spot.top, margin, Math.max(margin, window.innerHeight - height - margin)),
-    };
+    return keepInRange(spot, width, height, this.dock.tableRange(), 8);
   }
+}
+
+/**
+ * A position for a box of the given size, pulled back so it stays at least `margin` inside the
+ * range; one too large for it is kept to its top left.
+ */
+export function keepInRange(
+  spot: WidgetSpot,
+  width: number,
+  height: number,
+  range: TableRange,
+  margin: number
+): WidgetSpot {
+  const left = range.left + margin;
+  const top = range.top + margin;
+  return {
+    left: clamp(spot.left, left, Math.max(left, range.right - width - margin)),
+    top: clamp(spot.top, top, Math.max(top, range.bottom - height - margin)),
+  };
 }

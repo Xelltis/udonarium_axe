@@ -14,30 +14,30 @@
   [style.-webkit-backdrop-filter]="unboxed ? 'none' : null"
   [style.left.px]="left"
   [style.top.px]="top"
-  [style.width]="isShrunk() && activePanel().shrunkToContentWidth() ? 'max-content' : width + 'px'"
+  [style.width]="contentMinimized && activePanel().shrunkToContentWidth() ? 'max-content' : width + 'px'"
   [style.height]="contentMinimized ? 'auto' : isCompact() ? 'calc(100dvh - ' + keyboardInset() + 'px)' : height + 'px'"
-  [style.rotate]="rotationDegrees() + 'deg'"
+  [style.rotate]="drawnRotation() + 'deg'"
   [style.transform-origin]="'center center'"
   [style.max-width]="isFullScreen() && isSideways ? 'none' : null"
   [style.max-height]="isFullScreen() && isSideways ? 'none' : null"
-  [style.zIndex]="isFullScreen() || isCompact() ? '201' : layer() > 0 ? layer() : null"
-  [attr.data-panel-rotation]="rotationDegrees()"
-  [attr.data-z-layer]="layer() > 0 ? layer() : null"
+  [attr.data-panel-rotation]="drawnRotation()"
   [style.opacity]="panelOpacity() < 1 ? panelOpacity() : null"
   tabindex="-1"
   (focusin)="onFocusIn()"
   (focusout)="onFocusOut($event)"
   [style.visibility]="activePanel().invisible ? 'hidden' : ''"
   [style.pointer-events]="activePanel().invisible || frameless ? 'none' : ''"
-  [resizable.disable]="isMinimized() || isShrunk() || isFullScreen() || isCompact() || frameless"
-  [resizable.rotation]="rotationDegrees()"
+  [resizable.disable]="isMinimized() || isShrunk() || isFullScreen() || isCompact() || frameless || !!docking()"
+  [resizable.rotation]="drawnRotation()"
   [draggable.disable]="isCompact()"
+  [draggable.handle]="dragHandle()"
   [resizable.minWidth]="minWidth"
   [resizable.minHeight]="minHeight"
   [draggable.stack]="'.draggable-panel'"
   appDraggable
   appResizable
   #draggablePanel
+  (resizable.start)="raise()"
   (resizable.end)="onPanelResizeEnd()"
   (draggable.start)="onFrameDragStart($event)"
   (draggable.move)="onFrameDragMove($event)"
@@ -69,6 +69,7 @@
     "
     #titleBar
     data-testid="panel-titlebar"
+    (contextmenu)="onTitleBarContextMenu($event)"
     [class.ring-ui-accent]="isDropTarget()"
     [class.ring-2]="isDropTarget()"
     [class.border-transparent!]="contentMinimized || isGhost"
@@ -103,7 +104,7 @@
         }
         <div class="contents" data-panel-frame-controls>
           @for (control of activePanel().panelControls(); track control.icon) {
-            @if (control.shown?.() ?? true) {
+            @if (control.shown?.(activePanel()) ?? true) {
               <panel-bar-button
                 [icon]="control.icon"
                 [label]="control.label"
@@ -116,32 +117,45 @@
           <!--
             Shrunk to its content a panel is as narrow as what it holds, which leaves room for
             the buttons and nothing else: the bar for fading it and the one for filling the
-            screen would both spill out of it.
+            screen would both spill out of it. Docked, a panel is drawn whole and upright in its
+            column, and offers a way off it instead.
           -->
-          @if (!isCompact() && !contentMinimized) {
-            <input
-              type="range"
-              data-testid="panel-transparency"
-              class="mr-1 w-14 cursor-pointer align-middle text-[10px]"
-              min="0"
-              max="100"
-              step="5"
-              [style.--min]="0"
-              [style.--max]="100"
-              [style.--val]="transparency()"
-              [value]="transparency()"
-              [title]="transparencyLabel"
-              (input)="onTransparencyInput($event)"
-              (focus)="onBarFocus(true)"
-              (blur)="onBarFocus(false)"
-            />
+          @if (docking() && !isCompact()) {
             <panel-bar-button
-              icon="remove"
-              [label]="minimizeTitle"
-              [disabled]="isFullScreen()"
-              (press)="toggleMinimize()"
+              icon="picture_in_picture"
+              testId="panel-undock"
+              [label]="undockTitle"
+              (press)="undock()"
             />
-            @if (showsRotation()) {
+          }
+          @if (!isCompact() && !contentMinimized) {
+            @if (!docking()) {
+              <input
+                type="range"
+                data-testid="panel-transparency"
+                class="mr-1 w-14 cursor-pointer align-middle text-[10px]"
+                min="0"
+                max="100"
+                step="5"
+                [style.--min]="0"
+                [style.--max]="100"
+                [style.--val]="transparency()"
+                [value]="transparency()"
+                [title]="transparencyLabel"
+                (input)="onTransparencyInput($event)"
+                (focus)="onBarFocus(true)"
+                (blur)="onBarFocus(false)"
+              />
+            }
+            @if (foldable()) {
+              <panel-bar-button
+                icon="remove"
+                [label]="minimizeTitle"
+                [disabled]="isFullScreen()"
+                (press)="toggleMinimize()"
+              />
+            }
+            @if (showsRotation() && !docking()) {
               <panel-bar-button
                 icon="rotate_right"
                 testId="panel-rotate-90"
@@ -201,7 +215,7 @@
       [top]="barBottom()"
       (chose)="selectTab($event)"
       (closed)="closeTabAt($event)"
-      (grabbed)="onTabGrabbed()"
+      (grabbed)="onTabGrabbed($event)"
       (dragged)="onTabDragged($event)"
       (moved)="onTabMoved($event)"
       (tookOut)="onTabTakenOut($event)"

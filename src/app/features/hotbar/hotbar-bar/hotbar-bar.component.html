@@ -3,7 +3,7 @@
     #bar
     data-testid="hotbar"
     data-shortcut-sheet-avoid
-    class="fixed top-0 left-0 box-border flex cursor-grab flex-col gap-1 select-none active:cursor-grabbing"
+    class="docked-column:w-40 fixed top-0 left-0 box-border flex cursor-grab flex-col gap-1 select-none active:cursor-grabbing"
     [style.zIndex]="zIndex()"
     [class.w-full!]="mobile.isActive()"
     appDraggable
@@ -11,29 +11,38 @@
     [draggable.disable]="mobile.isActive() || preference.locked()"
     [draggable.unhandle]="'button'"
     [appWidgetPlace]="widgetName"
+    [appToolDock]="widgetName"
+    [toolDock.enabled]="!mobile.isActive()"
+    [toolDock.ownMenu]="true"
     [widgetFallback]="fallback"
     [widgetPlaceEnabled]="!mobile.isActive()"
     (contextmenu)="openBarMenu($event)"
   >
     <input #file type="file" accept=".zip,.xml" class="hidden" data-testid="hotbar-file" (change)="loadFile($event)" />
 
-    <div class="flex items-center gap-2 px-1">
+    <div class="docked-column:flex-wrap docked-column:gap-y-1 flex items-center gap-2 px-1">
       @if (failure(); as reason) {
         <span
           data-testid="hotbar-reason"
-          class="text-ui-danger pointer-events-none min-w-0 flex-1 truncate text-[10px]/tight font-semibold"
+          class="text-ui-danger docked-column:basis-full docked-column:whitespace-normal pointer-events-none min-w-0 flex-1 truncate text-[10px]/tight font-semibold"
           >{{ 'feature.hotbar.failure.' + reason | transloco }}</span
+        >
+      } @else if (shareRefusal(); as refusal) {
+        <span
+          data-testid="hotbar-share-refused"
+          class="text-ui-danger docked-column:basis-full docked-column:whitespace-normal pointer-events-none min-w-0 flex-1 truncate text-[10px]/tight font-semibold"
+          >{{ 'feature.chatOffer.sendRefused.' + refusal | transloco }}</span
         >
       } @else if (preference.showsHint() && !mobile.isActive()) {
         <span
           data-testid="hotbar-hint"
-          class="text-ui-dim pointer-events-none min-w-0 flex-1 truncate text-[10px]/tight"
+          class="text-ui-dim docked-column:basis-full docked-column:whitespace-normal pointer-events-none min-w-0 flex-1 truncate text-[10px]/tight"
           >{{ 'feature.hotbar.shortcutHint' | transloco }}</span
         >
       } @else {
         <span class="min-w-0 flex-1"></span>
       }
-      <div class="flex items-center gap-0.5">
+      <div class="docked-column:flex-wrap flex items-center gap-0.5">
         @for (page of pages; track page) {
           <button
             type="button"
@@ -55,10 +64,12 @@
     </div>
 
     <div
-      class="rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md box-border flex items-center gap-1 border border-solid px-1.5 py-1 [backdrop-filter:blur(24px)_saturate(1.5)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
+      class="rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md docked-column:flex-col docked-column:items-stretch box-border flex items-center gap-1 border border-solid px-1.5 py-1 [backdrop-filter:blur(24px)_saturate(1.5)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
       [class.overflow-x-auto]="mobile.isActive()"
     >
-      <div class="flex items-center gap-1">
+      <div
+        class="docked-column:grid docked-column:grid-cols-[repeat(auto-fill,2.75rem)] docked-column:justify-center flex items-center gap-1"
+      >
         @for (cell of cells(); track cell.slotIndex) {
           <button
             type="button"
@@ -112,7 +123,9 @@
         }
       </div>
 
-      <div class="border-ui-border-panel ml-1 flex items-center gap-0.5 border-l border-solid pl-1.5">
+      <div
+        class="border-ui-border-panel docked-column:ml-0 docked-column:justify-center docked-column:border-l-0 docked-column:border-t docked-column:pl-0 docked-column:pt-1 ml-1 flex items-center gap-0.5 border-l border-solid pl-1.5"
+      >
         <button
           type="button"
           data-testid="hotbar-save"

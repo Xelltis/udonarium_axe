@@ -22,7 +22,9 @@
     {{ 'feature.zone.settings.enabledHint' | transloco }}
   </p>
   @if (zoneEnabled.value) {
-    <div class="grid grid-cols-[8rem_1fr_2.5rem] items-center gap-x-3 gap-y-2.5">
+    <div
+      class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_1fr_2.5rem] items-center gap-x-3 gap-y-2.5"
+    >
       <label class="text-ui-muted text-[11px]">{{ 'feature.zone.settings.sizes' | transloco }}</label>
       <input
         type="text"
@@ -90,7 +92,9 @@
       {{ 'feature.zone.settings.interrupt' | transloco }}
     </label>
     @if (interruptEnabled.value) {
-      <div class="grid grid-cols-[8rem_1fr_2.5rem] items-center gap-x-3 gap-y-2.5">
+      <div
+        class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_1fr_2.5rem] items-center gap-x-3 gap-y-2.5"
+      >
         <label class="text-ui-muted text-[11px]">{{ 'feature.zone.settings.interruptKind' | transloco }}</label>
         <select
           class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent col-span-2 box-border w-full cursor-pointer border border-solid px-2 py-1.25 text-[13px] transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50"
@@ -121,7 +125,9 @@
     <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
       {{ 'feature.zone.settings.stealthUnseenHint' | transloco }}
     </p>
-    <div class="grid grid-cols-[8rem_1fr_2.5rem] items-center gap-x-3 gap-y-2.5">
+    <div
+      class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_1fr_2.5rem] items-center gap-x-3 gap-y-2.5"
+    >
       <label class="text-ui-muted text-[11px]">{{ 'feature.zone.settings.blockRadius' | transloco }}</label>
       <input
         type="number"
@@ -142,7 +148,9 @@
     <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
       {{ 'feature.zone.settings.fireHint' | transloco }}
     </p>
-    <div class="grid grid-cols-[8rem_1fr_2.5rem] items-center gap-x-3 gap-y-2.5">
+    <div
+      class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_1fr_2.5rem] items-center gap-x-3 gap-y-2.5"
+    >
       <label class="text-ui-muted text-[11px]">{{ 'feature.zone.settings.placementDistances' | transloco }}</label>
       <input
         type="text"
@@ -179,7 +187,9 @@
       'feature.ride.settings.section' | transloco
     }}</span>
   </div>
-  <div class="grid grid-cols-[8rem_1fr] items-center gap-x-3 gap-y-2.5">
+  <div
+    class="narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_1fr] items-center gap-x-3 gap-y-2.5"
+  >
     <label class="text-ui-muted text-[11px]" for="ride-skill-field">{{
       'feature.ride.settings.skillField' | transloco
     }}</label>

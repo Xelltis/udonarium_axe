@@ -1,11 +1,13 @@
 import { computed, DestroyRef, inject, Injectable, type Signal, signal } from '@angular/core';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
+import { LineAimService } from '@axe/application/chat/line-aim.service';
 import { StampRulesService } from '@axe/application/chat/stamp-rules.service';
 import { GameSystemPrefetchService } from '@axe/application/dice/game-system-prefetch.service';
 import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnChatCommandService } from '@axe/application/turn/turn-chat-command.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
@@ -19,11 +21,13 @@ import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
+import { aimedCount, type AimPick, type GatheredAim, readLineAimMarks } from '@axe/domain/chat/aim-set';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
-import { evaluateReferences, type PaletteVariable } from '@axe/domain/chat/chat-palette';
+import { evaluateReferences, type PaletteVariable, textTargetsCharacter } from '@axe/domain/chat/chat-palette';
 import type { ImageNameEntry } from '@axe/domain/chat/chat-portrait-command';
 import type { ReferenceSite } from '@axe/domain/chat/chat-reference';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
+import { fillTargetCount, isTargetCountReference } from '@axe/domain/chat/target-count';
 import {
   fillTargetNumber,
   findTargetNumberSource,
@@ -139,6 +143,7 @@ export class ChatLintService {
   private readonly objectStore = inject(ObjectStore);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly names = inject(PieceNameService);
+  private readonly vision = inject(VisionService);
   private readonly uiSignal = inject(UiSignalService);
   private readonly effectLibrary = inject(EffectLibraryService);
   private readonly imageStorage = inject(ImageStorage);
@@ -148,6 +153,7 @@ export class ChatLintService {
   private readonly turnCommands = inject(TurnChatCommandService);
   private readonly inventory = inject(GameObjectInventoryService);
   private readonly disclosure = inject(DisclosureService);
+  private readonly lineAim = inject(LineAimService);
 
   private readonly systems = inject(GameSystemPrefetchService);
 
@@ -176,13 +182,13 @@ export class ChatLintService {
     return PeerCursor.isMyselfKeptOffTable;
   });
   /**
-   * The names the pieces in the room go by, for the dice tokens put onto them, leaving out a name
-   * kept from the reader, which a token's finding would give away: read again as any piece changes,
+   * The names the pieces in the room go by, for the dice tokens put onto them, leaving out a piece
+   * kept from the reader's sight and a name kept from them, which a token's finding would give away: read again as any piece changes,
    * but a change that leaves every name as it was checks no text again.
    */
   private readonly pieceNames = computed(
     () => {
-      const pieces = this.trackedPieces().filter((piece) => !this.names.isKept(piece));
+      const pieces = this.trackedPieces().filter((piece) => this.vision.mayBeNamed(piece));
       return new Set(pieces.map((piece) => piece.name.trim()));
     },
     { equal: sameSet }
@@ -246,7 +252,9 @@ export class ChatLintService {
    * are followed too, and the round where the text holds a command of it.
    * Whether the seat is kept off the table turns on the room server too, which no signal tells, so
    * it is read as each text is checked. A palette's line is rolled as it goes out, each `\n` written
-   * in it broken into a line of its own.
+   * in it broken into a line of its own. A `{対象数}` in a line comes to the pieces marked where the
+   * line, as typed or once the speaker's references are filled in, is aimed at them, and to nought
+   * where it is not, as sending it would make it.
    */
   private contextOf(
     source: ChatLintSource,
@@ -279,21 +287,57 @@ export class ChatLintService {
     const gameType = source.gameType();
     const path = typeof source.path === 'function' ? source.path() : source.path;
 
+    const aims = new Map<string, Signal<{ aimed: GatheredAim; pick: AimPick | null }>>();
+    const aimFor = (line: string) => {
+      let found = aims.get(line);
+      if (!found) {
+        found = computed(() => {
+          const marks = readLineAimMarks(line, this.filled(line, speaker, undefined, variables, 'always'));
+          const aimed: GatheredAim = marks.problem
+            ? { pieces: [], refusal: marks.problem }
+            : this.lineAim.gather(marks.set ?? { kind: 'marked' }, speaker, targets);
+          return { aimed, pick: marks.pick };
+        });
+        aims.set(line, found);
+      }
+      return found();
+    };
+    const firstTargetOf = (line: string): GameCharacter | undefined => aimFor(line).aimed.pieces[0];
+    const countFor = (line: string) => () => {
+      if (
+        !textTargetsCharacter(line) &&
+        !textTargetsCharacter(this.filled(line, speaker, undefined, variables, 'always'))
+      )
+        return 0;
+      const { aimed, pick } = aimFor(line);
+      return aimedCount(aimed.pieces.length, pick);
+    };
     const fill = (text: string, target?: GameCharacter): string => {
       // A line said as no piece has no sheet to fill in from, but the number to beat is the tab's.
-      if (path === 'chatWindow' && !speaker && !target) return fillTargetNumber(text, () => toBeat());
-      return this.filled(text, speaker, target, variables, path === 'chatWindow', toBeat);
+      if (path === 'chatWindow' && !speaker && !target) {
+        return fillTargetCount(
+          fillTargetNumber(text, () => toBeat()),
+          countFor(text)
+        );
+      }
+      return this.filled(text, speaker, target, variables, path === 'chatWindow', toBeat, countFor(text));
     };
     const sent = (message: TextRange): string => {
       const line = scan().text.slice(message.from, message.to);
       return source.mode === 'palette' ? line.replace(/\\n/g, '\n') : line;
     };
+    const lineAt = (site: ReferenceSite) => {
+      const message = scan().messages.find((range) => range.from <= site.from && site.to <= range.to);
+      return message ? sent(message) : '';
+    };
+    const countAt = (site: ReferenceSite) => countFor(lineAt(site));
 
     return {
       path,
       sentLater: source.mode === 'palette',
       speaker,
       targets,
+      aimOf: (text: string) => aimFor(text).aimed,
       hasEffectTarget: candidates.length > 0,
       hasBattleDefender: candidates.some((piece) => piece !== speaker),
       isGameMaster,
@@ -304,13 +348,17 @@ export class ChatLintService {
       },
       referenceValue: (site: ReferenceSite) => {
         const typed = scan().text.slice(site.from, site.to);
-        if (site.targeted && targets.length < 1) return null;
+        const target = firstTargetOf(lineAt(site));
+        if (site.targeted && !target) return null;
         if (!site.targeted && !speaker && path === 'chatWindow') {
-          if (!isTargetNumberReference(site.name)) return null;
-          const filled = fillTargetNumber(typed, () => toBeat());
+          if (!isTargetNumberReference(site.name) && !isTargetCountReference(site.name)) return null;
+          const filled = fillTargetCount(
+            fillTargetNumber(typed, () => toBeat()),
+            countAt(site)
+          );
           return filled === typed ? null : filled;
         }
-        const value = this.filled(typed, speaker, targets[0], variables, true, toBeat);
+        const value = this.filled(typed, speaker, target, variables, true, toBeat, countAt(site));
         return value === typed ? null : value;
       },
       speakerFilled: (text: string) => this.filled(text, speaker, undefined, variables, 'always'),
@@ -326,12 +374,12 @@ export class ChatLintService {
       rollCheck: (message: TextRange) => {
         const line = sent(message);
         if (tableCommands.has(rollableText(line).trim().split(/\s/)[0])) return null;
-        return this.rollCheck(gameType, fill(line, targets[0]));
+        return this.rollCheck(gameType, fill(line, firstTargetOf(line)));
       },
-      rolledText: (message: TextRange) => fill(sent(message), targets[0]),
+      rolledText: (message: TextRange) => fill(sent(message), firstTargetOf(sent(message))),
       secretRoll: (message: TextRange) => {
         const system = this.systems.systemFor(gameType);
-        const line = fill(sent(message), targets[0]);
+        const line = fill(sent(message), firstTargetOf(sent(message)));
         return system != null && isSecretRollLine(system, DiceBot.isUnreachable(system), line);
       },
       turnCommandRefusal: (command: TurnChatCommand) => this.turnCommandRefusal(command, sendFrom),
@@ -366,7 +414,7 @@ export class ChatLintService {
   private diceTableCommands(): ReadonlySet<string> {
     this.objectChange.collectionOf(DiceTable.aliasName)();
     const tables = this.objectStore.getObjects<DiceTable>(DiceTable);
-    for (const table of tables) this.objectChange.versionOf(table.identifier)();
+    for (const table of tables) this.objectChange.fieldsVersionOf(table.identifier)();
     return new Set(tables.map((table) => table.command).filter((command) => command.length > 0));
   }
 
@@ -374,7 +422,9 @@ export class ChatLintService {
    * A text with its references filled in from the speaker, a target and the palette's variables,
    * those written into a palette being edited where given. One nothing answers is kept as typed
    * when `keepUnfilled`, as chat keeps it, or emptied out, as a palette does; `always` keeps every
-   * one, a `t{}` joined onto a roll among them.
+   * one, a `t{}` joined onto a roll among them. A `{目標値}` left is filled in with the number to
+   * beat where `toBeat` is given, and then a `{対象数}` left with how many pieces the line goes to
+   * where `count` is.
    */
   private filled(
     text: string,
@@ -382,11 +432,13 @@ export class ChatLintService {
     target: GameCharacter | undefined,
     variables: readonly PaletteVariable[] | null,
     keepUnfilled: boolean | 'always',
-    toBeat?: Signal<number | null>
+    toBeat?: Signal<number | null>,
+    count?: () => number
   ): string {
     const own = variables ?? speaker?.chatPalette?.paletteVariables ?? [];
     const evaluated = evaluateReferences(text, own, speaker?.rootDataElement ?? undefined, target, true, keepUnfilled);
-    return toBeat ? fillTargetNumber(evaluated.text, () => toBeat()) : evaluated.text;
+    const numbered = toBeat ? fillTargetNumber(evaluated.text, () => toBeat()) : evaluated.text;
+    return count ? fillTargetCount(numbered, count) : numbered;
   }
 
   /**

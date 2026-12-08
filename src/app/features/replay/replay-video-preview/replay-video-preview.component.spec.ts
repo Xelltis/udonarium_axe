@@ -1,5 +1,6 @@
 import { signal, type WritableSignal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ReplayPlaybackService } from '@axe/application/replay/replay-playback.service';
 import type { ReplayVideoProduction } from '@axe/application/replay/replay-video-production';
 import { ReplayVideoStudioService } from '@axe/application/replay/replay-video-studio.service';
@@ -130,6 +131,22 @@ describe('ReplayVideoPreviewComponent', () => {
     await settle();
 
     expect(produce.mock.calls[1][1]).toMatchObject({ style: 'tabletop' });
+  });
+
+  it('says it is laying the video out from the moment the look is changed until the new one is in place', async () => {
+    await settle();
+    const building = TestBed.inject(TRANSLATE_FN)('feature.replay.video.building');
+    const says = () => (fixture.nativeElement as HTMLElement).textContent?.includes(building) ?? false;
+    expect(says()).toBe(false);
+
+    TestBed.inject(ReplayVideoSettingsService).style.set('tabletop');
+    fixture.detectChanges();
+    expect(says()).toBe(true);
+    expect(produce).toHaveBeenCalledTimes(1);
+
+    await settle();
+    expect(produce).toHaveBeenCalledTimes(2);
+    expect(says()).toBe(false);
   });
 
   it('goes to the row chosen in the list', async () => {

@@ -1,0 +1,2036 @@
+{
+  "description": "書き込みの期待値。config（部屋の Config の attributes。null なら Config が無い）と before の物を GM が置いた部屋で、by の席が after を書く（または delete の物を消す）と、通す（accept）か、直して受けて送り主へ AUTHORITATIVE_OBJECT で correctedTo を返す（corrected）か、断る（refused）か。見る人は visibility.json と同じ",
+  "viewers": {
+    "gm": {
+      "userId": "u-gm",
+      "role": "gm"
+    },
+    "owner": {
+      "userId": "u-owner",
+      "role": "pl"
+    },
+    "player": {
+      "userId": "u-pl",
+      "role": "pl"
+    },
+    "guest": {
+      "userId": "u-guest",
+      "role": "guest"
+    }
+  },
+  "cases": [
+    {
+      "name": "a player's change of a setting only the GM may change is put back, and the rest is taken",
+      "config": {
+        "_plOwnPiecesOnly": "1",
+        "_boardByMaster": "",
+        "gridSize": "50"
+      },
+      "before": [],
+      "by": "player",
+      "after": {
+        "aliasName": "config",
+        "identifier": "Config",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "_plOwnPiecesOnly": "",
+            "_boardByMaster": "",
+            "gridSize": "60"
+          }
+        }
+      },
+      "expect": "corrected",
+      "correctedTo": {
+        "aliasName": "config",
+        "identifier": "Config",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "_plOwnPiecesOnly": "1",
+            "_boardByMaster": "",
+            "gridSize": "60"
+          }
+        }
+      }
+    },
+    {
+      "name": "the GM changes the settings",
+      "config": {
+        "_plOwnPiecesOnly": "1",
+        "_boardByMaster": "",
+        "gridSize": "50"
+      },
+      "before": [],
+      "by": "gm",
+      "after": {
+        "aliasName": "config",
+        "identifier": "Config",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "_plOwnPiecesOnly": "",
+            "_boardByMaster": "",
+            "gridSize": "50"
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a player making Config leaves the GM's settings out",
+      "config": null,
+      "before": [],
+      "by": "player",
+      "after": {
+        "aliasName": "config",
+        "identifier": "Config",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "_guestReactions": "1",
+            "gridSize": "50"
+          }
+        }
+      },
+      "expect": "corrected",
+      "correctedTo": {
+        "aliasName": "config",
+        "identifier": "Config",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "gridSize": "50"
+          }
+        }
+      }
+    },
+    {
+      "name": "a setting written off as empty where none is stored is no change",
+      "config": {
+        "gridSize": "50"
+      },
+      "before": [],
+      "by": "player",
+      "after": {
+        "aliasName": "config",
+        "identifier": "Config",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "gridSize": "50",
+            "_guestReactions": ""
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a player may not delete Config holding a setting",
+      "config": {
+        "_plOwnPiecesOnly": "1",
+        "_boardByMaster": "",
+        "gridSize": "50"
+      },
+      "before": [],
+      "by": "player",
+      "delete": "Config",
+      "expect": "refused"
+    },
+    {
+      "name": "a player may delete Config holding none",
+      "config": {
+        "gridSize": "50"
+      },
+      "before": [],
+      "by": "player",
+      "delete": "Config",
+      "expect": "accept"
+    },
+    {
+      "name": "a player may not make a record for another user id",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "main",
+              "plCanView": true,
+              "guestCanView": true
+            }
+          }
+        },
+        {
+          "aliasName": "chat",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "tab1",
+            "value": "hello",
+            "attributes": {
+              "from": "u-pl",
+              "to": "",
+              "tag": ""
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "chat-reaction",
+        "identifier": "r1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "messageIdentifier": "line1",
+          "userId": "u-owner",
+          "userName": "u-owner",
+          "stamps": "ok"
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a player makes a record of their own",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "main",
+              "plCanView": true,
+              "guestCanView": true
+            }
+          }
+        },
+        {
+          "aliasName": "chat",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "tab1",
+            "value": "hello",
+            "attributes": {
+              "from": "u-pl",
+              "to": "",
+              "tag": ""
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "chat-reaction",
+        "identifier": "r1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "messageIdentifier": "line1",
+          "userId": "u-pl",
+          "userName": "u-pl",
+          "stamps": "ok"
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a player may not take over another's record",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "main",
+              "plCanView": true,
+              "guestCanView": true
+            }
+          }
+        },
+        {
+          "aliasName": "chat",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "tab1",
+            "value": "hello",
+            "attributes": {
+              "from": "u-pl",
+              "to": "",
+              "tag": ""
+            }
+          }
+        },
+        {
+          "aliasName": "chat-reaction",
+          "identifier": "r1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "messageIdentifier": "line1",
+            "userId": "u-owner",
+            "userName": "u-owner",
+            "stamps": "ok"
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "chat-reaction",
+        "identifier": "r1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "messageIdentifier": "line1",
+          "userId": "u-pl",
+          "userName": "u-pl",
+          "stamps": "ok"
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a player may not rewrite another's record",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "main",
+              "plCanView": true,
+              "guestCanView": true
+            }
+          }
+        },
+        {
+          "aliasName": "chat",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "tab1",
+            "value": "hello",
+            "attributes": {
+              "from": "u-pl",
+              "to": "",
+              "tag": ""
+            }
+          }
+        },
+        {
+          "aliasName": "chat-reaction",
+          "identifier": "r1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "messageIdentifier": "line1",
+            "userId": "u-owner",
+            "userName": "u-owner",
+            "stamps": "ok"
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "chat-reaction",
+        "identifier": "r1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "messageIdentifier": "line1",
+          "userId": "u-owner",
+          "userName": "u-owner",
+          "stamps": ""
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a player may not delete another's record",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "main",
+              "plCanView": true,
+              "guestCanView": true
+            }
+          }
+        },
+        {
+          "aliasName": "chat",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "tab1",
+            "value": "hello",
+            "attributes": {
+              "from": "u-pl",
+              "to": "",
+              "tag": ""
+            }
+          }
+        },
+        {
+          "aliasName": "chat-reaction",
+          "identifier": "r1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "messageIdentifier": "line1",
+            "userId": "u-owner",
+            "userName": "u-owner",
+            "stamps": "ok"
+          }
+        }
+      ],
+      "by": "player",
+      "delete": "r1",
+      "expect": "refused"
+    },
+    {
+      "name": "the GM writes anyone's record",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "main",
+              "plCanView": true,
+              "guestCanView": true
+            }
+          }
+        },
+        {
+          "aliasName": "chat",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "tab1",
+            "value": "hello",
+            "attributes": {
+              "from": "u-pl",
+              "to": "",
+              "tag": ""
+            }
+          }
+        },
+        {
+          "aliasName": "chat-reaction",
+          "identifier": "r1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "messageIdentifier": "line1",
+            "userId": "u-owner",
+            "userName": "u-owner",
+            "stamps": "ok"
+          }
+        }
+      ],
+      "by": "gm",
+      "after": {
+        "aliasName": "chat-reaction",
+        "identifier": "r1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "messageIdentifier": "line1",
+          "userId": "u-owner",
+          "userName": "u-owner",
+          "stamps": ""
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a guest makes its own record while guests may react",
+      "config": {
+        "_guestReactions": "1"
+      },
+      "before": [
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "main",
+              "plCanView": true,
+              "guestCanView": true
+            }
+          }
+        },
+        {
+          "aliasName": "chat",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "tab1",
+            "value": "hello",
+            "attributes": {
+              "from": "u-pl",
+              "to": "",
+              "tag": ""
+            }
+          }
+        }
+      ],
+      "by": "guest",
+      "after": {
+        "aliasName": "chat-reaction",
+        "identifier": "r1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "messageIdentifier": "line1",
+          "userId": "u-guest",
+          "userName": "u-guest",
+          "stamps": "ok"
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a guest may not make a record for another user id",
+      "config": {
+        "_guestReactions": "1"
+      },
+      "before": [
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "main",
+              "plCanView": true,
+              "guestCanView": true
+            }
+          }
+        },
+        {
+          "aliasName": "chat",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "tab1",
+            "value": "hello",
+            "attributes": {
+              "from": "u-pl",
+              "to": "",
+              "tag": ""
+            }
+          }
+        }
+      ],
+      "by": "guest",
+      "after": {
+        "aliasName": "chat-reaction",
+        "identifier": "r1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "messageIdentifier": "line1",
+          "userId": "u-pl",
+          "userName": "u-guest",
+          "stamps": "ok"
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a guest may not make a record while guests may not react",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "main",
+              "plCanView": true,
+              "guestCanView": true
+            }
+          }
+        },
+        {
+          "aliasName": "chat",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "tab1",
+            "value": "hello",
+            "attributes": {
+              "from": "u-pl",
+              "to": "",
+              "tag": ""
+            }
+          }
+        }
+      ],
+      "by": "guest",
+      "after": {
+        "aliasName": "chat-reaction",
+        "identifier": "r1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "messageIdentifier": "line1",
+          "userId": "u-guest",
+          "userName": "u-guest",
+          "stamps": "ok"
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a guest may not make a second record for one line",
+      "config": {
+        "_guestReactions": "1"
+      },
+      "before": [
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "main",
+              "plCanView": true,
+              "guestCanView": true
+            }
+          }
+        },
+        {
+          "aliasName": "chat",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "tab1",
+            "value": "hello",
+            "attributes": {
+              "from": "u-pl",
+              "to": "",
+              "tag": ""
+            }
+          }
+        },
+        {
+          "aliasName": "chat-reaction",
+          "identifier": "r1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "messageIdentifier": "line1",
+            "userId": "u-guest",
+            "userName": "u-guest",
+            "stamps": "ok"
+          }
+        }
+      ],
+      "by": "guest",
+      "after": {
+        "aliasName": "chat-reaction",
+        "identifier": "r2",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "messageIdentifier": "line1",
+          "userId": "u-guest",
+          "userName": "u-guest",
+          "stamps": "wow"
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a guest may not put on more than MAX_REACTION_STAMPS stamps",
+      "config": {
+        "_guestReactions": "1"
+      },
+      "before": [
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "main",
+              "plCanView": true,
+              "guestCanView": true
+            }
+          }
+        },
+        {
+          "aliasName": "chat",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "tab1",
+            "value": "hello",
+            "attributes": {
+              "from": "u-pl",
+              "to": "",
+              "tag": ""
+            }
+          }
+        }
+      ],
+      "by": "guest",
+      "after": {
+        "aliasName": "chat-reaction",
+        "identifier": "r1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "messageIdentifier": "line1",
+          "userId": "u-guest",
+          "userName": "u-guest",
+          "stamps": "s0 s1 s2 s3 s4 s5 s6 s7 s8 s9 s10 s11 s12 s13 s14 s15 s16 s17 s18 s19 s20 s21 s22 s23 s24 s25 s26 s27 s28 s29 s30 s31 s32"
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a guest puts on a stamp of an uploaded picture",
+      "config": {
+        "_guestReactions": "1"
+      },
+      "before": [
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "main",
+              "plCanView": true,
+              "guestCanView": true
+            }
+          }
+        },
+        {
+          "aliasName": "chat",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "tab1",
+            "value": "hello",
+            "attributes": {
+              "from": "u-pl",
+              "to": "",
+              "tag": ""
+            }
+          }
+        }
+      ],
+      "by": "guest",
+      "after": {
+        "aliasName": "chat-reaction",
+        "identifier": "r1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "messageIdentifier": "line1",
+          "userId": "u-guest",
+          "userName": "u-guest",
+          "stamps": "ok image:e0afcdbf6ad4adf566c572d7f7c34d4dfb85e5122bba750d6a3a5842f915d39b"
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a guest may not put on a stamp longer than MAX_REACTION_STAMP_LENGTH",
+      "config": {
+        "_guestReactions": "1"
+      },
+      "before": [
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "main",
+              "plCanView": true,
+              "guestCanView": true
+            }
+          }
+        },
+        {
+          "aliasName": "chat",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "tab1",
+            "value": "hello",
+            "attributes": {
+              "from": "u-pl",
+              "to": "",
+              "tag": ""
+            }
+          }
+        }
+      ],
+      "by": "guest",
+      "after": {
+        "aliasName": "chat-reaction",
+        "identifier": "r1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "messageIdentifier": "line1",
+          "userId": "u-guest",
+          "userName": "u-guest",
+          "stamps": "sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a guest may not react to a line that does not reach it",
+      "config": {
+        "_guestReactions": "1"
+      },
+      "before": [
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "main",
+              "plCanView": true,
+              "guestCanView": true
+            }
+          }
+        },
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab2",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "players",
+              "plCanView": true,
+              "guestCanView": false
+            }
+          }
+        },
+        {
+          "aliasName": "chat",
+          "identifier": "line2",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "tab2",
+            "value": "plan",
+            "attributes": {
+              "from": "u-pl",
+              "to": "",
+              "tag": ""
+            }
+          }
+        }
+      ],
+      "by": "guest",
+      "after": {
+        "aliasName": "chat-reaction",
+        "identifier": "r1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "messageIdentifier": "line2",
+          "userId": "u-guest",
+          "userName": "u-guest",
+          "stamps": "ok"
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a guest may take stamps off its own record at any time",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "main",
+              "plCanView": true,
+              "guestCanView": true
+            }
+          }
+        },
+        {
+          "aliasName": "chat",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "tab1",
+            "value": "hello",
+            "attributes": {
+              "from": "u-pl",
+              "to": "",
+              "tag": ""
+            }
+          }
+        },
+        {
+          "aliasName": "chat-reaction",
+          "identifier": "r1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "messageIdentifier": "line1",
+            "userId": "u-guest",
+            "userName": "u-guest",
+            "stamps": "ok wow"
+          }
+        }
+      ],
+      "by": "guest",
+      "after": {
+        "aliasName": "chat-reaction",
+        "identifier": "r1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "messageIdentifier": "line1",
+          "userId": "u-guest",
+          "userName": "u-guest",
+          "stamps": "wow"
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a guest may not put stamps on while guests may not react",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "main",
+              "plCanView": true,
+              "guestCanView": true
+            }
+          }
+        },
+        {
+          "aliasName": "chat",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "tab1",
+            "value": "hello",
+            "attributes": {
+              "from": "u-pl",
+              "to": "",
+              "tag": ""
+            }
+          }
+        },
+        {
+          "aliasName": "chat-reaction",
+          "identifier": "r1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "messageIdentifier": "line1",
+            "userId": "u-guest",
+            "userName": "u-guest",
+            "stamps": "ok"
+          }
+        }
+      ],
+      "by": "guest",
+      "after": {
+        "aliasName": "chat-reaction",
+        "identifier": "r1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "messageIdentifier": "line1",
+          "userId": "u-guest",
+          "userName": "u-guest",
+          "stamps": "ok wow"
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a guest may not rename its record while guests may not react",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "main",
+              "plCanView": true,
+              "guestCanView": true
+            }
+          }
+        },
+        {
+          "aliasName": "chat",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "tab1",
+            "value": "hello",
+            "attributes": {
+              "from": "u-pl",
+              "to": "",
+              "tag": ""
+            }
+          }
+        },
+        {
+          "aliasName": "chat-reaction",
+          "identifier": "r1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "messageIdentifier": "line1",
+            "userId": "u-guest",
+            "userName": "u-guest",
+            "stamps": "ok"
+          }
+        }
+      ],
+      "by": "guest",
+      "after": {
+        "aliasName": "chat-reaction",
+        "identifier": "r1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "messageIdentifier": "line1",
+          "userId": "u-guest",
+          "userName": "someone",
+          "stamps": ""
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a guest may delete its own record at any time",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "main",
+              "plCanView": true,
+              "guestCanView": true
+            }
+          }
+        },
+        {
+          "aliasName": "chat",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "tab1",
+            "value": "hello",
+            "attributes": {
+              "from": "u-pl",
+              "to": "",
+              "tag": ""
+            }
+          }
+        },
+        {
+          "aliasName": "chat-reaction",
+          "identifier": "r1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "messageIdentifier": "line1",
+            "userId": "u-guest",
+            "userName": "u-guest",
+            "stamps": "ok"
+          }
+        }
+      ],
+      "by": "guest",
+      "delete": "r1",
+      "expect": "accept"
+    },
+    {
+      "name": "a player held to their own pieces claims one nobody holds",
+      "config": {
+        "_plOwnPiecesOnly": "1"
+      },
+      "before": [
+        {
+          "aliasName": "character",
+          "identifier": "p1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "p1",
+              "owner": "",
+              "isNpc": false,
+              "location": {
+                "name": "table",
+                "x": 0,
+                "y": 0
+              }
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "character",
+        "identifier": "p1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "p1",
+            "owner": "u-pl",
+            "isNpc": false,
+            "location": {
+              "name": "table",
+              "x": 0,
+              "y": 0
+            }
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a player held to their own pieces may not claim the GM's",
+      "config": {
+        "_plOwnPiecesOnly": "1"
+      },
+      "before": [
+        {
+          "aliasName": "character",
+          "identifier": "p1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "p1",
+              "owner": "",
+              "isNpc": true,
+              "location": {
+                "name": "table",
+                "x": 0,
+                "y": 0
+              }
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "character",
+        "identifier": "p1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "p1",
+            "owner": "u-pl",
+            "isNpc": true,
+            "location": {
+              "name": "table",
+              "x": 0,
+              "y": 0
+            }
+          }
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a player held to their own pieces may not take another's",
+      "config": {
+        "_plOwnPiecesOnly": "1"
+      },
+      "before": [
+        {
+          "aliasName": "character",
+          "identifier": "p1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "p1",
+              "owner": "u-owner",
+              "isNpc": false,
+              "location": {
+                "name": "table",
+                "x": 0,
+                "y": 0
+              }
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "character",
+        "identifier": "p1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "p1",
+            "owner": "u-pl",
+            "isNpc": false,
+            "location": {
+              "name": "table",
+              "x": 0,
+              "y": 0
+            }
+          }
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a player held to their own pieces hands their own on",
+      "config": {
+        "_plOwnPiecesOnly": "1"
+      },
+      "before": [
+        {
+          "aliasName": "character",
+          "identifier": "p1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "p1",
+              "owner": "u-pl",
+              "isNpc": false,
+              "location": {
+                "name": "table",
+                "x": 0,
+                "y": 0
+              }
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "character",
+        "identifier": "p1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "p1",
+            "owner": "u-owner",
+            "isNpc": false,
+            "location": {
+              "name": "table",
+              "x": 0,
+              "y": 0
+            }
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a player held to their own pieces may not mark one as the GM's",
+      "config": {
+        "_plOwnPiecesOnly": "1"
+      },
+      "before": [
+        {
+          "aliasName": "character",
+          "identifier": "p1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "p1",
+              "owner": "u-pl",
+              "isNpc": false,
+              "location": {
+                "name": "table",
+                "x": 0,
+                "y": 0
+              }
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "character",
+        "identifier": "p1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "p1",
+            "owner": "u-pl",
+            "isNpc": true,
+            "location": {
+              "name": "table",
+              "x": 0,
+              "y": 0
+            }
+          }
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a player held to their own pieces may not delete another's",
+      "config": {
+        "_plOwnPiecesOnly": "1"
+      },
+      "before": [
+        {
+          "aliasName": "character",
+          "identifier": "p1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "p1",
+              "owner": "u-owner",
+              "isNpc": false,
+              "location": {
+                "name": "table",
+                "x": 0,
+                "y": 0
+              }
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "delete": "p1",
+      "expect": "refused"
+    },
+    {
+      "name": "a player held to their own pieces may not delete the GM's",
+      "config": {
+        "_plOwnPiecesOnly": "1"
+      },
+      "before": [
+        {
+          "aliasName": "character",
+          "identifier": "p1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "p1",
+              "owner": "",
+              "isNpc": true,
+              "location": {
+                "name": "table",
+                "x": 0,
+                "y": 0
+              }
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "delete": "p1",
+      "expect": "refused"
+    },
+    {
+      "name": "a player held to their own pieces deletes their own",
+      "config": {
+        "_plOwnPiecesOnly": "1"
+      },
+      "before": [
+        {
+          "aliasName": "character",
+          "identifier": "p1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "p1",
+              "owner": "u-pl",
+              "isNpc": false,
+              "location": {
+                "name": "table",
+                "x": 0,
+                "y": 0
+              }
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "delete": "p1",
+      "expect": "accept"
+    },
+    {
+      "name": "a player held to their own pieces deletes one nobody holds",
+      "config": {
+        "_plOwnPiecesOnly": "1"
+      },
+      "before": [
+        {
+          "aliasName": "character",
+          "identifier": "p1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "p1",
+              "owner": "",
+              "isNpc": false,
+              "location": {
+                "name": "table",
+                "x": 0,
+                "y": 0
+              }
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "delete": "p1",
+      "expect": "accept"
+    },
+    {
+      "name": "a player not held to their own pieces takes another's",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "character",
+          "identifier": "p1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "p1",
+              "owner": "u-owner",
+              "isNpc": false,
+              "location": {
+                "name": "table",
+                "x": 0,
+                "y": 0
+              }
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "character",
+        "identifier": "p1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "p1",
+            "owner": "u-pl",
+            "isNpc": false,
+            "location": {
+              "name": "table",
+              "x": 0,
+              "y": 0
+            }
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "the GM takes another's in a room that holds players to their own",
+      "config": {
+        "_plOwnPiecesOnly": "1"
+      },
+      "before": [
+        {
+          "aliasName": "character",
+          "identifier": "p1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "p1",
+              "owner": "u-owner",
+              "isNpc": false,
+              "location": {
+                "name": "table",
+                "x": 0,
+                "y": 0
+              }
+            }
+          }
+        }
+      ],
+      "by": "gm",
+      "after": {
+        "aliasName": "character",
+        "identifier": "p1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "p1",
+            "owner": "u-gm",
+            "isNpc": false,
+            "location": {
+              "name": "table",
+              "x": 0,
+              "y": 0
+            }
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "the owner plays a card from their character's hand",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "character",
+          "identifier": "char1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "char1",
+              "owner": "u-owner",
+              "isNpc": false,
+              "location": {
+                "name": "table",
+                "x": 0,
+                "y": 0
+              }
+            }
+          }
+        },
+        {
+          "aliasName": "card",
+          "identifier": "card1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "state": 1,
+              "owner": "",
+              "location": {
+                "name": "hand:@char1"
+              }
+            }
+          }
+        }
+      ],
+      "by": "owner",
+      "after": {
+        "aliasName": "card",
+        "identifier": "card1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "state": 0,
+            "owner": "",
+            "location": {
+              "name": "table"
+            }
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "the owner moves a card to another character of theirs",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "character",
+          "identifier": "char1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "char1",
+              "owner": "u-owner",
+              "isNpc": false,
+              "location": {
+                "name": "table",
+                "x": 0,
+                "y": 0
+              }
+            }
+          }
+        },
+        {
+          "aliasName": "character",
+          "identifier": "char2",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "char2",
+              "owner": "u-owner",
+              "isNpc": false,
+              "location": {
+                "name": "table",
+                "x": 0,
+                "y": 0
+              }
+            }
+          }
+        },
+        {
+          "aliasName": "card",
+          "identifier": "card1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "state": 1,
+              "owner": "",
+              "location": {
+                "name": "hand:@char1"
+              }
+            }
+          }
+        }
+      ],
+      "by": "owner",
+      "after": {
+        "aliasName": "card",
+        "identifier": "card1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "state": 1,
+            "owner": "",
+            "location": {
+              "name": "hand:@char2"
+            }
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a player may not turn up a card in another's character's hand",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "character",
+          "identifier": "char1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "char1",
+              "owner": "u-owner",
+              "isNpc": false,
+              "location": {
+                "name": "table",
+                "x": 0,
+                "y": 0
+              }
+            }
+          }
+        },
+        {
+          "aliasName": "card",
+          "identifier": "card1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "state": 1,
+              "owner": "",
+              "location": {
+                "name": "hand:@char1"
+              }
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "card",
+        "identifier": "card1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "state": 0,
+            "owner": "",
+            "location": {
+              "name": "hand:@char1"
+            }
+          }
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a player may not peek at a card in another's character's hand",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "character",
+          "identifier": "char1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "char1",
+              "owner": "u-owner",
+              "isNpc": false,
+              "location": {
+                "name": "table",
+                "x": 0,
+                "y": 0
+              }
+            }
+          }
+        },
+        {
+          "aliasName": "card",
+          "identifier": "card1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "state": 1,
+              "owner": "",
+              "location": {
+                "name": "hand:@char1"
+              }
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "card",
+        "identifier": "card1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "state": 1,
+            "owner": "u-pl",
+            "location": {
+              "name": "hand:@char1"
+            }
+          }
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a player draws a card from another's character's hand, face down",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "character",
+          "identifier": "char1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "char1",
+              "owner": "u-owner",
+              "isNpc": false,
+              "location": {
+                "name": "table",
+                "x": 0,
+                "y": 0
+              }
+            }
+          }
+        },
+        {
+          "aliasName": "card",
+          "identifier": "card1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "state": 1,
+              "owner": "",
+              "location": {
+                "name": "hand:@char1"
+              }
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "card",
+        "identifier": "card1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "state": 1,
+            "owner": "",
+            "location": {
+              "name": "hand:u-pl"
+            }
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a player draws a card from a character nobody holds into a character of theirs",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "character",
+          "identifier": "char1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "char1",
+              "owner": "",
+              "isNpc": false,
+              "location": {
+                "name": "table",
+                "x": 0,
+                "y": 0
+              }
+            }
+          }
+        },
+        {
+          "aliasName": "character",
+          "identifier": "char2",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "char2",
+              "owner": "u-pl",
+              "isNpc": false,
+              "location": {
+                "name": "table",
+                "x": 0,
+                "y": 0
+              }
+            }
+          }
+        },
+        {
+          "aliasName": "card",
+          "identifier": "card1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "state": 1,
+              "owner": "",
+              "location": {
+                "name": "hand:@char1"
+              }
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "card",
+        "identifier": "card1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "state": 1,
+            "owner": "",
+            "location": {
+              "name": "hand:@char2"
+            }
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a player may not draw a card face up that was face down",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "character",
+          "identifier": "char1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "char1",
+              "owner": "u-owner",
+              "isNpc": false,
+              "location": {
+                "name": "table",
+                "x": 0,
+                "y": 0
+              }
+            }
+          }
+        },
+        {
+          "aliasName": "card",
+          "identifier": "card1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "state": 1,
+              "owner": "",
+              "location": {
+                "name": "hand:@char1"
+              }
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "card",
+        "identifier": "card1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "state": 0,
+            "owner": "",
+            "location": {
+              "name": "hand:u-pl"
+            }
+          }
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a player draws a card that was face up, still face up",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "card",
+          "identifier": "card1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "state": 0,
+              "owner": "",
+              "location": {
+                "name": "hand:u-owner"
+              }
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "card",
+        "identifier": "card1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "state": 0,
+            "owner": "",
+            "location": {
+              "name": "hand:u-pl"
+            }
+          }
+        }
+      },
+      "expect": "accept"
+    }
+  ]
+}

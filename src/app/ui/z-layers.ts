@@ -2,7 +2,8 @@
  * Where things sit, one above another, on top of the table.
  *
  * The table itself is sealed in its own stacking context, so anything here floats over it.
- * The rest of the ladder, for reference: panels and cut-in windows 1-10 (201 full screen),
+ * The rest of the ladder, for reference: panels docked at a side 0, the edges of their columns 1,
+ * panels and cut-in windows numbered from 1 (from 201 up while one fills the screen), the band showing where a panel would dock 99,
  * widgets 100, hand rail 140, cheat sheet 145, toolbars 150, mobile shell 160, the bands that
  * speak for a move 170, menu FAB 200, the search for a feature 300, the light on a place 310, bottom sheets 1000, their notices 1010, context menu 9900,
  * drag ghosts 10000, modal 1899999, dropdowns and text tooltips 2000000.
@@ -12,6 +13,46 @@
  */
 export const Z_HOTBAR = 150;
 export const Z_HOTBAR_MOBILE = 155;
+
+/**
+ * A panel docked at a side of the screen: under every panel that floats, which are numbered from
+ * one as they are brought forward, and under everything else drawn over the table. It is left out
+ * of that numbering, so bringing it forward never carries it over a floating one. While it fills
+ * the screen it is counted among them, as one that floats is (see `Z_FILLED_PANEL`).
+ */
+export const Z_DOCKED_PANEL = 0;
+
+/**
+ * The least number a panel filling the screen stands at, as one does on a narrow screen or once the
+ * reader asks for it: over the toolbars, the bands and the menu. Docked or not, it is counted among
+ * the panels that float as they are brought forward, so a panel brought forward or opened after it is
+ * numbered on from it, over it. Once it no longer fills the screen it goes back to where it stood
+ * among them, or to the layer of docked panels, and they are numbered from one again, so none of them
+ * is left over the toolbars. A panel on a layer of its own stands at this number while it fills the
+ * screen, out of their numbering still, or on its own layer where that is higher, as one opened over
+ * a modal is.
+ */
+export const Z_FILLED_PANEL = 201;
+
+/**
+ * The edge of a column of docked panels, taken hold of to make the column wider or narrower: over
+ * the panels docked in it, and under every floating panel, which is drawn after it at the least of
+ * their numbers.
+ */
+export const Z_DOCK_EDGE = 1;
+
+/**
+ * The band showing where a panel carried about would be docked if let go of: over every panel, the
+ * one carried among them, and under the widgets, the toolbars and the menu.
+ */
+export const Z_DOCK_BAND = 99;
+
+/**
+ * What the band showing where a panel would be docked says: over the widgets, the toolbars and the
+ * hotbar, as a band narrower than it, as one for the menu button, lets it run out over the table
+ * where they stand; under the screen the visual novel lays over everything.
+ */
+export const Z_DOCK_LABEL = 158;
 
 /**
  * The bands at the foot of the screen that speak for a move: the one saying how it is worked out,

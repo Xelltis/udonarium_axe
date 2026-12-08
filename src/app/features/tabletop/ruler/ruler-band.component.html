@@ -1,7 +1,7 @@
 <!-- Said at the foot of the screen, as the band of a move is: see move-plan-band. -->
 @if (ruler.inHand()) {
   <div
-    class="bg-ui-panel shadow-ui-md text-ui-text pointer-events-auto fixed bottom-28 left-1/2 flex max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-full py-1.5 pr-1.5 pl-3 text-sm opacity-95"
+    class="bg-ui-panel shadow-ui-md text-ui-text table-centre-x table-bottom-28 pointer-events-auto fixed flex max-w-[min(92vw,var(--axe-table-width))] -translate-x-1/2 items-center gap-3 rounded-full py-1.5 pr-1.5 pl-3 text-sm opacity-95"
     data-testid="ruler-band"
     appTableTool
     [style.zIndex]="zIndex"
@@ -23,16 +23,18 @@
         }
       </span>
       <span class="flex shrink-0 items-center gap-0.5">
-        <button
-          type="button"
-          class="bg-ui-accent-solid flex h-8 cursor-pointer items-center gap-1 rounded-full border-none px-3 text-[0.86em] text-white"
-          data-testid="ruler-leave"
-          [attr.title]="'feature.ruler.leaveHint' | transloco"
-          (click)="ruler.leaveOnTable()"
-        >
-          <i class="material-icons text-[16px]!">push_pin</i>
-          {{ 'feature.ruler.leave' | transloco }}
-        </button>
+        @if (ruler.mayLeave()) {
+          <button
+            type="button"
+            class="bg-ui-accent-solid flex h-8 cursor-pointer items-center gap-1 rounded-full border-none px-3 text-[0.86em] text-white"
+            data-testid="ruler-leave"
+            [attr.title]="'feature.ruler.leaveHint' | transloco"
+            (click)="ruler.leaveOnTable()"
+          >
+            <i class="material-icons text-[16px]!">push_pin</i>
+            {{ 'feature.ruler.leave' | transloco }}
+          </button>
+        }
         <button
           type="button"
           class="hover:bg-ui-hover text-ui-muted flex size-8 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0"

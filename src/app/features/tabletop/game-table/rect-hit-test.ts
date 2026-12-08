@@ -1,4 +1,6 @@
 import type { MarqueeRect } from '@axe/application/ui/selection-signal.service';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
+import { isLockedInPlace } from '@axe/domain/tabletop/lockable';
 import { placedCentreOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
@@ -10,6 +12,13 @@ export interface RectHitTestOptions {
 
 const DEFAULT_GRID_SIZE = 50;
 const DEFAULT_EXCLUDES = ['range'];
+
+/**
+ * The kinds a marquee passes over once they are held in place: what lies on the ground as part of the
+ * map rather than standing on it, as the water a generator lays or a picture laid on the floor, which
+ * nothing on the table is to move.
+ */
+const STAYS_WHEN_LOCKED = new Set([TableAmbience.aliasName, FloorPicture.aliasName]);
 
 /**
  * The same rectangle with its corners ordered, so x1/y1 is the top-left whichever way it was
@@ -28,8 +37,8 @@ export function normalizeRect(rect: MarqueeRect): MarqueeRect {
  *
  * A piece's centre is where `placedCentreOf` puts it: by its `width` and `height`, or its `size`,
  * in grid cells, and one cell in otherwise. Pieces off the table and the excluded aliases, ranges
- * by default, are never caught, and nor is a look on the ground locked in place, as the water a
- * generator lays, which nothing on the table is to move.
+ * by default, are never caught, and nor is what lies on the ground as part of the map once it is
+ * locked in place (see {@link STAYS_WHEN_LOCKED}).
  */
 export function selectByRect(
   objects: readonly TabletopObject[],
@@ -45,7 +54,7 @@ export function selectByRect(
     if (!obj) continue;
     if (obj.location?.name !== 'table') continue;
     if (excludes.has(obj.aliasName)) continue;
-    if (obj.aliasName === TableAmbience.aliasName && (obj as { isLock?: unknown }).isLock === true) continue;
+    if (STAYS_WHEN_LOCKED.has(obj.aliasName) && isLockedInPlace(obj)) continue;
     const centre = placedCentreOf(obj, gridSize);
     if (centre.x < normalized.x1 || centre.x > normalized.x2) continue;
     if (centre.y < normalized.y1 || centre.y > normalized.y2) continue;

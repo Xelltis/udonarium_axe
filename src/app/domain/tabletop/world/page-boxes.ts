@@ -62,6 +62,12 @@ export interface PiecePageBoxes {
    * under everything standing on the floor, however far it reaches.
    */
   readonly onGround?: true;
+  /**
+   * For a sheet laid on the floor under everything on it, as a picture laid on the floor, its place
+   * among such sheets: drawn under every other piece, those lying on the ground among them, and over
+   * the sheets with a lower place.
+   */
+  readonly beneath?: number;
 }
 
 /** How far off the ground under it a sprite lying flat may lie and still lie on the ground, in table pixels. */
@@ -239,11 +245,14 @@ export function piecePageBoxes(
  * the ground, as a floor tile, under every sheet lying on it. Pieces drawn only lying flat, as cards
  * on the table, are drawn over each other in the order the canvas draws them in, wherever they
  * overlap and however near the eye the rest of them reaches, and are stacked so among the places
- * their nearness gives them, those on the ground among their own.
+ * their nearness gives them, those on the ground among their own. A sheet laid on the floor beneath
+ * everything, as a picture laid on the floor, is drawn under all of them, in the order of its place.
  */
 export function drawnRanks(boxes: ReadonlyMap<string, PiecePageBoxes>): Map<string, number> {
   const order = [...boxes].sort(
     ([, a], [, b]) =>
+      Number(a.beneath === undefined) - Number(b.beneath === undefined) ||
+      (a.beneath !== undefined && b.beneath !== undefined ? a.beneath - b.beneath : 0) ||
       Number(!a.onGround) - Number(!b.onGround) ||
       (a.onGround ? Number(a.lyingPlace !== undefined) - Number(b.lyingPlace !== undefined) : 0) ||
       a.nearness - b.nearness
@@ -283,6 +292,11 @@ export function blockPageBoxes(
       if (box) boxes.set(target.id, box);
       continue;
     }
+    const sheet = sheetPageBoxes(target, scene, eye);
+    if (sheet) {
+      boxes.set(target.id, sheet);
+      continue;
+    }
     const all: TablePoint[] = [];
     const tops: TablePoint[] = [];
     let flat = true;
@@ -320,6 +334,46 @@ export function blockPageBoxes(
     });
   }
   return boxes;
+}
+
+/**
+ * Where a sheet laid on the floor under everything on it, as a picture laid on the floor, is drawn on
+ * the page, from the shape it is picked by, a quad lying on the floor or a sheet over the raised
+ * ground: the box round its corners, as the whole and as its top with those corners and its size on
+ * the table, beneath every other piece at its place in the target's order. Null for a target made of
+ * anything else.
+ */
+function sheetPageBoxes(target: PickTarget, scene: Matrix3D, eye: EyeAxes): PiecePageBoxes | null {
+  const [shape] = target.shapes;
+  if (target.shapes.length !== 1 || (shape.kind !== 'quad' && shape.kind !== 'draped')) return null;
+  const corners: TablePoint[] =
+    shape.kind === 'quad'
+      ? [...shape.corners]
+      : [
+          [shape.box.x, shape.box.y],
+          [shape.box.x + shape.box.width, shape.box.y],
+          [shape.box.x + shape.box.width, shape.box.y + shape.box.height],
+          [shape.box.x, shape.box.y + shape.box.height],
+        ].map(([x, y]) => ({ x, y, z: shape.heightAt(x, y) }));
+  const onPage = corners.map((point) => pageOfTablePoint(scene, point.x, point.y, point.z));
+  const middle = {
+    x: corners.reduce((sum, point) => sum + point.x, 0) / corners.length,
+    y: corners.reduce((sum, point) => sum + point.y, 0) / corners.length,
+    z: corners.reduce((sum, point) => sum + point.z, 0) / corners.length,
+  };
+  const [a, b, c, d] = onPage.map((point) => ({ x: point.x, y: point.y }));
+  const whole = boxRound(onPage);
+  const size = {
+    width: Math.hypot(corners[1].x - corners[0].x, corners[1].y - corners[0].y),
+    height: Math.hypot(corners[3].x - corners[0].x, corners[3].y - corners[0].y),
+  };
+  return {
+    whole,
+    parts: new Map([[TOP_PART, { ...whole, scale: scaleAt(scene, eye, middle), corners: [a, b, c, d], size }]]),
+    nearness: Math.max(...corners.map((point) => nearnessOf(scene, point))),
+    onGround: true,
+    beneath: target.order,
+  };
 }
 
 /** The part a range standing up off the table is drawn as, among the parts a piece's boxes are named by. */
@@ -399,6 +453,23 @@ export function quadMatrix(
   const e = p3.y - p0.y + h * p3.y;
   const f = p0.y;
   return [a / width, d / width, 0, g / width, b / height, e / height, 0, h / height, 0, 0, 1, 0, c, f, 0, 1];
+}
+
+/**
+ * The box on the page round points of a part drawn with one sprite, given in the part's own pixels off
+ * its top left, as it is drawn: the outline of the cells a pedestal stands on, which reaches past the
+ * pedestal's own box on a hex grid. Null for a part drawn otherwise, or for no points.
+ */
+export function partOutlineBox(part: PagePart, points: readonly PagePoint[]): PageBox | null {
+  if (!part.corners || !part.size || points.length < 1) return null;
+  const m = quadMatrix(part.size.width, part.size.height, part.corners);
+  if (!m) return null;
+  return boxRound(
+    points.map(({ x, y }) => {
+      const w = m[3] * x + m[7] * y + m[15];
+      return { x: (m[0] * x + m[4] * y + m[12]) / w, y: (m[1] * x + m[5] * y + m[13]) / w };
+    })
+  );
 }
 
 /** The middle of four corners. */

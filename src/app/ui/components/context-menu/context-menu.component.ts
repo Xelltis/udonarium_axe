@@ -21,6 +21,7 @@ import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { screenDeltaToElementDelta } from '@axe/core/transform/screen-delta';
 import { debounce } from '@axe/core/util/debounce';
+import { documentOf } from '@axe/core/util/dom-node';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -110,13 +111,17 @@ export class ContextMenuComponent {
   private readonly hideSubMenuLater = debounce(() => this.subMenu.set(undefined), 1200);
 
   private callbackOnOutsideClick = (e: Event) => this.onOutsideClick(e);
+  /** The page a press outside the menu is listened for in, the one the menu stands in; null until it is drawn. */
+  private pressesHeardIn: Document | null = null;
 
   constructor() {
     afterNextRender(() => {
       if (!this.isSubmenu()) {
         this.adjustPositionRoot();
-        document.addEventListener('touchstart', this.callbackOnOutsideClick, true);
-        document.addEventListener('mousedown', this.callbackOnOutsideClick, true);
+        const page = documentOf(this.elementRef.nativeElement);
+        page.addEventListener('touchstart', this.callbackOnOutsideClick, true);
+        page.addEventListener('mousedown', this.callbackOnOutsideClick, true);
+        this.pressesHeardIn = page;
       }
       this.placeIndexMenu();
     });
@@ -130,9 +135,14 @@ export class ContextMenuComponent {
     this.destroyRef.onDestroy(() => {
       clearTimeout(this.showSubMenuTimer);
       this.hideSubMenuLater.cancel();
-      document.removeEventListener('touchstart', this.callbackOnOutsideClick, true);
-      document.removeEventListener('mousedown', this.callbackOnOutsideClick, true);
+      this.pressesHeardIn?.removeEventListener('touchstart', this.callbackOnOutsideClick, true);
+      this.pressesHeardIn?.removeEventListener('mousedown', this.callbackOnOutsideClick, true);
     });
+  }
+
+  /** The window the menu stands in: one a panel was taken out into, for a menu opened there. */
+  private get shownIn(): Window {
+    return documentOf(this.elementRef.nativeElement).defaultView ?? window;
   }
 
   /** How a row is drawn from the mark at the head of its name; see {@link actionPresentationOf}. */
@@ -201,15 +211,15 @@ export class ContextMenuComponent {
     let diffLeft = 0;
     let diffTop = 0;
 
-    if (window.innerWidth < panelBox.right + diffLeft) {
-      diffLeft += window.innerWidth - (panelBox.right + diffLeft);
+    if (this.shownIn.innerWidth < panelBox.right + diffLeft) {
+      diffLeft += this.shownIn.innerWidth - (panelBox.right + diffLeft);
     }
     if (panelBox.left + diffLeft < 0) {
       diffLeft += 0 - (panelBox.left + diffLeft);
     }
 
-    if (window.innerHeight < panelBox.bottom + diffTop) {
-      diffTop += window.innerHeight - (panelBox.bottom + diffTop);
+    if (this.shownIn.innerHeight < panelBox.bottom + diffTop) {
+      diffTop += this.shownIn.innerHeight - (panelBox.bottom + diffTop);
     }
     if (panelBox.top + diffTop < 0) {
       diffTop += 0 - (panelBox.top + diffTop);
@@ -247,14 +257,14 @@ export class ContextMenuComponent {
     const screenX =
       placed.left < margin
         ? margin - placed.left
-        : placed.right > window.innerWidth - margin
-          ? window.innerWidth - margin - placed.right
+        : placed.right > this.shownIn.innerWidth - margin
+          ? this.shownIn.innerWidth - margin - placed.right
           : 0;
     const screenY =
       placed.top < margin
         ? margin - placed.top
-        : placed.bottom > window.innerHeight - margin
-          ? window.innerHeight - margin - placed.bottom
+        : placed.bottom > this.shownIn.innerHeight - margin
+          ? this.shownIn.innerHeight - margin - placed.bottom
           : 0;
     const localCorrection = screenDeltaToElementDelta(screenX, screenY, this.contextMenuService.rotationDegrees);
     left += localCorrection.x;
@@ -268,7 +278,7 @@ export class ContextMenuComponent {
     submenu.style.left = `${left}px`;
     submenu.style.top = `${top}px`;
     const placed = submenu.getBoundingClientRect();
-    return Math.max(0, margin - placed.left) + Math.max(0, placed.right - (window.innerWidth - margin));
+    return Math.max(0, margin - placed.left) + Math.max(0, placed.right - (this.shownIn.innerWidth - margin));
   }
 
   /** How far the list this row sits in has been scrolled, which its own offset knows nothing of. */

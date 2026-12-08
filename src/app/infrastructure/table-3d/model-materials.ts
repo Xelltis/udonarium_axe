@@ -1,14 +1,18 @@
 import { materialKeyOf } from '@axe/core/storage/gltf-names';
 import type { MaterialLook, ModelFinish } from '@axe/domain/tabletop/model-look';
 import { litByLampsAsMade } from '@axe/infrastructure/table-3d/lamp-lighting';
+import type { ModelEffectNodes } from '@axe/infrastructure/table-3d/model-effect-nodes';
 import { picturesOf } from '@axe/infrastructure/three-kit/read-pictures';
+import { float, materialEmissive, materialOpacity } from 'three/tsl';
 import {
   Color,
   type Material,
+  MeshBasicNodeMaterial,
   MeshLambertNodeMaterial,
   type MeshStandardMaterial,
   MeshStandardNodeMaterial,
   MeshToonNodeMaterial,
+  type Node,
   type Side,
   type Texture,
   Vector2,
@@ -172,4 +176,57 @@ export function sceneMaterialFor(
   });
   litByLampsAsMade(material);
   return material;
+}
+
+/**
+ * Has a material of a piece's model, once the darkness is laid over it, drawn with the effects laid
+ * on the piece's picture as `effects` write them each frame: its colour changed before it is lit; for
+ * an edge that glows, a glow of its own added to what it gives off already; and where the model may be
+ * drawn less than whole, drawn see-through, as opaque as the effects and what else thins the piece
+ * leave it. A part cut out where its picture is clear stays cut out where it was, however faint the
+ * model is drawn. Answers the material the mesh wearing it is first drawn with where the model may be
+ * drawn less than whole (see {@link depthFirstFor}), or null.
+ */
+export function wearPictureEffects(
+  material: ModelSceneMaterial,
+  effects: ModelEffectNodes
+): MeshBasicNodeMaterial | null {
+  const madeClear = material.transparent;
+  const cutOut = material.alphaTest > 0;
+  material.colorNode = effects.colour(material.vertexColors, madeClear || cutOut);
+  material.vertexColors = false;
+  if (effects.glows) {
+    const given = (material.emissiveNode as Node<'vec3'> | null) ?? materialEmissive;
+    material.emissiveNode = given.add(effects.glow());
+  }
+  if (!effects.fades) return null;
+  material.transparent = true;
+  material.opacityNode = materialOpacity.mul(effects.opacity);
+  if (cutOut) material.alphaTestNode = float(material.alphaTest).mul(effects.opacity);
+  return depthFirstFor(material, madeClear);
+}
+
+/**
+ * Where a model drawn faded lies, drawn before its colours so that of all it shows at a point only
+ * what lies nearest the eye is coloured, and none of its own far side shows through it: a material that
+ * writes how near each point of a mesh lies and no colour, cut out where the mesh's own material is,
+ * a hair farther off so the mesh's colours drawn over it are not lost to it. A material made to let
+ * light through writes none, so what lies behind it, of the model too, shows through it as it was made to.
+ */
+export function depthFirstFor(material: Material, madeClear: boolean): MeshBasicNodeMaterial {
+  const worn = material as Material & { map?: Texture | null; alphaTest: number };
+  return new MeshBasicNodeMaterial({
+    name: `${material.name}#depth`,
+    colorWrite: false,
+    depthWrite: true,
+    transparent: true,
+    side: material.side,
+    visible: material.visible && !madeClear,
+    map: worn.alphaTest > 0 ? (worn.map ?? null) : null,
+    alphaTest: worn.alphaTest,
+    opacity: material.opacity,
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1,
+  });
 }

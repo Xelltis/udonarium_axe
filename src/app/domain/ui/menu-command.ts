@@ -80,9 +80,24 @@ export function menuSurfaceTakesGroups(surface: MenuSurface): boolean {
  * Who a command is offered to.
  *
  * `playing` is everyone at the table but those watching; `player` is the players alone, for the
- * things a master has their own of.
+ * things a master has their own of; `boardEditor` is whoever may change the board, which is everyone
+ * playing but a player where the room keeps the board to the game master; `maker` is whoever may make
+ * things on the table, which is everyone playing but a player where the room offers players nothing to
+ * make.
  */
-export type MenuAudience = 'anyone' | 'playing' | 'player' | 'gameMaster';
+export type MenuAudience = 'anyone' | 'playing' | 'player' | 'gameMaster' | 'boardEditor' | 'maker';
+
+/**
+ * The seat a menu is offered to: the role it holds, and what the room lets it do past what the role
+ * may, as `RolePermissionService.menuSeat` reads them.
+ */
+export interface MenuSeat {
+  readonly role: PeerRole;
+  /** Whether the room lets the seat change the board (`RolePermissionService.canEditBoard`). */
+  readonly editsBoard: boolean;
+  /** Whether the room lets the seat make anything on the table (`RolePermissionService.canMakeAnything`). */
+  readonly makes: boolean;
+}
 
 /** The things switched on and off, each named by what it switches. */
 export const MENU_TOGGLES = [
@@ -98,7 +113,12 @@ export const MENU_TOGGLES = [
   'speechBubbles',
   'pieceActions',
   'toolbarFollowsTurn',
+  'viewGather',
   'npcBar',
+  'topDownNorthUp',
+  'topDownBare',
+  'topDownLabelsBelow',
+  'denseLayout',
   'widgetPlToolbar',
   'widgetGmToolbar',
   'widgetClock',
@@ -324,6 +344,8 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   panel('partyList', 'group_work', 'partyList', 'feature.gmTools.party.title', { audience: 'gameMaster' }),
   panel('ownedCharacters', 'groups', 'ownedCharacters', 'app.fab.ownedCharacters', { audience: 'playing' }),
   panel('targetList', 'my_location', 'targetList', 'app.fab.targetList'),
+  panel('characterRoster', 'recent_actors', 'characterRoster', 'app.fab.characterRoster'),
+  panel('handOverview', 'back_hand', 'handOverview', 'app.fab.handOverview'),
   panel('characterGenerator', 'person_add_alt', 'characterGenerator', 'common.panel.characterGenerator', {
     audience: 'playing',
   }),
@@ -362,7 +384,17 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     testId: 'seat-toolbar-follows',
     dims: true,
   }),
+  toggle('viewGather', 'filter_center_focus', 'feature.turnFocus.gatherOn', {
+    testId: 'seat-view-gather',
+    stays: true,
+  }),
   toggle('npcBar', 'groups', 'app.fab.npcBar', { audience: 'gameMaster' }),
+  toggle('topDownNorthUp', 'north', 'feature.tabletop.displaySetting.topDown_northUp', { dims: true }),
+  toggle('topDownBare', 'layers_clear', 'feature.tabletop.displaySetting.topDown_bare', { dims: true }),
+  toggle('topDownLabelsBelow', 'vertical_align_bottom', 'feature.tabletop.displaySetting.topDown_labelsBelow', {
+    dims: true,
+  }),
+  toggle('denseLayout', 'density_medium', 'app.fab.denseOff', { testId: 'seat-dense-layout', stays: true }),
   widget('widgetPlToolbar', 'person', 'app.fab.plTools', { audience: 'player', testId: 'seat-widget-plToolbar' }),
   widget('widgetGmToolbar', 'shield', 'app.fab.gmTools', {
     audience: 'gameMaster',
@@ -380,7 +412,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   widget('widgetMiniPlayer', 'play_circle', 'app.fab.miniPlayer', { testId: 'seat-widget-miniPlayer' }),
   widget('widgetHotbar', 'apps', 'feature.hotbar.toggle', { audience: 'playing', testId: 'seat-widget-hotbar' }),
   widget('widgetPlaceDock', 'add_circle', 'feature.placeDock.toggle', {
-    audience: 'playing',
+    audience: 'maker',
     testId: 'seat-widget-placeDock',
   }),
 
@@ -464,13 +496,14 @@ export function menuCommandOf(key: string): MenuCommand | null {
   return BY_KEY.get(key) ?? null;
 }
 
-/** Whether a role is offered this command at all. What it is not offered never draws and never runs. */
-export function isMenuCommandOffered(command: MenuCommand, role: PeerRole): boolean {
-  return isAudienceOffered(command.audience, role);
+/** Whether a seat is offered this command at all. What it is not offered never draws and never runs. */
+export function isMenuCommandOffered(command: MenuCommand, seat: MenuSeat): boolean {
+  return isAudienceOffered(command.audience, seat);
 }
 
-/** Whether a role is among those an audience names. */
-export function isAudienceOffered(audience: MenuAudience, role: PeerRole): boolean {
+/** Whether a seat is among those an audience names. */
+export function isAudienceOffered(audience: MenuAudience, seat: MenuSeat): boolean {
+  const role = seat.role;
   switch (audience) {
     case 'anyone':
       return true;
@@ -480,6 +513,10 @@ export function isAudienceOffered(audience: MenuAudience, role: PeerRole): boole
       return role === PeerRole.Player;
     case 'gameMaster':
       return role === PeerRole.GameMaster;
+    case 'boardEditor':
+      return seat.editsBoard;
+    case 'maker':
+      return seat.makes;
   }
 }
 
@@ -488,9 +525,9 @@ export function menuCommandFits(command: MenuCommand, surface: MenuSurface): boo
   return command.surfaces.includes(baseMenuSurfaceOf(surface));
 }
 
-/** The commands a role may put on a menu, in the order the table lists them. */
-export function menuCommandsFor(surface: MenuSurface, role: PeerRole): MenuCommand[] {
-  return MENU_COMMANDS.filter((command) => menuCommandFits(command, surface) && isMenuCommandOffered(command, role));
+/** The commands a seat may put on a menu, in the order the table lists them. */
+export function menuCommandsFor(surface: MenuSurface, seat: MenuSeat): MenuCommand[] {
+  return MENU_COMMANDS.filter((command) => menuCommandFits(command, surface) && isMenuCommandOffered(command, seat));
 }
 
 /**
@@ -518,7 +555,8 @@ export function menuLabelWithoutAside(label: string): string {
 /**
  * The commands for things the small-screen layout does not draw: the widgets that stand over the
  * table of a wide screen, the toolbars, the shelf in the master's toolbar, and the settings of
- * those. There they would switch something that is not there, so the menus do not offer them.
+ * those, the dense layout of a wide screen among them. There they would switch something that is
+ * not there, so the menus do not offer them.
  */
 export const SMALL_SCREEN_ABSENT: ReadonlySet<string> = new Set([
   'widgetPlToolbar',
@@ -532,4 +570,5 @@ export const SMALL_SCREEN_ABSENT: ReadonlySet<string> = new Set([
   'npcBar',
   'toolbarFollowsTurn',
   'panelLayouts',
+  'denseLayout',
 ]);

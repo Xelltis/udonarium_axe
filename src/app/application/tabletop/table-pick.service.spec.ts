@@ -3,6 +3,7 @@ import { ImageService } from '@axe/application/storage/image.service';
 import { PictureSizeService } from '@axe/application/storage/picture-size.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PiecePicturesService } from '@axe/application/tabletop/piece-pictures.service';
+import { PlacingService } from '@axe/application/tabletop/placing.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
@@ -19,8 +20,10 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { DEFAULT_TABLE_CAMERA_VIEW, pageOfTablePoint, TableLayout } from '@axe/domain/tabletop/camera/table-camera';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
+import { FLOOR_PICTURE_PICK_LAYER } from '@axe/domain/tabletop/pick/floor-picture-pick';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { surfaceFrame } from '@axe/domain/tabletop/surface-space';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
@@ -319,6 +322,126 @@ describe('TablePickService', () => {
     expect(service.allAt(frame.x, frame.y).map((hit) => hit.target.id)).toEqual([die.identifier, look.identifier]);
     const beside = onPage(9, 6, 0);
     expect(service.pickAt(beside.x, beside.y)).toBeNull();
+  });
+
+  describe('a picture laid on the floor', () => {
+    function laid(col: number, row: number, cells = 4): FloorPicture {
+      const picture = FloorPicture.create('map', 'map', cells, cells);
+      picture.location = { name: 'table', x: col * GRID, y: row * GRID };
+      table.appendChild(picture);
+      return picture;
+    }
+
+    function seatAs(role: PeerRole): void {
+      PeerCursor.createMyCursor().role = role;
+    }
+
+    it('is landed on where it lies for a seat that may move it, behind a die lying on it', async () => {
+      seatAs(PeerRole.Player);
+      const picture = laid(4, 4);
+      const die = DiceSymbol.create('D6', DiceType.D6, 1);
+      die.location = { name: 'table', x: 5 * GRID, y: 5 * GRID };
+      await settled();
+
+      const inside = onPage(7, 7, 0);
+      expect(service.pressedAt(inside.x, inside.y)?.target).toMatchObject({
+        id: picture.identifier,
+        layer: FLOOR_PICTURE_PICK_LAYER,
+      });
+      const frame = onPage(5, 5, 1);
+      expect(service.allAt(frame.x, frame.y).map((hit) => hit.target.id)).toEqual([die.identifier, picture.identifier]);
+      const beside = onPage(9, 6, 0);
+      expect(service.pressedAt(beside.x, beside.y)).toBeNull();
+    });
+
+    it('is pressed as the bare table is once it is locked, and by a seat that may not change it', async () => {
+      const picture = laid(4, 4);
+      await settled();
+      const inside = onPage(6, 6, 0);
+
+      seatAs(PeerRole.Guest);
+      expect(service.pressedAt(inside.x, inside.y)).toBeNull();
+      expect(service.shownAt(inside.x, inside.y)).toEqual([]);
+
+      seatAs(PeerRole.GameMaster);
+      expect(service.pressedAt(inside.x, inside.y)?.target.id).toBe(picture.identifier);
+      picture.isLock = true;
+      TestBed.inject(ObjectChangeService).notifyChanged(picture.identifier);
+      expect(service.pressedAt(inside.x, inside.y)).toBeNull();
+    });
+
+    it('is pressed as the bare table is while a thing is held ready to be placed', async () => {
+      seatAs(PeerRole.Player);
+      laid(4, 4);
+      await settled();
+      const inside = onPage(6, 6, 0);
+
+      TestBed.inject(PlacingService).arm({ id: 'mask', icon: 'texture', name: 'mask', make: () => undefined });
+
+      expect(service.pressedAt(inside.x, inside.y)).toBeNull();
+    });
+
+    it('passes a press through where its picture is clear', async () => {
+      seatAs(PeerRole.Player);
+      const picture = laid(4, 4);
+      const sizes = TestBed.inject(PictureSizeService);
+      vi.spyOn(sizes, 'maskOf').mockReturnValue({ width: 2, height: 1, alpha: new Uint8Array([0, 255]) });
+      await settled();
+
+      const clear = onPage(4, 6, 0);
+      const solid = onPage(7, 6, 0);
+      expect(service.pressedAt(clear.x, clear.y)).toBeNull();
+      expect(service.pressedAt(solid.x, solid.y)?.target.id).toBe(picture.identifier);
+    });
+
+    it('keeps a press on a block locked in place in front of it, as on one with nothing behind', async () => {
+      seatAs(PeerRole.Player);
+      const picture = laid(0, 0, 20);
+      const block = blockAt(5, 5);
+      block.isLocked = true;
+      await settled();
+      const top = onPage(5, 5, 2 * GRID);
+
+      expect(service.allAt(top.x, top.y).map((hit) => hit.target.id)).toEqual([block.identifier, picture.identifier]);
+      expect(service.pressedAt(top.x, top.y)?.target.id).toBe(block.identifier);
+    });
+
+    it('is nothing a piece is put on or stopped by, and nothing the camera following a piece meets', async () => {
+      seatAs(PeerRole.Player);
+      laid(4, 4);
+      await settled();
+      const inside = onPage(6, 6, 0);
+
+      expect(service.targets()).toEqual([]);
+      expect(service.landingAt(inside.x, inside.y).z).toBe(0);
+      expect(service.faceAt(inside.x, inside.y, { stopsAt: () => true })).toBe('floor');
+    });
+
+    it('makes the target of a picture named alone, as the screen over the table places it', async () => {
+      seatAs(PeerRole.Player);
+      const picture = laid(4, 4);
+      laid(10, 10);
+      await settled();
+
+      expect(service.targetsOf(new Set([picture.identifier])).map((target) => target.id)).toEqual([picture.identifier]);
+    });
+
+    it('finds the locked pictures under a point, the nearer first, for a seat that may change them alone', async () => {
+      seatAs(PeerRole.Player);
+      const under = laid(4, 4);
+      const over = laid(5, 5);
+      const loose = laid(5, 5);
+      under.isLock = true;
+      over.isLock = true;
+      over.zindex = 3;
+      loose.zindex = 5;
+      await settled();
+      const point = onPage(6, 6, 0);
+
+      expect(service.lockedFloorPicturesAt(point.x, point.y)).toEqual([over, under]);
+      seatAs(PeerRole.Guest);
+      expect(service.lockedFloorPicturesAt(point.x, point.y)).toEqual([]);
+    });
   });
 
   it('lands on the card drawn over another where they overlap: the higher, and of two as high the later', async () => {

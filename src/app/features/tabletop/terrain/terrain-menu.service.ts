@@ -95,7 +95,11 @@ export class TerrainMenuService {
       surfaceEntries,
       gridSlopeSides(this.tabletopService.currentTable.gridType),
       switchEntries,
-      this.doors.mayWork(terrain) ? () => this.doors.toggle(terrain) : null
+      {
+        toggle: this.doors.mayWork(terrain) ? () => this.doors.toggle(terrain) : null,
+        findsLocked: this.doors.refusalOf(terrain) === 'locked',
+        setLocked: this.doors.mayLock(terrain) ? (locked) => this.doors.setLocked(terrain, locked) : null,
+      }
     );
     this.pieceContextMenu.openPieceMenu(menuPosition, menu, terrain.name);
   }

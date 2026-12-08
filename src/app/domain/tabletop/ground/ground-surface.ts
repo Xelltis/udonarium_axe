@@ -68,6 +68,15 @@ function chunkKey(cx: number, cy: number): string {
   return `${cx},${cy}`;
 }
 
+/**
+ * How high the ground stands under a point of the board, in table pixels from its top left: what lifts
+ * the eyes and the lights of what stands there, on the table and in the video of a recording alike.
+ */
+export function groundHeightPxAt(ground: GroundSurface, gridSize: number, x: number, y: number): number {
+  if (ground.isFlat) return 0;
+  return ground.heightAt(x / gridSize, y / gridSize) * gridSize;
+}
+
 /** The ground made of the chunks given; a chunk given twice is read as the last of them. */
 export function groundSurfaceOf(chunks: Iterable<GroundChunkData>): GroundSurface {
   const byKey = new Map<string, KeptHeights>();

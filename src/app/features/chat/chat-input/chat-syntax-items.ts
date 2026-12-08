@@ -2,7 +2,7 @@ import type { TranslateFn } from '@axe/application/i18n/translate.token';
 import type { ChatTagLanguage } from '@axe/domain/chat/chat-decoration';
 import type { ChatRichChip } from '@axe/domain/chat/chat-rich-text';
 import { namableInResourceCommand } from '@axe/domain/data/resource-command-words';
-import { isBattleChatTokenName } from '@axe/domain/effect/effect-chat-token';
+import { isBattleChatTokenName, LOOK_TOKEN_OPENINGS } from '@axe/domain/effect/effect-chat-token';
 import { TURN_CHAT_COMMANDS } from '@axe/domain/tabletop/turn-chat-command';
 import type { ChatChipPlace, ChatFieldSelection } from '@axe/features/chat/chat-input/chat-text-field';
 
@@ -79,14 +79,16 @@ function withHole(writer: ChatSyntaxWriter, before: string, hole: string, after 
 
 /**
  * The syntax the input's insert button offers, a group to each kind: dice, references, resource and
- * buff changes, the round's commands, portraits, effects and cut-ins, and quotes. Each row is named
- * with what it writes, so that a reader who picks from it learns to write the same by hand, and
- * writes it where it is read: a roll at the start of the roll on the first line, a change of a status
- * or a buff as a word of its own at the caret with a word to type over selected, a round command at
- * the start of the message, a quote at the start of the line, or a chip. The commands that clear a
- * piece of its buffs, put its values back to their defaults or do both are written whole, in the
- * words of the reader's language. A group the speaker or the room has nothing for is left out, as are
- * the sweeps and resets of the whole table and the round commands a player cannot use.
+ * buff changes, the round's commands, portraits, effects, looks on a piece's picture and cut-ins, and
+ * quotes. Each row is named with what it writes, so that a reader who picks from it learns to write
+ * the same by hand, and writes it where it is read: a roll at the start of the roll on the first line,
+ * a change of a status or a buff as a word of its own at the caret with a word to type over selected,
+ * a look at the caret in the words of the reader's language with a state's name to type over
+ * selected, a round command at the start of the message, a quote at the start of the line, or a chip.
+ * The commands that clear a piece of its buffs, put its values back to their defaults or do both are
+ * written whole, in the words of the reader's language. A group the speaker or the room has nothing
+ * for is left out, as are the sweeps and resets of the whole table and the round commands a player
+ * cannot use.
  */
 export function chatSyntaxGroups(
   source: ChatSyntaxMenuSource,
@@ -201,12 +203,22 @@ export function chatSyntaxGroups(
     ),
   ]);
 
+  const lookOpening = `《${LOOK_TOKEN_OPENINGS[source.language]}`;
+  const lookName = t('feature.character.pictureEffect.preset.poison');
+  const noLook = t('feature.character.pictureEffect.panel.none');
   group('effect', [
     ...[...source.effects, 'vs'].map((name) =>
       single(name === 'vs' ? word('battle') : name, `《${name}》`, () =>
         writer.chip({ kind: 'effect', raw: `《${name}》`, name, battle: isBattleChatTokenName(name) }, 'caret')
       )
     ),
+    single(word('look'), `${lookOpening}${lookName}》`, () =>
+      writer.insert(`${lookOpening}${lookName}》`, {
+        from: lookOpening.length,
+        to: lookOpening.length + lookName.length,
+      })
+    ),
+    single(word('lookClear'), `${lookOpening}${noLook}》`, () => writer.insert(`${lookOpening}${noLook}》`)),
     ...source.cutIns.map((name) =>
       single(name, name, () => writer.chip({ kind: 'cutIn', raw: name, name, soundOnly: false }, 'end'))
     ),

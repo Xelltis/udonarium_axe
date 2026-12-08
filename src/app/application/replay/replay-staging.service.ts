@@ -1,4 +1,6 @@
 import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { partiesInRoom } from '@axe/application/replay/replay-room-parties';
+import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { isNetworkIsolated } from '@axe/core/network/network-isolation';
 import { networkMessage$ } from '@axe/core/network/network-messaging';
 import type { GameObject, ObjectContext } from '@axe/core/sync/game-object';
@@ -13,6 +15,7 @@ import {
   type ReplayTargetSnapshot,
   type ReplayVisibility,
 } from '@axe/domain/replay/replay-event';
+import { namesPieceInPassing } from '@axe/domain/replay/replay-event-builder';
 import { REPLAY_PART_FLAG } from '@axe/domain/replay/replay-event-category';
 import {
   interpretObjectChange,
@@ -23,23 +26,25 @@ import {
 } from '@axe/domain/replay/replay-interpreter';
 import { pieceOf, targetNameOf } from '@axe/domain/replay/replay-piece';
 import {
+  characterHeldIn,
+  heldOfSyncData,
+  type ReplayHeld,
+  type ReplayHeldContext,
   visibilityOfChatLine,
-  visibilityOfDisclosure,
-  visibilityOfSyncData,
+  visibilityOfEventOn,
 } from '@axe/domain/replay/replay-visibility';
-
-/** What a piece keeps to some, as the recorder reads it. */
-interface Disclosing {
-  disclosureMode?: unknown;
-  disclosureUserIds?: unknown;
-}
 
 @Injectable({ providedIn: 'root' })
 export class ReplayStagingService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly objectStore = inject(ObjectStore);
+  /** What the room is asked of to judge who may see a thing, as the recorder asks it. */
+  private readonly held: ReplayHeldContext = {
+    parties: () => partiesInRoom(this.objectStore),
+    character: (identifier) => characterHeldIn(this.objectStore.get(identifier)),
+  };
 
-  private readonly _isStaging = signal(false);
+  private readonly _isStaging = inject(ReplayStateService).stagingSignal();
   private readonly _captured = signal<readonly ReplayEvent[]>([]);
   private readonly _actorId = signal('');
   private readonly _insertIndex = signal(0);
@@ -359,8 +364,9 @@ export class ReplayStagingService {
     // Taken off the board before the word came, it is judged as it was last seen, as the recorder does.
     if (!object) return (target && this.lastVisibility.get(target)) || PUBLIC_VISIBILITY;
     // A part such as a piece's HP has no disclosure of its own and is kept as its piece is.
-    const holder = ('disclosureMode' in object ? object : pieceOf(object)) as Disclosing | null;
-    const visibility = visibilityOfDisclosure(holder?.disclosureMode, holder?.disclosureUserIds);
+    const holder = ('disclosureMode' in object ? object : pieceOf(object)) as ReplayHeld | null;
+    if (namesPieceInPassing(draft, holder)) return PUBLIC_VISIBILITY;
+    const visibility = visibilityOfEventOn(holder, { part: holder !== object, detail: draft.detail }, this.held);
     if (target) this.lastVisibility.set(target, visibility);
     return visibility;
   }
@@ -372,7 +378,14 @@ export class ReplayStagingService {
   private noteRemovedVisibility(identifier: string, owner: string | undefined): void {
     const holder = owner || identifier;
     const shadow = this.shadows.get(holder);
-    const visibility = shadow ? visibilityOfSyncData(shadow) : this.lastVisibility.get(holder);
+    const parent = shadow ? this.objectStore.get(String(shadow['parentIdentifier'] ?? '')) : null;
+    const visibility = shadow
+      ? visibilityOfEventOn(
+          heldOfSyncData(shadow, parent, this.objectStore.get(holder)?.aliasName),
+          { part: holder !== identifier, detail: {} },
+          this.held
+        )
+      : this.lastVisibility.get(holder);
     if (visibility) this.lastVisibility.set(identifier, visibility);
   }
 }

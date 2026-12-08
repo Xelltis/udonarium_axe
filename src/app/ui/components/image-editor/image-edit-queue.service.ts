@@ -6,7 +6,7 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { FileArchiver, ImageLoadResult, MAX_LOADED_IMAGE_BYTES } from '@axe/core/storage/file-archiver';
 import { convertBlobToWebP } from '@axe/core/storage/image-downscale';
 import { ImageFile } from '@axe/core/storage/image-file';
-import { editedName } from '@axe/domain/media/image-edit';
+import { editedName } from '@axe/core/util/file-name';
 import type {
   ImageEditorComponent,
   ImageEditOutcome,

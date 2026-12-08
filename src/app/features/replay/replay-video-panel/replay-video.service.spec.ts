@@ -4,12 +4,8 @@ import { ReplaySoundMixer } from '@axe/application/replay/replay-sound-mixer';
 import { ReplayVideoAudience } from '@axe/application/replay/replay-video-studio.service';
 import { useReplayVideoWorkerFactory } from '@axe/application/replay/replay-video-worker-client';
 import type { ReplayVideoWorkerRequest } from '@axe/application/replay/replay-video-worker-message';
-import {
-  type EncodedVideo,
-  type VideoEncodeRequest,
-  VideoEncoderGateway,
-  type VideoPaintTarget,
-} from '@axe/core/media/video-encoder';
+import type { EncodedVideo, VideoEncodeRequest, VideoPaintTarget } from '@axe/core/media/video-encoder';
+import { VideoEncoderGateway } from '@axe/core/media/video-encoder-gateway';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import {
   GM_ONLY_VISIBILITY,

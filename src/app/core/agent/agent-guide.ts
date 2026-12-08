@@ -36,8 +36,18 @@ The tools act through the seat you are connected to.
    - Roll with roll_dice, or in a send_chat line with the rest of the syntax.
    - Apply damage and healing with change_resource or ":HP-5" in chat, conditions with add_buff.
    - Move NPCs with move_piece. Move the turn on with advance_turn when a turn is done.
-   - As the game master, set the mood with play_sound, play_cut_in, fire_effect and apply_scene.
+   - As the game master, set the mood with play_sound, play_cut_in, fire_effect and apply_scene. For a short piece
+     over the music that goes back to it after, act_on_object the jukebox's play_jingle.
+   - In a card game, get_room lists the hands and their cards. Take, give, draw, show and play cards with the actions
+     describe_kinds lists for card; the face of a card lying face down in another's hand is kept from you unless you
+     are the game master.
 5. Never decide what the players' characters do. Ask them, and wait for their answer with wait_for_events.
+6. When wait_for_events tells seat_role_changed, the seat now holds another role. Do not ask about it: carry on with
+   what the new role may do, and call get_room if you need to see whether the seat may still change the room.
+7. Before you send a line whose syntax you are not sure of, or write lines into a chat palette, check them with
+   check_chat: it tells what would not work and what each reference comes to, and sends nothing.
+8. When wait_for_events tells seat_link_trouble, that person's link has dropped. Do not move on with anything that
+   needs their turn or their decision: wait, and tell everyone in a word. Carry on when told seat_link_back.
 
 The chat syntax is at ${CHAT_SYNTAX_GUIDE_URI}.`;
 
@@ -80,8 +90,15 @@ Change the speaker's sheet values by name.
 - \`t:範囲\` (or \`t:area\`) in its place rolls the line once for all the targets at once. Where \`t{name}\` or a
   target's \`相手の\` buffs make the line come out differently for some, each target gets a result line of its own
   from the same dice, and the line's \`t:\` resource commands are worked out for each with the same dice too.
+- Letters after the \`t\` aim at a set of pieces instead of the targets, wherever \`t\` goes: \`ta\` every piece on the
+  table, \`tc\` every piece on the speaker's side, \`t[name]\` every piece in the party of that name:
+  \`ta&祝福/命中+1/3\`, \`tc:HP+3\`, \`2d6 t[前衛]:範囲\`. A line takes one set only.
+- \`t:rand3\` in place of \`t:\` sends the line to 3 of the pieces drawn at random (\`t:rand\` one, \`ta:rand2\` two of the
+  table); \`t:rand3重複\` (or \`dup\`) draws from them all each time, so one piece may be drawn more than once.
 - \`{目標値}\` is replaced by the number the speaker is to beat, as the chat box fills it in: a result pinned in the tab
   or the latest rolled at the speaker's piece, or else the latest rolled at nobody or a number the game master gave.
+- \`{対象数}\` is replaced by how many targets the line goes to, the same in every result line of a \`t:\` or
+  \`t:範囲\` line, and 0 in a line aimed at nobody. Use it in sums: \`:MP-{対象数}*2\`, \`2d6+{対象数} t:範囲\`.
 
 ## Effects and cut-ins
 - \`《name》\` fires an effect from the speaker at the targets: \`2d6+3 t:HP-10 《爆炎》\`.
@@ -95,4 +112,10 @@ Change the speaker's sheet values by name.
 - set_piece_picture switches the picture a piece shows on the table, saying nothing in chat. \`:ICON=1\` in a line
   switches it too, counted from 0, and is written to chat as any resource change is.
 - \`:POS=3\` moves where the speaker's portrait stands as it speaks, a place from 0 to 11; it picks no picture.
+- \`《look:poison》\` (or \`《見た目:毒》\`) lays effects on the speaker's picture, and with \`t:\` on the targets'
+  instead, in place of those laid before: a state by name (the preset of set_piece_effects, or its name on the
+  screen), a state of the room's list that has a look, by its name, or a code as set_piece_effects takes it,
+  \`《look:color:mono motion:sway》\`. A kind by name, \`《look:tremble》\`, changes its family alone, and
+  \`《look:motion:none》\` takes one family off. \`《look:none》\` takes them all off. One per line;
+  set_piece_effects takes the same words as its \`name\` and does the same without a line.
 `;

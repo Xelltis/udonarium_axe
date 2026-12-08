@@ -18,6 +18,8 @@ import { StatusAilmentService } from '@axe/application/character/status-ailment.
 import { CharacterMacroService } from '@axe/application/chat/character-macro.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPaletteWriteService } from '@axe/application/chat/chat-palette-write.service';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
+import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { VisibleChatTabsService } from '@axe/application/chat/visible-chat-tabs.service';
 import { DiceBotCatalogService } from '@axe/application/dice/dice-bot-catalog.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -37,10 +39,10 @@ import { Logger } from '@axe/core/logging/logger';
 import { getMyPeerId } from '@axe/core/network/peer-context-source';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
-import { isInStore, ObjectStore } from '@axe/core/sync/object-store';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { watchFalls } from '@axe/domain/battle/battle-falls';
 import { BattleTake } from '@axe/domain/battle/battle-take';
-import { writeElementField } from '@axe/domain/character/alias-mate-follow';
+import { type ElementValueField, writeElementField } from '@axe/domain/character/alias-mate-follow';
 import { BUFF_COLORS, resolveBuffColor } from '@axe/domain/character/buff-appearance';
 import { BUFF_KINDS, type BuffKind, buffKindFrom } from '@axe/domain/character/buff-kind';
 import { ControllerResourcePick, controllerShowsResource } from '@axe/domain/character/controller-resource-pick';
@@ -64,10 +66,12 @@ import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { ControllerInputComponent } from '@axe/features/controller/controller-input/controller-input.component';
 import {
   addBuffRound,
+  buffRemovalLineOf,
   chosenKindMark,
   decreaseBuffRound,
   deleteZeroRoundBuffs,
   parseBuffInput,
+  type ParsedBuffInput,
   pileBuffRound,
   RemoteControllerSelect,
 } from '@axe/features/controller/remote-controller/remote-controller-buff';
@@ -115,12 +119,27 @@ const PALETTE_DOUBLE_CLICK_MS = 400;
   ],
 })
 export class RemoteControllerComponent {
-  /** Writes a value typed into a field of a piece, and carries it to the items sharing an alias with it. */
-  protected readonly writeField = writeElementField;
+  /**
+   * Whether this reader may change a piece listed here from its row: one they may handle
+   * (`RolePermissionService.canHandle`), as a player the room keeps to their own pieces may not
+   * another's. What the panel does to the pieces aimed at, from the box at its foot, is not asked this.
+   */
+  protected mayHandle(object: unknown): boolean {
+    return this.rolePermission.canHandle(object);
+  }
+
+  /**
+   * Writes a value typed into a field of a piece, and carries it to the items sharing an alias with it,
+   * where this reader may change the piece ({@link mayHandle}).
+   */
+  protected writeField(element: DataElement, field: ElementValueField, value: number | string): void {
+    if (this.mayHandle(element)) writeElementField(element, field, value);
+  }
 
   protected readonly isCompact = inject(ViewportService).isCompact;
   readonly chatMessageService = inject(ChatMessageService);
   private readonly characterMacro = inject(CharacterMacroService);
+  private readonly speakers = inject(ChatSpeakerService);
   private readonly panelService = inject(PanelService);
   private readonly inventoryService = inject(GameObjectInventoryService);
   private readonly disclosureService = inject(DisclosureService);
@@ -132,6 +151,7 @@ export class RemoteControllerComponent {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly t = inject(TRANSLATE_FN);
+  protected readonly tabNames = inject(ChatTabNameService);
   private readonly battle = inject(BattleLaunchService);
   private readonly names = inject(PieceNameService);
   private readonly statusAilments = inject(StatusAilmentService);
@@ -291,7 +311,7 @@ export class RemoteControllerComponent {
     }, this.destroyRef);
     this.inventoryTypes.set(['table', 'common', getMyPeerId(), 'graveyard']);
     this.destroyRef.onDestroy(() => {
-      if (this.isEdit()) this.toggleEditMode();
+      if (this.isEdit() && !this.panelService.isWithdrawn) this.toggleEditMode();
     });
   }
 
@@ -363,8 +383,8 @@ export class RemoteControllerComponent {
   readonly buffKindPicked = signal<BuffKind | null>(null);
   /**
    * The kind the choice shows: the one picked by hand, or, left as it came, the kind the name typed
-   * makes the buff, a debuff for a state the room keeps and a buff for anything else. A kind written
-   * on the line itself still wins over it.
+   * makes the buff, the kind a state the room keeps is registered as and a buff for anything else
+   * (see `buffKindFrom`). A kind written on the line itself still wins over it.
    */
   readonly buffKind = computed<BuffKind>(() => {
     const name = parseBuffInput(this.text().trim())?.buffname ?? '';
@@ -421,15 +441,9 @@ export class RemoteControllerComponent {
    */
   sendBuffChat(event: KeyboardEvent | null): void {
     if (event) event.preventDefault();
-    const textVal = this.text().trim();
-    if (!textVal) return;
-    const parsed = parseBuffInput(textVal);
-    if (!parsed) return;
-    const gameCharacters = this.getTargetCharacters(true);
-    if (gameCharacters.length <= 0) {
-      this.errorMessageBuff = this.t('feature.controller.remote.noTarget');
-      return;
-    }
+    const typed = this.typedBuffAndTargets();
+    if (!typed) return;
+    const { parsed, targets: gameCharacters } = typed;
     const ci = this.controllerInputComponent();
     const parts = gameCharacters.map((o) => `[${saidNameOf(o)}]`).join('');
     const appearance = { ...parsed.appearance };
@@ -455,6 +469,59 @@ export class RemoteControllerComponent {
     });
     this.errorMessageBuff = '';
     this.text.set('');
+  }
+
+  /**
+   * Takes the buff named in the buff field off every ticked target, from the remove button.
+   *
+   * The panel's character says `t&name-` aimed at the targets, into the panel's tab, through the
+   * same sending a palette line goes through, so the chat's own command takes the buff off, puts
+   * back what it moved and reports it, a name none of them wears included, just as the command typed
+   * into the chat does. The name is the first word of the field, read as the add button reads
+   * it; a name the chat would read as another command (see {@link buffRemovalLineOf}) is refused
+   * with the reason shown. The button may be pressed as the add button may: empty text does
+   * nothing, and with no ticked target an error is shown instead.
+   */
+  removeBuffChat(): void {
+    const typed = this.typedBuffAndTargets();
+    if (!typed) return;
+    const name = typed.parsed.buffname;
+    const line = buffRemovalLineOf(name);
+    if (!line) {
+      this.errorMessageBuff = this.t('feature.controller.remote.removeNotAName', { name });
+      return;
+    }
+    const tab = this.sendableChatTabs().find((candidate) => candidate.identifier === this.chatTabidentifier());
+    const speaker = this.character();
+    if (!tab || !speaker) return;
+    const ci = this.controllerInputComponent();
+    this.characterMacro.send(speaker, line, {
+      tab,
+      gameSystem: this._gameSystem,
+      sendFrom: this.speakingAs(),
+      portraitIndex: ci.portraitIndex(),
+      color: ci.selectChatColor,
+      bubbles: null,
+      targets: typed.targets,
+    });
+    this.errorMessageBuff = '';
+    this.text.set('');
+  }
+
+  /**
+   * The line typed into the buff field, read as a buff, and the ticked targets the add and remove
+   * buttons act on; null where there is nothing to act with, having shown an error where it is the
+   * targets that are missing.
+   */
+  private typedBuffAndTargets(): { parsed: ParsedBuffInput; targets: GameCharacter[] } | null {
+    const parsed = parseBuffInput(this.text().trim());
+    if (!parsed) return null;
+    const targets = this.getTargetCharacters(true);
+    if (targets.length <= 0) {
+      this.errorMessageBuff = this.t('feature.controller.remote.noTarget');
+      return null;
+    }
+    return { parsed, targets };
   }
 
   /**
@@ -516,17 +583,19 @@ export class RemoteControllerComponent {
   /**
    * Switches the panel to the character with this identifier and loads its dice bot.
    *
-   * A character this user may not view is ignored. Palette editing in progress is finished first,
-   * which saves the edited text.
+   * A character this user may not view, or that the room does not let them speak as, is ignored.
+   * Palette editing in progress is finished first, which saves the edited text.
    */
   onSelectedCharacter(identifier: string) {
     const object = this.objectStore.get(identifier);
     if (object instanceof GameCharacter && !this.disclosureService.canView(object)) return;
+    if (!this.speakers.maySpeakAs(identifier)) return;
     if (this.isEdit()) {
       this.toggleEditMode();
     }
     if (object instanceof GameCharacter) {
       this.character.set(object);
+      this.panelService.about.set(object);
       const gameType = object.remoteController ? object.remoteController.dicebot : '';
       if (0 < gameType.length) {
         this.gameType = gameType;
@@ -571,7 +640,7 @@ export class RemoteControllerComponent {
    * guest mid-edit and the panel closes.
    */
   toggleEditMode() {
-    if (!this.isEdit() && !this.paletteWrite.mayWrite()) return;
+    if (!this.isEdit() && !this.paletteWrite.mayWrite(this.palette)) return;
     this.isEdit.set(!this.isEdit());
     if (!this.palette) return;
     if (this.isEdit()) this.editPalette = this.palette.value + '';
@@ -633,7 +702,6 @@ export class RemoteControllerComponent {
     const characters = this.resourceTargets();
     for (const character of characters) this.objectChange.versionOf(character.identifier)();
     this.objectChange.versionOf(DataSummarySetting.instance.identifier)();
-    this.objectChange.collectionOf('data')();
     const pick = this.controllerResources();
     return resourceCatalogOf(characters, { listFirst: this.dataTags }).filter((choice) =>
       controllerShowsResource(pick, choice.name)
@@ -701,6 +769,16 @@ export class RemoteControllerComponent {
     );
   }
 
+  /**
+   * Whom the panel speaks as: the character it works for, where the room lets this seat speak as it,
+   * else the reader themselves, as what the panel did is told all the same.
+   */
+  private speakingAs(): string {
+    const character = this.character();
+    if (character && this.speakers.maySpeakAs(character.identifier)) return character.identifier;
+    return PeerCursor.myCursor?.identifier ?? '';
+  }
+
   /** Everything this panel says is already worked out, so none of it is evaluated again. */
   private announce(text: string, options: { portraitIndex: number; color?: string }): ChatMessage | null {
     // Without a tab it may speak in, the panel says nothing rather than fall back on another.
@@ -709,7 +787,7 @@ export class RemoteControllerComponent {
     return this.characterMacro.announce(this.character(), text, {
       tab,
       gameSystem: this._gameSystem,
-      sendFrom: this.sendFrom,
+      sendFrom: this.speakingAs(),
       portraitIndex: options.portraitIndex,
       color: options.color ?? '#000000',
       bubbles: null,
@@ -900,7 +978,7 @@ export class RemoteControllerComponent {
         import('@axe/features/character/game-character-buff-view/game-character-buff-view.component').then(
           (m) => m.GameCharacterBuffViewComponent
         ),
-      { ...option, stillWanted: () => isInStore(gameCharacter) },
+      { ...option, about: gameCharacter },
       (component) => component.character.set(gameCharacter)
     );
   }

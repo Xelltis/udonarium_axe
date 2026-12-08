@@ -42,7 +42,8 @@ function centerOf(table: GameTable, surface: TableSurface): { x: number; y: numb
 
 /**
  * The entry that moves a piece to another surface of a walled table: the floor or one of the walls
- * shown.
+ * shown, marked with the piece, so that a menu offers it only to a reader who may handle that
+ * (`ContextMenuAction.writes`).
  *
  * Choosing a surface puts the piece near its centre. Empty when the table shows no other surface to
  * go to.
@@ -71,6 +72,7 @@ export function buildSurfaceSwitchContextMenu(
   return [
     {
       name: t('feature.tabletop.contextMenu.moveToSurface'),
+      writes: obj,
       subActions,
     },
   ];

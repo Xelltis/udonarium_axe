@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  signal,
+} from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -7,6 +16,7 @@ import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture'
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clamp } from '@axe/core/util/clamp';
+import { followViewSize } from '@axe/core/util/dom-node';
 import { portraitPicturesOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import {
@@ -121,9 +131,12 @@ export class CutInPortraitFitDialogComponent {
     queueMicrotask(() => {
       this.modalService.title = this.t('feature.inventory.sheet.cutInFitTitle');
     });
-    const onResize = () => this.frameWidth.set(portraitFitFrameWidth(window.innerWidth));
-    window.addEventListener('resize', onResize);
-    inject(DestroyRef).onDestroy(() => window.removeEventListener('resize', onResize));
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    const destroyRef = inject(DestroyRef);
+    afterNextRender(() => {
+      const stop = followViewSize(host, ({ width }) => this.frameWidth.set(portraitFitFrameWidth(width)));
+      destroyRef.onDestroy(stop);
+    });
   }
 
   /** Turns to fitting another of the character's portraits, keeping what was changed on this one. */
@@ -220,12 +233,13 @@ export class CutInPortraitFitDialogComponent {
 
   /**
    * Writes every fit changed here onto the character at once, dropping those of portraits it no
-   * longer has, and closes. Nothing is written for a reader who may not change the table.
+   * longer has, and closes. Nothing is written for a reader who may not handle the character
+   * (`RolePermissionService.canHandle`).
    */
   apply(): void {
     const character = this.character();
     const drafts = this.drafts();
-    if (character && drafts.size > 0 && this.rolePermission.canEditTabletop()) {
+    if (character && drafts.size > 0 && this.rolePermission.canHandle(character)) {
       const next = withPortraitFits(character.cutInPortraitFits, drafts, portraitPicturesOf(character));
       if (next !== character.cutInPortraitFits) character.cutInPortraitFits = next;
     }

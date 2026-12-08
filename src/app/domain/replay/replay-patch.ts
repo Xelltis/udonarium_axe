@@ -44,7 +44,21 @@ export function applyReplayEvents(
   for (const object of objects) {
     byIdentifier.set(object.identifier, share ? object : { ...object, syncData: cloneSyncValue(object.syncData) });
   }
+  for (const event of events) playReplayEvent(byIdentifier, event);
+  return [...byIdentifier.values()];
+}
 
+/**
+ * Plays one event onto a board held by identifier, in place: a removal takes its object away with the
+ * parts removed along with it, and a patch makes or changes one, followed by the parts that arrived
+ * with it. The objects already held are replaced rather than written to.
+ */
+export function playReplayEvent(byIdentifier: Map<string, ReplayObjectSnapshot>, event: ReplayEvent): void {
+  if (event.kind === ReplayEventKind.ObjectRemove) {
+    if (event.targetId) byIdentifier.delete(event.targetId);
+    for (const part of event.removedParts ?? []) byIdentifier.delete(part);
+    return;
+  }
   const lay = (patch: ReplayPatch): void => {
     const current = byIdentifier.get(patch.identifier);
     byIdentifier.set(patch.identifier, {
@@ -53,18 +67,14 @@ export function applyReplayEvents(
       syncData: applyReplayPatch(current?.syncData ?? null, patch),
     });
   };
+  if (event.patch) lay(event.patch);
+  for (const part of event.parts ?? []) lay(part);
+}
 
-  for (const event of events) {
-    if (event.kind === ReplayEventKind.ObjectRemove) {
-      if (event.targetId) byIdentifier.delete(event.targetId);
-      for (const part of event.removedParts ?? []) byIdentifier.delete(part);
-      continue;
-    }
-    if (event.patch) lay(event.patch);
-    for (const part of event.parts ?? []) lay(part);
-  }
-
-  return [...byIdentifier.values()];
+/** The identifiers of the objects an event changes, makes or takes away on the board. */
+export function objectsPlayedBy(event: ReplayEvent): string[] {
+  if (event.kind === ReplayEventKind.ObjectRemove) return [event.targetId ?? '', ...(event.removedParts ?? [])];
+  return [event.patch?.identifier ?? '', ...(event.parts ?? []).map((part) => part.identifier)];
 }
 
 /**

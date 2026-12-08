@@ -1,3 +1,4 @@
+import { isHtmlTag } from '@axe/core/util/dom-node';
 import { COIN_EMBLEM_CENTRE, coinLaurel, coinStar, coinStarRays } from '@axe/domain/coin/coin-emblem';
 
 /** How a side of a coin is struck: its metal, lit from the upper left, its rim, and the colours of its emblem. */
@@ -112,8 +113,8 @@ function coverWith(
   at: number,
   side: number
 ): void {
-  const width = picture instanceof HTMLImageElement ? picture.naturalWidth : picture.width;
-  const height = picture instanceof HTMLImageElement ? picture.naturalHeight : picture.height;
+  const width = isHtmlTag(picture, 'img') ? picture.naturalWidth : picture.width;
+  const height = isHtmlTag(picture, 'img') ? picture.naturalHeight : picture.height;
   if (!(width > 0) || !(height > 0)) return;
   const cut = Math.min(width, height);
   context.drawImage(picture, (width - cut) / 2, (height - cut) / 2, cut, cut, at, at, side, side);

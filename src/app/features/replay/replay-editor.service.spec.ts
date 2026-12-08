@@ -21,6 +21,7 @@ import {
   ReplayEventKind,
   type ReplayManifest,
 } from '@axe/domain/replay/replay-event';
+import { REPLAY_CAUGHT_UP_FLAG } from '@axe/domain/replay/replay-event-category';
 import { decodeReplayKeyframe, type ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
 import { ReplayEditorService } from '@axe/features/replay/replay-editor.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -353,6 +354,18 @@ describe('ReplayEditorService', () => {
     const saved = decodeReplayEvents((await store.listChunks(id!))[0].bytes);
     expect(saved.map((e) => e.detail['text'] ?? '')).toEqual(['一', '三', '']);
     expect(events.map((e) => e.seq)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('counts in what it saves only the lines told, not the changes kept for the board alone', async () => {
+    service.begin([
+      ...events,
+      { ...move(5, 30, 20), kind: ReplayEventKind.ObjectUpdate, detail: { [REPLAY_CAUGHT_UP_FLAG]: true } },
+    ]);
+
+    const id = await service.saveAsDerived(manifest, base);
+
+    const counts = (await store.listChunks(id!)).map((chunk) => chunk.eventCount);
+    expect(counts.reduce((sum, count) => sum + count, 0)).toBe(events.length);
   });
 
   it('renumbers the recording it saves', async () => {

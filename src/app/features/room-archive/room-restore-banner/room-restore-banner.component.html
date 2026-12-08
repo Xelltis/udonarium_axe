@@ -1,11 +1,12 @@
 @if (visible()) {
   <div
     #banner
-    class="border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md text-ui-text fixed top-0 left-0 z-200 flex max-w-[92vw] cursor-grab items-center gap-3 border border-solid px-4 py-2.5 [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing"
+    class="border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md text-ui-text docked-column:flex-col docked-column:items-stretch fixed top-0 left-0 z-200 flex max-w-[min(92vw,calc(var(--axe-table-width)-16px))] cursor-grab items-center gap-3 border border-solid px-4 py-2.5 [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing"
     appDraggable
     [draggable.disable]="isCompact()"
     [draggable.unhandle]="'button'"
     [appWidgetPlace]="widgetName"
+    [appToolDock]="widgetName"
     [widgetFallback]="fallback"
     [widgetPlaceEnabled]="!isCompact()"
     [ngClass]="
@@ -20,10 +21,13 @@
         <span class="text-[0.82rem]" [ngClass]="isCompact() ? 'leading-snug' : 'truncate'">{{
           'feature.roomArchive.banner.message' | transloco
         }}</span>
-        <span class="text-ui-muted truncate text-[0.72rem]">{{ savedAtLabel() }}</span>
+        <span class="text-ui-muted docked-column:whitespace-normal truncate text-[0.72rem]">{{ savedAtLabel() }}</span>
       </div>
     </div>
-    <div class="flex items-center gap-3" [ngClass]="isCompact() ? 'gap-2' : 'contents'">
+    <div
+      class="docked-column:flex-wrap docked-column:justify-end flex items-center gap-3"
+      [ngClass]="isCompact() ? 'gap-2' : 'contents'"
+    >
       <button
         class="rounded-ui-sm border-ui-accent bg-ui-accent-solid hover:border-ui-accent-hover hover:bg-ui-accent-solid-hover cursor-pointer border border-solid px-[1.1em] py-[0.4em] text-[0.8rem] whitespace-nowrap text-white hover:shadow-[0_0_0_3px_var(--ui-accent-glow)]"
         [ngClass]="isCompact() ? 'min-h-10 flex-1 py-2.5 text-[0.85rem]' : ''"

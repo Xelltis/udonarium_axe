@@ -1,8 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { StampPackService } from '@axe/application/chat/stamp-pack.service';
 import { StampRulesService } from '@axe/application/chat/stamp-rules.service';
+import { ServerFeaturesService } from '@axe/application/lobby/server-features.service';
 import { isArtStampFamily, STAMP_FAMILIES, stampsOfFamily } from '@axe/domain/chat/stamp-catalog';
 import { STAMP_USES, StampUse } from '@axe/domain/chat/stamp-rules';
+import { PlayLimitsNotesComponent } from '@axe/features/room-settings/play-limits-notes/play-limits-notes.component';
+import { RoomSettingsAccessService } from '@axe/features/room-settings/room-settings-access.service';
 import { StampComponent } from '@axe/ui/components/stamp/stamp.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -22,21 +25,42 @@ interface StampGroup {
  * reaction.
  *
  * Each use can be turned off as a whole, and each stamp allowed or denied it, a family or a set at a
- * time or one by one. Only the game master may change them; everyone else sees them as they stand.
+ * time or one by one. Reactions may be let to guests too. Only the game master may change them;
+ * everyone else sees them as they stand.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'room-stamp-rules',
   templateUrl: './stamp-rules-editor.component.html',
   host: { class: 'contents' },
-  imports: [StampComponent, TranslocoModule],
+  imports: [PlayLimitsNotesComponent, StampComponent, TranslocoModule],
 })
 export class StampRulesEditorComponent {
   private readonly rules = inject(StampRulesService);
   private readonly packs = inject(StampPackService);
+  private readonly access = inject(RoomSettingsAccessService);
+  private readonly serverFeatures = inject(ServerFeaturesService);
 
   protected readonly uses = STAMP_USES;
   protected readonly canChange = this.rules.canChange;
+
+  /** Whether guests may put stamps on lines too, as the room keeps it. */
+  protected readonly guestReactions = this.access.setting('guestReactions');
+
+  /**
+   * Whether this reader may let guests react or stop them: the game master, where what holds the room
+   * keeps the stamps a guest puts on, always among peers and on a room server once it lets the seat in
+   * at a version that does. Until then letting guests react is not offered, and the notes under it say
+   * why (`PlayLimitsNotesComponent`).
+   */
+  protected readonly canChangeGuestReactions = computed(
+    () => this.access.mayChange('guestReactions') && this.serverFeatures.supports('guestReactions')
+  );
+
+  /** Lets guests put stamps on lines, or stops them, where this reader may. */
+  protected setGuestReactions(on: boolean): void {
+    if (this.canChangeGuestReactions()) this.guestReactions.value = on;
+  }
 
   protected readonly groups = computed<readonly StampGroup[]>(() => [
     ...STAMP_FAMILIES.map((family) => ({

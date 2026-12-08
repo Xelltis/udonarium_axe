@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -139,5 +140,78 @@ describe('RoomSharedViewSettingsComponent', () => {
     component.resourceSliderByDefault.value = true;
 
     expect(Config.instance.resourceSliderByDefault).toBe(false);
+  });
+
+  describe('whether the pictures show the looks of the states', () => {
+    afterEach(() => {
+      StatusAilmentCatalog.instance.showsLooksOnPictures = false;
+      StatusAilmentCatalog.forget();
+    });
+
+    it('starts off, and is asked for the whole room by the master from its box', async () => {
+      const box = (await drawn()).querySelector('[data-testid="ailment-looks-on-pictures"]') as HTMLInputElement;
+      expect(box).toBeTruthy();
+      expect(box.checked).toBe(false);
+
+      box.click();
+      await drawn();
+
+      expect(component.ailmentLooksOnPictures.value).toBe(true);
+      expect(StatusAilmentCatalog.instance.showsLooksOnPictures).toBe(true);
+    });
+
+    it('shows what the room holds, asked by another seat', async () => {
+      StatusAilmentCatalog.instance.showsLooksOnPictures = true;
+
+      const box = (await drawn()).querySelector('[data-testid="ailment-looks-on-pictures"]') as HTMLInputElement;
+
+      expect(box.checked).toBe(true);
+    });
+
+    it.each([PeerRole.Player, PeerRole.Guest])(
+      'leaves it to the master, out of the reach of the seat of role %s',
+      async (role) => {
+        PeerCursor.myCursor.role = role;
+
+        component.ailmentLooksOnPictures.value = true;
+
+        expect(StatusAilmentCatalog.instance.showsLooksOnPictures).toBe(false);
+        const box = (await drawn()).querySelector('[data-testid="ailment-looks-on-pictures"]') as HTMLInputElement;
+        expect(box.disabled).toBe(true);
+      }
+    );
+  });
+
+  describe('the resources every piece shows as bars', () => {
+    it('starts empty, and writes what is typed for the whole room as it is typed', async () => {
+      const box = (await drawn()).querySelector('[data-testid="piece-gauge-names"]') as HTMLInputElement;
+      expect(box).toBeTruthy();
+      expect(box.value).toBe('');
+
+      box.value = 'HP,MP, SAN';
+      box.dispatchEvent(new Event('input'));
+      await drawn();
+
+      expect(component.pieceGaugeNames.value).toBe('HP,MP, SAN');
+      expect([...Config.instance.pieceGaugeNameSet]).toEqual(['HP', 'MP', 'SAN']);
+    });
+
+    it('shows what the room holds, written by another seat', async () => {
+      Config.instance.pieceGaugeNames = 'HP,正気度';
+
+      const box = (await drawn()).querySelector('[data-testid="piece-gauge-names"]') as HTMLInputElement;
+
+      expect(box.value).toBe('HP,正気度');
+    });
+
+    it('leaves them to the master', async () => {
+      PeerCursor.myCursor.role = PeerRole.Player;
+
+      component.pieceGaugeNames.value = 'HP';
+
+      expect(Config.instance.pieceGaugeNames).toBe('');
+      const box = (await drawn()).querySelector('[data-testid="piece-gauge-names"]') as HTMLInputElement;
+      expect(box.disabled).toBe(true);
+    });
   });
 });

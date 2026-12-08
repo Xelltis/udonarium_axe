@@ -59,6 +59,38 @@ describe('StatusAilmentService', () => {
     });
   });
 
+  describe('whether the pictures show the looks of the states', () => {
+    afterEach(() => {
+      StatusAilmentCatalog.instance.showsLooksOnPictures = false;
+    });
+
+    it('is off until the master asks, and follows what the master asks', () => {
+      PeerCursor.myCursor = { role: PeerRole.GameMaster, identifier: 'gm-cursor' } as PeerCursor;
+      expect(service.showsLooksOnPictures()).toBe(false);
+      expect(service.mayChangeLooksOnPictures()).toBe(true);
+
+      service.setShowsLooksOnPictures(true);
+      expect(service.showsLooksOnPictures()).toBe(true);
+      expect(StatusAilmentCatalog.instance.showsLooksOnPictures).toBe(true);
+
+      service.setShowsLooksOnPictures(false);
+      expect(service.showsLooksOnPictures()).toBe(false);
+    });
+
+    it.each([PeerRole.Player, PeerRole.Guest])(
+      'is not to be asked by the seat of role %s, which only the master may',
+      (role) => {
+        PeerCursor.myCursor = { role, identifier: 'cursor' } as PeerCursor;
+        expect(service.mayChangeLooksOnPictures()).toBe(false);
+
+        service.setShowsLooksOnPictures(true);
+
+        expect(service.showsLooksOnPictures()).toBe(false);
+        expect(StatusAilmentCatalog.instance.showsLooksOnPictures).toBe(false);
+      }
+    );
+  });
+
   describe('the catalogue', () => {
     it('takes a state and gives it back', () => {
       service.add('毒');

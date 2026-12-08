@@ -24,7 +24,7 @@ export class StandingGroundService {
 
   /** How high what stands on the floor stands at a point of the board, in table pixels. */
   heightPxAt(x: number, y: number): number {
-    const gridSize = untracked(this.tabletop.currentTableVersion).gridSize;
+    const gridSize = this.tabletop.currentTable.gridSize;
     if (!(gridSize > 0)) return 0;
     return untracked(this.surface).heightAt(x / gridSize, y / gridSize) * gridSize;
   }

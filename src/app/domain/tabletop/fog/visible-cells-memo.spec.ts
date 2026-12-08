@@ -130,6 +130,19 @@ describe('visible-cells-memo', () => {
       expect(work).toHaveBeenCalledTimes(3);
     });
 
+    it('tells it holds the cells of eyes only as it would hand them back without working them out', () => {
+      const memo = new VisibleCellsMemo();
+      const around = [grid, walls, 'lit'];
+
+      expect(memo.holds('a', 'here', around)).toBe(false);
+      memo.recall('a', 'here', around, () => new CellBits(16));
+
+      expect(memo.holds('a', 'here', [grid, walls, 'lit'])).toBe(true);
+      expect(memo.holds('a', 'there', around)).toBe(false);
+      expect(memo.holds('b', 'here', around)).toBe(false);
+      expect(memo.holds('a', 'here', [grid, {}, 'lit'])).toBe(false);
+    });
+
     it('lets go of eyes that have left the table', () => {
       const memo = new VisibleCellsMemo();
       const work = vi.fn(() => new CellBits(16));

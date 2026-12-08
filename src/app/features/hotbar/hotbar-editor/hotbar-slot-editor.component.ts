@@ -1,21 +1,31 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { pictureEffectsSaid } from '@axe/application/character/picture-effect-label';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
 import { HotbarStoreService } from '@axe/application/hotbar/hotbar-store.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { getRangeMenuItems } from '@axe/application/tabletop/tabletop-action-helpers';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clampOr } from '@axe/core/util/clamp';
 import { BUFF_COLORS } from '@axe/domain/character/buff-appearance';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { selectControllableCharacters } from '@axe/domain/character/owned-characters';
+import {
+  PICTURE_EFFECT_PRESETS,
+  pictureEffectPresetCode,
+  type PictureEffectPresetId,
+  pictureEffectPresetOf,
+  readPictureEffects,
+  writePictureEffects,
+} from '@axe/domain/character/picture-effect';
 import { PaletteCommandGroup, paletteCommandGroups } from '@axe/domain/chat/palette-rows';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { presetGlyphSvg } from '@axe/domain/effect/effect-shapes';
@@ -31,6 +41,7 @@ import {
   KEEP_SIZE,
   MAX_STEP_DELAY_MS,
   parseHotbarPayload,
+  pictureEffectChangeOf,
   sameHotbarStep,
   TURN_ACTIONS,
 } from '@axe/domain/hotbar/hotbar-payload';
@@ -115,6 +126,7 @@ const SOLID_CHOICES: readonly { kind: SolidKind; labelKey: string }[] = [
 export class HotbarSlotEditorComponent {
   private readonly panelService = inject(PanelService);
   private readonly names = inject(PieceNameService);
+  private readonly vision = inject(VisionService);
   private readonly runner = inject(HotbarRunnerService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -130,6 +142,7 @@ export class HotbarSlotEditorComponent {
   private readonly tabletopAction = inject(TabletopActionService);
   private readonly hotbarStore = inject(HotbarStoreService);
   private readonly chatSpeaker = inject(ChatSpeakerService);
+  private readonly permissions = inject(RolePermissionService);
   private readonly t = inject(TRANSLATE_FN);
 
   readonly cell = signal<HotbarCell>({ page: 0, slotIndex: 0 });
@@ -145,7 +158,16 @@ export class HotbarSlotEditorComponent {
     const current = this.kind();
     return HOTBAR_SLOT_KINDS.filter((kind) => kind !== 'scene' || master || kind === current);
   });
-  protected readonly effectModes = EFFECT_MODES;
+  /**
+   * The ways an effect slot may play its effect: laying it down to stay only for a reader who may make
+   * things on the table (`RolePermissionService.canMake`), as a slot that lays one for anyone else
+   * would lay nothing when pressed. A slot that lays one already keeps it listed.
+   */
+  protected readonly effectModes = computed(() => {
+    const makes = this.permissions.canMake('thing');
+    const current = this.effectMode();
+    return EFFECT_MODES.filter((mode) => mode !== 'field' || makes || mode === current);
+  });
   protected readonly panelNames = CHARACTER_PANELS;
   protected readonly turnActions = TURN_ACTIONS;
 
@@ -221,10 +243,8 @@ export class HotbarSlotEditorComponent {
     const draft = this.draft();
     if (!draft.characterIdentifier.trim() && !draft.characterName.trim()) return this.chatSpeaker.current();
 
-    const found = findSlotActor(
-      draft,
-      this.objectStore.getObjects<GameCharacter>(GameCharacter),
-      PeerCursor.myCursor?.userId ?? ''
+    const found = findSlotActor(draft, this.objectStore.getObjects<GameCharacter>(GameCharacter), (piece) =>
+      this.permissions.canTakeUp(piece)
     );
     return found?.character ?? null;
   });
@@ -287,16 +307,15 @@ export class HotbarSlotEditorComponent {
     return options.kind === 'panel' ? options.panel : DEFAULT_CHARACTER_PANEL;
   });
   /**
-   * The menu entries a menu slot may press: every one this seat's role is offered, from the
+   * The menu entries a menu slot may press: every one this seat is offered, from the
    * floating menu and the toolbars alike, but not those that draw a menu of their own, nor the chat
    * tools, which are pressed on a line said in chat.
    */
   protected readonly menuChoices = computed(() => {
-    this.objectChange.trackMyCursor();
-    const role = PeerCursor.myRole;
+    const seat = this.permissions.menuSeat();
     return MENU_COMMANDS.filter(
       (command) =>
-        command.action.kind !== 'custom' && command.action.kind !== 'chatTool' && isMenuCommandOffered(command, role)
+        command.action.kind !== 'custom' && command.action.kind !== 'chatTool' && isMenuCommandOffered(command, seat)
     );
   });
   /** The scenes a scene slot may put on. */
@@ -561,18 +580,17 @@ export class HotbarSlotEditorComponent {
   }
 
   /**
-   * The pieces a slot may be told to act as, with an entry for leaving it to the moment; not one whose
-   * name is kept from the reader, which the list would name, but the one the slot acts as already,
+   * The pieces a slot may be told to act as, with an entry for leaving it to the moment; not one kept
+   * from the reader's sight or whose name is kept from them, which the list would name, but the one the slot acts as already,
    * under the label for a hidden name, so the list shows what the slot does.
    */
   protected readonly actors = computed<{ value: string; name: string }[]>(() => {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
     const bound = this.opened().identifier;
-    return selectControllableCharacters(
-      this.objectStore.getObjects<GameCharacter>(GameCharacter),
-      PeerCursor.myCursor?.userId ?? ''
-    )
-      .filter((character) => !this.names.isKept(character) || character.identifier === bound)
+    return this.objectStore
+      .getObjects<GameCharacter>(GameCharacter)
+      .filter((character) => this.permissions.canTakeUp(character))
+      .filter((character) => this.vision.mayBeNamed(character) || character.identifier === bound)
       .map((character) => ({ value: character.identifier, name: this.names.shown(character) }));
   });
 
@@ -639,6 +657,46 @@ export class HotbarSlotEditorComponent {
 
   protected patchAppearanceSize(value: number): void {
     this.patchOptions({ size: Number.isFinite(value) && value > 0 ? Math.floor(value) : KEEP_SIZE });
+  }
+
+  protected readonly pictureEffectPresets = PICTURE_EFFECT_PRESETS;
+
+  /**
+   * What the slot does to the effects on the piece's picture, as the list offers it: leaves them,
+   * takes them off, lays a state's, or lays a combination of its own, told in a few words.
+   */
+  protected readonly pictureEffectChoice = computed<{ value: string; combination: string }>(() => {
+    const change = pictureEffectChangeOf(this.options());
+    if (!change) return { value: 'keep', combination: '' };
+    if (change.kind === 'clear') return { value: 'clear', combination: '' };
+    const preset = pictureEffectPresetOf(change.code);
+    return preset
+      ? { value: preset, combination: '' }
+      : { value: 'own', combination: pictureEffectsSaid(change.code, this.t) };
+  });
+
+  /** The effects laid by hand on the piece the slot acts as while it is written, to be taken as they are; empty for none. */
+  protected readonly actorPictureEffects = computed<string>(() => {
+    const actor = this.actingCharacter();
+    if (!actor) return '';
+    this.objectChange.versionOf(actor.identifier)();
+    return writePictureEffects(readPictureEffects(actor.pictureEffects));
+  });
+
+  /** Has the slot leave the effects alone, take them off, or lay a state's; the combination it lays already stays. */
+  protected setPictureEffectChoice(value: string): void {
+    if (value === 'keep' || value === 'clear') {
+      this.patchOptions({ pictureEffect: value, pictureEffectCode: '' });
+      return;
+    }
+    const code = pictureEffectPresetCode(value as PictureEffectPresetId);
+    if (code) this.patchOptions({ pictureEffect: 'lay', pictureEffectCode: code });
+  }
+
+  /** Has the slot lay the effects laid by hand on the piece it acts as, as they are now. */
+  protected takePieceEffects(): void {
+    const code = this.actorPictureEffects();
+    if (code) this.patchOptions({ pictureEffect: 'lay', pictureEffectCode: code });
   }
 
   /** An empty box means "as the shape comes", which is what a size of none stands for. */

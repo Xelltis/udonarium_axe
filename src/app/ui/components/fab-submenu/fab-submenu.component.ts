@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, input, output } from '@angular/core';
+import { isDomNode, isElementNode } from '@axe/core/util/dom-node';
 
 /**
  * A small menu opened beside the drawer from one of its items, holding a column of buttons.
@@ -29,9 +30,9 @@ export class UiFabSubmenuComponent {
 
   protected onDocumentPointerDown(event: PointerEvent): void {
     const target = event.target;
-    if (!(target instanceof Node)) return;
+    if (!isDomNode(target)) return;
     if (this.host.contains(target)) return;
-    if (target instanceof Element && target.closest('[data-fab-submenu-toggle]')) return;
+    if (isElementNode(target) && target.closest('[data-fab-submenu-toggle]')) return;
     this.closed.emit();
   }
 }

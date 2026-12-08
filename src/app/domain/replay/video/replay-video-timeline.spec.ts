@@ -6,6 +6,8 @@ import {
   ReplayEventKind,
   type ReplayVisibility,
 } from '@axe/domain/replay/replay-event';
+import { REPLAY_HIDDEN_NUMBER_FLAG } from '@axe/domain/replay/replay-event-category';
+import { REPLAY_NAMED_TO } from '@axe/domain/replay/replay-read-back';
 import { REPLAY_PAGE_MIN_MS } from '@axe/domain/replay/video/replay-text-layout';
 import {
   buildReplayVideoTimeline,
@@ -167,6 +169,55 @@ describe('laying a recording out as a video', () => {
       expect(timeline.imageIdentifiers).toEqual(expect.arrayContaining(['img-a', 'img-b']));
     });
 
+    it('stands each figure and shows the face with the effects the line it stands for kept, and none for a line that kept none', () => {
+      const looked = say(
+        'やあ',
+        { name: 'アリス', imageIdentifier: 'img-a' },
+        {
+          patch: {
+            identifier: 'chat',
+            aliasName: 'chat',
+            before: {},
+            after: { 'attributes.sendFrom': 'c-alice', 'attributes.pictureEffects': 'color:mono motion:sway' },
+          },
+        }
+      );
+      const timeline = buildReplayVideoTimeline(
+        [looked, character('c-bob', 'ボブ', 'img-b', 'どうも')],
+        options({ isCharacter: (identifier) => identifier.startsWith('c-') })
+      );
+      const [first, second] = timeline.segments as ReplayLineSegment[];
+
+      expect(first.portraitEffects).toBe('color:mono motion:sway');
+      expect(second.portraitEffects).toBe('');
+      expect(second.stage.map((figure) => [figure.imageIdentifier, figure.pictureEffects])).toEqual([
+        ['img-a', 'color:mono motion:sway'],
+        ['img-b', ''],
+      ]);
+    });
+
+    it('shows the face of a roll with the effects of the command it goes with', () => {
+      const command = say(
+        '2d6 攻撃',
+        { name: 'アリス', imageIdentifier: 'img-a' },
+        {
+          patch: {
+            identifier: 'chat',
+            aliasName: 'chat',
+            before: {},
+            after: { 'attributes.sendFrom': 'c-alice', 'attributes.pictureEffects': 'glow:yellow' },
+          },
+        }
+      );
+      const timeline = buildReplayVideoTimeline(
+        [command, roll('DiceBot : (2D6) ＞ 7')],
+        options({ isCharacter: (identifier) => identifier.startsWith('c-') })
+      );
+      const dice = timeline.segments.find((segment) => segment.kind === 'dice') as ReplayDiceSegment;
+
+      expect(dice).toMatchObject({ portrait: 'img-a', portraitEffects: 'glow:yellow' });
+    });
+
     it('stands nobody for a line not said as a character', () => {
       const line = buildReplayVideoTimeline(
         [character('', 'PL', 'img-a', 'やあ')],
@@ -174,6 +225,100 @@ describe('laying a recording out as a video', () => {
       ).segments[0] as ReplayLineSegment;
 
       expect(line.stage).toEqual([]);
+    });
+
+    function stagesOf(timeline: ReturnType<typeof buildReplayVideoTimeline>): string[][] {
+      return timeline.segments
+        .filter((segment): segment is ReplayLineSegment => segment.kind === 'line')
+        .map((line) => line.stage.map((figure) => figure.imageIdentifier));
+    }
+
+    const isCharacter = (identifier: string) => identifier.startsWith('c-');
+
+    it('takes a character off the stage once it is put out of sight, and stands it again as it comes back', () => {
+      const timeline = buildReplayVideoTimeline(
+        [
+          character('c-alice', 'アリス', 'img-a', 'やあ'),
+          character('c-bob', 'ボブ', 'img-b', 'またな'),
+          move('c-bob', [0, 0], [0, 0], 'concealed'),
+          character('c-alice', 'アリス', 'img-a', 'ボブは？'),
+          character('c-bob', 'ボブ', 'img-b', '（声だけ）'),
+          move('c-bob', [0, 0], [0, 0], 'table'),
+          character('c-alice', 'アリス', 'img-a', 'いた'),
+        ],
+        options({ isCharacter })
+      );
+
+      expect(stagesOf(timeline)).toEqual([['img-a'], ['img-a', 'img-b'], ['img-a'], ['img-a'], ['img-a', 'img-b']]);
+      const unseen = timeline.segments.filter((segment) => segment.kind === 'line')[3] as ReplayLineSegment;
+      expect(unseen).toMatchObject({ mode: 'speech', speaker: 'ボブ' });
+      expect(unseen.stage.some((figure) => figure.isActive)).toBe(false);
+    });
+
+    it('takes a character sent to the graveyard off the stage, though the move is kept from the viewer', () => {
+      const timeline = buildReplayVideoTimeline(
+        [
+          character('c-alice', 'アリス', 'img-a', 'やあ'),
+          character('c-bob', 'ボブ', 'img-b', 'ぐふっ'),
+          event(
+            ReplayEventKind.ObjectMove,
+            { from: { name: 'table', x: 0, y: 0, z: 0 }, to: { name: 'graveyard', x: 0, y: 0, z: 0 } },
+            { targetId: 'c-bob', visibility: GM_ONLY_VISIBILITY as ReplayVisibility }
+          ),
+          character('c-alice', 'アリス', 'img-a', 'ボブ……'),
+        ],
+        options({ isCharacter })
+      );
+
+      expect(stagesOf(timeline)).toEqual([['img-a'], ['img-a', 'img-b'], ['img-a']]);
+    });
+
+    it('keeps a character put away in an inventory on the stage', () => {
+      const timeline = buildReplayVideoTimeline(
+        [
+          character('c-alice', 'アリス', 'img-a', 'やあ'),
+          move('c-alice', [0, 0], [0, 0], 'common'),
+          character('c-bob', 'ボブ', 'img-b', 'どうも'),
+        ],
+        options({ isCharacter })
+      );
+
+      expect(stagesOf(timeline).at(-1)).toEqual(['img-a', 'img-b']);
+    });
+
+    it('stands no character made out of sight, as a copy made in the graveyard, until it comes to the table', () => {
+      const made = (identifier: string, place: string) =>
+        event(
+          ReplayEventKind.ObjectCreate,
+          { aliasName: 'character' },
+          {
+            targetId: identifier,
+            patch: { identifier, aliasName: 'character', before: {}, after: { location: { name: place, x: 0, y: 0 } } },
+          }
+        );
+      const timeline = buildReplayVideoTimeline(
+        [
+          made('c-bob', 'graveyard'),
+          made('c-carol', 'table'),
+          character('c-alice', 'アリス', 'img-a', 'やあ'),
+          character('c-bob', 'ボブ', 'img-b', '……'),
+          character('c-carol', 'キャロル', 'img-c', 'どうも'),
+          move('c-bob', [0, 0], [0, 0], 'table'),
+          character('c-bob', 'ボブ', 'img-b', 'ただいま'),
+        ],
+        options({ isCharacter })
+      );
+
+      expect(stagesOf(timeline)).toEqual([['img-a'], ['img-a'], ['img-a', 'img-c'], ['img-a', 'img-c', 'img-b']]);
+    });
+
+    it('stands no character that was already in the graveyard as the recording began', () => {
+      const timeline = buildReplayVideoTimeline(
+        [character('c-alice', 'アリス', 'img-a', 'やあ'), character('c-bob', 'ボブ', 'img-b', '……')],
+        options({ isCharacter, placeOf: (identifier) => (identifier === 'c-bob' ? 'graveyard' : 'table') })
+      );
+
+      expect(stagesOf(timeline)).toEqual([['img-a'], ['img-a']]);
     });
 
     it('sets the scene behind what follows', () => {
@@ -280,19 +425,77 @@ describe('laying a recording out as a video', () => {
       });
     });
 
+    it('keeps what a turn says without the name, for a board that does not draw the piece', () => {
+      const turns = [
+        event(ReplayEventKind.TurnChange, { round: 2 }, { targetId: 'c-ninja' }),
+        event(ReplayEventKind.TurnChange, { round: 0 }, { targetId: 'c-ninja' }),
+      ];
+      const timeline = buildReplayVideoTimeline(turns, options({ nameOf: () => '忍者' }));
+
+      expect(timeline.segments.map((segment) => (segment.kind === 'banner' ? segment.subject : null))).toEqual([
+        { identifier: 'c-ninja', nameless: 'feature.replay.video.round{"round":2}' },
+        { identifier: 'c-ninja', nameless: '' },
+      ]);
+    });
+
+    it('says whose turn it is without the name where the line keeps the name from the viewer', () => {
+      const kept = event(
+        ReplayEventKind.TurnChange,
+        { round: 2, [REPLAY_NAMED_TO]: { 'c-ninja': { kind: 'gm-only' } } },
+        { targetId: 'c-ninja' }
+      );
+      const forGuest = buildReplayVideoTimeline([kept], options({ nameOf: () => '忍者' }));
+      const forMaster = buildReplayVideoTimeline(
+        [kept],
+        options({ viewer: { userId: 'gm', role: PeerRole.GameMaster }, nameOf: () => '忍者' })
+      );
+
+      expect(forGuest.segments[0]).toMatchObject({ kind: 'banner', text: 'feature.replay.video.round{"round":2}' });
+      expect(forGuest.segments[0]).not.toHaveProperty('subject');
+      expect(forMaster.segments[0]).toMatchObject({ text: 'feature.replay.video.roundTurn{"round":2,"name":"忍者"}' });
+    });
+
+    it('names every piece in a video made for the game master', () => {
+      const timeline = buildReplayVideoTimeline(
+        [event(ReplayEventKind.TurnChange, { round: 2 }, { targetId: 'c-ninja' })],
+        options({ viewer: { userId: 'gm', role: PeerRole.GameMaster }, nameOf: () => '忍者' })
+      );
+
+      expect(timeline.segments[0]).not.toHaveProperty('subject');
+    });
+
     it('plays a cut-in that shows a picture', () => {
       const timeline = buildReplayVideoTimeline(
         [event(ReplayEventKind.MediaCutIn, { isStart: true, soundOnly: false }, { targetId: 'cut-1' })],
-        options({ cutInOf: () => ({ imageIdentifier: 'img-cut', scene: null, durationMs: 2_000 }) })
+        options({ cutInOf: () => ({ imageIdentifier: 'img-cut', scene: null, durationMs: 2_000, playbackMs: 30_000 }) })
       );
 
       expect(timeline.segments[0]).toMatchObject({ kind: 'cut-in', imageIdentifier: 'img-cut', durationMs: 2_000 });
     });
 
+    it('keeps when a cut-in was played on the day, which its words telling the time read from', () => {
+      const played = event(
+        ReplayEventKind.MediaCutIn,
+        { isStart: true, soundOnly: false },
+        { targetId: 'cut-1', at: 1_764_600_000_000 }
+      );
+      const timeline = buildReplayVideoTimeline(
+        [played],
+        options({ cutInOf: () => ({ imageIdentifier: 'img-cut', scene: null, durationMs: 2_000, playbackMs: 30_000 }) })
+      );
+
+      expect(timeline.segments[0]).toMatchObject({
+        kind: 'cut-in',
+        recordedAt: 1_764_600_000_000,
+        durationMs: 2_000,
+        playbackMs: 30_000,
+      });
+    });
+
     it('passes over a cut-in that only sounds', () => {
       const timeline = buildReplayVideoTimeline(
         [event(ReplayEventKind.MediaCutIn, { isStart: true, soundOnly: true }, { targetId: 'cut-1' })],
-        options({ cutInOf: () => ({ imageIdentifier: 'img-cut', scene: null, durationMs: 2_000 }) })
+        options({ cutInOf: () => ({ imageIdentifier: 'img-cut', scene: null, durationMs: 2_000, playbackMs: 30_000 }) })
       );
 
       expect(timeline.segments).toEqual([]);
@@ -347,6 +550,28 @@ describe('laying a recording out as a video', () => {
       const beat = buildReplayVideoTimeline(events, options({ ownerOf: () => 'p1' })).segments[0] as ReplayBoardSegment;
 
       expect(beat.pops).toEqual([{ targetId: 'p1', label: 'HP', value: '7', delta: -3, startMs: 0 }]);
+    });
+
+    it('raises no number for a change whose field kept it back, and raises the rest', () => {
+      const events = [
+        event(
+          ReplayEventKind.ObjectValue,
+          { name: 'HP', current: { from: '10', to: '7' }, [REPLAY_HIDDEN_NUMBER_FLAG]: true },
+          { targetId: 'hp-1' }
+        ),
+        event(ReplayEventKind.ObjectValue, { name: 'MP', current: { from: '5', to: '3' } }, { targetId: 'mp-1' }),
+        event(
+          ReplayEventKind.ObjectValue,
+          { name: 'SAN', current: { from: '50', to: '45' }, [REPLAY_HIDDEN_NUMBER_FLAG]: 'true' },
+          { targetId: 'san-1' }
+        ),
+      ];
+      const beat = buildReplayVideoTimeline(events, options({ ownerOf: () => 'p1' })).segments[0] as ReplayBoardSegment;
+
+      expect(beat.pops.map((pop) => [pop.label, pop.delta])).toEqual([
+        ['MP', -2],
+        ['SAN', -5],
+      ]);
     });
 
     it('places a sound made with a roll where the roll is played', () => {

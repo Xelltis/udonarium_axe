@@ -25,19 +25,26 @@ import {
 import type { ObjectContext } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { isCompressed } from '@axe/core/util/compress';
-import { Card } from '@axe/domain/card/card';
+import { Card, CardState } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DisclosureMode } from '@axe/domain/disclosure/disclosure';
+import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { decodeReplayEvents, decodeReplayManifest } from '@axe/domain/replay/replay-codec';
-import { GM_ONLY_VISIBILITY, ReplayDetailLevel, ReplayEventKind } from '@axe/domain/replay/replay-event';
+import {
+  GM_ONLY_VISIBILITY,
+  PUBLIC_VISIBILITY,
+  ReplayDetailLevel,
+  ReplayEventKind,
+} from '@axe/domain/replay/replay-event';
 import { REPLAY_BASELINE_GRACE_MS } from '@axe/domain/replay/replay-event-builder';
 import { ReplayEventCategory, replayEventCategory } from '@axe/domain/replay/replay-event-category';
-import { decodeReplayKeyframe } from '@axe/domain/replay/replay-keyframe';
+import { decodeReplayKeyframe, replayObjectSnapshotsOf } from '@axe/domain/replay/replay-keyframe';
+import { keepHeldThingsAsSeen } from '@axe/domain/replay/replay-read-back';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 class FakeReplayLogStore extends ReplayLogStore {
@@ -547,6 +554,238 @@ describe('ReplayRecorderService', () => {
 
       const removal = service.recentEvents().find((event) => event.targetId === part.identifier);
       expect(removal?.visibility).toEqual({ kind: 'gm-only' });
+    });
+  });
+
+  describe('a piece in stealth', () => {
+    function stealthyIn(party: string): GameCharacter {
+      const piece = GameCharacter.create('斥候', 1, '');
+      piece.owner = 'bob';
+      piece.partyIdentifier = party;
+      piece.stealth = '1';
+      return piece;
+    }
+
+    function moveOf(piece: GameCharacter, x: number): void {
+      const synced = piece.toContext().syncData as { attributes: Record<string, unknown> };
+      sendUpdate(piece.identifier, 'character', { ...synced.attributes, location: { name: 'table', x, y: 0 } });
+    }
+
+    it('has its moves kept to its owner and its party, and the game master', async () => {
+      const piece = stealthyIn('p1');
+      const companion = GameCharacter.create('騎士', 1, '');
+      companion.owner = 'carol';
+      companion.partyIdentifier = 'p1';
+      const party = new Party('p1');
+      party.players = 'dave';
+      objectStore.add(party, false);
+      await service.start();
+      vi.advanceTimersByTime(REPLAY_BASELINE_GRACE_MS);
+
+      moveOf(piece, 300);
+
+      const [event] = service.recentEvents();
+      expect(event.kind).toBe(ReplayEventKind.ObjectMove);
+      expect(event.visibility.kind).toBe('direct');
+      expect([...(event.visibility as { to: readonly string[] }).to].sort()).toEqual(['bob', 'carol', 'dave']);
+    });
+
+    it('has its moves shown to the guests too where it is a player’s in the room, as the table seats a guest', async () => {
+      const piece = stealthyIn('');
+      piece.owner = 'alice';
+      const masters = stealthyIn('');
+      masters.owner = 'gm';
+      await service.start();
+      vi.advanceTimersByTime(REPLAY_BASELINE_GRACE_MS);
+
+      moveOf(piece, 300);
+      moveOf(masters, 300);
+
+      const [players, gms] = service.recentEvents();
+      expect(players.visibility).toEqual({ kind: 'direct', to: ['alice'], guests: true });
+      expect(gms.visibility).toEqual({ kind: 'direct', to: ['gm'] });
+    });
+
+    it('has a change to one of its parts kept as it is', async () => {
+      const piece = stealthyIn('');
+      const part = piece.commonDataElement!.children[0] as DataElement;
+      await service.start();
+      vi.advanceTimersByTime(REPLAY_BASELINE_GRACE_MS);
+
+      localDispatch(
+        'UPDATE_GAME_OBJECT',
+        context(part.identifier, 'data', { ...(part.toContext().syncData as object), value: 'あらたな値' }),
+        'peer-a'
+      );
+
+      expect(service.recentEvents()[0].visibility).toEqual({ kind: 'direct', to: ['bob'] });
+    });
+
+    it('has its turn told to the whole room, as the table tells everyone whose turn it is', async () => {
+      const piece = stealthyIn('');
+      await service.start();
+      vi.advanceTimersByTime(REPLAY_BASELINE_GRACE_MS);
+
+      sendUpdate('turn-state', 'TurnState', { round: 1, phase: 'idle', currentIdentifier: '' });
+      sendUpdate('turn-state', 'TurnState', { round: 1, phase: 'turn', currentIdentifier: piece.identifier });
+
+      const turn = service.recentEvents().at(-1)!;
+      expect(turn.kind).toBe(ReplayEventKind.TurnChange);
+      expect(turn.targetId).toBe(piece.identifier);
+      expect(turn.visibility).toEqual(PUBLIC_VISIBILITY);
+    });
+
+    it('is shown to everyone again once it comes out of stealth', async () => {
+      const piece = stealthyIn('');
+      piece.stealth = '';
+      await service.start();
+      vi.advanceTimersByTime(REPLAY_BASELINE_GRACE_MS);
+
+      moveOf(piece, 300);
+
+      expect(service.recentEvents()[0].visibility).toEqual({ kind: 'public' });
+    });
+  });
+
+  describe('a card', () => {
+    function dispatch(object: { toContext(): ObjectContext }): void {
+      localDispatch('UPDATE_GAME_OBJECT', object.toContext(), 'peer-a');
+    }
+
+    /** The last event recorded, and the same event as reading the recording back judges it over the room as it stands. */
+    function recordedAndReadBack() {
+      const recorded = service.recentEvents().at(-1)!;
+      const board = replayObjectSnapshotsOf(objectStore.getObjects());
+      const [readBack] = keepHeldThingsAsSeen(
+        [{ ...recorded, visibility: PUBLIC_VISIBILITY, patch: undefined }],
+        board
+      );
+      return { recorded: recorded.visibility, readBack: readBack.visibility };
+    }
+
+    async function recording(): Promise<void> {
+      await service.start();
+      vi.advanceTimersByTime(REPLAY_BASELINE_GRACE_MS);
+    }
+
+    it('going into a seat’s hand face down is kept to whoever keeps it, and turned up there is shown to all', async () => {
+      const card = Card.create('ace', 'front', 'back');
+      await recording();
+
+      card.location.name = 'hand:bob';
+      card.state = CardState.BACK;
+      dispatch(card);
+      expect(recordedAndReadBack()).toEqual({
+        recorded: { kind: 'direct', to: ['bob'] },
+        readBack: { kind: 'direct', to: ['bob'] },
+      });
+
+      card.state = CardState.FRONT;
+      dispatch(card);
+      expect(recordedAndReadBack()).toEqual({ recorded: PUBLIC_VISIBILITY, readBack: PUBLIC_VISIBILITY });
+    });
+
+    it('in the hand of a character put out of sight is kept to its owner, even face up', async () => {
+      const hero = GameCharacter.create('勇者', 1, '');
+      hero.owner = 'carol';
+      hero.location.name = 'concealed';
+      const card = Card.create('ace', 'front', 'back');
+      await recording();
+
+      card.location.name = `hand:@${hero.identifier}`;
+      dispatch(card);
+
+      expect(recordedAndReadBack()).toEqual({
+        recorded: { kind: 'direct', to: ['carol'] },
+        readBack: { kind: 'direct', to: ['carol'] },
+      });
+    });
+
+    it('lying face down on the table has a change to its name kept to the game master', async () => {
+      const card = Card.create('ace', 'front', 'back');
+      card.state = CardState.BACK;
+      const name = card.commonDataElement!.getFirstElementByName('name')!;
+      await recording();
+
+      name.value = 'king';
+      dispatch(name);
+
+      expect(recordedAndReadBack()).toEqual({
+        recorded: { kind: 'direct', to: [] },
+        readBack: { kind: 'direct', to: [] },
+      });
+    });
+  });
+
+  describe('a change to what the board is drawn from', () => {
+    function toggle(piece: GameCharacter, stealth: string): void {
+      piece.stealth = stealth;
+      localDispatch('UPDATE_GAME_OBJECT', piece.toContext(), 'peer-a');
+    }
+
+    it('is kept at the standard detail to rebuild the board alone, and listed nowhere', async () => {
+      const piece = GameCharacter.create('斥候', 1, '');
+      await service.start();
+      vi.advanceTimersByTime(REPLAY_BASELINE_GRACE_MS);
+
+      toggle(piece, '1');
+
+      const [event] = service.recentEvents();
+      expect(event.kind).toBe(ReplayEventKind.ObjectUpdate);
+      expect(event.patch?.after['attributes.stealth']).toBe('1');
+      expect(replayEventCategory(event)).toBe(ReplayEventCategory.Hidden);
+    });
+
+    it('is kept, and left out of the count of lines, on the recording pill and in the recording kept alike', async () => {
+      const piece = GameCharacter.create('斥候', 1, '');
+      await service.start();
+      vi.advanceTimersByTime(REPLAY_BASELINE_GRACE_MS);
+
+      toggle(piece, '1');
+      sendUpdate('c9', 'character', { location: { name: 'table', x: 50, y: 0 }, posZ: 0 });
+      await service.stop();
+
+      const kept = store.allEvents().map((event) => replayEventCategory(event));
+      expect(kept).toEqual([ReplayEventCategory.Hidden, ReplayEventCategory.Board]);
+      expect(service.eventCount()).toBe(1);
+      expect(store.chunks.reduce((count, chunk) => count + chunk.eventCount, 0)).toBe(1);
+    });
+
+    it('keeps a bare change to a part of such a piece too', async () => {
+      const piece = GameCharacter.create('斥候', 1, '');
+      const part = piece.commonDataElement!.children[0] as DataElement;
+      await service.start();
+      vi.advanceTimersByTime(REPLAY_BASELINE_GRACE_MS);
+
+      part.setAttribute('type', 'note');
+      localDispatch('UPDATE_GAME_OBJECT', part.toContext(), 'peer-a');
+
+      const [event] = service.recentEvents();
+      expect(event).toMatchObject({ kind: ReplayEventKind.ObjectUpdate, targetId: part.identifier });
+      expect(replayEventCategory(event)).toBe(ReplayEventCategory.Hidden);
+    });
+
+    it('is told as an edit of its own at the full detail, as before', async () => {
+      service.setDetailLevel(ReplayDetailLevel.Full);
+      const piece = GameCharacter.create('斥候', 1, '');
+      await service.start();
+      vi.advanceTimersByTime(REPLAY_BASELINE_GRACE_MS);
+
+      toggle(piece, '1');
+
+      expect(replayEventCategory(service.recentEvents()[0])).toBe(ReplayEventCategory.System);
+    });
+
+    it('leaves a bare change to anything the board is not drawn from out of the standard detail', async () => {
+      const tab = new ChatTab('tab-1');
+      objectStore.add(tab, false);
+      await service.start();
+      vi.advanceTimersByTime(REPLAY_BASELINE_GRACE_MS);
+
+      tab.name = '雑談';
+      localDispatch('UPDATE_GAME_OBJECT', tab.toContext(), 'peer-a');
+
+      expect(service.recentEvents()).toEqual([]);
     });
   });
 

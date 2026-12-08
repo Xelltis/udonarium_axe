@@ -129,7 +129,9 @@ export class MobileShellComponent {
   /**
    * The menu as sections of tiles, drawn from the menus this seat has on a wide screen: its own
    * arrangement of the menu, each small menu under its name, and the tools of its role, with what
-   * the menu here always offered kept in reach whatever that arrangement holds.
+   * the menu here always offered kept in reach whatever that arrangement holds. The things to place
+   * lead it for a seat that may make things on the table (`RolePermissionService.canMake`), and the
+   * palette of the piece in hand for a seat that may play.
    */
   protected readonly sections = computed<MobileMenuSection[]>(() => {
     this.language.currentLang();
@@ -143,21 +145,22 @@ export class MobileShellComponent {
           ...(toolbar === 'gmToolbar' ? entriesOf(MOBILE_TOOL_EXTRAS) : []),
         ]
       : [];
-    const mayPlace = this.rolePermission.canEditTabletop();
+    const own: MobileMenuTile[] = [];
+    if (this.rolePermission.canMakeAnything()) {
+      own.push({ kind: 'own', id: 'place', action: 'place', icon: 'add_circle', labelKey: 'feature.placeDock.title' });
+    }
+    if (this.rolePermission.canEditTabletop()) {
+      own.push({
+        kind: 'own',
+        id: 'activePalette',
+        action: 'activePalette',
+        icon: 'chat',
+        labelKey: 'feature.mobile.activePalette',
+      });
+    }
     return mobileMenuSections({
       guide: entriesOf(['featureGuide'])[0] ?? null,
-      own: mayPlace
-        ? [
-            { kind: 'own', id: 'place', action: 'place', icon: 'add_circle', labelKey: 'feature.placeDock.title' },
-            {
-              kind: 'own',
-              id: 'activePalette',
-              action: 'activePalette',
-              icon: 'chat',
-              labelKey: 'feature.mobile.activePalette',
-            },
-          ]
-        : [],
+      own,
       menu: this.menuCommands.viewOf(this.menuLayouts.layoutOf('fab')()),
       groupTitle: (group) => ({ title: group.label, titleKey: group.label ? null : group.labelKey }),
       tools,

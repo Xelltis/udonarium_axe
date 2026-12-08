@@ -55,6 +55,7 @@ describe('InventoryObjectDrag', () => {
       canFile: () => true,
       canMove: () => true,
       canHandOver: () => true,
+      canHandle: () => true,
       currentTab: () => 'common',
       travellingWith: (who: GameCharacter) => new Set([who.identifier]),
       ownsElement: () => true,
@@ -92,6 +93,15 @@ describe('InventoryObjectDrag', () => {
 
     expect(drag.isDragging(character)).toBe(false);
     expect(host['handOverBegin']).not.toHaveBeenCalled();
+  });
+
+  it('arms nothing for a piece the reader may not change, wherever there is to drop it', () => {
+    host['canHandle'] = (who: GameCharacter) => who !== character;
+
+    drag.down(pointerAt(0, 0), character);
+    drag.move(pointerAt(40, 40));
+
+    expect(drag.isDragging(character)).toBe(false);
   });
 
   it('waits for the pointer to travel before it counts as a drag', () => {

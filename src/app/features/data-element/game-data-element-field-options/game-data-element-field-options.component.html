@@ -199,6 +199,18 @@
           (change)="toggleChangeSound()"
         />
       </label>
+      <label
+        class="grid-cols-[auto_auto] justify-start"
+        [title]="'feature.dataElement.field.changeNumberHiddenHint' | transloco"
+      >
+        <span>{{ 'feature.dataElement.field.changeNumberHidden' | transloco }}</span>
+        <input
+          type="checkbox"
+          name="data-change-number-hidden"
+          [checked]="hidesNumberOnChange()"
+          (change)="toggleChangeNumberHidden()"
+        />
+      </label>
       @if (playsSoundOnChange()) {
         <label class="col-span-full grid-cols-[auto_minmax(6rem,1fr)]">
           <span>{{ 'feature.dataElement.field.changeSoundSet' | transloco }}</span>

@@ -1,6 +1,6 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, parse } from 'node:path';
 
 import { AGENT_TOOLS } from '@axe/core/agent/agent-tools';
 
@@ -122,6 +122,36 @@ describe('withLocalFiles', () => {
       });
     }
     expect(tab).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['no folder was chosen', () => new LocalFiles(null), /No folder for files was chosen/],
+    ['the folder is the top of a disk', () => new LocalFiles(parse(base).root), /the top of a disk/],
+    ['the folder is the home folder itself', () => new LocalFiles(base, realpathSync(base)), /the home folder itself/],
+  ])('reads and saves no file while %s, telling the AI why, without calling the tab', async (_, made, said) => {
+    const shut = made();
+    const tab = vi.fn();
+    const call = withLocalFiles(tab, shut, AGENT_TOOLS);
+
+    expect(shut.shut).toMatch(said);
+    for (const [tool, path] of [
+      ['import_asset', 'goblin.png'],
+      ['save_room', 'room.zip'],
+    ] as const) {
+      expect(await call(tool, { path }, 1000), tool).toEqual({
+        ok: false,
+        error: { code: 'not_allowed', message: expect.stringMatching(said) },
+      });
+    }
+    expect(tab).not.toHaveBeenCalled();
+    await expect(shut.read('goblin.png')).rejects.toThrow(said);
+  });
+
+  it('keeps files to a folder inside the home folder, as to any other', async () => {
+    const inside = new LocalFiles(base, realpathSync(tmpdir()));
+
+    expect(inside.shut).toBeNull();
+    expect(await inside.read('goblin.png')).toMatchObject({ name: 'goblin.png', base64: 'AQID' });
   });
 });
 

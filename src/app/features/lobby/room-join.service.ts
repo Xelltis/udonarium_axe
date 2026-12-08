@@ -57,7 +57,7 @@ export class RoomJoinService {
 
   /**
    * Whether joining is waiting for this seat's previous connection to the room to drop, as it is
-   * for up to a minute after a reload.
+   * for up to two minutes after a reload.
    */
   readonly waitingForPreviousConnection = signal(false);
 
@@ -190,7 +190,7 @@ export class RoomJoinService {
    * whether it or the handling of a network error went back to waiting, but not once the seat has
    * gone into another room meanwhile.
    *
-   * It goes in two steps. Opening the room can wait up to a minute, while what a reload left of
+   * It goes in two steps. Opening the room can wait up to two minutes, while what a reload left of
    * this seat is still in it; an error opening it ends the join at once. Once it is open, the
    * others have a while to answer. What the listing still holds of this seat is not one of them:
    * where nobody else is left, as in a room its master was alone in, the room being open is the

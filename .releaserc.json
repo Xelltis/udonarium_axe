@@ -43,7 +43,7 @@
     [
       "@semantic-release/exec",
       {
-        "prepareCmd": "npm run build && npm run build:mcp"
+        "prepareCmd": "npm run build && npm run build:mcp && npm run build:mcpb"
       }
     ],
     [
@@ -64,6 +64,10 @@
           {
             "path": "tools/axe-mcp/dist/axe-mcp.mjs",
             "label": "Udonarium Axe MCP bridge ${nextRelease.version} (axe-mcp.mjs)"
+          },
+          {
+            "path": "tools/axe-mcp/dist/axe-mcp.mcpb",
+            "label": "Udonarium Axe MCP bridge ${nextRelease.version} for Claude Desktop (axe-mcp.mcpb)"
           }
         ]
       }

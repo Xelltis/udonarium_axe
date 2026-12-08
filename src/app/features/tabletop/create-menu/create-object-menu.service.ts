@@ -4,6 +4,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerCoordinate } from '@axe/application/input/pointer-device.service';
 import { PartyService } from '@axe/application/party/party.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import {
@@ -16,6 +17,7 @@ import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
+import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import type { DeckBuilderResult } from '@axe/features/card/deck-builder-dialog/deck-builder-dialog.component';
 import {
   buildCreateObjectMenu,
@@ -26,6 +28,7 @@ import {
   CreateMenuHands,
   CreateObjectMenu,
 } from '@axe/features/tabletop/create-menu/create-object-context-menu';
+import { FloorPicturePickerService } from '@axe/features/tabletop/floor-picture/floor-picture-picker.service';
 
 /**
  * Fetches the dialogue for making several dice at once, the first time it is asked for, being
@@ -71,6 +74,8 @@ export class CreateObjectMenuService implements CreateObjectMenu {
   private readonly rolePermission = inject(RolePermissionService);
   private readonly loadDiceCreateDialog = inject(DICE_CREATE_DIALOG_LOADER);
   private readonly loadDeckBuilderDialog = inject(DECK_BUILDER_DIALOG_LOADER);
+  private readonly floorPictures = inject(FloorPictureService);
+  private readonly floorPicturePicker = inject(FloorPicturePickerService);
 
   private readonly hands: CreateMenuHands = {
     actions: this.actions,
@@ -78,11 +83,22 @@ export class CreateObjectMenuService implements CreateObjectMenu {
     select: (made) => this.selection.selectObject(made.identifier, made.aliasName),
     makeManyDice: (position) => void this.openDiceCreateDialog(position),
     makeDeck: (position) => void this.openDeckBuilder(position),
+    makeFloorPicture: (position) => void this.layFloorPicture(position),
+    editsBoard: () => this.rolePermission.canEditBoard(),
+    makes: (making) => this.rolePermission.canMake(making),
   };
 
   /** Everything the table can have made on it, in the order its menu lists it. */
   entries(): CreateEntry[] {
     return createEntryGroups(this.hands).flat();
+  }
+
+  /**
+   * Whether this seat is offered an entry, as the dock of things to place draws a tile for each one
+   * it is: a guide sends nobody to a tile the dock does not draw for them.
+   */
+  offers(id: string): boolean {
+    return this.entries().some((entry) => entry.id === id);
   }
 
   /** Everything the menus of the objects standing on the table offer to make at a point, as one list. */
@@ -103,22 +119,44 @@ export class CreateObjectMenuService implements CreateObjectMenu {
     return buildGatherPartyMenu({
       isGameMaster: this.rolePermission.isGameMaster(),
       parties: this.partyService.parties(),
-      membersOf: (party) => this.partyService.membersOf(party.identifier),
+      membersOf: (party) => this.partyService.membersToSetOut(party.identifier),
       gather: (party, bringInAway) => this.actions.gatherParty(position, party, bringInAway),
       t: this.t,
     });
   }
 
-  /** Asks which pictures to make a deck of, then makes it. Nothing is made where the asking is dropped. */
+  /**
+   * Asks which pictures to make a deck of, then makes it. Nothing is made where the asking is dropped,
+   * or where this seat may no longer make things by the time it is answered.
+   */
   private async openDeckBuilder(position: PointerCoordinate): Promise<void> {
     const result = await this.modalService.openLazy<DeckBuilderResult | null>(this.loadDeckBuilderDialog);
-    if (!result) return;
+    if (!result || !this.hands.makes('thing')) return;
     if (this.actions.createDeckFromTag(position, result.tag, result.useImageName)) {
       SoundEffect.play(PresetSound.cardPut);
     }
   }
 
-  /** Asks which die and how many, then makes them. Nothing is made where the asking is dropped. */
+  /**
+   * Asks which picture to lay on the floor, then lays it with its middle at a point of the table in view.
+   * Nothing is asked where this seat may not lay one, or where the table has no room for another, which
+   * this seat is told, as it is where the table has come to have none by the time it is answered;
+   * nothing is laid where the asking is dropped, or where the table in view or this seat's role has
+   * changed meanwhile. Once one is laid, this seat is told whom in the room it does not reach.
+   */
+  private async layFloorPicture(position: PointerCoordinate): Promise<void> {
+    const table = TableSelecter.instance.viewTable;
+    if (!table || !this.floorPictures.canLay() || !this.floorPictures.hasRoomOn(table)) return;
+    const source = await this.floorPicturePicker.pick();
+    if (!source || !this.floorPictures.hasRoomOn(table) || !this.floorPictures.lay(table, source, position)) return;
+    SoundEffect.play(PresetSound.cardPut);
+    this.floorPictures.tellUnawareSeats();
+  }
+
+  /**
+   * Asks which die and how many, then makes them. Nothing is made where the asking is dropped, or where
+   * this seat may no longer make things by the time it is answered.
+   */
   private async openDiceCreateDialog(position: PointerCoordinate): Promise<void> {
     const option: DiceCreateDialogOption = {
       defaultCount: 2,
@@ -134,7 +172,7 @@ export class CreateObjectMenuService implements CreateObjectMenu {
       // its own asking needs.
       fitWidth: true,
     });
-    if (!request) return;
+    if (!request || !this.hands.makes('thing')) return;
 
     const item = getDiceMenuItems()[request.typeIndex];
     if (!item) return;

@@ -1,18 +1,19 @@
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement, DataElementAttribute } from '@axe/domain/data/data-element';
 import { findReferencedElement } from '@axe/domain/data/element-reference';
+import { parseItemNames } from '@axe/domain/data/item-names';
 import { convertMoveLength, isLengthUnit, MoveUnit, parseMoveUnit } from '@axe/domain/tabletop/move/move-units';
 
 export const DEFAULT_MOVE_RANGE_ELEMENT_NAMES = '移動,移動力,Speed,速度';
 export const DEFAULT_CELL_DISTANCE = 1;
 export const DEFAULT_CELL_DISTANCE_UNIT: MoveUnit = 'cell';
 
-/** Splits the comma-separated names of the sheet fields that hold a piece's movement, trimming and dropping blanks. */
+/**
+ * Splits the comma-separated names of the sheet fields that hold a piece's movement, trimming and
+ * dropping blanks, as every list of item names a room keeps is read.
+ */
 export function parseMoveRangeElementNames(names: string): string[] {
-  return names
-    .split(',')
-    .map((name) => name.trim())
-    .filter((name) => name.length > 0);
+  return parseItemNames(names);
 }
 
 function amountOf(element: DataElement): number | null {

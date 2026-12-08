@@ -47,7 +47,6 @@ export class RoomElementAliasSettingsComponent {
   /** The pieces on the table, whose sheets the candidates are picked from and counted on. */
   private readonly tablePieces = computed<GameCharacter[]>(() => {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
-    this.objectChange.collectionOf('data')();
     return this.objectStore.getObjects(GameCharacter).filter((character) => {
       this.objectChange.versionOf(character.identifier)();
       return character.location.name === 'table';

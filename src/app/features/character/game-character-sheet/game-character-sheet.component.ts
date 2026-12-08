@@ -35,6 +35,7 @@ import { ViewportService } from '@axe/application/ui/viewport.service';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { isElementNode, isHtmlElement } from '@axe/core/util/dom-node';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
 import { GameCharacter, KOMA_IMAGE_SECTION, PORTRAIT_POSITION_SECTION } from '@axe/domain/character/game-character';
@@ -165,29 +166,42 @@ export class GameCharacterSheetComponent {
   /** The section the reader is at, which the narrow sheet's row of sections lights up. */
   readonly activeSectionId = signal<string | null>(null);
 
-  readonly isReadOnly = computed(() => !this.rolePermission.canEditTabletop());
+  /**
+   * Whether this reader may only read the piece here: one they may not handle
+   * (`RolePermissionService.canHandle`), as a guest may handle nothing, a player the room keeps to their
+   * own pieces another's, and a player it keeps from the board a block.
+   */
+  readonly isReadOnly = computed(() => !this.rolePermission.canHandle(this._tabletopObject()));
 
   /**
-   * Whether the sheet is closed to a reader who may not change the table, as the panels that write
-   * to it are. A character's sheet stays open, with its tabs to look through, and holds back the
-   * rest itself; every other piece's sheet is a place to change it, and closes.
+   * Whether the sheet is closed to a reader who may not handle the piece ({@link isReadOnly}), as the
+   * panels that write to it are. A character's sheet stays open, with its tabs to look through, and
+   * holds back the rest itself; every other piece's sheet, as a block's, is a place to change it, and
+   * closes.
    */
   private readonly isClosedToReader = computed(
     () => this.isReadOnly() && !(this._tabletopObject() instanceof GameCharacter)
   );
 
+  /**
+   * Whether this reader may copy the piece here, which the copy buttons are offered by: one they may
+   * handle ({@link isReadOnly}) and may make things on the table besides (`RolePermissionService.canMake`),
+   * which the room may keep from its players.
+   */
+  readonly mayCopy = computed(() => !this.isReadOnly() && this.rolePermission.canMake('thing'));
+
   private readonly _tabletopObject = signal<CharacterSheetTarget | null>(null);
   /**
    * The piece whose sheet this panel shows.
    *
-   * Setting it first writes out face text still waiting for the previous card, closes every card
-   * opened for editing and returns to the sheet tab.
+   * Setting it first writes out face or back text still waiting for the previous card, closes every
+   * card opened for editing and returns to the sheet tab.
    */
   get tabletopObject(): CharacterSheetTarget | null {
     return this._tabletopObject();
   }
   set tabletopObject(value: CharacterSheetTarget | null) {
-    untracked(() => this.cardForm())?.flushCardOwnFaceText();
+    untracked(() => this.cardForm())?.flushCardOwnText();
     this._tabletopObject.set(value);
     this.editingIds.set(new Set());
     this.activeTab.set('sheet');
@@ -496,7 +510,7 @@ export class GameCharacterSheetComponent {
    */
   openSectionEditor(card: DataElement, event?: Event): void {
     openDataElementEditor(this.bottomSheet, this.translateFn, card, {
-      host: event?.currentTarget instanceof Element ? event.currentTarget : null,
+      host: isElementNode(event?.currentTarget) ? event.currentTarget : null,
       injector: this.injector,
     });
   }
@@ -519,7 +533,7 @@ export class GameCharacterSheetComponent {
     this.bottomSheet.open(CharacterPortraitPanelComponent, {
       title: this.translateFn('feature.inventory.sheet.portraitsManageTitle', { name: char.name }),
       inputs: { character: char },
-      host: event?.currentTarget instanceof Element ? event.currentTarget : null,
+      host: isElementNode(event?.currentTarget) ? event.currentTarget : null,
       injector: this.injector,
     });
   }
@@ -530,14 +544,14 @@ export class GameCharacterSheetComponent {
    * folding.
    */
   openSheetMenu(event: MouseEvent): void {
-    const button = event.currentTarget instanceof Element ? event.currentTarget : null;
+    const button = isElementNode(event.currentTarget) ? event.currentTarget : null;
     const rect = button?.getBoundingClientRect();
     const position = rect ? { x: rect.right, y: rect.bottom } : this.pointerDeviceService.pointers[0];
     const mayChange = !this.isReadOnly();
     const actions = buildCharacterSheetMenu(
       {
         portraits: mayChange ? () => this.openPortraitSheet(event) : undefined,
-        copy: mayChange ? () => this.clone() : undefined,
+        copy: this.mayCopy() ? () => this.clone() : undefined,
         captureDefaults: mayChange ? () => void this.captureDefaults() : undefined,
         clearDefaults: mayChange ? () => void this.clearDefaults() : undefined,
         save: () => void this.saveToXML(),
@@ -655,7 +669,7 @@ export class GameCharacterSheetComponent {
   private watchCards(): void {
     this.cardObserver?.disconnect();
     const root = this.host.nativeElement.closest('.overflow-auto');
-    if (typeof IntersectionObserver === 'undefined' || !(root instanceof HTMLElement)) return;
+    if (typeof IntersectionObserver === 'undefined' || !isHtmlElement(root)) return;
     const showing = new Set<string>();
     this.cardObserver = new IntersectionObserver(
       (entries) => {
@@ -738,12 +752,12 @@ export class GameCharacterSheetComponent {
   }
 
   /**
-   * Places a copy of the piece beside it, from the sheet's copy button; does nothing for a user who
-   * may not edit the table, and says why it copies nothing of a piece a room server withholds part
-   * of from this user.
+   * Places a copy of the piece beside it, from the sheet's copy button; does nothing where this reader
+   * may not copy it ({@link mayCopy}), and says why it copies nothing of a piece a room server withholds
+   * part of from this user.
    */
   clone() {
-    if (!this.rolePermission.canEditTabletop() || !this.tabletopObject) return;
+    if (!this.mayCopy() || !this.tabletopObject) return;
     if (isWithheldHere(this.tabletopObject)) {
       this.snackbar.show(this.translateFn('feature.inventory.sheet.copyWithheld'));
       return;

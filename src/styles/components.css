@@ -290,6 +290,32 @@ ruby.chat-ruby rt {
   background: none;
 }
 
+/* Words drawn with formatting over a picture, as on a card or a mask: closer together, the list marks
+   kept beside words set in the middle, and a quote in the words' own colour, which the card or the mask
+   chose to be read over its picture. */
+.note-formatted-compact p,
+.note-formatted-compact ul,
+.note-formatted-compact ol,
+.note-formatted-compact blockquote,
+.note-formatted-compact pre {
+  margin-bottom: 0.3em;
+}
+.note-formatted-compact h1,
+.note-formatted-compact h2,
+.note-formatted-compact h3 {
+  margin: 0.3em 0 0.15em;
+}
+.note-formatted-compact ul,
+.note-formatted-compact ol {
+  padding-left: 0;
+  list-style-position: inside;
+}
+.note-formatted-compact blockquote {
+  border-left-color: currentColor;
+  background: none;
+  color: inherit;
+}
+
 /* Flashes the accent colour for a moment when ChatMessageComponent.jumpEffect toggles the element's
    [class.chat-message-highlight]. The `animation:` shorthand would clash with Tailwind's animate-chat-* and
    replay the slide-in when the class comes off, so this is done with background-color + box-shadow +

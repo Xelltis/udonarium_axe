@@ -24,7 +24,7 @@ import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import { EffectField } from '@axe/domain/effect/effect-field';
 import { Hotbar } from '@axe/domain/hotbar/hotbar';
 import { emptyHotbarSlotDraft, HotbarSlotDraft } from '@axe/domain/hotbar/hotbar-draft';
-import { HotbarPayload, RangeSlotOptions } from '@axe/domain/hotbar/hotbar-payload';
+import { HotbarPayload, PictureEffectAction, RangeSlotOptions } from '@axe/domain/hotbar/hotbar-payload';
 import { HotbarSlot } from '@axe/domain/hotbar/hotbar-slot';
 import { HotbarSlotKind } from '@axe/domain/hotbar/hotbar-slot-kind';
 import { hotbarSlotTag } from '@axe/domain/hotbar/hotbar-tag';
@@ -39,6 +39,7 @@ import { menuCommandOf } from '@axe/domain/ui/menu-command';
 import { HotbarRunnerService } from '@axe/features/hotbar/hotbar-runner.service';
 import { MenuCommandService } from '@axe/features/menu/menu-command.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
+import { keepPlayersToOwnPieces, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('HotbarRunnerService', () => {
@@ -110,7 +111,7 @@ describe('HotbarRunnerService', () => {
     it('sends a chat macro as the character', () => {
       const macro = TestBed.inject(CharacterMacroService);
       const send = vi.spyOn(macro, 'sendAsCharacter').mockResolvedValue(null);
-      vi.spyOn(macro, 'currentTab').mockReturnValue({} as never);
+      vi.spyOn(macro, 'currentTab').mockReturnValue({ plCanSpeak: true } as never);
 
       expect(run(slotOf('chat', '2d6+3 攻撃'), character)).toEqual({ ok: true });
       expect(send.mock.calls[0][0]).toBe(character);
@@ -121,6 +122,36 @@ describe('HotbarRunnerService', () => {
       vi.spyOn(TestBed.inject(CharacterMacroService), 'currentTab').mockReturnValue(null);
 
       expect(run(slotOf('chat', '2d6'), character)).toEqual({ ok: false, reason: 'noTab' });
+    });
+
+    it('speaks into no tab the reader’s role may not speak in, whoever set the slot up', () => {
+      const macro = TestBed.inject(CharacterMacroService);
+      const send = vi.spyOn(macro, 'sendAsCharacter').mockResolvedValue(null);
+      vi.spyOn(macro, 'currentTab').mockReturnValue({ plCanSpeak: false } as never);
+      PeerCursor.createMyCursor().role = PeerRole.Player;
+
+      expect(
+        run(slotOf('chat', '2d6', { kind: 'chat', tab: 'gm-only', gameType: '', colorIndex: 0 }), character)
+      ).toEqual({ ok: false, reason: 'notAllowed' });
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('speaks as no piece the room keeps the reader from speaking as, and says so', () => {
+      const macro = TestBed.inject(CharacterMacroService);
+      const send = vi.spyOn(macro, 'sendAsCharacter').mockResolvedValue(null);
+      vi.spyOn(macro, 'currentTab').mockReturnValue({ plCanSpeak: true } as never);
+      sitAsPlayerInRoom('me');
+      character.owner = 'someone';
+      keepPlayersToOwnPieces(true);
+      try {
+        expect(run(slotOf('chat', '2d6'), character)).toEqual({ ok: false, reason: 'notAllowed' });
+        expect(send).not.toHaveBeenCalled();
+
+        character.owner = 'me';
+        expect(run(slotOf('chat', '2d6'), character)).toEqual({ ok: true });
+      } finally {
+        keepPlayersToOwnPieces(false);
+      }
     });
 
     it('calls for an effect by the name it was given', () => {
@@ -810,6 +841,16 @@ describe('HotbarRunnerService', () => {
   });
 
   describe('changing how a piece looks', () => {
+    function lookOf(
+      image: number,
+      portrait: number,
+      size: number,
+      pictureEffect: PictureEffectAction = 'keep',
+      pictureEffectCode = ''
+    ): HotbarPayload {
+      return { kind: 'appearance', image, portrait, size, pictureEffect, pictureEffectCode };
+    }
+
     function picturesOf(count: number): void {
       const images = character.imageDataElement;
       if (!images) return;
@@ -825,7 +866,7 @@ describe('HotbarRunnerService', () => {
     it('puts on the picture, the portrait and the size it was given', () => {
       picturesOf(3);
 
-      const slot = slotOf('appearance', '', { kind: 'appearance', image: 2, portrait: 1, size: 3 });
+      const slot = slotOf('appearance', '', lookOf(2, 1, 3));
 
       expect(run(slot, character)).toEqual({ ok: true });
       expect(pictureIndex()).toBe(2);
@@ -837,7 +878,7 @@ describe('HotbarRunnerService', () => {
       picturesOf(3);
       character.selectedPortraitIndex = 2;
       character.size = 4;
-      const slot = slotOf('appearance', '', { kind: 'appearance', image: 1, portrait: -1, size: 0 });
+      const slot = slotOf('appearance', '', lookOf(1, -1, 0));
 
       expect(run(slot, character)).toEqual({ ok: true });
       expect(pictureIndex()).toBe(1);
@@ -848,24 +889,63 @@ describe('HotbarRunnerService', () => {
     it('holds a picture the character does not have to the last one it does', () => {
       picturesOf(2);
 
-      expect(run(slotOf('appearance', '', { kind: 'appearance', image: 9, portrait: -1, size: 0 }), character)).toEqual(
-        {
-          ok: true,
-        }
-      );
+      expect(run(slotOf('appearance', '', lookOf(9, -1, 0)), character)).toEqual({
+        ok: true,
+      });
       expect(pictureIndex()).toBe(1);
     });
 
     it('says so rather than pressing for nothing', () => {
-      const slot = slotOf('appearance', '', { kind: 'appearance', image: -1, portrait: -1, size: 0 });
+      const slot = slotOf('appearance', '', lookOf(-1, -1, 0));
 
       expect(run(slot, character)).toEqual({ ok: false, reason: 'empty' });
     });
 
     it('needs a character, like the rest of what acts on one', () => {
-      const slot = slotOf('appearance', '', { kind: 'appearance', image: 0, portrait: -1, size: 0 });
+      const slot = slotOf('appearance', '', lookOf(0, -1, 0));
 
       expect(run(slot, null)).toEqual({ ok: false, reason: 'noCharacter' });
+    });
+
+    it('lays the effects on the picture it was given in place of those before, and takes them all off', () => {
+      character.pictureEffects = 'color:mono motion:sway';
+
+      expect(run(slotOf('appearance', '', lookOf(-1, -1, 0, 'lay', 'blink:flash/green')), character)).toEqual({
+        ok: true,
+      });
+      expect(character.pictureEffects).toBe('blink:flash/green');
+
+      expect(run(slotOf('appearance', '', lookOf(-1, -1, 0, 'clear')), character)).toEqual({ ok: true });
+      expect(character.pictureEffects).toBe('');
+    });
+
+    it('leaves the effects alone where told to, or given a code naming none it knows, and then has nothing to do', () => {
+      character.pictureEffects = 'color:mono';
+
+      expect(run(slotOf('appearance', '', lookOf(-1, -1, 0, 'keep', 'blink:blink')), character)).toEqual({
+        ok: false,
+        reason: 'empty',
+      });
+      expect(run(slotOf('appearance', '', lookOf(-1, -1, 0, 'lay', 'aura:spin')), character)).toEqual({
+        ok: false,
+        reason: 'empty',
+      });
+      expect(character.pictureEffects).toBe('color:mono');
+    });
+
+    it('changes the rest but not the effects of a piece the reader may not change them on, and says so', () => {
+      sitAsPlayerInRoom('me');
+      character.owner = 'someone';
+      keepPlayersToOwnPieces(true);
+      try {
+        expect(run(slotOf('appearance', '', lookOf(-1, -1, 2, 'lay', 'color:mono')), character)).toEqual({
+          ok: false,
+          reason: 'notAllowed',
+        });
+        expect([character.size, character.pictureEffects]).toEqual([2, '']);
+      } finally {
+        keepPlayersToOwnPieces(false);
+      }
     });
   });
 });

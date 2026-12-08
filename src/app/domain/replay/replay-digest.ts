@@ -9,6 +9,7 @@
  * It returns the keys of the headings and the numbers rather than any wording, which the caller decides.
  */
 
+import { SAID_HIDDEN_NAME } from '@axe/domain/character/hidden-name';
 import { type DiceRollDetail, parseDiceRollDetail } from '@axe/domain/dice/dice-roll-detail';
 import {
   canViewReplayEvent,
@@ -19,6 +20,7 @@ import {
   resolveSnapshotOrFirst,
 } from '@axe/domain/replay/replay-event';
 import { isSystemReplayChat, REPLAY_CAUGHT_UP_FLAG } from '@axe/domain/replay/replay-event-category';
+import { mayNameReplayThing } from '@axe/domain/replay/replay-read-back';
 
 export interface ReplayDigestNumbers {
   readonly elapsedMs: number;
@@ -64,6 +66,10 @@ export interface ReplayDigestFortune {
 /** What each piece took. Nothing says who dealt it. */
 export interface ReplayDigestLedgerRow {
   readonly targetId: string;
+  /**
+   * The piece's name as it stood at the last change the reader may be told its name by, and the name
+   * kept back (`SAID_HIDDEN_NAME`) where they may be told it by none.
+   */
   readonly name: string;
   readonly damage: number;
   readonly heal: number;
@@ -110,6 +116,8 @@ interface ChangeEntry {
   kind: string;
   delta: number;
   name: string;
+  /** Whether its number was kept from floating over the piece, which keeps it out of what the piece took. */
+  hidesNumber: boolean;
 }
 
 /**
@@ -174,7 +182,7 @@ export function buildReplayDigest(
         // A change can be kept two ways, and only the side that can be counted together is read.
         const changes = changesOf(event.detail['changes']);
         if (changes.length < 1) break;
-        if (collectLedger(ledger, event, manifest, changes)) hasLedger = true;
+        if (collectLedger(ledger, event, manifest, changes, viewer)) hasLedger = true;
         break;
       }
       default:
@@ -332,22 +340,25 @@ function collectLedger(
   ledger: Map<string, MutableLedgerRow>,
   event: ReplayEvent,
   manifest: Pick<ReplayManifest, 'targets'>,
-  changes: readonly ChangeEntry[]
+  changes: readonly ChangeEntry[],
+  viewer: ReplayViewer
 ): boolean {
   const targetId = event.targetId ?? '';
   if (targetId.length < 1) return false;
 
   const row = ledger.get(targetId) ?? {
     targetId,
-    name: targetNameOf(manifest, targetId, event.seq),
+    name: SAID_HIDDEN_NAME,
     damage: 0,
     heal: 0,
     biggestHit: 0,
     biggestHitLabel: '',
   };
+  if (mayNameReplayThing(event, targetId, viewer)) row.name = targetNameOf(manifest, targetId, event.seq);
 
   let counted = false;
   for (const change of changes) {
+    if (change.hidesNumber) continue;
     const amount = Math.abs(change.delta);
     if (!Number.isFinite(amount) || amount === 0) continue;
     // A change is either damage or healing, and reading an unreadable one as healing turns a punishing session into a soothing one.
@@ -449,7 +460,12 @@ function changesOf(raw: unknown): ChangeEntry[] {
     const record = item as Record<string, unknown>;
     const delta = Number(record['delta'] ?? 0);
     if (!Number.isFinite(delta)) continue;
-    entries.push({ kind: asString(record['kind']), delta, name: asString(record['name']) });
+    entries.push({
+      kind: asString(record['kind']),
+      delta,
+      name: asString(record['name']),
+      hidesNumber: record['hidesNumber'] === true,
+    });
   }
   return entries;
 }

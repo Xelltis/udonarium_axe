@@ -51,8 +51,12 @@ describe('ReplayRecordingListComponent', () => {
     export: vi.fn(() => Promise.resolve()),
     import: vi.fn(() => Promise.resolve()),
   };
+  const openingId = signal<number | null>(null);
+  const openingProgress = signal(0);
   const playback = {
     recordingId: openedId,
+    openingId,
+    openingProgress,
     open: vi.fn(() => Promise.resolve()),
     close: vi.fn(() => Promise.resolve()),
   };
@@ -87,6 +91,8 @@ describe('ReplayRecordingListComponent', () => {
     isRecording.set(false);
     isBusy.set(false);
     openedId.set(null);
+    openingId.set(null);
+    openingProgress.set(0);
     isSaving.set(false);
     isEditing.set(false);
     isDirty.set(false);
@@ -260,6 +266,29 @@ describe('ReplayRecordingListComponent', () => {
     });
   });
 
+  describe('a recording being opened', () => {
+    it('says on its row, and on no other, that it is being read and how far it has got', async () => {
+      openingId.set(2);
+      openingProgress.set(0.425);
+      await drawn();
+
+      const [first, second] = rows();
+      expect(first.querySelector('[data-testid="replay-recording-loading"]')).toBeNull();
+      const loading = second.querySelector('[data-testid="replay-recording-loading"]')!;
+      expect(loading.textContent).toContain('読み込み中 42%');
+      expect(loading.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow')).toBe('42');
+    });
+
+    it('says nothing once it has been read', async () => {
+      openingId.set(2);
+      await drawn();
+      openingId.set(null);
+      await drawn();
+
+      expect(host.querySelector('[data-testid="replay-recording-loading"]')).toBeNull();
+    });
+  });
+
   describe('throwing a recording away', () => {
     it('asks first, naming when it started, and keeps it on a no', async () => {
       ask.mockResolvedValueOnce(false);
@@ -289,6 +318,18 @@ describe('ReplayRecordingListComponent', () => {
 
     it('closes the recording first when it is the open one', async () => {
       openedId.set(1);
+      const order: string[] = [];
+      playback.close.mockImplementationOnce(async () => void order.push('close'));
+      recorder.remove.mockImplementationOnce(async () => void order.push('remove'));
+
+      buttonOf(rows()[0], '削除').click();
+      await settled();
+
+      expect(order).toEqual(['close', 'remove']);
+    });
+
+    it('stops the recording being opened first when it is that one', async () => {
+      openingId.set(1);
       const order: string[] = [];
       playback.close.mockImplementationOnce(async () => void order.push('close'));
       recorder.remove.mockImplementationOnce(async () => void order.push('remove'));

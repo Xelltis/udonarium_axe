@@ -27,6 +27,28 @@ function fileOf(path: string): string {
   return existsSync(`${base}.ts`) ? `${base}.ts` : `${base}/index.ts`;
 }
 
+/** What a file loads, and what those load in turn, that only the page may: each as the file that loads it. */
+function pageOnlyLoadsFrom(root: string): { offending: string[]; reached: number } {
+  const via = new Map<string, string>([[root, '']]);
+  const queue = [root];
+  const offending: string[] = [];
+  while (queue.length > 0) {
+    const file = queue.shift()!;
+    for (const path of loadedBy(file)) {
+      if (PAGE_ONLY.test(path)) {
+        offending.push(`${file} loads ${path}`);
+        continue;
+      }
+      if (!path.startsWith('@axe/')) continue;
+      const next = fileOf(path);
+      if (via.has(next)) continue;
+      via.set(next, file);
+      queue.push(next);
+    }
+  }
+  return { offending, reached: via.size };
+}
+
 /**
  * The replay video worker runs apart from the page, so it must load nothing that expects the page's
  * world. The synchronised objects wire themselves to one another as they load, and in a worker's
@@ -35,25 +57,16 @@ function fileOf(path: string): string {
  */
 describe('the replay video worker', () => {
   it('loads nothing of the synchronised objects, the network or Angular', () => {
-    const via = new Map<string, string>([[WORKER, '']]);
-    const queue = [WORKER];
-    const offending: string[] = [];
-    while (queue.length > 0) {
-      const file = queue.shift()!;
-      for (const path of loadedBy(file)) {
-        if (PAGE_ONLY.test(path)) {
-          offending.push(`${file} loads ${path}`);
-          continue;
-        }
-        if (!path.startsWith('@axe/')) continue;
-        const next = fileOf(path);
-        if (via.has(next)) continue;
-        via.set(next, file);
-        queue.push(next);
-      }
-    }
+    const { offending, reached } = pageOnlyLoadsFrom(WORKER);
 
     expect(offending).toEqual([]);
-    expect(via.size).toBeGreaterThan(20);
+    expect(reached).toBeGreaterThan(20);
+  });
+
+  it('may be handed the rules of the effects on a piece’s picture, which load nothing of them either', () => {
+    const { offending, reached } = pageOnlyLoadsFrom('src/app/domain/character/picture-effect.ts');
+
+    expect(offending).toEqual([]);
+    expect(reached).toBeGreaterThan(1);
   });
 });

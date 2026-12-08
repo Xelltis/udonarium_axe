@@ -12,6 +12,7 @@ import {
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
@@ -21,7 +22,7 @@ import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.service';
 import { panelOptionAt, type PointerPanelBox } from '@axe/application/ui/sheet-panel';
 import { ImageStorage } from '@axe/core/storage/image-storage';
-import { isInStore, ObjectStore } from '@axe/core/sync/object-store';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { fileUntaggedImage } from '@axe/domain/media/image-tagging';
 import { LIGHT_IMAGE_TAG, LIGHT_SKIN_ASSET_URLS, LightSkinId } from '@axe/domain/media/light-skins';
@@ -65,6 +66,7 @@ export class LightSourceComponent {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly visionService = inject(VisionService);
   private readonly names = inject(PieceNameService);
+  private readonly rolePermission = inject(RolePermissionService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly translateFn = inject(TRANSLATE_FN);
 
@@ -215,7 +217,9 @@ export class LightSourceComponent {
    *
    * When several pieces are selected the shared selection menu opens instead. Seen from above with
    * a radial menu style chosen, it opens as a radial menu. The follow list offers the characters
-   * visible on the table.
+   * visible on the table that this seat may handle (`RolePermissionService.canHandle`): a light following
+   * a piece answers for it as the piece does, so one made to follow a piece this seat may not handle
+   * would be out of its reach from then on.
    */
   onContextMenu(e: Event) {
     e.stopPropagation();
@@ -229,7 +233,7 @@ export class LightSourceComponent {
     const characters = this.objectStore
       .getObjects(GameCharacter)
       .filter((character) => character.isVisibleOnTable && this.visionService.isTokenVisible(character))
-      .filter((character) => !this.names.isKept(character))
+      .filter((character) => !this.names.isKept(character) && this.rolePermission.canHandle(character))
       .map((character) => ({ identifier: character.identifier, name: character.name }));
     const menu = buildLightSourceContextMenuModel(
       light,
@@ -250,7 +254,7 @@ export class LightSourceComponent {
     };
     this.panelService.openLazy(
       () => import('@axe/features/light-settings/light-settings.component').then((m) => m.LightSettingsComponent),
-      { ...option, stillWanted: () => isInStore(light) },
+      { ...option, about: light },
       (component) => {
         component.target = light;
         component.advanced = true;

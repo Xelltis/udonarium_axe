@@ -122,6 +122,58 @@ describe('StatusAilmentPanelComponent', () => {
     expect(service.ailments().map((entry) => entry.name)).toEqual(['毒']);
   });
 
+  describe('the kind each state is registered as', () => {
+    const choice = (name: string) =>
+      fixture.nativeElement.querySelector(`[data-testid="ailment-kind-${name}"]`) as HTMLSelectElement;
+    const pick = async (name: string, label: string) => {
+      const select = choice(name);
+      select.selectedIndex = [...select.options].findIndex((option) => option.textContent?.trim() === label);
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+    };
+
+    it('starts as a debuff, and is chosen row by row on the panel', async () => {
+      service.add('加護');
+      service.add('毒');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(choice('加護').selectedOptions[0].textContent?.trim()).toBe('デバフ');
+
+      await pick('加護', 'バフ');
+
+      expect(service.ailments().map((entry) => [entry.name, entry.kind])).toEqual([
+        ['加護', 'buff'],
+        ['毒', undefined],
+      ]);
+      expect(StatusAilmentCatalog.instance.value).toBe('加護 kind:buff\n毒');
+      expect(choice('加護').selectedOptions[0].textContent?.trim()).toBe('バフ');
+
+      await pick('加護', 'デバフ');
+      expect(StatusAilmentCatalog.instance.value).toBe('加護\n毒');
+    });
+
+    it('leaves a kind it does not know alone', () => {
+      service.add('加護');
+
+      component.setKind(service.ailments()[0], 'curse');
+
+      expect(service.ailments()[0]).not.toHaveProperty('kind');
+    });
+
+    it('offers no choice to one who cannot edit the table, nor takes one from them', () => {
+      service.add('加護');
+      vi.spyOn(TestBed.inject(RolePermissionService), 'canEditTabletop').mockReturnValue(false);
+      fixture.detectChanges();
+
+      component.setKind(service.ailments()[0], 'buff');
+
+      expect(choice('加護')).toBeNull();
+      expect(service.ailments()[0]).not.toHaveProperty('kind');
+      vi.restoreAllMocks();
+    });
+  });
+
   describe('the mark it wears', () => {
     afterEach(() => vi.restoreAllMocks());
 
@@ -185,6 +237,58 @@ describe('StatusAilmentPanelComponent', () => {
       expect(box().disabled).toBe(true);
       component.setPlaysEffectOnPlant(false);
       expect(service.playsEffectOnPlant()).toBe(true);
+    });
+  });
+
+  describe('the look each state shows on a picture', () => {
+    const select = (name: string) =>
+      fixture.nativeElement.querySelector(`[data-testid="ailment-look-${name}"]`) as HTMLSelectElement;
+    const shown = (name: string) => {
+      const box = select(name);
+      return box.options[box.selectedIndex]?.textContent?.trim() ?? '';
+    };
+
+    it("offers every state the picture effects name, marks the one a room starts the state with, and shows the state's own", async () => {
+      service.save([{ ...newStatusAilment('毒'), look: 'blink:flash/green' }, newStatusAilment('呪い')]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(select('毒').options).toHaveLength(1 + 18);
+      expect(shown('毒')).toBe('毒（既定）');
+      expect(shown('呪い')).toBe('なし');
+      const marked = [...select('呪い').options].filter((option) => option.textContent?.includes('（既定）'));
+      expect(marked).toEqual([]);
+    });
+
+    it('gives a state the look chosen, and takes it away for none', () => {
+      service.add('呪い');
+
+      component.setLook(service.ailments()[0], 'color:silhouette/black');
+      expect(service.ailments()[0].look).toBe('color:silhouette/black');
+
+      component.setLook(service.ailments()[0], '');
+      expect(service.ailments()[0].look ?? '').toBe('');
+    });
+
+    it('offers a look none of the states names as one of its own, and keeps what a later version wrote of it', async () => {
+      service.save([{ ...newStatusAilment('呪い'), look: 'color:invert aura:spin' }]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(component.hasOwnLook(service.ailments()[0])).toBe(true);
+      expect(shown('呪い')).toBe('そのほかの組み合わせ');
+
+      component.setLook(service.ailments()[0], 'color:mono');
+      expect(service.ailments()[0].look).toBe('color:mono aura:spin');
+    });
+
+    it('lets nobody who cannot edit the table change it', () => {
+      service.save([{ ...newStatusAilment('毒'), look: 'blink:flash/green' }]);
+      vi.spyOn(TestBed.inject(RolePermissionService), 'canEditTabletop').mockReturnValue(false);
+
+      component.setLook(service.ailments()[0], 'color:mono');
+
+      expect(service.ailments()[0].look).toBe('blink:flash/green');
     });
   });
 

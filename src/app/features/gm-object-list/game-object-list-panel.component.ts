@@ -6,23 +6,31 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { NpcDragService } from '@axe/application/tabletop/npc-drag.service';
 import { TableFocusService } from '@axe/application/tabletop/table-focus.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
-import { ContextMenuAction, ContextMenuSeparator, ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { PieceDragGhostService } from '@axe/application/ui/piece-drag-ghost.service';
 import { buildSurfaceSwitchContextMenu } from '@axe/application/ui/surface-switch-context-menu';
-import { buildCopyAction, buildLockToggleAction } from '@axe/application/ui/tabletop-context-menu-actions';
+import { buildCopyAction } from '@axe/application/ui/tabletop-context-menu-actions';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
-import { isInStore, ObjectStore } from '@axe/core/sync/object-store';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { documentOf } from '@axe/core/util/dom-node';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
+import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { CharacterSheetTarget } from '@axe/domain/tabletop/character-sheet-target';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { TableSurface, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { bulkVisionTarget, disagreeingVisionFields } from '@axe/domain/tabletop/vision-bulk';
 import { buildDisclosureContextMenu } from '@axe/features/disclosure/disclosure-context-menu';
+import {
+  buildFloorPictureRowMenu,
+  buildObjectRowMenu,
+} from '@axe/features/gm-object-list/game-object-list-context-menu';
 import {
   buildObjectRow,
   isDisclosable,
@@ -31,6 +39,7 @@ import {
   ObjectRow,
 } from '@axe/features/gm-object-list/game-object-list-row';
 import { LightSettingsComponent } from '@axe/features/light-settings/light-settings.component';
+import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { KeepTouchDirective } from '@axe/ui/directives/keep-touch.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
@@ -56,6 +65,8 @@ export class GameObjectListPanelComponent {
   private readonly pieceGhost = inject(PieceDragGhostService);
   private readonly disclosure = inject(DisclosureService);
   private readonly diceRoll = inject(DiceRollService);
+  private readonly floorPictures = inject(FloorPictureService);
+  private readonly objectPanels = inject(ObjectPanelService);
   protected readonly t = inject(TRANSLATE_FN);
 
   private dragPending: { row: ObjectRow; startX: number; startY: number; dragging: boolean } | null = null;
@@ -77,7 +88,7 @@ export class GameObjectListPanelComponent {
   };
 
   protected readonly availableSurfaces = computed<TableSurface[]>(() => {
-    const table = this.tabletopService.currentTableVersion();
+    const table = this.tabletopService.currentTableFields();
     const result: TableSurface[] = ['floor'];
     if (table.showNorthWall) result.push('north-wall');
     if (table.showEastWall) result.push('east-wall');
@@ -271,7 +282,7 @@ export class GameObjectListPanelComponent {
     if (!pending.dragging) return;
     this.suppressNextClick = true;
     this.pieceGhost.hide();
-    const target = document.elementFromPoint(event.clientX, event.clientY);
+    const target = documentOf(event.currentTarget).elementFromPoint(event.clientX, event.clientY);
     this.npcDrag.end(!!target?.closest('.npc-bar-dropzone'));
   }
 
@@ -295,7 +306,7 @@ export class GameObjectListPanelComponent {
   }
 
   private openDetail(object: TabletopObject): void {
-    const option: PanelOption = { width: 700, height: 600, left: 100, stillWanted: () => isInStore(object) };
+    const option: PanelOption = { width: 700, height: 600, left: 100, about: object };
     this.panelService.openLazy(
       () =>
         import('@axe/features/character/game-character-sheet/game-character-sheet.component').then(
@@ -311,42 +322,44 @@ export class GameObjectListPanelComponent {
     object.setLocation(destination);
   }
 
+  /** The menu of a row, as `buildObjectRowMenu` and `buildFloorPictureRowMenu` lay it out. */
   private buildRowMenu(row: ObjectRow): ContextMenuAction[] {
     const object = row.object;
-    const gridSize = this.tabletopService.gridSize();
-    const actions: ContextMenuAction[] = [];
-
-    if (row.locationKind === 'table') {
-      actions.push({ name: this.t('feature.gmObjectList.menu.focus'), action: () => this.focusRow(row) });
+    const focus = row.locationKind === 'table' ? () => this.focusRow(row) : null;
+    if (object instanceof FloorPicture) {
+      return buildFloorPictureRowMenu(
+        object.isLock,
+        {
+          focus,
+          edit: () => this.objectPanels.openFloorPictureSheet(object),
+          setLocked: (next) => (object.isLock = next),
+          copy: () => {
+            if (this.floorPictures.copy(object)) SoundEffect.play(PresetSound.cardPut);
+          },
+          remove: () => object.destroy(),
+        },
+        this.t
+      );
     }
-    actions.push({ name: this.t('feature.gmObjectList.menu.detail'), action: () => this.openDetail(object) });
-
-    actions.push(ContextMenuSeparator, {
-      name: this.t('feature.gmObjectList.menu.move'),
-      subActions: [
-        { name: this.t('feature.gmObjectList.menu.moveTable'), action: () => this.moveTo(object, 'table') },
-        { name: this.t('feature.gmObjectList.menu.moveCommon'), action: () => this.moveTo(object, 'common') },
-        { name: this.t('feature.gmObjectList.menu.moveGraveyard'), action: () => this.moveTo(object, 'graveyard') },
-      ],
-    });
-    actions.push(...buildSurfaceSwitchContextMenu(object, this.tabletopService.currentTable, this.t));
-
-    actions.push(
-      ContextMenuSeparator,
-      buildLockToggleAction(this.isLocked(object), (next) => this.setLocked(object, next), this.t),
-      buildCopyAction(object, gridSize, this.t)
+    const clearOwner = object instanceof DiceSymbol ? () => this.diceRoll.reveal(object) : undefined;
+    return buildObjectRowMenu(
+      this.isLocked(object),
+      {
+        focus,
+        openDetail: () => this.openDetail(object),
+        moveTo: (destination) => this.moveTo(object, destination),
+        setLocked: (next) => this.setLocked(object, next),
+        remove: () => object.destroy(),
+      },
+      {
+        surfaces: buildSurfaceSwitchContextMenu(object, this.tabletopService.currentTable, this.t),
+        copy: buildCopyAction(object, this.tabletopService.gridSize(), this.t),
+        disclosure: isDisclosable(object)
+          ? buildDisclosureContextMenu(object, this.t, this.disclosure, clearOwner)
+          : [],
+      },
+      this.t
     );
-
-    if (isDisclosable(object)) {
-      const clearOwner = object instanceof DiceSymbol ? () => this.diceRoll.reveal(object) : undefined;
-      actions.push(...buildDisclosureContextMenu(object, this.t, this.disclosure, clearOwner));
-    }
-
-    actions.push(ContextMenuSeparator, {
-      name: this.t('feature.gmObjectList.menu.delete'),
-      action: () => object.destroy(),
-    });
-    return actions;
   }
 
   private isLocked(object: TabletopObject): boolean {

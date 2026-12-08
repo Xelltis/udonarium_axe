@@ -19,6 +19,7 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { HotbarService } from '@axe/features/hotbar/hotbar.service';
 import { HotbarBarComponent } from '@axe/features/hotbar/hotbar-bar/hotbar-bar.component';
 import { HotbarRunnerService } from '@axe/features/hotbar/hotbar-runner.service';
+import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { Z_CONTEXT_MENU_PINNED, Z_HOTBAR } from '@axe/ui/z-layers';
@@ -274,6 +275,23 @@ describe('HotbarBarComponent', () => {
     expect(cellsOf()[5].actor).toBeNull();
   });
 
+  it('leaves its cells as they are while a piece no slot names crosses the table, and draws them again once it is renamed', async () => {
+    ownedCharacter('術者');
+    const bound = await settledCharacter('斥候');
+    const wanderer = await settledCharacter('放浪者');
+    bindSlot(bound, 6);
+    await fixture.whenStable();
+    const before = cellsOf();
+
+    wanderer.location = { ...wanderer.location, x: wanderer.location.x + 50 };
+    await fixture.whenStable();
+    expect(cellsOf()).toBe(before);
+
+    wanderer.name = '旅人';
+    await fixture.whenStable();
+    expect(cellsOf()).not.toBe(before);
+  });
+
   it('keeps a slot pointing at the piece it names while that piece is still in the room', () => {
     ownedCharacter('術者');
     const theirs = GameCharacter.create('ゴブリンA', 1, '');
@@ -382,6 +400,27 @@ describe('HotbarBarComponent', () => {
 
     expect(run).not.toHaveBeenCalled();
     expect(slots()[9].className).toContain('animate-hit-flash');
+  });
+
+  it('runs a slot that names nobody as no piece the chat speaks as that the room keeps the reader from', () => {
+    sitAsPlayerInRoom('me');
+    const theirs = pieceHeldBy('someone');
+    TestBed.inject(ChatSpeakerService).set(theirs.identifier);
+    const draft = emptyHotbarSlotDraft('chat');
+    draft.value = '2d6';
+    ownHotbar().put(preference.page(), 9, draft);
+    keepPlayersToOwnPieces(true);
+    try {
+      fixture.detectChanges();
+      const run = vi.spyOn(TestBed.inject(HotbarRunnerService), 'run').mockReturnValue({ ok: true });
+
+      slots()[9].click();
+
+      expect(run).not.toHaveBeenCalled();
+    } finally {
+      keepPlayersToOwnPieces(false);
+      theirs.destroy();
+    }
   });
 
   it('opens the editor when an empty slot is pressed', async () => {
@@ -640,16 +679,18 @@ describe('HotbarBarComponent', () => {
     expect(preference.locked()).toBe(false);
   });
 
-  it('lifts the menu it opens above itself while it is pinned', () => {
+  it('lifts the menu it opens above itself while it is pinned', async () => {
     const open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
 
     bar()!.dispatchEvent(new MouseEvent('contextmenu'));
+    await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
     expect(open.mock.calls[0][3]).toBeUndefined();
 
     preference.setPinned(true);
     fixture.detectChanges();
     bar()!.dispatchEvent(new MouseEvent('contextmenu'));
 
+    await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(2));
     expect(open.mock.calls[1][3]).toEqual({ layer: Z_CONTEXT_MENU_PINNED });
   });
 

@@ -38,5 +38,22 @@ describe('the message for files too large to take', () => {
 
   it('says nothing for no files', () => {
     expect(filesTooLargeMessage([], t)).toBe('');
+    expect(filesTooLargeMessage([], t, [])).toBe('');
+  });
+
+  it('counts the pictures from inside an archive made smaller to fit, one apart from several', () => {
+    expect(filesTooLargeMessage([], t, ['scenery.png'])).toBe('shrunkOne{"count":1,"mb":2}');
+    expect(filesTooLargeMessage([], t, ['a.png', 'b.png', 'c.png'])).toBe('shrunkMany{"count":3,"mb":2}');
+  });
+
+  it('says first how many were made smaller, then which were left out', () => {
+    const message = filesTooLargeMessage([{ name: 'long.ogg', kind: 'audio', limitBytes: 10 * MB }], t, [
+      'a.png',
+      'b.png',
+    ]);
+
+    expect(message).toBe(
+      'shrunkMany{"count":2,"mb":2}sentenceSeparatorone{"name":"long.ogg","count":0,"limits":"audioLimit{\\"mb\\":10}"}'
+    );
   });
 });

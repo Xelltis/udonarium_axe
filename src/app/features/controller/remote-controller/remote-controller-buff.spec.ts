@@ -1,8 +1,9 @@
-import { buffKindOf } from '@axe/domain/character/buff-kind';
+import { buffKindFrom, buffKindOf } from '@axe/domain/character/buff-kind';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { newStatusAilment } from '@axe/domain/character/status-ailment';
 import {
   addBuffRound,
+  buffRemovalLineOf,
   chosenKindMark,
   decreaseBuffRound,
   deleteZeroRoundBuffs,
@@ -68,6 +69,26 @@ describe('the buffs a remote controller works on', () => {
     expect(Number(held.buffs.find('猛攻撃')?.value)).toBe(5);
   });
 
+  describe('the chat line that takes a buff off by name', () => {
+    it.each(['毒', '猛攻撃', '!毒', 'D', 'T', '+++毒'])('aims the chat’s own removal at the targets for %s', (name) => {
+      expect(buffRemovalLineOf(name)).toBe(`t&${name}-`);
+    });
+
+    it.each(['R', 'r', 'Ｒ', '*', '*バフ', '*デバフ', '*debuff', 'リセット', 'reset', 'RESET'])(
+      'sends nothing for %s, which the chat reads as another command',
+      (name) => {
+        expect(buffRemovalLineOf(name)).toBeNull();
+      }
+    );
+
+    it.each(['毒:強', '毒：強', '毒&麻痺', '毒＆麻痺', '+毒'])(
+      'sends nothing for %s, which the chat would split or read as another buff',
+      (name) => {
+        expect(buffRemovalLineOf(name)).toBeNull();
+      }
+    );
+  });
+
   describe('the kind chosen on the form', () => {
     const ailments = [newStatusAilment('毒')];
     const lookOf = (line: string) => parseBuffInput(line)!.appearance;
@@ -88,6 +109,14 @@ describe('the buffs a remote controller works on', () => {
 
     it('writes no mark for a buff picked for any other name, which is what a plain command lays', () => {
       expect(chosenKindMark(lookOf('盾 防御+1 3'), 'buff', '盾', ailments)).toBeNull();
+    });
+
+    it('writes no mark for a buff picked for a state registered as a buff, and marks a debuff picked for one', () => {
+      const registered = [...ailments, { ...newStatusAilment('加護'), kind: 'buff' as const }];
+
+      expect(chosenKindMark(lookOf('加護 防御+1 3'), 'buff', '加護', registered)).toBeNull();
+      expect(chosenKindMark(lookOf('加護 防御+1 3'), 'debuff', '加護', registered)).toBe('debuff');
+      expect(buffKindFrom(null, '加護', registered)).toBe('buff');
     });
 
     it('lets a kind written on the line win over the one picked', () => {

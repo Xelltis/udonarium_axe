@@ -14,6 +14,7 @@ import { ImageTagLock } from '@axe/domain/media/image-tag-lock';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { pieceCellOf } from '@axe/domain/tabletop/move/piece-on-grid';
@@ -69,6 +70,19 @@ describe('TabletopActionService', () => {
 
       expect(note.isUpright).toBe(false);
       note.destroy();
+    });
+  });
+
+  describe('createTrump()', () => {
+    it('makes every card with nothing written on its back, and no element kept for it', () => {
+      const stack = service.createTrump({ x: 100, y: 120, z: 0 });
+      try {
+        expect(stack.cards).toHaveLength(54);
+        expect(stack.cards.every((card) => card.backText === '')).toBe(true);
+        expect(stack.cards.some((card) => card.commonDataElement?.getFirstElementByName('backtext'))).toBe(false);
+      } finally {
+        stack.destroy();
+      }
     });
   });
 
@@ -305,6 +319,22 @@ describe('TabletopActionService', () => {
       expect(away.isVisibleOnTable).toBe(true);
       expect([cellOf(here), cellOf(away)]).toContain(askedCell());
       expect(cellOf(away)).not.toBe(cellOf(here));
+    });
+
+    it('leaves a member the master put out of sight where the master left it, even where the rest are brought in', () => {
+      const party = makeParty('パーティA');
+      const here = makeMember(party, '花子');
+      const away = makeMember(party, '次郎', false);
+      const hidden = makeMember(party, '伏兵');
+      hidden.setLocation(CONCEALED_LOCATION);
+      hidden.location.x = 0;
+      hidden.location.y = 0;
+
+      const placed = service.gatherParty(position, party, true);
+
+      expect(placed).toBe(2);
+      expect(hidden.location).toEqual({ name: CONCEALED_LOCATION, x: 0, y: 0 });
+      expect([cellOf(here), cellOf(away)]).toContain(askedCell());
     });
 
     it('leaves a member brought in with no room to stand in off the table', () => {

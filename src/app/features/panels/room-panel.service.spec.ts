@@ -4,6 +4,7 @@ import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { RoomPanelName } from '@axe/domain/ui/room-panel';
+import { HandOverviewPanelComponent } from '@axe/features/card/hand-overview/hand-overview-panel.component';
 import { DiceTableSettingComponent } from '@axe/features/dice/dice-table-setting/dice-table-setting.component';
 import { DungeonGeneratorComponent } from '@axe/features/dungeon-generator/dungeon-generator.component';
 import { MapEditorPanelComponent } from '@axe/features/map-editor/editor/map-editor-panel.component';
@@ -16,7 +17,10 @@ import {
   START_GUIDE_TOP,
   startGuidePlace,
 } from '@axe/features/panels/room-panel.service';
+import { CharacterRosterPanelComponent } from '@axe/features/tabletop/character-roster/character-roster-panel.component';
+import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { SCREEN_EDGE_ATTRIBUTE, SCREEN_EDGE_PASSING } from '@axe/ui/screen-edge';
 
 describe('RoomPanelService', () => {
   let service: RoomPanelService;
@@ -84,10 +88,10 @@ describe('RoomPanelService', () => {
     expect(view.tab()).toBe('gm');
   });
 
-  it('offers to send a panel on the table to a window of its own', () => {
+  it('offers to send a panel on the table to a window of its own, or into one already out as a tab', () => {
     service.open('cutInList');
 
-    expect(option().controls?.map((control) => control.icon)).toEqual(['open_in_new']);
+    expect(option().controls?.map((control) => control.icon)).toEqual(['open_in_new', 'add_to_queue']);
     expect(option().windowed).toBe(false);
   });
 
@@ -95,11 +99,12 @@ describe('RoomPanelService', () => {
     const supported = vi.spyOn(TestBed.inject(PanelWindowService), 'isSupported', 'get').mockReturnValue(false);
     service.open('cutInList');
     const control = option().controls![0];
-    expect(control.shown?.()).toBe(false);
+    const panel = {} as PanelService;
+    expect(control.shown?.(panel)).toBe(false);
 
     supported.mockReturnValue(true);
 
-    expect(control.shown?.()).toBe(true);
+    expect(control.shown?.(panel)).toBe(true);
   });
 
   it('does nothing when the button travelled to a window with the panel it was made for', () => {
@@ -216,7 +221,7 @@ describe('RoomPanelService', () => {
       expect(opened).toBe(DiceTableSettingComponent);
       expect(given).toMatchObject({ left: 300, top: 200, width: 500, height: 400, reopenAs: 'diceTableSetting' });
       expect(given.title).toBeTruthy();
-      expect(given.controls).toHaveLength(1);
+      expect(given.controls?.map((control) => control.icon)).toEqual(['open_in_new', 'add_to_queue']);
     });
   });
 
@@ -233,10 +238,137 @@ describe('RoomPanelService', () => {
     expect(openLazy.mock.calls.map(([, given]) => (given as PanelOption).top)).toEqual([64, 84]);
   });
 
+  it('counts the place of a panel without one of its own from the left of the table, beside panels docked there', () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    service.open('diceTableSetting');
+    dockStandIns({ left: 300 });
+    service.open('statusAilment');
+    service.open('diceTableSetting', { left: 40, top: 50 });
+
+    expect(openLazy.mock.calls.map(([, given]) => (given as PanelOption).left)).toEqual([105, 410, 40]);
+    vi.restoreAllMocks();
+  });
+
+  it('counts the place of a panel without one of its own down from the top of the table, under a band docked there', () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    service.open('diceTableSetting');
+    dockStandIns({ top: 200 });
+    service.open('statusAilment');
+    service.open('diceTableSetting', { left: 40, top: 50 });
+
+    expect(openLazy.mock.calls.map(([, given]) => (given as PanelOption).top)).toEqual([64, 284, 50]);
+    vi.restoreAllMocks();
+  });
+
+  it('opens a panel without a place of its own clear of a tool standing over the table, and one given a place where it is given', () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+    const toolbar = document.createElement('div');
+    toolbar.setAttribute(SCREEN_EDGE_ATTRIBUTE, '');
+    toolbar.getBoundingClientRect = () => new DOMRect(400, 120, 600, 90);
+    document.body.append(toolbar);
+
+    service.open('diceTableSetting');
+    service.open('diceTableSetting', { left: 40, top: 50 });
+    toolbar.remove();
+    service.open('statusAilment');
+
+    expect(openLazy.mock.calls.map(([, given]) => (given as PanelOption).top)).toEqual([218, 50, 104]);
+    vi.restoreAllMocks();
+  });
+
+  it('opens a panel put below a tool as much lower as it is put down, no lower than it may be made, and leaves one given a place as high as asked', () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+    const toolbar = document.createElement('div');
+    toolbar.setAttribute(SCREEN_EDGE_ATTRIBUTE, '');
+    toolbar.getBoundingClientRect = () => new DOMRect(400, 120, 600, 90);
+    document.body.append(toolbar);
+
+    service.open('diceTableSetting', { width: 400, height: 600 });
+    service.open('diceTableSetting', { width: 400, height: 200, minHeight: 160 });
+    service.open('diceTableSetting', { width: 400, height: 600, top: 50 });
+    toolbar.remove();
+    service.open('diceTableSetting', { width: 400, height: 600 });
+
+    const given = openLazy.mock.calls.map(([, option]) => option as PanelOption);
+    expect(given.map(({ top, height }) => [top, height])).toEqual([
+      [218, 600 - (218 - 64)],
+      [238, 160],
+      [50, 600],
+      [124, 600],
+    ]);
+    vi.restoreAllMocks();
+  });
+
+  it('opens a panel without a place of its own as high as ever over a part out only while it is used, as the menu opened', () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+    const drawer = document.createElement('nav');
+    drawer.setAttribute(SCREEN_EDGE_ATTRIBUTE, SCREEN_EDGE_PASSING);
+    drawer.getBoundingClientRect = () => new DOMRect(300, 60, 500, 300);
+    document.body.append(drawer);
+
+    service.open('diceTableSetting', { width: 400, height: 600 });
+    drawer.remove();
+
+    expect(openLazy.mock.calls[0][1] as PanelOption).toMatchObject({ top: 64, height: 600 });
+    vi.restoreAllMocks();
+  });
+
+  it('keeps the bar of a panel without a place of its own on the table, however much the tools take of it', () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+    const tall = document.createElement('div');
+    tall.setAttribute(SCREEN_EDGE_ATTRIBUTE, '');
+    tall.getBoundingClientRect = () => new DOMRect(300, 0, 800, 790);
+    document.body.append(tall);
+
+    service.open('diceTableSetting');
+    tall.remove();
+
+    expect((openLazy.mock.calls[0][1] as PanelOption).top).toBe(800 - 64);
+    vi.restoreAllMocks();
+  });
+
+  it('opens a panel without a place of its own as high as ever beside a tool off to the side of it', () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+    const corner = document.createElement('div');
+    corner.setAttribute(SCREEN_EDGE_ATTRIBUTE, '');
+    corner.getBoundingClientRect = () => new DOMRect(980, 4, 300, 122);
+    document.body.append(corner);
+
+    service.open('diceTableSetting', { width: 400 });
+    corner.remove();
+
+    expect((openLazy.mock.calls[0][1] as PanelOption).top).toBe(64);
+    vi.restoreAllMocks();
+  });
+
   it('opens the list of pieces to aim at as one alone, however often it is asked for', () => {
     service.open('targetList');
 
     expect(option().single).toBe('target-list');
+  });
+
+  it('opens the list of the characters on the table as one alone, known by its name, loading it when first asked for', async () => {
+    service.open('characterRoster');
+    service.open('characterRoster');
+
+    expect([option(0).single, option(1).single]).toEqual(['character-roster', 'character-roster']);
+    expect(option().reopenAs).toBe('characterRoster');
+    await expect(openLazy.mock.calls[0][0]()).resolves.toBe(CharacterRosterPanelComponent);
+  });
+
+  it('opens the list of everyone’s hands as one alone, known by its name, loading it when first asked for', async () => {
+    service.open('handOverview');
+    service.open('handOverview');
+
+    expect([option(0).single, option(1).single]).toEqual(['hand-overview', 'hand-overview']);
+    expect(option().reopenAs).toBe('handOverview');
+    expect(option().title).toBe('全員の手札');
+    await expect(openLazy.mock.calls[0][0]()).resolves.toBe(HandOverviewPanelComponent);
   });
 
   it('opens the table settings again beside one already open, as they keep to no single panel', () => {

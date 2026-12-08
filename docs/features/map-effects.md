@@ -20,7 +20,7 @@
 入口は次のとおり。
 
 - エフェクト集パネル（`features/effect/effect-library-panel`）。タイルを選ぶと構えに入り、確定の操作で発動する（[構えと対象の選び方](#構えと対象の選び方)）
-- チャット記法`《…》`（`domain/effect/effect-chat-token`で解析し、`features/effect/effect-chat-event-handler`が`resourceEditMessage$`で受けて発火。送信者だけが撃つのは、全員が撃つと人数ぶん重なるため。対象は`t:`と同じ、撃ち手はその行の発言者。`t`なしの`&`のバフを持ち、`t:`も`t&`も持たない行は、ターゲットではなく発言したコマに出す（`domain/effect/effect-chat-landing`の`effectLandsOnSpeaker`。発言したコマが卓にいなければ出さない。卓のコマ全員が相手の一掃`&&名前-`は、発言者のバフではないので数えない。`《vs》`の相手を決める`chatLineBout`も同じ関数を読み、こうした行は戦闘カットインにしない）。秘話の行と、プレイヤーが読めないタブの行（`lineAudienceOf`）は`playHere`で送った人の画面だけに出す）。`《動き:名前》`はエフェクトではなく、発言者のモデルに動きを流させる（[3Dモデルの動き](models.md#動き)）
+- チャット記法`《…》`（`domain/effect/effect-chat-token`で解析し、`features/effect/effect-chat-event-handler`が`resourceEditMessage$`で受けて発火。送信者だけが撃つのは、全員が撃つと人数ぶん重なるため。対象は`t:`と同じ、撃ち手はその行の発言者。`t`なしの`&`のバフを持ち、`t:`も`t&`も持たない行は、ターゲットではなく発言したコマに出す（`domain/effect/effect-chat-landing`の`effectLandsOnSpeaker`。発言したコマが卓にいなければ出さない。卓のコマ全員が相手の一掃`&&名前-`は、発言者のバフではないので数えない。`《vs》`の相手を決める`chatLineBout`も同じ関数を読み、こうした行は戦闘カットインにしない）。秘話の行と、プレイヤーが読めないタブの行（`lineAudienceOf`）は`playHere`で送った人の画面だけに出す）。`《動き:名前》`はエフェクトではなく、発言者のモデルに動きを流させる（[3Dモデルの動き](models.md#動き)）。`《見た目:名前》`もエフェクトではなく、コマの絵の画像効果を変える（[キャラクターの画像効果](character.md#画像効果)）
 - キャラクターシートの`DataElementFieldType.EFFECT`欄（値は演出名。コマ右クリックの「演出を発動」にも並ぶ）。シートの行（`features/data-element/game-data-element`）もコマのメニュー（`features/character/game-character/game-character-menu.service`）も、名前でプリセットを引いて`EffectTargetingService.castFrom`を呼ぶ
 - ホットバーのエフェクト枠（`features/hotbar/hotbar-runner.service`。[ホットバー](pl-tools.md#ホットバー)）。動作が「発動」の枠は`castFrom`を呼ぶ。「ターゲットを無視して自分に」を入れた枠は`EffectCastService.fire`で押したコマ自身に撃ち、「設置」と「自分だけ」の枠は`castFrom`を通らない
 - スイッチの動作「エフェクト」と、踏んだら起きることの`TableTrigger.effect`（[スイッチ](map-editor.md#スイッチ)、[機能塗り](map-editor.md#機能塗りマップエディター)）。どちらもエフェクトを名前で引き（`application/media/named-cue.service`）、スイッチは押した人の発言者のコマに、罠は踏んだコマに撃つ
@@ -95,6 +95,8 @@
 | 知らせの行     | `effect-library-notice`  | 1行。知らせ（`notice`）があればそれを、無ければ直前の発動の相手（`lastFired`）を出す                       |
 
 初めて開くときの大きさは540×720で、枠を引いても340×420より小さくはできない（`application/effect/effect-library-size`の`EFFECT_LIBRARY_SIZE`と`EFFECT_LIBRARY_MIN_SIZE`）。540pxは索引の横に行を2列に並べられる幅にしてある。ウィンドウのほうが小さいときはウィンドウに収まる大きさで開き、縮むのは一覧の領域だけになる。
+
+ドッキングした細い列のように中身の幅が320px未満になったときだけ、索引を行の上に、構えの領域のプレビューを名前と撃ち手の上に積み、等級と対象の切り替えを折り返す。幅はパネルの本体の`narrow:`（360px未満）ではなく、エフェクト集の根に置いたコンテナクエリ（`@max-xs:`）で読む。`narrow:`で積むと、浮かせた枠でも幅がおよそ380px未満なら積む形になり、360×480のような低い枠では行の欄の高さが0になる。340pxの枠でも中身は322pxあるので、浮かせた大きさではいつも横に並べ、4つの領域と行を1つ収める。
 
 利用者が枠を引いて変えた大きさは`localStorage`（`axe.effect.librarySize`）に覚え、次に開くときはその大きさで開く。`ui-panel`は枠を引き終えたとき（`onPanelResizeEnd`）に、前面のパネルの`PanelService.resized$`へ新しい大きさを流し、パネルがそれを`writeEffectLibrarySize`で書く。`RoomPanelService`は開くたびに`readEffectLibrarySize`で読み、読めない値と最小より小さい値は初めての大きさに戻す。全画面のようにコードが与えた大きさは流さない。部屋には保存せず、同期もしない。`resized$`を聞くのはエフェクト集だけなので、ほかのパネルの大きさの扱いは変わらない。
 
@@ -377,7 +379,7 @@
 
 ### 撃破の演出
 
-**撃破の演出はコマ自身に効く**（`dissolve`崩壊 / `gore`血しぶき / `bisect`両断）。崩壊はコマの絵を、ぎざぎざの線で区切った破片に`clip-path`で切り、風上の端から1枚ずつはがして、回しながら画面の右上へ飛ばす（`domain/effect/timeline/body`）。両断は斬り口で2枚に切って互いへ滑らせる（`domain/effect/timeline/blade`）。この絵の破片だけはoverlayが卓の上に重ね、絵のまわりの光・血・粒は場面で描く。
+**撃破の演出はコマ自身に効く**（`dissolve`崩壊 / `gore`血しぶき / `bisect`両断）。崩壊はコマの絵を、ぎざぎざの線で区切った破片に`clip-path`で切り、風上の端から1枚ずつはがして、回しながら画面の右上へ飛ばす（`domain/effect/timeline/body`）。両断は斬り口で2枚に切って互いへ滑らせる（`domain/effect/timeline/blade`）。この絵の破片だけはoverlayが卓の上に重ね、絵のまわりの光・血・粒は場面で描く。画像効果を付けたコマは、効果の色と透けを止め絵で焼いた絵から切る（[キャラクター](character.md#画像効果)）。
 
 - 崩壊（`scene/body/dissolve`）は、足元から頭へ駆け上がる光の帯とひび、破片の縁の光と破片が崩れた粒、淡い残像、最後に昇る粒と縮む光の輪を描く。破片は絵と同じ種から作る（`dissolveShards`）ので、場面の光は絵の破片に重なって動く
 - 両断（`scene/body/bisect`）は、斬る前に斬る角度へ刃の光を走らせ、当たりの1フレームで黒い縁・紅の本体・白い縁の太い線をコマの向こうまで引き、斬り口から血を噴かせて血だまりを広げる

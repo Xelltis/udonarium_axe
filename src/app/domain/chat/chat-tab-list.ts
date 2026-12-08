@@ -3,6 +3,7 @@ import { ObjectNode } from '@axe/core/sync/object-node';
 import { identifiersIn, InnerXml, ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { ChatLogExporter } from '@axe/domain/chat/chat-log-exporter';
+import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { SYSTEM_CHAT_TAB_IDENTIFIER, SYSTEM_CHAT_TAB_NAME } from '@axe/domain/chat/constants';
 import { ReloadCheck } from '@axe/domain/peer/reload-check';
@@ -216,14 +217,17 @@ export class ChatTabList extends ObjectNode implements InnerXml {
 
   /**
    * The tidying after a load: room data written while the system tab still travelled, `travelled`,
-   * has its notices gathered back into one. Its tabs carry no identifiers, which every tab has been
-   * saved with since, so a tab of the room that only shares the name is left alone.
+   * has its notices gathered back into one, in the order they were saved. Its tabs carry no
+   * identifiers, which every tab has been saved with since, so a tab of the room that only shares the
+   * name is left alone.
    */
   private restoreSystemTab(travelled: boolean): void {
     const system = this.ensureSystemTab();
     for (const tab of [...this.chatTabs]) {
       if (!travelled || tab === system || tab.name !== SYSTEM_CHAT_TAB_NAME) continue;
-      for (const message of [...tab.children]) system.appendChild(message);
+      const notices = [...tab.children];
+      for (const message of notices) system.appendChild(message);
+      system.keepInOrder(notices.filter((notice): notice is ChatMessage => notice instanceof ChatMessage));
       tab.destroy();
     }
     this.appendChild(system);

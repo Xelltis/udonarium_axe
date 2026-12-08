@@ -255,10 +255,6 @@ export class FileStorageComponent {
     }
   }
 
-  /**
-   * Removes every picture ticked in the current list from the whole room, once the master has said
-   * so, and unticks them.
-   */
   /** Whether a picture is one that may be reported: one a person added, named by its hash. */
   protected isReportable(identifier: string): boolean {
     return this.reports.isReportable(identifier);
@@ -275,6 +271,10 @@ export class FileStorageComponent {
     });
   }
 
+  /**
+   * Removes every picture ticked in the current list from the whole room, once the master has said
+   * so, and unticks them.
+   */
   async removeChecked(): Promise<void> {
     if (!this.canRemove()) return;
     const checked = this.images()

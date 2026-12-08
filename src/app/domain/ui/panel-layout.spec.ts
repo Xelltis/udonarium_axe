@@ -1,4 +1,5 @@
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { DOCK_PLACE_MOST } from '@axe/domain/ui/panel-dock';
 import {
   changePanelLayouts,
   defaultPanelLayoutName,
@@ -13,9 +14,11 @@ import {
   planPanelLayout,
   readPanelLayouts,
   trimPanelLayoutName,
+  upperShareOf,
   writePanelLayouts,
 } from '@axe/domain/ui/panel-layout';
 import { StandingRoomPanelName } from '@axe/domain/ui/room-panel';
+import { seatOf } from '@axe/testing/menu-seat';
 
 function frameOf(panels: StandingRoomPanelName[], patch: Partial<PanelLayoutFrame> = {}): PanelLayoutFrame {
   return { left: 10, top: 20, width: 300, height: 200, folded: false, panels, front: 0, ...patch };
@@ -30,6 +33,8 @@ describe('the panels an arrangement may hold', () => {
     expect(isPanelLayoutPanel('chatWindow')).toBe(true);
     expect(isPanelLayoutPanel('inventory')).toBe(true);
     expect(isPanelLayoutPanel('aiLink')).toBe(true);
+    expect(isPanelLayoutPanel('characterRoster')).toBe(true);
+    expect(isPanelLayoutPanel('handOverview')).toBe(true);
     expect(isPanelLayoutPanel('panelLayouts')).toBe(false);
     expect(isPanelLayoutPanel('characterImport')).toBe(false);
     expect(isPanelLayoutPanel('aiGm')).toBe(false);
@@ -38,10 +43,10 @@ describe('the panels an arrangement may hold', () => {
   });
 
   it('lets a seat open the panels its menus offer it alone', () => {
-    expect(mayOpenLayoutPanel('chatWindow', PeerRole.Player)).toBe(true);
-    expect(mayOpenLayoutPanel('objectList', PeerRole.GameMaster)).toBe(true);
-    expect(mayOpenLayoutPanel('objectList', PeerRole.Player)).toBe(false);
-    expect(mayOpenLayoutPanel('panelLayouts', PeerRole.GameMaster)).toBe(false);
+    expect(mayOpenLayoutPanel('chatWindow', seatOf(PeerRole.Player))).toBe(true);
+    expect(mayOpenLayoutPanel('objectList', seatOf(PeerRole.GameMaster))).toBe(true);
+    expect(mayOpenLayoutPanel('objectList', seatOf(PeerRole.Player))).toBe(false);
+    expect(mayOpenLayoutPanel('panelLayouts', seatOf(PeerRole.GameMaster))).toBe(false);
   });
 });
 
@@ -397,5 +402,185 @@ describe('changePanelLayouts', () => {
     expect(after(changePanelLayouts(null, { kind: 'keep', layout }))).toEqual([layout]);
     expect(after(changePanelLayouts('[oops', { kind: 'keep', layout }))).toEqual([layout]);
     expect(after(changePanelLayouts('{"id":"a"}', { kind: 'forget', id: 'a' }))).toEqual([]);
+  });
+});
+
+describe('a frame of an arrangement kept docked at a side', () => {
+  const before = { left: 400, top: 120, width: 360, height: 420 };
+  const dock = { side: 'left' as const, slot: 1, before, columnWidth: 360, shares: [0.2, 0.6, 0.2], upperShare: 0.25 };
+  const docked = frameOf(['chatWindow'], { left: 0, top: 400, width: 360, height: 400, dock });
+  const read = (frame: unknown) =>
+    readPanelLayouts(JSON.stringify([{ id: 'a', name: 'A', frames: [frame] }]))[0]?.frames[0];
+
+  it('reads back where it was docked, the box it floated at before and how its column was drawn', () => {
+    expect(read(JSON.parse(JSON.stringify(docked)))).toEqual(docked);
+  });
+
+  it('writes a frame that floated with nothing of docking, exactly as before panels could be docked', () => {
+    expect(writePanelLayouts([layoutOf([frameOf(['chatWindow'])])])).toBe(
+      '[{"id":"layout-1","name":"戦闘用","frames":[{"left":10,"top":20,"width":300,"height":200,"folded":false,"panels":["chatWindow"],"front":0}]}]'
+    );
+    expect(read(frameOf(['chatWindow']))).not.toHaveProperty('dock');
+  });
+
+  it('reads a frame whose docking cannot be read as one that floated, at the box it stood in', () => {
+    const floating = frameOf(['chatWindow'], { left: 0, top: 400, width: 360, height: 400 });
+    const unreadable = [
+      { ...dock, side: 'middle' },
+      { ...dock, slot: DOCK_PLACE_MOST },
+      { ...dock, slot: -1 },
+      { ...dock, slot: 0.5 },
+      { ...dock, before: { ...before, width: 0 } },
+      { ...dock, before: { ...before, left: '400' } },
+      { ...dock, before: null },
+      { ...dock, columnWidth: 0 },
+      { ...dock, columnWidth: Number.POSITIVE_INFINITY },
+      'left',
+      null,
+    ];
+
+    for (const bad of unreadable) expect(read({ ...floating, dock: bad })).toEqual(floating);
+  });
+
+  it('reads back a frame docked in a band at the top or the bottom, at any place along it', () => {
+    const band = { ...dock, side: 'bottom' as const, slot: 0, columnWidth: 240 };
+    const floating = frameOf(['chatWindow'], { left: 0, top: 400, width: 360, height: 400 });
+
+    expect(read({ ...floating, dock: band })?.dock).toEqual(band);
+    expect(read({ ...floating, dock: { ...band, side: 'top' } })?.dock?.side).toBe('top');
+    expect(read({ ...floating, dock: { ...band, slot: 3 } })?.dock?.slot).toBe(3);
+  });
+
+  it('reads the share of the upper of two written by a version that kept only that as the shares of the two', () => {
+    const { shares: _shares, ...older } = dock;
+
+    expect(read({ ...docked, dock: { ...older, upperShare: 0.25 } })?.dock).toEqual({
+      ...older,
+      shares: [0.25, 0.75],
+      upperShare: 0.25,
+    });
+  });
+
+  it.each([
+    ['no shares and no upper share', {}],
+    ['an upper share written as empty text', { upperShare: '' }],
+    ['an upper share written as text', { upperShare: '0.5' }],
+    ['an upper share that is no number', { upperShare: null }],
+    ['shares written as empty text', { shares: '' }],
+    ['a share that is no number', { shares: [0.5, null] }],
+  ])('reads %s as even, keeping the frame docked', (_case, written) => {
+    const { shares: _shares, upperShare: _upper, ...older } = dock;
+
+    expect(read({ ...docked, dock: { ...older, ...written } })?.dock).toEqual({
+      ...older,
+      shares: [],
+      upperShare: 0.5,
+    });
+  });
+
+  it('reads back a frame whose column was put away, and writes nothing of it for one whose column was not', () => {
+    const stowed = { ...docked, dock: { ...dock, stowed: true as const } };
+    const written = JSON.parse(writePanelLayouts([layoutOf([stowed, docked])])) as {
+      frames: { dock: Record<string, unknown> }[];
+    }[];
+
+    expect(read(written[0].frames[0])).toEqual(stowed);
+    expect(written[0].frames[1].dock).not.toHaveProperty('stowed');
+  });
+
+  it.each([
+    ['it written as false', { stowed: false }],
+    ['it written as empty text', { stowed: '' }],
+    ['it written as text', { stowed: 'true' }],
+    ['it written as a number', { stowed: 1 }],
+  ])('reads a column as not put away of %s, keeping the frame docked', (_case, written) => {
+    expect(read({ ...docked, dock: { ...dock, ...written } })).toEqual(docked);
+  });
+
+  it('writes the share of the upper of the first two beside the shares, for a version that knew of two at the most', () => {
+    expect(upperShareOf([0.2, 0.6, 0.2])).toBe(0.25);
+    expect(upperShareOf([1])).toBe(0.5);
+    expect(upperShareOf([])).toBe(0.5);
+  });
+
+  it('reads, to a version that knows nothing of docking, as a frame floating at the box it stood in docked', () => {
+    const written = JSON.parse(writePanelLayouts([layoutOf([docked])])) as { frames: Record<string, unknown>[] }[];
+    const { dock: _known, ...earlierKeys } = written[0].frames[0];
+
+    expect(Object.keys(earlierKeys)).toEqual(['left', 'top', 'width', 'height', 'folded', 'panels', 'front']);
+    expect(read(earlierKeys)).toEqual(frameOf(['chatWindow'], { left: 0, top: 400, width: 360, height: 400 }));
+  });
+
+  it('keeps its docking where an earlier version changes another arrangement or renames this one, and loses it where one keeps this one over', () => {
+    const raw = writePanelLayouts([
+      { id: 'a', name: 'A', frames: [docked] },
+      { id: 'b', name: 'B', frames: [frameOf(['inventory'])] },
+    ]);
+    const after = (change: Parameters<typeof changePanelLayouts>[1]) =>
+      readPanelLayouts(changePanelLayouts(raw, change)).find((layout) => layout.id === 'a')?.frames[0];
+
+    expect(after({ kind: 'frames', id: 'b', frames: [frameOf(['jukebox'])] })).toEqual(docked);
+    expect(after({ kind: 'forget', id: 'b' })).toEqual(docked);
+    expect(after({ kind: 'name', id: 'a', name: 'A2' })).toEqual(docked);
+    expect(after({ kind: 'frames', id: 'a', frames: [frameOf(['chatWindow'])] })).not.toHaveProperty('dock');
+  });
+});
+
+describe('the tools an arrangement kept docked', () => {
+  const tools = [
+    { name: 'plToolbar', side: 'top' as const, slot: 0 },
+    { name: 'clock', side: 'left' as const, slot: 1 },
+  ];
+  const withTools: PanelLayout = { ...layoutOf([frameOf(['chatWindow'])]), tools };
+  const readTools = (written: unknown) =>
+    readPanelLayouts(JSON.stringify([{ id: 'a', name: 'A', frames: [], tools: written }]))[0].tools;
+
+  it('reads back the tools it wrote, each by its name, its side and its place', () => {
+    expect(readPanelLayouts(writePanelLayouts([withTools]))).toEqual([withTools]);
+    expect(readPanelLayouts(changePanelLayouts(null, { kind: 'keep', layout: withTools }))).toEqual([withTools]);
+  });
+
+  it('writes the tools anew with the frames of the arrangement kept over, and nothing of them where none is docked', () => {
+    const raw = writePanelLayouts([withTools]);
+    const keptOver = (docked?: typeof tools) =>
+      readPanelLayouts(changePanelLayouts(raw, { kind: 'frames', id: 'layout-1', frames: [], tools: docked }))[0];
+
+    expect(keptOver([tools[1]]).tools).toEqual([tools[1]]);
+    expect(keptOver([])).not.toHaveProperty('tools');
+    expect(keptOver()).not.toHaveProperty('tools');
+  });
+
+  it('reads an arrangement kept before tools could be docked with no tools, and keeps them as written by another change', () => {
+    const earlier = { ...layoutOf([frameOf(['chatWindow'])]), id: 'earlier' };
+    const raw = writePanelLayouts([earlier, withTools]);
+
+    expect(readPanelLayouts(raw)[0]).not.toHaveProperty('tools');
+    expect(readPanelLayouts(changePanelLayouts(raw, { kind: 'name', id: 'layout-1', name: '探索' }))[1].tools).toEqual(
+      tools
+    );
+  });
+
+  it('leaves out a tool it cannot read, and the later of two under one name', () => {
+    expect(
+      readTools([
+        { name: '', side: 'left', slot: 0 },
+        { name: 'x'.repeat(41), side: 'left', slot: 0 },
+        { name: 7, side: 'left', slot: 0 },
+        { name: 'clock', side: 'middle', slot: 0 },
+        { name: 'clock', side: 'left', slot: DOCK_PLACE_MOST },
+        { name: 'clock', side: 'left', slot: 0.5 },
+        { name: 'clock', side: 'left', slot: '0' },
+        'clock',
+        null,
+        { name: 'clock', side: 'right', slot: 1 },
+        { name: 'clock', side: 'left', slot: 0 },
+      ])
+    ).toEqual([{ name: 'clock', side: 'right', slot: 1 }]);
+  });
+
+  it('reads a list of tools that is no list as none written', () => {
+    expect(readTools({ name: 'clock', side: 'left', slot: 0 })).toBeUndefined();
+    expect(readTools('clock')).toBeUndefined();
+    expect(readTools([])).toEqual([]);
   });
 });

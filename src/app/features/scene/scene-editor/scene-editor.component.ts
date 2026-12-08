@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { GameClockService } from '@axe/application/game-clock/game-clock.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -119,6 +120,7 @@ export class SceneEditorComponent {
   private readonly scenes = inject(BoardSceneService);
   private readonly clock = inject(GameClockService);
   private readonly t = inject(TRANSLATE_FN);
+  private readonly tabNames = inject(ChatTabNameService);
   private readonly language = inject(LanguageService);
 
   readonly scene = input.required<BoardScene>();
@@ -169,7 +171,7 @@ export class SceneEditorComponent {
   protected readonly tables = computed(() => {
     this.objectChange.collectionOf(GameTable.aliasName)();
     return this.objectStore.getObjects(GameTable).map((table) => {
-      this.objectChange.versionOf(table.identifier)();
+      this.objectChange.fieldsVersionOf(table.identifier)();
       return { identifier: table.identifier, name: table.name };
     });
   });
@@ -205,7 +207,10 @@ export class SceneEditorComponent {
 
   protected readonly chatTabs = computed(() => {
     this.objectChange.collectionOf('chat-tab')();
-    return ChatTabList.instance.chatTabs.map((tab) => ({ identifier: tab.identifier, name: tab.name }));
+    return ChatTabList.instance.chatTabs.map((tab) => ({
+      identifier: tab.identifier,
+      name: this.tabNames.nameOf(tab),
+    }));
   });
 
   protected readonly periods = this.clock.periods;

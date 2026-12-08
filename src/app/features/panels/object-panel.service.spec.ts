@@ -3,13 +3,14 @@ import { TestBed } from '@angular/core/testing';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
-import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { GameCharacterSheetComponent } from '@axe/features/character/game-character-sheet/game-character-sheet.component';
 import { ChatPaletteComponent } from '@axe/features/chat/chat-palette/chat-palette.component';
 import { RemoteControllerComponent } from '@axe/features/controller/remote-controller/remote-controller.component';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
+import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('ObjectPanelService', () => {
@@ -59,11 +60,11 @@ describe('ObjectPanelService', () => {
     expect(sheet.activeTab()).toBe('settings');
   });
 
-  it('offers to send the panel to a window of its own', () => {
+  it('offers to send the panel to a window of its own, or into one already out as a tab', () => {
     service.openSheet(terrain, 'Terrain - Hill', { width: 600, height: 300 });
 
     const [, option] = openLazy.mock.calls[0];
-    expect(option.controls?.map((control: { icon: string }) => control.icon)).toEqual(['open_in_new']);
+    expect(option.controls?.map((control: { icon: string }) => control.icon)).toEqual(['open_in_new', 'add_to_queue']);
   });
 
   it('tells a panel drawn into a window that it is in one, and offers it no way out again', () => {
@@ -117,17 +118,32 @@ describe('ObjectPanelService', () => {
     await expect(remoteLoad()).resolves.toBe(RemoteControllerComponent);
   });
 
-  it('opens nothing for a piece gone by the time its panel arrives, whichever panel it is', () => {
-    const held = new Set<string>(['t1', 'c1']);
-    vi.spyOn(ObjectStore.instance, 'get').mockImplementation(((identifier: string) =>
-      held.has(identifier) ? (identifier === 't1' ? terrain : character) : null) as never);
+  it('opens no chat palette or remote controller, which speak as their piece, for one the reader may not speak as', () => {
+    sitAsPlayerInRoom('me');
+    const own = pieceHeldBy('me', '自分の駒');
+    const theirs = pieceHeldBy('someone', 'よその駒');
+    try {
+      keepPlayersToOwnPieces(true);
+      service.openChatPalette(theirs);
+      service.openRemoteController(theirs);
+      expect(openLazy).not.toHaveBeenCalled();
+
+      service.openChatPalette(own);
+      service.openRemoteController(own);
+      expect(openLazy).toHaveBeenCalledTimes(2);
+    } finally {
+      keepPlayersToOwnPieces(false);
+      own.destroy();
+      theirs.destroy();
+      PeerCursor.myCursor = null!;
+    }
+  });
+
+  it('opens each panel about its piece, whichever panel it is, so that one gone or out of sight opens nothing', () => {
     service.openSheet(terrain, 'Terrain', { width: 600, height: 300 });
     service.openChatPalette(character);
     service.openRemoteController(character);
-    const stillWanted = () => openLazy.mock.calls.map(([, option]) => option.stillWanted());
 
-    expect(stillWanted()).toEqual([true, true, true]);
-    held.clear();
-    expect(stillWanted()).toEqual([false, false, false]);
+    expect(openLazy.mock.calls.map(([, option]) => option.about)).toEqual([terrain, character, character]);
   });
 });

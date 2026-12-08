@@ -8,7 +8,7 @@
       "message": {
         "type": "error",
         "code": "protocol-mismatch",
-        "protocolVersion": 7
+        "protocolVersion": 8
       }
     },
     {
@@ -18,7 +18,7 @@
       "message": {
         "type": "error",
         "code": "room-not-found",
-        "protocolVersion": 7
+        "protocolVersion": 8
       }
     },
     {
@@ -28,7 +28,7 @@
       "message": {
         "type": "error",
         "code": "room-full",
-        "protocolVersion": 7
+        "protocolVersion": 8
       }
     },
     {
@@ -38,7 +38,7 @@
       "message": {
         "type": "error",
         "code": "wrong-password",
-        "protocolVersion": 7
+        "protocolVersion": 8
       }
     },
     {
@@ -48,7 +48,7 @@
       "message": {
         "type": "error",
         "code": "hello-required",
-        "protocolVersion": 7
+        "protocolVersion": 8
       }
     },
     {
@@ -58,7 +58,7 @@
       "message": {
         "type": "error",
         "code": "bad-message",
-        "protocolVersion": 7
+        "protocolVersion": 8
       }
     },
     {
@@ -68,7 +68,7 @@
       "message": {
         "type": "error",
         "code": "too-many-messages",
-        "protocolVersion": 7
+        "protocolVersion": 8
       }
     },
     {
@@ -78,7 +78,7 @@
       "message": {
         "type": "error",
         "code": "replaced",
-        "protocolVersion": 7
+        "protocolVersion": 8
       }
     },
     {
@@ -88,7 +88,7 @@
       "message": {
         "type": "error",
         "code": "unauthorized",
-        "protocolVersion": 7
+        "protocolVersion": 8
       }
     },
     {
@@ -98,7 +98,7 @@
       "message": {
         "type": "error",
         "code": "banned",
-        "protocolVersion": 7
+        "protocolVersion": 8
       }
     },
     {
@@ -108,7 +108,7 @@
       "message": {
         "type": "error",
         "code": "room-deleted",
-        "protocolVersion": 7
+        "protocolVersion": 8
       }
     },
     {
@@ -118,7 +118,7 @@
       "message": {
         "type": "error",
         "code": "idle",
-        "protocolVersion": 7
+        "protocolVersion": 8
       }
     }
   ]

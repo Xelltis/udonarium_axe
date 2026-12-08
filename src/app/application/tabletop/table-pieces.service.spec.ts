@@ -16,11 +16,15 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { newStatusAilment } from '@axe/domain/character/status-ailment';
+import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
+import { plantStatusAilment } from '@axe/domain/character/status-ailment-plant';
 import { Coin } from '@axe/domain/coin/coin';
 import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import type { EffectJolt } from '@axe/domain/effect/effect-reaction';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { LightSource } from '@axe/domain/tabletop/light-source';
@@ -184,6 +188,78 @@ describe('TablePiecesService', () => {
     } finally {
       head.destroy();
       dragon.destroy();
+    }
+  });
+
+  it('draws a character’s picture with the effects laid on it, and again as they change', async () => {
+    const hero = GameCharacter.create('勇者', 1, '');
+    hero.location = { name: 'table', x: 100, y: 200 };
+    TestBed.inject(PiecePicturesService).show(hero.identifier, { url: 'blob:pedestal', widthPx: 50, heightPx: 50 });
+    const pictureOf = () => pieces.sprites().find((sprite) => sprite.id === `${hero.identifier}#picture`);
+
+    try {
+      expect(pictureOf()?.pictureEffects).toBeUndefined();
+
+      hero.pictureEffects = 'motion:pulse color:sepia';
+      await Promise.resolve();
+      expect(pictureOf()?.pictureEffects).toEqual({ code: 'color:sepia motion:pulse', lying: false });
+
+      hero.pictureEffects = '';
+      await Promise.resolve();
+      expect(pictureOf()?.pictureEffects).toBeUndefined();
+    } finally {
+      hero.destroy();
+    }
+  });
+
+  it('draws a part left on the table alone with the effects of its body, again as they change', async () => {
+    const dragon = GameCharacter.create('ドラゴン', 3, '');
+    dragon.location = { name: 'graveyard', x: 0, y: 0 };
+    const head = GameCharacter.create('頭', 1, '');
+    head.location = { name: 'table', x: 100, y: 200 };
+    head.ridingOn = dragon.identifier;
+    head.rideSeat = 'part';
+    TestBed.inject(PiecePicturesService).show(head.identifier, { url: 'blob:pedestal', widthPx: 50, heightPx: 50 });
+    const pictureOf = () => pieces.sprites().find((sprite) => sprite.id === `${head.identifier}#picture`);
+
+    try {
+      dragon.pictureEffects = 'color:mono';
+      await Promise.resolve();
+      expect(pictureOf()?.pictureEffects?.code).toBe('color:mono');
+
+      dragon.pictureEffects = 'color:sepia';
+      await Promise.resolve();
+      expect(pictureOf()?.pictureEffects?.code).toBe('color:sepia');
+    } finally {
+      head.destroy();
+      dragon.destroy();
+    }
+  });
+
+  it('draws a character’s picture with the looks of the states it wears while the room asks, again as they come and go', async () => {
+    const hero = GameCharacter.create('勇者', 1, '');
+    hero.location = { name: 'table', x: 100, y: 200 };
+    hero.pictureEffects = 'color:sepia';
+    TestBed.inject(PiecePicturesService).show(hero.identifier, { url: 'blob:pedestal', widthPx: 50, heightPx: 50 });
+    const sleep = { ...newStatusAilment('睡眠'), look: 'color:dark motion:sway' };
+    StatusAilmentCatalog.instance.ailments = [sleep];
+    const codeOf = () =>
+      pieces.sprites().find((sprite) => sprite.id === `${hero.identifier}#picture`)?.pictureEffects?.code;
+
+    try {
+      plantStatusAilment(hero, sleep);
+      await Promise.resolve();
+      expect(codeOf()).toBe('color:sepia');
+
+      StatusAilmentCatalog.instance.showsLooksOnPictures = true;
+      await vi.waitFor(() => expect(codeOf()).toBe('color:sepia motion:sway'));
+
+      hero.buffs.delete('睡眠');
+      await vi.waitFor(() => expect(codeOf()).toBe('color:sepia'));
+    } finally {
+      StatusAilmentCatalog.instance.showsLooksOnPictures = false;
+      StatusAilmentCatalog.instance.ailments = [];
+      hero.destroy();
     }
   });
 
@@ -441,6 +517,20 @@ describe('TablePiecesService', () => {
       ]);
       const drawn = new Set(pieces.sprites().map((sprite) => sprite.owner));
       expect([drawn.has(shownDie.identifier), drawn.has(foggedDie.identifier)]).toEqual([true, false]);
+    });
+
+    it('shows a picture laid on the floor but where the fog lies over the whole of it, as it is turned', () => {
+      const picture = FloorPicture.create('地図', 'map', 4, 2);
+      picture.location = { name: 'table', x: 100, y: 150 };
+      picture.rotate = 30;
+      const asked = vi.spyOn(TestBed.inject(VisionService), 'isFloorBoxHiddenByFog').mockReturnValue(false);
+
+      expect(pieces.isShown(picture)).toBe(true);
+      expect(asked).toHaveBeenCalledWith({ x: 100, y: 150, width: 200, height: 100 }, 30);
+
+      asked.mockReturnValue(true);
+      expect(pieces.isShown(picture)).toBe(false);
+      picture.destroy();
     });
   });
 
@@ -799,6 +889,20 @@ describe('TablePiecesService', () => {
       TestBed.inject(TransientPlacementService).place(knight.identifier, { surface: 'floor', x: 150, y: 200, z: 0 });
 
       expect(pieces.models()[0]).toMatchObject({ walking: true, foot: { x: 150 + gridSize / 2 } });
+    });
+
+    it('shows the effects laid on its picture on its model, and again as they change', async () => {
+      vi.spyOn(TestBed.inject(ModelStorage), 'get').mockReturnValue({ isReady: true, url: 'blob:knight' } as never);
+      const knight = knightAt(100, 200);
+      expect(pieces.models()[0]).not.toHaveProperty('pictureEffects');
+
+      knight.pictureEffects = 'motion:pulse color:sepia';
+      await Promise.resolve();
+      expect(pieces.models()[0].pictureEffects).toBe('color:sepia motion:pulse');
+
+      knight.pictureEffects = '';
+      await Promise.resolve();
+      expect(pieces.models()[0]).not.toHaveProperty('pictureEffects');
     });
   });
 });

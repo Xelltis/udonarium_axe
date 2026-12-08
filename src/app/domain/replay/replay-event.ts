@@ -2,9 +2,11 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 
 /**
  * The format recordings are written in. 4 added a line kept from guests (`players`), which earlier
- * versions would show to everyone, so they do not read it.
+ * versions would show to everyone, so they do not read it. 5 tells the whole room a line naming a piece
+ * in passing, as whose turn it is, and keeps only the name in it from those the table kept the piece
+ * from, which earlier versions would name to everyone, so they do not read it either.
  */
-export const REPLAY_FORMAT_VERSION = 4;
+export const REPLAY_FORMAT_VERSION = 5;
 
 export const ReplayEventKind = {
   ChatMessage: 'chat.message',
@@ -18,6 +20,11 @@ export const ReplayEventKind = {
   ObjectShuffle: 'object.shuffle',
   ObjectValue: 'object.value',
   ObjectImage: 'object.image',
+  /**
+   * The effects laid on a piece's picture put on, changed or taken off. A version that does not know
+   * the kind reads it as any other change it does not know, and the change still reaches the board.
+   */
+  ObjectLook: 'object.look',
   ObjectOwner: 'object.owner',
   ObjectLock: 'object.lock',
   ObjectUpdate: 'object.update',
@@ -53,10 +60,15 @@ export type ReplayDetailLevel = (typeof ReplayDetailLevel)[keyof typeof ReplayDe
 
 /**
  * Who may see an event: everyone, the game master alone, the game master and the players but no
- * guest, or those it was sent to with its sender.
+ * guest, or those it was sent to with its sender, and every guest besides where `guests` says so, as
+ * the table shows a guest what the players' pieces see. A version that knows nothing of `guests` keeps
+ * such an event from guests, which is never more than it was meant for.
  */
 export type ReplayVisibility =
-  { kind: 'public' } | { kind: 'gm-only' } | { kind: 'players' } | { kind: 'direct'; to: readonly string[] };
+  | { kind: 'public' }
+  | { kind: 'gm-only' }
+  | { kind: 'players' }
+  | { kind: 'direct'; to: readonly string[]; guests?: boolean };
 
 export const PUBLIC_VISIBILITY: ReplayVisibility = { kind: 'public' };
 export const GM_ONLY_VISIBILITY: ReplayVisibility = { kind: 'gm-only' };
@@ -122,6 +134,7 @@ export interface ReplayChunkMeta {
   index: number;
   seqStart: number;
   seqEnd: number;
+  /** How many of its events are told as the session's lines (`countToldReplayEvents`). */
   eventCount: number;
   byteSize: number;
 }
@@ -161,12 +174,22 @@ export function isIncidentalReplayEvent(kind: ReplayEventKind): boolean {
  * its recipients and its sender.
  */
 export function canViewReplayEvent(event: ReplayEvent, viewer: ReplayViewer): boolean {
-  const visibility = event.visibility;
+  if (isReplayVisibilityOpenTo(event.visibility, viewer)) return true;
+  return event.visibility.kind === 'direct' && event.actorId === viewer.userId;
+}
+
+/**
+ * Whether a visibility lets a viewer see, whoever did what it is told of: anyone what is public, the
+ * game master everything, the players what is for them, those listed what is sent to them, and a guest
+ * what is sent to the guests.
+ */
+export function isReplayVisibilityOpenTo(visibility: ReplayVisibility, viewer: ReplayViewer): boolean {
   if (visibility.kind === 'public') return true;
   if (viewer.role === PeerRole.GameMaster) return true;
   if (visibility.kind === 'gm-only') return false;
   if (visibility.kind === 'players') return viewer.role !== PeerRole.Guest;
-  return visibility.to.includes(viewer.userId) || event.actorId === viewer.userId;
+  if (visibility.guests === true && viewer.role === PeerRole.Guest) return true;
+  return visibility.to.includes(viewer.userId);
 }
 
 /**

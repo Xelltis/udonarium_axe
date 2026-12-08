@@ -1,10 +1,12 @@
 import { DestroyRef, inject, Injectable } from '@angular/core';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { JukeboxEngineService } from '@axe/application/media/jukebox-engine.service';
 import { PersonalVolumeService } from '@axe/application/media/personal-volume.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { KeyboardInsetService } from '@axe/application/ui/keyboard-inset.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { AppConfigService } from '@axe/composition/app-config.service';
 import { initializeNetworkMessaging } from '@axe/core/network/network-messaging';
 import { AudioOutput } from '@axe/core/storage/audio-output';
@@ -52,6 +54,8 @@ const PREFETCH_FALLBACK_DELAY_MS = 1500;
 export class AppInitializationService {
   private readonly fileArchiver = inject(FileArchiver);
   private readonly rolePermission = inject(RolePermissionService);
+  private readonly snackbar = inject(SnackbarService);
+  private readonly t = inject(TRANSLATE_FN);
   private readonly appConfigService = inject(AppConfigService);
   /** Made here so the mouse and touches are followed from the moment the app starts. */
   private readonly pointerDeviceService = inject(PointerDeviceService);
@@ -148,6 +152,7 @@ export class AppInitializationService {
     jukebox.initialize();
     this.personalVolumes.applyToChannels();
     this.audioSharing.preferredIdentifiers = () => [
+      ...(jukebox.jingle ? [jukebox.jingle.identifier] : []),
       ...(jukebox.audioIdentifier.length > 0 ? [jukebox.audioIdentifier] : []),
       ...BackgroundSound.playing().map((sound) => sound.audioIdentifier),
     ];
@@ -175,6 +180,10 @@ export class AppInitializationService {
 
     const reloadCheck = new ReloadCheck('ReloadCheck');
     reloadCheck.initialize();
+    reloadCheck.seat = {
+      mayBringIn: () => this.rolePermission.canBringInRoom(),
+      tellRefused: () => this.snackbar.show(this.t('feature.roomSettings.roomKeptFromPlayers')),
+    };
 
     const soundEffect = new SoundEffect('SoundEffect');
     soundEffect.initialize();

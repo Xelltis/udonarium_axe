@@ -41,6 +41,16 @@
       />
     </section>
 
+    @if (state().isLongText) {
+      <section class="text-[15px]">
+        <text-format-switch
+          testId="field-editor-format"
+          [formatted]="state().isFormatted"
+          (formattedChange)="setFormatted($event)"
+        />
+      </section>
+    }
+
     @if (state().hasOptions) {
       <section>
         <h3 class="text-ui-muted m-0 mb-1 text-[13px] font-semibold">

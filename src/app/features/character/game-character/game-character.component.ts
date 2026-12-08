@@ -14,6 +14,8 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { CardTargetService } from '@axe/application/card/card-target.service';
+import { PieceGaugeNamesService } from '@axe/application/character/piece-gauge-names.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { SpeechBubbleService } from '@axe/application/chat/speech-bubble.service';
 import { EffectAutoPlayService } from '@axe/application/effect/effect-auto-play.service';
@@ -26,6 +28,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
+import type { HudClearance } from '@axe/application/tabletop/hud-frame.service';
 import { ModelActsService } from '@axe/application/tabletop/model-acts.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
@@ -39,6 +42,7 @@ import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { BuffViewPreferenceService } from '@axe/application/ui/buff-view-preference.service';
@@ -51,12 +55,14 @@ import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { imageFileEqual } from '@axe/core/storage/image-file';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { isMouseEvent } from '@axe/core/util/dom-node';
 import { sameEntries } from '@axe/core/util/same-fields';
 import { BUFF_BADGES_PER_ROW, BuffBadge, countBuffs, toBuffBadges } from '@axe/domain/character/buff-badge';
 import { BUFF_VIEW_LABEL_KEYS, type BuffViewMode, nextBuffViewMode } from '@axe/domain/character/buff-view-mode';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { HIDDEN_GAUGE_STRIPES, PieceGauge, selectPieceGauges, shownGauge } from '@axe/domain/character/piece-gauge';
 import { DataElement } from '@axe/domain/data/data-element';
+import { findOwnerRootElement } from '@axe/domain/data/data-element-templates';
 import { collectDataElements } from '@axe/domain/data/data-element-tree';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { Config } from '@axe/domain/peer/config';
@@ -67,15 +73,17 @@ import { calcHexFlowerParams, HexFlowerParams } from '@axe/domain/tabletop/hex-f
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { pieceCornerOnSquare } from '@axe/domain/tabletop/move/piece-on-grid';
 import { multiAnglePieceMotionMode } from '@axe/domain/tabletop/multi-angle';
+import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
 import { asTableFacingMark, TableFacingMark } from '@axe/domain/tabletop/table-facing-mark';
 import { isOffTheFloor } from '@axe/domain/tabletop/tabletop-object';
 import { PieceMotionKind } from '@axe/domain/tabletop/world/piece-motions';
 import { BuffBadgeComponent } from '@axe/features/character/buff-badge/buff-badge.component';
 import {
   GameCharacterMenuHost,
-  GameCharacterMenuService,
+  GameCharacterMenuOpenerService,
   screenCentreOf,
-} from '@axe/features/character/game-character/game-character-menu.service';
+} from '@axe/features/character/game-character/game-character-menu-opener.service';
+import { landsOnPiece, opensDetailOnDoubleClick } from '@axe/features/character/game-character/piece-double-click';
 import { PieceMultiAngleOrbit } from '@axe/features/character/game-character/piece-multi-angle-orbit';
 import { PieceResourceChanges } from '@axe/features/character/game-character/piece-resource-changes';
 import { PieceRidingLabels } from '@axe/features/character/game-character/piece-riding-labels';
@@ -86,6 +94,7 @@ import { StampComponent } from '@axe/ui/components/stamp/stamp.component';
 import { KeepTouchDirective } from '@axe/ui/directives/keep-touch.directive';
 import { MovableOption } from '@axe/ui/directives/movable.directive';
 import { MovableDirective } from '@axe/ui/directives/movable.directive';
+import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { RotableOption } from '@axe/ui/directives/rotable.directive';
 import { RotableDirective } from '@axe/ui/directives/rotable.directive';
 import { SelectableDirective } from '@axe/ui/directives/selectable.directive';
@@ -122,6 +131,7 @@ const ROLL_HANDLE_GAP_PX = 7;
   templateUrl: './game-character.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ReloadNoticeDirective,
     KeepTouchDirective,
     BuffBadgeComponent,
     HudPlaceDirective,
@@ -145,21 +155,24 @@ const ROLL_HANDLE_GAP_PX = 7;
     '[attr.data-object-id]': 'gameCharacter()?.identifier ?? null',
     '(dragstart)': 'onDragstart($event)',
     '(contextmenu)': 'onContextMenu($event)',
+    '(dblclick)': 'onDoubleClick($event)',
   },
 })
 export class GameCharacterComponent {
   private readonly contextMenuService = inject(ContextMenuService);
-  private readonly menu = inject(GameCharacterMenuService);
+  private readonly menu = inject(GameCharacterMenuOpenerService);
   private readonly roomRules = inject(RoomRulesService);
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly objectStore = inject(ObjectStore);
   private readonly selectionSignalService = inject(SelectionSignalService);
   private readonly effectTargeting = inject(EffectTargetingService);
+  private readonly cardTarget = inject(CardTargetService);
   private readonly uiSignalService = inject(UiSignalService);
   private readonly pieceTarget = inject(PieceTargetService);
   private readonly buffViewPreference = inject(BuffViewPreferenceService);
   private readonly overlay = inject(PieceOverlayPreferenceService);
+  private readonly gaugeNames = inject(PieceGaugeNamesService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly tabletopService = inject(TabletopService);
   private readonly destroyRef = inject(DestroyRef);
@@ -183,6 +196,7 @@ export class GameCharacterComponent {
   private readonly visionService = inject(VisionService);
   private readonly speechBubbles = inject(SpeechBubbleService);
   private readonly renderLite = inject(RenderLiteService);
+  private readonly topDownLook = inject(TopDownLookService);
 
   readonly isTargeted = computed(() => {
     this.uiSignalService.targetChange();
@@ -256,8 +270,11 @@ export class GameCharacterComponent {
     if (this.canHandle()) this.roll = 0;
   }
 
-  /** Whether this seat may turn and tip pieces, as one only watching may not, and so is shown no handles for it. */
-  protected readonly canHandle = computed(() => this.rolePermission.canEditTabletop());
+  /**
+   * Whether this seat may turn and tip the piece (`RolePermissionService.canHandle`), as one only
+   * watching may not, nor a player the room keeps from another's piece, and so is shown no handles for it.
+   */
+  protected readonly canHandle = computed(() => this.rolePermission.canHandle(this.gameCharacter()));
 
   /**
    * Whether the table's canvas draws the piece, from its picture and a picture of its pedestal taken
@@ -345,6 +362,7 @@ export class GameCharacterComponent {
         this.size();
         this.isTargeted();
         this.isSharedView();
+        this.pedestalBare();
         this.pedestalStyleShown();
         this.pedestalOuterStyle();
         this.showFacingArrow();
@@ -363,15 +381,14 @@ export class GameCharacterComponent {
     effect(() => {
       const char = this.gameCharacter();
       if (!char) return;
-      const turning =
-        this.drawnOnCanvas() && this.multiAngleNameOrbitEnabled()
-          ? {
-              mode: multiAnglePieceMotionMode(this.tabletopService.display().multiAngleMotionMode),
-              revolutionSeconds: this.multiAnglePieceRevolutionSeconds(),
-              pauseSeconds: this.tabletopService.display().multiAnglePauseSeconds,
-              phase: this.multiAnglePiecePhase(),
-            }
-          : null;
+      const turning = this.turnsOnItsOwn()
+        ? {
+            mode: multiAnglePieceMotionMode(this.tabletopService.display().multiAngleMotionMode),
+            revolutionSeconds: this.multiAnglePieceRevolutionSeconds(),
+            pauseSeconds: this.tabletopService.display().multiAnglePauseSeconds,
+            phase: this.multiAnglePiecePhase(),
+          }
+        : null;
       untracked(() => this.motions.turnOnItsOwn(char.identifier, turning));
     });
     afterNextRender(() => {
@@ -535,6 +552,64 @@ export class GameCharacterComponent {
   /** How much larger a name stands in the riding card than the bars beside it, as on the piece's own label. */
   protected readonly ridingNameEm = NAME_BASE_FONT_PX / DECOR_BASE_FONT_PX;
 
+  /**
+   * Whether the piece's name, its bars and the cards of those riding it and of its parts hang under it,
+   * as on a table this seat looks at from straight above so; what runs round it goes on running round.
+   */
+  protected readonly labelsBelow = computed(() => this.topDownLook.labelsBelow());
+  /** Whether the piece's own name is drawn as a label rather than round it or in a card. */
+  protected readonly nameShown = computed(
+    () =>
+      !!this.name() &&
+      !this.hideName() &&
+      !this.multiAngleNameOrbitEnabled() &&
+      !this.ridingMount() &&
+      !this.labelsInRidingCard()
+  );
+  /** Whether the piece's own bars are drawn as rows rather than round it or in a card. */
+  protected readonly gaugesShown = computed(
+    () =>
+      this.pieceGauges().length > 0 &&
+      !this.multiAngleResourceBuffOrbitEnabled() &&
+      !this.ridingMount() &&
+      !this.labelsInRidingCard()
+  );
+  /** The riding card as it hangs under the piece: turned upside down, the row nearest the piece at the top. */
+  protected readonly ridingCardBelow = computed(() => [...this.ridingCard()].reverse());
+  /** The card of the parts as it hangs under the piece, turned upside down likewise. */
+  protected readonly partCardBelow = computed(() => [...this.partCardInOrbit()].reverse());
+  /** Whether anything of the piece hangs under it now. */
+  protected readonly hangsBelow = computed(
+    () =>
+      this.labelsBelow() &&
+      (this.nameShown() || this.gaugesShown() || this.labelsInRidingCard() || this.partCardInOrbit().length > 0)
+  );
+  /**
+   * The outline of the cells the pedestal stands on, in its own pixels, which what hangs under the piece
+   * clears: its square, or on a hex grid the outline of its hexes, which reaches past the square. While
+   * the piece turns on its own, the round that outline sweeps instead, which stays the same whichever
+   * way the piece points, so what hangs under it holds still as it turns.
+   */
+  protected readonly footOutline = computed<HudClearance>(() => {
+    const hex = this.pedestalHexParams();
+    const middle = (this.size() * this.gridSize) / 2;
+    const outline = hex
+      ? hex.outline
+      : [
+          { x: -middle, y: -middle },
+          { x: middle, y: -middle },
+          { x: middle, y: middle },
+          { x: -middle, y: middle },
+        ];
+    const swept = this.turnsOnItsOwn() ? roundSweptBy(outline) : outline;
+    return { part: 'pedestal', points: swept.map((point) => ({ x: point.x + middle, y: point.y + middle })) };
+  });
+  /**
+   * Whether the piece turns round on its own (`PieceMotionsService.turnOnItsOwn`), as it does on the
+   * table drawn on the canvas while names run round the pieces.
+   */
+  private readonly turnsOnItsOwn = computed(() => this.drawnOnCanvas() && this.multiAngleNameOrbitEnabled());
+
   /** Names go unshown for a piece hiding its name here, and for every piece while this seat has them switched off. */
   readonly hideName = computed(() => {
     const char = this.gameCharacter();
@@ -634,9 +709,7 @@ export class GameCharacterComponent {
 
   /** What the room asks of a piece that has to show which way it faces. */
   readonly facingMark = computed<TableFacingMark>(() => {
-    const table = this.tabletopService.currentTable;
-    this.objectChange.versionOf(table.identifier)();
-    this.objectChange.versionOf(this.tabletopService.tableSelecter.identifier)();
+    const table = this.tabletopService.currentTableFields();
     this.objectChange.versionOf('Config')();
     const mark = asTableFacingMark(this.roomRules.rulesFor(table).facingMark);
     // A piece that turns to face every side of a flat screen has no one facing to mark.
@@ -699,7 +772,7 @@ export class GameCharacterComponent {
       if (!this.overlay.resourceBars()) return [];
       const detail = this.gameCharacter()?.detailDataElement ?? null;
       if (this.followedTree(detail) === null || !detail) return [];
-      return selectPieceGauges(detail);
+      return selectPieceGauges(detail, this.gaugeNames.roomNames());
     },
     { equal: sameEntries }
   );
@@ -709,24 +782,19 @@ export class GameCharacterComponent {
    * everything under it.
    *
    * A part the piece does not have yet is followed through every data element, since it may be
-   * added anywhere under the piece. A part it has is followed through itself, what is under it
-   * and the data elements it hangs from, which are what change when it is taken away or another
-   * is put in its place, rather than through every data element of every piece on the table.
-   * The piece itself is not followed: moving it changes it many times a second, and none of that
-   * reaches its data.
+   * added anywhere under the piece. A part it has is followed through the outermost data element
+   * above it, whose version moves with the part and everything under it, and with the part being
+   * taken away or another put in its place, rather than through every data element of every piece
+   * on the table. The piece itself is not followed: moving it changes it many times a second, and
+   * none of that reaches its data.
    */
   private followedTree(element: DataElement | null): DataElement[] | null {
     if (!element) {
       this.objectChange.collectionOf('data')();
       return null;
     }
-    for (let node = element.parent; node instanceof DataElement; node = node.parent) {
-      this.objectChange.versionOf(node.identifier)();
-    }
-    this.objectChange.versionOf(element.identifier)();
-    const descendants = collectDataElements(element);
-    for (const descendant of descendants) this.objectChange.versionOf(descendant.identifier)();
-    return descendants;
+    this.objectChange.versionOf(findOwnerRootElement(element).identifier)();
+    return collectDataElements(element);
   }
 
   /**
@@ -871,6 +939,20 @@ export class GameCharacterComponent {
     return params ? hexPedestalRingStyle(params, 6, borderColor) : { border: `solid 6px ${borderColor}` };
   }
 
+  /**
+   * Whether the pedestal is pictured without its rings, as on a table this seat looks at from straight
+   * above with the pieces bare: only for a piece drawn as more than its pedestal, by its picture or by
+   * its model, so that none is left unseen. What marks the pedestal is pictured all the same.
+   */
+  protected readonly pedestalBare = computed(() => {
+    const char = this.gameCharacter();
+    if (!char || !this.topDownLook.bare()) return false;
+    if (this.imageFile().url.length > 0) return true;
+    this.objectChange.fileVersion();
+    const model = pieceModelOf(char);
+    return !!model && !this.isPoster() && this.pieces.modelUrlOf(model.identifier) !== '';
+  });
+
   protected readonly pedestalStyleShown = computed(() => this.pedestalStyleOf('#FFCC80'));
   protected readonly pedestalStyleHidden = computed(() => this.pedestalStyleOf('#A0E0FF'));
   protected readonly pedestalStyleTargeted = computed(() => this.pedestalStyleOf('#ff3b30'));
@@ -940,7 +1022,11 @@ export class GameCharacterComponent {
     },
   });
 
+  /** The kind of pointer that last pressed the piece, which tells a double click from a finger's double tap. */
+  private pressedBy = '';
+
   protected onPiecePointerDown(event: PointerEvent): void {
+    this.pressedBy = event.pointerType;
     this.checkKey(event);
     this.rightDrag.down(event);
   }
@@ -978,6 +1064,27 @@ export class GameCharacterComponent {
       return;
     }
     this.menu.open(char, this.menuHost, this.pointerDeviceService.pointers[0]);
+  }
+
+  /**
+   * Opens the piece's detail on a double click, through what the entry of its menu calls, so a seat
+   * and a piece the menu would not open it for are not opened it for here either. A part drawn on the
+   * picture opens its own, as its menu would. Only a plain double click of a pointer that can hover,
+   * on the piece itself and not at the end of a drag, opens it (see {@link opensDetailOnDoubleClick}).
+   */
+  onDoubleClick(event: MouseEvent): void {
+    const char = this.gameCharacter();
+    if (!char) return;
+    const opens = opensDetailOnDoubleClick({
+      pressedBy: this.pressedBy,
+      withKey: event.altKey || event.ctrlKey || event.metaKey || event.shiftKey,
+      onPiece: landsOnPiece(event.target, this.rootElementRef()?.nativeElement ?? null),
+      moved: !this.pointerDeviceService.isAllowedToOpenContextMenu,
+      picking: this.effectTargeting.isPicking() || this.cardTarget.isPicking(),
+    });
+    if (!opens) return;
+    event.stopPropagation();
+    this.menu.run(this.partPressed(event) ?? char, 'detail', this.pointerDeviceService.pointers[0]);
   }
 
   private contextMenuClearanceRadius(rootBounds: DOMRect): number {
@@ -1217,7 +1324,7 @@ export class GameCharacterComponent {
   /** The part of the piece a press lands on, where its parts are drawn as pieces of its picture; null otherwise. */
   private partPressed(event: Event): GameCharacter | null {
     const char = this.gameCharacter();
-    if (!char || !(event instanceof MouseEvent)) return null;
+    if (!char || !isMouseEvent(event)) return null;
     return this.partPick.partAt(char, event.clientX, event.clientY);
   }
 
@@ -1241,9 +1348,20 @@ export class GameCharacterComponent {
     return buffEl.children.slice() as DataElement[];
   });
 
-  protected readonly buffNum = computed<number>(() => {
-    const children = this.buffChildren();
-    for (const child of children) this.objectChange.versionOf(child.identifier)();
-    return countBuffs(children);
+  protected readonly buffNum = computed<number>(() => countBuffs(this.buffChildren()));
+}
+
+/** How many points the round a turning foot sweeps is drawn with: enough that its box hardly changes as it turns. */
+const SWEPT_ROUND_POINTS = 48;
+
+/**
+ * The round the points of an outline sweep as it turns about its middle, at the origin: as far out as the
+ * farthest of them, every way round.
+ */
+function roundSweptBy(outline: readonly { x: number; y: number }[]): { x: number; y: number }[] {
+  const radius = Math.max(0, ...outline.map((point) => Math.hypot(point.x, point.y)));
+  return Array.from({ length: SWEPT_ROUND_POINTS }, (_, at) => {
+    const angle = (at / SWEPT_ROUND_POINTS) * 2 * Math.PI;
+    return { x: radius * Math.cos(angle), y: radius * Math.sin(angle) };
   });
 }

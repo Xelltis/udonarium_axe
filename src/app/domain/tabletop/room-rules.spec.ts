@@ -18,6 +18,7 @@ const table: RoomRules = {
   moveRangeElementNames: '駆け足',
   moveDiagonally: false,
   diagonalMove: 'none',
+  moveRounding: 'down',
   piecesShareCells: false,
   samePartyPassage: 'pass',
   otherPartyPassage: 'block',
@@ -197,6 +198,24 @@ describe('resolveRoomRules()', () => {
       ROOM_RULE_DEFAULTS.zocMode
     );
   });
+
+  it('rounds a move down for a room that has not said, whatever a table might carry', () => {
+    expect(ROOM_RULE_DEFAULTS.moveRounding).toBe('down');
+    expect(resolveRoomRules(null, null).moveRounding).toBe('down');
+    expect(resolveRoomRules({ moveRounding: null }, table).moveRounding).toBe('down');
+    expect(resolveRoomRules(null, { ...table, moveRounding: 'up' }).moveRounding).toBe('down');
+  });
+
+  it('rounds a move as the room chose', () => {
+    expect(resolveRoomRules({ moveRounding: 'up' }, table).moveRounding).toBe('up');
+    expect(resolveRoomRules({ moveRounding: 'nearest' }, null).moveRounding).toBe('nearest');
+    expect(resolveRoomRules({ moveRounding: 'down' }, table).moveRounding).toBe('down');
+  });
+
+  it('rounds a move down where the room holds nothing written or a way it does not know', () => {
+    expect(resolveRoomRules({ moveRounding: '' }, table).moveRounding).toBe('down');
+    expect(resolveRoomRules({ moveRounding: 'banker' }, table).moveRounding).toBe('down');
+  });
 });
 
 describe('isGroupAnswered()', () => {
@@ -212,6 +231,11 @@ describe('isGroupAnswered()', () => {
 
   it('hears an answer of no as an answer', () => {
     expect(isGroupAnswered({ moveDiagonally: false }, 'moveRange')).toBe(true);
+  });
+
+  it('hands the movement range to the room once it says how a move is rounded', () => {
+    expect(isGroupAnswered({ moveRounding: 'up' }, 'moveRange')).toBe(true);
+    expect(isGroupAnswered({ moveRounding: null }, 'moveRange')).toBe(false);
   });
 
   it('puts every rule in exactly one group', () => {

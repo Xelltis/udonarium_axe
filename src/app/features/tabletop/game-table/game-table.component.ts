@@ -29,6 +29,7 @@ import { AmbienceService } from '@axe/application/tabletop/ambience.service';
 import { BoardSwitchService } from '@axe/application/tabletop/board-switch.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
+import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { GroundService } from '@axe/application/tabletop/ground.service';
 import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
 import { HudFrameService } from '@axe/application/tabletop/hud-frame.service';
@@ -46,13 +47,16 @@ import { TableSurfaceService } from '@axe/application/tabletop/table-surface.ser
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
+import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { WhiteBoardService } from '@axe/application/tabletop/white-board.service';
 import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import { DisplayCalibrationService } from '@axe/application/ui/display-calibration.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { MotionService } from '@axe/application/ui/motion.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.service';
 import { RenderLiteService } from '@axe/application/ui/render-lite.service';
 import { RotationGuideService } from '@axe/application/ui/rotation-guide.service';
@@ -70,6 +74,7 @@ import { observeSize } from '@axe/core/util/observe-size';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { glideToCentre } from '@axe/domain/tabletop/camera/camera-glide';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { FilterType, GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { computeHexMaskGeometry } from '@axe/domain/tabletop/hex-mask-geometry';
 import { squareSpanOf } from '@axe/domain/tabletop/move/move-grid';
@@ -79,6 +84,7 @@ import { tableForegroundOf } from '@axe/domain/tabletop/table-foreground';
 import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { boardShapeOf } from '@axe/domain/tabletop/world/table-world';
+import { hasDockColumns } from '@axe/domain/ui/panel-dock';
 import { CardComponent } from '@axe/features/card/card/card.component';
 import { CardStackComponent } from '@axe/features/card/card-stack/card-stack.component';
 import { GameCharacterComponent } from '@axe/features/character/game-character/game-character.component';
@@ -91,6 +97,8 @@ import { PeerCursorComponent } from '@axe/features/lobby/peer-cursor/peer-cursor
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { ReplayRouteOverlayComponent } from '@axe/features/replay/replay-route-overlay/replay-route-overlay.component';
 import { CreateObjectMenuService } from '@axe/features/tabletop/create-menu/create-object-menu.service';
+import { FloorPictureComponent } from '@axe/features/tabletop/floor-picture/floor-picture.component';
+import { FloorPictureMenuService } from '@axe/features/tabletop/floor-picture/floor-picture-menu.service';
 import { TableFogAirOverlayComponent } from '@axe/features/tabletop/fog-of-war/table-fog-air-overlay.component';
 import {
   BackdropLayerView,
@@ -197,6 +205,7 @@ const CHARACTER_GENERATOR_PANEL = { width: 460, height: 420 };
     TranslocoModule,
     LightSourceComponent,
     TableAmbienceComponent,
+    FloorPictureComponent,
     TableWeatherOverlayComponent,
     TableForegroundOverlayComponent,
     ReloadNoticeDirective,
@@ -216,6 +225,8 @@ const CHARACTER_GENERATOR_PANEL = { width: 460, height: 420 };
 })
 export class GameTableComponent {
   private readonly createMenu = inject(CreateObjectMenuService);
+  private readonly floorPictureRules = inject(FloorPictureService);
+  private readonly floorPictureMenus = inject(FloorPictureMenuService);
   private readonly pieceContextMenu = inject(PieceContextMenuService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly tableCamera = inject(TableCameraService);
@@ -232,12 +243,13 @@ export class GameTableComponent {
   private readonly imageService = inject(ImageService);
   private readonly motion = inject(MotionService);
   private readonly tabletopService = inject(TabletopService);
+  private readonly boards = inject(WhiteBoardService);
   /**
    * Whether the table shown lays a picture in front of everything. The code that draws it is
    * fetched the first time one does, as most tables never lay any.
    */
   protected readonly laysForeground = computed(
-    () => tableForegroundOf(this.tabletopService.currentTableVersion()) !== null
+    () => tableForegroundOf(this.tabletopService.currentTableFields()) !== null
   );
   private readonly weatherAmbience = inject(AmbienceService);
   private readonly ambienceService = inject(TableAmbienceService);
@@ -263,6 +275,7 @@ export class GameTableComponent {
   private readonly effectTargetingService = inject(EffectTargetingService);
   private readonly movePlan = inject(MovePlannerService);
   private readonly viewport = inject(ViewportService);
+  private readonly dock = inject(PanelDockService);
   private readonly effectPlaybackService = inject(EffectPlaybackService);
   private readonly effectFieldService = inject(EffectFieldService);
   private readonly mobileLayout = inject(MobileLayoutService);
@@ -276,6 +289,7 @@ export class GameTableComponent {
   private readonly displayCalibration = inject(DisplayCalibrationService);
   private readonly viewLock = inject(ViewLockService);
   private readonly thirdPerson = inject(ThirdPersonService);
+  private readonly topDownLook = inject(TopDownLookService);
 
   private _initialized = false;
   /** A resize fires many times over one drag; only the last of them has to reach the camera. */
@@ -306,6 +320,7 @@ export class GameTableComponent {
     this.followDeviceSettings();
     this.followRenderLite();
     this.followStartupLoading();
+    this.followDockedColumns();
     this.destroyRef.onDestroy(() => {
       if (this.glideTimer !== null) clearTimeout(this.glideTimer);
       this.glideTimer = null;
@@ -367,7 +382,7 @@ export class GameTableComponent {
         ground: this.ground,
         pictures: this.piecePictures,
         dice: this.diceRender,
-        tabletop: this.tabletopService,
+        boards: this.boards,
         store: this.objectStore,
         moveCamera: (view) => this.gestureService.moveTo(view),
         refresh: () => this.appRef.tick(),
@@ -419,11 +434,12 @@ export class GameTableComponent {
     });
   }
 
-  /** Lays the view flat, or lets it tilt again, as the seat and the table ask. */
+  /** Lays the view flat, or lets it tilt again, as the seat and the table ask, and holds it north up while the seat asks. */
   private followFlatView(): void {
     effect(() => {
       this.tabletopService.mode2d();
       this.tabletopService.orthographicProjection();
+      this.topDownLook.northUp();
       if (this._initialized) untracked(() => this.syncMode2d());
     });
   }
@@ -508,6 +524,19 @@ export class GameTableComponent {
   }
 
   /**
+   * Lays the camera out again once the columns docked beside the table are drawn anew. A column
+   * coming at one side as one as wide goes at the other moves the table across the page at the same
+   * size, which watching its size does not see.
+   */
+  private followDockedColumns(): void {
+    effect((onCleanup) => {
+      this.dock.columns();
+      const pending = afterNextRender(() => this.updateCameraLayout(), { injector: this.injector });
+      onCleanup(() => pending.destroy());
+    });
+  }
+
+  /**
    * How much drawing the machine is asked for decides how large the grid's canvas is, and the
    * reader can turn that over at any time.
    */
@@ -548,6 +577,15 @@ export class GameTableComponent {
         );
         void trackLazyLoad(
           import('@axe/features/tabletop/table-weather-overlay/table-weather-overlay.component')
+        ).catch(() => undefined);
+        void trackLazyLoad(import('@axe/features/tabletop/range/range.component')).catch(() => undefined);
+        void trackLazyLoad(import('@axe/features/tabletop/game-table-mask/game-table-mask.component')).catch(
+          () => undefined
+        );
+        void trackLazyLoad(import('@axe/features/card/card-stack/card-stack.component')).catch(() => undefined);
+        void trackLazyLoad(import('@axe/features/card/card/card.component')).catch(() => undefined);
+        void trackLazyLoad(
+          import('@axe/features/character/game-data-element-buff/game-data-element-buff.component')
         ).catch(() => undefined);
       });
     });
@@ -619,6 +657,7 @@ export class GameTableComponent {
     const orthographicProjection = enabled && this.tabletopService.orthographicProjection();
     const projectionChanged = this.gestureService.orthographicProjection !== orthographicProjection;
     this.gestureService.tiltLocked = enabled;
+    this.gestureService.turnLocked = this.topDownLook.northUp();
     this.gestureService.orthographicProjection = orthographicProjection;
     if (enabled || projectionChanged) {
       const rotateZ = enteredMode2d ? -this.gestureService.viewRotateZ : 0;
@@ -666,13 +705,12 @@ export class GameTableComponent {
   }
 
   private readonly laidLayers = computed(() => {
-    // Laying one down and taking one away come through the collection; what each says about
-    // itself comes through its own version.
     this.objectChangeService.collectionOf(TableBackgroundLayer.aliasName)();
     this.objectChangeService.fileVersion();
-    const table = this.watchCurrentTable();
-    return table.backgroundLayers.filter((layer) => {
-      this.objectChangeService.versionOf(layer.identifier)();
+    const table = this.tabletopService.currentTableMembers();
+    const layers = table.backgroundLayers;
+    for (const layer of layers) this.objectChangeService.versionOf(layer.identifier)();
+    return layers.filter((layer) => {
       // A layer with nothing to show has nothing to draw, and an empty pane still costs the
       // machine a surface to composite. No picture and no opacity both count as nothing.
       return layer.enabled && layer.opacity > 0 && !!this.imageService.getEmptyOr(layer.imageIdentifier).url;
@@ -699,13 +737,15 @@ export class GameTableComponent {
   readonly backgroundImage = computed(
     () => {
       this.objectChangeService.fileVersion();
-      return this.imageService.getEmptyOr(this.watchCurrentTable().backgroundImageIdentifier);
+      return this.imageService.getEmptyOr(this.tabletopService.currentTableFields().backgroundImageIdentifier);
     },
     { equal: imageFileEqual() }
   );
 
   /** The tint the background picture is drawn with: white, black, or empty for none. */
-  readonly backgroundFilterType = computed<FilterType>(() => this.watchCurrentTable().backgroundFilterType);
+  readonly backgroundFilterType = computed<FilterType>(
+    () => this.tabletopService.currentTableFields().backgroundFilterType
+  );
 
   /** Whether something on the table is being dragged, which turns the cursor into a grabbing hand. */
   readonly isPointerDragging = computed(() => this.pointerDeviceService.isDragging);
@@ -764,6 +804,18 @@ export class GameTableComponent {
     return this.tabletopService.terrains;
   });
   readonly ambiences = computed(() => this.ambienceService.shown());
+  /**
+   * The pictures laid on the floor this seat may take hold of, laid on the screen over the canvas; any
+   * other is pressed as the bare table is, and has nothing on the screen.
+   */
+  readonly floorPictures = computed(() => {
+    this.objectChangeService.collectionOf(FloorPicture.aliasName)();
+    this.tabletopService.currentTableMembers();
+    return this.tabletopService.floorPictures.filter((picture) => {
+      this.objectChangeService.versionOf(picture.identifier)();
+      return this.floorPictureRules.canTake(picture);
+    });
+  });
   readonly textNotes = computed(() => {
     this.objectChangeService.collectionOf('text-note')();
     return this.tabletopService.textNotes;
@@ -823,18 +875,20 @@ export class GameTableComponent {
 
   /**
    * The table's right-click menu for a point on the table, both as a plain list and as the groups of
-   * the rotating menu, as `buildGameTableContextMenu` builds it from the table and the reader now.
+   * the rotating menu, as `buildGameTableContextMenu` builds it from the table and the reader now; with
+   * the point of the page it was opened at, the locked pictures laid on the floor there as well.
    */
-  buildContextMenuModel(objectPosition: PointerCoordinate): GameTableMenu {
+  buildContextMenuModel(objectPosition: PointerCoordinate, menuPosition?: PointerCoordinate): GameTableMenu {
     const canEditSwitches = this.boardSwitches.canEdit();
     return buildGameTableContextMenu(
       {
+        lockedFloorPictures: menuPosition ? this.floorPictureMenus.lockedMenuAt(menuPosition.x, menuPosition.y) : [],
         create: this.createMenu.tableMenuGroupsAt(objectPosition),
         party: this.createMenu.gatherPartyMenuAt(objectPosition),
         canEditSwitches,
         concealed: this.concealment.concealed().map((object) => ({
           label: listedThingLabel(object.name, this.t(`feature.boardSwitch.thing.${object.aliasName}`), this.t),
-          reveal: () => this.concealment.reveal(object),
+          reveal: () => this.concealment.revealByHand(object),
         })),
         pressedGround: this.boardSwitches.pressedGround().map((ground) => ({
           label: listedThingLabel(
@@ -889,7 +943,7 @@ export class GameTableComponent {
    * style chosen it opens as the rotating menu; otherwise as a plain list.
    */
   openTableContextMenu(menuPosition: PointerCoordinate, objectPosition: PointerCoordinate): void {
-    const menu = this.buildContextMenuModel(objectPosition);
+    const menu = this.buildContextMenuModel(objectPosition, menuPosition);
     this.pieceContextMenu.openPieceMenu(
       menuPosition,
       { actions: menu.actions, radialGroups: menu.rotatingGroups },
@@ -928,6 +982,10 @@ export class GameTableComponent {
   readonly screenShake = computed(() => this.effectPlaybackService.shake());
 
   readonly isPickingTarget = computed(() => this.cardTargetService.isPicking());
+  /**
+   * Whether an effect is held ready for its targets to be picked, which is when its marks are laid on
+   * the table; their code is fetched the first time one is.
+   */
   readonly isPickingEffectTarget = computed(() => this.effectTargetingService.isPicking());
   /** Whether a move is being worked out, which is when the table says how to work one out. */
   readonly isPlanningMove = this.movePlan.isPlanning;
@@ -986,13 +1044,6 @@ export class GameTableComponent {
     if (!this.effectTargetingService.isPicking() || isTypingTarget(event.target)) return;
     event.preventDefault();
     this.effectTargetingService.confirm();
-  }
-
-  private watchCurrentTable(): GameTable {
-    const table = this.currentTable;
-    this.objectChangeService.versionOf(table.identifier)();
-    this.objectChangeService.versionOf(this.tableSelecter.identifier)();
-    return table;
   }
 
   /**
@@ -1068,11 +1119,13 @@ export class GameTableComponent {
 
   /**
    * Tells the camera where the table sits on the page and how big its board is, once the table has
-   * been set up, whenever the box it is seen through changes size, and whenever the board does.
+   * been set up, whenever the box it is seen through changes size or place, and whenever the board
+   * does. Beside docked panels the board is laid out as across the box they leave room for.
    */
   private updateCameraLayout(): void {
     if (!this._initialized) return;
     const rect = this.rootElementRef().nativeElement.getBoundingClientRect();
+    const columns = untracked(() => this.dock.columns());
     this.tableCamera.setLayout({
       left: rect.left,
       top: rect.top,
@@ -1080,6 +1133,7 @@ export class GameTableComponent {
       height: rect.height,
       boardWidth: this.boardPx.width,
       boardHeight: this.boardPx.height,
+      ...(hasDockColumns(columns) ? { frameWidth: rect.width + columns.left + columns.right } : {}),
     });
   }
 

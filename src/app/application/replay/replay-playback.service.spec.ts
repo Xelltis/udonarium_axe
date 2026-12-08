@@ -1,7 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ReplayLibraryService } from '@axe/application/replay/replay-library.service';
 import {
-  BEFORE_BOARD_MODE,
   REPLAY_AUTO_PLAY_BASE_MS,
   REPLAY_AUTO_PLAY_MAX_MS,
   REPLAY_SLIDE_MAX_MS,
@@ -9,6 +8,7 @@ import {
   ReplayPlaybackService,
 } from '@axe/application/replay/replay-playback.service';
 import { ReplayStagingService } from '@axe/application/replay/replay-staging.service';
+import { BEFORE_BOARD_MODE } from '@axe/application/replay/replay-state.service';
 import { Network } from '@axe/core/network/network';
 import { isNetworkIsolated, setNetworkIsolated } from '@axe/core/network/network-isolation';
 import { networkMessage$ } from '@axe/core/network/network-messaging';
@@ -34,6 +34,7 @@ import {
   ReplayEventKind,
 } from '@axe/domain/replay/replay-event';
 import { encodeReplayKeyframe, type ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
+import { REPLAY_FROM_SEEN_BY } from '@axe/domain/replay/replay-read-back';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 function moveEvent(seq: number, x: number, previousX: number): ReplayEvent {
@@ -159,6 +160,108 @@ describe('ReplayPlaybackService', () => {
     expect(service.cursor()).toBe(2);
     await service.previous();
     expect(service.cursor()).toBe(0);
+  });
+
+  describe('a recording being opened', () => {
+    /** A load that goes as far as it is told, reporting how far, and stops once it is stopped. */
+    function heldLoad(): {
+      reach(fraction: number): void;
+      finish(): void;
+      signal(): AbortSignal | undefined;
+    } {
+      let progress: ((fraction: number) => void) | undefined;
+      let signal: AbortSignal | undefined;
+      let finish = () => {};
+      library.load.mockImplementationOnce(
+        (_id: number, options: { signal?: AbortSignal; progress?: (fraction: number) => void } = {}) =>
+          new Promise((resolve, reject) => {
+            progress = options.progress;
+            signal = options.signal;
+            signal?.addEventListener('abort', () => reject(signal!.reason));
+            finish = () => resolve({ manifest: null, events });
+          })
+      );
+      return {
+        reach: (fraction) => progress?.(fraction),
+        finish: () => finish(),
+        signal: () => signal,
+      };
+    }
+
+    async function settled(): Promise<void> {
+      for (let turn = 0; turn < 10; turn++) await Promise.resolve();
+    }
+
+    it('tells which is being read and how far, and nothing once it is open', async () => {
+      const load = heldLoad();
+      const opened = service.open(4);
+      await settled();
+
+      load.reach(0.5);
+      expect(service.openingId()).toBe(4);
+      expect(service.openingProgress()).toBe(0.5);
+
+      load.finish();
+      expect(await opened).toBe(true);
+      expect(service.openingId()).toBeNull();
+      expect(service.openingProgress()).toBe(0);
+      expect(service.recordingId()).toBe(4);
+    });
+
+    it('stops reading one when another is opened, and opens only the other', async () => {
+      const first = heldLoad();
+      const opening = service.open(4);
+      await settled();
+
+      const other = service.open(5);
+
+      expect(first.signal()?.aborted).toBe(true);
+      expect(service.openingId()).toBe(5);
+      expect(await opening).toBe(false);
+      expect(await other).toBe(true);
+      expect(service.recordingId()).toBe(5);
+    });
+
+    it('stops reading one when the recording is closed, and opens nothing', async () => {
+      const load = heldLoad();
+      const opening = service.open(4);
+      await settled();
+
+      await service.close();
+
+      expect(load.signal()?.aborted).toBe(true);
+      expect(await opening).toBe(false);
+      expect(service.openingId()).toBeNull();
+      expect(service.isOpen()).toBe(false);
+    });
+
+    it('says it opened nothing when the recording is closed while who is on its board is still read', async () => {
+      let keyframeArrives!: (keyframe: unknown) => void;
+      library.keyframeBefore.mockReturnValueOnce(new Promise((resolve) => (keyframeArrives = resolve)));
+      const opening = service.open(4);
+      await settled();
+
+      await service.close();
+      keyframeArrives({ seq: 0, blob: new Blob([encodeReplayKeyframe(keyframeObjects) as BlobPart]) });
+
+      expect(await opening).toBe(false);
+      expect(service.isOpen()).toBe(false);
+      expect(service.cast()).toEqual([]);
+    });
+
+    it('waits for the reading under way when the same one is opened again', async () => {
+      const load = heldLoad();
+      const opening = service.open(4);
+      await settled();
+
+      const again = service.open(4);
+      load.finish();
+
+      expect(load.signal()?.aborted).toBe(false);
+      expect(await again).toBe(true);
+      expect(await opening).toBe(true);
+      expect(library.load).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('refuses to open an empty recording', async () => {
@@ -540,6 +643,27 @@ describe('ReplayPlaybackService', () => {
 
       await vi.advanceTimersByTimeAsync(REPLAY_SLIDE_MAX_MS);
       expect(characterX()).toBe(30);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('neither slides a piece nor draws its route where this reader could not see it set out', async () => {
+    vi.useFakeTimers();
+    try {
+      const stepped = moveEvent(2, 20, 10);
+      const unseen = {
+        ...stepped,
+        detail: { ...stepped.detail, [REPLAY_FROM_SEEN_BY]: { kind: 'direct', to: ['x'] } },
+      };
+      library.load.mockResolvedValue({ manifest: null, events: [moveEvent(1, 10, 0), unseen] });
+      await service.open(1);
+      await service.enterBoardMode();
+      await service.next();
+
+      expect(service.cursor()).toBe(1);
+      expect(service.routeTrail()).toBeNull();
+      expect(characterX()).toBe(20);
     } finally {
       vi.useRealTimers();
     }

@@ -14,7 +14,7 @@ export class ObjectNode extends GameObject implements XmlAttributes, InnerXml {
   @SyncVar() protected attributes: Attributes = {};
   @SyncVar() private parentIdentifier: string = '';
   @SyncVar() private majorIndex: number = 0;
-  @SyncVar() protected minorIndex: number = Math.random();
+  @SyncVar() private minorIndex: number = Math.random();
 
   /**
    * The sort position among siblings; children are ordered by it.
@@ -31,9 +31,39 @@ export class ObjectNode extends GameObject implements XmlAttributes, InnerXml {
     if (this.parent) this.parent.needsSort = true;
   }
 
+  /**
+   * The fractional part of the index, which orders the siblings that share its whole part. A node
+   * sorted by some other measure, as a line of chat is by its time, adds it to that measure instead.
+   *
+   * Setting it moves the node within its whole part and has the parent sort its children again on
+   * the next read, as setting the index does, however long the node has been among them.
+   */
+  protected get indexFraction(): number {
+    return this.minorIndex;
+  }
+  protected set indexFraction(fraction: number) {
+    this.minorIndex = fraction;
+    if (this.parent) this.parent.needsSort = true;
+  }
+
   /** The parent node from the store; null for a root node or while the parent is not in the store. */
   get parent(): ObjectNode | null {
     return ObjectStore.instance.get<ObjectNode>(this.parentIdentifier);
+  }
+
+  /**
+   * The identifiers of the nodes an object lies beneath, its parent first and its root last, as the
+   * store holds them now: none for an object that is no node, hangs from nothing or is not held.
+   */
+  static ancestorIdentifiersOf(identifier: string): string[] {
+    const ancestors: string[] = [];
+    const object = ObjectStore.instance.get(identifier);
+    if (!(object instanceof ObjectNode)) return ancestors;
+    for (let node = object.parent; node && node !== object; node = node.parent) {
+      if (ancestors.includes(node.identifier)) break;
+      ancestors.push(node.identifier);
+    }
+    return ancestors;
   }
   /** The identifier of the parent as synced, whether or not that parent is in the store. */
   get parentId(): string {
@@ -116,6 +146,13 @@ export class ObjectNode extends GameObject implements XmlAttributes, InnerXml {
   // ObjectNode Lifecycle
   /** Hook run when a node leaves this node or any node beneath it, whether moved here or by a peer. */
   onChildRemoved(_child: ObjectNode) {}
+
+  // ObjectNode Lifecycle
+  /**
+   * Hook run once the children of a saved element have been read back and appended, given them in
+   * their saved order: for a node whose children do not keep the order they are appended in.
+   */
+  protected onChildrenRead(_children: readonly ObjectNode[]) {}
 
   private _onChildAdded(child: ObjectNode) {
     this.onChildAdded(child);
@@ -313,29 +350,37 @@ export class ObjectNode extends GameObject implements XmlAttributes, InnerXml {
     ObjectSerializer.parseAttributes(this.attributes, attributes);
   }
 
-  /** The node's saved content: its value as text, followed by the XML of each child in order. */
+  /** The node's saved content: its value as text, followed by the XML of each child written, in order. */
   innerXml(): string {
     let xml = '';
     xml += encodeEntityReference(`${this.value}`);
-    for (const child of this.children) {
+    for (const child of this.writtenChildren()) {
       xml += ObjectSerializer.instance.toXml(child);
     }
     return xml;
   }
 
+  /** The children written into the node's saved content: all of them, unless a kind keeps some back. */
+  protected writtenChildren(): readonly ObjectNode[] {
+    return this.children;
+  }
+
   /**
    * Reads a saved element's content: child elements become children, otherwise the text is the value.
    *
-   * Each child is created, added to the store and appended, all of which reaches the room.
+   * Each child is created, added to the store and appended, all of which reaches the room; then
+   * {@link onChildrenRead} is given them in their saved order.
    */
   parseInnerXml(element: Element) {
     const children = element.children;
     const length = children.length;
     if (length > 0) {
+      const read: ObjectNode[] = [];
       for (let i = 0; i < length; i++) {
         const child = ObjectSerializer.instance.parseXml(children[i]);
-        if (child instanceof ObjectNode) this.appendChild(child);
+        if (child instanceof ObjectNode && this.appendChild(child)) read.push(child);
       }
+      this.onChildrenRead(read);
     } else {
       this.value = decodeEntityReference(element.innerHTML);
     }

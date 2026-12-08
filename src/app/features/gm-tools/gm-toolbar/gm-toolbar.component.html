@@ -1,11 +1,11 @@
 @if (shown()) {
   <div
     #bar
-    class="npc-bar-dropzone rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md fixed top-0 left-0 z-150 flex cursor-grab items-center gap-1 border border-solid px-2 py-1.5 [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing"
+    data-screen-edge
+    class="npc-bar-dropzone rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md dense:py-1 fixed top-0 left-0 z-150 flex w-max cursor-grab flex-wrap items-center gap-1 border border-solid px-2 py-1.5 [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing"
     [attr.data-spot]="barSpot"
     [class.max-w-screen]="isCompact()"
-    [class.flex-wrap]="isCompact() || named()"
-    [style.max-width]="named() ? mostWidth : null"
+    [style.max-width]="named() && !docked() ? mostWidth : null"
     (draggable.start)="holdBar($event)"
     (draggable.end)="releaseBar()"
     (draggable.cancelled)="releaseBar()"
@@ -13,6 +13,8 @@
     [class.ring-ui-accent]="drag.character()"
     [class.ring-amber-400]="!drag.character() && currentPersona()"
     appDraggable
+    appTableBound
+    appToolDock="gmToolbar"
     appTableTool
     [draggable.unhandle]="'button,.npc-bar-dropdown,.persona-dropdown,.first-person-share-dropdown'"
   >
@@ -38,7 +40,7 @@
           @case ('turnIndicator') {
             @if (turnIndicator(); as turn) {
               <span
-                class="border-ui-border-panel text-ui-muted flex h-8 shrink-0 items-center gap-1 border-l border-solid pl-2 text-[12px]"
+                class="border-ui-border-panel text-ui-muted dense:h-7 docked-column:w-full! docked-column:shrink flex h-8 shrink-0 items-center gap-1 border-l border-solid pl-2 text-[12px]"
                 data-testid="gm-turn"
                 [class.w-48]="!turn.bySide"
                 [class.w-64]="turn.bySide"
@@ -99,7 +101,7 @@
             <div class="relative flex" [attr.data-spot]="spotOf(entry)">
               <button
                 type="button"
-                class="rounded-ui-sm text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent flex h-8 cursor-pointer items-center gap-1 border-none bg-transparent px-1.5 transition-colors [&_i]:text-[20px]!"
+                class="rounded-ui-sm text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent dense:h-7 flex h-8 cursor-pointer items-center gap-1 border-none bg-transparent px-1.5 transition-colors [&_i]:text-[20px]!"
                 [class.bg-amber-400/20]="currentPersona() || previewingGuest()"
                 [class.text-amber-500]="currentPersona() || previewingGuest()"
                 [title]="'feature.gmTools.persona.title' | transloco"
@@ -120,6 +122,7 @@
 
               @if (personaOpen()) {
                 <ul
+                  appHangToRoom
                   class="persona-dropdown border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md rounded-ui absolute top-[calc(100%+6px)] left-0 z-10 m-0 flex max-h-64 w-52 list-none flex-col gap-0.5 overflow-y-auto border border-solid p-1 [backdrop-filter:blur(24px)_saturate(1.5)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
                 >
                   <li
@@ -172,6 +175,7 @@
 
               @if (shareOpen()) {
                 <ul
+                  appHangToRoom
                   class="first-person-share-dropdown border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md rounded-ui absolute top-[calc(100%+6px)] left-0 z-10 m-0 flex max-h-64 w-56 list-none flex-col gap-0.5 overflow-y-auto border border-solid p-1 [backdrop-filter:blur(24px)_saturate(1.5)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
                 >
                   @if (sharedView()) {

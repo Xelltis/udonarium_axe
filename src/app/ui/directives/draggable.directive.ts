@@ -3,13 +3,34 @@ import { PointerCoordinate } from '@axe/application/input/pointer-device.service
 import { CSSNumber } from '@axe/core/transform/css-number';
 import { debounce } from '@axe/core/util/debounce';
 import { InputHandler } from '@axe/ui/directives/input-handler';
+import { DRAGGED_ATTRIBUTE, shiftOf } from '@axe/ui/tool-spread-marks';
 
 const ORIENTATION_SETTLE_MS = 250;
 /** How long the window is left alone before the place it pushed something to is taken as final. */
 const RESIZE_SETTLE_MS = 400;
 
-/** Marks an element whose place in the stack was chosen for it. */
-const Z_LAYER_ATTRIBUTE = 'data-z-layer';
+/** Marks an element whose place in the stack was chosen for it, which bringing others forward leaves alone. */
+export const Z_LAYER_ATTRIBUTE = 'data-z-layer';
+
+/**
+ * Marks an element of a stack lifted to stand at least at this number in it, with whatever is
+ * brought forward after it numbered on from there (see `DraggableDirective.lift`).
+ */
+const Z_FLOOR_ATTRIBUTE = 'data-z-floor';
+
+/**
+ * Numbers a stack, given back to front, from one: each element one in front of the one behind it,
+ * and no lower than the floor it is lifted to, if any. The one place a stack is numbered, so it
+ * carries no gap that would leave any of it standing over what is drawn above the stack once
+ * nothing in it is lifted.
+ */
+function numberStack(stack: readonly HTMLElement[]): void {
+  let at = 0;
+  for (const element of stack) {
+    at = Math.max(at + 1, Number(element.getAttribute(Z_FLOOR_ATTRIBUTE)) || 0);
+    element.style.zIndex = `${at}`;
+  }
+}
 
 /**
  * How far a mouse may travel between pressing and letting go and still have only pressed, in px: a
@@ -82,6 +103,12 @@ export class DraggableDirective {
   private startPosition: PointerCoordinate = { x: 0, y: 0, z: 0 };
   private startPointer: PointerCoordinate = { x: 0, y: 0, z: 0 };
   private prevTrans: PointerCoordinate = { x: 0, y: 0, z: 0 };
+  /**
+   * The elements of the stack that stood behind the element as it was lifted, back to front, which
+   * it goes back in front of (see `standInStack`); null while it is not lifted, or was lifted from
+   * nowhere in the stack.
+   */
+  private liftedOver: readonly HTMLElement[] | null = null;
 
   constructor() {
     afterNextRender(() => {
@@ -93,6 +120,7 @@ export class DraggableDirective {
       this.begun = false;
       this.cancel();
       this.destroy();
+      this.leaveStack();
     });
   }
 
@@ -115,12 +143,26 @@ export class DraggableDirective {
     this.giveUp();
   }
 
+  /**
+   * Has a drag in progress carry the element on from another place, for an element whose box was
+   * changed under the pointer: stood there now, it follows the pointer from there on as it did from
+   * where it was taken hold of. Nothing while no drag is on.
+   */
+  regrab(left: number, top: number): void {
+    if (!this.begun) return;
+    const element = this.elementRef.nativeElement;
+    element.style.left = `${left}px`;
+    element.style.top = `${top}px`;
+    this.startPosition = { x: left - this.prevTrans.x, y: top - this.prevTrans.y, z: 0 };
+  }
+
   /** Ends a drag the host was told of as given up; nothing where no such drag is on. */
   private giveUp(): void {
     if (!this.begun) return;
     this.begun = false;
     this.elementRef.nativeElement.style.opacity = '';
     this.elementRef.nativeElement.style.willChange = '';
+    this.elementRef.nativeElement.removeAttribute(DRAGGED_ATTRIBUTE);
     this.oncancel.emit();
   }
 
@@ -148,17 +190,30 @@ export class DraggableDirective {
     this.startPointer = this.input.pointer;
     this.prevTrans = { x: 0, y: 0, z: 0 };
 
-    const isHandle = this.isHandleElement(e.target as HTMLElement);
-    const isUnhandle = this.isUnhandleElement(e.target as HTMLElement);
     const isScrollable = 'touches' in e ? this.isScrollableElement(e.target as HTMLElement) : false;
 
-    if (!isHandle || isUnhandle || isScrollable) {
+    if (!this.grabsAt(e.target as Element) || isScrollable) {
       this.cancel();
       return;
     }
     e.stopPropagation();
     this.begun = true;
     this.onstart.emit(e);
+  }
+
+  /**
+   * Marks the element as dragged once the hand has moved it, and makes the way the tools over the
+   * table drew it down out of one another's way (see `TableToolSpread`) part of where it stands: it
+   * goes on from where it was seen, not from where it was put.
+   */
+  private takeUpShift(): void {
+    const element = this.elementRef.nativeElement;
+    if (element.hasAttribute(DRAGGED_ATTRIBUTE)) return;
+    element.setAttribute(DRAGGED_ATTRIBUTE, '');
+    const shift = shiftOf(element);
+    if (shift === 0) return;
+    element.style.translate = '';
+    this.startPosition = { ...this.startPosition, y: this.startPosition.y + shift };
   }
 
   private onInputMove(e: MouseEvent | TouchEvent) {
@@ -184,6 +239,7 @@ export class DraggableDirective {
 
     if (trans.x ** 2 + trans.y ** 2 + trans.z ** 2 > 0) {
       this.elementRef.nativeElement.style.opacity = this.opacity() + '';
+      this.takeUpShift();
     }
 
     this.elementRef.nativeElement.style.willChange = 'top, left';
@@ -209,6 +265,7 @@ export class DraggableDirective {
     }
     this.elementRef.nativeElement.style.opacity = '';
     this.elementRef.nativeElement.style.willChange = '';
+    this.elementRef.nativeElement.removeAttribute(DRAGGED_ATTRIBUTE);
     if (this.input?.isDragging && e.cancelable) {
       this.preventClickIfNeeded(e);
       e.preventDefault();
@@ -249,17 +306,27 @@ export class DraggableDirective {
     this.elementRef.nativeElement.style.top = correction.y + current.y + 'px';
   }
 
-  private isHandleElement(target: HTMLElement): boolean {
+  /**
+   * Whether the host is taken hold of at this element of it, which is its bare ground: inside its
+   * handle where it names one (`handleSelector`), and in none of the controls and regions it leaves to
+   * what they hold (`unhandleSelector`). A press there starts a drag, and a tool docked offers its
+   * docking from a right click there (`ToolDockDirective`).
+   */
+  grabsAt(target: Element): boolean {
+    return this.isHandleElement(target) && !this.isUnhandleElement(target);
+  }
+
+  private isHandleElement(target: Element): boolean {
     if (this.handleSelector().length === 0) return true;
     return this.isContainsElement(target, this.handleSelector());
   }
 
-  private isUnhandleElement(target: HTMLElement): boolean {
+  private isUnhandleElement(target: Element): boolean {
     if (this.unhandleSelector().length === 0) return false;
     return this.isContainsElement(target, this.unhandleSelector());
   }
 
-  private isContainsElement(target: HTMLElement, selectors: string): boolean {
+  private isContainsElement(target: Element, selectors: string): boolean {
     const elms = this.elementRef.nativeElement.querySelectorAll<HTMLElement>(selectors);
     for (let i = 0; i < elms.length; i++) {
       if (elms[i].contains(target)) return true;
@@ -331,31 +398,100 @@ export class DraggableDirective {
 
   /**
    * Brings what was taken hold of to the front of its own stack, as it is also brought by whoever
-   * asks for it to be shown.
+   * asks for it to be shown, and numbers the stack from one again (see `numberStack`).
    *
    * Anything put on a layer of its own is left out of this on both sides: it was opened above
    * or below the ordinary stack on purpose, so it is neither shuffled down into that stack nor
-   * counted as the top of it, which would carry every other panel up over the modal veil.
+   * counted as the top of it, which would carry every other panel up over the modal veil. The
+   * stack is numbered from one, so that what is put on the layer under it, as a panel docked at a
+   * side is, stays under every one of it.
    */
   bringForward(): void {
-    if (this.stackSelector().length < 1) return;
-    if (this.elementRef.nativeElement.hasAttribute(Z_LAYER_ATTRIBUTE)) return;
-    const stacks = [
-      ...this.elementRef.nativeElement.ownerDocument.querySelectorAll<HTMLElement>(this.stackSelector()),
-    ].filter((elm) => !elm.hasAttribute(Z_LAYER_ATTRIBUTE));
-    let topZindex: number = 0;
-    let bottomZindex: number = 99999;
-    stacks.forEach((elm) => {
-      const zIndex = parseInt(elm.style.zIndex);
-      if (topZindex < zIndex) topZindex = zIndex;
-      if (zIndex < bottomZindex) bottomZindex = zIndex;
-    });
+    const element = this.elementRef.nativeElement;
+    if (this.stackSelector().length < 1 || element.hasAttribute(Z_LAYER_ATTRIBUTE)) return;
+    numberStack([...this.stackOrder().filter((held) => held !== element), element]);
+  }
 
-    if (topZindex <= parseInt(this.elementRef.nativeElement.style.zIndex)) return;
+  /**
+   * Lifts the element to the front of its stack, off a layer of its own where it stands on one, to
+   * stand at least at `floor` there, as a panel filling the screen stands over what is drawn above
+   * the stack; whatever is brought forward after it stands in front of it still, numbered on from
+   * it. Where it stood in the stack is kept for `standInStack`: nowhere, for one that stood on a
+   * layer of its own or was never numbered in the stack.
+   */
+  lift(floor: number): void {
+    const element = this.elementRef.nativeElement;
+    if (!element.hasAttribute(Z_FLOOR_ATTRIBUTE)) {
+      const stack = this.stackOrder();
+      const stood = element.hasAttribute(Z_LAYER_ATTRIBUTE) || !element.style.zIndex ? -1 : stack.indexOf(element);
+      this.liftedOver = stood < 0 ? null : stack.slice(0, stood);
+    }
+    element.removeAttribute(Z_LAYER_ATTRIBUTE);
+    element.setAttribute(Z_FLOOR_ATTRIBUTE, `${floor}`);
+    this.bringForward();
+  }
 
-    stacks.forEach((elm) => {
-      elm.style.zIndex = parseInt(elm.style.zIndex) - bottomZindex + '';
-    });
-    this.elementRef.nativeElement.style.zIndex = topZindex + 1 + '';
+  /**
+   * Stands the element in its stack again, and numbers the stack from one: off a layer of its own,
+   * in front of the rest of it; down from a lift (see `lift`), back to where it stood as it was
+   * lifted, in front of those that stood behind it then and still stand behind it, and behind
+   * whatever was brought forward over it since. One lifted from nowhere in the stack stays in front
+   * of what it was lifted over.
+   */
+  standInStack(): void {
+    const element = this.elementRef.nativeElement;
+    if (element.hasAttribute(Z_LAYER_ATTRIBUTE)) {
+      element.removeAttribute(Z_LAYER_ATTRIBUTE);
+      this.bringForward();
+      return;
+    }
+    const over = this.liftedOver;
+    this.liftedOver = null;
+    element.removeAttribute(Z_FLOOR_ATTRIBUTE);
+    const stack = this.stackOrder();
+    const at = stack.indexOf(element);
+    if (at < 0 || over === null) {
+      numberStack(stack);
+      return;
+    }
+    const behind = stack.slice(0, at);
+    const back = behind.reduce((last, held, index) => (over.includes(held) ? index + 1 : last), 0);
+    numberStack([...behind.slice(0, back), element, ...behind.slice(back), ...stack.slice(at + 1)]);
+  }
+
+  /**
+   * Keeps the element on a layer of its own, out of its stack, drawn at `at` there: at the layer
+   * itself where that is left out. One lifted comes down from that (see `lift`), and the stack it
+   * leaves is numbered from one again, so nothing brought forward over it stays standing as high.
+   */
+  keepOn(layer: number, at = layer): void {
+    const element = this.elementRef.nativeElement;
+    this.liftedOver = null;
+    element.removeAttribute(Z_FLOOR_ATTRIBUTE);
+    element.setAttribute(Z_LAYER_ATTRIBUTE, `${layer}`);
+    element.style.zIndex = `${at}`;
+    numberStack(this.stackOrder());
+  }
+
+  /** Takes the element out of its stack as it goes, and numbers the rest of the stack from one again. */
+  private leaveStack(): void {
+    const element = this.elementRef.nativeElement;
+    this.liftedOver = null;
+    numberStack(this.stackOrder().filter((held) => held !== element));
+  }
+
+  /**
+   * The elements of the stack, back to front, leaving out anything on a layer of its own: by their
+   * numbers, one not numbered yet at the back, and those of one number as the page draws them, in
+   * the order they stand in it. None where there is no stack.
+   */
+  private stackOrder(): HTMLElement[] {
+    const selector = this.stackSelector();
+    if (selector.length < 1) return [];
+    return [...this.elementRef.nativeElement.ownerDocument.querySelectorAll<HTMLElement>(selector)]
+      .filter((element) => !element.hasAttribute(Z_LAYER_ATTRIBUTE))
+      .map((element, index) => ({ element, index, z: parseInt(element.style.zIndex) || 0 }))
+      .sort((a, b) => a.z - b.z || a.index - b.index)
+      .map(({ element }) => element);
   }
 }

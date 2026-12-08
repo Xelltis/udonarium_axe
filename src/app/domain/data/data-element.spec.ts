@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import {
   DataElement,
@@ -597,6 +598,73 @@ describe('DataElement', () => {
       element.currentValue = 'text value';
 
       expect(element.currentValue).toBe('text value');
+    });
+  });
+
+  describe('words drawn with formatting', () => {
+    const made: DataElement[] = [];
+
+    function note(words = '# 見出し\n- 一つ'): DataElement {
+      const element = DataElement.create('メモ', words, { type: DataElementType.NOTE });
+      made.push(element);
+      return element;
+    }
+
+    afterEach(() => {
+      for (const element of made.splice(0)) element.destroy();
+    });
+
+    it('draws words as typed until asked otherwise, and takes the mark away again rather than keep an empty one', () => {
+      const element = note();
+      expect(element.isFormatted).toBe(false);
+
+      element.isFormatted = true;
+      expect(element.getAttribute(DataElementAttribute.TEXT_FORMAT)).toBe('formatted');
+      expect(element.value).toBe('# 見出し\n- 一つ');
+
+      element.isFormatted = false;
+      expect(element.isFormatted).toBe(false);
+      expect(element.toXml()).not.toContain(DataElementAttribute.TEXT_FORMAT);
+    });
+
+    it('reads a mark a newer version might write some other way as typed', () => {
+      const element = note();
+      element.setAttribute(DataElementAttribute.TEXT_FORMAT, 'from-a-newer-version');
+
+      expect(element.isFormatted).toBe(false);
+    });
+
+    it('keeps the mark through a save, and reads an item saved before there was any as typed', () => {
+      const element = note();
+      element.isFormatted = true;
+      const xml = element.toXml();
+      expect(xml).toContain('cs-text-format="formatted"');
+
+      const restored = ObjectSerializer.instance.parseXml(xml) as DataElement;
+      const older = ObjectSerializer.instance.parseXml('<data name="メモ" type="note"># 見出し</data>') as DataElement;
+      made.push(restored, older);
+
+      expect(restored.isFormatted).toBe(true);
+      expect(restored.value).toBe('# 見出し\n- 一つ');
+      expect(older.isFormatted).toBe(false);
+      expect(older.value).toBe('# 見出し');
+    });
+
+    it('reads an item sent by a version that never marked it as typed, and keeps the mark through words a version that knows none writes', () => {
+      const element = note();
+      element.isFormatted = true;
+
+      const fromOlder = element.toContext();
+      const attributes = { ...(fromOlder.syncData['attributes'] as Record<string, unknown>) };
+      delete attributes[DataElementAttribute.TEXT_FORMAT];
+      element.apply({ ...fromOlder, syncData: { ...fromOlder.syncData, attributes } });
+      expect(element.isFormatted).toBe(false);
+
+      element.isFormatted = true;
+      const rewritten = element.toContext();
+      element.apply({ ...rewritten, syncData: { ...rewritten.syncData, value: '# 書き換え' } });
+      expect(element.isFormatted).toBe(true);
+      expect(element.value).toBe('# 書き換え');
     });
   });
 });

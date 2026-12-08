@@ -1,7 +1,14 @@
-import { DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { computed, DestroyRef, effect, inject, Injectable, Injector, signal, untracked } from '@angular/core';
+import { AgentActivity, type AgentActivityState, type AgentVoice } from '@axe/application/agent/agent-activity.service';
 import { AgentToolRunner } from '@axe/application/agent/agent-tool-runner.service';
 import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import {
+  WRITING_NOTICE_KEEP_MS,
+  WRITING_NOTICE_SEND,
+  WritingNotice,
+  writingNoticePeerOf,
+} from '@axe/application/chat/writing-notice';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -11,24 +18,32 @@ import {
   type AgentScope,
   type AgentSeat,
   type GmBridgeMessage,
+  type GmRun,
   type GmStatus,
   type GmTabMessage,
 } from '@axe/core/agent/agent-protocol';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { GameCharacter } from '@axe/domain/character/game-character';
+import { ChatTab } from '@axe/domain/chat/chat-tab';
+import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { canRoleEdit } from '@axe/domain/peer/peer-role';
+import { AgentReadTools } from '@axe/features/agent-tools/agent-read-tools.service';
 import { AgentToolsSetup } from '@axe/features/agent-tools/agent-tools-setup.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { version as APP_VERSION } from '@pkg';
 import { Subject } from 'rxjs';
 
-/** What this browser keeps of the link: the bridge's port, and what the AI was last let do. */
+/** What this browser keeps of the link: the bridge's port, what the AI was last let do, and whether it is shown typing. */
 interface StoredLink {
   readonly port: number;
   readonly scope: AgentScope;
   /** What the AI was let do before a game master was let change the room, or null where none was. */
   readonly lentFrom: AgentScope | null;
+  /** Whether everyone's chat shows the AI typing while it is at work; yes unless turned off. */
+  readonly typing: boolean;
 }
 
 function readStoredLink(): StoredLink {
@@ -39,11 +54,14 @@ function readStoredLink(): StoredLink {
       port: Number.isInteger(port) && port > 0 && port < 65536 ? port : AGENT_BRIDGE_PORT,
       scope: stored.scope === 'write' ? 'write' : 'read',
       lentFrom: stored.lentFrom === 'write' || stored.lentFrom === 'read' ? stored.lentFrom : null,
+      typing: stored.typing !== false,
     };
   } catch {
-    return { port: AGENT_BRIDGE_PORT, scope: 'read', lentFrom: null };
+    return { port: AGENT_BRIDGE_PORT, scope: 'read', lentFrom: null, typing: true };
   }
 }
+
+const IDLE: AgentActivityState = { kind: 'idle', tool: null, changing: false };
 
 /** How long the link waits before looking for the bridge again, once it has none. */
 const RETRY_MS = 3000;
@@ -55,6 +73,12 @@ const RETRY_MS = 3000;
  * while the panel is closed, and is let go of with the page: a page opened afresh is connected only
  * when its person presses Connect again. Everyone in the room is told when a seat starts or ends a
  * link, or changes what it lets the AI do, so that nobody plays beside an AI without knowing.
+ *
+ * While connected, it tells what the AI does: at work or waiting, as the tab counts its calls
+ * (`AgentActivity`), or while a game master runs, as the bridge tells how it stands, which alone sees
+ * the AI wait for its turn. While the AI is at work on something that changes the room, everyone's
+ * chat shows the seat typing, as the chat box tells it, in the tab the AI last spoke in and as the
+ * speaker it last spoke as, unless the person turned that off.
  */
 @Injectable({ providedIn: 'root' })
 export class AiLinkService {
@@ -65,8 +89,15 @@ export class AiLinkService {
   private readonly tools = inject(AgentToolsSetup);
   private readonly panels = inject(RoomPanelService);
   private readonly view = inject(AiLinkViewService);
+  private readonly calls = inject(AgentActivity);
+  private readonly objectStore = inject(ObjectStore);
+  private readonly injector = inject(Injector);
+  private readonly writingNotice = new WritingNotice(inject(WRITING_NOTICE_SEND));
   private client: AgentBridgeClient | null = null;
   private retry: ReturnType<typeof setTimeout> | null = null;
+  private typingTimer: ReturnType<typeof setInterval> | null = null;
+  /** How the game master stands, as the bridge connected last told it; off without one. */
+  private readonly gmRun = signal<GmRun>('off');
 
   /** Where the link stands. */
   readonly state = signal<AgentLinkState>({ kind: 'idle' });
@@ -74,8 +105,33 @@ export class AiLinkService {
   readonly port = signal(AGENT_BRIDGE_PORT);
   /** What the person at the seat lets the AI do; a seat that watches lets it read only, whatever this says. */
   readonly scope = signal<AgentScope>('read');
+  /** Whether everyone's chat shows the AI typing while it is at work on the room. */
+  readonly typing = signal(true);
   /** What a bridge running the game master tells of itself. */
   readonly gmHeard = new Subject<GmBridgeMessage>();
+  /** Whether a game master runs through the bridge connected, which then tells how it stands. */
+  readonly gmRuns = computed(() => this.state().kind === 'connected' && this.gmRun() !== 'off');
+  /**
+   * What the AI does now: from the calls it makes, or while a game master runs, as the bridge tells it,
+   * thinking at work and waiting for its turn waiting. Nothing while unconnected.
+   */
+  readonly activity = computed<AgentActivityState>(() => {
+    if (this.state().kind !== 'connected') return IDLE;
+    const calls = this.calls.state();
+    switch (this.gmRun()) {
+      case 'off':
+        return calls;
+      case 'waiting':
+        return { kind: 'waiting', tool: null, changing: false };
+      case 'thinking':
+        return { kind: 'working', tool: calls.tool, changing: calls.changing };
+    }
+  });
+  /** Whether everyone's chat is shown the AI typing now. */
+  private readonly showsTyping = computed(() => {
+    const activity = this.activity();
+    return this.typing() && activity.kind === 'working' && activity.changing;
+  });
   /**
    * What the AI was let do before a game master was let change the room, to give back once it stops:
    * kept with the link, so a page opened again while it runs still gives it back.
@@ -95,14 +151,20 @@ export class AiLinkService {
     this.port.set(stored.port);
     this.scope.set(stored.scope);
     this.lentFrom = stored.lentFrom;
+    this.typing.set(stored.typing);
     effect(() => {
       const cursor = PeerCursor.myCursor;
       if (cursor) this.objectChange.versionOf(cursor.identifier)();
       this.permission.role();
       untracked(() => this.client?.tellSeat());
     });
+    effect(() => {
+      const shows = this.showsTyping();
+      untracked(() => (shows ? this.startTyping() : this.stopTyping()));
+    });
     inject(DestroyRef).onDestroy(() => {
       this.stopRetrying();
+      this.stopTyping();
       this.client?.close();
     });
   }
@@ -138,6 +200,7 @@ export class AiLinkService {
         if (this.client !== client) return;
         if (message.type === 'gm.status') {
           this.gmLatest = { ...this.gmLatest, status: message.status };
+          this.heardRun(message.status.run);
           // With nobody here keeping the game master: what one was lent is given back once none runs,
           // and one found running, as on a page opened again, gets its panel, which hands it what happens.
           // No panel of it stands then either, as a panel makes its keeper as it opens.
@@ -164,6 +227,8 @@ export class AiLinkService {
     client.close();
     this.tools.release();
     this.state.set({ kind: 'idle' });
+    this.calls.reset();
+    this.gmRun.set('off');
     if (wasConnected) this.tellRoom('feature.aiLink.notice.ended');
   }
 
@@ -235,10 +300,72 @@ export class AiLinkService {
     this.store();
   }
 
+  /** Lets everyone's chat show the AI typing while it is at work, or not, as this browser keeps it. */
+  setTyping(typing: boolean): void {
+    this.typing.set(typing);
+    this.store();
+  }
+
+  /**
+   * Takes in how the game master stands, as the bridge tells it. A turn ending ends the while the AI
+   * counts as at work after its last call, and the tool it called last, as calling a wait would.
+   */
+  private heardRun(run: GmRun): void {
+    if (this.gmRun() === 'thinking' && run !== 'thinking') this.calls.backToWaiting();
+    this.gmRun.set(run);
+  }
+
+  /** Shows the AI typing from now, and again before the chat lets the last showing go, until stopped. */
+  private startTyping(): void {
+    if (this.typingTimer !== null) return;
+    this.tellTyping();
+    this.typingTimer = setInterval(() => this.tellTyping(), WRITING_NOTICE_KEEP_MS);
+  }
+
+  private stopTyping(): void {
+    if (this.typingTimer !== null) clearInterval(this.typingTimer);
+    this.typingTimer = null;
+  }
+
+  /** Shows the AI typing where it would speak now, to the one it whispered to alone where it did. */
+  private tellTyping(): void {
+    const voice = this.voiceNow();
+    if (!voice) return;
+    const sendTo = writingNoticePeerOf(voice.to);
+    if (sendTo !== null) this.writingNotice.tell(voice.tab, sendTo, voice.speaker);
+  }
+
+  /**
+   * Where the AI would speak now, as it last spoke, to the seat it whispered to if it did, or before
+   * it has, the seat itself in the tab the seat would speak in by default (as send_chat takes it), to
+   * the whole tab; null for a tab this seat may not speak in, where the chat box shows nobody typing
+   * either. A piece the seat may no longer speak as (`RolePermissionService.canSpeakAs`) gives way to
+   * the seat itself, as the chat box offers no such piece to speak as.
+   */
+  private voiceNow(): AgentVoice | null {
+    const said = this.calls.voice();
+    let tab: unknown;
+    try {
+      tab = said ? this.objectStore.get(said.tab) : this.injector.get(AgentReadTools).tab('');
+    } catch {
+      return null;
+    }
+    if (!(tab instanceof ChatTab) || !canRoleSpeakTab(tab, PeerCursor.myRole)) return null;
+    const seat = PeerCursor.myCursor?.identifier ?? '';
+    const piece = said ? this.objectStore.get(said.speaker) : null;
+    const speaker =
+      piece instanceof GameCharacter && !this.permission.canSpeakAs(piece) ? seat : (said?.speaker ?? seat);
+    return { tab: tab.identifier, speaker, to: said?.to ?? '' };
+  }
+
   private become(client: AgentBridgeClient, state: AgentLinkState): void {
     if (this.client !== client) return;
     const was = this.state().kind;
     this.state.set(state);
+    if (state.kind !== 'connected') {
+      this.calls.reset();
+      this.gmRun.set('off');
+    }
     if (state.kind === 'connected' && was !== 'connected') {
       this.tellRoom(
         this.seat().scope === 'write' ? 'feature.aiLink.notice.startedWrite' : 'feature.aiLink.notice.startedRead'
@@ -276,7 +403,7 @@ export class AiLinkService {
   private store(): void {
     writeLocal(
       STORAGE_KEYS.aiLink,
-      JSON.stringify({ port: this.port(), scope: this.scope(), lentFrom: this.lentFrom })
+      JSON.stringify({ port: this.port(), scope: this.scope(), lentFrom: this.lentFrom, typing: this.typing() })
     );
   }
 }

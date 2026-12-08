@@ -129,6 +129,17 @@ describe('the chat editor', () => {
     expect(editor.text()).toBe('《battle》');
   });
 
+  it('writes a look picked after 《 as the words of its token, taking up the closing bracket, and makes no chip of it', async () => {
+    const editor = offering({ looks: ['見た目:毒'] }, '《》', 1);
+    type(editor, '見');
+    await new Promise((resolve) => setTimeout(resolve));
+
+    press(editor, { key: 'Enter' });
+
+    expect(editor.text()).toBe('《見た目:毒》');
+    expect(parent.querySelector('[data-chip="effect"]')).toBeNull();
+  });
+
   /** Has the editor told that a word was just made with an input method, as the browser tells it. */
   function wordMade(editor: ChatEditorField, word: string): void {
     editor.editor.view.dom.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: word }));

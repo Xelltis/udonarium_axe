@@ -88,6 +88,7 @@ import {
   wordsAt,
   wordsOf,
 } from '@axe/features/tabletop/white-board/white-board-scene';
+import { otherWindowPage } from '@axe/testing/other-window-page';
 
 const style = { color: '#112233', width: 5, fontSize: 20 };
 
@@ -1207,6 +1208,17 @@ describe('isTypingKey()', () => {
 
   it('holds every key back while an input method is still composing', () => {
     expect(isTypingKey(document.createElement('canvas'), true)).toBe(true);
+  });
+
+  it('leaves a key pressed into a box to the box in a window the board was taken out into', () => {
+    const other = otherWindowPage();
+    try {
+      expect(isTypingKey(other.page.createElement('input'), false)).toBe(true);
+      expect(isTypingKey(other.page.createElement('textarea'), false)).toBe(true);
+      expect(isTypingKey(other.page.createElement('canvas'), false)).toBe(false);
+    } finally {
+      other.restore();
+    }
   });
 });
 

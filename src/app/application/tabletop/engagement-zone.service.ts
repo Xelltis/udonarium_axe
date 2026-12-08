@@ -153,7 +153,7 @@ export class EngagementZoneService {
       this.objectChange.collectionOf(EngagementZone.aliasName)();
       this.objectChange.collectionOf(Party.aliasName)();
       const table = this.tableSelecter.viewTable;
-      if (table) this.objectChange.versionOf(table.identifier)();
+      if (table) this.objectChange.trackFieldsAndMembers(table.identifier);
       for (const zone of zonesOn(table)) this.objectChange.versionOf(zone.identifier)();
       for (const piece of this.objectStore.getObjects<GameCharacter>(GameCharacter)) {
         this.objectChange.versionOf(piece.identifier)();

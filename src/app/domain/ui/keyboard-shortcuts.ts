@@ -1,5 +1,4 @@
-import { PeerRole } from '@axe/domain/peer/peer-role';
-import { isAudienceOffered, MenuAudience } from '@axe/domain/ui/menu-command';
+import { isAudienceOffered, MenuAudience, MenuSeat } from '@axe/domain/ui/menu-command';
 
 /** Where a key does what it does: on the table, in the hotbar, inside one of the editors, and so on. */
 export const SHORTCUT_SCOPES = [
@@ -104,6 +103,10 @@ export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcut[] = [
   ]),
   line('tabletop', 'target', [['T']], { probe: { key: 't', command: 'target' } }),
   line('tabletop', 'clearTargets', [['Shift', 'T']], { probe: { key: 'T', shift: true, command: 'clearTargets' } }),
+  line('tabletop', 'targetAll', [['Alt', 'T']], { probe: { key: '†', code: 'KeyT', alt: true, command: 'targetAll' } }),
+  line('tabletop', 'targetSide', [['Alt', 'Shift', 'T']], {
+    probe: { key: 'ˇ', code: 'KeyT', alt: true, shift: true, command: 'targetSide' },
+  }),
   line('tabletop', 'nextTarget', [['Tab'], ['Shift', 'Tab']], { probe: { key: 'Tab', command: 'nextTarget' } }),
   line('tabletop', 'disclosure', [['G']], { audience: 'playing', probe: { key: 'g', command: 'toggleDisclosure' } }),
   line('tabletop', 'ruler', [['M']], { audience: 'playing', probe: { key: 'm', command: 'toggleRuler' } }),
@@ -120,6 +123,7 @@ export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcut[] = [
   line('selection', 'turnHandle', [], { audience: 'playing', pointer: 'drag' }),
   line('selection', 'rollHandle', [], { audience: 'playing', pointer: 'drag' }),
   line('selection', 'standUpright', [], { audience: 'playing', pointer: 'doubleClick' }),
+  line('selection', 'openSheet', [], { audience: 'playing', pointer: 'doubleClick' }),
 
   line('hotbar', 'fire', [['1〜0']], {
     audience: 'playing',
@@ -176,6 +180,10 @@ export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcut[] = [
   line('firstPerson', 'target', [['T']], { probe: { code: 'KeyT', command: 'target' } }),
   line('firstPerson', 'clearTargets', [['Shift', 'T']], {
     probe: { code: 'KeyT', shift: true, command: 'clearTargets' },
+  }),
+  line('firstPerson', 'targetAll', [['Alt', 'T']], { probe: { code: 'KeyT', alt: true, command: 'targetAll' } }),
+  line('firstPerson', 'targetSide', [['Alt', 'Shift', 'T']], {
+    probe: { code: 'KeyT', alt: true, shift: true, command: 'targetSide' },
   }),
   line('firstPerson', 'cast', [['Enter']], {
     audience: 'playing',
@@ -313,7 +321,8 @@ export interface ShortcutSituation {
   openScopes: readonly ShortcutScope[];
   /** The grid of the table being looked at. */
   grid: 'square' | 'hex';
-  role: PeerRole;
+  /** Who is looking, which leaves off the lines for what they are not offered. */
+  seat: MenuSeat;
 }
 
 const ON_THE_TABLE: readonly ShortcutScope[] = ['tabletop', 'selection', 'hotbar', 'chat', 'global'];
@@ -335,7 +344,7 @@ export function shortcutSheetSections(situation: ShortcutSituation): ShortcutShe
       shortcuts: keyboardShortcutsOf(scope).filter(
         (shortcut) =>
           (shortcut.grid == null || shortcut.grid === situation.grid) &&
-          isAudienceOffered(shortcut.audience ?? 'anyone', situation.role)
+          isAudienceOffered(shortcut.audience ?? 'anyone', situation.seat)
       ),
     }))
     .filter((section) => section.shortcuts.length > 0);

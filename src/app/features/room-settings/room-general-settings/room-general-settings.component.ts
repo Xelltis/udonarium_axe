@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 import { FormsModule } from '@angular/forms';
 import { DiceBotCatalogService } from '@axe/application/dice/dice-bot-catalog.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { HAND_REVEALS, type HandReveal } from '@axe/domain/card/hand-reveal';
 import {
   ControllerResourcePick,
   controllerShowsResource,
@@ -13,25 +15,28 @@ import { type ResourceCatalogEntry, resourceCatalogOf } from '@axe/domain/charac
 import { DataSummarySetting } from '@axe/domain/data/data-summary-setting';
 import { DICE_STAGES, DiceStage } from '@axe/domain/dice/dice-3d/dice-stage';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
+import { matchesDiceBotSearch } from '@axe/domain/dice/dice-bot-search';
 import { RoomSettingsAccessService } from '@axe/features/room-settings/room-settings-access.service';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { TranslocoModule } from '@jsverse/transloco';
-import { NgOptionComponent, NgSelectComponent } from '@ng-select/ng-select';
+import { NgSelectComponent } from '@ng-select/ng-select';
 
 /**
  * The general part of the room settings: the dice the room rolls with and where they tumble, the
- * bubbles over the pieces, and the items the remotes show. Only the master changes any of them.
+ * bubbles over the pieces, how the cards held in hands are shown, and the items the remotes show.
+ * Only the master changes any of them.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'room-general-settings',
   templateUrl: './room-general-settings.component.html',
   host: { class: 'contents' },
-  imports: [FormsModule, NgSelectComponent, NgOptionComponent, NgSelectWindowDirective, TranslocoModule],
+  imports: [FormsModule, NgSelectComponent, NgSelectWindowDirective, TranslocoModule],
 })
 export class RoomGeneralSettingsComponent {
   private readonly access = inject(RoomSettingsAccessService);
   private readonly objectStore = inject(ObjectStore);
+  private readonly vision = inject(VisionService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly diceBotCatalog = inject(DiceBotCatalogService);
 
@@ -41,6 +46,9 @@ export class RoomGeneralSettingsComponent {
   get diceBotInfos() {
     return this.diceBotCatalog.infos();
   }
+
+  /** How the dice bot selector finds a game system from what is typed into it. */
+  readonly searchDiceBot = matchesDiceBotSearch;
 
   /** The dice bot everyone joining the room starts on. */
   readonly defaultDiceBot = this.access.setting('defaultDiceBot');
@@ -62,19 +70,26 @@ export class RoomGeneralSettingsComponent {
   /** Whether what a character says shows in a bubble over its piece. */
   readonly speechBubbles = this.access.setting('speechBubblesEnabled');
 
+  /** The ways the room can show the cards held in hands. */
+  readonly handReveals: readonly HandReveal[] = HAND_REVEALS;
+
+  /** How the room shows the cards held in hands; taking another way turns every card held to match. */
+  readonly handReveal = this.access.setting('handReveal');
+
   /**
    * Every value and resource the pieces in the room carry, by name, which is what a remote could
    * offer to show.
    *
-   * It is the list a remote builds its buttons from, taken over every piece rather than the ones
-   * being worked on, so an item only an enemy in the graveyard carries can be picked too.
+   * It is the list a remote builds its buttons from, taken over every piece this reader may be
+   * shown in a list rather than the ones being worked on, so an item only an enemy in the graveyard
+   * carries can be picked too, and one only a piece kept from their sight carries is not given away.
    */
   readonly controllerResourceChoices = computed<ResourceCatalogEntry[]>(() => {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
-    this.objectChange.collectionOf('data')();
     this.objectChange.versionOf(DataSummarySetting.instance.identifier)();
-    const characters = this.objectStore.getObjects(GameCharacter);
-    for (const character of characters) this.objectChange.versionOf(character.identifier)();
+    const all = this.objectStore.getObjects<GameCharacter>(GameCharacter);
+    for (const character of all) this.objectChange.versionOf(character.identifier)();
+    const characters = all.filter((character) => this.vision.mayBeListed(character));
     return resourceCatalogOf(characters, { listFirst: DataSummarySetting.instance.dataTags });
   });
 

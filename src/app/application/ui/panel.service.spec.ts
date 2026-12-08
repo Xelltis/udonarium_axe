@@ -4,6 +4,7 @@ import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { PanelFrame, PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { Logger } from '@axe/core/logging/logger';
+import { GameObject } from '@axe/core/sync/game-object';
 
 class DummyBodyComponent {}
 
@@ -29,6 +30,7 @@ function setupOpenMocks(initialChildState?: Partial<PanelService>) {
   const setInitialRotation = vi.fn();
   const destroy = vi.fn();
   let destroyCallback: (() => void) | undefined;
+  const frameGone: (() => void)[] = [];
   let self: { destroy: () => void } | null = null;
 
   const panelComponentRef = {
@@ -51,6 +53,7 @@ function setupOpenMocks(initialChildState?: Partial<PanelService>) {
     },
     setInput,
     destroy,
+    onDestroy: (callback: () => void) => frameGone.push(callback),
   } as unknown as ComponentRef<{ openTab: () => ComponentRef<DummyBodyComponent> }>;
 
   const parentViewContainerRef = {
@@ -69,6 +72,7 @@ function setupOpenMocks(initialChildState?: Partial<PanelService>) {
     destroy,
     bodyInstance,
     runDestroyCallback: () => destroyCallback?.(),
+    takeFrameDown: () => frameGone.splice(0).forEach((gone) => gone()),
   };
 }
 
@@ -260,6 +264,22 @@ describe('PanelService', () => {
     expect(bringForward).toHaveBeenCalledExactlyOnceWith(service);
   });
 
+  it('reads whether it is folded and shrunk to its content from the frame it stands in, as that frame changes and as it moves to another', () => {
+    const service = newPanelService();
+    const folded = signal(false);
+    const shrunk = signal(true);
+    expect([service.isMinimized(), service.isShrunk()]).toEqual([false, false]);
+
+    service.attachTo({ isFolded: folded, isShrunk: shrunk } as unknown as PanelFrame);
+    expect([service.isMinimized(), service.isShrunk()]).toEqual([false, true]);
+    folded.set(true);
+    shrunk.set(false);
+    expect([service.isMinimized(), service.isShrunk()]).toEqual([true, false]);
+
+    service.attachTo({ isFolded: () => false, isShrunk: () => true } as unknown as PanelFrame);
+    expect([service.isMinimized(), service.isShrunk()]).toEqual([false, true]);
+  });
+
   describe('the panels standing', () => {
     it('counts a panel among them from when it opens until its content goes, by the name it is opened again by', () => {
       const { service, childPanelService, parentViewContainerRef, runDestroyCallback } = setupOpenMocks();
@@ -306,6 +326,29 @@ describe('PanelService', () => {
       childPanelService.attachTo(elsewhere);
       expect(frames()).toContain(elsewhere);
       runDestroyCallback();
+    });
+  });
+
+  describe('the frames standing in a layer', () => {
+    it('finds the frame a panel was opened in, in the layer it was put up in, until the frame goes', () => {
+      const { service, panelComponentRef, parentViewContainerRef, takeFrameDown } = setupOpenMocks();
+
+      service.open(DummyBodyComponent, undefined, parentViewContainerRef);
+
+      expect(service.framesIn(parentViewContainerRef)).toEqual([panelComponentRef.instance]);
+      takeFrameDown();
+      expect(service.framesIn(parentViewContainerRef)).toEqual([]);
+    });
+
+    it('finds a frame put up with nothing in it, and none in a layer it was not put up in', () => {
+      const { service, panelComponentRef, parentViewContainerRef, takeFrameDown } = setupOpenMocks();
+      const elsewhere = { length: 0 } as unknown as ViewContainerRef;
+
+      service.openFrame(undefined, parentViewContainerRef);
+
+      expect(service.framesIn(parentViewContainerRef)).toEqual([panelComponentRef.instance]);
+      expect(service.framesIn(elsewhere)).toEqual([]);
+      takeFrameDown();
     });
   });
 
@@ -551,40 +594,32 @@ describe('PanelService', () => {
       expect(service.hasSingle('slot-editor')).toBe(false);
     });
 
-    it('opens nothing for what is no longer wanted once it arrives', async () => {
+    it('opens nothing about a thing gone from the room by the time it arrives', async () => {
       const service = newPanelService();
       const opened = vi.spyOn(service, 'open').mockReturnValue({} as never);
-      let wanted = true;
 
-      service.openLazy(() => Promise.resolve(DummyPanelBodyComponent), { stillWanted: () => wanted });
-      wanted = false;
+      service.openLazy(() => Promise.resolve(DummyPanelBodyComponent), { about: new GameObject() });
       await Promise.resolve();
       await Promise.resolve();
 
       expect(opened).not.toHaveBeenCalled();
     });
 
-    it('lets the name go of what is no longer wanted once it arrives, so the next ask can open', async () => {
+    it('lets the name go of a panel about what is gone once it arrives, so the next ask can open', async () => {
       const service = newPanelService();
       const opened = vi.spyOn(service, 'open').mockReturnValue({} as never);
-      let wanted = true;
 
       service.openLazy(() => Promise.resolve(DummyPanelBodyComponent), {
         single: 'gone-piece',
-        stillWanted: () => wanted,
+        about: new GameObject(),
       });
-      wanted = false;
       await Promise.resolve();
       await Promise.resolve();
 
       expect(opened).not.toHaveBeenCalled();
       expect(service.hasSingle('gone-piece')).toBe(false);
 
-      wanted = true;
-      service.openLazy(() => Promise.resolve(DummyPanelBodyComponent), {
-        single: 'gone-piece',
-        stillWanted: () => wanted,
-      });
+      service.openLazy(() => Promise.resolve(DummyPanelBodyComponent), { single: 'gone-piece' });
       await Promise.resolve();
       await Promise.resolve();
 

@@ -150,6 +150,20 @@ function buildScalarSection(record: Record<string, unknown>, handled: Set<string
 }
 
 /**
+ * What every character from that service has in common, whatever the system: the name under the
+ * first of the usual keys that holds one, the colour and the summary as the notes.
+ *
+ * The general reading and the system profiles start from this, so a profile carries the same.
+ */
+export function ytsheetCharacterOf(record: Record<string, unknown>): ImportedCharacter {
+  const character = createEmptyImportedCharacter('ytsheet');
+  character.name = resolveName(record);
+  character.color = normalizeHexColor(record['color']);
+  character.memo = asString(record['sheetDescriptionM']);
+  return character;
+}
+
+/**
  * Reads a character from that service into the imported model without a system-specific profile.
  *
  * Keys shaped as a family, a number and a field, such as `weapon1Name`, gather into a section per
@@ -160,10 +174,7 @@ export function parseYtsheetCharacter(parsed: unknown): ImportedCharacter | null
   if (!isYtsheetCharacter(parsed)) return null;
   const record = parsed as Record<string, unknown>;
 
-  const character = createEmptyImportedCharacter('ytsheet');
-  character.name = resolveName(record);
-  character.color = normalizeHexColor(record['color']);
-  character.memo = asString(record['sheetDescriptionM']);
+  const character = ytsheetCharacterOf(record);
 
   const handled = new Set<string>([...NAME_KEYS, 'color']);
   const familySections = buildFamilySections(record, handled);

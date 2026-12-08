@@ -22,6 +22,8 @@ export interface MovableSetup<T extends TabletopObject> {
   readonly freeOfGrid?: (t: T) => boolean;
   /** Where the piece turns about, for one that does not turn about its middle; see {@link RotableOption}. */
   readonly turnsAbout?: (t: T) => TurnAbout | null;
+  /** Whether the piece lies on the floor alone; see `MovableOption.floorOnly`. */
+  readonly floorOnly?: boolean;
 }
 
 function applyMovableOption<T extends TabletopObject>(
@@ -40,6 +42,7 @@ function applyMovableOption<T extends TabletopObject>(
     layerName: opts.layerName,
     footprint: opts.footprint ? () => opts.footprint!(piece) : undefined,
     freeOfGrid: opts.freeOfGrid ? () => opts.freeOfGrid!(piece) : undefined,
+    floorOnly: opts.floorOnly,
   });
 }
 

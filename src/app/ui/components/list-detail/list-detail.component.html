@@ -1,0 +1,34 @@
+<div
+  data-testid="list-detail"
+  class="grid h-full overflow-hidden"
+  [ngClass]="
+    stacked()
+      ? 'grid-cols-1 grid-rows-[auto_minmax(0,1fr)]'
+      : 'narrow:grid-cols-1 grid-cols-[var(--list-detail-width)_minmax(0,1fr)]'
+  "
+  [style.--list-detail-width.px]="listWidth()"
+>
+  <div
+    data-testid="list-detail-list"
+    class="flex min-h-0 flex-col overflow-hidden *:min-h-0 *:flex-1"
+    [ngClass]="{ 'narrow:hidden': detailShown() && !stacked() }"
+  >
+    <ng-content select="[uiList]" />
+  </div>
+  <div
+    data-testid="list-detail-detail"
+    class="flex min-h-0 flex-col overflow-hidden *:[[uiDetail]]:min-h-0 *:[[uiDetail]]:flex-1"
+    [ngClass]="{ 'narrow:hidden': !detailShown() && !stacked() }"
+  >
+    <button
+      type="button"
+      data-testid="list-detail-back"
+      [ngClass]="{ 'narrow:flex': !stacked() }"
+      class="border-ui-border-panel bg-ui-panel text-ui-text hover:text-ui-accent hidden shrink-0 cursor-pointer items-center gap-1 border-0 border-b border-solid px-2.5 py-1.5 text-left text-[12px]"
+      (click)="showList()"
+    >
+      <i class="material-icons text-[16px]!">arrow_back</i>{{ 'common.button.back' | transloco }}
+    </button>
+    <ng-content select="[uiDetail]" />
+  </div>
+</div>

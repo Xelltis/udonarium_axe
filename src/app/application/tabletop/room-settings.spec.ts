@@ -1,7 +1,14 @@
 import { ROOM_SETTINGS, type RoomSettingSources } from '@axe/application/tabletop/room-settings';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { Card, CardState } from '@axe/domain/card/card';
+import { handLocationOf } from '@axe/domain/card/hand-location';
 import { Config } from '@axe/domain/peer/config';
-import { resolveRoomRules, ROOM_RULE_DEFAULTS, type RoomRules } from '@axe/domain/tabletop/room-rules';
+import {
+  resolveRoomRules,
+  ROOM_RULE_DEFAULTS,
+  ROOM_RULE_GROUPS,
+  type RoomRules,
+} from '@axe/domain/tabletop/room-rules';
 import { resolveZoneRules } from '@axe/domain/tabletop/zone/zone-rules';
 
 describe('ROOM_SETTINGS', () => {
@@ -11,6 +18,7 @@ describe('ROOM_SETTINGS', () => {
       config: () => Config.instance,
       rules: (): RoomRules => resolveRoomRules(Config.instance.roomRuleAnswers, { zocRange: 3 }),
       zone: () => resolveZoneRules(Config.instance.zoneRuleAnswers),
+      cards: () => ObjectStore.instance.getObjects<Card>(Card),
     };
   }
 
@@ -34,6 +42,15 @@ describe('ROOM_SETTINGS', () => {
     expect(readRaw.map((setting) => setting.key)).toEqual([]);
   });
 
+  it('lets whoever may edit the table write every rule of movement', () => {
+    const movement: readonly string[] = ROOM_RULE_GROUPS.moveRange;
+    const offered = Object.values(ROOM_SETTINGS).filter((setting) => movement.includes(setting.key));
+    const kept = offered.filter((setting) => setting.writer !== 'table');
+
+    expect(offered.map((setting) => setting.key)).toContain('moveRounding');
+    expect(kept.map((setting) => setting.key)).toEqual([]);
+  });
+
   it('reads a rule still left to the table as the table has it, and writing it is the room answering', () => {
     const from = sources();
 
@@ -52,6 +69,46 @@ describe('ROOM_SETTINGS', () => {
     expect([ROOM_SETTINGS.moveStrict.source, ROOM_SETTINGS.moveStrict.read(from)]).toEqual(['config', true]);
   });
 
+  it('keeps the resources every piece shows as bars in the room, for the master to write as typed', () => {
+    const from = sources();
+
+    ROOM_SETTINGS.pieceGaugeNames.write(from, 'HP, MP');
+
+    expect([
+      ROOM_SETTINGS.pieceGaugeNames.writer,
+      ROOM_SETTINGS.pieceGaugeNames.source,
+      ROOM_SETTINGS.pieceGaugeNames.read(from),
+    ]).toEqual(['shared', 'config', 'HP, MP']);
+  });
+
+  it('keeps whether guests may react in the room, off until the master turns it on', () => {
+    const from = sources();
+    const read = () => [ROOM_SETTINGS.guestReactions.read(from), Config.playLimitsInRoom().guestReactions];
+    expect([ROOM_SETTINGS.guestReactions.writer, ROOM_SETTINGS.guestReactions.source]).toEqual(['shared', 'config']);
+    expect(read()).toEqual([false, false]);
+
+    ROOM_SETTINGS.guestReactions.write(from, true);
+    expect(read()).toEqual([true, true]);
+
+    ROOM_SETTINGS.guestReactions.write(from, false);
+    expect(read()).toEqual([false, false]);
+  });
+
+  it('keeps each limit on the players in the room, off until the master turns it on', () => {
+    const from = sources();
+    for (const key of ['plOwnPiecesOnly', 'boardByMaster', 'plMakesNothing'] as const) {
+      const read = () => [ROOM_SETTINGS[key].read(from), Config.playLimitsInRoom()[key]];
+      expect([key, ROOM_SETTINGS[key].writer, ROOM_SETTINGS[key].source]).toEqual([key, 'shared', 'config']);
+      expect([key, ...read()]).toEqual([key, false, false]);
+
+      ROOM_SETTINGS[key].write(from, true);
+      expect([key, ...read()]).toEqual([key, true, true]);
+
+      ROOM_SETTINGS[key].write(from, false);
+      expect([key, ...read()]).toEqual([key, false, false]);
+    }
+  });
+
   it('starts a table turned over to cells again at one cell a cell', () => {
     const from = sources();
     ROOM_SETTINGS.cellDistanceUnit.write(from, 'metre');
@@ -60,5 +117,35 @@ describe('ROOM_SETTINGS', () => {
     ROOM_SETTINGS.cellDistanceUnit.write(from, 'cell');
 
     expect([Config.instance.cellDistanceUnit, Config.instance.cellDistance]).toEqual(['cell', 1]);
+  });
+
+  describe('how the room shows the cards held in hands', () => {
+    function cardAt(location: string, state: CardState): Card {
+      const card = Card.create('カード', 'front.webp', 'back.webp');
+      card.setLocation(location);
+      card.state = state;
+      return card;
+    }
+
+    it('is the master’s to change, and each holder chooses until the room says otherwise', () => {
+      expect([ROOM_SETTINGS.handReveal.writer, ROOM_SETTINGS.handReveal.read(sources())]).toEqual(['shared', 'each']);
+    });
+
+    it('turns every card already held to match the way taken, and leaves the table alone', () => {
+      const from = sources();
+      const mine = cardAt(handLocationOf('me'), CardState.BACK);
+      const shown = cardAt(handLocationOf('other'), CardState.FRONT);
+      const onTable = cardAt('table', CardState.BACK);
+      const faces = () => [mine.isFront, shown.isFront, onTable.isFront];
+
+      ROOM_SETTINGS.handReveal.write(from, 'all');
+      expect([ROOM_SETTINGS.handReveal.read(from), ...faces()]).toEqual(['all', true, true, false]);
+
+      ROOM_SETTINGS.handReveal.write(from, 'each');
+      expect([ROOM_SETTINGS.handReveal.read(from), ...faces()]).toEqual(['each', true, true, false]);
+
+      ROOM_SETTINGS.handReveal.write(from, 'none');
+      expect([ROOM_SETTINGS.handReveal.read(from), ...faces()]).toEqual(['none', false, false, false]);
+    });
   });
 });

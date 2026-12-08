@@ -1,13 +1,21 @@
 import { VolumeType } from '@axe/core/storage/audio-output';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
+import type { ObjectContext } from '@axe/core/sync/game-object';
 import { InnerXml } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { BattleSettings, readBattleSettings, writeBattleSettings } from '@axe/domain/battle/battle-settings';
+import {
+  BattleSettings,
+  DEFAULT_BATTLE_SETTINGS,
+  readBattleSettings,
+  writeBattleSettings,
+} from '@axe/domain/battle/battle-settings';
+import { asHandReveal, DEFAULT_HAND_REVEAL, type HandReveal } from '@axe/domain/card/hand-reveal';
 import {
   ControllerResourcePick,
   readControllerResourcePick,
   writeControllerResourcePick,
 } from '@axe/domain/character/controller-resource-pick';
+import { NO_PIECE_GAUGE_NAMES, PieceGaugeNames, readPieceGaugeNames } from '@axe/domain/character/piece-gauge';
 import { readStampRules, StampRules, writeStampRules } from '@axe/domain/chat/stamp-rules';
 import { readSystemNotices, SystemNoticeRoutes, writeSystemNotices } from '@axe/domain/chat/system-notices';
 import { asDiceStage, DiceStage } from '@axe/domain/dice/dice-3d/dice-stage';
@@ -30,7 +38,9 @@ import {
   writeRoomVolumes,
 } from '@axe/domain/media/room-volumes';
 import { CONFIG_RULE_ANSWERS, withRuleAnswers, zoneRuleAnswersOf } from '@axe/domain/peer/config-rule-answers';
+import { type PlayLimits, readPlayLimits } from '@axe/domain/peer/play-limits';
 import { allowsDiagonal, asDiagonalMove, DiagonalMove } from '@axe/domain/tabletop/move/diagonal-move';
+import { asMoveRounding, MoveRounding } from '@axe/domain/tabletop/move/move-rounding';
 import {
   readRuleFlag,
   readRuleText,
@@ -79,6 +89,15 @@ export class Config extends withRuleAnswers() implements InnerXml {
   @SyncVar('_turnSignal') private _turnSignal: string = '';
   @SyncVar('_turnTick') private _turnTick: string = '';
   @SyncVar('_resourceSliderDefault') private _resourceSliderDefault: string = '';
+  @SyncVar('_pieceGaugeNames') private _pieceGaugeNames: string = '';
+  @SyncVar('_handReveal') private _handReveal: string = '';
+
+  // What the room keeps its players and guests to. None has a starting value, so a room that never
+  // set one writes none of them, as a room saved before there were any reads.
+  @SyncVar('_plOwnPiecesOnly') private _plOwnPiecesOnly!: string;
+  @SyncVar('_boardByMaster') private _boardByMaster!: string;
+  @SyncVar('_plMakesNothing') private _plMakesNothing!: string;
+  @SyncVar('_guestReactions') private _guestReactions!: string;
 
   // How the round is taken, which is the room's own decision rather than a table's.
   @SyncVar('_turnOrderMode') private _turnOrderMode: string = '';
@@ -95,6 +114,7 @@ export class Config extends withRuleAnswers() implements InnerXml {
   @SyncVar('_moveRangeElementNames') protected _moveRangeElementNames: string = '';
   @SyncVar('_moveDiagonally') private _moveDiagonally: string = '';
   @SyncVar('_diagonalMove') private _diagonalMove: string = '';
+  @SyncVar('_moveRounding') private _moveRounding: string = '';
   @SyncVar('_piecesShareCells') protected _piecesShareCells: string = '';
   @SyncVar('_samePartyPassage') protected _samePartyPassage: string = '';
   @SyncVar('_otherPartyPassage') protected _otherPartyPassage: string = '';
@@ -428,6 +448,105 @@ export class Config extends withRuleAnswers() implements InnerXml {
     this._resourceSliderDefault = shown ? '1' : '';
   }
 
+  /**
+   * The names of the resources every piece shows as a bar over its head, separated by commas as the
+   * room writes them, or empty where it names none and each sheet says for itself.
+   *
+   * A room saved before it could name any, and an attribute that comes in empty, read as empty.
+   * Whatever another version wrote is read as the text it is.
+   */
+  get pieceGaugeNames(): string {
+    return `${this._pieceGaugeNames ?? ''}`;
+  }
+  set pieceGaugeNames(names: string) {
+    this._pieceGaugeNames = `${names ?? ''}`;
+  }
+
+  private _pieceGaugeNamesRead: string | undefined;
+  private _pieceGaugeNameSet: PieceGaugeNames | undefined;
+  /** The same names, read once and kept until the room writes others, for every piece to look its resources up in. */
+  get pieceGaugeNameSet(): PieceGaugeNames {
+    const written = this.pieceGaugeNames;
+    if (this._pieceGaugeNameSet === undefined || this._pieceGaugeNamesRead !== written) {
+      this._pieceGaugeNamesRead = written;
+      this._pieceGaugeNameSet = readPieceGaugeNames(written);
+    }
+    return this._pieceGaugeNameSet;
+  }
+
+  /**
+   * The names the room shows as bars over every piece, as it stands, without making a config where
+   * the room has none yet.
+   */
+  static pieceGaugeNamesInRoom(): PieceGaugeNames {
+    return ObjectStore.instance.get<Config>('Config')?.pieceGaugeNameSet ?? NO_PIECE_GAUGE_NAMES;
+  }
+
+  /** What the room says about its battle stage, as it stands, without making a config where the room has none yet. */
+  static battleSettingsInRoom(): BattleSettings {
+    return ObjectStore.instance.get<Config>('Config')?.battleSettings ?? DEFAULT_BATTLE_SETTINGS;
+  }
+
+  /**
+   * How the room shows the cards held in hands: each holder choosing card by card, every card shown,
+   * or none. Each holder chooses in a room saved before there was a choice, in one sent by an older
+   * version that knows nothing of it, and for a word some other version wrote that this one does not
+   * know. That way is kept as nothing written, which every version reads alike.
+   */
+  get handReveal(): HandReveal {
+    return asHandReveal(this._handReveal);
+  }
+  set handReveal(reveal: HandReveal) {
+    const known = asHandReveal(reveal);
+    this._handReveal = known === DEFAULT_HAND_REVEAL ? '' : known;
+  }
+
+  /**
+   * Whether a player may move, rewrite and speak as only their own pieces and those nobody holds that
+   * are not the game master's. Each of the four limits the room may put on its players and guests
+   * (see `readPlayLimits`) is on only where `1` is written: a room saved before there were any, one
+   * sent by an older version, and an attribute that comes in empty or written another way all read
+   * as off.
+   */
+  get plOwnPiecesOnly(): boolean {
+    return this._plOwnPiecesOnly === '1';
+  }
+  set plOwnPiecesOnly(on: boolean) {
+    this._plOwnPiecesOnly = on ? '1' : '';
+  }
+
+  /** Whether only the game master may change the board: its terrain, masks, ground and the tables themselves. */
+  get boardByMaster(): boolean {
+    return this._boardByMaster === '1';
+  }
+  set boardByMaster(on: boolean) {
+    this._boardByMaster = on ? '1' : '';
+  }
+
+  /** Whether a player is offered nothing to make, past bringing in a character of their own and laying a range. */
+  get plMakesNothing(): boolean {
+    return this._plMakesNothing === '1';
+  }
+  set plMakesNothing(on: boolean) {
+    this._plMakesNothing = on ? '1' : '';
+  }
+
+  /** Whether a guest may put stamps on the lines they are shown, as every other role may. */
+  get guestReactions(): boolean {
+    return this._guestReactions === '1';
+  }
+  set guestReactions(on: boolean) {
+    this._guestReactions = on ? '1' : '';
+  }
+
+  /**
+   * The limits the room puts on its players and guests as they stand, without making a config where
+   * the room has none yet: none, before it has.
+   */
+  static playLimitsInRoom(): PlayLimits {
+    return readPlayLimits(ObjectStore.instance.get<Config>('Config'));
+  }
+
   /** How the round decides whose turn it is: by initiative, or side by side; anything unknown reads as the default. */
   get turnOrderMode(): TurnOrderMode {
     return asTurnOrderMode(this._turnOrderMode);
@@ -527,6 +646,21 @@ export class Config extends withRuleAnswers() implements InnerXml {
     this._moveDiagonally = writeRuleFlag(answer);
   }
 
+  /**
+   * What becomes of the part of a cell a move counted in cells leaves over, or nothing where the room
+   * has not said.
+   *
+   * A room saved before it could say, an attribute that comes in empty, and a word some other
+   * version wrote that this one does not know all read as nothing, which rounds down as every room
+   * always did.
+   */
+  get moveRounding(): MoveRounding | null {
+    return asMoveRounding(readRuleText(this._moveRounding));
+  }
+  set moveRounding(answer: MoveRounding | null) {
+    this._moveRounding = writeRuleText(answer);
+  }
+
   /** Every rule of play the room has been asked about, answered or not. */
   get roomRuleAnswers(): RoomRuleAnswers {
     const answers: Partial<Record<keyof RoomRuleAnswers, unknown>> = {};
@@ -569,15 +703,33 @@ export class Config extends withRuleAnswers() implements InnerXml {
   /**
    * Loading a saved room copies the saved settings onto the room's existing config and discards this copy.
    *
-   * This keeps a single config in the room rather than adding a second one from the save file.
+   * This keeps a single config in the room rather than adding a second one from the save file. The
+   * limits the room puts on its players and guests stay as they stand where the file says nothing of
+   * them, as a room saved before there were any says nothing: a game master who loads such a room in
+   * the middle of a game keeps the players to what they were kept to. A room is saved with a limit only
+   * while it is on, so a load turns a limit on and never off.
    */
   override parseInnerXml(element: Element) {
     const context = Config.instance.toContext();
-    context.syncData = this.toContext().syncData;
+    const loaded = this.toContext().syncData;
+    keepUnsaidPlayLimits(context.syncData, loaded);
+    context.syncData = loaded;
     Config.instance.apply(context);
     Config.instance.update();
 
     super.parseInnerXml.apply(Config.instance, [element]);
     this.destroy();
+  }
+}
+
+/** The attributes a room keeps its play limits in (see `PlayLimits`). */
+const PLAY_LIMIT_ATTRIBUTES = ['_plOwnPiecesOnly', '_boardByMaster', '_plMakesNothing', '_guestReactions'] as const;
+
+/** Writes into the settings read in each play limit the room has that they say nothing of. */
+function keepUnsaidPlayLimits(standing: ObjectContext['syncData'], loaded: ObjectContext['syncData']): void {
+  const kept = (standing['attributes'] ?? {}) as Record<string, unknown>;
+  const said = (loaded['attributes'] ??= {}) as Record<string, unknown>;
+  for (const name of PLAY_LIMIT_ATTRIBUTES) {
+    if (said[name] === undefined && kept[name] !== undefined) said[name] = kept[name];
   }
 }

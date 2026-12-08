@@ -1,6 +1,8 @@
 <div
   class="rounded-b-ui-lg absolute bottom-0 box-border w-full overflow-auto overscroll-contain"
   [class.static!]="contentMinimized()"
+  [attr.data-panel-narrow]="fit().narrow ? '' : null"
+  [attr.data-panel-low]="fit().low ? '' : null"
   [ngStyle]="{
     padding: padding(),
     top: top(),

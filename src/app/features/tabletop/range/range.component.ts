@@ -27,9 +27,8 @@ import { TransientPlacementService } from '@axe/application/tabletop/transient-p
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.service';
 import { panelOptionAt, type PointerPanelBox, sheetPanelBox, sheetPanelTitle } from '@axe/application/ui/sheet-panel';
-import { isInStore, ObjectStore } from '@axe/core/sync/object-store';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { PERF_RANGE_RENDER, perfCounters } from '@axe/core/util/perf-counters';
-import { collectDataElements } from '@axe/domain/data/data-element-tree';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
@@ -313,7 +312,6 @@ export class RangeComponent {
 
   private readonly _clipVersion = signal(0);
 
-  /** The table's grid cell size in pixels, which the range's length, width and altitude are measured in. */
   /**
    * The size of a square in px, which a range is counted and painted in: a cell, or several across
    * on a table that counts squares of several cells.
@@ -334,22 +332,18 @@ export class RangeComponent {
   constructor() {
     // input.required<RangeArea> guarded by _initialized to avoid NG0950 during construction.
     this.objectChange.onObjectChangedFor(
-      () => {
-        if (!this._initialized) return [];
-        const range = this.range();
-        return [
-          range.identifier,
-          ...collectDataElements(range.rootDataElement).map((element) => element.identifier),
-          range.followingCharacterIdentifier,
-          this.currentTable.identifier,
-        ];
-      },
+      () => (this._initialized ? [this.range().followingCharacterIdentifier, this.currentTable.identifier] : []),
       (e) => {
         if (!this._initialized) return;
         const range = this.range();
         if (e.identifier === range.followingCharacterIdentifier && e.isSendFromSelf) this.piecePlace.follow(range);
         this.setRange();
       },
+      this.destroyRef
+    );
+    this.objectChange.onTreeChangedFor(
+      () => (this._initialized ? [this.range().identifier] : []),
+      () => this.setRange(),
       this.destroyRef
     );
     pictureForCanvas({
@@ -460,7 +454,7 @@ export class RangeComponent {
         import('@axe/features/tabletop/range-docking-character/range-docking-character.component').then(
           (m) => m.RangeDockingCharacterComponent
         ),
-      { ...option, stillWanted: () => isInStore(range) },
+      { ...option, about: range },
       (component) => (component.tabletopObject = range)
     );
   }
@@ -499,6 +493,7 @@ export class RangeComponent {
     const option: PanelOption = {
       title: this.translateFn('feature.range.custom.editorTitle'),
       ...sheetPanelBox(coordinate, 640, 540),
+      about: range,
     };
     const { RangeShapeEditorComponent } = await import('@axe/features/range-shape-editor/range-shape-editor.component');
     const editor = this.panelService.open(RangeShapeEditorComponent, option);
@@ -523,7 +518,6 @@ export class RangeComponent {
       if (result.name) range.name = result.name;
       range.fitToPattern();
       this.objectChange.notifyChanged(range.identifier);
-      this.setRange();
     });
   }
 

@@ -10,15 +10,19 @@ import {
 } from '@angular/core';
 import { ActiveCharacterService } from '@axe/application/character/active-character.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
+import { ChatOfferSendRefusal } from '@axe/application/chat/chat-offer.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { SaveDataService } from '@axe/application/file/save-data.service';
+import { HotbarOfferService } from '@axe/application/hotbar/hotbar-offer.service';
 import { HotbarStoreService } from '@axe/application/hotbar/hotbar-store.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { HotbarPreferenceService } from '@axe/application/ui/hotbar-preference.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { transientSignal } from '@axe/application/ui/transient-signal';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
@@ -30,7 +34,7 @@ import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { FileArchiver } from '@axe/core/storage/file-archiver';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { selectControllableCharacters } from '@axe/domain/character/owned-characters';
+import { mayHandRound } from '@axe/domain/chat/chat-offer';
 import { Hotbar } from '@axe/domain/hotbar/hotbar';
 import { draftOfSlot, emptyHotbarSlotDraft, HotbarSlotDraft } from '@axe/domain/hotbar/hotbar-draft';
 import { findByReference } from '@axe/domain/hotbar/hotbar-reference';
@@ -53,7 +57,8 @@ import { hotbarKeyDown, isApplePlatform, isTypingTarget, pressEmptiesSlot } from
 import { MenuCommandService } from '@axe/features/menu/menu-command.service';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
-import { WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
+import { ToolDockDirective, withDockEntries } from '@axe/ui/directives/tool-dock.directive';
+import { bottomMiddleFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { spotBeside } from '@axe/ui/panel-spot';
 import { hotbarPanelLayer, Z_CONTEXT_MENU_PINNED, Z_HOTBAR, Z_HOTBAR_MOBILE, Z_HOTBAR_PINNED } from '@axe/ui/z-layers';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -70,7 +75,7 @@ const EDITOR = { width: EDITOR_WIDTH, height: EDITOR_HEIGHT };
   selector: 'hotbar',
   templateUrl: './hotbar-bar.component.html',
   host: { '(document:keydown)': 'onKeydown($event)' },
-  imports: [DraggableDirective, TableToolDirective, WidgetPlaceDirective, TranslocoModule],
+  imports: [DraggableDirective, TableToolDirective, WidgetPlaceDirective, ToolDockDirective, TranslocoModule],
 })
 export class HotbarBarComponent {
   private readonly objectStore = inject(ObjectStore);
@@ -81,17 +86,17 @@ export class HotbarBarComponent {
   private readonly runner = inject(HotbarRunnerService);
   private readonly layout = inject(WidgetLayoutService);
   protected readonly widgetName = WIDGET_HOTBAR;
-  protected readonly fallback = (el: HTMLElement) => ({
-    left: Math.max(8, (window.innerWidth - el.offsetWidth) / 2),
-    top: Math.max(8, window.innerHeight - el.offsetHeight - 16),
-  });
+  protected readonly fallback = bottomMiddleFallback(16);
+  private readonly dock = inject(PanelDockService);
   private readonly panelService = inject(PanelService);
   private readonly contextMenuService = inject(ContextMenuService);
   private readonly hotbarService = inject(HotbarService);
   private readonly hotbarStore = inject(HotbarStoreService);
+  private readonly hotbarOffers = inject(HotbarOfferService);
   private readonly saveDataService = inject(SaveDataService);
   private readonly fileArchiver = inject(FileArchiver);
   private readonly chatSpeaker = inject(ChatSpeakerService);
+  private readonly permissions = inject(RolePermissionService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly menuCommands = inject(MenuCommandService);
 
@@ -102,6 +107,7 @@ export class HotbarBarComponent {
 
   private readonly barRef = viewChild<ElementRef<HTMLElement>>('bar');
   private readonly place = viewChild(WidgetPlaceDirective);
+  private readonly toolDock = viewChild(ToolDockDirective);
   private readonly fileRef = viewChild<ElementRef<HTMLInputElement>>('file');
   private readonly failing = transientSignal<number | null>(null, FLASH_MS);
   private readonly drag = new HotbarSlotDrag();
@@ -109,6 +115,8 @@ export class HotbarBarComponent {
   private readonly carrying = signal<number | null>(null);
   /** Why the last slot pressed would not run, said in the strip above the bar. */
   protected readonly failure = transientSignal<HotbarFailure | null>(null, REASON_MS);
+  /** Why the page in view was not handed round the chat, said in the same strip. */
+  protected readonly shareRefusal = transientSignal<ChatOfferSendRefusal | null>(null, REASON_MS);
 
   readonly pages = Array.from({ length: HOTBAR_PAGES }, (_, page) => page);
 
@@ -134,7 +142,7 @@ export class HotbarBarComponent {
     // A slot put anywhere on the bar is a slot added to the room, and that is what says so.
     this.objectChange.collectionOf(HotbarSlot.aliasName)();
 
-    const controllable = this.controllableCharacters();
+    const controllable = this.workable().pieces;
     return Array.from({ length: HOTBAR_SLOTS_PER_PAGE }, (_, slotIndex) => {
       const slot = hotbar?.slotAt(page, slotIndex) ?? null;
       if (slot) {
@@ -295,29 +303,44 @@ export class HotbarBarComponent {
     event.preventDefault();
     event.stopPropagation();
     const removed = this.hotbarService.lastRemoved();
-    this.contextMenuService.open(
-      { x: event.clientX, y: event.clientY },
-      buildHotbarBarContextMenu(
-        {
-          showsLabel: this.preference.showsLabel(),
-          showsHint: this.preference.showsHint(),
-          pinned: this.preference.pinned(),
-        },
-        {
-          onToggleLabel: () => this.preference.setShowsLabel(!this.preference.showsLabel()),
-          onToggleHint: () => this.preference.setShowsHint(!this.preference.showsHint()),
-          onTogglePin: () => this.preference.setPinned(!this.preference.pinned()),
-          onResetPlace: () => this.resetPlace(),
-          onLoad: () => this.pickFile(),
-          onUndo: removed ? () => this.undoRemoved() : undefined,
-          onUndoRead: this.hotbar()?.hasDisplaced ? () => this.undoRead() : undefined,
-          onHide: () => this.widgets.hotbar.set(false),
-        },
-        this.t
-      ),
-      this.t('feature.hotbar.toggle'),
-      this.menuLayer()
+    withDockEntries(this.toolDock(), (docking) =>
+      this.contextMenuService.open(
+        { x: event.clientX, y: event.clientY },
+        buildHotbarBarContextMenu(
+          {
+            showsLabel: this.preference.showsLabel(),
+            showsHint: this.preference.showsHint(),
+            pinned: this.preference.pinned(),
+          },
+          {
+            onToggleLabel: () => this.preference.setShowsLabel(!this.preference.showsLabel()),
+            onToggleHint: () => this.preference.setShowsHint(!this.preference.showsHint()),
+            onTogglePin: () => this.preference.setPinned(!this.preference.pinned()),
+            onResetPlace: () => this.resetPlace(),
+            onLoad: () => this.pickFile(),
+            onShare: this.maySharePage() ? () => this.sharePage() : undefined,
+            onUndo: removed ? () => this.undoRemoved() : undefined,
+            onUndoRead: this.hotbar()?.hasDisplaced ? () => this.undoRead() : undefined,
+            onHide: () => this.widgets.hotbar.set(false),
+          },
+          this.t
+        ).concat(docking),
+        this.t('feature.hotbar.toggle'),
+        this.menuLayer()
+      )
     );
+  }
+
+  /** Whether the page in view may be handed round the chat: it holds a slot, and the reader's role may hand one round. */
+  private maySharePage(): boolean {
+    const filled = (this.hotbar()?.slotsOn(this.preference.page()).length ?? 0) > 0;
+    return filled && mayHandRound('hotbarPage', PeerCursor.myRole);
+  }
+
+  /** Hands the page in view round the chat, saying in the strip why where it went nowhere. */
+  private sharePage(): void {
+    const result = this.hotbarOffers.sharePage(this.preference.page());
+    if ('refused' in result) this.shareRefusal.show(result.refused);
   }
 
   private edit(cell: HotbarCellView): void {
@@ -407,10 +430,11 @@ export class HotbarBarComponent {
   }
 
   private resetPlace(): void {
+    this.toolDock()?.undock();
     this.layout.forget(WIDGET_HOTBAR);
     const element = this.barRef()?.nativeElement;
     if (!element) return;
-    const { left, top } = this.fallback(element);
+    const { left, top } = this.fallback(element, this.dock.tableRange());
     element.style.left = `${left}px`;
     element.style.top = `${top}px`;
     this.place()?.remember();
@@ -420,23 +444,33 @@ export class HotbarBarComponent {
     return `${(slotIndex + 1) % 10}`;
   }
 
-  /** The pieces this reader may work, sifted once for the whole bar. */
-  private controllableCharacters(): GameCharacter[] {
-    this.objectChange.collectionOf(GameCharacter.aliasName)();
-    return selectControllableCharacters(
-      this.objectStore.getObjects<GameCharacter>(GameCharacter),
-      PeerCursor.myCursor?.userId ?? ''
-    );
-  }
+  /**
+   * The pieces this reader may work (`RolePermissionService.canTakeUp`), sifted once for the whole bar,
+   * with the names a slot finds them by. Sifting follows every piece, as anything about one may change
+   * who may work it, but what reads it is told only once the pieces or their names change, so a piece
+   * crossing the table leaves the cells as they are.
+   */
+  private readonly workable = computed(
+    () => {
+      this.objectChange.collectionOf(GameCharacter.aliasName)();
+      const pieces = this.objectStore
+        .getObjects<GameCharacter>(GameCharacter)
+        .filter((character) => this.permissions.canTakeUp(character));
+      return { pieces, names: pieces.map((piece) => piece.name) };
+    },
+    { equal: (a, b) => sameItems(a.pieces, b.pieces) && sameItems(a.names, b.names) }
+  );
 
-  /** Who a slot naming nobody acts as: whoever the chat is set to speak as. */
+  /**
+   * Who a slot naming nobody acts as: the piece the chat is set to speak as, where the room still lets
+   * the reader speak as it (`ChatSpeakerService.current`).
+   */
   private speaker(): GameCharacter | null {
     const identifier = this.chatSpeaker.identifier();
     if (!identifier) return null;
 
     this.objectChange.versionOf(identifier)();
-    const speaking = this.objectStore.get(identifier);
-    return speaking instanceof GameCharacter ? speaking : null;
+    return this.chatSpeaker.current();
   }
 
   /**
@@ -451,7 +485,7 @@ export class HotbarBarComponent {
     // work it today. Only a piece that is gone lets the name find another one in its place.
     if (this.objectStore.get(slot.characterIdentifier) instanceof GameCharacter) return;
 
-    const found = findSlotActorAmong(slot, this.controllableCharacters());
+    const found = findSlotActorAmong(slot, this.workable().pieces);
     if (!found?.renamed) return;
 
     slot.characterIdentifier = found.character.identifier;
@@ -513,4 +547,8 @@ export class HotbarBarComponent {
     this.failing.show(slotIndex);
     this.failure.show(reason);
   }
+}
+
+function sameItems(a: readonly unknown[], b: readonly unknown[]): boolean {
+  return a.length === b.length && a.every((item, index) => item === b[index]);
 }

@@ -1,3 +1,5 @@
+import { viewSizeOf } from '@axe/core/util/dom-node';
+
 type Callback = (srcEvent: Event) => void;
 type OnGestureCallback = (srcEvent: TouchEvent | MouseEvent | PointerEvent) => void;
 type OnTransformCallback = (
@@ -32,8 +34,8 @@ const TAP_MAX_MS = 250;
 const TAP_DRAG_ZOOM_PER_PX = 7.5;
 /** How much zoom a pinch gives for doubling the distance between the fingers. */
 const PINCH_ZOOM_PER_SCALE = 500;
-/** How far two fingers dragged the whole height of the window tilt the view. */
-const TILT_PER_WINDOW_HEIGHT = 100;
+/** How far two fingers dragged the whole height of the table tilt the view. */
+const TILT_PER_TABLE_HEIGHT = 100;
 
 /**
  * The event a finger held on the table by something else is handed over to the table's gesture by,
@@ -222,7 +224,8 @@ export class TableTouchGesture {
       const deltaCenterY = center.y - prevCenter.y;
       this.prevCenter = center;
 
-      const rotateX = (-deltaCenterY / window.innerHeight) * TILT_PER_WINDOW_HEIGHT;
+      const tableHeight = this.targetElement.clientHeight || viewSizeOf(this.targetElement).height;
+      const rotateX = (-deltaCenterY / tableHeight) * TILT_PER_TABLE_HEIGHT;
       if (this.ongesture) this.ongesture(ev);
       if (this.ontransform) this.ontransform(0, 0, 0, rotateX, 0, 0, TableTouchGestureEvent.ROTATE, ev);
 

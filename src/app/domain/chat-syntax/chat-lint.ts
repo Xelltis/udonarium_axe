@@ -12,8 +12,10 @@ import { isBuffEffectTimingField, resolveBuffEffectTiming } from '@axe/domain/ch
 import { countDefaults, type DefaultPick, holdsItemNamed } from '@axe/domain/character/default-value';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { type BuffRequestOutcome, buffRequestOutcome } from '@axe/domain/character/item-landing';
+import { pictureEffectAskedInRoom } from '@axe/domain/character/picture-look-of';
 import { findStatusAilment } from '@axe/domain/character/status-ailment';
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
+import { type GatheredAim, isAimMarkProblem, readLineAimMarks } from '@axe/domain/chat/aim-set';
 import { decoratedRunsOf } from '@axe/domain/chat/chat-decoration';
 import { emptiesUnanswered, textTargetsCharacter } from '@axe/domain/chat/chat-palette';
 import {
@@ -23,6 +25,7 @@ import {
 } from '@axe/domain/chat/chat-portrait-command';
 import type { ReferenceSite } from '@axe/domain/chat/chat-reference';
 import { stampOf } from '@axe/domain/chat/stamp-catalog';
+import { holdsTargetCount, isTargetCountReference } from '@axe/domain/chat/target-count';
 import { isTargetNumberReference } from '@axe/domain/chat/target-number';
 import type { ChatSyntaxScan, SyntaxSpan, TextRange } from '@axe/domain/chat-syntax/chat-syntax';
 import {
@@ -65,8 +68,18 @@ export const CHAT_LINT_CODES = [
   'dice.tooManySides',
   'dice.tooManyRepeats',
   'target.none',
+  'target.noneOnTable',
+  'target.noSpeakerPiece',
+  'target.speakerOnNoSide',
+  'target.noneOnSide',
+  'target.noneInParty',
+  'target.mixed',
+  'target.picks',
+  'target.count',
+  'target.repeatsAtOnce',
   'ref.unknownKept',
   'ref.targetNumberNone',
+  'ref.targetCountNone',
   'ref.unknownEmptied',
   'ref.noSpeaker',
   'edit.noSpeaker',
@@ -128,6 +141,14 @@ export const CHAT_LINT_CODES = [
   'battle.noSpeaker',
   'battle.noTarget',
   'effect.noTarget',
+  'look.unknown',
+  'look.noLook',
+  'look.roomFirst',
+  'look.roomShadowed',
+  'look.dropped',
+  'look.sameFamily',
+  'look.extra',
+  'look.noPiece',
   'diceToken.unknown',
   'diceToken.keptOffTable',
   'deco.unpaired',
@@ -154,8 +175,14 @@ export interface ChatLintContext {
   readonly path: 'chatWindow' | 'palette';
   /** The piece the line is spoken as, or null for a speaker who is no piece. */
   readonly speaker: GameCharacter | null;
-  /** The pieces a line aimed at targets is sent to. */
+  /** The pieces marked on the table, which a line aimed with a `t` mark is sent to. */
   readonly targets: readonly GameCharacter[];
+  /**
+   * The pieces a message aimed at targets is sent to, by the set and the draw its marks name (see
+   * `readAimMarks`), the draw left undrawn, or why it goes to none; {@link targets} where this is
+   * not told.
+   */
+  aimOf?(text: string): GatheredAim;
   readonly isGameMaster: boolean;
   /**
    * Whether the reader may see what a piece keeps, as the game master and its owner always may. A
@@ -257,10 +284,14 @@ function decorationHidesCommand(text: string): boolean {
 }
 
 /**
- * Checks one message. A text written to be sent later, as a palette's lines are, is aimed at the
- * targets and the pieces an effect plays on as each line is sent, so nothing in it that turns on
- * the pieces picked out now is found at fault where none are, nor is a round command for where the
- * round stands now. What follows a round command is rolled as the line of its own it is said as.
+ * Checks one message. A line aimed at targets is checked against the pieces its marks gather (see
+ * `ChatLintContext.aimOf`); where they gather none, or cannot be read as one way to aim it, what
+ * aims it is found at fault, with why. A text written to be sent later, as a palette's lines are, is
+ * aimed at the targets and the pieces an effect plays on as each line is sent, so nothing in it
+ * that turns on the pieces picked out now is found at fault where none are, though marks that
+ * cannot be read as one way to aim it are, nor is a round command for where the round stands now. What follows a round command is rolled as the line of its own it is said as. A
+ * `{対象数}` the speaker's own data leaves is filled in as the line is sent, so it is no unknown name;
+ * that it comes to nought in a line aimed at nobody is told, as a `{目標値}` with nothing to fill it is.
  */
 function lintMessage(
   text: string,
@@ -271,9 +302,24 @@ function lintMessage(
 ): void {
   const speakerFilled = (typed: string) => context.speakerFilled?.(typed) ?? typed;
   const targeting = textTargetsCharacter(text) || textTargetsCharacter(speakerFilled(text));
-  const noTarget = targeting && context.targets.length < 1;
+  const marks = readLineAimMarks(text, speakerFilled(text));
+  const aimed: GatheredAim = marks.problem
+    ? { pieces: [], refusal: marks.problem }
+    : (context.aimOf?.(text) ?? { pieces: context.targets, refusal: context.targets.length > 0 ? null : 'none' });
+  const noTarget = targeting && aimed.refusal !== null;
+  const refused = (span: TextRange) => {
+    if (!aimed.refusal || (later && !isAimMarkProblem(aimed.refusal))) return;
+    const party = marks.set?.kind === 'party' ? { params: { name: marks.set.name } } : {};
+    add(span, 'error', `target.${aimed.refusal}`, party);
+  };
+  const piecesFor = (targeted: boolean) =>
+    seenBy(context, targeted ? aimed.pieces : context.speaker ? [context.speaker] : []);
   const aimsThrough = (site: ReferenceSite) =>
     textTargetsCharacter(speakerFilled(text.slice(site.from - message.from, site.to - message.from)));
+  const countsTargets = (site: ReferenceSite) =>
+    !site.targeted &&
+    isTargetCountReference(site.name) &&
+    holdsTargetCount(speakerFilled(text.slice(site.from - message.from, site.to - message.from)));
   const later = context.sentLater === true;
   const nameOf = (piece: GameCharacter) => context.nameOf?.(piece) ?? piece.name;
   const add = (span: TextRange, severity: ChatDiagnosticSeverity, code: ChatLintCode, extra = {}) =>
@@ -283,6 +329,7 @@ function lintMessage(
   const portrait = spans.find((span) => span.kind === 'portrait');
   const portraitFound = portrait?.kind === 'portrait' && portraitResolves(portrait.command, context);
   let effectsStopped = false;
+  let looksBefore = 0;
   let hidesCommandFound = false;
   let hidesCommand: boolean | undefined;
 
@@ -302,13 +349,14 @@ function lintMessage(
       }
       case 'reference':
         if (noTarget && (span.site.targeted || aimsThrough(span.site))) {
-          if (!later) add(span, 'error', 'target.none');
+          refused(span);
         } else if (
           !span.site.targeted &&
           !context.speaker &&
           !targeting &&
           context.path === 'chatWindow' &&
-          !isTargetNumberReference(span.site.name)
+          !isTargetNumberReference(span.site.name) &&
+          !isTargetCountReference(span.site.name)
         )
           add(span, 'warning', 'ref.noSpeaker');
         else if (
@@ -317,7 +365,9 @@ function lintMessage(
           isTargetNumberReference(span.site.name)
         )
           add(span, 'info', 'ref.targetNumberNone');
-        else if (context.referenceValue(span.site) == null) {
+        else if (countsTargets(span.site)) {
+          if (!targeting) add(span, 'info', 'ref.targetCountNone');
+        } else if (context.referenceValue(span.site) == null) {
           const emptied = context.path === 'palette' || emptiesUnanswered(text, span.site.from - message.from);
           add(span, 'warning', emptied ? 'ref.unknownEmptied' : 'ref.unknownKept', {
             params: { name: span.site.name },
@@ -325,18 +375,17 @@ function lintMessage(
         }
         break;
       case 'aim':
-        if (noTarget && !later) add(span, 'error', 'target.none');
+        if (noTarget) refused(span);
         break;
       case 'resource':
       case 'buff':
-        if (span.kind === 'resource' && !meantAsResourceCommand(span.command, piecesFor(span.targeted, context))) break;
+        if (span.kind === 'resource' && !meantAsResourceCommand(span.command, piecesFor(span.targeted))) break;
         if (span.targeted && noTarget) {
-          if (!later) add(span, 'error', 'target.none');
+          refused(span);
         } else if (context.keptOffTable) add(span, 'warning', 'edit.keptOffTable');
         else if (!span.targeted && !context.speaker) add(span, 'warning', 'edit.noSpeaker');
-        else if (span.kind === 'resource')
-          lintResource(span.command, span, piecesFor(span.targeted, context), add, nameOf);
-        else lintBuff(span.command, span, piecesFor(span.targeted, context), add, nameOf);
+        else if (span.kind === 'resource') lintResource(span.command, span, piecesFor(span.targeted), add, nameOf);
+        else lintBuff(span.command, span, piecesFor(span.targeted), add, nameOf);
         break;
       case 'sweep':
         if (context.keptOffTable) add(span, 'warning', 'edit.keptOffTable');
@@ -344,12 +393,12 @@ function lintMessage(
         break;
       case 'reset':
         if (span.targeted && noTarget) {
-          if (!later) add(span, 'error', 'target.none');
+          refused(span);
         } else if (context.keptOffTable) add(span, 'warning', 'edit.keptOffTable');
         else if (span.reach === 'table' && !context.isGameMaster)
           add(span, 'error', span.takes === 'both' ? 'reset.gmOnly' : 'sweep.gmOnly');
         else if (span.reach === 'piece' && !span.targeted && !context.speaker) add(span, 'warning', 'edit.noSpeaker');
-        else lintReset(span, context, add, nameOf);
+        else lintReset(span, context, add, nameOf, piecesFor);
         break;
       case 'portrait':
         if (targeting) add(span, 'warning', 'portrait.lostByTarget');
@@ -371,6 +420,8 @@ function lintMessage(
           if (!effectsStopped) add(span, 'warning', 'edit.keptOffTable');
         } else if (span.motion !== undefined) {
           break;
+        } else if (span.look !== undefined) {
+          lintLook(span, span.look, looksBefore++ > 0, !targeting && !context.speaker, add);
         } else if (span.battle) {
           if (!context.speaker) add(span, 'info', 'battle.noSpeaker');
           else if (!later && !targeting && context.hasBattleDefender === false) add(span, 'warning', 'battle.noTarget');
@@ -459,12 +510,6 @@ function lintRoll(text: string, message: TextRange, span: TextRange, context: Ch
  * The pieces a command reaches that the reader may see the contents of, which alone it is checked
  * against (see {@link ChatLintContext.mayView}).
  */
-function piecesFor(targeted: boolean, context: ChatLintContext): readonly GameCharacter[] {
-  const reached = targeted ? context.targets : context.speaker ? [context.speaker] : [];
-  return seenBy(context, reached);
-}
-
-/** Those of the pieces the reader may see the contents of. */
 function seenBy(context: ChatLintContext, pieces: readonly GameCharacter[]): readonly GameCharacter[] {
   return pieces.filter((piece) => (context.mayView ? context.mayView(piece) : !isKeptFromAnyone(piece)));
 }
@@ -614,10 +659,10 @@ function lintReset(
   span: ResetSpan,
   context: ChatLintContext,
   add: Report,
-  nameOf: (piece: GameCharacter) => string
+  nameOf: (piece: GameCharacter) => string,
+  piecesFor: (targeted: boolean) => readonly GameCharacter[]
 ): void {
-  const pieces =
-    span.reach === 'table' ? seenBy(context, context.piecesOnTable?.() ?? []) : piecesFor(span.targeted, context);
+  const pieces = span.reach === 'table' ? seenBy(context, context.piecesOnTable?.() ?? []) : piecesFor(span.targeted);
   if (pieces.length < 1) return;
   if (span.takes !== 'values') {
     const name = nameShadowedBy(span);
@@ -650,6 +695,28 @@ function lintEffectTiming(fields: readonly string[], movesAtCounts: boolean, spa
   if (written.length < 1) return;
   if (written.some((field) => resolveBuffEffectTiming(field) === null)) add(span, 'error', 'buff.badEffectTiming');
   else if (!movesAtCounts) add(span, 'info', 'buff.idleEffectTiming');
+}
+
+/**
+ * Checks a token asking a piece's picture for a look the way the line lays it, read against the
+ * states the room lists: a line lays its first alone, on the pieces it is aimed at, or else on the
+ * piece that speaks. Words that name nothing it lays are told, and so is the name of a state the room
+ * gives no look. Where a state of the room shares its name with a word read alike in every room, which
+ * of them is laid is told. So are the words of a code it passes over: those naming nothing it knows,
+ * and a second of a family, which is what keeps two blinks off one picture.
+ */
+function lintLook(span: TextRange, words: string, later: boolean, noPiece: boolean, add: Report): void {
+  if (later) return add(span, 'info', 'look.extra');
+  const asked = pictureEffectAskedInRoom(words);
+  if (asked.kind === 'unknown') return add(span, 'warning', 'look.unknown', { params: { name: words } });
+  if (asked.kind === 'lookless') return add(span, 'warning', 'look.noLook', { params: { name: words } });
+  if (noPiece) return add(span, 'warning', 'look.noPiece');
+  if (asked.sharedName === 'room') add(span, 'info', 'look.roomFirst', { params: { name: words } });
+  if (asked.sharedName === 'fixed') add(span, 'info', 'look.roomShadowed', { params: { name: words } });
+  if (asked.unread.length > 0) add(span, 'warning', 'look.dropped', { params: { words: asked.unread.join('・') } });
+  if (asked.repeated.length > 0) {
+    add(span, 'warning', 'look.sameFamily', { params: { words: asked.repeated.join('・') } });
+  }
 }
 
 /** Whether an `@name` no portrait answers plays the sound of the cut-in of that name instead, as it is meant to. */

@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
 import { DestroyRef, inject, Injectable, signal, untracked } from '@angular/core';
+import { documentOf, isHtmlElement } from '@axe/core/util/dom-node';
 import { AttachedDocuments } from '@axe/domain/ui/attached-documents';
 
 export interface PointerCoordinate {
@@ -75,8 +76,7 @@ export class PointerDeviceService {
   private readonly heardDocuments = new Map<Document, () => void>();
   private callbackOnMouseSeen = (e: MouseEvent) => {
     if (!Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return;
-    const view = (e.target as Node | null)?.ownerDocument ?? (e.currentTarget as Document | null);
-    if (view) this.mouseAt = { document: view, x: e.clientX, y: e.clientY };
+    this.mouseAt = { document: documentOf(e.target ?? e.currentTarget), x: e.clientX, y: e.clientY };
   };
 
   pointers: PointerData[] = [{ x: 0, y: 0, z: 0, identifier: -1 }];
@@ -184,7 +184,7 @@ export class PointerDeviceService {
     } else {
       this.onMouseMove(e as MouseEvent);
     }
-    this.targetElement = e.target instanceof HTMLElement ? e.target : this.targetElement;
+    this.targetElement = isHtmlElement(e.target) ? e.target : this.targetElement;
   }
 
   private onPointerUp(e: MouseEvent | TouchEvent) {

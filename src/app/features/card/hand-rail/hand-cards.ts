@@ -4,9 +4,9 @@ import { isHandCardOf, selectHandCardsOf } from '@axe/domain/card/hand-cards';
 
 export { isHandCardOf };
 
-/** The cards in the given user's hand, in the order the hand rail lays them out. */
-export function selectHandCards(cards: readonly Card[], userId: string): Card[] {
-  return selectHandCardsOf(cards, userId);
+/** The cards in the given hand, in the order the hand rail lays them out. */
+export function selectHandCards(cards: readonly Card[], holder: string): Card[] {
+  return selectHandCardsOf(cards, holder);
 }
 
 /**

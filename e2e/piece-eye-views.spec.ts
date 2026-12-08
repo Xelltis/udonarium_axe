@@ -3,7 +3,7 @@ import { expect, Locator, Page, test } from '@playwright/test';
 import {
   becomeGm,
   closePanels,
-  openFabMenu,
+  openFirstPersonView,
   openPanel,
   revealMenuEntry,
   rightClickPiece,
@@ -38,25 +38,13 @@ async function standStill(view: Locator) {
     .toBe(true);
 }
 
-/** Opens Dungeondry Master mode from the menu, looking out of the first piece it offers. */
-async function enterTheView(page: Page): Promise<Locator> {
-  await openFabMenu(page);
-  const submenu = page.getByTestId('fab-submenu-table');
-  if (!(await submenu.isVisible())) await page.getByTestId('fab-entry-table').click();
-  await page.getByTestId('fab-entry-firstPersonView').click();
-  await page.locator('context-menu').last().locator('li').first().click();
-  const view = page.locator('first-person-view');
-  await expect(view.locator('[data-piece]').first()).toBeAttached({ timeout: 10000 });
-  return view;
-}
-
 test.describe('Dungeondry Master mode', () => {
   test('cuts the picture of a piece in the view where the view puts it, laid on the view through the eye', async ({
     page,
   }) => {
     await waitAppReady(page);
     await closePanels(page);
-    const view = await enterTheView(page);
+    const view = await openFirstPersonView(page);
     let id: string | null = null;
     for (let turn = 0; turn < 8 && !id; turn++) {
       await standStill(view);

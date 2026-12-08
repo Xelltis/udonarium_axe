@@ -1,5 +1,5 @@
-<div class="text-ui-text grid h-full grid-cols-[180px_1fr] overflow-hidden text-[13px]">
-  <aside class="border-ui-border-panel bg-ui-panel flex flex-col overflow-hidden border-r border-solid">
+<ui-list-detail #pane class="text-ui-text text-[13px]" [listWidth]="180">
+  <aside uiList class="border-ui-border-panel bg-ui-panel flex flex-col overflow-hidden border-r border-solid">
     <div class="border-ui-border-panel flex shrink-0 items-center justify-between border-b border-solid px-2.5 py-2">
       <span class="text-ui-muted text-[11px] font-semibold tracking-wider uppercase">{{
         'feature.media.cutIn.sidebarTitle' | transloco
@@ -23,7 +23,7 @@
             class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm inline-flex size-6.5 cursor-pointer items-center justify-center border border-solid bg-transparent p-0 transition-[background,color] [&_.material-icons]:text-base!"
             type="button"
             [title]="'feature.media.cutIn.createNew' | transloco"
-            (click)="createCutIn()"
+            (click)="createCutIn() && pane.showDetail()"
           >
             <i class="material-icons">add</i>
           </button>
@@ -37,7 +37,7 @@
           class="text-ui-muted hover:bg-ui-hover hover:text-ui-text mx-1 flex cursor-pointer items-center gap-1.5 rounded-sm px-2.5 py-1.5 transition-[background]"
           [class.bg-ui-accent-bg!]="selectedCutIn()?.identifier === cutIn.identifier"
           [class.text-ui-accent!]="selectedCutIn()?.identifier === cutIn.identifier"
-          (click)="selectCutIn(cutIn.identifier)"
+          (click)="selectCutIn(cutIn.identifier); pane.showDetail()"
           role="option"
           [attr.aria-selected]="selectedCutIn()?.identifier === cutIn.identifier"
         >
@@ -66,6 +66,7 @@
   </aside>
 
   <main
+    uiDetail
     class="bg-ui-elevated flex flex-col overflow-hidden [&_cut-in-editor]:flex [&_cut-in-editor]:min-h-0 [&_cut-in-editor]:flex-1 [&_cut-in-editor]:flex-col [&_cut-in-editor]:overflow-hidden"
   >
     @if (isEmpty) {
@@ -141,4 +142,4 @@
       </div>
     }
   </main>
-</div>
+</ui-list-detail>

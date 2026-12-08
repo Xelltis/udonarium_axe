@@ -29,6 +29,7 @@ import { GridType } from '@axe/domain/tabletop/grid-type';
 import { isLengthUnit, parseMoveUnit } from '@axe/domain/tabletop/move/move-units';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { filterByName, findOne, numberArg, textArg } from '@axe/features/agent-tools/agent-lookup';
+import { AgentCardKinds } from '@axe/features/agent-tools/kinds/agent-card-kinds.service';
 
 const GRID_KINDS: Record<number, string> = {
   [GridType.SQUARE]: 'square',
@@ -62,6 +63,7 @@ export class AgentReadTools {
   private readonly effects = inject(EffectLibraryService);
   private readonly objectStore = inject(ObjectStore);
   private readonly audioStorage = inject(AudioStorage);
+  private readonly cards = inject(AgentCardKinds);
 
   readonly handlers: Readonly<Record<string, AgentHandler>> = {
     get_room: () => this.room(),
@@ -141,6 +143,8 @@ export class AgentReadTools {
     const system = this.diceSystem();
     const tabs = this.visibleTabs.readableNow();
     const open = this.openTab(tabs);
+    const hands = this.cards.hands();
+    const absentHands = this.cards.absentHands();
     return {
       seat: {
         name: PeerCursor.myCursor?.name ?? '',
@@ -171,17 +175,25 @@ export class AgentReadTools {
       })),
       dice_system: { id: system, name: DiceBot.diceBotInfos.find((info) => info.id === system)?.name ?? system },
       seats: this.objectStore.getObjects<PeerCursor>(PeerCursor).map((cursor) => cursor.name),
+      ...(hands.length > 0 ? { hands } : {}),
+      ...(absentHands.length > 0 ? { absent_hands: absentHands } : {}),
       events_cursor: this.events.cursorNow(),
     };
   }
 
+  /**
+   * A piece in full as get_piece tells it, with whether this seat may change it, as every tool that
+   * moves or writes to a piece asks (`RolePermissionService.canHandle`).
+   */
   private pieceInFull(piece: GameCharacter): unknown {
     const sheet = this.views.sheet(piece);
     return {
       ...this.views.piece(piece),
+      may_change: this.permission.canHandle(piece),
       sheet: sheet ?? 'This seat may not open the sheet of this piece.',
       palette: sheet ? (piece.chatPalette?.getPalette() ?? []) : [],
       ...(sheet ? { pictures: this.views.pictures(piece) } : {}),
+      ...this.views.pictureEffects(piece),
     };
   }
 

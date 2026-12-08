@@ -132,7 +132,45 @@ describe('ChatSendService', () => {
 
     service.send(tab, line({ text: '攻撃 t:HP-5' }));
 
-    expect(sent()).toEqual({ text: TestBed.inject(TRANSLATE_FN)('feature.chat.window.noTarget'), contexts: [] });
+    expect(sent()).toEqual({ text: TestBed.inject(TRANSLATE_FN)('feature.chat.aim.none'), contexts: [] });
+  });
+
+  it('sends a line written with ta to every piece on the table, marked or not', () => {
+    marked('相手A');
+    piece('相手B');
+    piece('墓地の相手').setLocation('graveyard');
+
+    service.send(tab, line({ text: 'ta&祝福/3' }));
+
+    expect(sent().text).toBe('t&祝福/3 [相手A]\nt&祝福/3 [相手B]');
+    expect(sent().contexts.map((context) => context.object?.name)).toEqual(['相手A', '相手B']);
+  });
+
+  it('sends a line written with tc to the pieces on the side of the piece spoken as', () => {
+    const speaker = piece('戦士');
+    piece('僧侶');
+    piece('ゴブリン').isNpc = true;
+
+    service.send(tab, line({ text: 'tc:HP+3', sendFrom: speaker.identifier }));
+
+    expect(sent().contexts.map((context) => context.object?.name)).toEqual(['戦士', '僧侶']);
+  });
+
+  it('sends a line with a draw to as many of the pieces as it asks for', () => {
+    for (const name of ['相手A', '相手B', '相手C']) marked(name);
+
+    service.send(tab, line({ text: '2d6 t:rand2' }));
+
+    expect(sent().contexts).toHaveLength(2);
+    expect(sent().text.split('\n')).toHaveLength(2);
+  });
+
+  it('says why a line goes to nobody where its marks cannot be read as one way to aim it', () => {
+    marked('相手A');
+
+    service.send(tab, line({ text: 't:HP-1 ta:HP-1' }));
+
+    expect(sent()).toEqual({ text: TestBed.inject(TRANSLATE_FN)('feature.chat.aim.mixed'), contexts: [] });
   });
 
   it('sends nothing for a reader who may not speak in the tab', () => {
@@ -241,6 +279,35 @@ describe('ChatSendService', () => {
 
       expect(sendMessage.mock.calls.map((call: unknown[]) => call[1])).toEqual(['始めます &RS']);
       expect(TurnState.instance.round).toBe(0);
+    });
+  });
+
+  describe('a line typed counting the pieces it goes to', () => {
+    beforeEach(() => {
+      sendMessage.mockRestore();
+    });
+
+    const said = () => tab.chatMessages.map((message) => message.text);
+
+    it('comes to the marked pieces in every line of one aimed at them, said as a piece or as the reader', () => {
+      const speaker = piece('術者');
+      marked('相手A');
+      marked('相手B');
+
+      service.send(tab, line({ text: '2d6+{対象数} t:範囲', sendFrom: speaker.identifier }));
+      service.send(tab, line({ text: '{対象数}体に攻撃 t:HP-5' }));
+
+      expect(said()).toEqual(['2d6+2 [相手A、相手B]', '2体に攻撃 t:HP-5 [相手A]\n2体に攻撃 t:HP-5 [相手B]']);
+    });
+
+    it('comes to nought in a line aimed at nobody, said as a piece or as the reader', () => {
+      const speaker = piece('術者');
+      marked('相手A');
+
+      service.send(tab, line({ text: ':MP-{対象数}*2', sendFrom: speaker.identifier }));
+      service.send(tab, line({ text: '{対象数}体' }));
+
+      expect(said()).toEqual([':MP-0*2', '0体']);
     });
   });
 });

@@ -4,11 +4,10 @@ import { FormsModule } from '@angular/forms';
 import { SaveDataService } from '@axe/application/file/save-data.service';
 import { SaveProgress } from '@axe/application/file/save-progress';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
-import { CutInService } from '@axe/application/media/cut-in.service';
-import { TableBgmService } from '@axe/application/media/table-bgm.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { GameTableService } from '@axe/application/tabletop/game-table.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { GUEST_PERSONA, VisionService } from '@axe/application/tabletop/vision.service';
@@ -57,10 +56,12 @@ import {
   MapImageGridAdjusterComponent,
   MapImageGridAdjusterResult,
 } from '@axe/features/tabletop/map-image-grid-adjuster/map-image-grid-adjuster.component';
+import { TopDownAdviceFieldComponent } from '@axe/features/tabletop/top-down-look/top-down-advice-field.component';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { UiImagePickerTileComponent } from '@axe/ui/components/image-picker-tile/image-picker-tile.component';
+import { UiListDetailComponent } from '@axe/ui/components/list-detail/list-detail.component';
 import { UiRangeNumberFieldComponent } from '@axe/ui/components/range-number-field/range-number-field.component';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
@@ -120,6 +121,7 @@ const WALLS: readonly WallField[] = [
   templateUrl: './game-table-setting.component.html',
   host: { class: 'block', '[attr.inert]': "isReadOnly() ? '' : null" },
   imports: [
+    UiListDetailComponent,
     TextTooltipDirective,
     NgClass,
     FormsModule,
@@ -127,6 +129,7 @@ const WALLS: readonly WallField[] = [
     NgOptionComponent,
     NgSelectWindowDirective,
     TableBackgroundLayersComponent,
+    TopDownAdviceFieldComponent,
     UiImagePickerTileComponent,
     UiRangeNumberFieldComponent,
     UiEmptyStateComponent,
@@ -139,7 +142,11 @@ export class GameTableSettingComponent {
   private readonly rolePermission = inject(RolePermissionService);
   private readonly t = inject(TRANSLATE_FN);
 
-  readonly isReadOnly = computed(() => !this.rolePermission.canEditTabletop());
+  /**
+   * Whether this reader may only read the tables here: a guest, and a player where the room keeps the
+   * board to the game master (`RolePermissionService.canEditBoard`).
+   */
+  readonly isReadOnly = computed(() => !this.rolePermission.canEditBoard());
   /** Whether this reader may see through the picture in front, which only the game master does. */
   readonly canSeeHidden = computed(() => this.rolePermission.canSeeHidden());
   protected readonly foregroundSeeThrough = inject(ForegroundSeeThroughService);
@@ -151,14 +158,13 @@ export class GameTableSettingComponent {
   private readonly tables = inject(GameTableService);
   private readonly objectStore = inject(ObjectStore);
   private readonly objectSerializer = inject(ObjectSerializer);
+  private readonly concealment = inject(ConcealmentService);
   private get tableSelecter(): TableSelecter {
     return TableSelecter.instance;
   }
   private readonly modalService = inject(ModalService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly visionService = inject(VisionService);
-  private readonly cutInService = inject(CutInService);
-  private readonly tableBgm = inject(TableBgmService);
   private readonly audioStorage = inject(AudioStorage);
   private readonly destroyRef = inject(DestroyRef);
   private readonly roomPanels = inject(RoomPanelService);
@@ -674,18 +680,17 @@ export class GameTableSettingComponent {
   }
 
   /**
-   * Chosen from the list, which is the one moment a cut-in and the table's music belong.
-   * Creating, restoring and loading a room go through selectGameTable() and stay quiet.
+   * Chosen from the list, which is the one moment a cut-in and the table's music belong, as
+   * `GameTableService.show` starts them; nothing for a reader who may not change the board. Says
+   * whether it chose the table, as the list turns to the detail only where it did. Creating,
+   * restoring and loading a room go through selectGameTable() and stay quiet.
    */
-  chooseGameTable(identifier: string): void {
-    const wasShowing = this.tableSelecter.viewTableIdentifier;
-    this.selectGameTable(identifier);
-    if (identifier === wasShowing) return;
-
+  chooseGameTable(identifier: string): boolean {
     const table = this.objectStore.get<GameTable>(identifier);
-    if (!table) return;
-    this.cutInService.launchForTable(table);
-    this.tableBgm.playFor(table);
+    if (!table || !this.tables.show(table)) return false;
+    this.selectedTable = table;
+    this.selectedTableXml = '';
+    return true;
   }
 
   /**
@@ -714,7 +719,7 @@ export class GameTableSettingComponent {
   private readonly namedCutIns = computed<string[]>(
     () => {
       const table = this.picked();
-      if (table) this.objectChange.versionOf(table.identifier)();
+      if (table) this.objectChange.fieldsVersionOf(table.identifier)();
       this.cutInsWritten();
       const known = new Set(this.cutIns().map((cutIn) => cutIn.identifier));
       return parseCutInIdentifiers(table?.cutInIdentifiers ?? '').filter((identifier) => known.has(identifier));
@@ -793,16 +798,18 @@ export class GameTableSettingComponent {
 
   /**
    * Makes a new table with the default name, no image and its grid shown, and picks it; does
-   * nothing for a reader who may not edit the table.
+   * nothing for a reader who may not change the board. Says whether it made one, as the list turns
+   * to the detail only where it did.
    */
-  createGameTable() {
-    if (!this.rolePermission.canEditTabletop()) return;
+  createGameTable(): boolean {
+    if (!this.rolePermission.canEditBoard()) return false;
     const gameTable = new GameTable();
     gameTable.name = this.t('feature.tabletop.tableSetting.defaultName');
     gameTable.imageIdentifier = ImageFile.Empty.identifier;
     gameTable.gridShow = true;
     gameTable.initialize();
     this.selectGameTable(gameTable.identifier);
+    return true;
   }
 
   /**
@@ -820,10 +827,10 @@ export class GameTableSettingComponent {
 
   /**
    * Copies the picked table, with everything on it, under a name saying it is a copy, and shows the
-   * copy; does nothing for a reader who may not edit the table.
+   * copy; does nothing for a reader who may not change the board.
    */
   duplicate() {
-    if (!this.rolePermission.canEditTabletop() || !this.selectedTable || this.isDeleted) return;
+    if (!this.rolePermission.canEditBoard() || !this.selectedTable || this.isDeleted) return;
     const wanted = this.t('feature.tabletop.tableSetting.copyName', { name: this.selectedTable.name });
     const name = freeTableName(
       wanted,
@@ -850,14 +857,16 @@ export class GameTableSettingComponent {
 
   /**
    * Rebuilds the deleted table from its kept XML and picks it; does nothing for a reader who may
-   * not edit the table or when nothing is kept.
+   * not change the board or when nothing is kept. Its switches name what they show and hide by the
+   * identifiers it came back under (`ConcealmentService.relinkSwitchesOf`).
    */
   restore() {
-    if (!this.rolePermission.canEditTabletop()) return;
+    if (!this.rolePermission.canEditBoard()) return;
     if (this.selectedTable && this.selectedTableXml) {
       const restored = this.objectSerializer.parseXml(this.selectedTableXml);
       this.selectedTableXml = '';
       if (!restored) return;
+      this.concealment.relinkSwitchesOf(restored);
       this.selectGameTable(restored.identifier);
     }
   }

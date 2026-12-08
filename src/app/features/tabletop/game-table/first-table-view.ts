@@ -18,10 +18,12 @@ const LEAST_SHARE_BESIDE_PANELS = 0.5;
 /**
  * How far in from the screen's edges the first view keeps what it frames: clear of the connection
  * panel the room opens with in the top left corner, where the panels open beside the table and the
- * screen is wide enough to leave it the left, so the board's first part is not opened under it.
+ * screen is wide enough to leave it the left, so the board's first part is not opened under it. A
+ * table that starts right of where that panel reaches, beside panels docked at the left, keeps only
+ * the edge's own gap.
  */
 function firstViewInset(layout: TableLayout, panelsBeside: boolean): FrameInset {
-  const clear = START_PANEL_LEFT + PEER_MENU_WIDTH + EDGE_PX - layout.left;
+  const clear = Math.max(EDGE_PX, START_PANEL_LEFT + PEER_MENU_WIDTH + EDGE_PX - layout.left);
   const roomBeside = layout.width - clear - EDGE_PX;
   const left = panelsBeside && roomBeside >= layout.width * LEAST_SHARE_BESIDE_PANELS ? clear : EDGE_PX;
   return { top: EDGE_PX, right: EDGE_PX, bottom: EDGE_PX, left };

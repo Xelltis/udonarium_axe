@@ -3,11 +3,11 @@ import {
   avcCodecFor,
   defaultVideoBitrate,
   encodeVideo,
-  isVideoEncodingSupported,
   keyframeIntervalFor,
   SOUND_READ_FRAMES,
   soundOfChannels,
 } from '@axe/core/media/video-encoder';
+import { isVideoEncodingSupported } from '@axe/core/media/video-encoding-support';
 import { BorrowedGlobals } from '@axe/testing/borrowed-globals';
 
 interface FakeEncoderCall {

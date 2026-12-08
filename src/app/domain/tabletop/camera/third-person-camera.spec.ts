@@ -45,6 +45,16 @@ describe('the camera that follows a piece', () => {
     }
   });
 
+  it('stands the eye in the middle of a box narrowed by docked panels, as of the whole one', () => {
+    const docked: TableLayout = { ...layout, left: 300, width: 780, frameWidth: layout.width };
+    const eye = eyeBackFrom(target, 90, 40, 200);
+    const matrix = tableEyeMatrix(thirdPersonCameraView(eye, 90, 40, docked, perspective), docked);
+    const at = carried(matrix, eye.x, eye.y, eye.z);
+    expect(at.x).toBeCloseTo(0, 1);
+    expect(at.y).toBeCloseTo(0, 1);
+    expect(at.z).toBeCloseTo(perspective, 1);
+  });
+
   it('keeps north up the view and east to the right for a camera behind a piece facing north', () => {
     const eye = eyeBackFrom(target, 0, 0, 200);
     const matrix = tableEyeMatrix(thirdPersonCameraView(eye, 0, 0, layout, perspective), layout);

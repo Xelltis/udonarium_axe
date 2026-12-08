@@ -1,11 +1,20 @@
 import { readFileSync } from 'node:fs';
 
+import { CHAT_OFFER_SEND_REFUSALS } from '@axe/application/chat/chat-offer.service';
 import { MAP_KINDS } from '@axe/application/tabletop/map-generation/map-settings';
+import { AGENT_TOOLS } from '@axe/core/agent/agent-tools';
+import {
+  PICTURE_EFFECT_FAMILIES,
+  PICTURE_EFFECT_KINDS,
+  PICTURE_EFFECT_PRESETS,
+} from '@axe/domain/character/picture-effect';
+import { CHAT_OFFER_KINDS, CHAT_OFFER_REFUSALS } from '@axe/domain/chat/chat-offer';
 import { CHAT_SOUND_TYPES } from '@axe/domain/chat/chat-sound';
 import { AILMENT_LOOKS } from '@axe/domain/effect/ailment-looks';
 import { AMBIENCE_BRIGHTNESS } from '@axe/domain/effect/ambience/ambience-brightness';
 import { BEAM_LOOKS } from '@axe/domain/effect/beam-looks';
 import { EFFECT_MOTE_OPTIONS } from '@axe/domain/effect/effect-motes';
+import { OFFERED_SLOT_REFUSALS } from '@axe/domain/hotbar/hotbar-page-offer';
 import { HOTBAR_SLOT_KINDS } from '@axe/domain/hotbar/hotbar-slot-kind';
 import { CUT_IN_EASING_NAMES } from '@axe/domain/media/cubic-bezier';
 import { CUT_IN_ENTRANCES, CUT_IN_EXITS } from '@axe/domain/media/cut-in-animation-presets';
@@ -14,11 +23,20 @@ import { CUT_IN_EFFECTS } from '@axe/domain/media/cut-in-effect';
 import { CUT_IN_FILL_SHAPES } from '@axe/domain/media/cut-in-fill';
 import { CUT_IN_TEXT_ALIGNS } from '@axe/domain/media/cut-in-layer';
 import { CUT_IN_LAYER_PRESETS } from '@axe/domain/media/cut-in-layer-presets';
+import {
+  LETTER_DIRECTIONS,
+  LETTER_EXITS,
+  LETTER_ORDERS,
+  LETTER_TILT_MODES,
+} from '@axe/domain/media/cut-in-letter-detail';
+import { LETTER_MOTIONS } from '@axe/domain/media/cut-in-letter-motion';
+import { LETTER_PRESETS } from '@axe/domain/media/cut-in-letter-presets';
 import { CUT_IN_WIPES } from '@axe/domain/media/cut-in-wipe';
 import { LIGHT_SKIN_IDS } from '@axe/domain/media/light-skins';
 import { DUNGEON_PROP_IDS, TEXTURE_IDS, WALL_TEXTURE_IDS } from '@axe/domain/media/texture-catalog';
 import {
   SWITCH_ACTION_KINDS,
+  SWITCH_DOOR_MOVES,
   SWITCH_SECRET_READERS,
   SWITCH_SPAWN_PLACES,
   SWITCH_SPEAKERS,
@@ -38,10 +56,12 @@ import { MILL_KINDS } from '@axe/domain/tabletop/field/settlement-layout';
 import { MAP_FUNCTION_ROLES } from '@axe/domain/tabletop/function-paint';
 import { HAZARD_KINDS } from '@axe/domain/tabletop/hazard-presets';
 import { MOVE_MODES } from '@axe/domain/tabletop/move/move-mode';
+import { MOVE_ROUNDINGS } from '@axe/domain/tabletop/move/move-rounding';
 import { PIECE_PASSAGE_MODES } from '@axe/domain/tabletop/move/piece-passage';
 import { HOSTILITY_BY, ZOC_MODES } from '@axe/domain/tabletop/move/zone-of-control';
 import { SHOWN_TO } from '@axe/domain/tabletop/shown-to';
 import { TABLE_FACING_MARKS } from '@axe/domain/tabletop/table-facing-mark';
+import { TOP_DOWN_ADVICE_TREATMENTS, TOP_DOWN_LOOK_KEYS } from '@axe/domain/tabletop/top-down-look';
 import { TRAP_KINDS } from '@axe/domain/tabletop/trap-presets';
 import { TRIGGER_MOMENTS, TRIGGER_REPEATS, TRIGGER_TARGETS } from '@axe/domain/tabletop/trigger-event';
 import { FACTION_PHASE_MODES, TURN_ORDER_MODES } from '@axe/domain/tabletop/turn-order-mode';
@@ -97,9 +117,13 @@ const CHOICES: Record<string, readonly string[]> = {
   'feature.roomSettings.zocMode_': ZOC_MODES,
   'feature.roomSettings.hostilityBy_': HOSTILITY_BY,
   'feature.roomSettings.piecePassage_': PIECE_PASSAGE_MODES,
+  'feature.roomSettings.moveRounding_': MOVE_ROUNDINGS,
   'feature.ambience.brightness_': AMBIENCE_BRIGHTNESS,
   'feature.tabletop.shownTo_': SHOWN_TO,
   'feature.character.moveMode_': MOVE_MODES,
+  'feature.character.pictureEffect.family.': PICTURE_EFFECT_FAMILIES,
+  'feature.character.pictureEffect.kind.': PICTURE_EFFECT_KINDS,
+  'feature.character.pictureEffect.preset.': PICTURE_EFFECT_PRESETS.map((preset) => preset.id),
   'feature.mapEditor.function.role_': MAP_FUNCTION_ROLES,
   'feature.mapEditor.function.triggerMoment_': TRIGGER_MOMENTS,
   'feature.mapEditor.function.triggerRepeat_': TRIGGER_REPEATS,
@@ -113,6 +137,11 @@ const CHOICES: Record<string, readonly string[]> = {
   'feature.hotbar.mode.': ['cast', 'field', 'preview'],
   'feature.hotbar.panelName.': ['chatPalette', 'sheet', 'remoteController'],
   'feature.hotbar.turnAction.': ['next', 'prev', 'reset'],
+  'feature.chatOffer.open.': [...CHAT_OFFER_KINDS, 'unreadable'],
+  'feature.chatOffer.words.': CHAT_OFFER_KINDS,
+  'feature.chatOffer.refused.': [...CHAT_OFFER_REFUSALS, 'notAllowed', 'noBar', 'nothing'],
+  'feature.chatOffer.sendRefused.': CHAT_OFFER_SEND_REFUSALS,
+  'feature.chatOffer.hotbar.refused.': OFFERED_SLOT_REFUSALS,
   'feature.media.cutInEditor.clip': CUT_IN_CLIPS,
   'feature.media.cutInEditor.wipe': CUT_IN_WIPES,
   'feature.media.cutInEditor.effect': CUT_IN_EFFECTS,
@@ -121,7 +150,16 @@ const CHOICES: Record<string, readonly string[]> = {
   'feature.media.cutInEditor.easing': CUT_IN_EASING_NAMES,
   'feature.media.cutInEditor.look': CUT_IN_LAYER_PRESETS.map((preset) => preset.id),
   'feature.media.cutInEditor.preset': [...CUT_IN_ENTRANCES, ...CUT_IN_EXITS],
+  'feature.media.cutInEditor.letterMotions.': ['none', ...LETTER_MOTIONS],
+  'feature.media.cutInEditor.letterPresets.': LETTER_PRESETS.map((preset) => preset.id),
+  'feature.media.cutInEditor.letterOrders.': LETTER_ORDERS,
+  'feature.media.cutInEditor.letterDirs.': LETTER_DIRECTIONS.map((dir) => dir || 'own'),
+  'feature.media.cutInEditor.letterTiltModes.': LETTER_TILT_MODES,
+  'feature.media.cutInEditor.letterExits.': LETTER_EXITS,
   'feature.tabletop.displaySetting.viewMode_': VIEW_MODES,
+  'feature.tabletop.displaySetting.topDown_': TOP_DOWN_LOOK_KEYS,
+  'feature.tabletop.topDownLook.short_': TOP_DOWN_LOOK_KEYS,
+  'feature.tabletop.topDownLook.treatment_': TOP_DOWN_ADVICE_TREATMENTS,
   'feature.boardSwitch.kind.': SWITCH_ACTION_KINDS,
   'feature.boardSwitch.speakerOption.': SWITCH_SPEAKERS,
   'feature.boardSwitch.refused.': [...SWITCH_REFUSALS, 'busy'],
@@ -129,6 +167,8 @@ const CHOICES: Record<string, readonly string[]> = {
   'feature.boardSwitch.reader.': SWITCH_SECRET_READERS,
   'feature.boardSwitch.spawnPlace.': SWITCH_SPAWN_PLACES,
   'feature.boardSwitch.toggle.': SWITCH_TOGGLES,
+  'feature.boardSwitch.doorMove.': SWITCH_DOOR_MOVES,
+  'feature.aiLink.tools.': AGENT_TOOLS.map((tool) => tool.name),
 };
 
 function dictionary(language: string): Record<string, unknown> {

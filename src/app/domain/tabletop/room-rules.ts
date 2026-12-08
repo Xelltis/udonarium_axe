@@ -10,6 +10,7 @@ import {
   DEFAULT_CELL_DISTANCE_UNIT,
   DEFAULT_MOVE_RANGE_ELEMENT_NAMES,
 } from '@axe/domain/tabletop/move/move-cells';
+import { asMoveRounding, DEFAULT_MOVE_ROUNDING, MoveRounding } from '@axe/domain/tabletop/move/move-rounding';
 import {
   asPiecePassageMode,
   DEFAULT_PIECE_PASSAGE_COST,
@@ -35,6 +36,13 @@ export interface RoomRules {
   moveDiagonally: boolean;
   /** How a corner is counted: see {@link DiagonalMove}. */
   diagonalMove: DiagonalMove;
+  /**
+   * What becomes of the part of a cell a move counted in cells leaves over: see {@link MoveRounding}.
+   *
+   * Only the room answers it. No table has ever held an answer of its own, so a room that has not
+   * said rounds down, which is what every table did before the room could say otherwise.
+   */
+  moveRounding: MoveRounding;
   piecesShareCells: boolean;
   /**
    * What the ground a piece of one's own party stands on does to a piece walking into it.
@@ -122,6 +130,7 @@ export type RoomRuleValues = Omit<
   | 'zocMode'
   | 'hostilityBy'
   | 'diagonalMove'
+  | 'moveRounding'
   | 'breakOutMode'
   | 'samePartyPassage'
   | 'otherPartyPassage'
@@ -130,6 +139,7 @@ export type RoomRuleValues = Omit<
   zocMode: string;
   hostilityBy: string;
   diagonalMove: string;
+  moveRounding: string;
   breakOutMode: string;
   samePartyPassage: string;
   otherPartyPassage: string;
@@ -144,6 +154,7 @@ export const ROOM_RULE_DEFAULTS: RoomRules = {
   moveRangeElementNames: DEFAULT_MOVE_RANGE_ELEMENT_NAMES,
   moveDiagonally: true,
   diagonalMove: DEFAULT_DIAGONAL_MOVE,
+  moveRounding: DEFAULT_MOVE_ROUNDING,
   piecesShareCells: true,
   samePartyPassage: 'share',
   otherPartyPassage: 'share',
@@ -176,6 +187,7 @@ export const ROOM_RULE_GROUPS = {
     'moveRangeAlways',
     'moveDiagonally',
     'diagonalMove',
+    'moveRounding',
     'piecesShareCells',
     'samePartyPassage',
     'otherPartyPassage',
@@ -297,6 +309,7 @@ export function resolveRoomRules(
       asDiagonalMove(room?.diagonalMove) ??
       asDiagonalMove(table?.diagonalMove) ??
       (cutsCorners ? DEFAULT_DIAGONAL_MOVE : 'none'),
+    moveRounding: asMoveRounding(room?.moveRounding) ?? DEFAULT_MOVE_ROUNDING,
     piecesShareCells: sharesCells,
     samePartyPassage: crossing('samePartyPassage'),
     otherPartyPassage: crossing('otherPartyPassage'),

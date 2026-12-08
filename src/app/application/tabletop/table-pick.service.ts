@@ -1,10 +1,12 @@
-import { inject, Injectable, untracked } from '@angular/core';
+import { inject, Injectable, Injector, untracked } from '@angular/core';
 import { CoordinateService } from '@axe/application/input/coordinate.service';
 import { PointerCoordinate, PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { PictureSizeService } from '@axe/application/storage/picture-size.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { PlacedRulerService } from '@axe/application/tabletop/placed-ruler.service';
+import { PlacingService } from '@axe/application/tabletop/placing.service';
 import { SolidRangeService } from '@axe/application/tabletop/solid-range.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
 import { TableAmbienceService } from '@axe/application/tabletop/table-ambience.service';
@@ -15,9 +17,17 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { pageOfTablePoint, tableEyeMatrix, TableRay, tableRayOfPage } from '@axe/domain/tabletop/camera/table-camera';
+import { FloorPicture, FloorPictureBox, floorPictureBoxOf } from '@axe/domain/tabletop/floor-picture';
 import { groundLiftOfBlock, GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { AMBIENCE_PICK_LAYER, ambiencePickTarget } from '@axe/domain/tabletop/pick/ambience-pick';
 import { faceTarget } from '@axe/domain/tabletop/pick/face-pick';
+import {
+  FLOOR_PICTURE_PICK_LAYER,
+  floorPictureCorners,
+  FloorPictureGround,
+  floorPicturePickOrder,
+  floorPicturePickTarget,
+} from '@axe/domain/tabletop/pick/floor-picture-pick';
 import {
   crossingLevel,
   PickCylinder,
@@ -30,6 +40,7 @@ import { beamPickTarget, TERRAIN_PICK_LAYER, terrainPickTarget } from '@axe/doma
 import { tableWallSettings } from '@axe/domain/tabletop/table-walls';
 import { boardSurfaceOf, surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
+import { floorPicturesBackToFront } from '@axe/domain/tabletop/world/floor-pictures';
 import { lyingPlaceOfOwners } from '@axe/domain/tabletop/world/lying-order';
 import { COIN_KIND, TableWorldCoin } from '@axe/domain/tabletop/world/table-coins';
 import { eyeAxesOf, spriteBoxCorners, spriteCorners, TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
@@ -87,9 +98,13 @@ export class TablePickService {
   private readonly pictures = inject(PictureSizeService);
   private readonly looks = inject(TableAmbienceService);
   private readonly objectStore = inject(ObjectStore);
+  private readonly floorPictureRules = inject(FloorPictureService);
+  private readonly injector = inject(Injector);
 
   /** Each object's target, kept until the object or the table's grid changes. */
   private readonly made = new Map<string, { key: string; target: PickTarget }>();
+  /** Each picture laid on the floor's target, kept until it, its place, the grid, the ground or its picture's mask changes. */
+  private readonly floorPicturesMade = new Map<string, { key: string; ground: GroundSurface; target: PickTarget }>();
   /** The pieces' targets, kept until the pieces, the camera or the ground change. */
   private pieceTargetsMade: {
     sprites: readonly TableWorldSprite[];
@@ -143,7 +158,7 @@ export class TablePickService {
     if (!first || !this.lockedBlock(first.target)) return first ?? null;
     for (const hit of hits) {
       if (this.lockedBlock(hit.target)) continue;
-      return hit.target.layer === TERRAIN_PICK_LAYER || hit.target.layer === AMBIENCE_PICK_LAYER ? first : hit;
+      return KEPT_BEHIND_LOCKED_BLOCKS.includes(hit.target.layer) ? first : hit;
     }
     return first;
   }
@@ -237,7 +252,106 @@ export class TablePickService {
   }
 
   private everyTarget(): PickTarget[] {
-    return [...this.targets(), ...this.pieceTargets(), ...this.solidTargets(), ...this.ambienceTargets()];
+    return [
+      ...this.targets(),
+      ...this.pieceTargets(),
+      ...this.solidTargets(),
+      ...this.ambienceTargets(),
+      ...this.floorPictureTargets(),
+    ];
+  }
+
+  /**
+   * The targets of the pictures laid on the floor of the table in view that a press may take hold of:
+   * those this seat may move (see `FloorPictureService.canTake`) that the fog does not lie over whole.
+   * None while a thing is held ready to be placed, which a press on the table puts down wherever it
+   * lands. A picture left out is pressed as the bare table is, and lies under no point at all, as
+   * nothing a piece is put on or stopped by is ever a picture laid on the floor.
+   */
+  floorPictureTargets(): PickTarget[] {
+    return untracked(() => {
+      if (this.injector.get(PlacingService).armed()) return [];
+      return this.floorPictureTargetsWhere((picture) => this.floorPictureRules.canTake(picture));
+    });
+  }
+
+  /**
+   * The pictures laid on the floor at a point of the page that this seat may change but that are locked
+   * in place, nearest the eye first: what a press passes through to the table, and what the table's
+   * menu offers to unlock or open there.
+   */
+  lockedFloorPicturesAt(pageX: number, pageY: number): FloorPicture[] {
+    const ray = this.rayAt(pageX, pageY);
+    if (!ray || !this.floorPictureRules.canEdit()) return [];
+    const targets = untracked(() => this.floorPictureTargetsWhere((picture) => picture.isLock));
+    return pickAll(targets, ray).flatMap((hit) => {
+      const picture = this.objectStore.get(hit.target.id);
+      return picture instanceof FloorPicture ? [picture] : [];
+    });
+  }
+
+  /**
+   * The targets of the pictures laid on the floor of the table in view that a test lets through and the
+   * fog does not lie over whole, each kept until it, the grid, the ground or what is known of its
+   * picture changes.
+   */
+  private floorPictureTargetsWhere(includes: (picture: FloorPicture) => boolean): PickTarget[] {
+    const gridSize = this.tabletop.currentTable.gridSize > 0 ? this.tabletop.currentTable.gridSize : 50;
+    const ground = this.ground.surface();
+    const targets: PickTarget[] = [];
+    const live = new Set<string>();
+    floorPicturesBackToFront(this.tabletop.floorPictures).forEach((picture, place) => {
+      live.add(picture.identifier);
+      if (!includes(picture) || !this.pieces.isShown(picture)) return;
+      const url = this.images.getEmptyOr(picture.imageIdentifier).url;
+      this.pictures.sizeOf(url);
+      const mask = this.pictures.maskOf(url);
+      const key = `${gridSize}|${place}|${mask ? 'mask' : ''}|${this.objectChange.versionOf(picture.identifier)()}`;
+      const kept = this.floorPicturesMade.get(picture.identifier);
+      if (kept && kept.key === key && kept.ground === ground) {
+        targets.push(kept.target);
+        return;
+      }
+      const box = floorPictureBoxOf(picture, gridSize);
+      const rotateDeg = Number(picture.rotate) || 0;
+      const target = floorPicturePickTarget(picture.identifier, box, rotateDeg, floorPicturePickOrder(place), {
+        ground: ground.isFlat ? null : this.groundUnder(ground, gridSize, box, rotateDeg),
+        solidAt: mask ? (u, v) => !seesThroughAt(mask, { u, v }) : null,
+      });
+      this.floorPicturesMade.set(picture.identifier, { key, ground, target });
+      targets.push(target);
+    });
+    for (const identifier of this.floorPicturesMade.keys()) {
+      if (!live.has(identifier)) this.floorPicturesMade.delete(identifier);
+    }
+    return targets;
+  }
+
+  /** The raised ground under a picture laid on the floor, between the lowest and the highest of it under the picture. */
+  private groundUnder(
+    ground: GroundSurface,
+    gridSize: number,
+    box: FloorPictureBox,
+    rotateDeg: number
+  ): FloorPictureGround {
+    const corners = floorPictureCorners(box, rotateDeg);
+    const sample = gridSize / 2;
+    const xs = corners.map((corner) => corner.x);
+    const ys = corners.map((corner) => corner.y);
+    let lowest = Infinity;
+    let highest = -Infinity;
+    for (let i = Math.floor(Math.min(...xs) / sample); i <= Math.ceil(Math.max(...xs) / sample); i++) {
+      for (let j = Math.floor(Math.min(...ys) / sample); j <= Math.ceil(Math.max(...ys) / sample); j++) {
+        const height = ground.sampleAt(i, j) * gridSize;
+        lowest = Math.min(lowest, height);
+        highest = Math.max(highest, height);
+      }
+    }
+    return {
+      heightAt: (x, y) => ground.heightAt(x / gridSize, y / gridSize) * gridSize,
+      low: lowest - 1,
+      high: highest + 1,
+    };
   }
 
   /** The targets of the ranges standing up off the table in view, and of the rulers left lying on it. */
@@ -301,6 +415,7 @@ export class TablePickService {
         if (target) targets.push(target);
       }
       for (const solid of this.solidTargets()) if (identifiers.has(solid.id)) targets.push(solid);
+      for (const picture of this.floorPictureTargets()) if (identifiers.has(picture.id)) targets.push(picture);
       return targets;
     });
   }
@@ -535,6 +650,17 @@ export class TablePickService {
 function spritePickCorners(sprite: TableWorldSprite, eye: ReturnType<typeof eyeAxesOf>) {
   return sprite.seeThrough ? spriteCorners(sprite, eye) : spriteBoxCorners(sprite, eye);
 }
+
+/**
+ * The layers of what lies on the ground as part of the map, which a press on a locked block in front of
+ * them stays on the block for rather than passing through to: the blocks, the looks laid over the
+ * ground and the pictures laid on the floor.
+ */
+const KEPT_BEHIND_LOCKED_BLOCKS: readonly string[] = [
+  TERRAIN_PICK_LAYER,
+  AMBIENCE_PICK_LAYER,
+  FLOOR_PICTURE_PICK_LAYER,
+];
 
 /** Whether a target is a range standing up off the table. */
 function isSolidTarget(target: PickTarget): boolean {

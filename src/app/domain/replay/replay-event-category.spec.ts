@@ -1,6 +1,8 @@
 import { PUBLIC_VISIBILITY, type ReplayEvent, ReplayEventKind } from '@axe/domain/replay/replay-event';
 import {
+  countToldReplayEvents,
   flagReplayParts,
+  REPLAY_CAUGHT_UP_FLAG,
   REPLAY_PART_FLAG,
   replayEventCategory,
   replayPartJudge,
@@ -45,6 +47,18 @@ describe('replay event categories', () => {
   it('hides the parts that arrive and leave with their piece', () => {
     expect(replayEventCategory(event(ReplayEventKind.ObjectCreate, { [REPLAY_PART_FLAG]: true }))).toBe('hidden');
     expect(replayEventCategory(event(ReplayEventKind.ObjectRemove, { [REPLAY_PART_FLAG]: true }))).toBe('hidden');
+  });
+
+  it('counts as lines every event but those kept for the board alone', () => {
+    expect(
+      countToldReplayEvents([
+        event(ReplayEventKind.ChatMessage),
+        event(ReplayEventKind.ObjectMove),
+        event(ReplayEventKind.PeerJoin),
+        event(ReplayEventKind.ObjectCreate, { [REPLAY_PART_FLAG]: true }),
+        event(ReplayEventKind.ObjectUpdate, { [REPLAY_CAUGHT_UP_FLAG]: true }),
+      ])
+    ).toBe(3);
   });
 
   it('hides the cue of a change of value, which the value event already tells', () => {

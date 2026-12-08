@@ -5,6 +5,12 @@ import { BoardSwitch, switchOf } from '@axe/domain/tabletop/board-switch/board-s
 import { appendPieceDataElements } from '@axe/domain/tabletop/piece-data-elements';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import {
+  hasTerrainFaceImage,
+  TERRAIN_IMAGE_SLOTS,
+  type TerrainFace,
+  type TerrainImageSlot,
+} from '@axe/domain/tabletop/terrain-image-slots';
+import {
   encodeSlopeSides,
   legacySlopeDirection,
   parseSlopeSides,
@@ -41,20 +47,12 @@ export enum DoorStyle {
 
 export const DOOR_STYLES: readonly DoorStyle[] = [DoorStyle.SWING, DoorStyle.SLIDE, DoorStyle.LIFT, DoorStyle.SINK];
 
-export type TerrainFace = 'top' | 'bottom' | 'north' | 'south' | 'east' | 'west';
-
-/** Every picture a terrain holds: its faces, the two that stand in for them, and its own. */
-export type TerrainImageSlot = TerrainFace | 'wall' | 'floor' | 'imageIdentifier';
-
-export const TERRAIN_FACES: readonly TerrainFace[] = ['top', 'bottom', 'north', 'south', 'east', 'west'] as const;
-
-/**
- * Every slot a picture can be put in, the two that stand in for the faces first.
- *
- * What makes a block glass is that none of these holds anything, so whatever asks the question
- * and whatever answers it have to walk the same list.
- */
-export const TERRAIN_IMAGE_SLOTS: readonly TerrainImageSlot[] = ['wall', 'floor', ...TERRAIN_FACES] as const;
+export {
+  TERRAIN_FACES,
+  TERRAIN_IMAGE_SLOTS,
+  type TerrainFace,
+  type TerrainImageSlot,
+} from '@axe/domain/tabletop/terrain-image-slots';
 
 @SyncObject('terrain')
 export class Terrain extends TabletopObject {
@@ -113,10 +111,27 @@ export class Terrain extends TabletopObject {
    * turning the same way is what a single door does, and reads as one door cut in half.
    */
   @SyncVar() doorMirrored: boolean = false;
+  /**
+   * `1` while the door is locked with a key, which keeps every hand from opening or shutting it until
+   * it is unlocked; empty otherwise, and anything else written here reads as unlocked. Apart from
+   * {@link isLocked}, which holds the block where it stands. Read it through {@link isDoorLocked}.
+   */
+  @SyncVar() doorLocked: string = '';
 
   /** Whether this terrain is a door of any style. */
   get isDoor(): boolean {
     return this.doorStyle !== DoorStyle.NONE;
+  }
+
+  /**
+   * Whether the block is a door locked with a key (see {@link doorLocked}). A block that is no door is
+   * never locked; the lock it held is kept, so one made a door again is locked as it was.
+   */
+  get isDoorLocked(): boolean {
+    return this.isDoor && this.doorLocked === '1';
+  }
+  set isDoorLocked(locked: boolean) {
+    this.doorLocked = locked ? '1' : '';
   }
 
   /**
@@ -301,12 +316,7 @@ export class Terrain extends TabletopObject {
    * turn to glass while it is on its way.
    */
   get hasFaceImage(): boolean {
-    const images = this.imageDataElement;
-    if (!images) return false;
-    for (const name of TERRAIN_IMAGE_SLOTS) {
-      if (this.faceImageIdentifier(name).length > 0) return true;
-    }
-    return false;
+    return hasTerrainFaceImage((slot) => this.faceImageIdentifier(slot));
   }
 
   /**

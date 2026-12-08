@@ -1,6 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { StatusAilmentService } from '@axe/application/character/status-ailment.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
@@ -49,14 +48,18 @@ import { TranslocoModule } from '@jsverse/transloco';
 export class GameDataElementBuffComponent {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly vision = inject(VisionService);
-  private readonly names = inject(PieceNameService);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly inventory = inject(GameObjectInventoryService);
   private readonly modalService = inject(ModalService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly statusAilments = inject(StatusAilmentService);
 
-  readonly isReadOnly = computed(() => !this.rolePermission.canEditTabletop());
+  /**
+   * Whether this reader may only read the buff: one of a piece they may not handle
+   * (`RolePermissionService.canHandle`), as a guest may handle none and a player the room keeps to their
+   * own pieces another's.
+   */
+  readonly isReadOnly = computed(() => !this.rolePermission.canHandle(this.gameDataElement()));
 
   readonly gameDataElement = input.required<DataElement>();
   readonly isEdit = input(false);
@@ -208,14 +211,16 @@ export class GameDataElementBuffComponent {
   readonly kindChoices = BUFF_KINDS;
 
   /**
-   * Whether the buff is a buff or a debuff: as it is marked, or, unmarked, a debuff where it goes by
-   * the name of a state the room keeps. A further row of a buff that moves several statuses is what
-   * the buff's first row is.
+   * Whether the buff is a buff or a debuff: as it is marked, or, unmarked, the kind of the state the
+   * room keeps that it goes by the name of, and a buff for any other name. A further row of a buff
+   * that moves several statuses is what the buff's first row is, followed through the rows' parent,
+   * whose version moves with each of them.
    */
   readonly kind = computed<BuffKind>(() => {
     const element = this.gameDataElement();
     this.objectChange.versionOf(element.identifier)();
-    for (const row of element.parent?.children ?? []) this.objectChange.versionOf(row.identifier)();
+    const rows = element.parent;
+    if (rows) this.objectChange.versionOf(rows.identifier)();
     return buffKindOf(element, this.statusAilments.ailments());
   });
 
@@ -256,7 +261,7 @@ export class GameDataElementBuffComponent {
   private readonly candidates = computed(() => {
     this.objectChange.collectionOf('character')();
     return (this.inventory.tableInventory.tabletopObjects as GameCharacter[])
-      .filter((character) => this.vision.mayBeListed(character) && !this.names.isKept(character))
+      .filter((character) => this.vision.mayBeNamed(character))
       .map((character) => ({ identifier: character.identifier, name: character.name }));
   });
 

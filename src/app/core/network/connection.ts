@@ -36,6 +36,11 @@ export class ConnectionCallback {
   onRoleChange?: (role: ServerRole) => void;
   /** The seat is about to be let out, or was, for the page left alone, or the page is in use again. */
   onIdle?: (state: IdleState) => void;
+  /**
+   * The seat could not get back into the lobby it was dropped from, and goes on trying while it
+   * plays in its room: others may meanwhile not find its room in the list.
+   */
+  onLobbyAdrift?: () => void;
 }
 
 /** How a seat reaches its room's pictures and sounds on the room server: the room and its token. */
@@ -98,6 +103,11 @@ export interface Connection {
   readonly serverRole?: ServerRole;
   /** The role a room server keeps for this seat logged in, to come back to from watching; none otherwise. */
   readonly keptRole?: ServerRole;
+  /**
+   * The protocol version a room server last let this seat in at, which it speaks with the server
+   * while in the room; none before the server has let it in, and none with SkyWay.
+   */
+  readonly protocolVersion?: number;
   /** Whether a room server connection is holding sends back for seconds, to keep inside the server's limits. */
   readonly sendsPending?: boolean;
   /** How long the room server took to answer the last ping, in milliseconds; 0 before any answer. */

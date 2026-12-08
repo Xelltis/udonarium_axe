@@ -6,6 +6,7 @@
  * a later edit to the character.
  */
 import { type CutInPortraitFit, packPortraitFit, unpackPortraitFit } from '@axe/domain/media/cut-in-portrait-fit';
+import { CUT_IN_WORDS } from '@axe/domain/media/cut-in-words';
 
 /** The speaker a cut-in is played for. */
 export interface CutInSpeaker {
@@ -73,20 +74,8 @@ export function readLaunchSpeaker(held: unknown, stamp: number, cutInIdentifier:
   };
 }
 
-/** What a text layer writes to be given the speaker's name. */
-export const SPEAKER_NAME_TOKEN = '{character}';
-
-/**
- * A text layer's words with the speaker's name put in for `{character}`, or `unknown` where there is
- * no name; `{{character}}` stays as `{character}`, for words that mean it.
- */
-export function withSpeakerName(text: string, name: string | null | undefined, unknown: string): string {
-  if (!text.includes(SPEAKER_NAME_TOKEN)) return text;
-  const shown = name && name.length > 0 ? name : unknown;
-  return text.replace(/\{\{character\}\}|\{character\}/g, (token) =>
-    token === SPEAKER_NAME_TOKEN ? shown : SPEAKER_NAME_TOKEN
-  );
-}
+/** What a text layer writes to be given the speaker's name, which `fillCutInWords` puts in. */
+export const SPEAKER_NAME_TOKEN = CUT_IN_WORDS.character;
 
 /** A grey head and shoulders, shown in a portrait's place where there is no speaker and no picture. */
 export const PORTRAIT_SILHOUETTE_URL =

@@ -1,9 +1,9 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
-import { ReplayPlaybackService } from '@axe/application/replay/replay-playback.service';
+import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
-import { DoorService } from '@axe/application/tabletop/door.service';
+import { type DoorRefusal, DoorService } from '@axe/application/tabletop/door.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
@@ -13,7 +13,6 @@ import { StandingGroundService } from '@axe/application/tabletop/standing-ground
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { FirstPersonPreferenceService } from '@axe/application/ui/first-person-preference.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { isControllableByUser } from '@axe/domain/character/character-control';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { Party } from '@axe/domain/party/party';
@@ -94,7 +93,7 @@ export class FirstPersonService {
   private readonly moveRange = inject(MoveRangeService);
   private readonly movePlan = inject(MovePlannerService);
   private readonly pieceStep = inject(PieceStepService);
-  private readonly replay = inject(ReplayPlaybackService);
+  private readonly replay = inject(ReplayStateService);
   private readonly raisedGround = inject(StandingGroundService);
   private readonly links = inject(PieceLinksService);
   private readonly doors = inject(DoorService);
@@ -116,7 +115,7 @@ export class FirstPersonService {
     () => {
       this.objectChange.versionOf(this.tableSelecter.identifier)();
       const table = this.tableSelecter.viewTable;
-      if (table) this.objectChange.versionOf(table.identifier)();
+      if (table) this.objectChange.trackFieldsAndMembers(table.identifier);
       return table;
     },
     { equal: () => false }
@@ -376,8 +375,9 @@ export class FirstPersonService {
 
   /**
    * Whether this seat may walk a piece about from the eye, or from behind it: a game master any, and
-   * anyone else one they control, or under a shared view one whose party they play. Never a locked
-   * piece, nor while a move is being planned or a replay is open.
+   * anyone else one they may take up (`RolePermissionService.canTakeUp`), or under a shared view one
+   * of their own or one whose party they play. Never a locked piece, nor while a move is being
+   * planned or a replay is open.
    */
   mayWalk(piece: GameCharacter, forced = false): boolean {
     this.objectChange.trackMyCursor();
@@ -388,9 +388,9 @@ export class FirstPersonService {
     if (this.links.bodyOf(piece)) return false;
     if (me.isGameMaster) return true;
     if (forced) {
-      return (piece.owner.length > 0 && isControllableByUser(piece, me.userId)) || this.plays(piece, me.userId);
+      return (piece.owner.length > 0 && this.rolePermission.canTakeUp(piece)) || this.plays(piece, me.userId);
     }
-    return isControllableByUser(piece, me.userId);
+    return this.rolePermission.canTakeUp(piece);
   }
 
   /** Whether the piece being looked out of is carrying its own light. */
@@ -431,7 +431,7 @@ export class FirstPersonService {
     const userId = PeerCursor.myCursor?.userId ?? '';
     return firstPersonSeats(
       characters,
-      userId,
+      (character) => this.rolePermission.canTakeUp(character),
       (character) => this.canLookOutOf(character),
       new Set(this.playedParties(userId))
     ).map((seat) => {
@@ -498,24 +498,25 @@ export class FirstPersonService {
 
   /**
    * Opens or shuts the door just ahead of the piece looked out of, where this seat may walk it: the
-   * nearest door it may work (`DoorService.mayWork`), so a door it is not shown is passed over as
-   * though it were not there. Answers whether a door was worked.
+   * nearest door its hand reaches (`DoorService.reaches`), so a door it is not shown is passed over as
+   * though it were not there, and a locked one is reached and stays shut. Answers why no door was
+   * opened or shut (`DoorService.refusalOf`), or null where one was.
    */
-  toggleDoorAhead(): boolean {
+  toggleDoorAhead(): DoorRefusal | null {
     const piece = this.piece();
     const table = this.table();
     const grid = this.grid();
-    if (!piece || !table || !grid || !this.canWalk()) return false;
+    if (!piece || !table || !grid || !this.canWalk()) return 'unreachable';
     const probes = this.doorProbes(piece, table, grid);
     for (const probe of probes) {
       for (const terrain of table.terrains) {
-        if (surfaceOf(terrain) !== 'floor' || !this.doors.mayWork(terrain)) continue;
+        if (surfaceOf(terrain) !== 'floor' || !this.doors.reaches(terrain)) continue;
         const box = terrainBoxOf(terrain, table.gridSize);
         if (probe.x < box.minX || probe.x > box.maxX || probe.y < box.minY || probe.y > box.maxY) continue;
-        return this.doors.toggle(terrain);
+        return this.doors.toggle(terrain) ? null : this.doors.refusalOf(terrain);
       }
     }
-    return false;
+    return 'unreachable';
   }
 
   /** The piece by that identifier on the table in view where it can be looked out of, or followed from behind. */

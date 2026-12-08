@@ -9,6 +9,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { RoomNoticeSettingsComponent } from '@axe/features/room-settings/room-notice-settings/room-notice-settings.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { TranslocoService } from '@jsverse/transloco';
 
 describe('RoomNoticeSettingsComponent', () => {
   let fixture: ComponentFixture<RoomNoticeSettingsComponent>;
@@ -45,6 +46,16 @@ describe('RoomNoticeSettingsComponent', () => {
     Config.instance.systemNotices = DEFAULT_SYSTEM_NOTICES;
     for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
     Config.forget();
+  });
+
+  it('offers the system tab under its name in the reader language', async () => {
+    ChatTabList.instance.ensureSystemTab();
+    TestBed.inject(TranslocoService).setActiveLang('en');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(optionsOf(choice('round'))).toContain('System');
+    expect(optionsOf(choice('round'))).not.toContain('システム');
   });
 
   it('offers each kind where it always went, every tab of the room, and nowhere', () => {

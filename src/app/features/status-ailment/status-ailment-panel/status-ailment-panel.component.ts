@@ -6,7 +6,15 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { ModalService } from '@axe/application/ui/modal.service';
 import { BUFF_COLORS, resolveBuffColor } from '@axe/domain/character/buff-appearance';
 import { buffIconUrlOf } from '@axe/domain/character/buff-badge';
+import { BUFF_KINDS, type BuffKind, statusAilmentKindOf, withStatusAilmentKind } from '@axe/domain/character/buff-kind';
 import { BUFF_TIMINGS, BuffTiming } from '@axe/domain/character/buff-timing';
+import { defaultStatusAilmentLook } from '@axe/domain/character/builtin-status-ailments';
+import {
+  PICTURE_EFFECT_PRESETS,
+  pictureEffectPresetOf,
+  readPictureEffects,
+  writePictureEffects,
+} from '@axe/domain/character/picture-effect';
 import { StatusAilment, withRounds } from '@axe/domain/character/status-ailment';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
@@ -38,6 +46,9 @@ export class StatusAilmentPanelComponent {
   readonly ailments = this.ailmentService.ailments;
   readonly timings = BUFF_TIMINGS;
   readonly colors = BUFF_COLORS;
+  readonly kinds = BUFF_KINDS;
+  /** The looks a state may be given, each that of the state of that name the picture effects offer. */
+  readonly lookPresets = PICTURE_EFFECT_PRESETS;
 
   readonly newName = signal('');
 
@@ -126,9 +137,48 @@ export class StatusAilmentPanelComponent {
     this.replace(ailment, { ...ailment, timing: timing as BuffTiming });
   }
 
+  /** The kind a buff laid from a state is, as the state is registered. */
+  kindOf(ailment: StatusAilment): BuffKind {
+    return statusAilmentKindOf(ailment);
+  }
+
+  /** Registers a state as a buff or a debuff; a value that is neither is ignored. */
+  setKind(ailment: StatusAilment, kind: string): void {
+    if (!(BUFF_KINDS as readonly string[]).includes(kind)) return;
+    this.replace(ailment, withStatusAilmentKind(ailment, kind as BuffKind));
+  }
+
   /** Sets the effect text written onto a character when the state is ticked. */
   setEffect(ailment: StatusAilment, effect: string): void {
     this.replace(ailment, { ...ailment, effect });
+  }
+
+  /**
+   * The look a state shows on the picture of a piece wearing it, as its row offers it: each family
+   * once, as one of {@link lookPresets} is written, so that one of them is found among the choices;
+   * empty for none.
+   */
+  lookOf(ailment: StatusAilment): string {
+    return writePictureEffects(readPictureEffects(ailment.look));
+  }
+
+  /** Whether a state's look is none of {@link lookPresets}, as one the AI wrote, which its row offers on its own. */
+  hasOwnLook(ailment: StatusAilment): boolean {
+    const look = this.lookOf(ailment);
+    return look.length > 0 && pictureEffectPresetOf(look) === null;
+  }
+
+  /** Whether a look is the one a room starts the state of this name with. */
+  isDefaultLook(ailment: StatusAilment, look: string): boolean {
+    return look.length > 0 && look === defaultStatusAilmentLook(ailment.name);
+  }
+
+  /**
+   * Gives a state the look a code names, or none for an empty one. What a later version wrote of it
+   * that this one does not know is kept.
+   */
+  setLook(ailment: StatusAilment, look: string): void {
+    this.replace(ailment, { ...ailment, look: writePictureEffects(readPictureEffects(look), ailment.look ?? '') });
   }
 
   /**

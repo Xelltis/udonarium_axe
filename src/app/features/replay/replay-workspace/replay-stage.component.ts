@@ -81,7 +81,7 @@ export class ReplayStageComponent {
       const event = events[at];
       if (!isShownReplayEvent(event, viewer)) continue;
       const dictionary = this.playback.manifest() ?? EMPTY_REPLAY_DICTIONARY;
-      return toReplayLogLine(event, replayNamesAt(dictionary, event.seq));
+      return toReplayLogLine(event, replayNamesAt(dictionary, event.seq), viewer);
     }
     return null;
   });

@@ -27,7 +27,7 @@ import { SelectionSignalService } from '@axe/application/ui/selection-signal.ser
 import { sheetPanelBox, sheetPanelTitle } from '@axe/application/ui/sheet-panel';
 import { buildSurfaceSwitchContextMenu } from '@axe/application/ui/surface-switch-context-menu';
 import { transientSignal } from '@axe/application/ui/transient-signal';
-import { isInStore, ObjectStore } from '@axe/core/sync/object-store';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
@@ -349,6 +349,7 @@ export class DiceSymbolComponent {
         tableDice: this.tabletopService.diceSymbols,
         ownerCandidates: this.tabletopService.characters
           .filter((character) => this.visionService.isTokenVisible(character) && !this.names.isKept(character))
+          .filter((character) => this.characterDice.mayKeepFor(character))
           .map((character) => ({ identifier: character.identifier, name: character.name })),
         onStoreToOwner: this.characterDice.canStore(this.diceSymbol())
           ? (ownerIdentifier) => this.storeToOwner(ownerIdentifier)
@@ -405,7 +406,7 @@ export class DiceSymbolComponent {
     const option: PanelOption = {
       title: title,
       ...sheetPanelBox(coordinate, 500, 600),
-      stillWanted: () => isInStore(gameObject),
+      about: gameObject,
     };
     this.panelService.openLazy(
       () =>

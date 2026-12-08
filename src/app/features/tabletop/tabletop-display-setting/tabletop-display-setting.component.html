@@ -1,4 +1,7 @@
-<div class="bg-ui-panel text-ui-text flex h-full flex-col gap-3 overflow-y-auto p-3" data-testid="tabletop-display">
+<div
+  class="bg-ui-panel text-ui-text low:h-full low:flex-row low:overflow-x-auto low:overflow-y-hidden low:*:w-80 low:*:shrink-0 low:*:overflow-y-auto low:*:max-h-full low:gap-1.5 low:p-1.5 flex h-full flex-col gap-3 overflow-y-auto p-3"
+  data-testid="tabletop-display"
+>
   <p class="text-ui-dim m-0 text-[11px] leading-relaxed">
     {{ 'feature.tabletop.displaySetting.intro' | transloco }}
   </p>
@@ -80,10 +83,11 @@
         {{ 'feature.tabletop.displaySetting.tableRecommendsFlat' | transloco }}
       </label>
       <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.tabletop.tableSetting.recommendedViewHint' | transloco }}</p>
+      <top-down-advice-field [table]="tableInView()" />
     </div>
 
     <div class="flex flex-col gap-1.5">
-      <label class="text-ui-text flex cursor-pointer items-center gap-1.5 text-[13px] select-none">
+      <label class="text-ui-text narrow:flex-wrap flex cursor-pointer items-center gap-1.5 text-[13px] select-none">
         <input
           type="checkbox"
           class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
@@ -91,12 +95,103 @@
           name="orthographicProjection"
           data-testid="orthographic-projection"
         />
-        <span class="flex-1">{{ 'feature.roomSettings.orthographicProjection' | transloco }}</span>
+        <span class="narrow:min-w-[7em] flex-1">{{ 'feature.roomSettings.orthographicProjection' | transloco }}</span>
         <span class="text-ui-muted border-ui-border-panel rounded-ui-sm border border-solid px-1 text-[10px]">{{
           'feature.tabletop.displaySetting.scopeOwn' | transloco
         }}</span>
       </label>
       <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.roomSettings.flatTableHint' | transloco }}</p>
+    </div>
+  </div>
+
+  <!-- How the table is shown to this seat while it looks straight down on it. -->
+  <div
+    class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-2.5 border border-solid p-3"
+    data-testid="top-down-look"
+    [class.opacity-60]="!lookingStraightDown()"
+  >
+    <div class="border-ui-accent flex flex-wrap items-baseline gap-1.5 border-l-2 border-solid pl-2">
+      <span class="text-ui-text text-[12px] font-semibold tracking-wide">{{
+        'feature.tabletop.displaySetting.sectionTopDown' | transloco
+      }}</span>
+      <span class="text-ui-muted border-ui-border-panel rounded-ui-sm border border-solid px-1 text-[10px]">{{
+        'feature.tabletop.displaySetting.scopeOwn' | transloco
+      }}</span>
+      <span class="text-ui-muted border-ui-border-panel rounded-ui-sm border border-solid px-1 text-[10px]">{{
+        'feature.tabletop.displaySetting.whenFlat' | transloco
+      }}</span>
+    </div>
+    @for (key of topDownKeys; track key) {
+      <label class="text-ui-text flex cursor-pointer items-center gap-1.5 text-[13px] select-none">
+        <input
+          #choice
+          type="checkbox"
+          class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+          [checked]="topDownChosen()[key]"
+          [attr.data-testid]="'top-down-' + key"
+          (change)="chooseTopDown(key, choice.checked)"
+        />
+        {{ 'feature.tabletop.displaySetting.topDown_' + key | transloco }}
+      </label>
+    }
+    <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.tabletop.displaySetting.topDownHint' | transloco }}</p>
+
+    <!-- What the table in view advises, whether this seat follows it, and how it takes such advice. -->
+    <div class="border-ui-border-panel flex flex-col gap-1.5 border-t border-solid pt-2.5">
+      <span class="text-ui-text text-[13px]" data-testid="top-down-advice-here">
+        @if (topDownAdvice()) {
+          {{ 'feature.tabletop.topDownLook.adviceHere' | transloco: { look: topDownAdviceSummary() } }}
+        } @else {
+          {{ 'feature.tabletop.topDownLook.adviceNone' | transloco }}
+        }
+      </span>
+      @if (topDownAdvice() && adviceTreatment() !== 'never') {
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span class="text-ui-accent text-[12px]">
+            @if (followsTopDownAdvice()) {
+              {{ 'feature.tabletop.topDownLook.following' | transloco }}
+            } @else {
+              {{ 'feature.tabletop.topDownLook.notFollowing' | transloco }}
+            }
+          </span>
+          @if (followsTopDownAdvice()) {
+            <button
+              class="rounded-ui-sm border-ui-border-panel hover:bg-ui-hover text-ui-text border border-solid px-2 py-0.5 text-[12px]"
+              type="button"
+              data-testid="top-down-decline"
+              (click)="declineTopDownAdvice()"
+            >
+              {{ 'feature.tabletop.topDownLook.stopFollowing' | transloco }}
+            </button>
+          } @else {
+            <button
+              class="rounded-ui-sm border-ui-border-panel hover:bg-ui-hover text-ui-text border border-solid px-2 py-0.5 text-[12px]"
+              type="button"
+              data-testid="top-down-follow"
+              (click)="followTopDownAdvice()"
+            >
+              {{ 'feature.tabletop.topDownLook.follow' | transloco }}
+            </button>
+          }
+        </div>
+      }
+      <label class="text-ui-text narrow:flex-wrap flex items-center gap-1.5 text-[13px] select-none">
+        <span class="narrow:basis-full flex-1">{{ 'feature.tabletop.topDownLook.treatment' | transloco }}</span>
+        <select
+          class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1 py-0.5 text-[13px]"
+          [ngModel]="adviceTreatment()"
+          (ngModelChange)="chooseAdviceTreatment($event)"
+          name="topDownAdviceTreatment"
+          data-testid="top-down-advice-treatment"
+        >
+          @for (treatment of adviceTreatments; track treatment) {
+            <option [ngValue]="treatment">
+              {{ 'feature.tabletop.topDownLook.treatment_' + treatment | transloco }}
+            </option>
+          }
+        </select>
+      </label>
+      <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.tabletop.topDownLook.treatmentHint' | transloco }}</p>
     </div>
   </div>
 
@@ -109,8 +204,8 @@
     </div>
 
     <div class="flex flex-col gap-1.5" [attr.inert]="isEditable() ? null : ''">
-      <label class="text-ui-text flex items-center gap-1.5 text-[13px] select-none">
-        <span class="flex-1">{{ 'feature.roomSettings.facingMark' | transloco }}</span>
+      <label class="text-ui-text narrow:flex-wrap flex items-center gap-1.5 text-[13px] select-none">
+        <span class="narrow:basis-full flex-1">{{ 'feature.roomSettings.facingMark' | transloco }}</span>
         <span class="text-ui-muted border-ui-border-panel rounded-ui-sm border border-solid px-1 text-[10px]">{{
           'feature.tabletop.displaySetting.scopeRoom' | transloco
         }}</span>
@@ -159,7 +254,7 @@
     </label>
 
     <div
-      class="border-ui-border-panel bg-ui-input/35 grid grid-cols-[9.5rem_1fr] items-center gap-2 rounded-md border border-solid p-2"
+      class="border-ui-border-panel bg-ui-input/35 narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[9.5rem_1fr] items-center gap-2 rounded-md border border-solid p-2"
       [class.opacity-45]="!multiAngleEnabled"
     >
       <label class="text-ui-text col-span-2 flex cursor-pointer items-center gap-1.5 text-[12px] select-none">
@@ -258,7 +353,7 @@
         />
         {{ 'feature.roomSettings.tickerEnabled' | transloco }}
       </label>
-      <label class="text-ui-muted flex items-center gap-1 text-[11px]">
+      <label class="text-ui-muted narrow:flex-wrap flex min-w-0 items-center gap-1 text-[11px]">
         <span>{{ 'feature.roomSettings.tickerSpeed' | transloco }}</span>
         <input
           type="range"
@@ -277,8 +372,8 @@
     </div>
     <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.roomSettings.tickerHint' | transloco }}</p>
 
-    <label class="text-ui-text flex items-center gap-1.5 text-[13px] select-none">
-      <span class="flex-1">{{ 'feature.media.cutIn.multiDirection' | transloco }}</span>
+    <label class="text-ui-text narrow:flex-wrap flex items-center gap-1.5 text-[13px] select-none">
+      <span class="narrow:basis-full flex-1">{{ 'feature.media.cutIn.multiDirection' | transloco }}</span>
       <select
         class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1 py-0.5 text-[13px]"
         [(ngModel)]="cutInMultiDirectionMode"
@@ -292,8 +387,8 @@
     </label>
     <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.media.cutIn.multiDirectionHint' | transloco }}</p>
 
-    <label class="text-ui-text flex items-center gap-1.5 text-[13px] select-none">
-      <span class="flex-1">{{ 'feature.roomSettings.multiAngleFontScale' | transloco }}</span>
+    <label class="text-ui-text narrow:flex-wrap flex items-center gap-1.5 text-[13px] select-none">
+      <span class="narrow:basis-full flex-1">{{ 'feature.roomSettings.multiAngleFontScale' | transloco }}</span>
       <select
         class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1 py-0.5 text-[13px]"
         [(ngModel)]="multiAngleFontScale"
@@ -314,7 +409,7 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-x-2 gap-y-1" [class.opacity-60]="!laysFlat()">
-      <label class="text-ui-text flex items-center gap-1.5 text-[13px] select-none">
+      <label class="text-ui-text narrow:flex-wrap flex min-w-0 items-center gap-1.5 text-[13px] select-none">
         <span>{{ 'feature.roomSettings.tabletopMenuStyle' | transloco }}</span>
         <select
           class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1 py-0.5 text-[12px]"
@@ -328,7 +423,7 @@
         </select>
       </label>
       @if (tabletopMenuStyle === 'radial') {
-        <label class="text-ui-muted flex items-center gap-1 text-[11px]">
+        <label class="text-ui-muted narrow:flex-wrap flex min-w-0 items-center gap-1 text-[11px]">
           <span>{{ 'feature.roomSettings.radialMenuSpeed' | transloco }}</span>
           <input
             type="range"
@@ -347,8 +442,11 @@
       {{ 'feature.roomSettings.radialMenuHelp' | transloco }}
     </p>
 
-    <label class="text-ui-text flex items-center gap-1.5 text-[13px] select-none" [class.opacity-60]="!laysFlat()">
-      <span class="flex-1">{{ 'feature.roomSettings.hoverDetailPlacement' | transloco }}</span>
+    <label
+      class="text-ui-text narrow:flex-wrap flex items-center gap-1.5 text-[13px] select-none"
+      [class.opacity-60]="!laysFlat()"
+    >
+      <span class="narrow:basis-full flex-1">{{ 'feature.roomSettings.hoverDetailPlacement' | transloco }}</span>
       <select
         class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1 py-0.5 text-[13px]"
         [(ngModel)]="hoverDetailPlacement"
@@ -393,8 +491,8 @@
         'feature.tabletop.displaySetting.whenFlat' | transloco
       }}</span>
     </div>
-    <label class="text-ui-text flex items-center gap-1.5 text-[13px] select-none">
-      <span class="flex-1">{{ 'feature.roomSettings.realSizeCellMm' | transloco }}</span>
+    <label class="text-ui-text narrow:flex-wrap flex items-center gap-1.5 text-[13px] select-none">
+      <span class="narrow:basis-full flex-1">{{ 'feature.roomSettings.realSizeCellMm' | transloco }}</span>
       <input
         type="number"
         class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text box-border w-18 border border-solid px-1 py-0.5 text-[13px]"

@@ -103,6 +103,46 @@ describe('TerrainMenuService', () => {
     }
   });
 
+  it('offers no hand to open a locked door, the master’s neither, and the master alone to unlock it', () => {
+    PeerCursor.createMyCursor().role = PeerRole.GameMaster;
+    TestBed.inject(TabletopService).currentTable.mode2d = false;
+    vi.spyOn(SoundEffect, 'play').mockImplementation(() => undefined);
+    vi.spyOn(SoundEffect, 'playLocal').mockImplementation(() => undefined);
+    const door = Terrain.create('扉', 1, 1, 2, 'wall.png', 'floor.png');
+    door.doorStyle = DoorStyle.SWING;
+    door.isDoorLocked = true;
+    const open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
+    vi.spyOn(TestBed.inject(PieceContextMenuService), 'openForSelection').mockReturnValue(false);
+    const offered = () => (open.mock.lastCall?.[1] ?? []).map((item) => item.name);
+    const choose = (name: string) => open.mock.lastCall?.[1].find((item) => item.name === name)?.action?.();
+
+    try {
+      service.open(door);
+      expect(offered()).toContain('鍵がかかっていて開かない');
+      expect(offered()).not.toContain('扉を開く');
+      choose('鍵がかかっていて開かない');
+      expect(door.isDoorOpen).toBe(false);
+
+      PeerCursor.myCursor.role = PeerRole.Player;
+      service.open(door);
+      expect(offered()).toContain('鍵がかかっていて開かない');
+      expect(offered()).not.toContain('扉の鍵を開ける');
+
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      service.open(door);
+      choose('扉の鍵を開ける');
+      expect(door.isDoorLocked).toBe(false);
+
+      service.open(door);
+      choose('扉を開く');
+      expect(door.isDoorOpen).toBe(true);
+      expect(offered()).toContain('扉に鍵をかける');
+    } finally {
+      door.destroy();
+      PeerCursor.myCursor = null!;
+    }
+  });
+
   it('leaves a terrain in a selection to the menu for the whole selection', () => {
     vi.spyOn(TestBed.inject(PieceContextMenuService), 'openForSelection').mockReturnValue(true);
     const openOrdinary = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);

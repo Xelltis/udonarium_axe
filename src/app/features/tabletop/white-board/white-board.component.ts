@@ -20,12 +20,16 @@ import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
-import { isInStore, ObjectStore } from '@axe/core/sync/object-store';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { PERF_DESERIALIZE_SCENE, perfCounters } from '@axe/core/util/perf-counters';
 import { deserializeScene } from '@axe/domain/map-editor/serialize';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
-import { clearToBlankTable, putAwayTutorial } from '@axe/features/tabletop/tutorial/put-away-tutorial';
+import {
+  clearToBlankTable,
+  mayPutAwayTutorial,
+  putAwayTutorial,
+} from '@axe/features/tabletop/tutorial/put-away-tutorial';
 import { AnimatedImageService } from '@axe/features/tabletop/white-board/animated-image.service';
 import { buildWhiteBoardContextMenu } from '@axe/features/tabletop/white-board/white-board-context-menu';
 import { LivePicture, livePicturesOf } from '@axe/features/tabletop/white-board/white-board-live-pictures';
@@ -82,7 +86,6 @@ export class WhiteBoardComponent {
    */
   private readonly face = viewChild<ElementRef<HTMLElement>>('face');
   private readonly pieces = inject(TablePiecesService);
-  /** The corners of the board's face at its foot, where its handles stand over a canvas: bottom left and bottom right. */
   /**
    * Where the board stands for the frame that turns it, about the middle of its foot: round all it
    * covers of the face it stands on, which is the whole of it lying flat and only its foot standing up.
@@ -213,18 +216,23 @@ export class WhiteBoardComponent {
     const position = this.pointerDeviceService.pointers[0];
     if (this.pieceContextMenu.openForSelection(board, this.gridSize, position)) return;
 
-    const menu = buildWhiteBoardContextMenu(board, this.boards.standingOn(board).length, this.translateFn, {
+    const reach = {
+      takesOff: this.boards.takenOffBy(board).length > 0,
+      takesDown: this.boards.mayTakeDown(board),
+      putsAwayTutorial: mayPutAwayTutorial(this.boards, this.objectStore),
+    };
+    const menu = buildWhiteBoardContextMenu(board, reach, this.translateFn, {
       onDraw: (target) => this.openDrawing(target),
       onDetachAll: (target) => this.detachAll(target),
       onCopy: (target) => this.copy(target),
       onSave: (target) => void this.save(target),
       onDelete: (target) => this.remove(target),
       onPutAwayTutorial: () => {
-        putAwayTutorial(this.tabletopService, this.objectStore);
+        putAwayTutorial(this.boards, this.objectStore);
         SoundEffect.play(PresetSound.sweep);
       },
       onClearToBlankTable: () => {
-        clearToBlankTable(this.tabletopService, this.objectStore);
+        clearToBlankTable(this.boards, this.objectStore);
         SoundEffect.play(PresetSound.sweep);
       },
     });
@@ -259,8 +267,7 @@ export class WhiteBoardComponent {
   }
 
   private remove(board: WhiteBoard): void {
-    this.boards.takeDown(board);
-    SoundEffect.play(PresetSound.sweep);
+    if (this.boards.takeDown(board)) SoundEffect.play(PresetSound.sweep);
   }
 
   /** The board's own drawing, opened in the editor that draws maps, since a board is one. */
@@ -270,7 +277,7 @@ export class WhiteBoardComponent {
       width: 960,
       height: 640,
       single: `white-board-${board.identifier}`,
-      stillWanted: () => isInStore(board),
+      about: board,
     };
     this.panelService.openLazy(
       () =>

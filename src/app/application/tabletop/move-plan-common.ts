@@ -1,4 +1,6 @@
+import type { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
+import type { RideService } from '@axe/application/tabletop/ride.service';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -85,6 +87,20 @@ export function unstoppableBandOf(zones: EngagementZoneService, plan: PlanBasics
 export function pieceOfPlan(objectStore: ObjectStore, plan: PlanBasics): GameCharacter | null {
   const piece = objectStore.get<GameCharacter>(plan.characterIdentifier);
   return piece instanceof GameCharacter ? piece : null;
+}
+
+/**
+ * Whether this reader may still walk the piece a move is worked out for, as `RideService.mayMove` says;
+ * where the piece has gone, by their role alone, so that the move is closed rather than left standing.
+ */
+export function mayWalkPlan(
+  objectStore: ObjectStore,
+  plan: PlanBasics,
+  ride: Pick<RideService, 'mayMove'>,
+  permissions: Pick<RolePermissionService, 'canEditTabletop'>
+): boolean {
+  const piece = pieceOfPlan(objectStore, plan);
+  return piece ? ride.mayMove(piece) : permissions.canEditTabletop();
 }
 
 /**

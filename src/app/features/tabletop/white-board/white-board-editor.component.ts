@@ -545,6 +545,16 @@ export class WhiteBoardEditorComponent {
     return board ? this.boards.standingOn(board) : [];
   });
 
+  /** Which of what stands on the board this seat may take off, by identifier. */
+  protected readonly takesOff = computed<ReadonlySet<string>>(
+    () =>
+      new Set(
+        this.standing()
+          .filter((object) => this.boards.mayTakeOff(object))
+          .map((object) => object.identifier)
+      )
+  );
+
   protected takeOff(object: TabletopObject): void {
     if (!this.board) return;
     this.boards.takeOff(this.board, object);

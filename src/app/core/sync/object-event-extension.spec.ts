@@ -6,6 +6,7 @@ import {
   childrenChanged$,
   markForChanged,
   markForChildrenChanged,
+  membershipChanged$,
   objectChanged$,
 } from '@axe/core/sync/object-event-extension';
 import { ObjectNode } from '@axe/core/sync/object-node';
@@ -87,6 +88,45 @@ describe('object-event-extension', () => {
       expect(callback).toHaveBeenCalled();
       expect(callback.mock.calls[0][0]).toEqual(expect.objectContaining({ identifier: parent.identifier }));
       sub();
+    });
+  });
+
+  describe('membershipChanged$', () => {
+    /** A node made and put in the store, under the given parent where one is given. */
+    function nodeUnder(parent?: ObjectNode): ObjectNode {
+      const node = new ObjectNode();
+      node.initialize();
+      parent?.appendChild(node);
+      return node;
+    }
+
+    /** The nodes told of a change to their own children over the next batch. */
+    async function toldOver(change: () => void): Promise<string[]> {
+      const told: string[] = [];
+      const off = membershipChanged$.subscribe(({ identifier }) => told.push(identifier));
+      change();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      off();
+      return told;
+    }
+
+    it('tells the node a child is put under or taken from, and not the nodes above it', async () => {
+      const table = nodeUnder();
+      const field = nodeUnder(table);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      expect(await toldOver(() => nodeUnder(field))).toEqual([field.identifier]);
+      const block = nodeUnder();
+      expect(await toldOver(() => table.appendChild(block))).toEqual([table.identifier]);
+      expect(await toldOver(() => table.removeChild(block))).toEqual([table.identifier]);
+    });
+
+    it('tells nothing of a field written on a child', async () => {
+      const table = nodeUnder();
+      const block = nodeUnder(table);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      expect(await toldOver(() => markForChanged(block))).toEqual([]);
     });
   });
 

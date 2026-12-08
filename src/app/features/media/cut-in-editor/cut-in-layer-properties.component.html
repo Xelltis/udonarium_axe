@@ -104,6 +104,9 @@
         </button>
         <span class="text-ui-dim text-[10px]">{{ 'feature.media.cutInEditor.speakerNameHint' | transloco }}</span>
       </div>
+      <span class="text-ui-dim text-[10px]" data-testid="cut-in-clock-words-hint">{{
+        'feature.media.cutInEditor.clockWordsHint' | transloco
+      }}</span>
       <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-x-1.5 gap-y-1">
         <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.fontSize' | transloco }}</label>
         <input
@@ -185,64 +188,6 @@
           <input type="checkbox" name="cut-in-layer-vertical" [(ngModel)]="vertical" [disabled]="!isEditable()" />
           {{ 'feature.media.cutInEditor.vertical' | transloco }}
         </label>
-        <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterMotion' | transloco }}</label>
-        <select
-          class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
-          name="cut-in-layer-letter-motion"
-          data-testid="cut-in-letter-motion"
-          [(ngModel)]="letterMotion"
-          [disabled]="!isEditable()"
-        >
-          @for (motion of letterMotions; track motion) {
-            <option [value]="motion">
-              {{ 'feature.media.cutInEditor.letterMotions.' + (motion || 'none') | transloco }}
-            </option>
-          }
-        </select>
-        <div class="col-start-2 flex flex-wrap gap-1">
-          @for (motion of letterPresets; track motion) {
-            <button
-              type="button"
-              class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm cursor-pointer border border-solid bg-transparent px-1.5 py-0.5 text-[11px] transition-[background,color] disabled:cursor-default disabled:opacity-50"
-              [class.border-ui-accent!]="letterMotion === motion"
-              [class.text-ui-accent!]="letterMotion === motion"
-              [attr.aria-pressed]="letterMotion === motion"
-              [attr.data-testid]="'cut-in-letter-preset-' + motion"
-              [disabled]="!isEditable()"
-              (click)="useLetterPreset(motion)"
-            >
-              {{ 'feature.media.cutInEditor.letterMotions.' + motion | transloco }}
-            </button>
-          }
-        </div>
-        @if (letterTakesStagger) {
-          <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterStagger' | transloco }}</label>
-          <input
-            class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
-            name="cut-in-layer-letter-stagger"
-            type="number"
-            min="0"
-            max="1000"
-            step="10"
-            [placeholder]="'feature.media.cutInEditor.letterDefault' | transloco"
-            [(ngModel)]="letterStaggerMs"
-            [disabled]="!isEditable()"
-          />
-        }
-        @if (letterTakesDuration) {
-          <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterDuration' | transloco }}</label>
-          <input
-            class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
-            name="cut-in-layer-letter-duration"
-            type="number"
-            min="0"
-            max="3000"
-            step="50"
-            [placeholder]="'feature.media.cutInEditor.letterDefault' | transloco"
-            [(ngModel)]="letterDurationMs"
-            [disabled]="!isEditable()"
-          />
-        }
         <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.fontFamily' | transloco }}</label>
         <input
           class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-[12px] outline-none disabled:opacity-50"
@@ -268,6 +213,300 @@
             </button>
           }
         </div>
+      </div>
+
+      <div
+        class="border-ui-border-panel flex flex-col gap-1 border-t border-solid pt-2"
+        data-testid="cut-in-letter-section"
+      >
+        <label class="text-ui-muted text-[11px] font-semibold tracking-[0.04em] uppercase">{{
+          'feature.media.cutInEditor.letterHeading' | transloco
+        }}</label>
+        <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-x-1.5 gap-y-1">
+          <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterMotion' | transloco }}</label>
+          <select
+            class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
+            name="cut-in-layer-letter-motion"
+            data-testid="cut-in-letter-motion"
+            [(ngModel)]="letterMotion"
+            [disabled]="!isEditable()"
+          >
+            @for (motion of letterMotions; track motion) {
+              <option [value]="motion">
+                {{ 'feature.media.cutInEditor.letterMotions.' + (motion || 'none') | transloco }}
+              </option>
+            }
+          </select>
+          <div class="col-start-2 flex flex-wrap gap-1">
+            @for (preset of letterPresets; track preset.id) {
+              @let on = letterPresetOn(preset);
+              <button
+                type="button"
+                class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm cursor-pointer border border-solid bg-transparent px-1.5 py-0.5 text-[11px] transition-[background,color] disabled:cursor-default disabled:opacity-50"
+                [class.border-ui-accent!]="on"
+                [class.text-ui-accent!]="on"
+                [attr.aria-pressed]="on"
+                [attr.data-testid]="'cut-in-letter-preset-' + preset.id"
+                [disabled]="!isEditable()"
+                (click)="useLetterPreset(preset)"
+              >
+                {{ 'feature.media.cutInEditor.letterPresets.' + preset.id | transloco }}
+              </button>
+            }
+          </div>
+          @if (letterTakes('stagger')) {
+            <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterStagger' | transloco }}</label>
+            <input
+              class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
+              name="cut-in-layer-letter-stagger"
+              type="number"
+              min="0"
+              max="1000"
+              step="10"
+              [placeholder]="'feature.media.cutInEditor.letterDefault' | transloco"
+              [(ngModel)]="letterStaggerMs"
+              [disabled]="!isEditable()"
+            />
+          }
+          @if (letterTakes('duration')) {
+            <label class="text-ui-muted text-[11px]">{{
+              'feature.media.cutInEditor.letterDuration' | transloco
+            }}</label>
+            <input
+              class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
+              name="cut-in-layer-letter-duration"
+              type="number"
+              min="0"
+              max="3000"
+              step="50"
+              [placeholder]="'feature.media.cutInEditor.letterDefault' | transloco"
+              [(ngModel)]="letterDurationMs"
+              [disabled]="!isEditable()"
+            />
+          }
+        </div>
+
+        @let detail = letterDetail;
+        <details data-testid="cut-in-letter-detail" [open]="letterDetailOpen()" (toggle)="letterDetailToggled($event)">
+          <summary class="text-ui-muted cursor-pointer py-0.5 text-[11px] select-none">
+            {{ 'feature.media.cutInEditor.letterDetail' | transloco }}
+          </summary>
+          <div class="mt-1 grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-x-1.5 gap-y-1">
+            @if (letterTakes('order')) {
+              <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterOrder' | transloco }}</label>
+              <select
+                class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
+                name="cut-in-layer-letter-order"
+                [ngModel]="detail.order"
+                (ngModelChange)="setLetterDetail({ order: $event })"
+                [disabled]="!isEditable()"
+              >
+                @for (order of letterOrders; track order) {
+                  <option [value]="order">{{ 'feature.media.cutInEditor.letterOrders.' + order | transloco }}</option>
+                }
+              </select>
+            }
+            @if (letterTakes('dir')) {
+              <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterDir' | transloco }}</label>
+              <select
+                class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
+                name="cut-in-layer-letter-dir"
+                [ngModel]="detail.dir"
+                (ngModelChange)="setLetterDetail({ dir: $event })"
+                [disabled]="!isEditable()"
+              >
+                @for (dir of letterDirections; track dir) {
+                  <option [value]="dir">
+                    {{ 'feature.media.cutInEditor.letterDirs.' + (dir || 'own') | transloco }}
+                  </option>
+                }
+              </select>
+            }
+            @if (letterTakes('dist')) {
+              <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterDist' | transloco }}</label>
+              <input
+                class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
+                name="cut-in-layer-letter-dist"
+                type="number"
+                min="0"
+                step="10"
+                [max]="letterBounds.dist.max"
+                [placeholder]="'feature.media.cutInEditor.letterDefault' | transloco"
+                [ngModel]="detail.dist"
+                (ngModelChange)="setLetterDetail({ dist: $event })"
+                [disabled]="!isEditable()"
+              />
+            }
+            <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterTilt' | transloco }}</label>
+            <input
+              class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
+              name="cut-in-layer-letter-tilt"
+              type="number"
+              step="1"
+              [min]="letterBounds.tilt.min"
+              [max]="letterBounds.tilt.max"
+              [ngModel]="detail.tilt"
+              (ngModelChange)="setLetterDetail({ tilt: $event })"
+              [disabled]="!isEditable()"
+            />
+            @if (letterTakes('tiltMode')) {
+              <label class="text-ui-muted text-[11px]">{{
+                'feature.media.cutInEditor.letterTiltMode' | transloco
+              }}</label>
+              <select
+                class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
+                name="cut-in-layer-letter-tilt-mode"
+                [ngModel]="detail.tiltMode"
+                (ngModelChange)="setLetterDetail({ tiltMode: $event })"
+                [disabled]="!isEditable()"
+              >
+                @for (mode of letterTiltModes; track mode) {
+                  <option [value]="mode">{{ 'feature.media.cutInEditor.letterTiltModes.' + mode | transloco }}</option>
+                }
+              </select>
+            }
+            <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterExit' | transloco }}</label>
+            <select
+              class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
+              name="cut-in-layer-letter-exit"
+              [ngModel]="detail.exit"
+              (ngModelChange)="setLetterDetail({ exit: $event })"
+              [disabled]="!isEditable()"
+            >
+              @for (exit of letterExits; track exit) {
+                <option [value]="exit">{{ 'feature.media.cutInEditor.letterExits.' + exit | transloco }}</option>
+              }
+            </select>
+            @if (letterTakes('exitMs')) {
+              <label class="text-ui-muted text-[11px]">{{
+                'feature.media.cutInEditor.letterExitMs' | transloco
+              }}</label>
+              <input
+                class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
+                name="cut-in-layer-letter-exit-ms"
+                type="number"
+                min="0"
+                step="50"
+                [max]="letterBounds.exitMs.max"
+                [placeholder]="'feature.media.cutInEditor.letterDefault' | transloco"
+                [ngModel]="detail.exitMs"
+                (ngModelChange)="setLetterDetail({ exitMs: $event })"
+                [disabled]="!isEditable()"
+              />
+            }
+            @if (letterTakes('fromX')) {
+              <span class="text-ui-dim col-span-2 pt-1 text-[10px]">{{
+                'feature.media.cutInEditor.letterFromHeading' | transloco
+              }}</span>
+              <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterFromX' | transloco }}</label>
+              <input
+                class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
+                name="cut-in-layer-letter-from-x"
+                type="number"
+                step="0.5"
+                [min]="letterBounds.fromX.min"
+                [max]="letterBounds.fromX.max"
+                [ngModel]="detail.fromX"
+                (ngModelChange)="setLetterDetail({ fromX: $event })"
+                [disabled]="!isEditable()"
+              />
+              <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterFromY' | transloco }}</label>
+              <input
+                class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
+                name="cut-in-layer-letter-from-y"
+                type="number"
+                step="0.5"
+                [min]="letterBounds.fromY.min"
+                [max]="letterBounds.fromY.max"
+                [ngModel]="detail.fromY"
+                (ngModelChange)="setLetterDetail({ fromY: $event })"
+                [disabled]="!isEditable()"
+              />
+              <label class="text-ui-muted text-[11px]">{{
+                'feature.media.cutInEditor.letterFromScale' | transloco
+              }}</label>
+              <input
+                class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
+                name="cut-in-layer-letter-from-scale"
+                type="number"
+                step="0.1"
+                [min]="letterBounds.fromScale.min"
+                [max]="letterBounds.fromScale.max"
+                [ngModel]="detail.fromScale"
+                (ngModelChange)="setLetterDetail({ fromScale: $event })"
+                [disabled]="!isEditable()"
+              />
+              <label class="text-ui-muted text-[11px]">{{
+                'feature.media.cutInEditor.letterFromRotate' | transloco
+              }}</label>
+              <input
+                class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
+                name="cut-in-layer-letter-from-rotate"
+                type="number"
+                step="15"
+                [min]="letterBounds.fromRotate.min"
+                [max]="letterBounds.fromRotate.max"
+                [ngModel]="detail.fromRotate"
+                (ngModelChange)="setLetterDetail({ fromRotate: $event })"
+                [disabled]="!isEditable()"
+              />
+              <label class="text-ui-muted text-[11px]">{{
+                'feature.media.cutInEditor.letterFromOpacity' | transloco
+              }}</label>
+              <input
+                class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
+                name="cut-in-layer-letter-from-opacity"
+                type="number"
+                step="10"
+                [min]="letterBounds.fromOpacity.min"
+                [max]="letterBounds.fromOpacity.max"
+                [ngModel]="detail.fromOpacity"
+                (ngModelChange)="setLetterDetail({ fromOpacity: $event })"
+                [disabled]="!isEditable()"
+              />
+              <label class="text-ui-muted text-[11px]">{{
+                'feature.media.cutInEditor.letterFromBlur' | transloco
+              }}</label>
+              <input
+                class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
+                name="cut-in-layer-letter-from-blur"
+                type="number"
+                step="1"
+                [min]="letterBounds.fromBlur.min"
+                [max]="letterBounds.fromBlur.max"
+                [ngModel]="detail.fromBlur"
+                (ngModelChange)="setLetterDetail({ fromBlur: $event })"
+                [disabled]="!isEditable()"
+              />
+              <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterCurve' | transloco }}</label>
+              <select
+                class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
+                name="cut-in-layer-letter-curve"
+                [ngModel]="detail.curve"
+                (ngModelChange)="setLetterDetail({ curve: $event })"
+                [disabled]="!isEditable()"
+              >
+                @for (easing of easings; track easing) {
+                  <option [value]="easing">{{ 'feature.media.cutInEditor.easing' + easing | transloco }}</option>
+                }
+              </select>
+            }
+          </div>
+          <button
+            type="button"
+            class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm mt-1 cursor-pointer border border-solid bg-transparent px-1.5 py-0.5 text-[11px] transition-[background,color] disabled:cursor-default disabled:opacity-50"
+            data-testid="cut-in-letter-detail-reset"
+            [disabled]="!isEditable()"
+            (click)="resetLetterDetail()"
+          >
+            {{ 'feature.media.cutInEditor.letterReset' | transloco }}
+          </button>
+        </details>
+        @if (lettersLate()) {
+          <span class="text-ui-warning text-[10px]" data-testid="cut-in-letters-late">{{
+            'feature.media.cutInEditor.letterLate' | transloco
+          }}</span>
+        }
       </div>
     }
 

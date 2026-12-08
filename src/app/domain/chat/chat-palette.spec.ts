@@ -158,6 +158,19 @@ describe('ChatPalette', () => {
     expect(palette.paletteIndex.map((index) => index.name)).toEqual(['攻撃', '◆◆飾り']);
   });
 
+  it('lists the sub-headings among the headings, as the palette is drawn', () => {
+    const palette = new ChatPalette();
+    palette.initialize();
+    palette.setPalette('■前\n◆戦闘\n■攻撃\n2d6');
+    expect(palette.paletteIndex).toEqual([
+      { name: '戦闘', line: 1 },
+      { name: '攻撃', line: 2 },
+    ]);
+
+    palette.setPalette('■攻撃\n2d6');
+    expect(palette.paletteIndex).toEqual([]);
+  });
+
   describe('evaluate()', () => {
     it('expands the variables', () => {
       const palette = new ChatPalette();
@@ -185,6 +198,27 @@ describe('ChatPalette', () => {
 
       palette.setPalette('//目標値=10');
       expect(palette.evaluate('2d>={目標値}')).toBe('2d>=10');
+    });
+
+    it('keeps the count of pieces aimed at for the line to fill in as it is sent, unless the palette or the sheet names it', () => {
+      const palette = new ChatPalette();
+      palette.initialize();
+      palette.setPalette('//消費={対象数}*2\n:MP-{消費}');
+
+      expect(palette.evaluate(':MP-{消費} 2d6+{対象数}')).toBe(':MP-{対象数}*2 2d6+{対象数}');
+      expect(palette.evaluate('2d6+t{対象数}')).toBe('2d6+');
+
+      const sheet = DataElement.create('character', '');
+      sheet.appendChild(DataElement.create('対象数', 5, {}));
+      expect(palette.evaluate('2d6+{対象数}', sheet)).toBe('2d6+5');
+
+      palette.setPalette('//対象数=4');
+      expect(palette.evaluate('2d6+{対象数}', sheet)).toBe('2d6+4');
+    });
+
+    it('keeps the count of pieces aimed at in a line typed into chat, even where it is joined onto a roll', () => {
+      expect(evaluateCharacterReferences('2d+10{対象数} {知らない}', null).text).toBe('2d+10{対象数} {知らない}');
+      expect(evaluateCharacterReferences('2d+10{知らない}', null).text).toBe('2d+10');
     });
 
     it('adds a buff appended to a roll where the sheet wears it, and leaves it out where it does not', () => {

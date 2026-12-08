@@ -17,6 +17,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { BottomSheetRef, BottomSheetService } from '@axe/application/ui/bottom-sheet.service';
 import { closeSheetWhenOffTheTable } from '@axe/application/ui/close-sheet-when-off-the-table';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
+import { withdrawnWindow } from '@axe/application/ui/withdrawn-window';
 import { DataElement, type DataElementFieldTypeValue, DataElementRole } from '@axe/domain/data/data-element';
 import { DataElementFieldEditorComponent } from '@axe/features/data-element/data-element-editor/data-element-field-editor.component';
 import { DataElementTypeGridComponent } from '@axe/features/data-element/data-element-editor/data-element-type-grid.component';
@@ -46,6 +47,7 @@ let nextEditorId = 0;
   templateUrl: './data-element-group-editor.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [DataElementTypeGridComponent, GameDataElementFieldOptionsComponent, TranslocoModule],
+  providers: [TableBuilderLauncher],
   host: { class: 'block' },
 })
 export class DataElementGroupEditorComponent {
@@ -114,7 +116,10 @@ export class DataElementGroupEditorComponent {
       if (this.focusName()) this.focusNameBox();
     });
     const destroyRef = inject(DestroyRef);
-    destroyRef.onDestroy(() => this.commitName());
+    const withdrawn = withdrawnWindow();
+    destroyRef.onDestroy(() => {
+      if (!withdrawn()) this.commitName();
+    });
     this.objectChange.objectDeleted$.subscribe((event) => {
       if (event.identifier === this.current().identifier) {
         this.isGone = true;

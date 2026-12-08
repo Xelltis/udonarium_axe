@@ -2,7 +2,7 @@ import { TranslateFn } from '@axe/application/i18n/translate.token';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { withoutExtension } from '@axe/core/util/file-name';
 import { keptFromDecoration } from '@axe/domain/chat/chat-decoration';
-import { stampLabelKey, stampNameKey, stampOf } from '@axe/domain/chat/stamp-catalog';
+import { stampLabelKey, stampNameKey, stampOf, writesWords } from '@axe/domain/chat/stamp-catalog';
 
 /**
  * What a stamp is called where it is written out rather than drawn: the words written on it, the
@@ -22,8 +22,7 @@ export function stampLabel(
       withoutExtension(ImageStorage.instance.get(ref.imageIdentifier)?.name ?? '').trim();
     return name.length > 0 ? name : t('ui.stamp.picture');
   }
-  const writesWords = ref.stamp.family === 'sfx' || ref.stamp.family === 'seal';
-  return t(writesWords ? stampLabelKey(ref.stamp) : stampNameKey(ref.stamp));
+  return t(writesWords(ref.stamp) ? stampLabelKey(ref.stamp) : stampNameKey(ref.stamp));
 }
 
 /**

@@ -2,6 +2,7 @@ import { EventChannel, StickyEventChannel } from '@axe/core/event/event-channel'
 import { localDispatch, networkMessage$, networkSend } from '@axe/core/network/network-messaging';
 import { getPeerContext } from '@axe/core/network/peer-context-source';
 import { ArchiveEntries } from '@axe/core/storage/room-archive';
+import type { ZipEntry } from '@axe/core/storage/zip-archive-message';
 
 export interface SendMessageEvent {
   messageIdentifier: string;
@@ -105,6 +106,11 @@ export interface CcfoliaRoomDroppedEvent {
   entries: ArchiveEntries;
 }
 
+/** A zip of a room's stamp set was dropped or loaded, with every entry it holds, for the set to be added. */
+export interface StampPackDroppedEvent {
+  entries: readonly ZipEntry[];
+}
+
 /** A file a load left out for being larger than its kind may be, with the limit it went over. */
 export interface FileTooLarge {
   name: string;
@@ -121,6 +127,11 @@ export interface FileTooLarge {
 
 export interface FilesTooLargeEvent {
   files: FileTooLarge[];
+  /**
+   * The names of the pictures inside an archive that were over the limit and were made smaller to
+   * fit, and so were taken in after all; left out where there were none.
+   */
+  shrunk?: readonly string[];
 }
 
 export interface LoadConfigEvent {
@@ -209,6 +220,12 @@ export interface BattleCutInEvent {
   scene: unknown;
 }
 
+/** A piece the game master calls every screen's view to at once, as a cue to look at it. */
+export interface GatherViewsEvent {
+  /** The piece the views are called to. */
+  identifier: string;
+}
+
 export const sendMessage$ = new EventChannel<SendMessageEvent>();
 export const diceTableMessage$ = new EventChannel<DiceTableMessageEvent>();
 export const resourceEditMessage$ = new EventChannel<ResourceEditMessageEvent>();
@@ -235,6 +252,11 @@ export const sceneFade$ = new EventChannel<void>();
  * the asking, a word each asking is told apart by, as every tab of a seat hears it.
  */
 export const revealSealedDice$ = new EventChannel<SentEvent<{ asking: string }>>();
+/**
+ * Every screen is asked to bring its view to a piece and make it flash, by the peer that asked: only
+ * the game master may ask, which each screen checks on arrival.
+ */
+export const gatherViews$ = new EventChannel<SentEvent<GatherViewsEvent>>();
 export const diceRolled$ = new EventChannel<DiceRolledEvent>();
 export const diceThrow$ = new EventChannel<DiceThrowEvent>();
 export const diceBotCatalog$ = new EventChannel<void>();
@@ -263,6 +285,7 @@ export const fileLoaded$ = new EventChannel<void>();
 export const xmlLoaded$ = new EventChannel<XmlLoadedEvent>();
 export const imageDropped$ = new EventChannel<ImageDroppedEvent>();
 export const ccfoliaRoomDropped$ = new EventChannel<CcfoliaRoomDroppedEvent>();
+export const stampPackDropped$ = new EventChannel<StampPackDroppedEvent>();
 export const filesTooLarge$ = new EventChannel<FilesTooLargeEvent>();
 // The configuration load can emit before the app component subscribes, so this channel is
 // sticky: without it the event is missed and the peer id stays unset.
@@ -371,6 +394,10 @@ export function emitImageDropped(event: ImageDroppedEvent) {
 export function emitCcfoliaRoomDropped(event: CcfoliaRoomDroppedEvent) {
   ccfoliaRoomDropped$.emit(event);
 }
+/** Announces that a zip of a room's stamp set was dropped or loaded, with its entries, for the set to be added. */
+export function emitStampPackDropped(event: StampPackDroppedEvent) {
+  stampPackDropped$.emit(event);
+}
 /** Announces the files a load left out for being too large, once the whole load is done. */
 export function emitFilesTooLarge(event: FilesTooLargeEvent) {
   filesTooLarge$.emit(event);
@@ -449,6 +476,14 @@ export function callModelMotion(event: ModelMotionEvent) {
  */
 export function callRevealSealedDice() {
   networkSend('REVEAL_SEALED_DICE', { asking: crypto.randomUUID() });
+}
+
+/**
+ * Asks every screen, this one included, to bring its view to a piece and make it flash. Nothing of it
+ * is kept: a room saved and loaded again, or a replay, never asks it again.
+ */
+export function callGatherViews(identifier: string) {
+  networkSend('GATHER_VIEWS', { identifier });
 }
 
 /** Darkens every screen for a moment, this one included, while a scene is put on under the dark. */
@@ -550,6 +585,12 @@ networkMessage$.subscribe((msg) => {
     case 'REVEAL_SEALED_DICE': {
       const asking = (msg.data as { asking?: unknown } | null)?.asking;
       revealSealedDice$.emit({ asking: typeof asking === 'string' ? asking.slice(0, 64) : '', from: msg.sendFrom });
+      break;
+    }
+    case 'GATHER_VIEWS': {
+      const identifier = (msg.data as { identifier?: unknown } | null)?.identifier;
+      if (typeof identifier !== 'string' || identifier.length < 1) break;
+      gatherViews$.emit({ identifier, from: msg.sendFrom });
       break;
     }
     case 'RESOURCE_CHANGE':

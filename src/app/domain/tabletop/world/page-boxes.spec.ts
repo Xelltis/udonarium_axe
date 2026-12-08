@@ -346,6 +346,54 @@ describe('drawnRanks', () => {
     expect(ranks).toEqual({ tile: 1, range: 2, wall: 3 });
   });
 
+  it('draws the pictures laid on the floor under a floor tile and a range, the later over the earlier', () => {
+    const picture = (id: string, order: number) => ({
+      id,
+      layer: 'floor-picture',
+      order,
+      shapes: [
+        {
+          kind: 'quad' as const,
+          corners: [
+            { x: 0, y: 500, z: 0 },
+            { x: 600, y: 500, z: 0 },
+            { x: 600, y: 600, z: 0 },
+            { x: 0, y: 600, z: 0 },
+          ] as const,
+        },
+      ],
+    });
+    const tile = {
+      id: 'tile',
+      layer: 'terrain',
+      order: 0,
+      shapes: [
+        {
+          kind: 'prism' as const,
+          outline: [
+            { x: 0, y: 0 },
+            { x: 100, y: 0 },
+            { x: 100, y: 100 },
+            { x: 0, y: 100 },
+          ],
+          base: 0,
+          top: 0.5,
+        },
+      ],
+    };
+    const pieces = piecePageBoxes(
+      [sprite('range#picture', { centre: { x: 100, y: 50, z: 0.25 }, facing: ON_FLOOR, order: 0.25 })],
+      [],
+      tilted,
+      EYE
+    );
+    const blocks = blockPageBoxes([picture('later', -2.5), tile, picture('earlier', -2.9)], tilted, EYE);
+
+    const ranks = Object.fromEntries(drawnRanks(new Map([...pieces, ...blocks])));
+
+    expect(ranks).toEqual({ earlier: 1, later: 2, tile: 3, range: 4 });
+  });
+
   it('takes a floor tile on the raised ground as on the ground, by the ground under any corner of it', () => {
     const tile = {
       id: 'tile',
@@ -528,6 +576,47 @@ describe('blockPageBoxes', () => {
     expect(top.left).toBeCloseTo(0, 6);
     expect(top.width).toBeCloseTo(20, 6);
     expect(top.corners).toBeUndefined();
+  });
+
+  it('boxes a picture laid on the floor round its corners, flat or over the raised ground, beneath the rest', () => {
+    const flat = {
+      id: 'flat',
+      layer: 'floor-picture',
+      order: -2.5,
+      shapes: [
+        {
+          kind: 'quad' as const,
+          corners: [
+            { x: 10, y: 20, z: 0 },
+            { x: 110, y: 20, z: 0 },
+            { x: 110, y: 70, z: 0 },
+            { x: 10, y: 70, z: 0 },
+          ] as const,
+        },
+      ],
+    };
+    const draped = {
+      id: 'draped',
+      layer: 'floor-picture',
+      order: -2.8,
+      shapes: [
+        {
+          kind: 'draped' as const,
+          box: { x: 0, y: 0, width: 100, height: 100 },
+          heightAt: (x: number) => (x > 50 ? 30 : 0),
+          low: -1,
+          high: 31,
+        },
+      ],
+    };
+    const boxes = blockPageBoxes([flat, draped], scene, EYE);
+
+    expect(boxes.get('flat')!.whole).toEqual({ left: 10, top: 20, width: 100, height: 50 });
+    expect(boxes.get('flat')!.parts.get(TOP_PART)!.corners![2]).toEqual({ x: 110, y: 70 });
+    expect(boxes.get('flat')!.parts.get(TOP_PART)!.size).toEqual({ width: 100, height: 50 });
+    expect([boxes.get('flat')!.beneath, boxes.get('flat')!.onGround]).toEqual([-2.5, true]);
+    expect(boxes.get('draped')!.nearness).toBe(30);
+    expect(boxes.get('draped')!.beneath).toBe(-2.8);
   });
 });
 

@@ -31,9 +31,9 @@
   >
     <div
       data-part="top"
-      [class.pointer-events-auto]="!isLocked() || (isDoor() && mayOpenDoor()) || pressable()"
+      [class.pointer-events-auto]="!isLocked() || reachesDoor() || pressable()"
       [class.cursor-grab]="!isLocked()"
-      [class.cursor-pointer]="((isDoor() && mayOpenDoor()) || pressable()) && isLocked()"
+      [class.cursor-pointer]="(reachesDoor() || pressable()) && isLocked()"
       [appHudPlace]="{ owner: id, part: 'top' }"
     ></div>
     @if (!isLocked()) {

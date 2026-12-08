@@ -2,8 +2,17 @@ import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
+import { NO_DOCK_COLUMNS, tableRangeOf } from '@axe/domain/ui/panel-dock';
+import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
-import { topRightFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
+import {
+  bottomMiddleFallback,
+  topLeftFallback,
+  topMiddleFallback,
+  topRightFallback,
+  WidgetPlaceDirective,
+} from '@axe/ui/directives/widget-place.directive';
+import { PUT_BY_HAND_ATTRIBUTE } from '@axe/ui/tool-spread-marks';
 
 @Component({
   imports: [DraggableDirective, WidgetPlaceDirective],
@@ -124,22 +133,162 @@ describe('WidgetPlaceDirective', () => {
     fixture.detectChanges();
     expect(layout.spotOf('probe')).toBeNull();
   });
+
+  it('keeps the widget to the width of the table while it places it, and leaves one placed by its host as wide as drawn', async () => {
+    await render();
+    expect(box()!.hasAttribute('data-table-fit')).toBe(true);
+
+    fixture.componentInstance.enabled.set(false);
+    fixture.detectChanges();
+
+    expect(box()!.hasAttribute('data-table-fit')).toBe(false);
+    expect(box()!.hasAttribute('data-screen-edge')).toBe(true);
+  });
+
+  describe('beside panels docked at the sides', () => {
+    async function dock(left: number): Promise<void> {
+      dockStandIns({ left });
+      TestBed.tick();
+      await fixture.whenStable();
+    }
+
+    it('draws a widget in from them, and back where it was left once they are gone, remembering no other place', async () => {
+      layout.remember('probe', { left: 120, top: 90 });
+      await render();
+
+      await dock(300);
+      expect(box()!.style.left).toBe('308px');
+      expect(layout.spotOf('probe')).toEqual({ left: 120, top: 90 });
+
+      await dock(0);
+      expect(box()!.style.left).toBe('120px');
+    });
+
+    it('marks a widget as standing where a hand left it only while it is drawn there, and one placed by its fallback not at all', async () => {
+      await render();
+      expect(box()!.hasAttribute(PUT_BY_HAND_ATTRIBUTE)).toBe(false);
+
+      layout.remember('probe', { left: 120, top: 90 });
+      await dock(300);
+      expect(box()!.hasAttribute(PUT_BY_HAND_ATTRIBUTE)).toBe(false);
+
+      await dock(0);
+      expect(box()!.hasAttribute(PUT_BY_HAND_ATTRIBUTE)).toBe(true);
+    });
+
+    it('draws a widget in again when the window settles, and writes nothing down', async () => {
+      layout.remember('probe', { left: 120, top: 90 });
+      await render();
+      await dock(300);
+      box()!.style.left = '100px';
+
+      draggable().onsettle.emit();
+
+      expect(box()!.style.left).toBe('308px');
+      expect(layout.spotOf('probe')).toEqual({ left: 120, top: 90 });
+    });
+
+    it('writes nothing down for a press that moved the widget nowhere, nor as it goes away', async () => {
+      layout.remember('probe', { left: 120, top: 90 });
+      await render();
+      await dock(300);
+
+      draggable().onstart.emit(new MouseEvent('mousedown'));
+      draggable().onend.emit(new MouseEvent('mouseup'));
+      expect(layout.spotOf('probe')).toEqual({ left: 120, top: 90 });
+
+      fixture.componentInstance.shown.set(false);
+      fixture.detectChanges();
+      expect(layout.spotOf('probe')).toEqual({ left: 120, top: 90 });
+    });
+
+    it('writes down where a hand drags the widget to', async () => {
+      await render();
+      await dock(300);
+
+      draggable().onstart.emit(new MouseEvent('mousedown'));
+      box()!.style.left = '500px';
+      box()!.style.top = '60px';
+      draggable().onend.emit(new MouseEvent('mouseup'));
+
+      expect(layout.spotOf('probe')).toEqual({ left: 500, top: 60 });
+    });
+
+    it('stops a widget dragged over them at their edge', async () => {
+      await render();
+      await dock(300);
+
+      box()!.style.left = '100px';
+      draggable().onmove.emit(new MouseEvent('mousemove'));
+
+      expect(box()!.style.left).toBe('300px');
+    });
+  });
+
+  describe('under a band docked at the top', () => {
+    async function dock(top: number): Promise<void> {
+      dockStandIns({ top });
+      TestBed.tick();
+      await fixture.whenStable();
+    }
+
+    it('draws a widget down out of the band, and back where it was left once it is gone, remembering no other place', async () => {
+      layout.remember('probe', { left: 120, top: 90 });
+      await render();
+
+      await dock(200);
+      expect(box()!.style.top).toBe('208px');
+      expect(layout.spotOf('probe')).toEqual({ left: 120, top: 90 });
+
+      await dock(0);
+      expect(box()!.style.top).toBe('90px');
+    });
+
+    it('stops a widget dragged up over it at its edge', async () => {
+      await render();
+      await dock(200);
+
+      box()!.style.top = '50px';
+      draggable().onmove.emit(new MouseEvent('mousemove'));
+
+      expect(box()!.style.top).toBe('200px');
+    });
+  });
 });
 
-describe('topRightFallback()', () => {
-  const widget = (width: number) => ({ offsetWidth: width }) as HTMLElement;
+describe('the places widgets start at', () => {
+  const widget = (width: number, height = 40) => ({ offsetWidth: width, offsetHeight: height }) as HTMLElement;
+  const whole = (width: number) => tableRangeOf({ width, height: 800 }, NO_DOCK_COLUMNS);
+  const docked = tableRangeOf({ width: 1280, height: 800 }, { left: 300, right: 200, top: 0, bottom: 0 });
 
   it('stands a widget at the right of the window, a gap in, at the height given', () => {
-    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1000);
-
-    expect(topRightFallback(96)(widget(200))).toEqual({ left: 792, top: 96 });
-    vi.restoreAllMocks();
+    expect(topRightFallback(96)(widget(200), whole(1000))).toEqual({ left: 792, top: 96 });
   });
 
   it('keeps a widget wider than the window off its left edge', () => {
-    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(100);
+    expect(topRightFallback(8)(widget(200), whole(100))).toEqual({ left: 8, top: 8 });
+  });
 
-    expect(topRightFallback(8)(widget(200))).toEqual({ left: 8, top: 8 });
-    vi.restoreAllMocks();
+  it('stands it at the right of the table, a gap in from the panels docked there', () => {
+    expect(topRightFallback(96)(widget(200), docked)).toEqual({ left: 872, top: 96 });
+  });
+
+  it('stands it in from the top left of the table', () => {
+    expect(topLeftFallback(12, 12)(widget(56), whole(1280))).toEqual({ left: 12, top: 12 });
+    expect(topLeftFallback(12, 12)(widget(56), docked)).toEqual({ left: 312, top: 12 });
+  });
+
+  it('counts the height given down from the top of the table, under a band docked at the top', () => {
+    const banded = tableRangeOf({ width: 1280, height: 800 }, { left: 0, right: 0, top: 150, bottom: 0 });
+
+    expect(topRightFallback(96)(widget(200), banded)).toEqual({ left: 1072, top: 246 });
+    expect(topMiddleFallback(12)(widget(400), banded)).toEqual({ left: 440, top: 162 });
+  });
+
+  it('stands it in the middle across the table, at its head or its foot', () => {
+    expect(topMiddleFallback(12)(widget(400), whole(1280))).toEqual({ left: 440, top: 12 });
+    expect(topMiddleFallback(12)(widget(400), docked)).toEqual({ left: 490, top: 12 });
+    expect(bottomMiddleFallback(16)(widget(400, 60), whole(1280))).toEqual({ left: 440, top: 724 });
+    expect(bottomMiddleFallback(16)(widget(400, 60), docked)).toEqual({ left: 490, top: 724 });
   });
 });

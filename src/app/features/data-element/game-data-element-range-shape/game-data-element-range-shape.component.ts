@@ -57,6 +57,7 @@ export class GameDataElementRangeShapeComponent {
     const option: PanelOption = {
       title: this.t('feature.range.custom.editorTitle'),
       ...sheetPanelBox(coordinate, 640, 540),
+      about: this.element(),
     };
     const { RangeShapeEditorComponent } = await import('@axe/features/range-shape-editor/range-shape-editor.component');
     const editor = this.panelService.open(RangeShapeEditorComponent, option);

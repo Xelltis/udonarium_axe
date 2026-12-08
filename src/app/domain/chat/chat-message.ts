@@ -76,6 +76,8 @@ export interface ChatMessageContext {
   rolledAt?: string;
   mastersWords?: string;
   via?: string;
+  offer?: string;
+  pictureEffects?: string;
 }
 
 @SyncObject('chat')
@@ -164,6 +166,21 @@ export class ChatMessage extends ObjectNode implements ChatMessageContext {
    * a version that never wrote it, reads back empty.
    */
   @SyncVar() via: string;
+  /**
+   * A setting of the speaker's own handed round with the line for the others to take, as
+   * `writeChatOffer` writes it; the words say what it is wherever it cannot be taken. Left without an
+   * initialiser, as `via` is: only a line handing a setting round writes it, and every other line,
+   * and one of a room or a version that never wrote it, reads back empty.
+   */
+  @SyncVar() offer: string;
+  /**
+   * The effects the speaker's picture showed as the line was said, as `pictureLookOf` read them off
+   * the piece: a copy, so the line's icon and portrait go on showing them however the piece is
+   * changed afterwards. Read it through `readPictureEffects`. Left without an initialiser, as `offer`
+   * is: only a line said as a piece showing effects writes it, and every other line, and one of a
+   * room or a version that never wrote it, reads back empty, its picture drawn as it is.
+   */
+  @SyncVar() pictureEffects: string;
   @SyncVar() messColor: string;
   /** The bubble the sender asked for on each theme. Empty is worked out from the colour. */
   @SyncVar() messBubbleLight: string = '';
@@ -366,19 +383,21 @@ export class ChatMessage extends ObjectNode implements ChatMessageContext {
     return Number.isFinite(disclosedAt) && disclosedAt > 0 ? disclosedAt : this.timestamp;
   }
   /**
-   * The line's sort key among its tab's lines: its placed time plus a random fraction, so lines
-   * keep log order and two placed at the same moment still sort apart.
+   * The line's sort key among its tab's lines: its placed time plus a fraction, so lines keep log
+   * order and two placed at the same moment still sort apart. The fraction is drawn at random as the
+   * line joins its tab, unless it is put (see {@link placeWithinMoment}).
    */
   override get index(): number {
-    return this.minorIndex + this.placedAt;
+    return this.indexFraction + this.placedAt;
   }
 
   /**
-   * Puts an answer at a fraction of its time of its own, rather than at random, so that the answers
-   * a line is given at the same moment, one per target, keep the targets' order.
+   * Puts the line at a fraction of its moment of its own, rather than the one it drew at random on
+   * joining its tab, to order it among the lines placed at the same moment: the answers a line is
+   * given one per target, say, in the targets' order. The tab sorts its lines again.
    */
-  placeAmongAnswers(fraction: number): void {
-    this.minorIndex = fraction;
+  placeWithinMoment(fraction: number): void {
+    this.indexFraction = fraction;
   }
 
   // The reply and the quotation hold the identifier of the message they refer to as text.

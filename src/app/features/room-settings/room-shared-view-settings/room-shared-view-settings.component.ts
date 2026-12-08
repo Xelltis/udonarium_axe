@@ -1,14 +1,16 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { StatusAilmentService } from '@axe/application/character/status-ailment.service';
 import { triggerUpdateGameObject } from '@axe/core/event/domain-events';
 import { TABLE_FACING_MARKS } from '@axe/domain/tabletop/table-facing-mark';
 import { RoomSettingsAccessService } from '@axe/features/room-settings/room-settings-access.service';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
- * What the room shows everyone: how a piece shows which way it faces, whether its picture keeps to
- * its cell seen from above or faces the reader in 3D, and whether number resources carry sliders.
- * Only the master changes any of it.
+ * What the room shows everyone: how a piece shows which way it faces, which resources every piece
+ * shows as bars over its head, whether its picture keeps to its cell seen from above or faces the
+ * reader in 3D, whether it shows the looks of the states it wears, and whether number resources
+ * carry sliders. Only the master changes any of it.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -19,6 +21,7 @@ import { TranslocoModule } from '@jsverse/transloco';
 })
 export class RoomSharedViewSettingsComponent {
   private readonly access = inject(RoomSettingsAccessService);
+  private readonly ailments = inject(StatusAilmentService);
 
   readonly isSharedReadOnly = this.access.isSharedReadOnly;
 
@@ -46,4 +49,16 @@ export class RoomSharedViewSettingsComponent {
 
   /** Whether a number resource that says nothing of its own slider shows one, for the whole room. */
   readonly resourceSliderByDefault = this.access.setting('resourceSliderByDefault');
+
+  /** The names of the resources every piece shows as a bar over its head, as the room writes them. */
+  readonly pieceGaugeNames = this.access.setting('pieceGaugeNames');
+
+  /**
+   * Whether the picture of a piece wearing a state shows the look the room's list of states gives it,
+   * which the list keeps rather than the room's config; only the master may ask for it.
+   */
+  readonly ailmentLooksOnPictures = this.access.field(
+    () => this.ailments.showsLooksOnPictures(),
+    (value) => this.ailments.setShowsLooksOnPictures(value)
+  );
 }

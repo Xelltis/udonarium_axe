@@ -1,10 +1,19 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  signal,
+} from '@angular/core';
 import { IMAGE_REGION_CROPPER } from '@axe/application/file/image-region-cropper';
 import { RASTER_IMAGE_LOADER } from '@axe/application/file/raster-image-loader';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
 import { clamp } from '@axe/core/util/clamp';
+import { followViewSize } from '@axe/core/util/dom-node';
 import { TranslocoModule } from '@jsverse/transloco';
 
 export interface TextureCropDialogOption {
@@ -66,14 +75,16 @@ export class TextureCropDialogComponent {
     });
     void this.prepare();
 
-    const onResize = () => {
-      const next = fitCropStage(window.innerWidth);
-      if (next === this.stageSignal()) return;
-      this.stageSignal.set(next);
-      void this.prepare();
-    };
-    window.addEventListener('resize', onResize);
-    this.destroyRef.onDestroy(() => window.removeEventListener('resize', onResize));
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    afterNextRender(() => {
+      const stop = followViewSize(host, ({ width }) => {
+        const next = fitCropStage(width);
+        if (next === this.stageSignal()) return;
+        this.stageSignal.set(next);
+        void this.prepare();
+      });
+      this.destroyRef.onDestroy(stop);
+    });
   }
 
   private async prepare(): Promise<void> {

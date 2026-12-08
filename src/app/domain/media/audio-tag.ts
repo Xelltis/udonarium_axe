@@ -50,6 +50,15 @@ export class AudioTag extends ObjectNode {
     return AudioTag.get(audioIdentifier)?.tag === AUDIO_TAG_BGS;
   }
 
+  /**
+   * Whether a sound plays as music, which may also be played once as a jingle: anything not tagged as a
+   * sound effect or a background sound, an untagged one included.
+   */
+  static isMusic(audioIdentifier: string): boolean {
+    const tag = AudioTag.get(audioIdentifier)?.tag ?? '';
+    return tag !== 'SE' && tag !== AUDIO_TAG_BGS;
+  }
+
   /** The tag of a sound, or null when the sound has never been tagged. */
   static get(audioIdentifier: string): AudioTag | null {
     return ObjectStore.instance.get<AudioTag>(`audiotag_${audioIdentifier}`);

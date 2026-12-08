@@ -1,9 +1,12 @@
+import { DataElementAttribute } from '@axe/domain/data/data-element';
 import { ReplayDetailLevel, ReplayEventKind } from '@axe/domain/replay/replay-event';
+import { REPLAY_CAUGHT_UP_FLAG, REPLAY_HIDDEN_NUMBER_FLAG } from '@axe/domain/replay/replay-event-category';
 import {
   interpretObjectChange,
   interpretObjectRemove,
   interpretSignal,
   isIgnoredReplayEvent,
+  isRecordableDraft,
   isRecordableKind,
   shouldDiffObjectChange,
 } from '@axe/domain/replay/replay-interpreter';
@@ -45,6 +48,21 @@ describe('isRecordableKind()', () => {
 
   it('keeps everything at the widest', () => {
     expect(isRecordableKind(ReplayEventKind.ObjectUpdate, ReplayDetailLevel.Full)).toBe(true);
+  });
+});
+
+describe('isRecordableDraft()', () => {
+  const update = (detail: Record<string, unknown>) => ({ kind: ReplayEventKind.ObjectUpdate, detail });
+  const boardOnly = update({ [REPLAY_CAUGHT_UP_FLAG]: true });
+
+  it('keeps a bare change flagged as the board alone at the middle setting', () => {
+    expect(isRecordableDraft(boardOnly, ReplayDetailLevel.Notable)).toBe(true);
+    expect(isRecordableDraft(update({}), ReplayDetailLevel.Notable)).toBe(false);
+  });
+
+  it('keeps it nowhere the narrowest setting would not, and everything at the widest', () => {
+    expect(isRecordableDraft(boardOnly, ReplayDetailLevel.ChatOnly)).toBe(false);
+    expect(isRecordableDraft(update({}), ReplayDetailLevel.Full)).toBe(true);
   });
 });
 
@@ -105,6 +123,53 @@ describe('interpretObjectChange()', () => {
     });
   });
 
+  it('reads the effects laid on a piece’s picture put on, changed or taken off as a look, kept at the standard detail', () => {
+    const on = interpretObjectChange({
+      aliasName: 'character',
+      identifier: 'c1',
+      before: { attributes: { pictureEffects: '' } },
+      after: { attributes: { pictureEffects: 'blink:flash/green' } },
+    });
+    const off = interpretObjectChange({
+      aliasName: 'character',
+      identifier: 'c1',
+      before: { attributes: { pictureEffects: 'blink:flash/green' } },
+      after: { attributes: { pictureEffects: '' } },
+    });
+
+    expect(on).toMatchObject({
+      kind: ReplayEventKind.ObjectLook,
+      targetIdentifier: 'c1',
+      detail: { from: '', to: 'blink:flash/green' },
+      patch: { after: { 'attributes.pictureEffects': 'blink:flash/green' } },
+    });
+    expect(off).toMatchObject({ kind: ReplayEventKind.ObjectLook, detail: { from: 'blink:flash/green', to: '' } });
+    expect(isRecordableDraft(on!, ReplayDetailLevel.Notable)).toBe(true);
+  });
+
+  it('reads a move that lays effects on the picture as it goes as the move, the look riding in its patch', () => {
+    const draft = interpretObjectChange({
+      aliasName: 'character',
+      identifier: 'c1',
+      before: { attributes: { location: { name: 'table', x: 0, y: 0 }, posZ: 0, pictureEffects: '' } },
+      after: { attributes: { location: { name: 'table', x: 50, y: 0 }, posZ: 0, pictureEffects: 'color:mono' } },
+    });
+
+    expect(draft?.kind).toBe(ReplayEventKind.ObjectMove);
+    expect(draft?.patch?.after['attributes.pictureEffects']).toBe('color:mono');
+  });
+
+  it('leaves the copy of the effects a line keeps to the line, as no look of a piece', () => {
+    const draft = interpretObjectChange({
+      aliasName: 'chat',
+      identifier: 'line',
+      before: { value: 'やあ', attributes: { pictureEffects: '' } },
+      after: { value: 'やあ', attributes: { pictureEffects: 'color:mono' } },
+    });
+
+    expect(draft?.kind).not.toBe(ReplayEventKind.ObjectLook);
+  });
+
   it('keeps the surface through a move across a wall', () => {
     const draft = interpretObjectChange({
       aliasName: 'character',
@@ -160,6 +225,23 @@ describe('interpretObjectChange()', () => {
     expect(draft?.detail).toEqual({ name: 'HP', current: { from: 12, to: 7 } });
   });
 
+  it('marks a change of resource whose field keeps its number back, as the field stood when it was recorded', () => {
+    const hidden = (setting: Record<string, string>) =>
+      interpretObjectChange({
+        aliasName: 'data',
+        identifier: 'hp1',
+        before: { value: 12, attributes: { name: 'HP', currentValue: 12, ...setting } },
+        after: { value: 12, attributes: { name: 'HP', currentValue: 7, ...setting } },
+      })?.detail[REPLAY_HIDDEN_NUMBER_FLAG];
+
+    const setting = DataElementAttribute.CHANGE_NUMBER_HIDDEN;
+    expect(hidden({ [setting]: 'true' })).toBe(true);
+    expect(hidden({})).toBeUndefined();
+    expect(hidden({ [setting]: '' })).toBeUndefined();
+    expect(hidden({ [setting]: 'yes' })).toBeUndefined();
+    expect(hidden({ [setting]: 'false' })).toBeUndefined();
+  });
+
   it('reads a change of owner', () => {
     const draft = interpretObjectChange({
       aliasName: 'character',
@@ -191,6 +273,40 @@ describe('interpretObjectChange()', () => {
     });
     expect(draft?.kind).toBe(ReplayEventKind.ObjectCreate);
     expect(draft?.detail).toEqual({ aliasName: 'character' });
+  });
+
+  it.each([
+    ['laid', null, { location: { name: 'table', x: 0, y: 0 } }, ReplayEventKind.ObjectCreate],
+    [
+      'moved',
+      { location: { name: 'table', x: 0, y: 0 } },
+      { location: { name: 'table', x: 50, y: 0 } },
+      ReplayEventKind.ObjectMove,
+    ],
+    ['turned', { rotate: 0 }, { rotate: 45 }, ReplayEventKind.ObjectRotate],
+    ['locked', { isLock: false }, { isLock: true }, ReplayEventKind.ObjectLock],
+  ])('reads a picture laid on the floor being %s by the rules every piece is read by', (_how, before, after, kind) => {
+    const draft = interpretObjectChange({
+      aliasName: 'floor-picture',
+      identifier: 'rug',
+      before: before ? { attributes: before } : null,
+      after: { attributes: after },
+    });
+
+    expect(draft?.kind).toBe(kind);
+  });
+
+  it('names the characters whose hands a move takes a card out of or puts it in, and no seat', () => {
+    const moved = (from: string, to: string) =>
+      interpretObjectChange({
+        aliasName: 'card',
+        identifier: 'k',
+        before: { attributes: { location: { name: from, x: 0, y: 0 } } },
+        after: { attributes: { location: { name: to, x: 0, y: 0 } } },
+      });
+
+    expect(moved('hand:@hero', 'hand:@villain')?.relatedIdentifiers).toEqual(['hero', 'villain']);
+    expect(moved('hand:alice', 'table')?.relatedIdentifiers).toBeUndefined();
   });
 
   it('tells a secret roll made public as a line, then', () => {
@@ -434,6 +550,74 @@ describe('reading the music', () => {
       after: { isSeekLocked: false },
     });
     expect(draft?.kind).toBe(ReplayEventKind.ObjectUpdate);
+  });
+
+  it('reads a jingle coming in over the music as music played once, the track held under it', () => {
+    const draft = interpretObjectChange({
+      aliasName: 'jukebox',
+      identifier: 'jukebox',
+      before: { audioIdentifier: 'town', isPlaying: true, startTime: 0 },
+      after: {
+        audioIdentifier: 'town',
+        isPlaying: false,
+        startTime: 42,
+        jingleAudioIdentifier: 'fanfare',
+        jingleCount: 1,
+        jingleOver: 'town',
+        jingleResumes: true,
+      },
+    });
+    expect(draft?.kind).toBe(ReplayEventKind.MediaBgm);
+    expect(draft?.targetIdentifier).toBe('fanfare');
+    expect(draft?.detail).toEqual({ isPlaying: true, startTime: 0, once: true });
+  });
+
+  it('reads the music going on after a jingle as the track started from where it was held', () => {
+    const draft = interpretObjectChange({
+      aliasName: 'jukebox',
+      identifier: 'jukebox',
+      before: {
+        audioIdentifier: 'town',
+        isPlaying: false,
+        startTime: 42,
+        jingleAudioIdentifier: 'fanfare',
+        jingleCount: 1,
+        jingleOver: 'town',
+        jingleResumes: true,
+      },
+      after: {
+        audioIdentifier: 'town',
+        isPlaying: true,
+        startTime: 42,
+        jingleAudioIdentifier: '',
+        jingleCount: 1,
+        jingleOver: 'town',
+        jingleResumes: true,
+      },
+    });
+    expect(draft?.kind).toBe(ReplayEventKind.MediaBgm);
+    expect(draft?.targetIdentifier).toBe('town');
+    expect(draft?.detail).toEqual({ isPlaying: true, startTime: 42 });
+  });
+
+  it('reads a jingle let go with the music staying as it was as the jingle over, wherever it was cut', () => {
+    const sounding = { jingleAudioIdentifier: 'fanfare', jingleCount: 1, jingleResumes: false };
+    const over = (held: { audioIdentifier: string; startTime: number }) =>
+      interpretObjectChange({
+        aliasName: 'jukebox',
+        identifier: 'jukebox',
+        before: { ...held, isPlaying: false, ...sounding, jingleOver: held.audioIdentifier },
+        after: { ...held, isPlaying: false, ...sounding, jingleOver: held.audioIdentifier, jingleAudioIdentifier: '' },
+      });
+
+    for (const draft of [
+      over({ audioIdentifier: '', startTime: 0 }),
+      over({ audioIdentifier: 'town', startTime: 42 }),
+    ]) {
+      expect(draft?.kind).toBe(ReplayEventKind.MediaBgm);
+      expect(draft?.targetIdentifier).toBe('fanfare');
+      expect(draft?.detail).toEqual({ isPlaying: false, startTime: 0, once: true });
+    }
   });
 });
 
@@ -750,6 +934,7 @@ describe('shouldDiffObjectChange()', () => {
       ReplayEventKind.ObjectCreate,
       ReplayEventKind.ObjectUpdate,
       ReplayEventKind.ObjectImage,
+      ReplayEventKind.ObjectLook,
       ReplayEventKind.ObjectLock,
       ReplayEventKind.ObjectOwner,
       ReplayEventKind.ObjectRemove,

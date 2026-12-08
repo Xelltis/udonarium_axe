@@ -11,12 +11,14 @@ import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { Logger } from '@axe/core/logging/logger';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { SAID_HIDDEN_NAME } from '@axe/domain/character/hidden-name';
 import { DataElement, DataElementAttribute } from '@axe/domain/data/data-element';
 import { applyBuffEdit } from '@axe/domain/data/resource-edit-helpers';
 import { Party } from '@axe/domain/party/party';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { readTurnStart, turnStartMark, TurnState } from '@axe/domain/tabletop/turn-state';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -352,6 +354,22 @@ describe('TurnOrderService', () => {
       expect(buffsOf(buffed[1])).toHaveLength(0);
       const announced = sendSpy.mock.calls.map((call: unknown[]) => decodeI18nMessage(String(call[1]), t));
       expect(announced.some((text: string) => text.includes('feature.turnOrder.buffExpired'))).toBe(true);
+    });
+
+    it('names a piece the players cannot see by the marks of a hidden name where its buff runs out', () => {
+      buffed[0].setLocation(CONCEALED_LOCATION);
+      sendSpy.mockClear();
+
+      advanceToRoundEnd();
+
+      expect(buffsOf(buffed[0])).toHaveLength(0);
+      const expired = sendSpy.mock.calls
+        .map((call: unknown[]) => String(call[1]))
+        .filter((text: string) => text.includes('feature.turnOrder.buffExpired'));
+      expect(expired).toHaveLength(1);
+      expect(expired[0]).not.toContain('クリフトン');
+      expect(expired[0]).toContain(SAID_HIDDEN_NAME);
+      expect(expired[0]).toContain('アーサー');
     });
 
     it('counts down the buffs of pieces kept off the table too, and leaves the graveyard alone', () => {

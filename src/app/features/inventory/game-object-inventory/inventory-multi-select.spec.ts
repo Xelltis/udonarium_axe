@@ -4,6 +4,7 @@ import {
   InventoryMultiSelect,
   InventoryMultiSelectHost,
 } from '@axe/features/inventory/game-object-inventory/inventory-multi-select';
+import { otherWindowPage } from '@axe/testing/other-window-page';
 
 describe('InventoryMultiSelect', () => {
   let goblin: GameCharacter;
@@ -23,6 +24,7 @@ describe('InventoryMultiSelect', () => {
     ]);
     host = {
       canEdit: vi.fn(() => true),
+      canHandle: vi.fn(() => true),
       listedIdentifiers: vi.fn(() => [goblin.identifier, orc.identifier]),
       objectOf: vi.fn((identifier: string) => pieces.get(identifier)),
       setResourceSliders: vi.fn(),
@@ -72,6 +74,26 @@ describe('InventoryMultiSelect', () => {
     expect(multi.targets().has(orc.identifier)).toBe(false);
   });
 
+  it('picks and unpicks a piece from a checkbox of the list taken out into a window of its own', () => {
+    const other = otherWindowPage();
+    try {
+      const input = other.page.createElement('input');
+      input.type = 'checkbox';
+      input.checked = true;
+      const event = new Event('change');
+      Object.defineProperty(event, 'target', { value: input });
+
+      multi.setPickedFrom(event, goblin);
+      expect([...multi.targets()]).toEqual([goblin.identifier]);
+
+      input.checked = false;
+      multi.setPickedFrom(event, goblin);
+      expect(multi.targets().size).toBe(0);
+    } finally {
+      other.restore();
+    }
+  });
+
   it('picks every listed row when none is picked, and unpicks them all when any is', () => {
     multi.pick(['elsewhere']);
 
@@ -97,6 +119,34 @@ describe('InventoryMultiSelect', () => {
     expect(goblin.location.name).toBe('table');
     expect(orc.location.name).toBe('common');
     expect(multi.active()).toBe(false);
+  });
+
+  it('passes over every picked piece the seat may not change, whatever it does to the picks', async () => {
+    goblin.setLocation('common');
+    host.canHandle.mockImplementation((object: unknown) => object !== orc);
+    multi.toggle();
+    multi.pick([goblin.identifier, orc.identifier]);
+
+    multi.move('table');
+    multi.toggle();
+    multi.pick([goblin.identifier, orc.identifier]);
+    multi.setHideInventory(true);
+    multi.toggle();
+    multi.pick([goblin.identifier, orc.identifier]);
+    multi.setResourceSliders(true);
+    multi.moveTo([orc.identifier], 'graveyard');
+
+    expect([orc.location.name, orc.hideInventory]).toEqual(['common', false]);
+    expect([goblin.location.name, goblin.hideInventory]).toEqual(['table', true]);
+    expect(host.setResourceSliders).not.toHaveBeenCalledWith(orc, true);
+
+    multi.pick([goblin.identifier, orc.identifier]);
+    orc.setLocation('graveyard');
+    goblin.setLocation('graveyard');
+    await multi.delete();
+
+    expect(host.delete).not.toHaveBeenCalledWith(orc);
+    expect(host.delete).toHaveBeenCalledWith(goblin);
   });
 
   it('hides the picked pieces from the inventory and tells it so', () => {

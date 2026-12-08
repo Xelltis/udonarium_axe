@@ -4,6 +4,7 @@ import { groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
 import type { TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
 import { SHADOW_CASTERS_LAYER, SpriteLayer } from '@axe/infrastructure/table-3d/sprite-layer';
 import { FrontSide, type Material, type Mesh, type MeshBasicNodeMaterial, Texture } from 'three/webgpu';
+import { vi } from 'vitest';
 
 /** A piece's picture standing up, turned to the eye. */
 function standing(url: string): TableWorldSprite {
@@ -83,6 +84,16 @@ describe('SpriteLayer', () => {
     expect(back.visible).toBe(true);
     expect([face.side, back.side]).toEqual([FrontSide, FrontSide]);
     expect(layer.casterCount).toBe(1);
+  });
+
+  it('stands no boards for the shadow of a picture that throws none, and stands them again once it throws one', () => {
+    const layer = new SpriteLayer(() => new Texture());
+
+    layer.set([{ ...standing('blob:hero'), throwsNoShadow: true }, standing('blob:other')]);
+    expect(layer.casterCount).toBe(1);
+
+    layer.set([standing('blob:hero'), standing('blob:other')]);
+    expect(layer.casterCount).toBe(2);
   });
 
   it('turns the back of a board to look the other way from its face', () => {
@@ -220,5 +231,160 @@ describe('SpriteLayer', () => {
     layer.setGround(null);
     layer.set([range]);
     expect(laid().geometry).toBe(square);
+  });
+
+  describe('a picture with effects laid on it', () => {
+    /** A piece's picture with effects laid on it, standing or lying flat for them. */
+    function effected(url: string, code: string, lying = false): TableWorldSprite {
+      return { ...standing(url), pictureEffects: { code, lying } };
+    }
+    /** The meshes of a layer's sprites, by the order they were laid in, each with the halo under it, if any. */
+    function meshesOf(layer: SpriteLayer): { mesh: Mesh; halo: Mesh | undefined }[] {
+      return layer.group.children
+        .filter((object) => (object as Mesh).isMesh)
+        .map((object) => ({
+          mesh: object as Mesh,
+          halo: object.children.find((child) => (child as Mesh).isMesh) as Mesh,
+        }));
+    }
+
+    it('leaves a picture with none drawn as it always was, apart from those with effects', () => {
+      const layer = new SpriteLayer(() => new Texture());
+
+      layer.set([
+        { ...standing('blob:hero'), id: 'plain' },
+        { ...standing('blob:hero'), id: 'alike' },
+        { ...effected('blob:hero', 'color:mono'), id: 'mono' },
+      ]);
+      const [plain, alike, mono] = meshesOf(layer);
+
+      expect(alike.mesh.material).toBe(plain.mesh.material);
+      expect(mono.mesh.material).not.toBe(plain.mesh.material);
+      const material = plain.mesh.material as MeshBasicNodeMaterial;
+      expect([material.positionNode, material.opacityNode]).toEqual([null, null]);
+      expect([plain.mesh.frustumCulled, mono.mesh.frustumCulled]).toEqual([true, false]);
+      expect(layer.effectsWrittenFor('plain')).toBeNull();
+      expect(layer.effectsWrittenFor('mono')).not.toBeNull();
+      expect(layer.effectedCount).toBe(1);
+    });
+
+    it('shares one material between pictures with the same effects lying the same way, and none otherwise', () => {
+      const layer = new SpriteLayer(() => new Texture());
+      const one = (id: string, code: string, lying = false) => ({ ...effected('blob:hero', code, lying), id });
+
+      layer.set([
+        one('a', 'color:mono'),
+        one('b', 'color:mono'),
+        one('c', 'color:sepia'),
+        one('d', 'color:mono', true),
+      ]);
+      const [a, b, c, d] = meshesOf(layer).map(({ mesh }) => mesh.material);
+
+      expect(b).toBe(a);
+      expect(new Set([a, c, d]).size).toBe(3);
+    });
+
+    it('draws a halo under a picture whose edge glows, at its place in the order, and lets it go with the picture', () => {
+      const layer = new SpriteLayer(() => new Texture());
+      const lying: TableWorldSprite = {
+        ...effected('blob:card', 'glow:yellow', true),
+        id: 'flat#picture',
+        facing: { across: { x: 1, y: 0, z: 0 }, down: { x: 0, y: 1, z: 0 } },
+        order: 3,
+      };
+
+      layer.set([effected('blob:hero', 'glow:yellow'), effected('blob:other', 'color:mono'), lying]);
+      const [glowing, plain, flat] = meshesOf(layer);
+
+      expect(glowing.halo).toBeDefined();
+      expect(plain.halo).toBeUndefined();
+      expect(glowing.halo!.id).toBeLessThan(glowing.mesh.id);
+      expect(glowing.halo!.renderOrder).toBe(glowing.mesh.renderOrder);
+      expect(flat.halo!.renderOrder).toBe(flat.mesh.renderOrder);
+      expect(flat.mesh.renderOrder).toBeGreaterThan(glowing.mesh.renderOrder);
+      expect((glowing.halo!.material as MeshBasicNodeMaterial).depthWrite).toBe(false);
+
+      const disposed = vi.fn();
+      (glowing.halo!.material as MeshBasicNodeMaterial).addEventListener('dispose', disposed);
+      layer.set([effected('blob:other', 'color:mono')]);
+      expect(disposed).toHaveBeenCalled();
+    });
+
+    it('has the halo dressed as light it gives off, which no darkness dims, and the picture as it is drawn', () => {
+      const dressed: [MeshBasicNodeMaterial, string][] = [];
+      const layer = new SpriteLayer(
+        () => new Texture(),
+        (material, taking) => dressed.push([material, taking])
+      );
+
+      layer.set([effected('blob:hero', 'glow:yellow')]);
+      const [glowing] = meshesOf(layer);
+
+      expect(dressed).toEqual([
+        [glowing.mesh.material, 'unlit'],
+        [glowing.halo!.material, 'glow'],
+      ]);
+    });
+
+    it('keeps the table drawn while a shown picture’s effects move, thirty times a second where it is drawn lightly', () => {
+      const layer = new SpriteLayer(() => new Texture());
+
+      layer.set([effected('blob:hero', 'color:mono glow:red')]);
+      expect(layer.advance(100)).toBe(false);
+
+      layer.set([effected('blob:hero', 'motion:tremble')]);
+      expect(layer.advance(100)).toBe(true);
+      layer.setEffectDetail('light');
+      expect(layer.advance(116)).toBe('slowly');
+
+      layer.set([{ ...effected('blob:hero', 'motion:tremble'), hidden: true }]);
+      expect(layer.advance(133)).toBe(false);
+      expect(layer.effectedCount).toBe(0);
+    });
+
+    it('moves the effects to each moment it is advanced to, and holds them in their still look while motion is held', () => {
+      const layer = new SpriteLayer(() => new Texture());
+      const sprite = effected('blob:hero', 'motion:sway');
+      layer.set([sprite]);
+
+      layer.advance(500);
+      expect(layer.effectsWrittenFor(sprite.id)!.shift[3]).toBeCloseTo((7 * Math.PI) / 180, 6);
+
+      expect(layer.setEffectsMoving(false)).toBe(true);
+      expect(layer.effectsWrittenFor(sprite.id)!.shift[3]).toBe(0);
+      expect(layer.advance(1500)).toBe(false);
+      expect(layer.effectsWrittenFor(sprite.id)!.shift[3]).toBe(0);
+      expect(layer.setEffectsMoving(false)).toBe(false);
+
+      layer.setEffectsMoving(true);
+      layer.advance(1500);
+      expect(layer.effectsWrittenFor(sprite.id)!.shift[3]).toBeCloseTo((-7 * Math.PI) / 180, 6);
+    });
+
+    it('starts a picture laid with effects at the moment the others are at', () => {
+      const layer = new SpriteLayer(() => new Texture());
+      layer.set([{ ...effected('blob:hero', 'motion:sway'), id: 'first' }]);
+      layer.advance(500);
+
+      layer.set([
+        { ...effected('blob:hero', 'motion:sway'), id: 'first' },
+        { ...effected('blob:other', 'motion:sway'), id: 'later' },
+      ]);
+
+      expect(layer.effectsWrittenFor('later')!.shift).toEqual(layer.effectsWrittenFor('first')!.shift);
+    });
+
+    it('reads the glowing edges from fewer points once drawn lightly, with materials made again for it', () => {
+      const layer = new SpriteLayer(() => new Texture());
+      const sprite = effected('blob:hero', 'glow:yellow');
+      layer.set([sprite]);
+      const [full] = meshesOf(layer);
+
+      layer.setEffectDetail('light');
+      const [light] = meshesOf(layer);
+
+      expect(light.mesh.material).not.toBe(full.mesh.material);
+      expect(light.halo).toBeDefined();
+    });
   });
 });

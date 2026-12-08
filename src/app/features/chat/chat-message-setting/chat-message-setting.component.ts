@@ -6,6 +6,7 @@ import {
   ChatPreferencesService,
   ChatSettingScope,
 } from '@axe/application/chat/chat-preferences.service';
+import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { SystemAvatarKind, SystemAvatarService } from '@axe/application/chat/system-avatar.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -38,6 +39,7 @@ export class ChatMessageSettingComponent {
   private readonly systemAvatarMenu = inject(SystemAvatarMenuService);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly objectChange = inject(ObjectChangeService);
+  private readonly tabNames = inject(ChatTabNameService);
   private readonly roomPanels = inject(RoomPanelService);
 
   readonly systemAvatarVisible = this.systemAvatar.isVisible;
@@ -98,6 +100,7 @@ export class ChatMessageSettingComponent {
   readonly showVnEmoteBadge = this.chatPrefs.showVnEmoteBadge;
   readonly showMessageCount = this.chatPrefs.showMessageCount;
   readonly richInput = this.chatPrefs.richInput;
+  readonly paletteUnderInput = this.chatPrefs.paletteUnderInput;
   readonly fontSize = this.chatPrefs.fontSize;
 
   /** How this reader has ruby drawn, and the choices for each part of it. */
@@ -139,6 +142,11 @@ export class ChatMessageSettingComponent {
   /** Has lines typed into the editor that draws them as they will look, or into a plain box. */
   setRichInput(v: boolean): void {
     this.chatPrefs.setRichInput(v);
+  }
+
+  /** Has the speaker's chat palette stand under the chat window's input, or not, for this reader. */
+  setPaletteUnderInput(v: boolean): void {
+    this.chatPrefs.setPaletteUnderInput(v);
   }
 
   /**
@@ -208,7 +216,7 @@ export class ChatMessageSettingComponent {
         this.objectChange.versionOf(tab.identifier)();
         return {
           identifier: tab.identifier,
-          name: tab.name,
+          name: this.tabNames.nameOf(tab),
           portrait: tab.portraitDisplayFlag !== 0,
           simple: tab.chatSimpleDispFlag !== 0,
         };

@@ -5,6 +5,9 @@ import { ObjectFactory } from '@axe/core/sync/object-factory';
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { xml2element } from '@axe/core/util/xml-util';
+import { Card } from '@axe/domain/card/card';
+import { characterHolderOf, handLocationOf } from '@axe/domain/card/hand-location';
+import { HAND_REVEALS } from '@axe/domain/card/hand-reveal';
 import { buffKindMarkOf, buffKindOf } from '@axe/domain/character/buff-kind';
 import { BuffManager } from '@axe/domain/character/buff-manager';
 import { buffEffectTimingOf, buffTimingOf, writeBuffEffectTiming } from '@axe/domain/character/buff-timing';
@@ -17,9 +20,13 @@ import {
   writeDefault,
 } from '@axe/domain/character/default-value';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { pictureEffectPresetOf, readPictureEffects } from '@axe/domain/character/picture-effect';
+import { pictureLookOf } from '@axe/domain/character/picture-look-of';
+import { hidesNumberOnChange, playsEffectOnChange } from '@axe/domain/character/resource-feedback';
 import { StatusAccessor } from '@axe/domain/character/status-accessor';
-import { newStatusAilment } from '@axe/domain/character/status-ailment';
+import { decodeStatusAilment, newStatusAilment, withRounds } from '@axe/domain/character/status-ailment';
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
+import { plantStatusAilment } from '@axe/domain/character/status-ailment-plant';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatReaction } from '@axe/domain/chat/chat-reaction';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
@@ -35,10 +42,14 @@ import { applyBuffEdit } from '@axe/domain/data/resource-edit-helpers';
 import { Hotbar } from '@axe/domain/hotbar/hotbar';
 import { emptyHotbarSlotDraft } from '@axe/domain/hotbar/hotbar-draft';
 import { HotbarSlot } from '@axe/domain/hotbar/hotbar-slot';
+import { CutInLayer } from '@axe/domain/media/cut-in-layer';
+import { LETTER_DETAIL_DEFAULTS, readLetterDetail, writeLetterDetail } from '@axe/domain/media/cut-in-letter-detail';
+import { letterSpecOf } from '@axe/domain/media/cut-in-letter-motion';
 import { Config } from '@axe/domain/peer/config';
 import { CONFIG_RULE_ANSWERS } from '@axe/domain/peer/config-rule-answers';
 import { ReloadCheck } from '@axe/domain/peer/reload-check';
 import { Room } from '@axe/domain/peer/room';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCount, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { ensureFogMemoryOn, fogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
@@ -49,7 +60,14 @@ import { applyGroundDab } from '@axe/domain/tabletop/ground/ground-brush';
 import { ensureGroundFieldOn, groundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
 import { moveCostsOn, TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
-import { Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
+import { DoorStyle, Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
+import {
+  adviseTopDownLook,
+  PLAIN_TOP_DOWN_LOOK,
+  TOP_DOWN_ADVICE_ATTRIBUTE,
+  topDownAdviceOf,
+} from '@axe/domain/tabletop/top-down-look';
+import { floorPicturesOf } from '@axe/domain/tabletop/world/floor-pictures';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { waitFor } from '@axe/testing/wait-for';
 
@@ -169,6 +187,262 @@ describe('save and load round trip', () => {
       expect(Config.instance.roomRuleAnswers.cellDistance).toBeNull();
       expect(Config.instance.roomRuleAnswers.moveRangeEnabled).toBeNull();
     });
+
+    describe('how the room shows the cards held in hands', () => {
+      it('carries each way through a save and a load', () => {
+        for (const reveal of HAND_REVEALS) {
+          Config.instance.handReveal = reveal;
+          const xml = serializer.toXml(Config.instance);
+          Config.instance.handReveal = reveal === 'none' ? 'all' : 'none';
+
+          serializer.parseXml(xml);
+
+          expect(Config.instance.handReveal, reveal).toBe(reveal);
+        }
+      });
+
+      it('reads a room saved before there was a way, and one with a word it does not know, as each holder choosing', () => {
+        serializer.parseXml('<config identifier="Config" _defaultDiceBot="DiceBot"></config>');
+        expect(Config.instance.handReveal).toBe('each');
+
+        serializer.parseXml('<config identifier="Config" _handReveal="some"></config>');
+        expect(Config.instance.handReveal).toBe('each');
+      });
+
+      it('adds one attribute to what an older version reads, and changes none of the others', () => {
+        const config = Config.instance;
+        const chosen = serializer.toXml(config);
+        config.handReveal = 'all';
+        const shown = serializer.toXml(config);
+
+        expect(chosen).toContain('_handReveal=""');
+        expect(shown).not.toBe(chosen);
+        expect(shown.replace(' _handReveal="all"', '')).toBe(chosen.replace(' _handReveal=""', ''));
+      });
+
+      it('reads each holder choosing from an older peer that sends the config without the way, or with it empty', () => {
+        const config = Config.instance;
+        config.handReveal = 'none';
+        const context = config.toContext();
+        const { _handReveal: _left, ...withoutWay } = context.syncData['attributes'] as Record<string, unknown>;
+        const arrives = (attributes: Record<string, unknown>) =>
+          config.apply({ ...config.toContext(), syncData: { ...context.syncData, attributes } });
+
+        arrives({ ...withoutWay, _handReveal: 'none' });
+        expect(config.handReveal).toBe('none');
+        for (const attributes of [withoutWay, { ...withoutWay, _handReveal: '' }, { ...withoutWay, _handReveal: 1 }]) {
+          arrives(attributes);
+          expect(config.handReveal).toBe('each');
+        }
+      });
+    });
+
+    describe('the limits the room puts on its players and guests', () => {
+      const LIMITS = ['plOwnPiecesOnly', 'boardByMaster', 'plMakesNothing', 'guestReactions'] as const;
+      const ATTRIBUTES = ['_plOwnPiecesOnly', '_boardByMaster', '_plMakesNothing', '_guestReactions'] as const;
+      const limitsOf = (config: Config) => LIMITS.map((limit) => config[limit]);
+
+      it('carries each limit through a save and a load, on and off', () => {
+        for (const limit of LIMITS) {
+          Config.instance[limit] = true;
+          const xml = serializer.toXml(Config.instance);
+          Config.instance[limit] = false;
+
+          serializer.parseXml(xml);
+
+          expect(limitsOf(Config.instance), limit).toEqual(LIMITS.map((each) => each === limit));
+          Config.instance[limit] = false;
+        }
+      });
+
+      it('writes none of them for a room that never set one, as an older version saved it', () => {
+        const xml = serializer.toXml(Config.instance);
+
+        for (const attribute of ATTRIBUTES) expect(xml).not.toContain(attribute);
+      });
+
+      it('reads a room saved before there were limits, and one with them empty or written another way, as none', () => {
+        serializer.parseXml('<config identifier="Config" _defaultDiceBot="DiceBot"></config>');
+        expect(limitsOf(Config.instance)).toEqual([false, false, false, false]);
+
+        for (const written of ['', 'on', 'true', '0', ' 1']) {
+          const attributes = ATTRIBUTES.map((attribute) => `${attribute}="${written}"`).join(' ');
+          serializer.parseXml(`<config identifier="Config" ${attributes}></config>`);
+          expect(limitsOf(Config.instance), JSON.stringify(written)).toEqual([false, false, false, false]);
+        }
+      });
+
+      it('reads none from an older peer that sends the config without them, or with them empty, and keeps them where it sends them back', () => {
+        const config = Config.instance;
+        for (const limit of LIMITS) config[limit] = true;
+        const context = config.toContext();
+        const attributes = context.syncData['attributes'] as Record<string, unknown>;
+        const withoutLimits = Object.fromEntries(
+          Object.entries(attributes).filter(([name]) => !(ATTRIBUTES as readonly string[]).includes(name))
+        );
+        const arrives = (sent: Record<string, unknown>) =>
+          config.apply({ ...config.toContext(), syncData: { ...context.syncData, attributes: sent } });
+
+        arrives({ ...attributes });
+        expect(limitsOf(config)).toEqual([true, true, true, true]);
+        const empty = Object.fromEntries(ATTRIBUTES.map((attribute) => [attribute, '']));
+        const numbers = Object.fromEntries(ATTRIBUTES.map((attribute) => [attribute, 1]));
+        for (const sent of [withoutLimits, { ...withoutLimits, ...empty }, { ...withoutLimits, ...numbers }]) {
+          arrives(sent);
+          expect(limitsOf(config)).toEqual([false, false, false, false]);
+        }
+      });
+    });
+  });
+
+  describe('a card shown in a hand', () => {
+    /** The attributes of a saved element, built by hand: happy-dom will not read a dotted attribute name. */
+    function attributesOf(written: Record<string, string>): NamedNodeMap {
+      return Object.entries(written).map(([name, value]) => ({ name, value })) as unknown as NamedNodeMap;
+    }
+
+    it('is saved face up in the hand it is held in, as an older version saves any card', () => {
+      const card = Card.create('切り札', 'front.webp', 'back.webp');
+      card.toHand('me', 1, true);
+
+      const xml = serializer.toXml(card);
+      card.destroy();
+
+      expect(xml).toContain(`location.name="${handLocationOf('me')}"`);
+      expect(xml).toContain('state="0"');
+    });
+
+    it('reads back shown where it was saved shown, and face down where it was saved before there was showing', () => {
+      const shown = Card.create('切り札', 'front.webp', 'back.webp');
+      shown.parseAttributes(attributesOf({ state: '0', owner: '', 'location.name': handLocationOf('other') }));
+      const held = Card.create('伏せ札', 'front.webp', 'back.webp');
+      held.parseAttributes(attributesOf({ state: '1', owner: '', 'location.name': handLocationOf('other') }));
+
+      expect([shown.isInAnyHand, shown.isFront, shown.isVisible]).toEqual([true, true, true]);
+      expect([held.isInAnyHand, held.isFront, held.isVisible]).toEqual([true, false, false]);
+      shown.destroy();
+      held.destroy();
+    });
+  });
+
+  describe('a character holding a hand of cards', () => {
+    afterEach(() => {
+      for (const card of store.getObjects<Card>(Card)) card.destroy();
+      for (const piece of store.getObjects<GameCharacter>(GameCharacter)) piece.destroy();
+      store.clearDeleteHistory();
+    });
+
+    /** The attributes of a saved element, built by hand: happy-dom will not read a dotted attribute name. */
+    function attributesOf(written: Record<string, string | number>): NamedNodeMap {
+      return Object.entries(written).map(([name, value]) => ({ name, value: `${value}` })) as unknown as NamedNodeMap;
+    }
+
+    function holding(identifier: string): GameCharacter {
+      const piece = new GameCharacter(identifier);
+      piece.initialize();
+      piece.handHeld = '1';
+      return piece;
+    }
+
+    function loadRoom(inner: string): void {
+      const reloadCheck = new ReloadCheck('ReloadCheck');
+      reloadCheck.initialize();
+      reloadCheck.reloadCheckStart(false);
+      serializer.parseXml(`<room>${inner}</room>`);
+    }
+
+    it('writes its identifier with its fields, which a piece holding none leaves out', () => {
+      const held = holding('piece-held');
+      const bare = new GameCharacter('piece-bare');
+      bare.initialize();
+      const card = Card.create('切り札', 'front.webp', 'back.webp');
+      card.toHand(characterHolderOf(held.identifier));
+
+      expect(held.toAttributes()).toMatchObject({ handHeld: '1', identifier: 'piece-held' });
+      expect('identifier' in bare.toAttributes()).toBe(false);
+      expect(serializer.toXml(card)).toContain('location.name="hand:@piece-held"');
+    });
+
+    it('saves a piece on its own without the cards held in its hand', () => {
+      const held = holding('piece-held');
+      Card.create('切り札', 'front.webp', 'back.webp').toHand(characterHolderOf(held.identifier));
+
+      const saved = serializer.toXml(held);
+
+      expect(saved).toContain('identifier="piece-held"');
+      expect(saved).not.toContain('<card');
+    });
+
+    it('adds nothing to what an older version reads of a piece holding no hand but the empty mark', () => {
+      const bare = new GameCharacter('piece-bare');
+      bare.initialize();
+      const before = bare.toAttributes();
+      bare.handHeld = '1';
+      bare.handHeld = '';
+
+      expect(bare.toAttributes()).toEqual(before);
+      expect(before['handHeld']).toBe('');
+    });
+
+    it('comes back from a saved room under the identifier the cards in its hand name it by, read in twice alike', () => {
+      holding('piece-held');
+      const saved = '<character handHeld="1" identifier="piece-held"></character>';
+
+      loadRoom(saved);
+      loadRoom(saved);
+
+      const pieces = store.getObjects<GameCharacter>(GameCharacter);
+      expect(pieces.map((piece) => [piece.identifier, piece.holdsHand])).toEqual([['piece-held', true]]);
+    });
+
+    it('stands beside the piece it was saved from as one of its own, holding no hand, as a copy does', () => {
+      const original = holding('piece-held');
+      const copy = new GameCharacter();
+      const fresh = copy.identifier;
+
+      copy.parseAttributes(attributesOf(original.toAttributes()));
+      copy.initialize();
+
+      expect([copy.identifier, copy.holdsHand]).toEqual([fresh, false]);
+      expect('identifier' in copy.toAttributes()).toBe(false);
+      expect(original.holdsHand).toBe(true);
+    });
+
+    it('holds no hand brought in again after it was taken away here, its old hand left for the game master', () => {
+      holding('piece-held').destroy();
+
+      const again = serializer.parseXml(
+        '<character handHeld="1" identifier="piece-held"></character>'
+      ) as GameCharacter;
+
+      expect([again.identifier === 'piece-held', again.holdsHand]).toEqual([false, false]);
+    });
+
+    it('takes up the identifier of a piece saved alone into a room that has none by it', () => {
+      const brought = serializer.parseXml(
+        '<character handHeld="1" identifier="piece-elsewhere"></character>'
+      ) as GameCharacter;
+
+      expect([brought.identifier, brought.holdsHand]).toEqual(['piece-elsewhere', true]);
+    });
+
+    it('reads a piece saved before there were hands, or one writing an identifier and no hand, as holding none', () => {
+      const old = serializer.parseXml('<character isNpc="true"></character>') as GameCharacter;
+      const stray = serializer.parseXml('<character identifier="piece-stray"></character>') as GameCharacter;
+
+      expect([old.holdsHand, stray.holdsHand, stray.identifier === 'piece-stray']).toEqual([false, false, false]);
+      expect('identifier' in stray.toAttributes()).toBe(false);
+    });
+
+    it('reads holding none from an older peer that sends the piece without the mark', () => {
+      const piece = holding('piece-held');
+      const context = piece.toContext();
+      const { handHeld: _left, ...withoutMark } = context.syncData['attributes'] as Record<string, unknown>;
+
+      piece.apply({ ...context, syncData: { ...context.syncData, attributes: withoutMark } });
+
+      expect(piece.holdsHand).toBe(false);
+    });
   });
 
   describe('dear ground serialisation', () => {
@@ -264,6 +538,80 @@ describe('save and load round trip', () => {
       terrain.parseAttributes(attributesOf({ blocksClimb: 'false' }));
 
       expect(terrain.blocksClimb).toBe(false);
+    });
+
+    describe('the lock on a door', () => {
+      function door(): Terrain {
+        const made = Terrain.create('扉', 1, 1, 2, 'w', 'f');
+        made.doorStyle = DoorStyle.SWING;
+        return made;
+      }
+
+      it('goes through a save and a load with its door locked', () => {
+        const locked = door();
+        locked.isDoorLocked = true;
+        expect(serializer.toXml(locked)).toContain('doorLocked="1"');
+
+        const read = door();
+        read.parseAttributes(attributesOf({ doorStyle: 'swing', doorLocked: '1' }));
+
+        expect(read.isDoorLocked).toBe(true);
+      });
+
+      it('reads a door saved before doors had locks as unlocked, a locked door’s name and all', () => {
+        const read = door();
+
+        read.parseAttributes(attributesOf({ name: '扉（施錠）', doorStyle: 'swing', isDoorOpen: 'false' }));
+
+        expect(read.isDoorLocked).toBe(false);
+      });
+
+      it('adds one attribute to what an older version reads, and changes none of the others', () => {
+        const held = door();
+        const unlocked = serializer.toXml(held);
+        held.isDoorLocked = true;
+        const locked = serializer.toXml(held);
+
+        expect(locked).not.toBe(unlocked);
+        expect(locked.replace(' doorLocked="1"', '')).toBe(unlocked.replace(' doorLocked=""', ''));
+        expect(locked).toContain('doorStyle="swing"');
+        expect(locked).toContain('isDoorOpen="false"');
+        expect(locked).toContain('isLocked="false"');
+      });
+
+      it('reads an empty lock as unlocked', () => {
+        const read = door();
+
+        read.parseAttributes(attributesOf({ doorStyle: 'swing', doorLocked: '' }));
+
+        expect(read.isDoorLocked).toBe(false);
+      });
+
+      it('reads a lock written in a way it does not know as unlocked, saved or sent by a peer of another version', () => {
+        for (const written of ['true', 'locked', '2', ' 1']) {
+          const read = door();
+          read.parseAttributes(attributesOf({ doorStyle: 'swing', doorLocked: written }));
+          expect(read.isDoorLocked).toBe(false);
+        }
+
+        const sent = door();
+        const context = sent.toContext();
+        const arrives = (attributes: Record<string, unknown>) =>
+          sent.apply({ ...sent.toContext(), syncData: { ...context.syncData, attributes } });
+        const { doorLocked: _left, ...withoutLock } = context.syncData['attributes'] as Record<string, unknown>;
+        arrives({ ...withoutLock, doorLocked: '1' });
+        expect(sent.isDoorLocked).toBe(true);
+
+        for (const attributes of [
+          withoutLock,
+          { ...withoutLock, doorLocked: true },
+          { ...withoutLock, doorLocked: 1 },
+          { ...withoutLock, doorLocked: null },
+        ]) {
+          arrives(attributes);
+          expect(sent.isDoorLocked).toBe(false);
+        }
+      });
     });
 
     it('writes the location in dotted notation', () => {
@@ -375,6 +723,137 @@ describe('save and load round trip', () => {
     });
   });
 
+  describe('a picture laid on the floor', () => {
+    /** The attributes of a saved element, built by hand: happy-dom will not read a dotted attribute name. */
+    function attributesOf(written: Record<string, string>): NamedNodeMap {
+      return Object.entries(written).map(([name, value]) => ({ name, value })) as unknown as NamedNodeMap;
+    }
+
+    function laid(): FloorPicture {
+      const picture = FloorPicture.create('地下牢', 'map-picture', 6, 3);
+      picture.location = { name: 'table', x: 150, y: 250 };
+      picture.rotate = 30;
+      picture.zindex = 4;
+      picture.isLock = true;
+      picture.opacityPercent = 60;
+      return picture;
+    }
+
+    it('registers with the object factory', () => {
+      const made = ObjectFactory.instance.create('floor-picture');
+      expect(made).toBeInstanceOf(FloorPicture);
+      made?.destroy();
+    });
+
+    it('writes where it lies, its turn, its order, its lock and its picture, size and opacity', () => {
+      const xml = serializer.toXml(laid());
+
+      for (const written of [
+        '<floor-picture',
+        'location.x="150"',
+        'location.y="250"',
+        'rotate="30"',
+        'zindex="4"',
+        'isLock="true"',
+        '>地下牢</data>',
+        '>map-picture</data>',
+      ]) {
+        expect(xml).toContain(written);
+      }
+      expect(xml).toMatch(/<data[^>]*type="image"[^>]*name="imageIdentifier"[^>]*>map-picture<\/data>/);
+    });
+
+    it('reads its turn, its order and its lock back', () => {
+      const read = FloorPicture.create('地下牢', 'map-picture', 6, 3);
+
+      read.parseAttributes(attributesOf({ rotate: '30', zindex: '4', isLock: 'true', 'location.name': 'table' }));
+
+      expect([read.rotate, read.zindex, read.isLock]).toEqual([30, 4, true]);
+    });
+
+    it('goes with its table through a save and a load, the table that lays it saved and read back alone', () => {
+      const table = new GameTable('table-with-a-picture');
+      table.initialize();
+      const picture = FloorPicture.create('地下牢', 'map-picture', 6, 3);
+      picture.opacityPercent = 60;
+      table.appendChild(picture);
+
+      const xml = serializer.toXml(table).replace(/ location\.\w+="[^"]*"/g, '');
+      table.destroy();
+      const restored = serializer.parseXml(xml) as GameTable;
+
+      expect(restored.floorPictures).toHaveLength(1);
+      const read = restored.floorPictures[0];
+      expect([read.name, read.imageIdentifier, read.width, read.height, read.opacityPercent]).toEqual([
+        '地下牢',
+        'map-picture',
+        6,
+        3,
+        60,
+      ]);
+      restored.destroy();
+    });
+
+    it('reads a table saved before there were pictures on the floor with none', () => {
+      const restored = serializer.parseXml('<game-table identifier="older-table" name="卓"></game-table>') as GameTable;
+
+      expect(restored.floorPictures).toEqual([]);
+      restored.destroy();
+    });
+
+    it('leaves the rest of the table as it was for a version that does not know the kind, which passes it over', () => {
+      const table = new GameTable('table-for-an-older-version');
+      table.initialize();
+      table.appendChild(Terrain.create('丘', 2, 2, 1, '', ''));
+      table.appendChild(FloorPicture.create('地下牢', 'map-picture', 6, 3));
+
+      const older = serializer
+        .toXml(table)
+        .replace(/ location\.\w+="[^"]*"/g, '')
+        .replace(/(<\/?)floor-picture\b/g, '$1unknown-picture');
+      table.destroy();
+      const restored = serializer.parseXml(older) as GameTable;
+
+      expect(restored.floorPictures).toEqual([]);
+      expect(restored.terrains.map((terrain) => terrain.name)).toEqual(['丘']);
+      restored.destroy();
+    });
+
+    it('reads a size and an opacity written empty as one cell and wholly opaque, never as nought', () => {
+      const picture = FloorPicture.create('地下牢', 'map-picture', 6, 3);
+      for (const name of ['width', 'height']) {
+        picture.commonDataElement!.getFirstElementByName(name)!.value = '';
+      }
+      picture.commonDataElement!.getFirstElementByName('opacity')!.currentValue = '';
+
+      expect([picture.width, picture.height, picture.opacity]).toEqual([1, 1, 1]);
+      picture.destroy();
+    });
+
+    it('lays a picture sent with its turn and its order empty unturned and at the bottom, and draws none sent with no place', () => {
+      const sent = laid();
+      const other = laid();
+      other.zindex = 1;
+      const context = sent.toContext();
+      const attributes = context.syncData['attributes'] as Record<string, unknown>;
+      const pictureOf = (identifier: string) => `blob:${identifier}`;
+
+      sent.apply({
+        ...sent.toContext(),
+        syncData: { ...context.syncData, attributes: { ...attributes, rotate: '', zindex: '' } },
+      });
+      expect(floorPicturesOf([other, sent], 50, pictureOf).map((each) => [each.id, each.rotateDeg])).toEqual([
+        [sent.identifier, 0],
+        [other.identifier, 30],
+      ]);
+
+      sent.apply({ ...sent.toContext(), syncData: { ...context.syncData, attributes: {} } });
+      expect(floorPicturesOf([sent], 50, pictureOf)).toEqual([]);
+      sent.destroy();
+      other.destroy();
+    });
+  });
+
   describe('shared tabletop-display table settings', () => {
     it('keeps the view the table recommends in the room data', () => {
       const table = new GameTable('shared-tabletop-settings');
@@ -412,6 +891,160 @@ describe('save and load round trip', () => {
       expect(back[0].opacity).toBe(0.6);
       expect(back[0].scale).toBe(1.5);
       expect(back[0].placedOver).toBe(true);
+    });
+  });
+
+  describe('how a table advises it be shown from straight above', () => {
+    function savedAndRead(table: GameTable): { xml: string; restored: GameTable } {
+      const xml = serializer.toXml(table);
+      return { xml, restored: serializer.parseXml(xml) as GameTable };
+    }
+
+    it('reads no advice from a table saved before there was any, and writes none back', () => {
+      const table = new GameTable('advising-nothing');
+      table.initialize();
+
+      const { xml, restored } = savedAndRead(table);
+
+      expect(xml).not.toContain(TOP_DOWN_ADVICE_ATTRIBUTE);
+      expect(topDownAdviceOf(restored)).toBeNull();
+    });
+
+    it('keeps the advice through a save, advice of none of the three apart from no advice', () => {
+      const all = new GameTable('advising-all');
+      all.initialize();
+      adviseTopDownLook(all, { northUp: true, bare: false, labelsBelow: true });
+      const plain = new GameTable('advising-plain');
+      plain.initialize();
+      adviseTopDownLook(plain, PLAIN_TOP_DOWN_LOOK);
+
+      expect(topDownAdviceOf(savedAndRead(all).restored)).toEqual({ northUp: true, bare: false, labelsBelow: true });
+      expect(topDownAdviceOf(savedAndRead(plain).restored)).toEqual(PLAIN_TOP_DOWN_LOOK);
+    });
+
+    it('leaves nothing of advice taken back in the save', () => {
+      const table = new GameTable('advice-taken-back');
+      table.initialize();
+      adviseTopDownLook(table, { northUp: true, bare: true, labelsBelow: true });
+
+      adviseTopDownLook(table, null);
+
+      expect(savedAndRead(table).xml).not.toContain(TOP_DOWN_ADVICE_ATTRIBUTE);
+    });
+
+    it('keeps the words of the advice it does not know, as a later version may write them', () => {
+      const table = new GameTable('advice-from-later');
+      table.initialize();
+      table.setAttribute(TOP_DOWN_ADVICE_ATTRIBUTE, 'north sparkle');
+
+      const { restored } = savedAndRead(table);
+
+      expect(restored.getAttribute(TOP_DOWN_ADVICE_ATTRIBUTE)).toBe('north sparkle');
+      expect(topDownAdviceOf(restored)).toEqual({ northUp: true, bare: false, labelsBelow: false });
+    });
+  });
+
+  describe('the finer settings of a cut-in layer’s letters', () => {
+    const DETAIL = writeLetterDetail('', { order: 'center', tilt: 12, exit: 'back', fromY: 2, curve: 'inCubic' });
+
+    function textLayer(fields: Partial<CutInLayer> = {}): CutInLayer {
+      const layer = new CutInLayer();
+      layer.initialize();
+      Object.assign(layer, { kind: 'text', text: 'ACCESS\n許可', ...fields });
+      return layer;
+    }
+
+    function readBack(xml: string): CutInLayer {
+      return serializer.parseXml(xml) as CutInLayer;
+    }
+
+    function forget(...layers: CutInLayer[]): void {
+      for (const layer of layers) layer.destroy();
+      store.clearDeleteHistory();
+    }
+
+    it('writes nothing of them for a layer nobody set them on, saved or sent, whatever kind of layer it is', () => {
+      for (const kind of ['text', 'image', 'fill'] as const) {
+        const layer = textLayer({ kind, letterMotion: 'pop' });
+
+        expect(serializer.toXml(layer), kind).not.toContain('letterDetail');
+        expect(Object.keys(layer.toContext().syncData['attributes'] as object), kind).not.toContain('letterDetail');
+        forget(layer);
+      }
+    });
+
+    it('goes through a save and a load, and the letters move as they did', () => {
+      const layer = textLayer({ letterMotion: 'custom', letterStaggerMs: 80, letterDetail: DETAIL });
+      const xml = serializer.toXml(layer);
+      forget(layer);
+
+      const read = readBack(xml);
+
+      expect(xml).toContain('letterDetail="{&quot;order&quot;:&quot;center&quot;');
+      expect(letterSpecOf(read)).toEqual(
+        letterSpecOf({ letterMotion: 'custom', letterStaggerMs: 80, letterDurationMs: 0, letterDetail: DETAIL })
+      );
+      forget(read);
+    });
+
+    it('reads a layer saved before there were finer settings as it always was, and saves it back without them', () => {
+      const read = readBack(
+        '<cut-in-layer kind="text" text="ドン" letterMotion="slide" letterStaggerMs="0" letterDurationMs="0"></cut-in-layer>'
+      );
+
+      expect(letterSpecOf(read).detail).toEqual(LETTER_DETAIL_DEFAULTS);
+      expect(letterSpecOf(read).motion).toBe('slide');
+      expect(serializer.toXml(read)).not.toContain('letterDetail');
+      forget(read);
+    });
+
+    it('keeps a setting and a field it does not know through a save and a load, as a version before it keeps these', () => {
+      const read = readBack(
+        '<cut-in-layer kind="text" text="ドン" letterMotion="ripple"' +
+          ' letterDetail="{&quot;glyphs&quot;:&quot;runes&quot;,&quot;tilt&quot;:5}" letterGlyphSet="kana"></cut-in-layer>'
+      );
+
+      expect(letterSpecOf(read).motion).toBeNull();
+      expect(letterSpecOf(read).detail.tilt).toBe(5);
+      const written = serializer.toXml(read);
+      expect(written).toContain('letterMotion="ripple"');
+      expect(written).toContain('letterGlyphSet="kana"');
+      expect(written).toContain('&quot;glyphs&quot;:&quot;runes&quot;');
+      forget(read);
+    });
+
+    it('reads an empty, unreadable or out-of-range setting as its default, never as 0', () => {
+      for (const written of ['', '{', '{&quot;fromY&quot;:&quot;&quot;}', '{&quot;fromY&quot;:-99}', '[]']) {
+        const read = readBack(`<cut-in-layer kind="text" text="ドン" letterDetail="${written}"></cut-in-layer>`);
+
+        expect(readLetterDetail(read.letterDetail).fromY, written).toBe(-3);
+        forget(read);
+      }
+    });
+
+    it('reads a layer from a seat of an older version, sent without them or with them empty, as it always was', () => {
+      const layer = textLayer({ letterMotion: 'pop', letterDetail: DETAIL });
+      const context = layer.toContext();
+      const { letterDetail: _left, ...without } = context.syncData['attributes'] as Record<string, unknown>;
+
+      for (const attributes of [without, { ...without, letterDetail: '' }, { ...without, letterDetail: null }]) {
+        layer.apply({ ...layer.toContext(), syncData: { ...context.syncData, attributes } });
+        expect(letterSpecOf(layer).detail).toEqual(LETTER_DETAIL_DEFAULTS);
+      }
+      forget(layer);
+    });
+
+    it('keeps them when a seat of an older version changes the words and sends the layer back', () => {
+      const layer = textLayer({ letterMotion: 'custom', letterDetail: DETAIL });
+      const wanted = letterSpecOf(layer);
+      const context = layer.toContext();
+      const attributes = { ...(context.syncData['attributes'] as Record<string, unknown>), text: '許可' };
+
+      layer.apply({ ...context, syncData: { ...context.syncData, attributes } });
+
+      expect(layer.text).toBe('許可');
+      expect(letterSpecOf(layer)).toEqual(wanted);
+      forget(layer);
     });
   });
 
@@ -485,6 +1118,53 @@ describe('save and load round trip', () => {
     });
   });
 
+  describe('a resource that keeps the number of its change back', () => {
+    function hp(): DataElement {
+      return DataElement.create('HP', 20, {
+        type: DataElementType.NUMBER_RESOURCE,
+        currentValue: 12,
+        [DataElementAttribute.CHANGE_EFFECT]: 'true',
+        [DataElementAttribute.CHANGE_SOUND]: 'true',
+      });
+    }
+
+    it('adds one attribute to what an older version reads, and changes none of the others', () => {
+      const element = hp();
+      const without = serializer.toXml(element);
+      element.setAttribute(DataElementAttribute.CHANGE_NUMBER_HIDDEN, 'true');
+      const withSetting = serializer.toXml(element);
+      element.destroy();
+
+      expect(withSetting).not.toBe(without);
+      expect(withSetting.replace(' cs-change-number-hidden="true"', '')).toBe(without);
+    });
+
+    it('reads back kept back from a save that has it, and floated from one before it, one left empty or one another version wrote', () => {
+      const cases: [string | null, boolean][] = [
+        [null, false],
+        ['true', true],
+        ['', false],
+        ['yes', false],
+        ['TRUE', false],
+      ];
+      for (const [value, hides] of cases) {
+        const element = hp();
+        if (value !== null) element.setAttribute(DataElementAttribute.CHANGE_NUMBER_HIDDEN, value);
+        const xml = serializer.toXml(element);
+        element.destroy();
+        store.clearDeleteHistory();
+
+        const restored = serializer.parseXml(xml) as DataElement;
+
+        expect(hidesNumberOnChange(restored), String(value)).toBe(hides);
+        expect(playsEffectOnChange(restored), String(value)).toBe(true);
+        expect(Number(restored.currentValue), String(value)).toBe(12);
+        restored.destroy();
+        store.clearDeleteHistory();
+      }
+    });
+  });
+
   describe('game character round trip', () => {
     it('writes the column settings of the detail card when saving a character', () => {
       const character = GameCharacter.create('カラム確認', 1, '');
@@ -505,6 +1185,264 @@ describe('save and load round trip', () => {
 
       expect(restoredSection.getAttribute('cs-colspan')).toBe('full');
       expect(restoredSection.getAttribute(DataElementAttribute.POPUP)).toBe('true');
+    });
+  });
+
+  describe('the effects on a piece’s picture', () => {
+    const BURNING = 'color:tint/orange glow:orange motion:tremble';
+
+    afterEach(() => {
+      for (const piece of store.getObjects<GameCharacter>(GameCharacter)) piece.destroy();
+      store.clearDeleteHistory();
+    });
+
+    function bare(identifier: string): GameCharacter {
+      const piece = new GameCharacter(identifier);
+      piece.initialize();
+      return piece;
+    }
+
+    const sentAttributes = (piece: GameCharacter) =>
+      piece.toContext().syncData['attributes'] as Record<string, unknown>;
+
+    it('writes the field empty for a piece carrying none, saved or sent, as stealth is written', () => {
+      const piece = bare('piece-bare');
+
+      expect(piece.toAttributes()).toMatchObject({ pictureEffects: '', stealth: '' });
+      expect(sentAttributes(piece)).toMatchObject({ pictureEffects: '', stealth: '' });
+      expect(serializer.toXml(piece)).toContain('pictureEffects=""');
+    });
+
+    it('goes through a save and a load, and the piece shows what it showed', () => {
+      const piece = bare('piece-burning');
+      piece.pictureEffects = BURNING;
+      const xml = serializer.toXml(piece);
+
+      const read = serializer.parseXml(`<character pictureEffects="${BURNING}"></character>`) as GameCharacter;
+
+      expect(xml).toContain(`pictureEffects="${BURNING}"`);
+      expect(read.pictureEffects).toBe(BURNING);
+      expect(pictureEffectPresetOf(read.pictureEffects)).toBe('burning');
+    });
+
+    it('reads a piece saved before there were effects as carrying none, and writes it back empty', () => {
+      const old = serializer.parseXml('<character isNpc="true"></character>') as GameCharacter;
+
+      expect(old.pictureEffects).toBe('');
+      expect(readPictureEffects(old.pictureEffects)).toEqual([]);
+      expect(serializer.toXml(old)).toContain('pictureEffects=""');
+    });
+
+    it('changes nothing else of what is saved of a piece', () => {
+      const piece = bare('piece-older');
+      const without = serializer.toXml(piece);
+      piece.pictureEffects = BURNING;
+
+      expect(serializer.toXml(piece).replace(`pictureEffects="${BURNING}"`, 'pictureEffects=""')).toBe(without);
+    });
+
+    it('is kept through a save and a load by a version that does not know it, as this one keeps a field it does not know', () => {
+      const read = serializer.parseXml(
+        `<character pictureEffects="${BURNING} aura:spin" laterField="kept"></character>`
+      ) as GameCharacter;
+      const written = serializer.toXml(read);
+
+      expect(written).toContain('laterField="kept"');
+      expect(written).toContain(`pictureEffects="${BURNING} aura:spin"`);
+      expect(readPictureEffects(read.pictureEffects)).toEqual(readPictureEffects(BURNING));
+    });
+
+    it('reads a piece from a peer of an older version, sent without the field, as carrying none', () => {
+      const piece = bare('piece-sent');
+      piece.pictureEffects = BURNING;
+      const { pictureEffects: _left, ...without } = sentAttributes(piece);
+
+      piece.apply({ ...piece.toContext(), syncData: { ...piece.toContext().syncData, attributes: without } });
+
+      expect(piece.pictureEffects).toBe('');
+      expect(readPictureEffects(piece.pictureEffects)).toEqual([]);
+    });
+
+    it('keeps them when a peer of an older version turns the piece and sends it back', () => {
+      const piece = bare('piece-turned');
+      piece.pictureEffects = BURNING;
+      const context = piece.toContext();
+      const attributes = { ...(context.syncData['attributes'] as Record<string, unknown>), rotate: 90 };
+
+      piece.apply({ ...context, syncData: { ...context.syncData, attributes } });
+
+      expect(piece.rotate).toBe(90);
+      expect(piece.pictureEffects).toBe(BURNING);
+    });
+  });
+
+  describe('the effects a line of chat keeps a copy of', () => {
+    const BURNING = 'color:tint/orange glow:orange motion:tremble';
+    const made: ChatMessage[] = [];
+
+    afterEach(() => {
+      for (const message of made.splice(0)) message.destroy();
+      store.clearDeleteHistory();
+    });
+
+    function line(effects?: string): ChatMessage {
+      const message = new ChatMessage();
+      message.initialize();
+      message.value = '燃えろ';
+      if (effects !== undefined) message.pictureEffects = effects;
+      made.push(message);
+      return message;
+    }
+
+    function read(xml: string): ChatMessage {
+      const message = serializer.parseXml(xml) as ChatMessage;
+      made.push(message);
+      return message;
+    }
+
+    const sentAttributes = (message: ChatMessage) =>
+      message.toContext().syncData['attributes'] as Record<string, unknown>;
+
+    it('writes nothing of them on a line that kept none, saved or sent', () => {
+      const plain = line();
+
+      expect(Object.hasOwn(plain.toAttributes(), 'pictureEffects')).toBe(false);
+      expect(Object.hasOwn(sentAttributes(plain), 'pictureEffects')).toBe(false);
+      expect(serializer.toXml(plain)).not.toContain('pictureEffects');
+    });
+
+    it('goes through a save and a load with the line, which shows what it showed', () => {
+      const said = line(BURNING);
+      const xml = serializer.toXml(said);
+      said.destroy();
+      store.clearDeleteHistory();
+
+      const back = read(xml);
+
+      expect(xml).toContain(`pictureEffects="${BURNING}"`);
+      expect(back.pictureEffects).toBe(BURNING);
+      expect(pictureEffectPresetOf(back.pictureEffects)).toBe('burning');
+    });
+
+    it('is written with its line where the tab saves its lines, and only there', () => {
+      const tab = ChatTabList.instance.addChatTab('効果の写し');
+      try {
+        tab.addMessage({ from: 'gm', name: 'ヒロ', text: '燃えろ', timestamp: 1000, pictureEffects: BURNING });
+        tab.addMessage({ from: 'gm', name: 'ヒロ', text: 'まだだ', timestamp: 1001 });
+
+        const saved = tab.innerXml();
+
+        expect(saved.match(/pictureEffects="[^"]*"/g)).toEqual([`pictureEffects="${BURNING}"`]);
+      } finally {
+        tab.destroy();
+      }
+    });
+
+    it('reads a line saved before there were copies as keeping none, and saves it back without them', () => {
+      const old = read('<chat name="ヒロ" imageIdentifier="hero-face" sendFrom="hero">燃えろ</chat>');
+
+      expect(old.pictureEffects ?? '').toBe('');
+      expect(readPictureEffects(old.pictureEffects)).toEqual([]);
+      expect(serializer.toXml(old)).not.toContain('pictureEffects');
+    });
+
+    it('is kept through a save and a load by a version that does not know it, as this one keeps a field it does not know', () => {
+      const back = read(`<chat pictureEffects="${BURNING} aura:spin" laterField="kept">燃えろ</chat>`);
+      const written = serializer.toXml(back);
+
+      expect(written).toContain('laterField="kept"');
+      expect(written).toContain(`pictureEffects="${BURNING} aura:spin"`);
+      expect(readPictureEffects(back.pictureEffects)).toEqual(readPictureEffects(BURNING));
+    });
+
+    it('reads a line from a peer of an older version, sent without the copy, as keeping none', () => {
+      const sent = line(BURNING);
+      const { pictureEffects: _left, ...without } = sentAttributes(sent);
+
+      sent.apply({ ...sent.toContext(), syncData: { ...sent.toContext().syncData, attributes: without } });
+
+      expect(sent.pictureEffects ?? '').toBe('');
+      expect(readPictureEffects(sent.pictureEffects)).toEqual([]);
+    });
+  });
+
+  describe('the looks the states of the room show on pictures', () => {
+    const POISON_LINE = '毒 color:green rounds:3 look:blink:flash/green effect:毎ラウンド HP-2';
+    const poison = () => ({
+      ...withRounds({ ...newStatusAilment('毒'), color: 'green', effect: '毎ラウンド HP-2' }, 3),
+      look: 'blink:flash/green',
+    });
+
+    afterEach(() => {
+      StatusAilmentCatalog.instance.ailments = [];
+      StatusAilmentCatalog.instance.showsLooksOnPictures = false;
+      for (const piece of store.getObjects<GameCharacter>(GameCharacter)) piece.destroy();
+      store.clearDeleteHistory();
+    });
+
+    const loadedAs = (xml: string) =>
+      serializer.parseXml(xml.replace('identifier="StatusAilmentCatalog"', 'identifier="LoadedCatalog"'));
+
+    it('go through a save and a load of the room, and so does whether the pictures show them', () => {
+      StatusAilmentCatalog.instance.ailments = [poison()];
+      StatusAilmentCatalog.instance.showsLooksOnPictures = true;
+      const xml = serializer.toXml(StatusAilmentCatalog.instance);
+      StatusAilmentCatalog.instance.ailments = [];
+      StatusAilmentCatalog.instance.showsLooksOnPictures = false;
+
+      loadedAs(xml);
+
+      expect(xml).toContain('pictureLook="true"');
+      expect(xml).toContain(POISON_LINE);
+      expect(StatusAilmentCatalog.instance.showsLooksOnPictures).toBe(true);
+      expect(StatusAilmentCatalog.instance.ailments).toEqual([poison()]);
+    });
+
+    it('read a room saved before there were any as showing none, and write it back without them (route 1)', () => {
+      StatusAilmentCatalog.instance.showsLooksOnPictures = true;
+
+      serializer.parseXml(
+        '<status-ailment-catalog identifier="LoadedCatalog">毒 color:green rounds:3 effect:毎ラウンド HP-2</status-ailment-catalog>'
+      );
+      const written = serializer.toXml(StatusAilmentCatalog.instance);
+
+      expect(StatusAilmentCatalog.instance.showsLooksOnPictures).toBe(false);
+      expect(StatusAilmentCatalog.instance.ailments[0]).not.toHaveProperty('look');
+      expect(written).not.toContain('look:');
+      expect(written).not.toContain('pictureLook="true"');
+    });
+
+    it('are saved in the text of the list as a word of their own, which a version that does not know them reads past (route 2)', () => {
+      StatusAilmentCatalog.instance.ailments = [poison()];
+      const xml = serializer.toXml(StatusAilmentCatalog.instance);
+      const { look: _look, ...lookless } = poison();
+
+      expect(xml).toContain(POISON_LINE);
+      expect(decodeStatusAilment(POISON_LINE.replace('look:', 'unheard:'))).toEqual(lookless);
+    });
+
+    it('keep whether the pictures show them when a peer of an older version sends the list back, and lose a look it writes anew (route 3)', () => {
+      const room = StatusAilmentCatalog.instance;
+      room.ailments = [poison()];
+      room.showsLooksOnPictures = true;
+      const context = room.toContext();
+      const olderLine = '毒 color:red rounds:3 effect:毎ラウンド HP-2';
+
+      room.apply({ ...context, syncData: { ...context.syncData, value: olderLine } });
+
+      expect(room.showsLooksOnPictures).toBe(true);
+      expect(room.ailments[0]).not.toHaveProperty('look');
+    });
+
+    it('are not written on a piece wearing a state, which keeps only the effects laid on it by hand', () => {
+      StatusAilmentCatalog.instance.ailments = [poison()];
+      StatusAilmentCatalog.instance.showsLooksOnPictures = true;
+      const piece = GameCharacter.create('毒を受けた', 1, '');
+      plantStatusAilment(piece, poison());
+      piece.pictureEffects = 'glow:white';
+
+      expect(pictureLookOf(piece)).toBe('glow:white blink:flash/green');
+      expect(piece.toAttributes()).toMatchObject({ pictureEffects: 'glow:white' });
     });
   });
 

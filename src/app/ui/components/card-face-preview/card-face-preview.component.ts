@@ -12,10 +12,13 @@ import {
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { observeSize } from '@axe/core/util/observe-size';
-import { Card } from '@axe/domain/card/card';
+import { Card, CardSideShown } from '@axe/domain/card/card';
 import { CardFaceTextComponent } from '@axe/ui/components/card-face-text/card-face-text.component';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { containedImageRect } from '@axe/ui/tabletop/contained-image-rect';
+
+/** How the picture takes the frame: all of it shown within, or the frame filled and the rest cut off. */
+export type CardPreviewFit = 'contain' | 'cover';
 
 @Component({
   selector: 'card-face-preview',
@@ -31,6 +34,10 @@ export class CardFacePreviewComponent {
   readonly frameHeight = input(0);
   readonly padding = input(0);
   readonly framed = input(true);
+  /** The side of the card the picture is of, which decides the words laid over it; see {@link Card.wordsShownOn}. */
+  readonly side = input<CardSideShown>('seen');
+  /** How the picture takes the frame; the words lie over the part of the frame the picture covers. */
+  readonly fit = input<CardPreviewFit>('contain');
 
   private readonly elementRef = inject(ElementRef<HTMLElement>);
   private readonly destroyRef = inject(DestroyRef);
@@ -48,8 +55,14 @@ export class CardFacePreviewComponent {
   readonly heightCss = computed(() => (this.frameHeight() ? `${this.frameHeight()}px` : '100%'));
 
   readonly imageRect = computed(() => {
+    const padding = this.padding();
+    if (this.fit() === 'cover') {
+      const width = this.width() - padding * 2;
+      const height = this.height() - padding * 2;
+      return width > 0 && height > 0 ? { left: padding, top: padding, width, height } : null;
+    }
     const { width, height } = this.naturalSize();
-    return containedImageRect(this.width(), this.height(), width, height, this.padding());
+    return containedImageRect(this.width(), this.height(), width, height, padding);
   });
 
   readonly textScale = computed(() => {

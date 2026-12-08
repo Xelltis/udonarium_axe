@@ -149,6 +149,48 @@ describe('HudFrameService', () => {
     expect(label.style.transform).toBe('translate(25px, 0px) scale(1) translate(-50%, -100%)');
   });
 
+  describe('a label hung under a piece clearing the outline its pedestal stands on', () => {
+    /** An outline of the frame, in its own pixels, reaching past its box on every side as a hex one does. */
+    const outline = {
+      part: 'frame',
+      points: [
+        { x: -5, y: 0 },
+        { x: 25, y: -10 },
+        { x: 55, y: 0 },
+        { x: 55, y: 50 },
+        { x: 25, y: 60 },
+        { x: -5, y: 50 },
+      ],
+    };
+
+    it('hangs under the part alone where it is asked to clear nothing', () => {
+      const label = element();
+      frame.place(label, { owner: 'die', part: 'picture', place: 'below' });
+      frame.writeNow();
+
+      expect(label.style.transform).toBe('translate(25px, 20px) scale(1) translate(-50%, 0)');
+    });
+
+    it('hangs under the outline where it reaches lower than the part, in the middle under it', () => {
+      const label = element();
+      frame.place(label, { owner: 'die', part: 'picture', place: 'below', clears: outline });
+      frame.writeNow();
+
+      expect(label.style.transform).toBe('translate(25px, 85px) scale(1) translate(-50%, 0)');
+    });
+
+    it('leaves a label hung over the part where it was, and one asked to clear a part not drawn under the part', () => {
+      const over = element();
+      const missing = element();
+      frame.place(over, { owner: 'die', part: 'picture', place: 'above', clears: outline });
+      frame.place(missing, { owner: 'die', part: 'picture', place: 'below', clears: { ...outline, part: 'nothing' } });
+      frame.writeNow();
+
+      expect(over.style.transform).toBe('translate(25px, 0px) scale(1) translate(-50%, -100%)');
+      expect(missing.style.transform).toBe('translate(25px, 20px) scale(1) translate(-50%, 0)');
+    });
+  });
+
   it('lays an element on a part, its own box drawn onto the corners of the part, leaving its size alone', () => {
     const laid = element();
     laid.style.width = '20px';

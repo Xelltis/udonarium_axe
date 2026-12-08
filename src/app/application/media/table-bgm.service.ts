@@ -18,21 +18,21 @@ export class TableBgmService {
   private readonly audioStorage = inject(AudioStorage);
 
   /**
-   * Does what the table asks of the music: stops it, or puts its track on unless that track is
-   * already playing, which carries on rather than starting again. A track the room no longer has
-   * leaves the music as it is.
+   * Does what the table asks of the music: stops it, a jingle sounding over it included, or puts its
+   * track on unless that track already goes on, playing or held under a jingle that gives it back,
+   * which carries on rather than starting again. A track the room no longer has leaves the music as it is.
    */
   playFor(table: GameTable): void {
     const jukebox = this.objectStore.get<Jukebox>('Jukebox');
     if (!jukebox) return;
     switch (tableBgmModeOf(table)) {
       case 'stop':
-        if (jukebox.isPlaying) jukebox.stop();
+        if (jukebox.isSounding) jukebox.stop();
         return;
       case 'play': {
         const identifier = table.tableBgmIdentifier;
         if (!identifier || !this.audioStorage.get(identifier)) return;
-        if (jukebox.isPlaying && jukebox.audioIdentifier === identifier) return;
+        if (jukebox.keepsPlaying && jukebox.audioIdentifier === identifier) return;
         jukebox.play(identifier);
         return;
       }

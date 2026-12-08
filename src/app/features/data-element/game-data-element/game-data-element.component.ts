@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -9,6 +10,7 @@ import {
   input,
   linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ResourceSliderService } from '@axe/application/character/resource-slider.service';
@@ -26,10 +28,12 @@ import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
+import { withdrawnWindow } from '@axe/application/ui/withdrawn-window';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { debounce } from '@axe/core/util/debounce';
+import { isDomNode, isElementNode } from '@axe/core/util/dom-node';
 import { writeElementField } from '@axe/domain/character/alias-mate-follow';
 import { isOffDefault, readDefault } from '@axe/domain/character/default-value';
 import { allowsOverResource } from '@axe/domain/character/over-resource';
@@ -43,7 +47,7 @@ import {
   DataElementRole,
   DataElementViewMode,
 } from '@axe/domain/data/data-element';
-import { calcSourceIdentifiers, evaluateCalcElement } from '@axe/domain/data/data-element-calc-env';
+import { calcSourceRoot, evaluateCalcElement } from '@axe/domain/data/data-element-calc-env';
 import { getSelectOptions } from '@axe/domain/data/table-layout';
 import {
   openAddFieldPicker,
@@ -76,7 +80,7 @@ import {
   fieldHasOptions,
   isTableCellField as isTableCellFieldShared,
   isUrlText,
-  tableCellLineage,
+  tableCellTop,
 } from '@axe/features/data-element/game-data-element/game-data-element-utils';
 import { HeadingIconPickerComponent } from '@axe/features/data-element/game-data-element/heading-icon-picker.component';
 import {
@@ -89,11 +93,13 @@ import { GameDataElementFieldOptionsComponent } from '@axe/features/data-element
 import { GameDataElementRangeShapeComponent } from '@axe/features/data-element/game-data-element-range-shape/game-data-element-range-shape.component';
 import { TableBuilderLauncher } from '@axe/features/data-element/table-builder/table-builder-launcher.service';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
+import { TextFormatSwitchComponent } from '@axe/ui/components/text-format-switch/text-format-switch.component';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { LinkifyPipe } from '@axe/ui/pipes/linkify.pipe';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { escapeHtml } from '@axe/ui/text-decoration/decorate-chat-text';
+import { formattedTextHtml } from '@axe/ui/text-decoration/formatted-text-html';
 import { TranslocoModule } from '@jsverse/transloco';
 import { NgOptionComponent, NgSelectComponent } from '@ng-select/ng-select';
 
@@ -118,7 +124,9 @@ export const STEP_COMMIT_MS = 450;
     GameDataElementFieldOptionsComponent,
     HeadingIconPickerComponent,
     ElementTemplateMenuComponent,
+    TextFormatSwitchComponent,
   ],
+  providers: [TableBuilderLauncher],
   host: {
     class:
       "relative [&.elm-drop-before]:before:content-[''] [&.elm-drop-before]:before:absolute [&.elm-drop-before]:before:inset-x-0 [&.elm-drop-before]:before:top-0 [&.elm-drop-before]:before:h-0.5 [&.elm-drop-before]:before:max-h-[calc(var(--gde-row-min)*1.5)] [&.elm-drop-before]:before:bg-ui-accent [&.elm-drop-before]:before:z-10 [&.elm-drop-before]:before:pointer-events-none [&.elm-drop-before]:before:rounded-[1px] [&.elm-drop-after]:after:content-[''] [&.elm-drop-after]:after:absolute [&.elm-drop-after]:after:inset-x-0 [&.elm-drop-after]:after:bottom-0 [&.elm-drop-after]:after:h-0.5 [&.elm-drop-after]:after:bg-ui-accent [&.elm-drop-after]:after:z-10 [&.elm-drop-after]:after:pointer-events-none [&.elm-drop-after]:after:rounded-[1px]",
@@ -148,7 +156,6 @@ export class GameDataElementComponent {
   private readonly rolePermission = inject(RolePermissionService);
   private readonly resourceSliders = inject(ResourceSliderService);
   private readonly edit = inject(DataElementEditService);
-  private readonly tableBuilder = inject(TableBuilderLauncher);
   private readonly bottomSheet = inject(BottomSheetService);
   private readonly hostElement = inject<ElementRef<HTMLElement>>(ElementRef);
   /** Whether the screen is a touch screen, where a handle is dragged by the finger rather than the browser. */
@@ -158,7 +165,12 @@ export class GameDataElementComponent {
   /** Whether this row is drawn on a full sheet, which gives it ± buttons and an editor of its own. */
   protected readonly inSheet = inject(IN_DATA_ELEMENT_SHEET, { optional: true }) ?? false;
 
-  readonly isReadOnly = computed(() => !this.rolePermission.canEditTabletop());
+  /**
+   * Whether this reader may only read the row: one of a sheet they may not handle
+   * (`RolePermissionService.canHandle`), as a guest may handle none and a player the room keeps to their
+   * own pieces another's. The row stays drawn as it is, with nothing in it to press.
+   */
+  readonly isReadOnly = computed(() => !this.rolePermission.canHandle(this.gameDataElement()));
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly contextMenuService = inject(ContextMenuService);
 
@@ -188,18 +200,47 @@ export class GameDataElementComponent {
     return this.isEdit() && !this.isImage() && this.gameDataElement().fieldType === DataElementFieldType.LONG_TEXT;
   }
 
+  /** Whether this row's long text is drawn with formatting, as the item keeps it. */
+  protected readonly longTextFormatted = computed(() => {
+    const element = this.gameDataElement();
+    this.objectChange.versionOf(element.identifier)();
+    return element.isFormatted;
+  });
+  /** The long text drawn with formatting, from what is being typed into it as much as from what is kept. */
+  protected readonly longTextFormattedHtml = computed(() => formattedTextHtml(`${this._value() ?? ''}`));
+  /** Whether a formatted long text is opened to be written in, in place of the words drawn formatted. */
+  protected readonly longTextOpen = signal(false);
+  /** Whether the long text is drawn formatted rather than as the field it is written in. */
+  protected readonly showsLongTextFormatted = computed(
+    () => this.longTextFormatted() && !this.isLongTextEditing && !this.longTextOpen()
+  );
+  private readonly longTextArea = viewChild<ElementRef<HTMLTextAreaElement>>('longTextArea');
+
+  /** Draws the long text with formatting or as typed; the words themselves stay as they are. */
+  protected setLongTextFormatted(formatted: boolean): void {
+    if (this.isValueLocked()) return;
+    this.gameDataElement().isFormatted = formatted;
+  }
+
+  /**
+   * Opens a formatted long text to be written in, from a press on the words drawn formatted or Enter
+   * on them, and puts the caret in its field; the words are drawn formatted again once the field is
+   * left. A press on a link in them follows the link, and a locked value is not opened.
+   */
+  protected openLongText(event: Event): void {
+    if (this.isValueLocked()) return;
+    if (isElementNode(event.target) && event.target.closest('a')) return;
+    event.preventDefault();
+    this.longTextOpen.set(true);
+    afterNextRender(() => this.longTextArea()?.nativeElement.focus(), { injector: this.injector });
+  }
+
   readonly structureDropPosition = signal<DataElementDropPosition | null>(null);
   readonly fieldOptionsOpen = signal(false);
 
+  /** Follows the element, whose version moves with its rows and their cells, which a table is built from. */
   private trackTableDependencies(): void {
-    const element = this.gameDataElement();
-    this.objectChange.versionOf(element.identifier)();
-    for (const row of element.children) {
-      this.objectChange.versionOf(row.identifier)();
-      for (const child of row.children) {
-        this.objectChange.versionOf(child.identifier)();
-      }
-    }
+    this.objectChange.versionOf(this.gameDataElement().identifier)();
   }
 
   /** Whether this group or section may be built as a table from the table builder (see `canBuildTable`). */
@@ -500,12 +541,14 @@ export class GameDataElementComponent {
     this.setFieldAttribute(DataElementAttribute.FORMULA, value);
   }
 
+  /**
+   * What a calculating field works out to. It reads the whole of its sheet, so it follows the element
+   * that sheet lies under (`calcSourceRoot`), whose version moves with any part of it and with a field
+   * put in or taken away, and not the sheets of other pieces.
+   */
   readonly calcResult = computed(() => {
     const el = this.gameDataElement();
-    // The result reads the whole sheet, so it goes stale on a change to any part of it, and on
-    // a field being added or taken away.
-    this.objectChange.collectionOf('data')();
-    for (const identifier of calcSourceIdentifiers(el)) this.objectChange.versionOf(identifier)();
+    this.objectChange.versionOf(calcSourceRoot(el).identifier)();
     return evaluateCalcElement(el);
   });
 
@@ -535,7 +578,13 @@ export class GameDataElementComponent {
   }
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.touchDrag?.cancel());
+    const withdrawn = withdrawnWindow();
+    inject(DestroyRef).onDestroy(() => {
+      this.touchDrag?.cancel();
+      if (!withdrawn()) return;
+      this.soon.cancel();
+      this.afterSteps.cancel();
+    });
   }
 
   readonly imageFileUrl = computed(() => {
@@ -739,7 +788,7 @@ export class GameDataElementComponent {
   onStructureDragLeave(event: DragEvent): void {
     // dragleave also comes when the pointer only moves onto a child element.
     const host = event.currentTarget as HTMLElement | null;
-    if (host && event.relatedTarget instanceof Node && host.contains(event.relatedTarget)) return;
+    if (host && isDomNode(event.relatedTarget) && host.contains(event.relatedTarget)) return;
     this.structureDropPosition.set(null);
     event.stopPropagation();
   }
@@ -785,7 +834,7 @@ export class GameDataElementComponent {
    */
   openEditor(event?: Event, options: { focusName?: boolean } = {}): void {
     openDataElementEditor(this.bottomSheet, this.t, this.gameDataElement(), {
-      host: event?.currentTarget instanceof Element ? event.currentTarget : null,
+      host: isElementNode(event?.currentTarget) ? event.currentTarget : null,
       injector: this.injector,
       focusName: options.focusName,
     });
@@ -797,7 +846,7 @@ export class GameDataElementComponent {
    */
   openAddField(event?: Event): void {
     openAddFieldPicker(this.bottomSheet, this.t, this.gameDataElement(), {
-      host: event?.currentTarget instanceof Element ? event.currentTarget : null,
+      host: isElementNode(event?.currentTarget) ? event.currentTarget : null,
       injector: this.injector,
     });
   }
@@ -807,7 +856,7 @@ export class GameDataElementComponent {
     const group = this.edit.addGroupInside(this.gameDataElement());
     if (!group) return;
     openDataElementEditor(this.bottomSheet, this.t, group, {
-      host: event?.currentTarget instanceof Element ? event.currentTarget : null,
+      host: isElementNode(event?.currentTarget) ? event.currentTarget : null,
       injector: this.injector,
       focusName: true,
     });
@@ -868,13 +917,13 @@ export class GameDataElementComponent {
       case 'tableView':
         return this.toggleTableViewMode();
       case 'buildTable':
-        void this.tableBuilder.buildTable(this.gameDataElement());
+        void this.injector.get(TableBuilderLauncher).buildTable(this.gameDataElement());
         return;
       case 'editAsRows':
         this.edit.toggleEditAsRows(this.gameDataElement());
         return;
       case 'addTable':
-        void this.tableBuilder.addTable(this.gameDataElement());
+        void this.injector.get(TableBuilderLauncher).addTable(this.gameDataElement());
         return;
       case 'duplicate':
         return this.duplicateElement();
@@ -1000,7 +1049,7 @@ export class GameDataElementComponent {
   shouldShowFieldOptions(): boolean {
     if (!this.isEdit() || this.isImage()) return false;
     const element = this.gameDataElement();
-    for (const node of tableCellLineage(element)) this.objectChange.versionOf(node.identifier)();
+    this.objectChange.versionOf(tableCellTop(element).identifier)();
     return fieldHasOptions(element);
   }
 
@@ -1028,7 +1077,7 @@ export class GameDataElementComponent {
    */
   isTableCellField(): boolean {
     const element = this.gameDataElement();
-    for (const node of tableCellLineage(element)) this.objectChange.versionOf(node.identifier)();
+    this.objectChange.versionOf(tableCellTop(element).identifier)();
     return isTableCellFieldShared(element);
   }
 

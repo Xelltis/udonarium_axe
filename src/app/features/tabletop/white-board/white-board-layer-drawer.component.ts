@@ -38,6 +38,8 @@ export class WhiteBoardLayerDrawerComponent {
   readonly groupNames = input.required<string[]>();
   readonly activeLayerId = input.required<string | null>();
   readonly standing = input.required<TabletopObject[]>();
+  /** The identifiers of what stands on the board that this seat may take off; the rest is listed without the button. */
+  readonly takesOff = input.required<ReadonlySet<string>>();
   readonly compact = input(false);
   readonly open = input(true);
 

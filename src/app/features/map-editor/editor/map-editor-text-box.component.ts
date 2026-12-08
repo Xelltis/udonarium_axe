@@ -9,6 +9,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { putCaretAtEnd } from '@axe/core/util/dom-node';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 
 /** The text being typed onto the map: where it starts, in the map's own pixels, and what it starts as. */
@@ -72,11 +73,6 @@ export class MapEditorTextBoxComponent {
   private takeCaret(box: HTMLElement, text: string): void {
     box.textContent = text;
     box.focus();
-    const range = document.createRange();
-    range.selectNodeContents(box);
-    range.collapse(false);
-    const selection = window.getSelection();
-    selection?.removeAllRanges();
-    selection?.addRange(range);
+    putCaretAtEnd(box);
   }
 }

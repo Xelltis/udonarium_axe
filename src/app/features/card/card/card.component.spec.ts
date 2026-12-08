@@ -1,15 +1,17 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { PictureSizeService } from '@axe/application/storage/picture-size.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { HudAnchor } from '@axe/application/tabletop/hud-frame.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import type { IPeerContext } from '@axe/core/network/peer-context';
-import { setPeerContextProvider } from '@axe/core/network/peer-context-source';
+import { resetPeerContextProvider, setPeerContextProvider } from '@axe/core/network/peer-context-source';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { Card, CardState } from '@axe/domain/card/card';
+import { handLocationOf } from '@axe/domain/card/hand-location';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { CardComponent } from '@axe/features/card/card/card.component';
@@ -146,6 +148,89 @@ describe('CardComponent', () => {
       } finally {
         free.destroy();
       }
+    });
+  });
+
+  describe('let go of over the list of everyone’s hands', () => {
+    let card: Card;
+    let them: PeerCursor;
+    let part: HTMLElement;
+    const ownElementFromPoint = Object.getOwnPropertyDescriptor(document, 'elementFromPoint');
+    const ownElementsFromPoint = Object.getOwnPropertyDescriptor(document, 'elementsFromPoint');
+
+    beforeEach(() => {
+      const me = { userId: 'me', isOpen: true } as IPeerContext;
+      const other = { userId: 'them', isOpen: true } as IPeerContext;
+      setPeerContextProvider({ peerContext: me, peerContexts: [me, other], peerIds: ['peer-them'], peerId: 'me' });
+      PeerCursor.createMyCursor();
+      PeerCursor.myCursor.userId = 'me';
+      PeerCursor.myCursor.role = PeerRole.Player;
+      them = new PeerCursor();
+      them.userId = 'them';
+      them.peerId = 'peer-them';
+      them.name = 'あいて';
+      them.role = PeerRole.Player;
+      them.initialize();
+      card = Card.create('卓の札', 'front', 'back');
+      card.location.name = 'table';
+      card.state = CardState.BACK;
+      fixture.componentRef.setInput('card', card);
+      part = document.createElement('section');
+      part.setAttribute('data-hand-holder', 'them');
+      document.body.appendChild(part);
+      pointerOver(part);
+      vi.spyOn(TestBed.inject(ChatMessageService), 'sendSystemNotice').mockReturnValue(null!);
+    });
+
+    afterEach(() => {
+      if (ownElementFromPoint) Object.defineProperty(document, 'elementFromPoint', ownElementFromPoint);
+      else delete (document as { elementFromPoint?: unknown }).elementFromPoint;
+      if (ownElementsFromPoint) Object.defineProperty(document, 'elementsFromPoint', ownElementsFromPoint);
+      else delete (document as { elementsFromPoint?: unknown }).elementsFromPoint;
+      part.remove();
+      card.destroy();
+      them.destroy();
+      vi.restoreAllMocks();
+      resetPeerContextProvider();
+      PeerCursor.myCursor = null!;
+    });
+
+    function pointerOver(element: Element): void {
+      Object.defineProperty(document, 'elementFromPoint', { configurable: true, value: () => element });
+      Object.defineProperty(document, 'elementsFromPoint', { configurable: true, value: () => [element] });
+    }
+
+    function letGo(): void {
+      (component as unknown as { positionBeforeDrag: { x: number; y: number } }).positionBeforeDrag = { x: 7, y: 9 };
+      card.location.x = 300;
+      card.location.y = 400;
+      component.onMoved();
+    }
+
+    it('goes into the hand it was let go of over, from where it lay', () => {
+      letGo();
+
+      expect(card.location.name).toBe(handLocationOf('them'));
+      expect([card.location.x, card.location.y]).toEqual([7, 9]);
+    });
+
+    it('goes back to where it lay, in no hand, while another seat connected now peeks at it', () => {
+      card.owner = 'them';
+
+      letGo();
+
+      expect(card.location.name).toBe('table');
+      expect([card.location.x, card.location.y]).toEqual([7, 9]);
+    });
+
+    it('goes back to where it lay, let go of over the list outside its hands', () => {
+      part.removeAttribute('data-hand-holder');
+      part.setAttribute('data-hand-overview', '');
+
+      letGo();
+
+      expect(card.location.name).toBe('table');
+      expect([card.location.x, card.location.y]).toEqual([7, 9]);
     });
   });
 
@@ -298,6 +383,71 @@ describe('CardComponent', () => {
     it('holds the hidden icon in a signal', () => {
       expect(typeof component.isIconHidden).toBe('function');
       expect(component.isIconHidden()).toBe(false);
+    });
+  });
+
+  describe('the words over it, which the canvas draws from a picture taken here', () => {
+    const FRONT = './assets/images/words-front.png';
+    const BACK = './assets/images/words-back.png';
+    let card: Card;
+
+    /** What a picture taken here shows: the picture of a side, and the words laid over it. */
+    const pictureOf = (part: 'laid' | 'peek') => {
+      const taken = (fixture.nativeElement as HTMLElement).querySelector(`[data-pictured="${part}"]`);
+      if (!taken) return null;
+      const side = taken.querySelector('img')?.getAttribute('src') === FRONT ? 'front' : 'back';
+      return { side, words: taken.querySelector('card-face-text')?.textContent?.trim() ?? '' };
+    };
+    const drawn = () => {
+      TestBed.inject(ObjectChangeService).notifyChanged(card.identifier);
+      fixture.detectChanges();
+      return { laid: pictureOf('laid'), peek: pictureOf('peek') };
+    };
+
+    beforeEach(() => {
+      beMyself('me');
+      ImageStorage.instance.add(FRONT);
+      ImageStorage.instance.add(BACK);
+      card = Card.create('秘密', FRONT, BACK);
+      card.location.name = 'table';
+      card.faceDown();
+      fixture.componentRef.setInput('card', card);
+    });
+
+    afterEach(() => {
+      card.destroy();
+      ImageStorage.instance.delete(FRONT);
+      ImageStorage.instance.delete(BACK);
+    });
+
+    it('are the words of the side it lies on, laid over the picture of that side, and none where there are none', () => {
+      expect(drawn()).toEqual({ laid: null, peek: null });
+
+      card.backText = '罠';
+      card.faceText = '宝の地図';
+      expect(drawn()).toEqual({ laid: { side: 'back', words: '罠' }, peek: null });
+
+      card.owner = 'someone-else';
+      expect(drawn()).toEqual({ laid: { side: 'back', words: '罠' }, peek: null });
+
+      card.faceUp();
+      expect(drawn()).toEqual({ laid: { side: 'front', words: '宝の地図' }, peek: null });
+
+      card.faceText = '';
+      expect(drawn()).toEqual({ laid: null, peek: null });
+    });
+
+    it('lays the words on its front over the front this seat peeks at, and the back keeps its own', () => {
+      card.backText = '罠';
+      card.faceText = '宝の地図';
+      card.owner = 'me';
+      expect(drawn()).toEqual({ laid: { side: 'back', words: '罠' }, peek: { side: 'front', words: '宝の地図' } });
+
+      card.backText = '';
+      expect(drawn()).toEqual({ laid: null, peek: { side: 'front', words: '宝の地図' } });
+
+      card.faceText = '';
+      expect(drawn()).toEqual({ laid: null, peek: null });
     });
   });
 

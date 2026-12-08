@@ -59,6 +59,7 @@ describe('InventoryRoundViewComponent', () => {
             currentSide,
             nextIdentifier,
             mayHoldCurrent: signal(false),
+            mayGiveTurnTo: () => canEdit,
             giveTurnTo: (identifier: string) => given.push(identifier),
           },
         },

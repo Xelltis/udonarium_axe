@@ -92,6 +92,8 @@ describe('ReplayWorkspaceComponent', () => {
           useValue: {
             isOpen: isOpen.asReadonly(),
             recordingId: recordingId.asReadonly(),
+            openingId: signal<number | null>(null).asReadonly(),
+            openingProgress: signal(0).asReadonly(),
             manifest: signal<ReplayManifest | null>(manifest).asReadonly(),
             events: signal<readonly ReplayEvent[]>(events).asReadonly(),
             cursor: signal(0).asReadonly(),
@@ -103,6 +105,7 @@ describe('ReplayWorkspaceComponent', () => {
             isAtEnd: signal(false).asReadonly(),
             currentEvent: signal<ReplayEvent | null>(events[0]).asReadonly(),
             cast: signal<readonly ReplayCastMember[]>(cast).asReadonly(),
+            startBoard: signal([]).asReadonly(),
             open,
             close: vi.fn().mockResolvedValue(undefined),
             seekTo: vi.fn().mockResolvedValue(undefined),

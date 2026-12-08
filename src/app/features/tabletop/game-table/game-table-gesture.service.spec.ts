@@ -7,12 +7,14 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { BackdropFrameService } from '@axe/application/ui/backdrop-frame.service';
 import { type MarqueeRect, SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card } from '@axe/domain/card/card';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { orthographicScale } from '@axe/domain/tabletop/camera/table-camera';
+import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TABLE_PERSPECTIVE_PX } from '@axe/domain/tabletop/physical-scale';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
@@ -55,6 +57,37 @@ describe('GameTableGestureService', () => {
     rootEl = document.createElement('div');
   });
 
+  describe('how opaque the grid is shown', () => {
+    const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
+
+    afterEach(() => {
+      for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+    });
+
+    it('stays shown while a piece is pressed, however much moves on the table, and follows the table showing its grid', async () => {
+      const table = new GameTable();
+      table.gridShow = false;
+      table.initialize();
+      TableSelecter.instance.viewTableIdentifier = table.identifier;
+      const block = Terrain.create('壁', 1, 1, 1, '', '');
+      table.appendChild(block);
+      await settle();
+      expect(service.gridOpacity()).toBe(0);
+
+      service.gridOpacity.set(1);
+      block.location = { name: 'table', x: 100, y: 0 };
+      await settle();
+      expect(service.gridOpacity()).toBe(1);
+
+      table.gridShow = true;
+      await settle();
+      expect(service.gridOpacity()).toBe(1);
+      table.gridShow = false;
+      await settle();
+      expect(service.gridOpacity()).toBe(0);
+    });
+  });
+
   describe('tiltLocked', () => {
     it('adds the tilt while it is unlocked', () => {
       service.viewRotateX = 50;
@@ -84,6 +117,51 @@ describe('GameTableGestureService', () => {
       service.tiltLocked = true;
       callSetTransform(0, 0, 30);
       expect(service.viewRotateZ).toBe(40);
+    });
+  });
+
+  describe('turnLocked', () => {
+    /** A drag, a twist or a press of Shift and an arrow on the bare table, each asking for a turn. */
+    const turnTable = (tX: number, rZ: number): void => {
+      service.isTableTransformMode = true;
+      const gesture = service as unknown as {
+        onTableTouchTransform(...args: unknown[]): void;
+        onTableMouseTransform(...args: unknown[]): void;
+      };
+      const srcEvent = { cancelable: false, preventDefault: () => undefined };
+      gesture.onTableTouchTransform(tX, 0, 0, 0, 0, rZ, {}, srcEvent);
+      gesture.onTableMouseTransform(tX, 0, 0, 0, 0, rZ, 'keyboard', srcEvent);
+    };
+
+    beforeEach(() => document.body.focus());
+
+    it('puts a turned view straight back north up, at once, on the next change of view', () => {
+      service.viewRotateZ = 27;
+      service.turnLocked = true;
+
+      callSetTransform(0, 0, 0);
+
+      expect(service.viewRotateZ).toBe(0);
+    });
+
+    it('drops every turn asked of it, by a drag, a twist or the keys, and still moves the view', () => {
+      service.turnLocked = true;
+      callSetTransform(0, 0, 0);
+      const x = service.viewPositionX;
+
+      turnTable(40, 15);
+
+      expect(service.viewRotateZ).toBe(0);
+      expect(service.viewPositionX).not.toBe(x);
+    });
+
+    it('turns from where the view stands once let go', () => {
+      service.viewRotateZ = 0;
+      service.turnLocked = false;
+
+      turnTable(0, 15);
+
+      expect(service.viewRotateZ).toBe(30);
     });
   });
 
@@ -290,6 +368,31 @@ describe('GameTableGestureService', () => {
         expect(taken()).toEqual([]);
       } finally {
         for (const thing of [...things, table]) thing.destroy();
+        TableSelecter.instance.viewTableIdentifier = viewed;
+        PeerCursor.myCursor = null!;
+      }
+    });
+
+    it('takes into a drawn box the pictures laid on the floor this seat may take hold of, and no other', () => {
+      const viewed = TableSelecter.instance.viewTableIdentifier;
+      const table = new GameTable();
+      table.initialize();
+      TableSelecter.instance.viewTableIdentifier = table.identifier;
+      const loose = FloorPicture.create('地図', 'map', 2, 2);
+      const locked = FloorPicture.create('床', 'floor', 2, 2);
+      locked.isLock = true;
+      for (const picture of [loose, locked]) table.appendChild(picture);
+      PeerCursor.createMyCursor().role = PeerRole.Player;
+      const taken = () =>
+        (service as unknown as { collectSelectableObjects(): TabletopObject[] }).collectSelectableObjects();
+      try {
+        expect(taken()).toContain(loose);
+        expect(taken()).not.toContain(locked);
+
+        PeerCursor.myCursor.role = PeerRole.Guest;
+        expect(taken()).not.toContain(loose);
+      } finally {
+        table.destroy();
         TableSelecter.instance.viewTableIdentifier = viewed;
         PeerCursor.myCursor = null!;
       }

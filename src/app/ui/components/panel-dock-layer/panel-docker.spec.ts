@@ -1,0 +1,676 @@
+import { type ElementRef, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
+import type { PanelBox, PanelSize } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import type { DockHost } from '@axe/application/ui/panel-dock-driver';
+import { ViewportService } from '@axe/application/ui/viewport.service';
+import {
+  DOCK_BAND_LEAST_PX,
+  DOCK_COLUMN_LEAST_PX,
+  DOCK_EDGE_PX,
+  DOCK_FOLDED_PX,
+  DOCK_SLOT_LEAST_PX,
+  DOCK_STOWED_PX,
+  DOCK_TABLE_LEAST_HEIGHT_PX,
+  DOCK_TOP_EDGE_PX,
+  dockMarkBox,
+  dockSideAt,
+  fitDockColumns,
+  type PanelDocking,
+  pulledOffCorner,
+} from '@axe/domain/ui/panel-dock';
+import { PanelDocker, STOWED_ATTRIBUTE } from '@axe/ui/components/panel-dock-layer/panel-docker';
+
+const SCREEN = { width: 1280, height: 800 };
+
+/** A frame as the docking code works it, keeping what was done to it. */
+class FakeHost implements DockHost {
+  readonly docking = signal<PanelDocking | null>(null);
+  readonly isFullScreen = signal(false);
+  readonly isMinimized = signal(false);
+  readonly rotationDegrees = signal(0);
+  left = 0;
+  top = 0;
+  /** The box last written onto it, as it is drawn. */
+  drawn: PanelBox | null = null;
+  /** How large it is laid out once drawn, where that is not the box written onto it, as a frame shrunk to its content is. */
+  laidOutAt: PanelSize | null = null;
+  floated: PanelBox[] = [];
+  raised = 0;
+  regrabbed: { left: number; top: number } | null = null;
+  docks = true;
+  /** The element it is drawn as. */
+  readonly element = document.createElement('div');
+  private docked = false;
+
+  constructor(private readonly docker: () => PanelDocker) {}
+
+  draggablePanel(): ElementRef<HTMLElement> {
+    return { nativeElement: this.element };
+  }
+  mayDock(): boolean {
+    return this.docks && !this.isFullScreen();
+  }
+  isFolded(): boolean {
+    return this.isMinimized();
+  }
+  toggleMinimize(): void {
+    if (!this.isMinimized() && this.docking() && !this.docker().mayFold(this)) return;
+    this.isMinimized.update((folded) => !folded);
+  }
+  applyPanelBox(_panel: HTMLElement, left: number, top: number, width: number, height: number): void {
+    this.drawn = { left, top, width, height };
+    this.left = left;
+    this.top = top;
+  }
+  floatAt(box: PanelBox): void {
+    this.floated.push(box);
+    this.applyPanelBox(this.draggablePanel().nativeElement, box.left, box.top, box.width, box.height);
+  }
+  restingBox(): PanelBox {
+    return this.drawn ?? { left: this.left, top: this.top, width: 0, height: 0 };
+  }
+  drawnSize(): PanelSize {
+    return this.laidOutAt ?? { width: this.drawn?.width ?? 0, height: this.drawn?.height ?? 0 };
+  }
+  /** Stands on the layer of docked panels while docked, and is brought in front once it comes off. */
+  restack(): void {
+    const docked = this.docking() !== null;
+    if (docked === this.docked) return;
+    this.docked = docked;
+    if (!docked) this.raised += 1;
+  }
+  regrab(left: number, top: number): void {
+    this.regrabbed = { left, top };
+    if (this.drawn) this.drawn = { ...this.drawn, left, top };
+    this.left = left;
+    this.top = top;
+  }
+  /** Whether it stands on the layer of docked panels. */
+  onDockedLayer(): boolean {
+    return this.docked;
+  }
+}
+
+describe('PanelDocker', () => {
+  const compact = signal(false);
+  const overlay = signal(false);
+  let dock: PanelDockService;
+  let docker: PanelDocker;
+
+  beforeEach(() => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(SCREEN.width);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(SCREEN.height);
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: ViewportService, useValue: { isCompact: compact } },
+        { provide: OverlayModeService, useValue: { active: overlay } },
+      ],
+    });
+    dock = TestBed.inject(PanelDockService);
+    docker = TestBed.inject(PanelDocker);
+  });
+
+  afterEach(() => {
+    compact.set(false);
+    overlay.set(false);
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+  });
+
+  function host(): FakeHost {
+    const made = new FakeHost(() => docker);
+    dock.register(made);
+    return made;
+  }
+
+  /** A frame docked at a side, at the place given or under what is docked there, having floated at this box. */
+  function docked(
+    side: 'left' | 'right' | 'top' | 'bottom',
+    place?: number,
+    before: PanelBox = { left: 400, top: 100, width: 360, height: 420 }
+  ) {
+    const made = host();
+    expect(docker.dock(made, place === undefined ? side : { side, place }, before)).toBe(true);
+    return made;
+  }
+
+  /** Lets every frame follow where it is docked, as the effect each frame keeps does. */
+  function follow(...hosts: FakeHost[]): void {
+    for (const each of hosts) docker.follow(each);
+  }
+
+  describe('docking', () => {
+    it('docks a panel down the whole height of a new column, as wide as it floated, behind the panels that float', () => {
+      const alone = docked('left');
+
+      expect(dock.columns()).toEqual({ left: 360, right: 0, top: 0, bottom: 0 });
+      expect(alone.drawn).toEqual({ left: 0, top: 0, width: 360, height: SCREEN.height });
+      expect(alone.docking()?.before).toEqual({ left: 400, top: 100, width: 360, height: 420 });
+      expect(alone.onDockedLayer()).toBe(true);
+    });
+
+    it('makes a new column no wider than half the screen, and no narrower than a column is drawn', () => {
+      docked('left', undefined, { left: 0, top: 0, width: 900, height: 300 });
+      docked('right', undefined, { left: 0, top: 0, width: 120, height: 300 });
+
+      expect(dock.columns()).toEqual({ left: 640, right: DOCK_COLUMN_LEAST_PX, top: 0, bottom: 0 });
+    });
+
+    it('docks a second panel at the half it is let go of in, and shares the column evenly', () => {
+      const first = docked('left');
+      dock.setColumnWidth('left', 420);
+      const over = docked('left', 0, { left: 0, top: 0, width: 200, height: 300 });
+      follow(first);
+
+      expect(over.drawn).toEqual({ left: 0, top: 0, width: 420, height: 400 });
+      expect(first.drawn).toEqual({ left: 0, top: 400, width: 420, height: 400 });
+      expect(docker.placeOf(over)).toBe(0);
+      expect(docker.placeOf(first)).toBe(1);
+    });
+
+    it('docks a panel under the one there where only the side is given', () => {
+      const first = docked('right');
+      const second = docked('right');
+
+      expect([docker.placeOf(first), docker.placeOf(second)]).toEqual([0, 1]);
+    });
+
+    it('docks as many panels into a column as each keeps its least height in, sharing it evenly, and none that may not be docked just now', () => {
+      const four = [docked('left'), docked('left'), docked('left'), docked('left')];
+      follow(...four);
+      expect(four.map((one) => one.drawn)).toEqual(
+        [0, 200, 400, 600].map((top) => ({ left: 0, top, width: 360, height: 200 }))
+      );
+
+      docked('left');
+      docked('left');
+      const seventh = host();
+      const shut = host();
+      shut.docks = false;
+
+      expect(docker.dock(seventh, 'left', { left: 0, top: 0, width: 300, height: 300 })).toBe(false);
+      expect(docker.dock(shut, 'right', { left: 0, top: 0, width: 300, height: 300 })).toBe(false);
+      expect(seventh.docking()).toBeNull();
+      expect(dock.columns().right).toBe(0);
+    });
+
+    it('docks a panel between the two it is let go of between, the others keeping their order', () => {
+      const first = docked('right');
+      const last = docked('right');
+      const between = docked('right', 1);
+
+      expect([first, between, last].map((one) => docker.placeOf(one))).toEqual([0, 1, 2]);
+    });
+
+    it('moves a panel docked already to the place it is docked at again', () => {
+      const upper = docked('left', 0);
+      const lower = docked('left', 1);
+
+      docker.dock(lower, { side: 'left', place: 0 }, lower.docking()!.before);
+
+      expect([docker.placeOf(lower), docker.placeOf(upper)]).toEqual([0, 1]);
+    });
+
+    it('docks a panel folded where asked only beside one that is not', () => {
+      const unfolded = docked('left');
+      const folded = host();
+      docker.dock(folded, { side: 'left', place: 0 }, { left: 0, top: 0, width: 300, height: 300 }, true);
+      const refused = host();
+      docker.dock(refused, 'right', { left: 0, top: 0, width: 300, height: 300 }, true);
+
+      expect(folded.isMinimized()).toBe(true);
+      expect(unfolded.isMinimized()).toBe(false);
+      expect(refused.isMinimized()).toBe(false);
+    });
+  });
+
+  describe('a column put away', () => {
+    it('stands its panels out of sight where they stood, gives the table the rest, and shows them there again once it is brought out', () => {
+      const upper = docked('left');
+      const lower = docked('left');
+      docked('right');
+      follow(upper, lower);
+      const stood = [upper.drawn, lower.drawn];
+
+      dock.stow('left');
+      follow(upper, lower);
+
+      expect(dock.columns().left).toBe(DOCK_STOWED_PX);
+      expect([upper.drawn, lower.drawn]).toEqual(stood);
+      expect([upper, lower].map((one) => one.element.hasAttribute(STOWED_ATTRIBUTE))).toEqual([true, true]);
+      expect(docker.splits().map((split) => split.side)).toEqual([]);
+
+      dock.unstow('left');
+      follow(upper, lower);
+
+      expect([upper.drawn, lower.drawn]).toEqual(stood);
+      expect([upper, lower].map((one) => one.element.hasAttribute(STOWED_ATTRIBUTE))).toEqual([false, false]);
+      expect(docker.splits().map((split) => split.side)).toEqual(['left']);
+    });
+
+    it('lets go of the focus a panel put away held', () => {
+      const chat = docked('left');
+      const input = document.createElement('input');
+      chat.element.append(input);
+      document.body.append(chat.element);
+      input.focus();
+      expect(document.activeElement).toBe(input);
+
+      dock.stow('left');
+      follow(chat);
+
+      expect(document.activeElement).not.toBe(input);
+      chat.element.remove();
+    });
+
+    it('brings a column put away out again as a panel is docked there', () => {
+      const first = docked('left');
+      dock.stow('left');
+
+      const second = docked('left');
+      follow(first, second);
+
+      expect(dock.isStowed('left')).toBe(false);
+      expect(dock.columns().left).toBe(360);
+      expect([first, second].map((one) => one.element.hasAttribute(STOWED_ATTRIBUTE))).toEqual([false, false]);
+    });
+
+    it('shows a frame taken off a column put away', () => {
+      const chat = docked('left');
+      dock.stow('left');
+      follow(chat);
+
+      docker.undock(chat, { left: 400, top: 100, width: 360, height: 420 });
+
+      expect(chat.element.hasAttribute(STOWED_ATTRIBUTE)).toBe(false);
+    });
+
+    it('shows a frame put away that fills the screen', () => {
+      const chat = docked('left');
+      dock.stow('left');
+      chat.isFullScreen.set(true);
+      follow(chat);
+
+      expect(chat.element.hasAttribute(STOWED_ATTRIBUTE)).toBe(false);
+    });
+  });
+
+  describe('where a panel let go of lands', () => {
+    it('lands in an empty column whole, beside the panels there at the place nearest the pointer, and nowhere away from an edge', () => {
+      expect(docker.landingAt(DOCK_EDGE_PX, 700)).toEqual({ side: 'left', place: 0, join: false });
+      docked('left');
+      docked('left');
+
+      expect(docker.landingAt(4, 199)).toEqual({ side: 'left', place: 0, join: false });
+      expect(docker.landingAt(4, 200)).toEqual({ side: 'left', place: 1, join: false });
+      expect(docker.landingAt(4, 600)).toEqual({ side: 'left', place: 2, join: false });
+      expect(docker.landingAt(640, 400)).toBeNull();
+    });
+
+    it('marks every edge a panel may be docked at, and lands at the edge of the mark the pointer is over, the top as well', () => {
+      expect(docker.markedSides()).toEqual(['left', 'right', 'top', 'bottom']);
+      const top = dockMarkBox('top', SCREEN);
+      const left = dockMarkBox('left', SCREEN);
+
+      expect(docker.landingAt(top.left + top.width / 2, top.top + top.height - 1)).toEqual({
+        side: 'top',
+        place: 0,
+        join: false,
+      });
+      expect(docker.landingAt(left.left + left.width - 1, left.top + 1)).toEqual({
+        side: 'left',
+        place: 0,
+        join: false,
+      });
+      expect(dockSideAt(top.left + top.width / 2, SCREEN.width, top.top + top.height - 1, SCREEN.height)).toBeNull();
+    });
+
+    it('marks no edge where a panel would only go into one there as a tab, and none on a compact screen', () => {
+      const six = Array.from({ length: 6 }, () => docked('left'));
+      follow(...six);
+      const left = dockMarkBox('left', SCREEN);
+
+      expect(docker.markedSides()).toEqual(['right', 'top', 'bottom']);
+      expect(docker.landingAt(left.left + left.width - 1, left.top + 1)).toBeNull();
+
+      compact.set(true);
+      expect(docker.markedSides()).toEqual([]);
+    });
+
+    it('lands beside a full column in the panel drawn under the pointer, as the line between them is drawn', () => {
+      const six = Array.from({ length: 6 }, () => docked('left'));
+      docker.dragSplitTo('left', 0, 4, 140);
+      follow(...six);
+
+      expect(six[0].drawn?.height).toBe(140);
+      expect(docker.landingAt(4, 138)).toEqual({ side: 'left', place: 0, join: true });
+      expect(docker.landingAt(4, 150)).toEqual({ side: 'left', place: 1, join: true });
+      expect(docker.frameAt({ side: 'left', place: 1 })).toBe(six[1]);
+      expect(docker.frameAt({ side: 'right', place: 0 })).toBeNull();
+    });
+
+    it('lands nowhere on a compact screen, nor on the screen laid over a stream', () => {
+      compact.set(true);
+      expect(docker.landingAt(4, 400)).toBeNull();
+      compact.set(false);
+      overlay.set(true);
+      expect(docker.landingAt(4, 400)).toBeNull();
+      expect(docker.previewAt({ side: 'left', place: 0, join: false }, { width: 300, height: 300 })).toBeNull();
+    });
+
+    it('shows where a panel would be docked as docking it there leaves it, the columns fitted afresh', () => {
+      docked('right', undefined, { left: 0, top: 0, width: 500, height: 300 });
+
+      const preview = docker.previewAt({ side: 'left', place: 0, join: false }, { width: 900, height: 300 });
+      const left = docked('left', undefined, { left: 0, top: 0, width: 900, height: 300 });
+
+      expect(preview).toEqual(left.drawn);
+      expect(preview).toEqual({
+        left: 0,
+        top: 0,
+        width: fitDockColumns({ left: 640, right: 500, top: 0, bottom: 0 }, 1280).left,
+        height: 800,
+      });
+    });
+
+    it('shows one more panel the share it would take as the panels there are shared evenly again, and a panel going into one docked that one', () => {
+      const first = docked('left');
+      docked('left');
+      docker.dragSplitTo('left', 0, 4, 600);
+
+      const third = docker.previewAt({ side: 'left', place: 1, join: false }, { width: 200, height: 300 });
+      const between = docked('left', 1);
+
+      expect(third).toEqual(between.drawn);
+      expect(third).toEqual({ left: 0, top: 267, width: 360, height: 266 });
+      follow(first);
+      expect(docker.previewAt({ side: 'left', place: 0, join: true }, { width: 200, height: 300 })).toEqual(
+        first.drawn
+      );
+    });
+  });
+
+  describe('a column shared by many', () => {
+    it('draws a line between each two unfolded panels, and shares out only the two beside the one dragged, neither lower than its least', () => {
+      const [upper, middle, lower] = [docked('left'), docked('left'), docked('left')];
+      follow(upper, middle, lower);
+      expect(docker.splits()).toEqual([
+        { side: 'left', after: 0, down: false, left: 0, top: 267, width: 360, height: 0 },
+        { side: 'left', after: 1, down: false, left: 0, top: 533, width: 360, height: 0 },
+      ]);
+
+      docker.dragSplitTo('left', 0, 4, 400);
+      follow(upper, middle, lower);
+      expect([upper, middle, lower].map((one) => one.drawn?.height)).toEqual([400, 133, 267]);
+
+      docker.dragSplitTo('left', 0, 4, 790);
+      follow(upper, middle, lower);
+      expect([upper, middle, lower].map((one) => one.drawn?.height)).toEqual([
+        533 - DOCK_SLOT_LEAST_PX,
+        DOCK_SLOT_LEAST_PX,
+        267,
+      ]);
+    });
+
+    it('keeps each side its own shares', () => {
+      docked('left');
+      docked('left');
+      docked('right');
+      docked('right');
+
+      docker.dragSplitTo('right', 0, 1276, 200);
+
+      expect(docker.sharesAt('left')).toEqual([0.5, 0.5]);
+      expect(docker.sharesAt('right')).toEqual([0.25, 0.75]);
+    });
+
+    it('keeps the shares as the screen is made lower, until a panel is at its least', () => {
+      const upper = docked('left');
+      docked('left');
+      docker.dragSplitTo('left', 0, 4, 200);
+
+      vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(400);
+      window.dispatchEvent(new Event('resize'));
+      follow(upper);
+      expect(upper.drawn?.height).toBe(DOCK_SLOT_LEAST_PX);
+
+      vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(1600);
+      window.dispatchEvent(new Event('resize'));
+      follow(upper);
+      expect(upper.drawn?.height).toBe(400);
+    });
+
+    it('leaves the whole column to the one left as the other goes, however it goes', () => {
+      const upper = docked('left');
+      const lower = docked('left');
+      const gone = docked('right');
+      const stays = docked('right');
+
+      docker.undock(upper, upper.docking()!.before);
+      gone.docking.set(null);
+      follow(lower, stays, gone);
+
+      expect(lower.drawn).toEqual({ left: 0, top: 0, width: 360, height: SCREEN.height });
+      expect(stays.drawn?.height).toBe(SCREEN.height);
+      expect(gone.floated).toEqual([{ left: 400, top: 100, width: 360, height: 420 }]);
+      expect(upper.onDockedLayer()).toBe(false);
+      expect(upper.raised).toBe(1);
+    });
+
+    it('unfolds the panel left folded in a column once none beside it is unfolded, however the others went', () => {
+      const folded = docked('left');
+      const open = docked('left');
+      folded.toggleMinimize();
+      expect(folded.isMinimized()).toBe(true);
+
+      docker.undock(open, open.docking()!.before);
+      TestBed.tick();
+
+      expect(folded.isMinimized()).toBe(false);
+    });
+
+    it('lets a panel be folded only beside one that is not, and gives the others the rest of the column', () => {
+      const alone = docked('left');
+      expect(docker.mayFold(alone)).toBe(false);
+      const lower = docked('left');
+
+      alone.toggleMinimize();
+      follow(alone, lower);
+
+      expect(alone.drawn).toEqual({ left: 0, top: 0, width: 360, height: DOCK_FOLDED_PX });
+      expect(lower.drawn).toEqual({ left: 0, top: DOCK_FOLDED_PX, width: 360, height: SCREEN.height - DOCK_FOLDED_PX });
+      expect(docker.mayFold(lower)).toBe(false);
+      expect(docker.splits()).toEqual([]);
+    });
+  });
+
+  describe('coming off', () => {
+    it('stands a panel that came off its column by itself where it floated before, once', () => {
+      const frame = docked('left');
+      follow(frame);
+
+      frame.docking.set(null);
+      follow(frame);
+      follow(frame);
+
+      expect(frame.floated).toEqual([{ left: 400, top: 100, width: 360, height: 420 }]);
+    });
+
+    it('pulls a panel off once its bar is drawn far enough, at the size it floated at, carried on under the pointer', () => {
+      const frame = docked('left');
+
+      docker.pullOff(frame, { x: 180, y: 10 }, { x: 182, y: 12 });
+      expect(frame.docking()).not.toBeNull();
+
+      docker.pullOff(frame, { x: 180, y: 10 }, { x: 600, y: 300 });
+      expect(frame.docking()).toBeNull();
+      expect(frame.drawn).toEqual({ left: 600 - 180, top: 290, width: 360, height: 420 });
+      expect(frame.regrabbed).toEqual({ left: 420, top: 290 });
+    });
+
+    it('pulls a panel that floated turned off with its bar under the pointer as it is turned again', () => {
+      const frame = docked('left');
+      frame.rotationDegrees.set(90);
+
+      docker.pullOff(frame, { x: 180, y: 10 }, { x: 600, y: 300 });
+
+      expect(frame.drawn).toEqual({ left: 600 - 200 - 180, top: 300 - 210, width: 360, height: 420 });
+    });
+
+    it('puts the point of its bar it was pulled by under the pointer again once it is drawn at another size, wherever the pointer has carried it', () => {
+      const frame = docked('left');
+      frame.rotationDegrees.set(90);
+      const grip = { x: 270, y: 10 };
+      const pointer = { x: 600, y: 300 };
+      docker.pullOff(frame, grip, pointer);
+      const floated = frame.drawn!;
+      frame.laidOutAt = { width: 128, height: 200 };
+      frame.regrab(floated.left + 30, floated.top + 40);
+
+      TestBed.tick();
+
+      const docked360 = { left: 0, top: 0, width: 360, height: SCREEN.height };
+      const kept = pulledOffCorner(grip, pointer, docked360, frame.laidOutAt, 90);
+      const assumed = pulledOffCorner(grip, pointer, docked360, floated, 90);
+      expect(frame.regrabbed).toEqual({
+        left: floated.left + 30 + kept.left - assumed.left,
+        top: floated.top + 40 + kept.top - assumed.top,
+      });
+    });
+
+    it('leaves a panel pulled off where it is drawn once it is drawn at the size it floated at, or docked again', () => {
+      const asFloated = docked('left');
+      docker.pullOff(asFloated, { x: 270, y: 10 }, { x: 600, y: 300 });
+      const again = docked('right');
+      docker.pullOff(again, { x: 1100, y: 10 }, { x: 600, y: 300 });
+      again.laidOutAt = { width: 128, height: 200 };
+      docker.dock(again, 'right', again.docking()?.before ?? { left: 0, top: 0, width: 360, height: 420 });
+      const regrabbed = [asFloated.regrabbed, again.regrabbed];
+
+      TestBed.tick();
+
+      expect([asFloated.regrabbed, again.regrabbed]).toEqual(regrabbed);
+    });
+
+    it('draws a panel filling the screen nowhere in its column, and back in its place once it comes out', () => {
+      const upper = docked('left');
+      docked('left');
+      upper.drawn = null;
+
+      upper.isFullScreen.set(true);
+      docker.draw(upper);
+      expect(upper.drawn).toBeNull();
+
+      upper.isFullScreen.set(false);
+      docker.draw(upper);
+      expect(upper.drawn).toEqual({ left: 0, top: 0, width: 360, height: 400 });
+    });
+  });
+
+  describe('a column brought back from an arrangement', () => {
+    it('draws the column as wide and shared as asked', () => {
+      const upper = docked('left');
+      docked('left');
+
+      docker.setColumn('left', 480, [0.75, 0.25]);
+      follow(upper);
+
+      expect(dock.columns().left).toBe(480);
+      expect(upper.drawn).toEqual({ left: 0, top: 0, width: 480, height: 600 });
+    });
+  });
+
+  describe('a band at the top or the bottom', () => {
+    it('docks a panel between the columns, as high as it floated, and leaves the table the rest', () => {
+      docked('left');
+      const top = docked('top', undefined, { left: 500, top: 300, width: 600, height: 220 });
+
+      expect(dock.columns()).toEqual({ left: 360, right: 0, top: 220, bottom: 0 });
+      expect(top.drawn).toEqual({ left: 360, top: 0, width: SCREEN.width - 360, height: 220 });
+      expect(dock.tableRange()).toEqual(expect.objectContaining({ left: 360, top: 220, bottom: SCREEN.height }));
+    });
+
+    it('docks a panel at the bottom against the bottom of the screen', () => {
+      const bottom = docked('bottom', undefined, { left: 0, top: 0, width: 400, height: 200 });
+
+      expect(bottom.drawn).toEqual({ left: 0, top: SCREEN.height - 200, width: SCREEN.width, height: 200 });
+    });
+
+    it('lands a panel let go of right against the top, one more beside those there, and one into the panel under the pointer as a tab once the band is full', () => {
+      expect(docker.landingAt(640, DOCK_TOP_EDGE_PX)).toEqual({ side: 'top', place: 0, join: false });
+      expect(docker.landingAt(100, DOCK_TOP_EDGE_PX + 10)).toBeNull();
+      const top = docked('top');
+
+      expect(docker.landingAt(100, 0)).toEqual({ side: 'top', place: 0, join: false });
+      expect(docker.landingAt(1000, 0)).toEqual({ side: 'top', place: 1, join: false });
+
+      const full = [top, ...Array.from({ length: 5 }, () => docked('top'))];
+      follow(...full);
+      expect(full.map((one) => one.drawn?.width)).toEqual([213, 214, 213, 213, 214, 213]);
+      expect(docker.landingAt(100, 0)).toEqual({ side: 'top', place: 0, join: true });
+      expect(docker.frameAt({ side: 'top', place: 0 })).toBe(top);
+      expect(docker.dock(host(), 'top', { left: 0, top: 0, width: 300, height: 300 })).toBe(false);
+    });
+
+    it('stands the panels of a band side by side, as high as the band, with a line down between each two', () => {
+      const box = { left: 0, top: 0, width: 300, height: 260 };
+      const [first, second] = [docked('top', undefined, box), docked('top', undefined, box)];
+      follow(first, second);
+
+      expect(first.drawn).toEqual({ left: 0, top: 0, width: 640, height: 260 });
+      expect(second.drawn).toEqual({ left: 640, top: 0, width: 640, height: 260 });
+      expect(docker.splits()).toEqual([
+        { side: 'top', after: 0, down: true, left: 640, top: 0, width: 0, height: 260 },
+      ]);
+
+      docker.dragSplitTo('top', 0, 320, 4);
+      follow(first, second);
+      expect([first.drawn?.width, second.drawn?.width]).toEqual([320, 960]);
+    });
+
+    it('opens no band where it and the table would not both fit', () => {
+      docked('bottom', undefined, { left: 0, top: 0, width: 400, height: 400 });
+      dock.setColumnWidth('bottom', SCREEN.height - DOCK_TABLE_LEAST_HEIGHT_PX - DOCK_BAND_LEAST_PX + 1);
+
+      expect(docker.landingAt(640, 0)).toBeNull();
+    });
+
+    it('shows a band as high as the panel carried would open it', () => {
+      const preview = docker.previewAt({ side: 'top', place: 0, join: false }, { width: 300, height: 260 });
+
+      expect(preview).toEqual({ left: 0, top: 0, width: SCREEN.width, height: 260 });
+    });
+
+    it('may be folded alone, as high as its bar, leaving the table the rest, and unfolded again', () => {
+      const top = docked('top', undefined, { left: 0, top: 0, width: 300, height: 260 });
+      expect(docker.mayFold(top)).toBe(true);
+
+      top.toggleMinimize();
+      follow(top);
+      expect(dock.columns().top).toBe(DOCK_FOLDED_PX);
+      expect(top.drawn?.height).toBe(DOCK_FOLDED_PX);
+      expect(dock.tableRange().top).toBe(DOCK_FOLDED_PX);
+
+      top.toggleMinimize();
+      follow(top);
+      expect(dock.columns().top).toBe(260);
+    });
+
+    it('grows or shrinks by its edge beside the table, leaving the table its least height', () => {
+      docked('top', undefined, { left: 0, top: 0, width: 300, height: 200 });
+
+      docker.dragEdgeTo('top', 640, 300);
+      expect(dock.columns().top).toBe(300);
+      docker.dragEdgeTo('top', 640, 790);
+      expect(dock.columns().top).toBe(SCREEN.height - DOCK_TABLE_LEAST_HEIGHT_PX);
+    });
+
+    it('draws no line beside a band of one panel', () => {
+      docked('top');
+
+      expect(docker.splits()).toEqual([]);
+    });
+  });
+});

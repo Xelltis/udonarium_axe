@@ -1,12 +1,14 @@
 import { DOCUMENT } from '@angular/common';
 import { afterNextRender, computed, DestroyRef, inject, Injectable, Injector, signal, Type } from '@angular/core';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { PanelBox, PanelFrame, PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { Logger } from '@axe/core/logging/logger';
 import { browserLocalStorage, readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { generateUuid } from '@axe/core/util/uuid';
-import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { columnWidthAt, dockLeastAt, type DockSide } from '@axe/domain/ui/panel-dock';
 import {
   changePanelLayouts,
   fitLayoutFrame,
@@ -15,15 +17,25 @@ import {
   mayOpenLayoutPanel,
   NO_FRONT,
   PanelLayout,
+  PanelLayoutBox,
   PanelLayoutChange,
+  PanelLayoutDock,
   PanelLayoutFrame,
   PanelLayoutPlan,
+  PanelLayoutTool,
   planPanelLayout,
   readPanelLayouts,
   StandingLayoutPanel,
   trimPanelLayoutName,
+  upperShareOf,
   writePanelLayouts,
 } from '@axe/domain/ui/panel-layout';
+import {
+  LayoutView,
+  offeredPanelLayout,
+  PanelLayoutOffer,
+  panelLayoutOfferOf,
+} from '@axe/domain/ui/panel-layout-offer';
 import { StandingRoomPanelName } from '@axe/domain/ui/room-panel';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 
@@ -32,9 +44,13 @@ interface Standing extends StandingLayoutPanel<PanelService, PanelFrame> {
   readonly atRest: boolean;
 }
 
-/** What is asked for when an arrangement is brought back: which one, and what to do once it stands. */
+/**
+ * What is asked for when an arrangement is brought back: which one, the arrangement itself where it
+ * is none this browser keeps, and what to do once it stands.
+ */
 interface Asked {
   readonly id: string;
+  readonly layout?: PanelLayout;
   readonly done?: () => void;
 }
 
@@ -61,14 +77,19 @@ interface Asked {
  * arrangement does not reach, as in a window of its own, is left there, and holds the place of its
  * name: no second one is opened on the table for it.
  * Nothing is brought back on a narrow screen, where every panel fills the window.
+ *
+ * An arrangement handed round the chat is brought back the same way, the panels this seat's role may
+ * not open left out, once the panels standing are kept to be put back as they were.
  */
 @Injectable({ providedIn: 'root' })
 export class PanelLayoutService {
   private readonly panels = inject(PanelService);
+  private readonly dock = inject(PanelDockService);
   private readonly roomPanels = inject(RoomPanelService);
   private readonly viewport = inject(ViewportService);
   private readonly document = inject(DOCUMENT);
   private readonly injector = inject(Injector);
+  private readonly rolePermission = inject(RolePermissionService);
 
   private readonly kept = signal<readonly PanelLayout[]>(readPanelLayouts(readLocal(STORAGE_KEYS.panelLayouts)));
   /** The arrangements this browser keeps, in the order they were kept. */
@@ -84,6 +105,11 @@ export class PanelLayoutService {
   private readonly underWay = signal<string | null>(null);
   /** The arrangement being brought back, by its id, from when it is asked for until it stands; null otherwise. */
   readonly applying = this.underWay.asReadonly();
+
+  /** The panels that stood before an arrangement was taken from the chat, kept for as long as the page is open. */
+  private readonly setAside = signal<PanelLayout | null>(null);
+  /** Whether the panels that stood before an arrangement was taken from the chat can be brought back. */
+  readonly canPutBack = computed(() => this.setAside() !== null);
   /** Whether the browser refused the last write, so that what it holds is older than what this page does. */
   private unwritten = false;
   /** What was asked for last and has not been brought back yet. */
@@ -120,13 +146,18 @@ export class PanelLayoutService {
   keep(name: string): PanelLayout | null {
     const trimmed = trimPanelLayoutName(name);
     if (trimmed.length < 1 || !this.canApply()) return null;
-    const layout: PanelLayout = { id: generateUuid(), name: trimmed, frames: this.capture() };
+    const layout: PanelLayout = {
+      id: generateUuid(),
+      name: trimmed,
+      frames: this.capture(),
+      ...this.toolsKept(),
+    };
     return this.change({ kind: 'keep', layout }).some((kept) => kept.id === layout.id) ? layout : null;
   }
 
   /** Keeps the panels standing now in place of what an arrangement held, under the name it has. */
   keepOver(id: string): void {
-    if (this.canApply()) this.change({ kind: 'frames', id, frames: this.capture() });
+    if (this.canApply()) this.change({ kind: 'frames', id, frames: this.capture(), tools: this.captureTools() });
   }
 
   /**
@@ -188,7 +219,11 @@ export class PanelLayoutService {
     return standing;
   }
 
-  /** The panels standing now as the frames of an arrangement, from the frame furthest back to the one in front. */
+  /**
+   * The panels standing now as the frames of an arrangement, from the frame furthest back to the one
+   * in front. A frame docked keeps where (see `dockOf`); one that floats keeps nothing of docking, so
+   * an arrangement with nothing docked is written exactly as it was before panels could be docked.
+   */
   private capture(): PanelLayoutFrame[] {
     const names = new Map<PanelService, StandingRoomPanelName>();
     const frames: PanelFrame[] = [];
@@ -202,13 +237,54 @@ export class PanelLayoutService {
       .map(({ frame }) => {
         const held = frame.heldPanels().filter((panel) => names.has(panel));
         const front = frame.frontPanel();
-        return {
+        const kept: PanelLayoutFrame = {
           ...frame.restingBox(),
           folded: frame.isFolded(),
           panels: held.map((panel) => names.get(panel)!),
           front: front ? held.indexOf(front) : NO_FRONT,
         };
+        const dock = this.dockOf(frame);
+        return dock ? { ...kept, dock } : kept;
       });
+  }
+
+  /** The tools docked now, as an arrangement is written with them: nothing where none is. */
+  private toolsKept(): { tools?: PanelLayoutTool[] } {
+    const tools = this.captureTools();
+    return tools.length > 0 ? { tools } : {};
+  }
+
+  /** The tools docked now, as an arrangement keeps them: each by its name, its side and its place in the column. */
+  private captureTools(): PanelLayoutTool[] {
+    const driver = this.dock.driver();
+    if (!driver) return [];
+    return this.dock.tools().flatMap((tool) => {
+      const spot = tool.docking()?.spot;
+      return spot ? [{ name: tool.toolName(), side: spot.side, slot: driver.placeOf(tool) }] : [];
+    });
+  }
+
+  /**
+   * Where a frame stands docked, as an arrangement keeps it: its side and place in the column, the
+   * box it floated at before, how wide its column is asked to be and shared, and whether it is put
+   * away; null for a frame that floats.
+   */
+  private dockOf(frame: PanelFrame): PanelLayoutDock | null {
+    const docking = frame.docking();
+    const driver = this.dock.driver();
+    if (!docking || !driver) return null;
+    const { side } = docking.spot;
+    const { left, top, width, height } = docking.before;
+    const shares = [...driver.sharesAt(side)];
+    return {
+      side,
+      slot: driver.placeOf(frame),
+      before: { left, top, width, height },
+      columnWidth: columnWidthAt(this.dock.asked(), side),
+      shares,
+      upperShare: upperShareOf(shares),
+      ...(this.dock.isStowed(side) ? { stowed: true as const } : {}),
+    };
   }
 
   /**
@@ -218,12 +294,55 @@ export class PanelLayoutService {
    */
   apply(id: string, done?: () => void): void {
     if (!this.canApply() || !this.kept().some((layout) => layout.id === id)) return;
-    this.wanted = { id, done };
+    this.ask({ id, done });
+  }
+
+  /**
+   * Brings back an arrangement handed round the chat, as one kept is brought back, and keeps the
+   * panels standing first for `putBack`; answers false where none can be brought back on this
+   * screen. What is kept is what stood before the first arrangement taken, so that taking a second
+   * one still puts back the screen the reader made.
+   */
+  takeOffered(layout: PanelLayout, done?: () => void): boolean {
+    if (!this.canApply()) return false;
+    if (this.setAside() === null) {
+      this.setAside.set({ id: generateUuid(), name: '', frames: this.capture(), ...this.toolsKept() });
+    }
+    this.ask({ id: layout.id, layout, done });
+    return true;
+  }
+
+  /** Takes an arrangement read from a line, each of its frames carried over to this window (see `takeOffered`). */
+  takeOffer(offer: PanelLayoutOffer, done?: () => void): boolean {
+    return this.takeOffered(offeredPanelLayout(offer, this.viewSize(), generateUuid()), done);
+  }
+
+  /** An arrangement kept here as it is handed round the chat, with the size of this window. */
+  offerOf(layout: PanelLayout): ReturnType<typeof panelLayoutOfferOf> {
+    return panelLayoutOfferOf(layout, this.viewSize());
+  }
+
+  private viewSize(): LayoutView {
+    const view = this.document.defaultView;
+    return { width: view?.innerWidth ?? 0, height: view?.innerHeight ?? 0 };
+  }
+
+  /** Brings back the panels that stood before an arrangement was taken from the chat, and answers whether it could. */
+  putBack(done?: () => void): boolean {
+    const held = this.setAside();
+    if (!held || !this.canApply()) return false;
+    this.setAside.set(null);
+    this.ask({ id: held.id, layout: held, done });
+    return true;
+  }
+
+  private ask(asked: Asked): void {
+    this.wanted = asked;
     if (this.underWay() !== null) {
-      this.underWay.set(id);
+      this.underWay.set(asked.id);
       return;
     }
-    this.underWay.set(id);
+    this.underWay.set(asked.id);
     void this.bringBack();
   }
 
@@ -236,8 +355,9 @@ export class PanelLayoutService {
     let putUp = new Map<number, PanelFrame>();
     try {
       for (let asked = this.wanted; asked !== null; asked = this.wanted) {
-        const layout = this.kept().find((kept) => kept.id === asked.id);
+        const layout = asked.layout ?? this.kept().find((kept) => kept.id === asked.id);
         const fetched = layout ? await this.fetchMissing(layout) : null;
+        if (layout?.frames.some((frame) => frame.dock) || (layout?.tools?.length ?? 0) > 0) await this.dock.load();
         // Asked for again while the code was on its way: that one alone is brought back.
         if (this.wanted !== asked) continue;
         this.wanted = null;
@@ -347,13 +467,13 @@ export class PanelLayoutService {
    */
   private missingOf(layout: PanelLayout): { at: number; name: StandingRoomPanelName }[] {
     const { plan, left } = this.planFor(layout);
-    const role = PeerCursor.myRole;
+    const seat = this.rolePermission.menuSeat();
     const beyond = this.beyondReach();
     const missing: { at: number; name: StandingRoomPanelName }[] = [];
     layout.frames.forEach((frame, at) => {
       if (left[at]) return;
       frame.panels.forEach((name, place) => {
-        if (plan.frames[at][place] !== null || !mayOpenLayoutPanel(name, role)) return;
+        if (plan.frames[at][place] !== null || !mayOpenLayoutPanel(name, seat)) return;
         const there = beyond.get(name) ?? 0;
         if (there > 0) beyond.set(name, there - 1);
         else if (!this.roomPanels.isOpen(name)) missing.push({ at, name });
@@ -370,11 +490,11 @@ export class PanelLayoutService {
    */
   private async fetchMissing(layout: PanelLayout): Promise<Map<StandingRoomPanelName, Type<unknown>>> {
     const { plan } = this.planFor(layout);
-    const role = PeerCursor.myRole;
+    const seat = this.rolePermission.menuSeat();
     const names = [
       ...new Set(
         layout.frames.flatMap((frame, at) =>
-          frame.panels.filter((name, place) => plan.frames[at][place] === null && mayOpenLayoutPanel(name, role))
+          frame.panels.filter((name, place) => plan.frames[at][place] === null && mayOpenLayoutPanel(name, seat))
         )
       ),
     ];
@@ -449,8 +569,13 @@ export class PanelLayoutService {
    * keeps the tab it showed before the others were gathered in. A frame of the arrangement that
    * needs a frame put up and has none, what stands having changed since they were put up, is passed
    * over.
+   *
+   * A frame kept floating comes off any column it stands docked in. Those kept docked are docked
+   * once every one kept floating is stood, so that a column is emptied of what the arrangement
+   * takes out of it before it is filled (see `dockKept`).
    */
   private stand(layout: PanelLayout, putUp: ReadonlyMap<number, PanelFrame>): void {
+    const docked: { home: PanelFrame; kept: PanelLayoutFrame; dock: PanelLayoutDock }[] = [];
     this.homesFor(layout).forEach(({ places, home: found }, at) => {
       const kept = layout.frames[at];
       const home = found === 'new' ? (putUp.get(at) ?? null) : found;
@@ -460,8 +585,64 @@ export class PanelLayoutService {
       for (const panel of here) this.gather(panel, home);
       const front = kept.front === NO_FRONT ? null : places[kept.front];
       home.arrangeTabs(here, front ?? shown);
-      home.standAt(this.boxOf(kept), kept.folded);
+      if (kept.dock) docked.push({ home, kept, dock: kept.dock });
+      else home.standAt(this.boxOf(kept), kept.folded);
     });
+    this.dockKept(docked, layout.tools);
+  }
+
+  /**
+   * Docks the frames an arrangement kept docked, each at its side and place, and has each column
+   * drawn as wide and shared as kept, and put away where it was. Each comes off the column it stands
+   * in first, so that none is kept out of a place by one about to be docked elsewhere. Those kept
+   * unfolded are docked first and then those kept folded, each at its place, so that one is folded
+   * only beside one that is not, as the fold of a docked panel allows. A frame that cannot be
+   * docked, as on the screen laid over a stream, where the docking code cannot be had, or at an edge
+   * with no room left for it, floats at the box it stood at before it was docked.
+   *
+   * The tools an arrangement kept docked come off where they stand docked now, back where they
+   * floated, and are docked again at their places among the frames, each where it floats then as
+   * where it comes back to; a tool not standing now is passed over, one that cannot be docked stays
+   * where it floats, and every tool the arrangement does not keep is left as it stands.
+   */
+  private dockKept(
+    docked: readonly { home: PanelFrame; kept: PanelLayoutFrame; dock: PanelLayoutDock }[],
+    tools: readonly PanelLayoutTool[] | undefined
+  ): void {
+    const driver = this.dock.driver();
+    const columns = new Map<DockSide, PanelLayoutDock>();
+    for (const { home } of docked) home.undock();
+    const standing = this.dock.tools();
+    const keptTools = (tools ?? []).flatMap((kept) => {
+      const tool = standing.find((each) => each.toolName() === kept.name);
+      return tool ? [{ dock: null, folded: false, side: kept.side, slot: kept.slot, tool }] : [];
+    });
+    for (const { tool } of keptTools) {
+      const docking = tool.docking();
+      if (docking) driver?.undock(tool, docking.before);
+    }
+    const toPut = [
+      ...docked.map(({ home, kept, dock }) => ({ dock, folded: kept.folded, side: dock.side, slot: dock.slot, home })),
+      ...keptTools,
+    ].sort((a, b) => Number(a.folded) - Number(b.folded) || a.slot - b.slot);
+    for (const put of toPut) {
+      const place = { side: put.side, place: put.slot };
+      if ('tool' in put) {
+        driver?.dock(put.tool, place, put.tool.restingBox());
+        continue;
+      }
+      const { home, dock, folded } = put;
+      const before = this.boxOf(dock.before);
+      if (driver && home.dockAt(place, before, folded)) {
+        if (!columns.has(dock.side) || dock.slot < columns.get(dock.side)!.slot) columns.set(dock.side, dock);
+      } else {
+        home.standAt(before, folded);
+      }
+    }
+    for (const [side, dock] of columns) {
+      driver?.setColumn(side, Math.max(dockLeastAt(side), dock.columnWidth), dock.shares);
+      if (docked.some((each) => each.dock.side === side && each.dock.stowed)) this.dock.stow(side);
+    }
   }
 
   /** Takes down the frames put up for an arrangement that hold no panel, and forgets them all. */
@@ -484,7 +665,7 @@ export class PanelLayoutService {
     return [...held.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   }
 
-  private boxOf(kept: PanelLayoutFrame): { left: number; top: number; width: number; height: number } {
+  private boxOf(kept: PanelLayoutBox): { left: number; top: number; width: number; height: number } {
     const view = this.document.defaultView;
     return fitLayoutFrame(kept, { width: view?.innerWidth ?? kept.width, height: view?.innerHeight ?? kept.height });
   }

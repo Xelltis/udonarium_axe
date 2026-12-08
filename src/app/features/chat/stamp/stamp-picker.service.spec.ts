@@ -84,6 +84,29 @@ describe('StampPickerService', () => {
     expect(picked).toEqual([]);
   });
 
+  it('leaves the focus on the button that opened it, and closes on Escape pressed in its search', () => {
+    anchor.focus();
+    service.open(anchor, 'line', (id) => picked.push(id));
+    expect(document.activeElement).toBe(anchor);
+
+    const search = picker()!.querySelector<HTMLInputElement>('[data-testid="stamp-picker-search"]')!;
+    search.focus();
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+    expect(picker()).toBeNull();
+  });
+
+  it('stays open on the Escape that puts away a word still being composed in its search', () => {
+    service.open(anchor, 'line', (id) => picked.push(id));
+    const search = picker()!.querySelector<HTMLInputElement>('[data-testid="stamp-picker-search"]')!;
+
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, isComposing: true }));
+    expect(picker()).not.toBeNull();
+
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(picker()).toBeNull();
+  });
+
   it('closes where the same button asks again, and keeps to one picker for the whole page', () => {
     const other = document.createElement('button');
     document.body.appendChild(other);

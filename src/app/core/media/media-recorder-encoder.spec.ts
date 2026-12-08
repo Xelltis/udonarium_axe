@@ -1,6 +1,5 @@
 import {
   extensionOfMediaType,
-  isMediaRecordingSupported,
   mediaRecordingType,
   recordVideo,
   SOUND_START_LEAD_SECONDS,
@@ -8,6 +7,7 @@ import {
   soundTrackOf,
 } from '@axe/core/media/media-recorder-encoder';
 import type { VideoEncodeRequest, VideoSoundSource } from '@axe/core/media/video-encoder';
+import { isMediaRecordingSupported } from '@axe/core/media/video-encoding-support';
 import { BorrowedGlobals } from '@axe/testing/borrowed-globals';
 
 class FakeMediaRecorder {

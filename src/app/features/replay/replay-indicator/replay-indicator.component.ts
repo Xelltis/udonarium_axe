@@ -10,13 +10,14 @@ import { ReplayRecorderService } from '@axe/application/replay/replay-recorder.s
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { ReplayDetailLevel } from '@axe/domain/replay/replay-event';
 import { formatReplayElapsed } from '@axe/features/replay/replay-log-line';
+import { TableAnchorDirective } from '@axe/ui/directives/table-anchor.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'replay-indicator',
   templateUrl: './replay-indicator.component.html',
-  imports: [TranslocoModule],
+  imports: [TranslocoModule, TableAnchorDirective],
 })
 export class ReplayIndicatorComponent {
   private readonly recorder = inject(ReplayRecorderService);

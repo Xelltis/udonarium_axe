@@ -4,6 +4,7 @@ import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { UiChatSoundSettingsComponent } from '@axe/ui/components/chat-sound-settings/chat-sound-settings.component';
+import { TranslocoService } from '@jsverse/transloco';
 
 describe('UiChatSoundSettingsComponent', () => {
   function make(): HTMLElement {
@@ -38,5 +39,23 @@ describe('UiChatSoundSettingsComponent', () => {
     const options = root.querySelectorAll('select[name="chatSoundType-all"] option');
 
     expect(options).toHaveLength(5);
+  });
+
+  it('names the system tab in the reader language tab by tab, keeping its note under the name it is stored by', () => {
+    TestBed.configureTestingModule({ imports: [UiChatSoundSettingsComponent], providers: [...TEST_PROVIDERS] });
+    const system = ChatTabList.instance.ensureSystemTab();
+    const preferences = TestBed.inject(ChatPreferencesService);
+    preferences.setSound({ ...preferences.sound(), scope: 'perTab' });
+    TestBed.inject(TranslocoService).setActiveLang('en');
+    const fixture = TestBed.createComponent(UiChatSoundSettingsComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+
+    expect(root.textContent).toContain('System');
+    expect(root.textContent).not.toContain('システム');
+
+    root.querySelector<HTMLInputElement>(`input[name="chatSoundEnabled-${system.identifier}"]`)!.click();
+
+    expect(preferences.soundOfTab(system.name).enabled).toBe(true);
   });
 });

@@ -19,6 +19,28 @@
     }
   </div>
   <div class="text-ui-muted mb-1 text-[11px] font-semibold">
+    {{ 'feature.visualNovel.settings.balloonPlace' | transloco }}
+  </div>
+  <div class="mb-2 grid grid-cols-2 gap-1" data-testid="vn-balloon-place">
+    @for (place of balloonPlaceOptions; track place) {
+      <button
+        type="button"
+        class="rounded-ui cursor-pointer border border-solid p-1 text-[11px] transition-[color,background] disabled:cursor-default disabled:opacity-50"
+        [class]="
+          settings.balloonPlace() === place
+            ? 'bg-ui-accent-bg border-ui-accent text-ui-accent'
+            : 'border-ui-border-panel text-ui-dim hover:bg-ui-hover bg-transparent'
+        "
+        [attr.aria-pressed]="settings.balloonPlace() === place"
+        [disabled]="settings.layout() !== 'bubble'"
+        [title]="'feature.visualNovel.balloonPlace.' + place + 'Hint' | transloco"
+        (click)="settings.setBalloonPlace(place)"
+      >
+        {{ 'feature.visualNovel.balloonPlace.' + place | transloco }}
+      </button>
+    }
+  </div>
+  <div class="text-ui-muted mb-1 text-[11px] font-semibold">
     {{ 'feature.visualNovel.settings.readability' | transloco }}
   </div>
   <div class="mb-2 grid grid-cols-4 gap-1">

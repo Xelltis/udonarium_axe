@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -24,6 +25,7 @@ interface FollowerSnapshot {
 export class MultiMovableService {
   private readonly selectionSignalService = inject(SelectionSignalService);
   private readonly links = inject(PieceLinksService);
+  private readonly permissions = inject(RolePermissionService);
 
   private readonly registry = new Map<string, MovableLike>();
 
@@ -61,9 +63,9 @@ export class MultiMovableService {
   /**
    * Starts a group drag led by one piece, and says whether anything will follow it.
    *
-   * Only a selected piece leads. The other selected pieces that are registered and not locked
-   * become followers, with their starting positions noted. A leader outside the selection clears
-   * any earlier group and answers false.
+   * Only a selected piece leads. The other selected pieces that are registered and stay put neither
+   * for being locked nor for being one this reader may not handle become followers, with their starting
+   * positions noted. A leader outside the selection clears any earlier group and answers false.
    */
   beginDrag(leader: MovableLike): boolean {
     const selected = this.selectionSignalService.selectedObjects();
@@ -157,9 +159,14 @@ export class MultiMovableService {
     this.followersCarried = false;
   }
 
+  /**
+   * Whether a selected piece stays where it is while the rest are dragged: one locked in place, and one
+   * this reader may not handle (`RolePermissionService.canHandle`), which a drag of its own would not
+   * take up either.
+   */
   private isLocked(ref: MovableLike): boolean {
     const obj = ref.tabletopObject;
     if (!obj) return false;
-    return isLockedInPlace(obj);
+    return isLockedInPlace(obj) || !this.permissions.canHandle(obj);
   }
 }

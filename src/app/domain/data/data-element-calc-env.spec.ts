@@ -2,7 +2,7 @@ import { DataElement, DataElementAttribute, DataElementFieldType } from '@axe/do
 import { evalCalcFormula } from '@axe/domain/data/data-element-calc';
 import {
   buildCalcEnv,
-  calcSourceIdentifiers,
+  calcSourceRoot,
   createCalcPass,
   evaluateCalcElement,
 } from '@axe/domain/data/data-element-calc-env';
@@ -296,20 +296,25 @@ describe('what a sheet full of calculating fields costs', () => {
   });
 });
 
-describe('calcSourceIdentifiers', () => {
-  it('names the whole sheet the field reads, not only what its formula mentions', () => {
+describe('calcSourceRoot', () => {
+  it('is the outermost element above the field, under which lie the whole sheet it reads and the names that pick it', () => {
+    const root = DataElement.create('character', '');
     const detail = DataElement.create('detail', '');
     const section = DataElement.create('基本', '');
     const str = DataElement.create('筋力', '8');
     const calc = DataElement.create('攻撃力', '');
+    root.appendChild(detail);
     detail.appendChild(section);
     section.appendChild(str);
-    detail.appendChild(calc);
+    section.appendChild(calc);
 
-    const identifiers = calcSourceIdentifiers(calc);
+    expect(calcSourceRoot(calc)).toBe(root);
+    expect([detail, section, str].every((node) => root.contains(node))).toBe(true);
+  });
 
-    expect(identifiers).toContain(detail.identifier);
-    expect(identifiers).toContain(section.identifier);
-    expect(identifiers).toContain(str.identifier);
+  it('is the field itself where it stands on its own', () => {
+    const calc = DataElement.create('攻撃力', '');
+
+    expect(calcSourceRoot(calc)).toBe(calc);
   });
 });

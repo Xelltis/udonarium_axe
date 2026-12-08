@@ -1,5 +1,4 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
 
 import { IMPORT_STATEMENTS, loadedBy } from '@axe/testing/module-imports';
 
@@ -23,7 +22,7 @@ const KIT = 'infrastructure/three-kit';
 function sources(dir: string): string[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
+    const path = `${dir}/${name}`;
     if (statSync(path).isDirectory()) return sources(path);
     return path.endsWith('.ts') && !path.endsWith('.spec.ts') ? [path] : [];
   });

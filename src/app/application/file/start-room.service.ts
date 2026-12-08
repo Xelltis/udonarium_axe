@@ -203,7 +203,7 @@ export class StartRoomService {
     const original = this.original;
     if (original !== null && this.startRoomOut && !this.loading) {
       const jukebox = this.objectStore.get<Jukebox>('Jukebox');
-      if (jukebox?.isPlaying) jukebox.stop();
+      if (jukebox?.isSounding) jukebox.stop();
       this.takeAway(original);
       this.startRoomOut = false;
       this.putAway = true;

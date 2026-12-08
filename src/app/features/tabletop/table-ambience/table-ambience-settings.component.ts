@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { closeWhenOffTheTable } from '@axe/application/ui/close-when-off-the-table';
 import { clamp, clamp01 } from '@axe/core/util/clamp';
@@ -34,9 +35,10 @@ const MAX_CELLS = 100;
 export class TableAmbienceSettingsComponent {
   private readonly t = inject(TRANSLATE_FN);
   private readonly objectChange = inject(ObjectChangeService);
+  private readonly permission = inject(RolePermissionService);
 
   constructor() {
-    closeWhenOffTheTable();
+    closeWhenOffTheTable(() => this.permission.canHandle(this.target));
   }
 
   target: TableAmbience | null = null;

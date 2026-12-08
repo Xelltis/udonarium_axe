@@ -263,7 +263,7 @@ describe('MovableDirective a piece drawn inside another', () => {
   /** Both pieces, once they listen for presses, which they start to a little after they are drawn. */
   async function mount(pieceLocked: boolean): Promise<{ board: Pressed; piece: Pressed; pieceElement: HTMLElement }> {
     TestBed.configureTestingModule({ imports: [NestedHostComponent], providers: [...TEST_PROVIDERS] });
-    vi.spyOn(TestBed.inject(RolePermissionService), 'canEditTabletop').mockReturnValue(true);
+    vi.spyOn(TestBed.inject(RolePermissionService), 'canHandle').mockReturnValue(true);
     const fixture = TestBed.createComponent(NestedHostComponent);
     fixture.componentInstance.pieceLocked = pieceLocked;
     fixture.detectChanges();
@@ -457,6 +457,82 @@ describe('MovableDirective drop preview', () => {
     directive.updateDragPreview('north-wall');
 
     expect(preview()).toBeNull();
+  });
+});
+
+describe('MovableDirective a piece on the floor alone', () => {
+  let fixture: ComponentFixture<TestHostComponent>;
+  let directive: MovableDirective;
+  const piece = () => {
+    const box = Terrain.create('block', 1, 1, 1, '', '');
+    box.location = { name: 'table', x: 0, y: 0 };
+    return box;
+  };
+
+  function mount(floorOnly: boolean): void {
+    TestBed.configureTestingModule({ imports: [TestHostComponent], providers: [...TEST_PROVIDERS] });
+    fixture = TestBed.createComponent(TestHostComponent);
+    fixture.componentInstance.movableOption.set({ tabletopObject: piece(), floorOnly });
+    fixture.detectChanges();
+    directive = fixture.debugElement.children[0].injector.get(MovableDirective);
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+  });
+
+  it('rests on the floor whatever it is moved over, where another piece would climb', () => {
+    const box = Terrain.create('block', 2, 2, 1, '', '', 'box');
+    const element = document.createElement('div');
+    Object.defineProperty(element, 'offsetWidth', { value: 100, configurable: true });
+    Object.defineProperty(element, 'offsetHeight', { value: 100, configurable: true });
+
+    mount(false);
+    TestBed.inject(TabletopOverlapService).register(box, element);
+    expect(directive.contactSupportZ(50, 50)).toBe(50);
+
+    TestBed.resetTestingModule();
+    mount(true);
+    TestBed.inject(TabletopOverlapService).register(box, element);
+    expect(directive.contactSupportZ(50, 50)).toBe(0);
+  });
+
+  it('looks for no other face to be moved onto as it is moved', () => {
+    mount(true);
+    const look = vi.spyOn(directive as unknown as { surfaceUnderPointer(): string | null }, 'surfaceUnderPointer');
+
+    (directive as unknown as { onInputMoveNow(e: MouseEvent): void }).onInputMoveNow(new MouseEvent('mousemove'));
+
+    expect(look).not.toHaveBeenCalled();
+  });
+
+  it('is not said to be in hand, nor takes the wheel, as it is taken up', () => {
+    mount(true);
+    const listened = vi.spyOn(window, 'addEventListener');
+
+    directive.onInputStart(new MouseEvent('mousedown', { button: 0 }));
+
+    expect(TestBed.inject(HeldPieceService).held()).toBeNull();
+    expect(listened.mock.calls.map(([type]) => type)).not.toContain('wheel');
+  });
+
+  it('is put down off the grid when let go of with Alt held, and on it without', () => {
+    mount(true);
+
+    directive.onInputEnd(new MouseEvent('mouseup', { altKey: true }));
+    expect(directive.isGridSnap).toBe(false);
+
+    directive.onInputEnd(new MouseEvent('mouseup'));
+    expect(directive.isGridSnap).toBe(true);
+  });
+
+  it('leaves Alt alone for any other piece', () => {
+    mount(false);
+
+    directive.onInputEnd(new MouseEvent('mouseup', { altKey: true }));
+
+    expect(directive.isGridSnap).toBe(true);
   });
 });
 

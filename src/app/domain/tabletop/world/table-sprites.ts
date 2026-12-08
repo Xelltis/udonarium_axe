@@ -71,6 +71,11 @@ export interface TableWorldSprite {
   /** Whether a press on a clear part of its picture passes through it, as through a piece's picture. */
   readonly seeThrough?: boolean;
   /**
+   * For a picture standing up off its face, that it throws no shadow in the light, as a piece's on a
+   * table seen from straight above that leaves the pieces' shadows out. It throws one where not given.
+   */
+  readonly throwsNoShadow?: boolean;
+  /**
    * For a sprite lying flat on a face, where it comes among the sprites lying in one place: the
    * greater is drawn over the lesser, and of two alike the later over the earlier. It is how far off
    * the face the page lifts the sprite, and `ORDER_OVER_LYING` more for what stands on the face. A
@@ -101,6 +106,19 @@ export interface TableWorldSprite {
    * ground is flat.
    */
   readonly drapes?: { readonly liftPx: number };
+  /**
+   * For a piece's picture, the effects laid on it: their code, as `readPictureEffects` reads it and
+   * `writePictureEffects` writes it, never empty, and whether they move it as a picture lying flat,
+   * which swells and turns about its middle, rather than as one standing, which rises and turns about
+   * its foot. Drawn as it is where not given.
+   */
+  readonly pictureEffects?: SpritePictureEffects;
+}
+
+/** The effects laid on a sprite's picture, as {@link TableWorldSprite.pictureEffects} gives them. */
+export interface SpritePictureEffects {
+  readonly code: string;
+  readonly lying: boolean;
 }
 
 /** Which way the eye's right and the eye's up run in the board's space. */

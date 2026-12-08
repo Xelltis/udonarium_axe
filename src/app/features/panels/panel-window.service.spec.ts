@@ -1,9 +1,12 @@
 import { ChangeDetectionStrategy, Component, ComponentRef, signal, ViewContainerRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
-import { PanelFrame, PanelOption } from '@axe/application/ui/panel.service';
+import { PanelFrame, PanelOption, PanelPose, PanelService } from '@axe/application/ui/panel.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
+import { FileArchiver } from '@axe/core/storage/file-archiver';
 import { AttachedDocuments } from '@axe/domain/ui/attached-documents';
+import type { PanelDocking } from '@axe/domain/ui/panel-dock';
 import { PanelWindowRequest, PanelWindowService } from '@axe/features/panels/panel-window.service';
 
 @Component({
@@ -16,6 +19,9 @@ class StandInPanelComponent {}
 describe('PanelWindowService', () => {
   const drawn = vi.fn();
   const restored = vi.fn();
+  /** A stand-in for the archiver, which would otherwise take files dropped on the test's own page. */
+  const archiver = { addDropTarget: vi.fn(), removeDropTarget: vi.fn() };
+  const archiverProvider = { provide: FileArchiver, useValue: archiver };
 
   function request(key = 'room:chatWindow'): PanelWindowRequest {
     return { key, open: drawn, restore: restored };
@@ -23,13 +29,15 @@ describe('PanelWindowService', () => {
 
   function setup(open: Window['open']): PanelWindowService {
     vi.spyOn(window, 'open').mockImplementation(open);
-    TestBed.configureTestingModule({});
+    TestBed.configureTestingModule({ providers: [archiverProvider] });
     return TestBed.inject(PanelWindowService);
   }
 
   beforeEach(() => {
     drawn.mockClear();
     restored.mockClear();
+    archiver.addDropTarget.mockClear();
+    archiver.removeDropTarget.mockClear();
     AttachedDocuments.reset(document);
   });
 
@@ -59,6 +67,7 @@ describe('PanelWindowService', () => {
     function on(screen: { isCompact: boolean; isTouch: boolean; hasFinePointer: boolean }): PanelWindowService {
       TestBed.configureTestingModule({
         providers: [
+          archiverProvider,
           {
             provide: ViewportService,
             useValue: {
@@ -203,13 +212,66 @@ describe('PanelWindowService', () => {
       expect(AttachedDocuments.all()).toEqual([document]);
       expect(TestBed.inject(OverlayLayers).current()).toBeNull();
     });
+
+    it('takes files dropped on the window, with no point on the table, until the reader brings the panel back', () => {
+      const windows = open((layer) => layer.createComponent(StandInPanelComponent));
+      const paper = opened.document;
+
+      expect(archiver.addDropTarget.mock.calls).toEqual([[paper, { onTablePage: false }]]);
+      expect(archiver.removeDropTarget).not.toHaveBeenCalled();
+
+      windows.bringBack('palette:c1');
+
+      expect(archiver.removeDropTarget.mock.calls).toEqual([[paper]]);
+    });
+
+    it("stops taking the window's drops once it is shut from outside, though it has given up its document", () => {
+      vi.useFakeTimers();
+      open((layer) => layer.createComponent(StandInPanelComponent));
+      const paper = opened.document;
+
+      (opened as { closed: boolean }).closed = true;
+      (opened as unknown as { document: Document | null }).document = null;
+      vi.advanceTimersByTime(500);
+
+      expect(archiver.removeDropTarget.mock.calls).toEqual([[paper]]);
+    });
+
+    it('stops taking the drops of every window when the page goes away', () => {
+      const windows = open((layer) => layer.createComponent(StandInPanelComponent));
+      const paper = opened.document;
+
+      windows.closeAll();
+
+      expect(archiver.removeDropTarget.mock.calls).toEqual([[paper]]);
+    });
+
+    it('adds the window once, however often its panel is asked out again while it is out', () => {
+      const windows = open((layer) => layer.createComponent(StandInPanelComponent));
+
+      expect(windows.popOut({ key: 'palette:c1', open: drawn, restore: restored })).toBe(true);
+
+      expect(archiver.addDropTarget).toHaveBeenCalledOnce();
+      expect(opened.focus).toHaveBeenCalled();
+    });
   });
 
   describe('a group of panels taken out together', () => {
-    /** A stand-in for a frame: it holds panels and hands them over as a whole. */
-    function frameHolding(held: string[]) {
+    /** A stand-in for a frame: it holds panels and hands them over as a whole, docked and standing as it is told. */
+    function frameHolding(
+      held: string[],
+      docking: PanelDocking | null = null,
+      pose: PanelPose = {
+        box: docking?.before ?? { left: 320, top: 180, width: 900, height: 700 },
+        folded: false,
+        rotation: 0,
+      }
+    ) {
       const taken: string[] = [];
       const frame = {
+        docking: () => docking,
+        pose: () => pose,
+        standAt: vi.fn(),
         frameKey: 'panel-1',
         openTab: (() => ({})) as never,
         setInitialRotation: () => undefined,
@@ -222,8 +284,6 @@ describe('PanelWindowService', () => {
         handOverAll: () =>
           held.splice(0).map((name) => ({ panel: { name, windowed: { set: () => undefined } } })) as never,
         panelCount: () => held.length,
-        frameSize: () => ({ width: 900, height: 700 }),
-        framePlace: () => ({ left: 320, top: 180 }),
         dismissFrame: vi.fn(),
         taken,
       };
@@ -299,7 +359,347 @@ describe('PanelWindowService', () => {
       (opened as { closed: boolean }).closed = true;
       vi.advanceTimersByTime(500);
 
-      expect(openFrame.mock.calls[1][0]).toEqual({ left: 320, top: 180, width: 900, height: 700 });
+      expect(openFrame.mock.calls[1][0]).toEqual({ left: 320, top: 180, width: 900, height: 700, rotationDegrees: 0 });
+    });
+
+    it('takes a group docked at a side out at the size it floated at, and stands it floating where it stood before', () => {
+      vi.useFakeTimers();
+      const opened = fakeWindow();
+      const open = vi.fn<Window['open']>(() => opened);
+      const windows = setup(open);
+      const abroad = frameHolding([]);
+      const home = frameHolding([]);
+      let made = 0;
+      const openFrame = vi.fn<(option?: PanelOption) => PanelFrame>(() => {
+        made += 1;
+        return made === 1 ? abroad : home;
+      });
+      const before = { left: 140, top: 90, width: 420, height: 380 };
+      const docked = frameHolding(['chat'], { spot: { side: 'left', order: 0 }, before });
+
+      windows.popOutGroup(docked, { openFrame } as unknown as never);
+      (opened as { closed: boolean }).closed = true;
+      vi.advanceTimersByTime(500);
+
+      expect(String(open.mock.calls[0][2])).toContain('width=420,height=380');
+      expect(openFrame.mock.calls[1][0]).toEqual({ ...before, rotationDegrees: 0 });
+    });
+
+    it('stands them home as their frame stood: at the box it floated at, turned as it was, and folded once drawn where it was', () => {
+      vi.useFakeTimers();
+      const opened = fakeWindow();
+      const windows = setup(() => opened);
+      const abroad = frameHolding([]);
+      const home = frameHolding([]);
+      let made = 0;
+      const openFrame = vi.fn<(option?: PanelOption) => PanelFrame>(() => {
+        made += 1;
+        return made === 1 ? abroad : home;
+      });
+      const box = { left: 140, top: 90, width: 420, height: 380 };
+      const turned = frameHolding(['chat', 'sheet'], null, { box, folded: true, rotation: 90 });
+
+      windows.popOutGroup(turned, { openFrame } as unknown as never);
+      (opened as { closed: boolean }).closed = true;
+      vi.advanceTimersByTime(500);
+      TestBed.tick();
+
+      expect(openFrame.mock.calls[1][0]).toEqual({ ...box, rotationDegrees: 90 });
+      expect(home.taken).toEqual(['chat', 'sheet']);
+      expect(home.standAt).toHaveBeenCalledExactlyOnceWith(box, true);
+    });
+  });
+
+  describe('panels put into a window already out', () => {
+    type StandIn = PanelService & { readonly title: string };
+
+    /** A stand-in for a panel: its name, whether it is in a window of its own, and whether it may share a frame. */
+    function panelNamed(title: string, isTabbable = true): StandIn {
+      return { title, windowed: signal(false), isTabbable } as unknown as StandIn;
+    }
+
+    /**
+     * A stand-in for a frame holding panels as tabs, the first in front, handing them over one by one or
+     * all at once, and standing as it is told.
+     */
+    function frameOf(
+      panels: StandIn[],
+      docking: PanelDocking | null = null,
+      pose: PanelPose = {
+        box: docking?.before ?? { left: 40, top: 60, width: 300, height: 200 },
+        folded: false,
+        rotation: 0,
+      }
+    ) {
+      const held: PanelService[] = [...panels];
+      const frame = {
+        frameKey: `frame-${panels.map((panel) => panel.title).join('-')}`,
+        docking: () => docking,
+        pose: () => pose,
+        standAt: vi.fn(),
+        frameDocument: () => document,
+        heldPanels: () => [...held],
+        panelCount: () => held.length,
+        frontPanel: () => held[0] ?? null,
+        takeIn: ({ panel }: { panel: PanelService }) => held.push(panel),
+        handOver: (panel: PanelService) => {
+          const at = held.indexOf(panel);
+          if (at < 0) return null;
+          held.splice(at, 1);
+          return { panel };
+        },
+        handOverAll: () => held.splice(0).map((panel) => ({ panel })),
+        dismissFrame: vi.fn(),
+        held,
+      };
+      return frame as typeof frame & PanelFrame;
+    }
+
+    /** A panel on the table standing in a frame, as the button on its bar is handed it. */
+    function standingIn(panel: StandIn, frame: PanelFrame): StandIn {
+      Object.assign(panel, { standingFrame: frame });
+      return panel;
+    }
+
+    let opened: Window;
+    let windows: PanelWindowService;
+    let home: ReturnType<typeof frameOf>;
+    let own: StandIn;
+    let backHome: { box: PanelOption | undefined; frame: ReturnType<typeof frameOf> }[];
+
+    afterEach(() => windows?.closeAll());
+
+    /** Opens a window for one panel, whose frame is found in the window's own layer once it has arrived. */
+    function openAlone(key = 'room:chatWindow'): void {
+      opened = fakeWindow();
+      windows = setup(() => opened);
+      own = panelNamed('Chat');
+      home = frameOf([own]);
+      let windowLayer: ViewContainerRef | null = null;
+      windows.popOut({ key, open: (layer) => (windowLayer = layer), restore: restored });
+      const panels = TestBed.inject(PanelService);
+      vi.spyOn(panels, 'framesIn').mockImplementation((layer) => (layer === windowLayer ? [home] : []));
+      backHome = [];
+      vi.spyOn(panels, 'openFrame').mockImplementation((box) => {
+        const frame = frameOf([]);
+        backHome.push({ box, frame });
+        return frame;
+      });
+    }
+
+    function shut(): void {
+      (opened as { closed: boolean }).closed = true;
+      vi.advanceTimersByTime(500);
+    }
+
+    it('puts the panels of a frame on the table into the window as tabs after its own, and brings the window forward', () => {
+      openAlone();
+      const sheet = panelNamed('Sheet');
+      const palette = panelNamed('Palette');
+      const here = frameOf([sheet, palette]);
+
+      expect(windows.join(here, 'room:chatWindow')).toBe(true);
+
+      expect(home.held).toEqual([own, sheet, palette]);
+      expect(sheet.windowed()).toBe(true);
+      expect(palette.windowed()).toBe(true);
+      expect(here.dismissFrame).toHaveBeenCalled();
+      expect(opened.focus).toHaveBeenCalled();
+    });
+
+    it("sends them home together where their frame stood once the window is shut, and the window's own as it would have come alone", () => {
+      vi.useFakeTimers();
+      openAlone();
+      const sheet = panelNamed('Sheet');
+      windows.join(frameOf([sheet]), 'room:chatWindow');
+
+      shut();
+
+      expect(backHome).toHaveLength(1);
+      expect(backHome[0].box).toEqual({ left: 40, top: 60, width: 300, height: 200, rotationDegrees: 0 });
+      expect(backHome[0].frame.held).toEqual([sheet]);
+      expect(sheet.windowed()).toBe(false);
+      expect(restored).toHaveBeenCalledOnce();
+    });
+
+    it('sends each lot home to where its own frame stood', () => {
+      vi.useFakeTimers();
+      openAlone();
+      const sheet = panelNamed('Sheet');
+      const palette = panelNamed('Palette');
+      windows.join(frameOf([sheet]), 'room:chatWindow');
+      windows.join(frameOf([palette]), 'room:chatWindow');
+
+      shut();
+
+      expect(backHome.map(({ frame }) => frame.held)).toEqual([[sheet], [palette]]);
+    });
+
+    it('brings home only what still stands in the window: neither a panel put in and closed there, nor its own once closed', () => {
+      vi.useFakeTimers();
+      openAlone();
+      const sheet = panelNamed('Sheet');
+      const palette = panelNamed('Palette');
+      windows.join(frameOf([sheet]), 'room:chatWindow');
+      windows.join(frameOf([palette]), 'room:chatWindow');
+      home.handOver(own);
+      home.handOver(sheet);
+
+      shut();
+
+      expect(backHome.map(({ frame }) => frame.held)).toEqual([[palette]]);
+      expect(restored).not.toHaveBeenCalled();
+    });
+
+    it('takes a frame docked at a side out of its column, and sends it home floating at the box it floated at', () => {
+      vi.useFakeTimers();
+      openAlone();
+      const before = { left: 140, top: 90, width: 420, height: 380 };
+      const docked = frameOf([panelNamed('Sheet')], { spot: { side: 'right', order: 0 }, before });
+
+      windows.join(docked, 'room:chatWindow');
+      shut();
+
+      expect(docked.dismissFrame).toHaveBeenCalled();
+      expect(backHome[0].box).toEqual({ ...before, rotationDegrees: 0 });
+    });
+
+    it('sends them home as their frame stood: turned as it was, and folded once drawn where it was', () => {
+      vi.useFakeTimers();
+      openAlone();
+      const box = { left: 140, top: 90, width: 420, height: 380 };
+      const sheet = panelNamed('Sheet');
+
+      windows.join(frameOf([sheet], null, { box, folded: true, rotation: 270 }), 'room:chatWindow');
+      shut();
+      TestBed.tick();
+
+      expect(backHome[0].box).toEqual({ ...box, rotationDegrees: 270 });
+      expect(backHome[0].frame.held).toEqual([sheet]);
+      expect(backHome[0].frame.standAt).toHaveBeenCalledExactlyOnceWith(box, true);
+    });
+
+    it("opens the window's own panel again turned as the frame it left was turned", () => {
+      vi.useFakeTimers();
+      opened = fakeWindow();
+      windows = setup(() => opened);
+      const panels = TestBed.inject(PanelService);
+      let turnedTo: number | null = null;
+      vi.spyOn(panels, 'runWithInitialRotation').mockImplementation((degrees, action) => {
+        turnedTo = degrees;
+        return action();
+      });
+      const pose: PanelPose = { box: { left: 0, top: 0, width: 300, height: 200 }, folded: false, rotation: 180 };
+      windows.popOut({ key: 'room:chatWindow', open: () => undefined, restore: restored, pose });
+
+      shut();
+
+      expect(restored).toHaveBeenCalledOnce();
+      expect(turnedTo).toBe(180);
+    });
+
+    it('sends a group taken out together home as one, and what was put in after it apart', () => {
+      vi.useFakeTimers();
+      opened = fakeWindow();
+      windows = setup(() => opened);
+      const chat = panelNamed('Chat');
+      const settings = panelNamed('Settings');
+      const abroad = frameOf([]);
+      const groupHome = frameOf([]);
+      const made: PanelOption[] = [];
+      const openFrame = vi.fn((box?: PanelOption) => {
+        if (box) made.push(box);
+        return made.length === 0 ? abroad : groupHome;
+      });
+      vi.spyOn(TestBed.inject(PanelService), 'framesIn').mockReturnValue([abroad]);
+      const putBack = vi.spyOn(TestBed.inject(PanelService), 'openFrame').mockImplementation(() => frameOf([]));
+      windows.popOutGroup(frameOf([chat, settings]), { openFrame } as unknown as PanelService);
+      const sheet = panelNamed('Sheet');
+
+      windows.join(frameOf([sheet]), 'group:frame-Chat-Settings');
+      (opened as { closed: boolean }).closed = true;
+      vi.advanceTimersByTime(500);
+
+      expect(putBack).toHaveBeenCalledExactlyOnceWith({
+        left: 40,
+        top: 60,
+        width: 300,
+        height: 200,
+        rotationDegrees: 0,
+      });
+      expect(groupHome.held).toEqual([chat, settings]);
+    });
+
+    it("leaves a frame where it stands while no window is out, or before the window's panel has arrived", () => {
+      openAlone();
+      const here = frameOf([panelNamed('Sheet')]);
+
+      expect(windows.join(here, 'room:jukebox')).toBe(false);
+      vi.mocked(TestBed.inject(PanelService).framesIn).mockReturnValue([]);
+      expect(windows.join(here, 'room:chatWindow')).toBe(false);
+
+      expect(here.dismissFrame).not.toHaveBeenCalled();
+      expect(here.held).toHaveLength(1);
+    });
+
+    it('names each window out by the panel it is showing', () => {
+      openAlone();
+
+      expect(windows.joinable()).toEqual([{ key: 'room:chatWindow', title: 'Chat' }]);
+    });
+
+    describe('the button on the bar of a panel on the table', () => {
+      it('is drawn only while a window is out, for a panel on the table whose frame holds only panels that may share one', () => {
+        windows = setup(() => fakeWindow());
+        const control = windows.joinControl();
+        const sheet = standingIn(panelNamed('Sheet'), frameOf([]));
+        expect(control.shown?.(sheet)).toBe(false);
+
+        windows.popOut({ key: 'room:chatWindow', open: drawn, restore: restored });
+        expect(control.shown?.(sheet)).toBe(true);
+
+        sheet.windowed.set(true);
+        expect(control.shown?.(sheet)).toBe(false);
+
+        const seeThrough = panelNamed('Notes', false);
+        const grouped = standingIn(panelNamed('Palette'), frameOf([seeThrough]));
+        expect(control.shown?.(grouped)).toBe(false);
+      });
+
+      it('puts the frame into the one window out at once', () => {
+        openAlone();
+        const sheet = panelNamed('Sheet');
+        const here = frameOf([sheet]);
+
+        windows.joinControl().press(standingIn(sheet, here));
+
+        expect(home.held).toEqual([own, sheet]);
+      });
+
+      it('asks which window where several are out, and puts the frame into the one picked', () => {
+        const first = fakeWindow();
+        const second = fakeWindow();
+        const handed = [first, second];
+        windows = setup(() => handed.shift() ?? null);
+        const layers: ViewContainerRef[] = [];
+        windows.popOut({ key: 'room:chatWindow', open: (layer) => layers.push(layer), restore: restored });
+        windows.popOut({ key: 'room:jukebox', open: (layer) => layers.push(layer), restore: restored });
+        const chatHome = frameOf([panelNamed('Chat')]);
+        const jukeboxHome = frameOf([panelNamed('Jukebox')]);
+        vi.spyOn(TestBed.inject(PanelService), 'framesIn').mockImplementation((layer) =>
+          layer === layers[0] ? [chatHome] : layer === layers[1] ? [jukeboxHome] : []
+        );
+        const menu = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
+        const sheet = panelNamed('Sheet');
+
+        windows.joinControl().press(standingIn(sheet, frameOf([sheet])));
+
+        const [, actions] = menu.mock.calls[0];
+        expect(actions.map((action) => action.name)).toEqual(['Chat', 'Jukebox']);
+        actions[1].action?.();
+        expect(jukeboxHome.held.at(-1)).toBe(sheet);
+        expect(chatHome.held).toHaveLength(1);
+      });
     });
   });
 

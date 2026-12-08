@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { VisibleChatTabsService } from '@axe/application/chat/visible-chat-tabs.service';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import {
@@ -27,6 +28,7 @@ const KEPT_TAB_ROUTE = '#kept';
 export class RoomNoticeSettingsComponent {
   private readonly access = inject(RoomSettingsAccessService);
   private readonly visibleTabs = inject(VisibleChatTabsService).tabs;
+  private readonly tabNames = inject(ChatTabNameService);
 
   readonly isSharedReadOnly = this.access.isSharedReadOnly;
 
@@ -42,7 +44,7 @@ export class RoomNoticeSettingsComponent {
    * the reader may read, which for the master, the one who chooses, is every tab of the room.
    */
   readonly noticeTabs = computed(() =>
-    this.visibleTabs().map((tab) => ({ identifier: tab.identifier, name: tab.name }))
+    this.visibleTabs().map((tab) => ({ identifier: tab.identifier, name: this.tabNames.nameOf(tab) }))
   );
 
   /**

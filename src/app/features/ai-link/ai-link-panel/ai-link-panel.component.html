@@ -1,10 +1,10 @@
-<div class="text-ui-text bg-ui-elevated flex h-full min-h-0 flex-col text-[13px]">
-  <div class="flex shrink-0 flex-col gap-2 px-3 pt-3">
+<div class="text-ui-text bg-ui-elevated low:flex-row flex h-full min-h-0 flex-col text-[13px]">
+  <div class="low:w-80 low:overflow-y-auto low:pb-3 flex shrink-0 flex-col gap-2 px-3 pt-3">
     <section
       class="border-ui-border-panel bg-ui-surface rounded-ui flex shrink-0 flex-col gap-2 border border-solid p-3"
       data-testid="ai-link-status"
     >
-      <div class="flex items-center gap-2">
+      <div class="narrow:flex-wrap flex items-center gap-2">
         <i
           class="material-icons text-[20px]!"
           [class.text-ui-accent]="stateKey() === 'connected'"
@@ -16,7 +16,7 @@
         </span>
         <button
           type="button"
-          class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover shrink-0 cursor-pointer border border-solid px-3 py-1 text-[13px]"
+          class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover narrow:basis-full shrink-0 cursor-pointer border border-solid px-3 py-1 text-[13px]"
           data-testid="ai-link-toggle"
           (click)="toggle()"
         >
@@ -25,6 +25,23 @@
       </div>
       @if (stateKey() === 'unreachable' || stateKey() === 'lost') {
         <p class="text-ui-dim m-0 text-[11px] leading-relaxed">{{ 'feature.aiLink.waiting' | transloco }}</p>
+      }
+      @if (activityLine(); as line) {
+        <p
+          class="m-0 text-xs/snug"
+          data-testid="ai-link-activity"
+          [class.text-ui-accent]="line.kind === 'working'"
+          [class.text-ui-muted]="line.kind !== 'working'"
+          [attr.data-state]="line.kind"
+        >
+          @if (line.kind === 'waiting') {
+            {{ 'feature.aiLink.activity.waiting' | transloco }}
+          } @else if (line.tool) {
+            {{ 'feature.aiLink.activity.working' | transloco: { tool: (line.tool | transloco) } }}
+          } @else {
+            {{ 'feature.aiLink.activity.workingQuiet' | transloco }}
+          }
+        </p>
       }
       <div class="flex flex-col gap-0.5" data-testid="ai-link-scope">
         <div class="flex flex-wrap items-center gap-x-3">
@@ -53,10 +70,27 @@
             | transloco
         }}</span>
       </div>
+      <label
+        class="flex cursor-pointer items-center gap-1.5 py-0.5 text-[12px]"
+        data-testid="ai-link-typing"
+        [title]="'feature.aiLink.typing.hint' | transloco"
+      >
+        <input
+          type="checkbox"
+          class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+          data-testid="ai-link-typing-toggle"
+          [checked]="link.typing()"
+          (change)="link.setTyping($any($event.target).checked)"
+        />
+        {{ 'feature.aiLink.typing.label' | transloco }}
+      </label>
     </section>
   </div>
 
-  <div class="border-ui-border-panel mt-2 flex shrink-0 gap-1 border-0 border-b border-solid px-3" role="tablist">
+  <div
+    class="border-ui-border-panel low:mt-0 low:flex-col low:border-b-0 low:border-r low:px-1 low:pt-3 mt-2 flex shrink-0 gap-1 border-0 border-b border-solid px-3"
+    role="tablist"
+  >
     @for (each of tabs; track each) {
       <button
         type="button"
@@ -75,16 +109,16 @@
   </div>
 
   @if (tab() === 'gm') {
-    <ai-gm-panel class="block min-h-0 flex-1" data-testid="ai-link-gm" />
+    <ai-gm-panel class="block min-h-0 min-w-0 flex-1" data-testid="ai-link-gm" />
   } @else {
-    <div class="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-3" data-testid="ai-link-link">
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5 overflow-y-auto p-3" data-testid="ai-link-link">
       <p class="text-ui-dim m-0 text-xs/relaxed">{{ 'feature.aiLink.hint' | transloco }}</p>
 
       <section
         class="border-ui-border-panel bg-ui-surface rounded-ui flex shrink-0 flex-col gap-1.5 border border-solid p-3"
         data-testid="ai-link-bridge"
       >
-        <label class="text-ui-muted flex items-center gap-2 text-[11px]">
+        <label class="text-ui-muted narrow:flex-wrap flex items-center gap-2 text-[11px]">
           {{ 'feature.aiLink.port' | transloco }}
           <input
             type="number"

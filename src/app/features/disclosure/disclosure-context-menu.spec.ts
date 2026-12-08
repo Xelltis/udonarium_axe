@@ -1,12 +1,14 @@
+import { TestBed } from '@angular/core/testing';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { Network } from '@axe/core/network/network';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { buildDisclosureContextMenu } from '@axe/features/disclosure/disclosure-context-menu';
+import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 
 const t = (key: string) => key;
-const rules = new DisclosureService();
+let rules: DisclosureService;
 
 function setMe(userId: string, role: PeerRole) {
   PeerCursor.myCursor = { userId, role, name: userId, isGameMaster: role === PeerRole.GameMaster } as PeerCursor;
@@ -24,6 +26,10 @@ function find(menu: ReturnType<typeof buildDisclosureContextMenu>, fragment: str
 
 describe('buildDisclosureContextMenu', () => {
   const original = PeerCursor.myCursor;
+
+  beforeEach(() => {
+    rules = TestBed.inject(DisclosureService);
+  });
 
   afterEach(() => {
     PeerCursor.myCursor = original;
@@ -204,7 +210,11 @@ describe('buildDisclosureContextMenu', () => {
   it('offers what the rules it is given allow and nothing it decides of its own', () => {
     setMe('gm', PeerRole.GameMaster);
     const answering = (canEdit: boolean, canSetOwner: boolean) =>
-      buildDisclosureContextMenu(obj('p2'), t, { canEdit: () => canEdit, canSetOwner: () => canSetOwner });
+      buildDisclosureContextMenu(obj('p2'), t, {
+        canEdit: () => canEdit,
+        canSetOwner: () => canSetOwner,
+        canSetOwnerTo: () => canSetOwner,
+      });
     const offered = (menu: ReturnType<typeof buildDisclosureContextMenu>) =>
       ['feature.disclosure.label', 'feature.disclosure.owner'].map((name) => find(menu, name) !== undefined);
 
@@ -239,6 +249,25 @@ describe('buildDisclosureContextMenu', () => {
     expect(mine).toBeTruthy();
     mine!.action();
     expect(o.owner).toBe('p1');
+  });
+
+  it('offers a player the room keeps to their own pieces only themselves for a piece everyone may use', () => {
+    const seat = sitAsPlayerInRoom('p1');
+    keepPlayersToOwnPieces(true);
+    const everyones = pieceHeldBy('');
+    const theirs = pieceHeldBy('p2');
+    onTestFinished(() => {
+      keepPlayersToOwnPieces(false);
+      for (const object of [everyones, theirs, seat]) object.destroy();
+    });
+
+    const ownerMenu = find(buildDisclosureContextMenu(everyones, t, rules), 'feature.disclosure.owner');
+
+    expect(ownerMenu?.subActions?.map((entry) => [entry.name, (entry as { enabled?: boolean }).enabled])).toEqual([
+      ['☑ feature.disclosure.ownerNone', false],
+      ['☐ p1', undefined],
+    ]);
+    expect(find(buildDisclosureContextMenu(theirs, t, rules), 'feature.disclosure.owner')).toBeUndefined();
   });
 
   it('clears the owner through what it is given in place of writing it, as a kept die is shown with its face said', () => {

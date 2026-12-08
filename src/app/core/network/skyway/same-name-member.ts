@@ -1,14 +1,32 @@
 import { EventChannel } from '@axe/core/event/event-channel';
 
 /**
+ * How often, in seconds, each member this seat holds tells SkyWay it is still there, and how long
+ * past that SkyWay keeps it without word before dropping it, as the context is made with them.
+ *
+ * Chrome wakes the timers of a page hidden for five minutes and holding no WebRTC connection at most
+ * once a minute, on the minute, and a seat alone in its room holds none. A keepalive due half a minute
+ * after one sent between two such wake-ups then goes out on the next, up to 90 seconds after the one
+ * before, and a minute after each from then on. The SDK's own gap of 30 seconds keeps a member for
+ * only 60 seconds after its keepalive, which dropped such a seat from its room and the lobby while
+ * its page was still open. A gap of 90 seconds keeps it for 120, the 90 and half a minute more for
+ * the keepalive's own trip to the server.
+ *
+ * A member whose page went away without leaving stays as long, in the lobby's list of rooms and in
+ * the way of its own next join alike.
+ */
+export const MEMBER_KEEPALIVE = { keepaliveIntervalSec: 30, keepaliveIntervalGapSec: 90 } as const;
+
+/**
  * How long to wait for a member left under this peer's own name to go before joining.
  *
  * A peer keeps its id from one load of the page to the next, and a page that goes away cannot be
- * sure of leaving its channels on the way out, so a reload finds itself already there. The SDK drops
- * a member that stops sending its keepalive after the keepalive interval and the gap past it, 30
- * seconds each by default; a little longer is allowed for word of it to arrive.
+ * sure of leaving its channels on the way out, so a reload finds itself already there. SkyWay drops
+ * a member that stops sending its keepalive after the keepalive interval and the gap past it
+ * ({@link MEMBER_KEEPALIVE}); a little longer is allowed for word of it to arrive.
  */
-export const SAME_NAME_MEMBER_WAIT_MS = (30 + 30 + 5) * 1000;
+export const SAME_NAME_MEMBER_WAIT_MS =
+  (MEMBER_KEEPALIVE.keepaliveIntervalSec + MEMBER_KEEPALIVE.keepaliveIntervalGapSec + 5) * 1000;
 
 /** The error type a join gives up with when a member under this peer's name stays past the wait. */
 export const SAME_NAME_MEMBER_ERROR = 'same-name-member';

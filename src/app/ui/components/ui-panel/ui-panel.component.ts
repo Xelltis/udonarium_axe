@@ -11,29 +11,39 @@ import {
   inject,
   Injector,
   input,
+  linkedSignal,
   signal,
   Type,
+  untracked,
   viewChild,
   ViewContainerRef,
 } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
+import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { KeyboardInsetService } from '@axe/application/ui/keyboard-inset.service';
 import { CARD_STACK_LIST_COMPONENT, CHAT_PORTRAIT_COMPONENT } from '@axe/application/ui/overlay-components';
 import {
+  PANEL_LEAST_HEIGHT_PX,
   PanelBox,
   PanelFrame,
   PanelHandoff,
+  PanelPose,
   PanelRotationDegrees,
   PanelService,
+  PanelSize,
 } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import { type DockHost, isDockedTool } from '@axe/application/ui/panel-dock-driver';
 import { PanelDragService, PanelDropFrame } from '@axe/application/ui/panel-drag.service';
 import { PanelDropZone, pointerOf, tearOffBox } from '@axe/application/ui/panel-drag-helpers';
 import { PanelTransparencyService } from '@axe/application/ui/panel-transparency.service';
 import { SkinService } from '@axe/application/ui/skin.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
+import { isDomNode, viewSizeOf } from '@axe/core/util/dom-node';
 import { observeSize } from '@axe/core/util/observe-size';
+import { type DockPlace, type DockSide, isDockBand, type PanelDocking } from '@axe/domain/ui/panel-dock';
 import { holdLiveState } from '@axe/ui/components/ui-panel/live-state';
 import { PanelBarButtonComponent } from '@axe/ui/components/ui-panel/panel-bar-button.component';
 import { fullScreenBox, leastSizeCorrection, viewportShift } from '@axe/ui/components/ui-panel/panel-geometry';
@@ -48,8 +58,13 @@ import {
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { ResizableDirective } from '@axe/ui/directives/resizable.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
+import { buildDockContextMenu } from '@axe/ui/dock-context-menu';
+import { Z_DOCKED_PANEL, Z_FILLED_PANEL } from '@axe/ui/z-layers';
 
 const PANEL_FLOOR_OPACITY = 0.25;
+
+/** What a docked frame is taken hold of by: its title bar alone, which pulls it off its column. */
+const DOCKED_HANDLE = '[data-testid="panel-titlebar"]';
 
 /** How tall the row of names is, which the strip itself is drawn at (`h-7`). */
 const TAB_STRIP_HEIGHT_PX = 28;
@@ -59,6 +74,21 @@ const SHRUNK_WIDTH_PX = 128;
 
 /** Tells one frame from another while a panel is dragged between them. */
 let framesOpened = 0;
+
+/**
+ * Where a frame is drawn among what stands over the table: among the panels that float, numbered as
+ * they are brought forward; lifted among them over the toolbars, the bands and the menu while it
+ * fills the screen, docked or not; or kept out of that numbering on a layer of its own, as one
+ * whatever opened it asked for, or the layer of docked panels, at a number there.
+ */
+type PanelStand =
+  { readonly shelf: 'stacked' | 'filled' } | { readonly shelf: 'kept'; readonly layer: number; readonly at: number };
+
+/** Whether a frame stands the same in both. */
+function sameStand(a: PanelStand, b: PanelStand): boolean {
+  if (a.shelf !== 'kept' || b.shelf !== 'kept') return a.shelf === b.shelf;
+  return a.layer === b.layer && a.at === b.at;
+}
 
 export type { PanelTabHandle } from '@axe/ui/components/ui-panel/panel-tabs-holder';
 
@@ -78,7 +108,7 @@ export type { PanelTabHandle } from '@axe/ui/components/ui-panel/panel-tabs-hold
     PanelBarButtonComponent,
   ],
 })
-export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFrame {
+export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFrame, DockHost {
   panelService = inject(PanelService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly destroyRef = inject(DestroyRef);
@@ -87,6 +117,8 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   private readonly tabletopDisplay = inject(TabletopDisplayService);
   private readonly panelTransparency = inject(PanelTransparencyService);
   private readonly panelDrag = inject(PanelDragService);
+  private readonly dock = inject(PanelDockService);
+  private readonly contextMenu = inject(ContextMenuService);
   private readonly t = inject(TRANSLATE_FN);
 
   readonly isCompact = this.viewport.isCompact;
@@ -109,7 +141,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   readonly transparency = computed(() => this.panelTransparency.valueOf(this.activePanel().panelKind()));
 
   /** The shelf this panel was opened on, where whatever opened it asked for one. */
-  protected layer(): number {
+  layer(): number {
     return this.panelService.layer;
   }
 
@@ -118,7 +150,10 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   private readonly hasFocus = signal(false);
   private readonly barHasFocus = signal(false);
 
-  readonly panelOpacity = computed(() => (this.hasFocus() && !this.barHasFocus() ? 1 : this.restingOpacity()));
+  /** How see-through the frame is drawn: whole while it is docked or has the focus, as its kind is set otherwise. */
+  readonly panelOpacity = computed(() =>
+    this.docking() || (this.hasFocus() && !this.barHasFocus()) ? 1 : this.restingOpacity()
+  );
 
   /**
    * Sets how see-through panels of the front panel's kind are when not focused, from 0 to 100.
@@ -139,7 +174,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
 
   protected onFocusOut(event: FocusEvent): void {
     const next = event.relatedTarget;
-    if (next instanceof Node && this.draggablePanel().nativeElement.contains(next)) return;
+    if (isDomNode(next) && this.draggablePanel().nativeElement.contains(next)) return;
     this.hasFocus.set(false);
   }
 
@@ -166,6 +201,54 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    */
   readonly activePanel = this.held.activePanel;
 
+  /**
+   * Whether the frame holds panels, every one of which may stand docked: the panels that may share a
+   * frame, which a panel in a window of its own is not (`isTabbablePanel`), as the columns are the main
+   * window's and narrow its table.
+   */
+  private readonly holdsDockable = computed(() => {
+    const tabs = this.tabs();
+    return tabs.length > 0 && tabs.every((tab) => tab.panel.isTabbable);
+  });
+
+  /**
+   * Where the frame is docked at a side of the screen, and the box it stood at before; null while it
+   * floats. It is let go of once the frame holds a panel that may not be docked, as one turned
+   * see-through, and the frame then stands at that box again.
+   */
+  readonly docking = linkedSignal<boolean, PanelDocking | null>({
+    source: this.holdsDockable,
+    computation: (holds, previous) => (holds ? (previous?.value ?? null) : null),
+  });
+
+  /**
+   * Whether the frame may be folded to its bar, or unfolded from it: floating, or docked in a column
+   * it shares with a panel that is not folded, which then takes the rest of the column.
+   */
+  protected readonly foldable = computed(
+    () => !this.docking() || this.isMinimized() || (this.dock.driver()?.mayFold(this) ?? false)
+  );
+
+  /**
+   * Whether the frame stands docked as the only panel in its column at a side, which it fills
+   * unfolded, beside tools or none. A panel in a band at the top or the bottom may be folded there
+   * all the same.
+   */
+  private readonly dockedAlone = computed(() => {
+    const side = this.docking()?.spot.side;
+    if (side === undefined || isDockBand(side)) return false;
+    return this.dock.dockedFrames().filter((held) => held.spot.side === side && !isDockedTool(held.frame)).length < 2;
+  });
+
+  /** What a press has to land on for the frame to be dragged: its title bar alone while it is docked. */
+  protected readonly dragHandle = computed(() => (this.docking() ? DOCKED_HANDLE : ''));
+
+  /** Where the bar was taken hold of for the drag under way, for a frame docked as it began; null otherwise. */
+  private grip: { x: number; y: number } | null = null;
+
+  /** The box the frame floated at as the drag under way began, which it comes back to once docked by it. */
+  private dragFrom: PanelBox | null = null;
+
   readonly frameKey = `panel-${(framesOpened += 1)}`;
   /** Whether a panel let go of now would join this frame. */
   protected readonly isDropTarget = computed(() => this.panelDrag.target()?.frameKey === this.frameKey);
@@ -174,11 +257,11 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    * The title bar and tab strip boxes a dragged panel can be dropped on, or null while this
    * frame takes no panel in.
    *
-   * A narrow screen, a front panel that cannot be grouped, and a frame without a title bar all
-   * refuse drops.
+   * A narrow screen, a front panel that cannot be grouped, a frame without a title bar, and one put
+   * away out of sight with its column all refuse drops.
    */
   measureDropZone(): PanelDropZone | null {
-    if (this.isCompact() || !this.activePanel().isTabbable || !this.showsTitleBar) return null;
+    if (this.isCompact() || !this.activePanel().isTabbable || !this.showsTitleBar || this.stowedAway()) return null;
     const strip = this.draggablePanel().nativeElement.querySelector('[role="tablist"]');
     return {
       bar: this.titleBar().nativeElement.getBoundingClientRect(),
@@ -204,14 +287,6 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     return { width: this.width, height: this.height };
   }
 
-  /** Where the frame's top-left corner stands on screen right now, rounded to whole pixels. */
-  framePlace(): { left: number; top: number } {
-    // Dragging writes the corner straight onto the element, so the panel's own numbers are
-    // wherever it was first put up rather than where the reader left it.
-    const box = this.draggablePanel().nativeElement.getBoundingClientRect();
-    return { left: Math.round(box.left), top: Math.round(box.top) };
-  }
-
   /** The document the frame is drawn in, which is another window's once the panel is taken out. */
   frameDocument(): Document {
     return this.draggablePanel().nativeElement.ownerDocument;
@@ -223,14 +298,17 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   }
 
   /**
-   * Has a panel this frame holds seen: its tab in front, the frame unfolded and over the other panels.
-   * A panel the frame does not hold changes nothing but where the frame stands among the panels.
+   * Has a panel this frame holds seen: its tab in front, the frame unfolded and over the other panels,
+   * and the column or the band it is docked in brought out where it was put away. A panel the frame
+   * does not hold changes nothing but where the frame stands among the panels.
    */
   bringForward(panel: PanelService): void {
     const tab = this.tabOf(panel);
     const index = tab ? this.tabs().indexOf(tab) : -1;
     if (index >= 0 && index !== this.activeIndex()) this.selectTab(index);
     if (this.isMinimized()) this.toggleMinimize();
+    const side = this.docking()?.spot.side;
+    if (side) this.dock.unstow(side);
     this.draggable().bringForward();
   }
 
@@ -285,11 +363,19 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   /**
    * Where the frame stands and how large it is with nothing done to it: at the size it unfolds to,
    * is let out of the shrink to its content to, comes out of full screen to, and goes back to once
-   * its content no longer asks for room.
+   * its content no longer asks for room. A docked frame stands where its column has it, unfolded.
    */
   restingBox(): PanelBox {
     if (this.isFullScreen()) {
       return { left: this.preLeft, top: this.preTop, width: this.preWidth, height: this.preHeight };
+    }
+    if (this.docking()) {
+      return {
+        left: this.left,
+        top: this.top,
+        width: this.width,
+        height: this.isMinimized() ? this.preHeight : this.height,
+      };
     }
     // Read off the element: dragging writes the corner straight onto it, past the panel's own numbers.
     const panel = this.draggablePanel().nativeElement;
@@ -306,9 +392,17 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     };
   }
 
-  /** Whether the frame is folded to its bar. */
+  /** Whether the frame is folded to its bar, read as a signal. */
   isFolded(): boolean {
     return this.isMinimized();
+  }
+
+  /**
+   * How the frame stands floating: at the box it floats at (see `floatingBox`), folded or not, and
+   * turned as it keeps, which a frame drawn upright in its column or filling the screen keeps too.
+   */
+  pose(): PanelPose {
+    return { box: this.floatingBox(), folded: this.isMinimized(), rotation: this.rotationDegrees() };
   }
 
   /**
@@ -317,9 +411,11 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    * is a size given from code, so no panel is told the reader resized it (see `PanelService.resized$`). A frame that
    * is not at rest is left exactly as it is. A frame that may be neither folded nor unfolded just
    * now, as one whose content needs a least size, stays as it is: unfolded, or folded and unmoved.
+   * A docked frame comes off its column to stand there.
    */
   standAt(box: PanelBox, folded: boolean): void {
     if (!this.isAtRest()) return;
+    if (this.docking()) this.dock.driver()?.undock(this, box);
     if (this.isMinimized()) this.toggleMinimize();
     // Folded still, it may not be unfolded just now, and a box written onto it would not be its bar.
     if (this.isMinimized()) return;
@@ -331,7 +427,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     // Kept inside the window by the numbers written, not by what is drawn of the frame: one just
     // opened is still flying in, drawn smaller than it will stand.
     const place = PanelService.clampPanelOptionToViewport(
-      { left: box.left, top: box.top, width, height, rotationDegrees: this.rotationDegrees() },
+      { left: box.left, top: box.top, width, height, rotationDegrees: this.drawnRotation() },
       this.panelService
     );
     this.applyPanelBox(panel, place.left ?? box.left, place.top ?? box.top, width, height);
@@ -344,7 +440,11 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     this.raise();
   }
 
-  /** Brings the frame in front of the other panels as it is, neither unfolding it nor changing its tab. */
+  /**
+   * Brings the frame in front of the other panels as it is, neither unfolding it nor changing its tab:
+   * as an edge or a corner of it is taken hold of to resize it, too, which a press anywhere else on
+   * it does through its `DraggableDirective`.
+   */
   raise(): void {
     this.draggable().bringForward();
   }
@@ -354,34 +454,211 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     return Number(this.draggablePanel().nativeElement.style.zIndex) || 0;
   }
 
+  /** Where the frame is drawn among the panels, as its state puts it (see `restack`). */
+  private readonly stand = computed<PanelStand>(
+    () => {
+      const filled = this.isFullScreen() || this.isCompact();
+      const layer = this.layer();
+      if (layer > 0) return { shelf: 'kept', layer, at: filled ? Math.max(layer, Z_FILLED_PANEL) : layer };
+      if (filled) return { shelf: 'filled' };
+      if (this.docking()) return { shelf: 'kept', layer: Z_DOCKED_PANEL, at: Z_DOCKED_PANEL };
+      return { shelf: 'stacked' };
+    },
+    { equal: sameStand }
+  );
+
+  /** Where the frame was last stood (see `restack`); null before it first was. */
+  private stackedOn: PanelStand | null = null;
+
+  /**
+   * Stands the frame on the shelf its state puts it on, where it is not on it already: the one place
+   * that decides where the frame stands among the panels, followed as it fills the screen and stops,
+   * is docked and comes off, and as the screen narrows and widens. The numbers are written by the
+   * frame's `DraggableDirective`, which numbers the panels that float from one.
+   *
+   * A frame filling the screen, docked or not, is lifted among the panels that float to stand over the
+   * toolbars and the menu, and a panel brought forward meanwhile stands in front of it. Once it stops,
+   * one that floats goes back to where it stood among them, and one docked to the layer of docked
+   * panels, the rest of them numbered from one again in the order they stand. One that comes off its
+   * column is brought in front of them. A frame on a layer of its own is kept on it, filling the
+   * screen or not, and left out of their numbering: filling the screen, it stands over the toolbars
+   * and the menu as well, and never under the layer it was opened on, as over a modal.
+   */
+  restack(): void {
+    const stand = this.stand();
+    const from = this.stackedOn;
+    if (from && sameStand(stand, from)) return;
+    this.stackedOn = stand;
+    untracked(() => this.standOn(stand, from));
+  }
+
+  private standOn(stand: PanelStand, from: PanelStand | null): void {
+    const draggable = this.draggable();
+    if (stand.shelf === 'kept') draggable.keepOn(stand.layer, stand.at);
+    else if (stand.shelf === 'filled') draggable.lift(Z_FILLED_PANEL);
+    else if (from !== null) draggable.standInStack();
+  }
+
+  /**
+   * Docks the frame at a place of a column at a side of the screen, or under the panel docked at a
+   * side where only the side is given, behind every panel that floats: unfolded, or folded to its bar
+   * where `folded` asks and the panel beside it is not. A column as wide as the frame floats is
+   * opened there where none stands. `before` is the box it stands at once it comes away again: its
+   * box at rest where that is left out. Answers whether it docked: a frame that may not be docked
+   * just now (see `mayDock`), or in a column that is full, stays as it is, and so does every frame
+   * until the docking code is at hand (see `PanelDockService.load`).
+   */
+  dockAt(at: DockSide | DockPlace, before: PanelBox = this.restingBox(), folded = false): boolean {
+    return this.dock.driver()?.dock(this, at, before, folded) ?? false;
+  }
+
+  /** Takes the frame off the side it is docked at, back to the box it stood at before, in front of the other panels. */
+  undock(): void {
+    const docking = this.docking();
+    if (docking) this.dock.driver()?.undock(this, docking.before);
+  }
+
+  /**
+   * Offers the frame's docking from a right click on its bar (see `buildDockContextMenu`): the way off
+   * its edge while it is docked, and the edges it may be docked at while it floats, so that it is
+   * docked and taken off again without being carried. What the bar holds that opens a menu of its
+   * own keeps it. A guest is offered it too, as docking lays out this screen alone.
+   */
+  protected onTitleBarContextMenu(event: MouseEvent): void {
+    if (event.defaultPrevented || !this.pointerDeviceService.isAllowedToOpenContextMenu) return;
+    if (!this.docking() && !this.mayDock()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const at = { ...this.pointerDeviceService.pointers[0] };
+    this.dock.withDriver((driver) => {
+      const entries = buildDockContextMenu(
+        {
+          docked: this.docking() !== null,
+          sides: driver && this.mayDock() ? driver.markedSides() : [],
+          dockAt: (side) => this.dockAt(side),
+          undock: () => this.undock(),
+        },
+        this.t
+      );
+      if (entries.length > 0) this.contextMenu.open(at, entries, undefined, { forGuests: true });
+    });
+  }
+
+  /** The box the frame floats at: the one it stood at before, for a frame docked at a side, and its box at rest otherwise. */
+  private floatingBox(): PanelBox {
+    return this.docking()?.before ?? this.restingBox();
+  }
+
+  /**
+   * Stands a frame that has come off its column at a box: shrunk to its content at that corner where
+   * its content asked to be, folded to its bar there where it was folded, and kept for later where it
+   * fills the screen, which it comes out of to there. It is turned as it was turned before it was
+   * docked, and kept inside the window as it is drawn so.
+   */
+  floatAt(box: PanelBox): void {
+    if (this.isFullScreen()) {
+      [this.preLeft, this.preTop, this.preWidth, this.preHeight] = [box.left, box.top, box.width, box.height];
+      return;
+    }
+    const panel = this.draggablePanel().nativeElement;
+    if (this.isShrunk()) {
+      this.preWidth = box.width;
+      this.preHeight = box.height;
+      this.applyPanelBox(panel, box.left, box.top, SHRUNK_WIDTH_PX, box.height);
+    } else if (this.isMinimized()) {
+      this.preHeight = box.height;
+      this.applyPanelBox(panel, box.left, box.top, box.width, this.titleBar().nativeElement.offsetHeight);
+    } else {
+      this.applyPanelBox(panel, box.left, box.top, box.width, box.height);
+    }
+    this.clampPanelToViewport(panel);
+  }
+
+  /**
+   * Stands the frame's corner here, its box having changed under the pointer, and has the drag under
+   * way, if any, carry it on from there.
+   */
+  regrab(left: number, top: number): void {
+    const panel = this.draggablePanel().nativeElement;
+    this.left = left;
+    this.top = top;
+    panel.style.left = `${left}px`;
+    panel.style.top = `${top}px`;
+    this.draggable().regrab(left, top);
+  }
+
+  /** How large the frame is laid out on the page as it is drawn now, before it is turned; nothing for a page not laid out. */
+  drawnSize(): PanelSize {
+    const panel = this.draggablePanel().nativeElement;
+    return { width: panel.offsetWidth, height: panel.offsetHeight };
+  }
+
   /** Takes the frame down, along with whatever panels it still holds. */
   dismissFrame(): void {
     this.self?.destroy();
   }
 
-  /** A panel is folded into another by its bar; taking hold of its middle only moves it. */
-  protected onFrameDragStart(event: MouseEvent | TouchEvent): void {
-    const from = event.target;
-    if (!(from instanceof Node) || !this.titleBar().nativeElement.contains(from)) return;
-    if (this.isCompact() || !this.activePanel().isTabbable) return;
-    this.panelDrag.begin(this);
+  /** Whether the panels this frame holds, or any one of them carried out of it, may be docked at a side just now. */
+  mayDock(): boolean {
+    return this.holdsDockable() && this.dock.allowed() && !this.isFullScreen();
   }
 
+  /**
+   * A panel is folded into another, or docked at a side, by its bar; taking hold of its middle only
+   * moves it. A docked frame is taken hold of by its bar alone, and stays where it is docked until
+   * its bar is drawn far enough to pull it off.
+   */
+  protected onFrameDragStart(event: MouseEvent | TouchEvent): void {
+    const from = event.target;
+    if (!isDomNode(from) || !this.titleBar().nativeElement.contains(from)) return;
+    if (this.isCompact() || !this.activePanel().isTabbable) return;
+    const docking = this.docking();
+    this.grip = docking ? pointerOf(event) : null;
+    this.dragFrom = docking?.before ?? this.restingBox();
+    this.panelDrag.begin(this, () => this.floatingBox(), pointerOf(event) ?? undefined);
+  }
+
+  /**
+   * Carries the frame on: a docked one is pulled off its column once its bar is drawn far enough from
+   * where it was taken hold of (see `PanelDockDriver.pullOff`), and drawn back where it is docked
+   * short of that; one that floats is told where it would land.
+   */
   protected onFrameDragMove(event: MouseEvent | TouchEvent): void {
     const at = pointerOf(event);
-    if (at) this.panelDrag.move(at.x, at.y);
+    if (!at) return;
+    if (this.docking()) this.dock.driver()?.pullOff(this, this.grip ?? at, at);
+    if (!this.docking()) this.panelDrag.move(at.x, at.y);
   }
 
   /** Forgets a drag of this frame that was given up, which lands the panel nowhere. */
   protected onFrameDragCancel(): void {
     if (this.panelDrag.held()?.frameKey === this.frameKey) this.panelDrag.cancel();
+    this.endDrag();
   }
 
+  /**
+   * Lands the frame where it was let go of: in the frame whose bar it was dropped on, or the panel
+   * docked where it was let go of near an edge, or docked at the place of the column it was let go
+   * of beside. A frame still docked stays where it is docked.
+   */
   protected onFrameDragEnd(): void {
-    const target = this.panelDrag.end();
-    if (!target || target === (this as PanelDropFrame)) return;
-    for (const handoff of this.handOverAll()) target.takeIn(handoff);
-    this.dismissFrame();
+    const landing = this.panelDrag.end();
+    const from = this.dragFrom;
+    this.endDrag();
+    if (this.docking()) return;
+    if (landing.frame && landing.frame !== (this as PanelDropFrame)) {
+      for (const handoff of this.handOverAll()) landing.frame.takeIn(handoff);
+      this.dismissFrame();
+      return;
+    }
+    if (landing.dock) this.dockAt(landing.dock, from ?? undefined);
+  }
+
+  /** Forgets where the drag under way began, and draws a frame still docked back where it is docked. */
+  private endDrag(): void {
+    this.grip = null;
+    this.dragFrom = null;
+    if (this.docking()) this.dock.driver()?.draw(this);
   }
 
   /**
@@ -394,14 +671,30 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   readonly showsTabs = computed(() => this.tabs().length > 1 && !this.isMinimized() && !this.isShrunk());
   readonly tabLabels = computed(() => this.tabs().map((tab) => tab.panel.title));
 
+  /** The names of the panels the frame holds, as a column or a band put away lists them (see `DockableFrame.panelNames`). */
+  panelNames(): readonly string[] {
+    return this.tabLabels();
+  }
+
+  /** Whether the frame stands in a column or a band put away, out of sight (see `PanelDockService.stowed`). */
+  private readonly stowedAway = computed(() => {
+    const side = this.docking()?.spot.side;
+    return side !== undefined && this.dock.isStowed(side);
+  });
+
   /** Closes the panel in the tab at `index`, as the tab's close button does; nothing for a bad index. */
   closeTabAt(index: number): void {
     this.tabs()[index]?.panel.close();
   }
 
-  /** A name taken hold of: from here it may land on another frame, or on nothing at all. */
-  protected onTabGrabbed(): void {
-    this.panelDrag.begin(this);
+  /**
+   * A name taken hold of: from here it may land on another frame, docked at a side, or on nothing at
+   * all, carried at the size it stands at once out of the row. The name of a panel in a window of its
+   * own is only moved along the row (see `onTabTakenOut`), so nothing there is offered to land on.
+   */
+  protected onTabGrabbed(index: number): void {
+    if (this.tabs()[index]?.panel.windowed()) return;
+    this.panelDrag.begin(this, () => this.tabs()[index]?.box ?? this.floatingBox());
   }
 
   protected onTabDragged(at: { x: number; y: number }): void {
@@ -419,24 +712,36 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   }
 
   /**
-   * A panel pulled out of the row: into whatever frame it was dropped on, or into one of its own.
+   * A panel pulled out of the row: into whatever frame it was dropped on, or into one of its own,
+   * docked at the place of the column it was let go of beside.
    *
    * It stands at the size it had when it was folded in rather than at the size of the group,
-   * or a panel pulled out of a large frame would come away enormous.
+   * or a panel pulled out of a large frame would come away enormous. Its frame is turned as the one
+   * it was pulled out of keeps, as a panel always stands turned as its frame is, and holds its bar
+   * under the pointer where the turn carries it; docked, it is drawn upright and keeps the turn.
+   *
+   * A panel in a window of its own stays in the frame it stands in there: that frame is its place in
+   * the window, and the frames and sides it could land on are the table's, in another window. It goes
+   * back to the table when the window is shut.
    */
   protected onTabTakenOut(taken: { index: number; x: number; y: number }): void {
-    const target = this.panelDrag.end();
+    const landing = this.panelDrag.end();
     const tab = this.tabs()[taken.index];
-    if (!tab) return;
+    if (!tab || tab.panel.windowed()) return;
     const handle = this.releaseTab(tab.panel);
     if (!handle) return;
 
-    if (target && target !== (this as PanelDropFrame)) {
-      target.takeIn(handle);
+    if (landing.frame && landing.frame !== (this as PanelDropFrame)) {
+      landing.frame.takeIn(handle);
     } else {
       const box = handle.box ?? { width: this.width, height: this.height };
-      const at = tearOffBox(taken, box, { width: window.innerWidth, height: window.innerHeight });
-      this.panelService.openFrame({ left: at.left, top: at.top, width: box.width, height: box.height }).takeIn(handle);
+      const rotationDegrees = this.rotationDegrees();
+      const screen = viewSizeOf(this.draggablePanel().nativeElement);
+      const at = tearOffBox(taken, box, screen, rotationDegrees);
+      const own = { left: at.left, top: at.top, width: box.width, height: box.height };
+      const frame = this.panelService.openFrame({ ...own, rotationDegrees });
+      frame.takeIn(handle);
+      if (landing.dock) frame.dockAt(landing.dock, own);
     }
     if (this.tabCount() === 0) this.dismissFrame();
   }
@@ -453,14 +758,12 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   /**
    * Takes a panel in from another frame, the ground it stands on and all.
    *
-   * The panel takes on this frame's state: folded if the frame is, and never shrunk to its content,
-   * since a frame holding several shows their names at its full size. A frame shrunk to its
-   * content is let out first.
+   * The panel takes on this frame's state (see `PanelService.isMinimized` and `isShrunk`): folded if
+   * the frame is, and never shrunk to its content, since a frame holding several shows their names at
+   * its full size. A frame shrunk to its content is let out first.
    */
   adoptTab(handle: PanelTabHandle): void {
     this.setShrunk(false);
-    handle.panel.isShrunk.set(false);
-    handle.panel.isMinimized.set(this.isMinimized());
     const restore = holdLiveState(handle.slot.instance.scrollable().nativeElement);
     this.slots().insert(handle.slot.hostView);
     handle.panel.attachTo(this);
@@ -473,8 +776,8 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   releaseTab(panel: PanelService): PanelTabHandle | null {
     const tab = this.tabOf(panel);
     if (!tab) return null;
-    // The size it wants back is the frame's at rest, not the bar a folded frame is drawn as.
-    const resting = this.restingBox();
+    // The size it wants back is the frame's floating at rest, not the bar a folded frame is drawn as.
+    const resting = this.floatingBox();
     const box = tab.box ?? { width: resting.width, height: resting.height };
     this.dropTab(tab);
     return { panel: tab.panel, slot: tab.slot, body: tab.body, box };
@@ -544,7 +847,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   readonly widthInput = input(100, { alias: 'width' });
   readonly heightInput = input(100, { alias: 'height' });
   readonly minWidthInput = input(100, { alias: 'minWidth' });
-  readonly minHeightInput = input(100, { alias: 'minHeight' });
+  readonly minHeightInput = input(PANEL_LEAST_HEIGHT_PX, { alias: 'minHeight' });
   readonly showTitle = input(true);
   readonly overflowVisible = input(false);
 
@@ -573,6 +876,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
         tab.slot.setInput('contentMinimized', this.contentMinimized);
         tab.slot.setInput('collapsed', this.bodyCollapsed());
         tab.slot.setInput('active', at === active);
+        tab.slot.setInput('fillsScreen', this.isCompact());
       }
     });
     afterNextRender({
@@ -584,6 +888,9 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
       },
     });
     afterNextRender({ read: () => this.destroyRef.onDestroy(this.panelDrag.register(this)) });
+    this.destroyRef.onDestroy(this.dock.register(this));
+    effect(() => this.dock.driver()?.follow(this));
+    effect(() => this.restack());
   }
 
   /**
@@ -664,11 +971,27 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   private preHeight: number = 100;
 
   readonly isFullScreen = signal(false);
-  readonly isMinimized = signal(false);
+  /**
+   * Whether the frame is folded to its bar, which every panel it holds reads as its own (see
+   * `PanelService.isMinimized`). A frame docked alone in its column is never folded, so one folded
+   * beside another unfolds as the other leaves, and fills the column; one docked in a band at the top
+   * or the bottom may be folded alone, and leaves the table the rest.
+   */
+  readonly isMinimized = linkedSignal<boolean, boolean>({
+    source: this.dockedAlone,
+    computation: (alone, previous) => !alone && (previous?.value ?? false),
+  });
   /** The turn button is part of the flat-screen work, so it waits to be asked for. */
   readonly showsRotation = computed(() => this.tabletopDisplay.settings().panelRotationEnabled);
 
   readonly rotationDegrees = signal<PanelRotationDegrees>(0);
+
+  /**
+   * The quarter-turn the frame is drawn at: its own while it floats, and upright while it is docked,
+   * where its column has it stand. The turn itself is kept, so the frame is drawn turned again
+   * however it comes off its column.
+   */
+  readonly drawnRotation = computed<PanelRotationDegrees>(() => (this.docking() ? 0 : this.rotationDegrees()));
 
   /** Sets the quarter-turn the panel opens at, before the reader turns it. */
   setInitialRotation(degrees: PanelRotationDegrees): void {
@@ -700,20 +1023,32 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     return this.t('ui.panel.close');
   }
 
-  /** Whether the panel is turned a quarter either way, so its width runs up the screen. */
+  /** The translated label for the button that takes a docked panel off its side. */
+  get undockTitle(): string {
+    return this.t('ui.panel.undock');
+  }
+
+  /** Whether the panel is drawn turned a quarter either way, so its width runs up the screen. */
   get isSideways(): boolean {
-    return this.rotationDegrees() === 90 || this.rotationDegrees() === 270;
+    return this.drawnRotation() === 90 || this.drawnRotation() === 270;
   }
 
   /**
    * Whether the panel is shrunk to its content: as narrow as what it holds, its box off, apart
-   * from being folded to its bar.
+   * from being folded to its bar. Every panel the frame holds reads it as its own (see
+   * `PanelService.isShrunk`).
    */
   readonly isShrunk = signal(false);
 
-  /** Whether the panel is shrunk to its content; the name the template and the tabs know it by. */
+  /**
+   * Whether the frame is drawn shrunk to its content: shrunk, and floating. Docked, it fills the
+   * place its column has for it, and its content shows itself shrunk within that.
+   */
+  private readonly drawnShrunk = computed(() => this.isShrunk() && !this.docking());
+
+  /** Whether the panel is drawn shrunk to its content; the name the template and the tabs know it by. */
   get contentMinimized(): boolean {
-    return this.isShrunk();
+    return this.drawnShrunk();
   }
 
   /** Folded away with the frame, whichever tab is in front of it. */
@@ -772,7 +1107,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    */
   private keepLeastSize() {
     const least = this.panelService.leastSize?.();
-    if (!least) return;
+    if (!least || this.docking()) return;
 
     const panel = this.draggablePanel().nativeElement;
     const now = {
@@ -781,7 +1116,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
       width: parseInt(panel.style.width),
       height: parseInt(panel.style.height),
     };
-    const fix = leastSizeCorrection(now, least, { width: window.innerWidth, height: window.innerHeight });
+    const fix = leastSizeCorrection(now, least, viewSizeOf(panel));
     if (fix.width !== undefined) panel.style.width = `${fix.width}px`;
     if (fix.height !== undefined) panel.style.height = `${fix.height}px`;
     if (fix.left !== undefined) panel.style.left = `${fix.left}px`;
@@ -792,15 +1127,17 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    * Grows the panel to a size its content asked for, or gives back the one it had.
    *
    * The size it had is put aside on the way out and given back on the way in, so a panel that
-   * grew to show everything returns to whatever the reader had set it to.
+   * grew to show everything returns to whatever the reader had set it to. A docked panel keeps the
+   * size its column gives it.
    */
   resizeTo(size: { width: number; height: number } | null): void {
-    if (this.isFullScreen() || this.isCompact()) return;
+    if (this.isFullScreen() || this.isCompact() || this.docking()) return;
 
     if (size) {
       if (!this.sizeBeforeFit) this.sizeBeforeFit = { width: this.width, height: this.height };
-      this.width = Math.max(this.minWidth, Math.min(size.width, window.innerWidth));
-      this.height = Math.max(this.minHeight, Math.min(size.height, window.innerHeight));
+      const screen = viewSizeOf(this.draggablePanel().nativeElement);
+      this.width = Math.max(this.minWidth, Math.min(size.width, screen.width));
+      this.height = Math.max(this.minHeight, Math.min(size.height, screen.height));
     } else {
       if (!this.sizeBeforeFit) return;
       this.width = this.sizeBeforeFit.width;
@@ -817,11 +1154,13 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    *
    * It folds to its bar, as every panel does. A panel shrunk to its content is let out again
    * instead, and one that asked for it shrinks to its content rather than folding. Does nothing
-   * in full screen or while the content needs a least size.
+   * in full screen, while the content needs a least size, or for an unfolded frame that may not be
+   * folded where it is docked (see `foldable`).
    */
   toggleMinimize() {
     if (this.isFullScreen()) return;
     if (this.panelService.leastSize?.()) return;
+    if (!this.isMinimized() && !this.foldable()) return;
 
     if (this.isShrunk()) {
       this.setShrunk(false);
@@ -834,12 +1173,10 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
 
     if (this.isMinimized()) {
       this.isMinimized.set(false);
-      this.markMinimized(false);
       this.height = this.preHeight;
     } else {
       this.preHeight = this.draggablePanel().nativeElement.offsetHeight;
       this.isMinimized.set(true);
-      this.markMinimized(true);
       this.height = this.titleBar().nativeElement.offsetHeight;
     }
   }
@@ -848,10 +1185,16 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    * Shrinks the panel to its content, or lets it out to the size it had.
    *
    * The content asks for it with `shrinkRequest$`, as a way of showing itself; it is apart from
-   * minimising. A folded panel is unfolded first. Does nothing in full screen.
+   * minimising. A folded panel is unfolded first. Does nothing in full screen. A docked panel keeps
+   * the place its column gives it, and only its content is told it is shrunk or let out, to show
+   * itself so there; it is drawn shrunk once it comes off its column.
    */
   setShrunk(shrunk: boolean): void {
     if (shrunk === this.isShrunk() || this.isFullScreen()) return;
+    if (this.docking()) {
+      this.isShrunk.set(shrunk);
+      return;
+    }
     const unfolded = shrunk && this.isMinimized();
     if (unfolded) this.toggleMinimize();
 
@@ -865,28 +1208,16 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
       this.height = this.preHeight;
     }
     this.isShrunk.set(shrunk);
-    this.markShrunk(shrunk);
-  }
-
-  /** Every panel the frame holds is folded with it, since what folds is the frame. */
-  private markMinimized(minimized: boolean): void {
-    this.panelService.isMinimized.set(minimized);
-    for (const tab of this.tabs()) tab.panel.isMinimized.set(minimized);
-  }
-
-  /** Every panel the frame holds is shrunk with it, since what shrinks is the frame. */
-  private markShrunk(shrunk: boolean): void {
-    this.panelService.isShrunk.set(shrunk);
-    for (const tab of this.tabs()) tab.panel.isShrunk.set(shrunk);
   }
 
   /**
-   * Fills the window with the panel, or returns it to the place and size it had.
+   * Fills the window with the panel, or returns it to the place and size it had: a docked panel to
+   * where its column has it, which it keeps meanwhile.
    *
    * Does nothing while minimized. A sideways panel fills the window along its turned axes.
    */
   toggleFullScreen() {
-    if (this.isMinimized() || this.isShrunk()) return;
+    if (this.isMinimized() || this.drawnShrunk()) return;
 
     const panel = this.draggablePanel().nativeElement;
     this.isFullScreen.update((fullScreen) => !fullScreen);
@@ -898,6 +1229,8 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
       this.preHeight = panel.offsetHeight;
 
       this.applyFullScreenLayout(panel);
+    } else if (this.docking()) {
+      this.dock.driver()?.draw(this);
     } else {
       this.applyPanelBox(panel, this.preLeft, this.preTop, this.preWidth, this.preHeight);
       this.clampPanelToViewport(panel);
@@ -907,10 +1240,10 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   /**
    * Turns the panel a quarter clockwise from the title bar button, keeping it inside the window.
    *
-   * Does nothing on a narrow screen.
+   * Does nothing on a narrow screen, nor for a docked panel, which stands upright in its column.
    */
   rotatePanelClockwise(): void {
-    if (this.isCompact()) return;
+    if (this.isCompact() || this.docking()) return;
 
     const next = ((this.rotationDegrees() + 90) % 360) as PanelRotationDegrees;
     const panel = this.draggablePanel().nativeElement;
@@ -941,11 +1274,16 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   }
 
   private applyFullScreenLayout(panel: HTMLElement): void {
-    const box = fullScreenBox({ width: window.innerWidth, height: window.innerHeight }, this.isSideways);
+    const box = fullScreenBox(viewSizeOf(panel), this.isSideways);
     this.applyPanelBox(panel, box.left, box.top, box.width, box.height);
   }
 
-  private applyPanelBox(panel: HTMLElement, left: number, top: number, width: number, height: number): void {
+  /**
+   * Writes a box straight onto the frame's element, turned as the frame is drawn (see
+   * `drawnRotation`), and down as the frame's own numbers: what is measured of the frame next reads
+   * it as it stands, before the template has drawn it again.
+   */
+  applyPanelBox(panel: HTMLElement, left: number, top: number, width: number, height: number): void {
     this.left = left;
     this.top = top;
     this.width = width;
@@ -954,6 +1292,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     panel.style.top = `${top}px`;
     panel.style.width = `${width}px`;
     panel.style.height = `${height}px`;
+    panel.style.rotate = `${this.drawnRotation()}deg`;
   }
 
   /**
@@ -963,8 +1302,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    * is put up there, at a place worked out from the pointer in the main window.
    */
   private clampPanelToViewport(panel: HTMLElement): void {
-    const view = panel.ownerDocument.defaultView ?? window;
-    const shift = viewportShift(panel.getBoundingClientRect(), { width: view.innerWidth, height: view.innerHeight });
+    const shift = viewportShift(panel.getBoundingClientRect(), viewSizeOf(panel));
     if (shift.x === 0 && shift.y === 0) return;
     this.left = panel.offsetLeft + shift.x;
     this.top = panel.offsetTop + shift.y;

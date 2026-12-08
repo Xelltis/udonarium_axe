@@ -1,15 +1,19 @@
+import { ASK_GAP_MS, LATE_CHECK_MS, LinkSilence } from '@axe/core/network/server/link-silence';
 import { PING } from '@axe/core/network/server/server-protocol';
 
-/** How long a connection waits between asking whether the server is still there. */
-export const PING_INTERVAL_MS = 25_000;
+/**
+ * How long a connection waits between asking whether the server is still there. The server sends
+ * nothing of its own on any schedule and closes no link for its silence, so a link gone silent without
+ * a close is found only by asking, within this and PONG_TIMEOUT_MS of going: well inside the 25
+ * seconds the protocol has each seat ask within, and longer than ASK_GAP_MS, so that every ask is
+ * answered.
+ */
+export const PING_INTERVAL_MS = 15_000;
 /**
  * How long it waits between asking while somebody looks at how the link is doing, to tell how long
- * an answer takes: longer than the 5 seconds a room server passing pings on to another instance waits
- * before it passes on the next, so that none goes unanswered.
+ * an answer takes: as often as a room server spread over instances answers every ask.
  */
-export const WATCHED_PING_INTERVAL_MS = 6_000;
-/** How long it waits for any answer to that before it takes the connection as lost. */
-export const PONG_TIMEOUT_MS = 10_000;
+export const WATCHED_PING_INTERVAL_MS = ASK_GAP_MS;
 /**
  * How long a connection waits to be let into the room after it says hello before it takes the
  * connection as lost: longer than a room server spread over instances looks for the one holding
@@ -32,20 +36,20 @@ export interface LinkHeartbeatHost {
 
 /**
  * Watches a link for the room server gone silent: it waits WELCOME_TIMEOUT_MS for the seat to be let
- * in, and asks every PING_INTERVAL_MS whether the server is still there, taking the link as lost
- * when nothing at all comes back within PONG_TIMEOUT_MS. How long the last answer took to come back
- * is kept, and asked for every WATCHED_PING_INTERVAL_MS while somebody looks.
+ * in, a little more where that wait runs out late, and asks every PING_INTERVAL_MS whether the server is still there, taking the link as lost when
+ * nothing at all comes back to an ask, as {@link LinkSilence} judges it, rather than wait for a close
+ * that a dead link may take a minute to report, or never does. How long the last answer took to come
+ * back is kept, and asked for every WATCHED_PING_INTERVAL_MS while somebody looks.
  */
 export class LinkHeartbeat {
   private pingTimer: ReturnType<typeof setInterval> | null = null;
-  private pongTimer: ReturnType<typeof setTimeout> | null = null;
+  private checkTimer: ReturnType<typeof setTimeout> | null = null;
   private welcomeTimer: ReturnType<typeof setTimeout> | null = null;
   private socket: WebSocket | null = null;
   private interval = PING_INTERVAL_MS;
+  private readonly silence = new LinkSilence();
   /** When the last ask that waits for its answer went, or null while none waits. */
   private askedAt: number | null = null;
-  /** When the last ask went, so that looking closely does not ask again sooner than a while after. */
-  private lastAskedAt = -Infinity;
   private answerMs = 0;
 
   constructor(private readonly host: LinkHeartbeatHost) {}
@@ -59,12 +63,24 @@ export class LinkHeartbeat {
   start(socket: WebSocket): void {
     this.stop();
     this.socket = socket;
+    this.awaitWelcome(socket, WELCOME_TIMEOUT_MS, true);
+    this.keepAsking();
+  }
+
+  /**
+   * Waits the time given for the seat to be let in over a link, and takes the link as lost when it is
+   * not by then. A wait that runs out late tells only that the page could not keep time, and that the
+   * welcome may have come meanwhile without being heard yet: it waits LATE_CHECK_MS more, once, and
+   * takes the link as lost after that however late that wait runs out.
+   */
+  private awaitWelcome(socket: WebSocket, ms: number, mayWaitAgain: boolean): void {
+    const dueAt = Date.now() + ms;
     this.welcomeTimer = setTimeout(() => {
       this.welcomeTimer = null;
       if (!this.host.isCurrent(socket) || this.host.welcomed()) return;
-      this.host.lost(socket, 4002, 'no welcome');
-    }, WELCOME_TIMEOUT_MS);
-    this.keepAsking();
+      if (mayWaitAgain && Date.now() - dueAt > LATE_CHECK_MS) this.awaitWelcome(socket, LATE_CHECK_MS, false);
+      else this.host.lost(socket, 4002, 'no welcome');
+    }, ms);
   }
 
   /**
@@ -77,13 +93,13 @@ export class LinkHeartbeat {
     this.interval = interval;
     if (this.pingTimer == null) return;
     this.keepAsking();
-    if (closely && Date.now() - this.lastAskedAt >= WATCHED_PING_INTERVAL_MS) this.ask();
+    if (closely && !this.silence.askedLately(Date.now())) this.ask();
   }
 
   /** Anything from the server shows it is there, a pong or otherwise. */
   heard(): void {
-    if (this.pongTimer != null) clearTimeout(this.pongTimer);
-    this.pongTimer = null;
+    this.silence.heard();
+    this.stopChecking();
   }
 
   /**
@@ -99,16 +115,30 @@ export class LinkHeartbeat {
     this.heard();
   }
 
+  /**
+   * Makes sure at once that the link is still there, as the page comes back to its reader or the
+   * network comes back, after which a link that looks open may have gone without a word: asks now,
+   * unless it asked a moment ago, and takes the link as lost when nothing comes back to that ask.
+   */
+  confirm(): void {
+    const socket = this.socket;
+    if (!socket || !this.host.isCurrent(socket) || socket.readyState !== SOCKET_OPEN) return;
+    const at = Date.now();
+    if (this.silence.confirm(at)) this.sendPing(socket, at);
+    this.checkInTime(socket);
+  }
+
+  /** Stops watching, forgetting the link and every ask on it. */
   stop(): void {
     if (this.pingTimer != null) clearInterval(this.pingTimer);
     this.pingTimer = null;
     if (this.welcomeTimer != null) clearTimeout(this.welcomeTimer);
     this.welcomeTimer = null;
+    this.stopChecking();
+    this.silence.reset();
     this.socket = null;
     this.askedAt = null;
-    this.lastAskedAt = -Infinity;
     this.answerMs = 0;
-    this.heard();
   }
 
   private keepAsking(): void {
@@ -119,16 +149,45 @@ export class LinkHeartbeat {
   private ask(): void {
     const socket = this.socket;
     if (!socket || !this.host.isCurrent(socket) || socket.readyState !== SOCKET_OPEN) return;
+    const at = Date.now();
+    this.silence.asked(at);
+    this.sendPing(socket, at);
+    if (this.checkTimer == null) this.checkInTime(socket);
+  }
+
+  private sendPing(socket: WebSocket, at: number): void {
     socket.send(PING);
-    this.lastAskedAt = Date.now();
-    this.askedAt = this.lastAskedAt;
-    if (this.pongTimer == null) {
-      this.pongTimer = setTimeout(() => {
-        this.pongTimer = null;
-        if (!this.host.isCurrent(socket)) return;
-        // A dead link may take a minute to report the close; take it as lost now.
-        this.host.lost(socket, 4001, 'no answer to ping');
-      }, PONG_TIMEOUT_MS);
+    this.askedAt = at;
+  }
+
+  /** Sets the check of the link for when the wait for the ask still unanswered runs out, in place of any set before. */
+  private checkInTime(socket: WebSocket): void {
+    this.stopChecking();
+    const dueAt = this.silence.deadline;
+    if (dueAt === null) return;
+    this.checkTimer = setTimeout(
+      () => {
+        this.checkTimer = null;
+        this.check(socket, dueAt);
+      },
+      Math.max(0, dueAt - Date.now())
+    );
+  }
+
+  private check(socket: WebSocket, dueAt: number): void {
+    if (!this.host.isCurrent(socket)) return;
+    const verdict = this.silence.check(dueAt, Date.now());
+    if (verdict === 'waiting') {
+      this.checkInTime(socket);
+    } else if (verdict === 'confirm' && socket.readyState === SOCKET_OPEN) {
+      this.confirm();
+    } else if (verdict !== 'answered') {
+      this.host.lost(socket, 4001, 'no answer to ping');
     }
+  }
+
+  private stopChecking(): void {
+    if (this.checkTimer != null) clearTimeout(this.checkTimer);
+    this.checkTimer = null;
   }
 }

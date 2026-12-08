@@ -3,7 +3,10 @@ import { TurnFocusPreferenceService } from '@axe/application/ui/turn-focus-prefe
 import { afterEach, describe, expect, it } from 'vitest';
 
 describe('TurnFocusPreferenceService', () => {
-  afterEach(() => localStorage.removeItem('ui-turn-focus'));
+  afterEach(() => {
+    localStorage.removeItem('ui-turn-focus');
+    localStorage.removeItem('ui-view-gather');
+  });
 
   function service(): TurnFocusPreferenceService {
     TestBed.resetTestingModule();
@@ -31,5 +34,23 @@ describe('TurnFocusPreferenceService', () => {
   it('reads a setting it has never heard of as every turn', () => {
     localStorage.setItem('ui-turn-focus', 'sometimes');
     expect(service().setting()).toBe('all');
+  });
+
+  describe('going where the game master calls every view', () => {
+    it('goes until the reader says otherwise, and reads a value it has never heard of as going', () => {
+      expect(service().followsGathering()).toBe(true);
+      localStorage.setItem('ui-view-gather', 'sometimes');
+      expect(service().followsGathering()).toBe(true);
+    });
+
+    it('remembers being turned off and on again in this browser, apart from the turns', () => {
+      service().setFollowsGathering(false);
+      const again = service();
+      expect(again.followsGathering()).toBe(false);
+      expect(again.setting()).toBe('all');
+
+      again.setFollowsGathering(true);
+      expect(service().followsGathering()).toBe(true);
+    });
   });
 });

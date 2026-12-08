@@ -5,8 +5,15 @@ import { AgentToolError } from '@axe/core/agent/agent-error';
 import { checkAgentInput } from '@axe/core/agent/agent-schema';
 import type { AgentAccess } from '@axe/core/agent/agent-tools';
 import { GameObject } from '@axe/core/sync/game-object';
+import { limitSubjectOfKind, makingOfKind } from '@axe/domain/peer/limit-subject';
+import type { Making } from '@axe/domain/peer/play-limits';
 import { filterByName, findOne, textArg } from '@axe/features/agent-tools/agent-lookup';
-import type { AgentArgs, AgentKindField, AnyAgentKind } from '@axe/features/agent-tools/kinds/agent-kind';
+import type {
+  AgentArgs,
+  AgentKindField,
+  AgentKindWideAction,
+  AnyAgentKind,
+} from '@axe/features/agent-tools/kinds/agent-kind';
 import { AgentKinds } from '@axe/features/agent-tools/kinds/agent-kinds.service';
 
 /** How many things a list answers with when the AI names no limit. */
@@ -56,13 +63,23 @@ export class AgentKindTools {
         ? { create: { by: kind.create.access, description: kind.create.description, options: kind.create.input } }
         : {}),
       ...(kind.remove ? { remove: { by: kind.remove.access } } : {}),
-      actions: (kind.actions ?? []).map((action) => ({
-        name: action.name,
-        description: action.description,
-        by: action.access,
-        args: action.input,
-        ...(action.destructive ? { destructive: true } : {}),
-      })),
+      actions: [
+        ...(kind.actions ?? []).map((action) => ({
+          name: action.name,
+          description: action.description,
+          by: action.access,
+          args: action.input,
+          ...(action.destructive ? { destructive: true } : {}),
+        })),
+        ...(kind.wideActions ?? []).map((action) => ({
+          name: action.name,
+          description: action.description,
+          by: action.access,
+          args: action.input,
+          whole_kind: true,
+          ...(action.destructive ? { destructive: true } : {}),
+        })),
+      ],
     }));
   }
 
@@ -85,11 +102,13 @@ export class AgentKindTools {
     const making = kind.create;
     if (!making) throw new AgentToolError('not_allowed', `A ${kind.kind} cannot be made here.`);
     this.allow(making.access, `make a ${kind.kind}`);
+    this.allowKind(kind);
+    this.allowMaking(makingOfKind(kind.kind));
     const options = this.record(args['options']);
     this.check(making.input, options, 'options');
     const given = this.record(args['fields']);
     this.fieldsToPut(kind, given);
-    const ready = kind.ready?.(null, given) ?? null;
+    const ready = kind.ready?.(null, given, options) ?? null;
     const now = () => this.createNow(kind, making, options, given);
     return ready ? this.afterReady(ready, signal, now) : now();
   }
@@ -204,26 +223,97 @@ export class AgentKindTools {
   private act(args: AgentArgs): unknown {
     const kind = this.kind(args);
     const wanted = textArg(args, 'action');
+    const wide = (kind.wideActions ?? []).find((each) => each.name === wanted);
+    if (wide) return this.actOnKind(kind, wide, args);
     const action = (kind.actions ?? []).find((each) => each.name === wanted);
     if (!action) {
-      const known = (kind.actions ?? []).map((each) => each.name);
+      const known = [...(kind.actions ?? []), ...(kind.wideActions ?? [])].map((each) => each.name);
       throw new AgentToolError(
         'invalid_input',
         `A ${kind.kind} has no action called ${wanted}${known.length ? ` (it has ${known.join(', ')})` : ''}.`
       );
     }
     this.allow(action.access, `${action.name} a ${kind.kind}`);
+    if (action.makes) this.allowMaking('thing');
     const actionArgs = this.record(args['args']);
     this.check(action.input, actionArgs, 'args');
-    return action.run(this.changeable(kind, textArg(args, 'id')), actionArgs);
+    const id = textArg(args, 'id');
+    return action.run(action.plays ? this.reachable(kind, id) : this.changeable(kind, id), actionArgs);
   }
 
-  /** The thing an id names, where this seat may change it as the screen lets it (see `AgentKind.refuse`). */
+  /** Does an action to the things of a kind as a whole, which names none of them. */
+  private actOnKind(kind: AnyAgentKind, action: AgentKindWideAction, args: AgentArgs): unknown {
+    if (textArg(args, 'id')) {
+      throw new AgentToolError(
+        'invalid_input',
+        `${action.name} is done to the ${kind.kind}s as a whole, not to one of them: give no id.`
+      );
+    }
+    this.allow(action.access, `${action.name} ${kind.kind}s`);
+    this.allowKind(kind);
+    if (action.makes) this.allowMaking(makingOfKind(kind.kind) ?? 'thing');
+    const actionArgs = this.record(args['args']);
+    this.check(action.input, actionArgs, 'args');
+    return action.run(actionArgs);
+  }
+
+  /**
+   * The thing an id names, where this seat may change it as the screen lets it (see `AgentKind.refuse`)
+   * and as the room's limits let it (`RolePermissionService.canHandle`), which is what the screen asks
+   * of a drag or a menu entry too: a part of the board where the room keeps it to the game master, and
+   * a piece it keeps from a player, are refused, without saying whose the thing is. A seat whose role
+   * may not change the table at all is held back as it always was, by what a kind says itself, which
+   * also knows what such a seat may still do, as a guest reacting where the room lets guests react.
+   */
   private changeable(kind: AnyAgentKind, id: string): Thing {
+    const thing = this.reachable(kind, id);
+    if (this.permission.canEditTabletop() && !this.permission.canHandle(thing)) {
+      throw new AgentToolError('not_allowed', `This seat may not change this ${kind.kind} here.`);
+    }
+    return thing;
+  }
+
+  /**
+   * The thing an id names, where the screen lets this seat reach it (see `AgentKind.refuse`), to change
+   * it or to use it as the game plays it (`AgentKindAction.plays`).
+   */
+  private reachable(kind: AnyAgentKind, id: string): Thing {
     const thing = this.thing(kind, id);
     const refused = kind.refuse?.(thing) ?? null;
     if (refused) throw new AgentToolError('not_allowed', refused);
     return thing;
+  }
+
+  /**
+   * Refuses making the things of a kind, or doing something to them as a whole, where that changes the
+   * board and the room keeps the board to the game master (`RolePermissionService.canEditBoard`), as the
+   * screen offers neither then. What a kind is to the limits is read by the name it is synced under
+   * (`limitSubjectOfKind`), as no thing of it is there to ask yet. A seat whose role may not change the
+   * table at all is held back as it always was, by the tool layer taking no change from it and by what
+   * a kind says itself.
+   */
+  private allowKind(kind: AnyAgentKind): void {
+    if (!this.permission.canEditTabletop() || limitSubjectOfKind(kind.kind).kind !== 'board') return;
+    if (!this.permission.canEditBoard()) {
+      throw new AgentToolError('not_allowed', 'Only the game master may change the board in this room.');
+    }
+  }
+
+  /**
+   * Refuses making something on the table, as making a thing of a kind or copying one does, where the
+   * room keeps it from this seat (`RolePermissionService.canMake`), as the screen offers neither then:
+   * a player offered nothing to make still makes a character of their own and a range. Nothing is
+   * asked of what is not laid on the table (`makingOfKind` answers null). A seat whose role may not
+   * change the table at all is held back as it always was.
+   */
+  private allowMaking(making: Making | null): void {
+    if (making === null || !this.permission.canEditTabletop()) return;
+    if (!this.permission.canMake(making)) {
+      throw new AgentToolError(
+        'not_allowed',
+        'Players may make only a character of their own and a range in this room; ask the game master.'
+      );
+    }
   }
 
   /**

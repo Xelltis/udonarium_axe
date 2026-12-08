@@ -62,6 +62,11 @@
   flex-grow: 2;
 }
 
+/* In a panel docked as a column the row is narrower still, and the two give way down to what fits it. */
+[data-panel-narrow] .chat-selects--narrow > .ng-select.ud-select.chat-select {
+  min-width: 56px;
+}
+
 .ng-select.ud-select.chat-select.chat-select--game-type {
   flex: 0 1 160px;
   min-width: 112px;
@@ -70,6 +75,12 @@
 /* Beside the portraits and the buttons for how the line goes out, the dice bot keeps to its least width. */
 .chat-line-row--narrow > .ng-select.ud-select.chat-select.chat-select--game-type {
   flex-basis: 112px;
+}
+
+/* In a panel docked as a column it gives way further, so the buttons stay in its row over the box. */
+[data-panel-narrow] .chat-line-row--narrow > .ng-select.ud-select.chat-select.chat-select--game-type {
+  flex-basis: 80px;
+  min-width: 80px;
 }
 
 /* On a phone the dice bot shares the one row above the box with the speaker and whom it is said to,

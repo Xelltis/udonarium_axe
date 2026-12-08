@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import type { IPeerContext } from '@axe/core/network/peer-context';
 import { resetPeerContextProvider, setPeerContextProvider } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -11,6 +13,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { switchOf } from '@axe/domain/tabletop/board-switch/board-switch';
 import { stashOf } from '@axe/domain/tabletop/board-switch/concealment';
+import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-picture';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellColRow, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { ensureFogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
@@ -22,6 +25,8 @@ import { TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { PLAIN_TOP_DOWN_LOOK, TOP_DOWN_ADVICE_ATTRIBUTE, topDownAdviceOf } from '@axe/domain/tabletop/top-down-look';
+import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { zonesOn } from '@axe/domain/tabletop/zone/engagement-zone';
 import { AgentKindTools } from '@axe/features/agent-tools/agent-kind-tools.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -144,6 +149,24 @@ describe('AgentMapKinds', () => {
       expect(ObjectStore.instance.get(table.identifier)).toBe(table);
     });
 
+    it('keeps a table one of whose boards holds a piece this seat may not handle, and says so', () => {
+      const other = new GameTable();
+      other.initialize();
+      const board = WhiteBoard.create('board', 4, 3, 1);
+      other.appendChild(board);
+      const piece = GameCharacter.create('piece', 1, '');
+      piece.location = { name: 'table', x: 30, y: 40, surface: board.identifier };
+      const permission = TestBed.inject(RolePermissionService);
+      const handles = permission.canHandle.bind(permission);
+      const spy = vi.spyOn(permission, 'canHandle').mockImplementation((object) => object !== piece && handles(object));
+      onTestFinished(() => spy.mockRestore());
+
+      expect(() => call('remove_object', { kind: 'game-table', id: other.identifier })).toThrow(
+        /not this seat’s to take off/
+      );
+      expect(ObjectStore.instance.get(other.identifier)).toBe(other);
+    });
+
     it('copies a table with what is laid on it under a name no table has, leaving the view where it was', () => {
       const trap = new TableTrigger();
       trap.initialize();
@@ -172,6 +195,32 @@ describe('AgentMapKinds', () => {
         call('change_object', { kind: 'game-table', id: table.identifier, fields: { image_billboard: true } })
       ).toThrow(/Only the game master's seat may write the image_billboard/);
       expect([table.mode2d, table.imageBillboard]).toEqual([true, false]);
+    });
+
+    it('has the master advise how the table is seen from straight above, and take the advice back', () => {
+      expect(
+        call('change_object', {
+          kind: 'game-table',
+          id: table.identifier,
+          fields: { top_down_advice: ['north_up', 'labels_below'] },
+        })
+      ).toMatchObject({ advises_top_down_look: true, top_down_advice: ['north_up', 'labels_below'] });
+      expect(topDownAdviceOf(table)).toEqual({ northUp: true, bare: false, labelsBelow: true });
+
+      call('change_object', { kind: 'game-table', id: table.identifier, fields: { advises_top_down_look: false } });
+      expect(TOP_DOWN_ADVICE_ATTRIBUTE in table.toAttributes()).toBe(false);
+
+      call('change_object', { kind: 'game-table', id: table.identifier, fields: { advises_top_down_look: true } });
+      expect(topDownAdviceOf(table)).toEqual(PLAIN_TOP_DOWN_LOOK);
+    });
+
+    it('keeps the advice for a table seen from straight above to the master', () => {
+      seat(PeerRole.Player);
+
+      expect(() =>
+        call('change_object', { kind: 'game-table', id: table.identifier, fields: { top_down_advice: ['bare'] } })
+      ).toThrow(/Only the game master's seat may write the top_down_advice/);
+      expect(topDownAdviceOf(table)).toBeNull();
     });
 
     it('puts cells together into squares on a grid of squares alone, and takes only a colour as a colour', () => {
@@ -345,6 +394,34 @@ describe('AgentMapKinds', () => {
       expect(switchOf(lever)).toBeNull();
     });
 
+    it('writes a door action that opens, shuts or turns a door, a move left out turning it, and reads it back', () => {
+      const lever = Terrain.create('レバー', 1, 1, 1, '', '');
+      table.appendChild(lever);
+      const gate = Terrain.create('鉄格子', 1, 1, 2, '', '');
+      table.appendChild(gate);
+      const target = { identifier: gate.identifier, name: '鉄格子' };
+
+      const made = call('create_object', {
+        kind: 'board-switch',
+        options: { on: 'レバー' },
+        fields: {
+          actions: [
+            { kind: 'door', target, move: 'open', delayMs: 0 },
+            { kind: 'door', target: { identifier: '', name: '鉄格子' }, delayMs: 500 },
+          ],
+        },
+      }) as { actions: unknown[] };
+
+      expect(switchOf(lever)!.def.actions).toEqual([
+        { kind: 'door', target, move: 'open', delayMs: 0, extra: {} },
+        { kind: 'door', target: { identifier: '', name: '鉄格子' }, move: 'toggle', delayMs: 500, extra: {} },
+      ]);
+      expect(made.actions).toEqual([
+        { kind: 'door', target, move: 'open', delayMs: 0 },
+        { kind: 'door', target: { identifier: '', name: '鉄格子' }, move: 'toggle', delayMs: 500 },
+      ]);
+    });
+
     it('shows a seat that is not the master no switch and lets it make none', () => {
       const lever = Terrain.create('レバー', 1, 1, 1, '', '');
       table.appendChild(lever);
@@ -386,6 +463,20 @@ describe('AgentMapKinds', () => {
         call('act_on_object', { kind: 'board-stash', action: 'reveal', args: { id: door.identifier } })
       ).toThrow(/Only the game master's seat may reveal/);
       expect(door.parent).toBe(stashOf(table));
+    });
+
+    it('leaves a picture laid on the floor out of sight on a table that lays as many as it may, and says why', () => {
+      const map = FloorPicture.create('隠し部屋', 'map', 4, 4);
+      table.appendChild(map);
+      call('act_on_object', { kind: 'board-stash', action: 'conceal', args: { id: map.identifier } });
+      while (table.floorPictures.length < MAX_FLOOR_PICTURES)
+        table.appendChild(FloorPicture.create('敷物', 'rug', 1, 1));
+
+      expect(() =>
+        call('act_on_object', { kind: 'board-stash', action: 'reveal', args: { id: map.identifier } })
+      ).toThrow(/lays 64 pictures/);
+      expect(map.parent).toBe(stashOf(table));
+      expect(TestBed.inject(SnackbarService).current()).toBeNull();
     });
   });
 
