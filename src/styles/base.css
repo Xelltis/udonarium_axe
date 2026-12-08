@@ -311,19 +311,23 @@ body {
   visibility: hidden !important;
 }
 
-/* A tool floating over the table is drawn no wider than the table's part of the screen, less a gap at each
-   side, so that it neither reaches over the panels docked beside the table nor under the menu button once
-   they narrow the table: a toolbar wraps its row to it. TableBoundDirective and WidgetPlaceDirective mark
-   the tools they keep to the table; a tool docked at an edge is as wide as docking draws it. */
-[data-table-fit]:not([data-docked-tool]) {
-  max-width: calc(var(--axe-table-width) - 16px);
-}
+/* How wide a tool is drawn at most where it says nothing of its own. They stand in the components layer, so
+   that a tool's own max-width utility wins over them: max-w-screen on a narrow screen, a cap for a band. */
+@layer components {
+  /* A tool floating over the table is drawn no wider than the table's part of the screen, less a gap at each
+     side, so that it neither reaches over the panels docked beside the table nor under the menu button once
+     they narrow the table: a toolbar wraps its row to it. TableBoundDirective and WidgetPlaceDirective mark
+     the tools they keep to the table; a tool docked at an edge is as wide as docking draws it. */
+  [data-table-fit]:not([data-docked-tool]) {
+    max-width: calc(var(--axe-table-width) - 16px);
+  }
 
-/* A tool docked in a band at the top or the bottom stands beside what else is docked there at the width it
-   is laid out at, which is no wider than the band, between the columns: a toolbar wraps its row to it. */
-[data-docked-tool='top'],
-[data-docked-tool='bottom'] {
-  max-width: var(--axe-table-width);
+  /* A tool docked in a band at the top or the bottom stands beside what else is docked there at the width it
+     is laid out at, which is no wider than the band, between the columns: a toolbar wraps its row to it. */
+  [data-docked-tool='top'],
+  [data-docked-tool='bottom'] {
+    max-width: var(--axe-table-width);
+  }
 }
 
 /* What a panel holds is laid out by how much room the panel gives it, docked at an edge of the screen or floating

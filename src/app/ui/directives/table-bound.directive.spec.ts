@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -108,5 +110,38 @@ describe('TableBoundDirective', () => {
     draggable().onmove.emit(new MouseEvent('mousemove'));
 
     expect(box().style.left).toBe('100px');
+  });
+});
+
+describe('how wide the stylesheet draws a tool at most', () => {
+  /** The blocks the stylesheet lays in the components layer, each whole. */
+  function componentsLayer(sheet: string): string[] {
+    const blocks: string[] = [];
+    for (const start of sheet.matchAll(/@layer components \{/g)) {
+      let depth = 1;
+      let at = start.index + start[0].length;
+      while (depth > 0 && at < sheet.length) {
+        if (sheet[at] === '{') depth++;
+        else if (sheet[at] === '}') depth--;
+        at++;
+      }
+      blocks.push(sheet.slice(start.index, at));
+    }
+    return blocks;
+  }
+
+  it('gives way to the tool’s own max-width, floating over the table and docked in a band', () => {
+    const sheet = readFileSync('src/styles/base.css', 'utf8');
+    const layered = componentsLayer(sheet);
+    const outside = layered.reduce((rest, block) => rest.replace(block, ''), sheet);
+    const rules = [
+      /\[data-table-fit\]:not\(\[data-docked-tool\]\) \{\s*max-width/,
+      /\[data-docked-tool='bottom'\] \{\s*max-width/,
+    ];
+
+    for (const rule of rules) {
+      expect(layered.join('\n')).toMatch(rule);
+      expect(outside).not.toMatch(rule);
+    }
   });
 });

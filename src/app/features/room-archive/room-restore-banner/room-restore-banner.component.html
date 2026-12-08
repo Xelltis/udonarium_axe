@@ -1,7 +1,7 @@
 @if (visible()) {
   <div
     #banner
-    class="border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md text-ui-text docked-column:flex-col docked-column:items-stretch fixed top-0 left-0 z-200 flex max-w-[min(92vw,var(--axe-table-width))] cursor-grab items-center gap-3 border border-solid px-4 py-2.5 [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing"
+    class="border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md text-ui-text docked-column:flex-col docked-column:items-stretch fixed top-0 left-0 z-200 flex max-w-[min(92vw,calc(var(--axe-table-width)-16px))] cursor-grab items-center gap-3 border border-solid px-4 py-2.5 [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing"
     appDraggable
     [draggable.disable]="isCompact()"
     [draggable.unhandle]="'button'"
