@@ -92,12 +92,15 @@ GMは部屋設定で、PLと見学にできることを次の4つの点で変え
 - リモコンの下の入力欄から狙ったコマに入れる増減・バフ・ラウンドの操作は、戦闘でほかのコマに入れる増減として止めない。ゲームの決まりが状態を付け外しする`StatusAilmentService.plant`・`pull`も聞かない
 - チャットの記法のうち、話者のコマに効く`:`・`&`・`:*=既定`・`&リセット-`は、送る口の話者の判断で止まる（許されない話者の行は送らず、記法も流さない）。`t:`と`t&`で狙ったコマへの増減とリセットは、戦闘でほかのコマに入れる増減として止めない。`&&`と`&&リセット-`はもともとGMだけが使える。そのため`ResourceEditProcessor`には判断を渡さない。決まりが言う行（`asRulesWords`）は印を持たず、処理の側では送る口の判断と見分けられないためである。経路は`features/chat/chat-speaker-limit.spec.ts`が持つ
 - AIのコマの道具（`AgentPieceTools`）で、コマを動かす・シートやバフを書く・絵を替える・手番の並べ替えのために値を書く・卓から下げる道具は、どれも`pieceToChange`でコマを探し、`canHandle`で断る。手番を渡す`advance_turn`の`to_piece`は`TurnOrderService.mayTakeTurnFor`で断る。断る文はコマの名前を`PieceNameService`の見せる名前で書く。AIのコマの種類の持ち主の欄は、`canSetOwnerTo`で渡す先まで確かめる。道具の一覧は`features/agent-tools/agent-piece-limit.spec.ts`が持ち、コマを変える道具を足すとそこで落ちる
+- 部屋をファイルから持ち込むことは`canBringInRoom`で聞く。部屋を持ち込むと、盤面・全員のコマ・GMが決めた設定が捨てられて、ファイルの中身に入れ替わる。そのため、3つの欄のどれかで絞られたPLには許さない。判断は、部屋のデータを上書きする前に聞く`ReloadCheck`に置き、`answerCheck`・`answerWithheldCheck`・`mayTakeRoomOwn`の3つが最初に`ReloadCheck.seat`を聞く（`seat`は`AppInitializationService`が`canBringInRoom`につなぐ）。前の2つは部屋（`data.xml`の`<room>`）とチャットの一覧が聞き、断ると読み込みの残りを止める。`mayTakeRoomOwn`は部屋だけが一緒に保存するファイル（設定・プレイリスト・要約・状態異常・上げた人・鍵）を`FileArchiver`が読むときに聞き、断ってもほかの物は読み続ける。画像・音声・モデルの覚え書き（`imagetag.xml`など）は、コマ1つの保存にも付くので聞かない。メニューの読み込み・ドロップ・スナップショットの復元・AIの`load_room`は、どれもこの判断を通る。スナップショットのパネルは絞られたPLに復元のボタンを押させず、AIの`load_room`は席の人に聞く前に断る。CCFoliaの部屋の取り込みは`ReloadCheck`を通らないので、卓と物を作る操作として`canEditBoard`と`canMake('thing')`で聞く
+- 部屋の設定（`config.xml`）を読み込んでも、4つの欄のうちファイルに書いていない欄は今の値のまま残す（`Config.parseInnerXml`）。部屋の保存は入の欄しか書かないので、読み込みで制限が入ることはあっても切れることはない。遊んでいる途中で古い保存を読み込んだGMが、気づかないまま制限を外すことのないようにするためである
 - ホットバーのスロットの編集は、`thing`を作れない席にエフェクトの「置いたまま」の型を出さない（その型のスロットはそのまま残し、押しても置かない）
 - 見学は`_guestReactions`が切でも、自分が付けたリアクションを外せる（`canTakeBackReactions`）。外すときは記録のスタンプだけを書き、名前は書き換えない
 - 版8より前の部屋のサーバーは見学の書き込みを取り消す。見学のリアクションは`SERVER_FEATURE_VERSIONS.guestReactions`（版8）からで、それより前のサーバーでは`canReact`と`canTakeBackReactions`が見学に偽を返し、部屋設定の欄も押せなくして理由を出す
 - PLを絞る3つの欄は`SERVER_FEATURE_VERSIONS.playLimits`（版8）からである。それより前の部屋のサーバーは、欄をGMだけに書かせることも、持ち主の付け替えを断ることもしない。そのため欄を押せなくして理由を出し、`RolePermissionService.limits()`が3つを切と読む（`withoutPlayerLimits`）。保存から読んだ部屋で3つが入っていても、GMが外せないまま絞られることはない
 
 SkyWayでは、この設定を知らない版の席には設定が効かない。
+制限は、絞られる席が自分の画面で守るもので、受け取る側は書き込んだ席を確かめない。席の役割も各自の画面が書く値なので、受け取る側で確かめても改造した画面は止められない。制限は、改造していない今の版の席どうしの取り決めである。
 知っている版はカーソルの`playLimitsProtocol`を`1`にし（`markProtocols`）、部屋設定の欄の下に、印の無い席の名前を出す（`ProtocolMarksService.seatsWithout`）。
 この知らせとサーバーの版の知らせは`PlayLimitsNotesComponent`の1つにまとめ、プレイヤーの操作のタブとスタンプのタブが同じ部品を置く。
 

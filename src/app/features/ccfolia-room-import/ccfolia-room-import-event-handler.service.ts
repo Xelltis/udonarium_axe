@@ -6,6 +6,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { CcfoliaRoomDroppedEvent } from '@axe/core/event/domain-events';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import type { CcfoliaRoomImportShape } from '@axe/features/ccfolia-room-import/ccfolia-room-import.service';
@@ -22,6 +23,7 @@ export class CcfoliaRoomImportEventHandlerService {
   private readonly rolePermission = inject(RolePermissionService);
   private readonly chatMessageService = inject(ChatMessageService);
   private readonly confirm = inject(ConfirmService);
+  private readonly snackbar = inject(SnackbarService);
   private readonly t = inject(TRANSLATE_FN);
 
   constructor() {
@@ -45,6 +47,10 @@ export class CcfoliaRoomImportEventHandlerService {
   private async importRoom(event: CcfoliaRoomDroppedEvent): Promise<void> {
     if (!this.rolePermission.canEditTabletop()) {
       this.chatMessageService.sendSystemNotice('room', encodeI18nMessage(`${PREFIX}errors.denied`));
+      return;
+    }
+    if (!this.rolePermission.canEditBoard() || !this.rolePermission.canMake('thing')) {
+      this.snackbar.show(this.t('feature.roomSettings.roomKeptFromPlayers'));
       return;
     }
 

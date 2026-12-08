@@ -55,7 +55,7 @@
             </div>
             <button
               class="rounded-ui-sm cursor-pointer px-[0.8em] py-[0.3em] text-[0.76rem]"
-              [disabled]="!canEdit || isRestoring()"
+              [disabled]="!canRestore || isRestoring()"
               (click)="restore(meta)"
             >
               {{ 'feature.roomArchive.panel.restore' | transloco }}

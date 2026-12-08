@@ -136,13 +136,17 @@ export class AgentFileTools {
 
   /**
    * Puts a saved room in place of the one in play, once the person at the seat agrees on their screen:
-   * a minute is given, and an answer not given, or a call the AI gave up on, loads nothing.
+   * a minute is given, and an answer not given, or a call the AI gave up on, loads nothing. A seat the
+   * room keeps from bringing a room in is refused before anybody is asked.
    */
   private async loadRoom(args: Readonly<Record<string, unknown>>, signal: AbortSignal): Promise<unknown> {
     const snapshot = typeof args['snapshot'] === 'number' ? args['snapshot'] : null;
     const hasFile = args['file'] !== undefined;
     if ((snapshot === null) === !hasFile)
       throw new AgentToolError('invalid_input', 'Give exactly one of path or snapshot.');
+    if (!this.permission.canBringInRoom()) {
+      throw new AgentToolError('not_allowed', 'This room keeps its players from bringing a room in; ask the GM.');
+    }
     let file: File | null = null;
     let withheld = false;
     if (hasFile) {

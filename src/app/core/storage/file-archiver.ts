@@ -39,11 +39,33 @@ interface LoadGuard extends GameObject {
   agreeInAdvance(): void;
   reset(): void;
   isLoadOk(): boolean;
+  mayTakeRoomOwn(): boolean;
   answerWithheldCheck(): boolean;
   answerCheck(): boolean;
 }
 
 const MEGA_BYTE = 1024 * 1024;
+
+/**
+ * What only a whole room is saved with, kept as the room's own: its settings, its lists and who
+ * added what. A seat the room keeps from bringing a room in is kept from these too.
+ */
+const ROOM_OWN_FILES: ReadonlySet<string> = new Set([
+  'config.xml',
+  'playlist.xml',
+  'assetowner.xml',
+  'imagelock.xml',
+  'summary.xml',
+  'ailment.xml',
+]);
+
+/** What is noted of the pictures, sounds and models a save carries, a piece saved on its own included. */
+const ASSET_NOTE_FILES: ReadonlySet<string> = new Set([
+  'imagetag.xml',
+  'imagelink.xml',
+  'audiotag.xml',
+  'modeltag.xml',
+]);
 
 /** The largest image a load takes in. */
 export const MAX_LOADED_IMAGE_BYTES = 2 * MEGA_BYTE;
@@ -514,23 +536,13 @@ export class FileArchiver {
   ): Promise<void> {
     if (!isXmlCandidateFile(file)) return;
 
-    let isLoadOk = true;
     const name = baseNameOf(file.name);
     // room data passes here and is confirmed later, once its contents are known
-    if (
-      name === 'config.xml' ||
-      name === 'imagetag.xml' ||
-      name === 'imagelink.xml' ||
-      name === 'audiotag.xml' ||
-      name === 'modeltag.xml' ||
-      name === 'playlist.xml' ||
-      name === 'assetowner.xml' ||
-      name === 'imagelock.xml' ||
-      name === 'summary.xml' ||
-      name === 'ailment.xml'
-    ) {
-      isLoadOk = this.reloadCheck?.isLoadOk() ?? true;
-    }
+    const isLoadOk = ROOM_OWN_FILES.has(name)
+      ? (this.reloadCheck?.mayTakeRoomOwn() ?? true)
+      : ASSET_NOTE_FILES.has(name)
+        ? (this.reloadCheck?.isLoadOk() ?? true)
+        : true;
 
     if (isLoadOk) {
       try {

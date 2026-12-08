@@ -8,6 +8,12 @@ import { MAX_AGENT_FILE_BYTES } from '@axe/core/agent/agent-tools';
 import { FileArchiver } from '@axe/core/storage/file-archiver';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { AgentFileTools } from '@axe/features/agent-tools/agent-file-tools.service';
+import {
+  keepBoardToMaster,
+  keepPlayersFromMaking,
+  keepPlayersToOwnPieces,
+  sitAsPlayerInRoom,
+} from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 const PNG = { name: 'goblin.png', type: 'image/png', base64: 'AQID' };
@@ -91,6 +97,28 @@ describe('AgentFileTools', () => {
     expect(await call('load_room', { path: 'x', file: ZIP })).toEqual({ loaded: true });
     expect(load).toHaveBeenCalledOnce();
     expect((ask.mock.calls[0][0] as { message: string }).message).toContain('部屋のサーバーで伏せた形');
+  });
+
+  it.each([
+    ['to their own pieces', keepPlayersToOwnPieces],
+    ['from the board', keepBoardToMaster],
+    ['from making things', keepPlayersFromMaking],
+  ])('refuses a room or a snapshot to a player kept %s, before anybody is asked', async (_name, keep) => {
+    const cursor = sitAsPlayerInRoom();
+    keep(true);
+    try {
+      vi.spyOn(archiver, 'roomIn').mockResolvedValue({ withheld: false });
+      const ask = vi.spyOn(TestBed.inject(ConfirmService), 'ask').mockResolvedValue(true);
+      const load = vi.spyOn(TestBed.inject(RoomFilesService), 'loadAgreed').mockResolvedValue(true);
+      const restore = vi.spyOn(TestBed.inject(RoomSnapshotService), 'restore').mockResolvedValue(true);
+
+      await expect(call('load_room', { path: 'x', file: ZIP })).rejects.toThrow(/ask the GM/);
+      await expect(call('load_room', { snapshot: 7 })).rejects.toThrow(/ask the GM/);
+      expect([ask, load, restore].map((spy) => spy.mock.calls.length)).toEqual([0, 0, 0]);
+    } finally {
+      keep(false);
+      cursor.destroy();
+    }
   });
 
   it('gives the person a minute, and loads nothing unanswered', async () => {

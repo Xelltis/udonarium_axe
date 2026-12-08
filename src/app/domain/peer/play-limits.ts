@@ -163,6 +163,18 @@ export function mayMake(limits: PlayLimits, reader: PlayReader, making: Making):
 }
 
 /**
+ * Whether a reader may bring a room in from a file, or anything kept as the room's own, as its
+ * settings and its lists: any role but a guest, and a player held to none of the room's limits on
+ * them. A room brought in throws away the board, every seat's pieces and what the game master set,
+ * and puts in what the file holds, so a player kept to their own pieces, from the board or from
+ * making things may not, whatever the file holds.
+ */
+export function mayBringInRoom(limits: PlayLimits, reader: PlayReader): boolean {
+  if (!canRoleEdit(reader.role)) return false;
+  return !(heldBack(reader) && (limits.plOwnPiecesOnly || limits.boardByMaster || limits.plMakesNothing));
+}
+
+/**
  * Whether a reader may put stamps on lines: any role but a guest, and a guest too where the room lets
  * guests react. Taking back a stamp one put on is not held to it.
  */

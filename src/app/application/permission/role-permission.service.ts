@@ -12,6 +12,7 @@ import { canRoleEdit, canRoleEditShared, canRoleSeeHidden, PeerRole } from '@axe
 import {
   type LimitSubject,
   type Making,
+  mayBringInRoom,
   mayClaimPiece,
   mayEditBoard,
   mayHandle,
@@ -154,6 +155,16 @@ export class RolePermissionService {
    */
   canMake(making: Making): boolean {
     return mayMake(this.limits(), this.reader(), making);
+  }
+
+  /**
+   * Whether this reader may bring a room in from a file, or what is kept as the room's own beside it,
+   * as its settings and its lists: any role but a guest, and a player the room holds to none of its
+   * limits. Every way room data goes in asks this, through the guard that asks before a room is
+   * overwritten (`ReloadCheck`): a file chosen or dropped, a snapshot put back and the AI's load.
+   */
+  canBringInRoom(): boolean {
+    return mayBringInRoom(this.limits(), this.reader());
   }
 
   /**

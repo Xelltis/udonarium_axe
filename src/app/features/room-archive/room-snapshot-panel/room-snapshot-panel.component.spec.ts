@@ -4,9 +4,11 @@ import { RoomSnapshotService } from '@axe/application/file/room-snapshot.service
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { RoomSnapshotMeta } from '@axe/core/storage/room-snapshot-store';
 import { formatSnapshotByteSize, formatSnapshotSavedAt } from '@axe/core/util/snapshot-format';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { RoomSnapshotPanelComponent } from '@axe/features/room-archive/room-snapshot-panel/room-snapshot-panel.component';
+import { sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('RoomSnapshotPanelComponent', () => {
@@ -194,6 +196,23 @@ describe('RoomSnapshotPanelComponent', () => {
     buttons()[1].click();
     await fixture.whenStable();
     expect(service.clear).toHaveBeenCalledOnce();
+  });
+
+  it('holds back only the restore buttons from a player the room keeps from bringing a room in', async () => {
+    PeerCursor.forget();
+    const cursor = sitAsPlayerInRoom();
+    Config.instance.boardByMaster = true;
+    try {
+      await setup();
+
+      expect(rowButtons(0).map((button) => button.disabled)).toEqual([true, false]);
+      await (fixture.componentInstance as unknown as { restore(meta: RoomSnapshotMeta): Promise<void> }).restore(older);
+      expect(ask).not.toHaveBeenCalled();
+      expect(service.restore).not.toHaveBeenCalled();
+    } finally {
+      Config.instance.boardByMaster = false;
+      cursor.destroy();
+    }
   });
 
   it('leaves every button dead for a seat that may not change the table', async () => {

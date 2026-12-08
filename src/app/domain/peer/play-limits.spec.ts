@@ -2,6 +2,7 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import {
   type LimitSubject,
   type Making,
+  mayBringInRoom,
   mayClaimPiece,
   mayEditBoard,
   mayHandle,
@@ -85,6 +86,11 @@ const MAKE: Expected = {
   held: { gm: 'TTT', pl: 'TTF', guest: 'FFF' },
   free: { gm: 'TTT', pl: 'TTT', guest: 'FFF' },
 };
+/** A room brought in from a file, one answer; `held` here is any limit on the players. */
+const ROOM: Expected = {
+  held: { gm: 'T', pl: 'F', guest: 'F' },
+  free: { gm: 'T', pl: 'T', guest: 'F' },
+};
 /** Stamps on lines, one answer; `held` here is the room letting guests react. */
 const REACT: Expected = {
   held: { gm: 'T', pl: 'T', guest: 'T' },
@@ -150,6 +156,7 @@ describe('the limits a room puts on its players and guests', () => {
           const board = of(BOARD, limits.boardByMaster);
           const make = of(MAKE, limits.plMakesNothing);
           const react = limits.guestReactions ? REACT.held : REACT.free;
+          const room = of(ROOM, limits.plOwnPiecesOnly || limits.boardByMaster || limits.plMakesNothing);
 
           for (const role of ROLES) {
             const reader: PlayReader = { role, userId: 'me', inRoom };
@@ -168,6 +175,7 @@ describe('the limits a room puts on its players and guests', () => {
               subjects: row(subjects.map((subject) => mayHandle(limits, reader, subject))),
               make: row(MAKINGS.map((making) => mayMake(limits, reader, making))),
               react: row([mayReact(limits, reader)]),
+              room: row([mayBringInRoom(limits, reader)]),
             }).toEqual({
               role,
               handle: handle[role],
@@ -180,6 +188,7 @@ describe('the limits a room puts on its players and guests', () => {
               subjects: board[role] + OTHER[role],
               make: make[role],
               react: react[role],
+              room: room[role],
             });
           }
         });

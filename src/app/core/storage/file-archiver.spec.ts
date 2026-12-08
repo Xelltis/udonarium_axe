@@ -87,6 +87,7 @@ describe('FileArchiver', () => {
   beforeEach(() => {
     vi.spyOn(ObjectStore.instance, 'get').mockReturnValue({
       isLoadOk: () => true,
+      mayTakeRoomOwn: () => true,
       reloadCheckStart: vi.fn(),
       agreeInAdvance: vi.fn(),
       reset: vi.fn(),
@@ -112,6 +113,7 @@ describe('FileArchiver', () => {
     let ok = true;
     const guard = {
       isLoadOk: () => ok,
+      mayTakeRoomOwn: () => ok,
       reloadCheckStart: vi.fn(),
       agreeInAdvance: vi.fn(),
       reset: vi.fn(),
@@ -277,6 +279,7 @@ describe('FileArchiver', () => {
     it('starts the check of a drop on it once, inside the load, as a drop on the page does', async () => {
       const guard = {
         isLoadOk: () => true,
+        mayTakeRoomOwn: () => true,
         reloadCheckStart: vi.fn(),
         agreeInAdvance: vi.fn(),
         reset: vi.fn(),
@@ -692,6 +695,7 @@ describe('FileArchiver', () => {
     it('takes a picture in though the last load of a room was declined', async () => {
       vi.spyOn(ObjectStore.instance, 'get').mockReturnValue({
         isLoadOk: () => false,
+        mayTakeRoomOwn: () => false,
         reloadCheckStart: vi.fn(),
         agreeInAdvance: vi.fn(),
         reset: vi.fn(),
@@ -735,6 +739,7 @@ describe('FileArchiver', () => {
       const asked: string[] = [];
       vi.spyOn(ObjectStore.instance, 'get').mockReturnValue({
         isLoadOk: () => ok,
+        mayTakeRoomOwn: () => ok,
         reloadCheckStart: vi.fn(),
         agreeInAdvance: vi.fn(),
         reset: vi.fn(),
@@ -781,9 +786,53 @@ describe('FileArchiver', () => {
       }
     );
 
+    it.each(['config.xml', 'playlist.xml', 'summary.xml', 'assetowner.xml'])(
+      'reads no %s in where the guard keeps what is the room’s own from this seat, the load going on',
+      async (name) => {
+        vi.spyOn(ObjectStore.instance, 'get').mockReturnValue({
+          isLoadOk: () => true,
+          mayTakeRoomOwn: () => false,
+          reloadCheckStart: vi.fn(),
+          agreeInAdvance: vi.fn(),
+          reset: vi.fn(),
+        } as unknown as ReturnType<typeof ObjectStore.instance.get>);
+        const read: string[] = [];
+        const off = xmlLoaded$.subscribe((event) => read.push(event.xmlElement.tagName));
+
+        await FileArchiver.instance.load([
+          new File(['<kept></kept>'], name, { type: 'text/xml' }),
+          new File(['<character></character>'], 'character.xml', { type: 'text/xml' }),
+        ]);
+        off();
+
+        expect(read).toEqual(['character']);
+      }
+    );
+
+    it.each(['imagetag.xml', 'imagelink.xml', 'audiotag.xml', 'modeltag.xml'])(
+      'reads %s in where the guard keeps only what is the room’s own from this seat, as a piece is saved with it',
+      async (name) => {
+        vi.spyOn(ObjectStore.instance, 'get').mockReturnValue({
+          isLoadOk: () => true,
+          mayTakeRoomOwn: () => false,
+          reloadCheckStart: vi.fn(),
+          agreeInAdvance: vi.fn(),
+          reset: vi.fn(),
+        } as unknown as ReturnType<typeof ObjectStore.instance.get>);
+        const read: string[] = [];
+        const off = xmlLoaded$.subscribe((event) => read.push(event.xmlElement.tagName));
+
+        await FileArchiver.instance.load([new File(['<noted></noted>'], name, { type: 'text/xml' })]);
+        off();
+
+        expect(read).toEqual(['noted']);
+      }
+    );
+
     it('reads no playlists in beside a room whose load was declined', async () => {
       vi.spyOn(ObjectStore.instance, 'get').mockReturnValue({
         isLoadOk: () => false,
+        mayTakeRoomOwn: () => false,
         reloadCheckStart: vi.fn(),
         agreeInAdvance: vi.fn(),
         reset: vi.fn(),
@@ -1096,6 +1145,7 @@ describe('FileArchiver', () => {
     it('takes images even after a room load was declined', async () => {
       vi.spyOn(ObjectStore.instance, 'get').mockReturnValue({
         isLoadOk: () => false,
+        mayTakeRoomOwn: () => false,
         reloadCheckStart: vi.fn(),
         agreeInAdvance: vi.fn(),
         reset: vi.fn(),
