@@ -60,6 +60,7 @@ import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-act
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { UiImagePickerTileComponent } from '@axe/ui/components/image-picker-tile/image-picker-tile.component';
+import { UiListDetailComponent } from '@axe/ui/components/list-detail/list-detail.component';
 import { UiRangeNumberFieldComponent } from '@axe/ui/components/range-number-field/range-number-field.component';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
@@ -113,7 +114,6 @@ const WALLS: readonly WallField[] = [
   },
 ];
 
-import { UiListDetailComponent } from '@axe/ui/components/list-detail/list-detail.component';
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'game-table-setting',

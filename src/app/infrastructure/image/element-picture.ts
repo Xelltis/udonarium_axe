@@ -1,3 +1,5 @@
+import { isElementNode, isHtmlElement, isHtmlTag, isSvgElement } from '@axe/core/util/dom-node';
+
 /** How many times finer than the page lays it out an element is pictured. */
 const DETAIL = 2;
 
@@ -184,4 +186,3 @@ export async function pictureOfElement(element: HTMLElement, region?: PictureReg
     return null;
   }
 }
-import { isElementNode, isHtmlElement, isHtmlTag, isSvgElement } from '@axe/core/util/dom-node';

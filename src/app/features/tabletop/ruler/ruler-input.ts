@@ -1,3 +1,5 @@
+import { isElementNode } from '@axe/core/util/dom-node';
+
 /** What laying a ruler with the pointer needs of the ruler. */
 export interface RulerHands {
   inHand(): boolean;
@@ -87,4 +89,3 @@ export function handRulerPressesOn(root: HTMLElement, ruler: RulerHands): () => 
     document.removeEventListener('keydown', onKey);
   };
 }
-import { isElementNode } from '@axe/core/util/dom-node';

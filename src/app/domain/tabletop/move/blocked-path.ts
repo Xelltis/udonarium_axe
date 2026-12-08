@@ -1,9 +1,9 @@
+import { unturnedPoint } from '@axe/domain/tabletop/terrain-box';
+
 export interface MovePoint {
   x: number;
   y: number;
 }
-
-import { unturnedPoint } from '@axe/domain/tabletop/terrain-box';
 
 /** The ground a piece may not walk onto, squared up to the table unless it is turned. */
 export interface MoveBlock {

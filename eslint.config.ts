@@ -195,6 +195,12 @@ const NO_DOM_INSTANCEOF = {
     'DOMの型をinstanceofで見分けない（別ウィンドウの節とイベントは偽になる）。core/util/dom-nodeのisElementNode・isHtmlTag・isMouseEventなどで聞く',
 };
 
+const NO_LATE_IMPORT = {
+  selector:
+    'Program > :not(ImportDeclaration, ExportAllDeclaration, ExportNamedDeclaration[source]) ~ ImportDeclaration',
+  message: 'importはファイルの先頭にまとめる（途中や末尾に置くと、何に依存するかを先頭だけで読めない）',
+};
+
 /* no-restricted-imports does not look at import(), so a lazy import outside the ledger is caught by
    its source instead (`\x2F` is a slash, which an esquery regex may not hold). panels opens every
    feature's panel lazily by design, and is left out of this. A later block overrides the same rule,
@@ -227,7 +233,13 @@ const FEATURE_RULES = Object.entries(FEATURE_DEPENDENCIES).flatMap(([feature, al
             ],
           },
         ],
-        'no-restricted-syntax': ['error', ...lazyImports, NO_SYNCED_SINGLETON_INJECT, NO_DOM_INSTANCEOF],
+        'no-restricted-syntax': [
+          'error',
+          ...lazyImports,
+          NO_SYNCED_SINGLETON_INJECT,
+          NO_DOM_INSTANCEOF,
+          NO_LATE_IMPORT,
+        ],
       },
     },
     {
@@ -240,6 +252,7 @@ const FEATURE_RULES = Object.entries(FEATURE_DEPENDENCIES).flatMap(([feature, al
           NO_SINGLETON_INSTANCE,
           NO_SYNCED_SINGLETON_INJECT,
           NO_DOM_INSTANCEOF,
+          NO_LATE_IMPORT,
         ],
       },
     },
@@ -320,17 +333,25 @@ export default defineConfig([
   {
     files: ['src/app/**/*.ts'],
     ignores: ['src/app/**/*.spec.ts', 'src/app/testing/**/*.ts'],
-    rules: { 'no-restricted-syntax': ['error', NO_DOM_INSTANCEOF] },
+    rules: { 'no-restricted-syntax': ['error', NO_DOM_INSTANCEOF, NO_LATE_IMPORT] },
   },
   {
     files: ['src/app/{application,ui,composition}/**/*.ts', 'src/app/*.ts'],
     ignores: ['src/app/**/*.spec.ts'],
-    rules: { 'no-restricted-syntax': ['error', NO_SYNCED_SINGLETON_INJECT, NO_DOM_INSTANCEOF] },
+    rules: { 'no-restricted-syntax': ['error', NO_SYNCED_SINGLETON_INJECT, NO_DOM_INSTANCEOF, NO_LATE_IMPORT] },
   },
   {
     files: [`src/app/{application,ui,composition}/**/${ANGULAR_CLASS_FILES}`],
     ignores: ['src/app/**/*.spec.ts'],
-    rules: { 'no-restricted-syntax': ['error', NO_SINGLETON_INSTANCE, NO_SYNCED_SINGLETON_INJECT, NO_DOM_INSTANCEOF] },
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        NO_SINGLETON_INSTANCE,
+        NO_SYNCED_SINGLETON_INJECT,
+        NO_DOM_INSTANCEOF,
+        NO_LATE_IMPORT,
+      ],
+    },
   },
   ...FEATURE_RULES,
   /* composition root: may depend on every layer (features included).
