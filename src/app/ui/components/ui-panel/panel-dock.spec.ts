@@ -14,7 +14,13 @@ import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { PanelBox, PanelService } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
-import { DOCK_FOLDED_PX, DOCK_SLOT_LEAST_PX, DOCK_STOWED_PX, pulledOffCorner } from '@axe/domain/ui/panel-dock';
+import {
+  DOCK_FOLDED_PX,
+  DOCK_SLOT_LEAST_PX,
+  DOCK_STOWED_PX,
+  dockMarkBox,
+  pulledOffCorner,
+} from '@axe/domain/ui/panel-dock';
 import { DOCKING_PROVIDERS, dockingAtHand } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { PanelDocker, STOWED_ATTRIBUTE } from '@axe/ui/components/panel-dock-layer/panel-docker';
@@ -199,6 +205,24 @@ describe('a panel docked at a side of the screen', () => {
       expect(byMiddle.frame.instance.docking()).toBeNull();
       expect(short.frame.instance.docking()).toBeNull();
       expect(dock.docked()).toBe(false);
+    });
+
+    it('moves a panel nudged where its bar was taken up in the mark at the middle of the top, and docks one carried into it', () => {
+      const top = dockMarkBox('top', SCREEN);
+      const inMark = { x: top.left + top.width / 2, y: top.top + top.height / 2 };
+      const nudged = openFrame('Chat');
+      const leftAndBack = openFrame('Roster');
+      const carried = openFrame('Sheet');
+
+      carry(nudged.frame, [{ x: inMark.x + 6, y: inMark.y + 2 }], inMark);
+      expect(nudged.frame.instance.docking()).toBeNull();
+
+      carry(leftAndBack.frame, [{ x: inMark.x, y: 300 }, inMark], inMark);
+      carry(carried.frame, [{ x: inMark.x, y: 300 }, inMark]);
+      expect([leftAndBack.frame.instance.docking()?.spot.side, carried.frame.instance.docking()?.spot.side]).toEqual([
+        'top',
+        'top',
+      ]);
     });
 
     it('folds a panel let go of on a bar at the edge into that frame, rather than docking it', () => {

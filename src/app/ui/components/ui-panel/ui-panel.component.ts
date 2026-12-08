@@ -615,7 +615,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     const docking = this.docking();
     this.grip = docking ? pointerOf(event) : null;
     this.dragFrom = docking?.before ?? this.restingBox();
-    this.panelDrag.begin(this, () => this.floatingBox());
+    this.panelDrag.begin(this, () => this.floatingBox(), pointerOf(event) ?? undefined);
   }
 
   /**

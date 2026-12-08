@@ -2,7 +2,14 @@ import { inject, Injectable, signal } from '@angular/core';
 import { PanelFrame, type PanelSize } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { findDropZone, PanelDropZone } from '@axe/application/ui/panel-drag-helpers';
-import type { DockLanding, DockPlace } from '@axe/domain/ui/panel-dock';
+import {
+  DOCK_SIDES,
+  type DockLanding,
+  dockMarkAt,
+  type DockPlace,
+  type DockSide,
+  dockSideAt,
+} from '@axe/domain/ui/panel-dock';
 
 /** A frame, as far as a drag is concerned: where it may be dropped on, and what it holds. */
 export interface PanelDropFrame extends PanelFrame {
@@ -67,6 +74,8 @@ export class PanelDragService {
    * it is laid out at; null while nothing is, or while what is carried may not be docked.
    */
   readonly carrying = signal<PanelCarried | null>(null);
+  /** The mark at an edge the pointer took what is carried up in and has not left since; null otherwise. */
+  private markTakenUpIn: DockSide | null = null;
 
   /** Offers a frame as somewhere to drop on. Returns the way to take the offer back. */
   register(frame: PanelDropFrame): () => void {
@@ -83,8 +92,11 @@ export class PanelDragService {
    * Only the held frame moves while a drag is on, so the boxes it may land on are measured
    * once here rather than on every stir of the pointer. `size` says how large the panel carried is,
    * as one name carried out of a row is not as large as its frame; the frame's own size otherwise.
+   * `from` is where the pointer took it up, whose mark at an edge is not aimed at until the pointer
+   * has left it (see `aimed`).
    */
-  begin(frame: PanelDropFrame, size?: () => PanelSize): void {
+  begin(frame: PanelDropFrame, size?: () => PanelSize, from?: { x: number; y: number }): void {
+    this.takenUpAt(from);
     this.held.set(frame);
     this.target.set(null);
     this.dockAim.set(null);
@@ -111,7 +123,7 @@ export class PanelDragService {
     if (!this.held()) return;
     const over = findDropZone({ x, y }, this.offered)?.frame ?? null;
     const driver = this.carriedSize ? this.dock.driver() : null;
-    const atEdge = driver?.landingAt(x, y) ?? null;
+    const atEdge = this.aimed(driver?.landingAt(x, y) ?? null, x, y);
     const amongDocked = atEdge && !atEdge.join && over?.docking()?.spot.side === atEdge.side;
     const found = amongDocked ? null : over;
     const landing = found ? null : atEdge;
@@ -123,11 +135,13 @@ export class PanelDragService {
   }
 
   /**
-   * Starts carrying a tool that may be docked, as large as `size` says. Only one thing is carried at
-   * a time, so a panel carried before is let go of first.
+   * Starts carrying a tool that may be docked, as large as `size` says, taken up with the pointer at
+   * `from` as `begin` is. Only one thing is carried at a time, so a panel carried before is let go of
+   * first.
    */
-  beginTool(size: () => PanelSize): void {
+  beginTool(size: () => PanelSize, from?: { x: number; y: number }): void {
     this.cancel();
+    this.takenUpAt(from);
     this.carriedTool = size;
     this.carrying.set({ tool: size() });
     void this.dock.load();
@@ -138,7 +152,7 @@ export class PanelDragService {
     const carried = this.carriedTool;
     if (!carried) return;
     const size = carried();
-    const landing = this.dock.driver()?.landingAt(x, y, size) ?? null;
+    const landing = this.aimed(this.dock.driver()?.landingAt(x, y, size) ?? null, x, y);
     this.dockAim.set(landing && !landing.join ? { landing, size, tool: true } : null);
   }
 
@@ -157,6 +171,28 @@ export class PanelDragService {
     return landing;
   }
 
+  /**
+   * Notes the mark at an edge the pointer took what is carried up in, as a toolbar standing at the
+   * middle of the top is taken hold of inside the top mark.
+   */
+  private takenUpAt(from: { x: number; y: number } | undefined): void {
+    this.markTakenUpIn = from ? dockMarkAt(from.x, from.y, DOCK_SIDES, this.dock.screen()) : null;
+  }
+
+  /**
+   * A landing as aimed at with the pointer here: none by the mark the pointer took what is carried up
+   * in until the pointer has left it, so that what is nudged where it stands at the middle of an edge
+   * is moved rather than docked there. A landing right at the edge itself (`dockSideAt`) is aimed at
+   * as ever, and the mark is aimed at as any other once the pointer comes into it again.
+   */
+  private aimed(landing: DockLanding | null, x: number, y: number): DockLanding | null {
+    const screen = this.dock.screen();
+    const held = this.markTakenUpIn;
+    if (held && dockMarkAt(x, y, [held], screen) !== held) this.markTakenUpIn = null;
+    if (!landing || !this.markTakenUpIn || landing.side !== this.markTakenUpIn) return landing;
+    return dockSideAt(x, screen.width, y, screen.height) === landing.side ? landing : null;
+  }
+
   /** Abandons the drag without dropping the panel anywhere. */
   cancel(): void {
     this.held.set(null);
@@ -165,6 +201,7 @@ export class PanelDragService {
     this.offered = [];
     this.carriedSize = null;
     this.carriedTool = null;
+    this.markTakenUpIn = null;
     this.carrying.set(null);
   }
 }

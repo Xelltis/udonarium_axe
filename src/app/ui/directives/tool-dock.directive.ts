@@ -316,7 +316,7 @@ export class ToolDockDirective implements DockTool {
     this.carrying.set(true);
     this.grip = docking ? pointerOf(event) : null;
     this.dragFrom = docking?.before ?? this.restingBox();
-    this.panelDrag.beginTool(() => this.floatingSize());
+    this.panelDrag.beginTool(() => this.floatingSize(), pointerOf(event) ?? undefined);
   }
 
   /**

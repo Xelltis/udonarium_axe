@@ -12,7 +12,7 @@ import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
-import { DOCK_COLUMN_LEAST_PX, DOCK_SLOT_LEAST_PX } from '@axe/domain/ui/panel-dock';
+import { DOCK_COLUMN_LEAST_PX, DOCK_SLOT_LEAST_PX, dockMarkBox } from '@axe/domain/ui/panel-dock';
 import { DOCKING_PROVIDERS, dockingAtHand, dockStandIns } from '@axe/testing/docked-stand-ins';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { DOCKED_TOOL_ATTRIBUTE, ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
@@ -135,6 +135,17 @@ describe('ToolDockDirective', () => {
     expect(tool().style.width).toBe('');
     expect(tool().getAttribute(DOCKED_TOOL_ATTRIBUTE)).toBe('left');
     expect(tool().style.getPropertyValue('--axe-tool-layer')).toBe('100');
+  });
+
+  it('moves a tool nudged where it was taken up in the mark at the middle of the top, as a toolbar at home there is, and docks one carried into it', async () => {
+    const top = dockMarkBox('top', SCREEN);
+    const inMark = { x: top.left + top.width / 2, y: top.top + top.height / 2 };
+
+    await carry(inMark, { x: inMark.x + 6, y: inMark.y + 2 });
+    expect(directives().toolDock.docking()).toBeNull();
+
+    await carry({ x: FLOATING.left + 10, y: FLOATING.top + 10 }, inMark);
+    expect(directives().toolDock.docking()?.spot.side).toBe('top');
   });
 
   it('docks the tool in a band as high as it is laid out, at its own width from the left', async () => {
