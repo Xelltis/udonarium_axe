@@ -1194,4 +1194,52 @@ describe('Config', () => {
       }
     });
   });
+
+  describe('the limits the room puts on its players and guests through a load', () => {
+    const limitsNow = () => [
+      Config.instance.plOwnPiecesOnly,
+      Config.instance.boardByMaster,
+      Config.instance.plMakesNothing,
+      Config.instance.guestReactions,
+    ];
+
+    afterEach(() => {
+      Config.instance.plOwnPiecesOnly = false;
+      Config.instance.boardByMaster = false;
+      Config.instance.plMakesNothing = false;
+      Config.instance.guestReactions = false;
+      Config.instance.pieceGaugeNames = '';
+    });
+
+    it('stay as they stand through the config.xml of a room saved before there were any', () => {
+      Config.instance.plOwnPiecesOnly = true;
+      Config.instance.boardByMaster = true;
+      Config.instance.guestReactions = true;
+
+      ObjectSerializer.instance.parseXml('<config identifier="Config" _pieceGaugeNames="HP"></config>');
+
+      expect(limitsNow()).toEqual([true, true, false, true]);
+      expect(Config.instance.pieceGaugeNames).toBe('HP');
+    });
+
+    it('take those a saved room has on, and keep the others as they stand', () => {
+      Config.instance.plOwnPiecesOnly = true;
+
+      ObjectSerializer.instance.parseXml('<config identifier="Config" _plMakesNothing="1"></config>');
+
+      expect(limitsNow()).toEqual([true, false, true, false]);
+    });
+
+    it('come back as saved through a save and a load', () => {
+      Config.instance.boardByMaster = true;
+      Config.instance.plMakesNothing = true;
+      const xml = ObjectSerializer.instance.toXml(Config.instance);
+      Config.instance.boardByMaster = false;
+      Config.instance.plMakesNothing = false;
+
+      ObjectSerializer.instance.parseXml(xml);
+
+      expect(limitsNow()).toEqual([false, true, true, false]);
+    });
+  });
 });

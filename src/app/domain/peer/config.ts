@@ -1,5 +1,6 @@
 import { VolumeType } from '@axe/core/storage/audio-output';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
+import type { ObjectContext } from '@axe/core/sync/game-object';
 import { InnerXml } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import {
@@ -702,15 +703,33 @@ export class Config extends withRuleAnswers() implements InnerXml {
   /**
    * Loading a saved room copies the saved settings onto the room's existing config and discards this copy.
    *
-   * This keeps a single config in the room rather than adding a second one from the save file.
+   * This keeps a single config in the room rather than adding a second one from the save file. The
+   * limits the room puts on its players and guests stay as they stand where the file says nothing of
+   * them, as a room saved before there were any says nothing: a game master who loads such a room in
+   * the middle of a game keeps the players to what they were kept to. A room is saved with a limit only
+   * while it is on, so a load turns a limit on and never off.
    */
   override parseInnerXml(element: Element) {
     const context = Config.instance.toContext();
-    context.syncData = this.toContext().syncData;
+    const loaded = this.toContext().syncData;
+    keepUnsaidPlayLimits(context.syncData, loaded);
+    context.syncData = loaded;
     Config.instance.apply(context);
     Config.instance.update();
 
     super.parseInnerXml.apply(Config.instance, [element]);
     this.destroy();
+  }
+}
+
+/** The attributes a room keeps its play limits in (see `PlayLimits`). */
+const PLAY_LIMIT_ATTRIBUTES = ['_plOwnPiecesOnly', '_boardByMaster', '_plMakesNothing', '_guestReactions'] as const;
+
+/** Writes into the settings read in each play limit the room has that they say nothing of. */
+function keepUnsaidPlayLimits(standing: ObjectContext['syncData'], loaded: ObjectContext['syncData']): void {
+  const kept = (standing['attributes'] ?? {}) as Record<string, unknown>;
+  const said = (loaded['attributes'] ??= {}) as Record<string, unknown>;
+  for (const name of PLAY_LIMIT_ATTRIBUTES) {
+    if (said[name] === undefined && kept[name] !== undefined) said[name] = kept[name];
   }
 }
