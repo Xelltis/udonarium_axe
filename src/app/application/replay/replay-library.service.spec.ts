@@ -30,6 +30,7 @@ import {
   ReplayEventKind,
   type ReplayManifest,
 } from '@axe/domain/replay/replay-event';
+import { REPLAY_CAUGHT_UP_FLAG } from '@axe/domain/replay/replay-event-category';
 import { REPLAY_PASSING_NAMES_SINCE_FORMAT } from '@axe/domain/replay/replay-event-category';
 import { decodeReplayKeyframe, encodeReplayKeyframe } from '@axe/domain/replay/replay-keyframe';
 import { mayNameReplayThing } from '@axe/domain/replay/replay-read-back';
@@ -484,6 +485,29 @@ describe('ReplayLibraryService', () => {
     expect(loaded.events.map((e) => e.seq)).toEqual([1, 2, 4]);
     expect(loaded.manifest?.roomName).toBe('第一夜');
     expect((await store.listKeyframes(importedId!)).map((k) => k.seq)).toEqual([0, 2]);
+  });
+
+  it('counts in a recording it takes in only the lines told, not the changes kept for the board alone', async () => {
+    const id = (await store.createRecording({ roomName: manifest.roomName, startedAt: manifest.startedAt }))!;
+    const caughtUp: ReplayEvent = {
+      ...event(2),
+      kind: ReplayEventKind.ObjectUpdate,
+      detail: { [REPLAY_CAUGHT_UP_FLAG]: true },
+    };
+    const bytes = encodeReplayEvents([event(1), caughtUp]);
+    await store.appendChunk({ recordingId: id, index: 0, seqStart: 1, seqEnd: 2, eventCount: 1, bytes });
+    await store.updateRecording(id, { manifest: encodeReplayManifest(manifest) });
+    const zipSpy = vi.spyOn(archiver, 'createZipBlobAsync').mockResolvedValue(new Blob(['zip']));
+    vi.spyOn(archiver, 'load').mockResolvedValue({ dataRead: true, images: [], audios: [], models: [] });
+    await service.export((await store.getRecording(id))!, false);
+    const files = zipSpy.mock.calls[0][0] as File[];
+    const entries = files.map((file) => ({ name: file.name, type: file.type, blob: file as Blob }));
+    vi.spyOn(archiver, 'readZipEntriesAsync').mockResolvedValue(entries);
+
+    const importedId = await service.import(new File(['zip'], 'replay.zip'));
+
+    const counts = (await store.listChunks(importedId!)).map((chunk) => chunk.eventCount);
+    expect(counts.reduce((sum, count) => sum + count, 0)).toBe(1);
   });
 
   it('bundles only the assets the recording uses', async () => {

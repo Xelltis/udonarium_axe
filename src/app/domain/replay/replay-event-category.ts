@@ -90,10 +90,26 @@ export function replayEventCategory(event: ReplayEvent): ReplayEventCategory {
 
 /**
  * Whether the viewer is shown the event as one of the session's lines, as the player stops on and
- * the log lists: one they may see, and no part of a piece or line kept to the board.
+ * the log lists: one they may see, and told as a line ({@link isToldReplayEvent}).
  */
 export function isShownReplayEvent(event: ReplayEvent, viewer: ReplayViewer): boolean {
-  return canViewReplayEvent(event, viewer) && replayEventCategory(event) !== ReplayEventCategory.Hidden;
+  return canViewReplayEvent(event, viewer) && isToldReplayEvent(event);
+}
+
+/**
+ * Whether an event is told as one of the session's lines to whoever may see it, rather than kept for
+ * the board alone, as the parts arriving with a piece and a change kept to rebuild the board are.
+ */
+export function isToldReplayEvent(event: ReplayEvent): boolean {
+  return replayEventCategory(event) !== ReplayEventCategory.Hidden;
+}
+
+/**
+ * How many of a run of events are told as lines ({@link isToldReplayEvent}): the count a recording
+ * goes by, as the recording pill shows it while it is made and the list of recordings once it is kept.
+ */
+export function countToldReplayEvents(events: readonly ReplayEvent[]): number {
+  return events.reduce((count, event) => (isToldReplayEvent(event) ? count + 1 : count), 0);
 }
 
 /** Whether a chat line was written by the tool rather than by anyone at the table, as the chat itself tells them apart. */

@@ -736,7 +736,7 @@ describe('ReplayRecorderService', () => {
       expect(replayEventCategory(event)).toBe(ReplayEventCategory.Hidden);
     });
 
-    it('is kept, and left out of the count of lines the recording pill shows', async () => {
+    it('is kept, and left out of the count of lines, on the recording pill and in the recording kept alike', async () => {
       const piece = GameCharacter.create('斥候', 1, '');
       await service.start();
       vi.advanceTimersByTime(REPLAY_BASELINE_GRACE_MS);
@@ -748,6 +748,7 @@ describe('ReplayRecorderService', () => {
       const kept = store.allEvents().map((event) => replayEventCategory(event));
       expect(kept).toEqual([ReplayEventCategory.Hidden, ReplayEventCategory.Board]);
       expect(service.eventCount()).toBe(1);
+      expect(store.chunks.reduce((count, chunk) => count + chunk.eventCount, 0)).toBe(1);
     });
 
     it('keeps a bare change to a part of such a piece too', async () => {

@@ -23,6 +23,7 @@ import {
   encodeReplayManifest,
 } from '@axe/domain/replay/replay-codec';
 import type { ReplayEvent, ReplayManifest } from '@axe/domain/replay/replay-event';
+import { countToldReplayEvents } from '@axe/domain/replay/replay-event-category';
 import {
   flagReplayParts,
   REPLAY_PARTS_FLAGGED_SINCE_FORMAT,
@@ -262,7 +263,7 @@ export class ReplayLibraryService {
         index: index++,
         seqStart: events[0].seq,
         seqEnd: events[events.length - 1].seq,
-        eventCount: events.length,
+        eventCount: countToldReplayEvents(events),
         bytes,
       });
     }

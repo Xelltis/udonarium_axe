@@ -134,6 +134,7 @@ export interface ReplayChunkMeta {
   index: number;
   seqStart: number;
   seqEnd: number;
+  /** How many of its events are told as the session's lines (`countToldReplayEvents`). */
   eventCount: number;
   byteSize: number;
 }

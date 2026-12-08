@@ -21,6 +21,7 @@ import {
   stepReplayEvents,
 } from '@axe/domain/replay/replay-edit';
 import { REPLAY_FORMAT_VERSION, type ReplayEvent, type ReplayManifest } from '@axe/domain/replay/replay-event';
+import { countToldReplayEvents } from '@axe/domain/replay/replay-event-category';
 import { encodeReplayKeyframe, type ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
 import { applyReplayEvents } from '@axe/domain/replay/replay-patch';
 
@@ -267,7 +268,7 @@ export class ReplayEditorService {
         index: written.length,
         seqStart: slice[0].seq,
         seqEnd: slice[slice.length - 1].seq,
-        eventCount: slice.length,
+        eventCount: countToldReplayEvents(slice),
         byteSize: bytes.byteLength,
       };
       written.push(chunk);

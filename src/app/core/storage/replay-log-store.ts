@@ -3,6 +3,7 @@ export interface ReplayRecordingMeta {
   roomName: string;
   startedAt: number;
   endedAt: number | null;
+  /** How many of its events are told as the session's lines; those kept for the board alone are not counted. */
   eventCount: number;
   byteSize: number;
 }
@@ -21,6 +22,7 @@ export interface ReplayChunkInput {
   index: number;
   seqStart: number;
   seqEnd: number;
+  /** How many of its events are told as the session's lines; those kept for the board alone are not counted. */
   eventCount: number;
   bytes: Uint8Array;
 }
