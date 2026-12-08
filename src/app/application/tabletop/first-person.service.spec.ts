@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
@@ -22,7 +23,7 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
 import { LightPreset } from '@axe/domain/tabletop/vision-types';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
-import { vi } from 'vitest';
+import { onTestFinished, vi } from 'vitest';
 
 const GRID = 50;
 
@@ -717,6 +718,25 @@ describe('FirstPersonService', () => {
       service().enterSeat(piece.identifier);
 
       expect(service().forced()).toBe(false);
+      expect(service().canWalk()).toBe(true);
+    });
+  });
+
+  describe('while a recording is open', () => {
+    it('keeps every seat, the game master too, from walking, and lets it walk once the recording is shut', async () => {
+      const recording = TestBed.inject(ReplayStateService).playbackSignals().recordingId;
+      onTestFinished(() => recording.set(null));
+      becomeGameMaster();
+      const piece = pieceAt(5, 5, 90);
+      service().enterSeat(piece.identifier);
+      expect(service().canWalk()).toBe(true);
+
+      recording.set(7);
+      expect(service().canWalk()).toBe(false);
+      expect(await service().walk('forward')).toBe(false);
+      expect(piece.location.x).toBe(5 * GRID);
+
+      recording.set(null);
       expect(service().canWalk()).toBe(true);
     });
   });

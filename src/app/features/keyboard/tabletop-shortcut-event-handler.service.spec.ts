@@ -3,6 +3,7 @@ import { ActiveCharacterService } from '@axe/application/character/active-charac
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
+import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -485,6 +486,22 @@ describe('TabletopShortcutEventHandlerService', () => {
 
       expect(piece.targeted).toBe(false);
       expect(event.defaultPrevented).toBe(false);
+    });
+
+    it('takes none while a recording’s board is shown in place of the table, and takes them again once it is gone', () => {
+      const boardMode = TestBed.inject(ReplayStateService).playbackSignals().boardMode;
+      onTestFinished(() => boardMode.set(false));
+      const piece = GameCharacter.create('一', 1, '');
+      pick(piece);
+
+      boardMode.set(true);
+      const event = press('t');
+      expect([piece.targeted, event.defaultPrevented]).toEqual([false, false]);
+
+      boardMode.set(false);
+      press('t');
+      expect(piece.targeted).toBe(true);
+      piece.destroy();
     });
 
     it('leaves them to a field or panel that has the focus', () => {
