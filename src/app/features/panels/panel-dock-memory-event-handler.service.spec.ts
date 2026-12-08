@@ -58,6 +58,8 @@ describe('PanelDockMemoryEventHandlerService', () => {
   const applying = signal<string | null>(null);
   const allowed = signal(true);
   const stowed = signal<readonly DockSide[]>([]);
+  const holding = signal<readonly DockSide[]>([]);
+  const holdsPanel = (side: DockSide) => holding().includes(side);
   const isStowed = (side: DockSide) => stowed().includes(side);
   const stow = vi.fn((side: DockSide) => stowed.update((sides) => [...sides, side]));
   const driver = {
@@ -88,6 +90,7 @@ describe('PanelDockMemoryEventHandlerService', () => {
     applying.set(null);
     allowed.set(true);
     stowed.set([]);
+    holding.set([]);
     stow.mockClear();
     fetched.set(driver);
     driver.setColumn.mockClear();
@@ -95,7 +98,7 @@ describe('PanelDockMemoryEventHandlerService', () => {
     TestBed.configureTestingModule({});
     TestBed.overrideProvider(PanelService, { useValue: { standingPanels: () => standing() } });
     TestBed.overrideProvider(PanelDockService, {
-      useValue: { driver: fetched, load, asked, tools, allowed, isStowed, stow },
+      useValue: { driver: fetched, load, asked, tools, allowed, isStowed, stow, holdsPanel },
     });
     TestBed.overrideProvider(PanelLayoutService, { useValue: { applying } });
   });
@@ -188,11 +191,22 @@ describe('PanelDockMemoryEventHandlerService', () => {
   it('leaves the column as wide as it is where the side holds a panel already, and shares it as remembered', () => {
     remembering({ panels: { chatWindow: CHAT }, tools: {} });
     asked.set({ left: 0, right: 420, top: 0, bottom: 0 });
+    holding.set(['right']);
     start();
 
     stand(new FakePanel('chatWindow'));
 
     expect(driver.setColumn).toHaveBeenCalledWith('right', 420, CHAT.shares);
+  });
+
+  it('draws the column as wide as it was remembered where only tools stand at the side, whose width is their own', () => {
+    remembering({ panels: { chatWindow: CHAT }, tools: {} });
+    asked.set({ left: 0, right: 64, top: 0, bottom: 0 });
+    start();
+
+    stand(new FakePanel('chatWindow'));
+
+    expect(driver.setColumn).toHaveBeenCalledWith('right', CHAT.columnWidth, CHAT.shares);
   });
 
   it('shares the edge as remembered again as each panel remembered there comes, one after another', async () => {

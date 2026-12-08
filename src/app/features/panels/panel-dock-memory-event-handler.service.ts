@@ -123,7 +123,9 @@ export class PanelDockMemoryEventHandlerService {
 
   /**
    * Docks the panels and tools come again where they were remembered as they came, once the docking
-   * code is at hand. Each is then seen as it stands, docked or not.
+   * code is at hand. Each is then seen as it stands, docked or not. A panel's column is drawn as wide
+   * as it was remembered, unless a panel stands at that side already, whose column it joins as it is;
+   * tools standing there alone do not count, as their own width is not the column's.
    */
   private async bringBack(
     panels: readonly (StandingPanel & { readonly kept: KeptPanelDock })[],
@@ -133,7 +135,7 @@ export class PanelDockMemoryEventHandlerService {
     for (const { panel, frame, kept } of panels) {
       this.comingBack.delete(panel);
       if (!driver || frame.docking() || frame.heldPanels().length !== 1) continue;
-      const asked = this.dock.asked()[kept.side];
+      const asked = this.dock.holdsPanel(kept.side) ? this.dock.asked()[kept.side] : 0;
       if (!frame.dockAt({ side: kept.side, place: kept.slot })) continue;
       const width = asked > 0 ? asked : Math.max(dockLeastAt(kept.side), kept.columnWidth);
       driver.setColumn(kept.side, width, kept.shares);
