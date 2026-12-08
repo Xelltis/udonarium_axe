@@ -275,6 +275,23 @@ describe('HotbarBarComponent', () => {
     expect(cellsOf()[5].actor).toBeNull();
   });
 
+  it('leaves its cells as they are while a piece no slot names crosses the table, and draws them again once it is renamed', async () => {
+    ownedCharacter('術者');
+    const bound = await settledCharacter('斥候');
+    const wanderer = await settledCharacter('放浪者');
+    bindSlot(bound, 6);
+    await fixture.whenStable();
+    const before = cellsOf();
+
+    wanderer.location = { ...wanderer.location, x: wanderer.location.x + 50 };
+    await fixture.whenStable();
+    expect(cellsOf()).toBe(before);
+
+    wanderer.name = '旅人';
+    await fixture.whenStable();
+    expect(cellsOf()).not.toBe(before);
+  });
+
   it('keeps a slot pointing at the piece it names while that piece is still in the room', () => {
     ownedCharacter('術者');
     const theirs = GameCharacter.create('ゴブリンA', 1, '');

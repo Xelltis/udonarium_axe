@@ -142,7 +142,7 @@ export class HotbarBarComponent {
     // A slot put anywhere on the bar is a slot added to the room, and that is what says so.
     this.objectChange.collectionOf(HotbarSlot.aliasName)();
 
-    const controllable = this.controllableCharacters();
+    const controllable = this.workable().pieces;
     return Array.from({ length: HOTBAR_SLOTS_PER_PAGE }, (_, slotIndex) => {
       const slot = hotbar?.slotAt(page, slotIndex) ?? null;
       if (slot) {
@@ -444,13 +444,22 @@ export class HotbarBarComponent {
     return `${(slotIndex + 1) % 10}`;
   }
 
-  /** The pieces this reader may work (`RolePermissionService.canTakeUp`), sifted once for the whole bar. */
-  private controllableCharacters(): GameCharacter[] {
-    this.objectChange.collectionOf(GameCharacter.aliasName)();
-    return this.objectStore
-      .getObjects<GameCharacter>(GameCharacter)
-      .filter((character) => this.permissions.canTakeUp(character));
-  }
+  /**
+   * The pieces this reader may work (`RolePermissionService.canTakeUp`), sifted once for the whole bar,
+   * with the names a slot finds them by. Sifting follows every piece, as anything about one may change
+   * who may work it, but what reads it is told only once the pieces or their names change, so a piece
+   * crossing the table leaves the cells as they are.
+   */
+  private readonly workable = computed(
+    () => {
+      this.objectChange.collectionOf(GameCharacter.aliasName)();
+      const pieces = this.objectStore
+        .getObjects<GameCharacter>(GameCharacter)
+        .filter((character) => this.permissions.canTakeUp(character));
+      return { pieces, names: pieces.map((piece) => piece.name) };
+    },
+    { equal: (a, b) => sameItems(a.pieces, b.pieces) && sameItems(a.names, b.names) }
+  );
 
   /**
    * Who a slot naming nobody acts as: the piece the chat is set to speak as, where the room still lets
@@ -476,7 +485,7 @@ export class HotbarBarComponent {
     // work it today. Only a piece that is gone lets the name find another one in its place.
     if (this.objectStore.get(slot.characterIdentifier) instanceof GameCharacter) return;
 
-    const found = findSlotActorAmong(slot, this.controllableCharacters());
+    const found = findSlotActorAmong(slot, this.workable().pieces);
     if (!found?.renamed) return;
 
     slot.characterIdentifier = found.character.identifier;
@@ -538,4 +547,8 @@ export class HotbarBarComponent {
     this.failing.show(slotIndex);
     this.failure.show(reason);
   }
+}
+
+function sameItems(a: readonly unknown[], b: readonly unknown[]): boolean {
+  return a.length === b.length && a.every((item, index) => item === b[index]);
 }
