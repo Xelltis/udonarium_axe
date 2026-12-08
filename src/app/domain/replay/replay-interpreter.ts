@@ -251,7 +251,7 @@ function describeChange(
     if (cutIn) return cutIn;
   }
   if (aliasName === JUKEBOX_ALIAS && before) {
-    const bgm = describeBgm(after, keys);
+    const bgm = describeBgm(before, after, keys);
     if (bgm) return bgm;
   }
   if (aliasName === VN_STAGE_ALIAS && before) {
@@ -407,9 +407,11 @@ function describeVnStage(
 /**
  * A change of the room's music: a sound effect played, a jingle come in over the music, which plays
  * once rather than going round, or the track changed, started or stopped. A jingle over is told by the
- * music going on after it, or by nothing where the music stays as it was.
+ * music going on after it where it does, and where the music stays as it was, by the jingle stopped,
+ * cut short or heard to its end alike (`liveJingleIn`), so that what plays the recording cuts it there.
  */
 function describeBgm(
+  before: SyncData,
   after: SyncData,
   keys: ReadonlySet<string>
 ): { kind: ReplayEventKind; detail: Record<string, unknown>; targetIdentifier?: string } | null {
@@ -427,7 +429,15 @@ function describeBgm(
       detail: { isPlaying: true, startTime: 0, once: true },
     };
   }
-  if (!hasChangedKey(keys, 'audioIdentifier') && !hasChangedKey(keys, 'isPlaying')) return null;
+  if (!hasChangedKey(keys, 'audioIdentifier') && !hasChangedKey(keys, 'isPlaying')) {
+    const over = liveJingleIn((name) => syncValueOf(before, name));
+    if (!over || liveJingleIn((name) => syncValueOf(after, name))) return null;
+    return {
+      kind: ReplayEventKind.MediaBgm,
+      targetIdentifier: over.identifier,
+      detail: { isPlaying: false, startTime: 0, once: true },
+    };
+  }
 
   return {
     kind: ReplayEventKind.MediaBgm,

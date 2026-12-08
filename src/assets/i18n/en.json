@@ -6226,6 +6226,7 @@
         "bgmStart": "{{actor}} put on {{target}}",
         "bgmStop": "{{actor}} stopped the music",
         "jingle": "{{actor}} played {{target}} as a jingle",
+        "jingleEnd": "The jingle {{target}} ended",
         "bgsStart": "{{actor}} started the ambience {{target}}",
         "bgsStop": "{{actor}} stopped the ambience {{target}}",
         "vnScene": "{{actor}} changed the scene to {{target}}",

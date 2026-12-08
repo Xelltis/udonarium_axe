@@ -6226,6 +6226,7 @@
         "bgmStart": "{{actor}}이(가) BGM을 {{target}}(으)로 바꿨습니다",
         "bgmStop": "{{actor}}이(가) BGM을 멈췄습니다",
         "jingle": "{{actor}}이(가) {{target}}을(를) 징글로 재생했습니다",
+        "jingleEnd": "징글 {{target}}이(가) 끝났습니다",
         "bgsStart": "{{actor}}이(가) 환경음 {{target}}을(를) 틀었습니다",
         "bgsStop": "{{actor}}이(가) 환경음 {{target}}을(를) 멈췄습니다",
         "vnScene": "{{actor}}이(가) 장면을 {{target}}(으)로 바꿨습니다",

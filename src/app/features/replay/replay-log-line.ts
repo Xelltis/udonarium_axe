@@ -233,7 +233,7 @@ export function toReplayLogLine(event: ReplayEvent, lookup: ReplayNameLookup, vi
     case ReplayEventKind.MediaSoundEffect:
       return line('soundEffect');
     case ReplayEventKind.MediaBgm:
-      if (detail['once'] === true) return line('jingle');
+      if (detail['once'] === true) return line(detail['isPlaying'] === true ? 'jingle' : 'jingleEnd');
       return line(detail['isPlaying'] === true ? 'bgmStart' : 'bgmStop');
     case ReplayEventKind.MediaBackgroundSound:
       return line(detail['isPlaying'] === true ? 'bgsStart' : 'bgsStop');

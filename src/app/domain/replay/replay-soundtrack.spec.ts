@@ -143,6 +143,24 @@ describe('buildReplaySoundtrack()', () => {
     expect(track.music[0].once).toBeUndefined();
   });
 
+  it('cuts a jingle where it was let go, over nothing', () => {
+    const track = buildReplaySoundtrack(
+      [
+        event(1, ReplayEventKind.MediaBgm, { isPlaying: true, startTime: 0, once: true }, 'fanfare'),
+        event(2, ReplayEventKind.MediaBgm, { isPlaying: false, startTime: 0, once: true }, 'fanfare'),
+      ],
+      storyboard(
+        [
+          [1, 1000],
+          [2, 4000],
+        ],
+        20_000
+      )
+    );
+
+    expect(track.music).toEqual([expect.objectContaining({ audioIdentifier: 'fanfare', startMs: 1000, endMs: 4000 })]);
+  });
+
   it('lays background sounds over the music and one another, each from its start to its stop', () => {
     const track = buildReplaySoundtrack(
       [

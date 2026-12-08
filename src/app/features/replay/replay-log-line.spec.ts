@@ -74,6 +74,13 @@ describe('toReplayLogLine()', () => {
     expect(jingle.key).toBe('feature.replay.line.jingle');
     expect(jingle.params['target']).toBe('ファンファーレ');
 
+    const over = toReplayLogLine(
+      event(ReplayEventKind.MediaBgm, { isPlaying: false, startTime: 0, once: true }, { targetId: 'fanfare' }),
+      { ...names, targetName: (identifier) => (identifier === 'fanfare' ? 'ファンファーレ' : identifier) }
+    );
+    expect(over.key).toBe('feature.replay.line.jingleEnd');
+    expect(over.params['target']).toBe('ファンファーレ');
+
     const track = toReplayLogLine(event(ReplayEventKind.MediaBgm, { isPlaying: true, startTime: 42 }), names);
     expect(track.key).toBe('feature.replay.line.bgmStart');
   });

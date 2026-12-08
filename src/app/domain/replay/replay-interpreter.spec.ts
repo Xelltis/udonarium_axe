@@ -599,6 +599,26 @@ describe('reading the music', () => {
     expect(draft?.targetIdentifier).toBe('town');
     expect(draft?.detail).toEqual({ isPlaying: true, startTime: 42 });
   });
+
+  it('reads a jingle let go with the music staying as it was as the jingle over, wherever it was cut', () => {
+    const sounding = { jingleAudioIdentifier: 'fanfare', jingleCount: 1, jingleResumes: false };
+    const over = (held: { audioIdentifier: string; startTime: number }) =>
+      interpretObjectChange({
+        aliasName: 'jukebox',
+        identifier: 'jukebox',
+        before: { ...held, isPlaying: false, ...sounding, jingleOver: held.audioIdentifier },
+        after: { ...held, isPlaying: false, ...sounding, jingleOver: held.audioIdentifier, jingleAudioIdentifier: '' },
+      });
+
+    for (const draft of [
+      over({ audioIdentifier: '', startTime: 0 }),
+      over({ audioIdentifier: 'town', startTime: 42 }),
+    ]) {
+      expect(draft?.kind).toBe(ReplayEventKind.MediaBgm);
+      expect(draft?.targetIdentifier).toBe('fanfare');
+      expect(draft?.detail).toEqual({ isPlaying: false, startTime: 0, once: true });
+    }
+  });
 });
 
 describe('reading the novel mode', () => {

@@ -6226,6 +6226,7 @@
         "bgmStart": "{{actor}} が BGM を {{target}} に変えた",
         "bgmStop": "{{actor}} が BGM を止めた",
         "jingle": "{{actor}} がジングル {{target}} を流した",
+        "jingleEnd": "ジングル {{target}} が終わった",
         "bgsStart": "{{actor}} が環境音 {{target}} を流した",
         "bgsStop": "{{actor}} が環境音 {{target}} を止めた",
         "vnScene": "{{actor}} が場面を {{target}} に切り替えた",
