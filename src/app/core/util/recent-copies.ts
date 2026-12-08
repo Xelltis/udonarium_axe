@@ -41,6 +41,11 @@ export class RecentCopies {
     return true;
   }
 
+  /** Gives up the making of a copy under a key that could not be made, so that it may be begun again. */
+  abandon(key: string): void {
+    this.making.delete(key);
+  }
+
   /**
    * Keeps a copy made under a key, as used just now, and lets go of the copies used least lately past
    * the limit, each given to `release` as it goes, but for those still in use.

@@ -1,7 +1,9 @@
+import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   MOST_PICTURE_COPIES,
   PICTURE_COPY_IN_USE_MS,
+  PICTURE_COPY_RETRY_MS,
   PictureCopiesService,
 } from '@axe/application/media/picture-copies.service';
 
@@ -53,14 +55,30 @@ describe('PictureCopiesService', () => {
     expect(copies.copyOf('shown-0', () => Promise.resolve(null))).toBe('blob:shown-0');
   });
 
-  it('keeps a copy that could not be made as nothing, and does not ask for it again', async () => {
+  it('leaves a copy that could not be made as nothing for a while, then has it asked for and tried again', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(0);
     const copies = TestBed.inject(PictureCopiesService);
-    const make = vi.fn(() => Promise.resolve(null));
+    const make = vi.fn<() => Promise<string | null>>(() => Promise.resolve(null));
+    make.mockImplementationOnce(() => Promise.reject(new Error('not loaded'))).mockResolvedValueOnce(null);
+    const asked = computed(() => copies.copyOf('slow', make));
 
-    copies.copyOf('broken', make);
+    expect(asked()).toBe('');
+    await made();
+    vi.advanceTimersByTime(PICTURE_COPY_RETRY_MS - 1);
+    expect(asked()).toBe('');
+    expect(make).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(1);
+    expect(asked()).toBe('');
+    expect(make).toHaveBeenCalledTimes(2);
     await made();
 
-    expect(copies.copyOf('broken', make)).toBe('');
-    expect(make).toHaveBeenCalledTimes(1);
+    make.mockResolvedValue('blob:slow');
+    vi.advanceTimersByTime(PICTURE_COPY_RETRY_MS);
+    asked();
+    await made();
+    expect(asked()).toBe('blob:slow');
+    expect(make).toHaveBeenCalledTimes(3);
   });
 });
