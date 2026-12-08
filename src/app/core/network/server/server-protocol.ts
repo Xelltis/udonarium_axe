@@ -15,7 +15,7 @@
  * hello at another version is refused with protocol-mismatch. Each time it is raised, whether the
  * version before it goes on SPOKEN_PROTOCOL_VERSIONS is decided by hand.
  */
-export const PROTOCOL_VERSION = 7;
+export const PROTOCOL_VERSION = 8;
 
 /**
  * The versions this client says hello at, newest first: PROTOCOL_VERSION, then the older ones it may
@@ -26,8 +26,12 @@ export const PROTOCOL_VERSION = 7;
  * server of either version. A version whose envelopes or events differ never goes on, and nothing
  * steps down to the version before by itself. What needs a newer server than the one the seat got in
  * at is in SERVER_FEATURE_VERSIONS (`protocol-versions`), and is kept from the reader there.
+ *
+ * Version 7 is on: version 8 changed no envelope or event, only what the server shows each seat and
+ * lets through, and added the limits on the stamps a guest puts on lines, which only a server of 8
+ * keeps and only one of 8 is offered guest reactions by (`guestReactions`).
  */
-export const SPOKEN_PROTOCOL_VERSIONS: readonly number[] = [PROTOCOL_VERSION];
+export const SPOKEN_PROTOCOL_VERSIONS: readonly number[] = [PROTOCOL_VERSION, 7];
 
 /** The room server's own peer id, a shape no client id can take. */
 export const AUTHORITY_PEER_ID = '@authority';

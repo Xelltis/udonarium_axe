@@ -150,7 +150,8 @@ SkyWayとは次の3点で動きが変わる。
 3. サーバーの言葉は版より強い。`AUTHORITATIVE_OBJECT`は版を見ずに受け入れて削除の印も外し、その席がしてはいけない変更を戻すときと、見えるようになった物を渡すときに届く。
    `WITHDRAW_GAME_OBJECT`は物とその子を削除の記録に残さずに取り去り、見えなくなった物と、その席が作ってはいけない物に届く。取り去った物は、また届けば入る。
 
-だれに何を見せて何を伏せるかの期待値は`contract/visibility.json`にあり（`full`・`masked`・`hidden`・`pending`）、`application/sync/masked-objects.spec.ts`が読む。
+だれに何を見せて何を伏せるかの期待値は`contract/visibility.json`にあり（`full`・`masked`・`shell`・`hidden`・`pending`）、`application/sync/masked-objects.spec.ts`が読む。
+だれが何を書けるかの期待値は`contract/writes.json`にあり、`domain/peer/server-writes-contract.spec.ts`がAxeの画面の判断と同じ答えになることを確かめる。
 
 ### サーバーに頼む要求
 
@@ -176,7 +177,7 @@ SkyWayとは次の3点で動きが変わる。
 
 ### プロトコルの版と契約
 
-`core/network/server/server-protocol`の`PROTOCOL_VERSION`（いまは7）が、Axeとサーバーのやりとりの版である。
+`core/network/server/server-protocol`の`PROTOCOL_VERSION`（いまは8）が、Axeとサーバーのやりとりの版である。
 版の違う`hello`はサーバーが`protocol-mismatch`で断り、断りの`error`にサーバーの版を載せる。Axeは、その版を話せるときだけ入り直す（[古い版のサーバーへの入り直し](#古い版のサーバーへの入り直し)）。
 封筒やイベントの形を変えたら、省略できる欄を足すだけでも版を上げる。サーバーの見せ方や書き換えの規則だけを変えたときも上げる。
 
@@ -191,11 +192,12 @@ SkyWayとは次の3点で動きが変わる。
 | `events.json`・`limits.json`   | サーバーとの間だけのイベント、両側でそろえる上限 | `server-protocol.spec.ts`                                                    |
 | `http.json`                    | HTTPの要求と返事の例                             | `server-protocol.spec.ts`・`server-login.spec.ts`・`server-room-api.spec.ts` |
 | `visibility.json`              | 席ごとの見え方                                   | `application/sync/masked-objects.spec.ts`                                    |
+| `writes.json`                  | 席ごとに書ける物                                 | `domain/peer/server-writes-contract.spec.ts`                                 |
 | `source.json`                  | 写したコミットと版                               | `server-protocol.spec.ts`（`PROTOCOL_VERSION`と比べる）                      |
 
 ### 古い版のサーバーへの入り直し
 
-Axeが話せる版は`server-protocol`の`SPOKEN_PROTOCOL_VERSIONS`に新しい順に並べる（いまは7だけ）。
+Axeが話せる版は`server-protocol`の`SPOKEN_PROTOCOL_VERSIONS`に新しい順に並べる（いまは8と7）。
 先頭は`PROTOCOL_VERSION`で、2つ目からは入り直してよい前の版である。
 前の版は、封筒とイベントの形が同じで、サーバーの見せ方と書き換えの規則だけが違うと確かめてから手で足す。版を上げても、前の版は自動では並ばない。
 
@@ -214,7 +216,7 @@ Axeが話せる版は`server-protocol`の`SPOKEN_PROTOCOL_VERSIONS`に新しい�
 
 ### 古い版のサーバーで隠す機能
 
-新しい版のサーバーが要る機能は、`protocol-versions`の`SERVER_FEATURE_VERSIONS`に機能の名前と要る版を書く（いまは`handFaceUpDraw`・`characterHands`・`guestReactions`が8）。
+新しい版のサーバーが要る機能は、`protocol-versions`の`SERVER_FEATURE_VERSIONS`に機能の名前と要る版を書く（いまは`handFaceUpDraw`・`characterHands`・`guestReactions`・`playLimits`が8）。
 使えるかどうかは`featureOffered(機能, つなぎ方, 版)`の1か所で決める。SkyWayでは、どの機能も使えると答える。部屋のサーバーでは入った版で決め、入る前で版が分からない間は使えないと答える。
 画面からは`application/lobby/server-features.service`の`ServerFeaturesService`で`supports(機能)`を読む。サービスを持たない純関数（手札に表向きで入れるかの判断など）は、`featureOffered`を直に呼ぶ。
 入った版を持つsignalから答えるので、テンプレートや`computed`で読むと、版が変わったときに描き直される。

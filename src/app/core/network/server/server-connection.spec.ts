@@ -33,6 +33,7 @@ import {
   Member,
   PROTOCOL_VERSION,
   ServerMessage,
+  SPOKEN_PROTOCOL_VERSIONS,
 } from '@axe/core/network/server/server-protocol';
 import { ServerRoomApiError } from '@axe/core/network/server/server-room-api';
 import { ASSET_TOKEN_MARGIN_MS, ASSET_TOKEN_WAIT_MS, TOKEN_CHECK_MS } from '@axe/core/network/server/token-renewal';
@@ -335,10 +336,14 @@ describe('ServerConnection', () => {
     expect(connection.peer.isOpen).toBe(false);
   });
 
-  it('ends the session on a refusal for its version while it speaks no older one, though the server names its own', async () => {
+  it('ends the session on a refusal for its version where the server names one older than it speaks', async () => {
     const socket = await openRoom();
     socket.accept();
-    socket.deliver({ type: 'error', code: 'protocol-mismatch', protocolVersion: PROTOCOL_VERSION - 1 });
+    socket.deliver({
+      type: 'error',
+      code: 'protocol-mismatch',
+      protocolVersion: Math.min(...SPOKEN_PROTOCOL_VERSIONS) - 1,
+    });
     await settle();
     socket.close(4000, 'protocol-mismatch');
     await vi.waitFor(() => expect(errors).toEqual([{ code: 'protocol-mismatch' }]));

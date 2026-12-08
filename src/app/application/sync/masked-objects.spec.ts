@@ -6,12 +6,19 @@ import { ObjectContext } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { ObjectSynchronizer } from '@axe/core/sync/object-synchronizer';
 import { Card } from '@axe/domain/card/card';
+import { CardStack } from '@axe/domain/card/card-stack';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { BoardStash } from '@axe/domain/tabletop/board-switch/concealment';
+import { knownHere } from '@axe/domain/tabletop/board-switch/my-sight-seat';
+import { GameTable } from '@axe/domain/tabletop/game-table';
+import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { beMyself } from '@axe/testing/peer-context-stub';
 import type { MockInstance } from 'vitest';
@@ -45,13 +52,39 @@ function masked(context: ObjectContext): ObjectContext {
 }
 
 /**
+ * The shell of a thing the master put out of sight, as the server hands it to a seat that does not
+ * know of it: where it hangs and stands among its siblings, with no words, and of its attributes only
+ * the name of the place it is in, its spot taken away.
+ */
+function shell(context: ObjectContext): ObjectContext {
+  const syncData = context.syncData as Record<string, unknown>;
+  const attributes = (syncData['attributes'] ?? {}) as Record<string, unknown>;
+  const location = attributes['location'] as { name?: unknown } | undefined;
+  const kept: Record<string, unknown> = {
+    value: '',
+    attributes: location ? { location: { name: location.name, x: 0, y: 0 } } : {},
+  };
+  for (const name of ['parentIdentifier', 'majorIndex', 'minorIndex']) {
+    if (name in syncData) kept[name] = syncData[name];
+  }
+  return { ...context, syncData: kept };
+}
+
+/**
  * A room as the server hands it to a viewer: what they may not see, or what waits for a parent or a
- * line not there yet, left out, and the rest masked where it says.
+ * line not there yet, left out, the rest masked where it says, and only the shell of what the master
+ * put out of sight where they do not know of it.
  */
 function handedTo(room: Room, viewer: Viewer): ObjectContext[] {
-  return (visibility.rooms[room] as ObjectContext[])
-    .filter((context) => ['full', 'masked'].includes(kindFor(room, context.identifier, viewer)))
-    .map((context) => (kindFor(room, context.identifier, viewer) === 'masked' ? masked(context) : context));
+  const shapes: Record<string, ((context: ObjectContext) => ObjectContext) | undefined> = {
+    full: (context) => context,
+    masked,
+    shell,
+  };
+  return (visibility.rooms[room] as ObjectContext[]).flatMap((context) => {
+    const shape = shapes[kindFor(room, context.identifier, viewer)];
+    return shape ? [shape(context)] : [];
+  });
 }
 
 describe('objects a room server hands over with parts kept back', () => {
@@ -66,7 +99,19 @@ describe('objects a room server hands over with parts kept back', () => {
 
   beforeEach(() => {
     // The classes register the aliases the server's objects arrive under.
-    void [Card, ChatMessage, ChatTab, DataElement, DiceSymbol, TextNote];
+    void [
+      Card,
+      CardStack,
+      ChatMessage,
+      ChatTab,
+      DataElement,
+      DiceSymbol,
+      GameCharacter,
+      GameTable,
+      BoardStash,
+      Terrain,
+      TextNote,
+    ];
     vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue(AUTHORITY_PEER_ID);
     send = vi.spyOn(Network.instance, 'send').mockImplementation(() => {});
     beMyself(visibility.viewers.player.userId);
@@ -121,6 +166,23 @@ describe('objects a room server hands over with parts kept back', () => {
       }
     }
   }
+
+  it('keeps what it was handed only the shell of out of sight, nameless and unknown to the seat, where it was put', async () => {
+    for (const room of ['concealedPiece', 'concealedDeck', 'stashedBlock'] as const) {
+      for (const context of handedTo(room, 'player')) {
+        localDispatch(AuthorityEvent.AUTHORITATIVE, context, AUTHORITY_PEER_ID);
+      }
+    }
+    await settle();
+
+    const piece = ObjectStore.instance.get<GameCharacter>('piece1')!;
+    const block = ObjectStore.instance.get<Terrain>('block1')!;
+    expect(piece.location.name).toBe(CONCEALED_LOCATION);
+    expect(piece.name).toBe('');
+    expect(block.parent).toBeInstanceOf(BoardStash);
+    for (const thing of [piece, ObjectStore.instance.get('deck1')!, block]) expect(knownHere(thing)).toBe(false);
+    expect(written()).toEqual([]);
+  });
 
   it('shows a guest a die the server kept the face of as kept, and a memo as masked', () => {
     beViewer('guest', PeerRole.Guest);

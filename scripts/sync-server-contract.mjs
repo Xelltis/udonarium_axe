@@ -20,7 +20,7 @@ if (!ref) {
 
 const CONTRACT_DIR = 'apps/cloudflare/contracts';
 const OUTPUT_DIR = 'src/app/core/network/server/contract';
-const FIXTURES = ['lww', 'messages', 'errors', 'visibility', 'events', 'http', 'limits'];
+const FIXTURES = ['lww', 'messages', 'errors', 'visibility', 'events', 'http', 'limits', 'writes'];
 
 const git = (...args) => execFileSync('git', ['-C', repository, ...args], { encoding: 'utf-8' });
 const commit = git('rev-parse', `${ref}^{commit}`).trim();
