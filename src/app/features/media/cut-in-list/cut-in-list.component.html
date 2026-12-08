@@ -23,7 +23,7 @@
             class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm inline-flex size-6.5 cursor-pointer items-center justify-center border border-solid bg-transparent p-0 transition-[background,color] [&_.material-icons]:text-base!"
             type="button"
             [title]="'feature.media.cutIn.createNew' | transloco"
-            (click)="createCutIn(); pane.showDetail()"
+            (click)="createCutIn() && pane.showDetail()"
           >
             <i class="material-icons">add</i>
           </button>

@@ -205,6 +205,16 @@ export class DiceTableSettingComponent {
     this._selectedTable.set(this.objectStore.get<DiceTable>(identifier));
   }
 
+  /**
+   * Picks a dice table clicked in the list, and says whether it did: not while the palette is being
+   * edited, which keeps the table it edits. The list turns to the detail only where it did.
+   */
+  chooseDiceTable(identifier: string): boolean {
+    if (this.isEdit()) return false;
+    this.selectDiceTable(identifier);
+    return true;
+  }
+
   /** Every dice table in the room, followed as tables are made and thrown away at any seat. */
   readonly tables = computed<DiceTable[]>(() => {
     this.objectChange.collectionOf(DiceTable.aliasName)();
@@ -213,12 +223,13 @@ export class DiceTableSettingComponent {
 
   /**
    * Adds a new dice table to the room and picks it; does nothing for a seat that may not change
-   * tables.
+   * tables. Says whether it made one, as the list turns to the detail only where it did.
    */
-  createDiceTable() {
-    if (!this.canEditTables) return;
+  createDiceTable(): boolean {
+    if (!this.canEditTables) return false;
     const diceTable = DiceTable.create();
     this.selectDiceTable(diceTable.identifier);
+    return true;
   }
 
   /**

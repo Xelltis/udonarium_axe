@@ -679,14 +679,16 @@ export class GameTableSettingComponent {
 
   /**
    * Chosen from the list, which is the one moment a cut-in and the table's music belong, as
-   * `GameTableService.show` starts them; nothing for a reader who may not change the board.
-   * Creating, restoring and loading a room go through selectGameTable() and stay quiet.
+   * `GameTableService.show` starts them; nothing for a reader who may not change the board. Says
+   * whether it chose the table, as the list turns to the detail only where it did. Creating,
+   * restoring and loading a room go through selectGameTable() and stay quiet.
    */
-  chooseGameTable(identifier: string): void {
+  chooseGameTable(identifier: string): boolean {
     const table = this.objectStore.get<GameTable>(identifier);
-    if (!table || !this.tables.show(table)) return;
+    if (!table || !this.tables.show(table)) return false;
     this.selectedTable = table;
     this.selectedTableXml = '';
+    return true;
   }
 
   /**
@@ -794,16 +796,18 @@ export class GameTableSettingComponent {
 
   /**
    * Makes a new table with the default name, no image and its grid shown, and picks it; does
-   * nothing for a reader who may not change the board.
+   * nothing for a reader who may not change the board. Says whether it made one, as the list turns
+   * to the detail only where it did.
    */
-  createGameTable() {
-    if (!this.rolePermission.canEditBoard()) return;
+  createGameTable(): boolean {
+    if (!this.rolePermission.canEditBoard()) return false;
     const gameTable = new GameTable();
     gameTable.name = this.t('feature.tabletop.tableSetting.defaultName');
     gameTable.imageIdentifier = ImageFile.Empty.identifier;
     gameTable.gridShow = true;
     gameTable.initialize();
     this.selectGameTable(gameTable.identifier);
+    return true;
   }
 
   /**

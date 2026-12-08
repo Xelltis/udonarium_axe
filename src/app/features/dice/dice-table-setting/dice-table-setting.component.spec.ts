@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { emitDiceBotCatalogLoaded } from '@axe/core/event/domain-events';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
@@ -9,6 +10,7 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { DiceTableSettingComponent } from '@axe/features/dice/dice-table-setting/dice-table-setting.component';
 import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testing/panel-drag-recovery';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { UiListDetailComponent } from '@axe/ui/components/list-detail/list-detail.component';
 import { NgSelectComponent } from '@ng-select/ng-select';
 
 describe('DiceTableSettingComponent', () => {
@@ -461,6 +463,56 @@ describe('DiceTableSettingComponent', () => {
       const shown = (fixture.nativeElement as HTMLElement).querySelector('.sys-select .ng-value-label');
       expect(shown?.textContent?.trim()).toBe('ソード・ワールド2.5');
       fetching.mockRestore();
+    });
+  });
+
+  describe('choosing a table from the list', () => {
+    afterEach(() => {
+      for (const table of component.tables()) table.destroy();
+      PeerCursor.myCursor = null!;
+    });
+
+    it('turns to the table clicked, and keeps the list and the table edited while the palette is', async () => {
+      PeerCursor.myCursor = { role: PeerRole.GameMaster, identifier: 'seat-cursor' } as PeerCursor;
+      component.createDiceTable();
+      const edited = component.selectedTable!;
+      component.createDiceTable();
+      const other = component.selectedTable!;
+      component.selectDiceTable(edited.identifier);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const pane = fixture.debugElement.query(By.directive(UiListDetailComponent))
+        .componentInstance as UiListDetailComponent;
+      const clickRowOf = (table: typeof other) => {
+        const rows = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[role="option"]');
+        rows[component.tables().indexOf(table)].click();
+      };
+
+      component.toggleEditMode();
+      clickRowOf(other);
+      expect([component.selectedTable?.identifier, pane.detailShown()]).toEqual([edited.identifier, false]);
+
+      component.toggleEditMode();
+      clickRowOf(other);
+      expect([component.selectedTable?.identifier, pane.detailShown()]).toEqual([other.identifier, true]);
+    });
+
+    it('turns to a table made from its add button, and keeps the list where the seat may no longer make one', async () => {
+      PeerCursor.myCursor = { role: PeerRole.GameMaster, identifier: 'seat-cursor' } as PeerCursor;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const pane = fixture.debugElement.query(By.directive(UiListDetailComponent))
+        .componentInstance as UiListDetailComponent;
+      const title = TestBed.inject(TRANSLATE_FN)('feature.dice.tableSetting.addTable');
+      const add = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(`button[title="${title}"]`)!;
+
+      PeerCursor.myCursor = { role: PeerRole.Guest, identifier: 'seat-cursor' } as PeerCursor;
+      add.click();
+      expect([component.tables().length, pane.detailShown()]).toEqual([0, false]);
+
+      PeerCursor.myCursor = { role: PeerRole.GameMaster, identifier: 'seat-cursor' } as PeerCursor;
+      add.click();
+      expect([component.tables().length, pane.detailShown()]).toEqual([1, true]);
     });
   });
 });

@@ -13,7 +13,7 @@
           type="button"
           class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:border-ui-accent hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-7 shrink-0 cursor-pointer items-center justify-center border border-solid bg-transparent transition-colors hover:shadow-none disabled:cursor-not-allowed disabled:opacity-[0.35] [&_.material-icons]:text-[16px]!"
           [title]="'feature.tabletop.tableSetting.addTable' | transloco"
-          (click)="createGameTable(); pane.showDetail()"
+          (click)="createGameTable() && pane.showDetail()"
         >
           <i class="material-icons">add</i>
         </button>
@@ -24,7 +24,7 @@
             class="text-ui-muted hover:bg-ui-hover hover:text-ui-text mx-1 my-0 flex cursor-pointer items-center gap-1.5 rounded-sm px-2.5 py-1.5 transition-colors"
             [class.bg-ui-accent-bg!]="selectedTable?.identifier === gameTable.identifier"
             [class.text-ui-accent!]="selectedTable?.identifier === gameTable.identifier"
-            (click)="chooseGameTable(gameTable.identifier); pane.showDetail()"
+            (click)="chooseGameTable(gameTable.identifier) && pane.showDetail()"
             role="option"
             [attr.aria-selected]="selectedTable?.identifier === gameTable.identifier"
           >

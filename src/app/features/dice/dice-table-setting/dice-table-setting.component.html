@@ -8,7 +8,7 @@
         type="button"
         class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:border-ui-accent hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-7 shrink-0 cursor-pointer items-center justify-center border border-solid bg-transparent transition-colors hover:shadow-none disabled:cursor-not-allowed disabled:opacity-[0.35] [&_.material-icons]:text-[16px]!"
         [title]="'feature.dice.tableSetting.addTable' | transloco"
-        (click)="createDiceTable(); pane.showDetail()"
+        (click)="createDiceTable() && pane.showDetail()"
         [disabled]="isEdit() || !canEditTables"
       >
         <i class="material-icons">add</i>
@@ -23,7 +23,7 @@
           [class.text-ui-accent!]="selectedTable?.identifier === diceTable.identifier"
           [class.cursor-not-allowed]="isEdit()"
           [class.opacity-50]="isEdit()"
-          (click)="!isEdit() && selectDiceTable(diceTable.identifier); pane.showDetail()"
+          (click)="chooseDiceTable(diceTable.identifier) && pane.showDetail()"
           role="option"
           [attr.aria-selected]="selectedTable?.identifier === diceTable.identifier"
         >

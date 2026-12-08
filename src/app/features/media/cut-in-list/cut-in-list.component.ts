@@ -136,15 +136,17 @@ export class CutInListComponent {
 
   /**
    * Makes a new cut-in in the room with the default name and sample picture, and picks it; does
-   * nothing for a reader who may not edit cut-ins.
+   * nothing for a reader who may not edit cut-ins. Says whether it made one, as the list turns to
+   * the detail only where it did.
    */
-  createCutIn() {
-    if (!this.canEditCutIns) return;
+  createCutIn(): boolean {
+    if (!this.canEditCutIns) return false;
     const cutIn = new CutIn();
     cutIn.name = this.t('feature.media.cutIn.defaultName');
     cutIn.imageIdentifier = 'testTableBackgroundImage_image';
     cutIn.initialize();
     this.selectCutIn(cutIn.identifier);
+    return true;
   }
 
   /**
