@@ -49,9 +49,15 @@ const GLOW_MARGIN = 1.5;
 /**
  * Draws pictures with their effects, keeping the pictures with their colours worked out, and the
  * surface each is put together on, from frame to frame for as long as one video is drawn.
+ *
+ * A copy lasts no longer than the picture it was worked from. The pictures a video draws are closed
+ * as the video lets them go, to stay within what it keeps decoded, and one wanted back is decoded
+ * again as another, so a closed picture is never drawn again: its copies are let go of as the next
+ * copy is worked out.
  */
 export class PictureEffectPainter {
-  private readonly shaded = new Map<CanvasImageSource, Map<string, CanvasImageSource>>();
+  /** The copies worked from each picture, by the colours laid into them; null where the picture is drawn as it is. */
+  private readonly shaded = new Map<ReplayFrameImage, Map<string, EffectSurface['canvas'] | null>>();
   private readonly read = new Map<string, readonly PictureEffect[]>();
   private scratch: EffectSurface | null = null;
 
@@ -135,6 +141,7 @@ export class PictureEffectPainter {
 
   /** Lets go of the pictures worked out and the surface they were put together on. */
   dispose(): void {
+    for (const copies of this.shaded.values()) copies.forEach(release);
     this.shaded.clear();
     this.read.clear();
     if (this.scratch) {
@@ -161,19 +168,24 @@ export class PictureEffectPainter {
     const colour = effects.filter((effect) => pictureEffectFamilyOf(effect.kind) === 'color');
     if (colour.length === 0) return picture;
     const key = writePictureEffects(colour);
-    let byKey = this.shaded.get(picture);
-    if (!byKey) {
-      byKey = new Map();
-      this.shaded.set(picture, byKey);
+    const byKey = this.shaded.get(picture);
+    const kept = byKey?.get(key);
+    if (kept !== undefined) return kept ?? picture;
+    this.forgetClosed();
+    const shaded =
+      shadedPicture(picture, picture.width, picture.height, pictureEffectAt(colour, 0), 1, this.surfaceOf)?.canvas ??
+      null;
+    this.shaded.set(picture, (this.shaded.get(picture) ?? new Map()).set(key, shaded));
+    return shaded ?? picture;
+  }
+
+  /** Lets go of the copies worked from pictures closed since, which have nothing left to show. */
+  private forgetClosed(): void {
+    for (const [picture, copies] of this.shaded) {
+      if (picture.width > 0 && picture.height > 0) continue;
+      copies.forEach(release);
+      this.shaded.delete(picture);
     }
-    let shaded = byKey.get(key);
-    if (!shaded) {
-      shaded =
-        shadedPicture(picture, picture.width, picture.height, pictureEffectAt(colour, 0), 1, this.surfaceOf)?.canvas ??
-        picture;
-      byKey.set(key, shaded);
-    }
-    return shaded;
   }
 
   /**
@@ -244,6 +256,13 @@ export class PictureEffectPainter {
     this.scratch = this.surfaceOf(wide, tall);
     return this.scratch;
   }
+}
+
+/** Gives back the memory of a copy worked out, which is drawn no more. */
+function release(copy: EffectSurface['canvas'] | null): void {
+  if (!copy) return;
+  copy.width = 0;
+  copy.height = 0;
 }
 
 /** The families whose effects a picture held still keeps: its colours, and how solid it is. */

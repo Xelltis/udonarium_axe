@@ -137,6 +137,34 @@ describe('PictureEffectPainter', () => {
     expect([...made[0].pixels!.slice(0, 4)]).toEqual([0, 0, 0, 255]);
   });
 
+  it('lets go of the copies worked from a picture once it is closed, as the next copy is worked out', () => {
+    const { factory, made } = surfaces();
+    const painter = new PictureEffectPainter(factory);
+    const closing = image(100, 200);
+    const open = image(100, 200);
+    painter.paint(frame().ctx, closing, rect, 'color:silhouette/black', 0);
+    painter.paint(frame().ctx, closing, rect, 'color:mono', 0);
+    painter.paint(frame().ctx, open, rect, 'color:silhouette/black', 0);
+    const sizes = () => made.map((surface) => `${surface.canvas.width}x${surface.canvas.height}`);
+    expect(sizes()).toEqual(['100x200', '100x200', '100x200']);
+
+    Object.assign(closing, { width: 0, height: 0 });
+    painter.paint(frame().ctx, image(100, 200), rect, 'color:silhouette/black', 0);
+    painter.paint(frame().ctx, open, rect, 'color:silhouette/black', 0);
+
+    expect(sizes()).toEqual(['0x0', '0x0', '100x200', '100x200']);
+  });
+
+  it('lets go of every copy as it is done with', () => {
+    const { factory, made } = surfaces();
+    const painter = new PictureEffectPainter(factory);
+    painter.paint(frame().ctx, figure, rect, 'color:silhouette/black', 0);
+
+    painter.dispose();
+
+    expect(made.map((surface) => surface.canvas.width)).toEqual([0]);
+  });
+
   it('moves a standing picture about its foot, as far as the effects move it at that moment', () => {
     const canvas = frame();
 
