@@ -4,7 +4,11 @@ import { By } from '@angular/platform-browser';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
-import { type ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
+import {
+  type ContextMenuAction,
+  type ContextMenuOpenOptions,
+  ContextMenuService,
+} from '@axe/application/ui/context-menu.service';
 import { PANEL_FRAME_COMPONENT } from '@axe/application/ui/overlay-components';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { PanelBox, PanelService } from '@axe/application/ui/panel.service';
@@ -259,15 +263,20 @@ describe('a panel docked at a side of the screen', () => {
 
     describe('from the menu its bar opens to a right click', () => {
       let offered: ContextMenuAction[] | null;
+      let offeredFor: ContextMenuOpenOptions | undefined;
 
       beforeEach(() => {
         offered = null;
+        offeredFor = undefined;
         vi.spyOn(TestBed.inject(PointerDeviceService), 'isAllowedToOpenContextMenu', 'get').mockReturnValue(true);
         vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(((
           _at: unknown,
-          actions: ContextMenuAction[]
+          actions: ContextMenuAction[],
+          _title?: string,
+          options?: ContextMenuOpenOptions
         ) => {
           offered = actions;
+          offeredFor = options;
         }) as never);
       });
 
@@ -277,7 +286,7 @@ describe('a panel docked at a side of the screen', () => {
         return offered;
       }
 
-      it('docks the panel at the edge chosen without carrying it, as wide as it floated, and takes it off again', () => {
+      it('docks the panel at the edge chosen without carrying it, as wide as it floated, and takes it off again, a guest offered it too', () => {
         const { frame } = openFrame('Chat');
         const t = TestBed.inject(TRANSLATE_FN);
 
@@ -285,6 +294,7 @@ describe('a panel docked at a side of the screen', () => {
         expect(floating?.map((entry) => entry.name)).toEqual(
           ['ui.panel.dockLeft', 'ui.panel.dockRight', 'ui.panel.dockTop', 'ui.panel.dockBottom'].map((key) => t(key))
         );
+        expect(offeredFor).toEqual({ forGuests: true });
         floating?.[1].action?.();
         settle();
 

@@ -522,7 +522,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    * Offers the frame's docking from a right click on its bar (see `buildDockContextMenu`): the way off
    * its edge while it is docked, and the edges it may be docked at while it floats, so that it is
    * docked and taken off again without being carried. What the bar holds that opens a menu of its
-   * own keeps it.
+   * own keeps it. A guest is offered it too, as docking lays out this screen alone.
    */
   protected onTitleBarContextMenu(event: MouseEvent): void {
     if (event.defaultPrevented || !this.pointerDeviceService.isAllowedToOpenContextMenu) return;
@@ -540,7 +540,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
         },
         this.t
       );
-      if (entries.length > 0) this.contextMenu.open(at, entries);
+      if (entries.length > 0) this.contextMenu.open(at, entries, undefined, { forGuests: true });
     });
   }
 

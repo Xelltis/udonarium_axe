@@ -3,7 +3,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
-import { type ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
+import {
+  type ContextMenuAction,
+  type ContextMenuOpenOptions,
+  ContextMenuService,
+} from '@axe/application/ui/context-menu.service';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
@@ -48,6 +52,7 @@ describe('ToolDockDirective', () => {
   let fixture: ComponentFixture<HostComponent>;
   let dock: PanelDockService;
   let opened: ContextMenuAction[] | null;
+  let openedFor: ContextMenuOpenOptions | null;
 
   beforeEach(async () => {
     localStorage.removeItem('ui-widget-layout');
@@ -56,6 +61,7 @@ describe('ToolDockDirective', () => {
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(TOOL.width);
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(TOOL.height);
     opened = null;
+    openedFor = null;
     TestBed.configureTestingModule({
       imports: [HostComponent],
       providers: [
@@ -65,7 +71,12 @@ describe('ToolDockDirective', () => {
         { provide: OverlayModeService, useValue: { active: signal(false) } },
         {
           provide: ContextMenuService,
-          useValue: { open: (_at: unknown, actions: ContextMenuAction[]) => (opened = actions) },
+          useValue: {
+            open: (_at: unknown, actions: ContextMenuAction[], _title?: string, options?: ContextMenuOpenOptions) => {
+              opened = actions;
+              openedFor = options ?? null;
+            },
+          },
         },
         {
           provide: PointerDeviceService,
@@ -186,12 +197,13 @@ describe('ToolDockDirective', () => {
     expect(tool().style.getPropertyValue('--axe-tool-layer')).toBe('');
   });
 
-  it('offers the way back from a right click on the bare ground of a docked tool, to where it floated', async () => {
+  it('offers the way back from a right click on the bare ground of a docked tool, to where it floated, to a guest too', async () => {
     const floated = { left: tool().style.left, top: tool().style.top };
     await dockedAt({ x: 4, y: 400 });
     tool().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
 
     expect(opened?.map((entry) => entry.name)).toEqual(['ui.panel.undock']);
+    expect(openedFor).toEqual({ forGuests: true });
 
     opened?.[0].action?.();
     fixture.detectChanges();

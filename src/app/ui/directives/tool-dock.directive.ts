@@ -347,7 +347,8 @@ export class ToolDockDirective implements DockTool {
 
   /**
    * Offers the tool's docking (see `menuEntries`) from a right click on its bare ground: the way off
-   * its edge while it is docked, and the edges it may be docked at while it floats.
+   * its edge while it is docked, and the edges it may be docked at while it floats. A guest is offered
+   * it too, as docking lays out this screen alone.
    */
   private onContextMenu(event: MouseEvent): void {
     if (this.ownMenu() || event.defaultPrevented) return;
@@ -357,7 +358,7 @@ export class ToolDockDirective implements DockTool {
     event.stopPropagation();
     const at = { ...this.pointers.pointers[0] };
     this.withMenuEntries((entries) => {
-      if (entries.length > 0) this.contextMenu.open(at, entries);
+      if (entries.length > 0) this.contextMenu.open(at, entries, undefined, { forGuests: true });
     });
   }
 }
