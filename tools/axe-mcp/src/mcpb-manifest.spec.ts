@@ -59,11 +59,11 @@ describe('mcpbManifest', () => {
     expect(new Set(namedSettings(manifest))).toEqual(new Set(Object.keys(manifest.user_config)));
   });
 
-  it('runs the bridge as it runs with no options when every setting is left at its default', () => {
+  it('runs the bridge as it runs with no options when every setting is left at its default, but with no folder for files', () => {
     const { args, env } = runWith(mcpbManifest('1.84.0'));
 
     expect(args[0]).toBe('/extensions/axe/server/axe-mcp.mjs');
-    expect(readOptions(args.slice(1), env)).toEqual(readOptions([], {}));
+    expect(readOptions(args.slice(1), env)).toEqual({ ...readOptions([], {}), filesDir: null });
   });
 
   it('hands each setting given on to the bridge as the option it stands for', () => {

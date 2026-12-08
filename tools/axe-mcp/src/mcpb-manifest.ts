@@ -119,7 +119,7 @@ export function mcpbManifest(version: string): McpbManifest {
         title: 'Folder for files',
         description:
           'The folder the AI may read pictures from and save rooms to; a path leading out of it is refused. ' +
-          'Left empty, it is the folder the app starts the bridge in.',
+          'Left empty, or set to the top of a disk or the home folder itself, the AI reads and saves no file.',
         default: '',
       },
     },

@@ -35,6 +35,13 @@ describe('readOptions', () => {
     expect(readOptions(['--files-dir'], {})).toEqual({ error: '--files-dir needs a folder' });
   });
 
+  it('keeps the files to where the bridge is started where nothing names a folder, and to none where the setting is left empty', () => {
+    expect(readOptions([], {})).toMatchObject({ filesDir: '.' });
+    expect(readOptions([], { AXE_MCP_FILES_DIR: '' })).toMatchObject({ filesDir: null });
+    expect(readOptions([], { AXE_MCP_FILES_DIR: '  ' })).toMatchObject({ filesDir: null });
+    expect(readOptions(['--files-dir', 'sessions'], { AXE_MCP_FILES_DIR: '' })).toMatchObject({ filesDir: 'sessions' });
+  });
+
   it('runs the game master on another provider’s models, at its address, priced or counted in tokens', () => {
     expect(
       readOptions(
