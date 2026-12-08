@@ -245,6 +245,20 @@ describe('ChatLintService', () => {
       expect(codesOf(session)).toEqual([]);
     });
 
+    it('counts again, and tells again, as the pieces a line is aimed at change, the line typed once', () => {
+      marked('ゴブリンA');
+      const other = GameCharacter.create('ゴブリンB', 1, '');
+      made.push(other);
+      const { session } = watch('2d6+{対象数} ta:範囲');
+      expect(session.annotations().map((annotation) => annotation.label)).toEqual(['3']);
+      expect(codesOf(session)).toEqual([]);
+
+      other.offField = '1';
+      TestBed.inject(ObjectChangeService).notifyChanged(other.identifier);
+      expect(session.annotations().map((annotation) => annotation.label)).toEqual(['2']);
+      expect(codesOf(session)).toEqual([]);
+    });
+
     it('counts as many pieces as a draw takes', () => {
       marked('ゴブリンA');
       marked('ゴブリンB');

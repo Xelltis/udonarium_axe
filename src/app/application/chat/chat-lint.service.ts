@@ -287,18 +287,20 @@ export class ChatLintService {
     const gameType = source.gameType();
     const path = typeof source.path === 'function' ? source.path() : source.path;
 
-    const aims = new Map<string, { aimed: GatheredAim; pick: AimPick | null }>();
+    const aims = new Map<string, Signal<{ aimed: GatheredAim; pick: AimPick | null }>>();
     const aimFor = (line: string) => {
       let found = aims.get(line);
       if (!found) {
-        const marks = readLineAimMarks(line, this.filled(line, speaker, undefined, variables, 'always'));
-        const aimed: GatheredAim = marks.problem
-          ? { pieces: [], refusal: marks.problem }
-          : this.lineAim.gather(marks.set ?? { kind: 'marked' }, speaker, targets);
-        found = { aimed, pick: marks.pick };
+        found = computed(() => {
+          const marks = readLineAimMarks(line, this.filled(line, speaker, undefined, variables, 'always'));
+          const aimed: GatheredAim = marks.problem
+            ? { pieces: [], refusal: marks.problem }
+            : this.lineAim.gather(marks.set ?? { kind: 'marked' }, speaker, targets);
+          return { aimed, pick: marks.pick };
+        });
         aims.set(line, found);
       }
-      return found;
+      return found();
     };
     const firstTargetOf = (line: string): GameCharacter | undefined => aimFor(line).aimed.pieces[0];
     const countFor = (line: string) => () => {
