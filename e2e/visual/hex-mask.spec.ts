@@ -22,11 +22,7 @@ test('a hex mask covers its cells and opens the ones scratched', async ({ page }
   await chooseMenu(page, tableMenu, 'マップマスクを作成');
   const mask = page.locator('game-table-mask').last();
   await expect(mask).toBeAttached();
-  // The pointer is left where the menu's entry was, over a piece as often as not, whose card would
-  // come up over the mask or not as the moment has it: it is taken back to the bare board.
-  await page.mouse.move(BARE_BOARD.x, BARE_BOARD.y);
   await settle(page, 400);
-  await expect(page.locator('overview-panel')).toHaveCount(0);
   await snap(page, 'hex-mask');
 
   await sendMenuEvent(mask);

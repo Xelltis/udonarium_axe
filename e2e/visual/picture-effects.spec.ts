@@ -61,15 +61,13 @@ function picturesWithEffects(page: Page): Promise<number> {
 
 /**
  * Takes the pointer off the table, waits for the pieces to come to rest, holds the effects where they
- * stand at {@link HELD_AT_MS}, and shoots, the canvas having drawn so many pictures with effects. The
- * detail of a piece the pointer was left over stays a moment after it leaves, run through here.
+ * stand at {@link HELD_AT_MS}, and shoots, the canvas having drawn so many pictures with effects.
  */
 async function shoot(page: Page, name: string, shown: number) {
   await page.mouse.move(5, 400);
   await untilStill(page);
   await holdSceneAt(page, HELD_AT_MS);
   await settle(page, 400);
-  await expect(page.locator('overview-panel')).toHaveCount(0);
   await snap(page, name);
   expect(await picturesWithEffects(page)).toBe(shown);
 }

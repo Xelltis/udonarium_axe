@@ -356,6 +356,27 @@ const SHOT_TIMEOUT_MS = 30_000;
 const TURN_FRAME_STAYS_MS = 700;
 
 /**
+ * How long a piece's detail stays up once the pointer has left the piece, with a little over the
+ * 400ms the detail waits before it closes.
+ */
+const DETAIL_STAYS_MS = 500;
+
+/**
+ * Lets pass the while that what the pointer brought out stays once the pointer has gone, a frame that
+ * turns a thing and a piece's detail, so that a shot holds neither: the pointer is left wherever a
+ * scene's last press or menu entry was, over a piece as often as not, and a clock held for the shots
+ * never lets that while pass by itself.
+ */
+async function letGoOfWhatThePointerLeft(page: Page) {
+  const detail = page.locator('overview-panel');
+  const frameStays = (await page.locator('[data-testid="turn-frame"]').count()) > 0 ? TURN_FRAME_STAYS_MS : 0;
+  const detailStays = (await detail.count()) > 0 ? DETAIL_STAYS_MS : 0;
+  const stays = Math.max(frameStays, detailStays);
+  if (frozen.has(page) && stays > 0) await page.clock.runFor(stays);
+  await expect(detail, 'the detail of a piece the pointer was left over').toHaveCount(0);
+}
+
+/**
  * Holds the pieces playing a move on a canvas as far into it as the page's own animations are held
  * for a shot: a move starts whenever what it plays for arrives, which a held clock does not hold.
  */
@@ -372,9 +393,7 @@ export interface SnapOptions {
 export async function snap(page: Page, name: string, options: SnapOptions = {}) {
   await page.evaluate(() => document.fonts.ready);
   await page.mouse.move(1279, 799);
-  if (frozen.has(page) && (await page.locator('[data-testid="turn-frame"]').count()) > 0) {
-    await page.clock.runFor(TURN_FRAME_STAYS_MS);
-  }
+  await letGoOfWhatThePointerLeft(page);
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.evaluate(() => window.__axeTable?.chooseLightsAfresh());
   await holdAnimationsAt(page, options.animationAt ?? 0);

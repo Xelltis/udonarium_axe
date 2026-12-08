@@ -90,7 +90,6 @@ test('a column put away is drawn as a strip naming its panels down it, and a ban
   await page.locator('[data-testid="panel-dock-stow"][data-side="bottom"]').click();
   await expect(page.getByTestId('panel-dock-strip')).toHaveCount(2);
   await page.mouse.move(400, 680);
-  await expect(page.locator('overview-panel')).toHaveCount(0);
   await expect(page.getByTestId('panel-dock-strip-name').first()).toHaveText('部屋設定');
   await freeze(page);
   await settle(page, 400);
