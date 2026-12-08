@@ -1,4 +1,5 @@
 import { clamp } from '@axe/core/util/clamp';
+import { stashOf } from '@axe/domain/tabletop/board-switch/concealment';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 
@@ -14,10 +15,11 @@ export function clampCellPx(value: number): number {
 
 /**
  * Moves what stands on a table so that it keeps to the same cells when the table's cells go from
- * `from` px across to `to`: the table's own pieces, such as terrain and masks, and those of
- * `shared` that are out on the table, such as characters, which every table shows at the same
- * place. Places and heights are kept in px and are scaled; sizes, lengths and radii are kept in
- * cells and are left alone. A piece listed twice is moved once.
+ * `from` px across to `to`: the table's own pieces, such as terrain and masks, those it keeps out of
+ * sight (`stashOf`) among them, so that each comes back where it was put away, and those of `shared`
+ * that are out on the table, such as characters, which every table shows at the same place. Places
+ * and heights are kept in px and are scaled; sizes, lengths and radii are kept in cells and are left
+ * alone. A piece listed twice is moved once.
  */
 export function rescaleTableContents(
   table: GameTable,
@@ -34,6 +36,8 @@ export function rescaleTableContents(
     piece.location = { ...piece.location, x: piece.location.x * ratio, y: piece.location.y * ratio };
     piece.posZ = piece.posZ * ratio;
   };
-  for (const child of table.children) if (child instanceof TabletopObject) move(child);
+  for (const child of [...table.children, ...(stashOf(table)?.children ?? [])]) {
+    if (child instanceof TabletopObject) move(child);
+  }
   for (const piece of shared) if (piece.location.name === 'table') move(piece);
 }
