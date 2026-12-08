@@ -20,6 +20,9 @@ import { TranslocoModule } from '@jsverse/transloco';
 
 export type ChatTheme = 'light' | 'dark';
 
+/** How many swatches a row of the palette holds, which the count of them has to divide into. */
+export const PRESET_COLUMNS = 8;
+
 /**
  * The colours offered without having to open a picker.
  *
@@ -27,9 +30,6 @@ export type ChatTheme = 'light' | 'dark';
  * offer a dark and a light of each hue, spread round it with yellow among them, and sixteen
  * fills the two rows they are laid out in.
  */
-/** How many swatches a row of the palette holds, which the count of them has to divide into. */
-export const PRESET_COLUMNS = 8;
-
 export const CHAT_PRESET_COLORS: readonly string[] = [
   '#000000',
   '#999999',

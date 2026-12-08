@@ -43,12 +43,6 @@ export function takeIntoLibrary(incoming: EffectPreset): MergeOutcome {
 }
 
 /**
- * The values come across whole, so an effect gains everything the newer one has to give.
- *
- * They are moved as one rather than field by field: a run built of stages, or whatever is
- * added after it, travels without anybody remembering to add it here.
- */
-/**
  * The name it brought back is only its own where nothing else answers to it.
  *
  * An effect renamed here, with something else given the name it left under, would come back
@@ -63,6 +57,12 @@ function keepTheNameApart(preset: EffectPreset): void {
   if (name !== preset.name) preset.name = name;
 }
 
+/**
+ * The values come across whole, so an effect gains everything the newer one has to give.
+ *
+ * They are moved as one rather than field by field: a run built of stages, or whatever is
+ * added after it, travels without anybody remembering to add it here.
+ */
 function copyOnto(target: EffectPreset, source: EffectPreset): void {
   const context = source.toContext();
   target.apply({

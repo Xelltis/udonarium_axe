@@ -279,17 +279,14 @@ export class TooltipDirective {
   }
 
   /**
-   * Fetches the detail panel, and shows it if this piece still wants it once it arrives.
+   * Fetches the detail the first time it is asked for, and opens it once it has come where the mouse
+   * still rests on the host, as the mouse then is, or for a tap as a tap does.
    *
    * A touch or a press anywhere but this piece while it is on its way means the reader has moved
    * on, so it is not shown then, the same as a showing would close.
    *
    * A fetch that fails asks the reader to reload the page, as any part of the app that cannot be
    * fetched does, and is not tried again: every hover would fail the same way.
-   */
-  /**
-   * Fetches the detail the first time it is asked for, and opens it once it has come where the mouse
-   * still rests on the host, as the mouse then is, or for a tap as a tap does.
    */
   private fetchPanelThenOpen(at: MousePlace, tapped: boolean) {
     const load = this.panels.load;

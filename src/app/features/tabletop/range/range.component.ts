@@ -312,7 +312,6 @@ export class RangeComponent {
 
   private readonly _clipVersion = signal(0);
 
-  /** The table's grid cell size in pixels, which the range's length, width and altitude are measured in. */
   /**
    * The size of a square in px, which a range is counted and painted in: a cell, or several across
    * on a table that counts squares of several cells.

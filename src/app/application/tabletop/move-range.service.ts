@@ -398,7 +398,6 @@ export class MoveRangeService {
     return this.prices.costs;
   }
 
-  /** How high the ground stands in each cell, kept against the terrain as it stands. */
   /** How high the raised ground stands under every cell of a grid, or null where it is flat; kept per ground and grid. */
   private groundHeightsFor(grid: CellGrid): Float64Array | null {
     const surface = this.ground.surface();

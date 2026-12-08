@@ -29,11 +29,11 @@ import { translateZCss, Z_OFFSET_RANGE_PX } from '@axe/ui/tabletop/z-offset';
 
 export const MOVE_RANGE_FILL = 'rgba(90, 170, 255, 0.28)';
 const MOVE_RANGE_BORDER = 'rgba(120, 200, 255, 0.95)';
-/** The ground an enemy holds, shown under the reach so the two read as one picture. */
 /** The reach of a move being taken over what stands in the way rather than around it. */
 const MOVE_JUMP_FILL = 'rgba(160, 130, 255, 0.28)';
 const MOVE_JUMP_BORDER = 'rgba(195, 175, 255, 0.95)';
 
+/** The ground an enemy holds, shown under the reach so the two read as one picture. */
 export const MOVE_ZOC_FILL = 'rgba(230, 80, 80, 0.22)';
 const MOVE_ZOC_BORDER = 'rgba(240, 120, 120, 0.75)';
 const MOVE_RANGE_BORDER_WIDTH_PX = 3;

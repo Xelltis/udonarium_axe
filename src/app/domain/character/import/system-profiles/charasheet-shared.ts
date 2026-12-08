@@ -42,11 +42,6 @@ export function asArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
-/**
- * The abilities, laid out as they are. A field that holds nothing is left off.
- *
- * What is laid out and under which name differs between systems; how it is laid out does not.
- */
 /** The portrait an archive sheet carries inline. Only one without a header is given one. */
 export function normalizeImage(record: Record<string, unknown>): string {
   const raw = asString(record['base64Image']).trim();

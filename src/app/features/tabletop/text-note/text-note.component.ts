@@ -51,13 +51,13 @@ import { TurnFrameComponent, type TurnStand } from '@axe/ui/tabletop/turn-frame/
 import { decorateChatStyleText } from '@axe/ui/text-decoration/decorate-chat-text';
 import { formattedTextHtml } from '@axe/ui/text-decoration/formatted-text-html';
 
+/** How many pixels larger than its font size setting a note's text is drawn. */
+const FONT_BASE_PX = 9;
+
 /**
  * How much of its face a note covers as it is moved: the one point it hangs from, the middle of its
  * lower edge, so that it snaps and settles by that point alone.
  */
-/** How many pixels larger than its font size setting a note's text is drawn. */
-const FONT_BASE_PX = 9;
-
 const NOTE_FOOTPRINT = { width: 1, height: 0 } as const;
 
 @Component({

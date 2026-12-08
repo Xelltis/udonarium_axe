@@ -219,7 +219,6 @@ export function toWebAnimationFrames(layer: CutInLayer, sceneDurationMs: number)
   return frames;
 }
 
-/** The moments every track, and the layer's own time on screen, ask for. */
 /**
  * A layer wearing a touch that changes with the clock cannot be described by its keys
  * alone, so every stretch of it is cut up whatever the tracks say.
@@ -228,6 +227,7 @@ function alwaysCutUp(layer: CutInLayer): boolean {
   return effectMovesOverTime(layer.effect);
 }
 
+/** The moments every track, and the layer's own time on screen, ask for. */
 function marksOf(layer: CutInLayer, running: number, startMs: number, endMs: number): number[] {
   const wanted = new Set<number>([0, running, startMs, endMs]);
   for (const ms of keyTimes(layer.trackSet)) {

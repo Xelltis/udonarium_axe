@@ -309,11 +309,6 @@ export class AgentEventLog {
   }
 
   /**
-   * Tells the seats that came into the room and went out of it since last heard, and hands the same to
-   * the watch on their links, within the room this seat is in: in another room, or outside any, the
-   * seats of the room before are watched no more.
-   */
-  /**
    * Takes in this tab's own link going down or coming back. Going down, it lets go of every seat's
    * watch, as the others will be out of its sight; back, it watches the seats in its sight afresh, the
    * ones still to come back watched from when they do, as none of their goings counted.
@@ -331,6 +326,11 @@ export class AgentEventLog {
     for (const [key, seat] of this.seats) this.links.cameIn(key, seat.name);
   }
 
+  /**
+   * Tells the seats that came into the room and went out of it since last heard, and hands the same to
+   * the watch on their links, within the room this seat is in: in another room, or outside any, the
+   * seats of the room before are watched no more.
+   */
   private heardSeats(): void {
     const now = this.seatsHere();
     const room = roomOfMySeat();
@@ -387,7 +387,6 @@ export class AgentEventLog {
   }
 }
 
-/** The room this seat's own cursor stands in, by the room its peer id names; empty outside any. */
 /**
  * Whether an event of this device's network says its own link went down (true) or came back (false),
  * or null for an event that says neither: the session closing or opening, and the room server's link
@@ -412,6 +411,7 @@ function ownLinkDownBy(eventName: string, data: unknown): boolean | null {
   }
 }
 
+/** The room this seat's own cursor stands in, by the room its peer id names; empty outside any. */
 function roomOfMySeat(): string {
   return PeerContext.parse(PeerCursor.myCursor?.peerId ?? '').roomId;
 }

@@ -295,13 +295,13 @@ export class CutInSceneEditorComponent {
     return cutIn ? cutInPlaybackMs(cutIn, this.scene()) : 0;
   });
 
-  /** Where the scene sits inside the room the stage has, so a pointer can be read back. */
   /** How far the stage is leaned into, past the scale that fits the cut-in in. */
   protected readonly stageZoom = signal(MIN_STAGE_ZOOM);
   protected readonly stagePercent = computed(() => Math.round(this.stageZoom() * 100));
   protected readonly canStageZoomIn = computed(() => this.stageZoom() < MAX_STAGE_ZOOM);
   protected readonly canStageZoomOut = computed(() => this.stageZoom() > MIN_STAGE_ZOOM);
 
+  /** Where the scene sits inside the room the stage has, so a pointer can be read back. */
   readonly fit = computed(() =>
     stageFit({ width: this.sceneWidth(), height: this.sceneHeight() }, this.stageSize(), this.stageZoom())
   );

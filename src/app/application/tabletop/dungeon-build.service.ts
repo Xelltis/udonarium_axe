@@ -459,13 +459,6 @@ export class DungeonBuildService {
     }
   }
 
-  /**
-   * What a patch of dangerous ground costs to cross and does to whoever crosses it.
-   *
-   * The look of it is laid with the rest of the ambiences and the picture of it is painted
-   * into the floor; what is left is the going and the harm, which is what tells a pool of
-   * lava from a red patch of floor.
-   */
   /** Ground slow to cross and nothing worse, as a field of wheat: dear to walk, which the table shows. */
   private laySlowGround(table: GameTable, slows: readonly MapSlowGround[]): void {
     for (const patch of slows) {
@@ -481,6 +474,13 @@ export class DungeonBuildService {
     }
   }
 
+  /**
+   * What a patch of dangerous ground costs to cross and does to whoever crosses it.
+   *
+   * The look of it is laid with the rest of the ambiences and the picture of it is painted
+   * into the floor; what is left is the going and the harm, which is what tells a pool of
+   * lava from a red patch of floor.
+   */
   private layHazards(table: GameTable, paint: readonly MapPaint[]): void {
     for (const patch of paint) {
       if (patch.kind !== 'hazard' || !patch.hazard) continue;

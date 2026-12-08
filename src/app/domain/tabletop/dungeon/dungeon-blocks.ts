@@ -82,7 +82,6 @@ const OPEN_LIGHTS: readonly MapLightKind[] = ['campfire', 'brazier', 'stand'];
 const WALL_LIGHTS: readonly MapLightKind[] = ['sconce', 'sconce', 'lantern'];
 const FIRELIGHT: MapLighting = { wall: WALL_LIGHTS, open: OPEN_LIGHTS };
 
-/** The four ways a light can look, with the heading that points away from that neighbour. */
 /**
  * Where the stone lies, and which way a bracket fixed to it throws.
  *

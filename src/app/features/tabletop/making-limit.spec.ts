@@ -184,7 +184,6 @@ describe('every way a thing is made on the table, where the room offers players 
     return new DOMParser().parseFromString(`<${tagName} ${BROUGHT_IN}=""/>`, 'application/xml').documentElement;
   }
 
-  /** Makes every thing the create menu offers that is made at once, without asking which first. */
   /** The entries of the create menu that lay a range, which a player offered nothing else to make still has. */
   const RANGE_ENTRIES = ['range', 'solidRange'];
 
@@ -195,6 +194,7 @@ describe('every way a thing is made on the table, where the room offers players 
       .filter((entry) => RANGE_ENTRIES.includes(entry.id) === (ranges === 'ranges'));
   }
 
+  /** Makes every thing the create menu offers that is made at once, without asking which first. */
   function makeEvery(entries: readonly CreateEntry[]): void {
     for (const entry of entries) {
       if (ASKS_FIRST.includes(entry.id)) continue;

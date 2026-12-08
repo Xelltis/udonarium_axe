@@ -309,12 +309,6 @@ export class HotbarRunnerService {
     return this.tabletopAction.createRangeArea(this.piecePlace.floorCornerOf(character), typeName);
   }
 
-  /**
-   * Takes down the ranges this slot laid, and says whether there were any.
-   *
-   * The mark is on the ranges themselves, so a slot finds its own again after a reload, in
-   * another window of the same reader, and however many it managed to leave lying about.
-   */
   /** Takes down whatever a trial in the editor laid on the table, its cell belonging to no slot. */
   takeDownRehearsal(cell: HotbarCell, character: GameCharacter | null): boolean {
     if (!character) return false;
@@ -324,6 +318,12 @@ export class HotbarRunnerService {
     return this.takeAwayField(tag) || range;
   }
 
+  /**
+   * Takes down the ranges this slot laid, and says whether there were any.
+   *
+   * The mark is on the ranges themselves, so a slot finds its own again after a reload, in
+   * another window of the same reader, and however many it managed to leave lying about.
+   */
   private takeDownRange(tag: string): boolean {
     const laid = this.objectStore.getObjects<RangeArea>(RangeArea).filter((range) => range.laidByHotbarSlot === tag);
     if (laid.length < 1) return false;
@@ -431,6 +431,9 @@ export class HotbarRunnerService {
     return OK;
   }
 
+  /** What a group has left to do. A step never runs after the room it was pressed in is gone. */
+  private readonly pending = new Set<ReturnType<typeof setTimeout>>();
+
   /**
    * Runs the slots this one names, in the order they were chosen.
    *
@@ -443,9 +446,6 @@ export class HotbarRunnerService {
    * What runs at once is answered for; what waits for its turn is taken as fired, since the
    * answer would arrive long after the reader has looked away.
    */
-  /** What a group has left to do. A step never runs after the room it was pressed in is gone. */
-  private readonly pending = new Set<ReturnType<typeof setTimeout>>();
-
   private runGroup(slot: HotbarSlot, character: GameCharacter | null): HotbarRunResult {
     const options = slot.options;
     if (options.kind !== 'group' || options.steps.length < 1) return failed('empty');

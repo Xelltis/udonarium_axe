@@ -110,6 +110,9 @@ export interface JoinableWindow {
   readonly title: string;
 }
 
+/** How often a panel's window is looked at, for one shut from outside or left empty. */
+const WINDOW_WATCH_MS = 500;
+
 /**
  * Panels taken out into windows of their own.
  *
@@ -131,9 +134,6 @@ export interface JoinableWindow {
  * A window is not held to the panels it was opened with: the panels of a frame on the table can be
  * put into it afterwards, as tabs of the frame it draws its panels in (see `join`).
  */
-/** How often a panel's window is looked at, for one shut from outside or left empty. */
-const WINDOW_WATCH_MS = 500;
-
 @Injectable({ providedIn: 'root' })
 export class PanelWindowService {
   private readonly document = inject(DOCUMENT);

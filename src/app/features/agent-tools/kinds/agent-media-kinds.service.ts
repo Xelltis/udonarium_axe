@@ -221,12 +221,6 @@ type MusicState = 'playing' | 'paused' | 'stopped';
 /** The repeat modes, in the order the screen's button steps through them. */
 const REPEAT_MODES: readonly RepeatMode[] = ['none', 'all', 'one'];
 
-/**
- * The kinds of what is seen and heard: cut-ins with their scenes and layers, the visual novel stage, the
- * jukebox, ambient sounds, playlists and effect presets, as the AI link's generic tools offer them. Each is
- * changed through what the screen's own controls go through, and what plays for the room is started by an
- * action, as a field written would not start it on the writer's own screen.
- */
 /** The fields of a cut-in that size it, which its picture's own size is read for first. */
 const SIZING_FIELDS: readonly string[] = [
   'picture',
@@ -238,6 +232,12 @@ const SIZING_FIELDS: readonly string[] = [
   'height',
 ];
 
+/**
+ * The kinds of what is seen and heard: cut-ins with their scenes and layers, the visual novel stage, the
+ * jukebox, ambient sounds, playlists and effect presets, as the AI link's generic tools offer them. Each is
+ * changed through what the screen's own controls go through, and what plays for the room is started by an
+ * action, as a field written would not start it on the writer's own screen.
+ */
 @Injectable({ providedIn: 'root' })
 export class AgentMediaKinds {
   private readonly objectStore = inject(ObjectStore);

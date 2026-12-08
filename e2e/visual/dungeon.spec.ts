@@ -101,12 +101,6 @@ async function letImagesArrive(page: Page) {
 }
 
 /**
- * A generated dungeon, seen as the table first shows it and again with the camera turned.
- *
- * Blocks packed wall to wall hide most of each other's sides, so these pictures hold whatever
- * decides which of those sides are drawn to what the table looked like before.
- */
-/**
  * Leaves the pieces standing in the dungeon out of the picture.
  *
  * These pictures watch the terrain. A piece's picture and the ring at its feet come out a shade
@@ -117,6 +111,12 @@ async function hidePieces(page: Page) {
   await page.addStyleTag({ content: 'game-character { visibility: hidden !important; }' });
 }
 
+/**
+ * A generated dungeon, seen as the table first shows it and again with the camera turned.
+ *
+ * Blocks packed wall to wall hide most of each other's sides, so these pictures hold whatever
+ * decides which of those sides are drawn to what the table looked like before.
+ */
 for (const grid of GRIDS) {
   test(`a generated ${grid.name} looks the same from above and turned`, async ({ page }) => {
     test.setTimeout(600000);

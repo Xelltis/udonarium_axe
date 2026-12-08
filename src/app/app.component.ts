@@ -241,7 +241,6 @@ export class AppComponent {
   protected readonly interruptAsked = computed(
     () => this.interrupts.waiting() !== null || this.interrupts.offer() !== null
   );
-  /** The staging of a replay's scene, whose banner is fetched the first time a scene is staged. */
   /** The playing of replays, whose banner for the board is fetched the first time one is played on it. */
   protected readonly replay = inject(ReplayStateService);
   /** Whether the page was opened from an invitation, which the join is fetched for only then. */

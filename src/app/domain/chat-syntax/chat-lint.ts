@@ -510,7 +510,6 @@ function lintRoll(text: string, message: TextRange, span: TextRange, context: Ch
  * The pieces a command reaches that the reader may see the contents of, which alone it is checked
  * against (see {@link ChatLintContext.mayView}).
  */
-/** Those of the pieces the reader may see the contents of. */
 function seenBy(context: ChatLintContext, pieces: readonly GameCharacter[]): readonly GameCharacter[] {
   return pieces.filter((piece) => (context.mayView ? context.mayView(piece) : !isKeptFromAnyone(piece)));
 }

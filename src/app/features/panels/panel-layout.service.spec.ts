@@ -138,7 +138,6 @@ class FakeFrame {
 /** How many frames an edge has room for in this spec, beside which the docking code docks no more. */
 const SIDE_ROOM = 3;
 
-/** Counts the frames stood, so the order they were brought to the front in can be read back. */
 /** A tool docked as a frame is, known by its name (see `PanelDockService.tools`). */
 class FakeTool {
   /** Where it stands docked, and the box it floated at before; null while it floats. */
@@ -163,6 +162,7 @@ class FakeTool {
   }
 }
 
+/** Counts the frames stood, so the order they were brought to the front in can be read back. */
 let stood = 0;
 /** Counts the frames docked, so the order they were docked in can be read back. */
 let dockings = 0;

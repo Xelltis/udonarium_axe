@@ -82,7 +82,6 @@ export class WhiteBoardComponent {
    */
   private readonly face = viewChild<ElementRef<HTMLElement>>('face');
   private readonly pieces = inject(TablePiecesService);
-  /** The corners of the board's face at its foot, where its handles stand over a canvas: bottom left and bottom right. */
   /**
    * Where the board stands for the frame that turns it, about the middle of its foot: round all it
    * covers of the face it stands on, which is the whole of it lying flat and only its foot standing up.

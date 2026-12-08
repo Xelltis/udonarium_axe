@@ -22,6 +22,16 @@ import { linkRollsToDice } from '@axe/domain/dice/dice-link';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 
+/** The reasons a roll asked of the room server goes unanswered that have words of their own. */
+const UNANSWERED_REASONS: ReadonlySet<string> = new Set([
+  'invalid',
+  'not-allowed',
+  'rate-limited',
+  'busy',
+  'failed',
+  'timeout',
+]);
+
 /**
  * Carries what the dice bot did with a line back to the table and to the sender.
  *
@@ -34,16 +44,6 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
  * server would not roll it or has not answered, is pointed out to the sender alone, since for
  * everyone else it is an ordinary line.
  */
-/** The reasons a roll asked of the room server goes unanswered that have words of their own. */
-const UNANSWERED_REASONS: ReadonlySet<string> = new Set([
-  'invalid',
-  'not-allowed',
-  'rate-limited',
-  'busy',
-  'failed',
-  'timeout',
-]);
-
 @Injectable({ providedIn: 'root' })
 export class DiceChatEventHandlerService {
   private readonly destroyRef = inject(DestroyRef);
