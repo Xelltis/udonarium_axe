@@ -369,12 +369,16 @@ export function replayPartiesIn(snapshots: Iterable<ReplayObjectSnapshot>): Repl
   return { members, parties, players: playersAmong(cursors) };
 }
 
-/** The pieces on a board that were kept from somebody, with who could see each. Public pieces are left out. */
+/**
+ * The pieces on a board that were kept from somebody, with who could see each, each judged as it
+ * stands there, with what holds it ({@link heldOnReplayBoard}). Public pieces are left out.
+ */
 export function hiddenPiecesIn(snapshots: readonly ReplayObjectSnapshot[]): Map<string, ReplayVisibility> {
   const hidden = new Map<string, ReplayVisibility>();
-  const { context } = replayBoardContext(new Map(snapshots.map((snapshot) => [snapshot.identifier, snapshot])));
+  const objects = new Map(snapshots.map((snapshot) => [snapshot.identifier, snapshot]));
+  const { context } = replayBoardContext(objects);
   for (const snapshot of snapshots) {
-    const visibility = visibilityOfSyncData(snapshot.syncData, context);
+    const visibility = visibilityOfHeld(heldOnReplayBoard(snapshot, objects), context);
     if (visibility.kind !== 'public') hidden.set(snapshot.identifier, visibility);
   }
   return hidden;

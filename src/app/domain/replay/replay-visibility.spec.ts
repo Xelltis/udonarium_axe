@@ -512,6 +512,23 @@ describe('replay visibility', () => {
     expect([...hidden.keys()]).toEqual(['boss']);
   });
 
+  it('judges a card on a board inside the pile that holds it, as the board holds it', () => {
+    const hidden = hiddenPiecesIn([
+      {
+        identifier: 'pile',
+        aliasName: 'card-stack',
+        syncData: { location: { name: 'hand:seat-alice' }, attributes: { owner: '' } },
+      },
+      {
+        identifier: 'piled',
+        aliasName: 'card',
+        syncData: { parentIdentifier: 'pile', location: { name: 'hand:seat-alice' }, attributes: { state: 0 } },
+      },
+    ]);
+
+    expect(hidden.get('piled')).toEqual({ kind: 'direct', to: [] });
+  });
+
   describe('keepOlderLinesAsSeen', () => {
     const board = [
       { identifier: 'gm-tab', aliasName: 'chat-tab', syncData: { plCanView: false, guestCanView: false } },
