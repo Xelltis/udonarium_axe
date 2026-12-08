@@ -15,7 +15,7 @@ import {
   writePartLayer,
   writePartMask,
 } from '@axe/domain/character/part-look';
-import { NO_PIECE_GAUGE_NAMES, readPieceGaugeNames } from '@axe/domain/character/piece-gauge';
+import { readPieceGaugeNames, selectPieceGauges } from '@axe/domain/character/piece-gauge';
 import { DataElement, DataElementAttribute, DataElementType } from '@axe/domain/data/data-element';
 import { describe, expect, it } from 'vitest';
 
@@ -114,25 +114,29 @@ describe('the look of a part over its body', () => {
     detail.appendChild(hp);
     const part = { detailDataElement: detail, downed: '' };
 
-    expect(isPartLost(part, NO_PIECE_GAUGE_NAMES)).toBe(false);
+    expect(isPartLost(part)).toBe(false);
     hp.currentValue = 0;
-    expect(isPartLost(part, NO_PIECE_GAUGE_NAMES)).toBe(true);
+    expect(isPartLost(part)).toBe(true);
     hp.currentValue = 4;
-    expect(isPartLost({ ...part, downed: '1' }, NO_PIECE_GAUGE_NAMES)).toBe(true);
-    expect(isPartLost({ detailDataElement: null, downed: '' }, NO_PIECE_GAUGE_NAMES)).toBe(false);
+    expect(isPartLost({ ...part, downed: '1' })).toBe(true);
+    expect(isPartLost({ detailDataElement: null, downed: '' })).toBe(false);
     detail.destroy();
   });
 
-  it('reads its life from the first resource the room shows as a bar, where its sheet marks none', () => {
+  it('reads its life from the resources its own sheet marks alone, never from one only the room names a bar', () => {
     const detail = DataElement.create('detail', '', {});
-    const hp = DataElement.create('HP', 10, { type: DataElementType.NUMBER_RESOURCE, currentValue: 0 });
+    const mp = DataElement.create('MP', 0, { type: DataElementType.NUMBER_RESOURCE, currentValue: 0 });
+    const hp = DataElement.create('HP', 30, { type: DataElementType.NUMBER_RESOURCE, currentValue: 30 });
+    detail.appendChild(mp);
     detail.appendChild(hp);
     const part = { detailDataElement: detail, downed: '' };
 
-    expect(isPartLost(part, NO_PIECE_GAUGE_NAMES)).toBe(false);
-    expect(isPartLost(part, readPieceGaugeNames('HP'))).toBe(true);
-    hp.setAttribute(DataElementAttribute.PIECE_GAUGE, 'false');
-    expect(isPartLost(part, readPieceGaugeNames('HP'))).toBe(false);
+    expect(selectPieceGauges(detail, readPieceGaugeNames('MP,HP')).map((gauge) => gauge.name)).toEqual(['MP', 'HP']);
+    expect(isPartLost(part)).toBe(false);
+
+    hp.setAttribute(DataElementAttribute.PIECE_GAUGE, 'true');
+    hp.currentValue = 0;
+    expect(isPartLost(part)).toBe(true);
     detail.destroy();
   });
 

@@ -171,6 +171,15 @@ export function isGaugeInverted(element: DataElement): boolean {
 }
 
 /**
+ * The first resource a sheet marks of its own to show on its piece, from the top down, whatever the
+ * room names: what a part of a body lives by, as the owner chose it, the room's names choosing what
+ * shows and not that. Undefined where the sheet marks none.
+ */
+export function firstMarkedGauge(root: DataElement | null): PieceGauge | undefined {
+  return selectPieceGauges(root, NO_PIECE_GAUGE_NAMES)[0];
+}
+
+/**
  * Picks up the resources that show on the piece, from the top down, by their own say or the room's
  * names (see {@link isGaugeShownOnPiece}).
  */
