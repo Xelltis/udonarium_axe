@@ -95,7 +95,7 @@ export interface MenuSeat {
   readonly role: PeerRole;
   /** Whether the room lets the seat change the board (`RolePermissionService.canEditBoard`). */
   readonly editsBoard: boolean;
-  /** Whether the room lets the seat make things on the table (`RolePermissionService.canMake`). */
+  /** Whether the room lets the seat make anything on the table (`RolePermissionService.canMakeAnything`). */
   readonly makes: boolean;
 }
 

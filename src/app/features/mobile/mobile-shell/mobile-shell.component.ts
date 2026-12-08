@@ -146,7 +146,7 @@ export class MobileShellComponent {
         ]
       : [];
     const own: MobileMenuTile[] = [];
-    if (this.rolePermission.canMake('thing')) {
+    if (this.rolePermission.canMakeAnything()) {
       own.push({ kind: 'own', id: 'place', action: 'place', icon: 'add_circle', labelKey: 'feature.placeDock.title' });
     }
     if (this.rolePermission.canEditTabletop()) {

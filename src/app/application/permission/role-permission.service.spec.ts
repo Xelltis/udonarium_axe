@@ -196,6 +196,19 @@ describe('RolePermissionService', () => {
       ]);
     });
 
+    it('let a player kept from making things make something still, as the dock and the menus offer it, and a guest nothing', () => {
+      limitAll(true);
+      setMyRole(PeerRole.Player);
+      expect([service.canMake('thing'), service.canMakeAnything(), service.menuSeat().makes]).toEqual([
+        false,
+        true,
+        true,
+      ]);
+
+      setMyRole(PeerRole.Guest);
+      expect([service.canMakeAnything(), service.menuSeat().makes]).toEqual([false, false]);
+    });
+
     it('let a player kept to their own pieces take up only their own and everyone’s, a part as its body', () => {
       limitAll(true);
       const pieces = [pieceOf('me'), pieceOf(''), pieceOf('', true), pieceOf('someone')];

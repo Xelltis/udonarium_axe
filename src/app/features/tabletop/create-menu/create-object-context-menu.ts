@@ -11,6 +11,7 @@ import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import { GROUND_AMBIENCE_KINDS } from '@axe/domain/effect/ambience/ambience-kind';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { Party } from '@axe/domain/party/party';
+import type { Making } from '@axe/domain/peer/play-limits';
 
 /** The table's create menu at a point, as the menus of the objects standing on the table offer it. */
 export interface CreateObjectMenu {
@@ -35,10 +36,10 @@ export interface CreateMenuHands {
    */
   readonly editsBoard: () => boolean;
   /**
-   * Whether this seat may make things on the table (`RolePermissionService.canMake`), without which
-   * nothing is offered to make.
+   * Whether this seat may make what an entry makes (`RolePermissionService.canMake`), without which
+   * the entry is not offered.
    */
-  readonly makesThings: () => boolean;
+  readonly makes: (making: Making) => boolean;
 }
 
 /**
@@ -62,40 +63,62 @@ export interface CreateEntry {
   readonly tableOnly?: boolean;
   /** Whether what it makes is part of the board, which is offered only to a seat that may change the board. */
   readonly board?: boolean;
+  /**
+   * What making it is to the limits a room puts on its players (`Making`), for it and what it holds:
+   * a range for the ranges, and any other thing where it is not said.
+   */
+  readonly making?: Making;
 }
 
 /**
- * Everything the table can have made on it, in two halves, less what is part of the board where this
- * seat may not change it (`CreateMenuHands.editsBoard`): the masks, the terrain, the pictures laid on
- * the floor, the lights and the ambience. Nothing where this seat may not make things at all
- * (`CreateMenuHands.makesThings`). Each entry makes only while it would still be offered, as a thing
- * taken up from the dock is put down later, and a menu opened before the room changed is picked from
- * after.
+ * Everything the table can have made on it, in two halves, less what this seat may not make: what is
+ * part of the board where it may not change the board (`CreateMenuHands.editsBoard`), as the masks,
+ * the terrain, the pictures laid on the floor, the lights and the ambience, and what the room keeps
+ * it from making (`CreateMenuHands.makes`, by each entry's `making`), as everything but the ranges
+ * where a player is kept from making things. Each entry makes only while it would still be offered,
+ * as a thing taken up from the dock is put down later, and a menu opened before the room changed is
+ * picked from after.
  *
  * The halves let the table's rotating menu spread the create items over two spokes instead of
  * piling them all onto one group; everything else takes them as one list.
  */
 export function createEntryGroups(hands: CreateMenuHands): [CreateEntry[], CreateEntry[]] {
-  if (!hands.makesThings()) return [[], []];
-  const editsBoard = hands.editsBoard();
   const offered = (entries: CreateEntry[]) =>
-    entries.filter((entry) => editsBoard || !entry.board).map((entry) => madeWhileOffered(entry, hands));
+    entries
+      .filter((entry) => mayMakeEntry(hands, entry.board === true, entry.making ?? 'thing'))
+      .map((entry) => madeWhileOffered(entry, hands));
   const [first, second] = everyCreateEntry(hands);
   return [offered(first), offered(second)];
 }
 
+/** Whether this seat may make what an entry makes: part of the board or not, and what making it is. */
+function mayMakeEntry(hands: CreateMenuHands, board: boolean, making: Making): boolean {
+  return hands.makes(making) && (!board || hands.editsBoard());
+}
+
 /**
- * An entry, and what it holds, making only while this seat may still make it when it is made: may make
- * things, and may change the board where it is part of the board, as the entry it is under may be.
+ * An entry, and what it holds, making only while this seat may still make it when it is made, as the
+ * entry it is under may be: part of the board where either is, and the making the entry says, or the
+ * one it is under says.
  */
-function madeWhileOffered(entry: CreateEntry, hands: CreateMenuHands, board = entry.board === true): CreateEntry {
+function madeWhileOffered(
+  entry: CreateEntry,
+  hands: CreateMenuHands,
+  board = entry.board === true,
+  making: Making = entry.making ?? 'thing'
+): CreateEntry {
   const make = entry.make;
-  const offered = () => hands.makesThings() && (!board || hands.editsBoard());
   return {
     ...entry,
-    ...(make ? { make: (position: PointerCoordinate) => (offered() ? make(position) : undefined) } : {}),
+    ...(make
+      ? { make: (position: PointerCoordinate) => (mayMakeEntry(hands, board, making) ? make(position) : undefined) }
+      : {}),
     ...(entry.children
-      ? { children: entry.children.map((child) => madeWhileOffered(child, hands, board || child.board === true)) }
+      ? {
+          children: entry.children.map((child) =>
+            madeWhileOffered(child, hands, board || child.board === true, child.making ?? making)
+          ),
+        }
       : {}),
   };
 }
@@ -279,6 +302,7 @@ function rangeEntry({ actions, t }: CreateMenuHands): CreateEntry {
     id: 'range',
     icon: 'radar',
     name: t('feature.tabletop.action.createRange'),
+    making: 'range',
     children: getRangeMenuEntries().map((entry) =>
       entry.variants
         ? {
@@ -297,6 +321,7 @@ function solidRangeEntry({ actions, t }: CreateMenuHands): CreateEntry {
     id: 'solidRange',
     icon: 'blur_circular',
     name: t('feature.tabletop.action.createSolidRange'),
+    making: 'range',
     children: getSolidRangeMenuItems().map((item) => ({
       id: `solidRange-${item.typeName}-${item.kind}`,
       icon: 'blur_circular',

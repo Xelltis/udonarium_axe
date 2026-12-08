@@ -12,6 +12,7 @@ import { canRoleEdit, canRoleEditShared, canRoleSeeHidden, PeerRole } from '@axe
 import {
   type LimitSubject,
   type Making,
+  MAKINGS,
   mayBringInRoom,
   mayClaimPiece,
   mayEditBoard,
@@ -144,7 +145,7 @@ export class RolePermissionService {
    * do past it, as the questions above answer it. Read in a computed or a template, it follows both.
    */
   menuSeat(): MenuSeat {
-    return { role: this.role(), editsBoard: this.canEditBoard(), makes: this.canMake('thing') };
+    return { role: this.role(), editsBoard: this.canEditBoard(), makes: this.canMakeAnything() };
   }
 
   /**
@@ -155,6 +156,15 @@ export class RolePermissionService {
    */
   canMake(making: Making): boolean {
     return mayMake(this.limits(), this.reader(), making);
+  }
+
+  /**
+   * Whether this reader may make anything at all ({@link canMake}), a range where the room keeps a
+   * player from making other things included, as the dock of things to place and the create menus
+   * are offered to a reader who may make something of what they hold.
+   */
+  canMakeAnything(): boolean {
+    return MAKINGS.some((making) => this.canMake(making));
   }
 
   /**

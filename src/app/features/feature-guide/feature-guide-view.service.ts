@@ -30,6 +30,7 @@ import { menuPlaceOf } from '@axe/domain/ui/menu-layout';
 import { SpotlitPlace } from '@axe/domain/ui/place-spotlight';
 import { MenuCommandService, MenuRunResult } from '@axe/features/menu/menu-command.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { CreateObjectMenuService } from '@axe/features/tabletop/create-menu/create-object-menu.service';
 
 /** One thing an entry of the guide offers to do there and then, as the menus would do it. */
 export interface FeatureActionView {
@@ -121,6 +122,7 @@ export class FeatureGuideViewService {
   private readonly roomPanels = inject(RoomPanelService);
   private readonly guide = inject(FeatureGuideService);
   private readonly spotlight = inject(PlaceSpotlightService);
+  private readonly createMenu = inject(CreateObjectMenuService);
 
   /** What each entry is found by, which changes with the language alone. */
   private readonly texts = computed(() => {
@@ -249,25 +251,25 @@ export class FeatureGuideViewService {
   }
 
   /**
-   * The tile of the dock of things to place that makes an entry, as a place of its own, for a seat
-   * that may place things, as the dock is drawn for (`maker`), and is offered the entry. The
-   * small-screen layout keeps the tiles in a sheet, so nothing is said.
+   * The tile of the dock of things to place that makes an entry, as a place of its own, where the dock
+   * draws that tile for this seat (`CreateObjectMenuService.offers`), and the seat is offered the
+   * entry. The small-screen layout keeps the tiles in a sheet, so nothing is said.
    */
   private dockPlaceOf(entry: FeatureEntry, seat: MenuSeat): FeaturePlaceView[] {
-    if (!entry.dock || this.mobile.isActive() || !isAudienceOffered('maker', seat)) return [];
+    if (!entry.dock || this.mobile.isActive() || !this.createMenu.offers(entry.dock)) return [];
     if (!isAudienceOffered(entry.audience, seat)) return [];
     return [{ text: this.t('feature.placeDock.toggle'), spot: { surface: 'dock', item: entry.dock, group: null } }];
   }
 
   /**
-   * Where on this screen a first step is done from: its tile of the dock of things to place for a
-   * seat that has the dock, and otherwise the first of the seat's menus that holds its command, as
+   * Where on this screen a first step is done from: its tile of the dock of things to place where the
+   * dock draws that tile for this seat, and otherwise the first of the seat's menus that holds its command, as
    * the seat has them arranged. A step done on the table itself, one whose command the seat has
    * taken off its menus, and any step on the small-screen layout have nowhere to light.
    */
   private spotOfStep(step: FirstStep, seat: MenuSeat): SpotlitPlace | null {
     if (this.mobile.isActive()) return null;
-    if (step.dock && isAudienceOffered('maker', seat)) return { surface: 'dock', item: step.dock, group: null };
+    if (step.dock && this.createMenu.offers(step.dock)) return { surface: 'dock', item: step.dock, group: null };
     if (!step.command) return null;
     for (const surface of this.surfacesOf(seat.role)) {
       const place = menuPlaceOf(this.menuLayouts.layoutOf(surface)(), step.command);

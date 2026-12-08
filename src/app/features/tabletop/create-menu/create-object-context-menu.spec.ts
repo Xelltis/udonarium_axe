@@ -4,6 +4,7 @@ import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { Party } from '@axe/domain/party/party';
+import type { Making } from '@axe/domain/peer/play-limits';
 import {
   buildCreateObjectMenu,
   buildCreateObjectMenuGroups,
@@ -55,7 +56,7 @@ describe('buildCreateObjectMenuGroups', () => {
       makeDeck: vi.fn(),
       makeFloorPicture: vi.fn(),
       editsBoard: () => true,
-      makesThings: () => true,
+      makes: () => true,
     };
   });
 
@@ -103,15 +104,34 @@ describe('buildCreateObjectMenuGroups', () => {
     ]);
   });
 
-  it('offers nothing at all to a seat that may not make things', () => {
-    expect(buildCreateObjectMenuGroups(position, { ...hands, makesThings: () => false })).toEqual([[], []]);
-    expect(buildTableCreateMenuGroups(position, { ...hands, makesThings: () => false })).toEqual([[], []]);
+  it('offers only the ranges to a seat kept from making other things, and nothing to one that may make nothing', () => {
+    const keptFromThings = { ...hands, makes: (making: Making) => making !== 'thing' };
+    const [first, second] = buildTableCreateMenuGroups(position, keptFromThings);
+
+    expect(first).toEqual([]);
+    expect(second.map(nameOf)).toEqual([
+      'feature.tabletop.action.createRange',
+      'feature.tabletop.action.createSolidRange',
+    ]);
+    const firstLeaf = (action: ContextMenuAction): ContextMenuAction =>
+      action.subActions ? firstLeaf(action.subActions[0]) : action;
+    firstLeaf(second[0]).action!();
+    firstLeaf(second[1]).action!();
+    expect([actions['createRangeArea'], actions['createSolidRangeArea']].map((made) => made.mock.calls.length)).toEqual(
+      [1, 1]
+    );
+    expect(buildCreateObjectMenuGroups(position, { ...hands, makes: () => false })).toEqual([[], []]);
+    expect(buildTableCreateMenuGroups(position, { ...hands, makes: () => false })).toEqual([[], []]);
   });
 
   it('makes nothing from an entry offered before the seat came to be kept from making it', () => {
     let makes = true;
     let editsBoard = true;
-    const [first] = createEntryGroups({ ...hands, makesThings: () => makes, editsBoard: () => editsBoard });
+    const [first, second] = createEntryGroups({
+      ...hands,
+      makes: (making) => making !== 'thing' || makes,
+      editsBoard: () => editsBoard,
+    });
     const ambience = createEntryGroups(hands)[1].find((entry) => entry.id === 'ambience')!;
     const keptAmbience = createEntryGroups({ ...hands, editsBoard: () => editsBoard })[1].find(
       (entry) => entry.id === 'ambience'
@@ -120,6 +140,9 @@ describe('buildCreateObjectMenuGroups', () => {
     makes = false;
     first.find((entry) => entry.id === 'note')!.make!(position);
     expect(actions['createTextNote']).not.toHaveBeenCalled();
+    const leaf = (entry: CreateEntry): CreateEntry => (entry.children ? leaf(entry.children[0]) : entry);
+    leaf(second.find((entry) => entry.id === 'range')!).make!(position);
+    expect(actions['createRangeArea']).toHaveBeenCalledTimes(1);
 
     makes = true;
     editsBoard = false;
@@ -224,7 +247,7 @@ describe('what the table can have made on it', () => {
       makeDeck: vi.fn(),
       makeFloorPicture: vi.fn(),
       editsBoard: () => true,
-      makesThings: () => true,
+      makes: () => true,
     };
   });
 

@@ -63,7 +63,7 @@ const FEATURE_DEPENDENCIES: Record<string, readonly string[]> = {
   disclosure: [],
   'dungeon-generator': [],
   effect: [],
-  'feature-guide': ['menu'],
+  'feature-guide': ['menu', 'tabletop'],
   file: ['moderation'],
   'first-person': ['effect', 'tabletop'],
   'gpu-notice': [],

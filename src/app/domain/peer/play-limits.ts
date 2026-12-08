@@ -153,6 +153,9 @@ export function mayEditBoard(limits: PlayLimits, reader: PlayReader): boolean {
  */
 export type Making = 'own-character' | 'range' | 'thing';
 
+/** Every making there is, as a reader may be let make one and not another. */
+export const MAKINGS: readonly Making[] = ['own-character', 'range', 'thing'];
+
 /**
  * Whether a reader may make something: any role but a guest, and a player offered nothing to make
  * still a character of their own and a range.

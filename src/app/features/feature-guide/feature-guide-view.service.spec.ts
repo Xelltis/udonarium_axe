@@ -10,6 +10,7 @@ import { MENU_SURFACES } from '@axe/domain/ui/menu-command';
 import { FeatureEntryView, FeatureGuideViewService } from '@axe/features/feature-guide/feature-guide-view.service';
 import { MenuCommandService } from '@axe/features/menu/menu-command.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { keepPlayersFromMaking, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('FeatureGuideViewService', () => {
@@ -129,6 +130,25 @@ describe('FeatureGuideViewService', () => {
       expect(piece.spot).toEqual({ surface: 'dock', item: 'character', group: null });
       expect(piece.key).toBe('player:piece');
       expect(view.firstStepSeat()).toBe('player');
+    });
+
+    it('send a player the room keeps from making things to no tile the dock does not draw for them', () => {
+      sitAsPlayerInRoom();
+      keepPlayersFromMaking(true);
+      try {
+        const view = TestBed.inject(FeatureGuideViewService);
+        const dockTilesOf = (id: string) =>
+          entryOf(view, id)
+            .places.filter((place) => place.spot.surface === 'dock')
+            .map((place) => place.spot.item);
+
+        expect(view.firstSteps().find((step) => step.id === 'piece')!.spot?.surface).not.toBe('dock');
+        expect(dockTilesOf('cards')).toEqual([]);
+        expect(dockTilesOf('notes')).toEqual([]);
+        expect(dockTilesOf('range')).toEqual(['range']);
+      } finally {
+        keepPlayersFromMaking(false);
+      }
     });
   });
 

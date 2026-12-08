@@ -181,6 +181,16 @@ describe('every way a thing is made on the table, where the room offers players 
   }
 
   /** Makes every thing the create menu offers that is made at once, without asking which first. */
+  /** The entries of the create menu that lay a range, which a player offered nothing else to make still has. */
+  const RANGE_ENTRIES = ['range', 'solidRange'];
+
+  /** The entries of the create menu now, the ones laying a range in or out. */
+  function createEntries(ranges: 'ranges' | 'others'): CreateEntry[] {
+    return TestBed.inject(CreateObjectMenuService)
+      .entries()
+      .filter((entry) => RANGE_ENTRIES.includes(entry.id) === (ranges === 'ranges'));
+  }
+
   function makeEvery(entries: readonly CreateEntry[]): void {
     for (const entry of entries) {
       if (ASKS_FIRST.includes(entry.id)) continue;
@@ -265,8 +275,8 @@ describe('every way a thing is made on the table, where the room offers players 
    */
   const WAYS_TO_MAKE: readonly WayToMake[] = [
     {
-      name: 'making what the create menu offers',
-      make: () => makeEvery(TestBed.inject(CreateObjectMenuService).entries()),
+      name: 'making what the create menu offers, the ranges aside',
+      make: () => makeEvery(createEntries('others')),
     },
     {
       name: 'making several dice at once from the create menu',
@@ -557,6 +567,7 @@ describe('every way a thing is made on the table, where the room offers players 
 
   /** The ways a player still makes what the room lets a player offered nothing else to make: a character of their own, and a range. */
   const WAYS_KEPT: readonly WayToMake[] = [
+    { name: 'laying a range from the create menu', make: () => makeEvery(createEntries('ranges')) },
     {
       name: 'making a character in the character maker',
       make: () => {
@@ -736,7 +747,7 @@ describe('every way a thing is made on the table, where the room offers players 
     expect(made).toEqual(each(WAYS_KEPT, 'made'));
   });
 
-  it('keeps a player from what the menus offer for making things, and from the copy buttons of a sheet', () => {
+  it('keeps a player from what the menus offer for making things but the ranges, and from the copy buttons of a sheet', () => {
     const permission = TestBed.inject(RolePermissionService);
     const copies = () => {
       const fixture = TestBed.createComponent(SheetSaveButtonsComponent);
@@ -747,9 +758,16 @@ describe('every way a thing is made on the table, where the room offers players 
     };
     const ruler = TestBed.inject(RulerService);
 
+    const offered = () =>
+      TestBed.inject(CreateObjectMenuService)
+        .entries()
+        .map((entry) => entry.id);
+
     expect([permission.menuSeat().makes, copies(), ruler.mayLeave()]).toEqual([true, true, true]);
+    expect(offered()).toEqual(expect.arrayContaining(['character', 'note', ...RANGE_ENTRIES]));
     keepPlayersFromMaking(true);
-    expect([permission.menuSeat().makes, copies(), ruler.mayLeave()]).toEqual([false, false, false]);
+    expect([permission.menuSeat().makes, copies(), ruler.mayLeave()]).toEqual([true, false, false]);
+    expect(offered()).toEqual(RANGE_ENTRIES);
   });
 });
 

@@ -85,12 +85,20 @@ export class CreateObjectMenuService implements CreateObjectMenu {
     makeDeck: (position) => void this.openDeckBuilder(position),
     makeFloorPicture: (position) => void this.layFloorPicture(position),
     editsBoard: () => this.rolePermission.canEditBoard(),
-    makesThings: () => this.rolePermission.canMake('thing'),
+    makes: (making) => this.rolePermission.canMake(making),
   };
 
   /** Everything the table can have made on it, in the order its menu lists it. */
   entries(): CreateEntry[] {
     return createEntryGroups(this.hands).flat();
+  }
+
+  /**
+   * Whether this seat is offered an entry, as the dock of things to place draws a tile for each one
+   * it is: a guide sends nobody to a tile the dock does not draw for them.
+   */
+  offers(id: string): boolean {
+    return this.entries().some((entry) => entry.id === id);
   }
 
   /** Everything the menus of the objects standing on the table offer to make at a point, as one list. */
@@ -123,7 +131,7 @@ export class CreateObjectMenuService implements CreateObjectMenu {
    */
   private async openDeckBuilder(position: PointerCoordinate): Promise<void> {
     const result = await this.modalService.openLazy<DeckBuilderResult | null>(this.loadDeckBuilderDialog);
-    if (!result || !this.hands.makesThings()) return;
+    if (!result || !this.hands.makes('thing')) return;
     if (this.actions.createDeckFromTag(position, result.tag, result.useImageName)) {
       SoundEffect.play(PresetSound.cardPut);
     }
@@ -164,7 +172,7 @@ export class CreateObjectMenuService implements CreateObjectMenu {
       // its own asking needs.
       fitWidth: true,
     });
-    if (!request || !this.hands.makesThings()) return;
+    if (!request || !this.hands.makes('thing')) return;
 
     const item = getDiceMenuItems()[request.typeIndex];
     if (!item) return;
