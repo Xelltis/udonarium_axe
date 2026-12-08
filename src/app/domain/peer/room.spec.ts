@@ -14,15 +14,19 @@ import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { createDefaultCutIns, DEFAULT_CUT_IN_SEEDS } from '@axe/domain/media/builtin-cut-ins';
 import { CutIn } from '@axe/domain/media/cut-in';
 import { Party, PARTY_COLORS } from '@axe/domain/party/party';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ReloadCheck } from '@axe/domain/peer/reload-check';
 import { Room } from '@axe/domain/peer/room';
 import { isTableWithheld } from '@axe/domain/peer/withheld-table';
 import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
 import { BoardScene } from '@axe/domain/scene/board-scene';
+import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
+import { BoardStash } from '@axe/domain/tabletop/board-switch/concealment';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { TableRuler } from '@axe/domain/tabletop/table-ruler';
+import { Terrain } from '@axe/domain/tabletop/terrain';
 
 describe('Room', () => {
   let store: ObjectStore;
@@ -132,6 +136,49 @@ describe('Room', () => {
 
       expect(store.get(astray.identifier)).toBeNull();
       expect(store.getObjects(FloorPicture)).toEqual([]);
+    });
+  });
+
+  describe('saving what the master put out of sight', () => {
+    const wasMe = PeerCursor.myCursor;
+
+    afterEach(() => {
+      PeerCursor.myCursor = wasMe;
+    });
+
+    /** A room with a piece and a block the master put out of sight, and a piece of the player's put away with them. */
+    function roomWithThingsOutOfSight(): void {
+      const table = new GameTable();
+      table.initialize();
+      const stash = new BoardStash();
+      stash.initialize();
+      table.appendChild(stash);
+      stash.appendChild(Terrain.create('隠し扉', 1, 1, 2, '', ''));
+      GameCharacter.create('伏兵', 1, '').setLocation(CONCEALED_LOCATION);
+      const mine = GameCharacter.create('花子', 1, '');
+      mine.owner = 'pl';
+      mine.setLocation(CONCEALED_LOCATION);
+    }
+
+    it('leaves out at a player’s seat what the player was never shown, keeping what the player owns', () => {
+      roomWithThingsOutOfSight();
+      PeerCursor.myCursor = { userId: 'pl', isGameMaster: false } as PeerCursor;
+
+      const xml = new Room().innerXml();
+
+      expect(xml).not.toContain('伏兵');
+      expect(xml).not.toContain('隠し扉');
+      expect(xml).toContain('花子');
+      expect(xml).toContain('<board-stash');
+    });
+
+    it('writes all of it at the master’s seat', () => {
+      roomWithThingsOutOfSight();
+      PeerCursor.myCursor = { userId: 'gm', isGameMaster: true } as PeerCursor;
+
+      const xml = new Room().innerXml();
+
+      for (const name of ['伏兵', '花子', '隠し扉']) expect(xml).toContain(name);
     });
   });
 

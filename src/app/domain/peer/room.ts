@@ -25,6 +25,7 @@ import { ReloadCheck } from '@axe/domain/peer/reload-check';
 import { markLoadedWithheld } from '@axe/domain/peer/withheld-table';
 import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
 import { BoardScene } from '@axe/domain/scene/board-scene';
+import { knownHere } from '@axe/domain/tabletop/board-switch/my-sight-seat';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
@@ -65,7 +66,9 @@ export class Room extends GameObject implements InnerXml {
    * of chat.
    *
    * Cards inside a stack are written with their stack. Stamps are written only for lines still in the
-   * chat, since those on a line that went with its tab answer nothing.
+   * chat, since those on a line that went with its tab answer nothing. What the master has put out of
+   * sight is written only where this seat knows of it (`knownHere`), at the master's seat and at its
+   * owner's, so a player's or a guest's save hands out nothing the master kept from them.
    */
   innerXml(): string {
     let xml = '';
@@ -100,7 +103,7 @@ export class Room extends GameObject implements InnerXml {
     ];
 
     for (const object of objects) {
-      xml += object.toXml();
+      if (knownHere(object)) xml += object.toXml();
     }
     return xml;
   }

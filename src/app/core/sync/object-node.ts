@@ -350,14 +350,19 @@ export class ObjectNode extends GameObject implements XmlAttributes, InnerXml {
     ObjectSerializer.parseAttributes(this.attributes, attributes);
   }
 
-  /** The node's saved content: its value as text, followed by the XML of each child in order. */
+  /** The node's saved content: its value as text, followed by the XML of each child written, in order. */
   innerXml(): string {
     let xml = '';
     xml += encodeEntityReference(`${this.value}`);
-    for (const child of this.children) {
+    for (const child of this.writtenChildren()) {
       xml += ObjectSerializer.instance.toXml(child);
     }
     return xml;
+  }
+
+  /** The children written into the node's saved content: all of them, unless a kind keeps some back. */
+  protected writtenChildren(): readonly ObjectNode[] {
+    return this.children;
   }
 
   /**
