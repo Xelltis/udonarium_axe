@@ -381,15 +381,14 @@ export class GameCharacterComponent {
     effect(() => {
       const char = this.gameCharacter();
       if (!char) return;
-      const turning =
-        this.drawnOnCanvas() && this.multiAngleNameOrbitEnabled()
-          ? {
-              mode: multiAnglePieceMotionMode(this.tabletopService.display().multiAngleMotionMode),
-              revolutionSeconds: this.multiAnglePieceRevolutionSeconds(),
-              pauseSeconds: this.tabletopService.display().multiAnglePauseSeconds,
-              phase: this.multiAnglePiecePhase(),
-            }
-          : null;
+      const turning = this.turnsOnItsOwn()
+        ? {
+            mode: multiAnglePieceMotionMode(this.tabletopService.display().multiAngleMotionMode),
+            revolutionSeconds: this.multiAnglePieceRevolutionSeconds(),
+            pauseSeconds: this.tabletopService.display().multiAnglePauseSeconds,
+            phase: this.multiAnglePiecePhase(),
+          }
+        : null;
       untracked(() => this.motions.turnOnItsOwn(char.identifier, turning));
     });
     afterNextRender(() => {
@@ -587,22 +586,29 @@ export class GameCharacterComponent {
   );
   /**
    * The outline of the cells the pedestal stands on, in its own pixels, which what hangs under the piece
-   * clears: its square, or on a hex grid the outline of its hexes, which reaches past the square.
+   * clears: its square, or on a hex grid the outline of its hexes, which reaches past the square. While
+   * the piece turns on its own, the round that outline sweeps instead, which stays the same whichever
+   * way the piece points, so what hangs under it holds still as it turns.
    */
   protected readonly footOutline = computed<HudClearance>(() => {
     const hex = this.pedestalHexParams();
-    const width = this.size() * this.gridSize;
-    const middle = width / 2;
-    const points = hex
-      ? hex.outline.map((point) => ({ x: point.x + middle, y: point.y + middle }))
+    const middle = (this.size() * this.gridSize) / 2;
+    const outline = hex
+      ? hex.outline
       : [
-          { x: 0, y: 0 },
-          { x: width, y: 0 },
-          { x: width, y: width },
-          { x: 0, y: width },
+          { x: -middle, y: -middle },
+          { x: middle, y: -middle },
+          { x: middle, y: middle },
+          { x: -middle, y: middle },
         ];
-    return { part: 'pedestal', points };
+    const swept = this.turnsOnItsOwn() ? roundSweptBy(outline) : outline;
+    return { part: 'pedestal', points: swept.map((point) => ({ x: point.x + middle, y: point.y + middle })) };
   });
+  /**
+   * Whether the piece turns round on its own (`PieceMotionsService.turnOnItsOwn`), as it does on the
+   * table drawn on the canvas while names run round the pieces.
+   */
+  private readonly turnsOnItsOwn = computed(() => this.drawnOnCanvas() && this.multiAngleNameOrbitEnabled());
 
   /** Names go unshown for a piece hiding its name here, and for every piece while this seat has them switched off. */
   readonly hideName = computed(() => {
@@ -1343,4 +1349,19 @@ export class GameCharacterComponent {
   });
 
   protected readonly buffNum = computed<number>(() => countBuffs(this.buffChildren()));
+}
+
+/** How many points the round a turning foot sweeps is drawn with: enough that its box hardly changes as it turns. */
+const SWEPT_ROUND_POINTS = 48;
+
+/**
+ * The round the points of an outline sweep as it turns about its middle, at the origin: as far out as the
+ * farthest of them, every way round.
+ */
+function roundSweptBy(outline: readonly { x: number; y: number }[]): { x: number; y: number }[] {
+  const radius = Math.max(0, ...outline.map((point) => Math.hypot(point.x, point.y)));
+  return Array.from({ length: SWEPT_ROUND_POINTS }, (_, at) => {
+    const angle = (at / SWEPT_ROUND_POINTS) * 2 * Math.PI;
+    return { x: radius * Math.cos(angle), y: radius * Math.sin(angle) };
+  });
 }

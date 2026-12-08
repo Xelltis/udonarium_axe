@@ -3824,6 +3824,30 @@ describe('GameCharacterComponent', () => {
         }
       });
 
+      it('clears the round its foot sweeps while the piece turns on its own, the same whichever way it points', async () => {
+        const table = TestBed.inject(TabletopService).currentTable;
+        piece('回る', false);
+        lookStraightDown({ labelsBelow: true });
+        fixture.detectChanges();
+        const foot = () => (component as unknown as { footOutline(): HudClearance }).footOutline().points;
+        const middle = table.gridSize / 2;
+        const reach = () => foot().map((point) => Math.hypot(point.x - middle, point.y - middle));
+        expect(foot()).toEqual([
+          { x: 0, y: 0 },
+          { x: table.gridSize, y: 0 },
+          { x: table.gridSize, y: table.gridSize },
+          { x: 0, y: table.gridSize },
+        ]);
+
+        table.multiAngleEnabled = true;
+        await Promise.resolve();
+        fixture.detectChanges();
+
+        expect(foot().length).toBeGreaterThan(4);
+        expect(Math.min(...reach())).toBeCloseTo(middle * Math.SQRT2, 6);
+        expect(Math.max(...reach())).toBeCloseTo(middle * Math.SQRT2, 6);
+      });
+
       it('reads the angle out over the piece while it is turned, clear of the name under it', async () => {
         TestBed.inject(TabletopService).currentTable.facingMark = 'arrow';
         await Promise.resolve();
