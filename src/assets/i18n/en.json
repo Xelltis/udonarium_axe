@@ -7723,10 +7723,10 @@
           "keywords": "window tab pop out minimise dock join add later"
         },
         "panelDock": {
-          "name": "Docking panels",
-          "summary": "Fixes a panel to the left or right edge of the screen, narrowing the table so the two sit side by side.",
-          "way": "Take a panel by its title bar, carry it to the left or right edge of the screen and let go. To take it off, press “Undock” on its title bar or pull the title bar away.",
-          "keywords": "dock undock edge side sidebar pin column split"
+          "name": "Docking panels and tools",
+          "summary": "Fixes a panel, or a tool such as a toolbar or a widget, to any edge of the screen, narrowing the table so they sit side by side.",
+          "way": "Take a panel by its title bar, or a tool by a bare spot of it, carry it to an edge of the screen and let go. Choosing “Dock left” or another edge from its right click docks it there without carrying it. To take it off, press “Undock” from its right click or on its title bar, or pull it away.",
+          "keywords": "dock undock edge side top bottom left right sidebar band pin column split tool toolbar widget stow"
         },
         "plToolbar": {
           "name": "PL tools",
