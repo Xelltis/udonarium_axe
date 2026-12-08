@@ -93,6 +93,6 @@
     </select>
   </label>
 
-  <p class="text-ui-muted m-0 text-[11px] leading-snug">{{ 'feature.boardSwitch.actionsHint' | transloco }}</p>
+  <p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.actionsHint' | transloco }}</p>
   <switch-action-list [actions]="definition().actions" (actionsChange)="emit('actions', $event)" />
 </div>
