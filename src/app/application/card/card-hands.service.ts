@@ -497,13 +497,15 @@ export class CardHandsService {
   /**
    * Lays every card of a hand this seat works on the table as one new stack, face down to everyone and
    * held by nobody, as `CardGameService.layDown` does, and says how many and whose. Null, with nothing
-   * done, where this seat may not work the hand or it holds no cards.
+   * done, where this seat may not work the hand, it holds no cards, or this seat may not lay a stack
+   * (`CardGameService.mayLayStack`).
    */
   discardHand(holder: string): CardStack | null {
     if (!this.canHoldFor(holder)) return null;
     const cards = this.cardGame.handCardsOf(holder);
     if (cards.length < 1) return null;
     const stack = this.cardGame.layDown(cards);
+    if (!stack) return null;
     SoundEffect.play(PresetSound.cardPut);
     this.tell([holder], 'feature.card.message.discardedHand', { name: this.saidName(holder), count: cards.length });
     return stack;

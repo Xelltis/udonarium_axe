@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { CardGameService } from '@axe/application/card/card-game.service';
+import { CardHandsService } from '@axe/application/card/card-hands.service';
 import { EffectFieldService } from '@axe/application/effect/effect-field.service';
 import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
@@ -19,6 +20,7 @@ import { buildMultiSelectionContextMenu } from '@axe/application/ui/multi-select
 import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { buildCopyAction, copyPartsAlong } from '@axe/application/ui/tabletop-context-menu-actions';
+import { AgentToolError } from '@axe/core/agent/agent-error';
 import { emitImageDropped, emitXmlLoaded } from '@axe/core/event/domain-events';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { GameObject } from '@axe/core/sync/game-object';
@@ -139,6 +141,8 @@ const MAKING_ENTRIES = new Set([
   'feature.tabletop.selection.copyAll',
   'feature.tabletop.contextMenu.createObject',
   'feature.effect.placeField',
+  'feature.card.contextMenu.createStack',
+  'feature.cardStack.contextMenu.splitByPeers',
 ]);
 
 /**
@@ -235,6 +239,42 @@ describe('every way a thing is made on the table, where the room offers players 
       entry.action?.();
       if (entry.subActions) pressMaking(entry.subActions, true);
     }
+  }
+
+  /** The menu of the card laid, gathering the cards into a stack as the card's own menu does. */
+  function cardMenuOf(l: Laid): ContextMenuAction[] {
+    const nothing = () => undefined;
+    const callbacks = {
+      onCreateStack: () => void TestBed.inject(CardGameService).stackUp(l.card, [l.card]),
+      onOverlappingToHand: nothing,
+      onToHandOf: nothing,
+      onShowDetail: nothing,
+      onAssignCutIn: nothing,
+      onPickTarget: nothing,
+      onClearTarget: nothing,
+    };
+    return buildCardContextMenu(l.card, 50, TestBed.inject(CardGameService), callbacks, [], t);
+  }
+
+  /** The menu of the stack laid, split for two seats as the stack's own menu does. */
+  function stackMenuOf(l: Laid): ContextMenuAction[] {
+    const nothing = () => undefined;
+    const split = () => TestBed.inject(CardGameService).split(l.stack);
+    return buildCardStackContextMenu(
+      l.stack,
+      50,
+      nothing,
+      nothing,
+      nothing,
+      split,
+      2,
+      nothing,
+      nothing,
+      nothing,
+      nothing,
+      nothing,
+      t
+    );
   }
 
   /** Opens a menu as the menu service does and presses whatever of it makes something. */
@@ -362,41 +402,13 @@ describe('every way a thing is made on the table, where the room offers players 
     },
     {
       name: 'every making entry of the menu of a card',
-      make: (l) => {
-        const nothing = () => undefined;
-        const callbacks = {
-          onCreateStack: nothing,
-          onOverlappingToHand: nothing,
-          onToHandOf: nothing,
-          onShowDetail: nothing,
-          onAssignCutIn: nothing,
-          onPickTarget: nothing,
-          onClearTarget: nothing,
-        };
-        pressMakingOf({ actions: buildCardContextMenu(l.card, 50, TestBed.inject(CardGameService), callbacks, [], t) });
-      },
+      make: (l) => pressMakingOf({ actions: cardMenuOf(l) }),
     },
     {
       name: 'every making entry of the menu of a stack of cards',
       make: (l) => {
-        const nothing = () => undefined;
-        pressMakingOf({
-          actions: buildCardStackContextMenu(
-            l.stack,
-            50,
-            nothing,
-            nothing,
-            nothing,
-            nothing,
-            0,
-            nothing,
-            nothing,
-            nothing,
-            nothing,
-            nothing,
-            t
-          ),
-        });
+        vi.spyOn(TestBed.inject(CardGameService), 'splitSeats').mockReturnValue(2);
+        pressMakingOf({ actions: stackMenuOf(l) });
       },
     },
     {
@@ -549,7 +561,39 @@ describe('every way a thing is made on the table, where the room offers players 
         fixture.destroy();
       },
     },
+    {
+      name: 'gathering loose cards into a stack, as the menu of a card does',
+      make: (l) => TestBed.inject(CardGameService).stackUp(l.card, [l.card]),
+    },
+    {
+      name: 'splitting a stack, as its menu does',
+      make: (l) => {
+        vi.spyOn(TestBed.inject(CardGameService), 'splitSeats').mockReturnValue(2);
+        TestBed.inject(CardGameService).split(l.stack);
+      },
+    },
+    {
+      name: 'laying a whole hand on the table, as the hand rail does',
+      make: (l) => {
+        l.card.toHand('me');
+        TestBed.inject(CardHandsService).discardHand('me');
+      },
+    },
     { name: 'an AI making a note', make: () => ai('create_object', { kind: TextNote.aliasName }) },
+    {
+      name: 'an AI splitting a stack',
+      make: (l) => {
+        vi.spyOn(TestBed.inject(CardGameService), 'splitSeats').mockReturnValue(2);
+        return ai('act_on_object', { kind: CardStack.aliasName, id: l.stack.identifier, action: 'split' });
+      },
+    },
+    {
+      name: 'an AI laying its hand on the table',
+      make: (l) => {
+        l.card.toHand('me');
+        return ai('act_on_object', { kind: Card.aliasName, action: 'discard_hand' });
+      },
+    },
     {
       name: 'an AI copying a coin',
       make: (l) => ai('act_on_object', { kind: Coin.aliasName, id: l.coin.identifier, action: 'copy' }),
@@ -747,7 +791,29 @@ describe('every way a thing is made on the table, where the room offers players 
     expect(made).toEqual(each(WAYS_KEPT, 'made'));
   });
 
-  it('keeps a player from what the menus offer for making things but the ranges, and from the copy buttons of a sheet', () => {
+  it('tells an AI kept from laying a stack of cards that it may not, rather than that there was nothing to lay', async () => {
+    keepPlayersFromMaking(true);
+    const l = lay();
+    vi.spyOn(TestBed.inject(CardGameService), 'splitSeats').mockReturnValue(2);
+    l.card.toHand('me');
+    const refusedAs = async (run: () => unknown) => {
+      try {
+        await run();
+        return null;
+      } catch (error) {
+        return error instanceof AgentToolError ? error.code : error;
+      }
+    };
+
+    expect(
+      await refusedAs(() => ai('act_on_object', { kind: CardStack.aliasName, id: l.stack.identifier, action: 'split' }))
+    ).toBe('not_allowed');
+    expect(await refusedAs(() => ai('act_on_object', { kind: Card.aliasName, action: 'discard_hand' }))).toBe(
+      'not_allowed'
+    );
+  });
+
+  it('keeps a player from what the menus offer for making things but the ranges, stacks of cards included, and from the copy buttons of a sheet', () => {
     const permission = TestBed.inject(RolePermissionService);
     const copies = () => {
       const fixture = TestBed.createComponent(SheetSaveButtonsComponent);
@@ -762,12 +828,21 @@ describe('every way a thing is made on the table, where the room offers players 
       TestBed.inject(CreateObjectMenuService)
         .entries()
         .map((entry) => entry.id);
+    const stackEntries = ['feature.card.contextMenu.createStack', 'feature.cardStack.contextMenu.splitByPeers'];
+    const stacksOffered = () => {
+      const l = lay();
+      return [...shownFrom({ actions: cardMenuOf(l) }), ...shownFrom({ actions: stackMenuOf(l) })]
+        .map((entry) => entry.name)
+        .filter((name) => stackEntries.includes(name));
+    };
 
     expect([permission.menuSeat().makes, copies(), ruler.mayLeave()]).toEqual([true, true, true]);
     expect(offered()).toEqual(expect.arrayContaining(['character', 'note', ...RANGE_ENTRIES]));
+    expect(stacksOffered()).toEqual(stackEntries);
     keepPlayersFromMaking(true);
     expect([permission.menuSeat().makes, copies(), ruler.mayLeave()]).toEqual([true, false, false]);
     expect(offered()).toEqual(RANGE_ENTRIES);
+    expect(stacksOffered()).toEqual([]);
   });
 });
 

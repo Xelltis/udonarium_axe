@@ -145,6 +145,7 @@ export function buildCardStackContextMenu(
     {
       name: t('feature.cardStack.contextMenu.splitByPeers'),
       enabled: splitSeats >= 2,
+      makes: 'thing',
       action: () => {
         onSplitStack();
       },

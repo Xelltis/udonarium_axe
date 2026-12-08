@@ -25,6 +25,7 @@ import { fitHandFanOptions, handFanWidthPx } from '@axe/features/card/hand-rail/
 import { HandRailComponent } from '@axe/features/card/hand-rail/hand-rail.component';
 import { HandSortPreferenceService } from '@axe/features/card/hand-rail/hand-sort-preference.service';
 import { dockStandIns } from '@axe/testing/docked-stand-ins';
+import { keepPlayersFromMaking, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { CardFacePreviewComponent } from '@axe/ui/components/card-face-preview/card-face-preview.component';
 import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
@@ -378,6 +379,22 @@ describe('HandRailComponent', () => {
       expect(stack.cards).toEqual([first, second]);
       expect(stack.cards.every((card) => card.state === CardState.BACK && card.owner === '')).toBe(true);
       expect(component.cards()).toEqual([]);
+    });
+
+    it('offers no button to a player the room keeps from making things, as the stack it lays is a thing made', async () => {
+      sitAsPlayerInRoom('discarder');
+      held(1);
+      keepPlayersFromMaking(true);
+      try {
+        await openTheRail();
+        expect(discardAll()).toBeNull();
+
+        keepPlayersFromMaking(false);
+        fixture.detectChanges();
+        expect(discardAll()).not.toBeNull();
+      } finally {
+        keepPlayersFromMaking(false);
+      }
     });
 
     it('leaves the hand as it is when the reader thinks better of it', async () => {

@@ -323,6 +323,9 @@ export class HandRailComponent {
   /** Whether the room lets a card shown from a hand be laid face down again. */
   protected readonly hideOffered = computed(() => this.handReveal() === 'each');
 
+  /** Whether this seat may lay the whole hand on the table, as a new stack (`CardGameService.mayLayStack`). */
+  protected readonly layDownOffered = computed(() => this.cardGame.mayLayStack());
+
   /** How many cards in this hand could be shown just now. */
   protected readonly revealableCount = computed(
     () => this.cards().filter((card) => mayRevealHandCard(this.handReveal(), card)).length

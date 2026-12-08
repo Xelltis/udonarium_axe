@@ -379,12 +379,14 @@ export class AgentCardKinds {
   private handAction(
     name: string,
     description: string,
-    run: (holder: string) => Record<string, unknown>
+    run: (holder: string) => Record<string, unknown>,
+    makes = false
   ): AgentKindWideAction {
     return {
       name,
       description,
       access: 'write',
+      ...(makes ? { makes } : {}),
       input: objectInput({
         hand: { ...HAND_REFERENCE, description: `${HAND_REFERENCE.description} This seat's own if left out.` },
       }),
@@ -918,7 +920,8 @@ export class AgentCardKinds {
             const stack = this.cardHands.discardHand(holder);
             if (!stack) throw new AgentToolError('invalid_input', 'It holds no card.');
             return { stack: { id: stack.identifier, name: stack.name }, cards: stack.cards.length };
-          }
+          },
+          true
         ),
         this.handAction(
           'discard_pairs',
@@ -1210,6 +1213,7 @@ export class AgentCardKinds {
           access: 'write',
           input: objectInput(),
           destructive: true,
+          makes: true,
           run: (stack) => {
             if (this.cardGame.splitSeats() < 2)
               throw new AgentToolError('invalid_input', 'Only one seat plays, so there is none to split it for.');

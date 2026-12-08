@@ -296,12 +296,23 @@ export class CardGameService {
   }
 
   /**
+   * Whether this seat may lay a new stack of cards on the table, as gathering loose cards, splitting a
+   * stack and laying a hand down do: where it may make things (`RolePermissionService.canMake`), as a
+   * stack laid is a thing made on the table, though its cards were there before. Each of those ways
+   * asks it, and so do the menus and buttons that offer them. Merging a stack into another lays none
+   * more than there were, and the discard stack is where discarded cards go, so neither asks it.
+   */
+  mayLayStack(): boolean {
+    return this.permission.canMake('thing');
+  }
+
+  /**
    * Gathers loose cards into a new stack lying where `origin` lies and turned as it is, the first of
    * them on top, leaving out any this seat may not handle. Null, with no stack made, where this seat
-   * may not handle `origin` itself.
+   * may not handle `origin` itself or may not lay a stack (`mayLayStack`).
    */
   stackUp(origin: Card, cards: readonly Card[]): CardStack | null {
-    if (!this.canHandle(origin)) return null;
+    if (!this.canHandle(origin) || !this.mayLayStack()) return null;
     const stack = CardStack.create(this.t('feature.cardStack.defaultName'));
     stack.location.x = origin.location.x;
     stack.location.y = origin.location.y;
@@ -383,11 +394,12 @@ export class CardGameService {
    * Deals a stack's cards in turn into one new stack for each participant, laid beside it, takes it
    * away and plays the sound of it. Gives back the new stacks; none, with nothing done, where fewer
    * than two seats play. The cards go into the new stacks before it goes, as a room server takes
-   * away with a stack all it still holds.
+   * away with a stack all it still holds. None, with nothing done, where this seat may not lay a stack
+   * (`mayLayStack`).
    */
   split(stack: CardStack): CardStack[] {
     const count = this.splitSeats();
-    if (count < 2) return [];
+    if (count < 2 || !this.mayLayStack()) return [];
     const gridSize = this.tabletop.gridSize();
     const piles: CardStack[] = [];
     for (let i = 0; i < count; i++) {
@@ -512,12 +524,14 @@ export class CardGameService {
   /**
    * Lays cards on the table as one new stack, face down to everyone and held by nobody, in the order
    * given with the first on top, where a new discard stack is laid, beside it, saying nothing. It asks
-   * nobody's leave: whoever calls it has.
+   * only whether this seat may lay a stack (`mayLayStack`), and is null, with nothing done, where it
+   * may not; leave to take the cards is the caller's to have.
    *
    * Each card is turned face down before it leaves where it was for the stack, so that it never lies
    * on the table face up.
    */
-  layDown(cards: readonly Card[]): CardStack {
+  layDown(cards: readonly Card[]): CardStack | null {
+    if (!this.mayLayStack()) return null;
     const stack = this.stackAtDiscardSpot(this.t('feature.cardStack.defaultName'), 1);
     for (const card of cards) {
       card.faceDown();

@@ -4261,7 +4261,7 @@
       "boardByMaster": "Only the GM changes the board",
       "boardByMasterHint": "The board is the terrain, map masks, table settings, making and switching tables, ambience, function paint, ground and the lights laid on it. Players can still open the table settings to read them, open and close doors, and press switches.",
       "plMakesNothing": "Offer players nothing to make",
-      "plMakesNothingHint": "Players make nothing on the table and copy nothing, and a picture or model they drop makes no piece. They can still bring in a character of their own, made, imported from a sheet or read from a character file, and lay ranges.",
+      "plMakesNothingHint": "Players make nothing on the table and copy nothing, and a picture or model they drop makes no piece. Nor can they create a stack from overlapping cards, split a deck by peer count or discard a whole hand, as each lays a new stack on the table. They can still bring in a character of their own, made, imported from a sheet or read from a character file, and lay ranges.",
       "moveKinds": "Kinds of move",
       "moveKindsPlaceholder": "e.g. Full:3:,Normal:1:,Limited:1:3",
       "moveKindsHint": "Rows of \"name:factor:cap (m)\" separated by commas. Movement is multiplied by the factor, and a kind with a cap goes no further than that. Leave the cap empty for none. The first kind is the default, and another can be chosen from the band while a move is worked out. Leave empty for a single kind that goes as far as the movement says.",

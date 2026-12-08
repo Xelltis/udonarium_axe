@@ -111,6 +111,7 @@ export function buildCardContextMenu(
   if (cards.canHandle(card)) {
     menuArray.push({
       name: t('feature.card.contextMenu.createStack'),
+      makes: 'thing',
       action: () => {
         callbacks.onCreateStack();
         SoundEffect.play(PresetSound.cardPut);
