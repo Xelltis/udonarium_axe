@@ -876,6 +876,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
         tab.slot.setInput('contentMinimized', this.contentMinimized);
         tab.slot.setInput('collapsed', this.bodyCollapsed());
         tab.slot.setInput('active', at === active);
+        tab.slot.setInput('fillsScreen', this.isCompact());
       }
     });
     afterNextRender({

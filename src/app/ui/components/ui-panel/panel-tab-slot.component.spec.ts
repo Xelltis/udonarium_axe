@@ -106,6 +106,17 @@ describe('PanelTabSlotComponent', () => {
       expect(ground().hasAttribute('data-panel-low')).toBe(low);
     });
 
+    it('marks a body neither narrow nor low while its frame fills the screen, however small the screen', () => {
+      measure(342, 150);
+      expect(ground().hasAttribute('data-panel-narrow')).toBe(true);
+
+      fixture.componentRef.setInput('fillsScreen', true);
+      fixture.detectChanges();
+
+      expect(ground().hasAttribute('data-panel-narrow')).toBe(false);
+      expect(ground().hasAttribute('data-panel-low')).toBe(false);
+    });
+
     it('tells what it holds how its body is laid out, as the body changes size', () => {
       const held = fixture.componentInstance.content().createComponent(HeldComponent).instance;
 

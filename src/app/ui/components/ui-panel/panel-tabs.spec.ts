@@ -518,6 +518,21 @@ describe('a frame holding more than one panel', () => {
     expect(first.frame.instance.showsTabs()).toBe(true);
   });
 
+  it('lays out none of its panels narrow or low while it fills a small screen', () => {
+    const first = openFrame('Chat');
+    const second = openFrame('Sheet');
+    fold(first.frame, second);
+    const viewport = TestBed.inject(ViewportService) as unknown as { _isCompact: WritableSignal<boolean> };
+    const filling = () => first.frame.instance.tabs().map((tab) => tab.slot.instance.fillsScreen());
+
+    expect(filling()).toEqual([false, false]);
+
+    viewport._isCompact.set(true);
+    host.detectChanges();
+
+    expect(filling()).toEqual([true, true]);
+  });
+
   it('starts the body under the names, however tall the bar is', () => {
     const first = openFrame('Chat');
     const second = openFrame('Sheet');

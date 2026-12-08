@@ -26,8 +26,9 @@ import { PanelBody } from '@axe/ui/components/ui-panel/panel-body';
  *
  * It marks how the panel is to be laid out for the room it has, `data-panel-narrow` and
  * `data-panel-low` (see `panelBodyFit`), which what the panel holds reads through the `narrow:`
- * and `low:` variants: docked at an edge of the screen, or floating made small. It is the
- * `PanelBody` of what it holds, for a part that reads the same in its code.
+ * and `low:` variants: docked at an edge of the screen, or floating made small, and never while it
+ * fills the screen. It is the `PanelBody` of what it holds, for a part that reads the same in its
+ * code.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -46,13 +47,15 @@ export class PanelTabSlotComponent implements PanelBody {
   readonly active = input(true);
   /** Whether the frame is folded away to its title bar, which hides every panel it holds. */
   readonly collapsed = input(false);
+  /** Whether the frame fills the screen, as every frame does on a small one, which is never narrow nor low. */
+  readonly fillsScreen = input(false);
 
   readonly content = viewChild.required('content', { read: ViewContainerRef });
   readonly scrollable = viewChild.required<ElementRef<HTMLDivElement>>('scrollable');
 
   private readonly size = signal<ObservedSize>({ width: 0, height: 0 });
   /** How the panel is laid out for the room its body has. */
-  readonly fit = computed(() => panelBodyFit(this.size(), this.contentMinimized()), {
+  readonly fit = computed(() => panelBodyFit(this.size(), this.contentMinimized(), this.fillsScreen()), {
     equal: (a, b) => a.narrow === b.narrow && a.low === b.low,
   });
 

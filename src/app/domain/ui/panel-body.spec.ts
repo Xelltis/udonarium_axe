@@ -16,6 +16,11 @@ describe('panelBodyFit', () => {
     expect(panelBodyFit(size, false)).toEqual(fit);
   });
 
+  it('lays out neither narrow nor low the body of a panel that fills the screen, however small the screen', () => {
+    expect(panelBodyFit({ width: 342, height: 150 }, false, true)).toEqual({ narrow: false, low: false });
+    expect(panelBodyFit({ width: 342, height: 150 }, false, false)).toEqual({ narrow: true, low: true });
+  });
+
   it('never lays out low a body as high as what it holds', () => {
     expect(panelBodyFit({ width: 300, height: 80 }, true)).toEqual({ narrow: true, low: false });
   });
