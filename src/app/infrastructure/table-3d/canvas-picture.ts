@@ -9,6 +9,25 @@ const SOURCE = 'canvasSource';
 const COPY = 'canvasCopy';
 const TAKEN_SIZE = 'takenFromSize';
 
+/** How large a picture is, in pixels. */
+export interface PictureSize {
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * How large a picture of a size is drawn with its longest side brought down to `longestPx` where it is
+ * longer, as it is where it is not: each side whole pixels, at least one. Every copy of a picture
+ * brought down, still or moving, is this size, so that the card is sent a picture of one size.
+ */
+export function fittedSize(size: PictureSize, longestPx: number): PictureSize {
+  const scale = Math.min(1, longestPx / Math.max(1, size.width, size.height));
+  return {
+    width: clamp(Math.round(size.width * scale), 1, longestPx),
+    height: clamp(Math.round(size.height * scale), 1, longestPx),
+  };
+}
+
 /** The canvas a picture is drawn from, as {@link retakeCanvasPicture} was last given it. */
 export function canvasOfPicture(picture: Texture): HTMLCanvasElement {
   return (picture.userData[SOURCE] as HTMLCanvasElement | undefined) ?? (picture.image as HTMLCanvasElement);
@@ -35,12 +54,10 @@ export function retakeCanvasPicture(picture: Texture, canvas: HTMLCanvasElement 
 
 /** The canvas itself where the card takes it whole, or a copy of it brought down to the longest side it takes. */
 function sentOf(picture: Texture, canvas: HTMLCanvasElement): HTMLCanvasElement {
-  const scale = Math.min(1, LONGEST_PICTURE_PX / Math.max(1, canvas.width, canvas.height));
-  if (scale === 1) return canvas;
+  if (Math.max(canvas.width, canvas.height) <= LONGEST_PICTURE_PX) return canvas;
   const copy = (picture.userData[COPY] as HTMLCanvasElement | undefined) ?? document.createElement('canvas');
   picture.userData[COPY] = copy;
-  copy.width = clamp(Math.round(canvas.width * scale), 1, LONGEST_PICTURE_PX);
-  copy.height = clamp(Math.round(canvas.height * scale), 1, LONGEST_PICTURE_PX);
+  ({ width: copy.width, height: copy.height } = fittedSize(canvas, LONGEST_PICTURE_PX));
   copy.getContext('2d')?.drawImage(canvas, 0, 0, copy.width, copy.height);
   return copy;
 }
@@ -86,20 +103,28 @@ export function letGoOfPixelsOnceSent(picture: Texture): void {
 }
 
 /**
- * Has a picture wear a frame of a moving picture, brought down to a longest side where it is longer,
- * on a canvas of the picture's own kept for every frame after; the frame itself where it is not.
+ * Has a picture wear a frame of a moving picture of a size, as large as its still picture brought down
+ * to a longest side (`fitReadPicture`) is drawn: the frame itself where it is drawn that large, or a copy
+ * of it on a canvas of the picture's own, kept at that size for every frame after.
  */
-export function wearFittedFrame(picture: Texture, frame: HTMLCanvasElement, longestPx: number): void {
-  const scale = Math.min(1, longestPx / Math.max(1, frame.width, frame.height));
-  if (scale === 1) {
+export function wearFittedFrame(
+  picture: Texture,
+  frame: HTMLCanvasElement,
+  longestPx: number,
+  source: PictureSize
+): void {
+  const size = fittedSize(source, longestPx);
+  if (frame.width === size.width && frame.height === size.height) {
     picture.image = frame;
     return;
   }
   const copy = (picture.userData[COPY] as HTMLCanvasElement | undefined) ?? document.createElement('canvas');
   picture.userData[COPY] = copy;
-  copy.width = clamp(Math.round(frame.width * scale), 1, longestPx);
-  copy.height = clamp(Math.round(frame.height * scale), 1, longestPx);
-  copy.getContext('2d')?.drawImage(frame, 0, 0, copy.width, copy.height);
+  if (copy.width !== size.width) copy.width = size.width;
+  if (copy.height !== size.height) copy.height = size.height;
+  const context = copy.getContext('2d');
+  context?.clearRect(0, 0, size.width, size.height);
+  context?.drawImage(frame, 0, 0, size.width, size.height);
   picture.image = copy;
 }
 
@@ -110,11 +135,9 @@ function fittedCopyOf(
 ): HTMLCanvasElement | null {
   const width = image?.width ?? 0;
   const height = image?.height ?? 0;
-  const scale = Math.min(1, longestPx / Math.max(1, width, height));
-  if (scale === 1) return null;
+  if (Math.max(width, height) <= longestPx) return null;
   const copy = document.createElement('canvas');
-  copy.width = clamp(Math.round(width * scale), 1, longestPx);
-  copy.height = clamp(Math.round(height * scale), 1, longestPx);
+  ({ width: copy.width, height: copy.height } = fittedSize({ width, height }, longestPx));
   copy.getContext('2d')?.drawImage(image as CanvasImageSource, 0, 0, copy.width, copy.height);
   return copy;
 }

@@ -1,6 +1,7 @@
 import {
   canvasOfPicture,
   fitReadPicture,
+  fittedSize,
   retakeCanvasPicture,
   wearFittedFrame,
 } from '@axe/infrastructure/table-3d/canvas-picture';
@@ -112,19 +113,48 @@ describe('a frame of a moving picture worn no longer than a side', () => {
     const picture = new Texture();
     const frame = canvasOf(800, 600);
 
-    wearFittedFrame(picture, frame, 2048);
+    wearFittedFrame(picture, frame, 2048, frame);
 
     expect(picture.image).toBe(frame);
   });
 
   it('is brought down to the side on a canvas of the picture’s own, kept for every frame after', () => {
     const picture = new Texture();
+    const source = { width: 6000, height: 3000 };
 
-    wearFittedFrame(picture, canvasOf(6000, 3000), 4096);
+    wearFittedFrame(picture, canvasOf(6000, 3000), 4096, source);
     const first = picture.image as HTMLCanvasElement;
-    wearFittedFrame(picture, canvasOf(6000, 3000), 4096);
+    wearFittedFrame(picture, canvasOf(6000, 3000), 4096, source);
 
     expect([first.width, first.height]).toEqual([4096, 2048]);
     expect(picture.image).toBe(first);
+  });
+
+  it('is as large as its still picture brought down to the side, from whatever size its frames were drawn at', () => {
+    const source = { width: 8193, height: 3037 };
+    const still = new Texture(canvasOf(source.width, source.height));
+    fitReadPicture(still, 4096);
+    const drawn = fittedSize(source, LONGEST_PICTURE_PX);
+    const picture = new Texture();
+
+    wearFittedFrame(picture, canvasOf(drawn.width, drawn.height), 4096, source);
+
+    const [worn, kept] = [picture.image as HTMLCanvasElement, still.image as HTMLCanvasElement];
+    expect([worn.width, worn.height]).toEqual([kept.width, kept.height]);
+  });
+
+  it('keeps its copy at its size from frame to frame rather than making it afresh for each', () => {
+    const picture = new Texture();
+    const source = { width: 6000, height: 3000 };
+    wearFittedFrame(picture, canvasOf(6000, 3000), 4096, source);
+    const copy = picture.image as HTMLCanvasElement;
+    const resized = vi.fn();
+    Object.defineProperty(copy, 'width', { get: () => 4096, set: resized });
+    Object.defineProperty(copy, 'height', { get: () => 2048, set: resized });
+
+    wearFittedFrame(picture, canvasOf(6000, 3000), 4096, source);
+
+    expect(resized).not.toHaveBeenCalled();
+    expect(picture.image).toBe(copy);
   });
 });

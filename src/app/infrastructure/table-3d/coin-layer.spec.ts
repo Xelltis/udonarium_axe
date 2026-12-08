@@ -50,7 +50,7 @@ describe('CoinLayer', () => {
     vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(painting as CanvasRenderingContext2D);
     const frame = document.createElement('canvas');
     frame.width = frame.height = 8;
-    worn[0].wearer.paint!(frame);
+    worn[0].wearer.paint!(frame, frame);
     expect(drawnFrom).toContain(frame);
 
     layer.set([]);

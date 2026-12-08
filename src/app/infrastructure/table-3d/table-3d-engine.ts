@@ -1383,7 +1383,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.movingPictures.follow(
       url,
       picture,
-      fitted ? { ...how, paint: (frame) => wearFittedFrame(picture, frame, longestPx) } : how
+      fitted ? { ...how, longestPx, paint: (frame, source) => wearFittedFrame(picture, frame, longestPx, source) } : how
     );
     return picture;
   }

@@ -1,5 +1,5 @@
 import { animationOfHead } from '@axe/core/storage/animated-image';
-import { clamp } from '@axe/core/util/clamp';
+import { fittedSize, type PictureSize } from '@axe/infrastructure/table-3d/canvas-picture';
 import { LONGEST_PICTURE_PX } from '@axe/infrastructure/table-3d/table-3d-port';
 import type { Texture } from 'three/webgpu';
 
@@ -44,8 +44,16 @@ const READ_AGAIN_MS = 5000;
  */
 export interface PictureWearer {
   readonly texture: Texture;
-  /** Paints the texture's own picture from a frame; where absent, the texture wears the frame itself. */
-  readonly paint?: (frame: HTMLCanvasElement) => void;
+  /**
+   * Paints the texture's own picture from a frame, told how large the moving picture is as it was read;
+   * where absent, the texture wears the frame itself.
+   */
+  readonly paint?: (frame: HTMLCanvasElement, source: PictureSize) => void;
+  /**
+   * The longest side the wearer draws the picture at, `LONGEST_PICTURE_PX` where absent: the frames are
+   * drawn no larger than the longest any wearer draws them at.
+   */
+  readonly longestPx?: number;
   /** Whether the table can tell if the wearer is in sight (see {@link MovingPictures.see}); always in sight where not. */
   readonly judged?: boolean;
   /**
@@ -122,7 +130,8 @@ export class MovingPictures {
    * Has a wearer wear the picture at a URL where it moves, and answers what calls the wearing off:
    * the picture is let go of once nothing wears it. A picture that could not be read is read again a
    * while later, and as the next wearer comes, no more than a few times in all, for every wearer it
-   * had as well.
+   * had as well. A wearer drawing the picture larger than those before has its canvas made larger,
+   * and the frame it stands on drawn again there, or the frame being drawn drawn there.
    */
   wear(url: string, wearer: PictureWearer): () => void {
     if (this.closed) return () => undefined;
@@ -151,7 +160,9 @@ export class MovingPictures {
       this.readAgain(url, moving);
     }
     moving.wearers.add(wearer);
-    if (moving.drawn && moving.canvas) this.dress(wearer, moving.canvas);
+    const resized = this.fitCanvas(moving);
+    if (resized && moving.drawn && !moving.drawing) this.drawAgain(moving);
+    else if (!resized && moving.drawn) this.dress(wearer, moving);
     const worn = moving;
     return () => {
       worn.wearers.delete(wearer);
@@ -166,7 +177,7 @@ export class MovingPictures {
   redress(picture: Texture): void {
     for (const moving of this.moving.values()) {
       if (!moving.drawn || !moving.canvas) continue;
-      for (const wearer of moving.wearers) if (wearer.texture === picture) this.dress(wearer, moving.canvas);
+      for (const wearer of moving.wearers) if (wearer.texture === picture) this.dress(wearer, moving);
     }
   }
 
@@ -275,11 +286,9 @@ export class MovingPictures {
           return;
         }
         const canvas = document.createElement('canvas');
-        const scale = Math.min(1, LONGEST_PICTURE_PX / Math.max(1, source.width, source.height));
-        canvas.width = clamp(Math.round(source.width * scale), 1, LONGEST_PICTURE_PX);
-        canvas.height = clamp(Math.round(source.height * scale), 1, LONGEST_PICTURE_PX);
         moving.source = source;
         moving.canvas = canvas;
+        this.fitCanvas(moving);
         moving.context = canvas.getContext('2d');
         void this.draw(moving, 0, null);
       },
@@ -293,6 +302,29 @@ export class MovingPictures {
         }, READ_AGAIN_MS);
       }
     );
+  }
+
+  /**
+   * Sizes the canvas a picture's frames are drawn on to the longest side any wearer draws it at, as
+   * fitted as the still picture is (`fittedSize`): a canvas made larger for a wearer come drawing it
+   * larger. Answers whether the canvas changed size, emptied so.
+   */
+  private fitCanvas(moving: Moving): boolean {
+    const { source, canvas } = moving;
+    if (!source || !canvas) return false;
+    let longest = 1;
+    for (const wearer of moving.wearers) longest = Math.max(longest, wearer.longestPx ?? LONGEST_PICTURE_PX);
+    const size = fittedSize(source, Math.min(longest, LONGEST_PICTURE_PX));
+    if (canvas.width === size.width && canvas.height === size.height) return false;
+    canvas.width = size.width;
+    canvas.height = size.height;
+    return true;
+  }
+
+  /** Draws the frame a picture stands on again, on a canvas emptied, its time counted on as it was. */
+  private drawAgain(moving: Moving): void {
+    const fromMs = Number.isNaN(moving.nextAtMs) ? null : moving.nextAtMs - moving.standsMs;
+    void this.draw(moving, moving.index, fromMs);
   }
 
   /** Reads a picture that could not be read again, calling off a wait for it set before. */
@@ -321,7 +353,7 @@ export class MovingPictures {
         moving.standsMs = frameStandsMs(frame.durationMs);
         moving.nextAtMs = fromMs === null ? Number.NaN : fromMs + moving.standsMs;
         moving.drawn = true;
-        for (const wearer of moving.wearers) this.dress(wearer, canvas);
+        for (const wearer of moving.wearers) this.dress(wearer, moving);
         this.drawn(
           [...moving.wearers].some((wearer) =>
             typeof wearer.shadows === 'function' ? wearer.shadows() : !!wearer.shadows
@@ -337,8 +369,11 @@ export class MovingPictures {
     }
   }
 
-  private dress(wearer: PictureWearer, canvas: HTMLCanvasElement): void {
-    if (wearer.paint) wearer.paint(canvas);
+  /** Has a wearer wear the frame a picture's canvas holds: painted from it where it paints, or the canvas itself. */
+  private dress(wearer: PictureWearer, moving: Moving): void {
+    const { canvas, source } = moving;
+    if (!canvas || !source) return;
+    if (wearer.paint) wearer.paint(canvas, source);
     else if (wearer.texture.image !== canvas) wearer.texture.image = canvas;
     wearer.texture.needsUpdate = true;
   }
