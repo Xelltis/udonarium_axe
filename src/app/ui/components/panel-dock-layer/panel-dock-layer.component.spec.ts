@@ -360,4 +360,29 @@ describe('PanelDockLayerComponent', () => {
     expect(dock.columns()).toEqual({ left: 460, right: 380, top: 0, bottom: 0 });
     expect(dock.tableRange().width).toBe(1280 - 460 - 380);
   });
+
+  it('takes an edge up by a strip wholly over the table, its button beside it, clear of the panel docked there, and draws it on without a jump', () => {
+    dockStandIns({ left: 300, right: 200, top: 120 });
+    fixture.detectChanges();
+    const [left, right, top] = edges();
+    const pointer = (type: string, x: number, y = 400) =>
+      new PointerEvent(type, { button: 0, pointerId: 1, clientX: x, clientY: y, bubbles: true });
+
+    expect([left.style.left, right.style.right, top.style.top]).toEqual(['300px', '200px', '120px']);
+    const stows = [...fixture.nativeElement.querySelectorAll('[data-testid="panel-dock-stow"]')] as HTMLElement[];
+    expect(stows.map((stow) => stow.style.left || stow.style.right)).toEqual(['300px', '200px', expect.any(String)]);
+    expect(stows[2].style.top).toBe('120px');
+
+    left.dispatchEvent(pointer('pointerdown', 306));
+    left.dispatchEvent(pointer('pointermove', 346));
+    left.dispatchEvent(pointer('pointerup', 346));
+    right.dispatchEvent(pointer('pointerdown', 1074));
+    right.dispatchEvent(pointer('pointermove', 1034));
+    right.dispatchEvent(pointer('pointerup', 1034));
+    top.dispatchEvent(pointer('pointerdown', 640, 126));
+    top.dispatchEvent(pointer('pointermove', 640, 166));
+    top.dispatchEvent(pointer('pointerup', 640, 166));
+
+    expect(dock.columns()).toEqual({ left: 340, right: 240, top: 160, bottom: 0 });
+  });
 });

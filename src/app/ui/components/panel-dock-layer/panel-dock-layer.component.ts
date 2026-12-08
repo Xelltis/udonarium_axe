@@ -106,6 +106,8 @@ type Held = {
   readonly side: DockSide;
   readonly after: number;
   readonly pointerId: number;
+  /** How far from the edge itself the pointer took an edge up, which it is drawn on from. */
+  readonly off: { readonly x: number; readonly y: number };
 };
 
 /**
@@ -136,8 +138,31 @@ export class PanelDockLayerComponent {
   protected readonly bandLayer = Z_DOCK_BAND;
   protected readonly labelLayer = Z_DOCK_LABEL;
   protected readonly edgeLayer = Z_DOCK_EDGE;
-  /** How thick an edge or a line between two panels is to take hold of, half over either side of it, in px. */
+  /**
+   * How thick an edge or a line between two panels is to take hold of, in px: a line between two
+   * panels half over either, and an edge wholly over the table, so that the scrollbar at the side of
+   * a docked panel stays its own.
+   */
   protected readonly grabWidth = 8;
+  /**
+   * Where the line and the grip of a separator lie in what is taken hold of: at the middle of a line
+   * between two panels, running down or across, and at the side of an edge's strip that meets its column or band, the grip
+   * half over the column or band.
+   */
+  protected readonly gripPlaces: Record<
+    'down' | 'across' | DockSide,
+    { readonly line: string; readonly grip: string }
+  > = {
+    down: { line: 'inset-y-0 left-1/2 w-px -translate-x-1/2', grip: 'top-1/2 left-1/2 -translate-1/2' },
+    across: { line: 'inset-x-0 top-1/2 h-px -translate-y-1/2', grip: 'top-1/2 left-1/2 -translate-1/2' },
+    left: { line: 'inset-y-0 left-0 w-px -translate-x-1/2', grip: 'top-1/2 left-0 -translate-1/2' },
+    right: { line: 'inset-y-0 right-0 w-px translate-x-1/2', grip: 'top-1/2 right-0 translate-x-1/2 -translate-y-1/2' },
+    top: { line: 'inset-x-0 top-0 h-px -translate-y-1/2', grip: 'top-0 left-1/2 -translate-1/2' },
+    bottom: {
+      line: 'inset-x-0 bottom-0 h-px translate-y-1/2',
+      grip: 'bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2',
+    },
+  };
   /** The short strokes of the grip drawn at the middle of every edge and every line between two frames. */
   protected readonly gripStrokes = [0, 1, 2];
 
@@ -254,15 +279,37 @@ export class PanelDockLayerComponent {
   protected onGrab(event: PointerEvent, kind: Held['kind'], side: DockSide, after = 0): void {
     if (event.button !== 0) return;
     event.preventDefault();
-    this.held = { kind, side, after, pointerId: event.pointerId };
+    const off = kind === 'edge' ? this.offEdge(side, event.clientX, event.clientY) : { x: 0, y: 0 };
+    this.held = { kind, side, after, pointerId: event.pointerId, off };
     capturePointer(event.currentTarget, event.pointerId);
   }
 
   protected onDrag(event: PointerEvent): void {
     const held = this.held;
     if (!held || held.pointerId !== event.pointerId) return;
-    if (held.kind === 'edge') this.docker.dragEdgeTo(held.side, event.clientX, event.clientY);
-    else this.docker.dragSplitTo(held.side, held.after, event.clientX, event.clientY);
+    if (held.kind === 'edge') {
+      this.docker.dragEdgeTo(held.side, event.clientX - held.off.x, event.clientY - held.off.y);
+    } else this.docker.dragSplitTo(held.side, held.after, event.clientX, event.clientY);
+  }
+
+  /**
+   * How far from the edge at a side the pointer is, across it, as an edge is taken hold of by a strip
+   * lying over the table beside it: the column or band is drawn on from where it stood, without
+   * jumping to the pointer.
+   */
+  private offEdge(side: DockSide, x: number, y: number): { x: number; y: number } {
+    const inset = this.dock.columns()[side];
+    const screen = this.dock.screen();
+    switch (side) {
+      case 'left':
+        return { x: x - inset, y: 0 };
+      case 'right':
+        return { x: x - (screen.width - inset), y: 0 };
+      case 'top':
+        return { x: 0, y: y - inset };
+      case 'bottom':
+        return { x: 0, y: y - (screen.height - inset) };
+    }
   }
 
   protected onLetGo(event: PointerEvent): void {

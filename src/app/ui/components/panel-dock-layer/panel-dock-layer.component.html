@@ -52,19 +52,21 @@
 <!--
   What every edge and every line between two docked frames is drawn with, whether or not the pointer
   is over it: a thin line where it runs, and a grip of three short strokes at its middle, so that it
-  reads as something to draw before it is reached for. `down` is whether it runs from top to bottom.
+  reads as something to draw before it is reached for. `down` is whether it runs from top to bottom,
+  and `at` where the line lies in what holds it (see `gripPlaces`). The grip takes the press that
+  starts a drag too, as it stands half off an edge's strip.
 -->
-<ng-template #grip let-down>
+<ng-template #grip let-down let-at="at">
   <span
     aria-hidden="true"
     class="bg-ui-border-separator pointer-events-none absolute"
-    [ngClass]="down ? 'inset-y-0 left-1/2 w-px -translate-x-1/2' : 'inset-x-0 top-1/2 h-px -translate-y-1/2'"
+    [ngClass]="gripPlaces[at ?? (down ? 'down' : 'across')].line"
   ></span>
   <span
     aria-hidden="true"
     data-testid="panel-dock-grip"
-    class="border-ui-border-panel bg-ui-panel shadow-ui-sm pointer-events-none absolute top-1/2 left-1/2 box-border flex -translate-1/2 items-center justify-center gap-0.5 rounded-full border border-solid"
-    [ngClass]="down ? 'h-7 w-2.5 flex-row' : 'h-2.5 w-7 flex-col'"
+    class="border-ui-border-panel bg-ui-panel shadow-ui-sm absolute box-border flex items-center justify-center gap-0.5 rounded-full border border-solid"
+    [ngClass]="[down ? 'h-7 w-2.5 flex-row' : 'h-2.5 w-7 flex-col', gripPlaces[at ?? (down ? 'down' : 'across')].grip]"
   >
     @for (stroke of gripStrokes; track stroke) {
       <span class="bg-ui-muted shrink-0 rounded-full" [ngClass]="down ? 'h-3.5 w-px' : 'h-px w-3.5'"></span>
@@ -81,8 +83,8 @@
       [style.left.px]="edge.left"
       [style.width.px]="edge.width"
       [style.height.px]="grabWidth"
-      [style.top.px]="edge.side === 'top' ? edge.inset - grabWidth / 2 : null"
-      [style.bottom.px]="edge.side === 'bottom' ? edge.inset - grabWidth / 2 : null"
+      [style.top.px]="edge.side === 'top' ? edge.inset : null"
+      [style.bottom.px]="edge.side === 'bottom' ? edge.inset : null"
       [style.z-index]="edgeLayer"
       [attr.data-side]="edge.side"
       [attr.aria-label]="bandEdgeLabel"
@@ -92,7 +94,7 @@
       (pointerup)="onLetGo($event)"
       (pointercancel)="onLetGo($event)"
     >
-      <ng-container *ngTemplateOutlet="grip; context: { $implicit: false }" />
+      <ng-container *ngTemplateOutlet="grip; context: { $implicit: false, at: edge.side }" />
     </div>
   } @else {
     <div
@@ -101,8 +103,8 @@
       aria-orientation="vertical"
       class="hover:bg-ui-accent/60 active:bg-ui-accent fixed inset-y-0 cursor-col-resize touch-none transition-colors duration-150"
       [style.width.px]="grabWidth"
-      [style.left.px]="edge.side === 'left' ? edge.inset - grabWidth / 2 : null"
-      [style.right.px]="edge.side === 'right' ? edge.inset - grabWidth / 2 : null"
+      [style.left.px]="edge.side === 'left' ? edge.inset : null"
+      [style.right.px]="edge.side === 'right' ? edge.inset : null"
       [style.z-index]="edgeLayer"
       [attr.data-side]="edge.side"
       [attr.aria-label]="edgeLabel"
@@ -112,7 +114,7 @@
       (pointerup)="onLetGo($event)"
       (pointercancel)="onLetGo($event)"
     >
-      <ng-container *ngTemplateOutlet="grip; context: { $implicit: true }" />
+      <ng-container *ngTemplateOutlet="grip; context: { $implicit: true, at: edge.side }" />
     </div>
   }
   <button
@@ -120,10 +122,10 @@
     data-testid="panel-dock-stow"
     class="border-ui-border-panel bg-ui-panel text-ui-muted shadow-ui-sm hover:bg-ui-hover hover:text-ui-text fixed box-border flex size-5 cursor-pointer items-center justify-center rounded-full border border-solid p-0 transition-colors duration-150 [&_i]:text-[16px]!"
     [ngClass]="edge.across ? '' : 'top-[calc(50%+22px)]'"
-    [style.left.px]="edge.across ? edge.left + edge.width / 2 + 22 : edge.side === 'left' ? edge.inset - 10 : null"
-    [style.right.px]="edge.side === 'right' ? edge.inset - 10 : null"
-    [style.top.px]="edge.side === 'top' ? edge.inset - 10 : null"
-    [style.bottom.px]="edge.side === 'bottom' ? edge.inset - 10 : null"
+    [style.left.px]="edge.across ? edge.left + edge.width / 2 + 22 : edge.side === 'left' ? edge.inset : null"
+    [style.right.px]="edge.side === 'right' ? edge.inset : null"
+    [style.top.px]="edge.side === 'top' ? edge.inset : null"
+    [style.bottom.px]="edge.side === 'bottom' ? edge.inset : null"
     [style.z-index]="edgeLayer"
     [attr.data-side]="edge.side"
     [title]="stowLabel"
