@@ -456,18 +456,32 @@ test.describe('the palette written in the editor', () => {
     const tab = await checkedTab();
 
     // The editor takes up the caret the browser moved only once it hears of the move, which a busy
-    // page puts off: a key sent before then acts where the caret was.
-    const caretAtLineEnd = () =>
+    // page puts off: a key sent before then acts where the caret was. Read with it is where the keys
+    // went, where the page and the editor each hold the caret, and whether the editor is still the
+    // one clicked, for a run in which it never takes the caret up to say why.
+    const caretStand = () =>
       editor.evaluate((element) => {
-        type Head = { parentOffset: number; parent: { content: { size: number } } };
+        type Head = { pos: number; parentOffset: number; parent: { content: { size: number } } };
         const { $head } = (element as unknown as { editor: { state: { selection: { $head: Head } } } }).editor.state
           .selection;
-        return $head.parentOffset === $head.parent.content.size;
+        if ($head.parentOffset === $head.parent.content.size) return 'at the line end';
+        const active = document.activeElement;
+        const caret = getSelection();
+        return JSON.stringify({
+          editorCaret: $head.pos,
+          pageCaret: caret?.anchorNode ? `${caret.anchorNode.textContent?.slice(0, 12)}@${caret.anchorOffset}` : null,
+          keysGoTo: active ? `${active.tagName.toLowerCase()}.${active.className}`.slice(0, 80) : null,
+          focused: element.contains(active),
+          sameEditor: (element as unknown as { clickedInSpec?: boolean }).clickedInSpec === true,
+        });
       });
+    await editor.evaluate((element) => {
+      (element as unknown as { clickedInSpec: boolean }).clickedInSpec = true;
+    });
     await editor.locator('p').first().click();
     await page.keyboard.press('Control+ArrowLeft');
     await page.keyboard.press('End');
-    await expect.poll(caretAtLineEnd).toBe(true);
+    await expect.poll(caretStand).toBe('at the line end');
     await page.keyboard.press('Backspace');
     await page.keyboard.type('5');
     await expectChatText(editor, '//強さ=5\n2d6+{強さ} 殴る\n:気力-1');
