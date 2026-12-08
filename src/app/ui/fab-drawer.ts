@@ -111,9 +111,13 @@ export const FAB_DOCKED_BAND_ITEM_CLASSES =
 /**
  * The menu docked at an edge, drawn as one frame with its list: the frame the list floats in of
  * itself is left off the list, and the button stands at its head.
+ *
+ * The frame cuts off nothing it holds. A small menu opened from an item hangs outside it, beside a
+ * column or under or over a band, and is placed against the frame itself, so a frame that cut off
+ * what overflows it would leave the small menu nowhere to be seen or pressed.
  */
 export const FAB_DOCKED_FRAME_CLASSES =
-  'rounded-ui-lg border border-solid border-ui-border-panel bg-ui-panel shadow-ui-md overflow-hidden';
+  'rounded-ui-lg border border-solid border-ui-border-panel bg-ui-panel shadow-ui-md';
 
 /** The list of the menu docked at an edge, which stands in the frame of the menu (see {@link FAB_DOCKED_FRAME_CLASSES}). */
 export const FAB_DOCKED_LIST_CLASSES = 'border-0! rounded-none! shadow-none! bg-transparent!';

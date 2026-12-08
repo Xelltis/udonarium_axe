@@ -25,12 +25,36 @@ async function settleIn(page: Page, asGameMaster = false): Promise<void> {
   await closeFabMenu(page);
 }
 
+/**
+ * Closes the chat window the room opens with. It floats over the left and the foot of the screen, and
+ * a window that floats stands in front of whatever is docked under it.
+ */
+async function closeChat(page: Page): Promise<void> {
+  const chat = page.locator('[data-testid="ui-panel"]', { has: page.locator('[data-chat-input]') });
+  await chat.getByTestId('panel-close').first().dispatchEvent('click');
+  await expect(chat).toHaveCount(0);
+}
+
+/**
+ * Presses what is drawn at the middle of a thing, as a hand would. A locator's own click brings the
+ * thing into view first, scrolling a frame that cuts it off, which a hand never does.
+ */
+async function pressWhereDrawn(page: Page, target: Locator): Promise<void> {
+  const box = (await target.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
 /** Whether two boxes on the screen come over one another. */
 function overlap(a: Box, b: Box): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
 
 type Box = { x: number; y: number; width: number; height: number };
+
+/** How far down the screen a box reaches; 0 for one not drawn. */
+function bottomOf(box: Box | null): number {
+  return box ? box.y + box.height : 0;
+}
 
 test.describe('the tools floating over the table', () => {
   test('leave a toolbar where a hand carries it, short of any edge', async ({ page }) => {
@@ -104,10 +128,30 @@ test.describe('docking a tool at an edge of the screen', () => {
     await expect.poll(async () => (await table.boundingBox())?.y).toBe(0);
   });
 
-  test('docks the menu button down a column at the left with its list out, offers the way off from its head, and pulls it off by a drag', async ({
+  test('docks the GM toolbar in a band at the bottom from its right click, and opens its list of personas onto the screen', async ({
+    page,
+  }) => {
+    await settleIn(page, true);
+    await closeChat(page);
+    const bar = page.locator('gm-toolbar .npc-bar-dropzone');
+    const height = page.viewportSize()!.height;
+
+    await bar.getByText('GMツール').click({ button: 'right' });
+    await page.locator('context-menu').getByText('下にドッキング', { exact: true }).click();
+    await expect.poll(async () => bottomOf(await bar.boundingBox())).toBeCloseTo(height, 0);
+
+    await page.locator('gm-toolbar button[title="ペルソナ（プレイヤー視点でレビュー）"]').click();
+    const personas = page.locator('gm-toolbar .persona-dropdown');
+    await expect.poll(async () => bottomOf(await personas.boundingBox())).toBeLessThanOrEqual(height);
+    await pressWhereDrawn(page, page.locator('gm-toolbar [data-testid="persona-guest"]'));
+    await expect(page.locator('gm-toolbar').getByText('見学', { exact: true })).toBeVisible({ timeout: 5000 });
+  });
+
+  test('docks the menu button down a column at the left with its list out, opens a small menu of it beside the column, offers the way off from its head, and pulls it off by a drag', async ({
     page,
   }) => {
     await settleIn(page);
+    await closeChat(page);
     const menu = page.getByTestId('fab-menu');
     const button = page.getByTestId('fab-toggle');
     const table = page.locator('#app-table-layer');
@@ -118,6 +162,13 @@ test.describe('docking a tool at an edge of the screen', () => {
     await expect(page.getByTestId('fab-entry-media')).toBeVisible();
     const column = (await menu.boundingBox())!;
     await expect.poll(async () => (await table.boundingBox())?.x).toBeCloseTo(column.width, 0);
+
+    await page.getByTestId('fab-entry-media').click();
+    const small = page.getByTestId('fab-submenu-media');
+    await expect.poll(async () => (await small.boundingBox())?.x).toBeGreaterThanOrEqual(column.width);
+    await pressWhereDrawn(page, small.getByTestId('fab-entry-jukebox'));
+    await expect(page.locator('jukebox')).toBeVisible({ timeout: 10000 });
+    await expect(small).toHaveCount(0);
 
     await button.click();
     await expect(page.getByTestId('fab-entry-media')).toBeVisible();
@@ -134,5 +185,26 @@ test.describe('docking a tool at an edge of the screen', () => {
 
     await expect.poll(async () => (await table.boundingBox())?.x).toBe(0);
     await expect.poll(async () => (await menu.boundingBox())?.x).toBeGreaterThan(100);
+  });
+
+  test('docks the menu button across a band at the bottom from its right click, and opens a small menu of it over the band', async ({
+    page,
+  }) => {
+    await settleIn(page);
+    await closeChat(page);
+    const menu = page.getByTestId('fab-menu');
+    const height = page.viewportSize()!.height;
+
+    await page.getByTestId('fab-toggle').click({ button: 'right' });
+    await page.locator('context-menu').getByText('下にドッキング', { exact: true }).click();
+
+    await expect.poll(async () => bottomOf(await menu.boundingBox())).toBeCloseTo(height, 0);
+    const band = (await menu.boundingBox())!;
+
+    await page.getByTestId('fab-entry-media').click();
+    const small = page.getByTestId('fab-submenu-media');
+    await expect.poll(async () => bottomOf(await small.boundingBox())).toBeLessThanOrEqual(band.y);
+    await pressWhereDrawn(page, small.getByTestId('fab-entry-jukebox'));
+    await expect(page.locator('jukebox')).toBeVisible({ timeout: 10000 });
   });
 });
