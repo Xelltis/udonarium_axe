@@ -311,19 +311,22 @@ export class CardHandsService {
 
   /**
    * Who this seat is as far as carrying a card between hands turns on it: the hand its rail works,
-   * every hand it may work, whether it may hold cards, and whether it may move one between any two.
+   * every hand it may work, whether it may hold cards, whether it may move one between any two, and
+   * every hand offered to it for a card to go to.
    */
   carrier(): {
     readonly mine: string;
     readonly worked: readonly string[];
     readonly holdsCards: boolean;
     readonly movesBetweenHands: boolean;
+    readonly offered: readonly string[];
   } {
     return {
       mine: this.railHolder(),
       worked: this.workedHolders(),
       holdsCards: this.mayHoldCards(),
       movesBetweenHands: this.movesBetweenHands(),
+      offered: this.holders().flatMap((held) => (held.offered ? [held.holder] : [])),
     };
   }
 

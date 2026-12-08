@@ -207,11 +207,21 @@ describe('CardHandsService', () => {
     });
 
     it('moves a card between any two hands as the game master alone', () => {
-      expect(service.carrier()).toEqual({ mine: 'me', worked: ['me'], holdsCards: true, movesBetweenHands: false });
+      expect(service.carrier()).toMatchObject({
+        mine: 'me',
+        worked: ['me'],
+        holdsCards: true,
+        movesBetweenHands: false,
+      });
       seatAs(PeerRole.GameMaster);
-      expect(service.carrier()).toEqual({ mine: 'me', worked: ['me'], holdsCards: true, movesBetweenHands: true });
+      expect(service.carrier()).toMatchObject({
+        mine: 'me',
+        worked: ['me'],
+        holdsCards: true,
+        movesBetweenHands: true,
+      });
       seatAs(PeerRole.Guest);
-      expect(service.carrier()).toEqual({ mine: 'me', worked: [], holdsCards: false, movesBetweenHands: false });
+      expect(service.carrier()).toMatchObject({ mine: 'me', worked: [], holdsCards: false, movesBetweenHands: false });
     });
   });
 
@@ -662,6 +672,7 @@ describe('CardHandsService', () => {
       const listed = service.holders().find((hand) => hand.holder === holderOf(masked))!;
       expect([listed.name, listed.offered]).toEqual([label, false]);
       expect(service.receivers('me').map((hand) => hand.holder)).toEqual(['other']);
+      expect(service.carrier().offered).toEqual(['me', 'other']);
 
       const taken = card(holderOf(masked));
       expect(service.draw(taken, holderOf(masked))).toBe(true);
@@ -722,6 +733,7 @@ describe('CardHandsService', () => {
         expect(service.canHoldFor(holderOf(npc))).toBe(false);
         expect(service.mayHoldHandFor(npc)).toBe(false);
         expect(service.receivers('me').map((hand) => hand.holder)).toEqual([]);
+        expect(service.carrier().offered).toEqual(['me']);
         expect(service.give(card('me'), holderOf(npc))).toBe(false);
       });
     });

@@ -45,6 +45,11 @@ export interface HandDropSeat {
   readonly holdsCards: boolean;
   /** Whether this seat may move a card from any hand to any other, as the game master may. */
   readonly movesBetweenHands: boolean;
+  /**
+   * Every hand that may be named to this seat as one for a card to go to (`HandHolder.offered`): every
+   * seat's, and a character's the room takes cards into and whose name is not kept from this seat.
+   */
+  readonly offered: readonly string[];
 }
 
 /**
@@ -69,21 +74,24 @@ export function handDropTargetOf(elements: readonly Element[]): HandDropTarget {
  * another, one taken from another hand is drawn into the hand this seat works that it is let go of
  * over, one off the table goes into the hand it is let go of over, and one moved between two hands
  * this seat does not work goes only where the seat may move a card between any hands, as the game
- * master may. Nothing happens for a seat that may not hold cards, for a card let go of over the hand
- * it came from, over the list outside its hands or away from the hands. The rail stands for the hand
- * it works. Whether the hands and the card are still there is for whoever carries the move out to ask
- * again.
+ * master may. A card goes into a hand this seat does not work only where that hand is offered to it
+ * (`HandDropSeat.offered`), as the hands' service gives, moves and puts one in, so a hand lit as a
+ * place to let a card go takes it. Nothing happens for a seat that may not hold cards, for a card let
+ * go of over the hand it came from, over the list outside its hands or away from the hands. The rail
+ * stands for the hand it works. Whether the hands and the card are still there is for whoever carries
+ * the move out to ask again.
  */
 export function handDropMove(source: HandDragSource, target: HandDropTarget, seat: HandDropSeat): HandDropMove {
   if (!seat.holdsCards || seat.mine.length < 1) return { kind: 'none' };
   if (target.kind === 'none' || target.kind === 'list') return { kind: 'none' };
   const to = target.kind === 'rail' ? seat.mine : target.holder;
-  if (source.kind === 'table') return { kind: 'take', to };
+  const takes = seat.offered.includes(to);
+  if (source.kind === 'table') return takes || seat.worked.includes(to) ? { kind: 'take', to } : { kind: 'none' };
   const from = source.holder;
   if (from === to) return { kind: 'none' };
-  if (seat.worked.includes(from)) return { kind: 'give', to };
+  if (seat.worked.includes(from)) return takes ? { kind: 'give', to } : { kind: 'none' };
   if (seat.worked.includes(to)) return { kind: 'draw', from, into: to };
-  return seat.movesBetweenHands ? { kind: 'move', from, to } : { kind: 'none' };
+  return seat.movesBetweenHands && takes ? { kind: 'move', from, to } : { kind: 'none' };
 }
 
 /** The moves of a card between hands, as the service of the room's hands makes them. */

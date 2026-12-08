@@ -53,11 +53,19 @@ describe('where a card carried about the screen is let go of', () => {
 });
 
 describe('what letting a card go of over a hand does', () => {
-  const player: HandDropSeat = { mine: 'me', worked: ['me'], holdsCards: true, movesBetweenHands: false };
-  const gameMaster: HandDropSeat = { mine: 'me', worked: ['me'], holdsCards: true, movesBetweenHands: true };
-  const guest: HandDropSeat = { mine: 'me', worked: [], holdsCards: false, movesBetweenHands: false };
+  /** The hands offered to every seat here: the seats', and one character's. */
+  const offered = ['me', 'them', 'third', '@piece'];
+  const player: HandDropSeat = { mine: 'me', worked: ['me'], holdsCards: true, movesBetweenHands: false, offered };
+  const gameMaster: HandDropSeat = { mine: 'me', worked: ['me'], holdsCards: true, movesBetweenHands: true, offered };
+  const guest: HandDropSeat = { mine: 'me', worked: [], holdsCards: false, movesBetweenHands: false, offered };
   /** A player working the hand of a character it owns on its rail, beside its own. */
-  const owner: HandDropSeat = { mine: '@piece', worked: ['me', '@piece'], holdsCards: true, movesBetweenHands: false };
+  const owner: HandDropSeat = {
+    mine: '@piece',
+    worked: ['me', '@piece'],
+    holdsCards: true,
+    movesBetweenHands: false,
+    offered,
+  };
 
   const fromHand = (holder: string): HandDragSource => ({ kind: 'hand', holder });
   const toHand = (holder: string): HandDropTarget => ({ kind: 'hand', holder });
@@ -96,6 +104,24 @@ describe('what letting a card go of over a hand does', () => {
       kind: 'move',
       from: 'them',
       to: 'third',
+    });
+  });
+
+  it('puts a card into no hand this seat does not work that is not offered to it, drawing into one it works still', () => {
+    const kept = ['me', 'them', 'third'];
+    const none: HandDropMove = { kind: 'none' };
+    expect(handDropMove(fromHand('me'), toHand('@kept'), { ...player, offered: kept })).toEqual(none);
+    expect(handDropMove(table, toHand('@kept'), { ...player, offered: kept })).toEqual(none);
+    expect(handDropMove(fromHand('them'), toHand('@kept'), { ...gameMaster, offered: kept })).toEqual(none);
+    expect(handDropMove(fromHand('them'), rail, { ...owner, offered: kept })).toEqual({
+      kind: 'draw',
+      from: 'them',
+      into: '@piece',
+    });
+    expect(handDropMove(table, rail, { ...owner, offered: kept })).toEqual({ kind: 'take', to: '@piece' });
+    expect(handDropMove(fromHand('@piece'), toHand('them'), { ...owner, offered: kept })).toEqual({
+      kind: 'give',
+      to: 'them',
     });
   });
 
