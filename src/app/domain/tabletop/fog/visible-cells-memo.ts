@@ -58,6 +58,11 @@ export class VisibleCellsMemo {
     return cells;
   }
 
+  /** Whether the cells of one pair of eyes are kept, so that {@link recall} answers them without working them out. */
+  holds(sourceId: string, sourceKey: string, surroundings: readonly unknown[]): boolean {
+    return sameItems(surroundings, this.surroundings) && this.held.get(sourceId)?.key === sourceKey;
+  }
+
   /** Lets go of the eyes that are no longer on the table. */
   keepOnly(sourceIds: ReadonlySet<string>): void {
     for (const id of [...this.held.keys()]) {

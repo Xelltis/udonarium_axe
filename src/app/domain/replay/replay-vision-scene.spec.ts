@@ -2,8 +2,18 @@ import { TestBed } from '@angular/core/testing';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { replayBoardOf } from '@axe/domain/replay/replay-board-index';
 import { type ReplayObjectSnapshot, replayObjectSnapshotsOf } from '@axe/domain/replay/replay-keyframe';
-import { buildReplayVisionScene, replaySeatOf, replaySightOf } from '@axe/domain/replay/replay-vision-scene';
+import {
+  buildReplayVisionScene,
+  readReplayFogAhead,
+  replaySeatOf,
+  replaySightIn,
+  replaySightOf,
+  type ReplayVision,
+  ReplayVisionCache,
+  replayVisionOf,
+} from '@axe/domain/replay/replay-vision-scene';
 import { CellBits, encodeCellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCount, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { computeVisibleCellsFor } from '@axe/domain/tabletop/fog/visible-cells';
@@ -543,6 +553,76 @@ describe('the fog over a recorded board', () => {
     expect(remembered.found.has('monster')).toBe(true);
     expect(forgotten.explored.get(far)).toBe(false);
     expect(forgotten.found.size).toBe(0);
+  });
+
+  describe('worked out ahead, a pair of eyes at a time', () => {
+    const eye = (identifier: string, x: number, overrides: Record<string, unknown> = {}) =>
+      character(identifier, { visionRange: 2, location: { name: 'table', x, y: 500, surface: 'floor' }, ...overrides });
+    const eyes = [
+      scout,
+      eye('stray', 300),
+      eye('lantern-bearer', 500, { isNpc: true }),
+      eye('watchman', 700, { owner: 'gm' }),
+    ];
+    const seats = [
+      { userId: '', role: PeerRole.Guest },
+      { userId: 'alice', role: PeerRole.Player },
+    ];
+
+    /** How many pairs of eyes reading each seat's fog and the pieces it has found works out. */
+    function workedOutReading(vision: ReplayVision, cache: ReplayVisionCache): number {
+      let worked = 0;
+      const recall = cache.memo.recall.bind(cache.memo);
+      const spy = vi.spyOn(cache.memo, 'recall').mockImplementation((id, key, around, work) =>
+        recall(id, key, around, () => {
+          worked++;
+          return work();
+        })
+      );
+      for (const seat of seats) {
+        const sight = replaySightIn(vision, seat);
+        void sight.fog;
+        void sight.found;
+      }
+      spy.mockRestore();
+      return worked;
+    }
+
+    it('works out ahead every pair a seat reads the fog from, the party’s and those nobody claimed, one a call', () => {
+      const cache = new ReplayVisionCache();
+      const vision = replayVisionOf(replayBoardOf([foggy(), ...eyes, ...room]), true, cache);
+
+      let pairs = 0;
+      while (readReplayFogAhead(vision)) pairs++;
+
+      expect(pairs).toBe(3);
+      expect(workedOutReading(vision, cache)).toBe(0);
+    });
+
+    it('works out no pair again for the board after, while neither the eyes nor what they look through change', () => {
+      const cache = new ReplayVisionCache();
+      const board = replayBoardOf([foggy(), ...eyes, ...room]);
+      while (readReplayFogAhead(replayVisionOf(board, true, cache)));
+
+      expect(readReplayFogAhead(replayVisionOf(board, true, cache))).toBe(false);
+    });
+
+    it('reads each seat the same fog worked out ahead as worked out as it is read', () => {
+      const snapshots = [foggy(), ...eyes, ...room];
+      const ahead = replayVisionOf(replayBoardOf(snapshots), true, new ReplayVisionCache());
+      while (readReplayFogAhead(ahead));
+      const asRead = replayVisionOf(replayBoardOf(snapshots), true, new ReplayVisionCache());
+
+      for (const seat of seats) {
+        const [one, other] = [replaySightIn(ahead, seat).fog!, replaySightIn(asRead, seat).fog!];
+        expect(encodeCellBits(one.visible)).toBe(encodeCellBits(other.visible));
+        expect(encodeCellBits(one.explored)).toBe(encodeCellBits(other.explored));
+      }
+    });
+
+    it('works out nothing ahead where the board keeps no fog', () => {
+      expect(readReplayFogAhead(replayVisionOf(replayBoardOf([table(), ...eyes, ...room])))).toBe(false);
+    });
   });
 });
 

@@ -70,7 +70,7 @@ import {
   LightCategory,
   type LightPreset,
   type LightSpec,
-  type VisionType,
+  VisionType,
 } from '@axe/domain/tabletop/vision-types';
 
 /**
@@ -595,13 +595,66 @@ const partyFogs = new WeakMap<ReplayVision, PartyFog>();
 function partyFogOf(vision: ReplayVision, table: ReplayObjectSnapshot, scene: VisionScene): PartyFog {
   const kept = partyFogs.get(vision);
   if (kept) return kept;
+  const { grid, owners, cellsOf } = eyesOf(vision, table, scene);
+  const count = cellCount(grid);
+  const shared = new CellBits(count);
+  for (const source of scene.visionSources) if (isPartyEye(source, owners)) shared.or(cellsOf(source));
+  const rules = fogRules(text(table, 'fogMode'));
+  const memory = rules.remembersGround ? fogMemoryOf(vision.board, table) : null;
+  const explored = shared.copy();
+  if (memory && sameMemoryGrid(memory, grid)) explored.or(decodeCellBits(text(memory, 'bits'), count));
+  const found =
+    memory && rules.tracksFoundPieces ? new Set(text(memory, 'found').split(' ').filter(Boolean)) : NO_PIECES;
+  const fog: PartyFog = { grid, shared, explored, found, rules, cellsOf };
+  partyFogs.set(vision, fog);
+  return fog;
+}
+
+/**
+ * Works out ahead the cells of one pair of eyes that the fog over a recorded board is read from and that
+ * are not yet kept, as reading the fog would, and answers whether it worked one out: nothing is left once
+ * it answers false, as where the board keeps no fog. The eyes are the party's, which every seat's fog is
+ * made from, and those nobody has claimed, which every seat looks through. What reads a recording a
+ * stretch at a time calls it between the events, so that the walls moving leaves no one event to work
+ * out every pair of eyes at once.
+ */
+export function readReplayFogAhead(vision: ReplayVision): boolean {
+  const { table, scene } = vision;
+  if (!table || !scene?.fogEnabled) return false;
+  const eyes = eyesOf(vision, table, scene);
+  const asked = scene.visionSources.filter(
+    (source) => isPartyEye(source, eyes.owners) || (source.owner === '' && source.type !== VisionType.BLIND)
+  );
+  const next = asked.find((source) => !eyes.holds(source));
+  if (!next) return false;
+  eyes.cellsOf(next);
+  return true;
+}
+
+/**
+ * The eyes on a recorded board under the fog as every seat reads them: the grid the fog is cut into,
+ * whose eyes make up the party's, and the cells each pair reaches, worked out once and kept from board
+ * to board for as long as neither the eyes nor what they look through change.
+ */
+interface BoardEyes {
+  readonly grid: CellGrid;
+  readonly owners: ReadonlySet<string>;
+  cellsOf(source: SceneVisionSource): CellBits;
+  /** Whether the cells of a pair of eyes are kept, so that {@link cellsOf} answers without working them out. */
+  holds(source: SceneVisionSource): boolean;
+}
+
+const boardEyes = new WeakMap<ReplayVision, BoardEyes>();
+
+function eyesOf(vision: ReplayVision, table: ReplayObjectSnapshot, scene: VisionScene): BoardEyes {
+  const kept = boardEyes.get(vision);
+  if (kept) return kept;
   const grid = cellGridOf(
     number(table, 'width', 20),
     number(table, 'height', 20),
     scene.gridSize,
     number(table, 'gridType')
   );
-  const count = cellCount(grid);
   const standing = vision.cache.standingOf(vision.board, table, () =>
     standingOf(
       vision.board,
@@ -624,22 +677,16 @@ function partyFogOf(vision: ReplayVision, table: ReplayObjectSnapshot, scene: Vi
     groundHeights: ground.heights,
   };
   const surroundings = [standing, ground, visibleCellsLightKey(scene)];
-  const cellsOf = (source: SceneVisionSource): CellBits =>
-    vision.cache.memo.recall(source.sourceId, sourceKeyOf(source), surroundings, () =>
-      computeVisibleCellsFor(source, options)
-    );
-  const owners = partyEyeOwners(visionRosterOf(vision).players, scene.visionSources);
-  const shared = new CellBits(count);
-  for (const source of scene.visionSources) if (isPartyEye(source, owners)) shared.or(cellsOf(source));
-  const rules = fogRules(text(table, 'fogMode'));
-  const memory = rules.remembersGround ? fogMemoryOf(vision.board, table) : null;
-  const explored = shared.copy();
-  if (memory && sameMemoryGrid(memory, grid)) explored.or(decodeCellBits(text(memory, 'bits'), count));
-  const found =
-    memory && rules.tracksFoundPieces ? new Set(text(memory, 'found').split(' ').filter(Boolean)) : NO_PIECES;
-  const fog: PartyFog = { grid, shared, explored, found, rules, cellsOf };
-  partyFogs.set(vision, fog);
-  return fog;
+  const memo = vision.cache.memo;
+  const eyes: BoardEyes = {
+    grid,
+    owners: partyEyeOwners(visionRosterOf(vision).players, scene.visionSources),
+    cellsOf: (source) =>
+      memo.recall(source.sourceId, sourceKeyOf(source), surroundings, () => computeVisibleCellsFor(source, options)),
+    holds: (source) => memo.holds(source.sourceId, sourceKeyOf(source), surroundings),
+  };
+  boardEyes.set(vision, eyes);
+  return eyes;
 }
 
 /**

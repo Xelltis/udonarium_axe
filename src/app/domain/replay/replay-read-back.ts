@@ -141,6 +141,16 @@ export class ReplayReadBack {
     return this.read;
   }
 
+  /**
+   * Works out ahead one piece of what reading the next event may ask of the board as it stands, answering
+   * whether it worked one out: after what the eyes under the fog look through changed, as the walls
+   * moving, the cells of one pair of them. What reads a stretch at a time calls it until it answers false
+   * before reading on, giving the page back between, so no one event is left to work all of it out at once.
+   */
+  readAhead(): boolean {
+    return this.read.length < this.events.length && this.seats.readAhead();
+  }
+
   /** Reads up to `count` more events, answering whether any are left to read. */
   readOn(count: number): boolean {
     const until = Math.min(this.events.length, this.read.length + Math.max(0, count));
@@ -301,6 +311,8 @@ class BoardSeats {
   private readonly cache = new ReplayVisionCache();
   private readonly board: LiveReplayBoard;
   private keeps: boolean | null = null;
+  /** What the eyes looked through when the board was last read ahead to the end (see {@link readAhead}). */
+  private readAheadOf: readonly unknown[] | null = null;
 
   constructor(private readonly objects: ReadonlyMap<string, ReplayObjectSnapshot>) {
     this.board = new LiveReplayBoard(objects);
@@ -343,6 +355,20 @@ class BoardSeats {
     return this.keeps;
   }
 
+  /**
+   * Works out ahead one piece of what the board as it stands is read for once a thing on it is judged,
+   * answering whether it worked one out: the cells of one pair of eyes under the fog, only once what they
+   * look through has changed since the board was last read ahead to the end, as a piece crossing the floor
+   * leaves every other pair as it was and the event moving it works its own out.
+   */
+  readAhead(): boolean {
+    const looksThrough = EYES_LOOK_THROUGH.map((aliasName) => this.board.versionOf(aliasName));
+    if (this.readAheadOf && sameItems(this.readAheadOf, looksThrough)) return false;
+    if (this.keepsInSight() && this.read().readAhead()) return true;
+    this.readAheadOf = looksThrough;
+    return false;
+  }
+
   /** Whether the board stands a thing on the table in view, for whoever may be shown it. */
   stands(identifier: string): boolean {
     return this.read().stands(identifier);
@@ -383,6 +409,24 @@ class BoardSeats {
 
 /** A guest, who sees what the players in the room see. */
 const GUEST_SEAT: ReplayViewer = { userId: '', role: PeerRole.Guest };
+
+/**
+ * The kinds of thing the eyes on a board look through, besides the eyes: the tables and which is in
+ * view, the blocks, the patches of air, the raised ground and the lights.
+ */
+const EYES_LOOK_THROUGH = [
+  'game-table',
+  'TableSelecter',
+  TERRAIN_ALIAS,
+  'table-ambience',
+  'ground-field',
+  'ground-chunk',
+  'light-source',
+] as const;
+
+function sameItems(a: readonly unknown[], b: readonly unknown[]): boolean {
+  return a.length === b.length && a.every((item, index) => item === b[index]);
+}
 
 function isTableOrSelecter(snapshot: ReplayObjectSnapshot): boolean {
   return snapshot.aliasName === 'game-table' || snapshot.aliasName === 'TableSelecter';

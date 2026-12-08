@@ -294,15 +294,19 @@ function stopIfAborted(signal: AbortSignal | undefined): void {
 
 /**
  * Reads a stretch of a recording back: up to {@link REPLAY_READ_BACK_SLICE} events, or fewer where they
- * take longer than {@link REPLAY_READ_BACK_BUDGET_MS} between them, and always at least one. Answers
- * whether any are left.
+ * take longer than {@link REPLAY_READ_BACK_BUDGET_MS} between them. Before each event it works out ahead
+ * what the event may ask of the board (`ReplayReadBack.readAhead`), a piece at a time, so that it can
+ * give the page back between those pieces too; it always works out at least one piece or reads one
+ * event. Answers whether any events are left.
  */
 function readStretch(reading: ReplayReadBack): boolean {
   const started = performance.now();
+  const spent = () => performance.now() - started >= REPLAY_READ_BACK_BUDGET_MS;
   let more = true;
   for (let read = 0; more && read < REPLAY_READ_BACK_SLICE; read++) {
+    while (reading.readAhead()) if (spent()) return true;
     more = reading.readOn(1);
-    if (performance.now() - started >= REPLAY_READ_BACK_BUDGET_MS) break;
+    if (spent()) break;
   }
   return more;
 }

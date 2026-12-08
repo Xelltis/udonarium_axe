@@ -29,6 +29,7 @@ import { replayPictureLookOf, replayStatusAilmentLookList } from '@axe/domain/re
 import { visibilityOfDisclosure } from '@axe/domain/replay/replay-visibility';
 import {
   isReplayCarriedAway,
+  readReplayFogAhead,
   type ReplayFog,
   type ReplaySight,
   replaySightIn,
@@ -438,6 +439,11 @@ export interface ReplayBoardWitness {
   draws(identifier: string, viewer: ReplayViewer): boolean;
   /** Whether a seat may be told a character by name just then, as the board names it (`ReplayBoardScene.named`). */
   names(identifier: string, viewer: ReplayViewer): boolean;
+  /**
+   * Works out ahead one piece of what the board's fog is read from for a seat, the cells of one pair of
+   * eyes, answering whether it worked one out (see `readReplayFogAhead`).
+   */
+  readAhead(): boolean;
 }
 
 /**
@@ -495,6 +501,11 @@ export function replayBoardWitness(recorded: ReplayBoard, cache?: ReplayVisionCa
     names: (identifier, viewer) => {
       const snapshot = recorded.get(identifier);
       return !snapshot || isNamedTo(snapshot, viewer, (one) => draws(one, viewer), recorded);
+    },
+    readAhead: () => {
+      if (!board) return false;
+      vision ??= replayVisionOf(recorded, true, cache);
+      return readReplayFogAhead(vision);
     },
   };
 }

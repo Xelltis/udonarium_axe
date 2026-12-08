@@ -33,7 +33,7 @@ import {
 import { REPLAY_CAUGHT_UP_FLAG } from '@axe/domain/replay/replay-event-category';
 import { REPLAY_PASSING_NAMES_SINCE_FORMAT } from '@axe/domain/replay/replay-event-category';
 import { decodeReplayKeyframe, encodeReplayKeyframe } from '@axe/domain/replay/replay-keyframe';
-import { mayNameReplayThing } from '@axe/domain/replay/replay-read-back';
+import { mayNameReplayThing, ReplayReadBack } from '@axe/domain/replay/replay-read-back';
 import { buildLongReplayFixture, SHORT_SESSION } from '@axe/testing/replay-fixtures';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -369,6 +369,22 @@ describe('ReplayLibraryService', () => {
 
       const longest = Math.max(...told.map((fraction, at) => (fraction - (told[at - 1] ?? 0)) * lines.length));
       expect(Math.round(longest)).toBeLessThanOrEqual(4);
+    });
+
+    it('works out ahead what an event asks of the board a piece at a time, giving the page back between', async () => {
+      const id = await seedOf(lines);
+      let clock = 0;
+      vi.spyOn(performance, 'now').mockImplementation(() => (clock += REPLAY_READ_BACK_BUDGET_MS));
+      let left = 3;
+      const ahead = vi.spyOn(ReplayReadBack.prototype, 'readAhead').mockImplementation(() => left-- > 0);
+      const told: number[] = [];
+
+      const { events } = await service.load(id, { progress: (fraction) => told.push(fraction) });
+
+      expect(events).toHaveLength(lines.length);
+      expect(told.slice(0, 3)).toEqual([0, 0, 0]);
+      expect(told[3]).toBeGreaterThan(0);
+      expect(ahead.mock.calls.length).toBeGreaterThan(lines.length);
     });
 
     it('goes no further once it is stopped, failing with why it was', async () => {
