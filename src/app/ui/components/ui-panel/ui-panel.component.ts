@@ -201,7 +201,11 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    */
   readonly activePanel = this.held.activePanel;
 
-  /** Whether the frame holds panels, every one of which may stand docked: the panels that may share a frame. */
+  /**
+   * Whether the frame holds panels, every one of which may stand docked: the panels that may share a
+   * frame, which a panel in a window of its own is not (`isTabbablePanel`), as the columns are the main
+   * window's and narrow its table.
+   */
   private readonly holdsDockable = computed(() => {
     const tabs = this.tabs();
     return tabs.length > 0 && tabs.every((tab) => tab.panel.isTabbable);

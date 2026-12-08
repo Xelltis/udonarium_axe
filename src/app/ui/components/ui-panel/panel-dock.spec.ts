@@ -223,6 +223,21 @@ describe('a panel docked at a side of the screen', () => {
       expect(dock.docked()).toBe(false);
     });
 
+    it('docks no panel standing in a window of its own, carried or from its menu, as the columns are the main window’s', () => {
+      const { frame, panel } = openFrame('Chat');
+      panel.windowed.set(true);
+      settle();
+
+      carry(frame, [{ x: 4, y: 300 }]);
+      expect(frame.instance.mayDock()).toBe(false);
+      expect(frame.instance.dockAt('left')).toBe(false);
+      settle();
+
+      expect(frame.instance.docking()).toBeNull();
+      expect(dock.docked()).toBe(false);
+      expect(dock.columns()).toEqual({ left: 0, right: 0, top: 0, bottom: 0 });
+    });
+
     it('docks a name pulled out of a row and let go of near an edge, at the size it had in the row', () => {
       const first = openFrame('Chat');
       const second = openFrame('Sheet', { ...FLOATING, width: 280 });
@@ -288,6 +303,14 @@ describe('a panel docked at a side of the screen', () => {
 
         expect(frame.instance.docking()).toBeNull();
         expect(drawnAt(frame)).toEqual(FLOATING);
+      });
+
+      it('offers nothing for a panel standing in a window of its own', () => {
+        const { frame, panel } = openFrame('Chat');
+        panel.windowed.set(true);
+        settle();
+
+        expect(rightClick(frame)).toBeNull();
       });
 
       it('offers nothing for a panel that may not be docked, as one turned see-through', () => {
