@@ -20,7 +20,7 @@ describe('PictureEffectChatEventHandlerService', () => {
    * Says a line as a piece the way the chat hands it on once it is said: aimed at the pieces given,
    * one copy for each, or at nobody.
    */
-  function say(text: string, sendFrom: string, aimedAt: GameCharacter[] = [], fromSelf = true): void {
+  function say(text: string, sendFrom: string, aimedAt: GameCharacter[] = [], fromSelf = true): ChatMessage {
     const message = new ChatMessage();
     message.text = text;
     message.sendFrom = sendFrom;
@@ -31,6 +31,7 @@ describe('PictureEffectChatEventHandlerService', () => {
       messageIdentifier: message.identifier,
       messageTargetContext: aimedAt.length > 0 ? aimedAt.map((object) => ({ text, object })) : [{ text, object: null }],
     });
+    return message;
   }
 
   beforeEach(() => {
@@ -59,6 +60,16 @@ describe('PictureEffectChatEventHandlerService', () => {
 
     say('《외형:없음》', mine.identifier);
     expect(mine.pictureEffects).toBe('');
+  });
+
+  it('has a line that lays a look on its speaker keep that look, and one aimed at others keep the speaker’s own', () => {
+    mine.pictureEffects = 'color:mono';
+
+    const laying = say('《見た目:毒》', mine.identifier);
+    expect(laying.pictureEffects).toBe('blink:flash/green');
+
+    const aiming = say('《見た目:震える》', mine.identifier, [theirs]);
+    expect(aiming.pictureEffects ?? '').toBe('');
   });
 
   it('changes the family of a kind a line names, and takes one family off, keeping the others', () => {
