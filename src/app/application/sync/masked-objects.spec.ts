@@ -26,7 +26,8 @@ import type { MockInstance } from 'vitest';
 /** The attributes of a secret line the server empties for those who may not read it. */
 const MASKED_CHAT_ATTRIBUTES = ['dicebot', 'stamp', 'attachmentImageIdentifiers', 'editHistory', 'vnEmote'];
 
-type Viewer = keyof typeof visibility.viewers;
+/** The seats this spec takes, those the fixture says of in every case: a player's and a guest's. */
+type Viewer = 'player' | 'guest';
 type Room = keyof typeof visibility.rooms;
 
 /** How the server shows an object to a viewer, by the fixture: as it is unless a case says otherwise. */
