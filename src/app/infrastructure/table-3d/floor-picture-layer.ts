@@ -68,11 +68,12 @@ export class FloorPictureLayer {
   private changed = false;
 
   /**
-   * @param read reads the picture at a URL brought down to a longest side, and calls back once it has come
+   * @param read reads the picture at a URL brought down to a longest side, and calls back once it has
+   * come with the pixels it was read into (see `takeInReadPicture`)
    * @param dress has a material lit, shaded and veiled as the board is
    */
   constructor(
-    private readonly read: (url: string, longestPx: number, came: () => void) => Texture,
+    private readonly read: (url: string, longestPx: number, came: (read: unknown) => void) => Texture,
     private readonly dress: (material: Material) => void
   ) {}
 
@@ -206,7 +207,7 @@ export class FloorPictureLayer {
     let worn = this.worn.get(url);
     if (!worn) {
       const reading: Worn = {
-        texture: this.read(url, this.longestPx, () => this.came(reading)),
+        texture: this.read(url, this.longestPx, (read) => this.came(reading, read)),
         users: 0,
         came: false,
       };
@@ -217,11 +218,14 @@ export class FloorPictureLayer {
     return worn;
   }
 
-  /** Takes in a picture read that has come, read or not, and shows what wears it. */
-  private came(worn: Worn): void {
+  /**
+   * Takes in a picture read that has come, read or not, and shows what wears it; the pixels it was read
+   * into are let go of once sent, and a frame of a moving picture it wears by then is not.
+   */
+  private came(worn: Worn, read: unknown): void {
     const image = worn.texture.image as { width?: number } | null | undefined;
     worn.came = (image?.width ?? 0) > 0;
-    if (worn.came) letGoOfPixelsOnceSent(worn.texture);
+    if (worn.came) letGoOfPixelsOnceSent(worn.texture, read);
     this.picturesCame();
   }
 

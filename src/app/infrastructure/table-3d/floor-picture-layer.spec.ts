@@ -46,7 +46,7 @@ function pullOf(material: Material): [number, number] {
 }
 
 describe('the pictures laid on the floor of a table drawn on a canvas', () => {
-  let reads: { url: string; longestPx: number; texture: Texture; came: () => void }[];
+  let reads: { url: string; longestPx: number; texture: Texture; came: (read: unknown) => void }[];
   let layer: FloorPictureLayer;
 
   beforeEach(() => {
@@ -65,7 +65,7 @@ describe('the pictures laid on the floor of a table drawn on a canvas', () => {
 
   function arrive(): void {
     for (const read of reads) read.texture.image = { width: 64, height: 64 };
-    for (const read of reads) read.came();
+    for (const read of reads) read.came(read.texture.image);
   }
 
   function meshes(): Mesh[] {
@@ -78,7 +78,7 @@ describe('the pictures laid on the floor of a table drawn on a canvas', () => {
     read.width = 4096;
     read.height = 2048;
     reads[0].texture.image = read;
-    reads[0].came();
+    reads[0].came(read);
     expect([layer.shown, read.width]).toEqual([1, 4096]);
 
     reads[0].texture.onUpdate?.(reads[0].texture);
@@ -94,12 +94,25 @@ describe('the pictures laid on the floor of a table drawn on a canvas', () => {
     const frame = document.createElement('canvas');
     still.width = frame.width = 64;
     reads[0].texture.image = still;
-    reads[0].came();
+    reads[0].came(still);
 
     reads[0].texture.image = frame;
     reads[0].texture.onUpdate?.(reads[0].texture);
 
     expect([still.width, frame.width]).toEqual([64, 64]);
+  });
+
+  it('leaves the frame of a moving picture it wears by the time its picture comes as it is', () => {
+    layer.place([pictureOf('map')], square, 'board');
+    const still = document.createElement('canvas');
+    const frame = document.createElement('canvas');
+    still.width = frame.width = 64;
+    reads[0].texture.image = frame;
+    reads[0].came(still);
+
+    reads[0].texture.onUpdate?.(reads[0].texture);
+
+    expect([layer.shown, still.width, frame.width]).toEqual([1, 64, 64]);
   });
 
   it('draws none until its picture has come, and then the picture over the part of the board it lies on', () => {

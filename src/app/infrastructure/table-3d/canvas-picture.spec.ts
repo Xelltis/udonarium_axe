@@ -3,6 +3,7 @@ import {
   fitReadPicture,
   fittedSize,
   retakeCanvasPicture,
+  takeInReadPicture,
   wearFittedFrame,
 } from '@axe/infrastructure/table-3d/canvas-picture';
 import { LONGEST_PICTURE_PX } from '@axe/infrastructure/table-3d/table-3d-port';
@@ -105,6 +106,31 @@ describe('a picture read from a file', () => {
 
     const unread = new Texture();
     expect(() => fitReadPicture(unread)).not.toThrow();
+  });
+
+  it('tells, as it comes, of the pixels it was read into, not the frame of a moving picture put on it after', () => {
+    const picture = new Texture(canvasOf(5000, 2500));
+    const frame = canvasOf(2048, 1024);
+    const order: string[] = [];
+    let told: unknown = null;
+
+    takeInReadPicture(
+      picture,
+      2048,
+      (worn) => {
+        order.push('redress');
+        worn.image = frame;
+      },
+      (read) => {
+        order.push('came');
+        told = read;
+      }
+    );
+
+    expect(order).toEqual(['redress', 'came']);
+    expect(told).not.toBe(frame);
+    expect([(told as HTMLCanvasElement).width, (told as HTMLCanvasElement).height]).toEqual([2048, 1024]);
+    expect(picture.image).toBe(frame);
   });
 });
 

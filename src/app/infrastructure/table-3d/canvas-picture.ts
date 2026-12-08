@@ -80,14 +80,31 @@ export function fitReadPicture(picture: Texture, longestPx = LONGEST_PICTURE_PX)
 }
 
 /**
- * Lets go of the pixels a picture read from a file holds, once the card has been sent them, for a
- * picture nothing sends the card again: a canvas it was brought down onto is emptied, and a decoded
- * bitmap closed, as the card keeps its own copy and nothing reads them after. An image element is
- * left to the browser, which lets go of its decoded pixels itself. Pixels the picture has gone on
- * from by the time it is sent, as to the frames of a moving picture, are left as they are.
+ * Takes in a picture read from a file once it has come: brings it down to a longest side
+ * (`fitReadPicture`), has it wear the frame its moving picture stands on where it moves (`redress`),
+ * and tells `came` of the pixels it was read into, which only it holds, as against a frame of a moving
+ * picture put on it after, which every texture wearing that picture shares.
  */
-export function letGoOfPixelsOnceSent(picture: Texture): void {
-  const read = picture.image as unknown;
+export function takeInReadPicture(
+  picture: Texture,
+  longestPx: number,
+  redress: (picture: Texture) => void,
+  came: (read: unknown) => void
+): void {
+  fitReadPicture(picture, longestPx);
+  const read: unknown = picture.image;
+  redress(picture);
+  came(read);
+}
+
+/**
+ * Lets go of the pixels a picture was read into (`read`, as `takeInReadPicture` tells them), once the
+ * card has been sent them, for a picture nothing sends the card again: a canvas it was brought down
+ * onto is emptied, and a decoded bitmap closed, as the card keeps its own copy and nothing reads them
+ * after. An image element is left to the browser, which lets go of its decoded pixels itself. Where the
+ * picture wears something else when it is sent, as the frame of a moving picture, nothing is let go of.
+ */
+export function letGoOfPixelsOnceSent(picture: Texture, read: unknown): void {
   const before = picture.onUpdate;
   picture.onUpdate = (sent) => {
     before?.(sent);

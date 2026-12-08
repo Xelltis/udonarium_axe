@@ -23,8 +23,8 @@ import { BackdropRing } from '@axe/infrastructure/table-3d/backdrop-ring';
 import { BoardLayers } from '@axe/infrastructure/table-3d/board-layers';
 import {
   canvasOfPicture,
-  fitReadPicture,
   retakeCanvasPicture,
+  takeInReadPicture,
   wearFittedFrame,
 } from '@axe/infrastructure/table-3d/canvas-picture';
 import { CoinLayer } from '@axe/infrastructure/table-3d/coin-layer';
@@ -1362,16 +1362,14 @@ class ThreeTableEngine implements Table3dEngine {
    */
   private picture(
     url: string,
-    came: () => void = () => undefined,
+    came: (read: unknown) => void = () => undefined,
     how: Omit<PictureWearer, 'texture' | 'paint'> = {},
     longestPx = LONGEST_PICTURE_PX
   ): Texture {
     this.loading++;
     const settle = () => {
       this.loading--;
-      fitReadPicture(picture, longestPx);
-      this.movingPictures.redress(picture);
-      came();
+      takeInReadPicture(picture, longestPx, (worn) => this.movingPictures.redress(worn), came);
       this.changed = true;
       this.shadowsMoved();
       this.needsFrame();
