@@ -5,12 +5,16 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { newStatusAilment } from '@axe/domain/character/status-ailment';
+import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
+import { plantStatusAilment } from '@axe/domain/character/status-ailment-plant';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { PictureEffectPanelComponent } from '@axe/features/character/picture-effect-panel/picture-effect-panel.component';
 import { expectClosesForAGuest } from '@axe/testing/closes-for-a-guest';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
+import { onTestFinished } from 'vitest';
 
 describe('PictureEffectPanelComponent', () => {
   let piece: GameCharacter;
@@ -100,6 +104,38 @@ describe('PictureEffectPanelComponent', () => {
       'ふらつく',
       '弾む',
     ]);
+  });
+
+  it('marks the kind a state the piece wears shows in a family none is chosen of, with the state’s name, until one is', async () => {
+    const sleep = { ...newStatusAilment('睡眠'), look: 'color:dark motion:sway' };
+    StatusAilmentCatalog.instance.ailments = [sleep];
+    StatusAilmentCatalog.instance.showsLooksOnPictures = true;
+    onTestFinished(() => {
+      StatusAilmentCatalog.instance.ailments = [];
+      StatusAilmentCatalog.instance.showsLooksOnPictures = false;
+      StatusAilmentCatalog.forget();
+    });
+    plantStatusAilment(piece, sleep);
+    piece.pictureEffects = 'color:mono';
+    const fixture = await open();
+    const host = fixture.nativeElement as HTMLElement;
+    const marked = (family: string) =>
+      buttonsOf(fixture, `picture-effect-kinds-${family}`)
+        .filter((one) => one.hasAttribute('data-from-state'))
+        .map((one) => [one.textContent?.trim(), one.getAttribute('data-from-state')]);
+    const told = (family: string) =>
+      host.querySelector(`[data-testid="picture-effect-from-state-${family}"]`)?.textContent?.trim() ?? null;
+
+    expect(marked('motion')).toEqual([['揺れる', '睡眠']]);
+    expect(told('motion')).toBe('睡眠の見た目で表示中');
+    expect(pressed(fixture, 'picture-effect-kinds-motion')).toEqual(['なし']);
+    expect([marked('color'), told('color')]).toEqual([[], null]);
+
+    button(fixture, 'picture-effect-kinds-motion', '浮く').click();
+    await fixture.whenStable();
+
+    expect([marked('motion'), told('motion')]).toEqual([[], null]);
+    expect(pressed(fixture, 'picture-effect-kinds-motion')).toEqual(['浮く']);
   });
 
   it('lays a kind on the piece at once, in place of the one of its family, and takes a family off for none', async () => {

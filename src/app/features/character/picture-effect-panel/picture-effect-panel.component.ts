@@ -12,6 +12,7 @@ import {
   type PictureEffectPresetId,
   pictureEffectPresetOf,
 } from '@axe/domain/character/picture-effect';
+import type { PictureLookFromState } from '@axe/domain/character/status-ailment-looks';
 import {
   pictureEffectRows,
   withColourChosen,
@@ -33,6 +34,8 @@ interface PanelPiece {
   readonly look: string;
   /** The states whose looks its picture shows beneath the effects laid by hand, by name. */
   readonly ailments: readonly string[];
+  /** The effects those states show where nothing laid by hand covers their family, each with its state. */
+  readonly fromStates: readonly PictureLookFromState[];
   /** Whether this seat may change them. */
   readonly mayChange: boolean;
   /** The address of the picture it shows on the table; empty where it has none. */
@@ -42,7 +45,9 @@ interface PanelPiece {
 /**
  * Where the effects on a piece's picture are chosen one by one: a state to start from, then a kind
  * of each family, and the colour of those that take one, every choice laid on the piece at once and
- * shown on its picture above them, moving as the table moves it.
+ * shown on its picture above them, moving as the table moves it. In a family none is chosen of, the
+ * kind a state the piece wears shows there is marked apart, with the state's name, as the picture
+ * shows it whatever is chosen of the family until one is.
  *
  * It closes once the piece is gone from the room or this seat may no longer change its effects, as
  * when the seat is made a guest or the piece a part, and is withdrawn once the seat may no longer
@@ -72,7 +77,7 @@ export class PictureEffectPanelComponent {
     this.objectChange.versionOf(identifier)();
     const piece = this.objectStore.get<GameCharacter>(identifier);
     if (!(piece instanceof GameCharacter)) {
-      return { piece: null, code: '', look: '', ailments: [], mayChange: false, pictureUrl: '' };
+      return { piece: null, code: '', look: '', ailments: [], fromStates: [], mayChange: false, pictureUrl: '' };
     }
     this.objectChange.fileVersion();
     return {
@@ -80,12 +85,16 @@ export class PictureEffectPanelComponent {
       code: `${piece.pictureEffects ?? ''}`,
       look: this.pictureLooks.lookOf(piece),
       ailments: this.pictureLooks.ailmentsShownOn(piece),
+      fromStates: this.pictureLooks.looksFromStatesOn(piece),
       mayChange: this.pictureEffects.mayChange(piece),
       pictureUrl: piece.imageFile.url,
     };
   });
 
-  protected readonly rows = computed(() => pictureEffectRows(this.panelPiece().code));
+  protected readonly rows = computed(() => {
+    const { code, fromStates } = this.panelPiece();
+    return pictureEffectRows(code, fromStates);
+  });
   protected readonly chosenPreset = computed(() => pictureEffectPresetOf(this.panelPiece().code));
 
   constructor() {

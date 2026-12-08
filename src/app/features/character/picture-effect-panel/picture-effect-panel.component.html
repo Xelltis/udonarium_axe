@@ -55,8 +55,13 @@
 
     @for (row of rows(); track row.family) {
       <section class="flex flex-col gap-1.5" [attr.data-testid]="'picture-effect-family-' + row.family">
-        <h3 class="text-ui-muted m-0 text-[0.85em] font-semibold">
+        <h3 class="text-ui-muted m-0 flex flex-wrap items-baseline gap-x-2 text-[0.85em] font-semibold">
           {{ 'feature.character.pictureEffect.family.' + row.family | transloco }}
+          @if (row.fromState; as from) {
+            <span class="font-normal" [attr.data-testid]="'picture-effect-from-state-' + row.family">{{
+              'feature.character.pictureEffect.panel.fromState' | transloco: { name: from.name }
+            }}</span>
+          }
         </h3>
         <div class="flex flex-wrap gap-1" [attr.data-testid]="'picture-effect-kinds-' + row.family">
           <button
@@ -74,10 +79,12 @@
             <button
               type="button"
               class="border-ui-border-panel text-ui-text hover:bg-ui-hover m-0 h-6.5 cursor-pointer rounded-full border border-solid bg-transparent px-2.5 text-[0.9em] transition-colors"
-              [class.border-ui-accent!]="row.chosen?.kind === kind"
+              [class.border-ui-accent!]="row.chosen?.kind === kind || row.fromState?.kind === kind"
+              [class.border-dashed!]="row.fromState?.kind === kind"
               [class.text-ui-accent!]="row.chosen?.kind === kind"
               [class.bg-ui-accent-bg]="row.chosen?.kind === kind"
               [attr.aria-pressed]="row.chosen?.kind === kind"
+              [attr.data-from-state]="row.fromState?.kind === kind ? row.fromState?.name : null"
               (click)="chooseKind(row.family, kind)"
             >
               {{ 'feature.character.pictureEffect.kind.' + kind | transloco }}

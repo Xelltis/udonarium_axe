@@ -2865,7 +2865,8 @@
           "colour": "色",
           "ownColour": "ほかの色を選ぶ",
           "noPicture": "コマに画像がありません",
-          "fromAilments": "状態異常の見た目も重ねています"
+          "fromAilments": "状態異常の見た目も重ねています",
+          "fromState": "{{name}}の見た目で表示中"
         }
       }
     },

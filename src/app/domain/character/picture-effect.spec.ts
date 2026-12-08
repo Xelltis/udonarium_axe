@@ -15,6 +15,7 @@ import {
   pictureEffectPresetOf,
   pictureEffectRgb,
   type PictureEffectSample,
+  pictureEffectsBeneath,
   pictureEffectsMove,
   pictureEffectTakesColour,
   pictureLookWith,
@@ -590,5 +591,31 @@ describe('pictureLookWith()', () => {
 
   it('keeps the words of a family a later version knows once a look shows through', () => {
     expect(pictureLookWith('aura:spin color:mono', ['motion:sway'])).toBe('color:mono motion:sway aura:spin');
+  });
+});
+
+describe('pictureEffectsBeneath()', () => {
+  const told = (own: string, beneath: readonly string[]) =>
+    pictureEffectsBeneath(own, beneath).map(({ effect, from }) => [writePictureEffects([effect]), from]);
+
+  it('gives each family the code has none of the first look’s effect of it, with where that look stands', () => {
+    expect(told('color:mono', ['color:tint/orange glow:orange', 'motion:sway glow:white', 'motion:tremble'])).toEqual([
+      ['glow:orange', 0],
+      ['motion:sway', 1],
+    ]);
+  });
+
+  it('gives none where the code covers every family a look has, or nothing lies beneath', () => {
+    expect(told('color:mono motion:sway', ['color:dark', 'motion:tremble'])).toEqual([]);
+    expect(told('color:mono', [])).toEqual([]);
+    expect(told('', ['', 'aura:spin'])).toEqual([]);
+  });
+
+  it('is what the picture shows of the looks beneath, family by family', () => {
+    const own = 'color:mono';
+    const beneath = ['color:tint/orange glow:orange motion:tremble', 'motion:sway blink:flash/green'];
+    expect(
+      writePictureEffects([...readPictureEffects(own), ...pictureEffectsBeneath(own, beneath).map((one) => one.effect)])
+    ).toBe(pictureLookWith(own, beneath));
   });
 });

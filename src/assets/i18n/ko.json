@@ -2865,7 +2865,8 @@
           "colour": "색",
           "ownColour": "다른 색 고르기",
           "noPicture": "말에 이미지가 없습니다",
-          "fromAilments": "상태 이상의 외형도 겹쳐 표시 중"
+          "fromAilments": "상태 이상의 외형도 겹쳐 표시 중",
+          "fromState": "{{name}}의 외형으로 표시 중"
         }
       }
     },

@@ -2865,7 +2865,8 @@
           "colour": "Colour",
           "ownColour": "Pick another colour",
           "noPicture": "This piece has no picture",
-          "fromAilments": "Also showing the looks of"
+          "fromAilments": "Also showing the looks of",
+          "fromState": "Shown by {{name}}"
         }
       }
     },

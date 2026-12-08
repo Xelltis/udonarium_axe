@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { PictureLookService } from '@axe/application/character/picture-look.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { writePictureEffects } from '@axe/domain/character/picture-effect';
 import { newStatusAilment, type StatusAilment, withRounds } from '@axe/domain/character/status-ailment';
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
 import { plantStatusAilment } from '@axe/domain/character/status-ailment-plant';
@@ -118,6 +119,23 @@ describe('PictureLookService', () => {
 
     hero.hideBuff = false;
     await waitFor(() => look() === 'color:sepia motion:sway', { description: 'the looks shown with the buffs' });
+  });
+
+  it('tells the state each look shown beneath comes from, and none of a family laid by hand, though the picture shows the same', async () => {
+    const hero = piece('勇者');
+    const fromStates = computed(() =>
+      looks.looksFromStatesOn(hero).map((one) => `${one.from} ${writePictureEffects([one.effect])}`)
+    );
+    const { look } = watched(hero);
+    plantStatusAilment(hero, poison);
+    plantStatusAilment(hero, sleep);
+    await waitFor(() => fromStates().length === 3, { description: 'the looks of both states' });
+    expect(fromStates()).toEqual(['睡眠 color:dark', '睡眠 motion:sway', '毒 blink:flash/green']);
+
+    hero.pictureEffects = 'blink:flash/green';
+    await waitFor(() => fromStates().length === 2, { description: 'the family laid by hand' });
+    expect(fromStates()).toEqual(['睡眠 color:dark', '睡眠 motion:sway']);
+    expect(look()).toBe('color:dark motion:sway blink:flash/green');
   });
 
   it("shows a part its body's looks, followed as the body's states change", async () => {

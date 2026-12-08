@@ -1,4 +1,9 @@
-import { pictureLookWith, readPictureEffects } from '@axe/domain/character/picture-effect';
+import {
+  type PictureEffect,
+  pictureEffectsBeneath,
+  pictureLookWith,
+  readPictureEffects,
+} from '@axe/domain/character/picture-effect';
 import { parseStatusAilments, type StatusAilment } from '@axe/domain/character/status-ailment';
 
 /**
@@ -87,4 +92,22 @@ export function pictureLookWorn(own: string, worn: readonly StatusAilmentLook[])
     own.trim(),
     worn.map((one) => one.look)
   );
+}
+
+/** An effect the look of a state a piece wears shows on its picture, and the state it comes from. */
+export interface PictureLookFromState {
+  readonly effect: PictureEffect;
+  /** The name of the state. */
+  readonly from: string;
+}
+
+/**
+ * The effects the looks of the states a piece wears show on its picture where nothing laid by hand
+ * covers their family, each with the state it comes from, as {@link pictureLookWorn} shows them.
+ */
+export function pictureLooksFromStates(own: string, worn: readonly StatusAilmentLook[]): PictureLookFromState[] {
+  return pictureEffectsBeneath(
+    own.trim(),
+    worn.map((one) => one.look)
+  ).map(({ effect, from }) => ({ effect, from: worn[from].name }));
 }

@@ -35,6 +35,23 @@ describe('the effects on a picture as they are offered', () => {
     ]);
   });
 
+  it('marks in a family none is chosen of the kind a state shows there, with the state’s name, and nothing in a family chosen', () => {
+    const fromStates = [
+      { effect: readPictureEffects('color:dark')[0], from: '睡眠' },
+      { effect: readPictureEffects('motion:sway')[0], from: '睡眠' },
+      { effect: readPictureEffects('blink:flash/green')[0], from: '毒' },
+    ];
+
+    expect(pictureEffectRows('color:tint/blue', fromStates).map((row) => [row.family, row.fromState])).toEqual([
+      ['color', null],
+      ['glow', null],
+      ['fade', null],
+      ['motion', { kind: 'sway', name: '睡眠' }],
+      ['blink', { kind: 'flash', name: '毒' }],
+    ]);
+    expect(pictureEffectRows('color:tint/blue').every((row) => row.fromState === null)).toBe(true);
+  });
+
   it('offers the named colours, the one chosen ticked, to an effect that takes a colour, and none to one that takes none', () => {
     const [color, , , motion] = pictureEffectRows('color:tint/blue motion:sway');
 

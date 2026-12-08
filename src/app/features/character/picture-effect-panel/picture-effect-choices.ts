@@ -15,6 +15,7 @@ import {
   writePictureEffects,
 } from '@axe/domain/character/picture-effect';
 import { pictureEffectsChangedBy } from '@axe/domain/character/picture-effect-words';
+import type { PictureLookFromState } from '@axe/domain/character/status-ailment-looks';
 import { rgbCss } from '@axe/ui/components/effect-picture/effect-picture-look';
 
 /**
@@ -55,6 +56,11 @@ export interface PictureEffectFamilyRow {
   readonly ownColour: string;
   /** Whether the chosen effect is drawn in a colour none of the named ones is. */
   readonly ownColourChosen: boolean;
+  /**
+   * The kind a state the piece wears shows in the family where none is chosen, and the state's name,
+   * as the picture shows it beneath; null where one is chosen or no state shows one.
+   */
+  readonly fromState: { readonly kind: PictureEffectKind; readonly name: string } | null;
 }
 
 /** One effect as the reader is told it: its kind, and the colour it is drawn in where it takes one. */
@@ -68,12 +74,20 @@ export interface PictureEffectLabel {
   readonly css: string;
 }
 
-/** Each family of effects as a code leaves it to be chosen, in the order the families are laid on. */
-export function pictureEffectRows(code: unknown): PictureEffectFamilyRow[] {
+/**
+ * Each family of effects as a code leaves it to be chosen, in the order the families are laid on,
+ * with what the states the piece wears show in a family none is chosen of (`fromStates`, as
+ * `PictureLookService.looksFromStatesOn` gives them).
+ */
+export function pictureEffectRows(
+  code: unknown,
+  fromStates: readonly PictureLookFromState[] = []
+): PictureEffectFamilyRow[] {
   const effects = readPictureEffects(code);
   return PICTURE_EFFECT_FAMILIES.map((family) => {
     const chosen = effects.find((effect) => pictureEffectFamilyOf(effect.kind) === family) ?? null;
     const colours = chosen && pictureEffectTakesColour(chosen.kind) ? namedColoursFor(chosen) : [];
+    const shown = chosen ? null : fromStates.find((one) => pictureEffectFamilyOf(one.effect.kind) === family);
     return {
       family,
       kinds: PICTURE_EFFECT_KINDS_BY_FAMILY[family],
@@ -81,6 +95,7 @@ export function pictureEffectRows(code: unknown): PictureEffectFamilyRow[] {
       colours,
       ownColour: chosen ? hexOf(pictureEffectRgb(chosen)) : '#000000',
       ownColourChosen: colours.length > 0 && !colours.some((colour) => colour.chosen),
+      fromState: shown ? { kind: shown.effect.kind, name: shown.from } : null,
     };
   });
 }

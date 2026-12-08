@@ -1,8 +1,10 @@
 import { computed, inject, Injectable, type Signal } from '@angular/core';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { writePictureEffects } from '@axe/domain/character/picture-effect';
 import { pictureLookBearerOf, pictureLookOf, statusAilmentLooksOn } from '@axe/domain/character/picture-look-of';
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
+import { type PictureLookFromState, pictureLooksFromStates } from '@axe/domain/character/status-ailment-looks';
 
 /** What a piece's picture shows of its effects, as `pictureLookOf` works it out. */
 interface PictureLookShown {
@@ -10,9 +12,11 @@ interface PictureLookShown {
   readonly code: string;
   /** The states whose looks show beneath the effects laid by hand, by name, in the order the room lists them. */
   readonly ailments: readonly string[];
+  /** The effects those states show where nothing laid by hand covers their family, each with its state. */
+  readonly fromStates: readonly PictureLookFromState[];
 }
 
-const NOTHING_SHOWN: PictureLookShown = { code: '', ailments: [] };
+const NOTHING_SHOWN: PictureLookShown = { code: '', ailments: [], fromStates: [] };
 
 /**
  * What a piece's picture shows of the effects laid on it and of the states it wears, as
@@ -44,11 +48,23 @@ export class PictureLookService {
     return this.shownOn(piece)().ailments;
   }
 
+  /**
+   * The effects the looks of the states a piece wears show on its picture where nothing laid by hand
+   * covers their family, each with the state it comes from (`pictureLooksFromStates`); none where the
+   * room does not ask for them.
+   */
+  looksFromStatesOn(piece: GameCharacter): readonly PictureLookFromState[] {
+    return this.shownOn(piece)().fromStates;
+  }
+
   private shownOn(piece: GameCharacter): Signal<PictureLookShown> {
     let shown = this.shown.get(piece);
     if (!shown) {
       shown = computed(() => this.workOut(piece), {
-        equal: (a, b) => a.code === b.code && a.ailments.join('\n') === b.ailments.join('\n'),
+        equal: (a, b) =>
+          a.code === b.code &&
+          a.ailments.join('\n') === b.ailments.join('\n') &&
+          fromStatesKey(a.fromStates) === fromStatesKey(b.fromStates),
       });
       this.shown.set(piece, shown);
     }
@@ -64,9 +80,11 @@ export class PictureLookService {
     const bearer = pictureLookBearerOf(piece);
     if (!bearer) return NOTHING_SHOWN;
     this.followLooksOf(bearer);
+    const worn = statusAilmentLooksOn(bearer);
     return {
       code: pictureLookOf(piece),
-      ailments: statusAilmentLooksOn(bearer).map((worn) => worn.name),
+      ailments: worn.map((one) => one.name),
+      fromStates: pictureLooksFromStates(`${bearer.pictureEffects ?? ''}`, worn),
     };
   }
 
@@ -83,4 +101,9 @@ export class PictureLookService {
     }
     this.objectChange.versionOf(catalog.identifier)();
   }
+}
+
+/** The effects from states as one text, the same for the same effects from the same states. */
+function fromStatesKey(fromStates: readonly PictureLookFromState[]): string {
+  return fromStates.map((one) => `${one.from}\t${writePictureEffects([one.effect])}`).join('\n');
 }

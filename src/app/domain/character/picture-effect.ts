@@ -307,22 +307,44 @@ export function withPictureEffect(effects: readonly PictureEffect[], effect: Pic
   return inFamilyOrder([...effects.filter((one) => familyOf(one) !== familyOf(effect)), effect]);
 }
 
+/** An effect of a look laid beneath a picture's own effects that shows through them. */
+export interface PictureEffectBeneath {
+  readonly effect: PictureEffect;
+  /** Where in the looks laid beneath the one it comes from stands. */
+  readonly from: number;
+}
+
+/**
+ * The effects of looks laid beneath a code of its own that show through it, in the order the families
+ * are laid on: for each family the code has no effect of, the first look's that has one, with where
+ * that look stands. This is the one place that says which look a family shows, for the picture and for
+ * what tells where it comes from.
+ */
+export function pictureEffectsBeneath(own: string, beneath: readonly string[]): PictureEffectBeneath[] {
+  const shown = readPictureEffects(own);
+  const through: PictureEffectBeneath[] = [];
+  beneath.forEach((look, from) => {
+    for (const effect of readPictureEffects(look)) {
+      if (shown.some((one) => familyOf(one) === familyOf(effect))) continue;
+      shown.push(effect);
+      through.push({ effect, from });
+    }
+  });
+  const rank = (one: PictureEffectBeneath) => PICTURE_EFFECT_FAMILIES.indexOf(familyOf(one.effect));
+  return through.sort((a, b) => rank(a) - rank(b));
+}
+
 /**
  * The effects a picture shows of a code of its own and of looks laid beneath it, as a code: each
- * family shows the code's own effect where it has one, and else the first look's that has one.
- * Where nothing beneath shows through, the code comes back as it is written, words a later version
- * wrote and all; otherwise each family is written once, with the code's words of a family this
- * version does not know after them.
+ * family shows the code's own effect where it has one, and else the first look's that has one
+ * (`pictureEffectsBeneath`). Where nothing beneath shows through, the code comes back as it is
+ * written, words a later version wrote and all; otherwise each family is written once, with the
+ * code's words of a family this version does not know after them.
  */
 export function pictureLookWith(own: string, beneath: readonly string[]): string {
-  const effects = readPictureEffects(own);
-  const ownCount = effects.length;
-  for (const look of beneath) {
-    for (const effect of readPictureEffects(look)) {
-      if (!effects.some((one) => familyOf(one) === familyOf(effect))) effects.push(effect);
-    }
-  }
-  return effects.length === ownCount ? own.trim() : writePictureEffects(effects, own);
+  const through = pictureEffectsBeneath(own, beneath);
+  if (through.length < 1) return own.trim();
+  return writePictureEffects([...readPictureEffects(own), ...through.map((one) => one.effect)], own);
 }
 
 /** The code of the effects one of the states named in {@link PICTURE_EFFECT_PRESETS} shows a piece in. */
