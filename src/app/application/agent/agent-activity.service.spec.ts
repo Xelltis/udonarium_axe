@@ -68,8 +68,8 @@ describe('AgentActivity', () => {
   });
 
   it('remembers where it spoke, and forgets that and every call still running once reset, holding no timer', () => {
-    activity.spoke({ tab: 'main', speaker: 'goblin' });
-    expect(activity.voice()).toEqual({ tab: 'main', speaker: 'goblin' });
+    activity.spoke({ tab: 'main', speaker: 'goblin', to: '' });
+    expect(activity.voice()).toEqual({ tab: 'main', speaker: 'goblin', to: '' });
     const running = activity.begin(sendChat, true);
     activity.begin(readChat, false)();
     expect(vi.getTimerCount()).toBe(1);

@@ -47,7 +47,7 @@ Axeのタブ（つないだ席の権限で実行する）
 - タブに見えるのは道具の呼び出しだけで、AIが考えている間は見えない。`AgentActivity`（`application/agent`）は、呼び出しを受けてから、最後の呼び出しが戻って15秒（`AGENT_AT_WORK_MS`）までを動いているとする。待つだけの道具を呼んでいる間は待っているとし、待つ道具が戻ってからの15秒は動いているとする（戻ったらAIが応えるため）。待つ道具を呼び直したら、その15秒は打ち切る。呼び出しは`AgentToolRunner.run`の1か所で数える
 - `wait_for_turn`はブリッジが答えてタブに届かず、`gm`のブリッジには待つ道具がないので、AI GMが動いている間はブリッジの`gm.status`の`run`で決める（`thinking`は動いている、`waiting`は待っている）。番が終わったら、最後に使った道具の名前を忘れ、15秒の続きも打ち切る（`AgentActivity.backToWaiting`）
 - AI連携のパネルは上の欄に1行で「動いています（道具の名前）」か「待っています」を出す。AI GMが動いていて**GMを任せる**のタブを開いている間は、AI GMのパネルの表示に任せて出さない
-- 動いている間のうち、書く道具（`access`が`read`でなく、席が許した呼び出し）を呼んでいる間と、それが戻ってから15秒までは、チャットの入力中の合図を送る。合図は入力欄と同じ`callWritingAMessage`で、入力欄が続けて送るときの間隔と同じ200ミリ秒ごと（`application/chat/writing-notice`の`WRITING_NOTICE_REST_MS`）に送る。話者とタブは、AIが`send_chat`か`roll_dice`で最後に話したもの（`AgentActivity.voice`）で、まだ話していなければ`send_chat`の既定のタブと席。入力欄と同じく、その役割で話せないタブには送らない（見学の席の書く道具は断られるので、見学では送らない）。パネルの設定（`axe.ai-link`の`typing`、初めはオン）で切れる
+- 動いている間のうち、書く道具（`access`が`read`でなく、席が許した呼び出し）を呼んでいる間と、それが戻ってから15秒までは、チャットの入力中の合図を送る。合図は入力欄と同じ`callWritingAMessage`で、1秒ごとに送る。受け手が入力中の印を残す2秒（`WRITING_MARK_HOLD_MS`）の半分（`WRITING_NOTICE_KEEP_MS`）で、どちらも`application/chat/writing-notice`に置く。話者とタブと秘話の相手は、AIが`send_chat`か`roll_dice`で最後に話したもの（`AgentActivity.voice`）で、まだ話していなければ`send_chat`の既定のタブと席。その席がもう話者にできないコマ（`canSpeakAs`）なら席に戻す。秘話のあとは、合図を秘話の相手の席にだけ送り、その席がもういなければ誰にも送らない。相手の決め方は入力欄と同じ`writingNoticePeerOf`の1か所に置く。入力欄と同じく、その役割で話せないタブには送らない（見学の席の書く道具は断られるので、見学では送らない）。パネルの設定（`axe.ai-link`の`typing`、初めはオン）で切れる
 
 ## 道具
 

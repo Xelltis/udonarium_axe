@@ -116,11 +116,17 @@ describe('AgentChatTools', () => {
     goblin.update();
 
     await call('send_chat', { text: 'ギギッ', as: 'ゴブリン' });
-    expect(activity.voice()).toEqual({ tab: main.identifier, speaker: goblin.identifier });
+    expect(activity.voice()).toEqual({ tab: main.identifier, speaker: goblin.identifier, to: '' });
     await tools.say('補足です', '', '', '');
-    expect(activity.voice()).toEqual({ tab: main.identifier, speaker: goblin.identifier });
+    expect(activity.voice()).toEqual({ tab: main.identifier, speaker: goblin.identifier, to: '' });
     await call('send_chat', { text: 'ようこそ' });
-    expect(activity.voice()).toEqual({ tab: main.identifier, speaker: PeerCursor.myCursor.identifier });
+    expect(activity.voice()).toEqual({ tab: main.identifier, speaker: PeerCursor.myCursor.identifier, to: '' });
+    await call('send_chat', { text: 'こっそり', to: 'AI GM' });
+    expect(activity.voice()).toEqual({
+      tab: main.identifier,
+      speaker: PeerCursor.myCursor.identifier,
+      to: PeerCursor.myCursor.identifier,
+    });
     activity.reset();
   });
 

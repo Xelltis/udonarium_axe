@@ -26,7 +26,7 @@ import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { StampPackService } from '@axe/application/chat/stamp-pack.service';
 import { StampRulesService } from '@axe/application/chat/stamp-rules.service';
 import { stampLabel, stampWords } from '@axe/application/chat/stamp-words';
-import { WRITING_NOTICE_SEND, WritingNotice } from '@axe/application/chat/writing-notice';
+import { WRITING_NOTICE_SEND, WritingNotice, writingNoticePeerOf } from '@axe/application/chat/writing-notice';
 import { DiceBotCatalogService } from '@axe/application/dice/dice-bot-catalog.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -41,7 +41,6 @@ import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { Logger } from '@axe/core/logging/logger';
-import { PeerContext } from '@axe/core/network/peer-context';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -1046,15 +1045,8 @@ export class ChatInputComponent {
   onInput() {
     this.openUp();
     if (!this.writingNotice.resting && this.previousWritingLength <= this.text.length) {
-      let sendTo: string | undefined;
-      if (this.isDirect) {
-        const object = this.objectStore.get(this.sendTo);
-        if (object instanceof PeerCursor) {
-          const peer = PeerContext.parse(object.peerId);
-          if (peer) sendTo = peer.peerId;
-        }
-      }
-      this.writingNotice.tell(this.chatTabidentifier(), sendTo, this.sendFrom);
+      const sendTo = this.isDirect ? writingNoticePeerOf(this.sendTo) : undefined;
+      if (sendTo !== null) this.writingNotice.tell(this.chatTabidentifier(), sendTo, this.sendFrom);
     }
     this.previousWritingLength = this.text.length;
     this.calcFitHeight();

@@ -1,8 +1,34 @@
 import { InjectionToken } from '@angular/core';
 import { callWritingAMessage } from '@axe/core/event/domain-events';
+import { PeerContext } from '@axe/core/network/peer-context';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 
 /** The least time between two typing notices of one writer, in milliseconds. */
 export const WRITING_NOTICE_REST_MS = 200;
+
+/** How long the others' chat keeps showing a writer typing after their last notice, in milliseconds. */
+export const WRITING_MARK_HOLD_MS = 2000;
+
+/**
+ * How often a writer at work with no keys to press, as an AI, tells it, in milliseconds: twice in the
+ * while the others' chat holds the mark ({@link WRITING_MARK_HOLD_MS}), so it shows without a gap,
+ * and no oftener, as every notice goes over the room's network.
+ */
+export const WRITING_NOTICE_KEEP_MS = WRITING_MARK_HOLD_MS / 2;
+
+/**
+ * Whom a typing notice goes to for a line said to `recipient`, a seat's cursor by its identifier or
+ * empty for none: undefined, the whole room, for a line to nobody in particular; the seat's peer
+ * alone for a whisper; and null, nobody, for a whisper to a seat not here, as the notice of a
+ * whisper never goes to the whole room.
+ */
+export function writingNoticePeerOf(recipient: string): string | undefined | null {
+  if (!recipient) return undefined;
+  const seat = ObjectStore.instance.get(recipient);
+  if (!(seat instanceof PeerCursor)) return null;
+  return PeerContext.parse(seat.peerId)?.peerId ?? null;
+}
 
 /** Sends a typing notice: in a chat tab, to one peer alone or to the whole room, and as a speaker where one is given. */
 export type WritingNoticeSend = (tabIdentifier: string, sendTo?: string, speakerIdentifier?: string) => void;

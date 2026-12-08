@@ -1,4 +1,12 @@
-import { WRITING_NOTICE_REST_MS, WritingNotice } from '@axe/application/chat/writing-notice';
+import {
+  WRITING_MARK_HOLD_MS,
+  WRITING_NOTICE_KEEP_MS,
+  WRITING_NOTICE_REST_MS,
+  WritingNotice,
+  writingNoticePeerOf,
+} from '@axe/application/chat/writing-notice';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 
 describe('WritingNotice', () => {
   beforeEach(() => {
@@ -30,5 +38,28 @@ describe('WritingNotice', () => {
       ['main', undefined, 'goblin'],
       ['main', 'peer-b', 'alice'],
     ]);
+  });
+
+  it('keeps a writer at work shown at least twice in the while the mark holds, and no oftener', () => {
+    expect(WRITING_NOTICE_KEEP_MS * 2).toBeLessThanOrEqual(WRITING_MARK_HOLD_MS);
+    expect(WRITING_NOTICE_KEEP_MS).toBeGreaterThanOrEqual(WRITING_MARK_HOLD_MS / 2);
+  });
+});
+
+describe('writingNoticePeerOf', () => {
+  afterEach(() => {
+    for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+  });
+
+  it('tells the whole room of a line to nobody in particular, the seat alone of a whisper, and nobody of one to a seat gone', () => {
+    const bob = new PeerCursor();
+    bob.peerId = 'peer-of-bob';
+    bob.initialize();
+
+    expect(writingNoticePeerOf('')).toBeUndefined();
+    expect(writingNoticePeerOf(bob.identifier)).toBe('peer-of-bob');
+    bob.destroy();
+    expect(writingNoticePeerOf(bob.identifier)).toBeNull();
+    expect(writingNoticePeerOf('nobody-here')).toBeNull();
   });
 });

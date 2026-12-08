@@ -148,7 +148,7 @@ export class AgentChatTools {
     }
     const lines = sent.map((id) => this.lineOf(id)).filter((line): line is AgentChatLine => line !== null);
     if (lines.length === 0) throw new AgentToolError('failed', 'The line was not said.');
-    if (speaks) this.activity.spoke({ tab: tab.identifier, speaker: sendFrom });
+    if (speaks) this.activity.spoke({ tab: tab.identifier, speaker: sendFrom, to: sendTo });
     const dice = rolls ? await this.answersTo(sent, signal) : [];
     if (rolls && dice.length < sent.length) {
       return {

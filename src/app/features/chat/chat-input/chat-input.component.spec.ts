@@ -98,6 +98,26 @@ describe('ChatInputComponent', () => {
     }
   });
 
+  it('tells nobody this seat is typing a whisper to a seat gone, and the seat whispered to alone where it is here', () => {
+    const tell = vi.spyOn(component['writingNotice'], 'tell');
+    component.sendTo = 'bob-gone';
+    component.text = 'こ';
+    component.onInput();
+    expect(tell).not.toHaveBeenCalled();
+
+    const bob = new PeerCursor('bob-here');
+    bob.peerId = 'peer-of-bob';
+    bob.initialize();
+    try {
+      component.sendTo = 'bob-here';
+      component.text = 'こん';
+      component.onInput();
+      expect(tell).toHaveBeenCalledWith(expect.any(String), 'peer-of-bob', component.sendFrom);
+    } finally {
+      ObjectStore.instance.remove(bob);
+    }
+  });
+
   it('sends a guest’s lines in the guest’s own colours, which their colour panel sets, not the piece’s', () => {
     const character = speaker('ヒロ');
     const role = PeerCursor.myCursor.role;

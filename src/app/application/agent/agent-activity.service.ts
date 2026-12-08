@@ -19,10 +19,14 @@ export interface AgentActivityState {
   readonly changing: boolean;
 }
 
-/** Where an AI last spoke: the chat tab, and who said it, the seat or one of its pieces. */
+/**
+ * Where an AI last spoke: the chat tab, who said it, the seat or one of its pieces, and the seat it
+ * whispered to by its cursor's identifier, or empty for a line to the whole tab.
+ */
 export interface AgentVoice {
   readonly tab: string;
   readonly speaker: string;
+  readonly to: string;
 }
 
 const IDLE: AgentActivityState = { kind: 'idle', tool: null, changing: false };

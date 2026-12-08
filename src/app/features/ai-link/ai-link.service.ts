@@ -3,7 +3,12 @@ import { AgentActivity, type AgentActivityState, type AgentVoice } from '@axe/ap
 import { AgentToolRunner } from '@axe/application/agent/agent-tool-runner.service';
 import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
-import { WRITING_NOTICE_REST_MS, WRITING_NOTICE_SEND, WritingNotice } from '@axe/application/chat/writing-notice';
+import {
+  WRITING_NOTICE_KEEP_MS,
+  WRITING_NOTICE_SEND,
+  WritingNotice,
+  writingNoticePeerOf,
+} from '@axe/application/chat/writing-notice';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -20,6 +25,7 @@ import {
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -313,7 +319,7 @@ export class AiLinkService {
   private startTyping(): void {
     if (this.typingTimer !== null) return;
     this.tellTyping();
-    this.typingTimer = setInterval(() => this.tellTyping(), WRITING_NOTICE_REST_MS);
+    this.typingTimer = setInterval(() => this.tellTyping(), WRITING_NOTICE_KEEP_MS);
   }
 
   private stopTyping(): void {
@@ -321,15 +327,20 @@ export class AiLinkService {
     this.typingTimer = null;
   }
 
+  /** Shows the AI typing where it would speak now, to the one it whispered to alone where it did. */
   private tellTyping(): void {
     const voice = this.voiceNow();
-    if (voice) this.writingNotice.tell(voice.tab, undefined, voice.speaker);
+    if (!voice) return;
+    const sendTo = writingNoticePeerOf(voice.to);
+    if (sendTo !== null) this.writingNotice.tell(voice.tab, sendTo, voice.speaker);
   }
 
   /**
-   * Where the AI would speak now, as it last spoke, or before it has, the seat itself in the tab the
-   * seat would speak in by default (as send_chat takes it); null for a tab this seat may not speak in,
-   * where the chat box shows nobody typing either.
+   * Where the AI would speak now, as it last spoke, to the seat it whispered to if it did, or before
+   * it has, the seat itself in the tab the seat would speak in by default (as send_chat takes it), to
+   * the whole tab; null for a tab this seat may not speak in, where the chat box shows nobody typing
+   * either. A piece the seat may no longer speak as (`RolePermissionService.canSpeakAs`) gives way to
+   * the seat itself, as the chat box offers no such piece to speak as.
    */
   private voiceNow(): AgentVoice | null {
     const said = this.calls.voice();
@@ -340,7 +351,11 @@ export class AiLinkService {
       return null;
     }
     if (!(tab instanceof ChatTab) || !canRoleSpeakTab(tab, PeerCursor.myRole)) return null;
-    return { tab: tab.identifier, speaker: said?.speaker ?? PeerCursor.myCursor?.identifier ?? '' };
+    const seat = PeerCursor.myCursor?.identifier ?? '';
+    const piece = said ? this.objectStore.get(said.speaker) : null;
+    const speaker =
+      piece instanceof GameCharacter && !this.permission.canSpeakAs(piece) ? seat : (said?.speaker ?? seat);
+    return { tab: tab.identifier, speaker, to: said?.to ?? '' };
   }
 
   private become(client: AgentBridgeClient, state: AgentLinkState): void {

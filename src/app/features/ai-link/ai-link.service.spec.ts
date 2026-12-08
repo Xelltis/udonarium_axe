@@ -2,12 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { AGENT_AT_WORK_MS, AgentActivity } from '@axe/application/agent/agent-activity.service';
 import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
-import { WRITING_NOTICE_REST_MS, WRITING_NOTICE_SEND } from '@axe/application/chat/writing-notice';
+import { WRITING_MARK_HOLD_MS, WRITING_NOTICE_SEND } from '@axe/application/chat/writing-notice';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { AGENT_PROTOCOL_VERSION, type GmRun } from '@axe/core/agent/agent-protocol';
 import { agentToolOf, agentToolsDigest } from '@axe/core/agent/agent-tools';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -66,6 +67,8 @@ describe('AiLinkService', () => {
   let panelStands: boolean;
   /** The typing notices sent, as the tab, whom alone, and the speaker. */
   let typed: [string, string | undefined, string | undefined][];
+  /** The pieces this seat may not speak as. */
+  let keptFrom: Set<GameCharacter>;
   let tabs: ChatTab[];
 
   function make(): AiLinkService {
@@ -80,6 +83,7 @@ describe('AiLinkService', () => {
             canEditTabletop: () => role !== PeerRole.Guest,
             canSeeHidden: () => role === PeerRole.GameMaster,
             canEditShared: () => role !== PeerRole.Guest,
+            canSpeakAs: (piece: GameCharacter) => !keptFrom.has(piece),
           },
         },
         {
@@ -105,6 +109,7 @@ describe('AiLinkService', () => {
     sockets.length = 0;
     notices = [];
     typed = [];
+    keptFrom = new Set();
     tabs = [];
     openPanel = vi.fn();
     panelStands = false;
@@ -401,13 +406,13 @@ describe('AiLinkService', () => {
 
     it('shows everyone the AI typing, in the tab and as the speaker it spoke in last, while at work on the room', () => {
       const link = linked();
-      activity.spoke({ tab: tab.identifier, speaker: 'goblin' });
+      activity.spoke({ tab: tab.identifier, speaker: 'goblin', to: '' });
       const said = call('send_chat', true);
 
       expect(link.activity()).toEqual({ kind: 'working', tool: 'send_chat', changing: true });
       expect(typed).toEqual([[tab.identifier, undefined, 'goblin']]);
-      vi.advanceTimersByTime(WRITING_NOTICE_REST_MS * 10);
-      expect(typed.length).toBeGreaterThanOrEqual(10);
+      vi.advanceTimersByTime(WRITING_MARK_HOLD_MS * 5);
+      expect(typed).toHaveLength(11);
       expect(new Set(typed.map((notice) => notice.join('|')))).toEqual(new Set([`${tab.identifier}||goblin`]));
 
       said();
@@ -417,6 +422,30 @@ describe('AiLinkService', () => {
       vi.advanceTimersByTime(5_000);
       expect(typed).toHaveLength(told);
       expect(link.activity().kind).toBe('idle');
+    });
+
+    it('tells the one the AI whispered to alone, and nobody where that seat is gone', () => {
+      linked();
+      const other = new PeerCursor();
+      other.peerId = 'peer-of-bob';
+      other.initialize();
+      activity.spoke({ tab: tab.identifier, speaker: PeerCursor.myCursor.identifier, to: other.identifier });
+      call('send_chat', true);
+
+      expect(typed).toEqual([[tab.identifier, 'peer-of-bob', PeerCursor.myCursor.identifier]]);
+      other.destroy();
+      vi.advanceTimersByTime(WRITING_MARK_HOLD_MS * 2);
+      expect(typed).toHaveLength(1);
+    });
+
+    it('shows the seat itself typing where the AI last spoke as a piece it may no longer speak as', () => {
+      linked();
+      const goblin = GameCharacter.create('ゴブリン', 1, '');
+      activity.spoke({ tab: tab.identifier, speaker: goblin.identifier, to: '' });
+      keptFrom.add(goblin);
+      call('send_chat', true);
+
+      expect(typed).toEqual([[tab.identifier, undefined, PeerCursor.myCursor.identifier]]);
     });
 
     it('shows the seat itself typing in the tab it would speak in, before the AI has spoken', () => {
