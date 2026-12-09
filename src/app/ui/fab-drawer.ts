@@ -120,21 +120,20 @@ export const FAB_DOCKED_LIST_CLASSES =
   'border-0! rounded-none! shadow-none! bg-transparent! [backdrop-filter:none]! [-webkit-backdrop-filter:none]!';
 
 /**
- * The button of the menu docked in a column: the row at the head of the list, its mark and the
- * word for the menu, ruled off from the list under it as high up as the band docked at the top is
- * ruled off from the table (`--axe-table-top`, the band and the room round its island), so the two
- * lines meet; 36px high where no band stands there, and no higher than 48px, as high as a band of
- * toolbars, where a band of panels stands there.
+ * The button of the menu docked in a column: the head of the list, drawn as the head of any tool or
+ * panel docked in a column is (`DockedToolHeadComponent`), a row 30px high with its mark and the
+ * word for the menu faint on the island's ground. The frosted glass and the round it floats with
+ * are taken off, so the island's own corners show round it.
  */
 export const FAB_DOCKED_COLUMN_HEAD_CLASSES =
-  'm-0! size-auto! h-[clamp(2.25rem,calc(var(--axe-table-top,0px)-16px),3rem)]! w-full! justify-start! gap-2 rounded-none! border-x-0! border-t-0! border-b! bg-transparent! px-3 text-left text-[12px] text-ui-dim! shadow-none! hover:text-ui-accent! [&_i]:text-[20px]!';
+  'm-0! size-auto! h-[30px]! w-full! shrink-0 justify-start! gap-1.75 rounded-none! border-0! bg-transparent! pr-1.5 pl-3.5 text-left text-[11.5px]/none font-semibold tracking-[0.06em] text-ui-muted! shadow-none! [backdrop-filter:none]! [-webkit-backdrop-filter:none]! hover:text-ui-accent! [&_i]:text-[15px]! [&_i]:opacity-80';
 
 /**
  * The button of the menu docked in a band: a handle at the left of the list, its mark over the word
  * for the menu, ruled off from the list beside it.
  */
 export const FAB_DOCKED_BAND_HEAD_CLASSES =
-  'm-0! size-auto! min-w-16 flex-col! gap-0.5 self-stretch rounded-none! border-y-0! border-l-0! border-r! bg-transparent! px-2 text-[10px]/3 text-ui-dim! shadow-none! hover:text-ui-accent! [&_i]:text-[20px]!';
+  'm-0! size-auto! min-w-16 flex-col! gap-0.5 self-stretch rounded-none! border-y-0! border-l-0! border-r! bg-transparent! px-2 text-[10px]/3 text-ui-dim! shadow-none! [backdrop-filter:none]! [-webkit-backdrop-filter:none]! hover:text-ui-accent! [&_i]:text-[20px]!';
 
 /**
  * Where something opened from an item in the drawer is hung: beside the drawer, on the same side
