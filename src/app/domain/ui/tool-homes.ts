@@ -1,4 +1,5 @@
 import type { DockMemory, KeptDockSpot } from '@axe/domain/ui/dock-memory';
+import { isDockBand } from '@axe/domain/ui/panel-dock';
 import { MAX_LAYOUT_TOOL_NAME } from '@axe/domain/ui/panel-layout';
 
 /**
@@ -26,6 +27,16 @@ export const TOOL_HOME_DOCKS: Readonly<Record<string, KeptDockSpot>> = {
 /** The edge a tool is docked at the first time it comes (see `TOOL_HOME_DOCKS`); none for a tool that floats as it comes. */
 export function toolHomeOf(name: string): KeptDockSpot | null {
   return Object.hasOwn(TOOL_HOME_DOCKS, name) ? TOOL_HOME_DOCKS[name] : null;
+}
+
+/**
+ * Whether a tool may be docked at its home edge as it first comes, where this browser docks panels as
+ * the memory of docking given says: down a column whatever is docked there, as the tool stands above
+ * or below it, and across a band only where no panel is docked, as a tool stands beside a panel there
+ * at its own width and would leave the panel little room. A tool that may not floats as it came.
+ */
+export function homeOpenAt(home: KeptDockSpot, memory: DockMemory): boolean {
+  return !isDockBand(home.side) || !Object.values(memory.panels).some((kept) => kept?.side === home.side);
 }
 
 /**

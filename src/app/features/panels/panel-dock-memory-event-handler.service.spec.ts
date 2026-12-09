@@ -455,6 +455,22 @@ describe('PanelDockMemoryEventHandlerService', () => {
       expect(settled()).toEqual(['compass']);
     });
 
+    it('stays afloat where its home is a band this browser docks a panel in, and goes home down a column one is docked in', async () => {
+      remembering({
+        panels: { chatWindow: { ...CHAT, side: 'top' }, peerMenu: { ...CHAT, side: 'right' } },
+        tools: {},
+      });
+      start();
+
+      const [toolbar, compass] = come('plToolbar', 'compass');
+      await Promise.resolve();
+      TestBed.tick();
+
+      expect(driver.dock).not.toHaveBeenCalledWith(toolbar, expect.anything(), expect.anything());
+      expect(driver.dock).toHaveBeenCalledWith(compass, expect.objectContaining({ side: 'right' }), BOX);
+      expect(settled()).toEqual(['compass', 'plToolbar']);
+    });
+
     it('floats as it comes where it has no home edge, and is known as given its first place', () => {
       start();
 

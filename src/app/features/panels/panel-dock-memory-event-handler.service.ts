@@ -29,6 +29,7 @@ import { columnWidthAt, DOCK_PLACE_MOST, dockLeastAt, type DockSide } from '@axe
 import { isPanelLayoutPanel } from '@axe/domain/ui/panel-layout';
 import type { StandingRoomPanelName } from '@axe/domain/ui/room-panel';
 import {
+  homeOpenAt,
   readToolsSettled,
   TOOL_HOME_MEMORY,
   toolHomeOf,
@@ -155,12 +156,15 @@ export class PanelDockMemoryEventHandlerService {
   }
 
   /**
-   * Whether a tool come is docked at its home edge: one with a home, remembered nowhere, given no
-   * first place in this browser yet, and never moved by a hand.
+   * Whether a tool come is docked at its home edge: one with a home open to it where this browser
+   * docks panels (see `homeOpenAt`), remembered nowhere, given no first place in this browser yet,
+   * and never moved by a hand.
    */
   private goesHome(name: string): boolean {
+    const home = toolHomeOf(name);
     return (
-      toolHomeOf(name) !== null &&
+      home !== null &&
+      homeOpenAt(home, this.memory) &&
       !Object.hasOwn(this.memory.tools, name) &&
       !this.settled.has(name) &&
       this.widgets.spotOf(name) === null
