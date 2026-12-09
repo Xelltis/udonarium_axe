@@ -3,13 +3,21 @@ import { isPanelLayoutPanel, MAX_LAYOUT_TOOL_NAME } from '@axe/domain/ui/panel-l
 import type { StandingRoomPanelName } from '@axe/domain/ui/room-panel';
 
 /**
- * Where a tool was last docked: the side of the screen, and its place there counted from the top among
- * all remembered at that side, those not standing now among them, so that each comes back among the
- * others as it stood whatever order they come in (see `rememberDocks`, `dockPlaceAmong`).
+ * Where a panel or a tool was last docked: the side of the screen, and its place there counted from
+ * the top among all remembered at that side, those not standing now among them, so that each comes
+ * back among the others as it stood whatever order they come in (see `rememberDocks`, `dockPlaceAmong`).
  */
-export interface KeptToolDock {
+export interface KeptDockSpot {
   readonly side: DockSide;
   readonly slot: number;
+}
+
+/**
+ * Where a tool was last docked (see `KeptDockSpot`), and, only where it was, that it was folded to
+ * its head there (see `DOCK_TOOL_HEAD_PX`).
+ */
+export interface KeptToolDock extends KeptDockSpot {
+  readonly folded?: true;
 }
 
 /**
@@ -17,7 +25,7 @@ export interface KeptToolDock {
  * for a band), how the unfolded panels at the edge shared it (see `DockShares`), and, only where it
  * was, that the column or the band was put away (see `DOCK_STOWED_PX`).
  */
-export interface KeptPanelDock extends KeptToolDock {
+export interface KeptPanelDock extends KeptDockSpot {
   readonly columnWidth: number;
   readonly shares: readonly number[];
   readonly stowed?: true;
@@ -46,7 +54,8 @@ function isCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
-function readToolDock(value: unknown): KeptToolDock | null {
+/** The side and the place something was docked at, as written; null where it cannot be read. */
+function readSpot(value: unknown): KeptDockSpot | null {
   if (typeof value !== 'object' || value === null) return null;
   const { side, slot } = value as Record<string, unknown>;
   if (!isDockSide(side) || !isCount(slot) || !Number.isInteger(slot)) return null;
@@ -54,8 +63,14 @@ function readToolDock(value: unknown): KeptToolDock | null {
   return { side, slot };
 }
 
+function readToolDock(value: unknown): KeptToolDock | null {
+  const spot = readSpot(value);
+  if (!spot) return null;
+  return (value as Record<string, unknown>)['folded'] === true ? { ...spot, folded: true } : spot;
+}
+
 function readPanelDock(value: unknown): KeptPanelDock | null {
-  const spot = readToolDock(value);
+  const spot = readSpot(value);
   if (!spot) return null;
   const { columnWidth, shares, upperShare, stowed } = value as Record<string, unknown>;
   if (!isCount(columnWidth) || columnWidth <= 0) return null;
@@ -67,7 +82,8 @@ function readPanelDock(value: unknown): KeptPanelDock | null {
  * What a browser remembers of docking, as it was written: nothing of what cannot be read, as a
  * panel this version does not know, a tool's name that is empty or too long, a side that is none,
  * a place past any an edge is read at, or a column of no width. Shares that cannot be read are read
- * as even (see `readDockShares`), and a column as put away only where `stowed` is `true`.
+ * as even (see `readDockShares`), a column as put away only where `stowed` is `true`, and a tool as
+ * folded only where `folded` is `true`.
  */
 export function readDockMemory(raw: string | null): DockMemory {
   if (!raw) return NO_DOCK_MEMORY;

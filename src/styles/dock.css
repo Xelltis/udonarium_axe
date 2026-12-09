@@ -27,3 +27,70 @@
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
+
+/*
+ * A docked tool drawn with a head (ToolDockDirective's data-dock-head, the head its docked-tool-head):
+ * the head stands in room the directive makes inside the tool before what it shows, over it in a column
+ * and at its left in a band. In a band the tool keeps the width it is drawn at besides, the head's room
+ * added to it. The tool's own row naming it, marked data-tool-own-head, is not drawn under the head.
+ */
+[data-dock-head='band'] {
+  box-sizing: content-box !important;
+}
+
+[data-dock-head] [data-tool-own-head] {
+  display: none !important;
+}
+
+/* A picture running to the tool's edges, marked data-tool-media, as the sky of the time in the story, is
+   cut to rounded corners a little in from the column's sides. */
+[data-dock-head='column'] [data-tool-media] {
+  clip-path: inset(0 10px round 12px);
+}
+
+/*
+ * A docked tool folded away to its head (data-dock-folded) is drawn as large as its head alone across its
+ * edge: as high as the head in a column and as wide in a band, what it shows kept laid out but unseen, so
+ * the column keeps its width and the band its height.
+ */
+[data-dock-folded='column'] {
+  box-sizing: border-box !important;
+  height: 30px !important;
+  min-height: 0 !important;
+  padding-block: 30px 0 !important;
+  border-block-width: 0 !important;
+  overflow: hidden !important;
+}
+
+[data-dock-folded='band'] {
+  box-sizing: border-box !important;
+  width: 124px !important;
+  min-width: 0 !important;
+  padding-inline: 124px 0 !important;
+  border-inline-width: 0 !important;
+  overflow: hidden !important;
+}
+
+[data-dock-folded] > :not(docked-tool-head) {
+  visibility: hidden !important;
+}
+
+/* A docked tool's own bar of controls, marked data-tool-bar, as the row of buttons over the cards in the
+   hand, is drawn on the island under the tool's head, ruled off from what it controls as a docked
+   panel's bar is. */
+[data-docked-tool] [data-tool-bar] {
+  border-radius: 0;
+  border-bottom-color: color-mix(in srgb, var(--ui-panel-border) 35%, transparent);
+  background: transparent;
+}
+
+/* A card a tool draws inside itself, marked data-tool-card, as the row of the hotbar's slots, is drawn on
+   the island without its frame too. */
+[data-docked-tool] [data-tool-card] {
+  border-color: transparent;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}

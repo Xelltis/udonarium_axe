@@ -15,6 +15,7 @@ import {
   type DockMemory,
   dockPlaceAmong,
   type DocksSeen,
+  type KeptDockSpot,
   type KeptPanelDock,
   type KeptToolDock,
   panelDockKey,
@@ -136,8 +137,9 @@ export class PanelDockMemoryEventHandlerService {
    * (`dockPlaceAmong`), whatever order they come in. Each is then seen as it stands, docked or not. A
    * panel's column is drawn as wide as it was remembered, unless a panel stands at that side already,
    * whose column it joins as it is; tools standing there alone do not count, as their own width is not
-   * the column's. A frame come holding several panels, as tabs, floats: each of them is remembered on
-   * its own, and may be remembered at another place.
+   * the column's. A tool remembered folded to its head is folded so again. A frame come holding several
+   * panels, as tabs, floats: each of them is remembered on its own, and may be remembered at another
+   * place.
    */
   private async bringBack(
     panels: readonly (StandingPanel & { readonly kept: KeptPanelDock })[],
@@ -156,12 +158,13 @@ export class PanelDockMemoryEventHandlerService {
     for (const { tool, kept } of tools) {
       this.comingBack.delete(tool);
       if (!driver || tool.docking() || !tool.mayDock()) continue;
-      driver.dock(tool, { side: kept.side, place: this.placeAmong(driver, kept) }, tool.restingBox());
+      if (!driver.dock(tool, { side: kept.side, place: this.placeAmong(driver, kept) }, tool.restingBox())) continue;
+      if (kept.folded) tool.foldToHead(true);
     }
   }
 
   /** The place to dock one remembered at `kept` at, among those docked at its side now. */
-  private placeAmong(driver: PanelDockDriver, kept: KeptToolDock): number {
+  private placeAmong(driver: PanelDockDriver, kept: KeptDockSpot): number {
     return dockPlaceAmong(this.memory, kept.side, kept.slot, this.dockedAt(driver, kept.side));
   }
 
@@ -226,6 +229,7 @@ export class PanelDockMemoryEventHandlerService {
     const docking = tool.docking();
     const driver = this.dock.driver();
     if (!docking || !driver) return null;
-    return { side: docking.spot.side, slot: driver.placeOf(tool) };
+    const spot = { side: docking.spot.side, slot: driver.placeOf(tool) };
+    return tool.isHeadFolded() ? { ...spot, folded: true } : spot;
   }
 }

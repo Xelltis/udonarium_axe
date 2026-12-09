@@ -6,11 +6,12 @@
     appDraggable
     [appWidgetPlace]="widgetName"
     [appToolDock]="widgetName"
+    [toolDock.head]="dockHead"
     [widgetFallback]="fallback"
     [draggable.unhandle]="'button'"
   >
     <div class="border-ui-border-panel flex items-center gap-2 border-b border-solid px-2.5 py-1.5">
-      <i class="material-icons text-ui-accent text-[18px]!">how_to_vote</i>
+      <i class="material-icons text-ui-accent text-[18px]!" data-tool-own-head>how_to_vote</i>
       <span class="min-w-0 flex-1 truncate text-[12px] font-semibold" [title]="activeVote.voteTitle">{{
         activeVote.voteTitle
       }}</span>
@@ -29,6 +30,7 @@
       </span>
       <button
         type="button"
+        data-tool-own-head
         class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text inline-flex h-5.5 cursor-pointer items-center justify-center border-none bg-transparent px-1 leading-none shadow-none transition-colors outline-none hover:border-transparent hover:shadow-none"
         [title]="(isCollapsed() ? 'feature.vote.expand' : 'feature.vote.minimize') | transloco"
         data-testid="vote-widget-collapse"
@@ -38,7 +40,7 @@
       </button>
     </div>
 
-    @if (!isCollapsed()) {
+    @if (showsBody()) {
       <div class="border-ui-border-panel flex flex-col gap-1.5 border-b border-solid px-2.5 py-2">
         <div class="flex flex-wrap gap-1.5">
           @for (choice of activeVote.choices; track choice) {

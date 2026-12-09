@@ -57,7 +57,7 @@ import { hotbarKeyDown, isApplePlatform, isTypingTarget, pressEmptiesSlot } from
 import { MenuCommandService } from '@axe/features/menu/menu-command.service';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
-import { ToolDockDirective, withDockEntries } from '@axe/ui/directives/tool-dock.directive';
+import { type DockToolHead, ToolDockDirective, withDockEntries } from '@axe/ui/directives/tool-dock.directive';
 import { bottomMiddleFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { spotBeside } from '@axe/ui/panel-spot';
 import { hotbarPanelLayer, Z_CONTEXT_MENU_PINNED, Z_HOTBAR, Z_HOTBAR_MOBILE, Z_HOTBAR_PINNED } from '@axe/ui/z-layers';
@@ -101,6 +101,8 @@ export class HotbarBarComponent {
   private readonly menuCommands = inject(MenuCommandService);
 
   protected readonly widgets = inject(WidgetVisibilityService);
+  /** The head it is drawn with docked, whose menu is the bar's own, which hides it itself. */
+  protected readonly dockHead: DockToolHead = { icon: 'apps', label: 'feature.hotbar.toggle' };
   protected readonly preference = inject(HotbarPreferenceService);
   protected readonly mobile = inject(MobileLayoutService);
   private readonly visualNovel = inject(VisualNovelModeService);

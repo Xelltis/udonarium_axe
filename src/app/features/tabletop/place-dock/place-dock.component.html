@@ -4,12 +4,13 @@
   appTableTool
   [appWidgetPlace]="widgetName"
   [appToolDock]="widgetName"
+  [toolDock.head]="dockHead"
   [widgetFallback]="fallback"
   [draggable.unhandle]="'button'"
   [attr.data-spot]="dockSpot"
   data-testid="place-dock"
 >
-  <div class="docked-band:flex-col docked-band:items-start flex items-center gap-1 [&_button]:w-6!">
+  <div class="docked-band:flex-col docked-band:items-start flex items-center gap-1 [&_button]:w-6!" data-tool-own-head>
     <span
       class="text-ui-muted flex min-w-0 flex-1 items-center gap-1 px-0.5 text-[11px] font-semibold tracking-wide"
       [title]="'feature.placeDock.hint' | transloco"
@@ -30,7 +31,7 @@
       (press)="hide()"
     />
   </div>
-  @if (!folded()) {
+  @if (showsTiles()) {
     <place-tiles class="docked-band:min-w-0 docked-band:overflow-x-auto" />
   }
 </div>

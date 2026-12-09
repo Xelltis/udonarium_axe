@@ -1,0 +1,29 @@
+<div class="flex min-w-0 items-center gap-[7px]" [class.flex-1]="!across()">
+  <i class="material-icons shrink-0 text-[15px]! opacity-80" aria-hidden="true">{{ icon() }}</i>
+  <div class="min-w-0 truncate" data-testid="docked-tool-head-name">{{ label() | transloco }}</div>
+</div>
+<div class="flex shrink-0 items-center gap-0.5">
+  <button
+    type="button"
+    class="touch-target hover:bg-ui-hover inline-flex size-[22px] cursor-pointer items-center justify-center rounded-[7px] border-0 bg-transparent p-0 text-inherit opacity-55 transition-opacity hover:opacity-100"
+    data-testid="docked-tool-fold"
+    [attr.aria-expanded]="!folded()"
+    [attr.aria-label]="
+      (folded() ? 'ui.panel.dockToolUnfold' : 'ui.panel.dockToolFold') | transloco: { name: (label() | transloco) }
+    "
+    (click)="fold.emit()"
+  >
+    <i class="material-icons text-[17px]!" aria-hidden="true">{{ folded() ? 'expand_more' : 'expand_less' }}</i>
+  </button>
+  <button
+    #menuButton
+    type="button"
+    class="touch-target hover:bg-ui-hover inline-flex size-[22px] cursor-pointer items-center justify-center rounded-[7px] border-0 bg-transparent p-0 text-inherit opacity-55 transition-opacity hover:opacity-100"
+    data-testid="docked-tool-menu"
+    aria-haspopup="menu"
+    [attr.aria-label]="'ui.panel.dockToolMenu' | transloco: { name: (label() | transloco) }"
+    (click)="openMenu(menuButton)"
+  >
+    <i class="material-icons text-[17px]!" aria-hidden="true">more_horiz</i>
+  </button>
+</div>

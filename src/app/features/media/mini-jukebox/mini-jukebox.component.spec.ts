@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { AudioFile } from '@axe/core/storage/audio-file';
 import { AudioPlayer } from '@axe/core/storage/audio-player';
@@ -20,6 +21,7 @@ import { MiniJukeboxComponent } from '@axe/features/media/mini-jukebox/mini-juke
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 
 function addBackgroundSound(identifier: string, name: string): void {
   const audio = AudioFile.createEmpty(identifier);
@@ -75,6 +77,23 @@ describe('MiniJukeboxComponent', () => {
     fixture.componentInstance.toggleMinimize();
     expect(player.style.left).toBe(`${tableRight - 64}px`);
     expect(player.style.top).toBe('736px');
+  });
+
+  it('comes out of its icon as it docks, and stays out there, where the head it is drawn with folds it', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const player = fixture.componentInstance;
+    const toolDock = fixture.debugElement.query(By.directive(ToolDockDirective)).injector.get(ToolDockDirective);
+    player.toggleMinimize();
+
+    toolDock.docking.set({ spot: { side: 'right', order: 0 }, before: { left: 0, top: 0, width: 300, height: 150 } });
+    fixture.detectChanges();
+
+    expect(player.isMinimized()).toBe(false);
+
+    player.toggleMinimize();
+
+    expect(player.isMinimized()).toBe(false);
   });
 
   it('keeps the last sound played picked out once the jukebox stops', async () => {

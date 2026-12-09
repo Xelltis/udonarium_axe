@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal, viewChild } from '@angular/core';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { WIDGET_VOTE } from '@axe/application/ui/widget-place';
 import { VoteService } from '@axe/application/vote/vote.service';
@@ -8,7 +8,7 @@ import { PeerFace, peerFaceOf } from '@axe/domain/peer/peer-face';
 import { Vote } from '@axe/domain/vote/vote';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
-import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
+import { type DockToolHead, ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import { bottomMiddleFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -32,9 +32,20 @@ export class VoteWidgetComponent {
   private readonly objectChange = inject(ObjectChangeService);
   protected readonly widgetName = WIDGET_VOTE;
   protected readonly fallback = bottomMiddleFallback(96);
+  /**
+   * The head it is drawn with docked, which folds it in place of its own button folding it, and
+   * comes unfolded with each vote.
+   */
+  protected readonly dockHead: DockToolHead = { icon: 'how_to_vote', label: 'feature.vote.vote', unfoldsAnew: true };
   private readonly destroyRef = inject(DestroyRef);
+  private readonly toolDock = viewChild(ToolDockDirective);
 
   protected readonly isCollapsed = signal(false);
+  /**
+   * Whether the choices and answers are shown: unless the widget is folded by its own button, which is
+   * not drawn while it is docked, where the head it is drawn with folds it instead.
+   */
+  protected readonly showsBody = computed(() => !this.isCollapsed() || (this.toolDock()?.side() ?? null) !== null);
 
   protected readonly vote = computed(
     () => {

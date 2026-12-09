@@ -61,7 +61,10 @@ class FakePanel {
 /** A tool standing in for the real one, known by its name. */
 class FakeTool {
   readonly docking = signal<PanelDocking | null>(null);
+  readonly folded = signal(false);
   constructor(readonly name: string) {}
+  isHeadFolded = () => this.folded();
+  foldToHead = (folded: boolean) => this.folded.set(folded);
   toolName = () => this.name;
   toolHeight = () => 40;
   toolWidth = () => 200;
@@ -363,5 +366,39 @@ describe('PanelDockMemoryEventHandlerService', () => {
 
     expect(driver.dock).toHaveBeenCalledWith(bar, { side: 'top', place: 0 }, BOX);
     expect(remembered().tools).toEqual({ gmToolbar: { side: 'top', slot: 0 } });
+  });
+
+  it('folds a tool come again to its head where it was remembered folded, and leaves one that was not unfolded', () => {
+    remembering({
+      panels: {},
+      tools: { compass: { side: 'right', slot: 0, folded: true }, clock: { side: 'right', slot: 1 } },
+    });
+    const compass = new FakeTool('compass');
+    const clock = new FakeTool('clock');
+    start();
+
+    tools.set([compass, clock]);
+    TestBed.tick();
+
+    expect(compass.folded()).toBe(true);
+    expect(clock.folded()).toBe(false);
+  });
+
+  it('remembers a docked tool folded to its head, and unfolded once it is unfolded', () => {
+    const compass = new FakeTool('compass');
+    dockInto(compass, { side: 'right', place: 0 });
+    start();
+    tools.set([compass]);
+    TestBed.tick();
+
+    compass.foldToHead(true);
+    TestBed.tick();
+
+    expect(remembered().tools.compass).toEqual({ side: 'right', slot: 0, folded: true });
+
+    compass.foldToHead(false);
+    TestBed.tick();
+
+    expect(remembered().tools.compass).toEqual({ side: 'right', slot: 0 });
   });
 });

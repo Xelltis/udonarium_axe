@@ -121,10 +121,12 @@ export const FAB_DOCKED_LIST_CLASSES =
 
 /**
  * The button of the menu docked in a column: the row at the head of the list, its mark and the
- * word for the menu, ruled off from the list under it.
+ * word for the menu, ruled off from the list under it as high up as the band docked at the top is
+ * ruled off from the table (`--axe-table-top`, the band and the room round its island), so the two
+ * lines meet; 36px high where no band stands there.
  */
 export const FAB_DOCKED_COLUMN_HEAD_CLASSES =
-  'm-0! size-auto! h-9! w-full! justify-start! gap-2 rounded-none! border-x-0! border-t-0! border-b! bg-transparent! px-3 text-left text-[12px] text-ui-dim! shadow-none! hover:text-ui-accent! [&_i]:text-[20px]!';
+  'm-0! size-auto! h-[max(2.25rem,calc(var(--axe-table-top,0px)-16px))]! w-full! justify-start! gap-2 rounded-none! border-x-0! border-t-0! border-b! bg-transparent! px-3 text-left text-[12px] text-ui-dim! shadow-none! hover:text-ui-accent! [&_i]:text-[20px]!';
 
 /**
  * The button of the menu docked in a band: a handle at the left of the list, its mark over the word

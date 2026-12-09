@@ -8914,7 +8914,11 @@
       "dockBandSplit": "Split of the docked band",
       "dockJoin": "Group as tabs",
       "dockStow": "Fold the docked panels away",
-      "dockUnstow": "Bring out {{names}}"
+      "dockUnstow": "Bring out {{names}}",
+      "dockToolFold": "Fold {{name}}",
+      "dockToolUnfold": "Unfold {{name}}",
+      "dockToolMenu": "{{name}} menu",
+      "hideTool": "Hide"
     },
     "iconPicker": {
       "open": "{{name}} (click to choose a mark)",

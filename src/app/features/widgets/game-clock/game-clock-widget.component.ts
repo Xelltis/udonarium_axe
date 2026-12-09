@@ -25,7 +25,7 @@ import {
 import { clockSky, SKY_ARC, SKY_HEIGHT, SKY_STARS, SKY_WIDTH } from '@axe/features/widgets/game-clock/clock-sky';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
-import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
+import { type DockToolHead, ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import { topRightFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -67,6 +67,12 @@ export class GameClockWidgetComponent {
    * and would lie under it.
    */
   protected readonly fallback = topRightFallback(GAME_CLOCK_TOP_PX);
+  /** The head it is drawn with docked, which hides it as its own close button does. */
+  protected readonly dockHead: DockToolHead = {
+    icon: 'wb_twilight',
+    label: 'app.fab.gameClock',
+    hide: () => this.close(),
+  };
 
   protected readonly steps = GAME_CLOCK_STEPS;
   protected readonly skyId = `game-clock-sky-${++skiesDrawn}`;

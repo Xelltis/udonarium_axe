@@ -12,20 +12,38 @@ export const DOCK_SIDE_LABEL: Readonly<Record<DockSide, string>> = {
 
 /** A panel or a tool, as a menu offering its docking reads it. */
 export interface DockMenuTarget {
-  /** Whether it is docked now. */
-  readonly docked: boolean;
+  /** The edge it is docked at now; null while it floats. */
+  readonly dockedAt: DockSide | null;
   /** The edges it may be docked at now, as the marks shown while it is carried name them. */
   readonly sides: readonly DockSide[];
   dockAt(side: DockSide): void;
   undock(): void;
+  /** Moves it, docked, to another edge without taking it off, where it may be. */
+  moveTo?(side: DockSide): void;
+  /** Hides it, as the menu of the widgets does, where it may be. */
+  hide?(): void;
 }
 
 /**
- * What a menu offers of the docking of a panel or a tool: the way off its edge while it is docked,
- * and one entry for each edge it may be docked at while it floats, in the order the edges are marked
- * in. An edge it may not go to is left out, and nothing is offered where it may go to none.
+ * What a menu offers of the docking of a panel or a tool: while it floats, one entry for each edge it
+ * may be docked at, in the order the edges are marked in; while it is docked, one for each other edge
+ * it may be moved to where it may be moved, the way off its edge, and the way to hide it where it may
+ * be hidden. An edge it may not go to is left out, and nothing is offered of the edges where it may
+ * go to none.
  */
 export function buildDockContextMenu(target: DockMenuTarget, t: TranslateFn): ContextMenuAction[] {
-  if (target.docked) return [{ name: t('ui.panel.undock'), action: () => target.undock() }];
-  return target.sides.map((side) => ({ name: t(DOCK_SIDE_LABEL[side]), action: () => target.dockAt(side) }));
+  const { dockedAt, moveTo, hide } = target;
+  if (dockedAt === null) {
+    return target.sides.map((side) => ({ name: t(DOCK_SIDE_LABEL[side]), action: () => target.dockAt(side) }));
+  }
+  const moves = moveTo
+    ? target.sides
+        .filter((side) => side !== dockedAt)
+        .map((side) => ({ name: t(DOCK_SIDE_LABEL[side]), action: () => moveTo(side) }))
+    : [];
+  return [
+    ...moves,
+    { name: t('ui.panel.undock'), action: () => target.undock() },
+    ...(hide ? [{ name: t('ui.panel.hideTool'), action: () => hide() }] : []),
+  ];
 }

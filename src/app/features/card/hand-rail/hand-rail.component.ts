@@ -69,7 +69,7 @@ import { CardFacePreviewComponent } from '@axe/ui/components/card-face-preview/c
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TableBoundDirective } from '@axe/ui/directives/table-bound.directive';
-import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
+import { type DockToolHead, ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
 @Component({
@@ -101,6 +101,8 @@ export class HandRailComponent {
   private readonly tablePick = inject(TablePickService);
   private readonly tabletopService = inject(TabletopService);
   protected readonly rail = inject(HandRailService);
+  /** The head it is drawn with docked, over its own bar of buttons, which closes it as that bar does. */
+  protected readonly dockHead: DockToolHead = { icon: 'style', label: 'app.fab.hand', hide: () => this.close() };
   protected readonly drag = inject(HandDragService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly roomPanels = inject(RoomPanelService);

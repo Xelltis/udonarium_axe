@@ -82,6 +82,13 @@ export interface DockTool extends DockHost {
   toolName(): string;
   toolHeight(): number;
   toolWidth(): number;
+  /**
+   * Whether the tool is folded away to the head it is drawn with where it is docked, read as a
+   * signal: never one that floats, nor one drawn with no head.
+   */
+  isHeadFolded(): boolean;
+  /** Folds the docked tool away to its head, or unfolds it; one that floats, or is drawn with no head, stays as it is. */
+  foldToHead(folded: boolean): void;
 }
 
 /** Whether a frame docked is a tool known by a name, which an arrangement of the windows may dock again. */

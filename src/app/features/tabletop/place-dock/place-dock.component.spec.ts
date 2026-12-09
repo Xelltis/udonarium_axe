@@ -6,6 +6,7 @@ import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { PlaceDockComponent } from '@axe/features/tabletop/place-dock/place-dock.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
+import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 
 describe('PlaceDockComponent', () => {
   let fixture: ComponentFixture<PlaceDockComponent>;
@@ -57,6 +58,22 @@ describe('PlaceDockComponent', () => {
     fixture.detectChanges();
 
     expect(root.querySelector('place-tiles')).not.toBeNull();
+  });
+
+  it('shows its tiles while it is docked, where the head it is drawn with folds it in place of its title, though folded floating', () => {
+    root.querySelector<HTMLButtonElement>('[data-testid="place-dock-fold"]')!.click();
+    fixture.detectChanges();
+    const toolDock = fixture.debugElement.query(By.directive(ToolDockDirective)).injector.get(ToolDockDirective);
+
+    toolDock.docking.set({ spot: { side: 'right', order: 0 }, before: { left: 0, top: 0, width: 136, height: 300 } });
+    fixture.detectChanges();
+
+    expect(root.querySelector('place-tiles')).not.toBeNull();
+
+    toolDock.docking.set(null);
+    fixture.detectChanges();
+
+    expect(root.querySelector('place-tiles')).toBeNull();
   });
 
   it('is put away by the button on its title, which says where it is brought out again, folded or not', () => {

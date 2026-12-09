@@ -539,7 +539,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     this.dock.withDriver((driver) => {
       const entries = buildDockContextMenu(
         {
-          docked: this.docking() !== null,
+          dockedAt: this.docking()?.spot.side ?? null,
           sides: driver && this.mayDock() ? driver.markedSides() : [],
           dockAt: (side) => this.dockAt(side),
           undock: () => this.undock(),

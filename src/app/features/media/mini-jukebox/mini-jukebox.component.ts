@@ -8,7 +8,6 @@ import {
   effect,
   ElementRef,
   inject,
-  Injector,
   linkedSignal,
   signal,
   viewChild,
@@ -38,7 +37,7 @@ import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { TableBoundDirective } from '@axe/ui/directives/table-bound.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
-import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
+import { type DockToolHead, ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
 @Component({
@@ -64,10 +63,18 @@ export class MiniJukeboxComponent {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly audioStorage = inject(AudioStorage);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly injector = inject(Injector);
   private readonly dock = inject(PanelDockService);
   protected readonly widgets = inject(WidgetVisibilityService);
   private readonly toolDock = viewChild.required(ToolDockDirective);
+  /**
+   * The head the player is drawn with docked, which folds it in place of its own button shrinking it
+   * to an icon, and hides it as the widget menu does.
+   */
+  protected readonly dockHead: DockToolHead = {
+    icon: 'play_circle',
+    label: 'app.fab.miniPlayer',
+    hide: () => this.widgets.miniPlayer.set(false),
+  };
   protected readonly playback = inject(JukeboxPlaybackService);
   protected readonly backgroundSounds = inject(BackgroundSoundPlaybackService);
   private readonly personalVolumes = inject(PersonalVolumeService);
@@ -113,6 +120,9 @@ export class MiniJukeboxComponent {
       this.initialTop = el.style.top;
       this.expandedWidth = el.offsetWidth;
       this.expandedHeight = el.offsetHeight;
+    });
+    effect(() => {
+      if (this.toolDock().side() !== null) this.isMinimized.set(false);
     });
     effect((onCleanup) => {
       const box = this.titleTextEl()?.nativeElement.parentElement;
@@ -280,16 +290,12 @@ export class MiniJukeboxComponent {
   /**
    * Shrinks the player to an icon near the bottom-right corner of the table's part of the screen,
    * or brings it back to where it first stood, kept inside that part. A player docked at an edge of
-   * the screen stays there, its column or band following its size.
+   * the screen is folded by the head it is drawn with there instead, and stays as it is.
    */
   toggleMinimize() {
+    if (this.toolDock().docking()) return;
     const willMinimize = !this.isMinimized();
     this.isMinimized.set(willMinimize);
-    const toolDock = this.toolDock();
-    if (toolDock.docking()) {
-      afterNextRender(() => toolDock.redraw(), { injector: this.injector });
-      return;
-    }
     const el = this.playerEl().nativeElement;
     const range = this.dock.tableRange();
     if (willMinimize) {

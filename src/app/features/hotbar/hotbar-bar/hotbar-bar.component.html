@@ -14,6 +14,7 @@
     [appToolDock]="widgetName"
     [toolDock.enabled]="!mobile.isActive()"
     [toolDock.ownMenu]="true"
+    [toolDock.head]="dockHead"
     [widgetFallback]="fallback"
     [widgetPlaceEnabled]="!mobile.isActive()"
     (contextmenu)="openBarMenu($event)"
@@ -64,6 +65,7 @@
     </div>
 
     <div
+      data-tool-card
       class="rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md docked-column:flex-col docked-column:items-stretch box-border flex items-center gap-1 border border-solid px-1.5 py-1 [backdrop-filter:blur(24px)_saturate(1.5)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
       [class.overflow-x-auto]="mobile.isActive()"
     >

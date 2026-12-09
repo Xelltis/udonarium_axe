@@ -10,7 +10,8 @@
   [tableBound.pulls]="true"
   appToolDock="miniPlayer"
   [toolDock.enabled]="widgets.miniPlayer()"
-  [draggable.handle]="'.player-top'"
+  [toolDock.head]="dockHead"
+  [draggable.handle]="'.player-top, docked-tool-head'"
   [draggable.stack]="'.player'"
 >
   <div
@@ -91,6 +92,7 @@
         <i class="material-icons">graphic_eq</i>
       </button>
       <button
+        data-tool-own-head
         class="text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-5.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 opacity-0 transition-[opacity,background,color] group-hover:opacity-100 hover:border-transparent hover:shadow-none pointer-coarse:opacity-100"
         (mousedown)="$event.stopPropagation()"
         (click)="toggleMinimize()"

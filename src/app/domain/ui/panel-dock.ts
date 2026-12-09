@@ -56,6 +56,16 @@ export const DOCK_FOLDED_BAND_PX = DOCK_COLUMN_LEAST_PX;
 export const DOCK_ISLAND_GAP_PX = 8;
 
 /**
+ * How high the head a docked tool is drawn with is in a column, in px: one row over the tool, naming
+ * it, which folds it away to that row and opens what may be done with it. A tool with no head of its
+ * own, as a toolbar, is drawn with one.
+ */
+export const DOCK_TOOL_HEAD_PX = 30;
+
+/** How wide the head of a docked tool is in a band at the top or the bottom, in px: standing at the tool's left. */
+export const DOCK_TOOL_HEAD_BAND_PX = 124;
+
+/**
  * An edge of the screen panels are docked at: a column at the left or the right, running from the top
  * of the screen down to the band at the foot, the band at the foot across the whole screen, or the
  * band at the top between the columns (see `dockEdgeBox`).

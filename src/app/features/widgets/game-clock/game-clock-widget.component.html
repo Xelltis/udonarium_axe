@@ -8,10 +8,11 @@
     appTableTool
     [appWidgetPlace]="widgetName"
     [appToolDock]="widgetName"
+    [toolDock.head]="dockHead"
     [widgetFallback]="fallback"
     [draggable.unhandle]="'button, input, select, label'"
   >
-    <div class="relative h-24 w-full" data-testid="game-clock-sky" [attr.data-body]="sky().body">
+    <div class="relative h-24 w-full" data-testid="game-clock-sky" data-tool-media [attr.data-body]="sky().body">
       <svg
         class="absolute inset-0 size-full"
         [attr.viewBox]="'0 0 ' + skyWidth + ' ' + skyHeight"
@@ -101,6 +102,7 @@
 
       <button
         type="button"
+        data-tool-own-head
         class="absolute top-1 right-1 m-0 inline-flex size-6 cursor-pointer items-center justify-center rounded-full border-none bg-black/25 p-0 text-white/85 opacity-0 transition-opacity group-hover:opacity-100 hover:bg-black/45 hover:text-white focus-visible:opacity-100 [&_.material-icons]:text-[16px]!"
         [title]="'feature.gameClock.close' | transloco"
         [attr.aria-label]="'feature.gameClock.close' | transloco"
