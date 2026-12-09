@@ -69,6 +69,57 @@ describe('ToolbarFoldService', () => {
     expect(service().isFolded('dock')).toBe(true);
   });
 
+  describe('folded for room', () => {
+    it('folds a toolbar without keeping it, and opens it again once the room is free', () => {
+      const folds = service();
+      const fold = folds.dockFoldOf('pl');
+
+      fold.foldForRoom(true);
+      expect(folds.isFolded('pl')).toBe(true);
+      expect(fold.folded()).toBe(true);
+      expect(fold.foldedForRoom()).toBe(true);
+      expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+      expect(service().isFolded('pl')).toBe(false);
+
+      fold.foldForRoom(false);
+      expect(folds.isFolded('pl')).toBe(false);
+      expect(fold.foldedForRoom()).toBe(false);
+    });
+
+    it('is opened by the hand that toggles it, and kept open', () => {
+      const folds = service();
+      folds.dockFoldOf('gm').foldForRoom(true);
+
+      folds.toggle('gm');
+
+      expect(folds.isFolded('gm')).toBe(false);
+      expect(folds.dockFoldOf('gm').foldedForRoom()).toBe(false);
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ gm: false });
+    });
+
+    it('is not written down as another toolbar is toggled', () => {
+      const folds = service();
+      folds.dockFoldOf('pl').foldForRoom(true);
+
+      folds.toggle('gm');
+
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ pl: false, gm: true });
+      expect(folds.isFolded('pl')).toBe(true);
+    });
+
+    it('leaves a toolbar a hand folded folded as the room is freed', () => {
+      const folds = service();
+      folds.toggle('pl');
+      const fold = folds.dockFoldOf('pl');
+
+      fold.foldForRoom(true);
+      expect(fold.foldedForRoom()).toBe(false);
+      fold.foldForRoom(false);
+
+      expect(folds.isFolded('pl')).toBe(true);
+    });
+  });
+
   it('still folds for this session in a browser that will not keep it', () => {
     const folds = service();
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {

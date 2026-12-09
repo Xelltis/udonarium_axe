@@ -20,7 +20,7 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { type ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import type { PanelBox, PanelSize } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
-import type { DockTool } from '@axe/application/ui/panel-dock-driver';
+import type { DockTool, DockToolFold } from '@axe/application/ui/panel-dock-driver';
 import { PanelDragService } from '@axe/application/ui/panel-drag.service';
 import { pointerOf } from '@axe/application/ui/panel-drag-helpers';
 import { isElementNode, viewSizeOf } from '@axe/core/util/dom-node';
@@ -127,6 +127,11 @@ export class ToolDockDirective implements DockTool {
    * toolbar; a tool with a head is called as its head names it.
    */
   readonly title = input<string | null>(null, { alias: 'toolDock.title' });
+  /**
+   * The fold of the tool's own, for one drawn with no head that folds itself away, as a toolbar folds
+   * down to its title (see `DockToolFold`): what the docking code folds it by to make room for a panel.
+   */
+  readonly fold = input<DockToolFold | null>(null, { alias: 'toolDock.fold' });
 
   readonly docking = signal<PanelDocking | null>(null);
   readonly isFullScreen = signal(false);
@@ -150,6 +155,10 @@ export class ToolDockDirective implements DockTool {
   private readonly carrying = signal(false);
   /** Whether the tool is folded away to its head where it is docked. */
   private readonly headFolded = signal(false);
+  /** Whether the tool is folded away to its head for room (see `foldForRoom`), and not by a hand. */
+  private readonly headFoldedForRoom = signal(false);
+  /** How far along its edge the tool was laid out before it was last folded away for room. */
+  private roomLength = 0;
   private headRef: ComponentRef<DockedToolHeadComponent> | null = null;
   /** What the tool's own style wrote inline of the padding the room for its head is made in, put back once it has none. */
   private keptPadding: { readonly property: 'padding-top' | 'padding-left'; readonly written: string } | null = null;
@@ -272,15 +281,55 @@ export class ToolDockDirective implements DockTool {
     return false;
   }
 
-  /** Whether the tool is folded away to its head, as is remembered; never for one that comes unfolded anew. */
+  /**
+   * Whether the tool is folded away to its head as a hand folded it, which is remembered: never for one
+   * folded for room, nor for one that comes unfolded anew.
+   */
   isHeadFolded(): boolean {
-    return this.headFolded() && !this.head()?.unfoldsAnew;
+    return this.headFolded() && !this.headFoldedForRoom() && !this.head()?.unfoldsAnew;
   }
 
   foldToHead(folded: boolean): void {
+    const own = this.fold();
+    if (own) {
+      if (!folded && own.foldedForRoom()) own.foldForRoom(false);
+      return;
+    }
     if (!this.headRef) return;
+    this.headFoldedForRoom.set(false);
     this.headFolded.set(folded);
     this.writeFolded();
+  }
+
+  mayFoldForRoom(): boolean {
+    if (!this.docking()) return false;
+    const own = this.fold();
+    if (own) return !own.folded();
+    return this.head() !== null && !this.headFolded();
+  }
+
+  foldForRoom(): void {
+    const side = this.side();
+    if (!side || !untracked(() => this.mayFoldForRoom())) return;
+    this.roomLength = isDockBand(side) ? untracked(this.laidOutWidth) : untracked(this.laidOut);
+    const own = untracked(this.fold);
+    if (own) {
+      own.foldForRoom(true);
+      return;
+    }
+    if (!this.headRef) return;
+    this.headFoldedForRoom.set(true);
+    this.headFolded.set(true);
+    this.writeFolded();
+  }
+
+  isFoldedForRoom(): boolean {
+    const own = this.fold();
+    return own ? own.foldedForRoom() : this.headFolded() && this.headFoldedForRoom();
+  }
+
+  lengthBeforeRoom(): number {
+    return this.roomLength;
   }
 
   toolName(): string {
@@ -358,8 +407,9 @@ export class ToolDockDirective implements DockTool {
    * Marks the tool with the side it is docked at (see `DOCKED_TOOL_ATTRIBUTE`), on a screen docking
    * holds on, which stands it on
    * the layer of docked panels, keeping the layer it floats on for it to come in front at while it
-   * holds the focus; and takes the mark off once it floats, back on that layer. The layers are the
-   * page's style sheet's to draw, so whatever the tool's own binds of its layer stays its own.
+   * holds the focus; and takes the mark off once it floats, back on that layer, unfolded where it was
+   * folded for room. The layers are the page's style sheet's to draw, so whatever the tool's own binds
+   * of its layer stays its own.
    */
   restack(): void {
     const side = this.dock.allowed() ? this.docking()?.spot.side : undefined;
@@ -367,6 +417,7 @@ export class ToolDockDirective implements DockTool {
       this.element.removeAttribute(DOCKED_TOOL_ATTRIBUTE);
       this.element.style.removeProperty('--axe-tool-layer');
       this.dressHead(null);
+      this.foldToHead(false);
       return;
     }
     if (!this.element.hasAttribute(DOCKED_TOOL_ATTRIBUTE)) {
@@ -390,6 +441,7 @@ export class ToolDockDirective implements DockTool {
       this.dropHead();
       this.element.removeAttribute(DOCK_HEAD_ATTRIBUTE);
       this.headFolded.set(false);
+      this.headFoldedForRoom.set(false);
       this.writeFolded();
       return;
     }

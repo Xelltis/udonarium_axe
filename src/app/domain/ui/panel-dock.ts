@@ -533,10 +533,87 @@ export function alongEdge(side: DockSide, at: { readonly x: number; readonly y: 
  */
 export function dockFits(side: DockSide, slots: readonly DockSlot[], length: number, adding: DockSlot): boolean {
   if (isDockTool(adding)) return true;
-  const all = [...slots, adding];
-  const held = all.reduce<number>((sum, slot) => sum + heldLengthOf(side, slot), 0);
-  const open = all.filter((slot) => slot === false).length;
+  return dockSlotsFit(side, [...slots, adding], length);
+}
+
+/**
+ * Whether what stands at an edge this long leaves every unfolded panel there at least as far along
+ * the edge as one is drawn (see `dockSlotLeastAt`), past what the tools and the folded panels take.
+ * Where no panel stands unfolded it does, however long the tools are: the edge then runs on past its
+ * end and is scrolled along.
+ */
+export function dockSlotsFit(side: DockSide, slots: readonly DockSlot[], length: number): boolean {
+  const open = slots.filter((slot) => slot === false).length;
+  if (open < 1) return true;
+  const held = slots.reduce<number>((sum, slot) => sum + heldLengthOf(side, slot), 0);
   return length - held >= open * dockSlotLeastAt(side);
+}
+
+/** How far along its edge a tool folded away to its head is drawn: its head's height in a column, and its head's width in a band. */
+export function dockToolFoldedLengthAt(side: DockSide): number {
+  return isDockBand(side) ? DOCK_TOOL_HEAD_BAND_PX : DOCK_TOOL_HEAD_PX;
+}
+
+/** A tool's place as long as its head once folded away, or as long as it is where that is shorter. */
+function foldedTool(side: DockSide, slot: number): number {
+  return Math.min(slot, dockToolFoldedLengthAt(side));
+}
+
+/**
+ * What stands at an edge as it would once every tool there that may be folded away to make room for
+ * a panel (`foldable`, by place) were: each such tool as long as its head, the rest as they stand. A
+ * panel is let in where it fits beside these (see `dockFits`), as the tools are folded for it once it
+ * is docked there (see `dockToolsToFold`).
+ */
+export function dockSlotsFolded(side: DockSide, slots: readonly DockSlot[], foldable: readonly boolean[]): DockSlot[] {
+  return slots.map((slot, place) => (foldable[place] && isDockTool(slot) ? foldedTool(side, slot) : slot));
+}
+
+/**
+ * The places along an edge of the tools to fold away to make room for the unfolded panels there, from
+ * the last back: none where every one of the panels has its least already (see `dockSlotsFit`), and
+ * no more than it takes, each tool that may be folded (`foldable`, by place) taken to be as long as
+ * its head once it is. Where folding them all still leaves the panels too little, it is every one.
+ */
+export function dockToolsToFold(
+  side: DockSide,
+  slots: readonly DockSlot[],
+  foldable: readonly boolean[],
+  length: number
+): number[] {
+  const now = [...slots];
+  const places: number[] = [];
+  for (let place = now.length - 1; place >= 0 && !dockSlotsFit(side, now, length); place--) {
+    const slot = now[place];
+    if (!foldable[place] || !isDockTool(slot)) continue;
+    now[place] = foldedTool(side, slot);
+    places.push(place);
+  }
+  return places;
+}
+
+/**
+ * The places along an edge of the tools folded away for room to unfold again, from the first on: each
+ * that, as long as it was laid out before it was folded (`unfolded`, by place; null for anything not
+ * folded for room), still leaves every unfolded panel there its least beside the others unfolded.
+ */
+export function dockToolsToUnfold(
+  side: DockSide,
+  slots: readonly DockSlot[],
+  unfolded: readonly (number | null)[],
+  length: number
+): number[] {
+  const now = [...slots];
+  const places: number[] = [];
+  for (let place = 0; place < now.length; place++) {
+    const was = unfolded[place];
+    if (was === null || was === undefined) continue;
+    const slot = now[place];
+    now[place] = was;
+    if (dockSlotsFit(side, now, length)) places.push(place);
+    else now[place] = slot;
+  }
+  return places;
 }
 
 /**

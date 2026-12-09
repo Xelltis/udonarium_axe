@@ -206,6 +206,9 @@ export class PlToolbarComponent {
   /** Whether the bar is folded down to its title. */
   protected readonly folded = computed(() => this.folds.isFolded('pl'));
 
+  /** The bar's fold, as the docking code folds the bar away by to make room for a panel at its edge. */
+  protected readonly dockFold = this.folds.dockFoldOf('pl');
+
   /** Whether the name of every button is written out beside the bar. */
   protected readonly guide = inject(ButtonGuideService);
 

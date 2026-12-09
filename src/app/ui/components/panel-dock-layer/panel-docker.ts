@@ -4,6 +4,7 @@ import { type DockedFrame, PanelDockService } from '@axe/application/ui/panel-do
 import {
   type DockableFrame,
   type DockHost,
+  type DockTool,
   isDockedTool,
   type PanelDockDriver,
 } from '@axe/application/ui/panel-dock-driver';
@@ -33,7 +34,10 @@ import {
   dockSideAt,
   type DockSlot,
   dockSlotBoxes,
+  dockSlotsFolded,
   dockSplitLines,
+  dockToolsToFold,
+  dockToolsToUnfold,
   draggedBandHeight,
   draggedColumnWidth,
   draggedShares,
@@ -118,6 +122,11 @@ function stowAway(element: HTMLElement, stowed: boolean): void {
   if (stowed && focused && element.contains(focused as Node)) focused.blur?.();
 }
 
+/** Whether a frame docked is a tool the docking code may fold away for room (see `DockTool.foldForRoom`). */
+function foldsForRoom(frame: DockedFrame['frame']): frame is DockTool {
+  return isDockedTool(frame) && typeof (frame as Partial<DockTool>).foldForRoom === 'function';
+}
+
 /** Whether a frame docked is one the docking code may fold and unfold, as every frame it docks is. */
 function isHost(frame: DockedFrame['frame']): frame is DockHost {
   return typeof (frame as Partial<DockHost>).toggleMinimize === 'function';
@@ -142,6 +151,10 @@ function isHost(frame: DockedFrame['frame']): frame is DockHost {
  * column of panels alone keeps an unfolded panel for as long as it holds one: a panel there is folded
  * only beside another that is not, and the first is unfolded again once none is. Beside a tool every
  * panel in a column may be folded, as the tool keeps the column, and the rest of it stands empty.
+ *
+ * The tools at an edge give their room to the panels there: a panel is let in where it fits once the
+ * tools that may be folded away are, and the tools are then folded for it from the last back, as far as
+ * it needs, and unfolded again once a panel leaves (see `makeRoom`).
  */
 @Injectable({ providedIn: 'root' })
 export class PanelDocker implements PanelDockDriver {
@@ -150,6 +163,8 @@ export class PanelDocker implements PanelDockDriver {
   private readonly shares = signal<DockShares>(EVEN_DOCK_SHARES, {
     equal: (a, b) => DOCK_SIDES.every((side) => a[side] === b[side]),
   });
+  /** The panels docked at each side as last seen, each with whether it stood unfolded there (see `makeRoom`). */
+  private seenPanels: ReadonlyMap<DockableFrame, { readonly side: DockSide; readonly open: boolean }> = new Map();
   /** The docking each frame was last drawn for, which tells a frame that has come off its column by itself. */
   private readonly drawn = new WeakMap<DockHost, PanelDocking>();
   /** How far each edge is asked to be scrolled along; drawn no further than it may be (see `scrolls`). */
@@ -219,6 +234,75 @@ export class PanelDocker implements PanelDockDriver {
         untracked(() => first.toggleMinimize());
       }
     });
+    effect(() => {
+      const stacked = this.stacked();
+      untracked(() => this.makeRoom(stacked));
+    });
+  }
+
+  /**
+   * Folds and unfolds the tools at the edges for room as the panels there come and go. Where a panel
+   * comes to stand unfolded at an edge, docked there or unfolded there, the tools there are folded
+   * away from the last back as far as the unfolded panels need (see `dockToolsToFold`). Where one
+   * leaves an edge, closed, taken off or docked at another, and none comes, the tools folded there for
+   * room are unfolded again from the first on as far as the panels left keep their least (see
+   * `dockToolsToUnfold`). What a hand folds or unfolds is left as it is till a panel comes or goes.
+   */
+  private makeRoom(stacked: Readonly<Record<DockSide, readonly Stacked[]>>): void {
+    const seen = new Map<DockableFrame, { readonly side: DockSide; readonly open: boolean }>();
+    const needing = new Set<DockSide>();
+    const freed = new Set<DockSide>();
+    for (const side of DOCK_SIDES) {
+      for (const held of stacked[side]) {
+        if (isDockedTool(held.frame)) continue;
+        const open = held.slot === false;
+        const was = this.seenPanels.get(held.frame);
+        seen.set(held.frame, { side, open });
+        if (open && (was?.side !== side || !was.open)) needing.add(side);
+      }
+    }
+    for (const [frame, was] of this.seenPanels) {
+      if (seen.get(frame)?.side !== was.side) freed.add(was.side);
+    }
+    this.seenPanels = seen;
+    for (const side of freed) if (!needing.has(side)) this.unfoldToolsAt(side);
+    for (const side of needing) this.foldToolsAt(side);
+  }
+
+  /** Folds away for room the tools at the edge at a side that the unfolded panels there need the room of (see `dockToolsToFold`). */
+  private foldToolsAt(side: DockSide): void {
+    const column = this.stacked()[side];
+    const slots = column.map((held) => held.slot);
+    for (const place of dockToolsToFold(side, slots, this.foldableAt(side), this.lengthAt(side))) {
+      const { frame } = column[place];
+      if (foldsForRoom(frame)) frame.foldForRoom();
+    }
+  }
+
+  /** Unfolds the tools folded for room at the edge at a side, as far as the panels there keep their least (see `dockToolsToUnfold`). */
+  private unfoldToolsAt(side: DockSide): void {
+    const column = this.stacked()[side];
+    const slots = column.map((held) => held.slot);
+    const unfolded = column.map(({ frame }) =>
+      foldsForRoom(frame) && frame.isFoldedForRoom() ? frame.lengthBeforeRoom() : null
+    );
+    for (const place of dockToolsToUnfold(side, slots, unfolded, this.lengthAt(side))) {
+      const { frame } = column[place];
+      if (foldsForRoom(frame)) frame.foldToHead(false);
+    }
+  }
+
+  /** Whether each thing docked at a side, by its place, is a tool that may be folded away for room now. */
+  private foldableAt(side: DockSide): boolean[] {
+    return this.stacked()[side].map(({ frame }) => foldsForRoom(frame) && frame.mayFoldForRoom());
+  }
+
+  /**
+   * What stands at the edge at a side as a panel let in there is laid out beside: each tool that may be
+   * folded away for room as long as its head, as it is once the panel is docked (see `dockSlotsFolded`).
+   */
+  private roomySlotsAt(side: DockSide): DockSlot[] {
+    return dockSlotsFolded(side, this.slotsAt(side), this.foldableAt(side));
   }
 
   /**
@@ -255,7 +339,7 @@ export class PanelDocker implements PanelDockDriver {
     tool: { readonly width: number; readonly height: number } | null
   ): DockLanding | null {
     const screen = this.panelDock.screen();
-    const slots = this.slotsAt(side);
+    const slots = tool ? this.slotsAt(side) : this.roomySlotsAt(side);
     const least = tool ? tool.height : undefined;
     if (isDockBand(side) && slots.length < 1 && !bandRoomFor(screen.height, this.otherBandHeight(side), least)) {
       return null;
@@ -288,7 +372,7 @@ export class PanelDocker implements PanelDockDriver {
       const into = column[landing.place]?.frame;
       return into ? this.boxOf(into) : null;
     }
-    const slots = this.slotsAt(side);
+    const slots = tool ? this.slotsAt(side) : this.roomySlotsAt(side);
     const adding = tool ? this.toolSlot(side, size) : false;
     if (!dockFits(side, slots, this.lengthAt(side), adding)) return null;
     const place = Math.min(landing.place, slots.length);
@@ -448,7 +532,8 @@ export class PanelDocker implements PanelDockDriver {
   /**
    * Docks a frame at a place along an edge, before what stands there, or after all that is docked
    * at a side where only the side is given, where the edge has room for it, as `PanelDockDriver.dock`
-   * tells: a column it opens is as wide as the frame floated, and the unfolded panels at the edge
+   * tells, a panel once the tools there that may be are folded away for it (see `makeRoom`): a
+   * column it opens is as wide as the frame floated, and the unfolded panels at the edge
    * are shared evenly again. A tool opens its column as wide as it floated and its band as high,
    * nothing less; a panel docked beside tools alone has the column made as wide as a panel's. A
    * column or a band put away is brought out again, so that what is docked there is seen.
@@ -457,10 +542,12 @@ export class PanelDocker implements PanelDockDriver {
     if (!host.mayDock()) return false;
     const side = typeof at === 'string' ? at : at.side;
     const column = this.stacked()[side].filter((held) => held.frame !== host);
+    const tool = isDockedTool(host);
     const slots = column.map((held) => held.slot);
+    const foldable = column.map(({ frame }) => !tool && foldsForRoom(frame) && frame.mayFoldForRoom());
     if (
       slots.length > 0 &&
-      !dockFits(side, slots, this.lengthAt(side), isDockedTool(host) ? slotOf(host, side) : false)
+      !dockFits(side, dockSlotsFolded(side, slots, foldable), this.lengthAt(side), tool ? slotOf(host, side) : false)
     ) {
       return false;
     }
@@ -469,7 +556,6 @@ export class PanelDocker implements PanelDockDriver {
       place,
       column.map((held) => held.spot.order)
     );
-    const tool = isDockedTool(host);
     if (column.length < 1 || (!tool && !this.panelDock.holdsPanel(side))) {
       this.panelDock.setColumnWidth(side, this.openedAt(side, before, tool));
     }

@@ -88,12 +88,46 @@ export interface DockTool extends DockHost {
   toolHeight(): number;
   toolWidth(): number;
   /**
-   * Whether the tool is folded away to the head it is drawn with where it is docked, read as a
-   * signal: never one that floats, nor one drawn with no head.
+   * Whether the tool is folded away to the head it is drawn with where it is docked as a hand folded
+   * it, which is remembered, read as a signal: never one that floats, one drawn with no head, nor one
+   * folded for room (see `foldForRoom`).
    */
   isHeadFolded(): boolean;
-  /** Folds the docked tool away to its head, or unfolds it; one that floats, or is drawn with no head, stays as it is. */
+  /**
+   * Folds the docked tool away to its head, or unfolds it, as a hand does: one folded for room is
+   * folded so no longer. One that floats, or is drawn with no head, stays as it is, but for a tool
+   * with a fold of its own (see `DockToolFold`) folded for room, which this unfolds.
+   */
   foldToHead(folded: boolean): void;
+  /**
+   * Whether the docking code may fold the docked tool away to make room for a panel at its edge (see
+   * `foldForRoom`): one drawn with a head, or with a fold of its own as a toolbar is, that is not
+   * folded now. Read as a signal.
+   */
+  mayFoldForRoom(): boolean;
+  /**
+   * Folds the docked tool away to make room for a panel at its edge, as no hand did: it is not
+   * remembered folded, and is unfolded again once the room is free, unless a hand has folded or
+   * unfolded it since. One that may not be (see `mayFoldForRoom`) stays as it is.
+   */
+  foldForRoom(): void;
+  /** Whether the tool stands folded away for room (see `foldForRoom`), and not by a hand; read as a signal. */
+  isFoldedForRoom(): boolean;
+  /** How far along its edge the tool was laid out before it was last folded away for room. */
+  lengthBeforeRoom(): number;
+}
+
+/**
+ * The fold a tool drawn with no head has of its own, as a toolbar folds down to its title, which the
+ * docking code folds the tool away by to make room for a panel (see `DockTool.foldForRoom`).
+ */
+export interface DockToolFold {
+  /** Whether the tool is folded, by a hand or for room; read as a signal. */
+  folded(): boolean;
+  /** Whether the tool is folded for room alone, and not by a hand; read as a signal. */
+  foldedForRoom(): boolean;
+  /** Folds the tool away for room, or unfolds it where it is folded for room alone. */
+  foldForRoom(folded: boolean): void;
 }
 
 /** Whether a frame docked is a tool known by a name, which an arrangement of the windows may dock again. */

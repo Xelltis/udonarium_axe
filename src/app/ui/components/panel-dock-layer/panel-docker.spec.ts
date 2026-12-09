@@ -16,6 +16,7 @@ import {
   DOCK_SLOT_LEAST_PX,
   DOCK_STOWED_PX,
   DOCK_TABLE_LEAST_HEIGHT_PX,
+  DOCK_TOOL_HEAD_PX,
   DOCK_TOP_EDGE_PX,
   dockMarkBox,
   dockSideAt,
@@ -134,7 +135,50 @@ class FakeTool extends FakeHost {
   isHeadFolded(): boolean {
     return false;
   }
-  foldToHead(): void {}
+  foldToHead(_folded: boolean): void {}
+}
+
+/**
+ * A tool drawn with a head, which the docking code may fold away for room (see `DockTool.foldForRoom`):
+ * as high as its head while it is folded, by a hand or for room.
+ */
+class FoldingTool extends FakeTool {
+  readonly folded = signal(false);
+  readonly foldedForRoom = signal(false);
+  private before = 0;
+
+  constructor(
+    docker: () => PanelDocker,
+    private readonly height: number
+  ) {
+    super(docker, { width: 200, height });
+  }
+
+  override toolHeight(): number {
+    return this.folded() ? DOCK_TOOL_HEAD_PX : this.height;
+  }
+  override isHeadFolded(): boolean {
+    return this.folded() && !this.foldedForRoom();
+  }
+  override foldToHead(folded: boolean): void {
+    this.foldedForRoom.set(false);
+    this.folded.set(folded);
+  }
+  mayFoldForRoom(): boolean {
+    return this.docking() !== null && !this.folded();
+  }
+  foldForRoom(): void {
+    if (!this.mayFoldForRoom()) return;
+    this.before = this.height;
+    this.foldedForRoom.set(true);
+    this.folded.set(true);
+  }
+  isFoldedForRoom(): boolean {
+    return this.folded() && this.foldedForRoom();
+  }
+  lengthBeforeRoom(): number {
+    return this.before;
+  }
 }
 
 describe('PanelDocker', () => {
@@ -547,6 +591,102 @@ describe('PanelDocker', () => {
 
       expect(panel.isMinimized()).toBe(true);
       expect(panel.drawn).toEqual(inLeft(360, 120, 120 + DOCK_FOLDED_PX));
+    });
+  });
+
+  describe('making room for a panel', () => {
+    /** Tools of these heights docked down the left, one under another. */
+    function toolsAtLeft(...heights: number[]): FoldingTool[] {
+      return heights.map((height) => {
+        const tool = new FoldingTool(() => docker, height);
+        dock.register(tool);
+        expect(docker.dock(tool, 'left', { left: 400, top: 100, width: 200, height })).toBe(true);
+        return tool;
+      });
+    }
+
+    const folds = (tools: FoldingTool[]) => tools.map((tool) => tool.foldedForRoom());
+
+    it('folds the tools in its column from the last back, no more than the panel needs, and unfolds them once it goes', () => {
+      const tools = toolsAtLeft(250, 250, 250);
+      const panel = docked('left');
+      TestBed.tick();
+
+      expect(folds(tools)).toEqual([false, false, true]);
+
+      docker.undock(panel, { left: 400, top: 100, width: 360, height: 420 });
+      TestBed.tick();
+
+      expect(folds(tools)).toEqual([false, false, false]);
+      expect(tools.map((tool) => tool.folded())).toEqual([false, false, false]);
+    });
+
+    it('lets a panel in beside tools that leave it too little till they are folded away', () => {
+      const tools = toolsAtLeft(380, 380);
+      const panel = host();
+
+      expect(docker.dock(panel, 'left', { left: 400, top: 100, width: 360, height: 420 })).toBe(true);
+      TestBed.tick();
+
+      expect(folds(tools)).toEqual([false, true]);
+      expect(docker.previewAt({ side: 'left', place: 3, join: false }, { width: 360, height: 420 })).not.toBeNull();
+    });
+
+    it('lets no panel in where folding every tool away still leaves it too little', () => {
+      toolsAtLeft(380, 380);
+      for (let panel = 0; panel < 6; panel++) docked('left');
+      TestBed.tick();
+
+      expect(docker.dock(host(), 'left', { left: 400, top: 100, width: 360, height: 420 })).toBe(false);
+    });
+
+    it('leaves a tool a hand unfolds open till a panel comes or goes, and a tool a hand folded folded', () => {
+      const [first, last] = toolsAtLeft(380, 380);
+      first.foldToHead(true);
+      docked('left');
+      TestBed.tick();
+      expect(folds([first, last])).toEqual([false, false]);
+
+      const [, , other] = toolsAtLeft(380, 380, 380);
+      docked('left');
+      TestBed.tick();
+      expect(other.foldedForRoom()).toBe(true);
+
+      other.foldToHead(false);
+      TestBed.tick();
+
+      expect(other.folded()).toBe(false);
+      expect(first.isHeadFolded()).toBe(true);
+    });
+
+    it('unfolds a tool folded for room only as far as the panels left keep their least', () => {
+      const tools = toolsAtLeft(380, 380);
+      const first = docked('left');
+      const second = docked('left');
+      TestBed.tick();
+      expect(folds(tools)).toEqual([false, true]);
+
+      docker.undock(first, { left: 400, top: 100, width: 360, height: 420 });
+      TestBed.tick();
+      expect(folds(tools)).toEqual([false, true]);
+
+      docker.undock(second, { left: 400, top: 100, width: 360, height: 420 });
+      TestBed.tick();
+      expect(folds(tools)).toEqual([false, false]);
+    });
+
+    it('folds nothing for a panel that comes folded, and folds for it once it is unfolded', () => {
+      const tools = toolsAtLeft(380, 380);
+      const panel = host();
+      expect(docker.dock(panel, 'left', { left: 400, top: 100, width: 360, height: 420 }, true)).toBe(true);
+      TestBed.tick();
+      expect(panel.isMinimized()).toBe(true);
+      expect(folds(tools)).toEqual([false, false]);
+
+      panel.toggleMinimize();
+      TestBed.tick();
+
+      expect(folds(tools)).toEqual([false, true]);
     });
   });
 

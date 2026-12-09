@@ -10,6 +10,7 @@ import {
 } from '@axe/application/ui/context-menu.service';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import type { DockToolFold } from '@axe/application/ui/panel-dock-driver';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
 import { DOCK_COLUMN_LEAST_PX, DOCK_ISLAND_GAP_PX, DOCK_SLOT_LEAST_PX, dockMarkBox } from '@axe/domain/ui/panel-dock';
@@ -47,6 +48,7 @@ const GAP = DOCK_ISLAND_GAP_PX;
         [toolDock.enabled]="enabled()"
         [toolDock.ownMenu]="ownMenu()"
         [toolDock.head]="head()"
+        [toolDock.fold]="fold()"
       >
         <button type="button">control</button>
         <input type="text" />
@@ -59,6 +61,7 @@ class HostComponent {
   readonly enabled = signal(true);
   readonly ownMenu = signal(false);
   readonly head = signal<DockToolHead | null>(null);
+  readonly fold = signal<DockToolFold | null>(null);
   readonly fallback = () => FLOATING;
 }
 
@@ -434,6 +437,49 @@ describe('ToolDockDirective', () => {
     expect(tool().style.width).toBe(`${TOOL.width}px`);
   });
 
+  it('folds a tool with a fold of its own away for room by that fold, and unfolds it by that fold once it floats', async () => {
+    const folded = signal(false);
+    const forRoom = signal(false);
+    fixture.componentInstance.fold.set({
+      folded: () => folded() || forRoom(),
+      foldedForRoom: () => forRoom() && !folded(),
+      foldForRoom: (fold: boolean) => forRoom.set(fold),
+    });
+    fixture.detectChanges();
+    const { toolDock } = directives();
+
+    expect(toolDock.mayFoldForRoom()).toBe(false);
+    await dockedAt({ x: 640, y: 4 });
+    expect(toolDock.mayFoldForRoom()).toBe(true);
+
+    toolDock.foldForRoom();
+
+    expect(forRoom()).toBe(true);
+    expect(toolDock.isFoldedForRoom()).toBe(true);
+    expect(toolDock.mayFoldForRoom()).toBe(false);
+    expect(toolDock.lengthBeforeRoom()).toBe(TOOL.width);
+
+    toolDock.undock();
+    fixture.detectChanges();
+
+    expect(forRoom()).toBe(false);
+  });
+
+  it('leaves a tool whose own fold a hand folded as it is, unfolding nothing for room', async () => {
+    const folded = signal(true);
+    const foldForRoom = vi.fn();
+    fixture.componentInstance.fold.set({ folded, foldedForRoom: () => false, foldForRoom });
+    fixture.detectChanges();
+    const { toolDock } = directives();
+    await dockedAt({ x: 640, y: 4 });
+
+    expect(toolDock.mayFoldForRoom()).toBe(false);
+    toolDock.foldForRoom();
+    toolDock.foldToHead(false);
+
+    expect(foldForRoom).not.toHaveBeenCalled();
+  });
+
   it('writes down no place for a widget let go of to be docked, nor moves it while it is docked', async () => {
     const layout = TestBed.inject(WidgetLayoutService);
     const before = layout.spotOf('probe');
@@ -512,6 +558,51 @@ describe('ToolDockDirective', () => {
 
       expect(tool().hasAttribute(DOCK_FOLDED_ATTRIBUTE)).toBe(false);
       expect(toolDock.isHeadFolded()).toBe(false);
+    });
+
+    it('folds the tool away to its head for room, as is not remembered, and unfolds it for a hand that folds it', async () => {
+      const { toolDock } = directives();
+      expect(toolDock.mayFoldForRoom()).toBe(false);
+      await dockedAt({ x: 4, y: 400 });
+      expect(toolDock.mayFoldForRoom()).toBe(true);
+
+      toolDock.foldForRoom();
+      fixture.detectChanges();
+
+      expect(tool().getAttribute(DOCK_FOLDED_ATTRIBUTE)).toBe('column');
+      expect(toolDock.isFoldedForRoom()).toBe(true);
+      expect(toolDock.isHeadFolded()).toBe(false);
+      expect(toolDock.mayFoldForRoom()).toBe(false);
+      expect(toolDock.lengthBeforeRoom()).toBe(TOOL.height);
+
+      press('docked-tool-fold');
+
+      expect(tool().hasAttribute(DOCK_FOLDED_ATTRIBUTE)).toBe(false);
+      expect(toolDock.isFoldedForRoom()).toBe(false);
+
+      press('docked-tool-fold');
+
+      expect(toolDock.isFoldedForRoom()).toBe(false);
+      expect(toolDock.isHeadFolded()).toBe(true);
+      expect(toolDock.mayFoldForRoom()).toBe(false);
+    });
+
+    it('unfolds a tool folded for room as the room is freed, and once it floats', async () => {
+      const { toolDock } = directives();
+      await dockedAt({ x: 4, y: 400 });
+      toolDock.foldForRoom();
+      toolDock.foldToHead(false);
+      fixture.detectChanges();
+
+      expect(tool().hasAttribute(DOCK_FOLDED_ATTRIBUTE)).toBe(false);
+      expect(toolDock.isFoldedForRoom()).toBe(false);
+
+      toolDock.foldForRoom();
+      toolDock.undock();
+      fixture.detectChanges();
+
+      expect(tool().hasAttribute(DOCK_FOLDED_ATTRIBUTE)).toBe(false);
+      expect(toolDock.isFoldedForRoom()).toBe(false);
     });
 
     it('never tells a tool that comes unfolded anew folded, so it is not remembered so', async () => {

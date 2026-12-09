@@ -17,6 +17,8 @@ import {
   DOCK_STOWED_PX,
   DOCK_TABLE_LEAST_HEIGHT_PX,
   DOCK_TABLE_LEAST_PX,
+  DOCK_TOOL_HEAD_BAND_PX,
+  DOCK_TOOL_HEAD_PX,
   DOCK_TOP_EDGE_PX,
   dockBandHeightOf,
   dockColumnWidthOf,
@@ -34,7 +36,10 @@ import {
   dockSideAt,
   dockSlotBoxes,
   dockSlotLengths,
+  dockSlotsFolded,
   dockSplitLines,
+  dockToolsToFold,
+  dockToolsToUnfold,
   draggedBandHeight,
   draggedColumnWidth,
   draggedShares,
@@ -440,6 +445,56 @@ describe('panel dock', () => {
     it('counts a folded panel as its bar', () => {
       expect(dockFits('left', [true, true], 800, false)).toBe(true);
       expect(dockFits('top', [true, true], 3 * DOCK_FOLDED_BAND_PX - 1, false)).toBe(false);
+    });
+  });
+
+  describe('dockSlotsFolded()', () => {
+    it('takes each tool that may be folded as long as its head, and leaves the rest as they stand', () => {
+      expect(dockSlotsFolded('right', [200, false, 120, 20, true], [true, false, false, true, false])).toEqual([
+        DOCK_TOOL_HEAD_PX,
+        false,
+        120,
+        20,
+        true,
+      ]);
+      expect(dockSlotsFolded('top', [600, false], [true, false])).toEqual([DOCK_TOOL_HEAD_BAND_PX, false]);
+    });
+  });
+
+  describe('dockToolsToFold()', () => {
+    it('folds none where every unfolded panel has its least already', () => {
+      expect(dockToolsToFold('right', [200, 200, false], [true, true, false], 800)).toEqual([]);
+    });
+
+    it('folds the tools from the last back, no more than the panels need', () => {
+      expect(dockToolsToFold('right', [200, 200, 200, false], [true, true, true, false], 700)).toEqual([2]);
+      expect(dockToolsToFold('right', [200, 200, 200, false], [true, true, true, false], 500)).toEqual([2, 1]);
+    });
+
+    it('passes over a tool that may not be folded, and folds them all where even that leaves too little', () => {
+      expect(dockToolsToFold('right', [200, 200, false, 200], [true, true, false, false], 600)).toEqual([1]);
+      expect(dockToolsToFold('right', [400, 400, false], [true, true, false], 100)).toEqual([1, 0]);
+    });
+
+    it('folds a band from its right as far as its heads leave a panel its least', () => {
+      expect(dockToolsToFold('bottom', [500, 500, false], [true, true, false], 800)).toEqual([1, 0]);
+      expect(dockToolsToFold('bottom', [500, 500, false], [true, true, false], 1000)).toEqual([1]);
+    });
+  });
+
+  describe('dockToolsToUnfold()', () => {
+    it('unfolds every tool folded for room where no panel needs the room', () => {
+      const folded = DOCK_TOOL_HEAD_PX;
+      expect(dockToolsToUnfold('right', [folded, folded], [200, 300], 400)).toEqual([0, 1]);
+    });
+
+    it('unfolds from the first on, each only while the unfolded panels keep their least', () => {
+      const folded = DOCK_TOOL_HEAD_PX;
+      expect(dockToolsToUnfold('right', [folded, folded, folded, false], [300, 300, 100, null], 600)).toEqual([0, 2]);
+    });
+
+    it('leaves alone what was not folded for room', () => {
+      expect(dockToolsToUnfold('right', [DOCK_TOOL_HEAD_PX, 200, false], [null, null, null], 800)).toEqual([]);
     });
   });
 
