@@ -72,6 +72,29 @@
   min-width: 112px;
 }
 
+/* Along the foot of a docked input's frame the dice bot is read as a word under the line rather than a field: no
+   box round it until it is pointed at or chosen from. */
+.ng-select.ud-select.chat-select.chat-select--foot .ng-select-container {
+  height: 26px;
+  min-height: 26px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--ui-text-muted);
+}
+
+.ng-select.ud-select.chat-select.chat-select--foot:hover .ng-select-container,
+.ng-select.ud-select.chat-select.chat-select--foot.ng-select-opened .ng-select-container {
+  background: var(--ui-hover);
+}
+
+.ng-select.ud-select.chat-select.chat-select--foot .ng-select-container .ng-value-container {
+  padding-left: 6px;
+}
+
+.ng-select.ud-select.chat-select.chat-select--foot .ng-select-container .ng-value-container .ng-value {
+  color: var(--ui-text-muted);
+}
+
 /* Beside the portraits and the buttons for how the line goes out, the dice bot keeps to its least width. */
 .chat-line-row--narrow > .ng-select.ud-select.chat-select.chat-select--game-type {
   flex-basis: 112px;

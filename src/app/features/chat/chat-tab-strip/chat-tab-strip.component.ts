@@ -35,17 +35,45 @@ const TAB_CLEARANCE_PX = 24;
 /** How far the arrows at either end move the strip. */
 const ARROW_STEP_PX = 120;
 
-/** The ground a strip is laid on: a window's title bar, or the body of a panel. */
-export type ChatTabStripTone = 'titlebar' | 'panel';
+/**
+ * The ground a strip is laid on: a window's title bar, or the body of a panel, where the tabs are
+ * pills; or a chat docked at an edge of the screen, where they are names underlined as they are read,
+ * in the head of a band or the row under the head of a column.
+ */
+export type ChatTabStripTone = 'titlebar' | 'panel' | 'dock';
+
+/** A strip of pills, which runs on past its end to be scrolled, and goes on to a line of its own in a narrow box. */
+const PILL_STRIP_CLASS =
+  'finger:@min-[340px]:basis-0 -mx-1 flex min-h-7.5 min-w-0 flex-[999_1_160px] scrollbar-none items-center gap-0.75 overflow-x-auto overflow-y-hidden px-1.5 pb-0.5 @max-[340px]:order-3 @max-[340px]:basis-full';
 
 /**
- * The room above the tabs on each ground. An unread count stands 6px proud of its tab, and the strip
- * clips whatever leaves it, so that much is kept; a panel has no title bar to line up with.
+ * The strip on each ground. An unread count stands 6px proud of a pill, and the strip clips whatever
+ * leaves it, so that much is kept over the pills; a panel has no title bar to line up with. The names
+ * of a docked chat fill the height of the row they stand in, the count beside each name.
  */
 const STRIP_TONES: Record<ChatTabStripTone, string> = {
-  titlebar: 'pt-2',
-  panel: 'pt-1.5',
+  titlebar: `${PILL_STRIP_CLASS} pt-2`,
+  panel: `${PILL_STRIP_CLASS} pt-1.5`,
+  dock: 'flex min-w-0 flex-1 self-stretch scrollbar-none items-stretch gap-0.5 overflow-x-auto overflow-y-hidden',
 };
+
+/** What holds each tab on each ground: a pill, or a name the height of the row. */
+const LABEL_TONES: Record<ChatTabStripTone, string> = {
+  titlebar: 'relative inline-block flex-none overflow-visible',
+  panel: 'relative inline-block flex-none overflow-visible',
+  dock: 'relative flex flex-none',
+};
+
+/** Where the count of unread lines of a tab stands: over the corner of a pill, or after a name. */
+const BADGE_TONES: Record<ChatTabStripTone, string> = {
+  titlebar: 'pointer-events-none absolute -top-1.5 -right-1.5 z-2',
+  panel: 'pointer-events-none absolute -top-1.5 -right-1.5 z-2',
+  dock: 'pointer-events-none',
+};
+
+/** What every pill is drawn as, the one read and the one pointed at lit in the accent. */
+const PILL_CLASS =
+  'chat-tab-pill peer-checked:border-ui-accent peer-checked:bg-ui-accent-bg hover:border-ui-accent hover:bg-ui-hover relative inline-flex cursor-pointer items-center rounded-full border border-solid bg-transparent px-2.5 py-0.75 align-middle text-[11px] whitespace-nowrap outline-0 transition-colors peer-checked:font-medium peer-checked:shadow-[0_0_0_1px_var(--ui-accent-glow)]';
 
 /**
  * How many strips have been drawn, which names each one's radio group apart from the rest.
@@ -56,11 +84,14 @@ const STRIP_TONES: Record<ChatTabStripTone, string> = {
  */
 let stripsDrawn = 0;
 
-/** The colours of a tab on each ground, which the selected tab and the hover share otherwise. */
+/**
+ * Each tab on each ground: a pill in the colours of its ground, which the tab read and the hover share
+ * otherwise; and in a docked chat a faint name, bold and underlined in the accent as it is read.
+ */
 const PILL_TONES: Record<ChatTabStripTone, string> = {
-  titlebar:
-    'border-ui-border-titlebar text-ui-titlebar-muted peer-checked:text-ui-titlebar-text hover:text-ui-titlebar-text',
-  panel: 'border-ui-border-panel text-ui-muted peer-checked:text-ui-accent hover:text-ui-text',
+  titlebar: `${PILL_CLASS} border-ui-border-titlebar text-ui-titlebar-muted peer-checked:text-ui-titlebar-text hover:text-ui-titlebar-text`,
+  panel: `${PILL_CLASS} border-ui-border-panel text-ui-muted peer-checked:text-ui-accent hover:text-ui-text`,
+  dock: 'chat-tab-pill text-ui-muted hover:text-ui-text peer-checked:border-b-ui-accent peer-checked:text-ui-text relative box-border inline-flex cursor-pointer items-center gap-1.5 border-0 border-b-2 border-solid border-b-transparent px-2.5 pt-0.5 text-[12px] tracking-normal whitespace-nowrap transition-colors peer-checked:font-bold',
 };
 
 @Component({
@@ -84,7 +115,9 @@ export class ChatTabStripComponent {
   readonly tone = input<ChatTabStripTone>('titlebar');
 
   protected readonly stripTone = computed(() => STRIP_TONES[this.tone()]);
+  protected readonly labelTone = computed(() => LABEL_TONES[this.tone()]);
   protected readonly pillTone = computed(() => PILL_TONES[this.tone()]);
+  protected readonly badgeTone = computed(() => BADGE_TONES[this.tone()]);
   /** This strip's own radio group, which no other strip on the page shares. */
   protected readonly groupName = `chat-tab-${++stripsDrawn}`;
 

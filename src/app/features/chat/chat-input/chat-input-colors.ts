@@ -12,7 +12,7 @@ import { ChatBubbleColors, chatBubbleOf, chatColorOf, DEFAULT_CHAT_COLOR } from 
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { canRoleEdit } from '@axe/domain/peer/peer-role';
 import { ChatColorSettingComponent } from '@axe/features/chat/chat-color-setting/chat-color-setting.component';
-import { chatColorStyle } from '@axe/ui/pipes/chat-color-style.pipe';
+import { chatColorStyle, readableOnPage } from '@axe/ui/pipes/chat-color-style.pipe';
 
 const COLOR_SETTING_PANEL = 'chat-color-setting';
 
@@ -127,6 +127,15 @@ export class ChatInputColors {
 
   /** How the line being written will look, in the slot chosen. */
   readonly lineLook = computed(() => this.looks()[this.selected()]);
+
+  /**
+   * The colour the speaker's name is drawn in where it stands on the page itself, as over a docked
+   * input's box: the colour the line goes out in where it reads there, null where it does not.
+   */
+  readonly nameInk = computed(() => {
+    const theme = this.theme.resolved();
+    return readableOnPage(this.colorOf(this.selected()), theme, this.skins.toneOf(theme));
+  });
 
   /**
    * The colour the line is sent in, drawn under the letter of the colour button and ringed with its

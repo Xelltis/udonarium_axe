@@ -7,7 +7,7 @@ import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.s
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
-import { PanelService } from '@axe/application/ui/panel.service';
+import { type PanelFrame, PanelService } from '@axe/application/ui/panel.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { childrenChanged$, objectChanged$ } from '@axe/core/sync/object-event-extension';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -20,6 +20,7 @@ import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
+import { type DockSide } from '@axe/domain/ui/panel-dock';
 import { ChatInputComponent } from '@axe/features/chat/chat-input/chat-input.component';
 import { ChatStreamPanelService } from '@axe/features/chat/chat-stream/chat-stream-panel.service';
 import { ChatTabComponent } from '@axe/features/chat/chat-tab/chat-tab.component';
@@ -224,6 +225,49 @@ describe('ChatWindowComponent', () => {
     } finally {
       tab.destroy();
     }
+  });
+
+  describe('docked', () => {
+    const root = () => fixture.nativeElement as HTMLElement;
+    const panelService = () => TestBed.inject(PanelService);
+    const standIn = (side: DockSide | null, folded = false) => {
+      const frame = { docking: () => (side ? { spot: { side } } : null), isFolded: () => folded };
+      panelService()['heldIn'].set(side ? (frame as unknown as PanelFrame) : null);
+      fixture.detectChanges();
+    };
+
+    it('floating, keeps its tabs and buttons in its own rows and gives the head nothing of its own', () => {
+      standIn(null);
+
+      expect(root().querySelector('[data-testid="chat-dock-tabs"]')).toBeNull();
+      expect(panelService().headerControls()).toEqual([]);
+      expect(panelService().headContent()).toBeNull();
+    });
+
+    it('in a column, lays its tabs in a row under the head and its buttons in the head, running to the edges', () => {
+      standIn('right');
+
+      expect(root().querySelector('[data-testid="chat-dock-tabs"]')).not.toBeNull();
+      expect(
+        panelService()
+          .headerControls()
+          .map((control) => control.icon)
+      ).toEqual(expect.arrayContaining(['search', 'bookmarks', 'settings']));
+      expect(panelService().headContent()).toBeNull();
+      expect(panelService().flushWhenDocked()).toBe(true);
+    });
+
+    it('in a band, hands its tabs to the head as well, leaving no row of them under it', () => {
+      standIn('top');
+
+      expect(root().querySelector('[data-testid="chat-dock-tabs"]')).toBeNull();
+      expect(panelService().headContent()).not.toBeNull();
+
+      standIn(null);
+
+      expect(panelService().headContent()).toBeNull();
+      expect(panelService().headerControls()).toEqual([]);
+    });
   });
 
   describe('offering the scenario texts as the game master types', () => {

@@ -12,6 +12,7 @@ import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { Network } from '@axe/core/network/network';
 import { localDispatch } from '@axe/core/network/network-messaging';
+import { getPeerContext } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
@@ -762,6 +763,154 @@ describe('ChatInputComponent', () => {
       } finally {
         component.kickCalcFitHeight.cancel();
         layout.set(false);
+      }
+    });
+  });
+
+  describe('docked', () => {
+    const root = () => fixture.nativeElement as HTMLElement;
+    const find = (selector: string) => root().querySelector(selector);
+    const stubPopovers = () => {
+      for (const panel of root().querySelectorAll<HTMLElement>('[popover]')) {
+        panel.showPopover = () => undefined;
+        panel.hidePopover = () => undefined;
+      }
+    };
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('canSpeak', true);
+      fixture.componentRef.setInput('docked', 'column');
+    });
+
+    afterEach(() => component.kickCalcFitHeight.cancel());
+
+    it('lays the input out as one face: who speaks and to whom along its top, then the bar, the box and how the line goes out in the frame', async () => {
+      fixture.detectChanges();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(find('[data-testid="chat-toolbar"]')).not.toBeNull();
+      });
+
+      expect(find('[data-testid="chat-input-selects"]')).toBeNull();
+      expect(find('ng-select[name="send-from"]')).toBeNull();
+      expect(find('ng-select[name="send-to"]')).toBeNull();
+      expect(find('[data-testid="chat-input-speaker-name"]')?.textContent?.trim()).toBe(PeerCursor.myCursor.name);
+      expect(find('[data-testid="chat-input-target"]')?.textContent).toContain('全員へ');
+
+      const frame = find('[data-testid="chat-input-frame"]')!;
+      const [edits, line, foot] = Array.from(frame.children);
+      expect(edits.getAttribute('data-testid')).toBe('chat-input-edits');
+      expect(edits.querySelector('[data-testid="chat-toolbar"]')).not.toBeNull();
+      expect(edits.querySelector('[data-testid="chat-input-color"]')).toBeNull();
+      expect(line.firstElementChild?.matches('[data-chat-input-box]')).toBe(true);
+      expect(foot.getAttribute('data-testid')).toBe('chat-input-foot');
+      expect(foot.querySelector('ng-select[name="game-type"]')).not.toBeNull();
+      expect(foot.querySelector('[data-testid="chat-input-color"]')).not.toBeNull();
+      expect(foot.querySelector('[data-testid="chat-input-send"]')).not.toBeNull();
+    });
+
+    it('writes two lines high in a column, its box running the width of the frame', () => {
+      fixture.componentRef.setInput('narrow', true);
+      fixture.detectChanges();
+
+      expect(find('textarea[data-chat-input]')?.getAttribute('rows')).toBe('2');
+      expect(find('[data-testid="chat-input-portrait"]')).toBeNull();
+    });
+
+    it('lists those spoken as lately first, then the other characters, then this seat, each with a face', () => {
+      const alice = speaker('アリス');
+      const bold = speaker('ボルド');
+      const tab = new ChatTab();
+      tab.initialize();
+      ObjectStore.instance.add(tab);
+      try {
+        tab.addMessage({
+          from: getPeerContext().userId,
+          sendFrom: bold.identifier,
+          name: 'ボルド',
+          text: 'a',
+          timestamp: 1,
+        });
+        fixture.componentRef.setInput('chatTabidentifier', tab.identifier);
+        fixture.detectChanges();
+        stubPopovers();
+
+        (find('[data-testid="chat-input-speaker"]') as HTMLButtonElement).click();
+        fixture.detectChanges();
+
+        const rows = Array.from(root().querySelectorAll('[data-testid="chat-pick-list-row"]'));
+        const names = rows.map((row) => row.querySelector('[data-testid="chat-pick-list-name"]')?.textContent?.trim());
+        expect(names[0]).toBe('ボルド');
+        expect(names.indexOf('アリス')).toBeGreaterThan(0);
+        expect(names[names.length - 1]).toBe(PeerCursor.myCursor.name);
+        const headings = Array.from(root().querySelectorAll('[data-testid="chat-input-speakers"] [role="group"]')).map(
+          (group) => group.getAttribute('aria-label')
+        );
+        expect(headings).toEqual(['さっき話した', 'ほかのキャラクター']);
+      } finally {
+        tab.destroy();
+        alice.destroy();
+        bold.destroy();
+      }
+    });
+
+    it('speaks as the one the typing leaves on top once Enter is pressed, and goes back to the box', () => {
+      const alice = speaker('アリス');
+      const bold = speaker('ボルド');
+      try {
+        fixture.detectChanges();
+        stubPopovers();
+        (find('[data-testid="chat-input-speaker"]') as HTMLButtonElement).click();
+        fixture.detectChanges();
+
+        const filter = find('[data-testid="chat-pick-list-filter"]') as HTMLInputElement;
+        filter.value = 'ぼる';
+        filter.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        expect(
+          Array.from(root().querySelectorAll('[data-testid="chat-pick-list-name"]')).map((name) =>
+            name.textContent?.trim()
+          )
+        ).toEqual(['ボルド']);
+
+        filter.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        fixture.detectChanges();
+
+        expect(component.sendFrom).toBe(bold.identifier);
+        expect(find('[data-testid="chat-input-speaker-name"]')?.textContent?.trim()).toBe('ボルド');
+        expect(find('[data-testid="chat-pick-list-row"]')).toBeNull();
+      } finally {
+        alice.destroy();
+        bold.destroy();
+      }
+    });
+
+    it('turns the chip and the frame the colour of a whisper while the line goes to one seat', () => {
+      const bob = new PeerCursor('bob-docked');
+      bob.initialize();
+      bob.name = 'ボブ';
+      try {
+        fixture.detectChanges();
+        stubPopovers();
+        (find('[data-testid="chat-input-target"]') as HTMLButtonElement).click();
+        fixture.detectChanges();
+        const row = Array.from(root().querySelectorAll<HTMLElement>('[data-testid="chat-pick-list-row"]')).find((one) =>
+          one.textContent?.includes('ボブ')
+        )!;
+        row.click();
+        fixture.detectChanges();
+
+        expect(component.sendTo).toBe('bob-docked');
+        expect(find('[data-testid="chat-input-target"]')?.textContent).toContain('ボブへ秘話');
+        expect(find('[data-testid="chat-input-target"]')?.hasAttribute('data-whisper')).toBe(true);
+        expect(find('[data-testid="chat-input-frame"]')?.hasAttribute('data-whisper')).toBe(true);
+
+        component.sendTo = '';
+        fixture.detectChanges();
+
+        expect(find('[data-testid="chat-input-frame"]')?.hasAttribute('data-whisper')).toBe(false);
+      } finally {
+        ObjectStore.instance.remove(bob);
       }
     });
   });

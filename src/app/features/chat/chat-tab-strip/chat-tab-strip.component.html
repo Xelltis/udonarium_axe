@@ -10,18 +10,9 @@
   </button>
 }
 
-<div
-  class="finger:@min-[340px]:basis-0 -mx-1 flex min-h-7.5 min-w-0 flex-[999_1_160px] scrollbar-none items-center gap-0.75 overflow-x-auto overflow-y-hidden px-1.5 pb-0.5 @max-[340px]:order-3 @max-[340px]:basis-full"
-  [class]="stripTone()"
-  #tabPillsContainer
-  (scroll)="onTabPillsScroll()"
-  (wheel)="switchTabByWheel($event)"
->
+<div [class]="stripTone()" #tabPillsContainer (scroll)="onTabPillsScroll()" (wheel)="switchTabByWheel($event)">
   @for (chatTab of tabs(); track chatTab.identifier) {
-    <label
-      class="relative inline-block flex-none overflow-visible"
-      (contextmenu)="onChatTabContextMenu($event, chatTab)"
-    >
+    <label [class]="labelTone()" (contextmenu)="onChatTabContextMenu($event, chatTab)">
       <input
         class="peer hidden"
         [name]="groupName"
@@ -30,13 +21,10 @@
         [checked]="selected() === chatTab.identifier"
         (change)="selected.set(chatTab.identifier)"
       />
-      <div
-        class="chat-tab-pill peer-checked:border-ui-accent peer-checked:bg-ui-accent-bg hover:border-ui-accent hover:bg-ui-hover relative inline-flex cursor-pointer items-center rounded-full border border-solid bg-transparent px-2.5 py-0.75 align-middle text-[11px] whitespace-nowrap outline-0 transition-colors peer-checked:font-medium peer-checked:shadow-[0_0_0_1px_var(--ui-accent-glow)]"
-        [class]="pillTone()"
-      >
+      <div [class]="pillTone()">
         {{ tabNames.nameOf(chatTab) }}
         @if (chatTab.hasUnread) {
-          <badge class="pointer-events-none absolute -top-1.5 -right-1.5 z-2" [count]="chatTab.unreadLength"></badge>
+          <badge [class]="badgeTone()" [count]="chatTab.unreadLength"></badge>
         }
       </div>
     </label>

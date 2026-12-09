@@ -48,6 +48,7 @@ import { coalesce } from '@axe/core/util/debounce';
 import { isElementNode, isHtmlElement } from '@axe/core/util/dom-node';
 import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { chatColorOf } from '@axe/domain/chat/chat-color';
 import { withoutChatDecoration } from '@axe/domain/chat/chat-decoration';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { composeChatOutgoing, composeStampOutgoing } from '@axe/domain/chat/chat-outgoing';
@@ -77,6 +78,8 @@ import { ChatInputColorsComponent } from '@axe/features/chat/chat-input/chat-inp
 import { ChatInputDiceBotHelper } from '@axe/features/chat/chat-input/chat-input-dicebot';
 import { allowsChat } from '@axe/features/chat/chat-input/chat-input-helpers';
 import { ChatInputHistory } from '@axe/features/chat/chat-input/chat-input-history';
+import { type ChatPickRow, recentSpeakersOf, speakerRows } from '@axe/features/chat/chat-input/chat-pick-list';
+import { ChatPickListComponent } from '@axe/features/chat/chat-input/chat-pick-list.component';
 import {
   type ChatSyntaxGroup,
   chatSyntaxGroups,
@@ -103,6 +106,17 @@ import { NgOptionComponent, NgSelectComponent } from '@ng-select/ng-select';
 /** The room a select's list wants above it before it opens upward: the most it shows at once. */
 const LIST_ROOM = 240;
 
+/** The popovers a chat input opens from its buttons, of which one stands open at a time. */
+type InputPopover = 'colors' | 'findings' | 'speaker' | 'target';
+
+/** The width each popover would like. */
+const POPOVER_WIDTHS: Record<InputPopover, number> = {
+  colors: 160,
+  findings: 320,
+  speaker: 260,
+  target: 220,
+};
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'chat-input',
@@ -126,6 +140,7 @@ const LIST_ROOM = 240;
     ChatToolbarComponent,
     RovingToolbarDirective,
     ChatInputColorsComponent,
+    ChatPickListComponent,
   ],
 })
 export class ChatInputComponent {
@@ -144,6 +159,12 @@ export class ChatInputComponent {
    */
   protected readonly targetNumberBandClass =
     'border-ui-border-panel text-ui-text rounded-ui-sm box-border flex min-h-7 min-w-0 items-center gap-2 border border-solid px-2 py-0 text-[11px]';
+  /** The mark on what was found in the line where it stands along the foot of a docked frame, by the send button. */
+  protected readonly findingsFootClass =
+    'border-ui-border-panel bg-ui-elevated text-ui-muted data-[severity=error]:text-ui-danger data-[severity=warning]:text-ui-warning data-[severity=info]:text-ui-accent m-0 mr-0.5 flex h-5 cursor-pointer items-center gap-0.5 rounded-full border border-solid px-1.5 text-[11px] leading-none font-semibold hover:shadow-none [&_i]:text-[13px]!';
+  /** The chip saying whom a docked input's line goes to, which turns the colour of a whisper while it is one. */
+  protected readonly targetChipClass =
+    'text-ui-muted hover:bg-ui-hover hover:text-ui-text aria-expanded:bg-ui-hover data-[whisper]:bg-ui-accent-bg data-[whisper]:text-ui-accent rounded-ui-sm m-0 flex h-7 max-w-[55%] min-w-0 shrink cursor-pointer items-center gap-1 border-none bg-transparent pr-0.5 pl-1.5 text-[12.5px] transition-colors hover:shadow-none data-[whisper]:font-bold';
   protected readonly findingRowClass =
     'text-ui-text hover:bg-ui-hover data-[severity=error]:[&_i]:text-ui-danger data-[severity=warning]:[&_i]:text-ui-warning data-[severity=info]:[&_i]:text-ui-accent rounded-ui-sm m-0 flex w-full cursor-pointer items-start gap-2 border-none bg-transparent px-2 py-1 text-left text-[12px] leading-snug [&_i]:mt-px [&_i]:text-[15px]!';
 
@@ -153,7 +174,11 @@ export class ChatInputComponent {
   private readonly findingsPanel = viewChild<ElementRef<HTMLElement>>('findingsPanel');
   /** The bar of buttons over the box, which the bar over a selection keeps clear of. */
   private readonly editsBar = viewChild<ElementRef<HTMLElement>>('editsBar');
-  private readonly panel = signal<{ which: 'colors' | 'findings'; popover: AnchoredPopover } | null>(null);
+  private readonly speakerButton = viewChild<ElementRef<HTMLElement>>('speakerButton');
+  private readonly targetButton = viewChild<ElementRef<HTMLElement>>('targetButton');
+  private readonly speakerList = viewChild('speakerList', { read: ChatPickListComponent });
+  private readonly targetList = viewChild('targetList', { read: ChatPickListComponent });
+  private readonly panel = signal<{ which: InputPopover; popover: AnchoredPopover } | null>(null);
 
   /**
    * The popover standing open from the bar or the box: the speech colours, or what was found in the
@@ -165,20 +190,20 @@ export class ChatInputComponent {
   });
 
   /** Opens a popover over its button, upward as the chat sits at the foot of the screen, or shuts it. */
-  protected togglePanel(which: 'colors' | 'findings'): void {
+  protected togglePanel(which: InputPopover): void {
     const wasOpen = this.openPanel() === which;
     this.closePanel();
     if (wasOpen) return;
-    const anchor = which === 'colors' ? this.colorsButton() : this.findingsButton();
-    const panel = which === 'colors' ? this.colorsPanel()?.panel() : this.findingsPanel();
+    if (which === 'speaker') this.noteRecentSpeakers();
+    const { anchor, panel } = this.popoverParts(which);
     if (!anchor || !panel) return;
     const popover = new AnchoredPopover(
       () => anchor.nativeElement,
       () => panel.nativeElement,
       {
-        width: which === 'colors' ? 160 : 320,
+        width: POPOVER_WIDTHS[which],
         minHeight: 40,
-        align: 'end',
+        align: which === 'speaker' || which === 'target' ? 'start' : 'end',
         prefer: 'up',
       }
     );
@@ -188,6 +213,23 @@ export class ChatInputComponent {
       return;
     }
     afterNextRender(() => popover.place(), { injector: this.injector });
+  }
+
+  /** The button a popover hangs off, and the popover itself, while both are drawn. */
+  private popoverParts(which: InputPopover): {
+    anchor: ElementRef<HTMLElement> | undefined;
+    panel: ElementRef<HTMLElement> | undefined;
+  } {
+    switch (which) {
+      case 'colors':
+        return { anchor: this.colorsButton(), panel: this.colorsPanel()?.panel() };
+      case 'findings':
+        return { anchor: this.findingsButton(), panel: this.findingsPanel() };
+      case 'speaker':
+        return { anchor: this.speakerButton(), panel: this.speakerList()?.panel() };
+      case 'target':
+        return { anchor: this.targetButton(), panel: this.targetList()?.panel() };
+    }
   }
 
   protected closePanel(): void {
@@ -524,6 +566,11 @@ export class ChatInputComponent {
    * box that starts a line high, so the box shows under the one row and is written in at once.
    */
   readonly low = input(false);
+  /**
+   * The kind of edge the chat is docked at, which it writes in a box laid out for as no floating
+   * window is (see `ChatWindowComponent.docked`); null while it floats.
+   */
+  readonly docked = input<'column' | 'band' | null>(null);
   /**
    * Whether the input is laid out for a phone, where the room above the box is one row and no more:
    * a small picture of the speaker, the speaker, whom it is said to and the dice bot along it, the
@@ -956,6 +1003,108 @@ export class ChatInputComponent {
       image = object.image;
     }
     return image ? image : ImageFile.Empty;
+  }
+
+  /**
+   * Who speaks, as the top of a docked input shows them: the name, the picture beside the line, the
+   * first letter of the name for a speaker without one, the colour the letter stands on, and the
+   * colour the name is drawn in: the line's own where it reads on the page, the page's text colour
+   * where it does not.
+   */
+  protected readonly speakerLook = computed(() => {
+    const identifier = this._sendFrom();
+    this.objectChange.versionOf(identifier)();
+    this.objectChange.fileVersion();
+    this.objectChange.trackMyCursor();
+    const speaker = this.objectStore.get(identifier);
+    const name =
+      speaker instanceof GameCharacter ? this.names.shown(speaker) : speaker instanceof PeerCursor ? speaker.name : '';
+    return {
+      name,
+      url: this.imageFile.url,
+      initial: [...name.trim()][0] ?? '',
+      face: this.colors.colorOf(this.colors.selected()),
+      ink: this.colors.nameInk() ?? 'var(--ui-text)',
+    };
+  });
+
+  /** The speakers this seat spoke as lately in the tab, read as the list of speakers opens. */
+  private readonly recentSpeakers = signal<string[]>([]);
+
+  private noteRecentSpeakers(): void {
+    const tab = this.objectStore.get(this.chatTabidentifier());
+    this.recentSpeakers.set(tab instanceof ChatTab ? recentSpeakersOf(tab.chatMessages) : []);
+  }
+
+  /**
+   * The speakers a docked input lists to pick from, with their faces: those spoken as lately first,
+   * then the other characters, then this seat itself where it may speak as itself here.
+   */
+  protected readonly speakerChoices = computed<ChatPickRow[]>(() => {
+    this.language.currentLang();
+    this.objectChange.fileVersion();
+    this.objectChange.trackMyCursor();
+    const rows: ChatPickRow[] = this.gameCharacters().map((character) => ({
+      id: character.identifier,
+      name: this.names.shown(character),
+      face: { url: character.imageFile?.url ?? '', ink: chatColorOf(character, 0) },
+    }));
+    if (!this.onlyCharacters()) {
+      const me = this.myPeer;
+      rows.push({
+        id: me.identifier,
+        name: me.name,
+        note: this.t('feature.chat.input.you'),
+        face: { url: me.image?.url ?? '', ink: chatColorOf(me, 0) },
+      });
+    }
+    return speakerRows(rows, this.recentSpeakers(), {
+      recent: this.t('feature.chat.input.recentSpeakers'),
+      others: this.t('feature.chat.input.otherSpeakers'),
+    });
+  });
+
+  /** Whom a docked input's line goes to, as its chip says it: everyone, or a whisper to one seat. */
+  protected readonly targetLabel = computed(() => {
+    this.language.currentLang();
+    const to = this._sendTo();
+    if (!to) return this.t('feature.chat.input.toEveryone');
+    this.objectChange.versionOf(to)();
+    const peer = this.objectStore.get(to);
+    return this.t('feature.chat.input.whisperTo', { name: peer instanceof PeerCursor ? peer.name : '' });
+  });
+
+  /** The seats a docked input lists to send the line to: everyone first, then each seat to whisper to. */
+  protected readonly targetRows = computed<ChatPickRow[]>(() => {
+    this.language.currentLang();
+    this.objectChange.collectionOf(PeerCursor.aliasName)();
+    this.objectChange.trackMyCursor();
+    this._sendTo();
+    const peers = this.otherPeers;
+    for (const peer of peers) this.objectChange.versionOf(peer.identifier)();
+    return [
+      { id: '', name: this.t('feature.chat.input.everyone'), icon: 'groups' },
+      ...peers.map((peer) => ({
+        id: peer.identifier,
+        name: peer.name,
+        note: peer === this.myPeer ? this.t('feature.chat.input.you') : undefined,
+        icon: 'lock',
+      })),
+    ];
+  });
+
+  /** Speaks as the one picked from the list, and goes back to the box. */
+  protected pickSpeaker(identifier: string): void {
+    this.closePanel();
+    this.sendFrom = identifier;
+    this.focusInput();
+  }
+
+  /** Sends the line to the one picked from the list, and goes back to the box. */
+  protected pickTarget(identifier: string): void {
+    this.closePanel();
+    this.sendTo = identifier;
+    this.focusInput();
   }
 
   /**

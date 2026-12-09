@@ -4,343 +4,346 @@
      the portrait as a window narrower than 420px has it, with 4px round and between the parts, shorter selects,
      buttons and box, and the bar of buttons that edit the line in the row of the selects. A palette keeps its wider
      portrait, which a name is picked by along its foot. -->
-<div
-  [attr.data-panel-card]="isDirect ? 'lit' : ''"
-  class="bg-ui-elevated border-ui-border-panel rounded-b-ui dense:gap-x-1! dense:gap-y-1 dense:p-1! dense:@min-[420px]:grid-cols-[64px_minmax(0,1fr)] @container box-border grid w-full min-w-0 grid-cols-[80px_minmax(0,1fr)] items-stretch gap-x-2 gap-y-1.5 border-t border-solid p-2 @max-[420px]:grid-cols-[64px_minmax(0,1fr)] @max-[420px]:gap-x-1.5 @max-[420px]:p-1.5 @max-xs:grid-cols-[56px_minmax(0,1fr)]"
-  [ngClass]="{ 'border-ui-accent! bg-ui-accent-bg! text-ui-text border-t border-solid': isDirect }"
-  [class.grid-cols-[80px_minmax(0,1fr)]!]="dense() && !boxFullWidth()"
-  [class.grid-cols-[44px_minmax(0,1fr)]!]="low() && !boxFullWidth()"
-  [class.grid-cols-1!]="boxFullWidth()"
-  [class.gap-x-1.5!]="dense() || boxFullWidth()"
-  [class.p-1.5!]="dense() || boxFullWidth()"
-  [class.p-1!]="low()"
-  [class.gap-y-1!]="low()"
-  [class.h-full]="low()"
-  [class.grid-rows-[auto_minmax(0,1fr)]]="low()"
->
+@if (docked()) {
+  <ng-container [ngTemplateOutlet]="dockedInput" />
+} @else {
   <div
-    class="dense:[&_.ng-select]:min-h-5.5! dense:[&_.ng-select-container]:h-5.5! dense:[&_.ng-select-container]:min-h-5.5! col-span-full flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
-    [class.flex-nowrap!]="onPhone()"
-    [class.gap-x-1!]="onPhone()"
-    data-testid="chat-input-selects"
+    [attr.data-panel-card]="isDirect ? 'lit' : ''"
+    class="bg-ui-elevated border-ui-border-panel rounded-b-ui dense:gap-x-1! dense:gap-y-1 dense:p-1! dense:@min-[420px]:grid-cols-[64px_minmax(0,1fr)] @container box-border grid w-full min-w-0 grid-cols-[80px_minmax(0,1fr)] items-stretch gap-x-2 gap-y-1.5 border-t border-solid p-2 @max-[420px]:grid-cols-[64px_minmax(0,1fr)] @max-[420px]:gap-x-1.5 @max-[420px]:p-1.5 @max-xs:grid-cols-[56px_minmax(0,1fr)]"
+    [ngClass]="{ 'border-ui-accent! bg-ui-accent-bg! text-ui-text border-t border-solid': isDirect }"
+    [class.grid-cols-[80px_minmax(0,1fr)]!]="dense() && !boxFullWidth()"
+    [class.grid-cols-[44px_minmax(0,1fr)]!]="low() && !boxFullWidth()"
+    [class.grid-cols-1!]="boxFullWidth()"
+    [class.gap-x-1.5!]="dense() || boxFullWidth()"
+    [class.p-1.5!]="dense() || boxFullWidth()"
+    [class.p-1!]="low()"
+    [class.gap-y-1!]="low()"
+    [class.h-full]="low()"
+    [class.grid-rows-[auto_minmax(0,1fr)]]="low()"
   >
     <div
-      class="flex min-w-0 grow basis-60 items-center gap-1"
-      [class.chat-selects--narrow]="boxFullWidth()"
-      [class.chat-selects--phone]="onPhone()"
+      class="dense:[&_.ng-select]:min-h-5.5! dense:[&_.ng-select-container]:h-5.5! dense:[&_.ng-select-container]:min-h-5.5! col-span-full flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
+      [class.flex-nowrap!]="onPhone()"
+      [class.gap-x-1!]="onPhone()"
+      data-testid="chat-input-selects"
     >
-      @if (boxFullWidth()) {
-        <div
-          class="rounded-ui-sm border-ui-border-panel bg-ui-input dense:size-5.5 flex size-6 flex-none items-center justify-center overflow-hidden border border-solid"
-          data-testid="chat-input-avatar"
-          aria-hidden="true"
-        >
-          @if (0 < imageFile.url.length) {
-            <img
-              class="block size-full object-cover object-[50%_0%]"
-              [src]="imageFile.url | safe: 'resourceUrl'"
-              alt=""
-            />
-          } @else {
-            <i class="material-icons text-ui-dim text-[16px]!">person</i>
-          }
-        </div>
-      }
-      <ng-select
-        #fromList
-        (pointerdown)="aimList(fromList, $event)"
-        (focusin)="aimList(fromList, $event)"
-        name="send-from"
-        class="ud-select chat-select chat-select--from"
-        [(ngModel)]="sendFrom"
-        [clearable]="false"
+      <div
+        class="flex min-w-0 grow basis-60 items-center gap-1"
+        [class.chat-selects--narrow]="boxFullWidth()"
+        [class.chat-selects--phone]="onPhone()"
       >
-        @if (!onlyCharacters()) {
-          <ng-option [value]="myPeer.identifier">{{ myPeer.name }}{{ 'feature.chat.input.you' | transloco }}</ng-option>
-        }
-        @for (gameCharacter of gameCharacters(); track gameCharacter.identifier) {
-          <ng-option [value]="gameCharacter.identifier">{{ names.shown(gameCharacter) }}</ng-option>
-        }
-      </ng-select>
-      <span class="text-ui-muted flex-none text-[11px] leading-none @max-xs:hidden" [class.hidden]="onPhone()">▶</span>
-      <ng-select
-        #toList
-        (pointerdown)="aimList(toList, $event)"
-        (focusin)="aimList(toList, $event)"
-        name="send-to"
-        class="ud-select chat-select chat-select--to"
-        [(ngModel)]="sendTo"
-        [clearable]="false"
-      >
-        <ng-option [value]="''">{{ 'feature.chat.input.everyone' | transloco }}</ng-option>
-        @for (peer of otherPeers; track peer) {
-          <ng-option [value]="peer.identifier"
-            >{{ peer.name }}
-            @if (peer === myPeer) {
-              {{ 'feature.chat.input.you' | transloco }}
-            }
-          </ng-option>
-        }
-      </ng-select>
-    </div>
-    <div
-      class="flex shrink-0 items-center gap-0.5"
-      [class.grow]="narrow()"
-      [class.basis-full]="narrow()"
-      [class.min-w-0]="narrow()"
-      [class.shrink!]="narrow()"
-      [class.flex-wrap]="narrow()"
-      [class.gap-y-1]="narrow()"
-      [class.chat-line-row--narrow]="narrow()"
-      [class.chat-line-row--phone]="onPhone()"
-    >
-      <ng-select
-        #gameTypeList
-        (pointerdown)="aimList(gameTypeList, $event)"
-        (focusin)="aimList(gameTypeList, $event)"
-        name="game-type"
-        class="ud-select chat-select chat-select--game-type"
-        (change)="loadDiceBot($event.id)"
-        [(ngModel)]="gameType"
-        [clearable]="false"
-        [items]="diceBotInfos"
-        bindLabel="name"
-        bindValue="id"
-        [searchFn]="searchDiceBot"
-      ></ng-select>
-      <button type="button" [class]="barWordButtonClass" (click)="showDicebotHelp()">?</button>
-      @if (!isGameTypeInList()) {
-        @if (onPhone()) {
-          <i
-            class="material-icons text-ui-danger shrink-0 text-[18px]!"
-            role="img"
-            data-testid="chat-input-dice-bot-not-found"
-            [appTextTooltip]="'feature.chat.input.diceBotNotFound' | transloco"
-            [attr.aria-label]="'feature.chat.input.diceBotNotFound' | transloco"
-            >error</i
+        @if (boxFullWidth()) {
+          <div
+            class="rounded-ui-sm border-ui-border-panel bg-ui-input dense:size-5.5 flex size-6 flex-none items-center justify-center overflow-hidden border border-solid"
+            data-testid="chat-input-avatar"
+            aria-hidden="true"
           >
-        } @else {
-          <span class="text-ui-danger min-w-0 flex-[0_1_auto] text-[11px]">{{
-            'feature.chat.input.diceBotNotFound' | transloco
-          }}</span>
+            @if (0 < imageFile.url.length) {
+              <img
+                class="block size-full object-cover object-[50%_0%]"
+                [src]="imageFile.url | safe: 'resourceUrl'"
+                alt=""
+              />
+            } @else {
+              <i class="material-icons text-ui-dim text-[16px]!">person</i>
+            }
+          </div>
         }
+        <ng-select
+          #fromList
+          (pointerdown)="aimList(fromList, $event)"
+          (focusin)="aimList(fromList, $event)"
+          name="send-from"
+          class="ud-select chat-select chat-select--from"
+          [(ngModel)]="sendFrom"
+          [clearable]="false"
+        >
+          @if (!onlyCharacters()) {
+            <ng-option [value]="myPeer.identifier"
+              >{{ myPeer.name }}{{ 'feature.chat.input.you' | transloco }}</ng-option
+            >
+          }
+          @for (gameCharacter of gameCharacters(); track gameCharacter.identifier) {
+            <ng-option [value]="gameCharacter.identifier">{{ names.shown(gameCharacter) }}</ng-option>
+          }
+        </ng-select>
+        <span class="text-ui-muted flex-none text-[11px] leading-none @max-xs:hidden" [class.hidden]="onPhone()"
+          >▶</span
+        >
+        <ng-select
+          #toList
+          (pointerdown)="aimList(toList, $event)"
+          (focusin)="aimList(toList, $event)"
+          name="send-to"
+          class="ud-select chat-select chat-select--to"
+          [(ngModel)]="sendTo"
+          [clearable]="false"
+        >
+          <ng-option [value]="''">{{ 'feature.chat.input.everyone' | transloco }}</ng-option>
+          @for (peer of otherPeers; track peer) {
+            <ng-option [value]="peer.identifier"
+              >{{ peer.name }}
+              @if (peer === myPeer) {
+                {{ 'feature.chat.input.you' | transloco }}
+              }
+            </ng-option>
+          }
+        </ng-select>
+      </div>
+      <div
+        class="flex shrink-0 items-center gap-0.5"
+        [class.grow]="narrow()"
+        [class.basis-full]="narrow()"
+        [class.min-w-0]="narrow()"
+        [class.shrink!]="narrow()"
+        [class.flex-wrap]="narrow()"
+        [class.gap-y-1]="narrow()"
+        [class.chat-line-row--narrow]="narrow()"
+        [class.chat-line-row--phone]="onPhone()"
+      >
+        <ng-container [ngTemplateOutlet]="diceBotSelect" />
+        @if (!isGameTypeInList()) {
+          @if (onPhone()) {
+            <i
+              class="material-icons text-ui-danger shrink-0 text-[18px]!"
+              role="img"
+              data-testid="chat-input-dice-bot-not-found"
+              [appTextTooltip]="'feature.chat.input.diceBotNotFound' | transloco"
+              [attr.aria-label]="'feature.chat.input.diceBotNotFound' | transloco"
+              >error</i
+            >
+          } @else {
+            <span class="text-ui-danger min-w-0 flex-[0_1_auto] text-[11px]">{{
+              'feature.chat.input.diceBotNotFound' | transloco
+            }}</span>
+          }
+        }
+        @if (narrow() && hasPortraitSlider()) {
+          <portrait-slider
+            class="min-w-20 grow basis-0"
+            data-testid="chat-input-portraits"
+            [choices]="portraitChoices()"
+            [selectedIndex]="portraitIndex"
+            (picked)="portraitIndex = $event"
+          />
+        }
+        @if (narrow()) {
+          <div class="ml-auto flex items-center gap-x-2" data-testid="chat-input-line-tools">
+            <ng-container [ngTemplateOutlet]="lineTools" />
+          </div>
+        }
+      </div>
+      @if (barInSpeakerRow()) {
+        <ng-container [ngTemplateOutlet]="editsBarTemplate" />
       }
-      @if (narrow() && hasPortraitSlider()) {
+    </div>
+
+    <chat-input-colors [colors]="colors" [open]="openPanel() === 'colors'" (closed)="closePanel()" />
+
+    @if (!boxFullWidth()) {
+      <div
+        data-testid="chat-input-portrait"
+        class="rounded-ui-sm border-ui-border-panel bg-ui-input relative min-h-0 w-full min-w-0 self-stretch overflow-hidden border border-solid"
+        [class.self-start!]="low()"
+      >
+        <div class="aspect-square w-full" aria-hidden="true"></div>
+        @if (0 < imageFile.url.length) {
+          <img
+            class="absolute inset-0 block size-full min-h-0 object-cover object-[50%_0%]"
+            [src]="imageFile.url | safe: 'resourceUrl'"
+          />
+        } @else {
+          <i
+            class="material-icons text-ui-dim absolute inset-0 flex items-center justify-center text-[42px]! @max-xs:text-[28px]!"
+            >person</i
+          >
+        }
+        @if (1 <= portraitChoices().length) {
+          <portrait-picker
+            class="absolute inset-x-0 bottom-0"
+            [choices]="portraitChoices()"
+            [selectedIndex]="portraitIndex"
+            (picked)="portraitIndex = $event"
+          ></portrait-picker>
+        }
+      </div>
+    }
+
+    <div class="dense:gap-1 flex min-h-0 min-w-0 flex-col gap-1.5">
+      <ng-container [ngTemplateOutlet]="notices" />
+
+      <form name="chat-input" class="m-0 flex min-w-0 flex-1 items-end gap-2">
+        <div
+          data-testid="chat-input-frame"
+          class="border-ui-border-input rounded-ui-sm bg-ui-input has-[[data-chat-input-box]:focus-within]:border-ui-accent relative box-border flex min-w-0 flex-1 flex-col self-stretch overflow-hidden border border-solid transition-[border-color,box-shadow] has-[[data-chat-input-box]:focus-within]:shadow-[0_0_0_2px_var(--ui-accent-glow)]"
+        >
+          @if (!barInSpeakerRow()) {
+            <ng-container [ngTemplateOutlet]="editsBarTemplate" />
+          }
+          <div class="flex min-w-0 grow items-stretch" [ngStyle]="lineLook()">
+            <ng-container [ngTemplateOutlet]="textBox" />
+            @if (canSpeak()) {
+              <ng-container [ngTemplateOutlet]="sendButton" />
+            }
+          </div>
+        </div>
+      </form>
+      <ng-container [ngTemplateOutlet]="findingsList" />
+    </div>
+  </div>
+}
+
+<!-- Docked, the input is one face split three ways. Along its top, who speaks, a face and a name pressed for a list of
+     the speakers, and whom the line goes to, a chip pressed for a list of the seats; then the frame, with the bar that
+     edits the line along its top, the line, and how it goes out along its foot. The frame grows with what is written
+     in a column and fills the pane beside the lines in a wide band. -->
+<ng-template #dockedInput>
+  <div data-testid="chat-input-dock" class="box-border flex size-full min-w-0 flex-col gap-1.5 px-2.5 py-2">
+    @let speaker = speakerLook();
+    <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-testid="chat-input-speaker-line">
+      <div class="flex min-w-0 flex-[1_1_auto] items-center gap-2">
+        <button
+          #speakerButton
+          type="button"
+          data-testid="chat-input-speaker"
+          aria-haspopup="listbox"
+          class="hover:bg-ui-hover aria-expanded:bg-ui-hover rounded-ui-sm m-0 -my-0.5 -ml-0.5 flex min-w-0 shrink cursor-pointer items-center gap-2 border-none bg-transparent p-0.5 pr-0 text-left transition-colors hover:shadow-none"
+          [attr.aria-expanded]="openPanel() === 'speaker'"
+          [attr.aria-label]="('feature.chat.input.pickSpeaker' | transloco) + ': ' + speaker.name"
+          [title]="'feature.chat.input.pickSpeaker' | transloco"
+          (click)="togglePanel('speaker')"
+        >
+          <span
+            data-testid="chat-input-avatar"
+            class="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg text-[17px] font-bold text-white [text-shadow:0_0_2px_rgb(0_0_0/0.45)]"
+            [style.background-color]="speaker.url ? null : speaker.face"
+            aria-hidden="true"
+          >
+            @if (speaker.url) {
+              <img
+                class="block size-full object-cover object-[50%_0%]"
+                [src]="speaker.url | safe: 'resourceUrl'"
+                alt=""
+              />
+            } @else {
+              {{ speaker.initial }}
+            }
+          </span>
+          <span
+            data-testid="chat-input-speaker-name"
+            class="min-w-0 truncate text-[15px] leading-tight font-bold"
+            [style.color]="speaker.ink"
+            >{{ speaker.name }}</span
+          >
+          <i class="material-icons -ml-1.5 shrink-0 text-[18px]!" [style.color]="speaker.ink" aria-hidden="true"
+            >arrow_drop_down</i
+          >
+        </button>
+        <button
+          #targetButton
+          type="button"
+          data-testid="chat-input-target"
+          aria-haspopup="listbox"
+          [class]="targetChipClass"
+          [attr.data-whisper]="isDirect ? '' : null"
+          [attr.aria-expanded]="openPanel() === 'target'"
+          [attr.aria-label]="('feature.chat.input.pickTarget' | transloco) + ': ' + targetLabel()"
+          [title]="'feature.chat.input.pickTarget' | transloco"
+          (click)="togglePanel('target')"
+        >
+          @if (isDirect) {
+            <i class="material-icons shrink-0 text-[14px]!" aria-hidden="true">lock</i>
+          }
+          <span class="min-w-0 truncate">{{ targetLabel() }}</span>
+          <i class="material-icons -mx-0.5 shrink-0 text-[17px]!" aria-hidden="true">arrow_drop_down</i>
+        </button>
+      </div>
+      @if (hasPortraitSlider()) {
         <portrait-slider
-          class="min-w-20 grow basis-0"
+          class="min-w-28 grow basis-0"
           data-testid="chat-input-portraits"
           [choices]="portraitChoices()"
           [selectedIndex]="portraitIndex"
           (picked)="portraitIndex = $event"
         />
       }
-      @if (narrow()) {
-        <div class="ml-auto flex items-center gap-x-2" data-testid="chat-input-line-tools">
-          <ng-container [ngTemplateOutlet]="lineTools" />
+      @if (showsMyDice() || showsTickerSwitch()) {
+        <div class="ml-auto flex items-center" data-testid="chat-input-line-tools">
+          <ng-container [ngTemplateOutlet]="diceAndTicker" />
         </div>
       }
     </div>
-    @if (barInSpeakerRow()) {
-      <ng-container [ngTemplateOutlet]="editsBarTemplate" />
-    }
-  </div>
 
-  <chat-input-colors [colors]="colors" [open]="openPanel() === 'colors'" (closed)="closePanel()" />
+    <chat-input-colors [colors]="colors" [open]="openPanel() === 'colors'" (closed)="closePanel()" />
+    <chat-pick-list
+      #speakerList
+      testId="chat-input-speakers"
+      [filterable]="true"
+      [rows]="speakerChoices()"
+      [chosen]="sendFrom"
+      [open]="openPanel() === 'speaker'"
+      [label]="'feature.chat.input.pickSpeaker' | transloco"
+      (picked)="pickSpeaker($event)"
+    />
+    <chat-pick-list
+      #targetList
+      testId="chat-input-targets"
+      [rows]="targetRows()"
+      [chosen]="sendTo"
+      [open]="openPanel() === 'target'"
+      [label]="'feature.chat.input.pickTarget' | transloco"
+      (picked)="pickTarget($event)"
+    />
 
-  @if (!boxFullWidth()) {
-    <div
-      data-testid="chat-input-portrait"
-      class="rounded-ui-sm border-ui-border-panel bg-ui-input relative min-h-0 w-full min-w-0 self-stretch overflow-hidden border border-solid"
-      [class.self-start!]="low()"
-    >
-      <div class="aspect-square w-full" aria-hidden="true"></div>
-      @if (0 < imageFile.url.length) {
-        <img
-          class="absolute inset-0 block size-full min-h-0 object-cover object-[50%_0%]"
-          [src]="imageFile.url | safe: 'resourceUrl'"
-        />
-      } @else {
-        <i
-          class="material-icons text-ui-dim absolute inset-0 flex items-center justify-center text-[42px]! @max-xs:text-[28px]!"
-          >person</i
-        >
-      }
-      @if (1 <= portraitChoices().length) {
-        <portrait-picker
-          class="absolute inset-x-0 bottom-0"
-          [choices]="portraitChoices()"
-          [selectedIndex]="portraitIndex"
-          (picked)="portraitIndex = $event"
-        ></portrait-picker>
-      }
-    </div>
-  }
+    <ng-container [ngTemplateOutlet]="notices" />
 
-  <div class="dense:gap-1 flex min-h-0 min-w-0 flex-col gap-1.5">
-    @if (replyTarget(); as target) {
-      <div
-        class="border-ui-accent bg-ui-accent-bg text-ui-text rounded-ui-sm flex items-center gap-2 border border-l-4 border-solid px-2 py-1 text-[12px]"
-      >
-        <i class="material-icons text-ui-accent text-[14px]!">reply</i>
-        <div class="flex min-w-0 flex-1 flex-col">
-          <span class="text-ui-accent text-[11px] leading-tight font-semibold">
-            {{ 'feature.chat.input.replyingTo' | transloco: { name: replyToName() } }}
-          </span>
-          <span class="text-ui-muted truncate text-[11px] leading-tight" [appTextTooltip]="replyToText()">
-            {{ replyToText() }}
-          </span>
-        </div>
-        <button
-          type="button"
-          class="touch-target text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm flex size-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 transition-[background,color] [&_.material-icons]:text-[14px]!"
-          [attr.aria-label]="'feature.chat.input.cancelReply' | transloco"
-          [title]="'feature.chat.input.cancelReply' | transloco"
-          (click)="cancelReply()"
-        >
-          <i class="material-icons">close</i>
-        </button>
-      </div>
-    }
-
-    @if (quoteTarget(); as target) {
-      <div
-        class="rounded-ui-sm flex items-center gap-2 border border-l-4 border-solid border-(--ui-quote-border) bg-(--ui-quote-bg) px-2 py-1 text-[12px] text-(--ui-quote-text)"
-      >
-        <i class="material-icons text-[14px]! text-(--ui-quote-name)">format_quote</i>
-        <div class="flex min-w-0 flex-1 flex-col">
-          <span class="text-[11px] leading-tight font-semibold text-(--ui-quote-name)">
-            {{ 'feature.chat.input.quoting' | transloco: { name: quoteToName() } }}
-          </span>
-          <span class="truncate text-[11px] leading-tight text-(--ui-quote-text)" [appTextTooltip]="quoteToText()">
-            {{ quoteToText() }}
-          </span>
-        </div>
-        <button
-          type="button"
-          class="touch-target text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm flex size-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 transition-[background,color] [&_.material-icons]:text-[14px]!"
-          [attr.aria-label]="'feature.chat.input.cancelQuote' | transloco"
-          [title]="'feature.chat.input.cancelQuote' | transloco"
-          (click)="cancelQuote()"
-        >
-          <i class="material-icons">close</i>
-        </button>
-      </div>
-    }
-
-    @if (targetNumberBar(); as bar) {
-      <div
-        data-testid="chat-input-target-number"
-        data-own-mobile-layout
-        [class]="targetNumberBandClass"
-        [title]="'feature.chat.input.targetNumberHint' | transloco"
-      >
-        <i class="material-icons text-ui-accent text-[14px]!" aria-hidden="true">my_location</i>
-        <span class="text-ui-accent shrink-0 font-semibold">{{ 'feature.chat.input.targetNumber' | transloco }}</span>
-        <select
-          data-testid="chat-input-target-number-select"
-          name="targetNumber"
-          [attr.aria-label]="'feature.chat.input.targetNumber' | transloco"
-          class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text min-w-0 flex-1 cursor-pointer truncate border border-solid px-1 py-0.5 text-[11px]"
-          [ngModel]="bar.chosen"
-          (ngModelChange)="pickTargetNumber($event)"
-        >
-          <option [ngValue]="''">{{ bar.found.key | transloco: bar.found.params }}</option>
-          @for (choice of bar.choices; track choice.identifier) {
-            <option [ngValue]="choice.identifier" [title]="choice.title">
-              {{ choice.label.key | transloco: choice.label.params }}
-            </option>
-          }
-        </select>
-        @if (bar.unpinnable) {
-          <button
-            type="button"
-            data-testid="chat-input-target-number-unpin"
-            class="touch-target text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm flex size-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 transition-[background,color] [&_.material-icons]:text-[14px]!"
-            [attr.aria-label]="'feature.chat.message.unpinTargetNumber' | transloco"
-            [title]="'feature.chat.message.unpinTargetNumber' | transloco"
-            (click)="unpinTargetNumber()"
-          >
-            <i class="material-icons">close</i>
-          </button>
-        }
-      </div>
-    } @else if (keepsTargetNumberPlace() && canSpeak()) {
-      <div
-        data-testid="chat-input-target-number-idle"
-        data-own-mobile-layout
-        [class]="targetNumberBandClass"
-        class="opacity-55"
-        [title]="'feature.chat.input.targetNumberIdle' | transloco"
-      >
-        <i class="material-icons text-ui-accent text-[14px]!" aria-hidden="true">my_location</i>
-        <span class="text-ui-accent shrink-0 font-semibold">{{ 'feature.chat.input.targetNumber' | transloco }}</span>
-        <select
-          disabled
-          name="targetNumberIdle"
-          [attr.aria-label]="'feature.chat.input.targetNumber' | transloco"
-          class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-dim min-w-0 flex-1 truncate border border-solid px-1 py-0.5 text-[11px]"
-        >
-          <option>{{ 'feature.chat.input.targetNumberIdle' | transloco }}</option>
-        </select>
-      </div>
-    }
-
-    <form name="chat-input" class="m-0 flex min-w-0 flex-1 items-end gap-2">
+    <form name="chat-input" class="m-0 flex min-h-0 min-w-0 flex-1 flex-col">
       <div
         data-testid="chat-input-frame"
-        class="border-ui-border-input rounded-ui-sm bg-ui-input has-[[data-chat-input-box]:focus-within]:border-ui-accent relative box-border flex min-w-0 flex-1 flex-col self-stretch overflow-hidden border border-solid transition-[border-color,box-shadow] has-[[data-chat-input-box]:focus-within]:shadow-[0_0_0_2px_var(--ui-accent-glow)]"
+        class="border-ui-border-input rounded-ui-sm bg-ui-input has-[[data-chat-input-box]:focus-within]:border-ui-accent data-whisper:border-ui-accent data-whisper:bg-ui-accent-bg relative box-border flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border border-solid transition-[border-color,box-shadow] has-[[data-chat-input-box]:focus-within]:shadow-[0_0_0_2px_var(--ui-accent-glow)]"
+        [attr.data-whisper]="isDirect ? '' : null"
       >
-        @if (!barInSpeakerRow()) {
-          <ng-container [ngTemplateOutlet]="editsBarTemplate" />
-        }
-        <div class="flex min-w-0 grow items-stretch" [ngStyle]="lineLook()">
+        <div
+          #editsBar
+          role="toolbar"
+          uiRovingToolbar
+          data-testid="chat-input-edits"
+          class="border-ui-border-input flex min-w-0 shrink-0 scrollbar-none items-center overflow-x-auto border-b border-solid px-1 **:data-[testid=chat-toolbar]:flex-nowrap"
+          [attr.aria-label]="'feature.chat.input.bar' | transloco"
+        >
           @if (canSpeak()) {
-            @if (inputMode() === 'rich') {
-              <div
-                data-chat-input-box
-                data-chat-input-mode="rich"
-                [ngStyle]="lineLook()"
-                [class.pb-5]="findings().length > 0 && !findingsMarkBeside()"
-                [class.pr-16]="findings().length > 0 && findingsMarkBeside()"
-                [class.min-h-15!]="onPhone() && !dense()"
-                class="panel-no-drag bg-ui-input text-ui-text dense:min-h-8 box-border flex max-h-60 min-h-10 w-full min-w-0 grow resize-y flex-col overflow-y-auto"
-                (pointerdown)="onRichBoxPointerDown($event)"
-                #richBox
-              >
-                <div #editorHost class="flex min-w-0 flex-1 flex-col"></div>
-              </div>
-            } @else {
-              <textarea
-                name="chat-input-text"
-                uiComposingMark
-                data-chat-input
-                data-chat-input-box
-                [attr.data-chat-input-mode]="inputMode()"
-                [ngStyle]="lineLook()"
-                [attr.rows]="dense() || narrow() || low() ? 1 : onPhone() ? 2 : null"
-                class="chat-input bg-ui-input text-ui-text dense:h-8 dense:min-h-8 m-0 box-border block max-h-60 min-h-10 w-full min-w-0 grow resize-y border-none px-2 py-1.5 font-[inherit] text-[13px] leading-[1.4] placeholder:text-current/65 focus:outline-none"
-                [placeholder]="placeholderText()"
-                [(ngModel)]="text"
-                [ngModelOptions]="{ standalone: true }"
-                (input)="onInput()"
-                (pointerdown)="onTextAreaPointerDown($event)"
-                (focus)="requestEditor(true)"
-                (keydown.enter)="sendChat($event)"
-                (keydown.control.arrowup)="moveHistory($event, -1)"
-                (keydown.control.arrowdown)="moveHistory($event, 1)"
-                (keydown.arrowup)="selectAutoComplete($event, -1)"
-                (keydown.arrowdown)="selectAutoComplete($event, 1)"
-                #textArea
-              ></textarea>
+            @defer (when toolbarWanted()) {
+              <chat-toolbar class="min-w-0" [field]="textField()" [groups]="syntaxGroups" (edited)="takeFieldText()" />
+            } @placeholder {
+              <div class="h-7 w-66" aria-hidden="true"></div>
+            } @error {
+              <ng-container appReloadNotice />
             }
-            @if (findings().length > 0) {
+          }
+        </div>
+        <div class="flex min-h-0 min-w-0 grow items-stretch" [ngStyle]="lineLook()">
+          <ng-container [ngTemplateOutlet]="textBox" />
+        </div>
+        <div class="flex min-w-0 shrink-0 items-center gap-0.5 py-0.5 pr-0.5 pl-1" data-testid="chat-input-foot">
+          <ng-container [ngTemplateOutlet]="diceBotSelect" />
+          @if (!isGameTypeInList()) {
+            <i
+              class="material-icons text-ui-danger shrink-0 text-[18px]!"
+              role="img"
+              data-testid="chat-input-dice-bot-not-found"
+              [appTextTooltip]="'feature.chat.input.diceBotNotFound' | transloco"
+              [attr.aria-label]="'feature.chat.input.diceBotNotFound' | transloco"
+              >error</i
+            >
+          }
+          <div class="ml-auto flex shrink-0 items-center gap-0.5">
+            @if (canSpeak() && findings().length > 0) {
               <button
                 #findingsButton
                 type="button"
                 data-testid="chat-input-findings"
                 aria-haspopup="dialog"
-                [class]="findingsChipClass"
-                [class.right-12!]="canSpeak()"
+                [class]="findingsFootClass"
                 [attr.data-severity]="worstSeverity()"
                 [attr.aria-expanded]="openPanel() === 'findings'"
                 [title]="'feature.chat.lint.list' | transloco"
@@ -350,110 +353,90 @@
                 <i class="material-icons">{{ severityIcon(worstSeverity()) }}</i>{{ findings().length }}
               </button>
             }
-          } @else {
-            <div
-              class="text-ui-dim dense:min-h-8 m-0 flex min-h-10 w-full grow items-center gap-1.5 px-2 py-1.5 text-[12px] [&_.material-icons]:text-[16px]!"
-            >
-              <i class="material-icons">visibility</i>
-              {{ 'feature.chat.input.viewOnly' | transloco }}
-            </div>
-          }
-          @if (canSpeak()) {
-            <ng-container [ngTemplateOutlet]="sendButton" />
-          }
+            <ng-container [ngTemplateOutlet]="stampAndColor" />
+            @if (canSpeak()) {
+              <ng-container [ngTemplateOutlet]="sendButton" />
+            }
+          </div>
         </div>
       </div>
     </form>
-    @if (canSpeak()) {
-      <div
-        #findingsPanel
-        popover="manual"
-        data-testid="chat-input-finding-list"
-        class="rounded-ui-lg border-ui-border-menu bg-ui-menu text-ui-text shadow-ui-lg fixed inset-auto m-0 max-h-60 flex-col gap-0.5 overflow-y-auto border border-solid p-1"
-      >
-        @if (openPanel() === 'findings') {
-          @for (found of findings(); track $index) {
-            <button
-              type="button"
-              [class]="findingRowClass"
-              [attr.data-severity]="found.severity"
-              (click)="goToFinding(found)"
-            >
-              <i class="material-icons">{{ severityIcon(found.severity) }}</i>
-              <span class="min-w-0 flex-1">{{ findingText(found) }}</span>
-              <code class="text-ui-dim bg-ui-hover rounded-ui-sm shrink-0 px-1 font-mono text-[11px]">{{
-                findingSyntax(found)
-              }}</code>
-            </button>
-          }
-        }
-      </div>
-    }
+    <ng-container [ngTemplateOutlet]="findingsList" />
   </div>
-</div>
+</ng-template>
 
 <!-- What says how the line goes out rather than what it says: in the bar, or by the dice bot where the input is narrow. -->
 <ng-template #lineTools>
   <div class="flex items-center">
-    @if (canSpeak() && stampLinesOn()) {
-      <button
-        type="button"
-        data-testid="chat-input-stamp"
-        aria-haspopup="listbox"
-        [class]="barButtonClass"
-        [title]="'feature.chat.input.stamp' | transloco"
-        [attr.aria-label]="'feature.chat.input.stamp' | transloco"
-        (click)="openStamps($event.currentTarget)"
-      >
-        <i class="material-icons">emoji_emotions</i>
-      </button>
-    }
-    <button
-      #colorsButton
-      type="button"
-      data-testid="chat-input-color"
-      aria-haspopup="dialog"
-      [class]="barButtonClass"
-      [attr.aria-expanded]="openPanel() === 'colors'"
-      [title]="'feature.chat.input.colors' | transloco"
-      [attr.aria-label]="'feature.chat.input.colors' | transloco"
-      (click)="togglePanel('colors')"
-    >
-      <span class="flex flex-col items-center gap-0.5 leading-none">
-        <span class="text-[14px] font-bold">A</span>
-        <span data-testid="chat-input-color-ink" class="h-0.75 w-3.5 rounded-full" [ngStyle]="lineInk()"></span>
-      </span>
-    </button>
+    <ng-container [ngTemplateOutlet]="stampAndColor" />
   </div>
   @if (showsMyDice() || showsTickerSwitch()) {
     <span [class]="ruleClass" aria-hidden="true"></span>
     <div class="flex items-center">
-      @if (showsMyDice()) {
-        <button
-          type="button"
-          data-testid="chat-my-dice"
-          [class]="barButtonClass"
-          [title]="'feature.chat.input.myDice' | transloco"
-          [attr.aria-label]="'feature.chat.input.myDice' | transloco"
-          (click)="openMyDice()"
-        >
-          <i class="material-icons">casino</i>
-        </button>
-      }
-      @if (showsTickerSwitch()) {
-        <button
-          type="button"
-          data-testid="chat-send-to-ticker"
-          [class]="barButtonClass"
-          [attr.aria-pressed]="sendsToTicker()"
-          [title]="'feature.chat.input.sendToTickerHint' | transloco"
-          [attr.aria-label]="'feature.chat.input.sendToTicker' | transloco"
-          (click)="toggleTickerSend()"
-        >
-          <i class="material-icons">animation</i>
-        </button>
-      }
+      <ng-container [ngTemplateOutlet]="diceAndTicker" />
     </div>
+  }
+</ng-template>
+
+<!-- A stamp to put in the line, and the colour it goes out in. -->
+<ng-template #stampAndColor>
+  @if (canSpeak() && stampLinesOn()) {
+    <button
+      type="button"
+      data-testid="chat-input-stamp"
+      aria-haspopup="listbox"
+      [class]="barButtonClass"
+      [title]="'feature.chat.input.stamp' | transloco"
+      [attr.aria-label]="'feature.chat.input.stamp' | transloco"
+      (click)="openStamps($event.currentTarget)"
+    >
+      <i class="material-icons">emoji_emotions</i>
+    </button>
+  }
+  <button
+    #colorsButton
+    type="button"
+    data-testid="chat-input-color"
+    aria-haspopup="dialog"
+    [class]="barButtonClass"
+    [attr.aria-expanded]="openPanel() === 'colors'"
+    [title]="'feature.chat.input.colors' | transloco"
+    [attr.aria-label]="'feature.chat.input.colors' | transloco"
+    (click)="togglePanel('colors')"
+  >
+    <span class="flex flex-col items-center gap-0.5 leading-none">
+      <span class="text-[14px] font-bold">A</span>
+      <span data-testid="chat-input-color-ink" class="h-0.75 w-3.5 rounded-full" [ngStyle]="lineInk()"></span>
+    </span>
+  </button>
+</ng-template>
+
+<!-- The dice this seat's rolls are shown with, and whether the line runs along the ticker as well. -->
+<ng-template #diceAndTicker>
+  @if (showsMyDice()) {
+    <button
+      type="button"
+      data-testid="chat-my-dice"
+      [class]="barButtonClass"
+      [title]="'feature.chat.input.myDice' | transloco"
+      [attr.aria-label]="'feature.chat.input.myDice' | transloco"
+      (click)="openMyDice()"
+    >
+      <i class="material-icons">casino</i>
+    </button>
+  }
+  @if (showsTickerSwitch()) {
+    <button
+      type="button"
+      data-testid="chat-send-to-ticker"
+      [class]="barButtonClass"
+      [attr.aria-pressed]="sendsToTicker()"
+      [title]="'feature.chat.input.sendToTickerHint' | transloco"
+      [attr.aria-label]="'feature.chat.input.sendToTicker' | transloco"
+      (click)="toggleTickerSend()"
+    >
+      <i class="material-icons">animation</i>
+    </button>
   }
 </ng-template>
 
@@ -525,11 +508,242 @@
   <button
     type="submit"
     data-testid="chat-input-send"
-    class="border-ui-accent bg-ui-accent-solid hover:border-ui-accent hover:bg-ui-accent-solid rounded-ui-sm dense:size-6 dense:[&_i]:text-[14px] m-1 flex size-8 shrink-0 cursor-pointer items-center justify-center self-end border border-solid p-0 text-[12px] font-semibold text-white transition-[background,border-color,filter] hover:text-white hover:shadow-none hover:brightness-110 [&_i]:text-[18px] [&_i]:leading-none"
+    class="border-ui-accent bg-ui-accent-solid hover:border-ui-accent hover:bg-ui-accent-solid rounded-ui-sm dense:size-6 dense:[&_i]:text-[14px] docked:m-0 docked:ml-0.5 docked:size-7! docked:self-center m-1 flex size-8 shrink-0 cursor-pointer items-center justify-center self-end border border-solid p-0 text-[12px] font-semibold text-white transition-[background,border-color,filter] hover:text-white hover:shadow-none hover:brightness-110 [&_i]:text-[18px] [&_i]:leading-none"
     [class.size-9!]="onPhone()"
     (click)="sendChat(null)"
     [attr.aria-label]="'feature.chat.input.send' | transloco"
   >
     <i class="material-icons">send</i>
   </button>
+</ng-template>
+
+<!-- The dice bot the line is read by, and the way into what it reads: in the row over the box, or along the foot of the
+     frame where the input is docked. -->
+<ng-template #diceBotSelect>
+  <ng-select
+    #gameTypeList
+    (pointerdown)="aimList(gameTypeList, $event)"
+    (focusin)="aimList(gameTypeList, $event)"
+    name="game-type"
+    class="ud-select chat-select chat-select--game-type"
+    [class.chat-select--foot]="docked()"
+    (change)="loadDiceBot($event.id)"
+    [(ngModel)]="gameType"
+    [clearable]="false"
+    [items]="diceBotInfos"
+    bindLabel="name"
+    bindValue="id"
+    [searchFn]="searchDiceBot"
+  ></ng-select>
+  <button type="button" [class]="barWordButtonClass" (click)="showDicebotHelp()">?</button>
+</ng-template>
+
+<!-- What the line answers, quotes or rolls against, told over the box until it is sent or put away. -->
+<ng-template #notices>
+  @if (replyTarget(); as target) {
+    <div
+      class="border-ui-accent bg-ui-accent-bg text-ui-text rounded-ui-sm flex items-center gap-2 border border-l-4 border-solid px-2 py-1 text-[12px]"
+    >
+      <i class="material-icons text-ui-accent text-[14px]!">reply</i>
+      <div class="flex min-w-0 flex-1 flex-col">
+        <span class="text-ui-accent text-[11px] leading-tight font-semibold">
+          {{ 'feature.chat.input.replyingTo' | transloco: { name: replyToName() } }}
+        </span>
+        <span class="text-ui-muted truncate text-[11px] leading-tight" [appTextTooltip]="replyToText()">
+          {{ replyToText() }}
+        </span>
+      </div>
+      <button
+        type="button"
+        class="touch-target text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm flex size-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 transition-[background,color] [&_.material-icons]:text-[14px]!"
+        [attr.aria-label]="'feature.chat.input.cancelReply' | transloco"
+        [title]="'feature.chat.input.cancelReply' | transloco"
+        (click)="cancelReply()"
+      >
+        <i class="material-icons">close</i>
+      </button>
+    </div>
+  }
+
+  @if (quoteTarget(); as target) {
+    <div
+      class="rounded-ui-sm flex items-center gap-2 border border-l-4 border-solid border-(--ui-quote-border) bg-(--ui-quote-bg) px-2 py-1 text-[12px] text-(--ui-quote-text)"
+    >
+      <i class="material-icons text-[14px]! text-(--ui-quote-name)">format_quote</i>
+      <div class="flex min-w-0 flex-1 flex-col">
+        <span class="text-[11px] leading-tight font-semibold text-(--ui-quote-name)">
+          {{ 'feature.chat.input.quoting' | transloco: { name: quoteToName() } }}
+        </span>
+        <span class="truncate text-[11px] leading-tight text-(--ui-quote-text)" [appTextTooltip]="quoteToText()">
+          {{ quoteToText() }}
+        </span>
+      </div>
+      <button
+        type="button"
+        class="touch-target text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm flex size-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 transition-[background,color] [&_.material-icons]:text-[14px]!"
+        [attr.aria-label]="'feature.chat.input.cancelQuote' | transloco"
+        [title]="'feature.chat.input.cancelQuote' | transloco"
+        (click)="cancelQuote()"
+      >
+        <i class="material-icons">close</i>
+      </button>
+    </div>
+  }
+
+  @if (targetNumberBar(); as bar) {
+    <div
+      data-testid="chat-input-target-number"
+      data-own-mobile-layout
+      [class]="targetNumberBandClass"
+      [title]="'feature.chat.input.targetNumberHint' | transloco"
+    >
+      <i class="material-icons text-ui-accent text-[14px]!" aria-hidden="true">my_location</i>
+      <span class="text-ui-accent shrink-0 font-semibold">{{ 'feature.chat.input.targetNumber' | transloco }}</span>
+      <select
+        data-testid="chat-input-target-number-select"
+        name="targetNumber"
+        [attr.aria-label]="'feature.chat.input.targetNumber' | transloco"
+        class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text min-w-0 flex-1 cursor-pointer truncate border border-solid px-1 py-0.5 text-[11px]"
+        [ngModel]="bar.chosen"
+        (ngModelChange)="pickTargetNumber($event)"
+      >
+        <option [ngValue]="''">{{ bar.found.key | transloco: bar.found.params }}</option>
+        @for (choice of bar.choices; track choice.identifier) {
+          <option [ngValue]="choice.identifier" [title]="choice.title">
+            {{ choice.label.key | transloco: choice.label.params }}
+          </option>
+        }
+      </select>
+      @if (bar.unpinnable) {
+        <button
+          type="button"
+          data-testid="chat-input-target-number-unpin"
+          class="touch-target text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm flex size-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 transition-[background,color] [&_.material-icons]:text-[14px]!"
+          [attr.aria-label]="'feature.chat.message.unpinTargetNumber' | transloco"
+          [title]="'feature.chat.message.unpinTargetNumber' | transloco"
+          (click)="unpinTargetNumber()"
+        >
+          <i class="material-icons">close</i>
+        </button>
+      }
+    </div>
+  } @else if (keepsTargetNumberPlace() && canSpeak()) {
+    <div
+      data-testid="chat-input-target-number-idle"
+      data-own-mobile-layout
+      [class]="targetNumberBandClass"
+      class="opacity-55"
+      [title]="'feature.chat.input.targetNumberIdle' | transloco"
+    >
+      <i class="material-icons text-ui-accent text-[14px]!" aria-hidden="true">my_location</i>
+      <span class="text-ui-accent shrink-0 font-semibold">{{ 'feature.chat.input.targetNumber' | transloco }}</span>
+      <select
+        disabled
+        name="targetNumberIdle"
+        [attr.aria-label]="'feature.chat.input.targetNumber' | transloco"
+        class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-dim min-w-0 flex-1 truncate border border-solid px-1 py-0.5 text-[11px]"
+      >
+        <option>{{ 'feature.chat.input.targetNumberIdle' | transloco }}</option>
+      </select>
+    </div>
+  }
+</ng-template>
+
+<!-- The box the line is written in, the plain box or the editor, or what a seat that may only watch is told in its place.
+     Docked, the mark on what was found in the line stands along the foot of the frame instead. -->
+<ng-template #textBox>
+  @if (canSpeak()) {
+    @if (inputMode() === 'rich') {
+      <div
+        data-chat-input-box
+        data-chat-input-mode="rich"
+        [ngStyle]="lineLook()"
+        [class.pb-5]="findings().length > 0 && !findingsMarkBeside() && !docked()"
+        [class.pr-16]="findings().length > 0 && findingsMarkBeside() && !docked()"
+        [class.min-h-15!]="onPhone() && !dense()"
+        [class.min-h-12!]="docked()"
+        class="panel-no-drag bg-ui-input text-ui-text dense:min-h-8 box-border flex max-h-60 min-h-10 w-full min-w-0 grow resize-y flex-col overflow-y-auto"
+        (pointerdown)="onRichBoxPointerDown($event)"
+        #richBox
+      >
+        <div #editorHost class="flex min-w-0 flex-1 flex-col"></div>
+      </div>
+    } @else {
+      <textarea
+        name="chat-input-text"
+        uiComposingMark
+        data-chat-input
+        data-chat-input-box
+        [attr.data-chat-input-mode]="inputMode()"
+        [ngStyle]="lineLook()"
+        [attr.rows]="docked() ? 2 : dense() || narrow() || low() ? 1 : onPhone() ? 2 : null"
+        class="chat-input bg-ui-input text-ui-text dense:h-8 dense:min-h-8 m-0 box-border block max-h-60 min-h-10 w-full min-w-0 grow resize-y border-none px-2 py-1.5 font-[inherit] text-[13px] leading-[1.4] placeholder:text-current/65 focus:outline-none"
+        [placeholder]="placeholderText()"
+        [(ngModel)]="text"
+        [ngModelOptions]="{ standalone: true }"
+        (input)="onInput()"
+        (pointerdown)="onTextAreaPointerDown($event)"
+        (focus)="requestEditor(true)"
+        (keydown.enter)="sendChat($event)"
+        (keydown.control.arrowup)="moveHistory($event, -1)"
+        (keydown.control.arrowdown)="moveHistory($event, 1)"
+        (keydown.arrowup)="selectAutoComplete($event, -1)"
+        (keydown.arrowdown)="selectAutoComplete($event, 1)"
+        #textArea
+      ></textarea>
+    }
+    @if (findings().length > 0 && !docked()) {
+      <button
+        #findingsButton
+        type="button"
+        data-testid="chat-input-findings"
+        aria-haspopup="dialog"
+        [class]="findingsChipClass"
+        [class.right-12!]="canSpeak()"
+        [attr.data-severity]="worstSeverity()"
+        [attr.aria-expanded]="openPanel() === 'findings'"
+        [title]="'feature.chat.lint.list' | transloco"
+        [attr.aria-label]="'feature.chat.lint.list' | transloco"
+        (click)="togglePanel('findings')"
+      >
+        <i class="material-icons">{{ severityIcon(worstSeverity()) }}</i>{{ findings().length }}
+      </button>
+    }
+  } @else {
+    <div
+      class="text-ui-dim dense:min-h-8 m-0 flex min-h-10 w-full grow items-center gap-1.5 px-2 py-1.5 text-[12px] [&_.material-icons]:text-[16px]!"
+    >
+      <i class="material-icons">visibility</i>
+      {{ 'feature.chat.input.viewOnly' | transloco }}
+    </div>
+  }
+</ng-template>
+
+<!-- The list of what was found in the line, opened from its mark. -->
+<ng-template #findingsList>
+  @if (canSpeak()) {
+    <div
+      #findingsPanel
+      popover="manual"
+      data-testid="chat-input-finding-list"
+      class="rounded-ui-lg border-ui-border-menu bg-ui-menu text-ui-text shadow-ui-lg fixed inset-auto m-0 max-h-60 flex-col gap-0.5 overflow-y-auto border border-solid p-1"
+    >
+      @if (openPanel() === 'findings') {
+        @for (found of findings(); track $index) {
+          <button
+            type="button"
+            [class]="findingRowClass"
+            [attr.data-severity]="found.severity"
+            (click)="goToFinding(found)"
+          >
+            <i class="material-icons">{{ severityIcon(found.severity) }}</i>
+            <span class="min-w-0 flex-1">{{ findingText(found) }}</span>
+            <code class="text-ui-dim bg-ui-hover rounded-ui-sm shrink-0 px-1 font-mono text-[11px]">{{
+              findingSyntax(found)
+            }}</code>
+          </button>
+        }
+      }
+    </div>
+  }
 </ng-template>

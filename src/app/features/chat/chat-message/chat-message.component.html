@@ -5,7 +5,8 @@
   >
     @if (!chatSimpleDispFlag()) {
       <div
-        class="message border-ui-border-panel hover:bg-ui-hover dense:py-1 narrow:flex-col narrow:gap-1 box-border flex w-full flex-nowrap border-b border-solid px-2 py-1.5 wrap-break-word transition-colors"
+        class="message border-ui-border-panel hover:bg-ui-hover dense:py-1 narrow:flex-col narrow:gap-1 group/row docked:relative docked:isolate docked:flex-row! docked:items-start docked:gap-2.25! docked:border-ui-border-panel/35 docked:px-3 docked:py-1.5! docked:data-secret:pl-2.25 box-border flex w-full flex-nowrap border-b border-solid px-2 py-1.5 wrap-break-word transition-colors"
+        [attr.data-secret]="(isDirect() || isSecret()) && !chatMessage.isSystemToPL ? '' : null"
         [ngClass]="{
           'border-l-ui-accent bg-ui-accent-bg hover:bg-ui-accent-glow border-l-[3px] pl-1.25':
             (isDirect() || isSecret()) && !chatMessage.isSystemToPL,
@@ -15,7 +16,7 @@
         (contextmenu)="onMessageContextMenu($event)"
       >
         <div
-          class="rounded-ui-sm [&_img]:rounded-ui-sm dense:size-11 narrow:size-10 narrow:empty:hidden size-16 shrink-0 overflow-hidden p-0 align-top [&_img]:size-full [&_img]:object-cover [&_img]:object-[50%_0%] [&_img]:align-bottom"
+          class="rounded-ui-sm [&_img]:rounded-ui-sm dense:size-11 narrow:size-10 narrow:empty:hidden docked:size-9! docked:rounded-[7px] docked:[&_img]:rounded-[7px] size-16 shrink-0 overflow-hidden p-0 align-top [&_img]:size-full [&_img]:object-cover [&_img]:object-[50%_0%] [&_img]:align-bottom"
         >
           @if (systemAvatarImage(); as avatar) {
             <img
@@ -39,17 +40,21 @@
           }
         </div>
         <div
-          class="group/body rounded-ui bg-ui-elevated text-ui-text narrow:ml-0 narrow:before:hidden narrow:after:hidden relative ml-2 min-w-0 grow border border-solid border-(--ui-bubble-caret-border) px-1.5 pt-0.75 pb-1.25 [--bubble-bg:var(--ui-elevated)] before:absolute before:top-3 before:-left-2.25 before:border-y-[6px] before:border-r-[9px] before:border-l-0 before:border-solid before:border-y-transparent before:border-r-(--ui-bubble-caret-border) before:content-[''] after:absolute after:top-3.25 after:-left-1.75 after:border-y-[5px] after:border-r-8 after:border-l-0 after:border-solid after:border-y-transparent after:border-r-(--bubble-bg) after:content-['']"
+          class="group/body rounded-ui bg-ui-elevated text-ui-text narrow:ml-0 narrow:before:hidden narrow:after:hidden docked:before:-z-1 docked:static! docked:ml-0! docked:rounded-none docked:border-0 docked:bg-transparent! docked:p-0! docked:before:inset-0! docked:before:block! docked:before:border-0! docked:before:bg-(--bubble-bg) docked:group-hover/row:before:opacity-85 docked:group-data-secret/row:before:hidden! docked:after:hidden! relative ml-2 min-w-0 grow border border-solid border-(--ui-bubble-caret-border) px-1.5 pt-0.75 pb-1.25 [--bubble-bg:var(--ui-elevated)] before:absolute before:top-3 before:-left-2.25 before:border-y-[6px] before:border-r-[9px] before:border-l-0 before:border-solid before:border-y-transparent before:border-r-(--ui-bubble-caret-border) before:content-[''] after:absolute after:top-3.25 after:-left-1.75 after:border-y-[5px] after:border-r-8 after:border-l-0 after:border-solid after:border-y-transparent after:border-r-(--bubble-bg) after:content-['']"
           [ngStyle]="
             chatMessage.messColor
               | chatColorStyle: theme.resolved() : bubbleFor(chatMessage) : skins.toneOf(theme.resolved())
           "
         >
           <div
-            class="flex min-w-0 items-baseline gap-x-1 overflow-hidden pr-1 pl-2.5 text-(length:--chat-font-size) font-medium whitespace-nowrap text-inherit"
+            class="docked:px-0! docked:font-bold flex min-w-0 items-baseline gap-x-1 overflow-hidden pr-1 pl-2.5 text-(length:--chat-font-size) font-medium whitespace-nowrap text-inherit"
           >
-            <!-- The name gives way last: who and when shrink away first in a narrow window. -->
-            <span class="msg-name min-w-0 truncate" [title]="shownName()">{{ shownName() }}</span>
+            <!--
+              The name gives way last: who and when shrink away first in a narrow window, and the name
+              is cut short only where it alone is wider than the row, as an ellipsis takes its last
+              letters for the least part of a pixel given up.
+            -->
+            <span class="msg-name max-w-full min-w-0 shrink-0 truncate" [title]="shownName()">{{ shownName() }}</span>
             @if (showsServerRoll) {
               <i
                 class="material-icons text-ui-accent shrink-0 self-center text-[13px]!"
@@ -66,7 +71,7 @@
                 >smart_toy</i
               >
             }
-            <span class="min-w-0 shrink-100 truncate">
+            <span class="docked:text-ui-dim docked:text-[10.5px] docked:font-normal min-w-0 shrink-100 truncate">
               <span class="tip"> | </span>
               <span class="tip msg-from" [title]="chatMessage.from">{{ shortFrom(chatMessage.from) }}</span>
               <span class="tip"> | </span>
@@ -77,7 +82,7 @@
           @if (replyPreview(); as preview) {
             <button
               type="button"
-              class="rounded-r-ui-sm mt-1 ml-2.5 flex w-fit max-w-full cursor-pointer items-start gap-1.5 border-0 border-l-2 border-l-(--ui-quote-border) bg-(--ui-quote-bg) px-2 py-1 text-left text-xs/tight text-(--ui-quote-text) transition-colors hover:bg-(--ui-quote-hover-bg)"
+              class="rounded-r-ui-sm docked:ml-0 mt-1 ml-2.5 flex w-fit max-w-full cursor-pointer items-start gap-1.5 border-0 border-l-2 border-l-(--ui-quote-border) bg-(--ui-quote-bg) px-2 py-1 text-left text-xs/tight text-(--ui-quote-text) transition-colors hover:bg-(--ui-quote-hover-bg)"
               [title]="'feature.chat.message.jumpToOriginal' | transloco"
               (click)="jumpToReplyTarget()"
             >
@@ -91,7 +96,7 @@
           @if (quotePreview(); as preview) {
             <button
               type="button"
-              class="rounded-ui-sm mt-1 ml-2.5 flex w-fit max-w-[34em] cursor-pointer flex-col items-start gap-0.5 border border-solid border-(--ui-quote-border) bg-(--ui-quote-bg) px-2 py-1 text-left text-(--ui-quote-text) transition-colors hover:bg-(--ui-quote-hover-bg)"
+              class="rounded-ui-sm docked:ml-0 mt-1 ml-2.5 flex w-fit max-w-[34em] cursor-pointer flex-col items-start gap-0.5 border border-solid border-(--ui-quote-border) bg-(--ui-quote-bg) px-2 py-1 text-left text-(--ui-quote-text) transition-colors hover:bg-(--ui-quote-hover-bg)"
               [title]="'feature.chat.message.jumpToOriginal' | transloco"
               (click)="jumpToQuoteTarget()"
             >
@@ -106,14 +111,14 @@
           }
           <div
             data-testid="chat-message-text"
-            class="msg-text [&_a]:text-ui-accent px-2.5 pt-0.5 align-top text-(length:--chat-font-size) leading-normal whitespace-pre-line text-inherit"
+            class="msg-text [&_a]:text-ui-accent docked:px-0! px-2.5 pt-0.5 align-top text-(length:--chat-font-size) leading-normal whitespace-pre-line text-inherit"
             [class.select-text!]="isSelectingText()"
           >
             <ng-container [ngTemplateOutlet]="lineBody" [ngTemplateOutletContext]="{ compact: false }" />
           </div>
           <ng-container [ngTemplateOutlet]="historyPanel" />
           @if (chatMessage.isDicebot && !isEditing()) {
-            <div class="px-2.5">
+            <div class="docked:px-0 px-2.5">
               <dice-roll-stage [messageIdentifier]="chatMessage.identifier" />
             </div>
           }
@@ -124,7 +129,8 @@
     }
     @if (chatSimpleDispFlag()) {
       <div
-        class="message-small border-ui-border-panel hover:bg-ui-hover box-border flex w-full flex-nowrap border-b border-solid px-2 py-0.75 wrap-break-word transition-colors"
+        class="message-small border-ui-border-panel hover:bg-ui-hover group/row docked:relative docked:isolate docked:border-ui-border-panel/35 docked:px-3 docked:data-secret:pl-2.25 box-border flex w-full flex-nowrap border-b border-solid px-2 py-0.75 wrap-break-word transition-colors"
+        [attr.data-secret]="(isDirect() || isSecret()) && !chatMessage.isSystemToPL ? '' : null"
         [ngClass]="{
           'border-l-ui-accent bg-ui-accent-bg hover:bg-ui-accent-glow border-l-[3px] pl-1.25':
             (isDirect() || isSecret()) && !chatMessage.isSystemToPL,
@@ -134,13 +140,13 @@
         (contextmenu)="onMessageContextMenu($event)"
       >
         <div
-          class="group/body rounded-ui-sm border-ui-border-panel bg-ui-elevated text-ui-text relative grow border border-solid px-1.5 pt-0.5 pb-0.75"
+          class="group/body rounded-ui-sm border-ui-border-panel bg-ui-elevated text-ui-text docked:static! docked:rounded-none docked:border-0 docked:bg-transparent! docked:px-0! docked:before:absolute docked:before:inset-0 docked:before:-z-1 docked:before:bg-(--bubble-bg) docked:before:content-[''] docked:group-hover/row:before:opacity-85 docked:group-data-secret/row:before:hidden! relative grow border border-solid px-1.5 pt-0.5 pb-0.75 [--bubble-bg:var(--ui-elevated)]"
           [ngStyle]="
             chatMessage.messColor
               | chatColorStyle: theme.resolved() : bubbleFor(chatMessage) : skins.toneOf(theme.resolved())
           "
         >
-          <span class="pl-2.5 align-top text-(length:--chat-font-size) font-medium text-inherit">
+          <span class="docked:pl-0 pl-2.5 align-top text-(length:--chat-font-size) font-medium text-inherit">
             <font class="msg-name">{{ shownName() }}</font>
             @if (showsServerRoll) {
               <i

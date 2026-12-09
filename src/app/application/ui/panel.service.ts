@@ -292,6 +292,15 @@ export class PanelService {
   private readonly injector = inject(Injector);
   /** The frame this panel stands in, followed as it moves from one frame to another; null once it is closed. */
   private readonly heldIn = signal<PanelFrame | null>(null);
+
+  /**
+   * The side of the screen the frame this panel stands in is docked at; null while it floats or
+   * stands in no frame. Read as a signal.
+   */
+  readonly dockedAt = computed<DockSide | null>(() => this.heldIn()?.docking()?.spot.side ?? null);
+
+  /** Whether the frame this panel stands in is folded to its bar, its content out of sight. Read as a signal. */
+  readonly folded = computed(() => this.heldIn()?.isFolded() ?? false);
   private get frame(): PanelFrame | null {
     return this.heldIn();
   }
@@ -422,6 +431,13 @@ export class PanelService {
    * and its buttons, as the tabs of a chat: none by default, and none while the frame is folded.
    */
   readonly headContent = signal<TemplateRef<unknown> | null>(null);
+
+  /**
+   * Whether the content runs to the edges of the frame while it is docked, without the padding a
+   * body is given otherwise: for a content that draws itself flat on the island there, as a chat
+   * does. False by default, which keeps a docked panel laid out as it floats.
+   */
+  readonly flushWhenDocked = signal(false);
 
   /**
    * Controls put there by whatever opened the panel, rather than by what it is showing.

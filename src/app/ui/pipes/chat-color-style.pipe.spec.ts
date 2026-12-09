@@ -5,6 +5,7 @@ import {
   chatColorContrast,
   chatColorStyle,
   ChatColorStylePipe,
+  readableOnPage,
 } from '@axe/ui/pipes/chat-color-style.pipe';
 
 const PALETTE = [
@@ -157,5 +158,18 @@ describe('chatColorStyle', () => {
   it('gives none for a colour that cannot be read as one', () => {
     expect(chatColorStyle('')).toBeNull();
     expect(chatColorStyle('not a colour', 'dark')).toBeNull();
+  });
+});
+
+describe('readableOnPage', () => {
+  it('keeps a colour that can be made out on the page itself', () => {
+    expect(readableOnPage('#000000', 'light')).toBe('#000000');
+    expect(readableOnPage('#ffcc00', 'dark')).toBe('#ffcc00');
+  });
+
+  it('gives none for a colour lost on the page, or one that cannot be read as one', () => {
+    expect(readableOnPage('#000000', 'dark')).toBeNull();
+    expect(readableOnPage('#ffffff', 'light')).toBeNull();
+    expect(readableOnPage('not a colour', 'light')).toBeNull();
   });
 });

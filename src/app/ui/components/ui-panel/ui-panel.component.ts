@@ -1487,10 +1487,14 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     return `calc(${this.barBottom()} + ${TAB_STRIP_HEIGHT_PX}px)`;
   }
 
-  /** The padding around each tab's body: none for a cut-in, eight pixels otherwise. */
+  /**
+   * The padding around each tab's body: none for a cut-in, nor for a docked content that runs to the
+   * edges there (see `PanelService.flushWhenDocked`), eight pixels otherwise.
+   */
   get padding_(): string {
     if (this.panelService.isCutIn) return '0px';
-    else return '8px';
+    if (this.dockHead() && this.activePanel().flushWhenDocked()) return '0px';
+    return '8px';
   }
 
   /** Whether this panel shows a cut-in. */
