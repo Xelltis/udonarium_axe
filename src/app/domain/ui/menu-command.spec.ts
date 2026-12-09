@@ -10,6 +10,7 @@ import {
   menuCommandOf,
   menuCommandsFor,
   MenuSurface,
+  panelCommandOf,
 } from '@axe/domain/ui/menu-command';
 import { ROOM_PANELS } from '@axe/domain/ui/room-panel';
 import { seatOf } from '@axe/testing/menu-seat';
@@ -49,6 +50,28 @@ describe('the table of what a menu can do', () => {
 
     it('answers nothing for a name this version does not know', () => {
       expect(menuCommandOf('somethingAVersionToComeWillHave')).toBeNull();
+    });
+  });
+
+  describe('panelCommandOf', () => {
+    it('finds the command opening a room panel by the panel', () => {
+      expect(panelCommandOf('chatWindow')).toMatchObject({
+        key: 'chat',
+        icon: 'speaker_notes',
+        labelKey: 'app.fab.chat',
+      });
+    });
+
+    it('answers nothing for a panel no command opens', () => {
+      expect(panelCommandOf('characterImport')).toBeNull();
+      expect(panelCommandOf('')).toBeNull();
+    });
+
+    it('opens each room panel by one command at most', () => {
+      const opened = MENU_COMMANDS.flatMap((command) =>
+        command.action.kind === 'panel' ? [command.action.panel] : []
+      );
+      expect(new Set(opened).size).toBe(opened.length);
     });
   });
 

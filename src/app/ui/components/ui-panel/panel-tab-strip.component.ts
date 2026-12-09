@@ -24,6 +24,8 @@ export class PanelTabStripComponent {
   readonly active = input.required<number>();
   /** How far down the strip sits, which is wherever the title bar leaves off. */
   readonly top = input('28px');
+  /** How far in from the frame's left the row starts: past the head a panel docked in a band has at its left. */
+  readonly left = input('0px');
 
   readonly chose = output<number>();
   readonly closed = output<number>();

@@ -8921,6 +8921,7 @@
       "dockToolFold": "{{name}} 접기",
       "dockToolUnfold": "{{name}} 펼치기",
       "dockToolMenu": "{{name}} 메뉴",
+      "dockToolClose": "{{name}} 닫기",
       "hideTool": "숨기기"
     },
     "iconPicker": {

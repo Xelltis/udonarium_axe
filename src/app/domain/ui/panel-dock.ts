@@ -26,7 +26,7 @@ export const DOCK_EDGE_PX = 16;
  */
 export const DOCK_TOP_EDGE_PX = 4;
 
-/** The lowest a panel docked at the top or the bottom is drawn, in px, unless it is folded to its bar. */
+/** The lowest a panel docked at the top or the bottom is drawn, in px, unless it is folded to its head. */
 export const DOCK_BAND_LEAST_PX = 120;
 
 /** The lowest the table is left between the panels docked at the top and the bottom, in px. */
@@ -41,12 +41,6 @@ export const UNDOCK_PULL_PX = 6;
  * screen could hold.
  */
 export const DOCK_PLACE_MOST = 32;
-
-/** How high a docked panel folded to its bar is drawn in a column, in px: its title bar. */
-export const DOCK_FOLDED_PX = 28;
-
-/** How wide a docked panel folded to its bar is drawn in a band at the top or the bottom, in px. */
-export const DOCK_FOLDED_BAND_PX = DOCK_COLUMN_LEAST_PX;
 
 /**
  * How far the island each edge's docked panels and tools stand on is drawn in from the edge of the
@@ -64,6 +58,24 @@ export const DOCK_TOOL_HEAD_PX = 30;
 
 /** How wide the head of a docked tool is in a band at the top or the bottom, in px: standing at the tool's left. */
 export const DOCK_TOOL_HEAD_BAND_PX = 124;
+
+/**
+ * How high a docked panel folded to its head is drawn in a column, in px: its head, drawn as a
+ * docked tool's is (see `DOCK_TOOL_HEAD_PX`).
+ */
+export const DOCK_FOLDED_PX = DOCK_TOOL_HEAD_PX;
+
+/**
+ * How wide a docked panel folded to its head is drawn in a band at the top or the bottom, in px: its
+ * head standing alone, as a docked tool folded there is (see `DOCK_TOOL_HEAD_BAND_PX`).
+ */
+export const DOCK_FOLDED_BAND_PX = DOCK_TOOL_HEAD_BAND_PX;
+
+/**
+ * How high a band at the top or the bottom whose panels are all folded is drawn at the least, in px:
+ * as high as a head standing at a panel's left needs, its name on up to two lines over its buttons.
+ */
+export const DOCK_FOLDED_BAND_HIGH_PX = 60;
 
 /**
  * An edge of the screen panels are docked at: a column at the left or the right, running from the top
@@ -103,7 +115,7 @@ export function dockLeastAt(side: DockSide): number {
 }
 
 /**
- * What stands at a place of an edge, as its column or band draws it: a panel, folded to its bar
+ * What stands at a place of an edge, as its column or band draws it: a panel, folded to its head
  * (`true`) or not (`false`), or a tool, such as a toolbar or a clock, given as how far along the
  * edge it is laid out, in px: its height in a column, and its width in a band.
  */
@@ -265,8 +277,9 @@ export function withColumnWidth(columns: DockColumns, side: DockSide, width: num
 }
 
 /**
- * How high each band at the top and the bottom is drawn folded, every panel in it folded to its bar:
- * as high as the bar, or as the highest tool standing beside the bars; 0 for one that is not folded.
+ * How high each band at the top and the bottom is drawn folded, every panel in it folded to its head:
+ * as high as a head standing alone needs, or as the highest tool standing beside the heads; 0 for one
+ * that is not folded.
  */
 export interface FoldedBands {
   readonly top: number;
@@ -370,7 +383,7 @@ export function dockSlotLeastAt(side: DockSide): number {
   return isDockBand(side) ? DOCK_COLUMN_LEAST_PX : DOCK_SLOT_LEAST_PX;
 }
 
-/** How far along its edge a panel folded to its bar is drawn: its bar's height in a column, and as wide as a folded panel in a band. */
+/** How far along its edge a panel folded to its head is drawn: its head's height in a column, and its head's width in a band. */
 function foldedLengthAt(side: DockSide): number {
   return isDockBand(side) ? DOCK_FOLDED_BAND_PX : DOCK_FOLDED_PX;
 }
@@ -385,7 +398,7 @@ function heldLengthOf(side: DockSide, slot: DockSlot): number {
 /**
  * How far along an edge this long each thing standing at it is drawn, from the top of a column or
  * the left of a band (see `DockSlot`). A tool takes the length it is laid out at and a folded panel
- * its bar, in their order, whether the edge has room for them or not; the unfolded panels share the
+ * its head, in their order, whether the edge has room for them or not; the unfolded panels share the
  * rest by their shares (see `dockSharesOf`), none shorter than its least where the rest has room for
  * that (see `sharedLengths`). Where the tools and the folded panels leave the unfolded panels less
  * than their least, each is given its least all the same: the edge then runs on past its end, and
@@ -818,8 +831,8 @@ function fitColumns(asked: DockColumns, screenWidth: number, least: DockColumns)
 }
 
 /**
- * How high the bands asked for are drawn on a screen this high: a band folded to its bar as high as
- * the bar, and each other one at its height while the table keeps its least height between them. On
+ * How high the bands asked for are drawn on a screen this high: a band folded to its heads as high
+ * as they need, and each other one at its height while the table keeps its least height between them. On
  * a screen too low for that they shrink together, keeping the share each has of what they take, but
  * none lower than a band is drawn, the table then given what is left.
  */

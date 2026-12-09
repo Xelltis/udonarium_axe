@@ -63,4 +63,24 @@ describe('buildDockContextMenu', () => {
     entries[3].action?.();
     expect(done).toEqual(['move:bottom', 'hide']);
   });
+
+  it('offers what one docked offers of its own first, ruled off from its docking', () => {
+    const done: string[] = [];
+    const { held } = target('right', ['left', 'right'], {
+      moveTo: (side) => done.push(`move:${side}`),
+      own: [{ name: 'window', action: () => done.push('window') }],
+    });
+
+    const entries = buildDockContextMenu(held, t);
+    expect(entries.map((entry) => entry.name)).toEqual(['window', '', 'ui.panel.dockLeft', 'ui.panel.undock']);
+
+    entries[0].action?.();
+    expect(done).toEqual(['window']);
+  });
+
+  it('offers nothing of its own while it floats', () => {
+    const { held } = target(null, ['left'], { own: [{ name: 'window', action: () => undefined }] });
+
+    expect(buildDockContextMenu(held, t).map((entry) => entry.name)).toEqual(['ui.panel.dockLeft']);
+  });
 });

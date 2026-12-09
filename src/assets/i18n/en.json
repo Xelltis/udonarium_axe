@@ -8919,6 +8919,7 @@
       "dockToolFold": "Fold {{name}}",
       "dockToolUnfold": "Unfold {{name}}",
       "dockToolMenu": "{{name}} menu",
+      "dockToolClose": "Close {{name}}",
       "hideTool": "Hide"
     },
     "iconPicker": {

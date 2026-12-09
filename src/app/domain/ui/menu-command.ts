@@ -496,6 +496,20 @@ export function menuCommandOf(key: string): MenuCommand | null {
   return BY_KEY.get(key) ?? null;
 }
 
+const BY_PANEL: ReadonlyMap<string, MenuCommand> = new Map(
+  MENU_COMMANDS.flatMap((command) =>
+    command.action.kind === 'panel' ? [[command.action.panel, command] as const] : []
+  )
+);
+
+/**
+ * The command that opens the room panel by this name, or null for a panel no command opens: its mark
+ * and its name are the panel's own, as a docked panel's head draws them.
+ */
+export function panelCommandOf(name: string): MenuCommand | null {
+  return BY_PANEL.get(name) ?? null;
+}
+
 /** Whether a seat is offered this command at all. What it is not offered never draws and never runs. */
 export function isMenuCommandOffered(command: MenuCommand, seat: MenuSeat): boolean {
   return isAudienceOffered(command.audience, seat);

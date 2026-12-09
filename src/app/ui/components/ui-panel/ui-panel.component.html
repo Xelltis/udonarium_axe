@@ -86,7 +86,23 @@
     [style.-webkit-backdrop-filter]="isGhost ? 'none' : contentMinimized ? 'blur(8px)' : null"
     [style.display]="showsTitleBar ? '' : 'none'"
   >
-    @if (title !== menuTitle) {
+    @if (dockHead(); as head) {
+      <docked-tool-head
+        [icon]="head.icon"
+        [label]="head.label"
+        [text]="head.label ? null : activePanel().title"
+        [fullName]="activePanel().titleTooltip || activePanel().title"
+        [across]="head.across"
+        [first]="head.first"
+        [folded]="isMinimized()"
+        [foldable]="foldable()"
+        [closes]="true"
+        [controls]="activePanel().headerControls()"
+        (fold)="toggleMinimize()"
+        (menu)="openDockMenu($event)"
+        (closePressed)="close()"
+      />
+    } @else if (title !== menuTitle) {
       <div
         class="absolute top-0 right-0 flex h-7 items-center gap-0.5 px-1.5"
         data-testid="panel-controls"
@@ -115,20 +131,6 @@
                 (press)="control.press(activePanel())"
               />
             }
-          }
-          <!--
-            Shrunk to its content a panel is as narrow as what it holds, which leaves room for
-            the buttons and nothing else: the bar for fading it and the one for filling the
-            screen would both spill out of it. Docked, a panel is drawn whole and upright in its
-            column, and offers a way off it instead.
-          -->
-          @if (docking() && !isCompact()) {
-            <panel-bar-button
-              icon="picture_in_picture"
-              testId="panel-undock"
-              [label]="undockTitle"
-              (press)="undock()"
-            />
           }
           @if (!isCompact() && !contentMinimized) {
             @if (!docking()) {
@@ -184,14 +186,16 @@
         </div>
       </div>
     }
-    <div
-      class="block truncate"
-      [ngClass]="isCompact() ? 'min-w-0 flex-1 pr-11' : 'pr-38'"
-      [class.invisible]="contentMinimized || isGhost || showsTabs()"
-      [appTextTooltip]="activePanel().titleTooltip"
-    >
-      {{ activePanel().title }}
-    </div>
+    @if (!dockHead()) {
+      <div
+        class="block truncate"
+        [ngClass]="isCompact() ? 'min-w-0 flex-1 pr-11' : 'pr-38'"
+        [class.invisible]="contentMinimized || isGhost || showsTabs()"
+        [appTextTooltip]="activePanel().titleTooltip"
+      >
+        {{ activePanel().title }}
+      </div>
+    }
   </div>
   @if (activePanel().chatTab && chatPortraitComponent) {
     <ng-container
@@ -215,6 +219,7 @@
       [tabs]="tabLabels()"
       [active]="activeIndex()"
       [top]="barBottom()"
+      [left]="bodyLeft()"
       (chose)="selectTab($event)"
       (closed)="closeTabAt($event)"
       (grabbed)="onTabGrabbed($event)"

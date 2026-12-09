@@ -22,12 +22,12 @@ describe('DockedToolHeadComponent', () => {
     return fixture.nativeElement;
   }
 
-  function button(testId: 'docked-tool-fold' | 'docked-tool-menu'): HTMLButtonElement {
+  function button(testId: 'docked-tool-fold' | 'docked-tool-menu' | 'panel-close'): HTMLButtonElement {
     return host().querySelector(`[data-testid="${testId}"]`)!;
   }
 
   it('names the tool beside its mark, and its buttons for it', () => {
-    expect(host().querySelector('[data-testid="docked-tool-head-name"]')!.textContent).toBe('時計');
+    expect(host().querySelector('[data-testid="docked-tool-head-name"]')!.textContent!.trim()).toBe('時計');
     expect(host().querySelector('.material-icons')!.textContent).toBe('schedule');
     expect(button('docked-tool-fold').getAttribute('aria-label')).toBe('時計を畳む');
     expect(button('docked-tool-fold').getAttribute('aria-expanded')).toBe('true');
@@ -77,5 +77,68 @@ describe('DockedToolHeadComponent', () => {
 
     expect(host().classList).toContain('w-[124px]');
     expect(host().className).toContain('before:w-px');
+  });
+
+  it('draws no button to close it, as a tool is hidden from its menu', () => {
+    expect(button('panel-close')).toBeNull();
+  });
+
+  it('names a panel as its menu does, without the aside the menu goes on to say', () => {
+    fixture.componentRef.setInput('label', 'app.fab.objectList');
+    fixture.detectChanges();
+
+    expect(host().querySelector('[data-testid="docked-tool-head-name"]')!.textContent!.trim()).toBe('オブジェクト一覧');
+  });
+
+  it('names one no key names by what it is called, written out', () => {
+    fixture.componentRef.setInput('text', 'ゴブリン');
+    fixture.detectChanges();
+
+    expect(host().querySelector('[data-testid="docked-tool-head-name"]')!.textContent!.trim()).toBe('ゴブリン');
+    expect(button('docked-tool-fold').getAttribute('aria-label')).toBe('ゴブリンを畳む');
+  });
+
+  it('closes a panel from its head, and leaves the fold out while it may not be folded', () => {
+    let closed = 0;
+    fixture.componentRef.setInput('text', 'チャット');
+    fixture.componentRef.setInput('closes', true);
+    fixture.componentRef.setInput('foldable', false);
+    fixture.detectChanges();
+    fixture.componentInstance.closePressed.subscribe(() => closed++);
+
+    expect(button('docked-tool-fold')).toBeNull();
+    expect(button('panel-close').getAttribute('aria-label')).toBe('チャットを閉じる');
+    button('panel-close').click();
+    expect(closed).toBe(1);
+  });
+
+  it("draws a panel's own buttons for how it shows what it holds before its fold, the one in use marked", () => {
+    const pressed: string[] = [];
+    fixture.componentRef.setInput('controls', [
+      { icon: 'view_list', label: '一覧', active: true, press: () => pressed.push('list') },
+      { icon: 'grid_view', label: '格子', active: false, press: () => pressed.push('grid') },
+    ]);
+    fixture.detectChanges();
+
+    const buttons = [...host().querySelectorAll('button')];
+    expect(buttons.map((one) => one.getAttribute('aria-label'))).toEqual([
+      '一覧',
+      '格子',
+      '時計を畳む',
+      '時計のメニュー',
+    ]);
+    expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
+    buttons[1].click();
+    expect(pressed).toEqual(['grid']);
+  });
+
+  it('lets a name in a band run to two lines, and cuts one in a column short', () => {
+    const name = () => host().querySelector('[data-testid="docked-tool-head-name"]')!;
+    expect(name().classList).toContain('truncate');
+
+    fixture.componentRef.setInput('across', true);
+    fixture.detectChanges();
+
+    expect(name().classList).toContain('line-clamp-2');
   });
 });

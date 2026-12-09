@@ -18,14 +18,39 @@
   -webkit-backdrop-filter: none;
 }
 
-/* A docked panel's bar is drawn on the island too, ruled off from the panel's body by a faint line. Its
-   ground is written on the bar itself while the panel is folded, which this wins over. */
+/* A docked panel's bar is drawn on the island too, as the room its head stands in (the frame's
+   docked-tool-head, drawn as a docked tool's): a row over the panel in a column, and the band's whole
+   height at its left in a band, where the panel's body starts past it. Its ground is written on the bar
+   itself while the panel is folded, which this wins over. */
 [data-panel-docked] > [data-testid='panel-titlebar'] {
   border-radius: 0;
-  border-bottom-color: color-mix(in srgb, var(--ui-panel-border) 35%, transparent);
+  border-bottom-width: 0;
+  padding: 0;
   background: transparent !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+}
+
+[data-panel-docked='left'] > [data-testid='panel-titlebar'],
+[data-panel-docked='right'] > [data-testid='panel-titlebar'] {
+  height: 30px;
+}
+
+[data-panel-docked='top'] > [data-testid='panel-titlebar'],
+[data-panel-docked='bottom'] > [data-testid='panel-titlebar'] {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 124px;
+  height: auto;
+}
+
+/* The row of names of a docked frame holding several panels is drawn on the island under its head, ruled
+   off from the panel shown by a faint line. */
+[data-panel-docked] [role='tablist'] {
+  border-bottom-color: color-mix(in srgb, var(--ui-panel-border) 35%, transparent);
+  background: transparent;
 }
 
 /*

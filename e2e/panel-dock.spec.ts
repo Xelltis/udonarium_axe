@@ -9,6 +9,7 @@ import {
   openPanelFrom,
   openSeatDisplay,
   panelAtRest,
+  undockPanel,
   waitAppReady,
   whenAppReady,
 } from './helpers';
@@ -63,7 +64,7 @@ test.describe('docking a panel at an edge of the screen', () => {
     await expect.poll(async () => (await table.boundingBox())?.x).toBeCloseTo(docked.width, 0);
     await expect(band).toHaveCount(0);
 
-    await panel.getByTestId('panel-undock').click();
+    await undockPanel(panel);
 
     await expect.poll(async () => (await panel.boundingBox())?.x).toBeCloseTo(floating.x, 0);
     expect((await panel.boundingBox())!.width).toBeCloseTo(floating.width, 0);
@@ -102,7 +103,7 @@ test.describe('docking a panel at an edge of the screen', () => {
     await expect.poll(async () => (await chat.boundingBox())?.y).toBeCloseTo(third - 100, 0);
     expect((await setting.boundingBox())!.y).toBeCloseTo(height - third, 0);
 
-    await chat.getByTestId('panel-undock').click();
+    await undockPanel(chat);
 
     await expect.poll(async () => (await setting.boundingBox())?.y).toBeCloseTo(height / 2, 0);
     await expect(lines).toHaveCount(1);
@@ -138,7 +139,7 @@ test.describe('docking a panel at an edge of the screen', () => {
     await expect(list).toBeVisible();
     await expect(detail).toBeHidden();
 
-    await setting.getByTestId('panel-undock').click();
+    await undockPanel(setting);
 
     await expect(list).toBeVisible();
     await expect(detail).toBeVisible();
@@ -164,7 +165,7 @@ test.describe('docking a panel at an edge of the screen', () => {
     expect(docked.width).toBe(screen.width);
     await expect.poll(async () => (await table.boundingBox())?.height).toBeCloseTo(screen.height - high, 0);
 
-    await setting.getByTestId('panel-undock').click();
+    await undockPanel(setting);
 
     await expect.poll(async () => (await setting.boundingBox())?.y).toBeCloseTo(floating.y, 0);
     await expect.poll(async () => (await table.boundingBox())?.height).toBe(screen.height);
@@ -192,7 +193,7 @@ test.describe('docking a panel at an edge of the screen', () => {
     await expect.poll(async () => (await table.boundingBox())?.y).toBeCloseTo(band.height, 0);
     expect((await setting.boundingBox())!.height).toBe(screen.height);
 
-    await setting.getByTestId('panel-undock').click();
+    await undockPanel(setting);
     await carryTo(page, setting, { x: screen.width - 200, y: 2 });
 
     await expect.poll(async () => (await setting.boundingBox())?.y).toBe(0);
@@ -309,7 +310,7 @@ test.describe('docking a panel at an edge of the screen', () => {
     await layouts.getByTestId('panel-layout-keep').click();
     await expect(layouts.getByTestId('panel-layout-row')).toHaveCount(1);
 
-    await setting.getByTestId('panel-undock').click();
+    await undockPanel(setting);
     await expect.poll(async () => (await table.boundingBox())?.x).toBe(0);
 
     await layouts.getByTestId('panel-layout-apply').click();
@@ -341,7 +342,7 @@ test.describe('docking a panel at an edge of the screen', () => {
 
     await carryTo(page, chat, { x: width - 4, y: 300 });
     await expect.poll(rightEdge).toBe(width);
-    await expect(chat.getByTestId('panel-undock')).toBeVisible();
+    await expect(chat.getByTestId('docked-tool-head')).toBeVisible();
     const docked = (await chat.boundingBox())!;
 
     await loadAfresh();
@@ -350,11 +351,11 @@ test.describe('docking a panel at an edge of the screen', () => {
     expect((await chat.boundingBox())!.width).toBeCloseTo(docked.width, 0);
     expect((await chat.boundingBox())!.height).toBe(page.viewportSize()!.height);
 
-    await chat.getByTestId('panel-undock').click();
-    await expect(chat.getByTestId('panel-undock')).toHaveCount(0);
+    await undockPanel(chat);
+    await expect(chat.getByTestId('docked-tool-head')).toHaveCount(0);
     await loadAfresh();
 
-    await expect(chat.getByTestId('panel-undock')).toHaveCount(0);
+    await expect(chat.getByTestId('docked-tool-head')).toHaveCount(0);
     expect(await rightEdge()).toBeLessThan(width);
   });
 });

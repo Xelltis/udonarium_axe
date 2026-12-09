@@ -136,9 +136,10 @@ function isHost(frame: DockedFrame['frame']): frame is DockHost {
  * for it (see `dockLandingAt`). Which panels stand at an edge and in what order is read from the
  * frames themselves, so one that goes, however it goes, leaves the edge to the rest.
  *
- * A band whose panels are all folded is as high as their bars, or as its highest tool, and leaves
- * the table the rest. A column keeps an unfolded panel for as long as it holds one: a panel there is
- * folded only beside another that is not, and the first is unfolded again once none is.
+ * A panel is folded to its head as a tool is, and takes its head along the edge. A band whose panels
+ * are all folded is as high as a head needs, or as its highest tool, and leaves the table the rest. A
+ * column keeps an unfolded panel for as long as it holds one: a panel there is folded only beside
+ * another that is not, and the first is unfolded again once none is.
  */
 @Injectable({ providedIn: 'root' })
 export class PanelDocker implements PanelDockDriver {

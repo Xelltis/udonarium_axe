@@ -1,29 +1,61 @@
-<div class="flex min-w-0 items-center gap-[7px]" [class.flex-1]="!across()">
+@let name = text() ?? labelHead(label() | transloco);
+<div class="flex min-w-0 items-center gap-[7px]" [class.flex-1]="!across()" [appTextTooltip]="fullName()">
   <i class="material-icons shrink-0 text-[15px]! opacity-80" aria-hidden="true">{{ icon() }}</i>
-  <div class="min-w-0 truncate" data-testid="docked-tool-head-name">{{ label() | transloco }}</div>
+  <div
+    class="min-w-0"
+    [ngClass]="across() ? 'line-clamp-2 leading-[1.3] break-all whitespace-normal' : 'truncate'"
+    data-testid="docked-tool-head-name"
+  >
+    {{ name }}
+  </div>
 </div>
 <div class="flex shrink-0 items-center gap-0.5">
-  <button
-    type="button"
-    class="touch-target hover:bg-ui-hover inline-flex size-[22px] cursor-pointer items-center justify-center rounded-[7px] border-0 bg-transparent p-0 text-inherit opacity-55 transition-opacity hover:opacity-100"
-    data-testid="docked-tool-fold"
-    [attr.aria-expanded]="!folded()"
-    [attr.aria-label]="
-      (folded() ? 'ui.panel.dockToolUnfold' : 'ui.panel.dockToolFold') | transloco: { name: (label() | transloco) }
-    "
-    (click)="fold.emit()"
-  >
-    <i class="material-icons text-[17px]!" aria-hidden="true">{{ folded() ? 'expand_more' : 'expand_less' }}</i>
-  </button>
+  @for (control of controls(); track control.icon) {
+    <button
+      type="button"
+      [class]="buttonClass"
+      [class.text-ui-accent!]="control.active"
+      [class.opacity-100!]="control.active"
+      [title]="control.label"
+      [attr.aria-label]="control.label"
+      [attr.aria-pressed]="control.active"
+      (click)="control.press()"
+    >
+      <i class="material-icons text-[15px]!" aria-hidden="true">{{ control.icon }}</i>
+    </button>
+  }
+  @if (foldable()) {
+    <button
+      type="button"
+      [class]="buttonClass"
+      data-testid="docked-tool-fold"
+      [attr.aria-expanded]="!folded()"
+      [attr.aria-label]="(folded() ? 'ui.panel.dockToolUnfold' : 'ui.panel.dockToolFold') | transloco: { name }"
+      (click)="fold.emit()"
+    >
+      <i class="material-icons text-[17px]!" aria-hidden="true">{{ folded() ? 'expand_more' : 'expand_less' }}</i>
+    </button>
+  }
   <button
     #menuButton
     type="button"
-    class="touch-target hover:bg-ui-hover inline-flex size-[22px] cursor-pointer items-center justify-center rounded-[7px] border-0 bg-transparent p-0 text-inherit opacity-55 transition-opacity hover:opacity-100"
+    [class]="buttonClass"
     data-testid="docked-tool-menu"
     aria-haspopup="menu"
-    [attr.aria-label]="'ui.panel.dockToolMenu' | transloco: { name: (label() | transloco) }"
+    [attr.aria-label]="'ui.panel.dockToolMenu' | transloco: { name }"
     (click)="openMenu(menuButton)"
   >
     <i class="material-icons text-[17px]!" aria-hidden="true">more_horiz</i>
   </button>
+  @if (closes()) {
+    <button
+      type="button"
+      [class]="buttonClass"
+      data-testid="panel-close"
+      [attr.aria-label]="'ui.panel.dockToolClose' | transloco: { name }"
+      (click)="closePressed.emit()"
+    >
+      <i class="material-icons text-[17px]!" aria-hidden="true">close</i>
+    </button>
+  }
 </div>

@@ -474,7 +474,7 @@ describe('ToolDockDirective', () => {
       expect(tool().firstElementChild).toBe(head());
       expect(tool().getAttribute(DOCK_HEAD_ATTRIBUTE)).toBe('column');
       expect(tool().style.paddingTop).toBe('30px');
-      expect(head()!.querySelector('[data-testid="docked-tool-head-name"]')!.textContent).toBe('時計');
+      expect(head()!.querySelector('[data-testid="docked-tool-head-name"]')!.textContent!.trim()).toBe('時計');
 
       directives().toolDock.undock();
       fixture.detectChanges();

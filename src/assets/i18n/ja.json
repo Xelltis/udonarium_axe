@@ -8919,6 +8919,7 @@
       "dockToolFold": "{{name}}を畳む",
       "dockToolUnfold": "{{name}}を広げる",
       "dockToolMenu": "{{name}}のメニュー",
+      "dockToolClose": "{{name}}を閉じる",
       "hideTool": "隠す"
     },
     "iconPicker": {

@@ -9,6 +9,8 @@ import {
   DOCK_BAND_LEAST_PX,
   DOCK_COLUMN_LEAST_PX,
   DOCK_EDGE_PX,
+  DOCK_FOLDED_BAND_HIGH_PX,
+  DOCK_FOLDED_BAND_PX,
   DOCK_FOLDED_PX,
   DOCK_ISLAND_GAP_PX,
   DOCK_SLOT_LEAST_PX,
@@ -694,15 +696,16 @@ describe('PanelDocker', () => {
       expect(preview).toEqual({ left: GAP, top: GAP, width: ISLAND_WIDTH, height: 260 });
     });
 
-    it('may be folded alone, as high as its bar, leaving the table the rest, and unfolded again', () => {
+    it('may be folded alone to its head, as high as the head needs and as wide as it, leaving the table the rest, and unfolded again', () => {
       const top = docked('top', undefined, { left: 0, top: 0, width: 300, height: 260 });
       expect(docker.mayFold(top)).toBe(true);
 
       top.toggleMinimize();
       follow(top);
-      expect(dock.columns().top).toBe(DOCK_FOLDED_PX);
-      expect(top.drawn?.height).toBe(DOCK_FOLDED_PX);
-      expect(dock.tableRange().top).toBe(DOCK_FOLDED_PX + 2 * GAP);
+      expect(dock.columns().top).toBe(DOCK_FOLDED_BAND_HIGH_PX);
+      expect(top.drawn?.height).toBe(DOCK_FOLDED_BAND_HIGH_PX);
+      expect(top.drawn?.width).toBe(DOCK_FOLDED_BAND_PX);
+      expect(dock.tableRange().top).toBe(DOCK_FOLDED_BAND_HIGH_PX + 2 * GAP);
 
       top.toggleMinimize();
       follow(top);

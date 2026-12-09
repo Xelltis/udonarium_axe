@@ -534,6 +534,12 @@ export async function dragDockEdge(
   await page.mouse.up();
 }
 
+/** Takes a docked panel off its edge from the menu the button on its head opens, as a hand does. */
+export async function undockPanel(panel: Locator): Promise<void> {
+  await panel.getByTestId('docked-tool-menu').click();
+  await panel.page().locator('context-menu').getByText('ドッキング解除', { exact: true }).click();
+}
+
 /**
  * Opens the app on a phone and waits for the phone's shell, leaving the panel the app opens with
  * where it is.

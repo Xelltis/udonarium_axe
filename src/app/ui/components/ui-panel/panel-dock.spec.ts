@@ -185,6 +185,19 @@ describe('a panel docked at a side of the screen', () => {
     settle();
   }
 
+  /** Takes a docked frame off its edge from the menu the button on its head opens, as a hand does. */
+  function undockFromHead(frame: ComponentRef<UIPanelComponent>): void {
+    let entries: ContextMenuAction[] = [];
+    vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(((
+      _at: unknown,
+      actions: ContextMenuAction[]
+    ) => {
+      entries = actions;
+    }) as never);
+    (frame.location.nativeElement.querySelector('[data-testid="docked-tool-menu"]') as HTMLElement).click();
+    entries.find((entry) => entry.name === TestBed.inject(TRANSLATE_FN)('ui.panel.undock'))?.action?.();
+  }
+
   function dockedLeft(): ReturnType<typeof openFrame> {
     const opened = openFrame('Chat');
     carry(opened.frame, [{ x: 8, y: 300 }]);
@@ -345,8 +358,12 @@ describe('a panel docked at a side of the screen', () => {
         expect(drawnAt(frame)).toEqual({ ...DOCKED_LEFT, left: SCREEN.width - GAP - FLOATING.width });
 
         const docked = rightClick(frame);
-        expect(docked?.map((entry) => entry.name)).toEqual([t('ui.panel.undock')]);
-        docked?.[0].action?.();
+        expect(docked?.map((entry) => entry.name)).toEqual([
+          frame.instance.fullScreenTitle,
+          '',
+          ...['ui.panel.dockLeft', 'ui.panel.dockTop', 'ui.panel.dockBottom', 'ui.panel.undock'].map((key) => t(key)),
+        ]);
+        docked?.at(-1)?.action?.();
         settle();
 
         expect(frame.instance.docking()).toBeNull();
@@ -433,17 +450,41 @@ describe('a panel docked at a side of the screen', () => {
       expect(drawnAt(frame)).toEqual(FLOATING);
     });
 
-    it('goes back from the button on its bar to where it floated before it was docked, at that size', () => {
+    it('goes back from the menu its head opens to where it floated before it was docked, at that size, its bar drawn again', () => {
       const { frame } = dockedLeft();
-      const undock = () => frame.location.nativeElement.querySelector('[data-testid="panel-undock"]') as HTMLElement;
+      const head = () => frame.location.nativeElement.querySelector('[data-testid="docked-tool-head"]');
 
-      undock().click();
+      undockFromHead(frame);
       settle();
 
       expect(frame.instance.docking()).toBeNull();
       expect(drawnAt(frame)).toEqual(FLOATING);
       expect(dock.docked()).toBe(false);
-      expect(undock()).toBeNull();
+      expect(head()).toBeNull();
+      expect(frame.location.nativeElement.querySelector('[data-testid="panel-controls"]')).not.toBeNull();
+    });
+
+    it("moves to another edge from the menu its head opens, and offers there what the bar's buttons did", () => {
+      const { frame } = dockedLeft();
+      let entries: ContextMenuAction[] = [];
+      vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(((
+        _at: unknown,
+        actions: ContextMenuAction[]
+      ) => {
+        entries = actions;
+      }) as never);
+      const t = TestBed.inject(TRANSLATE_FN);
+
+      (frame.location.nativeElement.querySelector('[data-testid="docked-tool-menu"]') as HTMLElement).click();
+      expect(entries.map((entry) => entry.name)).toEqual([
+        frame.instance.fullScreenTitle,
+        '',
+        ...['ui.panel.dockRight', 'ui.panel.dockTop', 'ui.panel.dockBottom', 'ui.panel.undock'].map((key) => t(key)),
+      ]);
+      entries.find((entry) => entry.name === t('ui.panel.dockRight'))?.action?.();
+      settle();
+
+      expect(frame.instance.docking()?.spot.side).toBe('right');
     });
 
     it('takes its column with it as it is closed', () => {
@@ -469,7 +510,7 @@ describe('a panel docked at a side of the screen', () => {
   });
 
   describe('while docked', () => {
-    it('offers no fold, no fade and no turn, no edge to be resized by, and is drawn whole', () => {
+    it('is drawn with a head as a docked tool is, and alone in its column offers no fold, no fade and no turn, no edge to be resized by, and is drawn whole', () => {
       TestBed.inject(TabletopDisplayService).set({ panelRotationEnabled: true });
       const { frame, panel } = dockedLeft();
       frame.instance.setTransparency(80);
@@ -479,9 +520,10 @@ describe('a panel docked at a side of the screen', () => {
       );
       const resizable = host.debugElement.query(By.directive(ResizableDirective)).injector.get(ResizableDirective);
 
-      expect(icons).not.toContain('remove');
+      expect(frame.location.nativeElement.querySelector('[data-testid="docked-tool-head"]')).not.toBeNull();
+      expect(frame.location.nativeElement.querySelector('[data-testid="docked-tool-fold"]')).toBeNull();
       expect(icons).not.toContain('rotate_right');
-      expect(icons).toEqual(expect.arrayContaining(['picture_in_picture', 'fullscreen', 'close']));
+      expect(icons).toEqual(expect.arrayContaining(['more_horiz', 'close']));
       expect(frame.location.nativeElement.querySelector('[data-testid="panel-transparency"]')).toBeNull();
       expect(resizable.isDisable()).toBe(true);
       expect(element(frame).style.opacity).toBe('');
@@ -657,10 +699,9 @@ describe('a panel docked at a side of the screen', () => {
   });
 
   describe('two panels in one column', () => {
-    function icons(frame: ComponentRef<UIPanelComponent>): (string | undefined)[] {
-      return [...frame.location.nativeElement.querySelectorAll('.material-icons')].map((icon) =>
-        (icon as HTMLElement).textContent?.trim()
-      );
+    /** Whether the frame's head offers to fold it. */
+    function folds(frame: ComponentRef<UIPanelComponent>): boolean {
+      return frame.location.nativeElement.querySelector('[data-testid="docked-tool-fold"]') !== null;
     }
 
     /** Chat docked at the left, and the sheet docked over or under it, let go of at that height. */
@@ -717,9 +758,7 @@ describe('a panel docked at a side of the screen', () => {
 
     it('leaves the whole column to the panel left as the other is undocked, closed or turned see-through', () => {
       const undocked = sharedLeft(700);
-      (
-        undocked.sheet.frame.location.nativeElement.querySelector('[data-testid="panel-undock"]') as HTMLElement
-      ).click();
+      undockFromHead(undocked.sheet.frame);
       settle();
       expect(drawnAt(undocked.chat.frame)).toEqual(DOCKED_LEFT);
       undocked.chat.frame.instance.undock();
@@ -739,11 +778,11 @@ describe('a panel docked at a side of the screen', () => {
 
     it('offers the fold only to a panel sharing its column with one that is not folded, and gives that one the rest', () => {
       const alone = dockedLeft();
-      expect(icons(alone.frame)).not.toContain('remove');
+      expect(folds(alone.frame)).toBe(false);
       const sheet = openFrame('Sheet');
       carry(sheet.frame, [{ x: 8, y: 700 }]);
-      expect(icons(alone.frame)).toContain('remove');
-      expect(icons(sheet.frame)).toContain('remove');
+      expect(folds(alone.frame)).toBe(true);
+      expect(folds(sheet.frame)).toBe(true);
 
       alone.frame.instance.toggleMinimize();
       settle();
@@ -751,7 +790,7 @@ describe('a panel docked at a side of the screen', () => {
       expect(alone.frame.instance.isFolded()).toBe(true);
       expect(drawnAt(alone.frame)).toEqual(inLeftColumn(0, DOCK_FOLDED_PX));
       expect(drawnAt(sheet.frame)).toEqual(inLeftColumn(DOCK_FOLDED_PX, ISLAND_HEIGHT));
-      expect(icons(sheet.frame)).not.toContain('remove');
+      expect(folds(sheet.frame)).toBe(false);
       sheet.frame.instance.toggleMinimize();
       expect(sheet.frame.instance.isFolded()).toBe(false);
     });
@@ -766,7 +805,7 @@ describe('a panel docked at a side of the screen', () => {
 
       expect(chat.frame.instance.isFolded()).toBe(false);
       expect(drawnAt(chat.frame)).toEqual(DOCKED_LEFT);
-      expect(icons(chat.frame)).not.toContain('remove');
+      expect(folds(chat.frame)).toBe(false);
     });
 
     it('has every panel it holds say it is unfolded as it unfolds to fill the column, however the one beside it goes', () => {
@@ -964,9 +1003,8 @@ describe('a panel docked at a side of the screen', () => {
         corner: (turn, drawn) => pulledOffCorner(GRIP, PULLED_TO, DOCKED_LEFT, drawn, turn),
       },
       {
-        name: 'undocked from the button on its bar',
-        undock: ({ frame }) =>
-          (frame.location.nativeElement.querySelector('[data-testid="panel-undock"]') as HTMLElement).click(),
+        name: 'undocked from the menu its head opens',
+        undock: ({ frame }) => undockFromHead(frame),
         corner: () => ({ left: FLOATING.left, top: FLOATING.top }),
       },
       {

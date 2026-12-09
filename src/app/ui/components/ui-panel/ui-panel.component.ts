@@ -21,7 +21,7 @@ import {
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
-import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { type ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { KeyboardInsetService } from '@axe/application/ui/keyboard-inset.service';
 import { CARD_STACK_LIST_COMPONENT, CHAT_PORTRAIT_COMPONENT } from '@axe/application/ui/overlay-components';
 import {
@@ -44,9 +44,18 @@ import { SkinService } from '@axe/application/ui/skin.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { isDomNode, viewSizeOf } from '@axe/core/util/dom-node';
 import { observeSize } from '@axe/core/util/observe-size';
-import { type DockPlace, type DockSide, isDockBand, type PanelDocking } from '@axe/domain/ui/panel-dock';
+import { panelCommandOf } from '@axe/domain/ui/menu-command';
+import {
+  DOCK_TOOL_HEAD_BAND_PX,
+  DOCK_TOOL_HEAD_PX,
+  type DockPlace,
+  type DockSide,
+  isDockBand,
+  type PanelDocking,
+} from '@axe/domain/ui/panel-dock';
 import { samePanelPlace } from '@axe/domain/ui/panel-places';
 import { PANEL_BAR_PX } from '@axe/domain/ui/tool-spread';
+import { DockedToolHeadComponent } from '@axe/ui/components/docked-tool-head/docked-tool-head.component';
 import { holdLiveState } from '@axe/ui/components/ui-panel/live-state';
 import { PanelBarButtonComponent } from '@axe/ui/components/ui-panel/panel-bar-button.component';
 import {
@@ -75,6 +84,9 @@ const PANEL_FLOOR_OPACITY = 0.25;
 
 /** What a docked frame is taken hold of by: its title bar alone, which pulls it off its column. */
 const DOCKED_HANDLE = '[data-testid="panel-titlebar"]';
+
+/** The mark a docked panel's head wears where no command opens the panel, as a sheet: a window. */
+const DOCKED_PANEL_ICON = 'web_asset';
 
 /** How tall the row of names is, which the strip itself is drawn at (`h-7`). */
 const TAB_STRIP_HEIGHT_PX = 28;
@@ -119,6 +131,7 @@ export type { PanelTabHandle } from '@axe/ui/components/ui-panel/panel-tabs-hold
     TextTooltipDirective,
     PanelTabStripComponent,
     PanelBarButtonComponent,
+    DockedToolHeadComponent,
   ],
 })
 export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFrame, DockHost {
@@ -262,6 +275,25 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     const side = this.docking()?.spot.side;
     if (side === undefined || isDockBand(side)) return false;
     return this.dock.dockedFrames().filter((held) => held.spot.side === side && !isDockedTool(held.frame)).length < 2;
+  });
+
+  /**
+   * The head the frame is drawn with while it is docked, as a docked tool's (see
+   * `DockedToolHeadComponent`): the mark and the name of the command opening the panel it shows, or a
+   * window's mark and the panel's own title for one no command opens, as a sheet; over the frame in a
+   * column and at its left in a band, with a line before it unless it stands first at its edge. None
+   * while it floats, or fills a small screen.
+   */
+  protected readonly dockHead = computed(() => {
+    const side = this.docking()?.spot.side;
+    if (side === undefined || this.isCompact()) return null;
+    const command = panelCommandOf(this.activePanel().reopenName);
+    return {
+      icon: command?.icon ?? DOCKED_PANEL_ICON,
+      label: command?.labelKey ?? '',
+      across: isDockBand(side),
+      first: (this.dock.driver()?.placeOf(this) ?? 0) === 0,
+    };
   });
 
   /** What a press has to land on for the frame to be dragged: its title bar alone while it is docked. */
@@ -556,19 +588,42 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     if (!this.docking() && !this.mayDock()) return;
     event.preventDefault();
     event.stopPropagation();
-    const at = { ...this.pointerDeviceService.pointers[0] };
+    this.openDockMenu({ ...this.pointerDeviceService.pointers[0] });
+  }
+
+  /**
+   * Opens what may be done with the frame at a point (see `buildDockContextMenu`): from a right click
+   * on its bar, or from the button on the head it is docked with, hung from that button. Docked, it
+   * offers first what its head does not draw of the bar's buttons: those of whoever opened the panel,
+   * as taking it out to a window of its own, and filling the screen; then moving it to another edge,
+   * and taking it off its own. Floating, it offers the edges it may be docked at.
+   */
+  protected openDockMenu(at: { readonly x: number; readonly y: number }): void {
     this.dock.withDriver((driver) => {
+      const docking = this.docking();
       const entries = buildDockContextMenu(
         {
-          dockedAt: this.docking()?.spot.side ?? null,
+          dockedAt: docking?.spot.side ?? null,
           sides: driver && this.mayDock() ? driver.markedSides() : [],
           dockAt: (side) => this.dockAt(side),
           undock: () => this.undock(),
+          moveTo: (side) => docking && this.dockAt(side, docking.before),
+          own: this.dockedOwnEntries(),
         },
         this.t
       );
       if (entries.length > 0) this.contextMenu.open(at, entries, undefined, { forGuests: true });
     });
+  }
+
+  /** What a docked frame's menu offers of the bar's buttons its head does not draw (see `openDockMenu`). */
+  private dockedOwnEntries(): ContextMenuAction[] {
+    const panel = this.activePanel();
+    const controls = panel.panelControls().filter((control) => control.shown?.(panel) ?? true);
+    return [
+      ...controls.map((control) => ({ name: control.label, action: () => control.press(panel) })),
+      { name: this.fullScreenTitle, action: () => this.toggleFullScreen(), enabled: !this.isMinimized() },
+    ];
   }
 
   /** The box the frame floats at: the one it stood at before, for a frame docked at a side, and its box at rest otherwise. */
@@ -908,6 +963,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
       for (const [at, tab] of this.tabs().entries()) {
         tab.slot.setInput('padding', this.padding_);
         tab.slot.setInput('top', this.bodyTop());
+        tab.slot.setInput('left', this.bodyLeft());
         tab.slot.setInput('overflowVisible', this.overflowVisible());
         tab.slot.setInput('contentMinimized', this.contentMinimized);
         tab.slot.setInput('collapsed', this.bodyCollapsed());
@@ -1114,11 +1170,6 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   /** The translated label for the button that closes the panel. */
   get closeTitle(): string {
     return this.t('ui.panel.close');
-  }
-
-  /** The translated label for the button that takes a docked panel off its side. */
-  get undockTitle(): string {
-    return this.t('ui.panel.undock');
   }
 
   /** Whether the panel is drawn turned a quarter either way, so its width runs up the screen. */
@@ -1413,10 +1464,21 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     panel.style.top = `${this.top}px`;
   }
 
-  /** Where the title bar leaves off, which is where a row of names goes. */
+  /**
+   * Where the title bar leaves off, which is where a row of names goes: under the head of a frame
+   * docked in a column, and at the top of one docked in a band, whose head stands at its left.
+   */
   protected barBottom(): string {
     if (!this.showsTitleBar) return '0';
-    return this.isCompact() ? 'calc(2.75rem + env(safe-area-inset-top))' : '28px';
+    if (this.isCompact()) return 'calc(2.75rem + env(safe-area-inset-top))';
+    const head = this.dockHead();
+    if (head) return head.across ? '0' : `${DOCK_TOOL_HEAD_PX}px`;
+    return '28px';
+  }
+
+  /** How far in from the frame's left the body and the row of names start: past the head of a frame docked in a band. */
+  protected bodyLeft(): string {
+    return this.showsTitleBar && this.dockHead()?.across ? `${DOCK_TOOL_HEAD_BAND_PX}px` : '0px';
   }
 
   /**
