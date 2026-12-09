@@ -153,23 +153,20 @@ interface DockMark {
   readonly aimed: boolean;
 }
 
-/** Where the line and the grip of a separator lie, as classes put on each. */
-interface GripPlace {
-  readonly line: string;
-  readonly grip: string;
-}
-
-/** Where the line and the grip lie on a line between two panels, running down or across, and on each edge's strip. */
-const GRIP_PLACES: Readonly<Record<'down' | 'across' | DockSide, GripPlace>> = {
-  down: { line: 'inset-y-0 left-1/2 w-px -translate-x-1/2', grip: 'top-1/2 left-1/2 -translate-1/2' },
-  across: { line: 'inset-x-0 top-1/2 h-px -translate-y-1/2', grip: 'top-1/2 left-1/2 -translate-1/2' },
-  left: { line: 'inset-y-0 left-0 w-px -translate-x-1/2', grip: 'top-1/2 left-0 -translate-1/2' },
-  right: { line: 'inset-y-0 right-0 w-px translate-x-1/2', grip: 'top-1/2 right-0 translate-x-1/2 -translate-y-1/2' },
-  top: { line: 'inset-x-0 top-0 h-px -translate-y-1/2', grip: 'top-0 left-1/2 -translate-1/2' },
-  bottom: {
-    line: 'inset-x-0 bottom-0 h-px translate-y-1/2',
-    grip: 'bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2',
-  },
+/**
+ * Where the line of a separator lies in what is taken hold of, and how it is drawn at rest: at the
+ * middle of a line between two panels, running down or across, drawn thin; and at the side of an
+ * edge's strip that meets its island, along the island's straight side short of its rounded corners,
+ * drawn only while the pointer is over it or draws it (the classes the template gives every line).
+ */
+const LINE_PLACES: Readonly<Record<'down' | 'across' | DockSide, string>> = {
+  down: 'bg-ui-border-separator inset-y-0 left-1/2 w-px -translate-x-1/2 group-hover/separator:w-0.5 group-active/separator:w-0.5',
+  across:
+    'bg-ui-border-separator inset-x-0 top-1/2 h-px -translate-y-1/2 group-hover/separator:h-0.5 group-active/separator:h-0.5',
+  left: 'inset-y-4 left-0 w-0.5 -translate-x-1/2',
+  right: 'inset-y-4 right-0 w-0.5 translate-x-1/2',
+  top: 'inset-x-4 top-0 h-0.5 -translate-y-1/2',
+  bottom: 'inset-x-4 bottom-0 h-0.5 translate-y-1/2',
 };
 
 /** The arrow of the mark at each edge, pointing at it. */
@@ -250,15 +247,13 @@ export class PanelDockLayerComponent {
    */
   protected readonly grabWidth = 8;
   /**
-   * Where the line and the grip of a separator lie in what is taken hold of: at the middle of a line
-   * between two panels, running `down` or across, and at the side `at` of an edge's strip that meets
-   * its column or band, the grip half over the column or band.
+   * Where the line of a separator lies in what is taken hold of, and how it is drawn at rest: at the
+   * middle of a line between two panels, running `down` or across, and at the side `at` of an edge's
+   * strip that meets its column or band.
    */
-  protected gripPlaceOf(down: boolean, at: DockSide | undefined): GripPlace {
-    return GRIP_PLACES[at ?? (down ? 'down' : 'across')];
+  protected lineOf(down: boolean, at: DockSide | undefined): string {
+    return LINE_PLACES[at ?? (down ? 'down' : 'across')];
   }
-  /** The short strokes of the grip drawn at the middle of every edge and every line between two frames. */
-  protected readonly gripStrokes = [0, 1, 2];
 
   /** The band showing where the panel carried would land if let go of now; null while it would not. */
   protected readonly band = computed<DockBand | null>(() => {

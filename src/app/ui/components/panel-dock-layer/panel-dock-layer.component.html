@@ -113,25 +113,26 @@
   </div>
 }
 <!--
-  What every edge and every line between two docked frames is drawn with, whether or not the pointer
-  is over it: a thin line where it runs, and a grip of three short strokes at its middle, so that it
-  reads as something to draw before it is reached for. `down` is whether it runs from top to bottom,
-  and `at` where the line lies in what holds it (see `gripPlaceOf`). The grip takes the press that
-  starts a drag too, as it stands half off an edge's strip.
+  What every edge and every line between two docked frames is drawn with: a short bar at its middle,
+  drawn whether or not the pointer is over it, so that it reads as something to draw before it is
+  reached for, and a line along it. A line between two frames is drawn at rest; an edge's line is
+  drawn only while the pointer is over it or draws it, as the border of the island it stands beside is
+  the line between that island and the table. `down` is whether it runs from top to bottom, and `at`
+  the side of an edge (see `lineOf`).
 -->
 <ng-template #grip let-down let-at="at">
-  @let place = gripPlaceOf(down, at);
-  <span aria-hidden="true" class="bg-ui-border-separator pointer-events-none absolute" [ngClass]="place.line"></span>
+  <span
+    aria-hidden="true"
+    data-testid="panel-dock-line"
+    class="group-hover/separator:bg-ui-accent group-active/separator:bg-ui-accent pointer-events-none absolute transition-[background-color,width,height] duration-150"
+    [ngClass]="lineOf(down, at)"
+  ></span>
   <span
     aria-hidden="true"
     data-testid="panel-dock-grip"
-    class="border-ui-border-panel bg-ui-panel shadow-ui-sm absolute box-border flex items-center justify-center gap-0.5 rounded-full border border-solid"
-    [ngClass]="[down ? 'h-7 w-2.5 flex-row' : 'h-2.5 w-7 flex-col', place.grip]"
-  >
-    @for (stroke of gripStrokes; track stroke) {
-      <span class="bg-ui-muted shrink-0 rounded-full" [ngClass]="down ? 'h-3.5 w-px' : 'h-px w-3.5'"></span>
-    }
-  </span>
+    class="bg-ui-muted/40 group-hover/separator:bg-ui-accent group-active/separator:bg-ui-accent pointer-events-none absolute top-1/2 left-1/2 -translate-1/2 rounded-full transition-colors duration-150"
+    [ngClass]="down ? 'h-8 w-1' : 'h-1 w-8'"
+  ></span>
 </ng-template>
 @for (edge of edges(); track edge.side) {
   @if (edge.resizes && edge.across) {
@@ -139,7 +140,7 @@
       data-testid="panel-dock-edge"
       role="separator"
       aria-orientation="horizontal"
-      class="hover:bg-ui-accent/60 active:bg-ui-accent fixed cursor-row-resize touch-none transition-colors duration-150"
+      class="group/separator fixed cursor-row-resize touch-none"
       [style.left.px]="edge.from"
       [style.width.px]="edge.length"
       [style.height.px]="grabWidth"
@@ -161,7 +162,7 @@
       data-testid="panel-dock-edge"
       role="separator"
       aria-orientation="vertical"
-      class="hover:bg-ui-accent/60 active:bg-ui-accent fixed cursor-col-resize touch-none transition-colors duration-150"
+      class="group/separator fixed cursor-col-resize touch-none"
       [style.top.px]="edge.from"
       [style.height.px]="edge.length"
       [style.width.px]="grabWidth"
@@ -235,7 +236,7 @@
       data-testid="panel-dock-split"
       role="separator"
       aria-orientation="vertical"
-      class="hover:bg-ui-accent/60 active:bg-ui-accent fixed cursor-col-resize touch-none transition-colors duration-150"
+      class="group/separator fixed cursor-col-resize touch-none"
       [style.left.px]="split.left - grabWidth / 2"
       [style.width.px]="grabWidth"
       [style.top.px]="split.top"
@@ -256,7 +257,7 @@
       data-testid="panel-dock-split"
       role="separator"
       aria-orientation="horizontal"
-      class="hover:bg-ui-accent/60 active:bg-ui-accent fixed cursor-row-resize touch-none transition-colors duration-150"
+      class="group/separator fixed cursor-row-resize touch-none"
       [style.left.px]="split.left"
       [style.width.px]="split.width"
       [style.top.px]="split.top - grabWidth / 2"

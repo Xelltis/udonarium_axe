@@ -250,7 +250,7 @@ describe('PanelDockLayerComponent', () => {
     expect(edges()[0].getAttribute('aria-label')).toBe('ドッキングした列の幅');
   });
 
-  it('draws every edge and every line between two panels with a grip of three strokes before the pointer is over it, lying along it', () => {
+  it('draws every edge and every line between two panels with a short bar at its middle lying along it, before the pointer is over it', () => {
     dockedAt('left', 2);
     dockedAt('top', 2);
     fixture.detectChanges();
@@ -258,13 +258,25 @@ describe('PanelDockLayerComponent', () => {
       const grip = separator.querySelector<HTMLElement>('[data-testid="panel-dock-grip"]');
       return {
         down: separator.getAttribute('aria-orientation') === 'vertical',
-        strokes: grip?.children.length,
-        standing: grip?.classList.contains('flex-row'),
+        standing: grip?.classList.contains('h-8') && grip.classList.contains('w-1'),
+        lying: grip?.classList.contains('w-8') && grip.classList.contains('h-1'),
       };
     });
 
     expect(grips.length).toBe(4);
-    for (const grip of grips) expect(grip).toEqual({ down: grip.down, strokes: 3, standing: grip.down });
+    for (const grip of grips) expect(grip).toEqual({ down: grip.down, standing: grip.down, lying: !grip.down });
+  });
+
+  it('draws a line between two panels at rest, and leaves an edge to the border of its island until the pointer is over it', () => {
+    dockedAt('left', 2);
+    fixture.detectChanges();
+    const drawnAtRest = (separator: HTMLElement) =>
+      separator
+        .querySelector<HTMLElement>('[data-testid="panel-dock-line"]')
+        ?.classList.contains('bg-ui-border-separator');
+
+    expect(edges().map(drawnAtRest)).toEqual([false]);
+    expect(splits().map(drawnAtRest)).toEqual([true]);
   });
 
   describe('putting a column away', () => {
