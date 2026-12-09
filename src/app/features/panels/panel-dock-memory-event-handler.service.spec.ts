@@ -5,6 +5,7 @@ import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { type DockMemory, readDockMemory } from '@axe/domain/ui/dock-memory';
 import type { DockColumns, DockPlace, DockSide, PanelDocking } from '@axe/domain/ui/panel-dock';
+import { readToolsSettled } from '@axe/domain/ui/tool-homes';
 import { PanelDockMemoryEventHandlerService } from '@axe/features/panels/panel-dock-memory-event-handler.service';
 import { PanelLayoutStateService } from '@axe/features/panels/panel-layout-state.service';
 
@@ -128,6 +129,8 @@ describe('PanelDockMemoryEventHandlerService', () => {
 
   afterEach(() => {
     localStorage.removeItem(STORAGE_KEYS.dockMemory);
+    localStorage.removeItem(STORAGE_KEYS.toolsSettled);
+    localStorage.removeItem(STORAGE_KEYS.widgetLayout);
     TestBed.resetTestingModule();
   });
 
@@ -400,5 +403,89 @@ describe('PanelDockMemoryEventHandlerService', () => {
     TestBed.tick();
 
     expect(remembered().tools.compass).toEqual({ side: 'right', slot: 0 });
+  });
+  describe('a tool this browser has given no place yet', () => {
+    function settled(): string[] {
+      return [...readToolsSettled(localStorage.getItem(STORAGE_KEYS.toolsSettled))].sort();
+    }
+
+    function come(...names: string[]): FakeTool[] {
+      const made = names.map((name) => new FakeTool(name));
+      tools.update((now) => [...now, ...made]);
+      TestBed.tick();
+      return made;
+    }
+
+    it('is docked at its home edge as it first comes, among the others there in the order of their homes, whatever order they come in', async () => {
+      start();
+
+      const [compass] = come('compass');
+      const [clock] = come('clock');
+      const [gameClock, toolbar] = come('gameClock', 'plToolbar');
+      await Promise.resolve();
+      TestBed.tick();
+
+      expect([0, 1, 2].map((place) => driver.frameAt({ side: 'right', place }))).toEqual([gameClock, clock, compass]);
+      expect(driver.frameAt({ side: 'top', place: 0 })).toBe(toolbar);
+      expect(settled()).toEqual(['clock', 'compass', 'gameClock', 'plToolbar']);
+      expect(remembered().tools).toEqual({
+        gameClock: { side: 'right', slot: 0 },
+        clock: { side: 'right', slot: 1 },
+        compass: { side: 'right', slot: 2 },
+        plToolbar: { side: 'top', slot: 0 },
+      });
+    });
+
+    it('stays afloat once it was given its first place, as one taken off its edge afterwards', () => {
+      localStorage.setItem(STORAGE_KEYS.toolsSettled, JSON.stringify(['compass']));
+      start();
+
+      come('compass');
+
+      expect(driver.dock).not.toHaveBeenCalled();
+    });
+
+    it('stays afloat where a hand has moved it before, and is known as given its first place', () => {
+      localStorage.setItem(STORAGE_KEYS.widgetLayout, JSON.stringify({ compass: { left: 10, top: 20 } }));
+      start();
+
+      come('compass');
+
+      expect(driver.dock).not.toHaveBeenCalled();
+      expect(settled()).toEqual(['compass']);
+    });
+
+    it('floats as it comes where it has no home edge, and is known as given its first place', () => {
+      start();
+
+      come('renderStats');
+
+      expect(driver.dock).not.toHaveBeenCalled();
+      expect(settled()).toEqual(['renderStats']);
+    });
+
+    it('is given no place on a screen nothing may be docked on, and is docked home once something may', () => {
+      allowed.set(false);
+      start();
+      const [compass] = come('compass');
+
+      expect(settled()).toEqual([]);
+
+      allowed.set(true);
+      TestBed.tick();
+
+      expect(driver.dock).toHaveBeenCalledWith(compass, { side: 'right', place: 0 }, BOX);
+      expect(settled()).toEqual(['compass']);
+    });
+
+    it('is left where an arrangement of the windows brought back puts it, and known as given its first place', () => {
+      applying.set('arranged');
+      start();
+
+      come('compass');
+
+      expect(driver.dock).not.toHaveBeenCalled();
+      expect(settled()).toEqual(['compass']);
+    });
   });
 });

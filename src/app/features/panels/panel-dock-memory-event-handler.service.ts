@@ -8,6 +8,7 @@ import {
   isDockTool,
   type PanelDockDriver,
 } from '@axe/application/ui/panel-dock-driver';
+import { WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import {
@@ -27,6 +28,13 @@ import {
 import { columnWidthAt, DOCK_PLACE_MOST, dockLeastAt, type DockSide } from '@axe/domain/ui/panel-dock';
 import { isPanelLayoutPanel } from '@axe/domain/ui/panel-layout';
 import type { StandingRoomPanelName } from '@axe/domain/ui/room-panel';
+import {
+  readToolsSettled,
+  TOOL_HOME_MEMORY,
+  toolHomeOf,
+  type ToolsSettled,
+  writeToolsSettled,
+} from '@axe/domain/ui/tool-homes';
 import { PanelLayoutStateService } from '@axe/features/panels/panel-layout-state.service';
 
 /**
@@ -62,6 +70,13 @@ interface StandingTool {
  * as were remembered sharing it (see `dockSharesOf`), and evenly till then. A panel remembered in a
  * column or a band put away has it put away again as it is docked there.
  *
+ * A tool this browser has given no place yet is docked at its home edge as it first comes (see
+ * `TOOL_HOME_DOCKS`), among the others there as a tool remembered there is, unless a hand has moved
+ * it before (see `WidgetLayoutService`), and is then known as given its first place (see
+ * `ToolsSettled`), so that one taken off its edge afterwards stays where it floats. A tool come
+ * while an arrangement of the windows is brought back, or docked already, is given its first place
+ * as it stands.
+ *
  * While an arrangement of the windows is brought back, the arrangement says where everything
  * stands: nothing is docked again, and what stands is remembered once it is done. A panel taken
  * out to a window of its own is forgotten, as it comes back afloat. While nothing may be docked on
@@ -74,8 +89,10 @@ export class PanelDockMemoryEventHandlerService {
   private readonly dock = inject(PanelDockService);
   private readonly layouts = inject(PanelLayoutStateService);
   private readonly document = inject(DOCUMENT);
+  private readonly widgets = inject(WidgetLayoutService);
 
   private memory: DockMemory = readDockMemory(readLocal(STORAGE_KEYS.dockMemory));
+  private settled: ToolsSettled = readToolsSettled(readLocal(STORAGE_KEYS.toolsSettled));
   private lastPanels = new Set<PanelService>();
   private lastTools = new Set<DockTool>();
   /**
@@ -108,14 +125,20 @@ export class PanelDockMemoryEventHandlerService {
     const comeTools = tools.filter((one) => !this.lastTools.has(one.tool));
     this.lastPanels = new Set(panels.map((one) => one.panel));
     this.lastTools = new Set(tools.map((one) => one.tool));
+    const homing = new Set(
+      comeTools.filter((one) => !one.dock && this.goesHome(one.tool.toolName())).map((one) => one.tool)
+    );
+    this.settle(comeTools.map((one) => one.tool.toolName()));
     if (applying) return;
     const panelsBack = comePanels.flatMap((one) => {
       const kept = one.dock ? undefined : this.memory.panels[one.name];
       return kept ? [{ ...one, kept }] : [];
     });
     const toolsBack = comeTools.flatMap((one) => {
-      const kept = one.dock ? undefined : this.memory.tools[one.tool.toolName()];
-      return kept ? [{ ...one, kept }] : [];
+      const name = one.tool.toolName();
+      const home = homing.has(one.tool);
+      const kept = one.dock ? undefined : home ? toolHomeOf(name) : this.memory.tools[name];
+      return kept ? [{ ...one, kept, home }] : [];
     });
     for (const one of panelsBack) this.comingBack.add(one.panel);
     for (const one of toolsBack) this.comingBack.add(one.tool);
@@ -132,6 +155,27 @@ export class PanelDockMemoryEventHandlerService {
   }
 
   /**
+   * Whether a tool come is docked at its home edge: one with a home, remembered nowhere, given no
+   * first place in this browser yet, and never moved by a hand.
+   */
+  private goesHome(name: string): boolean {
+    return (
+      toolHomeOf(name) !== null &&
+      !Object.hasOwn(this.memory.tools, name) &&
+      !this.settled.has(name) &&
+      this.widgets.spotOf(name) === null
+    );
+  }
+
+  /** Knows the tools named as given their first place in this browser, and writes it down where that is news. */
+  private settle(names: readonly string[]): void {
+    const news = names.filter((name) => !this.settled.has(name));
+    if (news.length < 1) return;
+    this.settled = new Set([...this.settled, ...news]);
+    writeLocal(STORAGE_KEYS.toolsSettled, writeToolsSettled(this.settled));
+  }
+
+  /**
    * Docks the panels and tools come again where they were remembered as they came, once the docking
    * code is at hand: each among those docked at its side now as it was remembered among them
    * (`dockPlaceAmong`), whatever order they come in. Each is then seen as it stands, docked or not. A
@@ -139,33 +183,35 @@ export class PanelDockMemoryEventHandlerService {
    * whose column it joins as it is; tools standing there alone do not count, as their own width is not
    * the column's. A tool remembered folded to its head is folded so again. A frame come holding several
    * panels, as tabs, floats: each of them is remembered on its own, and may be remembered at another
-   * place.
+   * place. A tool docked at its home edge is placed among those there by the order of their homes
+   * (see `TOOL_HOME_MEMORY`).
    */
   private async bringBack(
     panels: readonly (StandingPanel & { readonly kept: KeptPanelDock })[],
-    tools: readonly (StandingTool & { readonly kept: KeptToolDock })[]
+    tools: readonly (StandingTool & { readonly kept: KeptToolDock; readonly home: boolean })[]
   ): Promise<void> {
     const driver = this.dock.driver() ?? (await this.dock.load());
     for (const { panel, frame, kept } of panels) {
       this.comingBack.delete(panel);
       if (!driver || frame.docking() || frame.heldPanels().length !== 1) continue;
       const asked = this.dock.holdsPanel(kept.side) ? this.dock.asked()[kept.side] : 0;
-      if (!frame.dockAt({ side: kept.side, place: this.placeAmong(driver, kept) })) continue;
+      if (!frame.dockAt({ side: kept.side, place: this.placeAmong(driver, this.memory, kept) })) continue;
       const width = asked > 0 ? asked : Math.max(dockLeastAt(kept.side), kept.columnWidth);
       driver.setColumn(kept.side, width, kept.shares);
       if (kept.stowed) this.dock.stow(kept.side);
     }
-    for (const { tool, kept } of tools) {
+    for (const { tool, kept, home } of tools) {
       this.comingBack.delete(tool);
       if (!driver || tool.docking() || !tool.mayDock()) continue;
-      if (!driver.dock(tool, { side: kept.side, place: this.placeAmong(driver, kept) }, tool.restingBox())) continue;
+      const place = this.placeAmong(driver, home ? TOOL_HOME_MEMORY : this.memory, kept);
+      if (!driver.dock(tool, { side: kept.side, place }, tool.restingBox())) continue;
       if (kept.folded) tool.foldToHead(true);
     }
   }
 
-  /** The place to dock one remembered at `kept` at, among those docked at its side now. */
-  private placeAmong(driver: PanelDockDriver, kept: KeptDockSpot): number {
-    return dockPlaceAmong(this.memory, kept.side, kept.slot, this.dockedAt(driver, kept.side));
+  /** The place to dock one remembered at `kept` at, among those docked at its side now, as the memory given places them. */
+  private placeAmong(driver: PanelDockDriver, memory: DockMemory, kept: KeptDockSpot): number {
+    return dockPlaceAmong(memory, kept.side, kept.slot, this.dockedAt(driver, kept.side));
   }
 
   /** Those docked at a side now, top first, each as it is told there; a frame of panels by one of them. */

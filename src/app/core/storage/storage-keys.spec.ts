@@ -84,6 +84,7 @@ describe('the keys the app keeps settings under in the browser', () => {
       topDownLook: 'axe.topDown.look',
       toolbars: 'ui-toolbars',
       toolbarScene: 'ui-toolbar-scene',
+      toolsSettled: 'ui-tools-settled',
       viewGather: 'ui-view-gather',
       viewMode: 'ui-view-mode',
       visualNovelSettings: 'vn-settings',

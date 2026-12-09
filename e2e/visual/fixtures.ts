@@ -47,6 +47,10 @@ export async function prepare(page: Page) {
     localStorage.setItem('ui-feature-guide-seen', 'seen');
     localStorage.setItem('ui-toolbar-scene', JSON.stringify({ scene: 'all', follows: false }));
     localStorage.setItem('ui-menu-state', JSON.stringify({ open: true, narrow: true, pinned: false }));
+    localStorage.setItem(
+      'ui-tools-settled',
+      '["clock","compass","connectionQuality","fab","gameClock","gmToolbar","handRail","hotbar","miniPlayer","plToolbar","placeDock","vote"]'
+    );
     localStorage.removeItem('ui-widget-layout');
   });
   await waitAppReady(page);

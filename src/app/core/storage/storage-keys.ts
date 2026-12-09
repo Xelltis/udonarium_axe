@@ -87,6 +87,7 @@ export const STORAGE_KEYS = {
   topDownLook: 'axe.topDown.look',
   toolbars: 'ui-toolbars',
   toolbarScene: 'ui-toolbar-scene',
+  toolsSettled: 'ui-tools-settled',
   viewGather: 'ui-view-gather',
   viewMode: 'ui-view-mode',
   visualNovelSettings: 'vn-settings',
