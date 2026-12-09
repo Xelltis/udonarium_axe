@@ -269,6 +269,32 @@ describe('ChatWindowComponent', () => {
     });
   });
 
+  describe('closing with a line half written', () => {
+    const inputOf = (shown: ComponentFixture<ChatWindowComponent>) =>
+      shown.debugElement.query(By.directive(ChatInputComponent)).componentInstance as ChatInputComponent;
+
+    async function opened(): Promise<ComponentFixture<ChatWindowComponent>> {
+      const shown = TestBed.createComponent(ChatWindowComponent);
+      shown.detectChanges();
+      await shown.whenStable();
+      return shown;
+    }
+
+    it('gives the line back to the next window opened on the tab, and only once', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      inputOf(fixture).text = 'まだ途中';
+      fixture.destroy();
+
+      const reopened = await opened();
+      expect(inputOf(reopened).text).toBe('まだ途中');
+      inputOf(reopened).text = '';
+      reopened.destroy();
+
+      expect(inputOf(await opened()).text).toBe('');
+    });
+  });
+
   describe('who is typing', () => {
     function log(): HTMLElement {
       return fixture.nativeElement.querySelector('[data-testid="chat-log-scroll"]') as HTMLElement;

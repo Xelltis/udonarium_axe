@@ -18,6 +18,7 @@ import { FormsModule } from '@angular/forms';
 import { AlarmService } from '@axe/application/alarm/alarm.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { ActiveChatTabService } from '@axe/application/chat/active-chat-tab.service';
+import { ChatDraftService } from '@axe/application/chat/chat-draft.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
@@ -118,6 +119,7 @@ const STREAM_CONTROL_ICON = 'forum';
 export class ChatWindowComponent {
   chatMessageService = inject(ChatMessageService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly drafts = inject(ChatDraftService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly panelService = inject(PanelService);
   private readonly roomPanels = inject(RoomPanelService);
@@ -584,6 +586,7 @@ export class ChatWindowComponent {
       },
     });
     afterNextRender(() => {
+      this.takeDraftBack();
       queueMicrotask(() => this.scrollToBottom(true));
       if (this.panelService.scrollablePanel) {
         this.scrollListener = () => this.onScrollPositionChange();
@@ -592,12 +595,24 @@ export class ChatWindowComponent {
     });
     this.panelService.activated$.subscribe(() => this.onPanelShown(), this.destroyRef);
     this.destroyRef.onDestroy(() => {
+      this.drafts.keep(this.chatTabidentifier, this.typed());
       this.paletteLines.cancel();
       this.stopListeningForSearch();
       if (this.scrollListener && this.panelService.scrollablePanel) {
         this.panelService.scrollablePanel.removeEventListener('scroll', this.scrollListener);
       }
     });
+  }
+
+  /**
+   * Puts back in the input the line a window showing the same tab was closed with half written
+   * (see `ChatDraftService`), unless something is in it already.
+   */
+  private takeDraftBack(): void {
+    const input = this.chatInput();
+    if (!input || input.text) return;
+    const draft = this.drafts.take(this.chatTabidentifier);
+    if (draft) input.text = draft;
   }
 
   /**
