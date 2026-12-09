@@ -22,7 +22,7 @@ import {
   dockMarkBox,
   pulledOffCorner,
 } from '@axe/domain/ui/panel-dock';
-import { DOCKING_PROVIDERS, dockingAtHand } from '@axe/testing/docked-stand-ins';
+import { DOCKING_PROVIDERS, dockingAtHand, dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { PanelDocker, STOWED_ATTRIBUTE } from '@axe/ui/components/panel-dock-layer/panel-docker';
 import { UIPanelComponent } from '@axe/ui/components/ui-panel/ui-panel.component';
@@ -1069,6 +1069,55 @@ describe('a panel docked at a side of the screen', () => {
 
       expect(opened.frame.instance.docking()?.spot.side).toBe('left');
       expect(drawnAt(opened.frame)).toEqual(DOCKED_LEFT);
+    });
+  });
+
+  describe('a frame floating beside what is docked', () => {
+    it('opens where it is asked in the table’s part of the screen, drawn in off a column docked there', () => {
+      dockStandIns({ left: 300 });
+      settle();
+
+      const { frame } = openFrame('memo', { left: 80, top: 100, width: 360, height: 420 });
+
+      expect(dock.tableRange().left).toBe(300 + 2 * GAP);
+      expect(drawnAt(frame)).toEqual({ left: 300 + 2 * GAP, top: 100, width: 360, height: 420 });
+    });
+
+    it('is drawn in as a column is docked over where it stands, and back there once the column goes', () => {
+      const { frame } = openFrame('memo');
+
+      dockStandIns({ right: 600 });
+      settle();
+
+      const range = dock.tableRange();
+      expect(drawnAt(frame).left).toBe(range.right - FLOATING.width);
+
+      dockStandIns({});
+      settle();
+
+      expect(drawnAt(frame)).toEqual(FLOATING);
+    });
+
+    it('stays where something has moved it since it was drawn in, once the column goes', () => {
+      const { frame } = openFrame('memo');
+      dockStandIns({ right: 600 });
+      settle();
+      const moved = { ...FLOATING, left: 240 };
+      frame.instance.applyPanelBox(element(frame), moved.left, moved.top, moved.width, moved.height);
+
+      dockStandIns({});
+      settle();
+
+      expect(drawnAt(frame)).toEqual(moved);
+    });
+
+    it('keeps its bar in the table’s part of the screen where it is larger than that', () => {
+      dockStandIns({ top: 200, bottom: 200 });
+      settle();
+
+      const { frame } = openFrame('memo', { left: 400, top: 20, width: 360, height: 700 });
+
+      expect(drawnAt(frame).top).toBe(dock.tableRange().top);
     });
   });
 

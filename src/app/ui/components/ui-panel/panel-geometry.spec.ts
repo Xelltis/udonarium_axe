@@ -1,4 +1,10 @@
-import { fullScreenBox, leastSizeCorrection, viewportShift } from '@axe/ui/components/ui-panel/panel-geometry';
+import {
+  dockedFence,
+  fenceShift,
+  fullScreenBox,
+  leastSizeCorrection,
+  viewportShift,
+} from '@axe/ui/components/ui-panel/panel-geometry';
 
 describe('fullScreenBox()', () => {
   it('fills the window from its corner', () => {
@@ -36,6 +42,38 @@ describe('viewportShift()', () => {
 
   it('centres a panel larger than the window', () => {
     expect(viewportShift(rect(100, 50, 1400, 900), view)).toEqual({ x: -300, y: -200 });
+  });
+});
+
+describe('fenceShift()', () => {
+  function rect(left: number, top: number, width: number, height: number) {
+    return { left, top, width, height, right: left + width, bottom: top + height };
+  }
+
+  const table = { left: 176, top: 62, right: 1124, bottom: 892 };
+  const docked = dockedFence(table, { left: 160, top: 46, right: 300, bottom: 82 });
+
+  it('leaves a panel within the fence where it is', () => {
+    expect(fenceShift(rect(300, 100, 400, 300), docked)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('brings a panel over the docked edges near the corner of the window back within them', () => {
+    expect(fenceShift(rect(80, 10, 420, 300), docked)).toEqual({ x: 96, y: 52 });
+  });
+
+  it('brings a panel over the far docked edges back to them', () => {
+    expect(fenceShift(rect(900, 700, 400, 300), docked)).toEqual({ x: -176, y: -108 });
+  });
+
+  it('brings the left and the top of a panel larger than the room between the docked edges to theirs, its bar within them', () => {
+    expect(fenceShift(rect(300, 200, 1000, 900), docked)).toEqual({ x: -124, y: -138 });
+  });
+
+  it('leaves a panel hanging past the edge of the window where nothing is docked', () => {
+    const leftOnly = dockedFence(table, { left: 160, top: 0, right: 0, bottom: 0 });
+
+    expect(fenceShift(rect(1000, 700, 400, 300), leftOnly)).toEqual({ x: 0, y: 0 });
+    expect(fenceShift(rect(100, -20, 400, 300), leftOnly)).toEqual({ x: 76, y: 0 });
   });
 });
 

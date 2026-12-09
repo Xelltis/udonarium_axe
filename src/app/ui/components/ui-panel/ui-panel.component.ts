@@ -1,4 +1,4 @@
-import { NgClass, NgComponentOutlet } from '@angular/common';
+import { DOCUMENT, NgClass, NgComponentOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -48,7 +48,13 @@ import { type DockPlace, type DockSide, isDockBand, type PanelDocking } from '@a
 import { samePanelPlace } from '@axe/domain/ui/panel-places';
 import { holdLiveState } from '@axe/ui/components/ui-panel/live-state';
 import { PanelBarButtonComponent } from '@axe/ui/components/ui-panel/panel-bar-button.component';
-import { fullScreenBox, leastSizeCorrection, viewportShift } from '@axe/ui/components/ui-panel/panel-geometry';
+import {
+  dockedFence,
+  fenceShift,
+  fullScreenBox,
+  leastSizeCorrection,
+  viewportShift,
+} from '@axe/ui/components/ui-panel/panel-geometry';
 import { PanelTabSlotComponent } from '@axe/ui/components/ui-panel/panel-tab-slot.component';
 import { PanelTabStripComponent } from '@axe/ui/components/ui-panel/panel-tab-strip.component';
 import {
@@ -122,6 +128,15 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   private readonly dock = inject(PanelDockService);
   private readonly places = inject(ScreenPlacesService);
   private readonly contextMenu = inject(ContextMenuService);
+  private readonly document = inject(DOCUMENT);
+
+  /**
+   * Where the frame stood before it was drawn in to the table's part of the screen (see
+   * `keepToTable`), to go back to once it may; null while it stands where it was put.
+   */
+  private stoodOffTable: { left: number; top: number } | null = null;
+  /** Where the frame was last drawn in to, to tell it from where something has moved it since. */
+  private drawnInAt: { left: number; top: number } | null = null;
   private readonly t = inject(TRANSLATE_FN);
 
   readonly isCompact = this.viewport.isCompact;
@@ -660,8 +675,12 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
       this.dismissFrame();
       return;
     }
-    if (landing.dock) this.dockAt(landing.dock, from ?? undefined);
-    else if (grabbed && !samePanelPlace(grabbed, this.restingBox())) this.places.noteSettled(this);
+    if (landing.dock) {
+      this.dockAt(landing.dock, from ?? undefined);
+      return;
+    }
+    this.keepToTable();
+    if (grabbed && !samePanelPlace(grabbed, this.restingBox())) this.places.noteSettled(this);
   }
 
   /** Forgets where the drag under way began, and draws a frame still docked back where it is docked. */
@@ -902,6 +921,50 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     this.destroyRef.onDestroy(this.dock.register(this));
     effect(() => this.dock.driver()?.follow(this));
     effect(() => this.restack());
+    effect((onCleanup) => {
+      this.dock.tableRange();
+      if (this.docking() || this.isFullScreen() || this.isCompact()) return;
+      const pending = afterNextRender({ write: () => this.keepToTable() }, { injector: this.injector });
+      onCleanup(() => pending.destroy());
+    });
+  }
+
+  /**
+   * Draws a floating frame in to the table's part of the screen, off the columns and the bands
+   * docked at its edges (see `dockedFence`), as it opens, as it is let go of, and as what is docked
+   * changes, and draws it back where it stood once they leave it room there, unless something has
+   * moved it from where it was drawn in the meantime. It is measured as it is laid out, by the numbers
+   * written for it where nothing is, and not as it is drawn: one just opened is still flying in, drawn
+   * smaller than it will stand. A frame docked, filling the screen or standing in a window of its own
+   * is left alone.
+   */
+  private keepToTable(): void {
+    if (this.docking() || this.isFullScreen() || this.isCompact()) return;
+    const panel = this.draggablePanel().nativeElement;
+    if (panel.ownerDocument !== this.document) return;
+    const now = { left: this.left, top: this.top };
+    const drawnIn = this.drawnInAt;
+    if (!drawnIn || drawnIn.left !== now.left || drawnIn.top !== now.top) this.stoodOffTable = null;
+    const from = this.stoodOffTable ?? now;
+    const laidWidth = panel.offsetWidth || this.width;
+    const laidHeight = panel.offsetHeight || this.height;
+    const width = this.isSideways ? laidHeight : laidWidth;
+    const height = this.isSideways ? laidWidth : laidHeight;
+    const left = from.left + (laidWidth - width) / 2;
+    const top = from.top + (laidHeight - height) / 2;
+    const shift = fenceShift(
+      { left, top, right: left + width, bottom: top + height, width, height },
+      dockedFence(this.dock.tableRange(), this.dock.columns())
+    );
+    const to = { left: from.left + shift.x, top: from.top + shift.y };
+    const drawnBack = shift.x === 0 && shift.y === 0;
+    this.stoodOffTable = drawnBack ? null : from;
+    this.drawnInAt = drawnBack ? null : to;
+    if (to.left === now.left && to.top === now.top) return;
+    this.left = to.left;
+    this.top = to.top;
+    panel.style.left = `${to.left}px`;
+    panel.style.top = `${to.top}px`;
   }
 
   /**
