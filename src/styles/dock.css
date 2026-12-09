@@ -19,9 +19,10 @@
 }
 
 /* A docked panel's bar is drawn on the island too, as the room its head stands in (the frame's
-   docked-tool-head, drawn as a docked tool's): a row over the panel in a column, and the band's whole
-   height at its left in a band, where the panel's body starts past it. Its ground is written on the bar
-   itself while the panel is folded, which this wins over. */
+   docked-tool-head, drawn as a docked tool's): a row over the panel, in a column and in a band alike.
+   A panel folded in a band (marked data-panel-folded) is a card in the band's row of tools, and its bar
+   is the whole of it. Its ground is written on the bar itself while the panel is folded, which this
+   wins over. */
 [data-panel-docked] > [data-testid='panel-titlebar'] {
   border-radius: 0;
   border-bottom-width: 0;
@@ -31,19 +32,13 @@
   -webkit-backdrop-filter: none !important;
 }
 
-[data-panel-docked='left'] > [data-testid='panel-titlebar'],
-[data-panel-docked='right'] > [data-testid='panel-titlebar'] {
+[data-panel-docked] > [data-testid='panel-titlebar'] {
   height: 30px;
 }
 
-[data-panel-docked='top'] > [data-testid='panel-titlebar'],
-[data-panel-docked='bottom'] > [data-testid='panel-titlebar'] {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 124px;
-  height: auto;
+[data-panel-docked='top'][data-panel-folded] > [data-testid='panel-titlebar'],
+[data-panel-docked='bottom'][data-panel-folded] > [data-testid='panel-titlebar'] {
+  height: 100%;
 }
 
 /* The row of names of a docked frame holding several panels (the frame's tab strip, marked

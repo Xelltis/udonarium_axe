@@ -41,8 +41,6 @@ import { PanelBody } from '@axe/ui/components/ui-panel/panel-body';
 export class PanelTabSlotComponent implements PanelBody {
   readonly padding = input('8px');
   readonly top = input('28px');
-  /** How far in from the frame's left the body starts: past the head a panel docked in a band has at its left. */
-  readonly left = input('0px');
   readonly overflowVisible = input(false);
   readonly contentMinimized = input(false);
   /** Whether this is the panel its frame is showing. The others are kept, not taken down. */

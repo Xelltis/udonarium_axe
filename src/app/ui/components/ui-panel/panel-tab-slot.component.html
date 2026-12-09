@@ -6,8 +6,6 @@
   [ngStyle]="{
     padding: padding(),
     top: top(),
-    left: left() === '0px' ? undefined : left(),
-    width: left() === '0px' ? undefined : 'calc(100% - ' + left() + ')',
     overflow: overflowVisible() || contentMinimized() ? 'visible' : undefined,
   }"
   [style.display]="active() && !collapsed() ? null : 'none'"

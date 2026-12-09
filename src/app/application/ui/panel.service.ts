@@ -8,6 +8,7 @@ import {
   reflectComponentType,
   Signal,
   signal,
+  TemplateRef,
   Type,
   untracked,
   ViewContainerRef,
@@ -46,7 +47,10 @@ export interface PanelHeaderControl {
   icon: string;
   label: string;
   active: boolean;
-  press: () => void;
+  /** How many of what it opens there are, counted on it, as the marks on lines; none drawn where left out or 0. */
+  count?: number;
+  /** Does what it is for, handed the button pressed, from whose foot what it opens may hang. */
+  press: (button?: HTMLElement) => void;
 }
 
 /**
@@ -406,6 +410,18 @@ export class PanelService {
   }
   /** Buttons the content put in the title bar, beside the ones every panel wears. */
   readonly headerControls = signal<readonly PanelHeaderControl[]>([]);
+
+  /**
+   * How many things the content holds that the local user has not seen yet, as lines arrived in a
+   * chat: counted on the head the frame is drawn with while it is docked, folded or not. None by default.
+   */
+  readonly unseen = signal(0);
+
+  /**
+   * What the content draws in the head the frame is drawn with while it is docked, between its name
+   * and its buttons, as the tabs of a chat: none by default, and none while the frame is folded.
+   */
+  readonly headContent = signal<TemplateRef<unknown> | null>(null);
 
   /**
    * Controls put there by whatever opened the panel, rather than by what it is showing.

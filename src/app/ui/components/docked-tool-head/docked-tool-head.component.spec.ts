@@ -1,6 +1,19 @@
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { DockedToolHeadComponent } from '@axe/ui/components/docked-tool-head/docked-tool-head.component';
+
+/** A panel's head holding what the panel draws there, as the tabs of a chat, folded as told. */
+@Component({
+  selector: 'test-head-holder',
+  template: `<ng-template #tabs><span data-testid="own-tabs">メイン</span></ng-template>
+    <docked-tool-head icon="forum" text="チャット" [content]="tabs" [folded]="folded()" [card]="folded()" />`,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DockedToolHeadComponent],
+})
+class HeadHolderComponent {
+  readonly folded = signal(false);
+}
 
 describe('DockedToolHeadComponent', () => {
   let fixture: ComponentFixture<DockedToolHeadComponent>;
@@ -130,6 +143,63 @@ describe('DockedToolHeadComponent', () => {
     expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
     buttons[1].click();
     expect(pressed).toEqual(['grid']);
+  });
+
+  it('draws a panel folded in a band as a card of its mark, name and buttons, without its own buttons', () => {
+    fixture.componentRef.setInput('text', 'チャット');
+    fixture.componentRef.setInput('closes', true);
+    fixture.componentRef.setInput('folded', true);
+    fixture.componentRef.setInput('card', true);
+    fixture.componentRef.setInput('controls', [{ icon: 'search', label: '検索', active: false, press: () => {} }]);
+    fixture.detectChanges();
+
+    expect(host().classList).toContain('inset-1');
+    expect(host().classList).toContain('rounded-[8px]');
+    expect(host().classList).not.toContain('h-[30px]');
+    expect([...host().querySelectorAll('button')].map((one) => one.getAttribute('aria-label'))).toEqual([
+      'チャットを広げる',
+      'チャットのメニュー',
+      'チャットを閉じる',
+    ]);
+  });
+
+  it('unfolds what is folded as its name is pressed, and asks nothing of one open', () => {
+    let asked = 0;
+    fixture.componentInstance.fold.subscribe(() => asked++);
+    const title = () => host().querySelector<HTMLElement>('[data-testid="docked-tool-head-title"]')!;
+
+    title().click();
+    expect(asked).toBe(0);
+
+    fixture.componentRef.setInput('folded', true);
+    fixture.detectChanges();
+    title().click();
+
+    expect(asked).toBe(1);
+    expect(title().classList).toContain('cursor-pointer');
+  });
+
+  it('counts what has not been seen after the name, and draws no count for none', () => {
+    const badge = () => host().querySelector('[data-testid="docked-tool-head-badge"]');
+    expect(badge()).toBeNull();
+
+    fixture.componentRef.setInput('badge', 3);
+    fixture.detectChanges();
+
+    expect(badge()!.textContent!.trim()).toBe('3');
+  });
+
+  it('draws what a panel puts in its head between its name and its buttons, and none in the card it is folded to', () => {
+    const holder = TestBed.createComponent(HeadHolderComponent);
+    holder.detectChanges();
+    const own = () => (holder.nativeElement as HTMLElement).querySelector('[data-testid="own-tabs"]');
+
+    expect(own()!.closest('[data-testid="docked-tool-head-content"]')).not.toBeNull();
+
+    holder.componentInstance.folded.set(true);
+    holder.detectChanges();
+
+    expect(own()).toBeNull();
   });
 
   it('lets a name in a band run to two lines, and cuts one in a column short', () => {

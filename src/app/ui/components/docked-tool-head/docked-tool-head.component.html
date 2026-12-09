@@ -1,5 +1,13 @@
 @let name = text() ?? labelHead(label() | transloco);
-<div class="flex min-w-0 items-center gap-[7px]" [class.flex-1]="!across()" [appTextTooltip]="fullName()">
+@let shownContent = card() ? null : content();
+<div
+  class="flex min-w-0 items-center gap-1.75"
+  data-testid="docked-tool-head-title"
+  [ngClass]="shownContent ? 'max-w-[40%] shrink-0' : across() ? '' : 'flex-1'"
+  [class.cursor-pointer]="folded()"
+  [appTextTooltip]="fullName()"
+  (click)="pressName()"
+>
   <i class="material-icons shrink-0 text-[15px]! opacity-80" aria-hidden="true">{{ icon() }}</i>
   <div
     class="min-w-0"
@@ -8,21 +16,40 @@
   >
     {{ name }}
   </div>
+  @if (badge() > 0) {
+    <badge class="shrink-0" data-testid="docked-tool-head-badge" [count]="badge()"></badge>
+  }
 </div>
+@if (shownContent) {
+  <div class="flex h-full min-w-0 flex-1 items-center" data-testid="docked-tool-head-content">
+    <ng-container [ngTemplateOutlet]="shownContent" />
+  </div>
+}
 <div class="flex shrink-0 items-center gap-0.5">
-  @for (control of controls(); track control.icon) {
-    <button
-      type="button"
-      [class]="buttonClass"
-      [class.text-ui-accent!]="control.active"
-      [class.opacity-100!]="control.active"
-      [title]="control.label"
-      [attr.aria-label]="control.label"
-      [attr.aria-pressed]="control.active"
-      (click)="control.press()"
-    >
-      <i class="material-icons text-[15px]!" aria-hidden="true">{{ control.icon }}</i>
-    </button>
+  @if (!card()) {
+    @for (control of controls(); track control.icon) {
+      <button
+        #controlButton
+        type="button"
+        class="relative"
+        [class]="buttonClass"
+        [class.text-ui-accent!]="control.active"
+        [class.opacity-100!]="control.active"
+        [title]="control.label"
+        [attr.aria-label]="control.label"
+        [attr.aria-pressed]="control.active"
+        (click)="control.press(controlButton)"
+      >
+        <i class="material-icons text-[15px]!" aria-hidden="true">{{ control.icon }}</i>
+        @if (control.count) {
+          <span
+            class="text-ui-dim pointer-events-none absolute -top-0.5 -right-0.5 text-[9px] leading-none font-normal tabular-nums"
+            data-testid="docked-tool-head-count"
+            >{{ control.count }}</span
+          >
+        }
+      </button>
+    }
   }
   @if (foldable()) {
     <button

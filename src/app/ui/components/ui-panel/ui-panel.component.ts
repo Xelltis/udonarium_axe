@@ -46,7 +46,6 @@ import { isDomNode, viewSizeOf } from '@axe/core/util/dom-node';
 import { observeSize } from '@axe/core/util/observe-size';
 import { panelCommandOf } from '@axe/domain/ui/menu-command';
 import {
-  DOCK_TOOL_HEAD_BAND_PX,
   DOCK_TOOL_HEAD_PX,
   type DockPlace,
   type DockSide,
@@ -280,19 +279,23 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   /**
    * The head the frame is drawn with while it is docked, as a docked tool's (see
    * `DockedToolHeadComponent`): the mark and the name of the command opening the panel it shows, or a
-   * window's mark and the panel's own title for one no command opens, as a sheet; over the frame in a
-   * column and at its left in a band, with a line before it unless it stands first at its edge. None
-   * while it floats, or fills a small screen.
+   * window's mark and the panel's own title for one no command opens, as a sheet; one row over the
+   * frame, with a line before it in a column unless it stands first there. A frame folded in a band
+   * is drawn as a card of its head alone, in the band's row of tools (see `bandSlotBoxes`), and the
+   * line between that row and the panels is drawn by the island. None while it floats, or fills a
+   * small screen.
    */
   protected readonly dockHead = computed(() => {
     const side = this.docking()?.spot.side;
     if (side === undefined || this.isCompact()) return null;
     const command = panelCommandOf(this.activePanel().reopenName);
+    const inBand = isDockBand(side);
     return {
       icon: command?.icon ?? DOCKED_PANEL_ICON,
       label: command?.labelKey ?? '',
-      across: isDockBand(side),
-      first: (this.dock.driver()?.placeOf(this) ?? 0) === 0,
+      inBand,
+      card: inBand && this.isMinimized(),
+      first: inBand || (this.dock.driver()?.placeOf(this) ?? 0) === 0,
     };
   });
 
@@ -963,8 +966,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
       for (const [at, tab] of this.tabs().entries()) {
         tab.slot.setInput('padding', this.padding_);
         tab.slot.setInput('top', this.bodyTop());
-        tab.slot.setInput('left', this.bodyLeft());
-        tab.slot.setInput('inBand', this.dockHead()?.across ?? false);
+        tab.slot.setInput('inBand', this.dockHead()?.inBand ?? false);
         tab.slot.setInput('overflowVisible', this.overflowVisible());
         tab.slot.setInput('contentMinimized', this.contentMinimized);
         tab.slot.setInput('collapsed', this.bodyCollapsed());
@@ -1465,21 +1467,12 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     panel.style.top = `${this.top}px`;
   }
 
-  /**
-   * Where the title bar leaves off, which is where a row of names goes: under the head of a frame
-   * docked in a column, and at the top of one docked in a band, whose head stands at its left.
-   */
+  /** Where the title bar leaves off, which is where a row of names goes: under the head of a docked frame. */
   protected barBottom(): string {
     if (!this.showsTitleBar) return '0';
     if (this.isCompact()) return 'calc(2.75rem + env(safe-area-inset-top))';
-    const head = this.dockHead();
-    if (head) return head.across ? '0' : `${DOCK_TOOL_HEAD_PX}px`;
+    if (this.dockHead()) return `${DOCK_TOOL_HEAD_PX}px`;
     return '28px';
-  }
-
-  /** How far in from the frame's left the body and the row of names start: past the head of a frame docked in a band. */
-  protected bodyLeft(): string {
-    return this.showsTitleBar && this.dockHead()?.across ? `${DOCK_TOOL_HEAD_BAND_PX}px` : '0px';
   }
 
   /**
