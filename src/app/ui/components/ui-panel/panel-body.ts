@@ -1,4 +1,4 @@
-import { inject, type Signal, signal } from '@angular/core';
+import { effect, inject, type Signal, signal } from '@angular/core';
 import type { PanelBodyFit } from '@axe/domain/ui/panel-body';
 
 /**
@@ -11,6 +11,11 @@ import type { PanelBodyFit } from '@axe/domain/ui/panel-body';
 export abstract class PanelBody {
   /** How the body is laid out for the room it has (see `panelBodyFit`). */
   abstract readonly fit: Signal<PanelBodyFit>;
+  /**
+   * Has the body laid out narrow below a width, in px, for a part whose wide layout needs more
+   * than every panel's bound (see `panelNarrowBelow`), until the function it answers with is called.
+   */
+  abstract askNarrowBelow(width: number): () => void;
 }
 
 const UNFITTED = signal<PanelBodyFit>({ narrow: false, low: false }).asReadonly();
@@ -21,4 +26,15 @@ const UNFITTED = signal<PanelBodyFit>({ narrow: false, low: false }).asReadonly(
  */
 export function injectPanelBodyFit(): Signal<PanelBodyFit> {
   return inject(PanelBody, { optional: true })?.fit ?? UNFITTED;
+}
+
+/**
+ * Has the body of the panel the caller is drawn in laid out narrow below the width a part's wide
+ * layout needs, read again each time it changes, for as long as the caller stands; called in an
+ * injection context (see `PanelBody.askNarrowBelow`). Outside a panel it asks nothing.
+ */
+export function askPanelNarrowBelow(width: () => number): void {
+  const body = inject(PanelBody, { optional: true });
+  if (!body) return;
+  effect((onCleanup) => onCleanup(body.askNarrowBelow(width())));
 }

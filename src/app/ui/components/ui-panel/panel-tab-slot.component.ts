@@ -56,10 +56,26 @@ export class PanelTabSlotComponent implements PanelBody {
   readonly scrollable = viewChild.required<ElementRef<HTMLDivElement>>('scrollable');
 
   private readonly size = signal<ObservedSize>({ width: 0, height: 0 });
+  /** The widths the parts the panel holds ask its body to be laid out narrow below, one for each ask. */
+  private readonly narrowAsks = signal<readonly { readonly width: number }[]>([]);
   /** How the panel is laid out for the room its body has. */
-  readonly fit = computed(() => panelBodyFit(this.size(), this.contentMinimized(), this.fillsScreen(), this.inBand()), {
-    equal: (a, b) => a.narrow === b.narrow && a.low === b.low,
-  });
+  readonly fit = computed(
+    () =>
+      panelBodyFit(
+        this.size(),
+        this.contentMinimized(),
+        this.fillsScreen(),
+        this.inBand(),
+        this.narrowAsks().map((ask) => ask.width)
+      ),
+    { equal: (a, b) => a.narrow === b.narrow && a.low === b.low }
+  );
+
+  askNarrowBelow(width: number): () => void {
+    const ask = { width };
+    this.narrowAsks.update((asks) => [...asks, ask]);
+    return () => this.narrowAsks.update((asks) => asks.filter((held) => held !== ask));
+  }
 
   constructor() {
     const destroyRef = inject(DestroyRef);

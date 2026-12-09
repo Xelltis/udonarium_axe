@@ -5,8 +5,9 @@ export const PANEL_NARROW_BELOW_PX = 360;
 export const PANEL_LOW_BELOW_PX = 200;
 
 /**
- * How the body of a panel is laid out for the room it has: narrow where it is less wide than
- * `PANEL_NARROW_BELOW_PX`, low where it is less high than `PANEL_LOW_BELOW_PX`, both, or neither. A
+ * How the body of a panel is laid out for the room it has: narrow where it is less wide than its
+ * wide layout needs (see `panelNarrowBelow`), low where it is less high than `PANEL_LOW_BELOW_PX`,
+ * both, or neither. A
  * body as high as what it holds is never low, for it has whatever height it asks for. A body not
  * laid out yet, of no size, is neither. So is the body of a panel that fills the screen, as every
  * panel does on a small screen: nothing stands beside it, and it is laid out as that screen lays
@@ -18,19 +19,31 @@ export interface PanelBodyFit {
 }
 
 /**
- * How a body of a size is laid out (see `PanelBodyFit`). The body of a panel docked in a band at the
- * top or the bottom (`inBand`) is laid out low however high the band is drawn: the band is wide and
- * low of its own, and what the panel holds is laid side by side along it.
+ * How wide the body of a panel is at most to be laid out narrow, in px: `PANEL_NARROW_BELOW_PX`, or
+ * the widest a part it holds asks for, as one that stands two or more parts side by side asks for
+ * the width they stand in together. A part asks for no less than its wide layout needs, so that a
+ * body too narrow for it is laid out narrow rather than crushing them.
+ */
+export function panelNarrowBelow(asked: readonly number[]): number {
+  return Math.max(PANEL_NARROW_BELOW_PX, ...asked);
+}
+
+/**
+ * How a body of a size is laid out (see `PanelBodyFit`), narrow below the widths the parts it holds
+ * ask for (`narrowAsked`, see `panelNarrowBelow`). The body of a panel docked in a band at the top
+ * or the bottom (`inBand`) is laid out low however high the band is drawn: the band is wide and low
+ * of its own, and what the panel holds is laid side by side along it.
  */
 export function panelBodyFit(
   size: { readonly width: number; readonly height: number },
   asHighAsHeld: boolean,
   fillsScreen = false,
-  inBand = false
+  inBand = false,
+  narrowAsked: readonly number[] = []
 ): PanelBodyFit {
   const laidOut = !fillsScreen && size.width > 0 && size.height > 0;
   return {
-    narrow: laidOut && size.width < PANEL_NARROW_BELOW_PX,
+    narrow: laidOut && size.width < panelNarrowBelow(narrowAsked),
     low: laidOut && !asHighAsHeld && (inBand || size.height < PANEL_LOW_BELOW_PX),
   };
 }

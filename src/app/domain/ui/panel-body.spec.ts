@@ -1,4 +1,4 @@
-import { PANEL_LOW_BELOW_PX, PANEL_NARROW_BELOW_PX, panelBodyFit } from '@axe/domain/ui/panel-body';
+import { PANEL_LOW_BELOW_PX, PANEL_NARROW_BELOW_PX, panelBodyFit, panelNarrowBelow } from '@axe/domain/ui/panel-body';
 
 describe('panelBodyFit', () => {
   it.each([
@@ -29,5 +29,32 @@ describe('panelBodyFit', () => {
     expect(panelBodyFit({ width: 1300, height: 260 }, false)).toEqual({ narrow: false, low: false });
     expect(panelBodyFit({ width: 1300, height: 260 }, false, false, true)).toEqual({ narrow: false, low: true });
     expect(panelBodyFit({ width: 1300, height: 260 }, true, false, true)).toEqual({ narrow: false, low: false });
+  });
+
+  it('lays out narrow a body less wide than the widest a part it holds asks for', () => {
+    expect(panelBodyFit({ width: 380, height: 700 }, false, false, false, [600])).toEqual({ narrow: true, low: false });
+    expect(panelBodyFit({ width: 600, height: 700 }, false, false, false, [600])).toEqual({
+      narrow: false,
+      low: false,
+    });
+    expect(panelBodyFit({ width: 700, height: 700 }, false, false, false, [550, 800])).toEqual({
+      narrow: true,
+      low: false,
+    });
+  });
+
+  it('lays out a body neither narrow nor low where it fills the screen, whatever a part asks for', () => {
+    expect(panelBodyFit({ width: 380, height: 700 }, false, true, false, [600])).toEqual({ narrow: false, low: false });
+  });
+});
+
+describe('panelNarrowBelow', () => {
+  it('is the bound every panel is laid out narrow below, where no part asks for more', () => {
+    expect(panelNarrowBelow([])).toBe(PANEL_NARROW_BELOW_PX);
+    expect(panelNarrowBelow([200])).toBe(PANEL_NARROW_BELOW_PX);
+  });
+
+  it('is the widest a part asks for', () => {
+    expect(panelNarrowBelow([550, 800, 600])).toBe(800);
   });
 });
