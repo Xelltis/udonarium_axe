@@ -406,6 +406,19 @@ describe('PanelDockLayerComponent', () => {
     expect(dock.columns().left).toBe(80);
   });
 
+  it('draws no edge to drag for a band of tools alone, which is as high as its highest tool, though it may be put away', () => {
+    toolsAt('bottom', [['ホットバー', 400]]);
+    fixture.detectChanges();
+
+    expect(dock.columns().bottom).toBe(60);
+    expect(edges()).toEqual([]);
+
+    fixture.nativeElement.querySelector('[data-testid="panel-dock-stow"][data-side="bottom"]').click();
+    fixture.detectChanges();
+
+    expect(dock.isStowed('bottom')).toBe(true);
+  });
+
   describe('an edge whose tools run on past its island', () => {
     function bar(): HTMLElement | null {
       return fixture.nativeElement.querySelector('[data-testid="panel-dock-scroll"]');

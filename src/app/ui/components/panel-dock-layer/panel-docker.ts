@@ -382,8 +382,8 @@ export class PanelDocker implements PanelDockDriver {
   /**
    * Has the column at a side as wide as its edge beside the table, dragged to this point, makes it
    * (see `draggedColumnWidth`), or the band at the top or the bottom as high (see `draggedBandHeight`):
-   * the table is left the rest. A column or a band of tools alone keeps its width apart from one of
-   * panels (see `PanelDockService.setToolEdge`).
+   * the table is left the rest. A column of tools alone keeps its width apart from one of panels (see
+   * `PanelDockService.setToolEdge`); a band of tools alone has no edge to drag.
    */
   dragEdgeTo(side: DockSide, x: number, y: number): void {
     const columns = this.panelDock.columns();

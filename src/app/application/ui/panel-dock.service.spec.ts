@@ -224,7 +224,7 @@ describe('PanelDockService', () => {
       expect(dock.asked()).toEqual({ left: 0, right: 300, top: 0, bottom: 72 });
     });
 
-    it('draws a column as wide as its edge is dragged to, narrower than its widest tool too, and a band no lower than its highest tool', () => {
+    it('draws a column as wide as its edge is dragged to, narrower than its widest tool too, and a band as high as its highest tool whatever is asked of it', () => {
       const dock = setup();
       toolAt(dock, 'right', { width: 300, height: 120 });
       toolAt(dock, 'bottom', { width: 500, height: 72 });
@@ -236,7 +236,21 @@ describe('PanelDockService', () => {
 
       dock.setToolEdge('bottom', 120);
 
-      expect(dock.asked().bottom).toBe(120);
+      expect(dock.asked().bottom).toBe(72);
+    });
+
+    it('gives a column of tools alone an edge to drag, and a band of tools alone none until a panel stands in it', () => {
+      const dock = setup();
+      toolAt(dock, 'right', { width: 300, height: 120 });
+      toolAt(dock, 'top', { width: 500, height: 46 });
+
+      expect(dock.resizable('right')).toBe(true);
+      expect(dock.resizable('top')).toBe(false);
+      expect(dock.resizable('left')).toBe(false);
+
+      frameOf(dock).dockAt('top', 200);
+
+      expect(dock.resizable('top')).toBe(true);
     });
 
     it('draws a column as wide as kept for its panel once a panel stands beside the tools', () => {

@@ -32,11 +32,16 @@ interface DockBand {
   readonly label: string;
 }
 
-/** The edge of a column or a band, beside the table, as it is drawn to be taken hold of. */
+/**
+ * The edge of a column or a band, beside the table, as it is drawn: with the button that puts it away,
+ * and to be taken hold of where dragging it resizes it.
+ */
 interface DockEdge {
   readonly side: DockSide;
   /** How wide the column is, or how high the band, in px: what dragging the edge changes. */
   readonly thick: number;
+  /** Whether the edge may be dragged to resize the column or the band (see `PanelDockService.resizable`). */
+  readonly resizes: boolean;
   /** How far in from its edge of the screen the edge stands, in px: in the gap between its island and the table. */
   readonly inset: number;
   /** Whether the edge is that of a band at the top or the bottom, running across rather than down. */
@@ -282,8 +287,9 @@ export class PanelDockLayerComponent {
 
   /**
    * The edges of the columns and the bands drawn, each where it meets the table, where panels stand
-   * and where only tools do. A band folded to its bar has none, as it is as high as its bar, and
-   * neither has one put away, which its strip stands for.
+   * and where only tools do, each put away by its button, and dragged to resize it where that resizes
+   * it: not a band of tools alone, as high as its highest tool. A band folded to its bar has none, as
+   * it is as high as its bar, and neither has one put away, which its strip stands for.
    */
   protected readonly edges = computed<readonly DockEdge[]>(() => {
     const columns = this.dock.columns();
@@ -293,9 +299,9 @@ export class PanelDockLayerComponent {
       const thick = columns[side];
       if (!(thick > 0) || !this.dock.holdsAny(side) || this.dock.isStowed(side)) return [];
       const island = dockEdgeBox(side, columns, screen);
-      const inset = thick + DOCK_ISLAND_GAP_PX;
-      if (!isDockBand(side)) return [{ side, thick, inset, across: false, from: island.top, length: island.height }];
-      return folded[side] ? [] : [{ side, thick, inset, across: true, from: island.left, length: island.width }];
+      const edge = { side, thick, resizes: this.dock.resizable(side), inset: thick + DOCK_ISLAND_GAP_PX };
+      if (!isDockBand(side)) return [{ ...edge, across: false, from: island.top, length: island.height }];
+      return folded[side] ? [] : [{ ...edge, across: true, from: island.left, length: island.width }];
     });
   });
 

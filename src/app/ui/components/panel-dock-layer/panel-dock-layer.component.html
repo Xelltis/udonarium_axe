@@ -126,7 +126,7 @@
   </span>
 </ng-template>
 @for (edge of edges(); track edge.side) {
-  @if (edge.across) {
+  @if (edge.resizes && edge.across) {
     <div
       data-testid="panel-dock-edge"
       role="separator"
@@ -148,7 +148,7 @@
     >
       <ng-container *ngTemplateOutlet="grip; context: { $implicit: false, at: edge.side }" />
     </div>
-  } @else {
+  } @else if (edge.resizes) {
     <div
       data-testid="panel-dock-edge"
       role="separator"
