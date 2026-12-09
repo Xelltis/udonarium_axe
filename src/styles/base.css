@@ -331,7 +331,8 @@ body {
   /* A tool docked in a band at the top or the bottom stands beside what else is docked there at the width it
      is laid out at, which is no wider than the band's island: the band at the top runs between the columns,
      8px in from the edge of the screen where none stands, and the one at the foot across the screen, 8px in
-     from either edge (see dockEdgeBox). A toolbar wraps its row to it. */
+     from either edge (see dockEdgeBox). A toolbar lifts the cap and keeps its row whole, the band scrolled
+     across to reach the rest of it (see dockScrollMost). */
   [data-docked-tool='top'] {
     max-width: calc(100vw - max(8px, var(--axe-table-left, 0px)) - max(8px, var(--axe-table-right, 0px)));
   }
