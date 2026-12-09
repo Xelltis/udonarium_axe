@@ -30,11 +30,13 @@
     >
       @if (!isImage()) {
         @if (isTagLocked() || !isEdit()) {
+          @let labelKey = basicLabelKey();
           <div
             class="min-w-0 truncate text-[0.88em] leading-[1.4] text-[color-mix(in_srgb,var(--ui-text)_68%,var(--ui-text-muted))]"
-            [appTextTooltip]="name"
+            [attr.data-reference-name]="labelKey ? name : null"
+            [appTextTooltip]="labelKey ? ('feature.dataElement.referenceName' | transloco: { name: name }) : name"
           >
-            {{ name }}
+            {{ labelKey ? (labelKey | transloco) : name }}
           </div>
         } @else {
           <input

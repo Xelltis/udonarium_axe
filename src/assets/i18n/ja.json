@@ -8468,6 +8468,21 @@
   "feature.dataElement": {
     "placeholderName": "名前",
     "duplicateName": "同じキャラクターシート内に同名タグがあります",
+    "basicField": {
+      "name": "名前",
+      "size": "大きさ",
+      "altitude": "高度",
+      "width": "幅",
+      "height": "高さ",
+      "depth": "奥行き",
+      "length": "長さ",
+      "text": "本文",
+      "title": "タイトル",
+      "fontsize": "文字サイズ",
+      "fontcolor": "文字色",
+      "color": "色"
+    },
+    "referenceName": "参照名: {{name}}",
     "placeholderChoiceUnset": "選択肢未設定",
     "imageUnset": "画像未設定",
     "imageChange": "画像変更",

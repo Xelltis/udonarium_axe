@@ -6774,6 +6774,21 @@
     "dataElement": {
       "placeholderName": "이름",
       "duplicateName": "같은 캐릭터 시트 안에 같은 이름의 태그가 있습니다",
+      "basicField": {
+        "name": "이름",
+        "size": "크기",
+        "altitude": "고도",
+        "width": "너비",
+        "height": "높이",
+        "depth": "깊이",
+        "length": "길이",
+        "text": "본문",
+        "title": "제목",
+        "fontsize": "글자 크기",
+        "fontcolor": "글자 색",
+        "color": "색"
+      },
+      "referenceName": "참조명: {{name}}",
       "placeholderChoiceUnset": "선택지 미설정",
       "imageUnset": "이미지 미설정",
       "imageChange": "이미지 변경",

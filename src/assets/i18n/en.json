@@ -8468,6 +8468,21 @@
   "feature.dataElement": {
     "placeholderName": "Name",
     "duplicateName": "Another tag in this character sheet has the same name",
+    "basicField": {
+      "name": "Name",
+      "size": "Size",
+      "altitude": "Altitude",
+      "width": "Width",
+      "height": "Height",
+      "depth": "Depth",
+      "length": "Length",
+      "text": "Body",
+      "title": "Title",
+      "fontsize": "Font size",
+      "fontcolor": "Font colour",
+      "color": "Colour"
+    },
+    "referenceName": "Reference name: {{name}}",
     "placeholderChoiceUnset": "No choices configured",
     "imageUnset": "No image",
     "imageChange": "Change image",
