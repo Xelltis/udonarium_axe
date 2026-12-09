@@ -140,14 +140,14 @@
             @if (detailElements().length > 1) {
               <nav
                 #sectionChips
-                class="bg-ui-surface border-ui-border-panel sticky -top-2 z-10 -mx-2 hidden scrollbar-none gap-1.5 overflow-x-auto border-b border-solid p-2 group-data-narrow/sheet:flex [&::-webkit-scrollbar]:hidden"
+                class="bg-ui-surface border-ui-border-panel finger:sticky finger:flex-nowrap -top-2 z-10 -mx-2 hidden scrollbar-none flex-wrap gap-1.5 overflow-x-auto border-b border-solid p-2 group-data-narrow/sheet:flex [&::-webkit-scrollbar]:hidden"
                 [attr.aria-label]="'feature.inventory.sheet.sectionJump' | transloco"
                 data-testid="sheet-section-chips"
               >
                 @for (section of detailElements(); track section.identifier) {
                   <button
                     type="button"
-                    class="border-ui-border-panel bg-ui-elevated text-ui-muted active:bg-ui-hover flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-solid px-3.5 text-[13px] font-semibold whitespace-nowrap"
+                    class="border-ui-border-panel bg-ui-elevated text-ui-muted active:bg-ui-hover finger:h-9 finger:px-3.5 finger:text-[13px] flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-full border border-solid px-2.5 text-[12px] font-semibold whitespace-nowrap"
                     [class.border-ui-accent!]="activeSectionId() === section.identifier"
                     [class.bg-ui-accent-bg!]="activeSectionId() === section.identifier"
                     [class.text-ui-accent!]="activeSectionId() === section.identifier"
