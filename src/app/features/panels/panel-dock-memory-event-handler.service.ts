@@ -26,8 +26,7 @@ import {
   writeDockMemory,
 } from '@axe/domain/ui/dock-memory';
 import { columnWidthAt, DOCK_PLACE_MOST, dockLeastAt, type DockSide } from '@axe/domain/ui/panel-dock';
-import { isPanelLayoutPanel } from '@axe/domain/ui/panel-layout';
-import type { StandingRoomPanelName } from '@axe/domain/ui/room-panel';
+import { isStandingRoomPanel, type StandingRoomPanelName } from '@axe/domain/ui/room-panel';
 import {
   readToolsSettled,
   TOOL_HOME_MEMORY,
@@ -244,7 +243,7 @@ export class PanelDockMemoryEventHandlerService {
     const standing: StandingPanel[] = [];
     for (const panel of this.panels.standingPanels()) {
       const frame = panel.standingFrame;
-      if (!frame || !isPanelLayoutPanel(panel.reopenName)) continue;
+      if (!frame || !isStandingRoomPanel(panel.reopenName)) continue;
       const away = panel.windowed() || frame.frameDocument() !== this.document;
       const dock = away ? null : this.panelDockOf(frame);
       standing.push({ panel, name: panel.reopenName, frame, dock, away });

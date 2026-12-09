@@ -1,5 +1,4 @@
-import { isPanelLayoutPanel } from '@axe/domain/ui/panel-layout';
-import type { StandingRoomPanelName } from '@axe/domain/ui/room-panel';
+import { isStandingRoomPanel, type StandingRoomPanelName } from '@axe/domain/ui/room-panel';
 
 /** Where a panel stood floating on the table and how large, in px. */
 export interface PanelPlace {
@@ -37,7 +36,7 @@ export function readPanelPlaces(raw: string | null): PanelPlaces {
   const places: Partial<Record<StandingRoomPanelName, PanelPlace>> = {};
   for (const [name, value] of Object.entries(parsed)) {
     const place = readPlace(value);
-    if (place && isPanelLayoutPanel(name)) places[name] = place;
+    if (place && isStandingRoomPanel(name)) places[name] = place;
   }
   return places;
 }

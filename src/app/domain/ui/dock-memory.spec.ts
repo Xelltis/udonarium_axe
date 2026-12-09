@@ -26,6 +26,7 @@ describe('readDockMemory', () => {
 
   it.each<[string, { panels?: object; tools?: object }]>([
     ['a panel this version does not know', { panels: { noSuchPanel: CHAT } }],
+    ['a panel by a name it no longer goes by', { panels: { aiGm: CHAT } }],
     ['a side that is none', { panels: { chatWindow: { ...CHAT, side: 'middle' } } }],
     ['a place past any an edge is read at', { panels: { chatWindow: { ...CHAT, slot: DOCK_PLACE_MOST } } }],
     ['a tool at a place past any an edge is read at', { tools: { gmToolbar: { side: 'top', slot: DOCK_PLACE_MOST } } }],
@@ -46,6 +47,15 @@ describe('readDockMemory', () => {
       panels: { peerMenu: { ...CHAT, side: 'left' } },
       tools: { miniPlayer: { side: 'bottom', slot: 0 } },
     });
+  });
+
+  it('reads back where a panel no arrangement holds was docked, as any other of the room', () => {
+    const memory: DockMemory = {
+      panels: { characterImport: CHAT, panelLayouts: { ...CHAT, side: 'left' } },
+      tools: {},
+    };
+
+    expect(readDockMemory(writeDockMemory(memory))).toEqual(memory);
   });
 
   it('reads a place at an edge holding many, the last that is read', () => {

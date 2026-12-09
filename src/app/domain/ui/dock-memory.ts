@@ -1,6 +1,6 @@
 import { DOCK_PLACE_MOST, DOCK_SIDES, type DockSide, isDockSide, readDockShares } from '@axe/domain/ui/panel-dock';
-import { isPanelLayoutPanel, MAX_LAYOUT_TOOL_NAME } from '@axe/domain/ui/panel-layout';
-import type { StandingRoomPanelName } from '@axe/domain/ui/room-panel';
+import { MAX_LAYOUT_TOOL_NAME } from '@axe/domain/ui/panel-layout';
+import { isStandingRoomPanel, type StandingRoomPanelName } from '@axe/domain/ui/room-panel';
 
 /**
  * Where a panel or a tool was last docked: the side of the screen, and its place there counted from
@@ -99,7 +99,7 @@ export function readDockMemory(raw: string | null): DockMemory {
   if (typeof panels === 'object' && panels !== null) {
     for (const [name, value] of Object.entries(panels)) {
       const dock = readPanelDock(value);
-      if (dock && isPanelLayoutPanel(name)) keptPanels[name] = dock;
+      if (dock && isStandingRoomPanel(name)) keptPanels[name] = dock;
     }
   }
   const keptTools: Record<string, KeptToolDock> = {};

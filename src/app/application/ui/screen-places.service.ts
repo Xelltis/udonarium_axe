@@ -5,7 +5,6 @@ import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
-import { isPanelLayoutPanel } from '@axe/domain/ui/panel-layout';
 import {
   type PanelPlace,
   type PanelPlaces,
@@ -14,6 +13,7 @@ import {
   withPanelPlace,
   writePanelPlaces,
 } from '@axe/domain/ui/panel-places';
+import { isStandingRoomPanel } from '@axe/domain/ui/room-panel';
 import { type PlaceCorner, type PlaceSize, roomiestPlace } from '@axe/domain/ui/roomiest-place';
 import { panelFrameBoxes, screenEdgeBoxes } from '@axe/infrastructure/ui/screen-boxes';
 
@@ -52,7 +52,7 @@ export class ScreenPlacesService {
 
   /** Where a room's panel opened by its name was left in this browser; null where it never was. */
   recall(name: string): PanelPlace | null {
-    return isPanelLayoutPanel(name) ? (this.places[name] ?? null) : null;
+    return isStandingRoomPanel(name) ? (this.places[name] ?? null) : null;
   }
 
   /** Remembers where a frame the reader has just moved or resized stands, for each panel it holds opened by its name. */
@@ -82,7 +82,7 @@ export class ScreenPlacesService {
   }
 
   private remember(name: string, place: PanelPlace): void {
-    if (!isPanelLayoutPanel(name)) return;
+    if (!isStandingRoomPanel(name)) return;
     const kept = this.places[name];
     if (kept && samePanelPlace(kept, place)) return;
     this.places = withPanelPlace(this.places, name, place);

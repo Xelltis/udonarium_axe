@@ -61,6 +61,14 @@ export type StandingRoomPanelName = Exclude<RoomPanelName, FormerRoomPanelName>;
 export type RoomPanelHalf = (typeof FORMER_ROOM_PANELS)[FormerRoomPanelName]['half'];
 
 /**
+ * Whether a name is that of one of the room's panels as it goes by now: one this browser remembers
+ * where it was left and where it was docked, as anything opened by its name alone.
+ */
+export function isStandingRoomPanel(name: string): name is StandingRoomPanelName {
+  return (ROOM_PANELS as readonly string[]).includes(name) && !(name in FORMER_ROOM_PANELS);
+}
+
+/**
  * The panel a name of the room's panels asks for, and the half of it where the name is one a panel
  * used to go by. Everything that takes a panel's name reads it through here, so a former name means
  * the same wherever it is asked by.
