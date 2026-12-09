@@ -23,10 +23,11 @@ export interface ReplayPlaybackSignals {
 
 /**
  * What the table, the keys and the views read of the replay as it stands: whether a recording is
- * open, whether its board is shown in place of the table, the route a piece of it slides along, and
- * whether a scene is being staged. `ReplayPlaybackService` and `ReplayStagingService` write it and
- * nothing else does; it is kept apart from them so that what reads it does not load the playing and
- * the staging, which come with the replay's panels.
+ * open, whether its board is shown in place of the table, the route a piece of it slides along,
+ * whether a scene is being staged, and the room a recording is being made of.
+ * `ReplayPlaybackService`, `ReplayStagingService` and `ReplayRecorderService` write it and nothing
+ * else does; it is kept apart from them so that what reads it does not load the playing, the
+ * staging and the recording, which come with the replay's panels.
  */
 @Injectable({ providedIn: 'root' })
 export class ReplayStateService {
@@ -34,6 +35,7 @@ export class ReplayStateService {
   private readonly boardMode = signal(false);
   private readonly trail = signal<ReplayRouteTrail | null>(null);
   private readonly staging = signal(false);
+  private readonly recording = signal<string | null>(null);
 
   /** Whether a recording is open in the replay. */
   readonly isOpen = computed(() => this.recordingId() !== null);
@@ -43,6 +45,11 @@ export class ReplayStateService {
   readonly routeTrail = this.trail.asReadonly();
   /** Whether what this reader does on the table is being taken in as a scene of the recording open. */
   readonly isStaging = this.staging.asReadonly();
+  /**
+   * The name of the room a recording is being made of, from when it starts until it stops; null
+   * while nothing is recorded.
+   */
+  readonly recordingRoom = this.recording.asReadonly();
 
   /** The signals the playing of a recording writes, for `ReplayPlaybackService` alone. */
   playbackSignals(): ReplayPlaybackSignals {
@@ -52,5 +59,10 @@ export class ReplayStateService {
   /** The signal the staging of a scene writes, for `ReplayStagingService` alone. */
   stagingSignal(): WritableSignal<boolean> {
     return this.staging;
+  }
+
+  /** The signal the recording writes, for `ReplayRecorderService` alone. */
+  recordingSignal(): WritableSignal<string | null> {
+    return this.recording;
   }
 }

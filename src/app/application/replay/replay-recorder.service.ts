@@ -1,7 +1,8 @@
-import { DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ReplayPreferenceService } from '@axe/application/replay/replay-preference.service';
 import { partiesInRoom } from '@axe/application/replay/replay-room-parties';
+import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { Logger } from '@axe/core/logging/logger';
 import { Network } from '@axe/core/network/network';
 import { isNetworkIsolated } from '@axe/core/network/network-isolation';
@@ -54,7 +55,7 @@ export class ReplayRecorderService {
     parties: () => partiesInRoom(this.objectStore),
   });
 
-  private readonly _isRecording = signal(false);
+  private readonly recording = inject(ReplayStateService).recordingSignal();
   private readonly _eventCount = signal(0);
   private readonly _startedAt = signal(0);
   private readonly _recentEvents = signal<readonly ReplayEvent[]>([]);
@@ -62,7 +63,7 @@ export class ReplayRecorderService {
   private readonly _isFailing = signal(false);
   private readonly _roomName = signal('');
 
-  readonly isRecording = this._isRecording.asReadonly();
+  readonly isRecording = computed(() => this.recording() !== null);
   /**
    * How many of the recording's events are told as its lines (`countToldReplayEvents`), as the recording
    * pill shows it, and as the list of recordings shows it once it is kept: those only rebuilding the
@@ -100,7 +101,7 @@ export class ReplayRecorderService {
 
   constructor() {
     networkMessage$.subscribe((message) => {
-      if (!this._isRecording() || isNetworkIsolated()) return;
+      if (!this.isRecording() || isNetworkIsolated()) return;
       this.handleMessage(message.eventName, message.data, message.sendFrom);
     }, this.destroyRef);
 
@@ -114,7 +115,7 @@ export class ReplayRecorderService {
 
   private saveWhatWeHave(): void {
     const id = this.recordingId;
-    if (!this._isRecording() || id == null) return;
+    if (!this.isRecording() || id == null) return;
     this.flushPending();
     void this.flushBuffer(true);
     // Only the manifest holds who did what, so it is written even with nothing buffered.
@@ -176,7 +177,7 @@ export class ReplayRecorderService {
   }
 
   private async startNow(): Promise<boolean> {
-    if (!this.isSupported || this._isRecording() || isNetworkIsolated()) return false;
+    if (!this.isSupported || this.isRecording() || isNetworkIsolated()) return false;
 
     // Ask for durable storage before starting; without it a device running low deletes the recording along with everything else.
     await keepStoragePersistent();
@@ -205,7 +206,7 @@ export class ReplayRecorderService {
     this.lastKeyframeSeq = -1;
     this.lastManifestAt = 0;
     this.boardDirty = false;
-    this._isRecording.set(true);
+    this.recording.set(roomName);
 
     await this.captureKeyframe(true);
     this.keyframeTimer = setInterval(() => void this.captureKeyframe(), REPLAY_KEYFRAME_INTERVAL_MS);
@@ -215,8 +216,8 @@ export class ReplayRecorderService {
   }
 
   private async stopNow(): Promise<void> {
-    if (!this._isRecording()) return;
-    this._isRecording.set(false);
+    if (!this.isRecording()) return;
+    this.recording.set(null);
     this.clearTimers();
     this.flushPending();
     await this.captureKeyframe(true);
@@ -232,7 +233,7 @@ export class ReplayRecorderService {
 
   /** Drops a labelled marker into the recording and saves the board there, so playback can start from it. */
   async mark(label: string): Promise<void> {
-    if (!this._isRecording()) return;
+    if (!this.isRecording()) return;
     this.apply(this.events.record({ kind: ReplayEventKind.Marker, detail: { label } }, this.selfPeerId(), Date.now()));
     await this.captureKeyframe(true);
   }

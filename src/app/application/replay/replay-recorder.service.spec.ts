@@ -9,6 +9,7 @@ import {
   REPLAY_RECENT_PUBLISH_MS,
   ReplayRecorderService,
 } from '@axe/application/replay/replay-recorder.service';
+import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { Network } from '@axe/core/network/network';
 import { setNetworkIsolated } from '@axe/core/network/network-isolation';
 import { localDispatch } from '@axe/core/network/network-messaging';
@@ -177,6 +178,20 @@ describe('ReplayRecorderService', () => {
     sendUpdate('c1', 'character', { location: { name: 'table', x: 0, y: 0 }, posZ: 0 });
     expect(service.eventCount()).toBe(0);
     expect(service.recentEvents()).toHaveLength(0);
+  });
+
+  it('says which room it is recording from when it starts until it stops, for what reads the replay as it stands', async () => {
+    vi.spyOn(Network, 'peerContext', 'get').mockReturnValue({ roomName: '第一夜' } as never);
+    const replay = TestBed.inject(ReplayStateService);
+    expect(replay.recordingRoom()).toBeNull();
+
+    await service.start();
+    expect(replay.recordingRoom()).toBe('第一夜');
+    expect(service.isRecording()).toBe(true);
+
+    await service.stop();
+    expect(replay.recordingRoom()).toBeNull();
+    expect(service.isRecording()).toBe(false);
   });
 
   it('records a move as who did what to which piece', async () => {
