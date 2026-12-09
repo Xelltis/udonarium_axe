@@ -14,6 +14,7 @@ import { Jukebox } from '@axe/domain/media/jukebox';
 import { Playlist } from '@axe/domain/media/playlist';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { DOCK_ISLAND_GAP_PX } from '@axe/domain/ui/panel-dock';
 import { readDeckOpen } from '@axe/features/media/mini-jukebox/dj-deck-preference';
 import { MiniJukeboxComponent } from '@axe/features/media/mini-jukebox/mini-jukebox.component';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
@@ -67,11 +68,12 @@ describe('MiniJukeboxComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const player = fixture.nativeElement.querySelector('.player') as HTMLElement;
+    const tableRight = 1280 - 300 - 2 * DOCK_ISLAND_GAP_PX;
 
-    expect(player.style.left).toBe(`${980 - player.offsetWidth - 37}px`);
+    expect(player.style.left).toBe(`${tableRight - player.offsetWidth - 37}px`);
 
     fixture.componentInstance.toggleMinimize();
-    expect(player.style.left).toBe('916px');
+    expect(player.style.left).toBe(`${tableRight - 64}px`);
     expect(player.style.top).toBe('736px');
   });
 

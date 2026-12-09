@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { parseWidgetLayout, WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
+import { DOCK_ISLAND_GAP_PX } from '@axe/domain/ui/panel-dock';
 import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { refuseLocalStorage } from '@axe/testing/refused-storage';
 
@@ -92,8 +93,13 @@ describe('WidgetLayoutService', () => {
     dockStandIns({ left: 300, right: 200 });
     const service = TestBed.inject(WidgetLayoutService);
 
-    expect(service.keepInView({ left: 40, top: 60 }, 100, 40)).toEqual({ left: 308, top: 60 });
-    expect(service.keepInView({ left: 1100, top: 60 }, 100, 40)).toEqual({ left: 972, top: 60 });
+    const gaps = 2 * DOCK_ISLAND_GAP_PX;
+
+    expect(service.keepInView({ left: 40, top: 60 }, 100, 40)).toEqual({ left: 300 + gaps + 8, top: 60 });
+    expect(service.keepInView({ left: 1100, top: 60 }, 100, 40)).toEqual({
+      left: 1280 - 200 - gaps - 100 - 8,
+      top: 60,
+    });
     vi.restoreAllMocks();
   });
 

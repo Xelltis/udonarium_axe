@@ -1,4 +1,4 @@
-import { NO_DOCK_COLUMNS, tableRangeOf } from '@axe/domain/ui/panel-dock';
+import { DOCK_ISLAND_GAP_PX, NO_DOCK_COLUMNS, tableRangeOf } from '@axe/domain/ui/panel-dock';
 import { roomClearOf, ScreenBox } from '@axe/domain/ui/screen-box';
 
 const SCREEN = { width: 1280, height: 800 };
@@ -38,8 +38,10 @@ describe('roomClearOf()', () => {
 
   it('keeps to the table between the panels docked at its sides, a box over one of them taking nothing', () => {
     const range = tableRangeOf(SCREEN, { left: 300, right: 320, top: 0, bottom: 0 });
+    const left = 300 + 2 * DOCK_ISLAND_GAP_PX;
+    const right = 1280 - 320 - 2 * DOCK_ISLAND_GAP_PX;
 
-    expect(roomClearOf(range, [box(12, 70, 68, 610)], 8)).toEqual(box(308, 8, 952, 792));
-    expect(roomClearOf(range, [box(290, 70, 346, 610)], 8)).toEqual(box(354, 8, 952, 792));
+    expect(roomClearOf(range, [box(12, 70, 68, 610)], 8)).toEqual(box(left + 8, 8, right - 8, 792));
+    expect(roomClearOf(range, [box(290, 70, left + 30, 610)], 8)).toEqual(box(left + 38, 8, right - 8, 792));
   });
 });

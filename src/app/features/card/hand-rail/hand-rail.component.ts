@@ -37,7 +37,7 @@ import { mayHideHandCard, mayRevealHandCard } from '@axe/domain/card/hand-reveal
 import { sortHandCards } from '@axe/domain/card/hand-sort';
 import { findTrumpPairs } from '@axe/domain/card/trump-card';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
-import { isDockBand } from '@axe/domain/ui/panel-dock';
+import { dockInsetsOf, isDockBand } from '@axe/domain/ui/panel-dock';
 import {
   carryOutHandDrop,
   handDropMove,
@@ -244,7 +244,8 @@ export class HandRailComponent {
     const columns = this.dock.columns();
     const side = this.toolDock()?.side() ?? null;
     if (side !== null && !isDockBand(side) && this.dock.holdsPanel(side)) return fitHandFanOptions(columns[side]);
-    return fitHandFanOptions(this.viewportSize().width - columns.left - columns.right);
+    const insets = dockInsetsOf(columns);
+    return fitHandFanOptions(this.viewportSize().width - insets.left - insets.right);
   });
   protected readonly fanWidthPx = computed(() => handFanWidthPx(this.fanOptions()));
 

@@ -53,7 +53,6 @@ import {
   FAB_DOCKED_BAND_ITEM_CLASSES,
   FAB_DOCKED_COLUMN_HEAD_CLASSES,
   FAB_DOCKED_COLUMN_ROW_CLASSES,
-  FAB_DOCKED_FRAME_CLASSES,
   FAB_DOCKED_LIST_CLASSES,
   FAB_GUIDE_DRAWER_CLASSES,
   FAB_GUIDE_ROW_CLASSES,
@@ -150,8 +149,7 @@ export class FabDrawerComponent {
     return this.guide.shown() ? FAB_GUIDE_ROW_CLASSES : '';
   });
 
-  /** The frame the menu is drawn in docked, as one with its list, and the list's own frame left off; none floating. */
-  protected readonly fabDockedFrame = computed(() => (this.dockedSide() === null ? '' : FAB_DOCKED_FRAME_CLASSES));
+  /** The list's own frame left off docked, as the island of its edge is drawn under it; none floating. */
   protected readonly fabDockedList = computed(() => (this.dockedSide() === null ? '' : FAB_DOCKED_LIST_CLASSES));
 
   /** How the button is drawn docked: the row at the head of the list down a column, the handle at its left across a band. */

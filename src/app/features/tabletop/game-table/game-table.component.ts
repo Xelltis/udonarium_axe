@@ -84,7 +84,7 @@ import { tableForegroundOf } from '@axe/domain/tabletop/table-foreground';
 import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { boardShapeOf } from '@axe/domain/tabletop/world/table-world';
-import { hasDockColumns } from '@axe/domain/ui/panel-dock';
+import { dockInsetsOf, hasDockColumns } from '@axe/domain/ui/panel-dock';
 import { CardComponent } from '@axe/features/card/card/card.component';
 import { CardStackComponent } from '@axe/features/card/card-stack/card-stack.component';
 import { GameCharacterComponent } from '@axe/features/character/game-character/game-character.component';
@@ -1126,6 +1126,7 @@ export class GameTableComponent {
     if (!this._initialized) return;
     const rect = this.rootElementRef().nativeElement.getBoundingClientRect();
     const columns = untracked(() => this.dock.columns());
+    const insets = dockInsetsOf(columns);
     this.tableCamera.setLayout({
       left: rect.left,
       top: rect.top,
@@ -1133,7 +1134,7 @@ export class GameTableComponent {
       height: rect.height,
       boardWidth: this.boardPx.width,
       boardHeight: this.boardPx.height,
-      ...(hasDockColumns(columns) ? { frameWidth: rect.width + columns.left + columns.right } : {}),
+      ...(hasDockColumns(columns) ? { frameWidth: rect.width + insets.left + insets.right } : {}),
     });
   }
 

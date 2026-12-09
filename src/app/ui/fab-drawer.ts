@@ -109,18 +109,15 @@ export const FAB_DOCKED_BAND_ITEM_CLASSES =
   'h-auto! min-h-11 w-auto! max-w-28 min-w-16 flex-col gap-0.5 px-1 py-1 text-center text-[10px]/3';
 
 /**
- * The menu docked at an edge, drawn as one frame with its list: the frame the list floats in of
- * itself is left off the list, and the button stands at its head.
+ * The list of the menu docked at an edge: drawn on the island of its edge with the button at its
+ * head, without the frame it floats in of itself (see `PanelDockLayerComponent`).
  *
- * The frame cuts off nothing it holds. A small menu opened from an item hangs outside it, beside a
- * column or under or over a band, and is placed against the frame itself, so a frame that cut off
+ * Nothing round it cuts off what it holds. A small menu opened from an item hangs outside it, beside
+ * a column or under or over a band, and is placed against the menu itself, so a frame that cut off
  * what overflows it would leave the small menu nowhere to be seen or pressed.
  */
-export const FAB_DOCKED_FRAME_CLASSES =
-  'rounded-ui-lg border border-solid border-ui-border-panel bg-ui-panel shadow-ui-md';
-
-/** The list of the menu docked at an edge, which stands in the frame of the menu (see {@link FAB_DOCKED_FRAME_CLASSES}). */
-export const FAB_DOCKED_LIST_CLASSES = 'border-0! rounded-none! shadow-none! bg-transparent!';
+export const FAB_DOCKED_LIST_CLASSES =
+  'border-0! rounded-none! shadow-none! bg-transparent! [backdrop-filter:none]! [-webkit-backdrop-filter:none]!';
 
 /**
  * The button of the menu docked in a column: the row at the head of the list, its mark and the

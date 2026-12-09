@@ -4,7 +4,6 @@
   data-testid="fab-menu"
   data-table-anchor
   [class.open]="fabOpen() || guide.shown() || dockedSide() !== null"
-  [ngClass]="fabDockedFrame()"
   [class.w-auto!]="dockedBand() !== null"
   [class.items-stretch]="dockedColumn()"
   [class.items-center]="dockedBand() !== null"

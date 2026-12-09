@@ -16,6 +16,7 @@
 @import './styles/markdown.css';
 @import './styles/ng-select.css';
 @import './styles/base.css';
+@import './styles/dock.css';
 @import './styles/input-range.css';
 @import './styles/animations.css';
 @import './styles/tooltip.css';

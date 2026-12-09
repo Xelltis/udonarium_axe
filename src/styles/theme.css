@@ -81,6 +81,7 @@
   --shadow-ui-sm: var(--ui-shadow-sm);
   --shadow-ui-md: var(--ui-shadow-md);
   --shadow-ui-lg: var(--ui-shadow-lg);
+  --shadow-ui-island: var(--ui-shadow-island);
 
   /* Corner radii → rounded-ui-{sm,DEFAULT,lg,xl} */
   --radius-ui-sm: var(--ui-radius-sm);

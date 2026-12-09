@@ -240,6 +240,12 @@ body {
   color-scheme: dark light;
 }
 
+/* The page draws its own layers over its ground: what stands under the docked panels and tools, as the
+   islands they stand on (Z_DOCK_ISLAND), is drawn over the ground of the body rather than under it. */
+body {
+  isolation: isolate;
+}
+
 /* The part of the screen the table is drawn in: what the panels docked at its edges leave it. The app writes
    the widths of the two columns into --axe-table-left and --axe-table-right on the root, and the heights of the
    bands docked at the top and the bottom into --axe-table-top and --axe-table-bottom, and leaves them out while
@@ -323,10 +329,15 @@ body {
   }
 
   /* A tool docked in a band at the top or the bottom stands beside what else is docked there at the width it
-     is laid out at, which is no wider than the band, between the columns: a toolbar wraps its row to it. */
-  [data-docked-tool='top'],
+     is laid out at, which is no wider than the band's island: the band at the top runs between the columns,
+     8px in from the edge of the screen where none stands, and the one at the foot across the screen, 8px in
+     from either edge (see dockEdgeBox). A toolbar wraps its row to it. */
+  [data-docked-tool='top'] {
+    max-width: calc(100vw - max(8px, var(--axe-table-left, 0px)) - max(8px, var(--axe-table-right, 0px)));
+  }
+
   [data-docked-tool='bottom'] {
-    max-width: var(--axe-table-width);
+    max-width: calc(100vw - 16px);
   }
 }
 

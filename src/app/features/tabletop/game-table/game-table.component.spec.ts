@@ -32,6 +32,7 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { TableBackgroundLayer } from '@axe/domain/tabletop/table-background-layer';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { PLAIN_TOP_DOWN_LOOK } from '@axe/domain/tabletop/top-down-look';
+import { DOCK_ISLAND_GAP_PX } from '@axe/domain/ui/panel-dock';
 import { GameTableComponent } from '@axe/features/tabletop/game-table/game-table.component';
 import { GridFaceCache } from '@axe/features/tabletop/game-table/grid-face-cache';
 import { TerrainMenuService } from '@axe/features/tabletop/terrain/terrain-menu.service';
@@ -136,18 +137,24 @@ describe('GameTableComponent', () => {
       () => ({ ...box, top: 0, height: 800, x: box.left, y: 0, right: box.left + box.width, bottom: 800 }) as DOMRect
     );
     const camera = TestBed.inject(TableCameraService);
+    const gaps = 2 * DOCK_ISLAND_GAP_PX;
+    const inset = (column: number) => (column > 0 ? column + gaps : 0);
     const dockAt = async (left: number, right: number) => {
-      box = { left, width: 1280 - left - right };
+      box = { left: inset(left), width: 1280 - inset(left) - inset(right) };
       dockStandIns({ left, right });
       TestBed.tick();
       await fixture.whenStable();
     };
 
     await dockAt(300, 200);
-    expect(camera.layout).toEqual(expect.objectContaining({ left: 300, width: 780, frameWidth: 1280 }));
+    expect(camera.layout).toEqual(
+      expect.objectContaining({ left: 300 + gaps, width: 780 - 2 * gaps, frameWidth: 1280 })
+    );
 
     await dockAt(200, 300);
-    expect(camera.layout).toEqual(expect.objectContaining({ left: 200, width: 780, frameWidth: 1280 }));
+    expect(camera.layout).toEqual(
+      expect.objectContaining({ left: 200 + gaps, width: 780 - 2 * gaps, frameWidth: 1280 })
+    );
 
     await dockAt(0, 0);
     expect(camera.layout).toEqual(expect.objectContaining({ left: 0, width: 1280 }));

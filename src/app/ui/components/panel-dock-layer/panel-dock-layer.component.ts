@@ -8,6 +8,7 @@ import { type PanelCarried, PanelDragService } from '@axe/application/ui/panel-d
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
 import { joinList } from '@axe/core/util/join-list';
 import {
+  DOCK_ISLAND_GAP_PX,
   DOCK_MARK_DELAY_MS,
   DOCK_SIDES,
   type DockBox,
@@ -18,7 +19,7 @@ import {
 } from '@axe/domain/ui/panel-dock';
 import { PanelDocker } from '@axe/ui/components/panel-dock-layer/panel-docker';
 import { DOCK_SIDE_LABEL } from '@axe/ui/dock-context-menu';
-import { Z_DOCK_BAND, Z_DOCK_EDGE, Z_DOCK_LABEL } from '@axe/ui/z-layers';
+import { Z_DOCK_BAND, Z_DOCK_EDGE, Z_DOCK_ISLAND, Z_DOCK_LABEL } from '@axe/ui/z-layers';
 
 /**
  * Where a panel carried about would land beside a column, as the band showing it is drawn, with the
@@ -33,13 +34,15 @@ interface DockBand {
 /** The edge of a column or a band, beside the table, as it is drawn to be taken hold of. */
 interface DockEdge {
   readonly side: DockSide;
-  /** How far in from its edge of the screen the edge stands, in px. */
+  /** How wide the column is, or how high the band, in px: what dragging the edge changes. */
+  readonly thick: number;
+  /** How far in from its edge of the screen the edge stands, in px: in the gap between its island and the table. */
   readonly inset: number;
   /** Whether the edge is that of a band at the top or the bottom, running across rather than down. */
   readonly across: boolean;
-  /** Where a band's edge starts across the screen and how long it runs, between the columns; 0 for a column's. */
-  readonly left: number;
-  readonly width: number;
+  /** Where the edge starts along its island and how long it runs: across for a band, down for a column. */
+  readonly from: number;
+  readonly length: number;
 }
 
 /** A column or a band put away, as the strip at its edge that brings it out again is drawn. */
@@ -71,12 +74,12 @@ const UNSTOW_ICON: Readonly<Record<DockSide, string>> = {
   bottom: 'expand_less',
 };
 
-/** How the strip at each edge lays out the names it holds, and the side it is bordered at, facing the table. */
+/** How the strip at each edge lays out the names it holds: down a column, across a band. */
 const STRIP_CLASS: Readonly<Record<DockSide, string>> = {
-  left: 'flex-col border-r py-2',
-  right: 'flex-col border-l py-2',
-  top: 'flex-row border-b px-2',
-  bottom: 'flex-row border-t px-2',
+  left: 'flex-col py-2',
+  right: 'flex-col py-2',
+  top: 'flex-row px-2',
+  bottom: 'flex-row px-2',
 };
 
 /** The mark at an edge something carried may be docked at, as it is drawn. */
@@ -165,6 +168,7 @@ export class PanelDockLayerComponent {
   }
 
   protected readonly bandLayer = Z_DOCK_BAND;
+  protected readonly islandLayer = Z_DOCK_ISLAND;
   protected readonly labelLayer = Z_DOCK_LABEL;
   protected readonly edgeLayer = Z_DOCK_EDGE;
   /**
@@ -225,17 +229,42 @@ export class PanelDockLayerComponent {
   protected readonly edges = computed<readonly DockEdge[]>(() => {
     const columns = this.dock.columns();
     const folded = this.dock.foldedBands();
-    const across = Math.max(0, this.dock.screen().width - columns.left - columns.right);
+    const screen = this.dock.screen();
     return DOCK_SIDES.flatMap((side): DockEdge[] => {
-      const inset = columns[side];
-      if (!(inset > 0) || !this.dock.holdsPanel(side) || this.dock.isStowed(side)) return [];
-      if (!isDockBand(side)) return [{ side, inset, across: false, left: 0, width: 0 }];
-      return folded[side] ? [] : [{ side, inset, across: true, left: columns.left, width: across }];
+      const thick = columns[side];
+      if (!(thick > 0) || !this.dock.holdsPanel(side) || this.dock.isStowed(side)) return [];
+      const island = dockEdgeBox(side, columns, screen);
+      const inset = thick + DOCK_ISLAND_GAP_PX;
+      if (!isDockBand(side)) return [{ side, thick, inset, across: false, from: island.top, length: island.height }];
+      return folded[side] ? [] : [{ side, thick, inset, across: true, from: island.left, length: island.width }];
     });
   });
 
-  /** The lines between each two unfolded panels next to one another at an edge (see `PanelDocker.splits`). */
-  protected readonly splits = this.docker.splits;
+  /**
+   * The islands the columns and the bands drawn open stand on, each the whole of its edge (see
+   * `dockEdgeBox`): one card for all that is docked there, its panels and tools drawn on it without
+   * cards of their own. A column or a band put away has its strip instead.
+   */
+  protected readonly islands = computed<readonly { readonly side: DockSide; readonly box: DockBox }[]>(() => {
+    const columns = this.dock.columns();
+    const screen = this.dock.screen();
+    return DOCK_SIDES.flatMap((side) =>
+      columns[side] > 0 && !this.dock.isStowed(side) ? [{ side, box: dockEdgeBox(side, columns, screen) }] : []
+    );
+  });
+
+  /**
+   * The lines between each two unfolded panels next to one another at an edge (see `PanelDocker.splits`),
+   * each with how far along its island it stands: the room the panels before it take, as it is read out.
+   */
+  protected readonly splits = computed(() => {
+    const columns = this.dock.columns();
+    const screen = this.dock.screen();
+    return this.docker.splits().map((split) => {
+      const island = dockEdgeBox(split.side, columns, screen);
+      return { ...split, along: split.down ? split.left - island.left : split.top - island.top };
+    });
+  });
 
   /**
    * The strips the columns and the bands put away are drawn as, each naming the panels docked there
@@ -318,10 +347,10 @@ export class PanelDockLayerComponent {
   /**
    * How far from the edge at a side the pointer is, across it, as an edge is taken hold of by a strip
    * lying over the table beside it: the column or band is drawn on from where it stood, without
-   * jumping to the pointer.
+   * jumping to the pointer. The edge is that of its island, the gap round it in from its column.
    */
   private offEdge(side: DockSide, x: number, y: number): { x: number; y: number } {
-    const inset = this.dock.columns()[side];
+    const inset = this.dock.columns()[side] + DOCK_ISLAND_GAP_PX;
     const screen = this.dock.screen();
     switch (side) {
       case 'left':

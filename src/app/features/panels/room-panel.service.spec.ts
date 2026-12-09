@@ -4,6 +4,7 @@ import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
+import { DOCK_ISLAND_GAP_PX } from '@axe/domain/ui/panel-dock';
 import { RoomPanelName } from '@axe/domain/ui/room-panel';
 import { HandOverviewPanelComponent } from '@axe/features/card/hand-overview/hand-overview-panel.component';
 import { DiceTableSettingComponent } from '@axe/features/dice/dice-table-setting/dice-table-setting.component';
@@ -248,7 +249,11 @@ describe('RoomPanelService', () => {
     service.open('statusAilment');
     service.open('diceTableSetting', { left: 40, top: 50 });
 
-    expect(openLazy.mock.calls.map(([, given]) => (given as PanelOption).left)).toEqual([105, 410, 40]);
+    expect(openLazy.mock.calls.map(([, given]) => (given as PanelOption).left)).toEqual([
+      105,
+      300 + 2 * DOCK_ISLAND_GAP_PX + 110,
+      40,
+    ]);
     vi.restoreAllMocks();
   });
 
@@ -259,7 +264,11 @@ describe('RoomPanelService', () => {
     service.open('statusAilment');
     service.open('diceTableSetting', { left: 40, top: 50 });
 
-    expect(openLazy.mock.calls.map(([, given]) => (given as PanelOption).top)).toEqual([64, 284, 50]);
+    expect(openLazy.mock.calls.map(([, given]) => (given as PanelOption).top)).toEqual([
+      64,
+      200 + 2 * DOCK_ISLAND_GAP_PX + 84,
+      50,
+    ]);
     vi.restoreAllMocks();
   });
 

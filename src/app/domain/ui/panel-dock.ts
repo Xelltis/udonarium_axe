@@ -3,8 +3,12 @@ import { clamp } from '@axe/core/util/clamp';
 /** The narrowest a column of docked panels is drawn, in px. */
 export const DOCK_COLUMN_LEAST_PX = 200;
 
-/** The narrowest the table is left between the docked columns, in px. */
-export const DOCK_TABLE_LEAST_PX = 360;
+/**
+ * The narrowest the table is left between the docked columns, in px: so that two columns at their
+ * least, the gaps round their islands and the table at its least fit the narrowest screen docking is
+ * offered on (see `DOCK_SCREEN_LEAST_PX`).
+ */
+export const DOCK_TABLE_LEAST_PX = 328;
 
 /** The lowest a panel unfolded in a column beside others is drawn, in px. */
 export const DOCK_SLOT_LEAST_PX = 120;
@@ -45,8 +49,16 @@ export const DOCK_FOLDED_PX = 28;
 export const DOCK_FOLDED_BAND_PX = DOCK_COLUMN_LEAST_PX;
 
 /**
- * An edge of the screen panels are docked at: a column at the left or the right, running the whole
- * height of the screen, or a band at the top or the bottom, between the columns.
+ * How far the island each edge's docked panels and tools stand on is drawn in from the edge of the
+ * screen, from the island beside it and from the table, in px: each column and band is drawn as a
+ * card of its own, with the table and the page's ground seen round it.
+ */
+export const DOCK_ISLAND_GAP_PX = 8;
+
+/**
+ * An edge of the screen panels are docked at: a column at the left or the right, running from the top
+ * of the screen down to the band at the foot, the band at the foot across the whole screen, or the
+ * band at the top between the columns (see `dockEdgeBox`).
  */
 export type DockSide = 'left' | 'right' | 'top' | 'bottom';
 
@@ -221,6 +233,20 @@ export const NO_DOCK_COLUMNS: DockColumns = Object.freeze({ left: 0, right: 0, t
 /** How much of the screen the panels docked at an edge take, of a set of columns and bands. */
 export function columnWidthAt(columns: DockColumns, side: DockSide): number {
   return columns[side];
+}
+
+/**
+ * How much of the screen the edge at each side takes from the table, in px: its column or its band
+ * with the gap at either side of it (see `DOCK_ISLAND_GAP_PX`), and none where none is drawn.
+ */
+export function dockInsetsOf(columns: DockColumns): DockColumns {
+  const inset = (thick: number) => (thick > 0 ? thick + 2 * DOCK_ISLAND_GAP_PX : 0);
+  return {
+    left: inset(columns.left),
+    right: inset(columns.right),
+    top: inset(columns.top),
+    bottom: inset(columns.bottom),
+  };
 }
 
 /** A set of columns and bands with the one at an edge made to take this much. */
@@ -401,9 +427,9 @@ function sharedLengths(length: number, weights: readonly number[], least: number
 
 /**
  * The boxes the things standing at the edge at a side are drawn in, from the top of a column or the
- * left of a band, beside a table these columns and bands are drawn at (see `dockSlotLengths`). A
- * column runs the whole height of the screen and a band between the columns; each thing is as wide
- * as its column, or as high as its band. None where the edge is not drawn.
+ * left of a band, beside a table these columns and bands are drawn at (see `dockSlotLengths`): along
+ * the island the edge is drawn as (see `dockEdgeBox`), each as wide as its column, or as high as its
+ * band. None where the edge is not drawn.
  */
 export function dockSlotBoxes(
   side: DockSide,
@@ -414,19 +440,17 @@ export function dockSlotBoxes(
 ): DockBox[] {
   const thick = columnWidthAt(columns, side);
   if (!(thick > 0)) return [];
+  const edge = dockEdgeBox(side, columns, screen);
   let from = 0;
   if (isDockBand(side)) {
-    const across = Math.max(0, screen.width - columns.left - columns.right);
-    const top = side === 'top' ? 0 : screen.height - thick;
-    return dockSlotLengths(side, slots, across, shares).map((width) => {
-      const box = { left: columns.left + from, top, width, height: thick };
+    return dockSlotLengths(side, slots, edge.width, shares).map((width) => {
+      const box = { left: edge.left + from, top: edge.top, width, height: thick };
       from += width;
       return box;
     });
   }
-  const left = side === 'left' ? 0 : screen.width - thick;
-  return dockSlotLengths(side, slots, screen.height, shares).map((height) => {
-    const box = { left, top: from, width: thick, height };
+  return dockSlotLengths(side, slots, edge.height, shares).map((height) => {
+    const box = { left: edge.left, top: edge.top + from, width: thick, height };
     from += height;
     return box;
   });
@@ -546,24 +570,26 @@ export function draggedShares(
 }
 
 /**
- * How wide the column at a side is made by its edge, the one beside the table, dragged this far
- * across a screen this wide: no narrower than a column is drawn, and leaving the table its least
- * width beside the column at the other side.
+ * How wide the column at a side is made by its edge, the edge of its island beside the table, dragged
+ * this far across a screen this wide: no narrower than a column is drawn, and leaving the table its
+ * least width beside the column at the other side.
  */
 export function draggedColumnWidth(side: DockSide, x: number, screenWidth: number, otherWidth: number): number {
-  const wanted = side === 'left' ? x : screenWidth - x;
-  const most = Math.max(DOCK_COLUMN_LEAST_PX, screenWidth - DOCK_TABLE_LEAST_PX - Math.max(0, otherWidth));
+  const wanted = (side === 'left' ? x : screenWidth - x) - DOCK_ISLAND_GAP_PX;
+  const other = otherWidth > 0 ? otherWidth + 2 * DOCK_ISLAND_GAP_PX : 0;
+  const most = Math.max(DOCK_COLUMN_LEAST_PX, screenWidth - DOCK_TABLE_LEAST_PX - other - 2 * DOCK_ISLAND_GAP_PX);
   return Number.isFinite(wanted) ? clamp(Math.round(wanted), DOCK_COLUMN_LEAST_PX, most) : DOCK_COLUMN_LEAST_PX;
 }
 
 /**
- * How high the band at the top or the bottom is made by its edge, the one beside the table, dragged
- * this far down a screen this high: no lower than a band is drawn, and leaving the table its least
- * height beside the band at the other edge.
+ * How high the band at the top or the bottom is made by its edge, the edge of its island beside the
+ * table, dragged this far down a screen this high: no lower than a band is drawn, and leaving the
+ * table its least height beside the band at the other edge.
  */
 export function draggedBandHeight(side: DockBandSide, y: number, screenHeight: number, otherHeight: number): number {
-  const wanted = side === 'top' ? y : screenHeight - y;
-  const most = Math.max(DOCK_BAND_LEAST_PX, screenHeight - DOCK_TABLE_LEAST_HEIGHT_PX - Math.max(0, otherHeight));
+  const wanted = (side === 'top' ? y : screenHeight - y) - DOCK_ISLAND_GAP_PX;
+  const other = otherHeight > 0 ? otherHeight + 2 * DOCK_ISLAND_GAP_PX : 0;
+  const most = Math.max(DOCK_BAND_LEAST_PX, screenHeight - DOCK_TABLE_LEAST_HEIGHT_PX - other - 2 * DOCK_ISLAND_GAP_PX);
   return Number.isFinite(wanted) ? clamp(Math.round(wanted), DOCK_BAND_LEAST_PX, most) : DOCK_BAND_LEAST_PX;
 }
 
@@ -616,7 +642,8 @@ export function cornerHolding(
 
 /**
  * The part of the screen the table is drawn in, on the page, in px: between the columns of docked
- * panels at the sides, and between the bands docked at the top and the bottom.
+ * panels at the sides, and between the bands docked at the top and the bottom, each with the gap
+ * round its island (see `dockInsetsOf`).
  */
 export interface TableRange {
   readonly left: number;
@@ -661,7 +688,8 @@ export function dockBandHeightOf(height: number, screenHeight: number): number {
  * band for a panel is at least as high as a band is drawn; one for a tool as high as the tool.
  */
 export function bandRoomFor(screenHeight: number, otherHeight: number, least = DOCK_BAND_LEAST_PX): boolean {
-  return screenHeight - DOCK_TABLE_LEAST_HEIGHT_PX - Math.max(0, otherHeight) >= least;
+  const other = otherHeight > 0 ? otherHeight + 2 * DOCK_ISLAND_GAP_PX : 0;
+  return screenHeight - DOCK_TABLE_LEAST_HEIGHT_PX - other - 2 * DOCK_ISLAND_GAP_PX >= least;
 }
 
 /** A column or band asked for, at least `least`, or 0 for none. */
@@ -696,27 +724,41 @@ export function fitDockColumns(
 }
 
 /**
- * The whole of the edge at a side as the columns draw it: a column from the top of the screen to its
- * bottom, and a band across what the columns leave of it. A column or a band put away is drawn as its
- * strip there.
+ * The whole of the edge at a side as the columns draw it: the island its panels and tools stand on,
+ * `DOCK_ISLAND_GAP_PX` in from the edge of the screen and from the islands beside it. The band at the
+ * foot runs across the whole screen, a column from the top of the screen down to it, and the band at
+ * the top between the columns. A column or a band put away is drawn as its strip there.
  */
 export function dockEdgeBox(
   side: DockSide,
   columns: DockColumns,
   screen: { readonly width: number; readonly height: number }
 ): DockBox {
+  const gap = DOCK_ISLAND_GAP_PX;
   const thick = columns[side];
-  if (!isDockBand(side)) {
-    return { left: side === 'left' ? 0 : screen.width - thick, top: 0, width: thick, height: screen.height };
+  const insets = dockInsetsOf(columns);
+  if (side === 'bottom') {
+    return { left: gap, top: screen.height - gap - thick, width: Math.max(0, screen.width - 2 * gap), height: thick };
   }
-  const across = Math.max(0, screen.width - columns.left - columns.right);
-  return { left: columns.left, top: side === 'top' ? 0 : screen.height - thick, width: across, height: thick };
+  if (side === 'top') {
+    const left = Math.max(gap, insets.left);
+    const right = screen.width - Math.max(gap, insets.right);
+    return { left, top: gap, width: Math.max(0, right - left), height: thick };
+  }
+  const bottom = screen.height - Math.max(gap, insets.bottom);
+  return {
+    left: side === 'left' ? gap : screen.width - gap - thick,
+    top: gap,
+    width: thick,
+    height: Math.max(0, bottom - gap),
+  };
 }
 
 function fitColumns(asked: DockColumns, screenWidth: number, least: DockColumns): { left: number; right: number } {
   const left = askedAtLeast(asked.left, least.left);
   const right = askedAtLeast(asked.right, least.right);
-  const room = screenWidth - DOCK_TABLE_LEAST_PX;
+  const gaps = (left > 0 ? 2 * DOCK_ISLAND_GAP_PX : 0) + (right > 0 ? 2 * DOCK_ISLAND_GAP_PX : 0);
+  const room = screenWidth - DOCK_TABLE_LEAST_PX - gaps;
   if (left + right <= room) return { left, right };
   if (left === 0) return { left: 0, right: Math.max(least.right, room) };
   if (right === 0) return { left: Math.max(least.left, room), right: 0 };
@@ -744,7 +786,8 @@ function fitBands(
   const open = (side: DockBandSide) => (bar(side) > 0 ? 0 : askedAtLeast(asked[side], least[side]));
   const top = open('top');
   const bottom = open('bottom');
-  const room = screenHeight - DOCK_TABLE_LEAST_HEIGHT_PX - bar('top') - bar('bottom');
+  const gaps = (asked.top > 0 ? 2 * DOCK_ISLAND_GAP_PX : 0) + (asked.bottom > 0 ? 2 * DOCK_ISLAND_GAP_PX : 0);
+  const room = screenHeight - DOCK_TABLE_LEAST_HEIGHT_PX - bar('top') - bar('bottom') - gaps;
   if (!Number.isFinite(screenHeight) || top + bottom <= room) {
     return { top: top || bar('top'), bottom: bottom || bar('bottom') };
   }
@@ -776,7 +819,7 @@ export function tableRangeCentre(range: TableRange): { x: number; y: number } {
 /**
  * Where across the page a box this wide stands, from where it was put, kept off the panels docked
  * beside the table: `gap` in from their edge where it reached over one, and where it was otherwise.
- * The columns run the whole height of the screen; the bands at the top and the bottom are kept off
+ * The columns run down the sides of the screen; the bands at the top and the bottom are kept off
  * by `keptDown`.
  */
 export function keptAcross(left: number, width: number, range: TableRange, gap: number): number {
@@ -790,15 +833,16 @@ export function tableRangeOf(
   screen: { readonly width: number; readonly height: number },
   columns: DockColumns
 ): TableRange {
-  const right = screen.width - columns.right;
-  const bottom = screen.height - columns.bottom;
+  const insets = dockInsetsOf(columns);
+  const right = screen.width - insets.right;
+  const bottom = screen.height - insets.bottom;
   return {
-    left: columns.left,
-    top: columns.top,
+    left: insets.left,
+    top: insets.top,
     right,
     bottom,
-    width: right - columns.left,
-    height: bottom - columns.top,
+    width: right - insets.left,
+    height: bottom - insets.top,
   };
 }
 

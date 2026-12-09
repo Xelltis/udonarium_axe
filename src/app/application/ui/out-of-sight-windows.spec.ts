@@ -40,6 +40,7 @@ import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
+import { DOCK_ISLAND_GAP_PX } from '@axe/domain/ui/panel-dock';
 import { DOCKING_PROVIDERS, dockingAtHand } from '@axe/testing/docked-stand-ins';
 import { installPanelLayer } from '@axe/testing/panel-layer';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -368,7 +369,7 @@ describe('the windows about something a seat may lose sight of', () => {
 
     expect(stands(hidden)).toBe(false);
     expect(dock.dockedFrames().map((held) => held.frame)).toEqual([seen.standingFrame]);
-    expect(seen.standingFrame!.restingBox().height).toBe(window.innerHeight);
+    expect(seen.standingFrame!.restingBox().height).toBe(window.innerHeight - 2 * DOCK_ISLAND_GAP_PX);
   });
 
   it('watches whatever the content comes to show instead', async () => {

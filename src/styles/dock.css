@@ -1,0 +1,29 @@
+/**************** the docked look ****************/
+
+/*
+ * What a panel or a tool looks like docked at an edge of the screen. Each edge is drawn as one island,
+ * a card 8px in from the edge of the screen (PanelDockLayerComponent draws it, see dockEdgeBox), and what
+ * is docked there stands on it without a card of its own: no corners, border, ground, shadow or blur of
+ * its own, so the island reads as one surface and the things on it line up with its edges. A tool docked
+ * is marked data-docked-tool by ToolDockDirective and a panel data-panel-docked by its frame. Taken off
+ * its edge, each is drawn as the card it floats as again.
+ */
+[data-docked-tool],
+[data-panel-docked] {
+  border-radius: 0;
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* A docked panel's bar is drawn on the island too, ruled off from the panel's body by a faint line. Its
+   ground is written on the bar itself while the panel is folded, which this wins over. */
+[data-panel-docked] > [data-testid='panel-titlebar'] {
+  border-radius: 0;
+  border-bottom-color: color-mix(in srgb, var(--ui-panel-border) 35%, transparent);
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}

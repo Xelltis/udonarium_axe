@@ -2,8 +2,11 @@ import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
-import { NO_DOCK_COLUMNS, tableRangeOf } from '@axe/domain/ui/panel-dock';
+import { DOCK_ISLAND_GAP_PX, NO_DOCK_COLUMNS, tableRangeOf } from '@axe/domain/ui/panel-dock';
 import { dockStandIns } from '@axe/testing/docked-stand-ins';
+
+/** How far in from a docked column or band the table begins: the gaps either side of its island. */
+const GAPS = 2 * DOCK_ISLAND_GAP_PX;
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import {
   bottomMiddleFallback,
@@ -199,7 +202,7 @@ describe('WidgetPlaceDirective', () => {
       await render();
 
       await dock(300);
-      expect(box()!.style.left).toBe('308px');
+      expect(box()!.style.left).toBe(`${300 + GAPS + 8}px`);
       expect(layout.spotOf('probe')).toEqual({ left: 120, top: 90 });
 
       await dock(0);
@@ -226,7 +229,7 @@ describe('WidgetPlaceDirective', () => {
 
       draggable().onsettle.emit();
 
-      expect(box()!.style.left).toBe('308px');
+      expect(box()!.style.left).toBe(`${300 + GAPS + 8}px`);
       expect(layout.spotOf('probe')).toEqual({ left: 120, top: 90 });
     });
 
@@ -263,7 +266,7 @@ describe('WidgetPlaceDirective', () => {
       box()!.style.left = '100px';
       draggable().onmove.emit(new MouseEvent('mousemove'));
 
-      expect(box()!.style.left).toBe('300px');
+      expect(box()!.style.left).toBe(`${300 + GAPS}px`);
     });
   });
 
@@ -279,7 +282,7 @@ describe('WidgetPlaceDirective', () => {
       await render();
 
       await dock(200);
-      expect(box()!.style.top).toBe('208px');
+      expect(box()!.style.top).toBe(`${200 + GAPS + 8}px`);
       expect(layout.spotOf('probe')).toEqual({ left: 120, top: 90 });
 
       await dock(0);
@@ -293,7 +296,7 @@ describe('WidgetPlaceDirective', () => {
       box()!.style.top = '50px';
       draggable().onmove.emit(new MouseEvent('mousemove'));
 
-      expect(box()!.style.top).toBe('200px');
+      expect(box()!.style.top).toBe(`${200 + GAPS}px`);
     });
   });
 });
@@ -312,19 +315,19 @@ describe('the places widgets start at', () => {
   });
 
   it('stands it at the right of the table, a gap in from the panels docked there', () => {
-    expect(topRightFallback(96)(widget(200), docked)).toEqual({ left: 872, top: 96 });
+    expect(topRightFallback(96)(widget(200), docked)).toEqual({ left: 1280 - 200 - GAPS - 8 - 200, top: 96 });
   });
 
   it('stands it in from the top left of the table', () => {
     expect(topLeftFallback(12, 12)(widget(56), whole(1280))).toEqual({ left: 12, top: 12 });
-    expect(topLeftFallback(12, 12)(widget(56), docked)).toEqual({ left: 312, top: 12 });
+    expect(topLeftFallback(12, 12)(widget(56), docked)).toEqual({ left: 300 + GAPS + 12, top: 12 });
   });
 
   it('counts the height given down from the top of the table, under a band docked at the top', () => {
     const banded = tableRangeOf({ width: 1280, height: 800 }, { left: 0, right: 0, top: 150, bottom: 0 });
 
-    expect(topRightFallback(96)(widget(200), banded)).toEqual({ left: 1072, top: 246 });
-    expect(topMiddleFallback(12)(widget(400), banded)).toEqual({ left: 440, top: 162 });
+    expect(topRightFallback(96)(widget(200), banded)).toEqual({ left: 1072, top: 150 + GAPS + 96 });
+    expect(topMiddleFallback(12)(widget(400), banded)).toEqual({ left: 440, top: 150 + GAPS + 12 });
   });
 
   it('stands it in the middle across the table, at its head or its foot', () => {

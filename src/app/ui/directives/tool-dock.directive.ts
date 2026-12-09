@@ -44,11 +44,11 @@ export const DOCKED_TOOL_ATTRIBUTE = 'data-docked-tool';
  * docked at an edge of the screen as a panel is: carried by where it is taken hold of to the edge, it
  * stands there in a column or a band of its own, or beside a panel, and the table shrinks by it.
  *
- * A docked tool is drawn as wide as a column it shares with a panel, and as high as it is laid out
- * across it. In a band it stands beside what else is docked there at its own width, no wider than
- * the band, so that a band of tools alone is as high as the highest. In a column of tools alone it
- * keeps its own width, the column as wide as the widest, and stands against the edge of the
- * screen. It stands behind the panels that float, as docked panels do, coming in front of them
+ * A docked tool is drawn as wide as its column, and as high as it is laid out across it; a column
+ * of tools alone is as wide as the widest of them is of itself (see `toolWidth`). In a band it
+ * stands beside what else is docked there at its own width, no wider than the band, so that a band
+ * of tools alone is as high as the highest. It is drawn on the island of its edge without a card of
+ * its own (see the page's dock style sheet). It stands behind the panels that float, as docked panels do, coming in front of them
  * while it holds the focus, so what it opens is seen. It is pulled off by being dragged away far
  * enough, back at the size it floated at, and put back where it floated by the entry its right
  * click offers. A tool that goes, as one hidden does, leaves its edge, and is docked there again
@@ -90,12 +90,12 @@ export class ToolDockDirective implements DockTool {
   /** How wide the box the tool is docked at is, as last drawn; null while it floats. */
   private readonly drawnWidth = signal<number | null>(null);
   /**
-   * Whether the tool is made as wide as its box: in a column beside a panel. In a band it stands at
-   * the width it is laid out at, beside what else is docked there, and no wider than the band.
+   * Whether the tool is made as wide as its box: in a column. In a band it stands at the width it is
+   * laid out at, beside what else is docked there, and no wider than the band.
    */
   private readonly fillsWidth = computed(() => {
     const side = this.side();
-    return side !== null && !isDockBand(side) && this.dock.holdsPanel(side);
+    return side !== null && !isDockBand(side);
   });
   private readonly carrying = signal(false);
   private grip: { x: number; y: number } | null = null;
@@ -219,6 +219,10 @@ export class ToolDockDirective implements DockTool {
     return this.laidOut();
   }
 
+  /**
+   * How wide the tool is of itself, as its own style lays it out, not as wide as a column has made it,
+   * so that a column of tools alone narrows again once its widest goes.
+   */
   toolWidth(): number {
     return this.laidOutWidth();
   }
@@ -227,15 +231,12 @@ export class ToolDockDirective implements DockTool {
 
   /**
    * Stands the tool at the box it is docked at, as high as it is laid out across it: as wide as the
-   * box where it fills it (see `fillsWidth`), and otherwise as wide as it is, against the edge of
-   * the screen the box stands at.
+   * box in a column (see `fillsWidth`), and as wide as it is of itself in a band.
    */
   applyPanelBox(_panel: HTMLElement, left: number, top: number, width: number): void {
     this.drawnWidth.set(width);
-    const fills = this.fillsWidth();
-    this.writeWidth(fills ? width : null);
-    const against = !fills && this.side() === 'right' ? width - this.element.offsetWidth : 0;
-    this.element.style.left = `${left + Math.max(0, against)}px`;
+    this.writeWidth(this.fillsWidth() ? width : null);
+    this.element.style.left = `${left}px`;
     this.element.style.top = `${top}px`;
   }
 
@@ -309,9 +310,21 @@ export class ToolDockDirective implements DockTool {
     this.element.style.width = `${width}px`;
   }
 
+  /**
+   * Reads how high the tool is laid out as it is drawn, and how wide it is of itself: where a column
+   * has made it wider or narrower, as wide as its own style says, read with that style put back for
+   * the moment.
+   */
   private measure(): void {
     this.laidOut.set(this.element.offsetHeight);
+    if (this.keptWidth === null) {
+      this.laidOutWidth.set(this.element.offsetWidth);
+      return;
+    }
+    const drawn = this.element.style.width;
+    this.element.style.width = this.keptWidth;
     this.laidOutWidth.set(this.element.offsetWidth);
+    this.element.style.width = drawn;
   }
 
   /** The size the tool is carried at: as it floated before it was docked, or as it is. */

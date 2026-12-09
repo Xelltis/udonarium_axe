@@ -424,8 +424,9 @@ describe('FabDrawerComponent', () => {
     it('stands its button at the head of the list as a row down a column and a handle across a band, named', async () => {
       await dockAt('left');
 
-      expect(drawer().classList).toContain('border-ui-border-panel');
+      expect(drawer().classList).not.toContain('border-ui-border-panel');
       expect(nav().classList).toContain('border-0!');
+      expect(nav().classList).toContain('bg-transparent!');
       expect(toggle().classList).toContain('w-full!');
       expect(toggle().querySelector('[data-testid="fab-docked-head-name"]')?.textContent?.trim()).toBe('メニュー');
 

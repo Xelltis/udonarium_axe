@@ -14,6 +14,7 @@ import {
   DOCK_FOLDED_PX,
   DOCK_SIDES,
   type DockColumns,
+  dockInsetsOf,
   dockLeasts,
   type DockSide,
   type DockSpot,
@@ -293,9 +294,11 @@ export class PanelDockService {
     return { width: view?.innerWidth ?? 0, height: view?.innerHeight ?? 0 };
   }
 
+  /** Writes how far in from each edge of the screen the table starts, its island and the gaps round it (see `dockInsetsOf`). */
   private writeColumns(columns: DockColumns = this.columns()): void {
     const style = this.document.documentElement.style;
-    for (const side of DOCK_SIDES) writeWidth(style, PROPERTY_OF[side], columns[side]);
+    const insets = dockInsetsOf(columns);
+    for (const side of DOCK_SIDES) writeWidth(style, PROPERTY_OF[side], insets[side]);
   }
 }
 

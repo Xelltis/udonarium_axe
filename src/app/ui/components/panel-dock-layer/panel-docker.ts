@@ -15,6 +15,7 @@ import {
   dockBandHeightOf,
   type DockBox,
   dockColumnWidthOf,
+  dockEdgeBox,
   dockFits,
   type DockLanding,
   dockLandingAt,
@@ -263,12 +264,10 @@ export class PanelDocker implements PanelDockDriver {
     return Math.round(isDockBand(side) ? size.width : size.height);
   }
 
-  /** How long the edge at a side is: the height of the screen for a column, and what the columns leave across it for a band. */
+  /** How long the edge at a side is: how high its island is for a column, and how wide for a band (see `dockEdgeBox`). */
   private lengthAt(side: DockSide): number {
-    const screen = this.panelDock.screen();
-    if (!isDockBand(side)) return screen.height;
-    const columns = this.columnsAt(side);
-    return Math.max(0, screen.width - columns.left - columns.right);
+    const edge = dockEdgeBox(side, this.columnsAt(side), this.panelDock.screen());
+    return isDockBand(side) ? edge.width : edge.height;
   }
 
   /**

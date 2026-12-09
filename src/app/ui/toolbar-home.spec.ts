@@ -1,4 +1,4 @@
-import { NO_DOCK_COLUMNS, type TableRange, tableRangeOf } from '@axe/domain/ui/panel-dock';
+import { DOCK_ISLAND_GAP_PX, NO_DOCK_COLUMNS, type TableRange, tableRangeOf } from '@axe/domain/ui/panel-dock';
 import { BUTTON_NAME_MARK } from '@axe/ui/components/icon-button/icon-button.component';
 import { PUT_BY_HAND_ATTRIBUTE } from '@axe/ui/tool-spread-marks';
 import { ToolbarHome, toolbarLeft, toolbarRoom, toolbarTop } from '@axe/ui/toolbar-home';
@@ -163,6 +163,8 @@ describe('ToolbarHome', () => {
   });
 
   describe('beside panels docked at the sides', () => {
+    /** How far in from a docked column or band the table begins: the gaps either side of its island. */
+    const GAPS = 2 * DOCK_ISLAND_GAP_PX;
     let columns = NO_DOCK_COLUMNS;
     const docked = (): TableRange => tableRangeOf({ width: window.innerWidth, height: window.innerHeight }, columns);
 
@@ -175,7 +177,8 @@ describe('ToolbarHome', () => {
 
       home.settle(element);
 
-      expect(element.style.left).toBe('720px');
+      const table = docked();
+      expect(element.style.left).toBe(`${(table.left + table.right - 300) / 2}px`);
     });
 
     it('draws a toolbar in from panels docked over where it was put, and back there once they are gone', () => {
@@ -186,7 +189,7 @@ describe('ToolbarHome', () => {
 
       columns = { left: 300, right: 0, top: 0, bottom: 0 };
       home.settle(element);
-      expect(element.style.left).toBe('308px');
+      expect(element.style.left).toBe(`${300 + GAPS + 8}px`);
 
       columns = NO_DOCK_COLUMNS;
       home.settle(element);
@@ -201,7 +204,7 @@ describe('ToolbarHome', () => {
 
       columns = { left: 0, right: 0, top: 200, bottom: 0 };
       home.settle(element);
-      expect(element.style.top).toBe('208px');
+      expect(element.style.top).toBe(`${200 + GAPS + 8}px`);
 
       home.hold(element, new Event('mousedown'));
       home.release(element);

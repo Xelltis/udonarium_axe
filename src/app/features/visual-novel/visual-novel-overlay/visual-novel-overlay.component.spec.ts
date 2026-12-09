@@ -40,7 +40,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
-import { tableRangeOf } from '@axe/domain/ui/panel-dock';
+import { DOCK_ISLAND_GAP_PX, tableRangeOf } from '@axe/domain/ui/panel-dock';
 import { leftOfSlot, VN_STAGE_SLOT_COUNT } from '@axe/domain/visual-novel/vn-stage-cast';
 import { chatStreamPanelName } from '@axe/features/chat/chat-stream/chat-stream-panel.service';
 import { VisualNovelOverlayComponent } from '@axe/features/visual-novel/visual-novel-overlay/visual-novel-overlay.component';
@@ -675,8 +675,9 @@ describe('VisualNovelOverlayComponent', () => {
       addMessage('こんにちは', 'アリス', addImage(), 0);
       createComponent();
 
-      expect(room('left')).toBe('308px');
-      expect(room('right')).toBe(`${screen.width - 248}px`);
+      const gaps = 2 * DOCK_ISLAND_GAP_PX;
+      expect(room('left')).toBe(`${300 + gaps + 8}px`);
+      expect(room('right')).toBe(`${screen.width - 240 - gaps - 8}px`);
     });
 
     it('keeps between the bands docked at the top and the bottom, counted up from the foot of the screen', () => {
@@ -687,8 +688,9 @@ describe('VisualNovelOverlayComponent', () => {
       addMessage('こんにちは', 'アリス', addImage(), 0);
       createComponent();
 
-      expect(room('bottom')).toBe('208px');
-      expect(room('top')).toBe(`${screen.height - 158}px`);
+      const gaps = 2 * DOCK_ISLAND_GAP_PX;
+      expect(room('bottom')).toBe(`${200 + gaps + 8}px`);
+      expect(room('top')).toBe(`${screen.height - 150 - gaps - 8}px`);
     });
 
     it('takes in the bars novel mode itself stands at the edges of the screen, its line to type in among them', () => {

@@ -3,7 +3,11 @@ import { readFileSync } from 'node:fs';
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { DOCK_ISLAND_GAP_PX } from '@axe/domain/ui/panel-dock';
 import { dockStandIns } from '@axe/testing/docked-stand-ins';
+
+/** How far in from a docked column the table begins: the gaps either side of its island. */
+const GAPS = 2 * DOCK_ISLAND_GAP_PX;
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TableBoundDirective } from '@axe/ui/directives/table-bound.directive';
 import { PUT_BY_HAND_ATTRIBUTE } from '@axe/ui/tool-spread-marks';
@@ -57,10 +61,10 @@ describe('TableBoundDirective', () => {
     await render();
 
     await dock(300);
-    expect(box().style.left).toBe('308px');
+    expect(box().style.left).toBe(`${300 + GAPS + 8}px`);
 
     await dock(360);
-    expect(box().style.left).toBe('368px');
+    expect(box().style.left).toBe(`${360 + GAPS + 8}px`);
 
     await dock(0);
     expect(box().style.left).toBe('100px');
@@ -101,7 +105,7 @@ describe('TableBoundDirective', () => {
 
     draggable().onmove.emit(new MouseEvent('mousemove'));
 
-    expect(box().style.left).toBe('300px');
+    expect(box().style.left).toBe(`${300 + GAPS}px`);
   });
 
   it('lets the thing be dragged anywhere while nothing is docked', async () => {
