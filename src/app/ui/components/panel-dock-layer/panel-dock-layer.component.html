@@ -9,7 +9,15 @@
     [style.width.px]="island.box.width"
     [style.height.px]="island.box.height"
     [style.z-index]="islandLayer"
-  ></div>
+  >
+    @if (island.rowLine !== null) {
+      <div
+        data-testid="panel-dock-row-line"
+        class="bg-ui-border-panel/45 absolute inset-x-3 h-px"
+        [style.top.px]="island.rowLine - 1"
+      ></div>
+    }
+  </div>
 }
 <!--
   The scroll bar of an edge whose docked panels and tools run on past its island: a faint thumb along

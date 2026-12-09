@@ -9,7 +9,6 @@ import {
   DOCK_BAND_LEAST_PX,
   DOCK_COLUMN_LEAST_PX,
   DOCK_EDGE_PX,
-  DOCK_FOLDED_BAND_HIGH_PX,
   DOCK_FOLDED_BAND_PX,
   DOCK_FOLDED_PX,
   DOCK_ISLAND_GAP_PX,
@@ -17,6 +16,7 @@ import {
   DOCK_STOWED_PX,
   DOCK_TABLE_LEAST_HEIGHT_PX,
   DOCK_TOOL_HEAD_PX,
+  DOCK_TOOL_ROW_LEAST_PX,
   DOCK_TOP_EDGE_PX,
   dockMarkBox,
   dockSideAt,
@@ -608,7 +608,7 @@ describe('PanelDocker', () => {
     const folds = (tools: FoldingTool[]) => tools.map((tool) => tool.foldedForRoom());
 
     it('folds the tools in its column from the last back, no more than the panel needs, and unfolds them once it goes', () => {
-      const tools = toolsAtLeft(250, 250, 250);
+      const tools = toolsAtLeft(150, 150, 150);
       const panel = docked('left');
       TestBed.tick();
 
@@ -622,7 +622,7 @@ describe('PanelDocker', () => {
     });
 
     it('lets a panel in beside tools that leave it too little till they are folded away', () => {
-      const tools = toolsAtLeft(380, 380);
+      const tools = toolsAtLeft(360, 380);
       const panel = host();
 
       expect(docker.dock(panel, 'left', { left: 400, top: 100, width: 360, height: 420 })).toBe(true);
@@ -641,7 +641,7 @@ describe('PanelDocker', () => {
     });
 
     it('leaves a tool a hand unfolds open till a panel comes or goes, and a tool a hand folded folded', () => {
-      const [first, last] = toolsAtLeft(380, 380);
+      const [first, last] = toolsAtLeft(300, 300);
       first.foldToHead(true);
       docked('left');
       TestBed.tick();
@@ -659,8 +659,8 @@ describe('PanelDocker', () => {
       expect(first.isHeadFolded()).toBe(true);
     });
 
-    it('unfolds a tool folded for room only as far as the panels left keep their least', () => {
-      const tools = toolsAtLeft(380, 380);
+    it('unfolds a tool folded for room only as far as the panels left keep their room', () => {
+      const tools = toolsAtLeft(300, 300);
       const first = docked('left');
       const second = docked('left');
       TestBed.tick();
@@ -676,7 +676,7 @@ describe('PanelDocker', () => {
     });
 
     it('folds nothing for a panel that comes folded, and folds for it once it is unfolded', () => {
-      const tools = toolsAtLeft(380, 380);
+      const tools = toolsAtLeft(360, 380);
       const panel = host();
       expect(docker.dock(panel, 'left', { left: 400, top: 100, width: 360, height: 420 }, true)).toBe(true);
       TestBed.tick();
@@ -687,6 +687,23 @@ describe('PanelDocker', () => {
       TestBed.tick();
 
       expect(folds(tools)).toEqual([false, true]);
+    });
+
+    it('folds the tools again as their edge grows shorter, and unfolds those it folded as it grows longer', () => {
+      const tools = toolsAtLeft(150, 150);
+      docked('left');
+      TestBed.tick();
+      expect(folds(tools)).toEqual([false, false]);
+
+      vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(500);
+      window.dispatchEvent(new Event('resize'));
+      TestBed.tick();
+      expect(folds(tools)).toEqual([false, true]);
+
+      vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(SCREEN.height);
+      window.dispatchEvent(new Event('resize'));
+      TestBed.tick();
+      expect(folds(tools)).toEqual([false, false]);
     });
   });
 
@@ -851,16 +868,20 @@ describe('PanelDocker', () => {
       expect(preview).toEqual({ left: GAP, top: GAP, width: ISLAND_WIDTH, height: 260 });
     });
 
-    it('may be folded alone to its head, as high as the head needs and as wide as it, leaving the table the rest, and unfolded again', () => {
+    it('may be folded alone to its head, a card at the right end of a band as high as the card, leaving the table the rest, and unfolded again', () => {
       const top = docked('top', undefined, { left: 0, top: 0, width: 300, height: 260 });
       expect(docker.mayFold(top)).toBe(true);
 
       top.toggleMinimize();
       follow(top);
-      expect(dock.columns().top).toBe(DOCK_FOLDED_BAND_HIGH_PX);
-      expect(top.drawn?.height).toBe(DOCK_FOLDED_BAND_HIGH_PX);
-      expect(top.drawn?.width).toBe(DOCK_FOLDED_BAND_PX);
-      expect(dock.tableRange().top).toBe(DOCK_FOLDED_BAND_HIGH_PX + 2 * GAP);
+      expect(dock.columns().top).toBe(DOCK_TOOL_ROW_LEAST_PX);
+      expect(top.drawn).toEqual({
+        left: GAP + ISLAND_WIDTH - DOCK_FOLDED_BAND_PX,
+        top: GAP,
+        width: DOCK_FOLDED_BAND_PX,
+        height: DOCK_TOOL_ROW_LEAST_PX,
+      });
+      expect(dock.tableRange().top).toBe(DOCK_TOOL_ROW_LEAST_PX + 2 * GAP);
 
       top.toggleMinimize();
       follow(top);
@@ -880,6 +901,121 @@ describe('PanelDocker', () => {
       docked('top');
 
       expect(docker.splits()).toEqual([]);
+    });
+
+    /** A tool laid out this wide and this high, docked in the band at a side after what stands there. */
+    function toolIn(side: 'top' | 'bottom', width: number, height: number): FakeTool {
+      const made = new FakeTool(() => docker, { width, height });
+      dock.register(made);
+      expect(docker.dock(made, side, { left: 0, top: 0, width, height })).toBe(true);
+      return made;
+    }
+
+    it('stands its tools in a row of their own at the edge of the screen, its panels under them, the band raised by the row', () => {
+      const tool = toolIn('top', 300, 44);
+      expect(dock.columns().top).toBe(44);
+
+      const panel = docked('top', undefined, { left: 0, top: 0, width: 300, height: 260 });
+      follow(tool, panel);
+
+      expect(dock.columns().top).toBe(260 + 44);
+      expect(tool.drawn).toEqual({ left: GAP, top: GAP, width: 300, height: 44 });
+      expect(panel.drawn).toEqual({ left: GAP, top: GAP + 44, width: ISLAND_WIDTH, height: 260 });
+    });
+
+    it('stands the row of tools of the band at the foot under its panels, by the edge of the screen', () => {
+      const panel = docked('bottom', undefined, { left: 0, top: 0, width: 300, height: 200 });
+      const tool = toolIn('bottom', 400, 48);
+      follow(tool, panel);
+
+      const top = SCREEN.height - GAP - (200 + 48);
+      expect(panel.drawn).toEqual({ left: GAP, top, width: ISLAND_WIDTH, height: 200 });
+      expect(tool.drawn).toEqual({ left: GAP, top: top + 200, width: 400, height: 48 });
+    });
+
+    it('folds no tool away for a panel, and lets one in beside tools as long as the band', () => {
+      const tool = new FoldingTool(() => docker, 44);
+      dock.register(tool);
+      expect(docker.dock(tool, 'top', { left: 0, top: 0, width: 200, height: 44 })).toBe(true);
+      const long = toolIn('top', ISLAND_WIDTH, 44);
+      const panel = host();
+
+      expect(docker.dock(panel, 'top', { left: 0, top: 0, width: 300, height: 260 })).toBe(true);
+      TestBed.tick();
+      follow(tool, long, panel);
+
+      expect(tool.foldedForRoom()).toBe(false);
+      expect(panel.drawn).toEqual({ left: GAP, top: GAP + 44, width: ISLAND_WIDTH, height: 260 });
+      expect(docker.scrolls().top).toEqual({ by: 0, most: 200 });
+    });
+
+    it('puts a panel folded beside another unfolded at the right end of the row of tools as a card', () => {
+      const box = { left: 0, top: 0, width: 300, height: 260 };
+      const [first, second] = [docked('top', undefined, box), docked('top', undefined, box)];
+      second.toggleMinimize();
+      follow(first, second);
+
+      expect(dock.columns().top).toBe(260 + DOCK_TOOL_ROW_LEAST_PX);
+      expect(second.drawn).toEqual({
+        left: GAP + ISLAND_WIDTH - DOCK_FOLDED_BAND_PX,
+        top: GAP,
+        width: DOCK_FOLDED_BAND_PX,
+        height: DOCK_TOOL_ROW_LEAST_PX,
+      });
+      expect(first.drawn).toEqual({ left: GAP, top: GAP + DOCK_TOOL_ROW_LEAST_PX, width: ISLAND_WIDTH, height: 260 });
+    });
+
+    it('scrolls the row of tools alone short of the cards, cutting only the tools, and brings a tool into sight', () => {
+      const box = { left: 0, top: 0, width: 300, height: 260 };
+      const tools = [toolIn('top', 800, 44), toolIn('top', 800, 44)];
+      const [open, folded] = [docked('top', undefined, box), docked('top', undefined, box)];
+      folded.toggleMinimize();
+      follow(...tools, open, folded);
+      const lane = ISLAND_WIDTH - DOCK_FOLDED_BAND_PX;
+
+      expect(docker.scrolls().top.most).toBe(1600 - lane);
+      expect(docker.lanes().top).toEqual({ left: GAP, top: GAP, width: lane, height: 44 });
+
+      docker.reveal(tools[1]);
+      follow(...tools, open, folded);
+
+      expect(docker.scrolls().top.by).toBe(1600 - lane);
+      expect(tools[1].drawn?.left).toBe(GAP + lane - 800);
+      expect(tools[0].element.style.getPropertyValue('clip-path')).not.toBe('');
+      expect(folded.drawn?.left).toBe(GAP + lane);
+      expect(open.drawn?.left).toBe(GAP);
+      expect(open.element.style.getPropertyValue('clip-path')).toBe('');
+      expect(folded.element.style.getPropertyValue('clip-path')).toBe('');
+    });
+
+    it('keeps the row of tools as the edge of a band holding them is dragged, the panels taking the rest', () => {
+      toolIn('top', 300, 44);
+      const panel = docked('top', undefined, { left: 0, top: 0, width: 300, height: 260 });
+
+      docker.dragEdgeTo('top', 640, GAP + 350);
+      follow(panel);
+
+      expect(dock.columns().top).toBe(350);
+      expect(panel.drawn?.height).toBe(350 - 44);
+    });
+
+    it('shows a panel carried to a band of tools under the row of tools, the band opened as high as the panel was with the row', () => {
+      toolIn('top', 300, 44);
+
+      const preview = docker.previewAt({ side: 'top', place: 1, join: false }, { width: 300, height: 260 });
+
+      expect(preview).toEqual({ left: GAP, top: GAP + 44, width: ISLAND_WIDTH, height: 260 });
+    });
+
+    it('lands a tool among the tools of a band, and a panel among its panels', () => {
+      const tool = toolIn('top', 300, 44);
+      const panel = docked('top', undefined, { left: 0, top: 0, width: 300, height: 260 });
+      follow(tool, panel);
+
+      expect(docker.landingAt(100, 0, { width: 200, height: 44 })).toEqual({ side: 'top', place: 0, join: false });
+      expect(docker.landingAt(1000, 0, { width: 200, height: 44 })).toEqual({ side: 'top', place: 1, join: false });
+      expect(docker.landingAt(100, 0)).toEqual({ side: 'top', place: 1, join: false });
+      expect(docker.landingAt(1000, 0)).toEqual({ side: 'top', place: 2, join: false });
     });
   });
   describe('scrolling an edge that runs on past its island', () => {

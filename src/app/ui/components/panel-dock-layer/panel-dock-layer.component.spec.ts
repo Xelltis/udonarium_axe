@@ -419,6 +419,24 @@ describe('PanelDockLayerComponent', () => {
     expect(dock.isStowed('bottom')).toBe(true);
   });
 
+  it('rules the row of tools of a band holding a panel off from it, by the edge of the screen, and draws no line for a band of one row', () => {
+    const line = () => fixture.nativeElement.querySelector('[data-testid="panel-dock-row-line"]') as HTMLElement | null;
+    toolsAt('bottom', [['ホットバー', 400]]);
+    fixture.detectChanges();
+    expect(line()).toBeNull();
+
+    dock.setColumnWidth('bottom', 200);
+    const docking: PanelDocking = {
+      spot: { side: 'bottom', order: 1 },
+      before: { left: 0, top: 0, width: 300, height: 200 },
+    };
+    dock.register({ docking: () => docking, isFolded: () => false } as unknown as DockableFrame);
+    fixture.detectChanges();
+
+    expect(dock.columns().bottom).toBe(260);
+    expect(line()?.style.top).toBe(`${200 - 1}px`);
+  });
+
   describe('an edge whose tools run on past its island', () => {
     function bar(): HTMLElement | null {
       return fixture.nativeElement.querySelector('[data-testid="panel-dock-scroll"]');

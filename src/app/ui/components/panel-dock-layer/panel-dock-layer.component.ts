@@ -80,6 +80,14 @@ interface DockScrollBar {
   readonly rate: number;
 }
 
+/** The island an edge is drawn as, and where the line between the two rows of a band runs across it (see `islands`). */
+interface DockIsland {
+  readonly side: DockSide;
+  readonly box: DockBox;
+  /** How far down from the island's top the line between a band's row of tools and its panels runs; none where it is one row. */
+  readonly rowLine: number | null;
+}
+
 /** How far from the corners of its island a scroll bar's track keeps, clear of their rounding. */
 const SCROLL_TRACK_INSET_PX = 14;
 
@@ -308,14 +316,21 @@ export class PanelDockLayerComponent {
   /**
    * The islands the columns and the bands drawn open stand on, each the whole of its edge (see
    * `dockEdgeBox`): one card for all that is docked there, its panels and tools drawn on it without
-   * cards of their own. A column or a band put away has its strip instead.
+   * cards of their own. A band drawn in two rows (see `DockBandRows`) has a faint line ruling its row
+   * of tools off from its panels, `rowLine` down from the island's top. A column or a band put away
+   * has its strip instead.
    */
-  protected readonly islands = computed<readonly { readonly side: DockSide; readonly box: DockBox }[]>(() => {
+  protected readonly islands = computed<readonly DockIsland[]>(() => {
     const columns = this.dock.columns();
     const screen = this.dock.screen();
-    return DOCK_SIDES.flatMap((side) =>
-      columns[side] > 0 && !this.dock.isStowed(side) ? [{ side, box: dockEdgeBox(side, columns, screen) }] : []
-    );
+    const rows = this.dock.bandRows();
+    return DOCK_SIDES.flatMap((side): DockIsland[] => {
+      if (!(columns[side] > 0) || this.dock.isStowed(side)) return [];
+      const box = dockEdgeBox(side, columns, screen);
+      const row = isDockBand(side) ? rows[side] : 0;
+      const rowLine = row > 0 ? (side === 'top' ? row : box.height - row) : null;
+      return [{ side, box, rowLine }];
+    });
   });
 
   /**
@@ -355,14 +370,16 @@ export class PanelDockLayerComponent {
 
   /**
    * The scroll bars of the edges whose docked panels and tools run on past their islands (see
-   * `PanelDocker.scrolls`), each along the side of its island nearest the edge of the screen: none at
-   * an edge whose island shows all it holds, nor at one put away.
+   * `PanelDocker.scrolls`), each along the side of the part of its island they are scrolled on nearest
+   * the edge of the screen (see `PanelDocker.lanes`): none at an edge whose island shows all it holds,
+   * nor at one put away.
    */
   protected readonly scrollBars = computed<readonly DockScrollBar[]>(() => {
     const scrolls = this.docker.scrolls();
-    return this.islands().flatMap(({ side, box }) => {
+    const lanes = this.docker.lanes();
+    return this.islands().flatMap(({ side }) => {
       const scroll = scrolls[side];
-      return scroll.most > 0 ? [this.scrollBarOf(side, box, scroll)] : [];
+      return scroll.most > 0 ? [this.scrollBarOf(side, lanes[side], scroll)] : [];
     });
   });
 
@@ -404,14 +421,17 @@ export class PanelDockLayerComponent {
 
   /**
    * Scrolls the edge whose island the wheel is turned over, where what is docked there runs on past
-   * it: down a column, and across a band for a wheel turned either way. The wheel is the edge's over
+   * it: down a column, and across a band for a wheel turned either way, over its row of tools (see
+   * `PanelDocker.lanes`), the panels beside them never being scrolled. The wheel is the edge's over
    * what is docked there and over the island's bare ground, and not over a panel or a tool floating
    * in front of it. What scrolls itself under the pointer, as a list in a panel, is scrolled first,
    * until it can go no further that way. The page scrolls nothing else for it, nor does the table.
    */
   private onWheel(event: WheelEvent): void {
     const scrolls = this.docker.scrolls();
-    const over = this.islands().find(({ side, box }) => {
+    const lanes = this.docker.lanes();
+    const over = this.islands().find(({ side }) => {
+      const box = lanes[side];
       const inside =
         event.clientX >= box.left &&
         event.clientX < box.left + box.width &&
@@ -423,7 +443,13 @@ export class PanelDockLayerComponent {
     if (!over || !target || !this.isOfEdge(target, over.side)) return;
     const across = isDockBand(over.side);
     const unit =
-      event.deltaMode === 1 ? WHEEL_LINE_PX : event.deltaMode === 2 ? (across ? over.box.width : over.box.height) : 1;
+      event.deltaMode === 1
+        ? WHEEL_LINE_PX
+        : event.deltaMode === 2
+          ? across
+            ? lanes[over.side].width
+            : lanes[over.side].height
+          : 1;
     const turned = across && Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
     const by = turned * unit;
     if (by === 0) return;

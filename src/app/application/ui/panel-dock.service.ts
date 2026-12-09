@@ -11,8 +11,10 @@ import {
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import {
   columnWidthAt,
-  DOCK_FOLDED_BAND_HIGH_PX,
   DOCK_SIDES,
+  DOCK_TOOL_ROW_LEAST_PX,
+  type DockBandRows,
+  type DockBandSide,
   type DockColumns,
   dockInsetsOf,
   dockLeasts,
@@ -105,19 +107,53 @@ export class PanelDockService {
   );
 
   /**
+   * How high the row of tools of each band is drawn beside its unfolded panels (see `DockBandRows`): as
+   * the highest tool standing there, and no lower than a panel folded to its head there needs (see
+   * `DOCK_TOOL_ROW_LEAST_PX`); 0 for a band with no unfolded panel, or with nothing beside them.
+   */
+  readonly bandRows = computed<DockBandRows>(
+    () => {
+      const open = (side: DockBandSide) =>
+        this.dockedFrames().some((one) => one.spot.side === side && !isDockedTool(one.frame) && !one.frame.isFolded());
+      return {
+        top: open('top') ? this.toolRowAt('top') : 0,
+        bottom: open('bottom') ? this.toolRowAt('bottom') : 0,
+      };
+    },
+    { equal: (a, b) => a.top === b.top && a.bottom === b.bottom }
+  );
+
+  /**
+   * How high the row of tools of a band is drawn once an unfolded panel stands there (see `bandRows`):
+   * as the highest tool there, no lower than a panel folded to its head there needs, or than one more
+   * folded so (`addingCard`); 0 where nothing would stand beside the unfolded panels. Read as a signal.
+   */
+  toolRowAt(side: DockBandSide, addingCard = false): number {
+    const held = this.dockedFrames().filter((one) => one.spot.side === side);
+    const tools = held.flatMap((one) => (isDockedTool(one.frame) ? [one.frame.toolHeight()] : []));
+    const folded = addingCard || held.some((one) => !isDockedTool(one.frame) && one.frame.isFolded());
+    const cards = folded ? DOCK_TOOL_ROW_LEAST_PX : 0;
+    return tools.length > 0 || cards > 0 ? Math.round(Math.max(cards, ...tools)) : 0;
+  }
+
+  /**
    * How wide the columns are asked to be: as kept for each side a panel is docked at, and none
-   * elsewhere, before they are fitted to the screen. Where only tools stand, a column is as wide as
-   * the widest of them is laid out until its edge is dragged, and then as wide as it was dragged to;
-   * a band is as high as the highest of them always, each standing at the height it is laid out at,
-   * so that it has no edge to drag (see `resizable`).
+   * elsewhere, before they are fitted to the screen, a band holding panels with its row of tools
+   * besides (see `bandRows`). Where only tools stand, a column is as wide as the widest of them is
+   * laid out until its edge is dragged, and then as wide as it was dragged to; a band is as high as
+   * the highest of them always, each standing at the height it is laid out at, so that it has no edge
+   * to drag (see `resizable`).
    */
   readonly asked = computed<DockColumns>(
     () => {
       const docked = this.dockedFrames();
+      const rows = this.bandRows();
       const at = (side: DockSide) => {
         const held = docked.filter((one) => one.spot.side === side);
         if (held.length < 1) return 0;
-        if (held.some((one) => !isDockedTool(one.frame))) return columnWidthAt(this.widths(), side);
+        if (held.some((one) => !isDockedTool(one.frame))) {
+          return columnWidthAt(this.widths(), side) + (isDockBand(side) ? rows[side] : 0);
+        }
         const across = (one: DockedFrame) => {
           if (!isDockedTool(one.frame)) return 0;
           return isDockBand(side) ? one.frame.toolHeight() : one.frame.toolWidth();
@@ -135,14 +171,15 @@ export class PanelDockService {
    * How wide each column and how high each band is drawn at the least: as a column or a band of
    * panels is at an edge where a panel stands, and as asked where only tools stand (see `dockLeasts`).
    */
-  readonly leasts = computed<DockColumns>(() => dockLeasts(this.asked(), (side) => this.holdsPanel(side)), {
-    equal: sameDockColumns,
-  });
+  readonly leasts = computed<DockColumns>(
+    () => dockLeasts(this.asked(), (side) => this.holdsPanel(side), this.bandRows()),
+    { equal: sameDockColumns }
+  );
 
   /**
    * How high each band at the top and the bottom is drawn folded: where it holds panels and every one
-   * of them is folded to its head, as high as a head standing alone needs (see
-   * `DOCK_FOLDED_BAND_HIGH_PX`) or as the highest tool beside them; 0 where any is open, or none stands.
+   * of them is folded to its head, as its row of tools, as high as a head standing there needs (see
+   * `DOCK_TOOL_ROW_LEAST_PX`) or as the highest tool beside them; 0 where any is open, or none stands.
    */
   readonly foldedBands = computed<FoldedBands>(
     () => {
@@ -152,7 +189,7 @@ export class PanelDockService {
         const panels = held.filter((one) => !isDockedTool(one.frame));
         if (panels.length < 1 || panels.some((one) => !one.frame.isFolded())) return 0;
         const tools = held.flatMap((one) => (isDockedTool(one.frame) ? [one.frame.toolHeight()] : []));
-        return Math.round(Math.max(DOCK_FOLDED_BAND_HIGH_PX, ...tools));
+        return Math.round(Math.max(DOCK_TOOL_ROW_LEAST_PX, ...tools));
       };
       return { top: folded('top'), bottom: folded('bottom') };
     },

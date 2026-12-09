@@ -187,13 +187,13 @@ describe('ToolDockDirective', () => {
     expect(tool().style.width).toBe('');
   });
 
-  it('stands the tool beside a panel in a band at its own width, the band as high as the panel', async () => {
+  it('stands the tool at its own width in the row of tools along the foot of a band holding a panel, the band as high as the panel and the row', async () => {
     dockStandIns({ bottom: 200 });
     await dockedAt({ x: 100, y: SCREEN.height - 4 });
 
-    expect(dock.columns().bottom).toBe(200);
+    expect(dock.columns().bottom).toBe(200 + TOOL.height);
     expect(tool().style.left).toBe(`${GAP}px`);
-    expect(tool().style.top).toBe(`${SCREEN.height - GAP - 200}px`);
+    expect(tool().style.top).toBe(`${SCREEN.height - GAP - TOOL.height}px`);
     expect(tool().style.width).toBe('');
   });
 
