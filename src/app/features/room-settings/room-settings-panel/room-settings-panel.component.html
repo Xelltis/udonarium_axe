@@ -1,4 +1,4 @@
-<div class="text-ui-text bg-ui-elevated low:flex-row flex h-full min-h-0 flex-col text-[13px]">
+<div data-panel-ground class="text-ui-text bg-ui-elevated low:flex-row flex h-full min-h-0 flex-col text-[13px]">
   <div
     class="border-ui-border-panel low:w-44 low:overflow-y-auto low:border-b-0 low:border-r low:pb-3 shrink-0 border-b border-solid px-3 pt-3 pb-2.5"
   >
@@ -81,6 +81,7 @@
 
     @if (tab() === 'ui' && uiTab() === 'skin') {
       <div
+        data-panel-card
         class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-3 border border-solid p-3"
         data-testid="room-settings-skin"
       >

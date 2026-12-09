@@ -1,4 +1,5 @@
 <div
+  data-panel-ground
   class="text-ui-text bg-ui-elevated low:h-full low:flex-row low:overflow-x-auto low:overflow-y-hidden low:*:w-80 low:*:shrink-0 low:*:overflow-y-auto low:*:max-h-full low:gap-1.5 low:p-1.5 flex h-full min-h-0 flex-col gap-2.5 overflow-y-auto p-3 text-[13px]"
   data-testid="battle-cut-in-panel"
 >
@@ -28,7 +29,10 @@
   </label>
   <p class="text-ui-dim m-0 -mt-1.5 text-[11px]">{{ 'feature.battleCutIn.sizeHint' | transloco }}</p>
 
-  <section class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-1.5 border border-solid p-3">
+  <section
+    data-panel-card
+    class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-1.5 border border-solid p-3"
+  >
     <div class="border-ui-accent border-l-2 border-solid pl-2">
       <span class="text-[12px] font-semibold">{{ 'feature.battleCutIn.playHeading' | transloco }}</span>
     </div>
@@ -74,7 +78,10 @@
     <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.battleCutIn.otherWays' | transloco }}</p>
   </section>
 
-  <section class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-1.5 border border-solid p-3">
+  <section
+    data-panel-card
+    class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-1.5 border border-solid p-3"
+  >
     <div class="border-ui-accent border-l-2 border-solid pl-2">
       <span class="text-[12px] font-semibold">{{ 'feature.battleCutIn.lineupHeading' | transloco }}</span>
     </div>
@@ -184,7 +191,10 @@
     }
   </section>
 
-  <section class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-1.5 border border-solid p-3">
+  <section
+    data-panel-card
+    class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-1.5 border border-solid p-3"
+  >
     <div class="border-ui-accent border-l-2 border-solid pl-2">
       <span class="text-[12px] font-semibold">{{ 'feature.battleCutIn.effectHeading' | transloco }}</span>
     </div>
@@ -245,7 +255,10 @@
     }
   </section>
 
-  <section class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-1.5 border border-solid p-3">
+  <section
+    data-panel-card
+    class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-1.5 border border-solid p-3"
+  >
     <div class="border-ui-accent border-l-2 border-solid pl-2">
       <span class="text-[12px] font-semibold">{{ 'feature.battleCutIn.roomHeading' | transloco }}</span>
     </div>

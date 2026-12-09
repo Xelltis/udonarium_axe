@@ -15,7 +15,7 @@ import { TranslocoModule } from '@jsverse/transloco';
 @Component({
   selector: 'coin-sheet',
   templateUrl: './coin-sheet.component.html',
-  host: { class: 'block box-border h-full overflow-y-auto p-3 text-ui-text bg-ui-panel' },
+  host: { class: 'block box-border h-full overflow-y-auto p-3 text-ui-text bg-ui-panel', 'data-panel-ground': '' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, SafePipe, TranslocoModule],
 })

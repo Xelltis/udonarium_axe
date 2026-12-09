@@ -1,4 +1,8 @@
-<div class="bg-ui-panel text-ui-text flex h-full flex-col overflow-y-auto p-2" data-testid="target-list">
+<div
+  data-panel-ground
+  class="bg-ui-panel text-ui-text flex h-full flex-col overflow-y-auto p-2"
+  data-testid="target-list"
+>
   @for (section of sections(); track section.side) {
     <div class="text-ui-muted my-1 px-1 text-[11px] font-bold">
       {{ 'feature.tabletop.targetList.side_' + section.side | transloco }}

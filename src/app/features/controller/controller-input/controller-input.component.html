@@ -1,4 +1,8 @@
-<div class="bg-ui-panel flex items-start gap-2 p-2" [ngClass]="{ 'bg-ui-elevated! text-ui-text': isDirect }">
+<div
+  [attr.data-panel-card]="isDirect ? 'lit' : ''"
+  class="bg-ui-panel flex items-start gap-2 p-2"
+  [ngClass]="{ 'bg-ui-elevated! text-ui-text': isDirect }"
+>
   <div
     class="rounded-ui-sm border-ui-border-panel bg-ui-input relative flex size-13 shrink-0 items-center justify-center overflow-hidden border border-solid"
   >

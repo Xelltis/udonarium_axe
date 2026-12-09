@@ -1,6 +1,7 @@
-<div class="text-ui-text bg-ui-elevated low:flex-row flex h-full min-h-0 flex-col text-[13px]">
+<div data-panel-ground class="text-ui-text bg-ui-elevated low:flex-row flex h-full min-h-0 flex-col text-[13px]">
   <div class="low:w-80 low:overflow-y-auto low:pb-3 flex shrink-0 flex-col gap-2 px-3 pt-3">
     <section
+      data-panel-card
       class="border-ui-border-panel bg-ui-surface rounded-ui flex shrink-0 flex-col gap-2 border border-solid p-3"
       data-testid="ai-link-status"
     >
@@ -115,6 +116,7 @@
       <p class="text-ui-dim m-0 text-xs/relaxed">{{ 'feature.aiLink.hint' | transloco }}</p>
 
       <section
+        data-panel-card
         class="border-ui-border-panel bg-ui-surface rounded-ui flex shrink-0 flex-col gap-1.5 border border-solid p-3"
         data-testid="ai-link-bridge"
       >
@@ -133,6 +135,7 @@
       </section>
 
       <section
+        data-panel-card
         class="border-ui-border-panel bg-ui-surface rounded-ui flex min-h-24 shrink-0 flex-col gap-1.5 border border-solid p-3"
         data-testid="ai-link-history"
       >
@@ -169,6 +172,7 @@
       </section>
 
       <details
+        data-panel-card
         class="border-ui-border-panel bg-ui-surface rounded-ui shrink-0 border border-solid p-3"
         data-testid="ai-link-setup"
       >

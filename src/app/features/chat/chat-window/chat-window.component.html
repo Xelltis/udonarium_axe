@@ -70,6 +70,7 @@
     }
   </div>
   <div
+    data-panel-card
     class="border-ui-border-panel bg-ui-titlebar shadow-ui-sm rounded-ui low:flex low:w-[min(46rem,62%)] low:overflow-hidden @container relative z-10 box-border w-full min-w-0 shrink-0 border border-solid"
   >
     @if (newMessageCount() > 0 || !isNearBottom()) {
@@ -245,6 +246,7 @@
     ></chat-input>
     @if (paletteUnderInput() && canSpeakCurrentTab()) {
       <section
+        data-panel-card
         class="border-ui-border-panel bg-ui-panel rounded-b-ui flex max-h-[min(12rem,26dvh)] min-h-0 flex-col overflow-hidden border-t border-solid"
         data-testid="chat-palette-under-input"
         [attr.aria-label]="'feature.chat.window.paletteUnderInput' | transloco"

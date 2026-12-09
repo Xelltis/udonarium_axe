@@ -1,7 +1,10 @@
 <div
   class="text-ui-text low:h-full low:flex-row low:overflow-x-auto low:overflow-y-hidden low:*:w-80 low:*:shrink-0 low:*:overflow-y-auto low:*:max-h-full low:gap-1.5 low:p-1.5 flex h-full flex-col gap-3 p-3 text-[13px]"
 >
-  <section class="border-ui-border-panel bg-ui-elevated rounded-ui flex flex-col gap-2.5 border border-solid p-3">
+  <section
+    data-panel-card
+    class="border-ui-border-panel bg-ui-elevated rounded-ui flex flex-col gap-2.5 border border-solid p-3"
+  >
     <h2 class="text-ui-accent m-0 flex items-center gap-1.5 text-[11px] font-bold tracking-[0.08em] uppercase">
       <i class="material-icons text-[15px]!">person_add</i>
       {{ 'feature.character.generator.createCharacter' | transloco }}
@@ -72,7 +75,10 @@
     </button>
   </section>
 
-  <section class="border-ui-border-panel bg-ui-elevated rounded-ui flex flex-col gap-2 border border-solid p-3">
+  <section
+    data-panel-card
+    class="border-ui-border-panel bg-ui-elevated rounded-ui flex flex-col gap-2 border border-solid p-3"
+  >
     <h2 class="text-ui-accent m-0 flex items-center gap-1.5 text-[11px] font-bold tracking-[0.08em] uppercase">
       <i class="material-icons text-[15px]!">dashboard</i>
       {{ 'feature.character.generator.otherSection' | transloco }}

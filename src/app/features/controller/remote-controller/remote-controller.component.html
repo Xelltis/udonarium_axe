@@ -1,8 +1,10 @@
 <div
+  data-panel-ground
   class="text-ui-text bg-ui-panel flex h-full text-[13px]"
   [ngClass]="isCompact() ? 'h-auto! min-h-full flex-col' : ''"
 >
   <div
+    data-panel-ground
     class="border-ui-border-panel bg-ui-panel flex h-full w-[22em] max-w-[22em] min-w-[18em] flex-col overflow-x-hidden overflow-y-auto border-r border-solid"
     [ngClass]="isCompact() ? 'order-1 h-auto! w-full! max-w-full! min-w-0! shrink-0 border-r-0 border-b' : ''"
   >
@@ -15,7 +17,7 @@
         (allBox)="allBoxCheck($event)"
         #controllerInput
       />
-      <div class="bg-ui-elevated flex flex-wrap items-center gap-0.5 px-2 py-1">
+      <div data-panel-ground class="bg-ui-elevated flex flex-wrap items-center gap-0.5 px-2 py-1">
         <span class="text-ui-muted shrink-0 pr-1.25 text-[10px] whitespace-nowrap">{{
           'feature.controller.remote.sendTarget' | transloco
         }}</span>
@@ -105,6 +107,7 @@
           }
 
           <div
+            data-panel-ground
             class="bg-ui-elevated border-ui-border-panel flex shrink-0 items-center gap-1 border-y border-solid px-2 py-1"
           >
             <button
@@ -172,6 +175,7 @@
               }
             </div>
             <div
+              data-panel-ground
               class="bg-ui-elevated border-ui-border-panel text-ui-dim border-t px-2 py-0.75 text-center text-[11px] select-none"
             >
               {{
@@ -454,6 +458,7 @@
   </div>
 
   <div
+    data-panel-ground
     class="bg-ui-panel flex h-full flex-1 flex-col gap-1 overflow-y-auto p-1.5"
     [ngClass]="isCompact() ? 'order-2 h-auto! min-h-0 flex-1!' : ''"
     [hidden]="isCompact() && mobileSection() !== 'targets'"

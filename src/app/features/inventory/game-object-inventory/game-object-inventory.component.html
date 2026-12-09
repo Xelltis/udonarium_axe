@@ -4,6 +4,7 @@
     carries a ground of its own rather than reading as text scattered over the table.
   -->
   <div
+    data-panel-ground
     class="text-ui-text low:flex-row flex h-full flex-col overflow-hidden text-[13px]"
     [ngClass]="isGhost() ? 'rounded-ui shadow-ui-md bg-ui-ghost [backdrop-filter:blur(6px)]' : 'bg-ui-panel'"
     data-testid="inventory-content"
@@ -16,6 +17,7 @@
     >
       @if (shows('tabs')) {
         <div
+          data-panel-ground
           class="bg-ui-panel border-ui-border-panel narrow:flex-wrap low:flex-wrap flex shrink-0 items-center gap-1 border-b border-solid px-2 pt-1.5"
           [class.bg-transparent!]="isGhost()"
         >
@@ -111,6 +113,7 @@
 
       @if (showsSearchBar()) {
         <div
+          data-panel-ground
           class="bg-ui-panel border-ui-border-panel flex shrink-0 items-center gap-1.5 border-b border-solid px-2.5 py-1"
           [class.bg-transparent!]="isGhost()"
           data-testid="inventory-search-bar"
@@ -144,6 +147,7 @@
 
       @if (shows('filter')) {
         <div
+          data-panel-ground
           class="bg-ui-panel border-ui-border-panel flex shrink-0 items-center gap-1.5 border-b border-solid px-2.5 py-1"
           [class.bg-transparent!]="isGhost()"
         >
@@ -382,6 +386,7 @@
 
       @if (selectTab() === 'graveyard') {
         <div
+          data-panel-ground
           class="bg-ui-panel border-ui-border-panel shrink-0 border-t border-solid px-2.5 py-2"
           [class.bg-transparent!]="isGhost()"
         >

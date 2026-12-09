@@ -57,7 +57,7 @@ function itemsOf(element: DataElement, visit: (element: DataElement) => void): D
 @Component({
   selector: 'dice-symbol-sheet',
   templateUrl: './dice-symbol-sheet.component.html',
-  host: { class: 'block box-border h-full overflow-y-auto p-3 text-ui-text bg-ui-panel' },
+  host: { class: 'block box-border h-full overflow-y-auto p-3 text-ui-text bg-ui-panel', 'data-panel-ground': '' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, SafePipe, TranslocoModule],
 })

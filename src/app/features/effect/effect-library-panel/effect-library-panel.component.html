@@ -6,10 +6,12 @@
   narrow: mark, which is set below 360px and would take the rows' height away at the floating sizes.
 -->
 <div
+  data-panel-ground
   class="text-ui-text bg-ui-elevated low:flex-row @container relative flex h-full flex-col overflow-hidden text-[13px]"
   (pointerdown)="closeMenuFrom($event)"
 >
   <div
+    data-panel-ground
     class="border-ui-border-panel bg-ui-panel low:w-72 low:shrink-0 low:overflow-y-auto low:border-b-0 low:border-r relative z-2 flex shrink-0 flex-col gap-1.5 border-b border-solid px-2.5 py-2"
     data-testid="effect-library-filters"
   >
@@ -414,6 +416,7 @@
 
   <div class="flex min-h-0 flex-1 @max-xs:flex-col" data-testid="effect-library-list">
     <nav
+      data-panel-ground
       class="border-ui-border-panel bg-ui-panel w-23 shrink-0 scrollbar-thin overflow-x-hidden overflow-y-auto border-r border-solid py-0.5 @max-xs:max-h-24 @max-xs:w-full @max-xs:border-r-0 @max-xs:border-b @min-[420px]:w-28"
       data-testid="effect-library-index"
       [attr.aria-label]="'feature.effect.familyIndex' | transloco"

@@ -35,7 +35,7 @@ const SCRATCHED_COLOR_FALLBACK = '#808080';
 @Component({
   selector: 'game-table-mask-sheet',
   templateUrl: './game-table-mask-sheet.component.html',
-  host: { class: 'block box-border h-full overflow-y-auto p-3 text-ui-text bg-ui-panel' },
+  host: { class: 'block box-border h-full overflow-y-auto p-3 text-ui-text bg-ui-panel', 'data-panel-ground': '' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, MaskPictureFieldComponent, TextFormatSwitchComponent, TranslocoModule],
 })

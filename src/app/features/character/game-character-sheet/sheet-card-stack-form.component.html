@@ -9,7 +9,10 @@
     />
   </section>
 
-  <div class="border-ui-border-panel bg-ui-surface flex items-end gap-px border-b border-solid px-2 pt-1.5">
+  <div
+    data-panel-ground
+    class="border-ui-border-panel bg-ui-surface flex items-end gap-px border-b border-solid px-2 pt-1.5"
+  >
     <button
       class="hover:text-ui-text text-ui-muted border-ui-border-panel -mb-px inline-flex cursor-pointer items-center gap-1 rounded-t-xs border border-solid bg-[color-mix(in_srgb,var(--ui-elevated)_58%,var(--ui-surface))] px-3.5 py-1.5 text-[0.8em] font-semibold whitespace-nowrap transition-[background,border-color,color,box-shadow] hover:bg-[color-mix(in_srgb,var(--ui-elevated)_82%,var(--ui-surface))] [&_.material-icons]:text-[14px]!"
       [class.relative]="activeTab() === 'sheet'"
@@ -39,12 +42,15 @@
   </div>
 
   @if (activeTab() === 'sheet') {
-    <div class="bg-ui-elevated p-2">
+    <div data-panel-ground class="bg-ui-elevated p-2">
       <card-stack-card-list [cardStack]="stack" />
     </div>
   } @else {
-    <div class="bg-ui-elevated flex flex-col gap-3 p-2">
-      <section class="bg-ui-panel border-ui-border-panel rounded-ui-sm flex flex-col gap-2.5 border border-solid p-3">
+    <div data-panel-ground class="bg-ui-elevated flex flex-col gap-3 p-2">
+      <section
+        data-panel-card
+        class="bg-ui-panel border-ui-border-panel rounded-ui-sm flex flex-col gap-2.5 border border-solid p-3"
+      >
         <header
           class="border-ui-border-panel text-ui-accent flex items-center gap-1.5 border-b border-solid pb-1.5 text-[13px] font-semibold [&_.material-icons]:text-base!"
         >
@@ -80,7 +86,10 @@
         </div>
       </section>
 
-      <section class="bg-ui-panel border-ui-border-panel rounded-ui-sm flex flex-col gap-2 border border-solid p-3">
+      <section
+        data-panel-card
+        class="bg-ui-panel border-ui-border-panel rounded-ui-sm flex flex-col gap-2 border border-solid p-3"
+      >
         <header
           class="border-ui-border-panel text-ui-accent flex items-center gap-1.5 border-b border-solid pb-1.5 text-[13px] font-semibold [&_.material-icons]:text-base!"
         >

@@ -4,7 +4,7 @@
     {{ 'feature.effect.editorMissing' | transloco }}
   </div>
 } @else {
-  <div class="text-ui-text bg-ui-elevated flex h-full flex-col text-[13px]">
+  <div data-panel-ground class="text-ui-text bg-ui-elevated flex h-full flex-col text-[13px]">
     <div class="border-ui-border-panel shrink-0 border-b border-solid px-3.5 py-2" data-testid="effect-editor-preview">
       <effect-preview [preset]="target" [version]="version()" />
     </div>

@@ -4,6 +4,7 @@
   [style.left]="left() === '0px' ? null : left()"
   [style.width]="left() === '0px' ? null : 'calc(100% - ' + left() + ')'"
   role="tablist"
+  data-panel-tabs
   #strip
 >
   @for (tab of tabs(); track $index) {

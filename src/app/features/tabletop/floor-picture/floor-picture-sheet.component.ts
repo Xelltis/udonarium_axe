@@ -30,7 +30,7 @@ const USUAL_PIXELS_PER_CELL = 100;
 @Component({
   selector: 'floor-picture-sheet',
   templateUrl: './floor-picture-sheet.component.html',
-  host: { class: 'block box-border h-full overflow-y-auto p-3 text-ui-text bg-ui-panel' },
+  host: { class: 'block box-border h-full overflow-y-auto p-3 text-ui-text bg-ui-panel', 'data-panel-ground': '' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, SafePipe, TranslocoModule],
 })

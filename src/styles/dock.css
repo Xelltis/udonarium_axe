@@ -46,11 +46,40 @@
   height: auto;
 }
 
-/* The row of names of a docked frame holding several panels is drawn on the island under its head, ruled
-   off from the panel shown by a faint line. */
-[data-panel-docked] [role='tablist'] {
+/* The row of names of a docked frame holding several panels (the frame's tab strip, marked
+   data-panel-tabs) is drawn on the island under its head, ruled off from the panel shown by a faint line. */
+[data-panel-docked] [data-panel-tabs] {
   border-bottom-color: color-mix(in srgb, var(--ui-panel-border) 35%, transparent);
   background: transparent;
+}
+
+/*
+ * What a docked panel draws inside itself is drawn on the island flat too. A ground a panel paints under
+ * what it shows, or under a bar or a list beside it, marked data-panel-ground, gives way to the island's.
+ * A card it draws round a part of what it shows, marked data-panel-card, as a section of the settings or
+ * the box holding the chat's means of writing, keeps no frame or ground of its own and is ruled off from
+ * what stands over it by a faint line. A card lit to show a state, marked data-panel-card="lit" (the box
+ * of the chat writing to one person alone), keeps its ground and the colour of its line, losing only the
+ * rest of its frame. What floats over a panel or stands for one thing in it, a row, a tile, a bubble or
+ * a note, keeps its card, and so does a bar that stays put over what scrolls under it.
+ */
+[data-panel-docked] [data-panel-ground] {
+  background-color: transparent;
+}
+
+[data-panel-docked] [data-panel-card] {
+  border-right-color: transparent;
+  border-bottom-color: transparent;
+  border-left-color: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+[data-panel-docked] [data-panel-card]:not([data-panel-card='lit']) {
+  border-top-color: color-mix(in srgb, var(--ui-panel-border) 35%, transparent);
+  background-color: transparent;
 }
 
 /*
