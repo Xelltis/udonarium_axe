@@ -33,14 +33,30 @@ export interface PartPiece {
 }
 
 /**
- * The body a piece is a part of, found by `find`, where the body is out on the table; null otherwise.
- * A body is no part itself, so parts of parts, and two pieces each a part of the other, make none.
+ * The body a piece is a part of, found by `find`, where the body is out on the table and may be a body
+ * ({@link standsAsBody}); null otherwise. So parts of parts, and two pieces each a part of the other,
+ * make none.
  */
 export function partBodyOf<P extends PartPiece>(piece: P, find: (identifier: string) => P | null): P | null {
+  const body = writtenBodyOf(piece, find);
+  return body && standsAsBody(body, find) ? body : null;
+}
+
+/**
+ * Whether a piece, found by `find`, may be the body of a part: unless it is written down as a part of
+ * one out on the table. One written down as a part of a piece no longer in the room, or of one put
+ * away, stands alone on the table, and may be. What a piece is offered to be made a part of is judged
+ * by this, as whether it then is one is by {@link partBodyOf}, so each one offered takes it.
+ */
+export function standsAsBody<P extends PartPiece>(piece: P, find: (identifier: string) => P | null): boolean {
+  return writtenBodyOf(piece, find) === null;
+}
+
+/** The piece a piece is written down as a part of, where that one is out on the table; null otherwise. */
+function writtenBodyOf<P extends PartPiece>(piece: P, find: (identifier: string) => P | null): P | null {
   if (!isPartOf({ id: piece.identifier, ridingOn: piece.ridingOn, rideSeat: piece.rideSeat })) return null;
   const body = find(piece.ridingOn);
-  if (!body || !body.isVisibleOnTable) return null;
-  return isPartOf({ id: body.identifier, ridingOn: body.ridingOn, rideSeat: body.rideSeat }) ? null : body;
+  return body && body.isVisibleOnTable ? body : null;
 }
 
 /** The seat as it is written down on the piece riding. */

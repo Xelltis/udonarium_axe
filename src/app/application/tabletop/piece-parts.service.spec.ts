@@ -210,6 +210,45 @@ describe('PiecePartsService', () => {
     expect(parts.bodyOf(head)).toBeNull();
   });
 
+  it('offers no body written down as a part of one on the table, though that one is written down as its part', () => {
+    const dragon = pieceAt('ドラゴン', 4, 4, 3);
+    const head = pieceAt('頭', 5, 5);
+    const arm = pieceAt('腕', 5, 5);
+    head.ridingOn = dragon.identifier;
+    head.rideSeat = 'part';
+    dragon.ridingOn = head.identifier;
+    dragon.rideSeat = 'part';
+
+    expect(parts.bodiesFor(arm)).toEqual([]);
+    expect(parts.attach(arm, dragon)).toBe(false);
+  });
+
+  it.each([
+    ['no piece in the room has', () => 'gone'],
+    [
+      'a piece in the graveyard',
+      () => {
+        const before = pieceAt('前の本体', 20, 20, 3);
+        before.location = { ...before.location, name: 'graveyard' };
+        return before.identifier;
+      },
+    ],
+  ])(
+    'makes a piece a part of a body written down as a part of %s, as it stands alone on the table',
+    (_case, before) => {
+      const dragon = pieceAt('ドラゴン', 4, 4, 3);
+      const head = pieceAt('頭', 5, 5);
+      dragon.ridingOn = before();
+      dragon.rideSeat = 'part';
+
+      expect(parts.bodiesFor(head)).toContain(dragon);
+      expect(parts.attach(head, dragon)).toBe(true);
+      expect(parts.bodyOf(head)).toBe(dragon);
+      expect(parts.partsOf(dragon)).toEqual([head]);
+      expect([dragon.ridingOn, dragon.rideSeat]).toEqual(['', '']);
+    }
+  );
+
   it('makes nothing a part where the piece rides, is ridden or has parts, nor for a guest', () => {
     const dragon = pieceAt('ドラゴン', 4, 4, 3);
     const horse = pieceAt('馬', 5, 5);
