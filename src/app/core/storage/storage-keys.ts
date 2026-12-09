@@ -56,6 +56,7 @@ export const STORAGE_KEYS = {
   overviewMemo: 'ui-overview-memo',
   ownerKey: 'udonarium-axe.owner-key',
   panelLayouts: 'ui-panel-layouts',
+  panelPlaces: 'ui-panel-places',
   panelTransparency: 'ui-panel-transparency',
   paletteFolds: 'ui-palette-folds',
   personalVolumes: 'audio-personal-volumes',

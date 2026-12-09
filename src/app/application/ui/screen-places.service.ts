@@ -1,0 +1,91 @@
+import { DOCUMENT } from '@angular/common';
+import { inject, Injectable } from '@angular/core';
+import type { PanelFrame, PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import { ViewportService } from '@axe/application/ui/viewport.service';
+import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
+import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
+import { isPanelLayoutPanel } from '@axe/domain/ui/panel-layout';
+import {
+  type PanelPlace,
+  type PanelPlaces,
+  readPanelPlaces,
+  samePanelPlace,
+  withPanelPlace,
+  writePanelPlaces,
+} from '@axe/domain/ui/panel-places';
+import { type PlaceCorner, type PlaceSize, roomiestPlace } from '@axe/domain/ui/roomiest-place';
+import { panelFrameBoxes, screenEdgeBoxes } from '@axe/infrastructure/ui/screen-boxes';
+
+/** How far a panel opening keeps from the panels and the tools round it, in px. */
+export const OPENING_GAP_PX = 8;
+
+/**
+ * Where things stand on the screen: where a panel opens, out of the way of what stands on the table
+ * already, and where each of the room's panels opened by its name was left, which it opens at again.
+ *
+ * The places are remembered in this browser, one for each name: where the panel was let go of after
+ * the reader moved it, where its size was let go of, and where it stood as it was closed. A panel
+ * docked at a side, standing in a window of its own, or drawn filling a phone's screen is not where
+ * it stands floating, and leaves its place as it was.
+ */
+@Injectable({ providedIn: 'root' })
+export class ScreenPlacesService {
+  private readonly document = inject(DOCUMENT);
+  private readonly dock = inject(PanelDockService);
+  private readonly viewport = inject(ViewportService);
+
+  private places: PanelPlaces = readPanelPlaces(readLocal(STORAGE_KEYS.panelPlaces));
+  /** The panels the reader has moved or resized since they opened. */
+  private readonly handled = new WeakSet<PanelService>();
+
+  /**
+   * Where a panel of a size opens nearest a corner wished for, in the table's part of the screen:
+   * clear of the panels standing there and of the tools over the table, with a gap round them, or
+   * over as little of them as may be where no place is clear (see `roomiestPlace`).
+   */
+  openingPlace(size: PlaceSize, wish: PlaceCorner): PlaceCorner {
+    const range = this.dock.tableRange();
+    const taken = [...panelFrameBoxes(this.document), ...screenEdgeBoxes(this.document, true)];
+    return roomiestPlace(size, range, taken, wish, OPENING_GAP_PX);
+  }
+
+  /** Where a room's panel opened by its name was left in this browser; null where it never was. */
+  recall(name: string): PanelPlace | null {
+    return isPanelLayoutPanel(name) ? (this.places[name] ?? null) : null;
+  }
+
+  /** Remembers where a frame the reader has just moved or resized stands, for each panel it holds opened by its name. */
+  noteSettled(frame: PanelFrame): void {
+    if (!this.mayRemember(frame)) return;
+    const box = frame.restingBox();
+    for (const panel of frame.heldPanels()) {
+      this.handled.add(panel);
+      this.remember(panel.reopenName, box);
+    }
+  }
+
+  /**
+   * Remembers where a panel opened by its name stands as it is closed, unless a place is remembered
+   * for it and the reader has neither moved nor resized it since it opened: the place kept stays as
+   * it was left then, which the window being smaller than when it was left may have pulled it in from.
+   */
+  noteClosing(panel: PanelService): void {
+    const frame = panel.standingFrame;
+    if (!frame || !this.mayRemember(frame)) return;
+    if (!this.handled.has(panel) && this.recall(panel.reopenName)) return;
+    this.remember(panel.reopenName, frame.restingBox());
+  }
+
+  private mayRemember(frame: PanelFrame): boolean {
+    return frame.docking() === null && frame.frameDocument() === this.document && !this.viewport.isCompact();
+  }
+
+  private remember(name: string, place: PanelPlace): void {
+    if (!isPanelLayoutPanel(name)) return;
+    const kept = this.places[name];
+    if (kept && samePanelPlace(kept, place)) return;
+    this.places = withPanelPlace(this.places, name, place);
+    writeLocal(STORAGE_KEYS.panelPlaces, writePanelPlaces(this.places));
+  }
+}

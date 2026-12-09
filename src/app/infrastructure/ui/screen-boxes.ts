@@ -27,6 +27,17 @@ export function screenEdgeBoxes(document: Document, lasting = false): ScreenBox[
   return boxesOf(document, marked);
 }
 
+/**
+ * Marks the frame of a panel that takes room on the screen, which a panel opening keeps clear of:
+ * one framed and shown, as a cut-in or a panel drawn with no frame is not.
+ */
+export const PANEL_FRAME_ATTRIBUTE = 'data-panel-frame';
+
+/** The boxes of the panels' frames marked as taking room (see `PANEL_FRAME_ATTRIBUTE`), as they are drawn now. */
+export function panelFrameBoxes(document: Document): ScreenBox[] {
+  return boxesOf(document, `[${PANEL_FRAME_ATTRIBUTE}]`);
+}
+
 /** The boxes of what a selector picks out, as drawn now; one drawn at no size is left out. */
 function boxesOf(document: Document, selector: string): ScreenBox[] {
   return Array.from(document.querySelectorAll(selector))

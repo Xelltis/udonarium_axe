@@ -11,8 +11,14 @@ describe('sheetPanelTitle()', () => {
 });
 
 describe('sheetPanelBox()', () => {
-  it('opens centred on the point that was grabbed', () => {
-    expect(sheetPanelBox({ x: 500, y: 400 }, 600, 300)).toEqual({ left: 200, top: 250, width: 600, height: 300 });
+  it('would open centred on the point that was grabbed, and opens in the clear nearest that', () => {
+    expect(sheetPanelBox({ x: 500, y: 400 }, 600, 300)).toEqual({
+      left: 200,
+      top: 250,
+      width: 600,
+      height: 300,
+      seeksRoom: true,
+    });
   });
 
   it('stays centred when the size changes', () => {

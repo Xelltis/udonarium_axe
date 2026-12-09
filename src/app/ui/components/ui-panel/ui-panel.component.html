@@ -21,6 +21,7 @@
   [style.max-width]="isFullScreen() && isSideways ? 'none' : null"
   [style.max-height]="isFullScreen() && isSideways ? 'none' : null"
   [attr.data-panel-rotation]="drawnRotation()"
+  [attr.data-panel-frame]="takesRoom ? '' : null"
   [style.opacity]="panelOpacity() < 1 ? panelOpacity() : null"
   tabindex="-1"
   (focusin)="onFocusIn()"

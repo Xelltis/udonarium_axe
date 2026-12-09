@@ -3,7 +3,9 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
+import { PANEL_FRAME_ATTRIBUTE } from '@axe/infrastructure/ui/screen-boxes';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { UIPanelComponent } from '@axe/ui/components/ui-panel/ui-panel.component';
 import { hotbarPanelLayer, Z_FILLED_PANEL, Z_PANEL_OVER_MODAL } from '@axe/ui/z-layers';
@@ -302,6 +304,53 @@ describe('UIPanelComponent', () => {
       expect(told).toEqual([{ width: 612, height: 488 }]);
       expect(component.width).toBe(612);
       expect(component.height).toBe(488);
+    });
+
+    it('has where it stands remembered for its panels', () => {
+      fixture.detectChanges();
+      const noteSettled = vi.spyOn(TestBed.inject(ScreenPlacesService), 'noteSettled').mockImplementation(() => {});
+
+      component.onPanelResizeEnd();
+
+      expect(noteSettled).toHaveBeenCalledWith(component);
+    });
+  });
+
+  describe('moved by the reader', () => {
+    type Grabbed = { onFrameDragStart(event: MouseEvent): void; onFrameDragEnd(): void };
+
+    it('has where it was let go of remembered for its panels, and nothing for a press that moved nothing', () => {
+      fixture.detectChanges();
+      const noteSettled = vi.spyOn(TestBed.inject(ScreenPlacesService), 'noteSettled').mockImplementation(() => {});
+      const grabbed = component as unknown as Grabbed;
+      const panel = fixture.nativeElement.querySelector('[data-testid="ui-panel"]') as HTMLElement;
+      const press = { target: panel } as unknown as MouseEvent;
+
+      grabbed.onFrameDragStart(press);
+      grabbed.onFrameDragEnd();
+      expect(noteSettled).not.toHaveBeenCalled();
+
+      grabbed.onFrameDragStart(press);
+      panel.style.left = '320px';
+      grabbed.onFrameDragEnd();
+      expect(noteSettled).toHaveBeenCalledWith(component);
+    });
+  });
+
+  describe('the room it takes on the screen', () => {
+    const marked = () =>
+      (fixture.nativeElement.querySelector('[data-testid="ui-panel"]') as HTMLElement).hasAttribute(
+        PANEL_FRAME_ATTRIBUTE
+      );
+
+    it('is marked for a panel opening to keep clear of while it is framed and shown, and not for one not drawn', () => {
+      fixture.detectChanges();
+      expect(marked()).toBe(true);
+
+      fixture = TestBed.createComponent(UIPanelComponent);
+      fixture.componentInstance.panelService.invisible = true;
+      fixture.detectChanges();
+      expect(marked()).toBe(false);
     });
   });
 

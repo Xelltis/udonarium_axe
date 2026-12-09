@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 
 import { ScreenBox } from '@axe/domain/ui/screen-box';
-import { SCREEN_EDGE_ATTRIBUTE, screenEdgeBoxes } from '@axe/infrastructure/ui/screen-boxes';
+import {
+  PANEL_FRAME_ATTRIBUTE,
+  panelFrameBoxes,
+  SCREEN_EDGE_ATTRIBUTE,
+  screenEdgeBoxes,
+} from '@axe/infrastructure/ui/screen-boxes';
 
 function box(left: number, top: number, right: number, bottom: number): ScreenBox {
   return { left, top, right, bottom };
@@ -30,6 +35,30 @@ describe('screenEdgeBoxes()', () => {
     element(new DOMRect(0, 0, 0, 0));
 
     expect(screenEdgeBoxes(document)).toEqual([box(12, 70, 68, 610)]);
+  });
+});
+
+describe('panelFrameBoxes()', () => {
+  const added: HTMLElement[] = [];
+
+  afterEach(() => {
+    for (const made of added.splice(0)) made.remove();
+    vi.restoreAllMocks();
+  });
+
+  it('reads the boxes of the frames marked as taking room, and of nothing else', () => {
+    for (const [rect, marked] of [
+      [new DOMRect(100, 60, 400, 300), PANEL_FRAME_ATTRIBUTE],
+      [new DOMRect(12, 70, 56, 540), SCREEN_EDGE_ATTRIBUTE],
+    ] as const) {
+      const made = document.createElement('div');
+      made.setAttribute(marked, '');
+      vi.spyOn(made, 'getBoundingClientRect').mockReturnValue(rect);
+      document.body.appendChild(made);
+      added.push(made);
+    }
+
+    expect(panelFrameBoxes(document)).toEqual([box(100, 60, 500, 360)]);
   });
 });
 

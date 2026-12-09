@@ -186,6 +186,7 @@ export class ObjectPanelService {
   /**
    * The panel's options, for one about what it shows: it opens nothing should that be gone, or kept
    * from this seat, by the time it arrives, and is withdrawn once this seat may no longer know of it.
+   * It opens in the clear nearest where `place` puts it (see `PanelOption.seeksRoom`).
    */
   private option(
     shown: GameObject,
@@ -205,6 +206,7 @@ export class ObjectPanelService {
       windowed: detach.taken,
       controls: this.popOutControl(size, detach),
       about: shown,
+      seeksRoom: true,
     };
     if (place.single) option.single = place.single;
     return option;

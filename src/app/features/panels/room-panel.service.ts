@@ -6,6 +6,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
 import { PANEL_LEAST_HEIGHT_PX, PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import { OPENING_GAP_PX, ScreenPlacesService } from '@axe/application/ui/screen-places.service';
 import { Logger } from '@axe/core/logging/logger';
 import { browserLocalStorage } from '@axe/core/storage/local-preference';
 import { type PanelCopyStand, type PanelPress, panelPress } from '@axe/domain/ui/panel-press';
@@ -25,9 +26,6 @@ import { screenEdgeBoxes } from '@axe/infrastructure/ui/screen-boxes';
  * top of the screen, which stand over panels and would hide the buttons at the right of a title bar.
  */
 const FIRST_PANEL_TOP = 64;
-
-/** How far a panel given no place opens from the tools standing at the edges of the table's part of the screen. */
-const OPENING_GAP_PX = 8;
 
 /** How wide a panel given no size of its own is taken to open, for the tools it would open under. */
 const OPENING_WIDTH_PX = 400;
@@ -115,6 +113,7 @@ export class RoomPanelService {
   private readonly aiLinkView = inject(AiLinkViewService);
   private readonly loadFailureNotice = inject(LOAD_FAILURE_NOTICE);
   private readonly dock = inject(PanelDockService);
+  private readonly places = inject(ScreenPlacesService);
   private readonly document = inject(DOCUMENT);
 
   private opened = 0;
@@ -341,10 +340,17 @@ export class RoomPanelService {
 
   /**
    * What one of the room's panels is opened with, however its code comes: its title, its place, and
-   * what its bar offers. A panel given no place opens a step down and across from the last (see
-   * `openingCorner`), and as much lower than it is drawn as the tools over the table put it below
-   * where it would open without them, so that it reaches no further down than it would: what stands
-   * below it, as the chat, is left in view. It is no lower than it may be made.
+   * what its bar offers.
+   *
+   * A panel asked for nothing, opened by its name alone with no copy of it standing, opens where it
+   * was left in this browser, at the size it was left at (see `ScreenPlacesService.recall`).
+   * One never left, a second copy beside one standing, and one opened with something to set up open
+   * in the clear nearest a step down and across from the last (see `openingCorner` and
+   * `PanelOption.seeksRoom`), as much lower than it is drawn as the tools over the table put that
+   * step below where it would be without them, so that it reaches no further down than it would:
+   * what stands below it, as the chat, is left in view. It is no lower than it may be made. A panel
+   * asked for a place, as an arrangement of the windows and the panels the room opens with ask,
+   * opens just there.
    */
   private optionFor<T>(
     name: StandingRoomPanelName,
@@ -354,6 +360,10 @@ export class RoomPanelService {
   ): PanelOption {
     const panel = this.panelOf(name);
     const given = { ...panel.option, ...extra };
+    const byName = setup === undefined && asksOnlyForPlace(extra);
+    const unplaced = extra.left === undefined && extra.top === undefined && host === undefined;
+    const asksNothing = unplaced && setup === undefined && Object.keys(extra).length === 0;
+    const kept = asksNothing && this.copiesOf(name).length === 0 ? this.places.recall(name) : null;
     const { left, top, lowered } = this.openingCorner(given.width ?? OPENING_WIDTH_PX);
     const option: PanelOption = {
       title: this.t(panelLabelKey(name)),
@@ -363,10 +373,12 @@ export class RoomPanelService {
       left,
       top,
       ...extra,
-      ...(extra.top === undefined && given.height !== undefined && lowered > 0
-        ? { height: Math.max(given.minHeight ?? PANEL_LEAST_HEIGHT_PX, given.height - lowered) }
-        : {}),
-      ...(setup === undefined && asksOnlyForPlace(extra) ? { reopenAs: name } : {}),
+      ...(kept ??
+        (extra.top === undefined && given.height !== undefined && lowered > 0
+          ? { height: Math.max(given.minHeight ?? PANEL_LEAST_HEIGHT_PX, given.height - lowered) }
+          : {})),
+      ...(unplaced && !kept ? { seeksRoom: true } : {}),
+      ...(byName ? { reopenAs: name } : {}),
     };
     this.opened += 1;
     return option;

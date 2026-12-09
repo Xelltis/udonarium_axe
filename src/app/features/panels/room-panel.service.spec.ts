@@ -2,6 +2,7 @@ import { ViewContainerRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
+import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { RoomPanelName } from '@axe/domain/ui/room-panel';
 import { HandOverviewPanelComponent } from '@axe/features/card/hand-overview/hand-overview-panel.component';
@@ -25,11 +26,13 @@ import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 describe('RoomPanelService', () => {
   let service: RoomPanelService;
   let openLazy: ReturnType<typeof vi.fn>;
+  let standing: PanelService[];
 
   beforeEach(() => {
     openLazy = vi.fn();
+    standing = [];
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
-    TestBed.overrideProvider(PanelService, { useValue: { openLazy } });
+    TestBed.overrideProvider(PanelService, { useValue: { openLazy, standingPanels: () => standing } });
     service = TestBed.inject(RoomPanelService);
   });
 
@@ -346,6 +349,50 @@ describe('RoomPanelService', () => {
     vi.restoreAllMocks();
   });
 
+  describe('where a panel opened by its name alone opens', () => {
+    const LEFT_AT = { left: 300, top: 200, width: 500, height: 400 };
+
+    it('opens where it was left, at the size it was left at, while no copy of it stands', () => {
+      vi.spyOn(TestBed.inject(ScreenPlacesService), 'recall').mockReturnValue(LEFT_AT);
+
+      service.open('inventory');
+
+      expect(option()).toMatchObject({ ...LEFT_AT, reopenAs: 'inventory' });
+      expect(option().seeksRoom).toBeUndefined();
+    });
+
+    it('opens a copy beside one standing in the clear nearest the step from the last, not where the first was left', () => {
+      vi.spyOn(TestBed.inject(ScreenPlacesService), 'recall').mockReturnValue(LEFT_AT);
+      standing.push({ reopenName: 'chatWindow' } as PanelService);
+
+      service.open('chatWindow');
+
+      expect(option()).toMatchObject({ left: 105, top: 64, width: 700, seeksRoom: true });
+    });
+
+    it('opens one never left in the clear nearest the step from the last', () => {
+      vi.spyOn(TestBed.inject(ScreenPlacesService), 'recall').mockReturnValue(null);
+
+      service.open('inventory');
+
+      expect(option()).toMatchObject({ left: 105, top: 64, seeksRoom: true, reopenAs: 'inventory' });
+    });
+
+    it('opens one asked for a place just there, and one asked for a size or something to set up in the clear', () => {
+      const recall = vi.spyOn(TestBed.inject(ScreenPlacesService), 'recall').mockReturnValue(LEFT_AT);
+
+      service.open('inventory', { left: 40, top: 50 });
+      service.open('inventory', { width: 300, height: 300 });
+      service.open('inventory', {}, () => undefined);
+
+      expect(option(0)).toMatchObject({ left: 40, top: 50 });
+      expect(option(0).seeksRoom).toBeUndefined();
+      expect(option(1)).toMatchObject({ width: 300, height: 300, seeksRoom: true });
+      expect(option(2)).toMatchObject({ seeksRoom: true });
+      expect(recall).not.toHaveBeenCalled();
+    });
+  });
+
   it('opens the list of pieces to aim at as one alone, however often it is asked for', () => {
     service.open('targetList');
 
@@ -442,8 +489,6 @@ describe('RoomPanelService', () => {
       readonly focus: ReturnType<typeof vi.fn>;
     }
 
-    let standing: PanelService[];
-
     /** A panel standing by a name, floating at an order among the others unless told otherwise. */
     function stand(
       name: string,
@@ -477,10 +522,7 @@ describe('RoomPanelService', () => {
     }
 
     beforeEach(() => {
-      standing = [];
-      const panels = TestBed.inject(PanelService) as unknown as Record<string, unknown>;
-      panels['standingPanels'] = () => standing;
-      panels['hasSingle'] = () => false;
+      (TestBed.inject(PanelService) as unknown as Record<string, unknown>)['hasSingle'] = () => false;
     });
 
     it('opens the panel where none stands by its name', () => {

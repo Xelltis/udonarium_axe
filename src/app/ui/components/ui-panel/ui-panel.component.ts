@@ -39,11 +39,13 @@ import { type DockHost, isDockedTool } from '@axe/application/ui/panel-dock-driv
 import { PanelDragService, PanelDropFrame } from '@axe/application/ui/panel-drag.service';
 import { PanelDropZone, pointerOf, tearOffBox } from '@axe/application/ui/panel-drag-helpers';
 import { PanelTransparencyService } from '@axe/application/ui/panel-transparency.service';
+import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
 import { SkinService } from '@axe/application/ui/skin.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { isDomNode, viewSizeOf } from '@axe/core/util/dom-node';
 import { observeSize } from '@axe/core/util/observe-size';
 import { type DockPlace, type DockSide, isDockBand, type PanelDocking } from '@axe/domain/ui/panel-dock';
+import { samePanelPlace } from '@axe/domain/ui/panel-places';
 import { holdLiveState } from '@axe/ui/components/ui-panel/live-state';
 import { PanelBarButtonComponent } from '@axe/ui/components/ui-panel/panel-bar-button.component';
 import { fullScreenBox, leastSizeCorrection, viewportShift } from '@axe/ui/components/ui-panel/panel-geometry';
@@ -118,6 +120,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   private readonly panelTransparency = inject(PanelTransparencyService);
   private readonly panelDrag = inject(PanelDragService);
   private readonly dock = inject(PanelDockService);
+  private readonly places = inject(ScreenPlacesService);
   private readonly contextMenu = inject(ContextMenuService);
   private readonly t = inject(TRANSLATE_FN);
 
@@ -248,6 +251,9 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
 
   /** The box the frame floated at as the drag under way began, which it comes back to once docked by it. */
   private dragFrom: PanelBox | null = null;
+
+  /** The box the frame stood at as it was taken hold of, anywhere on it, to tell a move from a press. */
+  private grabbedAt: PanelBox | null = null;
 
   readonly frameKey = `panel-${(framesOpened += 1)}`;
   /** Whether a panel let go of now would join this frame. */
@@ -609,6 +615,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    * its bar is drawn far enough to pull it off.
    */
   protected onFrameDragStart(event: MouseEvent | TouchEvent): void {
+    this.grabbedAt = this.docking() ? null : this.restingBox();
     const from = event.target;
     if (!isDomNode(from) || !this.titleBar().nativeElement.contains(from)) return;
     if (this.isCompact() || !this.activePanel().isTabbable) return;
@@ -639,11 +646,13 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   /**
    * Lands the frame where it was let go of: in the frame whose bar it was dropped on, or the panel
    * docked where it was let go of near an edge, or docked at the place of the column it was let go
-   * of beside. A frame still docked stays where it is docked.
+   * of beside. A frame still docked stays where it is docked. One left floating somewhere new has
+   * where it stands remembered for its panels (see `ScreenPlacesService.noteSettled`).
    */
   protected onFrameDragEnd(): void {
     const landing = this.panelDrag.end();
     const from = this.dragFrom;
+    const grabbed = this.grabbedAt;
     this.endDrag();
     if (this.docking()) return;
     if (landing.frame && landing.frame !== (this as PanelDropFrame)) {
@@ -652,12 +661,14 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
       return;
     }
     if (landing.dock) this.dockAt(landing.dock, from ?? undefined);
+    else if (grabbed && !samePanelPlace(grabbed, this.restingBox())) this.places.noteSettled(this);
   }
 
   /** Forgets where the drag under way began, and draws a frame still docked back where it is docked. */
   private endDrag(): void {
     this.grip = null;
     this.dragFrom = null;
+    this.grabbedAt = null;
     if (this.docking()) this.dock.driver()?.draw(this);
   }
 
@@ -1055,6 +1066,14 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   private readonly bodyCollapsed = computed(() => this.isMinimized());
 
   /** Whether the panel was opened without a frame: no title bar, no resizing, no pointer hits. */
+  /**
+   * Whether the frame takes room on the screen that a panel opening keeps clear of: framed and shown,
+   * as a cut-in, a panel drawn with no frame and one not drawn at all are not.
+   */
+  protected get takesRoom(): boolean {
+    return !this.activePanel().invisible && !this.frameless && !this.isCutIn;
+  }
+
   get frameless(): boolean {
     return this.panelService.frameless;
   }
@@ -1260,8 +1279,9 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   }
 
   /**
-   * Records the place and size the reader resized the panel to, pulls it back inside the window and
-   * tells the panel in front its new size.
+   * Records the place and size the reader resized the panel to, pulls it back inside the window,
+   * tells the panel in front its new size, and has where it stands remembered for its panels (see
+   * `ScreenPlacesService.noteSettled`).
    */
   onPanelResizeEnd(): void {
     const panel = this.draggablePanel().nativeElement;
@@ -1271,6 +1291,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     this.height = panel.offsetHeight;
     this.clampPanelToViewport(panel);
     this.activePanel().resized$.emit({ width: this.width, height: this.height });
+    this.places.noteSettled(this);
   }
 
   private applyFullScreenLayout(panel: HTMLElement): void {

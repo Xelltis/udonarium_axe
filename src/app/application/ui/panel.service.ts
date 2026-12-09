@@ -16,6 +16,8 @@ import { mayOpenWindowAbout, withdrawWhenOutOfSight } from '@axe/application/ui/
 import { LOAD_FAILURE_NOTICE, PANEL_FRAME_COMPONENT } from '@axe/application/ui/overlay-components';
 import { OverlayLayers } from '@axe/application/ui/overlay-layers';
 import { isTabbablePanel } from '@axe/application/ui/panel-drag-helpers';
+import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
+import { ViewportService } from '@axe/application/ui/viewport.service';
 import { injectorHoldingDialogs } from '@axe/application/ui/window-dialogs';
 import { EventChannel } from '@axe/core/event/event-channel';
 import { Logger } from '@axe/core/logging/logger';
@@ -132,6 +134,15 @@ export interface PanelOption {
    * out by a panel that cannot be opened by a name alone, as one about a single piece.
    */
   reopenAs?: string;
+
+  /**
+   * Whether `left` and `top` are only where the panel would rather open, and it opens at the clear
+   * place nearest there on the table instead: out of the way of the panels and the tools standing
+   * there as it opens, or over as little of them as may be (see `ScreenPlacesService.openingPlace`).
+   * Left out, it opens just where it is asked to. A panel drawn in a window of its own, turned
+   * sideways, or filling a phone's screen opens where it is asked to all the same.
+   */
+  seeksRoom?: boolean;
 }
 
 /** Where a frame stands and how large, in pixels. */
@@ -570,6 +581,7 @@ export class PanelService {
   open<T>(childComponent: Type<T>, option?: PanelOption, parentViewContainerRef?: ViewContainerRef): T {
     const windowLayer = parentViewContainerRef ? null : this.windowLayer();
     if (windowLayer) option = { ...option, windowed: true };
+    else if (option?.seeksRoom && !parentViewContainerRef) option = this.seated(option);
     if (!parentViewContainerRef) {
       parentViewContainerRef = windowLayer ?? this.overlays.mainLayer();
     }
@@ -632,6 +644,15 @@ export class PanelService {
     if (replaced && dockedHome) PanelService.replaceDocked(replaced, dockedHome, childPanelService);
 
     return bodyComponentRef.instance as T;
+  }
+
+  /** The option of a panel that seeks room, placed at the clear place nearest where it asked to open (see `PanelOption.seeksRoom`). */
+  private seated(option: PanelOption): PanelOption {
+    const { left, top, width, height } = option;
+    if (left === undefined || top === undefined || width === undefined || height === undefined) return option;
+    const turned = option.rotationDegrees ?? this.actionRotationDegrees;
+    if (turned === 90 || turned === 270 || this.injector.get(ViewportService).isCompact()) return option;
+    return { ...option, ...this.injector.get(ScreenPlacesService).openingPlace({ width, height }, { left, top }) };
   }
 
   /**
@@ -904,10 +925,14 @@ export class PanelService {
     this.close();
   }
 
-  /** Puts this panel away through its frame. Does nothing once it is already closed. */
+  /**
+   * Puts this panel away through its frame, and has the place it stood at remembered where it was
+   * opened by its name (see `ScreenPlacesService.noteClosing`). Does nothing once it is already closed.
+   */
   close() {
     const frame = this.frame;
     if (!frame) return;
+    if (this.reopenName) this.injector.get(ScreenPlacesService).noteClosing(this);
     this.frame = null;
     frame.closeTab(this);
   }
