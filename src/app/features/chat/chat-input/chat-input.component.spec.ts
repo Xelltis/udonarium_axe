@@ -387,7 +387,7 @@ describe('ChatInputComponent', () => {
     const root = () => fixture.nativeElement as HTMLElement;
     const find = (selector: string) => root().querySelector(selector);
 
-    it("holds the selects in the row over the box, and the buttons that edit the line in the box's own frame", async () => {
+    it('holds the selects and the buttons that edit the line in one row over the box, leaving the frame to the box', async () => {
       fixture.componentRef.setInput('canSpeak', true);
       fixture.detectChanges();
       await vi.waitFor(() => {
@@ -396,7 +396,7 @@ describe('ChatInputComponent', () => {
       });
       const selects = find('[data-testid="chat-input-selects"]')!;
       const frame = find('[data-testid="chat-input-frame"]')!;
-      const edits = frame.querySelector('[data-testid="chat-input-edits"]')!;
+      const edits = selects.querySelector(':scope > [data-testid="chat-input-edits"]')!;
 
       expect(edits.getAttribute('role')).toBe('toolbar');
       expect(Array.from(selects.querySelectorAll('ng-select')).map((select) => select.getAttribute('name'))).toEqual([
@@ -408,8 +408,8 @@ describe('ChatInputComponent', () => {
       expect(edits.querySelector('[data-testid="chat-input-stamp"]')).not.toBeNull();
       expect(edits.querySelector('[data-testid="chat-input-color"]')).not.toBeNull();
       expect(edits.querySelector('ng-select')).toBeNull();
-      // What is written in follows the bar, inside a wrapper that lays out no box of its own here.
-      expect(edits.nextElementSibling?.firstElementChild?.matches('[data-chat-input-box]')).toBe(true);
+      expect(frame.querySelector('[data-testid="chat-input-edits"]')).toBeNull();
+      expect(frame.firstElementChild?.firstElementChild?.matches('[data-chat-input-box]')).toBe(true);
     });
 
     it('leaves the formatting buttons out for a tab the reader may not speak in, keeping the rest', async () => {
@@ -420,8 +420,31 @@ describe('ChatInputComponent', () => {
 
       expect(find('[data-testid="chat-toolbar"]')).toBeNull();
       expect(root().querySelectorAll('ng-select')).toHaveLength(3);
-      expect(find('[data-testid="chat-input-frame"] [data-testid="chat-input-color"]')).not.toBeNull();
+      expect(find('[data-testid="chat-input-selects"] [data-testid="chat-input-color"]')).not.toBeNull();
       expect(find('[data-chat-input-box]')).toBeNull();
+    });
+
+    it('lists the keys the box answers to, each with what it does, from the button after the formatting buttons', () => {
+      fixture.componentRef.setInput('canSpeak', true);
+      fixture.detectChanges();
+      const button = find('[data-testid="chat-input-edits"] [data-testid="chat-input-keys"]') as HTMLButtonElement;
+      const panel = find('[data-testid="chat-input-key-list"]') as HTMLElement;
+      panel.showPopover = () => undefined;
+      panel.hidePopover = () => undefined;
+
+      button.click();
+      fixture.detectChanges();
+
+      expect(button.getAttribute('aria-expanded')).toBe('true');
+      expect(Array.from(panel.querySelectorAll('dt')).map((row) => row.textContent?.replace(/\s+/g, ''))).toEqual([
+        'Enter',
+        'Shift+Enter',
+        'Ctrl+↑↓',
+        'Ctrl+←→',
+      ]);
+      expect(
+        Array.from(panel.querySelectorAll('[data-testid="chat-input-key-what"]')).map((row) => row.textContent?.trim())
+      ).toEqual(['送信', '改行', '前に書いた行を呼び出す', 'タブを切り替える']);
     });
 
     it('speaks in the colour picked from the colour button, which then underlines its letter with it', () => {
@@ -673,7 +696,7 @@ describe('ChatInputComponent', () => {
         layout.set(false);
       });
 
-      it('stands the bar in the row of the selects, leaving the frame to the box, and back along the box when turned off', () => {
+      it('stands the bar in the row of the selects, leaving the frame to the box, packed down or not', () => {
         fixture.componentRef.setInput('canSpeak', true);
         fixture.detectChanges();
 
@@ -687,10 +710,8 @@ describe('ChatInputComponent', () => {
         fixture.detectChanges();
 
         expect(bars()).toHaveLength(1);
-        expect(find('[data-testid="chat-input-frame"] > [data-testid="chat-input-edits"]')).not.toBeNull();
-        expect(classesOf('[data-testid="chat-input-edits"]')).toEqual(
-          expect.arrayContaining(['border-b', 'shrink-0', 'px-1'])
-        );
+        expect(find('[data-testid="chat-input-selects"] > [data-testid="chat-input-edits"]')).not.toBeNull();
+        expect(find('[data-testid="chat-input-frame"] [data-testid="chat-input-edits"]')).toBeNull();
       });
 
       it('stands a palette’s bar in its row of the selects as well', () => {
@@ -728,7 +749,8 @@ describe('ChatInputComponent', () => {
       fixture.componentRef.setInput('low', false);
       fixture.detectChanges();
 
-      expect(find('[data-testid="chat-input-frame"] > [data-testid="chat-input-edits"]')).not.toBeNull();
+      expect(find('[data-testid="chat-input-selects"] > [data-testid="chat-input-edits"]')).not.toBeNull();
+      expect(classesOf('[data-testid="chat-input-edits"]')).not.toContain('basis-0');
       component.kickCalcFitHeight.cancel();
     });
 
@@ -805,6 +827,7 @@ describe('ChatInputComponent', () => {
       expect(line.firstElementChild?.matches('[data-chat-input-box]')).toBe(true);
       expect(foot.getAttribute('data-testid')).toBe('chat-input-foot');
       expect(foot.querySelector('ng-select[name="game-type"]')).not.toBeNull();
+      expect(foot.querySelector('[data-testid="chat-input-keys"]')).not.toBeNull();
       expect(foot.querySelector('[data-testid="chat-input-color"]')).not.toBeNull();
       expect(foot.querySelector('[data-testid="chat-input-send"]')).not.toBeNull();
     });

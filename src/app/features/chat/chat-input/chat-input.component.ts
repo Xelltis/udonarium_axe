@@ -46,6 +46,7 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { coalesce } from '@axe/core/util/debounce';
 import { isElementNode, isHtmlElement } from '@axe/core/util/dom-node';
+import { observeSize } from '@axe/core/util/observe-size';
 import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { chatColorOf } from '@axe/domain/chat/chat-color';
@@ -80,6 +81,7 @@ import { allowsChat } from '@axe/features/chat/chat-input/chat-input-helpers';
 import { ChatInputHistory } from '@axe/features/chat/chat-input/chat-input-history';
 import { type ChatPickRow, recentSpeakersOf, speakerRows } from '@axe/features/chat/chat-input/chat-pick-list';
 import { ChatPickListComponent } from '@axe/features/chat/chat-input/chat-pick-list.component';
+import { barFitsRow } from '@axe/features/chat/chat-input/chat-row-fit';
 import {
   type ChatSyntaxGroup,
   chatSyntaxGroups,
@@ -107,15 +109,27 @@ import { NgOptionComponent, NgSelectComponent } from '@ng-select/ng-select';
 const LIST_ROOM = 240;
 
 /** The popovers a chat input opens from its buttons, of which one stands open at a time. */
-type InputPopover = 'colors' | 'findings' | 'speaker' | 'target';
+type InputPopover = 'colors' | 'findings' | 'keys' | 'speaker' | 'target';
 
 /** The width each popover would like. */
 const POPOVER_WIDTHS: Record<InputPopover, number> = {
   colors: 160,
   findings: 320,
+  keys: 290,
   speaker: 260,
   target: 220,
 };
+
+/**
+ * The keys the box answers to, each with what it does, as the list opened from the bar of buttons
+ * over the box shows them: the keys held together, and the words for what they do.
+ */
+const KEY_ROWS: readonly { readonly chord: readonly string[]; readonly label: string }[] = [
+  { chord: ['Enter'], label: 'feature.chat.input.keySend' },
+  { chord: ['Shift', 'Enter'], label: 'feature.chat.input.keyNewline' },
+  { chord: ['Ctrl', '↑↓'], label: 'feature.chat.input.keyHistory' },
+  { chord: ['Ctrl', '←→'], label: 'feature.chat.input.keyTab' },
+];
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -148,6 +162,8 @@ export class ChatInputComponent {
   private readonly mobileLayout = inject(MobileLayoutService);
   private readonly denseLayout = inject(DenseLayoutService);
   protected readonly barButtonClass = CHAT_INPUT_BAR_BUTTON_CLASS;
+  /** The keys the box answers to, listed from a button by the formatting buttons, or at the foot of a docked input. */
+  protected readonly keyRows = KEY_ROWS;
   protected readonly barWordButtonClass =
     'text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm m-0 flex h-7 min-w-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent px-1 py-0 text-[12px] font-semibold transition-colors hover:shadow-none pointer-coarse:h-8 pointer-coarse:min-w-8 dense:pointer-fine:h-5.5';
   protected readonly ruleClass = 'bg-ui-border-panel h-4 w-px shrink-0 @max-[420px]:hidden';
@@ -172,6 +188,8 @@ export class ChatInputComponent {
   private readonly colorsPanel = viewChild(ChatInputColorsComponent);
   private readonly findingsButton = viewChild<ElementRef<HTMLElement>>('findingsButton');
   private readonly findingsPanel = viewChild<ElementRef<HTMLElement>>('findingsPanel');
+  private readonly keysButton = viewChild<ElementRef<HTMLElement>>('keysButton');
+  private readonly keysPanel = viewChild<ElementRef<HTMLElement>>('keysPanel');
   /** The bar of buttons over the box, which the bar over a selection keeps clear of. */
   private readonly editsBar = viewChild<ElementRef<HTMLElement>>('editsBar');
   private readonly speakerButton = viewChild<ElementRef<HTMLElement>>('speakerButton');
@@ -225,6 +243,8 @@ export class ChatInputComponent {
         return { anchor: this.colorsButton(), panel: this.colorsPanel()?.panel() };
       case 'findings':
         return { anchor: this.findingsButton(), panel: this.findingsPanel() };
+      case 'keys':
+        return { anchor: this.keysButton(), panel: this.keysPanel() };
       case 'speaker':
         return { anchor: this.speakerButton(), panel: this.speakerList()?.panel() };
       case 'target':
@@ -528,16 +548,21 @@ export class ChatInputComponent {
     field?.select({ from: found.from, to: found.to });
   }
 
-  /** What the empty box says in place of its keys, in the plain box and the editor alike. */
+  /**
+   * What the empty box says, in the plain box and the editor alike: the panel's own words where it
+   * fills the box its own way, and a short call to write otherwise. The keys are told by the send
+   * button (see `sendTitle`), so the box is left to what is written in it.
+   */
   protected readonly placeholderText = computed(() => {
     this.language.currentLang();
-    const own = this.placeholder();
-    if (own) return own;
-    return this.t(
-      this.isCompact() || this.narrow()
-        ? 'feature.chat.input.textareaPlaceholderShort'
-        : 'feature.chat.input.textareaPlaceholder'
-    );
+    return this.placeholder() || this.t('feature.chat.input.textareaPlaceholderShort');
+  });
+
+  /** What the send button says as the pointer comes over it: that it sends, and the keys the box is written with where they are its own. */
+  protected readonly sendTitle = computed(() => {
+    this.language.currentLang();
+    const send = this.t('feature.chat.input.send');
+    return this.placeholder() ? send : `${send}\n${this.t('feature.chat.input.keysHint')}`;
   });
 
   /** Puts the caret in the box lines are typed into, where there is one. */
@@ -587,13 +612,42 @@ export class ChatInputComponent {
   /**
    * Whether the bar of buttons that edit the line stands in the row of the speaker, whom it is said to
    * and the dice bot rather than along the top of the box, which then has the bar's height as well:
-   * in the dense layout and in a low band, beside the portrait. Where the row has too little width
-   * left for it, the bar goes on to a line of its own under the selects, still over the box and always
-   * to be pressed.
+   * wherever the portrait stands beside the box and the row holds the selects and the bar side by
+   * side (see `rowFits`), and always in the dense layout and in a low band. There, where the row has
+   * too little width left for it, the bar goes on to a line of its own under the selects, still over
+   * the box and always to be pressed.
    */
   protected readonly barInSpeakerRow = computed(
-    () => (this.denseLayout.active() || this.low()) && !this.boxFullWidth()
+    () => !this.boxFullWidth() && (this.denseLayout.active() || this.low() || this.rowFits())
   );
+
+  /**
+   * Whether the row over the box holds the selects and the bar of buttons side by side, each as wide
+   * as it is on one line; measured as the input, the row or the bar changes size.
+   */
+  private readonly rowFits = signal(true);
+  private readonly selectsRow = viewChild<ElementRef<HTMLElement>>('selectsRow');
+
+  /**
+   * Measures whether the bar fits the row over the box each time the row, a part of it, the bar or
+   * what the bar holds changes size, as when the buttons of the bar arrive in place of the room kept
+   * for them.
+   */
+  private followRowFit(): void {
+    effect((onCleanup) => {
+      const row = this.selectsRow()?.nativeElement;
+      const bar = this.editsBar()?.nativeElement;
+      if (!row || !bar) return;
+      const check = () => {
+        const fits = barFitsRow(row, bar);
+        if (fits !== null) this.rowFits.set(fits);
+      };
+      const watched = [row, bar, ...Array.from(row.children), ...Array.from(bar.children)];
+      const stops = watched.map((element) => observeSize(element, check));
+      afterNextRender(check, { injector: this.injector });
+      onCleanup(() => stops.forEach((stop) => stop()));
+    });
+  }
   /**
    * Whether the box keeps room for the mark on findings beside its text rather than under it, either
    * only while there are findings: a palette's box running the full width is a line tall, and growing
@@ -755,6 +809,7 @@ export class ChatInputComponent {
 
   constructor() {
     afterNextRender(() => this.toolbarWanted.set(true));
+    this.followRowFit();
     this.destroyRef.onDestroy(() => this.closePanel());
     this.objectChange.onObjectChangedForAlias(
       [GameCharacter.aliasName],

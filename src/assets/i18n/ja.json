@@ -4759,7 +4759,12 @@
       "input": {
         "you": "（あなた）",
         "everyone": "全員",
-        "textareaPlaceholder": "Enter:送信 Shift+Enter:改行 Ctrl+上下:履歴 Ctrl+左右:タブ切替",
+        "keysHint": "Enter:送信 Shift+Enter:改行 Ctrl+上下:履歴 Ctrl+左右:タブ切替",
+        "keys": "キー操作",
+        "keySend": "送信",
+        "keyNewline": "改行",
+        "keyHistory": "前に書いた行を呼び出す",
+        "keyTab": "タブを切り替える",
         "pickSpeaker": "話し手を選ぶ",
         "pickTarget": "宛先を選ぶ",
         "pickFilter": "名前で絞る",

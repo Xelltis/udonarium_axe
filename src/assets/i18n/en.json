@@ -4759,7 +4759,12 @@
       "input": {
         "you": " (you)",
         "everyone": "Everyone",
-        "textareaPlaceholder": "Enter: send / Shift+Enter: new line / Ctrl+Up/Down: history / Ctrl+Left/Right: switch tab",
+        "keysHint": "Enter: send / Shift+Enter: new line / Ctrl+Up/Down: history / Ctrl+Left/Right: switch tab",
+        "keys": "Keys",
+        "keySend": "Send",
+        "keyNewline": "New line",
+        "keyHistory": "Bring back a line written before",
+        "keyTab": "Switch tab",
         "pickSpeaker": "Choose who speaks",
         "pickTarget": "Choose whom to speak to",
         "pickFilter": "Filter by name",

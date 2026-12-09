@@ -4759,7 +4759,12 @@
       "input": {
         "you": "(당신)",
         "everyone": "전원",
-        "textareaPlaceholder": "Enter: 전송 Shift+Enter: 줄바꿈 Ctrl+↑↓: 기록 Ctrl+←→: 탭 전환",
+        "keysHint": "Enter: 전송 Shift+Enter: 줄바꿈 Ctrl+↑↓: 기록 Ctrl+←→: 탭 전환",
+        "keys": "키 조작",
+        "keySend": "전송",
+        "keyNewline": "줄바꿈",
+        "keyHistory": "이전에 쓴 줄 불러오기",
+        "keyTab": "탭 전환",
         "pickSpeaker": "말하는 사람 선택",
         "pickTarget": "받는 사람 선택",
         "pickFilter": "이름으로 좁히기",

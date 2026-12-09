@@ -26,12 +26,9 @@
       [class.flex-nowrap!]="onPhone()"
       [class.gap-x-1!]="onPhone()"
       data-testid="chat-input-selects"
+      #selectsRow
     >
-      <div
-        class="flex min-w-0 grow basis-60 items-center gap-1"
-        [class.chat-selects--narrow]="boxFullWidth()"
-        [class.chat-selects--phone]="onPhone()"
-      >
+      <div class="flex min-w-0 shrink items-center gap-1" [class.chat-selects--phone]="onPhone()">
         @if (boxFullWidth()) {
           <div
             class="rounded-ui-sm border-ui-border-panel bg-ui-input dense:size-5.5 flex size-6 flex-none items-center justify-center overflow-hidden border border-solid"
@@ -93,13 +90,10 @@
       <div
         class="flex shrink-0 items-center gap-0.5"
         [class.grow]="narrow()"
-        [class.basis-full]="narrow()"
         [class.min-w-0]="narrow()"
         [class.shrink!]="narrow()"
         [class.flex-wrap]="narrow()"
         [class.gap-y-1]="narrow()"
-        [class.chat-line-row--narrow]="narrow()"
-        [class.chat-line-row--phone]="onPhone()"
       >
         <ng-container [ngTemplateOutlet]="diceBotSelect" />
         @if (!isGameTypeInList()) {
@@ -189,6 +183,7 @@
         </div>
       </form>
       <ng-container [ngTemplateOutlet]="findingsList" />
+      <ng-container [ngTemplateOutlet]="keysList" />
     </div>
   </div>
 }
@@ -336,6 +331,9 @@
               >error</i
             >
           }
+          @if (canSpeak()) {
+            <ng-container [ngTemplateOutlet]="keysHelp" />
+          }
           <div class="ml-auto flex shrink-0 items-center gap-0.5">
             @if (canSpeak() && findings().length > 0) {
               <button
@@ -362,6 +360,7 @@
       </div>
     </form>
     <ng-container [ngTemplateOutlet]="findingsList" />
+    <ng-container [ngTemplateOutlet]="keysList" />
   </div>
 </ng-template>
 
@@ -491,6 +490,7 @@
         } @error {
           <ng-container appReloadNotice />
         }
+        <ng-container [ngTemplateOutlet]="keysHelp" />
         @if (!narrow()) {
           <span [class]="ruleClass" aria-hidden="true"></span>
         }
@@ -511,6 +511,7 @@
     class="border-ui-accent bg-ui-accent-solid hover:border-ui-accent hover:bg-ui-accent-solid rounded-ui-sm dense:size-6 dense:[&_i]:text-[14px] docked:m-0 docked:ml-0.5 docked:size-7! docked:self-center m-1 flex size-8 shrink-0 cursor-pointer items-center justify-center self-end border border-solid p-0 text-[12px] font-semibold text-white transition-[background,border-color,filter] hover:text-white hover:shadow-none hover:brightness-110 [&_i]:text-[18px] [&_i]:leading-none"
     [class.size-9!]="onPhone()"
     (click)="sendChat(null)"
+    [title]="sendTitle()"
     [attr.aria-label]="'feature.chat.input.send' | transloco"
   >
     <i class="material-icons">send</i>
@@ -715,6 +716,56 @@
     >
       <i class="material-icons">visibility</i>
       {{ 'feature.chat.input.viewOnly' | transloco }}
+    </div>
+  }
+</ng-template>
+
+<!-- The button that lists the keys the box answers to: after the formatting buttons, or at the foot of a docked input. -->
+<ng-template #keysHelp>
+  <button
+    #keysButton
+    type="button"
+    data-testid="chat-input-keys"
+    aria-haspopup="dialog"
+    [class]="barButtonClass"
+    [attr.aria-expanded]="openPanel() === 'keys'"
+    [title]="'feature.chat.input.keys' | transloco"
+    [attr.aria-label]="'feature.chat.input.keys' | transloco"
+    (click)="togglePanel('keys')"
+  >
+    <i class="material-icons">keyboard</i>
+  </button>
+</ng-template>
+
+<!-- The keys the box answers to, each with what it does, opened from the button for them. -->
+<ng-template #keysList>
+  @if (canSpeak()) {
+    <div
+      #keysPanel
+      popover="manual"
+      role="dialog"
+      data-testid="chat-input-key-list"
+      class="rounded-ui-lg border-ui-border-menu bg-ui-menu text-ui-text shadow-ui-lg fixed inset-auto m-0 border border-solid px-3 py-2"
+      [attr.aria-label]="'feature.chat.input.keys' | transloco"
+    >
+      @if (openPanel() === 'keys') {
+        <dl class="m-0 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5 text-[12.5px]">
+          @for (row of keyRows; track row.label) {
+            <dt class="flex items-center gap-1 whitespace-nowrap">
+              @for (key of row.chord; track $index) {
+                @if (!$first) {
+                  <span class="text-ui-dim text-[11px]" aria-hidden="true">+</span>
+                }
+                <kbd
+                  class="border-ui-border-input bg-ui-elevated rounded-ui-sm border border-solid px-1.5 py-px font-sans text-[11.5px] leading-normal"
+                  >{{ key }}</kbd
+                >
+              }
+            </dt>
+            <dd class="m-0" data-testid="chat-input-key-what">{{ row.label | transloco }}</dd>
+          }
+        </dl>
+      }
     </div>
   }
 </ng-template>
