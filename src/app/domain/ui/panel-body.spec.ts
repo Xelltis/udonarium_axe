@@ -24,4 +24,10 @@ describe('panelBodyFit', () => {
   it('never lays out low a body as high as what it holds', () => {
     expect(panelBodyFit({ width: 300, height: 80 }, true)).toEqual({ narrow: true, low: false });
   });
+
+  it('lays out low the body of a panel docked in a band however high the band is drawn', () => {
+    expect(panelBodyFit({ width: 1300, height: 260 }, false)).toEqual({ narrow: false, low: false });
+    expect(panelBodyFit({ width: 1300, height: 260 }, false, false, true)).toEqual({ narrow: false, low: true });
+    expect(panelBodyFit({ width: 1300, height: 260 }, true, false, true)).toEqual({ narrow: false, low: false });
+  });
 });

@@ -1,5 +1,6 @@
 <!-- The send button stands in the frame of the box, at its foot on the right, and the portrait fills its column as
-     high as the box beside it, no lower than it is wide. The dense layout draws
+     high as the box beside it, no lower than it is wide. Laid out low, as in a band, the box runs down to the foot of
+     the room it is given, and the portrait stays as high as it is wide at its top. The dense layout draws
      the portrait as a window narrower than 420px has it, with 4px round and between the parts, shorter selects,
      buttons and box, and the bar of buttons that edit the line in the row of the selects. A palette keeps its wider
      portrait, which a name is picked by along its foot. -->
@@ -13,6 +14,8 @@
   [class.p-1.5!]="dense() || boxFullWidth()"
   [class.p-1!]="low()"
   [class.gap-y-1!]="low()"
+  [class.h-full]="low()"
+  [class.grid-rows-[auto_minmax(0,1fr)]]="low()"
 >
   <div
     class="dense:[&_.ng-select]:min-h-5.5! dense:[&_.ng-select-container]:h-5.5! dense:[&_.ng-select-container]:min-h-5.5! col-span-full flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
@@ -147,6 +150,7 @@
     <div
       data-testid="chat-input-portrait"
       class="rounded-ui-sm border-ui-border-panel bg-ui-input relative min-h-0 w-full min-w-0 self-stretch overflow-hidden border border-solid"
+      [class.self-start!]="low()"
     >
       <div class="aspect-square w-full" aria-hidden="true"></div>
       @if (0 < imageFile.url.length) {
@@ -171,7 +175,7 @@
     </div>
   }
 
-  <div class="dense:gap-1 flex min-w-0 flex-col gap-1.5">
+  <div class="dense:gap-1 flex min-h-0 min-w-0 flex-col gap-1.5">
     @if (replyTarget(); as target) {
       <div
         class="border-ui-accent bg-ui-accent-bg text-ui-text rounded-ui-sm flex items-center gap-2 border border-l-4 border-solid px-2 py-1 text-[12px]"

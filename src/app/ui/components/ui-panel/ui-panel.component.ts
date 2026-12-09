@@ -964,6 +964,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
         tab.slot.setInput('padding', this.padding_);
         tab.slot.setInput('top', this.bodyTop());
         tab.slot.setInput('left', this.bodyLeft());
+        tab.slot.setInput('inBand', this.dockHead()?.across ?? false);
         tab.slot.setInput('overflowVisible', this.overflowVisible());
         tab.slot.setInput('contentMinimized', this.contentMinimized);
         tab.slot.setInput('collapsed', this.bodyCollapsed());

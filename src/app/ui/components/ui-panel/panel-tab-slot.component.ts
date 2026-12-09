@@ -51,13 +51,15 @@ export class PanelTabSlotComponent implements PanelBody {
   readonly collapsed = input(false);
   /** Whether the frame fills the screen, as every frame does on a small one, which is never narrow nor low. */
   readonly fillsScreen = input(false);
+  /** Whether the frame is docked in a band at the top or the bottom, where its body is laid out low (see `panelBodyFit`). */
+  readonly inBand = input(false);
 
   readonly content = viewChild.required('content', { read: ViewContainerRef });
   readonly scrollable = viewChild.required<ElementRef<HTMLDivElement>>('scrollable');
 
   private readonly size = signal<ObservedSize>({ width: 0, height: 0 });
   /** How the panel is laid out for the room its body has. */
-  readonly fit = computed(() => panelBodyFit(this.size(), this.contentMinimized(), this.fillsScreen()), {
+  readonly fit = computed(() => panelBodyFit(this.size(), this.contentMinimized(), this.fillsScreen(), this.inBand()), {
     equal: (a, b) => a.narrow === b.narrow && a.low === b.low,
   });
 

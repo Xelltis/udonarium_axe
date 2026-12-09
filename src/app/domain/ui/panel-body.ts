@@ -17,15 +17,20 @@ export interface PanelBodyFit {
   readonly low: boolean;
 }
 
-/** How a body of a size is laid out (see `PanelBodyFit`). */
+/**
+ * How a body of a size is laid out (see `PanelBodyFit`). The body of a panel docked in a band at the
+ * top or the bottom (`inBand`) is laid out low however high the band is drawn: the band is wide and
+ * low of its own, and what the panel holds is laid side by side along it.
+ */
 export function panelBodyFit(
   size: { readonly width: number; readonly height: number },
   asHighAsHeld: boolean,
-  fillsScreen = false
+  fillsScreen = false,
+  inBand = false
 ): PanelBodyFit {
   const laidOut = !fillsScreen && size.width > 0 && size.height > 0;
   return {
     narrow: laidOut && size.width < PANEL_NARROW_BELOW_PX,
-    low: laidOut && !asHighAsHeld && size.height < PANEL_LOW_BELOW_PX,
+    low: laidOut && !asHighAsHeld && (inBand || size.height < PANEL_LOW_BELOW_PX),
   };
 }
