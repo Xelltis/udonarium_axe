@@ -38,7 +38,7 @@
     </ul>
   </aside>
 
-  <main uiDetail class="bg-ui-elevated flex flex-col gap-0 overflow-y-auto px-3.5 py-3">
+  <main uiDetail data-panel-ground class="bg-ui-elevated flex flex-col gap-0 overflow-y-auto px-3.5 py-3">
     @if (tables().length === 0) {
       <ui-empty-state class="h-full" icon="casino" [message]="'feature.dice.tableSetting.empty' | transloco">
         @if (canEditTables) {

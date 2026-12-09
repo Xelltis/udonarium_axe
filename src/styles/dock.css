@@ -51,9 +51,9 @@
 /*
  * What a docked panel draws inside itself is drawn on the island flat too. A ground a panel paints under
  * what it shows, or under a bar or a list beside it, marked data-panel-ground, gives way to the island's.
- * A card it draws round a part of what it shows, marked data-panel-card, as a section of the settings or
- * the box holding the chat's means of writing, keeps no frame or ground of its own and is ruled off from
- * what stands over it by a faint line. A card lit to show a state, marked data-panel-card="lit" (the box
+ * A card it draws round a part of what it shows, marked data-panel-card, as a section of the settings, a
+ * row of tabs boxed together or the box holding the chat's means of writing, keeps no frame or ground of
+ * its own and is ruled off from what stands over it by a faint line. A card lit to show a state, marked data-panel-card="lit" (the box
  * of the chat writing to one person alone), keeps its ground and the colour of its line, losing only the
  * rest of its frame. What floats over a panel or stands for one thing in it, a row, a tile, a bubble or
  * a note, keeps its card, and so does a bar that stays put over what scrolls under it.

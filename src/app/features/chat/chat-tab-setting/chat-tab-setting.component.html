@@ -46,7 +46,7 @@
     </div>
   </aside>
 
-  <main class="bg-ui-elevated flex flex-col gap-0 overflow-y-auto px-3.5 py-3">
+  <main data-panel-ground class="bg-ui-elevated flex flex-col gap-0 overflow-y-auto px-3.5 py-3">
     @if (isEmpty) {
       <ui-empty-state class="h-full" icon="tab" [message]="'feature.chat.tabSetting.emptyMessage' | transloco">
         <ui-empty-action
