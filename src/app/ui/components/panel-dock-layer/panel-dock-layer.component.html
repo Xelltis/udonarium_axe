@@ -11,6 +11,48 @@
     [style.z-index]="islandLayer"
   ></div>
 }
+<!--
+  The scroll bar of an edge whose docked panels and tools run on past its island: a faint thumb along
+  the side of the island nearest the edge of the screen, drawn along its track to scroll the edge, as
+  the wheel turned over the island does.
+-->
+@for (bar of scrollBars(); track bar.side) {
+  <div
+    data-testid="panel-dock-scroll"
+    role="scrollbar"
+    class="group/scroll fixed touch-none"
+    [attr.aria-orientation]="bar.across ? 'horizontal' : 'vertical'"
+    [attr.aria-label]="scrollLabel"
+    [attr.aria-valuenow]="docker.scrolls()[bar.side].by"
+    aria-valuemin="0"
+    [attr.aria-valuemax]="docker.scrolls()[bar.side].most"
+    [attr.data-side]="bar.side"
+    [style.left.px]="bar.track.left"
+    [style.top.px]="bar.track.top"
+    [style.width.px]="bar.track.width"
+    [style.height.px]="bar.track.height"
+    [style.z-index]="edgeLayer"
+  >
+    <div
+      data-testid="panel-dock-scroll-thumb"
+      class="touch-target absolute cursor-grab active:cursor-grabbing"
+      [style.left.px]="bar.across ? bar.from : 0"
+      [style.top.px]="bar.across ? 0 : bar.from"
+      [style.width.px]="bar.across ? bar.length : bar.track.width"
+      [style.height.px]="bar.across ? bar.track.height : bar.length"
+      (pointerdown)="onGrabScroll($event, bar)"
+      (pointermove)="onDrag($event)"
+      (pointerup)="onLetGo($event)"
+      (pointercancel)="onLetGo($event)"
+    >
+      <span
+        aria-hidden="true"
+        class="bg-ui-muted/40 group-hover/scroll:bg-ui-muted/70 pointer-events-none absolute rounded-full transition-colors duration-150"
+        [ngClass]="bar.across ? 'inset-x-0 top-1/2 h-1 -translate-y-1/2' : 'inset-y-0 left-1/2 w-1 -translate-x-1/2'"
+      ></span>
+    </div>
+  </div>
+}
 @for (mark of marks(); track mark.side) {
   <div
     data-testid="panel-dock-mark"

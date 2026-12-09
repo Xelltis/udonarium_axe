@@ -1,11 +1,12 @@
-import { NgClass, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { DOCUMENT, NgClass, NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
-import { isDockedTool } from '@axe/application/ui/panel-dock-driver';
+import { type DockableFrame, type DockHost, isDockTool } from '@axe/application/ui/panel-dock-driver';
 import { type PanelCarried, PanelDragService } from '@axe/application/ui/panel-drag.service';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
+import { isDomNode, isElementNode } from '@axe/core/util/dom-node';
 import { joinList } from '@axe/core/util/join-list';
 import {
   DOCK_ISLAND_GAP_PX,
@@ -17,7 +18,7 @@ import {
   type DockSide,
   isDockBand,
 } from '@axe/domain/ui/panel-dock';
-import { PanelDocker } from '@axe/ui/components/panel-dock-layer/panel-docker';
+import { type DockScroll, PanelDocker } from '@axe/ui/components/panel-dock-layer/panel-docker';
 import { DOCK_SIDE_LABEL } from '@axe/ui/dock-context-menu';
 import { Z_DOCK_BAND, Z_DOCK_EDGE, Z_DOCK_ISLAND, Z_DOCK_LABEL } from '@axe/ui/z-layers';
 
@@ -56,6 +57,52 @@ interface DockStrip {
   /** The mark of the arrow pointing the way it comes out. */
   readonly icon: string;
   readonly label: string;
+}
+
+/**
+ * The bar showing how far an edge whose docked panels and tools run on past its island is scrolled
+ * along: its track along the side of the island nearest the edge of the screen, and its thumb, as
+ * long as the share of the edge the island shows, as far along as the edge is scrolled.
+ */
+interface DockScrollBar {
+  readonly side: DockSide;
+  readonly across: boolean;
+  readonly track: DockBox;
+  /** How far along the track the thumb starts, and how long it is. */
+  readonly from: number;
+  readonly length: number;
+  /** How far the edge scrolls for each pixel the thumb is drawn along the track. */
+  readonly rate: number;
+}
+
+/** How far from the corners of its island a scroll bar's track keeps, clear of their rounding. */
+const SCROLL_TRACK_INSET_PX = 14;
+
+/** How thick a scroll bar's track is to take hold of, its thumb drawn thinner along its middle. */
+const SCROLL_TRACK_THICK_PX = 10;
+
+/** How far a scroll bar's track stands in from the side of its island. */
+const SCROLL_TRACK_OFF_PX = 2;
+
+/** The shortest a scroll bar's thumb is drawn, however little of its edge the island shows. */
+const SCROLL_THUMB_LEAST_PX = 28;
+
+/** How far a line of a wheel's turn, as some mice count it, scrolls an edge. */
+const WHEEL_LINE_PX = 16;
+
+/** Whether an element scrolls its own content in a direction, and has room to scroll this way yet. */
+function scrollsItself(element: Element, across: boolean, toward: number): boolean {
+  const style = getComputedStyle(element);
+  const overflow = across ? style.overflowX : style.overflowY;
+  if (overflow !== 'auto' && overflow !== 'scroll') return false;
+  const at = across ? element.scrollLeft : element.scrollTop;
+  const most = across ? element.scrollWidth - element.clientWidth : element.scrollHeight - element.clientHeight;
+  return toward < 0 ? at > 0 : at < most - 0.5;
+}
+
+/** Whether a frame docked is one drawn in an element of its own, as every frame the docking code docks is. */
+function isHostFrame(frame: DockableFrame): frame is DockableFrame & DockHost {
+  return typeof (frame as Partial<DockHost>).draggablePanel === 'function';
 }
 
 /** The arrow on the button that puts away the column or the band at each edge, pointing at the edge. */
@@ -125,12 +172,14 @@ const MARK_ICON: Readonly<Record<DockSide, string>> = {
  * place between two panels next to one another there.
  */
 type Held = {
-  readonly kind: 'edge' | 'split';
+  readonly kind: 'edge' | 'split' | 'scroll';
   readonly side: DockSide;
   readonly after: number;
   readonly pointerId: number;
   /** How far from the edge itself the pointer took an edge up, which it is drawn on from. */
   readonly off: { readonly x: number; readonly y: number };
+  /** Where a scroll bar's thumb was taken hold of, along its track, and how far its edge was scrolled then. */
+  readonly scroll?: { readonly at: number; readonly by: number; readonly rate: number };
 };
 
 /**
@@ -153,10 +202,12 @@ type Held = {
 })
 export class PanelDockLayerComponent {
   private readonly dock = inject(PanelDockService);
-  private readonly docker = inject(PanelDocker);
+  protected readonly docker = inject(PanelDocker);
   private readonly drag = inject(PanelDragService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly language = inject(LanguageService);
+
+  private readonly document = inject(DOCUMENT);
 
   constructor() {
     effect((onCleanup) => {
@@ -164,6 +215,14 @@ export class PanelDockLayerComponent {
       if (!carried) return;
       const timer = setTimeout(() => this.heldLong.set(carried), DOCK_MARK_DELAY_MS);
       onCleanup(() => clearTimeout(timer));
+    });
+    const wheeled = (event: WheelEvent) => this.onWheel(event);
+    const focused = (event: FocusEvent) => this.onFocusIn(event);
+    this.document.addEventListener('wheel', wheeled, { capture: true, passive: false });
+    this.document.addEventListener('focusin', focused);
+    inject(DestroyRef).onDestroy(() => {
+      this.document.removeEventListener('wheel', wheeled, { capture: true });
+      this.document.removeEventListener('focusin', focused);
     });
   }
 
@@ -222,9 +281,9 @@ export class PanelDockLayerComponent {
   });
 
   /**
-   * The edges of the columns and the bands drawn, each where it meets the table. A band folded to its
-   * bar has none, as it is as high as its bar, and neither has an edge where only tools stand, as
-   * they keep the size they are laid out at, nor one put away, which its strip stands for.
+   * The edges of the columns and the bands drawn, each where it meets the table, where panels stand
+   * and where only tools do. A band folded to its bar has none, as it is as high as its bar, and
+   * neither has one put away, which its strip stands for.
    */
   protected readonly edges = computed<readonly DockEdge[]>(() => {
     const columns = this.dock.columns();
@@ -232,7 +291,7 @@ export class PanelDockLayerComponent {
     const screen = this.dock.screen();
     return DOCK_SIDES.flatMap((side): DockEdge[] => {
       const thick = columns[side];
-      if (!(thick > 0) || !this.dock.holdsPanel(side) || this.dock.isStowed(side)) return [];
+      if (!(thick > 0) || !this.dock.holdsAny(side) || this.dock.isStowed(side)) return [];
       const island = dockEdgeBox(side, columns, screen);
       const inset = thick + DOCK_ISLAND_GAP_PX;
       if (!isDockBand(side)) return [{ side, thick, inset, across: false, from: island.top, length: island.height }];
@@ -267,8 +326,8 @@ export class PanelDockLayerComponent {
   });
 
   /**
-   * The strips the columns and the bands put away are drawn as, each naming the panels docked there
-   * and bringing them out again as it is pressed.
+   * The strips the columns and the bands put away are drawn as, each naming the panels and the tools
+   * docked there, in the order they stand, and bringing them out again as it is pressed.
    */
   protected readonly strips = computed<readonly DockStrip[]>(() => {
     const columns = this.dock.columns();
@@ -276,9 +335,9 @@ export class PanelDockLayerComponent {
     const docked = this.dock.dockedFrames();
     return this.dock.stowed().map((side): DockStrip => {
       const names = docked
-        .filter((held) => held.spot.side === side && !isDockedTool(held.frame))
+        .filter((held) => held.spot.side === side)
         .sort((a, b) => a.spot.order - b.spot.order)
-        .flatMap((held) => held.frame.panelNames?.() ?? [])
+        .flatMap((held) => (isDockTool(held.frame) ? [held.frame.toolTitle()] : (held.frame.panelNames?.() ?? [])))
         .filter((name) => name.length > 0);
       const label = this.t('ui.panel.dockUnstow', { names: joinList(names, this.language.currentLang()) });
       const box = dockEdgeBox(side, columns, screen);
@@ -287,6 +346,117 @@ export class PanelDockLayerComponent {
   });
 
   protected readonly stripClass = STRIP_CLASS;
+
+  /**
+   * The scroll bars of the edges whose docked panels and tools run on past their islands (see
+   * `PanelDocker.scrolls`), each along the side of its island nearest the edge of the screen: none at
+   * an edge whose island shows all it holds, nor at one put away.
+   */
+  protected readonly scrollBars = computed<readonly DockScrollBar[]>(() => {
+    const scrolls = this.docker.scrolls();
+    return this.islands().flatMap(({ side, box }) => {
+      const scroll = scrolls[side];
+      return scroll.most > 0 ? [this.scrollBarOf(side, box, scroll)] : [];
+    });
+  });
+
+  private scrollBarOf(side: DockSide, island: DockBox, scroll: DockScroll): DockScrollBar {
+    const across = isDockBand(side);
+    const shown = across ? island.width : island.height;
+    const long = Math.max(0, shown - 2 * SCROLL_TRACK_INSET_PX);
+    const off = SCROLL_TRACK_OFF_PX;
+    const thick = SCROLL_TRACK_THICK_PX;
+    const track: DockBox = across
+      ? {
+          left: island.left + SCROLL_TRACK_INSET_PX,
+          top: side === 'top' ? island.top + off : island.top + island.height - off - thick,
+          width: long,
+          height: thick,
+        }
+      : {
+          left: side === 'left' ? island.left + off : island.left + island.width - off - thick,
+          top: island.top + SCROLL_TRACK_INSET_PX,
+          width: thick,
+          height: long,
+        };
+    const length = Math.min(long, Math.max(SCROLL_THUMB_LEAST_PX, (long * shown) / (shown + scroll.most)));
+    const room = long - length;
+    return {
+      side,
+      across,
+      track,
+      from: room > 0 ? (room * scroll.by) / scroll.most : 0,
+      length,
+      rate: room > 0 ? scroll.most / room : 0,
+    };
+  }
+
+  /** What the scroll bar of an edge is called, for whoever cannot see it. */
+  protected get scrollLabel(): string {
+    return this.t('ui.panel.dockScroll');
+  }
+
+  /**
+   * Scrolls the edge whose island the wheel is turned over, where what is docked there runs on past
+   * it: down a column, and across a band for a wheel turned either way. The wheel is the edge's over
+   * what is docked there and over the island's bare ground, and not over a panel or a tool floating
+   * in front of it. What scrolls itself under the pointer, as a list in a panel, is scrolled first,
+   * until it can go no further that way. The page scrolls nothing else for it, nor does the table.
+   */
+  private onWheel(event: WheelEvent): void {
+    const scrolls = this.docker.scrolls();
+    const over = this.islands().find(({ side, box }) => {
+      const inside =
+        event.clientX >= box.left &&
+        event.clientX < box.left + box.width &&
+        event.clientY >= box.top &&
+        event.clientY < box.top + box.height;
+      return inside && scrolls[side].most > 0;
+    });
+    const target = isElementNode(event.target) ? event.target : null;
+    if (!over || !target || !this.isOfEdge(target, over.side)) return;
+    const across = isDockBand(over.side);
+    const unit =
+      event.deltaMode === 1 ? WHEEL_LINE_PX : event.deltaMode === 2 ? (across ? over.box.width : over.box.height) : 1;
+    const turned = across && Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+    const by = turned * unit;
+    if (by === 0) return;
+    for (let at: Element | null = target; at && at !== this.document.body; at = at.parentElement) {
+      if (scrollsItself(at, across, by)) return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    this.docker.scrollEdgeBy(over.side, by);
+  }
+
+  /**
+   * Whether an element under the pointer is the edge's at a side: in what is docked there, or the
+   * table or the page's ground the island stands over, rather than in front of it.
+   */
+  private isOfEdge(element: Element, side: DockSide): boolean {
+    const docked = this.dock
+      .dockedFrames()
+      .some(
+        ({ frame, spot }) =>
+          spot.side === side && isHostFrame(frame) && frame.draggablePanel().nativeElement.contains(element)
+      );
+    return (
+      docked ||
+      element === this.document.body ||
+      element === this.document.documentElement ||
+      !!element.closest('game-table')
+    );
+  }
+
+  /** Brings a docked panel or tool that something in it has taken the focus in onto its island, scrolled out of it (see `PanelDocker.reveal`). */
+  private onFocusIn(event: FocusEvent): void {
+    const target = event.target;
+    if (!isDomNode(target)) return;
+    const held = this.dock
+      .dockedFrames()
+      .find(({ frame }) => isHostFrame(frame) && frame.draggablePanel().nativeElement.contains(target));
+    if (held) this.docker.reveal(held.frame);
+  }
 
   /** The arrow on the button that puts away the column or the band at an edge. */
   protected stowIcon(side: DockSide): string {
@@ -336,10 +506,23 @@ export class PanelDockLayerComponent {
     capturePointer(event.currentTarget, event.pointerId);
   }
 
+  /** Takes hold of the thumb of an edge's scroll bar, which scrolls the edge as it is drawn along its track. */
+  protected onGrabScroll(event: PointerEvent, bar: DockScrollBar): void {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const at = bar.across ? event.clientX : event.clientY;
+    const scroll = { at, by: this.docker.scrolls()[bar.side].by, rate: bar.rate };
+    this.held = { kind: 'scroll', side: bar.side, after: 0, pointerId: event.pointerId, off: { x: 0, y: 0 }, scroll };
+    capturePointer(event.currentTarget, event.pointerId);
+  }
+
   protected onDrag(event: PointerEvent): void {
     const held = this.held;
     if (!held || held.pointerId !== event.pointerId) return;
-    if (held.kind === 'edge') {
+    if (held.kind === 'scroll' && held.scroll) {
+      const at = isDockBand(held.side) ? event.clientX : event.clientY;
+      this.docker.scrollEdgeTo(held.side, held.scroll.by + (at - held.scroll.at) * held.scroll.rate);
+    } else if (held.kind === 'edge') {
       this.docker.dragEdgeTo(held.side, event.clientX - held.off.x, event.clientY - held.off.y);
     } else this.docker.dragSplitTo(held.side, held.after, event.clientX, event.clientY);
   }

@@ -14,6 +14,7 @@ import { ViewportService } from '@axe/application/ui/viewport.service';
 import { WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
 import { DOCK_COLUMN_LEAST_PX, DOCK_ISLAND_GAP_PX, DOCK_SLOT_LEAST_PX, dockMarkBox } from '@axe/domain/ui/panel-dock';
 import { DOCKING_PROVIDERS, dockingAtHand, dockStandIns } from '@axe/testing/docked-stand-ins';
+import { PanelDocker } from '@axe/ui/components/panel-dock-layer/panel-docker';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import {
   DOCK_FOLDED_ATTRIBUTE,
@@ -209,13 +210,16 @@ describe('ToolDockDirective', () => {
     expect(dock.columns().left).toBe(DOCK_COLUMN_LEAST_PX);
   });
 
-  it('docks no tool at an edge with no room left for it beside the panels there, nor into a panel as a tab', async () => {
+  it('docks a tool beside the panels at an edge with no room left for it, running the edge on to be scrolled, and never into a panel as a tab', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(SCREEN.height - DOCK_SLOT_LEAST_PX + 1);
     dockStandIns({ left: 300 });
     await dockedAt({ x: 4, y: 400 });
+    directives().toolDock.redraw();
 
-    expect(directives().toolDock.docking()).toBeNull();
+    expect(directives().toolDock.docking()?.spot.side).toBe('left');
     expect(dock.columns().left).toBe(300);
+    expect(dock.dockedFrames().filter(({ spot }) => spot.side === 'left')).toHaveLength(2);
+    expect(TestBed.inject(PanelDocker).scrolls().left.most).toBeGreaterThan(0);
   });
 
   it('pulls the tool off once it is dragged far enough, back at the size it floated at and on its own layer', async () => {

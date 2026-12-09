@@ -108,6 +108,33 @@ class FakeHost implements DockHost {
   }
 }
 
+/** A tool as the docking code works it, laid out at a size of its own, which a column does not change. */
+class FakeTool extends FakeHost {
+  constructor(
+    docker: () => PanelDocker,
+    private readonly size: PanelSize
+  ) {
+    super(docker);
+  }
+
+  toolName(): string {
+    return 'tool';
+  }
+  toolTitle(): string {
+    return 'Tool';
+  }
+  toolHeight(): number {
+    return this.size.height;
+  }
+  toolWidth(): number {
+    return this.size.width;
+  }
+  isHeadFolded(): boolean {
+    return false;
+  }
+  foldToHead(): void {}
+}
+
 describe('PanelDocker', () => {
   const compact = signal(false);
   const overlay = signal(false);
@@ -695,6 +722,90 @@ describe('PanelDocker', () => {
       docked('top');
 
       expect(docker.splits()).toEqual([]);
+    });
+  });
+  describe('scrolling an edge that runs on past its island', () => {
+    /** Tools docked down the left, one under another, each as high as given and 200px wide. */
+    function toolsDown(...heights: number[]): FakeTool[] {
+      return heights.map((height) => {
+        const made = new FakeTool(() => docker, { width: 200, height });
+        dock.register(made);
+        expect(docker.dock(made, 'left', { left: 400, top: 100, width: 200, height })).toBe(true);
+        return made;
+      });
+    }
+
+    function clipOf(made: FakeHost): string {
+      return made.element.style.getPropertyValue('clip-path');
+    }
+
+    it('scrolls none where what is docked fits its island, and cuts nothing from it', () => {
+      const tools = toolsDown(300, 300);
+      follow(...tools);
+
+      docker.scrollEdgeTo('left', 50);
+
+      expect(docker.scrolls().left).toEqual({ by: 0, most: 0 });
+      expect(tools.map(clipOf)).toEqual(['', '']);
+    });
+
+    it('lays what runs on past the island out past it, cut to the island, to be scrolled into sight as far as it runs on', () => {
+      const tools = toolsDown(300, 300, 300);
+      follow(...tools);
+      const most = 900 - ISLAND_HEIGHT;
+
+      expect(docker.scrolls().left).toEqual({ by: 0, most });
+      expect(tools[2].drawn).toEqual(inLeft(200, 600, 900));
+      expect(tools.map(clipOf)).toEqual(['', '', `inset(0px 0 ${most}px 0)`]);
+
+      docker.scrollEdgeBy('left', 50);
+      follow(...tools);
+
+      expect(docker.scrolls().left.by).toBe(50);
+      expect(tools[0].drawn).toEqual(inLeft(200, -50, 250));
+      expect(tools.map(clipOf)).toEqual(['inset(50px 0 0px 0)', '', `inset(0px 0 ${most - 50}px 0)`]);
+
+      docker.scrollEdgeBy('left', 1000);
+      expect(docker.scrolls().left.by).toBe(most);
+
+      docker.scrollEdgeBy('left', -1000);
+      expect(docker.scrolls().left.by).toBe(0);
+    });
+
+    it('scrolls a frame that is cut into sight, back to its start or on to its end, no further than its start', () => {
+      const tools = toolsDown(300, 300, 300);
+      follow(...tools);
+      const most = 900 - ISLAND_HEIGHT;
+
+      docker.reveal(tools[2]);
+      expect(docker.scrolls().left.by).toBe(most);
+
+      docker.reveal(tools[1]);
+      expect(docker.scrolls().left.by).toBe(most);
+
+      docker.reveal(tools[0]);
+      expect(docker.scrolls().left.by).toBe(0);
+    });
+
+    it('scrolls a frame taller than the island no further than to its start', () => {
+      const tools = toolsDown(100, 1000);
+      follow(...tools);
+
+      docker.reveal(tools[1]);
+
+      expect(docker.scrolls().left).toEqual({ by: 100, most: 1100 - ISLAND_HEIGHT });
+    });
+
+    it('scrolls back as far as what is left runs on once a frame there goes', () => {
+      const tools = toolsDown(300, 300, 300);
+      docker.scrollEdgeBy('left', 100);
+
+      docker.undock(tools[2], { left: 400, top: 100, width: 200, height: 300 });
+      follow(...tools.slice(0, 2));
+
+      expect(docker.scrolls().left).toEqual({ by: 0, most: 0 });
+      expect(clipOf(tools[2])).toBe('');
+      expect(tools[0].drawn).toEqual(inLeft(200, 0, 300));
     });
   });
 });

@@ -78,6 +78,11 @@ export class PanelDockService {
   private readonly loader = inject(PANEL_DOCK_DRIVER_LOADER);
   private readonly frames = signal<readonly DockableFrame[]>([]);
   private readonly widths = signal<DockColumns>(NO_DOCK_COLUMNS, { equal: sameDockColumns });
+  /**
+   * How wide each column of tools alone has been drawn by dragging its edge, or how high each band;
+   * 0 where its edge has not been dragged since a tool opened it (see `asked`).
+   */
+  private readonly toolEdges = signal<DockColumns>(NO_DOCK_COLUMNS, { equal: sameDockColumns });
   private readonly size = signal(this.windowSize(), {
     equal: (a, b) => a.width === b.width && a.height === b.height,
   });
@@ -102,7 +107,9 @@ export class PanelDockService {
   /**
    * How wide the columns are asked to be: as kept for each side a panel is docked at, and none
    * elsewhere, before they are fitted to the screen. Where only tools stand, a column is as wide as
-   * the widest of them is laid out, and a band as high as the highest.
+   * the widest of them is laid out, and a band as high as the highest, until its edge is dragged: a
+   * column is then as wide as it was dragged to, and a band as high, though never lower than its
+   * highest tool, which stands at the height it is laid out at.
    */
   readonly asked = computed<DockColumns>(
     () => {
@@ -115,7 +122,10 @@ export class PanelDockService {
           if (!isDockedTool(one.frame)) return 0;
           return isDockBand(side) ? one.frame.toolHeight() : one.frame.toolWidth();
         };
-        return Math.round(Math.max(...held.map(across)));
+        const own = Math.round(Math.max(...held.map(across)));
+        const dragged = this.toolEdges()[side];
+        if (!(dragged > 0)) return own;
+        return isDockBand(side) ? Math.max(own, dragged) : dragged;
       };
       return { left: at('left'), right: at('right'), top: at('top'), bottom: at('bottom') };
     },
@@ -154,13 +164,13 @@ export class PanelDockService {
   readonly allowed = computed(() => !this.viewport.isCompact() && !this.overlayMode.active());
 
   /**
-   * The edges whose column or band is put away, drawn as a strip naming its panels (see
-   * `DOCK_STOWED_PX`): of those put away, each a panel is docked at, in the order the sides go. None
+   * The edges whose column or band is put away, drawn as a strip naming its panels and tools (see
+   * `DOCK_STOWED_PX`): of those put away, each a panel or a tool is docked at, in the order the sides go. None
    * while no column is drawn, as on a narrow screen, where every panel is drawn as panels are there,
    * and those put away are put away again once columns are drawn again.
    */
   readonly stowed = computed<StowedSides>(
-    () => (this.allowed() ? DOCK_SIDES.filter((side) => this.stowing().includes(side) && this.holdsPanel(side)) : []),
+    () => (this.allowed() ? DOCK_SIDES.filter((side) => this.stowing().includes(side) && this.holdsAny(side)) : []),
     { equal: (a, b) => a.length === b.length && a.every((side, index) => side === b[index]) }
   );
 
@@ -207,18 +217,23 @@ export class PanelDockService {
     return this.dockedFrames().some((held) => held.spot.side === side && !isDockedTool(held.frame));
   }
 
+  /** Whether anything, a frame of panels or a tool, is docked at an edge. Read as a signal. */
+  holdsAny(side: DockSide): boolean {
+    return this.dockedFrames().some((held) => held.spot.side === side);
+  }
+
   /** Whether the column or the band at a side is put away (see `stowed`). Read as a signal. */
   isStowed(side: DockSide): boolean {
     return this.stowed().includes(side);
   }
 
   /**
-   * Puts the column or the band at a side away, to a strip at its edge naming its panels, and gives
-   * the table the rest; its panels stand as they stood, out of sight. Nothing is put away where no
-   * panel is docked.
+   * Puts the column or the band at a side away, to a strip at its edge naming its panels and tools,
+   * and gives the table the rest; what is docked there stands as it stood, out of sight. Nothing is
+   * put away where nothing is docked.
    */
   stow(side: DockSide): void {
-    if (!this.holdsPanel(side) || this.stowing().includes(side)) return;
+    if (!this.holdsAny(side) || this.stowing().includes(side)) return;
     this.stowing.update((sides) => [...sides, side]);
   }
 
@@ -230,6 +245,14 @@ export class PanelDockService {
   /** Has the column at a side drawn this wide, or the band at the top or the bottom this high, fitted to the screen. */
   setColumnWidth(side: DockSide, width: number): void {
     this.widths.update((widths) => withColumnWidth(widths, side, width));
+  }
+
+  /**
+   * Has the column of tools alone at a side drawn this wide, or the band this high, as its edge is
+   * dragged (see `asked`); 0 draws it as its tools are laid out again.
+   */
+  setToolEdge(side: DockSide, width: number): void {
+    this.toolEdges.update((edges) => withColumnWidth(edges, side, width));
   }
 
   /**

@@ -385,9 +385,12 @@ function heldLengthOf(side: DockSide, slot: DockSlot): number {
 /**
  * How far along an edge this long each thing standing at it is drawn, from the top of a column or
  * the left of a band (see `DockSlot`). A tool takes the length it is laid out at and a folded panel
- * its bar, as far as the edge has room, in their order; the unfolded panels share the rest by their
- * shares (see `dockSharesOf`), none shorter than its least where the rest has room for that (see
- * `sharedLengths`). An edge with no unfolded panel leaves the rest of it empty.
+ * its bar, in their order, whether the edge has room for them or not; the unfolded panels share the
+ * rest by their shares (see `dockSharesOf`), none shorter than its least where the rest has room for
+ * that (see `sharedLengths`). Where the tools and the folded panels leave the unfolded panels less
+ * than their least, each is given its least all the same: the edge then runs on past its end, and
+ * is scrolled along (see `dockScrollMost`). Panels alone share an edge too short for them evenly. An
+ * edge with no unfolded panel leaves the rest of it empty.
  */
 export function dockSlotLengths(
   side: DockSide,
@@ -396,14 +399,10 @@ export function dockSlotLengths(
   shares: readonly number[] = []
 ): number[] {
   const room = Math.max(0, Number.isFinite(length) ? length : 0);
-  let held = 0;
-  const lengths = slots.map((slot) => {
-    const taken = Math.min(heldLengthOf(side, slot), room - held);
-    held += taken;
-    return taken;
-  });
+  const lengths = slots.map((slot) => heldLengthOf(side, slot));
+  const held = lengths.reduce((sum, taken) => sum + taken, 0);
   const open = slots.flatMap((slot, index) => (slot === false ? [index] : []));
-  const rest = room - held;
+  const rest = held > 0 ? Math.max(room - held, open.length * dockSlotLeastAt(side)) : room;
   const shared = sharedLengths(rest, dockSharesOf(shares, open.length), dockSlotLeastAt(side));
   let reached = 0;
   let along = 0;
@@ -471,17 +470,56 @@ function spanOf(side: DockSide, box: DockBox): { readonly from: number; readonly
   return isDockBand(side) ? { from: box.left, length: box.width } : { from: box.top, length: box.height };
 }
 
+/**
+ * How far the things drawn in these boxes at an edge run on past the end of its island (see
+ * `dockEdgeBox`): how far the edge may be scrolled along, so that the last of them is seen at its
+ * end. None where they fit.
+ */
+export function dockScrollMost(side: DockSide, boxes: readonly DockBox[], island: DockBox): number {
+  const last = boxes.at(-1);
+  if (!last) return 0;
+  const edge = spanOf(side, island);
+  const end = spanOf(side, last);
+  return Math.max(0, Math.round(end.from + end.length - (edge.from + edge.length)));
+}
+
+/** The boxes drawn at an edge scrolled this far along it: up a column, or to the left across a band. */
+export function dockScrolledBoxes(side: DockSide, boxes: readonly DockBox[], by: number): DockBox[] {
+  if (!(by > 0)) return [...boxes];
+  return boxes.map((box) => (isDockBand(side) ? { ...box, left: box.left - by } : { ...box, top: box.top - by }));
+}
+
+/**
+ * How much of a box drawn at an edge lies off its island, scrolled out of it (see `dockScrollMost`):
+ * before it, above a column or left of a band, and after it. What is drawn there is cut to the island.
+ */
+export function dockCutOf(
+  side: DockSide,
+  box: DockBox,
+  island: DockBox
+): { readonly before: number; readonly after: number } {
+  const span = spanOf(side, box);
+  const edge = spanOf(side, island);
+  return {
+    before: Math.max(0, Math.min(span.length, edge.from - span.from)),
+    after: Math.max(0, Math.min(span.length, span.from + span.length - (edge.from + edge.length))),
+  };
+}
+
 /** How far along the edge at a side a point lies: how far down a column, or across a band. */
 export function alongEdge(side: DockSide, at: { readonly x: number; readonly y: number }): number {
   return isDockBand(side) ? at.x : at.y;
 }
 
 /**
- * Whether one thing more fits at an edge this long, beside what stands there: what the tools and
- * the folded panels leave, with it among them, still lets every unfolded panel be drawn at least
- * as far along the edge as one is (see `dockSlotLeastAt`).
+ * Whether one thing more fits at an edge this long, beside what stands there. A tool always does,
+ * however many stand there: the edge runs on past its end where it has no room, and is scrolled
+ * along (see `dockSlotLengths`). A panel does where what the tools and the folded panels leave, with
+ * it among them, still lets every unfolded panel be drawn at least as far along the edge as one is
+ * (see `dockSlotLeastAt`).
  */
 export function dockFits(side: DockSide, slots: readonly DockSlot[], length: number, adding: DockSlot): boolean {
+  if (isDockTool(adding)) return true;
   const all = [...slots, adding];
   const held = all.reduce<number>((sum, slot) => sum + heldLengthOf(side, slot), 0);
   const open = all.filter((slot) => slot === false).length;
@@ -491,9 +529,9 @@ export function dockFits(side: DockSide, slots: readonly DockSlot[], length: num
 /**
  * Where something let go of at an edge this far along it would land, beside what stands there,
  * drawn in these boxes (see `alongEdge`). At an empty edge, at its first place; where it fits (see
- * `dockFits`), at the place between the two things whose middles the pointer lies between, after
- * them all past the last; and where it does not, a panel goes into the panel drawn under the
- * pointer as a tab, and nothing lands where that is a tool, or for a tool carried.
+ * `dockFits`), as a tool always does, at the place between the two things whose middles the pointer
+ * lies between, after them all past the last; and where it does not, a panel goes into the panel
+ * drawn under the pointer as a tab, and nothing lands where that is a tool.
  */
 export function dockLandingAt(
   side: DockSide,
@@ -511,7 +549,6 @@ export function dockLandingAt(
     });
     return { side, place: past < 0 ? slots.length : past, join: false };
   }
-  if (isDockTool(adding)) return null;
   const under = boxes.reduce((found, box, index) => (along >= spanOf(side, box).from ? index : found), 0);
   return isDockTool(slots[under] ?? false) ? null : { side, place: under, join: true };
 }

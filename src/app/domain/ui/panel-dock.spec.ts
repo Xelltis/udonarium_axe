@@ -20,6 +20,7 @@ import {
   DOCK_TOP_EDGE_PX,
   dockBandHeightOf,
   dockColumnWidthOf,
+  dockCutOf,
   dockEdgeBox,
   dockFits,
   dockLandingAt,
@@ -27,6 +28,8 @@ import {
   dockMarkAt,
   dockMarkBox,
   dockOrderAt,
+  dockScrolledBoxes,
+  dockScrollMost,
   dockSharesOf,
   dockSideAt,
   dockSlotBoxes,
@@ -308,9 +311,15 @@ describe('panel dock', () => {
       expect(dockSlotLengths('top', [true, false], 1000)).toEqual([DOCK_FOLDED_BAND_PX, 1000 - DOCK_FOLDED_BAND_PX]);
     });
 
-    it('leaves the rest of an edge holding no unfolded panel empty, and gives what runs past its end nothing', () => {
+    it('leaves the rest of an edge holding no unfolded panel empty, and runs on past its end for what has no room', () => {
       expect(dockSlotLengths('left', [300, true], 800)).toEqual([300, DOCK_FOLDED_PX]);
-      expect(dockSlotLengths('left', [700, 200, false], 800)).toEqual([700, 100, 0]);
+      expect(dockSlotLengths('left', [700, 200], 800)).toEqual([700, 200]);
+    });
+
+    it('gives each unfolded panel its least beside tools that leave it less, running on past the end of the edge', () => {
+      expect(dockSlotLengths('left', [700, 200, false], 800)).toEqual([700, 200, DOCK_SLOT_LEAST_PX]);
+      expect(dockSlotLengths('left', [700, false, false], 800)).toEqual([700, DOCK_SLOT_LEAST_PX, DOCK_SLOT_LEAST_PX]);
+      expect(dockSlotLengths('top', [900, false], 1000)).toEqual([900, DOCK_COLUMN_LEAST_PX]);
     });
 
     it('gives an unfolded panel its share would leave shorter than its least its least, the others sharing the rest', () => {
@@ -367,6 +376,45 @@ describe('panel dock', () => {
     });
   });
 
+  describe('scrolling an edge that runs on past its end', () => {
+    const screen = { width: 1280, height: 800 };
+    const columns = { left: 300, right: 0, top: 0, bottom: 0 };
+    const island = dockEdgeBox('left', columns, screen);
+
+    it('scrolls a column as far as the last box runs past the foot of its island, and none where all fit', () => {
+      const boxes = dockSlotBoxes('left', [400, 500], columns, screen);
+
+      expect(dockScrollMost('left', boxes, island)).toBe(400 + 500 - island.height);
+      expect(dockScrollMost('left', dockSlotBoxes('left', [400, 300], columns, screen), island)).toBe(0);
+      expect(dockScrollMost('left', [], island)).toBe(0);
+    });
+
+    it('scrolls a band as far as the last box runs past the right of its island', () => {
+      const band = { left: 0, right: 0, top: 0, bottom: 100 };
+      const edge = dockEdgeBox('bottom', band, screen);
+      const boxes = dockSlotBoxes('bottom', [900, 600], band, screen);
+
+      expect(dockScrollMost('bottom', boxes, edge)).toBe(900 + 600 - edge.width);
+    });
+
+    it('moves every box up a column, or to the left across a band, as far as it is scrolled', () => {
+      const boxes = dockSlotBoxes('left', [400, 500], columns, screen);
+
+      expect(dockScrolledBoxes('left', boxes, 100).map((box) => box.top)).toEqual([GAP - 100, GAP + 300]);
+      expect(dockScrolledBoxes('top', [{ left: 50, top: 8, width: 200, height: 40 }], 30)[0].left).toBe(20);
+      expect(dockScrolledBoxes('left', boxes, 0)).toEqual(boxes);
+    });
+
+    it('tells how much of a box is scrolled off the island before it and after it, as far as the box runs', () => {
+      const box = (top: number, height: number) => ({ left: GAP, top, width: 300, height });
+
+      expect(dockCutOf('left', box(GAP - 40, 100), island)).toEqual({ before: 40, after: 0 });
+      expect(dockCutOf('left', box(island.top + island.height - 30, 100), island)).toEqual({ before: 0, after: 70 });
+      expect(dockCutOf('left', box(GAP - 200, 100), island)).toEqual({ before: 100, after: 0 });
+      expect(dockCutOf('left', box(GAP, 100), island)).toEqual({ before: 0, after: 0 });
+    });
+  });
+
   describe('dockFits()', () => {
     it('lets one more panel in while every unfolded panel keeps its least', () => {
       expect(dockFits('left', [false, false], 800, false)).toBe(true);
@@ -377,11 +425,16 @@ describe('panel dock', () => {
       expect(dockFits('top', [false, false], 599, false)).toBe(false);
     });
 
-    it('lets a tool in where it and the unfolded panels fit', () => {
+    it('lets a tool in however little room is left, the edge running on past its end', () => {
       expect(dockFits('left', [false, false], 800, 560)).toBe(true);
-      expect(dockFits('left', [false, false], 800, 561)).toBe(false);
-      expect(dockFits('top', [300, 400], 1000, 300)).toBe(true);
-      expect(dockFits('top', [300, 400], 1000, 301)).toBe(false);
+      expect(dockFits('left', [false, false], 800, 561)).toBe(true);
+      expect(dockFits('top', [300, 400], 1000, 301)).toBe(true);
+      expect(dockFits('left', [900], 800, 200)).toBe(true);
+    });
+
+    it('lets no panel in beside tools that leave it less than its least', () => {
+      expect(dockFits('left', [680], 800, false)).toBe(true);
+      expect(dockFits('left', [681], 800, false)).toBe(false);
     });
 
     it('counts a folded panel as its bar', () => {
@@ -416,9 +469,9 @@ describe('panel dock', () => {
       expect(landing(slots, 790)).toBeNull();
     });
 
-    it('lands a tool where it fits, and nowhere else', () => {
+    it('lands a tool at the place the pointer is at, however little room is left', () => {
       expect(landing([false, false], 100, 200)).toEqual({ side: 'left', place: 0, join: false });
-      expect(landing([false, false], 100, 700)).toBeNull();
+      expect(landing([false, false], 100, 700)).toEqual({ side: 'left', place: 0, join: false });
     });
 
     it('reads a band across, the place by how far across the pointer is', () => {
@@ -784,11 +837,11 @@ describe('panel dock', () => {
       expect(isDockTool(true)).toBe(false);
     });
 
-    it('draws a tool alone in a column as high as it is laid out, at the top of the column, within the column', () => {
+    it('draws a tool alone in a column as high as it is laid out, at the top of the column, past its foot where it is longer', () => {
       const columns = { left: 64, right: 0, top: 0, bottom: 0 };
 
       expect(dockSlotBoxes('left', [300], columns, screen)).toEqual([{ left: GAP, top: GAP, width: 64, height: 300 }]);
-      expect(dockSlotBoxes('left', [1200], columns, screen)[0].height).toBe(800 - 2 * GAP);
+      expect(dockSlotBoxes('left', [1200], columns, screen)[0].height).toBe(1200);
     });
 
     it('keeps an edge of tools alone at its size, and one with a panel at least as wide as a panel', () => {

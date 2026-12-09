@@ -8916,6 +8916,7 @@
       "dockBandSplit": "도킹한 띠의 좌우 나눔",
       "dockJoin": "탭으로 묶기",
       "dockStow": "도킹한 곳 접기",
+      "dockScroll": "도킹한 곳 넘기기",
       "dockUnstow": "{{names}} 펼치기",
       "dockToolFold": "{{name}} 접기",
       "dockToolUnfold": "{{name}} 펼치기",

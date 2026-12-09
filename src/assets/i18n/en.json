@@ -8914,6 +8914,7 @@
       "dockBandSplit": "Split of the docked band",
       "dockJoin": "Group as tabs",
       "dockStow": "Fold the docked panels away",
+      "dockScroll": "Scroll the docked edge",
       "dockUnstow": "Bring out {{names}}",
       "dockToolFold": "Fold {{name}}",
       "dockToolUnfold": "Unfold {{name}}",

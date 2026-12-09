@@ -8914,6 +8914,7 @@
       "dockBandSplit": "ドッキングした帯の左右の割り振り",
       "dockJoin": "タブにまとめる",
       "dockStow": "ドッキングした所を畳む",
+      "dockScroll": "ドッキングした所を送る",
       "dockUnstow": "{{names}}を広げる",
       "dockToolFold": "{{name}}を畳む",
       "dockToolUnfold": "{{name}}を広げる",

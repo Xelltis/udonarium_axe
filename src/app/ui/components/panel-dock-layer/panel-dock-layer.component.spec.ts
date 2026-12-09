@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import type { DockableFrame } from '@axe/application/ui/panel-dock-driver';
 import { PanelDragService, PanelDropFrame } from '@axe/application/ui/panel-drag.service';
 import {
   DOCK_EDGE_PX,
@@ -13,6 +14,7 @@ import {
 import { DOCKING_PROVIDERS, dockingAtHand, dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { PanelDockLayerComponent } from '@axe/ui/components/panel-dock-layer/panel-dock-layer.component';
+import { PanelDocker } from '@axe/ui/components/panel-dock-layer/panel-docker';
 import { Z_DOCK_BAND, Z_DOCK_LABEL } from '@axe/ui/z-layers';
 
 /** How far the island of each edge stands in from the edge of the screen. */
@@ -347,17 +349,157 @@ describe('PanelDockLayerComponent', () => {
       expect(name.classList.contains('[writing-mode:vertical-rl]')).toBe(false);
     });
 
-    it('offers no way to put away an edge where only tools stand', () => {
-      dock.register({
-        docking: () => ({ spot: { side: 'left', order: 0 }, before: { left: 0, top: 0, width: 80, height: 300 } }),
-        isFolded: () => false,
-        toolHeight: () => 300,
-        toolWidth: () => 80,
-      });
+    it('puts an edge where only tools stand away too, to a strip naming them, and brings it out again', () => {
+      toolsAt('left', [
+        ['時計', 300],
+        ['方位磁石', 200],
+      ]);
       fixture.detectChanges();
 
       expect(dock.columns().left).toBe(80);
-      expect(stowButtons()).toEqual([]);
+      expect(edges().map((edge) => edge.dataset['side'])).toEqual(['left']);
+      stowButtons()[0].click();
+      fixture.detectChanges();
+
+      expect(dock.columns().left).toBe(DOCK_STOWED_PX);
+      const [strip] = strips();
+      const names = [...strip.querySelectorAll('[data-testid="panel-dock-strip-name"]')];
+      expect(names.map((name) => name.textContent?.trim())).toEqual(['時計', '方位磁石']);
+
+      strip.click();
+      fixture.detectChanges();
+
+      expect(dock.columns().left).toBe(80);
+    });
+  });
+
+  /** Tools docked at a side, one under another in the order given, each as high as given and 80px wide. */
+  function toolsAt(side: 'left' | 'bottom', tools: readonly (readonly [string, number])[]): void {
+    tools.forEach(([title, length], order) => {
+      const docking: PanelDocking = { spot: { side, order }, before: { left: 0, top: 0, width: 80, height: length } };
+      dock.register({
+        docking: () => docking,
+        isFolded: () => false,
+        toolName: () => title,
+        toolTitle: () => title,
+        toolHeight: () => (side === 'bottom' ? 60 : length),
+        toolWidth: () => (side === 'bottom' ? length : 80),
+      } as DockableFrame);
+    });
+  }
+
+  it('makes a column of tools alone as wide as its edge is dragged, and as wide as its widest tool again once it opens afresh', () => {
+    toolsAt('left', [['時計', 300]]);
+    fixture.detectChanges();
+    const [left] = edges();
+    const pointer = (type: string, x: number) =>
+      new PointerEvent(type, { button: 0, pointerId: 1, clientX: x, bubbles: true });
+
+    left.dispatchEvent(pointer('pointerdown', GAP + 80));
+    left.dispatchEvent(pointer('pointermove', GAP + 240));
+    left.dispatchEvent(pointer('pointerup', GAP + 240));
+
+    expect(dock.columns().left).toBe(240);
+
+    dock.setToolEdge('left', 0);
+
+    expect(dock.columns().left).toBe(80);
+  });
+
+  describe('an edge whose tools run on past its island', () => {
+    function bar(): HTMLElement | null {
+      return fixture.nativeElement.querySelector('[data-testid="panel-dock-scroll"]');
+    }
+
+    function thumb(): HTMLElement {
+      return fixture.nativeElement.querySelector('[data-testid="panel-dock-scroll-thumb"]');
+    }
+
+    /** A wheel turned at a point of the screen; happy-dom's WheelEvent keeps no point of its own. */
+    function wheel(x: number, y: number, deltaY: number): WheelEvent {
+      const turned = new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true });
+      Object.defineProperties(turned, { clientX: { value: x }, clientY: { value: y } });
+      document.body.dispatchEvent(turned);
+      fixture.detectChanges();
+      return turned;
+    }
+
+    it('draws no scroll bar where what is docked fits its island', () => {
+      toolsAt('left', [['時計', 300]]);
+      fixture.detectChanges();
+
+      expect(bar()).toBeNull();
+    });
+
+    it('draws a scroll bar along the side of the island at the edge of the screen, its thumb as long as the share shown', () => {
+      toolsAt('left', [
+        ['時計', 500],
+        ['方位磁石', 500],
+      ]);
+      fixture.detectChanges();
+      const docker = TestBed.inject(PanelDocker);
+
+      expect(docker.scrolls().left).toEqual({ by: 0, most: 1000 - ISLAND_HEIGHT });
+      expect(bar()?.dataset['side']).toBe('left');
+      expect(bar()?.style.left).toBe(`${GAP + 2}px`);
+      expect(bar()?.getAttribute('aria-valuemax')).toBe(`${1000 - ISLAND_HEIGHT}`);
+      const track = ISLAND_HEIGHT - 28;
+      expect(parseFloat(thumb().style.height)).toBeCloseTo((track * ISLAND_HEIGHT) / 1000);
+    });
+
+    it('scrolls the edge as the wheel is turned over its island, no further than it runs on, leaving the page alone', () => {
+      toolsAt('left', [
+        ['時計', 500],
+        ['方位磁石', 500],
+      ]);
+      fixture.detectChanges();
+      const docker = TestBed.inject(PanelDocker);
+      const most = 1000 - ISLAND_HEIGHT;
+
+      const turned = wheel(40, 400, 100);
+
+      expect(turned.defaultPrevented).toBe(true);
+      expect(docker.scrolls().left.by).toBe(100);
+      expect(bar()?.getAttribute('aria-valuenow')).toBe('100');
+
+      wheel(40, 400, 1000);
+      expect(docker.scrolls().left.by).toBe(most);
+
+      expect(wheel(640, 400, 100).defaultPrevented).toBe(false);
+      expect(docker.scrolls().left.by).toBe(most);
+    });
+
+    it('scrolls a band across for the wheel turned down over it', () => {
+      toolsAt('bottom', [
+        ['ホットバー', 900],
+        ['手札', 600],
+      ]);
+      fixture.detectChanges();
+      const docker = TestBed.inject(PanelDocker);
+
+      wheel(640, 800 - GAP - 30, 120);
+
+      expect(docker.scrolls().bottom.by).toBe(120);
+    });
+
+    it('scrolls the edge as the thumb is drawn along its track', () => {
+      toolsAt('left', [
+        ['時計', 500],
+        ['方位磁石', 500],
+      ]);
+      fixture.detectChanges();
+      const docker = TestBed.inject(PanelDocker);
+      const pointer = (type: string, y: number) =>
+        new PointerEvent(type, { button: 0, pointerId: 1, clientX: GAP + 4, clientY: y, bubbles: true });
+      const track = ISLAND_HEIGHT - 28;
+      const thumbLength = (track * ISLAND_HEIGHT) / 1000;
+      const rate = (1000 - ISLAND_HEIGHT) / (track - thumbLength);
+
+      thumb().dispatchEvent(pointer('pointerdown', 100));
+      thumb().dispatchEvent(pointer('pointermove', 110));
+      thumb().dispatchEvent(pointer('pointerup', 110));
+
+      expect(docker.scrolls().left.by).toBe(Math.round(10 * rate));
     });
   });
 

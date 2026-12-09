@@ -122,6 +122,11 @@ export class ToolDockDirective implements DockTool {
    * card has one, and a tool whose own head is drawn already, as a toolbar or the menu's button, none.
    */
   readonly head = input<DockToolHead | null>(null, { alias: 'toolDock.head' });
+  /**
+   * The key of what the tool is called, for one drawn with no head, whose own head names it, as a
+   * toolbar; a tool with a head is called as its head names it.
+   */
+  readonly title = input<string | null>(null, { alias: 'toolDock.title' });
 
   readonly docking = signal<PanelDocking | null>(null);
   readonly isFullScreen = signal(false);
@@ -280,6 +285,11 @@ export class ToolDockDirective implements DockTool {
 
   toolName(): string {
     return this.name();
+  }
+
+  toolTitle(): string {
+    const key = this.head()?.label ?? this.title();
+    return key ? this.t(key) : '';
   }
 
   toolHeight(): number {

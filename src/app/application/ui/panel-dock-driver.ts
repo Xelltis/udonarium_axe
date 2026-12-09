@@ -80,6 +80,11 @@ export interface DockHost extends DockableFrame {
  */
 export interface DockTool extends DockHost {
   toolName(): string;
+  /**
+   * What the tool is called where it is shown by name, as the strip of a column or a band put away
+   * lists what is docked there; empty for a tool with no name to show.
+   */
+  toolTitle(): string;
   toolHeight(): number;
   toolWidth(): number;
   /**
@@ -107,8 +112,9 @@ export interface PanelDockDriver {
    * docked on: at the place along the edge nearest the pointer, or into the panel under it as a tab
    * where the edge has no room for one more; none away from an edge. Over the mark shown at an edge
    * it may land at (see `markedSides`), it is at that edge. A tool, given with the size it is laid
-   * out at, lands only where there is room for it, and never into what stands there as a tab. Read
-   * as a signal, it is followed as panels come and go.
+   * out at, lands at the place nearest the pointer however little room is left, the edge running on
+   * to be scrolled along, and never into what stands there as a tab. Read as a signal, it is followed
+   * as panels come and go.
    */
   landingAt(
     x: number,
@@ -129,8 +135,8 @@ export interface PanelDockDriver {
    * bar where `folded` asks and it may be (see `mayFold`). `before` is the box it floats at once it
    * comes away again. A column is opened as wide as that box where none stands, and the unfolded
    * panels at the edge are shared evenly again. Answers whether it docked: not where the frame may
-   * not be docked just now, nor where the edge has no room left for it beside what stands there
-   * (see `dockFits`).
+   * not be docked just now, nor, for a panel, where the edge has no room left for it beside what
+   * stands there (see `dockFits`). A tool is docked however little room is left.
    */
   dock(host: DockHost, at: DockSide | DockPlace, before: PanelBox, folded?: boolean): boolean;
   /** Takes a docked frame off its column to float at a box, in front of the other panels. */
