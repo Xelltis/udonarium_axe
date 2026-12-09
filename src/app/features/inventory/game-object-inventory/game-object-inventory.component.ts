@@ -81,6 +81,7 @@ import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
+import { injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
 import { AutoFocusDirective } from '@axe/ui/directives/auto-focus.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
@@ -507,6 +508,18 @@ export class GameObjectInventoryComponent {
   shows(part: InventoryChromePart): boolean {
     return this.viewPreference.shows(part);
   }
+
+  private readonly bodyFit = injectPanelBodyFit();
+
+  /**
+   * Whether the buttons beside the tabs stand at the end of the filter's strip instead: where the
+   * panel is laid out narrow or low, so that the tabs keep their row to themselves, and only while
+   * that strip is shown.
+   */
+  readonly tabToolsInFilterRow = computed(() => {
+    const fit = this.bodyFit();
+    return (fit.narrow || fit.low) && this.shows('filter');
+  });
 
   /** What is on screen, which is the turn order whenever the panel is shrunk to it. */
   private readonly shownViewMode = computed<InventoryViewMode>(() => (this.isRoundView() ? 'round' : this.viewMode()));
