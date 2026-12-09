@@ -6,7 +6,7 @@
      portrait, which a name is picked by along its foot. -->
 <div
   class="bg-ui-elevated border-ui-border-panel rounded-b-ui dense:gap-x-1! dense:gap-y-1 dense:p-1! dense:@min-[420px]:grid-cols-[64px_minmax(0,1fr)] @container box-border grid w-full min-w-0 grid-cols-[80px_minmax(0,1fr)] items-stretch gap-x-2 gap-y-1.5 border-t border-solid p-2 @max-[420px]:grid-cols-[64px_minmax(0,1fr)] @max-[420px]:gap-x-1.5 @max-[420px]:p-1.5 @max-xs:grid-cols-[56px_minmax(0,1fr)]"
-  [ngClass]="{ 'border-ui-accent bg-ui-accent-bg text-ui-text border-t border-solid': isDirect }"
+  [ngClass]="{ 'border-ui-accent! bg-ui-accent-bg! text-ui-text border-t border-solid': isDirect }"
   [class.grid-cols-[80px_minmax(0,1fr)]!]="dense() && !boxFullWidth()"
   [class.grid-cols-[44px_minmax(0,1fr)]!]="low() && !boxFullWidth()"
   [class.grid-cols-1!]="boxFullWidth()"
