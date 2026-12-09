@@ -91,6 +91,10 @@ describe('DigitalClockComponent', () => {
     expect(el).not.toBeNull();
     el!.style.left = '240px';
     el!.style.top = '120px';
+    fixture.debugElement
+      .query(By.directive(DraggableDirective))
+      .injector.get(DraggableDirective)
+      .onend.emit(new MouseEvent('mouseup'));
 
     widgets.clock.set(false);
     await render();

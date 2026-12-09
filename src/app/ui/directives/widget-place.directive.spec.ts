@@ -77,16 +77,50 @@ describe('WidgetPlaceDirective', () => {
     expect(box()!.style.top).toBe('90px');
   });
 
-  it('writes the spot down when a drag ends and when the window settles', async () => {
+  it('writes the spot down when a drag ends', async () => {
     await render();
     box()!.style.left = '77px';
     box()!.style.top = '66px';
     draggable().onend.emit(new MouseEvent('mouseup'));
     expect(layout.spotOf('probe')).toEqual({ left: 77, top: 66 });
+  });
 
-    box()!.style.left = '55px';
-    draggable().onsettle.emit();
-    expect(layout.spotOf('probe')).toEqual({ left: 55, top: 66 });
+  describe('as the window changes shape', () => {
+    const wideAsFound = window.innerWidth;
+
+    function windowWide(width: number): void {
+      Object.defineProperty(window, 'innerWidth', { value: width, configurable: true, writable: true });
+    }
+
+    afterEach(() => windowWide(wideAsFound));
+
+    it('draws a widget in from a narrow window, and back where it was left once the window is wide again, writing nothing down', async () => {
+      windowWide(2000);
+      layout.remember('probe', { left: 900, top: 90 });
+      await render();
+      expect(box()!.style.left).toBe('900px');
+
+      windowWide(400);
+      draggable().onsettle.emit();
+      expect(box()!.style.left).toBe('392px');
+      expect(layout.spotOf('probe')).toEqual({ left: 900, top: 90 });
+
+      windowWide(2000);
+      draggable().onsettle.emit();
+      expect(box()!.style.left).toBe('900px');
+      expect(layout.spotOf('probe')).toEqual({ left: 900, top: 90 });
+    });
+
+    it('keeps a widget left nowhere following its fallback, writing nothing down', async () => {
+      windowWide(2000);
+      await render();
+      box()!.style.left = '55px';
+
+      draggable().onsettle.emit();
+
+      expect(box()!.style.left).toBe('300px');
+      expect(layout.spotOf('probe')).toBeNull();
+    });
   });
 
   it('writes the spot down when a drag is given up, the widget staying where the drag had it', async () => {
@@ -99,13 +133,21 @@ describe('WidgetPlaceDirective', () => {
     expect(layout.spotOf('probe')).toEqual({ left: 140, top: 20 });
   });
 
-  it('writes the spot down when the widget goes away', async () => {
+  it('writes nothing down as the widget goes away, where it was left or where its fallback put it', async () => {
+    layout.remember('probe', { left: 120, top: 90 });
     await render();
     box()!.style.left = '210px';
-    box()!.style.top = '32px';
     fixture.componentInstance.shown.set(false);
     fixture.detectChanges();
-    expect(layout.spotOf('probe')).toEqual({ left: 210, top: 32 });
+    expect(layout.spotOf('probe')).toEqual({ left: 120, top: 90 });
+
+    layout.forget('probe');
+    fixture.componentInstance.shown.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.componentInstance.shown.set(false);
+    fixture.detectChanges();
+    expect(layout.spotOf('probe')).toBeNull();
   });
 
   it('leaves the remembered spot alone when placing is switched off', async () => {

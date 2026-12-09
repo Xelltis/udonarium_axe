@@ -68,8 +68,9 @@ export class DraggableDirective {
   /**
    * The window stopped changing shape, and what it pushed about has come to rest.
    *
-   * A host that writes down where a thing sits listens for this as well as for the end of a
-   * drag: a window resized around a widget moves it just as surely as a hand does.
+   * A host that draws a thing from where it was left listens for this to draw it again for the
+   * window it now has. Where it was left is kept: only a hand moving it changes that, so a window
+   * made narrow for a while gives it back once it is wide again.
    */
   readonly onsettle = output<void>({ alias: 'draggable.settled' });
   /**
