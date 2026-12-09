@@ -29,17 +29,6 @@ export function toolHomeOf(name: string): KeptDockSpot | null {
 }
 
 /**
- * Whether a tool may be docked at its home edge as it first comes, where this browser docks panels as
- * the memory of docking given says: only at an edge where no panel is docked, so that what a hand has
- * docked keeps its room, which the tools coming would take from it, down a column to leave a panel
- * too little to be docked there at all, and across a band to squeeze it beside them. A tool that may
- * not floats as it came.
- */
-export function homeOpenAt(home: KeptDockSpot, memory: DockMemory): boolean {
-  return !Object.values(memory.panels).some((kept) => kept?.side === home.side);
-}
-
-/**
  * The tools this browser has given a first place, by the name each is docked by: docked at its home
  * edge, or left where it floats as it came, as one this browser had moved before. Each is placed so
  * only once, so that one taken off its edge afterwards is not docked there again.

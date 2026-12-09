@@ -2,7 +2,6 @@ import { dockPlaceAmong, panelDockKey, toolDockKey } from '@axe/domain/ui/dock-m
 import { DOCK_SIDES } from '@axe/domain/ui/panel-dock';
 import { MAX_LAYOUT_TOOL_NAME } from '@axe/domain/ui/panel-layout';
 import {
-  homeOpenAt,
   readToolsSettled,
   TOOL_HOME_DOCKS,
   TOOL_HOME_MEMORY,
@@ -77,21 +76,5 @@ describe('the tools a browser has given a first place', () => {
 
     expect(written).toBe('["clock","compass","fab"]');
     expect(readToolsSettled(written)).toEqual(new Set(['clock', 'compass', 'fab']));
-  });
-});
-
-describe('the home edges open to a tool as it first comes', () => {
-  const panelAt = (side: 'top' | 'right' | 'bottom' | 'left') =>
-    ({ panels: { chatWindow: { side, slot: 0, columnWidth: 300, shares: [] } }, tools: {} }) as const;
-
-  it('are every edge where this browser docks no panel', () => {
-    for (const side of DOCK_SIDES) expect(homeOpenAt({ side, slot: 0 }, { panels: {}, tools: {} })).toBe(true);
-  });
-
-  it('take a tool nowhere a panel is docked, down a column or across a band', () => {
-    expect(homeOpenAt({ side: 'right', slot: 0 }, panelAt('right'))).toBe(false);
-    expect(homeOpenAt({ side: 'top', slot: 0 }, panelAt('top'))).toBe(false);
-    expect(homeOpenAt({ side: 'bottom', slot: 0 }, panelAt('top'))).toBe(true);
-    expect(homeOpenAt({ side: 'left', slot: 0 }, panelAt('right'))).toBe(true);
   });
 });

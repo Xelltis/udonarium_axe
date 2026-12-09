@@ -29,7 +29,6 @@ import { columnWidthAt, DOCK_PLACE_MOST, dockLeastAt, type DockSide } from '@axe
 import { isPanelLayoutPanel } from '@axe/domain/ui/panel-layout';
 import type { StandingRoomPanelName } from '@axe/domain/ui/room-panel';
 import {
-  homeOpenAt,
   readToolsSettled,
   TOOL_HOME_MEMORY,
   toolHomeOf,
@@ -72,8 +71,9 @@ interface StandingTool {
  * column or a band put away has it put away again as it is docked there.
  *
  * A tool this browser has given no place yet is docked at its home edge as it first comes (see
- * `TOOL_HOME_DOCKS`), among the others there as a tool remembered there is, unless a hand has moved
- * it before (see `WidgetLayoutService`), and is then known as given its first place (see
+ * `TOOL_HOME_DOCKS`), among the others there as a tool remembered there is, folded away to its head
+ * for room where a panel is docked there, unless a hand has moved it before (see
+ * `WidgetLayoutService`), and is then known as given its first place (see
  * `ToolsSettled`), so that one taken off its edge afterwards stays where it floats. A tool come
  * while an arrangement of the windows is brought back, or docked already, is given its first place
  * as it stands.
@@ -156,15 +156,12 @@ export class PanelDockMemoryEventHandlerService {
   }
 
   /**
-   * Whether a tool come is docked at its home edge: one with a home open to it where this browser
-   * docks panels (see `homeOpenAt`), remembered nowhere, given no first place in this browser yet,
-   * and never moved by a hand.
+   * Whether a tool come is docked at its home edge: one with a home edge, remembered nowhere, given no
+   * first place in this browser yet, and never moved by a hand.
    */
   private goesHome(name: string): boolean {
-    const home = toolHomeOf(name);
     return (
-      home !== null &&
-      homeOpenAt(home, this.memory) &&
+      toolHomeOf(name) !== null &&
       !Object.hasOwn(this.memory.tools, name) &&
       !this.settled.has(name) &&
       this.widgets.spotOf(name) === null
@@ -188,7 +185,8 @@ export class PanelDockMemoryEventHandlerService {
    * the column's. A tool remembered folded to its head is folded so again. A frame come holding several
    * panels, as tabs, floats: each of them is remembered on its own, and may be remembered at another
    * place. A tool docked at its home edge is placed among those there by the order of their homes
-   * (see `TOOL_HOME_MEMORY`).
+   * (see `TOOL_HOME_MEMORY`), and comes folded away to its head for room where a panel is docked there,
+   * so the panel keeps its room (see `DockTool.foldForRoom`).
    */
   private async bringBack(
     panels: readonly (StandingPanel & { readonly kept: KeptPanelDock })[],
@@ -209,7 +207,8 @@ export class PanelDockMemoryEventHandlerService {
       if (!driver || tool.docking() || !tool.mayDock()) continue;
       const place = this.placeAmong(driver, home ? TOOL_HOME_MEMORY : this.memory, kept);
       if (!driver.dock(tool, { side: kept.side, place }, tool.restingBox())) continue;
-      if (kept.folded) tool.foldToHead(true);
+      if (home && this.dock.holdsPanel(kept.side)) tool.foldForRoom();
+      else if (kept.folded) tool.foldToHead(true);
     }
   }
 

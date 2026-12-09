@@ -64,8 +64,10 @@ class FakeTool {
   readonly docking = signal<PanelDocking | null>(null);
   readonly folded = signal(false);
   constructor(readonly name: string) {}
+  readonly foldedForRoom = signal(false);
   isHeadFolded = () => this.folded();
   foldToHead = (folded: boolean) => this.folded.set(folded);
+  foldForRoom = () => this.foldedForRoom.set(true);
   toolName = () => this.name;
   toolHeight = () => 40;
   toolWidth = () => 200;
@@ -455,21 +457,35 @@ describe('PanelDockMemoryEventHandlerService', () => {
       expect(settled()).toEqual(['compass']);
     });
 
-    it('stays afloat where this browser docks a panel at its home edge, and goes home where it docks none', async () => {
-      remembering({
-        panels: { chatWindow: { ...CHAT, side: 'top' }, peerMenu: { ...CHAT, side: 'right' } },
-        tools: {},
-      });
+    it('goes home folded away for room where a panel is docked at its home edge, and open where none is', async () => {
+      holding.set(['top', 'right']);
       start();
 
       const [toolbar, compass, hotbar] = come('plToolbar', 'compass', 'hotbar');
       await Promise.resolve();
       TestBed.tick();
 
-      expect(driver.dock).not.toHaveBeenCalledWith(toolbar, expect.anything(), expect.anything());
-      expect(driver.dock).not.toHaveBeenCalledWith(compass, expect.anything(), expect.anything());
-      expect(driver.dock).toHaveBeenCalledWith(hotbar, { side: 'bottom', place: 0 }, BOX);
+      expect(driver.dock).toHaveBeenCalledWith(toolbar, expect.objectContaining({ side: 'top' }), BOX);
+      expect(driver.dock).toHaveBeenCalledWith(compass, expect.objectContaining({ side: 'right' }), BOX);
+      expect(driver.dock).toHaveBeenCalledWith(hotbar, expect.objectContaining({ side: 'bottom' }), BOX);
+      expect(toolbar.foldedForRoom()).toBe(true);
+      expect(compass.foldedForRoom()).toBe(true);
+      expect(hotbar.foldedForRoom()).toBe(false);
       expect(settled()).toEqual(['compass', 'hotbar', 'plToolbar']);
+    });
+
+    it('comes back open where it is remembered beside a panel, its room left to the docking code', async () => {
+      holding.set(['right']);
+      remembering({ panels: {}, tools: { compass: { side: 'right', slot: 0 } } });
+      start();
+
+      const [compass] = come('compass');
+      await Promise.resolve();
+      TestBed.tick();
+
+      expect(driver.dock).toHaveBeenCalledWith(compass, { side: 'right', place: 0 }, BOX);
+      expect(compass.foldedForRoom()).toBe(false);
+      expect(compass.folded()).toBe(false);
     });
 
     it('floats as it comes where it has no home edge, and is known as given its first place', () => {
