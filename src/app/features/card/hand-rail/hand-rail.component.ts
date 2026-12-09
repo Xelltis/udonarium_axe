@@ -27,6 +27,8 @@ import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
+import { WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
+import { WIDGET_HAND_RAIL } from '@axe/application/ui/widget-place';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clamp } from '@axe/core/util/clamp';
@@ -89,6 +91,7 @@ import { TranslocoModule } from '@jsverse/transloco';
 export class HandRailComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly dock = inject(PanelDockService);
+  private readonly layout = inject(WidgetLayoutService);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly viewport = inject(ViewportService);
   private readonly mobileLayout = inject(MobileLayoutService);
@@ -138,6 +141,13 @@ export class HandRailComponent {
         if (!isMobile && this.savedLeft !== null && this.savedTop !== null) {
           el.style.left = this.savedLeft;
           el.style.top = this.savedTop;
+          return;
+        }
+        const kept = isMobile ? null : this.layout.spotOf(WIDGET_HAND_RAIL);
+        if (kept) {
+          const spot = untracked(() => this.layout.keepInView(kept, el.offsetWidth, el.offsetHeight));
+          el.style.left = `${spot.left}px`;
+          el.style.top = `${spot.top}px`;
           return;
         }
         const range = untracked(() => this.dock.tableRange());

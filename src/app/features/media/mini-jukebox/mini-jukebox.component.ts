@@ -16,7 +16,8 @@ import { FormsModule } from '@angular/forms';
 import { PersonalVolumeService } from '@axe/application/media/personal-volume.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
-import { keepInRange } from '@axe/application/ui/widget-layout.service';
+import { keepInRange, WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
+import { WIDGET_MINI_PLAYER } from '@axe/application/ui/widget-place';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { AudioFile } from '@axe/core/storage/audio-file';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
@@ -64,6 +65,7 @@ export class MiniJukeboxComponent {
   private readonly audioStorage = inject(AudioStorage);
   private readonly destroyRef = inject(DestroyRef);
   private readonly dock = inject(PanelDockService);
+  private readonly layout = inject(WidgetLayoutService);
   protected readonly widgets = inject(WidgetVisibilityService);
   private readonly toolDock = viewChild.required(ToolDockDirective);
   /**
@@ -114,8 +116,12 @@ export class MiniJukeboxComponent {
     afterNextRender(() => {
       const el = this.playerEl().nativeElement;
       const range = this.dock.tableRange();
-      el.style.left = `${range.right - el.offsetWidth - 37}px`;
-      el.style.top = `${range.top + 3}px`;
+      const kept = this.layout.spotOf(WIDGET_MINI_PLAYER);
+      const spot = kept
+        ? this.layout.keepInView(kept, el.offsetWidth, el.offsetHeight)
+        : { left: range.right - el.offsetWidth - 37, top: range.top + 3 };
+      el.style.left = `${spot.left}px`;
+      el.style.top = `${spot.top}px`;
       this.initialLeft = el.style.left;
       this.initialTop = el.style.top;
       this.expandedWidth = el.offsetWidth;

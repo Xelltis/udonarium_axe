@@ -12,6 +12,10 @@ export const WIDGET_HOTBAR = 'hotbar';
 export const WIDGET_ROOM_RESTORE = 'roomRestore';
 export const WIDGET_FAB = 'fab';
 export const WIDGET_PLACE_DOCK = 'placeDock';
+export const WIDGET_PL_TOOLBAR = 'plToolbar';
+export const WIDGET_GM_TOOLBAR = 'gmToolbar';
+export const WIDGET_MINI_PLAYER = 'miniPlayer';
+export const WIDGET_HAND_RAIL = 'handRail';
 
 /**
  * Puts a widget element where it was last left, or at its fallback place, kept inside the table's

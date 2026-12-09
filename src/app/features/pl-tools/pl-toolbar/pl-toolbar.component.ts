@@ -26,6 +26,8 @@ import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay
 import { ToolbarFoldService } from '@axe/application/ui/toolbar-fold.service';
 import { ToolbarSceneService } from '@axe/application/ui/toolbar-scene.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
+import { WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
+import { WIDGET_PL_TOOLBAR } from '@axe/application/ui/widget-place';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { isShiftHeld } from '@axe/core/util/dom-node';
@@ -100,7 +102,8 @@ export class PlToolbarComponent {
   /** Where the bar was put, kept apart from where a wider lineup or docked panels have it drawn. */
   private readonly home = new ToolbarHome(
     () => this.dock.tableRange(),
-    () => this.toolDock()?.standsDocked() ?? false
+    () => this.toolDock()?.standsDocked() ?? false,
+    inject(WidgetLayoutService).spotOf(WIDGET_PL_TOOLBAR)
   );
   private readonly toolDock = viewChild(ToolDockDirective);
   /** Whether the bar is docked at an edge of the screen, which wraps it in the width it is drawn at there. */

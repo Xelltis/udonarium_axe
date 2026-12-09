@@ -1,3 +1,4 @@
+import type { WidgetSpot } from '@axe/application/ui/widget-layout.service';
 import type { TableRange } from '@axe/domain/ui/panel-dock';
 import { DRAG_CLICK_SLACK_PX } from '@axe/ui/directives/draggable.directive';
 import { isTouchPress } from '@axe/ui/directives/input-handler';
@@ -89,9 +90,10 @@ function topOf(element: HTMLElement): number | null {
  * it fits there again, so turning it there and back leaves it where it was. One that names its
  * tools writes as many of the names as fit on one row, and is placed by the width that leaves it.
  *
- * A toolbar is first put in the middle of the table by the width it has then, and grows and
- * shrinks from there. After that only a hand moving it changes where it was put, but for the once
- * the middle is taken again because it was first taken before the icons' font had arrived.
+ * A toolbar is first put where a hand last put it in this browser, as `kept` says, and otherwise in
+ * the middle of the table by the width it has then, and grows and shrinks from there. After that only
+ * a hand moving it changes where it was put, but for the once the middle is taken again because it
+ * was first taken before the icons' font had arrived.
  *
  * It is drawn within the table's part of the screen, read from `range` each time it is settled:
  * panels docked at the sides move it in from them as they would a wider lineup, a band docked at the
@@ -119,8 +121,14 @@ export class ToolbarHome {
 
   constructor(
     private readonly range: () => TableRange,
-    private readonly docked: () => boolean = () => false
-  ) {}
+    private readonly docked: () => boolean = () => false,
+    kept: WidgetSpot | null = null
+  ) {
+    if (!kept) return;
+    this.home = kept.left;
+    this.homeTop = kept.top;
+    this.byHand = true;
+  }
 
   /**
    * Leaves the toolbar where the hand that has taken hold of it has it, until it is let go. Whether

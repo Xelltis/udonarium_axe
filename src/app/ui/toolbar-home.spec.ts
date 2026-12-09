@@ -116,6 +116,19 @@ describe('ToolbarHome', () => {
     expect(element.style.left).toBe('220px');
   });
 
+  it('puts a toolbar first where a hand last put it in this browser, marked as put there, and moved in from there as it must be', () => {
+    const home = new ToolbarHome(wholeWindow, () => false, { left: 206, top: 300 });
+    const element = bar(1000);
+
+    home.settle(element);
+    expect([element.style.left, element.style.top]).toEqual(['206px', '300px']);
+    expect(element.hasAttribute(PUT_BY_HAND_ATTRIBUTE)).toBe(true);
+
+    widen(element, 1300);
+    home.settle(element);
+    expect(element.style.left).toBe('132px');
+  });
+
   it('moves a toolbar in while it is too wide for where it was put, and back once it fits there again', () => {
     const { home, element } = put(206, 1000);
 

@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { WidgetLayoutService } from '@axe/application/ui/widget-layout.service';
+import { WIDGET_MINI_PLAYER } from '@axe/application/ui/widget-place';
 import { AudioFile } from '@axe/core/storage/audio-file';
 import { AudioPlayer } from '@axe/core/storage/audio-player';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
@@ -77,6 +79,24 @@ describe('MiniJukeboxComponent', () => {
     fixture.componentInstance.toggleMinimize();
     expect(player.style.left).toBe(`${tableRight - 64}px`);
     expect(player.style.top).toBe('736px');
+  });
+
+  it('opens where a hand last put it in this browser, and comes back there out of its icon', async () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(800);
+    const layout = TestBed.inject(WidgetLayoutService);
+    layout.remember(WIDGET_MINI_PLAYER, { left: 200, top: 300 });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const player = fixture.nativeElement.querySelector('.player') as HTMLElement;
+
+    expect([player.style.left, player.style.top]).toEqual(['200px', '300px']);
+
+    fixture.componentInstance.toggleMinimize();
+    fixture.componentInstance.toggleMinimize();
+
+    expect([player.style.left, player.style.top]).toEqual(['200px', '300px']);
+    layout.forget(WIDGET_MINI_PLAYER);
   });
 
   it('comes out of its icon as it docks, and stays out there, where the head it is drawn with folds it', async () => {
