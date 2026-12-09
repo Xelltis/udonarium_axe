@@ -109,7 +109,8 @@ describe('PanelTabSlotComponent', () => {
     it.each([
       { width: 200, height: 900, narrow: true, low: false },
       { width: 1200, height: 120, narrow: false, low: true },
-      { width: 300, height: 180, narrow: true, low: true },
+      { width: 300, height: 180, narrow: true, low: false },
+      { width: 700, height: 180, narrow: false, low: true },
       { width: 420, height: 420, narrow: false, low: false },
     ])('marks a body $width by $height narrow: $narrow, low: $low', ({ width, height, narrow, low }) => {
       measure(width, height);
