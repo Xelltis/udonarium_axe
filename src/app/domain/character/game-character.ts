@@ -485,9 +485,13 @@ export class GameCharacter extends OwnedTabletopObject {
     return this.getElement('buff');
   }
 
-  /** Whether the piece is written down as a part of another, wherever that one is. */
+  /**
+   * Whether the piece is written down as a part of another in the room, wherever that one is. One
+   * written down as a part of a piece gone from the room is a part of nothing, and goes as a body.
+   */
   get isWrittenAsPart(): boolean {
-    return isPartOf({ id: this.identifier, ridingOn: this.ridingOn, rideSeat: this.rideSeat });
+    if (!isPartOf({ id: this.identifier, ridingOn: this.ridingOn, rideSeat: this.rideSeat })) return false;
+    return ObjectStore.instance.get(this.ridingOn) instanceof GameCharacter;
   }
 
   /**

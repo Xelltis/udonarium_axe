@@ -47,7 +47,7 @@ describe('pictureLookOf()', () => {
     expect(pictureLookOf(part)).toBe(BURNING);
   });
 
-  it('reads none for a part whose body is gone, or is itself a part', () => {
+  it('reads its own for a piece whose body is gone from the room, standing alone, and none for a part of a part', () => {
     const lost = piece('look-lost-arm', 'color:mono');
     lost.ridingOn = 'look-nobody';
     lost.rideSeat = 'part';
@@ -55,7 +55,7 @@ describe('pictureLookOf()', () => {
     const middle = partOf(top, 'look-middle', 'color:sepia');
     const bottom = partOf(middle, 'look-bottom', 'color:mono');
 
-    expect(pictureLookOf(lost)).toBe('');
+    expect(pictureLookOf(lost)).toBe('color:mono');
     expect(pictureLookOf(bottom)).toBe('');
   });
 

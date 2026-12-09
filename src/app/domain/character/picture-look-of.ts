@@ -49,7 +49,8 @@ export function pictureLookOf(piece: GameCharacter): string {
 
 /**
  * The piece whose effects a piece's picture shows: the piece itself, or, for a part, its body; null
- * for a part whose body is gone, or is itself a part.
+ * for a part of a part. A piece whose body is gone from the room is no part (`isWrittenAsPart`), and
+ * shows its own.
  */
 export function pictureLookBearerOf(piece: GameCharacter): GameCharacter | null {
   const bearer = piece.isWrittenAsPart ? ObjectStore.instance.get(piece.ridingOn) : piece;
