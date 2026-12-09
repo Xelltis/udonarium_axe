@@ -40,6 +40,7 @@ import {
   EVEN_DOCK_SHARES,
   fitDockColumns,
   isDockBand,
+  isDockTool,
   type PanelDocking,
   pulledOff,
   pulledOffCorner,
@@ -138,8 +139,9 @@ function isHost(frame: DockedFrame['frame']): frame is DockHost {
  *
  * A panel is folded to its head as a tool is, and takes its head along the edge. A band whose panels
  * are all folded is as high as a head needs, or as its highest tool, and leaves the table the rest. A
- * column keeps an unfolded panel for as long as it holds one: a panel there is folded only beside
- * another that is not, and the first is unfolded again once none is.
+ * column of panels alone keeps an unfolded panel for as long as it holds one: a panel there is folded
+ * only beside another that is not, and the first is unfolded again once none is. Beside a tool every
+ * panel in a column may be folded, as the tool keeps the column, and the rest of it stands empty.
  */
 @Injectable({ providedIn: 'root' })
 export class PanelDocker implements PanelDockDriver {
@@ -209,9 +211,11 @@ export class PanelDocker implements PanelDockDriver {
   constructor() {
     effect(() => {
       for (const side of DOCK_COLUMN_SIDES) {
-        const panels = this.stacked()[side].filter((held) => !isDockedTool(held.frame));
+        const column = this.stacked()[side];
+        const panels = column.filter((held) => !isDockedTool(held.frame));
         const first = panels[0]?.frame;
-        if (panels.some((held) => held.slot === false) || !first || !isHost(first)) continue;
+        if (column.length > panels.length || panels.some((held) => held.slot === false)) continue;
+        if (!first || !isHost(first)) continue;
         untracked(() => first.toggleMinimize());
       }
     });
@@ -567,15 +571,15 @@ export class PanelDocker implements PanelDockDriver {
 
   /**
    * Whether a docked frame may be folded: in a band at the top or the bottom, where the band is
-   * drawn as high as its bars once every panel in it is folded, or beside another panel in its
-   * column that is not folded, which then takes the rest of it. Beside tools alone, which are as
-   * high as they are laid out, it stays open.
+   * drawn as high as its heads once every panel in it is folded, beside a tool in its column, which
+   * keeps the column, or beside another panel there that is not folded, which then takes the rest of
+   * it. Alone in its column, it stays open.
    */
   mayFold(host: DockHost): boolean {
     const side = host.docking()?.spot.side;
     if (!side) return false;
     if (isDockBand(side)) return true;
-    return this.stacked()[side].some((held) => held.frame !== host && held.slot === false);
+    return this.stacked()[side].some((held) => held.frame !== host && (isDockTool(held.slot) || held.slot === false));
   }
 
   /** How far along its edge a docked frame stands, from the top of a column or the left of a band; 0 for one that floats. */

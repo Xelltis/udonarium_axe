@@ -533,6 +533,21 @@ describe('PanelDocker', () => {
       expect(docker.mayFold(lower)).toBe(false);
       expect(docker.splits()).toEqual([]);
     });
+
+    it('lets a panel alone beside a tool in its column be folded, leaving the rest of the column empty, and keeps it folded', () => {
+      const tool = new FakeTool(() => docker, { width: 200, height: 120 });
+      dock.register(tool);
+      expect(docker.dock(tool, 'left', { left: 400, top: 100, width: 200, height: 120 })).toBe(true);
+      const panel = docked('left');
+      expect(docker.mayFold(panel)).toBe(true);
+
+      panel.toggleMinimize();
+      follow(tool, panel);
+      TestBed.tick();
+
+      expect(panel.isMinimized()).toBe(true);
+      expect(panel.drawn).toEqual(inLeft(360, 120, 120 + DOCK_FOLDED_PX));
+    });
   });
 
   describe('coming off', () => {

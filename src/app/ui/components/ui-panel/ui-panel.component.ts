@@ -35,7 +35,7 @@ import {
   PanelSize,
 } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
-import { type DockHost, isDockedTool } from '@axe/application/ui/panel-dock-driver';
+import { type DockHost } from '@axe/application/ui/panel-dock-driver';
 import { PanelDragService, PanelDropFrame } from '@axe/application/ui/panel-drag.service';
 import { PanelDropZone, pointerOf, tearOffBox } from '@axe/application/ui/panel-drag-helpers';
 import { PanelTransparencyService } from '@axe/application/ui/panel-transparency.service';
@@ -267,14 +267,14 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   );
 
   /**
-   * Whether the frame stands docked as the only panel in its column at a side, which it fills
-   * unfolded, beside tools or none. A panel in a band at the top or the bottom may be folded there
-   * all the same.
+   * Whether the frame stands docked alone in its column at a side, with no other panel and no tool
+   * there, which it fills unfolded. Beside a tool, which keeps the column, it may be folded, and a
+   * panel in a band at the top or the bottom may be folded there all the same.
    */
   private readonly dockedAlone = computed(() => {
     const side = this.docking()?.spot.side;
     if (side === undefined || isDockBand(side)) return false;
-    return this.dock.dockedFrames().filter((held) => held.spot.side === side && !isDockedTool(held.frame)).length < 2;
+    return this.dock.dockedFrames().filter((held) => held.spot.side === side).length < 2;
   });
 
   /**
