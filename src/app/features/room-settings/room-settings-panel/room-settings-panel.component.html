@@ -4,7 +4,7 @@
   >
     <div
       data-panel-card
-      class="border-ui-border-panel bg-ui-input rounded-ui narrow:flex-wrap low:flex-col flex gap-0.5 overflow-x-auto border border-solid p-0.5"
+      class="border-ui-border-panel bg-ui-input rounded-ui low:flex-col flex flex-wrap gap-0.5 border border-solid p-0.5"
       role="tablist"
     >
       @for (name of tabs; track name) {
@@ -53,7 +53,7 @@
     @if (tab() === 'ui') {
       <div
         data-panel-card
-        class="border-ui-border-panel bg-ui-input rounded-ui narrow:flex-wrap flex gap-0.5 border border-solid p-0.5"
+        class="border-ui-border-panel bg-ui-input rounded-ui flex flex-wrap gap-0.5 border border-solid p-0.5"
         role="tablist"
       >
         @for (name of uiTabs; track name) {
