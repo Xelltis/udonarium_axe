@@ -88,9 +88,9 @@
             <dice-mat [mat]="mat()" />
           </div>
 
-          <div class="flex items-center gap-1.5">
+          <div class="flex flex-wrap items-center gap-1.5 *:whitespace-nowrap">
             <span
-              class="bg-ui-input border-ui-border-input text-ui-dim rounded-ui-sm flex-1 border border-solid px-2 py-1 text-[11px]"
+              class="bg-ui-input border-ui-border-input text-ui-dim rounded-ui-sm min-w-24 flex-1 border border-solid px-2 py-1 text-[11px]"
               >{{ 'feature.skin.preview.field' | transloco }}</span
             >
             <span class="bg-ui-accent-solid rounded-ui-sm px-2.5 py-1 text-[11px] font-bold text-white">{{
@@ -107,7 +107,9 @@
         </div>
       </div>
 
-      <div class="bg-ui-menu border-ui-border-menu rounded-ui-sm flex overflow-hidden border border-solid text-[10px]">
+      <div
+        class="bg-ui-menu border-ui-border-menu rounded-ui-sm flex flex-wrap overflow-hidden border border-solid text-[10px] *:whitespace-nowrap"
+      >
         <span class="text-ui-text px-2 py-1">{{ 'feature.skin.preview.menuItem' | transloco }}</span>
         <span class="bg-ui-menu-hover text-ui-text px-2 py-1">{{ 'feature.skin.preview.menuHover' | transloco }}</span>
         <span class="bg-ui-selected text-ui-text px-2 py-1">{{ 'feature.skin.preview.menuPicked' | transloco }}</span>

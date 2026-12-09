@@ -182,7 +182,9 @@
         <ol class="m-0 mt-2 flex flex-col gap-2 pl-5 text-xs/relaxed">
           <li>
             {{ 'feature.aiLink.setup.download' | transloco }}
-            <a class="text-ui-accent" target="_blank" rel="noopener" [href]="releasesUrl">{{ releasesUrl }}</a>
+            <a class="text-ui-accent break-all" target="_blank" rel="noopener" [href]="releasesUrl">{{
+              releasesUrl
+            }}</a>
           </li>
           <li class="flex flex-col gap-1">
             <span>{{ 'feature.aiLink.setup.claudeCode' | transloco }}</span>
@@ -205,7 +207,7 @@
             <span>{{ 'feature.aiLink.setup.claudeDesktop' | transloco }}</span>
             <div class="flex items-start gap-1">
               <pre
-                class="bg-ui-input rounded-ui-sm m-0 min-w-0 flex-1 overflow-x-auto px-2 py-1 font-mono text-[11px]"
+                class="bg-ui-input rounded-ui-sm m-0 min-w-0 flex-1 px-2 py-1 font-mono text-[11px] break-all whitespace-pre-wrap"
                 data-testid="ai-link-claude-desktop"
                 >{{ claudeDesktopConfig() }}</pre>
               <button
