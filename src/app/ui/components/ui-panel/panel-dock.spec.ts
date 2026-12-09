@@ -1175,13 +1175,77 @@ describe('a panel docked at a side of the screen', () => {
       expect(drawnAt(frame).top).toBe(100);
     });
 
-    it('keeps its bar in the table’s part of the screen where it is larger than that', () => {
+    it('is drawn as tall as the table’s part of the screen where it is taller, its bar at the top of it', () => {
       dockStandIns({ top: 200, bottom: 200 });
       settle();
 
       const { frame } = openFrame('memo', { left: 400, top: 20, width: 360, height: 700 });
 
       expect(drawnAt(frame).top).toBe(dock.tableRange().top);
+      expect(drawnAt(frame).height).toBe(dock.tableRange().height);
+    });
+
+    describe('larger than the room the table leaves it', () => {
+      const WIDE: PanelBox = { left: 100, top: 120, width: 900, height: 420 };
+
+      function openWide() {
+        const { frame } = openFrame('memo', WIDE);
+        laidOut(frame);
+        dockStandIns({ right: 600 });
+        settle();
+        return frame;
+      }
+
+      it('is drawn as wide as the room, keeping the size it was left, and as large again once the column goes', () => {
+        const frame = openWide();
+        const range = dock.tableRange();
+
+        expect(drawnAt(frame)).toEqual({ ...WIDE, left: range.left, width: range.width });
+        expect(frame.instance.restingBox().width).toBe(WIDE.width);
+
+        dockStandIns({});
+        settle();
+
+        expect(drawnAt(frame)).toEqual(WIDE);
+      });
+
+      it('unfolds to the height it was left rather than the one the room draws it at', () => {
+        const tall: PanelBox = { left: 400, top: 20, width: 360, height: 700 };
+        const { frame } = openFrame('memo', tall);
+        laidOut(frame);
+        dockStandIns({ top: 200, bottom: 200 });
+        settle();
+
+        frame.instance.toggleMinimize();
+        settle();
+        frame.instance.toggleMinimize();
+        settle();
+
+        expect(frame.instance.restingBox().height).toBe(tall.height);
+        expect(drawnAt(frame).height).toBe(dock.tableRange().height);
+      });
+
+      it('comes back from filling the screen to the size it was left', () => {
+        const frame = openWide();
+
+        frame.instance.toggleFullScreen();
+        settle();
+        frame.instance.toggleFullScreen();
+        settle();
+
+        expect(frame.instance.restingBox().width).toBe(WIDE.width);
+        expect(drawnAt(frame).width).toBe(dock.tableRange().width);
+      });
+
+      it('keeps the size it was left on the side a resize did not drag', () => {
+        const frame = openWide();
+
+        element(frame).style.height = '300px';
+        frame.instance.onPanelResizeEnd();
+        settle();
+
+        expect(frame.instance.restingBox()).toMatchObject({ width: WIDE.width, height: 300 });
+      });
     });
   });
 

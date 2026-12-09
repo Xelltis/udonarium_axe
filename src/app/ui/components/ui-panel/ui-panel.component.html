@@ -14,8 +14,16 @@
   [style.-webkit-backdrop-filter]="unboxed ? 'none' : null"
   [style.left.px]="left"
   [style.top.px]="top"
-  [style.width]="contentMinimized && activePanel().shrunkToContentWidth() ? 'max-content' : width + 'px'"
-  [style.height]="contentMinimized ? 'auto' : isCompact() ? 'calc(100dvh - ' + keyboardInset() + 'px)' : height + 'px'"
+  [style.width]="
+    contentMinimized && activePanel().shrunkToContentWidth() ? 'max-content' : (sizeInRoom()?.width ?? width) + 'px'
+  "
+  [style.height]="
+    contentMinimized
+      ? 'auto'
+      : isCompact()
+        ? 'calc(100dvh - ' + keyboardInset() + 'px)'
+        : (sizeInRoom()?.height ?? height) + 'px'
+  "
   [style.rotate]="drawnRotation() + 'deg'"
   [style.transform-origin]="'center center'"
   [style.max-width]="isFullScreen() && isSideways ? 'none' : null"

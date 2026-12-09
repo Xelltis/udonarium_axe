@@ -3,6 +3,7 @@ import {
   fenceShift,
   fullScreenBox,
   leastSizeCorrection,
+  sizeWithinRoom,
   viewportShift,
 } from '@axe/ui/components/ui-panel/panel-geometry';
 
@@ -74,6 +75,34 @@ describe('fenceShift()', () => {
 
     expect(fenceShift(rect(1000, 700, 400, 300), leftOnly)).toEqual({ x: 0, y: 0 });
     expect(fenceShift(rect(100, -20, 400, 300), leftOnly)).toEqual({ x: 76, y: 0 });
+  });
+});
+
+describe('sizeWithinRoom()', () => {
+  const least = { width: 200, height: 120 };
+  const room = { width: 600, height: 500 };
+
+  it('draws a panel that fits the room at the size it was left', () => {
+    expect(sizeWithinRoom({ width: 400, height: 300 }, least, room, false)).toEqual({ width: 400, height: 300 });
+  });
+
+  it('draws a panel wider or taller than the room as wide and as tall as the room', () => {
+    expect(sizeWithinRoom({ width: 720, height: 300 }, least, room, false)).toEqual({ width: 600, height: 300 });
+    expect(sizeWithinRoom({ width: 400, height: 800 }, least, room, false)).toEqual({ width: 400, height: 500 });
+  });
+
+  it('draws a panel no smaller than its least, however little room there is', () => {
+    expect(sizeWithinRoom({ width: 720, height: 800 }, least, { width: 150, height: 90 }, false)).toEqual(least);
+  });
+
+  it('holds a panel turned a quarter to the room turned with it', () => {
+    expect(sizeWithinRoom({ width: 720, height: 300 }, least, room, true)).toEqual({ width: 500, height: 300 });
+  });
+
+  it('draws a panel as large as it was left in a room with no edge', () => {
+    const open = { width: Infinity, height: Infinity };
+
+    expect(sizeWithinRoom({ width: 720, height: 800 }, least, open, false)).toEqual({ width: 720, height: 800 });
   });
 });
 

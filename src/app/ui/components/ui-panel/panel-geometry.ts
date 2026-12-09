@@ -93,6 +93,20 @@ export function fenceShift(rect: ScreenRect, fence: PanelFence): { x: number; y:
 }
 
 /**
+ * The size a floating panel is drawn at in the room the table's part of the screen leaves it: as large
+ * as it was left, but no wider or taller than that room, nor smaller than its least. A panel turned a
+ * quarter is held to the room turned with it, its width running up the screen.
+ */
+export function sizeWithinRoom(size: ViewSize, least: ViewSize, room: ViewSize, sideways: boolean): ViewSize {
+  const across = sideways ? room.height : room.width;
+  const down = sideways ? room.width : room.height;
+  return {
+    width: Math.min(size.width, Math.max(least.width, across)),
+    height: Math.min(size.height, Math.max(least.height, down)),
+  };
+}
+
+/**
  * What to write on a panel to keep it at least as large as its content needs and inside the
  * window: a side that is too short is grown to the least, and a corner the least size would push
  * over the window's edge is pulled back, though never past the window's own corner. Nothing for
