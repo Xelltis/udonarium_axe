@@ -206,10 +206,7 @@ export type ConnectionMode = (typeof CONNECTION_MODES)[number];
   templateUrl: './peer-menu.component.html',
   imports: [FormsModule, DatePipe, SafePipe, ServerAccountComponent, TranslocoModule],
   providers: [InviteLinkService],
-  host: {
-    class:
-      'low:flex low:h-full low:flex-row low:overflow-x-auto low:*:w-80 low:*:shrink-0 low:*:overflow-y-auto low:*:max-h-full low:[&>hr]:hidden',
-  },
+  host: { 'data-panel-sections': '' },
 })
 export class PeerMenuComponent {
   private readonly t = inject(TRANSLATE_FN);

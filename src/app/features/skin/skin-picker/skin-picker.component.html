@@ -1,35 +1,34 @@
-<div
-  class="low:h-full low:flex-row low:*:w-72 low:*:shrink-0 low:*:overflow-y-auto low:*:max-h-full flex flex-col gap-2.5"
-  data-testid="skin-picker"
->
-  <div class="border-ui-accent border-l-2 border-solid pl-2">
-    <span class="text-ui-text text-[12px] font-semibold tracking-wide">{{ 'feature.skin.title' | transloco }}</span>
-  </div>
+<div data-panel-sections class="flex flex-col gap-2.5" data-testid="skin-picker">
+  <div data-panel-section class="contents">
+    <div class="border-ui-accent border-l-2 border-solid pl-2">
+      <span class="text-ui-text text-[12px] font-semibold tracking-wide">{{ 'feature.skin.title' | transloco }}</span>
+    </div>
 
-  <p class="text-ui-dim m-0 text-[11px] leading-relaxed">{{ 'feature.skin.hint' | transloco }}</p>
+    <p class="text-ui-dim m-0 text-[11px] leading-relaxed">{{ 'feature.skin.hint' | transloco }}</p>
 
-  <div class="narrow:flex-col flex gap-1.5" role="group">
-    @for (ladder of ladders(); track ladder.mode) {
-      <button
-        type="button"
-        class="rounded-ui-sm border-ui-border-panel hover:border-ui-accent flex flex-1 cursor-pointer flex-col items-start gap-0.5 border border-solid px-2.5 py-1.5 transition-colors"
-        [class.bg-ui-accent-bg]="editing() === ladder.mode"
-        [class.border-ui-accent]="editing() === ladder.mode"
-        [attr.aria-pressed]="editing() === ladder.mode"
-        [attr.data-testid]="'skin-ladder-' + ladder.mode"
-        (click)="editLadder(ladder.mode)"
-      >
-        <span
-          class="text-[10px] font-semibold tracking-[0.06em]"
-          [class.text-ui-accent]="editing() === ladder.mode"
-          [class.text-ui-muted]="editing() !== ladder.mode"
-          >{{ 'feature.skin.ladder_' + ladder.mode | transloco }}</span
+    <div class="narrow:flex-col flex gap-1.5" role="group">
+      @for (ladder of ladders(); track ladder.mode) {
+        <button
+          type="button"
+          class="rounded-ui-sm border-ui-border-panel hover:border-ui-accent flex flex-1 cursor-pointer flex-col items-start gap-0.5 border border-solid px-2.5 py-1.5 transition-colors"
+          [class.bg-ui-accent-bg]="editing() === ladder.mode"
+          [class.border-ui-accent]="editing() === ladder.mode"
+          [attr.aria-pressed]="editing() === ladder.mode"
+          [attr.data-testid]="'skin-ladder-' + ladder.mode"
+          (click)="editLadder(ladder.mode)"
         >
-        <span class="text-ui-text w-full truncate text-left text-[12.5px] font-semibold">
-          {{ 'feature.skin.name_' + ladder.worn | transloco }}
-        </span>
-      </button>
-    }
+          <span
+            class="text-[10px] font-semibold tracking-[0.06em]"
+            [class.text-ui-accent]="editing() === ladder.mode"
+            [class.text-ui-muted]="editing() !== ladder.mode"
+            >{{ 'feature.skin.ladder_' + ladder.mode | transloco }}</span
+          >
+          <span class="text-ui-text w-full truncate text-left text-[12.5px] font-semibold">
+            {{ 'feature.skin.name_' + ladder.worn | transloco }}
+          </span>
+        </button>
+      }
+    </div>
   </div>
 
   @for (row of groups(); track row.group) {

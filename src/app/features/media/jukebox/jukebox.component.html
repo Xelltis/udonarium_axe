@@ -409,7 +409,7 @@
   <div class="low:flex low:min-w-0 low:flex-1 low:flex-col low:overflow-y-auto contents">
     @if (viewMode() === 'library') {
       <div
-        class="bg-ui-panel border-ui-border-panel sticky -top-2 z-2 -mx-2 flex shrink-0 flex-wrap gap-1 border-b border-solid px-2.5 py-1.5"
+        class="bg-ui-panel border-ui-border-panel low:top-0 low:mx-0 sticky -top-2 z-2 -mx-2 flex shrink-0 flex-wrap gap-1 border-b border-solid px-2.5 py-1.5"
       >
         <button
           class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text inline-flex cursor-pointer items-center rounded-full border border-solid bg-transparent px-2.5 py-0.75 text-[11px] font-medium whitespace-nowrap transition-[background,color,border-color] select-none"
@@ -643,7 +643,7 @@
       </div>
     } @else {
       <div
-        class="bg-ui-panel border-ui-border-panel sticky -top-2 z-2 -mx-2 flex shrink-0 flex-col gap-1.5 border-b border-solid px-2.5 py-1.5"
+        class="bg-ui-panel border-ui-border-panel low:top-0 low:mx-0 sticky -top-2 z-2 -mx-2 flex shrink-0 flex-col gap-1.5 border-b border-solid px-2.5 py-1.5"
         data-testid="jukebox-playlists"
       >
         <div class="flex flex-wrap gap-1">

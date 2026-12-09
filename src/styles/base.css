@@ -350,6 +350,39 @@ body {
 
 @custom-variant low (&:where([data-panel-low] *));
 
+/* A panel whose parts stand one under another as sections marks the box holding them data-panel-sections, each
+   child of it a section. Parts that stand loose among them are gathered into a box of their own marked
+   data-panel-section, drawn as nothing (contents) until it is laid out low. Laid out low, as in a band at the top or
+   the foot, the sections stand in a grid of columns at least 300px wide, each as high as it holds, and the grid
+   scrolls down, so that a wheel reaches every one of them and none is cut off at the side. A rule drawn between two
+   sections (hr) is left out there, the grid's gaps parting them. */
+[data-panel-low] [data-panel-sections] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  align-content: start;
+  align-items: start;
+  gap: 12px 20px;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 8px 12px;
+}
+
+[data-panel-low] [data-panel-sections] > * {
+  min-width: 0;
+  margin: 0;
+}
+
+[data-panel-low] [data-panel-sections] > hr {
+  display: none;
+}
+
+[data-panel-low] [data-panel-sections] > [data-panel-section] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 /* A tool or a panel docked at an edge of the screen is laid out for the edge it stands at: down a column at the
    left or the right, along a band at the top or the foot. ToolDockDirective marks the side in data-docked-tool,
    and a panel's frame marks it in data-panel-docked, which what the panel holds is laid out under; docked: is
