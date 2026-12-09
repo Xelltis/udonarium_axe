@@ -6,7 +6,7 @@ import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { type DockMemory, readDockMemory } from '@axe/domain/ui/dock-memory';
 import type { DockColumns, DockPlace, DockSide, PanelDocking } from '@axe/domain/ui/panel-dock';
 import { PanelDockMemoryEventHandlerService } from '@axe/features/panels/panel-dock-memory-event-handler.service';
-import { PanelLayoutService } from '@axe/features/panels/panel-layout.service';
+import { PanelLayoutStateService } from '@axe/features/panels/panel-layout-state.service';
 
 const BOX = { left: 40, top: 40, width: 300, height: 200 };
 const CHAT = { side: 'right', slot: 0, columnWidth: 600, shares: [0.2, 0.3, 0.5] } as const;
@@ -120,7 +120,7 @@ describe('PanelDockMemoryEventHandlerService', () => {
     TestBed.overrideProvider(PanelDockService, {
       useValue: { driver: fetched, load, asked, tools, allowed, isStowed, stow, holdsPanel },
     });
-    TestBed.overrideProvider(PanelLayoutService, { useValue: { applying } });
+    TestBed.overrideProvider(PanelLayoutStateService, { useValue: { applying } });
   });
 
   afterEach(() => {

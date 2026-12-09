@@ -26,7 +26,7 @@ import {
 import { columnWidthAt, DOCK_PLACE_MOST, dockLeastAt, type DockSide } from '@axe/domain/ui/panel-dock';
 import { isPanelLayoutPanel } from '@axe/domain/ui/panel-layout';
 import type { StandingRoomPanelName } from '@axe/domain/ui/room-panel';
-import { PanelLayoutService } from '@axe/features/panels/panel-layout.service';
+import { PanelLayoutStateService } from '@axe/features/panels/panel-layout-state.service';
 
 /**
  * A room panel standing now, with the frame it stands in and where that is docked; `away` for one
@@ -71,7 +71,7 @@ interface StandingTool {
 export class PanelDockMemoryEventHandlerService {
   private readonly panels = inject(PanelService);
   private readonly dock = inject(PanelDockService);
-  private readonly layouts = inject(PanelLayoutService);
+  private readonly layouts = inject(PanelLayoutStateService);
   private readonly document = inject(DOCUMENT);
 
   private memory: DockMemory = readDockMemory(readLocal(STORAGE_KEYS.dockMemory));
