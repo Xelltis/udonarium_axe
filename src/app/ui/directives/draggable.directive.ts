@@ -204,7 +204,7 @@ export class DraggableDirective {
 
   /**
    * Marks the element as dragged once the hand has moved it, and makes the way the tools over the
-   * table drew it down out of one another's way (see `TableToolSpread`) part of where it stands: it
+   * table drew it out of one another's and the panels' way (see `TableToolSpread`) part of where it stands: it
    * goes on from where it was seen, not from where it was put.
    */
   private takeUpShift(): void {
@@ -212,9 +212,13 @@ export class DraggableDirective {
     if (element.hasAttribute(DRAGGED_ATTRIBUTE)) return;
     element.setAttribute(DRAGGED_ATTRIBUTE, '');
     const shift = shiftOf(element);
-    if (shift === 0) return;
+    if (shift.x === 0 && shift.y === 0) return;
     element.style.translate = '';
-    this.startPosition = { ...this.startPosition, y: this.startPosition.y + shift };
+    this.startPosition = {
+      ...this.startPosition,
+      x: this.startPosition.x + shift.x,
+      y: this.startPosition.y + shift.y,
+    };
   }
 
   private onInputMove(e: MouseEvent | TouchEvent) {

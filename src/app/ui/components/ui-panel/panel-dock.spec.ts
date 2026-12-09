@@ -27,6 +27,8 @@ import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { PanelDocker, STOWED_ATTRIBUTE } from '@axe/ui/components/panel-dock-layer/panel-docker';
 import { UIPanelComponent } from '@axe/ui/components/ui-panel/ui-panel.component';
 import { ResizableDirective } from '@axe/ui/directives/resizable.directive';
+import { TableToolSpread } from '@axe/ui/table-tool-spread';
+import { TOOLBAR_ATTRIBUTE } from '@axe/ui/tool-spread-marks';
 import { Z_FILLED_PANEL } from '@axe/ui/z-layers';
 
 @Component({
@@ -1109,6 +1111,30 @@ describe('a panel docked at a side of the screen', () => {
       settle();
 
       expect(drawnAt(frame)).toEqual(moved);
+    });
+
+    it('is drawn down below a toolbar floating over its bar, and back up once the toolbar is gone', () => {
+      const { frame } = openFrame('memo', { left: 400, top: 100, width: 360, height: 420 });
+      const spread = TestBed.inject(TableToolSpread);
+      const bar = document.createElement('div');
+      bar.setAttribute(TOOLBAR_ATTRIBUTE, '');
+      Object.defineProperty(bar, 'offsetWidth', { value: 600 });
+      Object.defineProperty(bar, 'offsetHeight', { value: 46 });
+      vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue(new DOMRect(300, 80, 600, 46));
+      document.body.append(bar);
+      const letGo = spread.register(bar);
+
+      spread.spread();
+      settle();
+
+      expect(drawnAt(frame).top).toBe(80 + 46 + 8);
+
+      letGo();
+      bar.remove();
+      spread.spread();
+      settle();
+
+      expect(drawnAt(frame).top).toBe(100);
     });
 
     it('keeps its bar in the table’s part of the screen where it is larger than that', () => {

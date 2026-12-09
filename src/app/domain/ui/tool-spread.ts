@@ -14,6 +14,20 @@ export interface SpreadBox {
   readonly fixed: boolean;
 }
 
+/** A panel floating over the table, which the tools are drawn out of the way of (see `clearOfPanels`). */
+export interface PanelObstacle {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** How far a tool is drawn from where it stands, across and down, in px. */
+export interface SpreadShift {
+  readonly x: number;
+  readonly y: number;
+}
+
 /** How far down a tool is moved past the one it came over, in px. */
 export const SPREAD_GAP_PX = 8;
 
@@ -46,6 +60,63 @@ export function spreadTools(boxes: readonly SpreadBox[], range: Pick<TableRange,
     if (top !== box.top) offsets.set(box.id, top - box.top);
   }
   return offsets;
+}
+
+/** How high a panel's bar is, which a tool is never left over where it can be drawn off it, in px. */
+export const PANEL_BAR_PX = 28;
+
+/**
+ * How far each tool that comes over a panel is drawn from where it stands, so that it hides none of
+ * the panels, keyed by its id; a tool clear of the panels has none, and so has a toolbar (`bars`),
+ * which the panels make way for instead. The tool is drawn just past the panels it comes over, below
+ * them, above them, to their left or to their right, whichever moves it least and leaves it within
+ * the table's part of the screen clear of every panel: a gap from them where there is room for one,
+ * and touching them where there is not. Where no way clears it, it is drawn down below the bars of
+ * the panels it comes over, so that their bars and buttons can be pressed; and where that takes it
+ * out of the table's part of the screen or over another bar, it is left where it stands, over the
+ * panel, so that it can still be pressed. A tool fixed where a hand put it is drawn out of the way as
+ * well: only its drawing moves, and it goes back as the panel goes.
+ */
+export function clearOfPanels(
+  boxes: readonly SpreadBox[],
+  panels: readonly PanelObstacle[],
+  range: Pick<TableRange, 'left' | 'top' | 'right' | 'bottom'>,
+  bars: ReadonlySet<number> = new Set()
+): Map<number, SpreadShift> {
+  const bands = panels.map((panel) => ({ ...panel, height: Math.min(panel.height, PANEL_BAR_PX) }));
+  const shifts = new Map<number, SpreadShift>();
+  for (const box of boxes) {
+    if (bars.has(box.id)) continue;
+    const over = panels.filter((panel) => overlaps(box, panel));
+    if (over.length === 0) continue;
+    const fits = (shift: SpreadShift, clearOf: readonly PanelObstacle[]) => {
+      const moved = { ...box, left: box.left + shift.x, top: box.top + shift.y };
+      const inside =
+        moved.left >= range.left &&
+        moved.top >= range.top &&
+        moved.left + moved.width <= range.right &&
+        moved.top + moved.height <= range.bottom;
+      return inside && !clearOf.some((panel) => overlaps(moved, panel));
+    };
+    const pastThem = (gap: number): SpreadShift[] => [
+      { x: 0, y: Math.max(...over.map((panel) => panel.top + panel.height)) + gap - box.top },
+      { x: 0, y: Math.min(...over.map((panel) => panel.top)) - gap - box.height - box.top },
+      { x: Math.min(...over.map((panel) => panel.left)) - gap - box.width - box.left, y: 0 },
+      { x: Math.max(...over.map((panel) => panel.left + panel.width)) + gap - box.left, y: 0 },
+    ];
+    const moved = (shift: SpreadShift) => Math.abs(shift.x) + Math.abs(shift.y);
+    const clear = [SPREAD_GAP_PX, 0]
+      .map((gap) => pastThem(gap).filter((shift) => fits(shift, panels)))
+      .find((ways) => ways.length > 0)
+      ?.sort((a, b) => moved(a) - moved(b))[0];
+    const underBars = {
+      x: 0,
+      y: Math.max(0, ...over.map((panel) => panel.top + PANEL_BAR_PX + SPREAD_GAP_PX - box.top)),
+    };
+    const shift = clear ?? (fits(underBars, bands) ? underBars : null);
+    if (shift && moved(shift) > 0) shifts.set(box.id, shift);
+  }
+  return shifts;
 }
 
 /**

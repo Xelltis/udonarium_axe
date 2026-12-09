@@ -46,6 +46,7 @@ import { isDomNode, viewSizeOf } from '@axe/core/util/dom-node';
 import { observeSize } from '@axe/core/util/observe-size';
 import { type DockPlace, type DockSide, isDockBand, type PanelDocking } from '@axe/domain/ui/panel-dock';
 import { samePanelPlace } from '@axe/domain/ui/panel-places';
+import { PANEL_BAR_PX } from '@axe/domain/ui/tool-spread';
 import { holdLiveState } from '@axe/ui/components/ui-panel/live-state';
 import { PanelBarButtonComponent } from '@axe/ui/components/ui-panel/panel-bar-button.component';
 import {
@@ -67,6 +68,7 @@ import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { ResizableDirective } from '@axe/ui/directives/resizable.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { buildDockContextMenu } from '@axe/ui/dock-context-menu';
+import { TableToolSpread } from '@axe/ui/table-tool-spread';
 import { Z_DOCKED_PANEL, Z_FILLED_PANEL } from '@axe/ui/z-layers';
 
 const PANEL_FLOOR_OPACITY = 0.25;
@@ -79,6 +81,9 @@ const TAB_STRIP_HEIGHT_PX = 28;
 
 /** How wide a panel is when it is shrunk to its title. */
 const SHRUNK_WIDTH_PX = 128;
+
+/** How far below a toolbar floating over its bar a frame is drawn, in px. */
+const TOOLBAR_GAP_PX = 8;
 
 /** Tells one frame from another while a panel is dragged between them. */
 let framesOpened = 0;
@@ -129,6 +134,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   private readonly places = inject(ScreenPlacesService);
   private readonly contextMenu = inject(ContextMenuService);
   private readonly document = inject(DOCUMENT);
+  private readonly toolSpread = inject(TableToolSpread);
 
   /**
    * Where the frame stood before it was drawn in to the table's part of the screen (see
@@ -917,12 +923,18 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
         if (this.panelService.leastSize) this.watchLeastSize();
       },
     });
-    afterNextRender({ read: () => this.destroyRef.onDestroy(this.panelDrag.register(this)) });
+    afterNextRender({
+      read: () => {
+        this.destroyRef.onDestroy(this.panelDrag.register(this));
+        this.destroyRef.onDestroy(this.toolSpread.watchPanel(this.draggablePanel().nativeElement));
+      },
+    });
     this.destroyRef.onDestroy(this.dock.register(this));
     effect(() => this.dock.driver()?.follow(this));
     effect(() => this.restack());
     effect((onCleanup) => {
       this.dock.tableRange();
+      this.toolSpread.toolbars();
       if (this.docking() || this.isFullScreen() || this.isCompact()) return;
       const pending = afterNextRender({ write: () => this.keepToTable() }, { injector: this.injector });
       onCleanup(() => pending.destroy());
@@ -931,7 +943,8 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
 
   /**
    * Draws a floating frame in to the table's part of the screen, off the columns and the bands
-   * docked at its edges (see `dockedFence`), as it opens, as it is let go of, and as what is docked
+   * docked at its edges (see `dockedFence`), and down below a toolbar floating over its bar (see
+   * `TableToolSpread.toolbars`), as it opens, as it is let go of, and as what is docked
    * changes, and draws it back where it stood once they leave it room there, unless something has
    * moved it from where it was drawn in the meantime. It is measured as it is laid out, by the numbers
    * written for it where nothing is, and not as it is drawn: one just opened is still flying in, drawn
@@ -952,9 +965,15 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     const height = this.isSideways ? laidWidth : laidHeight;
     const left = from.left + (laidWidth - width) / 2;
     const top = from.top + (laidHeight - height) / 2;
+    const fence = dockedFence(this.dock.tableRange(), this.dock.columns());
+    const underBars = this.toolSpread
+      .toolbars()
+      .filter((bar) => bar.left < left + width && left < bar.left + bar.width)
+      .filter((bar) => bar.top < top + PANEL_BAR_PX && top < bar.top + bar.height)
+      .map((bar) => bar.top + bar.height + TOOLBAR_GAP_PX);
     const shift = fenceShift(
       { left, top, right: left + width, bottom: top + height, width, height },
-      dockedFence(this.dock.tableRange(), this.dock.columns())
+      { ...fence, top: Math.max(fence.top, ...underBars) }
     );
     const to = { left: from.left + shift.x, top: from.top + shift.y };
     const drawnBack = shift.x === 0 && shift.y === 0;

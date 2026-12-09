@@ -10,11 +10,20 @@ export const TABLE_ANCHOR_ATTRIBUTE = 'data-table-anchor';
 /** Marks a thing while a hand drags it: it is left out of the spreading until it is let go. */
 export const DRAGGED_ATTRIBUTE = 'data-dragged';
 
-/** How far down `TableToolSpread` has drawn an element from where it stands, in px. */
-export function shiftOf(element: HTMLElement): number {
+/**
+ * Marks a toolbar, which is never drawn out of the way of a panel: a panel it comes over is drawn
+ * down below it instead (see `UIPanelComponent`).
+ */
+export const TOOLBAR_ATTRIBUTE = 'data-toolbar';
+
+/** How far across and down `TableToolSpread` has drawn an element from where it stands, in px. */
+export function shiftOf(element: HTMLElement): { x: number; y: number } {
   const parts = element.style.translate.trim().split(/\s+/);
-  const down = Number.parseFloat(parts[1] ?? '');
-  return Number.isFinite(down) ? down : 0;
+  const read = (part: string | undefined) => {
+    const value = Number.parseFloat(part ?? '');
+    return Number.isFinite(value) ? value : 0;
+  };
+  return { x: read(parts[0]), y: read(parts[1]) };
 }
 
 /** Marks an element as standing where a hand put it, or takes the mark off. */
