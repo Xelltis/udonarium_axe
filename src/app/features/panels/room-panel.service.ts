@@ -16,8 +16,9 @@ import {
   StandingRoomPanelName,
   STATUS_AILMENT_PANEL,
 } from '@axe/domain/ui/room-panel';
+import { roomClearOf } from '@axe/domain/ui/screen-box';
 import { PanelWindowService } from '@axe/features/panels/panel-window.service';
-import { roomClearOf, screenEdgeBoxes } from '@axe/ui/screen-edge';
+import { screenEdgeBoxes } from '@axe/infrastructure/ui/screen-boxes';
 
 /**
  * How far down the first panel without a place of its own opens: clear of the toolbars along the

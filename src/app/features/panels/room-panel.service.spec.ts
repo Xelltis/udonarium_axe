@@ -18,9 +18,9 @@ import {
   startGuidePlace,
 } from '@axe/features/panels/room-panel.service';
 import { CharacterRosterPanelComponent } from '@axe/features/tabletop/character-roster/character-roster-panel.component';
+import { SCREEN_EDGE_ATTRIBUTE, SCREEN_EDGE_PASSING } from '@axe/infrastructure/ui/screen-boxes';
 import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
-import { SCREEN_EDGE_ATTRIBUTE, SCREEN_EDGE_PASSING } from '@axe/ui/screen-edge';
 
 describe('RoomPanelService', () => {
   let service: RoomPanelService;

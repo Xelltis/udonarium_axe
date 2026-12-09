@@ -1,8 +1,9 @@
 import { DOCUMENT } from '@angular/common';
 import { afterEveryRender, Directive, ElementRef, inject, input } from '@angular/core';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import { roomClearOf } from '@axe/domain/ui/screen-box';
 import { VnBalloonAnchor } from '@axe/features/visual-novel/visual-novel-overlay/vn-balloon-anchor';
-import { roomClearOf, screenEdgeBoxes } from '@axe/ui/screen-edge';
+import { screenEdgeBoxes } from '@axe/infrastructure/ui/screen-boxes';
 
 /** How far a balloon keeps in from what stands at the edges of the screen, and from the edges themselves, in px. */
 const ROOM_GAP_PX = 8;
