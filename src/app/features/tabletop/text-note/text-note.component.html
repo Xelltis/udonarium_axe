@@ -23,7 +23,8 @@
       #textArea
       [style.font-size.px]="fontPx()"
       name="text-note-text"
-      [(ngModel)]="text"
+      [value]="text"
+      (appTypedText)="text = $event"
       spellcheck="false"
       id="text-area"
     ></textarea>

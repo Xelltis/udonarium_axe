@@ -66,8 +66,8 @@
             class="h-50 w-2 p-0.75 [direction:rtl] [writing-mode:vertical-lr]"
             title="{{ altitudeHandle.altitude }}"
             name="altitude"
-            [ngModel]="altitudeHandle.altitude"
-            (ngModelChange)="onAltitudeChange($event)"
+            [value]="altitudeHandle.altitude"
+            (input)="onAltitudeChange($any($event.target).value)"
             type="range"
             max="12"
             min="-12"
@@ -97,7 +97,8 @@
                   type="number"
                   step="0.1"
                   class="w-[3.6em] text-right text-[small]"
-                  [(ngModel)]="altitudeHandle.altitude"
+                  [value]="altitudeHandle.altitude"
+                  (input)="onAltitudeChange($any($event.target).value)"
                 />)</span
               >
             }

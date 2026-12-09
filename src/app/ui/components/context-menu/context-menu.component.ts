@@ -12,7 +12,6 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ActionPresentation, actionPresentationOf } from '@axe/application/ui/action-presentation';
@@ -33,7 +32,7 @@ const SUBMENU_RISE_PX = 16;
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'context-menu',
   templateUrl: './context-menu.component.html',
-  imports: [TextTooltipDirective, NgClass, FormsModule, NgTemplateOutlet, TranslocoModule],
+  imports: [TextTooltipDirective, NgClass, NgTemplateOutlet, TranslocoModule],
   host: { class: 'block', '(contextmenu)': 'onContextMenu($event)' },
 })
 export class ContextMenuComponent {
@@ -166,11 +165,17 @@ export class ContextMenuComponent {
     return null;
   }
 
-  /** Sets the piece's altitude from the slider and syncs it; nothing without a piece. */
+  /**
+   * Sets the piece's altitude from the slider or the number typed beside it, and syncs it. Nothing
+   * without a piece, nor for a number half typed or cleared to type another, which leaves the
+   * altitude as it was and the field as the reader has it.
+   */
   onAltitudeChange(value: number | string): void {
     const target = this.altitudeHandle;
-    if (!target) return;
-    target.altitude = Number(value);
+    if (!target || value === '') return;
+    const altitude = Number(value);
+    if (Number.isNaN(altitude)) return;
+    target.altitude = altitude;
     target.update();
   }
 
