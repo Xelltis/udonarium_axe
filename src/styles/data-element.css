@@ -418,6 +418,16 @@ game-data-element .elm-markdown-view,
   font-size: 16px;
 }
 
+/* Pressed with a finger on a phone, a box is as tall as any control then is (touch-targets.css). */
+body.mobile-layout.touch-input
+  [data-narrow]
+  [data-own-mobile-layout]
+  :is(game-data-element, [game-data-element])
+  .elm-value-content
+  :is(input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']), select, textarea) {
+  min-height: var(--touch-target);
+}
+
 [data-narrow]
   [data-own-mobile-layout]
   :is(game-data-element, [game-data-element])

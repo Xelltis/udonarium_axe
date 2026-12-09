@@ -23,6 +23,7 @@
 @import './styles/visual-novel.css';
 @import './styles/map-effects.css';
 @import './styles/mobile.css';
+@import './styles/touch-targets.css';
 @import './styles/water-and-fog.css';
 
 /* The sources Tailwind scans, relative to this CSS file.

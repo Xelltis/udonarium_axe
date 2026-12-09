@@ -1,9 +1,9 @@
 /**************** mobile layout ****************/
 
 /*
- * A part of a panel marked data-own-mobile-layout sizes its own controls for a phone, by its own
- * width, so the blanket sizes below leave it alone. Text is still never drawn under 16px, which is
- * what keeps iOS from zooming onto a box as it is typed in, the chat's editor among them.
+ * Text in a box written in is never drawn under 16px on a phone, which is what keeps iOS from
+ * zooming onto the box as it is typed in, the chat's editor among them. How large the controls
+ * stand to be pressed is set in touch-targets.css.
  */
 body.mobile-layout
   :is(ui-panel, mobile-shell, modal, context-menu, hand-rail, hotbar)
@@ -12,36 +12,6 @@ body.mobile-layout :is(ui-panel, mobile-shell, modal, context-menu, hand-rail, h
 body.mobile-layout :is(ui-panel, mobile-shell, modal, context-menu, hand-rail, hotbar) textarea,
 body.mobile-layout :is(ui-panel, mobile-shell, modal, context-menu, hand-rail, hotbar) .chat-rich {
   font-size: 16px;
-}
-
-body.mobile-layout
-  :is(ui-panel, mobile-shell, modal, context-menu, hand-rail, hotbar)
-  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not(
-    [data-own-mobile-layout] *
-  ),
-body.mobile-layout
-  :is(ui-panel, mobile-shell, modal, context-menu, hand-rail, hotbar)
-  select:not([data-own-mobile-layout] *),
-body.mobile-layout
-  :is(ui-panel, mobile-shell, modal, context-menu, hand-rail, hotbar)
-  textarea:not([data-own-mobile-layout] *) {
-  min-height: 40px;
-}
-
-body.mobile-layout
-  :is(ui-panel, mobile-shell, modal, context-menu, hand-rail, hotbar)
-  button:not(.material-icons):not([data-own-mobile-layout] *) {
-  min-height: 36px;
-}
-
-body.mobile-layout
-  :is(ui-panel, mobile-shell, modal, context-menu, hand-rail, hotbar)
-  input[type='checkbox']:not([data-own-mobile-layout] *),
-body.mobile-layout
-  :is(ui-panel, mobile-shell, modal, context-menu, hand-rail, hotbar)
-  input[type='radio']:not([data-own-mobile-layout] *) {
-  width: 20px;
-  height: 20px;
 }
 
 body.mobile-layout
@@ -108,28 +78,6 @@ body.mobile-layout ui-panel [class*='ui-resize-handler'] {
 html:has(> body.mobile-layout),
 body.mobile-layout {
   overscroll-behavior: none;
-}
-
-body.touch-input judgement-candidates-modal li {
-  padding-top: 0.5rem;
-  padding-bottom: 0.5rem;
-}
-
-body.touch-input judgement-candidates-modal li button {
-  min-width: 2.25rem;
-  min-height: 2.25rem;
-}
-
-body.touch-input context-menu li:not(:has(hr)) {
-  padding-top: 0.6rem;
-  padding-bottom: 0.6rem;
-  font-size: 14px;
-}
-
-body.touch-input context-menu:has(li:nth-child(13)) li:not(:has(hr)) {
-  padding-top: 0.3rem;
-  padding-bottom: 0.3rem;
-  font-size: 13px;
 }
 
 body.mobile-layout ui-panel .grid-cols-\[6\.5rem_1fr\] {
@@ -278,30 +226,6 @@ body.touch-input chat-message .msg-text {
 body.touch-input chat-message .msg-text :is(textarea, [contenteditable='true']) {
   -webkit-user-select: text;
   user-select: text;
-}
-
-/*
- * A small button that stays on a phone is given a larger place to be pressed than it is drawn.
- * The button keeps its drawn size, so a row of them keeps its room. Beside another such button it
- * reaches sideways only half the narrowest gap written between them, 2px, so neither takes a
- * press on the edge of the other.
- */
-body.touch-input .touch-target {
-  position: relative;
-}
-
-body.touch-input .touch-target::after {
-  content: '';
-  position: absolute;
-  inset: -8px -4px;
-}
-
-body.touch-input .touch-target:has(+ .touch-target)::after {
-  right: -1px;
-}
-
-body.touch-input .touch-target + .touch-target::after {
-  left: -1px;
 }
 
 /*
