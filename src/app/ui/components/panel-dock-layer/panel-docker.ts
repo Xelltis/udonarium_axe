@@ -452,7 +452,7 @@ export class PanelDocker implements PanelDockDriver {
       const rows = this.panelDock.bandRows();
       const toolRow = Math.max(this.panelDock.toolRowAt(side), tool ? Math.round(size.height) : 0);
       const panels = this.panelDock.holdsPanel(side)
-        ? this.panelDock.asked()[side] - rows[side]
+        ? this.panelDock.panelThicknessAt(side)
         : this.openedAt(side, size, false);
       const opened = { ...rows, [side]: toolRow };
       return { columns: this.columnsOpenedFor(side, panels + toolRow, true, opened), toolRow };

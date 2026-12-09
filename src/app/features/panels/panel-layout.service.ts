@@ -8,7 +8,7 @@ import { Logger } from '@axe/core/logging/logger';
 import { browserLocalStorage, readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { generateUuid } from '@axe/core/util/uuid';
-import { columnWidthAt, dockLeastAt, type DockSide } from '@axe/domain/ui/panel-dock';
+import { dockLeastAt, type DockSide } from '@axe/domain/ui/panel-dock';
 import {
   changePanelLayouts,
   fitLayoutFrame,
@@ -281,7 +281,7 @@ export class PanelLayoutService {
       side,
       slot: driver.placeOf(frame),
       before: { left, top, width, height },
-      columnWidth: columnWidthAt(this.dock.asked(), side),
+      columnWidth: this.dock.panelThicknessAt(side),
       shares,
       upperShare: upperShareOf(shares),
       ...(this.dock.isStowed(side) ? { stowed: true as const } : {}),

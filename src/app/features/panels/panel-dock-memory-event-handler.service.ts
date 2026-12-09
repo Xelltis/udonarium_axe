@@ -25,7 +25,7 @@ import {
   toolDockKey,
   writeDockMemory,
 } from '@axe/domain/ui/dock-memory';
-import { columnWidthAt, DOCK_PLACE_MOST, dockLeastAt, type DockSide } from '@axe/domain/ui/panel-dock';
+import { DOCK_PLACE_MOST, dockLeastAt, type DockSide } from '@axe/domain/ui/panel-dock';
 import { isStandingRoomPanel, type StandingRoomPanelName } from '@axe/domain/ui/room-panel';
 import {
   readToolsSettled,
@@ -195,7 +195,7 @@ export class PanelDockMemoryEventHandlerService {
     for (const { panel, frame, kept } of panels) {
       this.comingBack.delete(panel);
       if (!driver || frame.docking() || frame.heldPanels().length !== 1) continue;
-      const asked = this.dock.holdsPanel(kept.side) ? this.dock.asked()[kept.side] : 0;
+      const asked = this.dock.holdsPanel(kept.side) ? this.dock.panelThicknessAt(kept.side) : 0;
       if (!frame.dockAt({ side: kept.side, place: this.placeAmong(driver, this.memory, kept) })) continue;
       const width = asked > 0 ? asked : Math.max(dockLeastAt(kept.side), kept.columnWidth);
       driver.setColumn(kept.side, width, kept.shares);
@@ -267,7 +267,7 @@ export class PanelDockMemoryEventHandlerService {
     return {
       side,
       slot: driver.placeOf(frame),
-      columnWidth: columnWidthAt(this.dock.asked(), side),
+      columnWidth: this.dock.panelThicknessAt(side),
       shares: [...driver.sharesAt(side)],
       ...(this.dock.isStowed(side) ? { stowed: true as const } : {}),
     };

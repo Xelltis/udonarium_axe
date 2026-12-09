@@ -287,6 +287,17 @@ export class PanelDockService {
     if (this.stowing().includes(side)) this.stowing.update((sides) => sides.filter((one) => one !== side));
   }
 
+  /**
+   * How wide the column at a side, or how high the band at the top or the bottom, is kept for the
+   * panels docked there, in px: as `setColumnWidth` was last told, without the row of tools a band
+   * adds to it (see `asked`), which comes and goes with the tools. What is remembered of a side and
+   * brought back is read here, so that bringing it back draws it as high as it was, rather than
+   * higher by its row of tools each time.
+   */
+  panelThicknessAt(side: DockSide): number {
+    return columnWidthAt(this.widths(), side);
+  }
+
   /** Has the column at a side drawn this wide, or the band at the top or the bottom this high, fitted to the screen. */
   setColumnWidth(side: DockSide, width: number): void {
     this.widths.update((widths) => withColumnWidth(widths, side, width));

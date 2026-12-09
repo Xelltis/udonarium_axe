@@ -79,6 +79,8 @@ describe('PanelDockMemoryEventHandlerService', () => {
   const standing = signal<FakePanel[]>([]);
   const tools = signal<FakeTool[]>([]);
   const asked = signal<DockColumns>({ left: 0, right: 0, top: 0, bottom: 0 });
+  const toolRows = signal<DockColumns>({ left: 0, right: 0, top: 0, bottom: 0 });
+  const panelThicknessAt = (side: DockSide) => asked()[side] - toolRows()[side];
   const applying = signal<string | null>(null);
   const allowed = signal(true);
   const stowed = signal<readonly DockSide[]>([]);
@@ -113,6 +115,7 @@ describe('PanelDockMemoryEventHandlerService', () => {
     standing.set([]);
     tools.set([]);
     asked.set({ left: 0, right: 0, top: 0, bottom: 0 });
+    toolRows.set({ left: 0, right: 0, top: 0, bottom: 0 });
     applying.set(null);
     allowed.set(true);
     stowed.set([]);
@@ -124,7 +127,7 @@ describe('PanelDockMemoryEventHandlerService', () => {
     TestBed.configureTestingModule({});
     TestBed.overrideProvider(PanelService, { useValue: { standingPanels: () => standing() } });
     TestBed.overrideProvider(PanelDockService, {
-      useValue: { driver: fetched, load, asked, tools, allowed, isStowed, stow, holdsPanel },
+      useValue: { driver: fetched, load, asked, panelThicknessAt, tools, allowed, isStowed, stow, holdsPanel },
     });
     TestBed.overrideProvider(PanelLayoutStateService, { useValue: { applying } });
   });
@@ -225,6 +228,30 @@ describe('PanelDockMemoryEventHandlerService', () => {
     stand(new FakePanel('chatWindow'));
 
     expect(driver.setColumn).toHaveBeenCalledWith('right', 420, CHAT.shares);
+  });
+
+  it('remembers a band as high as its panels are kept, without the row of tools it holds besides', () => {
+    const chest = new FakePanel('inventory');
+    chest.frame.docking.set(dockedAt({ side: 'top', place: 0 }));
+    asked.set({ left: 0, right: 0, top: 346, bottom: 0 });
+    toolRows.set({ left: 0, right: 0, top: 46, bottom: 0 });
+    start();
+
+    stand(chest);
+
+    expect(remembered().panels['inventory']?.columnWidth).toBe(300);
+  });
+
+  it('leaves a band as high as its panels are kept where it holds a panel already, not as high as its row of tools makes it', () => {
+    remembering({ panels: { jukebox: { side: 'top', slot: 1, columnWidth: 300, shares: [0.5, 0.5] } }, tools: {} });
+    asked.set({ left: 0, right: 0, top: 346, bottom: 0 });
+    toolRows.set({ left: 0, right: 0, top: 46, bottom: 0 });
+    holding.set(['top']);
+    start();
+
+    stand(new FakePanel('jukebox'));
+
+    expect(driver.setColumn).toHaveBeenCalledWith('top', 300, [0.5, 0.5]);
   });
 
   it('draws the column as wide as it was remembered where only tools stand at the side, whose width is their own', () => {
