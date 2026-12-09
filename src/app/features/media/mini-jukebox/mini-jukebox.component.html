@@ -67,6 +67,10 @@
           <div class="text-ui-muted mt-0.5 text-[10px] tracking-wider opacity-[0.45]">
             {{ playback.tagLabel(lastTrackTag()) }}
           </div>
+        } @else if (hasNoTracks()) {
+          <div class="text-ui-muted text-[12px]" data-testid="mini-jukebox-no-tracks">
+            {{ 'feature.media.miniJukebox.noTracks' | transloco }}
+          </div>
         } @else {
           <div class="text-ui-dim text-[12px] font-normal italic">
             {{ 'feature.media.miniJukebox.stopped' | transloco }}
@@ -76,6 +80,7 @@
       <button
         type="button"
         class="text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors hover:border-transparent hover:shadow-none [&_.material-icons]:text-[16px]!"
+        [class.hidden]="hasNoTracks()"
         [class.text-ui-accent!]="isDeckOpen()"
         [attr.aria-pressed]="isDeckOpen()"
         (mousedown)="$event.stopPropagation()"
@@ -97,119 +102,138 @@
   </div>
 
   @if (!isMinimized()) {
-    <div class="flex h-5 items-center gap-2 px-3 pt-0.5">
-      <button
-        type="button"
-        class="text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-4.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors hover:border-transparent hover:shadow-none disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[12px]!"
-        [class.text-ui-accent!]="isSeekLocked()"
-        (mousedown)="$event.stopPropagation()"
-        (click)="playback.toggleSeekLock()"
-        [disabled]="!canOperate()"
-        [title]="
-          isSeekLocked()
-            ? ('feature.media.miniJukebox.seekUnlock' | transloco)
-            : ('feature.media.miniJukebox.seekLock' | transloco)
-        "
-        [attr.aria-label]="
-          isSeekLocked()
-            ? ('feature.media.miniJukebox.seekUnlock' | transloco)
-            : ('feature.media.miniJukebox.seekLock' | transloco)
-        "
-      >
-        <i class="material-icons">{{ isSeekLocked() ? 'lock' : 'lock_open' }}</i>
-      </button>
-      <div class="relative flex min-w-0 flex-1 items-center">
-        <input
-          type="range"
-          class="seek-bar m-0 h-5 w-full cursor-pointer appearance-none bg-transparent p-0 [-webkit-appearance:none] disabled:pointer-events-none disabled:cursor-default disabled:opacity-40"
-          [class.pointer-events-none]="isSeekLocked()"
-          [class.cursor-default]="isSeekLocked()"
-          [value]="seekBar.displayProgress() * 100"
-          [style.--seek-progress]="seekBar.displayProgress() * 100 + '%'"
-          min="0"
-          max="100"
-          step="0.1"
-          [disabled]="!canOperate() || !isPlaying()"
-          (input)="seekBar.onInput($event)"
-          (change)="seekBar.onCommit($event)"
-        />
-        @for (mark of cueMarks(); track mark.slot) {
-          <span
-            class="bg-ui-accent pointer-events-none absolute top-0.5 h-1.5 w-0.5 -translate-x-1/2 rounded-full"
-            [style.left.%]="mark.percent"
-            aria-hidden="true"
-            data-testid="mini-jukebox-cue-mark"
-          ></span>
-        }
+    @if (!hasNoTracks()) {
+      <div class="flex h-5 items-center gap-2 px-3 pt-0.5">
+        <button
+          type="button"
+          class="text-ui-dim hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-4.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors hover:border-transparent hover:shadow-none disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[12px]!"
+          [class.text-ui-accent!]="isSeekLocked()"
+          (mousedown)="$event.stopPropagation()"
+          (click)="playback.toggleSeekLock()"
+          [disabled]="!canOperate()"
+          [title]="
+            isSeekLocked()
+              ? ('feature.media.miniJukebox.seekUnlock' | transloco)
+              : ('feature.media.miniJukebox.seekLock' | transloco)
+          "
+          [attr.aria-label]="
+            isSeekLocked()
+              ? ('feature.media.miniJukebox.seekUnlock' | transloco)
+              : ('feature.media.miniJukebox.seekLock' | transloco)
+          "
+        >
+          <i class="material-icons">{{ isSeekLocked() ? 'lock' : 'lock_open' }}</i>
+        </button>
+        <div class="relative flex min-w-0 flex-1 items-center">
+          <input
+            type="range"
+            class="seek-bar m-0 h-5 w-full cursor-pointer appearance-none bg-transparent p-0 [-webkit-appearance:none] disabled:pointer-events-none disabled:cursor-default disabled:opacity-40"
+            [class.pointer-events-none]="isSeekLocked()"
+            [class.cursor-default]="isSeekLocked()"
+            [value]="seekBar.displayProgress() * 100"
+            [style.--seek-progress]="seekBar.displayProgress() * 100 + '%'"
+            min="0"
+            max="100"
+            step="0.1"
+            [disabled]="!canOperate() || !isPlaying()"
+            (input)="seekBar.onInput($event)"
+            (change)="seekBar.onCommit($event)"
+          />
+          @for (mark of cueMarks(); track mark.slot) {
+            <span
+              class="bg-ui-accent pointer-events-none absolute top-0.5 h-1.5 w-0.5 -translate-x-1/2 rounded-full"
+              [style.left.%]="mark.percent"
+              aria-hidden="true"
+              data-testid="mini-jukebox-cue-mark"
+            ></span>
+          }
+        </div>
+        <span class="text-ui-dim w-18 shrink-0 text-right text-[10px] [font-variant-numeric:tabular-nums]">
+          {{ timeDisplay() }}
+        </span>
       </div>
-      <span class="text-ui-dim w-18 shrink-0 text-right text-[10px] [font-variant-numeric:tabular-nums]">
-        {{ timeDisplay() }}
-      </span>
-    </div>
+    }
 
     <div class="docked-column:flex-wrap docked-column:gap-y-1.5 flex items-center gap-0.5 px-2 pt-1 pb-2.5">
-      <button
-        class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-7.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors hover:border-transparent hover:shadow-none disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[20px]!"
-        (click)="playPrev()"
-        [disabled]="!canOperate() || !bgmList().length"
-        [title]="'feature.media.miniJukebox.prev' | transloco"
-      >
-        <i class="material-icons">skip_previous</i>
-      </button>
-      <button
-        class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-7.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors hover:border-transparent hover:shadow-none disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[20px]!"
-        (click)="togglePlayPause()"
-        [disabled]="!canOperate() || (!isPlaying() && !isPaused() && !bgmList().length)"
-        [title]="
-          isPlaying() ? ('feature.media.miniJukebox.pause' | transloco) : ('feature.media.miniJukebox.play' | transloco)
-        "
-        data-testid="mini-jukebox-play-pause"
-      >
-        <i class="material-icons">{{ isPlaying() ? 'pause' : 'play_arrow' }}</i>
-      </button>
-      <button
-        class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-7.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors hover:border-transparent hover:shadow-none disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[20px]!"
-        (click)="playNext()"
-        [disabled]="!canOperate() || !bgmList().length"
-        [title]="'feature.media.miniJukebox.next' | transloco"
-      >
-        <i class="material-icons">skip_next</i>
-      </button>
-      <button
-        class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-7.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors hover:border-transparent hover:shadow-none disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[20px]!"
-        [class.text-ui-accent!]="isShuffled()"
-        (click)="toggleShuffle()"
-        [disabled]="!canChangeModes()"
-        [title]="
-          (isShuffled()
-            ? ('feature.media.miniJukebox.shuffleOn' | transloco)
-            : ('feature.media.miniJukebox.shuffleOff' | transloco)) +
-          (canChangeModes() ? '' : ('feature.media.jukebox.gmOnlySuffix' | transloco))
-        "
-        [attr.aria-pressed]="isShuffled()"
-        data-testid="mini-jukebox-shuffle"
-      >
-        <i class="material-icons">shuffle</i>
-      </button>
-      <button
-        class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-7.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors hover:border-transparent hover:shadow-none disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[20px]!"
-        [class.text-ui-accent!]="repeatMode() !== 'none'"
-        (click)="cycleRepeatMode()"
-        [disabled]="!canChangeModes()"
-        [title]="
-          (repeatMode() === 'one'
-            ? ('feature.media.miniJukebox.repeatOne' | transloco)
-            : repeatMode() === 'all'
-              ? ('feature.media.miniJukebox.repeatAll' | transloco)
-              : ('feature.media.miniJukebox.repeatOff' | transloco)) +
-          (canChangeModes() ? '' : ('feature.media.jukebox.gmOnlySuffix' | transloco))
-        "
-        data-testid="mini-jukebox-repeat"
-      >
-        <i class="material-icons">{{ repeatMode() === 'one' ? 'repeat_one' : 'repeat' }}</i>
-      </button>
+      @if (hasNoTracks()) {
+        @if (canOperate()) {
+          <span class="ml-1 flex shrink-0">
+            <ui-empty-action
+              icon="library_add"
+              [label]="'feature.media.miniJukebox.addTracks' | transloco"
+              [primary]="true"
+              testId="mini-jukebox-add-tracks"
+              (press)="openJukebox()"
+            />
+          </span>
+        }
+      } @else {
+        <button
+          class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-7.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors hover:border-transparent hover:shadow-none disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[20px]!"
+          (click)="playPrev()"
+          [disabled]="!canOperate() || !bgmList().length"
+          [title]="'feature.media.miniJukebox.prev' | transloco"
+        >
+          <i class="material-icons">skip_previous</i>
+        </button>
+        <button
+          class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-7.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors hover:border-transparent hover:shadow-none disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[20px]!"
+          (click)="togglePlayPause()"
+          [disabled]="!canOperate() || (!isPlaying() && !isPaused() && !bgmList().length)"
+          [title]="
+            isPlaying()
+              ? ('feature.media.miniJukebox.pause' | transloco)
+              : ('feature.media.miniJukebox.play' | transloco)
+          "
+          data-testid="mini-jukebox-play-pause"
+        >
+          <i class="material-icons">{{ isPlaying() ? 'pause' : 'play_arrow' }}</i>
+        </button>
+        <button
+          class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-7.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors hover:border-transparent hover:shadow-none disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[20px]!"
+          (click)="playNext()"
+          [disabled]="!canOperate() || !bgmList().length"
+          [title]="'feature.media.miniJukebox.next' | transloco"
+        >
+          <i class="material-icons">skip_next</i>
+        </button>
+        <button
+          class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-7.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors hover:border-transparent hover:shadow-none disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[20px]!"
+          [class.text-ui-accent!]="isShuffled()"
+          (click)="toggleShuffle()"
+          [disabled]="!canChangeModes()"
+          [title]="
+            (isShuffled()
+              ? ('feature.media.miniJukebox.shuffleOn' | transloco)
+              : ('feature.media.miniJukebox.shuffleOff' | transloco)) +
+            (canChangeModes() ? '' : ('feature.media.jukebox.gmOnlySuffix' | transloco))
+          "
+          [attr.aria-pressed]="isShuffled()"
+          data-testid="mini-jukebox-shuffle"
+        >
+          <i class="material-icons">shuffle</i>
+        </button>
+        <button
+          class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-7.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors hover:border-transparent hover:shadow-none disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[20px]!"
+          [class.text-ui-accent!]="repeatMode() !== 'none'"
+          (click)="cycleRepeatMode()"
+          [disabled]="!canChangeModes()"
+          [title]="
+            (repeatMode() === 'one'
+              ? ('feature.media.miniJukebox.repeatOne' | transloco)
+              : repeatMode() === 'all'
+                ? ('feature.media.miniJukebox.repeatAll' | transloco)
+                : ('feature.media.miniJukebox.repeatOff' | transloco)) +
+            (canChangeModes() ? '' : ('feature.media.jukebox.gmOnlySuffix' | transloco))
+          "
+          data-testid="mini-jukebox-repeat"
+        >
+          <i class="material-icons">{{ repeatMode() === 'one' ? 'repeat_one' : 'repeat' }}</i>
+        </button>
+      }
       <div
         class="docked-column:order-last docked-column:basis-full docked-column:px-1.5 flex min-w-0 flex-1 items-center gap-1 pr-1 pl-0.5"
+        [class.justify-end]="hasNoTracks()"
       >
         <i class="material-icons text-ui-dim shrink-0 text-[14px]!">volume_up</i>
         <input
@@ -221,14 +245,16 @@
           step="0.01"
         />
       </div>
-      <button
-        class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-7.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors hover:border-transparent hover:shadow-none disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[20px]!"
-        [class.text-ui-accent!]="isPlaylistOpen()"
-        (click)="togglePlaylist()"
-        [title]="'feature.media.miniJukebox.playlist' | transloco"
-      >
-        <i class="material-icons">queue_music</i>
-      </button>
+      @if (!hasNoTracks()) {
+        <button
+          class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-7.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 transition-colors hover:border-transparent hover:shadow-none disabled:cursor-not-allowed disabled:opacity-30 [&_.material-icons]:text-[20px]!"
+          [class.text-ui-accent!]="isPlaylistOpen()"
+          (click)="togglePlaylist()"
+          [title]="'feature.media.miniJukebox.playlist' | transloco"
+        >
+          <i class="material-icons">queue_music</i>
+        </button>
+      }
     </div>
 
     @if (playback.jingle(); as jingle) {
@@ -266,7 +292,7 @@
       </div>
     }
 
-    @if (isDeckOpen()) {
+    @if (isDeckOpen() && !hasNoTracks()) {
       @defer (on immediate) {
         <dj-deck></dj-deck>
       } @placeholder {
@@ -303,7 +329,7 @@
       </div>
     }
 
-    @if (isPlaylistOpen()) {
+    @if (isPlaylistOpen() && !hasNoTracks()) {
       <div
         class="playlist-dropdown rounded-b-ui-lg border-ui-border-panel bg-ui-elevated max-h-50 overflow-hidden overflow-y-auto border-t border-solid"
       >

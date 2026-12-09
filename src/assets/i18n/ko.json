@@ -960,6 +960,8 @@
       },
       "miniJukebox": {
         "stopped": "— 정지 중 —",
+        "noTracks": "아직 곡이 없습니다",
+        "addTracks": "곡 추가",
         "minimize": "최소화",
         "seekLock": "탐색 바 잠그기",
         "seekUnlock": "탐색 바 잠금 해제",

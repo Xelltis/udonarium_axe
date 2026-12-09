@@ -960,6 +960,8 @@
       },
       "miniJukebox": {
         "stopped": "— 停止中 —",
+        "noTracks": "曲がまだありません",
+        "addTracks": "曲を追加",
         "minimize": "最小化",
         "seekLock": "シークバーをロック",
         "seekUnlock": "シークバーのロック解除",

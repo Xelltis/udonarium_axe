@@ -960,6 +960,8 @@
       },
       "miniJukebox": {
         "stopped": "— Stopped —",
+        "noTracks": "No tracks yet",
+        "addTracks": "Add tracks",
         "minimize": "Minimize",
         "seekLock": "Lock seek bar",
         "seekUnlock": "Unlock seek bar",

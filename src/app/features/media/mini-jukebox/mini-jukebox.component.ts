@@ -31,6 +31,8 @@ import { JukeboxPlaybackService } from '@axe/features/media/jukebox-playback.ser
 import { JukeboxSeekBar } from '@axe/features/media/jukebox-seek-bar';
 import { DjDeckComponent } from '@axe/features/media/mini-jukebox/dj-deck/dj-deck.component';
 import { readDeckOpen, writeDeckOpen } from '@axe/features/media/mini-jukebox/dj-deck-preference';
+import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
@@ -54,6 +56,7 @@ import { TranslocoModule } from '@jsverse/transloco';
     TranslocoModule,
     DjDeckComponent,
     UiEmptyStateComponent,
+    UiEmptyActionComponent,
   ],
 })
 export class MiniJukeboxComponent {
@@ -68,6 +71,7 @@ export class MiniJukeboxComponent {
   protected readonly playback = inject(JukeboxPlaybackService);
   protected readonly backgroundSounds = inject(BackgroundSoundPlaybackService);
   private readonly personalVolumes = inject(PersonalVolumeService);
+  private readonly roomPanels = inject(RoomPanelService);
 
   readonly isPlaylistOpen = signal(false);
   readonly isMinimized = signal(false);
@@ -210,6 +214,20 @@ export class MiniJukeboxComponent {
   readonly bgmList = this.playback.queue;
 
   /**
+   * Whether the room has no track at all: nothing to play through, every playlist empty, and nothing
+   * held or sounding. The player then offers only adding tracks and its volume, in place of controls
+   * that could do nothing; a track merely stopped keeps them, as play still starts it.
+   */
+  readonly hasNoTracks = computed(
+    () =>
+      !this.bgmList().length &&
+      this.playback.playlists().every((playlist) => playlist.count === 0) &&
+      !this.isPlaying() &&
+      !this.isPaused() &&
+      !this.playback.jingle()
+  );
+
+  /**
    * Plays the track before the current one for the whole room, going round to the last, or starts
    * the current one again when it is a few seconds in.
    */
@@ -240,6 +258,11 @@ export class MiniJukeboxComponent {
   /** Moves the room on to the next or previous playlist and starts it. */
   stepPlaylist(direction: 1 | -1) {
     this.playback.stepPlaylist(direction);
+  }
+
+  /** Brings up the jukebox, where tracks are added to the room. */
+  openJukebox() {
+    this.roomPanels.show('jukebox');
   }
 
   /** Opens or closes the track list under the player. */

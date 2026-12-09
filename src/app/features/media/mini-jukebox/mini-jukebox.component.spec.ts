@@ -11,10 +11,12 @@ import { AudioProfile } from '@axe/domain/media/audio-profile';
 import { AUDIO_TAG_BGS, AudioTag } from '@axe/domain/media/audio-tag';
 import { BackgroundSound } from '@axe/domain/media/background-sound';
 import { Jukebox } from '@axe/domain/media/jukebox';
+import { Playlist } from '@axe/domain/media/playlist';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { readDeckOpen } from '@axe/features/media/mini-jukebox/dj-deck-preference';
 import { MiniJukeboxComponent } from '@axe/features/media/mini-jukebox/mini-jukebox.component';
+import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -26,6 +28,14 @@ function addBackgroundSound(identifier: string, name: string): void {
   context['name'] = name;
   AudioStorage.instance.add(audio);
   AudioTag.create(identifier).tag = AUDIO_TAG_BGS;
+}
+
+function addMusic(identifier: string, name: string): void {
+  const audio = AudioFile.createEmpty(identifier, name);
+  const context = (audio as unknown as { context: Record<string, unknown> }).context;
+  context['blob'] = new Blob(['x']);
+  context['url'] = 'blob:x';
+  AudioStorage.instance.add(audio);
 }
 
 describe('MiniJukeboxComponent', () => {
@@ -214,14 +224,6 @@ describe('MiniJukeboxComponent', () => {
     const jingleLine = (): HTMLElement | null =>
       fixture.nativeElement.querySelector('[data-testid="mini-jukebox-jingle"]');
 
-    function addMusic(identifier: string, name: string): void {
-      const audio = AudioFile.createEmpty(identifier, name);
-      const context = (audio as unknown as { context: Record<string, unknown> }).context;
-      context['blob'] = new Blob(['x']);
-      context['url'] = 'blob:x';
-      AudioStorage.instance.add(audio);
-    }
-
     afterEach(() => {
       ObjectStore.instance.get<Jukebox>('Jukebox')?.stop();
     });
@@ -258,6 +260,7 @@ describe('MiniJukeboxComponent', () => {
     const deck = () => (fixture.nativeElement as HTMLElement).querySelector('dj-deck');
 
     it('is closed until opened, then opens under the player and is remembered in this browser', async () => {
+      addMusic('town', 'Town');
       await fixture.whenStable();
       expect(deck()).toBeNull();
       expect(toggle().getAttribute('aria-pressed')).toBe('false');
@@ -273,6 +276,74 @@ describe('MiniJukeboxComponent', () => {
       await fixture.whenStable();
       expect(deck()).toBeNull();
       expect(readDeckOpen()).toBe(false);
+    });
+  });
+
+  describe('with no track in the room', () => {
+    const shown = (testId: string): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector(`[data-testid="${testId}"]`);
+    const seekBar = () => (fixture.nativeElement as HTMLElement).querySelector('.seek-bar');
+    const volume = () =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('input[type="range"][max="1"]');
+
+    beforeEach(() => {
+      PeerCursor.createMyCursor();
+      PeerCursor.myCursor.role = PeerRole.Player;
+    });
+
+    afterEach(() => {
+      for (const playlist of Playlist.all()) if (!playlist.isDefault) playlist.destroy();
+      BackgroundSound.stopAll();
+    });
+
+    it('says so and offers adding tracks in the jukebox beside the volume, in place of controls that do nothing', async () => {
+      const show = vi.spyOn(TestBed.inject(RoomPanelService), 'show').mockImplementation(() => {});
+      await fixture.whenStable();
+
+      expect(shown('mini-jukebox-no-tracks')?.textContent?.trim()).toBe('曲がまだありません');
+      expect(shown('mini-jukebox-play-pause')).toBeNull();
+      expect(shown('mini-jukebox-dj-deck-toggle')?.classList).toContain('hidden');
+      expect(seekBar()).toBeNull();
+      expect(volume()).not.toBeNull();
+
+      shown('mini-jukebox-add-tracks')!.click();
+      expect(show).toHaveBeenCalledWith('jukebox');
+    });
+
+    it('offers a guest, who may add none, only the volume', async () => {
+      PeerCursor.myCursor.role = PeerRole.Guest;
+      await fixture.whenStable();
+
+      expect(shown('mini-jukebox-no-tracks')).not.toBeNull();
+      expect(shown('mini-jukebox-add-tracks')).toBeNull();
+      expect(volume()).not.toBeNull();
+    });
+
+    it('still names the background sounds playing', async () => {
+      addBackgroundSound('rain', 'Rain');
+      BackgroundSound.start('rain');
+      await fixture.whenStable();
+
+      expect(shown('mini-jukebox-no-tracks')).not.toBeNull();
+      expect(line()?.textContent).toContain('Rain');
+    });
+
+    it('keeps every control for a track merely stopped, which play starts again', async () => {
+      addMusic('town', 'Town');
+      await fixture.whenStable();
+
+      expect(shown('mini-jukebox-no-tracks')).toBeNull();
+      expect(shown('mini-jukebox-add-tracks')).toBeNull();
+      expect((shown('mini-jukebox-play-pause') as HTMLButtonElement).disabled).toBe(false);
+      expect(seekBar()).not.toBeNull();
+    });
+
+    it('keeps the controls while a playlist lists tracks, which may yet arrive or be switched to', async () => {
+      Playlist.create('Battle', ['not-here-yet']);
+      await fixture.whenStable();
+
+      expect(shown('mini-jukebox-no-tracks')).toBeNull();
+      expect(shown('mini-jukebox-play-pause')).not.toBeNull();
     });
   });
 
