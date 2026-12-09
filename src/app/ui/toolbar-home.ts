@@ -115,6 +115,7 @@ export class ToolbarHome {
   private heldTop: number | null = null;
   private held = false;
   private slack = PRESS_SLACK_PX;
+  private followed: HTMLElement | null = null;
 
   constructor(
     private readonly range: () => TableRange,
@@ -203,7 +204,9 @@ export class ToolbarHome {
    * put in the middle again once the font is there, unless a hand has moved it since.
    *
    * It is called for each element the toolbar is drawn as: one brought back after being taken off
-   * the screen is settled where the toolbar was put, in no hand.
+   * the screen is settled where the toolbar was put, in no hand. Called again for the same element,
+   * as the room it has changes, a hand holding it keeps it, as one pulling it off a band at the top,
+   * which goes as it is pulled off, still does.
    */
   follow(element: HTMLElement): () => void {
     const settle = () => this.settle(element);
@@ -212,7 +215,8 @@ export class ToolbarHome {
       this.settle(element);
     };
     const fonts = (document as Partial<Document>).fonts;
-    this.held = false;
+    if (element !== this.followed) this.held = false;
+    this.followed = element;
     const watcher = new MutationObserver(settle);
     watcher.observe(element, { childList: true, characterData: true, subtree: true });
     window.addEventListener('resize', settle);

@@ -154,6 +154,34 @@ describe('ToolbarHome', () => {
     expect(element.style.left).toBe('40px');
   });
 
+  it('keeps a hand holding a toolbar followed again as the room it has changes, and takes where it was let go', () => {
+    const home = new ToolbarHome(wholeWindow);
+    const element = bar(1000);
+    stops.push(home.follow(element));
+
+    home.hold(element, new Event('mousedown'));
+    stops.push(home.follow(element));
+    element.style.left = '40px';
+    element.style.top = '300px';
+    home.release(element);
+
+    expect([element.style.left, element.style.top]).toEqual(['40px', '300px']);
+  });
+
+  it('lets go of a toolbar drawn as another element, which is settled where it was put', () => {
+    const home = new ToolbarHome(wholeWindow);
+    const first = bar(1000);
+    stops.push(home.follow(first));
+    home.hold(first, new Event('mousedown'));
+
+    const again = bar(1000);
+    stops.push(home.follow(again));
+    again.style.left = '40px';
+    home.release(again);
+
+    expect(again.style.left).toBe('220px');
+  });
+
   it('draws a toolbar let go against the edge in from it as it is let go', () => {
     const { home, element } = put(206, 1000);
 
