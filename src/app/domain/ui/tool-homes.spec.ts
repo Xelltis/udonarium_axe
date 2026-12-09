@@ -88,11 +88,10 @@ describe('the home edges open to a tool as it first comes', () => {
     for (const side of DOCK_SIDES) expect(homeOpenAt({ side, slot: 0 }, { panels: {}, tools: {} })).toBe(true);
   });
 
-  it('take a tool down a column a panel is docked in, and not across a band one is', () => {
-    expect(homeOpenAt({ side: 'right', slot: 0 }, panelAt('right'))).toBe(true);
-    expect(homeOpenAt({ side: 'left', slot: 0 }, panelAt('left'))).toBe(true);
+  it('take a tool nowhere a panel is docked, down a column or across a band', () => {
+    expect(homeOpenAt({ side: 'right', slot: 0 }, panelAt('right'))).toBe(false);
     expect(homeOpenAt({ side: 'top', slot: 0 }, panelAt('top'))).toBe(false);
-    expect(homeOpenAt({ side: 'bottom', slot: 0 }, panelAt('bottom'))).toBe(false);
     expect(homeOpenAt({ side: 'bottom', slot: 0 }, panelAt('top'))).toBe(true);
+    expect(homeOpenAt({ side: 'left', slot: 0 }, panelAt('right'))).toBe(true);
   });
 });
