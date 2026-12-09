@@ -1,9 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { GUEST_PERSONA, VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
+import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
 import { NpcBarService } from '@axe/application/ui/npc-bar.service';
 import { PanelService } from '@axe/application/ui/panel.service';
@@ -29,10 +31,14 @@ import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 describe('GmToolbarComponent', () => {
   let component: GmToolbarComponent;
   let fixture: ComponentFixture<GmToolbarComponent>;
-  let panelStub: { open: ReturnType<typeof vi.fn>; openLazy: ReturnType<typeof vi.fn> };
+  let panelStub: {
+    open: ReturnType<typeof vi.fn>;
+    openLazy: ReturnType<typeof vi.fn>;
+    standingPanels: () => readonly PanelService[];
+  };
 
   beforeEach(async () => {
-    panelStub = { open: vi.fn(), openLazy: vi.fn() };
+    panelStub = { open: vi.fn(), openLazy: vi.fn(), standingPanels: () => [] };
     await TestBed.configureTestingModule({
       imports: [GmToolbarComponent],
       providers: [...TEST_PROVIDERS],
@@ -284,6 +290,28 @@ describe('GmToolbarComponent', () => {
     press('folder_shared');
 
     expect(open).toHaveBeenCalledWith('inventory');
+  });
+
+  it('presses the inventory’s button, or opens one more with Shift held or from the button’s menu', () => {
+    const roomPanels = TestBed.inject(RoomPanelService);
+    const pressed = vi.spyOn(roomPanels, 'press').mockImplementation(() => undefined);
+    PeerCursor.myCursor ??= Object.assign(new PeerCursor('me'), { role: PeerRole.GameMaster });
+    fixture.detectChanges();
+    const button = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('ui-icon-button button')).find(
+      (held) => held.querySelector('i')?.textContent?.trim() === 'folder_shared'
+    )!;
+
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }));
+    expect(pressed).toHaveBeenLastCalledWith('inventory', { another: true });
+
+    const offered: { name: string; action?: () => void }[] = [];
+    vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(((
+      _point: unknown,
+      actions: { name: string; action?: () => void }[]
+    ) => offered.push(...actions)) as never);
+    vi.spyOn(TestBed.inject(PointerDeviceService), 'isAllowedToOpenContextMenu', 'get').mockReturnValue(true);
+    button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    expect(offered.map((action) => action.name)).toEqual(['もう1枚開く（Shift＋クリック）', 'ホットバーに入れる']);
   });
 
   it('opens and closes the non-player bar', () => {

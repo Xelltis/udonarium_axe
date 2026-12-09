@@ -29,6 +29,7 @@ import { ToolbarSceneService } from '@axe/application/ui/toolbar-scene.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { isShiftHeld } from '@axe/core/util/dom-node';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { menuLabelHead, sceneSurfaceOf } from '@axe/domain/ui/menu-command';
@@ -39,6 +40,7 @@ import {
 } from '@axe/features/gm-tools/gm-toolbar/first-person-share-choices';
 import { NpcBarComponent } from '@axe/features/gm-tools/npc-bar/npc-bar.component';
 import { MenuCommandService, MenuEntryView } from '@axe/features/menu/menu-command.service';
+import { MenuEntryMenuService } from '@axe/features/menu/menu-entry-menu.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiButtonGuideComponent } from '@axe/ui/components/button-guide/button-guide.component';
 import { UiIconButtonComponent } from '@axe/ui/components/icon-button/icon-button.component';
@@ -220,6 +222,7 @@ export class GmToolbarComponent {
   }
 
   private readonly menuCommands = inject(MenuCommandService);
+  private readonly entryMenu = inject(MenuEntryMenuService);
   private readonly menuLayouts = inject(MenuLayoutService);
   private readonly scenes = inject(ToolbarSceneService);
 
@@ -270,8 +273,13 @@ export class GmToolbarComponent {
     return entry.prefixKey ? `${this.t(entry.prefixKey)}: ${name}` : name;
   }
 
-  protected press(entry: MenuEntryView): void {
-    this.menuCommands.run(entry.command);
+  protected press(entry: MenuEntryView, event?: Event): void {
+    this.menuCommands.run(entry.command, { another: isShiftHeld(event) });
+  }
+
+  /** Opens the menu of a button on a right-click, as the menu's own buttons do (see `MenuEntryMenuService`). */
+  protected openEntryMenu(event: MouseEvent, entry: MenuEntryView): void {
+    this.entryMenu.open(event, entry.command, this.entryLabel(entry));
   }
 
   protected togglePersona(): void {

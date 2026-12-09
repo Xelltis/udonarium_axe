@@ -122,3 +122,11 @@ export function isMouseEvent(value: unknown): value is MouseEvent {
 export function isPointerEvent(value: unknown): value is PointerEvent {
   return isMouseEvent(value) && typeof (value as { pointerType?: unknown }).pointerType === 'string';
 }
+
+/**
+ * Whether Shift was held through a press, by the pointer or by a key, of any window; no press, or
+ * one that tells nothing of the keys held, holds none.
+ */
+export function isShiftHeld(event: Event | null | undefined): boolean {
+  return (event as { shiftKey?: unknown } | null | undefined)?.shiftKey === true;
+}

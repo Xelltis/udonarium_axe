@@ -8,6 +8,7 @@ import { PANEL_LEAST_HEIGHT_PX, PanelOption, PanelService } from '@axe/applicati
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { Logger } from '@axe/core/logging/logger';
 import { browserLocalStorage } from '@axe/core/storage/local-preference';
+import { type PanelCopyStand, type PanelPress, panelPress } from '@axe/domain/ui/panel-press';
 import {
   panelLabelKey,
   RoomPanelName,
@@ -99,6 +100,12 @@ interface RoomPanel {
   option: PanelOption;
 }
 
+/** How a press on the button of one of the room's panels asks for it (see `RoomPanelService.press`). */
+export interface PanelPressWay {
+  /** Whether one more is asked for beside those standing, as with Shift held. */
+  readonly another?: boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class RoomPanelService {
   private readonly panelService = inject(PanelService);
@@ -142,6 +149,123 @@ export class RoomPanelService {
     const { panel, half } = roomPanelNamed(name);
     if (half) this.aiLinkView.show(half);
     return panel;
+  }
+
+  /**
+   * Presses the button of one of the room's panels, as a toolbar, the menu, a hotbar slot or a key
+   * does (see `panelPress`): opens it where none stands by its name, brings forward one standing out
+   * of sight or behind other panels, and closes the one in front. One standing only in a window of
+   * its own has that window brought forward instead. A name that means a half of a panel shows that
+   * half where the panel stands in front showing the other.
+   *
+   * Asked for `another`, a panel that may stand several at a time opens one more beside those
+   * standing; one that stands one at a time is pressed as ever, a second of it being none.
+   */
+  press(name: RoomPanelName, way: PanelPressWay = {}): void {
+    const { panel, half } = roomPanelNamed(name);
+    if (way.another && this.mayOpenAnother(name)) {
+      this.open(name);
+      return;
+    }
+    const copies = this.copiesOf(panel);
+    const pressed = this.pressOn(copies);
+    if (pressed.kind === 'close' && half && this.aiLinkView.tab() !== half) {
+      this.aiLinkView.show(half);
+      return;
+    }
+    this.carryOut(name, copies, pressed);
+  }
+
+  /**
+   * Has one of the room's panels seen: brings forward one standing by its name, out of sight or
+   * not, or the window of its own it stands in, and opens it where none stands. For what sends the
+   * reader to a panel, which is never to close it.
+   */
+  show(name: RoomPanelName): void {
+    const copies = this.copiesOf(roomPanelNamed(name).panel);
+    const pressed = this.pressOn(copies);
+    this.carryOut(name, copies, pressed.kind === 'close' ? { kind: 'forward', copy: pressed.copy } : pressed);
+  }
+
+  /**
+   * Whether one of the room's panels stands by its name, on the table or in a window of its own.
+   * Read as a signal, it follows panels as they come and go.
+   */
+  isStanding(name: RoomPanelName): boolean {
+    return this.copiesOf(roomPanelNamed(name).panel).length > 0;
+  }
+
+  /** What a press does to the copies of a panel standing, as each stands now (see `panelPress`). */
+  private pressOn(copies: readonly PanelService[]): PanelPress {
+    return panelPress(
+      copies.map((copy) => this.standOf(copy)),
+      this.frontOrder()
+    );
+  }
+
+  private carryOut(name: RoomPanelName, copies: readonly PanelService[], pressed: PanelPress): void {
+    switch (pressed.kind) {
+      case 'open':
+        this.open(name);
+        return;
+      case 'focusAway':
+        copies[pressed.copy].standingFrame?.frameDocument().defaultView?.focus();
+        return;
+      case 'forward':
+        this.turnedTo(name);
+        copies[pressed.copy].bringForward();
+        return;
+      case 'close':
+        copies[pressed.copy].close();
+        return;
+    }
+  }
+
+  /** Whether one of the room's panels may stand several at a time, so that one more can be opened beside those standing. */
+  mayOpenAnother(name: RoomPanelName): boolean {
+    return this.panelOf(roomPanelNamed(name).panel).option.single === undefined;
+  }
+
+  /**
+   * The panels standing that were opened by a name, in the order they were opened; a panel opened
+   * with something of its own to set up is known by no name, and is none of them.
+   */
+  private copiesOf(name: StandingRoomPanelName): readonly PanelService[] {
+    return this.panelService.standingPanels().filter((panel) => panel.reopenName === name);
+  }
+
+  /** How a panel stands, as pressing its button reads it. */
+  private standOf(panel: PanelService): PanelCopyStand {
+    const frame = panel.standingFrame;
+    const docking = frame?.docking() ?? null;
+    return {
+      away: frame !== null && frame.frameDocument() !== this.document,
+      frontTab: frame?.frontPanel() === panel,
+      folded: frame?.isFolded() ?? false,
+      docked: docking !== null,
+      stowed: docking !== null && this.dock.isStowed(docking.spot.side),
+      order: frame?.stackOrder() ?? 0,
+    };
+  }
+
+  /**
+   * Where the floating panel in front of all the others on the table stands among them. A panel
+   * kept on a layer of its own, as a cut-in, or drawn with no frame or not at all, takes no turn
+   * among them and is left out.
+   */
+  private frontOrder(): number {
+    const frames = new Set(
+      this.panelService
+        .standingPanels()
+        .filter((panel) => !panel.layer && !panel.isCutIn && !panel.invisible && !panel.frameless && !panel.isGhost())
+        .map((panel) => panel.standingFrame)
+    );
+    let front = Number.NEGATIVE_INFINITY;
+    for (const frame of frames) {
+      if (!frame || frame.docking() || frame.frameDocument() !== this.document) continue;
+      front = Math.max(front, frame.stackOrder());
+    }
+    return front;
   }
 
   /**

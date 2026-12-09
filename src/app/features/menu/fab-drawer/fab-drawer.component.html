@@ -86,7 +86,7 @@
                   class="bg-ui-elevated border-ui-border-panel text-ui-text hover:border-ui-accent hover:text-ui-accent rounded-ui shadow-ui-sm flex cursor-pointer items-center gap-1 border border-solid px-2 py-0.5 text-[11px]/4 transition-colors disabled:cursor-default disabled:opacity-45 [&_i]:text-[15px]!"
                   data-testid="button-guide-entry"
                   [disabled]="entry.disabled"
-                  (click)="$event.stopPropagation(); chooseFromFabSubmenu(entry)"
+                  (click)="$event.stopPropagation(); chooseFromFabSubmenu(entry, $event)"
                 >
                   @if (entry.text) {
                     <span class="font-semibold">{{ entry.text }}</span>
@@ -133,7 +133,7 @@
               [disabled]="entry.disabled"
               [testId]="entry.testId"
               [spot]="spotOf(entry)"
-              (press)="chooseFromFabSubmenu(entry)"
+              (press)="chooseFromFabSubmenu(entry, $event)"
               (contextMenuRequest)="onFabEntryContextMenu($event, entry)"
             />
           }

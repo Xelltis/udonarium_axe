@@ -15,7 +15,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { RoomFilesService } from '@axe/application/file/room-files.service';
-import { HotbarFillService } from '@axe/application/hotbar/hotbar-fill.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
@@ -27,10 +26,9 @@ import { MenuRecentService } from '@axe/application/ui/menu-recent.service';
 import { MenuStateService } from '@axe/application/ui/menu-state.service';
 import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { WIDGET_FAB } from '@axe/application/ui/widget-place';
-import { isHtmlElement } from '@axe/core/util/dom-node';
-import { emptyHotbarSlotDraft } from '@axe/domain/hotbar/hotbar-draft';
+import { isHtmlElement, isShiftHeld } from '@axe/core/util/dom-node';
 import { FeatureSection } from '@axe/domain/ui/feature-catalog';
-import { MENU_SURFACES, MenuCommand } from '@axe/domain/ui/menu-command';
+import { MENU_SURFACES } from '@axe/domain/ui/menu-command';
 import { spotKeyOf } from '@axe/domain/ui/place-spotlight';
 import {
   isMenuGroupView,
@@ -39,7 +37,8 @@ import {
   MenuGroupView,
   MenuNodeView,
 } from '@axe/features/menu/menu-command.service';
-import { MenuSheetComponent } from '@axe/features/menu/menu-sheet/menu-sheet.component';
+import { MenuEntryMenuService } from '@axe/features/menu/menu-entry-menu.service';
+import { MenuSheetComponent, type MenuSheetEntryPress } from '@axe/features/menu/menu-sheet/menu-sheet.component';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiFabSubmenuComponent } from '@axe/ui/components/fab-submenu/fab-submenu.component';
 import { UiFabSubmenuButtonComponent } from '@axe/ui/components/fab-submenu/fab-submenu-button.component';
@@ -109,7 +108,7 @@ export class FabDrawerComponent {
   private readonly contextMenuService = inject(ContextMenuService);
   private readonly pointers = inject(PointerDeviceService);
   private readonly confirm = inject(ConfirmService);
-  private readonly hotbarFill = inject(HotbarFillService);
+  private readonly entryMenu = inject(MenuEntryMenuService);
   protected readonly roomFiles = inject(RoomFilesService);
   private readonly spotlight = inject(PlaceSpotlightService);
   private readonly injector = inject(Injector);
@@ -339,9 +338,9 @@ export class FabDrawerComponent {
    * Does what an entry pressed in the sheet is for. The sheet then puts itself away, unless this
    * seat has it stay out or the entry is a switch pressed in turn to see each choice.
    */
-  protected chooseFromSheet(entry: MenuEntryView): void {
+  protected chooseFromSheet({ entry, event }: MenuSheetEntryPress): void {
     if (entry.disabled) return;
-    this.menuCommands.run(entry.command);
+    this.menuCommands.run(entry.command, { another: event.shiftKey });
     if (!this.menuState.pinned() && !entry.command.stays) this.fabOpen.set(false);
   }
 
@@ -499,7 +498,7 @@ export class FabDrawerComponent {
     if (isMenuGroupView(node)) {
       this.guide.hide();
       this.toggleFabSubmenu(node.id, event);
-    } else this.chooseFromFabSubmenu(node);
+    } else this.chooseFromFabSubmenu(node, event);
   }
 
   /**
@@ -523,33 +522,19 @@ export class FabDrawerComponent {
    * Does what an entry is for, and closes the menu it was in behind it, unless the entry is a
    * switch of this seat's own that is pressed in turn to see each choice.
    */
-  protected chooseFromFabSubmenu(entry: MenuEntryView): void {
+  protected chooseFromFabSubmenu(entry: MenuEntryView, event?: Event): void {
     if (entry.disabled) return;
     if (!entry.command.stays) this.closeFabSubmenu();
-    this.menuCommands.run(entry.command);
+    this.menuCommands.run(entry.command, { another: isShiftHeld(event) });
   }
 
   /**
-   * Offers to put an entry of the drawer on the hotbar, where a key presses it.
-   *
-   * An entry that draws a menu of its own has nothing a slot could press, so it offers nothing and
-   * the browser's own menu is left alone.
+   * Opens the menu of an entry on a right-click, as every button of the menu and of the toolbars
+   * does (see `MenuEntryMenuService`). An entry that draws a menu of its own offers none, and the
+   * browser's own menu is left alone.
    */
   protected onFabEntryContextMenu(event: MouseEvent, entry: MenuEntryView): void {
-    if (entry.command.action.kind === 'custom' || !this.pointers.isAllowedToOpenContextMenu) return;
-    event.preventDefault();
-    event.stopPropagation();
-    this.contextMenuService.open(
-      this.pointers.pointers[0],
-      [{ name: this.t('feature.hotbar.menu.fillFromHere'), action: () => this.putOnHotbar(entry.command) }],
-      this.fabNodeLabel(entry)
-    );
-  }
-
-  private putOnHotbar(command: MenuCommand): void {
-    const draft = emptyHotbarSlotDraft('menu');
-    draft.payload = { kind: 'menu', command: command.key };
-    this.hotbarFill.fill(draft);
+    this.entryMenu.open(event, entry.command, this.fabNodeLabel(entry));
   }
 
   /**

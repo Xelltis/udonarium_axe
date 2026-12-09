@@ -433,6 +433,151 @@ describe('RoomPanelService', () => {
       await vi.waitFor(() => expect(opened).toEqual(['second']));
     });
   });
+
+  describe('pressing the button of a panel', () => {
+    interface StandIn {
+      readonly panel: PanelService;
+      readonly close: ReturnType<typeof vi.fn>;
+      readonly bringForward: ReturnType<typeof vi.fn>;
+      readonly focus: ReturnType<typeof vi.fn>;
+    }
+
+    let standing: PanelService[];
+
+    /** A panel standing by a name, floating at an order among the others unless told otherwise. */
+    function stand(
+      name: string,
+      how: { order?: number; folded?: boolean; docked?: boolean; away?: boolean; cutIn?: boolean } = {}
+    ): StandIn {
+      const close = vi.fn();
+      const bringForward = vi.fn();
+      const focus = vi.fn();
+      const away = { defaultView: { focus } } as unknown as Document;
+      const panel = {
+        reopenName: name,
+        layer: 0,
+        isCutIn: how.cutIn ?? false,
+        invisible: false,
+        frameless: false,
+        isGhost: () => false,
+        close,
+        bringForward,
+      } as unknown as PanelService;
+      const frame = {
+        docking: () =>
+          how.docked ? { spot: { side: 'left' }, before: { left: 0, top: 0, width: 0, height: 0 } } : null,
+        frontPanel: () => panel,
+        isFolded: () => how.folded ?? false,
+        stackOrder: () => how.order ?? 0,
+        frameDocument: () => (how.away ? away : document),
+      };
+      (panel as unknown as { standingFrame: unknown }).standingFrame = frame;
+      standing.push(panel);
+      return { panel, close, bringForward, focus };
+    }
+
+    beforeEach(() => {
+      standing = [];
+      const panels = TestBed.inject(PanelService) as unknown as Record<string, unknown>;
+      panels['standingPanels'] = () => standing;
+      panels['hasSingle'] = () => false;
+    });
+
+    it('opens the panel where none stands by its name', () => {
+      service.press('inventory');
+
+      expect(openLazy).toHaveBeenCalledTimes(1);
+      expect(option().reopenAs).toBe('inventory');
+    });
+
+    it('closes the panel standing in front of the others', () => {
+      stand('chatWindow', { order: 3 });
+      const inventory = stand('inventory', { order: 5 });
+
+      service.press('inventory');
+
+      expect(inventory.close).toHaveBeenCalled();
+      expect(openLazy).not.toHaveBeenCalled();
+    });
+
+    it('brings forward the panel standing behind another, or folded to its bar, rather than opening another', () => {
+      const inventory = stand('inventory', { order: 3, folded: true });
+      stand('chatWindow', { order: 5 });
+
+      service.press('inventory');
+
+      expect(inventory.bringForward).toHaveBeenCalled();
+      expect(inventory.close).not.toHaveBeenCalled();
+      expect(openLazy).not.toHaveBeenCalled();
+    });
+
+    it('takes no cut-in for a panel in front of the one pressed', () => {
+      const inventory = stand('inventory', { order: 3 });
+      stand('', { order: 9, cutIn: true });
+
+      service.press('inventory');
+
+      expect(inventory.close).toHaveBeenCalled();
+    });
+
+    it('brings forward the window of its own a panel stands in, rather than opening it again on the table', () => {
+      const inventory = stand('inventory', { away: true });
+
+      service.press('inventory');
+
+      expect(inventory.focus).toHaveBeenCalled();
+      expect(openLazy).not.toHaveBeenCalled();
+    });
+
+    it('opens one more beside the one standing with Shift held, for a panel that may stand several at a time', () => {
+      const inventory = stand('inventory', { order: 5 });
+
+      service.press('inventory', { another: true });
+
+      expect(openLazy).toHaveBeenCalledTimes(1);
+      expect(inventory.close).not.toHaveBeenCalled();
+    });
+
+    it('presses one that stands one at a time as ever with Shift held, as there is no second of it', () => {
+      const guide = stand('featureGuide', { order: 5 });
+
+      service.press('featureGuide', { another: true });
+
+      expect(guide.close).toHaveBeenCalled();
+      expect(openLazy).not.toHaveBeenCalled();
+      expect(service.mayOpenAnother('featureGuide')).toBe(false);
+      expect(service.mayOpenAnother('inventory')).toBe(true);
+    });
+
+    it('turns the AI link panel standing in front to the half its former name meant, rather than closing it', () => {
+      const view = TestBed.inject(AiLinkViewService);
+      const link = stand('aiLink', { order: 5 });
+
+      service.press('aiGm');
+      expect(view.tab()).toBe('gm');
+      expect(link.close).not.toHaveBeenCalled();
+
+      service.press('aiGm');
+      expect(link.close).toHaveBeenCalled();
+    });
+
+    it('shows a panel it is sent to without ever closing it', () => {
+      const inventory = stand('inventory', { order: 5 });
+
+      service.show('inventory');
+      expect(inventory.bringForward).toHaveBeenCalled();
+      expect(inventory.close).not.toHaveBeenCalled();
+
+      service.show('jukebox');
+      expect(openLazy).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells whether a panel stands by its name', () => {
+      expect(service.isStanding('inventory')).toBe(false);
+      stand('inventory');
+      expect(service.isStanding('inventory')).toBe(true);
+    });
+  });
 });
 
 describe('where the guide to the features opens with the room', () => {

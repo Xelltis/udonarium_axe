@@ -11,6 +11,12 @@ export interface MenuSheetEntryMenu {
   readonly entry: MenuEntryView;
 }
 
+/** An entry of the sheet pressed, with the press, for the keys held as it was. */
+export interface MenuSheetEntryPress {
+  readonly event: MouseEvent;
+  readonly entry: MenuEntryView;
+}
+
 /**
  * The menu as a sheet that names everything on it: the way to the search for a feature, what was
  * used last, the menu this seat has arranged, and every feature by the scene it is used in.
@@ -40,7 +46,7 @@ export class MenuSheetComponent {
   /** What an entry or a small menu is called just now. */
   readonly labelOf = input.required<(node: MenuNodeView) => string>();
 
-  readonly press = output<MenuEntryView>();
+  readonly press = output<MenuSheetEntryPress>();
   readonly groupToggle = output<string>();
   readonly entryMenu = output<MenuSheetEntryMenu>();
   readonly searchRequest = output<void>();

@@ -28,6 +28,7 @@ import { ToolbarSceneService } from '@axe/application/ui/toolbar-scene.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { isShiftHeld } from '@axe/core/util/dom-node';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { isOwnedByUser } from '@axe/domain/character/owned-characters';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
@@ -37,6 +38,7 @@ import type { SolidKind } from '@axe/domain/tabletop/solid/solid-kind';
 import { menuLabelHead, sceneSurfaceOf } from '@axe/domain/ui/menu-command';
 import { spotKeyOf } from '@axe/domain/ui/place-spotlight';
 import { MenuCommandService, MenuEntryView } from '@axe/features/menu/menu-command.service';
+import { MenuEntryMenuService } from '@axe/features/menu/menu-entry-menu.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiButtonGuideComponent } from '@axe/ui/components/button-guide/button-guide.component';
@@ -84,6 +86,7 @@ export class PlToolbarComponent {
   private readonly t = inject(TRANSLATE_FN);
 
   private readonly menuCommands = inject(MenuCommandService);
+  private readonly entryMenu = inject(MenuEntryMenuService);
   private readonly menuLayouts = inject(MenuLayoutService);
   private readonly scenes = inject(ToolbarSceneService);
 
@@ -134,8 +137,13 @@ export class PlToolbarComponent {
     return entry.prefixKey ? `${this.t(entry.prefixKey)}: ${name}` : name;
   }
 
-  protected press(entry: MenuEntryView): void {
-    this.menuCommands.run(entry.command);
+  protected press(entry: MenuEntryView, event?: Event): void {
+    this.menuCommands.run(entry.command, { another: isShiftHeld(event) });
+  }
+
+  /** Opens the menu of a button on a right-click, as the menu's own buttons do (see `MenuEntryMenuService`). */
+  protected openEntryMenu(event: MouseEvent, entry: MenuEntryView): void {
+    this.entryMenu.open(event, entry.command, this.entryLabel(entry));
   }
 
   protected readonly firstPersonOpen = signal(false);

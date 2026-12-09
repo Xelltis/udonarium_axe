@@ -51,7 +51,7 @@ import {
 } from '@axe/domain/ui/menu-command';
 import { isMenuGroup, MenuLayout, MenuNode } from '@axe/domain/ui/menu-layout';
 import { nextViewMode, viewModeIcon, viewModeLabelKey } from '@axe/domain/ui/view-mode';
-import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { type PanelPressWay, RoomPanelService } from '@axe/features/panels/room-panel.service';
 import type { Table3dQualitySetting } from '@axe/infrastructure/table-3d/table-3d-quality';
 
 const THEME_ICONS: Readonly<Record<Theme, string>> = {
@@ -476,6 +476,11 @@ export class MenuCommandService {
     }
   }
 
+  /** Whether the command opens a panel that may stand several at a time, so that it can open one more (see `run`). */
+  opensAnother(command: MenuCommand): boolean {
+    return command.action.kind === 'panel' && this.roomPanels.mayOpenAnother(command.action.panel);
+  }
+
   /** Whether the command cannot be pressed just now. */
   disabledOf(command: MenuCommand): boolean {
     const action = command.action;
@@ -523,31 +528,33 @@ export class MenuCommandService {
   }
 
   /**
-   * Does what the command is for.
+   * Does what the command is for. A command that opens a panel presses the panel's button (see
+   * `RoomPanelService.press`): opens it, brings it forward or closes it, or opens one more as `way`
+   * asks.
    *
    * The role is asked again here rather than trusted from whoever drew the button, since an
    * arrangement is stored on the screen it belongs to and a stored name proves nothing. Whatever
    * runs puts the guide to the buttons away, since it was read to find what to press, bar the one
    * that brings it out.
    */
-  run(command: MenuCommand): MenuRunResult {
+  run(command: MenuCommand, way: PanelPressWay = {}): MenuRunResult {
     if (!this.offers(command)) return 'notOffered';
     if (!this.isAvailable(command)) return 'unavailable';
 
     const action = command.action;
     if (action.kind !== 'act' || action.act !== 'buttonGuide') this.buttonGuide.hide();
-    const result = this.carryOut(command);
+    const result = this.carryOut(command, way);
     // What was used last is offered again at the top of the menu: what opens or does something,
     // not a setting of this seat's that is pressed in turn through its choices.
     if (result === 'done' && !command.stays) this.recent.note(command.key);
     return result;
   }
 
-  private carryOut(command: MenuCommand): MenuRunResult {
+  private carryOut(command: MenuCommand, way: PanelPressWay): MenuRunResult {
     const action = command.action;
     switch (action.kind) {
       case 'panel':
-        this.roomPanels.open(action.panel);
+        this.roomPanels.press(action.panel, way);
         return 'done';
       case 'toggle':
         this.toggle(action.toggle);

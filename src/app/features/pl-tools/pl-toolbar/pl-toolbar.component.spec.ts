@@ -35,11 +35,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 describe('PlToolbarComponent', () => {
   let component: PlToolbarComponent;
   let fixture: ComponentFixture<PlToolbarComponent>;
-  let panelStub: { open: ReturnType<typeof vi.fn>; openLazy: ReturnType<typeof vi.fn> };
+  let panelStub: {
+    open: ReturnType<typeof vi.fn>;
+    openLazy: ReturnType<typeof vi.fn>;
+    standingPanels: () => readonly PanelService[];
+  };
   let objectChange: ObjectChangeService;
 
   beforeEach(async () => {
-    panelStub = { open: vi.fn(), openLazy: vi.fn() };
+    panelStub = { open: vi.fn(), openLazy: vi.fn(), standingPanels: () => [] };
     await TestBed.configureTestingModule({
       imports: [PlToolbarComponent],
       providers: [...TEST_PROVIDERS],

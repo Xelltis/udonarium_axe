@@ -201,7 +201,8 @@
               [testId]="entry.testId"
               [spot]="spotOf(entry)"
               [text]="nameOf(entry)"
-              (press)="press(entry)"
+              (press)="press(entry, $event)"
+              (contextmenu)="openEntryMenu($event, entry)"
             />
           }
         }

@@ -8,6 +8,7 @@ import {
   isHtmlTag,
   isMouseEvent,
   isPointerEvent,
+  isShiftHeld,
   isSvgElement,
   putCaretAtEnd,
   viewSizeOf,
@@ -86,6 +87,14 @@ describe('telling what an event is', () => {
       expect(isMouseEvent(value)).toBe(false);
       expect(isPointerEvent(value)).toBe(false);
     }
+  });
+
+  it('tells Shift held through a press by the pointer or by a key, and none held through anything else', () => {
+    expect(isShiftHeld(new MouseEvent('click', { shiftKey: true }))).toBe(true);
+    expect(isShiftHeld(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true }))).toBe(true);
+    expect(isShiftHeld(new MouseEvent('click'))).toBe(false);
+    expect(isShiftHeld(new Event('input'))).toBe(false);
+    expect(isShiftHeld(undefined)).toBe(false);
   });
 });
 
