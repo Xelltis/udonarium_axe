@@ -300,14 +300,17 @@ body {
 /* A tool docked at an edge of the screen stands behind the panels that float, on the layer of docked panels
    (Z_DOCKED_PANEL), and comes back to the layer it floats on while it holds the focus or has a list out of
    its own box (TOOL_LIST_ATTRIBUTE), so that what it opens is seen in front of them: a tool of the table
-   gives the focus back once it is pressed, the list it opened staying out. ToolDockDirective marks it, and
-   keeps that layer in --axe-tool-layer. Both win over the layer the tool's own style binds. */
+   gives the focus back once it is pressed, the list it opened staying out. So does every docked tool while
+   the guide to the buttons is out (BUTTON_GUIDE_OUT_ATTRIBUTE), for the names it writes to be read.
+   ToolDockDirective marks it, and keeps that layer in --axe-tool-layer. Both win over the layer the tool's
+   own style binds. */
 [data-docked-tool] {
   z-index: 0 !important;
 }
 
 [data-docked-tool]:focus-within,
-[data-docked-tool]:has([data-tool-list]) {
+[data-docked-tool]:has([data-tool-list]),
+[data-button-guide-out] [data-docked-tool] {
   z-index: var(--axe-tool-layer) !important;
 }
 

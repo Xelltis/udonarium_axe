@@ -11,6 +11,12 @@ import { buttonGuideKeyDown } from '@axe/features/button-guide/button-guide-shor
 export const BUTTON_GUIDE_KEEP_ATTRIBUTE = 'data-button-guide-keep';
 
 /**
+ * Marks the page while the guide is out, for the page's style sheet to stand every tool docked at an
+ * edge in front of the panels that float, where the names it writes are not hidden under them.
+ */
+export const BUTTON_GUIDE_OUT_ATTRIBUTE = 'data-button-guide-out';
+
+/**
  * The keys and the presses that bring out and put away the guide to the buttons.
  *
  * Only the desktop screen has the menu and the toolbars the guide writes on. Novel mode answers
@@ -21,6 +27,8 @@ export const BUTTON_GUIDE_KEEP_ATTRIBUTE = 'data-button-guide-keep';
  * beside the buttons without moving them, so the press still lands on the button it was aimed at.
  * The menu's drawer is the exception: it lays itself out differently while the guide is out, so it
  * is marked to keep the guide and puts it away itself once whatever was pressed has run.
+ *
+ * While the guide is out, the page is marked with `BUTTON_GUIDE_OUT_ATTRIBUTE`.
  */
 @Injectable({ providedIn: 'root' })
 export class ButtonGuideEventHandlerService {
@@ -36,6 +44,7 @@ export class ButtonGuideEventHandlerService {
     inject(DestroyRef).onDestroy(() => {
       document.removeEventListener('keydown', this.onKeyDown);
       this.stopListeningForPresses();
+      document.documentElement.removeAttribute(BUTTON_GUIDE_OUT_ATTRIBUTE);
     });
 
     effect(() => {
@@ -45,6 +54,7 @@ export class ButtonGuideEventHandlerService {
       if (this.guide.shown()) this.listenForPresses();
       else this.stopListeningForPresses();
     });
+    effect(() => document.documentElement.toggleAttribute(BUTTON_GUIDE_OUT_ATTRIBUTE, this.guide.shown()));
   }
 
   private blocked(): boolean {
