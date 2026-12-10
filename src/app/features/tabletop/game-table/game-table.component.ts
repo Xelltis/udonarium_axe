@@ -595,10 +595,7 @@ export class GameTableComponent {
   private frameFirstTable(): void {
     const layout = this.tableCamera.layout;
     if (!layout) return;
-    const panelsBeside = !this.viewport.isCompact();
-    this.gestureService.moveTo(
-      firstTableView(this.gestureService.tableView(), layout, this.currentTable, panelsBeside)
-    );
+    this.gestureService.moveTo(firstTableView(this.gestureService.tableView(), layout, this.currentTable));
   }
 
   /**

@@ -11,7 +11,6 @@ import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { LYING_LIFT_PX } from '@axe/domain/tabletop/world/table-sprites';
-import { PEER_MENU_WIDTH, START_PANEL_LEFT } from '@axe/features/panels/room-panel.service';
 import { firstTableView, firstViewPoints } from '@axe/features/tabletop/game-table/first-table-view';
 
 function firstTable(standing = true): GameTable {
@@ -31,11 +30,16 @@ function layoutOf(table: GameTable, width: number, height: number): TableLayout 
   };
 }
 
-/** How far left any point framed is drawn on the page. */
-function leftmost(table: GameTable, layout: TableLayout, panelsBeside: boolean): number {
-  const view = firstTableView(DEFAULT_TABLE_CAMERA_VIEW, layout, table, panelsBeside);
+/** How far across the page each point framed is drawn. */
+function acrossOf(table: GameTable, layout: TableLayout): number[] {
+  const view = firstTableView(DEFAULT_TABLE_CAMERA_VIEW, layout, table);
   const scene = tableSceneMatrix(view, layout, new Matrix3D());
-  return Math.min(...firstViewPoints(table).map((point) => pageOfTablePoint(scene, point.x, point.y, point.z).x));
+  return firstViewPoints(table).map((point) => pageOfTablePoint(scene, point.x, point.y, point.z).x);
+}
+
+/** How far left any point framed is drawn on the page. */
+function leftmost(table: GameTable, layout: TableLayout): number {
+  return Math.min(...acrossOf(table, layout));
 }
 
 describe('the view a first table opens with', () => {
@@ -74,25 +78,21 @@ describe('the view a first table opens with', () => {
     expect(firstViewPoints(table).some((point) => point.x < 0)).toBe(false);
   });
 
-  it('keeps what it frames right of the connection panel, on a screen wide enough to leave it the left', () => {
+  it('frames in the middle of the whole table, as no panel opens over its left at start', () => {
     const table = firstTable();
+    const across = acrossOf(table, layoutOf(table, 1280, 720));
+    const left = Math.min(...across);
+    const right = 1280 - Math.max(...across);
 
-    expect(leftmost(table, layoutOf(table, 1280, 720), true)).toBeGreaterThanOrEqual(
-      START_PANEL_LEFT + PEER_MENU_WIDTH
-    );
+    expect(left).toBeGreaterThanOrEqual(24);
+    expect(right).toBeGreaterThanOrEqual(24);
+    expect(Math.abs(left - right)).toBeLessThan(2);
   });
 
-  it('frames on the whole screen where the panels do not open beside the table, or the screen is narrow', () => {
-    const table = firstTable();
-
-    expect(leftmost(table, layoutOf(table, 1280, 720), false)).toBeLessThan(START_PANEL_LEFT + PEER_MENU_WIDTH);
-    expect(leftmost(table, layoutOf(table, 900, 720), true)).toBeLessThan(START_PANEL_LEFT + PEER_MENU_WIDTH);
-  });
-
-  it('keeps what it frames inside a table that starts right of where the connection panel reaches', () => {
+  it('keeps what it frames inside a table that starts further right, beside panels docked at the left', () => {
     const table = firstTable();
     const layout = { ...layoutOf(table, 800, 1400), left: 600, frameWidth: 1400 };
 
-    expect(leftmost(table, layout, true)).toBeGreaterThanOrEqual(layout.left);
+    expect(leftmost(table, layout)).toBeGreaterThanOrEqual(layout.left);
   });
 });
