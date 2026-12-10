@@ -24,7 +24,7 @@ import {
   type PanelDocking,
   pulledOffCorner,
 } from '@axe/domain/ui/panel-dock';
-import { PanelDocker, STOWED_ATTRIBUTE } from '@axe/ui/components/panel-dock-layer/panel-docker';
+import { dockCutPath, PanelDocker, STOWED_ATTRIBUTE } from '@axe/ui/components/panel-dock-layer/panel-docker';
 
 const SCREEN = { width: 1280, height: 800 };
 
@@ -1085,14 +1085,18 @@ describe('PanelDocker', () => {
 
       expect(docker.scrolls().left).toEqual({ by: 0, most });
       expect(tools[2].drawn).toEqual(inLeft(200, 600, 900));
-      expect(tools.map(clipOf)).toEqual(['', '', `inset(0px 0 ${most}px 0)`]);
+      expect(tools.map(clipOf)).toEqual(['', '', dockCutPath('left', { before: 0, after: most })]);
 
       docker.scrollEdgeBy('left', 50);
       follow(...tools);
 
       expect(docker.scrolls().left.by).toBe(50);
       expect(tools[0].drawn).toEqual(inLeft(200, -50, 250));
-      expect(tools.map(clipOf)).toEqual(['inset(50px 0 0px 0)', '', `inset(0px 0 ${most - 50}px 0)`]);
+      expect(tools.map(clipOf)).toEqual([
+        dockCutPath('left', { before: 50, after: 0 }),
+        '',
+        dockCutPath('left', { before: 0, after: most - 50 }),
+      ]);
 
       docker.scrollEdgeBy('left', 1000);
       expect(docker.scrolls().left.by).toBe(most);
@@ -1136,5 +1140,25 @@ describe('PanelDocker', () => {
       expect(clipOf(tools[2])).toBe('');
       expect(tools[0].drawn).toEqual(inLeft(200, 0, 300));
     });
+  });
+});
+
+describe('dockCutPath', () => {
+  it('cuts a frame in a column to the island along it, leaving all past its side facing the table', () => {
+    expect(dockCutPath('left', { before: 50, after: 20 })).toBe(
+      'polygon(0 50px, 100% 50px, 100% -100vmax, calc(100% + 100vmax) -100vmax, ' +
+        'calc(100% + 100vmax) calc(100% + 100vmax), 100% calc(100% + 100vmax), 100% calc(100% - 20px), 0 calc(100% - 20px))'
+    );
+    expect(dockCutPath('right', { before: 0, after: 30 })).toBe(
+      'polygon(100% 0px, 0 0px, 0 -100vmax, -100vmax -100vmax, -100vmax calc(100% + 100vmax), ' +
+        '0 calc(100% + 100vmax), 0 calc(100% - 30px), 100% calc(100% - 30px))'
+    );
+  });
+
+  it('cuts a frame in a band across, leaving all above a band at the bottom', () => {
+    expect(dockCutPath('bottom', { before: 40, after: 0 })).toBe(
+      'polygon(40px 100%, 40px 0, -100vmax 0, -100vmax -100vmax, calc(100% + 100vmax) -100vmax, ' +
+        'calc(100% + 100vmax) 0, calc(100% - 0px) 0, calc(100% - 0px) 100%)'
+    );
   });
 });

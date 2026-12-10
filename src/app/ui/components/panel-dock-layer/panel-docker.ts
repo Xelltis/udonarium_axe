@@ -90,9 +90,41 @@ export interface DockScroll {
 /** No edge scrolled. */
 const NOT_SCROLLED: Readonly<Record<DockSide, number>> = Object.freeze({ left: 0, right: 0, top: 0, bottom: 0 });
 
+/** As far past a frame as anything it shows beside itself may reach: the whole window, whichever way it is longer. */
+const PAST_FRAME = '100vmax';
+
+/**
+ * The outline a frame docked at a side is cut to, where it lies partly or wholly off its island (see
+ * `dockCutOf`): its own box only as far along the edge as the island runs, and all that lies past its
+ * side facing the table, where what it opens and names beside itself stands (a small menu, the name of
+ * a button), at any height along the edge. Cut to its own box, those would be cut off with it.
+ */
+export function dockCutPath(side: DockSide, cut: { readonly before: number; readonly after: number }): string {
+  const outward = side === 'left' || side === 'top';
+  const edge = outward ? '0' : '100%';
+  const facing = outward ? '100%' : '0';
+  const beyond = outward ? `calc(100% + ${PAST_FRAME})` : `-${PAST_FRAME}`;
+  const start = `${cut.before}px`;
+  const end = `calc(100% - ${cut.after}px)`;
+  const ahead = `-${PAST_FRAME}`;
+  const behind = `calc(100% + ${PAST_FRAME})`;
+  const corners: readonly (readonly [along: string, across: string])[] = [
+    [start, edge],
+    [start, facing],
+    [ahead, facing],
+    [ahead, beyond],
+    [behind, beyond],
+    [behind, facing],
+    [end, facing],
+    [end, edge],
+  ];
+  const band = isDockBand(side);
+  return `polygon(${corners.map(([along, across]) => (band ? `${along} ${across}` : `${across} ${along}`)).join(', ')})`;
+}
+
 /**
  * Cuts the element of a frame docked to the island of its edge, where it is scrolled partly or wholly
- * off it (see `dockCutOf`): what lies off the island is neither seen nor pressed. Nothing is cut from
+ * off it (see `dockCutPath`): what lies off the island is neither seen nor pressed. Nothing is cut from
  * one that lies on it.
  */
 function cutToIsland(element: HTMLElement, side: DockSide, cut: { before: number; after: number } | null): void {
@@ -100,10 +132,7 @@ function cutToIsland(element: HTMLElement, side: DockSide, cut: { before: number
     element.style.removeProperty('clip-path');
     return;
   }
-  const inset = isDockBand(side)
-    ? `inset(0 ${cut.after}px 0 ${cut.before}px)`
-    : `inset(${cut.before}px 0 ${cut.after}px 0)`;
-  element.style.setProperty('clip-path', inset);
+  element.style.setProperty('clip-path', dockCutPath(side, cut));
 }
 
 /** What a frame docked at a side takes there: a tool its length along the edge, a panel whether it is folded. */
