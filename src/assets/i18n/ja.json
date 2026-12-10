@@ -1,5 +1,11 @@
 {
   "common": {
+    "menuMark": {
+      "inUseLabel": "{{label}}（使用中）",
+      "inUse": "使用中",
+      "on": "ON",
+      "off": "OFF"
+    },
     "hiddenName": "？？？",
     "button": {
       "ok": "OK",
@@ -8256,7 +8262,6 @@
       "visualNovel": "ノベルモード",
       "firstPersonEnter": "ダンジョンドリィマスターモード",
       "firstPersonChoose": "ダンジョンドリィマスターモード（コマを選ぶ）",
-      "firstPersonExit": "ダンジョンドリィマスターモードをやめる",
       "firstPersonNoSeat": "ダンジョンドリィマスターモード（見られるコマがいません）",
       "firstPersonShared": "ダンジョンドリィマスターモード（GM が共有中）",
       "gmTools": "GMツール",
@@ -8285,7 +8290,7 @@
       "recording": "録画",
       "fogOn": "戦場の霧: オン（クリックでオフ）",
       "fogOff": "戦場の霧: オフ（クリックでオン）",
-      "groundBrush": "地面を盛る・削る・塗る（canvasの卓）",
+      "groundBrush": "地面を盛る・削る・塗る",
       "ruler": "物差し",
       "namesShown": "名前: 表示中（クリックで隠す）",
       "namesHidden": "名前: 非表示（クリックで表示）",

@@ -30,7 +30,6 @@ import { isHtmlElement, isShiftHeld } from '@axe/core/util/dom-node';
 import { FeatureSection } from '@axe/domain/ui/feature-catalog';
 import { MENU_SURFACES } from '@axe/domain/ui/menu-command';
 import { spotKeyOf } from '@axe/domain/ui/place-spotlight';
-import { SCREEN_EDGE_PASSING } from '@axe/infrastructure/ui/screen-boxes';
 import {
   isMenuGroupView,
   MenuCommandService,
@@ -41,6 +40,8 @@ import {
 import { MenuEntryMenuService } from '@axe/features/menu/menu-entry-menu.service';
 import { MenuSheetComponent, type MenuSheetEntryPress } from '@axe/features/menu/menu-sheet/menu-sheet.component';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { SCREEN_EDGE_PASSING } from '@axe/infrastructure/ui/screen-boxes';
+import { CommandMarkComponent } from '@axe/ui/components/command-mark/command-mark.component';
 import { UiFabSubmenuComponent } from '@axe/ui/components/fab-submenu/fab-submenu.component';
 import { UiFabSubmenuButtonComponent } from '@axe/ui/components/fab-submenu/fab-submenu-button.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
@@ -92,6 +93,7 @@ const FAB_MARGIN_PX = 12;
     ToolDockDirective,
     UiFabSubmenuComponent,
     UiFabSubmenuButtonComponent,
+    CommandMarkComponent,
     TranslocoModule,
     MenuSheetComponent,
   ],
@@ -553,8 +555,8 @@ export class FabDrawerComponent {
   /**
    * What is written in the bubble beside an entry.
    *
-   * A name somebody gave it wins; otherwise the command names itself, with a word in front where
-   * the name alone would not say what it is. While a save runs, the one that started it counts
+   * A small menu is named by what somebody called it or by its own name, and an entry as every menu
+   * names it (see `MenuCommandService.entryLabel`). While a save runs, the one that started it counts
    * out instead.
    */
   protected fabNodeLabel(node: MenuNodeView): string {
@@ -562,8 +564,11 @@ export class FabDrawerComponent {
       if (node.id === 'saveLoad' && this.roomFiles.isSaving()) return `${this.roomFiles.progressPercent()}%`;
       return node.label ?? this.t(node.labelKey);
     }
-    if (node.label) return node.label;
-    const name = this.t(node.labelKey);
-    return node.prefixKey ? `${this.t(node.prefixKey)}: ${name}` : name;
+    return this.menuCommands.entryLabel(node);
+  }
+
+  /** The entry a node of the list stands for, whose mark it draws; null for a small menu. */
+  protected entryOf(node: MenuNodeView): MenuEntryView | null {
+    return isMenuGroupView(node) ? null : node;
   }
 }

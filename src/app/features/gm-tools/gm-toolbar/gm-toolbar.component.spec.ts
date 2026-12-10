@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { GUEST_PERSONA, VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
@@ -100,6 +101,30 @@ describe('GmToolbarComponent', () => {
       turn.phase = 'idle';
       turn.currentIdentifier = '';
       piece.destroy();
+    }
+  });
+
+  it('marks each of its tools by what pressing it leaves standing, as the menus do', async () => {
+    PeerCursor.myCursor = Object.assign(new PeerCursor('me'), { role: PeerRole.GameMaster });
+    vi.spyOn(TestBed.inject(RoomPanelService), 'isStanding').mockImplementation((name) => name === 'inventory');
+    TestBed.inject(RulerService).inHand.set(true);
+    try {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const mark = (testId: string) =>
+        (fixture.nativeElement as HTMLElement)
+          .querySelector(`[data-testid="${testId}"] [data-command-mark]`)
+          ?.getAttribute('data-command-mark');
+
+      expect(mark('fab-entry-inventory')).toBe('open');
+      expect(mark('toolbar-names')).toMatch(/^(on|off)$/);
+      expect(mark('toolbar-ruler')).toBe('held');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="toolbar-ruler"]')!.title
+      ).toBe('物差し（使用中）');
+    } finally {
+      TestBed.inject(RulerService).inHand.set(false);
+      vi.restoreAllMocks();
     }
   });
 

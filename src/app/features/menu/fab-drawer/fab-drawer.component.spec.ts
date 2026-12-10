@@ -281,6 +281,20 @@ describe('FabDrawerComponent', () => {
       expect(media.closest(`[${TOOL_LIST_ATTRIBUTE}]`)).not.toBeNull();
     });
 
+    it('marks the entries of a small menu by what pressing each leaves standing, and lights none of them for it', () => {
+      vi.spyOn(TestBed.inject(RoomPanelService), 'isStanding').mockImplementation((name) => name === 'skin');
+      press('fab-display');
+      const entry = (testId: string) => display().querySelector(`[data-testid="${testId}"]`) as HTMLElement;
+      const mark = (testId: string) =>
+        entry(testId).querySelector('[data-command-mark]')?.getAttribute('data-command-mark');
+
+      expect(mark('seat-skin')).toBe('open');
+      expect(mark('seat-sound-settings')).toBeUndefined();
+      expect(mark('seat-dense-layout')).toMatch(/^(on|off)$/);
+      expect(mark('seat-theme')).toBeUndefined();
+      expect(entry('seat-dense-layout').classList.contains('bg-ui-accent-bg')).toBe(false);
+    });
+
     it('names the theme a seat is on, with its mark, in the display menu', () => {
       press('fab-display');
 
@@ -322,6 +336,18 @@ describe('FabDrawerComponent', () => {
     });
 
     afterEach(() => vi.restoreAllMocks());
+
+    it('marks an entry of the column by what pressing it leaves standing, a small menu by nothing', () => {
+      vi.spyOn(TestBed.inject(RoomPanelService), 'isStanding').mockImplementation((name) => name === 'featureGuide');
+      fixture.componentInstance.fabOpen.set(true);
+      fixture.detectChanges();
+      const nav = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="fab-menu"] nav')!;
+      const mark = (testId: string) =>
+        nav.querySelector(`[data-testid="${testId}"] [data-command-mark]`)?.getAttribute('data-command-mark');
+
+      expect(mark('fab-feature-guide')).toBe('open');
+      expect(mark('fab-entry-media')).toBeUndefined();
+    });
 
     it('leaves its entries where they are, out of the pointer’s way, while it is shut, and says which it is', () => {
       const root = fixture.nativeElement as HTMLElement;
@@ -604,7 +630,8 @@ describe('FabDrawerComponent', () => {
     const toggle = () => root.querySelector<HTMLButtonElement>('[data-testid="fab-toggle"]')!;
 
     /** Draws the menu for a browser that has kept the standing given, or nothing. */
-    async function drawn(standing: object | null, role = PeerRole.Player): Promise<void> {
+    /** Draws the drawer as a seat left it, having `before` set up what it reads first. */
+    async function drawn(standing: object | null, role = PeerRole.Player, before = () => {}): Promise<void> {
       if (standing) localStorage.setItem(STORAGE_KEYS.menuState, JSON.stringify(standing));
       else localStorage.removeItem(STORAGE_KEYS.menuState);
       await TestBed.configureTestingModule({
@@ -613,6 +640,7 @@ describe('FabDrawerComponent', () => {
       }).compileComponents();
       PeerCursor.createMyCursor().role = role;
       commands = TestBed.inject(MenuCommandService);
+      before();
       fixture = TestBed.createComponent(FabDrawerComponent);
       root = fixture.nativeElement as HTMLElement;
       await settle();
@@ -658,6 +686,20 @@ describe('FabDrawerComponent', () => {
 
       expect(run.mock.calls[0][0].key).toBe('peerMenu');
       expect(sheet()).toBeNull();
+    });
+
+    it('marks an entry by what pressing it leaves standing at its mark, the row lit for none of it', async () => {
+      await drawn({ open: true, narrow: false, pinned: false }, PeerRole.Player, () =>
+        vi.spyOn(TestBed.inject(RoomPanelService), 'isStanding').mockImplementation((name) => name === 'peerMenu')
+      );
+
+      const entry = sheet()!.querySelector<HTMLButtonElement>('[data-spot="fab:peerMenu"]')!;
+      const mark = entry.querySelector('[data-command-mark]')!;
+      expect(mark.getAttribute('data-command-mark')).toBe('open');
+      const box = mark.closest('.isolate')!;
+      expect(box).not.toBe(entry);
+      expect(box.querySelector('i')).not.toBeNull();
+      expect(entry.classList.contains('bg-ui-accent-bg')).toBe(false);
     });
 
     it('opens a small menu out in place, one at a time, and runs what is in it', async () => {

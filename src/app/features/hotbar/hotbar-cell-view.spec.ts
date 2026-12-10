@@ -45,6 +45,8 @@ describe('hotbar cell view', () => {
       key: '4',
       actor: null,
       actorName: '',
+      mark: 'none',
+      markOn: false,
     });
     expect(hotbarCellView(null, 9, context())).toEqual(emptyCellView(9, '0'));
   });

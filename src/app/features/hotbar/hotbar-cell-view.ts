@@ -2,6 +2,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { hotbarSlotColor, hotbarSlotIcon, hotbarSlotLabel } from '@axe/domain/hotbar/hotbar-appearance';
 import { HotbarSlot } from '@axe/domain/hotbar/hotbar-slot';
 import { hotbarSlotNeedsCharacter } from '@axe/domain/hotbar/hotbar-slot-kind';
+import type { MenuMark } from '@axe/domain/ui/menu-command';
 import { findSlotActorAmong } from '@axe/features/hotbar/hotbar-actor';
 
 export interface HotbarCellView {
@@ -15,6 +16,13 @@ export interface HotbarCellView {
   /** Who the slot acts as when it is fired, which is not always who it is named after. */
   actor: GameCharacter | null;
   actorName: string;
+  /**
+   * How the cell shows what the menu entry it presses leaves standing, as the menus show it (see
+   * `MenuMark`); `none` for a slot that presses no menu entry.
+   */
+  mark: MenuMark;
+  /** Whether what the mark stands for stands now: the panel open, the switch on, the tool in hand. */
+  markOn: boolean;
 }
 
 /** What the bar has to look up for itself before a cell can be described. */
@@ -30,6 +38,8 @@ export interface HotbarCellContext {
   keyOf(slotIndex: number): string;
   /** The name a piece a slot acts as is shown by to this reader; its own where this is not told. */
   nameOf?(piece: GameCharacter): string;
+  /** How a slot that presses a menu entry marks it, as the menus do; unmarked where this is not told. */
+  markOf?(slot: HotbarSlot): Pick<HotbarCellView, 'mark' | 'markOn'>;
 }
 
 /** Whether a slot names a piece of its own rather than acting as whoever is speaking. */
@@ -58,6 +68,8 @@ export function emptyCellView(slotIndex: number, key: string): HotbarCellView {
     key,
     actor: null,
     actorName: '',
+    mark: 'none',
+    markOn: false,
   };
 }
 
@@ -87,5 +99,6 @@ export function hotbarCellView(slot: HotbarSlot | null, slotIndex: number, conte
     // chat is set to speak as would send someone else's attack under the reader's own name.
     actor: bindsCharacter(slot) ? named : context.speaker,
     actorName: named ? (context.nameOf?.(named) ?? named.name) : slot.characterName,
+    ...(context.markOf?.(slot) ?? { mark: 'none', markOn: false }),
   };
 }

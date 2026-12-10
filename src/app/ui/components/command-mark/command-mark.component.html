@@ -1,0 +1,35 @@
+@switch (mark()) {
+  @case ('panel') {
+    @if (on()) {
+      <span
+        class="bg-ui-accent ring-ui-panel pointer-events-none absolute bottom-px left-1/2 h-[3px] w-3.5 -translate-x-1/2 rounded-full ring-1"
+        data-command-mark="open"
+        aria-hidden="true"
+      ></span>
+    }
+  }
+  @case ('switch') {
+    <span
+      class="pointer-events-none absolute -right-[3px] -bottom-px rounded-[4px] px-[3px] py-[2px] text-[8px]/none font-bold tracking-[0.02em]"
+      [class.bg-ui-accent-solid]="on()"
+      [class.text-white]="on()"
+      [class.bg-ui-panel]="!on()"
+      [class.text-ui-dim]="!on()"
+      [class.ring-1]="!on()"
+      [class.ring-inset]="!on()"
+      [class.ring-ui-dim]="!on()"
+      [attr.data-command-mark]="on() ? 'on' : 'off'"
+      aria-hidden="true"
+      >{{ (on() ? 'common.menuMark.on' : 'common.menuMark.off') | transloco }}</span
+    >
+  }
+  @case ('tool') {
+    @if (on()) {
+      <span
+        class="bg-ui-accent-bg ring-ui-accent pointer-events-none absolute inset-0 -z-10 rounded-[inherit] ring-2 ring-inset"
+        data-command-mark="held"
+        aria-hidden="true"
+      ></span>
+    }
+  }
+}

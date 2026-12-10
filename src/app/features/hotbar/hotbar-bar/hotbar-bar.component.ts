@@ -46,7 +46,7 @@ import { presetSoundLabelKey, soundFileName } from '@axe/domain/media/preset-sou
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { BoardScene } from '@axe/domain/scene/board-scene';
-import { MenuCommand, menuCommandOf } from '@axe/domain/ui/menu-command';
+import { MenuCommand, menuCommandOf, menuMarkOf } from '@axe/domain/ui/menu-command';
 import { HotbarService } from '@axe/features/hotbar/hotbar.service';
 import { findSlotActorAmong } from '@axe/features/hotbar/hotbar-actor';
 import { bindsCharacter, HotbarCellView, hotbarCellView } from '@axe/features/hotbar/hotbar-cell-view';
@@ -55,6 +55,7 @@ import { HotbarSlotDrag } from '@axe/features/hotbar/hotbar-drag';
 import { HotbarFailure, HotbarRunnerService } from '@axe/features/hotbar/hotbar-runner.service';
 import { hotbarKeyDown, isApplePlatform, isTypingTarget, pressEmptiesSlot } from '@axe/features/hotbar/hotbar-shortcut';
 import { MenuCommandService } from '@axe/features/menu/menu-command.service';
+import { CommandMarkComponent } from '@axe/ui/components/command-mark/command-mark.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { type DockToolHead, ToolDockDirective, withDockEntries } from '@axe/ui/directives/tool-dock.directive';
@@ -69,13 +70,22 @@ const REASON_MS = 4000;
 const EDITOR_WIDTH = 380;
 const EDITOR_HEIGHT = 520;
 const EDITOR = { width: EDITOR_WIDTH, height: EDITOR_HEIGHT };
+/** How a slot that presses no menu entry is marked: not at all. */
+const UNMARKED: Pick<HotbarCellView, 'mark' | 'markOn'> = { mark: 'none', markOn: false };
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'hotbar',
   templateUrl: './hotbar-bar.component.html',
   host: { '(document:keydown)': 'onKeydown($event)' },
-  imports: [DraggableDirective, TableToolDirective, WidgetPlaceDirective, ToolDockDirective, TranslocoModule],
+  imports: [
+    DraggableDirective,
+    TableToolDirective,
+    WidgetPlaceDirective,
+    ToolDockDirective,
+    TranslocoModule,
+    CommandMarkComponent,
+  ],
 })
 export class HotbarBarComponent {
   private readonly objectStore = inject(ObjectStore);
@@ -159,6 +169,7 @@ export class HotbarBarComponent {
         referencedIcon: (named) => this.referencedIcon(named),
         keyOf: (index) => this.keyOf(index),
         nameOf: (piece) => this.names.shown(piece),
+        markOf: (marked) => this.markOf(marked),
       });
     });
   });
@@ -499,7 +510,7 @@ export class HotbarBarComponent {
   private referencedName(slot: HotbarSlot): string {
     if (slot.slotKind === 'menu') {
       const command = this.menuCommandOfSlot(slot);
-      return command ? this.t(this.menuCommands.labelKeyOf(command)) : '';
+      return command ? this.menuCommands.markedLabel(command, this.t(this.menuCommands.labelKeyOf(command))) : '';
     }
     if (slot.slotKind === 'scene') {
       const options = slot.options;
@@ -523,6 +534,12 @@ export class HotbarBarComponent {
     if (!audio) return '';
     const labelKey = presetSoundLabelKey(identifier);
     return labelKey ? this.t(labelKey) : soundFileName(audio.name);
+  }
+
+  /** How a slot marks the menu entry it presses, as the menus mark it just now; unmarked for any other slot. */
+  private markOf(slot: HotbarSlot): Pick<HotbarCellView, 'mark' | 'markOn'> {
+    const command = slot.slotKind === 'menu' ? this.menuCommandOfSlot(slot) : null;
+    return command ? { mark: menuMarkOf(command), markOn: this.menuCommands.markOnOf(command) } : UNMARKED;
   }
 
   /** The icon of the menu entry a menu slot presses, as the menu draws it just now. */

@@ -9,7 +9,6 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
@@ -85,7 +84,6 @@ export class GmToolbarComponent {
   private readonly visionService = inject(VisionService);
   private readonly objectStore = inject(ObjectStore);
   private readonly turnOrder = inject(TurnOrderService);
-  private readonly t = inject(TRANSLATE_FN);
   private readonly confirm = inject(ConfirmService);
   private readonly firstPerson = inject(FirstPersonService);
 
@@ -272,11 +270,9 @@ export class GmToolbarComponent {
   /** The bar as this seat has it arranged, with what it is not offered left out. */
   protected readonly entries = computed<MenuEntryView[]>(() => this.menuCommands.entriesOf(this.barLayout()));
 
-  /** What is written on an entry, with a word in front where the name alone would not say. */
+  /** What is written on an entry, as every menu writes it (see `MenuCommandService.entryLabel`). */
   protected entryLabel(entry: MenuEntryView): string {
-    if (entry.label) return entry.label;
-    const name = this.t(entry.labelKey);
-    return entry.prefixKey ? `${this.t(entry.prefixKey)}: ${name}` : name;
+    return this.menuCommands.entryLabel(entry);
   }
 
   protected press(entry: MenuEntryView, event?: Event): void {

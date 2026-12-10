@@ -25,7 +25,14 @@ import {
   firstStepTextKey,
 } from '@axe/domain/ui/first-steps';
 import { KEYBOARD_SHORTCUTS, shortcutKeysText } from '@axe/domain/ui/keyboard-shortcuts';
-import { isAudienceOffered, MenuAudience, MenuCommand, MenuSeat, MenuSurface } from '@axe/domain/ui/menu-command';
+import {
+  isAudienceOffered,
+  MenuAudience,
+  MenuCommand,
+  MenuMark,
+  MenuSeat,
+  MenuSurface,
+} from '@axe/domain/ui/menu-command';
 import { menuPlaceOf } from '@axe/domain/ui/menu-layout';
 import { SpotlitPlace } from '@axe/domain/ui/place-spotlight';
 import { MenuCommandService, MenuRunResult } from '@axe/features/menu/menu-command.service';
@@ -41,6 +48,9 @@ export interface FeatureActionView {
   /** What the menus call it just now, which for a switch says which way it stands. */
   readonly label: string;
   readonly lit: boolean | null;
+  /** What its button draws over itself to show what pressing it leaves standing, as the menus draw it. */
+  readonly mark: MenuMark;
+  readonly markOn: boolean;
   readonly disabled: boolean;
 }
 
@@ -222,8 +232,10 @@ export class FeatureGuideViewService {
         command: view.command,
         icon: view.icon,
         text: view.text,
-        label: this.menuCommands.labelOf(view.command),
+        label: this.menuCommands.entryLabel(view),
         lit: view.lit,
+        mark: view.mark,
+        markOn: view.markOn,
         disabled: view.disabled,
       }));
   }

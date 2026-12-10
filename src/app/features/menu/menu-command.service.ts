@@ -45,6 +45,8 @@ import {
   menuCommandOf,
   MenuCustomName,
   MenuCycleName,
+  MenuMark,
+  menuMarkOf,
   MenuSeat,
   MenuToggleName,
   SMALL_SCREEN_ABSENT,
@@ -104,6 +106,10 @@ export interface MenuEntryView {
   /** Written in place of the mark, for the language. */
   text: string | null;
   lit: boolean | null;
+  /** How the button shows what pressing it leaves standing, the same on every menu (see `MenuMark`). */
+  mark: MenuMark;
+  /** Whether what the mark stands for stands now: the panel it opens, the switch on, the tool in hand. */
+  markOn: boolean;
   /** Whether it is drawn faintly, which a switch over the table is while it stands off. */
   dim: boolean;
   disabled: boolean;
@@ -245,6 +251,8 @@ export class MenuCommandService {
       prefixKey: node.label ? null : this.prefixKeyOf(command),
       text: this.textOf(command),
       lit: this.litOf(command),
+      mark: menuMarkOf(command),
+      markOn: this.markOnOf(command),
       dim: command.dims === true && this.litOf(command) === false,
       disabled: this.disabledOf(command),
       custom: command.action.kind === 'custom' ? command.action.custom : null,
@@ -397,11 +405,27 @@ export class MenuCommandService {
     return command.labelKey;
   }
 
-  /** The name written out, for the places that show text rather than a translation key. */
-  labelOf(command: MenuCommand): string {
-    const prefix = this.prefixKeyOf(command);
-    if (prefix) return `${this.t(prefix)}: ${this.t(this.labelKeyOf(command))}`;
-    return this.t(this.labelKeyOf(command));
+  /**
+   * What an entry is told by, on every menu: a name somebody gave it, or the command's own with a
+   * word in front where the name alone would not say what it is, and a tool in hand said to be in use
+   * after it (see `MenuMark`).
+   */
+  entryLabel(entry: MenuEntryView): string {
+    const name = entry.label ?? this.t(entry.labelKey);
+    return this.saidInUse(!entry.label && entry.prefixKey ? `${this.t(entry.prefixKey)}: ${name}` : name, entry);
+  }
+
+  /**
+   * A name a command is told by somewhere it is not an entry of a menu, as a slot of the hotbar,
+   * with a tool in hand said to be in use after it as the menus say it (see `entryLabel`).
+   */
+  markedLabel(command: MenuCommand, label: string): string {
+    return this.saidInUse(label, { mark: menuMarkOf(command), markOn: this.markOnOf(command) });
+  }
+
+  /** A name with a tool its mark stands for said to be in use after it, while it is in hand. */
+  private saidInUse(label: string, { mark, markOn }: Pick<MenuEntryView, 'mark' | 'markOn'>): string {
+    return mark === 'tool' && markOn ? this.t('common.menuMark.inUseLabel', { label }) : label;
   }
 
   /** What is written in place of a mark, for the language, which has none. */
@@ -409,6 +433,16 @@ export class MenuCommandService {
     const action = command.action;
     if (action.kind === 'cycle' && action.cycle === 'language') return this.language.currentLang().toUpperCase();
     return null;
+  }
+
+  /**
+   * Whether what the button of a command marks stands now (see `MenuMark`): a panel it opens standing
+   * by its name, a switch on or a tool in hand. A command that draws its own button tells its own.
+   */
+  markOnOf(command: MenuCommand): boolean {
+    const action = command.action;
+    if (action.kind === 'panel') return this.roomPanels.isStanding(action.panel);
+    return this.litOf(command) === true;
   }
 
   /** Whether a switch stands on, or null for what has no off. */
@@ -494,10 +528,13 @@ export class MenuCommandService {
     return false;
   }
 
-  /** What the first-person entry is called, by whether there is a view to leave or a piece to take one from. */
+  /**
+   * What the first-person entry is called: its own name while the view is taken up, the tool's mark
+   * saying it is in use, and otherwise by whether there is a piece to take a view from.
+   */
   private firstPersonLabelKey(): string {
     if (this.firstPerson.forced()) return 'app.fab.firstPersonShared';
-    if (this.firstPerson.showing()) return 'app.fab.firstPersonExit';
+    if (this.firstPerson.showing()) return 'app.fab.firstPersonEnter';
     const seats = this.firstPerson.seats().length;
     if (seats < 1) return 'app.fab.firstPersonNoSeat';
     return seats > 1 ? 'app.fab.firstPersonChoose' : 'app.fab.firstPersonEnter';

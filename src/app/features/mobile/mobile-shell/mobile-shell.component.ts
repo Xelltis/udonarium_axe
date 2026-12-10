@@ -43,13 +43,14 @@ import {
 } from '@axe/features/mobile/mobile-shell/mobile-menu-items';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { CommandMarkComponent } from '@axe/ui/components/command-mark/command-mark.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'mobile-shell',
   templateUrl: './mobile-shell.component.html',
-  imports: [MobileChatPaneComponent, TranslocoModule],
+  imports: [MobileChatPaneComponent, TranslocoModule, CommandMarkComponent],
 })
 export class MobileShellComponent {
   private readonly panelService = inject(PanelService);
@@ -202,7 +203,8 @@ export class MobileShellComponent {
   /** What a tile is called: the name somebody gave it, or what its command says now, without the aside about a click. */
   protected tileLabel(tile: MobileMenuTile): string {
     if (tile.kind === 'own') return this.t(tile.labelKey);
-    return tile.entry.label ?? menuLabelWithoutAside(this.menuCommands.labelOf(tile.entry.command));
+    const label = this.menuCommands.entryLabel(tile.entry);
+    return tile.entry.label ? label : menuLabelWithoutAside(label);
   }
 
   protected loadRoomFiles(event: Event): void {

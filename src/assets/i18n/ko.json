@@ -1,5 +1,11 @@
 {
   "common": {
+    "menuMark": {
+      "inUseLabel": "{{label}} (사용 중)",
+      "inUse": "사용 중",
+      "on": "ON",
+      "off": "OFF"
+    },
     "hiddenName": "???",
     "button": {
       "ok": "확인",
@@ -8681,7 +8687,6 @@
       "visualNovel": "노벨 모드",
       "firstPersonEnter": "던전드리 마스터 모드",
       "firstPersonChoose": "던전드리 마스터 모드(말 선택)",
-      "firstPersonExit": "던전드리 마스터 모드 끝내기",
       "firstPersonNoSeat": "던전드리 마스터 모드(볼 수 있는 말이 없습니다)",
       "firstPersonShared": "던전드리 마스터 모드(GM이 공유 중)",
       "gmTools": "GM 도구",
@@ -8710,7 +8715,7 @@
       "recording": "녹화",
       "fogOn": "전장의 안개: 켬(클릭하면 끔)",
       "fogOff": "전장의 안개: 끔(클릭하면 켬)",
-      "groundBrush": "지형 높이기·파기·칠하기(canvas 테이블)",
+      "groundBrush": "지형 높이기·파기·칠하기",
       "ruler": "자",
       "namesShown": "이름: 표시 중 (클릭하면 숨김)",
       "namesHidden": "이름: 숨김 (클릭하면 표시)",

@@ -221,7 +221,8 @@
             <ui-icon-button
               [icon]="entry.icon"
               [label]="entryLabel(entry)"
-              [active]="entry.lit === true"
+              [mark]="entry.mark"
+              [markOn]="entry.markOn"
               [dim]="entry.dim"
               [testId]="entry.testId"
               [spot]="spotOf(entry)"

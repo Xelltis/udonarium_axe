@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
 import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
@@ -57,6 +58,14 @@ describe('FeatureGuideViewService', () => {
 
     expect(mapEditor.offered).toBe(true);
     expect(mapEditor.actions.map((action) => action.label)).toEqual(['マップエディター']);
+  });
+
+  it('marks what pressing a command leaves standing as the menus mark it, a tool in hand said to be in use', () => {
+    const view = seatedAs(PeerRole.GameMaster);
+    TestBed.inject(RulerService).inHand.set(true);
+    const [ruler] = entryOf(view, 'ruler').actions;
+
+    expect(ruler).toMatchObject({ mark: 'tool', markOn: true, label: '物差し（使用中）' });
   });
 
   it('leaves out of what can be pressed the things that draw themselves on a toolbar', () => {

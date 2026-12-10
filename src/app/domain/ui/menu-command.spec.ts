@@ -9,6 +9,7 @@ import {
   menuCommandFits,
   menuCommandOf,
   menuCommandsFor,
+  menuMarkOf,
   MenuSurface,
   panelCommandOf,
 } from '@axe/domain/ui/menu-command';
@@ -41,6 +42,21 @@ describe('the table of what a menu can do', () => {
       expect(new Set(command.surfaces).size).toBe(command.surfaces.length);
       for (const surface of command.surfaces) expect(MENU_SURFACES).toContain(surface);
     }
+  });
+
+  describe('menuMarkOf', () => {
+    it('marks what opens a panel as a panel, what switches as a switch, and what only does or moves on as neither', () => {
+      for (const command of MENU_COMMANDS) {
+        if (command.tool) continue;
+        const kind = command.action.kind;
+        expect(menuMarkOf(command)).toBe(kind === 'panel' ? 'panel' : kind === 'toggle' ? 'switch' : 'none');
+      }
+    });
+
+    it('marks as tools the brush of the ground, the ruler and the first-person view, and nothing else', () => {
+      const tools = MENU_COMMANDS.filter((command) => menuMarkOf(command) === 'tool').map((command) => command.key);
+      expect(tools.sort()).toEqual(['firstPerson', 'firstPersonView', 'groundBrush', 'ruler']);
+    });
   });
 
   describe('menuCommandOf', () => {

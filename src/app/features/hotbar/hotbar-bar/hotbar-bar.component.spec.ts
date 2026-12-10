@@ -4,6 +4,7 @@ import { ActiveCharacterService } from '@axe/application/character/active-charac
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { SaveDataService } from '@axe/application/file/save-data.service';
 import { HotbarStoreService } from '@axe/application/hotbar/hotbar-store.service';
+import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { HotbarPreferenceService } from '@axe/application/ui/hotbar-preference.service';
 import { PanelService } from '@axe/application/ui/panel.service';
@@ -145,6 +146,35 @@ describe('HotbarBarComponent', () => {
     expect(slots()[2].dataset.filled).toBe('true');
     expect(slots()[2].textContent).toContain('合図');
     expect(slots()[0].dataset.filled).toBe('false');
+  });
+
+  it('marks a slot that presses a menu entry as the menus mark it, a tool in hand framed and said in use', async () => {
+    const ruler = TestBed.inject(RulerService);
+    ruler.inHand.set(false);
+    for (const [slotIndex, command] of [
+      [0, 'ruler'],
+      [1, 'buffs'],
+    ] as const) {
+      const draft = emptyHotbarSlotDraft('menu');
+      draft.payload = { kind: 'menu', command };
+      ownHotbar().put(preference.page(), slotIndex, draft);
+    }
+    fillSlot(ownedCharacter('術者'), 2, 'dice-roll');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const mark = (slotIndex: number) =>
+      slots()[slotIndex].querySelector('[data-command-mark]')?.getAttribute('data-command-mark');
+
+    expect(mark(0)).toBeUndefined();
+    expect(mark(1)).toMatch(/^(on|off)$/);
+    expect(mark(2)).toBeUndefined();
+    expect(slots()[0].title).toBe('物差し');
+
+    ruler.inHand.set(true);
+    fixture.detectChanges();
+
+    expect(mark(0)).toBe('held');
+    expect(slots()[0].title).toBe('物差し（使用中）');
   });
 
   it('draws a slot saved after the bar was already up', async () => {

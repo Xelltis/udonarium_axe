@@ -19,6 +19,8 @@ function entry(key: string, custom: string | null = null): MenuEntryView {
     prefixKey: null,
     text: null,
     lit: null,
+    mark: 'none',
+    markOn: false,
     dim: false,
     disabled: false,
     custom: custom as MenuEntryView['custom'],

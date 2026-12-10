@@ -10,7 +10,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { ActiveCharacterService } from '@axe/application/character/active-character.service';
-import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
@@ -85,7 +84,6 @@ export class PlToolbarComponent {
   private readonly tabletopAction = inject(TabletopActionService);
   protected readonly active = inject(ActiveCharacterService);
   private readonly firstPerson = inject(FirstPersonService);
-  private readonly t = inject(TRANSLATE_FN);
 
   private readonly menuCommands = inject(MenuCommandService);
   private readonly entryMenu = inject(MenuEntryMenuService);
@@ -133,11 +131,9 @@ export class PlToolbarComponent {
   /** The bar as this seat has it arranged, with what it is not offered left out. */
   protected readonly entries = computed<MenuEntryView[]>(() => this.menuCommands.entriesOf(this.barLayout()));
 
-  /** What is written on an entry, with a word in front where the name alone would not say. */
+  /** What is written on an entry, as every menu writes it (see `MenuCommandService.entryLabel`). */
   protected entryLabel(entry: MenuEntryView): string {
-    if (entry.label) return entry.label;
-    const name = this.t(entry.labelKey);
-    return entry.prefixKey ? `${this.t(entry.prefixKey)}: ${name}` : name;
+    return this.menuCommands.entryLabel(entry);
   }
 
   protected press(entry: MenuEntryView, event?: Event): void {
@@ -163,11 +159,19 @@ export class PlToolbarComponent {
 
   protected readonly firstPersonLabelKey = computed(() => {
     if (this.firstPersonForced()) return 'feature.firstPerson.sharedByGm';
-    if (this.firstPersonLeaves()) return 'feature.firstPerson.exit';
+    if (this.firstPersonLeaves()) return 'feature.firstPerson.enter';
     const seats = this.firstPersonSeats().length;
     if (seats < 1) return 'feature.firstPerson.noSeat';
     return seats > 1 ? 'feature.firstPerson.chooseSeat' : 'feature.firstPerson.enter';
   });
+
+  /**
+   * The first-person entry as its button draws it: named by whether there is a view to leave or a
+   * piece to take one from, and its tool in hand while this seat looks out of a piece.
+   */
+  protected firstPersonEntry(entry: MenuEntryView): MenuEntryView {
+    return { ...entry, labelKey: this.firstPersonLabelKey(), markOn: this.firstPersonLeaves() };
+  }
 
   protected toggleFirstPerson(): void {
     if (this.firstPersonForced()) return;

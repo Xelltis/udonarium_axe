@@ -147,17 +147,20 @@
                 @for (action of item.actions; track action.command.key) {
                   <button
                     type="button"
-                    class="rounded-ui-sm border-ui-accent bg-ui-accent-bg text-ui-accent hover:bg-ui-accent-glow flex max-w-full cursor-pointer items-center gap-1 border border-solid px-1.5 py-0.5 text-left text-[11px]/4 transition-colors disabled:cursor-default disabled:opacity-45 [&_i]:text-[14px]!"
+                    class="rounded-ui-sm border-ui-accent bg-ui-accent-bg text-ui-accent hover:bg-ui-accent-glow flex max-w-full cursor-pointer items-center gap-1 border border-solid px-1.5 text-left text-[11px]/4 transition-colors disabled:cursor-default disabled:opacity-45 [&_i]:text-[14px]!"
                     [disabled]="action.disabled"
                     [attr.aria-pressed]="action.lit"
                     [attr.data-testid]="'feature-guide-run-' + action.command.key"
                     (click)="run(action)"
                   >
-                    @if (action.text) {
-                      <span class="shrink-0 font-semibold">{{ action.text }}</span>
-                    } @else {
-                      <i class="material-icons shrink-0" aria-hidden="true">{{ action.icon }}</i>
-                    }
+                    <span class="rounded-ui-sm relative isolate flex size-5 shrink-0 items-center justify-center">
+                      @if (action.text) {
+                        <span class="font-semibold">{{ action.text }}</span>
+                      } @else {
+                        <i class="material-icons" aria-hidden="true">{{ action.icon }}</i>
+                      }
+                      <ui-command-mark [mark]="action.mark" [on]="action.markOn" />
+                    </span>
                     <span class="min-w-0">{{ action.label }}</span>
                   </button>
                 }

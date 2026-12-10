@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import type { MenuMark } from '@axe/domain/ui/menu-command';
+import { CommandMarkComponent } from '@axe/ui/components/command-mark/command-mark.component';
 
 /**
  * One button in a menu opened beside the drawer.
@@ -12,6 +14,7 @@ import { ChangeDetectionStrategy, Component, input, output } from '@angular/core
   templateUrl: './fab-submenu-button.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'contents' },
+  imports: [CommandMarkComponent],
 })
 export class UiFabSubmenuButtonComponent {
   /** The icon shown; left out when a short text is written instead. */
@@ -21,6 +24,13 @@ export class UiFabSubmenuButtonComponent {
   readonly label = input.required<string>();
   /** Whether something the button shows or hides is out; left unsaid when null. */
   readonly lit = input<boolean | null>(null);
+  /**
+   * How the button shows what pressing it leaves standing, as every menu shows it (see `MenuMark`);
+   * nothing drawn when null.
+   */
+  readonly mark = input<MenuMark | null>(null);
+  /** Whether what the mark stands for stands now: the panel open, the switch on, the tool in hand. */
+  readonly markOn = input(false);
   readonly disabled = input(false);
   readonly testId = input<string | null>(null);
   /** What the button is marked with for the light that shows where something is kept; unmarked when null. */

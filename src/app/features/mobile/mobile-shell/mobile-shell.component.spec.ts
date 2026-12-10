@@ -107,6 +107,25 @@ describe('MobileShellComponent', () => {
     vi.restoreAllMocks();
   });
 
+  it('marks a tile by what pressing it leaves standing, at its mark, as the desktop menus do', () => {
+    vi.spyOn(TestBed.inject(RoomPanelService), 'isStanding').mockImplementation((name) => name === 'featureGuide');
+    const fixture = TestBed.createComponent(MobileShellComponent);
+    const shell = fixture.componentInstance as unknown as Shell;
+    seatAs(PeerRole.Player);
+    shell.isMenuOpen.set(true);
+    fixture.detectChanges();
+    const mark = (id: string) =>
+      (fixture.nativeElement as HTMLElement)
+        .querySelector(`[data-testid="mobile-menu-${id}"] [data-command-mark]`)
+        ?.getAttribute('data-command-mark');
+
+    expect(mark('featureGuide')).toBe('open');
+    expect(mark('jukebox')).toBeUndefined();
+    expect(mark('handRail')).toMatch(/^(on|off)$/);
+    expect(mark('place')).toBeUndefined();
+    vi.restoreAllMocks();
+  });
+
   it('leaves the menu out after a switch pressed in turn through its choices, and asks for the things to place from its own tile', () => {
     const shell = TestBed.createComponent(MobileShellComponent).componentInstance as unknown as Shell;
     const placing = TestBed.inject(PlacingService);

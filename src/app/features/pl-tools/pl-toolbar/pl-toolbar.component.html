@@ -81,8 +81,9 @@
             <div class="relative flex" [attr.data-spot]="spotOf(entry)">
               <ui-icon-button
                 [icon]="entry.icon"
-                [label]="firstPersonLabelKey() | transloco"
-                [active]="firstPersonLeaves()"
+                [label]="entryLabel(firstPersonEntry(entry))"
+                [mark]="entry.mark"
+                [markOn]="firstPersonLeaves()"
                 [disabled]="firstPersonDisabled()"
                 [testId]="entry.testId"
                 (press)="toggleFirstPerson()"
@@ -199,7 +200,8 @@
             <ui-icon-button
               [icon]="entry.icon"
               [label]="entryLabel(entry)"
-              [active]="entry.lit === true"
+              [mark]="entry.mark"
+              [markOn]="entry.markOn"
               [dim]="entry.dim"
               [testId]="entry.testId"
               [spot]="spotOf(entry)"

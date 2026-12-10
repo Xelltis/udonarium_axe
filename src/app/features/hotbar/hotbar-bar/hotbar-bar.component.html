@@ -78,7 +78,7 @@
             data-testid="hotbar-slot"
             [attr.data-slot]="cell.slotIndex"
             [attr.data-filled]="cell.slot ? 'true' : 'false'"
-            class="rounded-ui-sm relative flex size-11 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 border border-solid p-0 transition-colors"
+            class="rounded-ui-sm relative isolate flex size-11 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 border border-solid p-0 transition-colors"
             [class.border-ui-border-panel]="cell.slot"
             [class.border-dashed]="!cell.slot"
             [class.border-ui-dim]="!cell.slot"
@@ -121,6 +121,7 @@
                 >{{ cell.actorName }}</span
               >
             }
+            <ui-command-mark [mark]="cell.mark" [on]="cell.markOn" />
           </button>
         }
       </div>

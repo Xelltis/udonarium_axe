@@ -1,5 +1,11 @@
 {
   "common": {
+    "menuMark": {
+      "inUseLabel": "{{label}} (in use)",
+      "inUse": "In use",
+      "on": "ON",
+      "off": "OFF"
+    },
     "hiddenName": "???",
     "button": {
       "ok": "OK",
@@ -8256,7 +8262,6 @@
       "visualNovel": "Novel mode",
       "firstPersonEnter": "Dungeondry Master mode",
       "firstPersonChoose": "Dungeondry Master mode (choose a piece)",
-      "firstPersonExit": "Leave Dungeondry Master mode",
       "firstPersonNoSeat": "Dungeondry Master mode (no piece to look out of)",
       "firstPersonShared": "Dungeondry Master mode (shared by the GM)",
       "gmTools": "GM tools",
@@ -8285,7 +8290,7 @@
       "recording": "Recording",
       "fogOn": "Fog of war: on (click to turn off)",
       "fogOff": "Fog of war: off (click to turn on)",
-      "groundBrush": "Raise, dig and paint the ground (canvas table)",
+      "groundBrush": "Raise, dig and paint the ground",
       "ruler": "Ruler",
       "namesShown": "Names: shown (click to hide)",
       "namesHidden": "Names: hidden (click to show)",

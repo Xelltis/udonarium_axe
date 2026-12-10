@@ -233,6 +233,27 @@ export interface MenuCommand {
    * Anything that opens something or acts on the room closes the menu behind it.
    */
   stays?: boolean;
+  /**
+   * Whether pressing it takes a tool in hand, worked on the table until it is pressed again, rather
+   * than switching what is shown (see `menuMarkOf`).
+   */
+  tool?: boolean;
+}
+
+/**
+ * How a button shows what pressing it leaves standing, the same on every menu: `panel` for one that
+ * opens a panel, marked under its mark while the panel stands; `switch` for one that turns something
+ * on and off, which always says which it stands at; `tool` for one that takes a tool in hand, framed
+ * and named in use while it is held; `none` for one that does something once, or moves on to its
+ * next choice, which shows nothing it leaves.
+ */
+export type MenuMark = 'panel' | 'switch' | 'tool' | 'none';
+
+/** How the button of a command shows what pressing it leaves standing (see `MenuMark`). */
+export function menuMarkOf(command: MenuCommand): MenuMark {
+  if (command.tool) return 'tool';
+  if (command.action.kind === 'panel') return 'panel';
+  return command.action.kind === 'toggle' ? 'switch' : 'none';
 }
 
 /** The menus away from the chat, which every command but the chat tools may be put on. */
@@ -246,6 +267,7 @@ type CommandOptions = {
   testId?: string;
   dims?: boolean;
   stays?: boolean;
+  tool?: boolean;
 };
 
 function make(
@@ -253,7 +275,7 @@ function make(
   icon: string,
   labelKey: string,
   action: MenuAction,
-  { audience = 'anyone', surfaces = EVERYWHERE, testId, dims, stays }: CommandOptions = {}
+  { audience = 'anyone', surfaces = EVERYWHERE, testId, dims, stays, tool }: CommandOptions = {}
 ): MenuCommand {
   return {
     key,
@@ -265,6 +287,7 @@ function make(
     ...(testId ? { testId } : {}),
     ...(dims ? { dims } : {}),
     ...(stays ? { stays } : {}),
+    ...(tool ? { tool } : {}),
   };
 }
 
@@ -365,8 +388,9 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     audience: 'gameMaster',
     testId: 'toolbar-ground-brush',
     dims: true,
+    tool: true,
   }),
-  toggle('ruler', 'straighten', 'app.fab.ruler', { audience: 'playing', testId: 'toolbar-ruler' }),
+  toggle('ruler', 'straighten', 'app.fab.ruler', { audience: 'playing', testId: 'toolbar-ruler', tool: true }),
   toggle('nameLabels', 'label', 'app.fab.namesShown', { testId: 'toolbar-names', dims: true }),
   toggle('resourceBars', 'align_horizontal_left', 'app.fab.resourceBarsShown', {
     testId: 'toolbar-resource-bars',
@@ -447,7 +471,11 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   act('turnPrev', 'chevron_left', 'feature.turnOrder.prev', { audience: 'gameMaster' }),
   act('releaseOwnership', 'key_off', 'app.fab.releaseOwnership', { audience: 'gameMaster' }),
   act('buttonGuide', 'help_outline', 'app.fab.buttonGuide'),
-  act('firstPersonView', 'visibility', 'app.fab.firstPersonEnter', { audience: 'playing', surfaces: ['fab'] }),
+  act('firstPersonView', 'visibility', 'app.fab.firstPersonEnter', {
+    audience: 'playing',
+    surfaces: ['fab'],
+    tool: true,
+  }),
 
   custom('turnIndicator', 'hourglass_top', 'feature.turnOrder.title', { surfaces: TOOLBARS }),
   custom('persona', 'visibility', 'feature.gmTools.persona.title', {
@@ -464,6 +492,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     audience: 'player',
     surfaces: ['plToolbar'],
     testId: 'first-person-enter',
+    tool: true,
   }),
   custom('firstPersonShare', 'visibility', 'feature.firstPerson.shareMenu', {
     audience: 'gameMaster',
