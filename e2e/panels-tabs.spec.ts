@@ -61,11 +61,6 @@ async function dragBarOnto(page: Page, from: Locator, to: Locator) {
 test.describe('gathering panels into tabs', () => {
   test.beforeEach(async ({ page }) => {
     await waitAppReady(page);
-    // The connection panel opens over the left of the screen, where the chat window's bar is.
-    await page
-      .locator('ui-panel', { has: page.locator('peer-menu') })
-      .getByTestId('panel-close')
-      .dispatchEvent('click');
     await closeFabMenu(page);
   });
 

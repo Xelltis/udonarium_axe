@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { closeFabMenu, dragDockEdge, waitAppReady } from './helpers';
+import { closeFabMenu, dragDockEdge, takeSeat, waitAppReady } from './helpers';
 
 /** Takes hold of a tool at a point of it, carries it to a point near an edge of the screen, and lets it go there. */
 async function carryTo(page: Page, grip: Locator, to: { x: number; y: number }): Promise<void> {
@@ -13,15 +13,13 @@ async function carryTo(page: Page, grip: Locator, to: { x: number; y: number }):
   await page.mouse.up();
 }
 
-/** Puts away the connection panel the room opens with, taking the seat of the game master first where asked. */
+/** Opens the app, taking the seat of the game master first where asked, with the menu closed. */
 async function settleIn(page: Page, asGameMaster = false): Promise<void> {
   await waitAppReady(page);
-  const connection = page.locator('ui-panel', { has: page.locator('peer-menu') });
   if (asGameMaster) {
-    await connection.getByRole('button', { name: /^\s*GM\s*$/ }).click();
+    await takeSeat(page, 'GM');
     await expect(page.locator('gm-toolbar [data-testid="gm-toolbar-fold"]')).toBeVisible({ timeout: 10000 });
   }
-  await connection.getByTestId('panel-close').dispatchEvent('click');
   await closeFabMenu(page);
 }
 

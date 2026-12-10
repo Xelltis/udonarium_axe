@@ -33,10 +33,6 @@ async function carryTo(page: Page, frame: Locator, to: { x: number; y: number })
 test.describe('docking a panel at an edge of the screen', () => {
   test.beforeEach(async ({ page }) => {
     await waitAppReady(page);
-    await page
-      .locator('ui-panel', { has: page.locator('peer-menu') })
-      .getByTestId('panel-close')
-      .dispatchEvent('click');
     await closeFabMenu(page);
   });
 
@@ -333,10 +329,6 @@ test.describe('docking a panel at an edge of the screen', () => {
     const loadAfresh = async () => {
       await page.reload();
       await whenAppReady(page);
-      await page
-        .locator('ui-panel', { has: page.locator('peer-menu') })
-        .getByTestId('panel-close')
-        .dispatchEvent('click');
       await closeFabMenu(page);
     };
 

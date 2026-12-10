@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { chatInput, holdsFor, openPanel, waitAppReady } from './helpers';
+import { chatInput, holdsFor, openPanel, takeSeat, waitAppReady } from './helpers';
 
 // The dice are drawn with WebGL, which headless Chromium gives through SwiftShader. The switches
 // are Chromium's own; WebKit refuses to start with them, and Firefox draws WebGL without.
@@ -19,11 +19,7 @@ test.describe('rolling chat dice in 3D', () => {
   test.describe.configure({ mode: 'default' });
 
   async function becomeGameMaster(page: Page) {
-    await page
-      .locator('ui-panel')
-      .filter({ has: page.locator('peer-menu') })
-      .getByRole('button', { name: /^\s*GM\s*$/ })
-      .click();
+    await takeSeat(page, 'GM');
     await expect(page.locator('gm-toolbar [title^="暗闇"]')).toBeVisible({ timeout: 10000 });
   }
 

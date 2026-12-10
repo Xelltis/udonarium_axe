@@ -7,6 +7,7 @@ import {
   revealMenuEntry,
   say,
   sendMenuEvent,
+  takeSeat,
   waitAppReady,
 } from './helpers';
 
@@ -82,12 +83,7 @@ test.describe('the number to beat', () => {
   test("fills {目標値} in with the number a game master wrote out, and with a player's once it is set as the tab's", async ({
     page,
   }) => {
-    const seat = (role: 'GM' | 'PL') =>
-      page
-        .locator('ui-panel')
-        .filter({ has: page.locator('peer-menu') })
-        .getByRole('button', { name: new RegExp(`^\\s*${role}\\s*$`) })
-        .click();
+    const seat = (role: 'GM' | 'PL') => takeSeat(page, role);
     await seat('GM');
     await say(page, ['探索判定：目標値13']);
     await createCharacter(page);

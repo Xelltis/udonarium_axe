@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { chatInput, chatInputText, expectChatText, openPanel, say, waitAppReady } from './helpers';
+import { chatInput, chatInputText, expectChatText, openPanel, say, takeSeat, waitAppReady } from './helpers';
 
 /** Says a line from the chat input, pressing it first so the chat window comes over the panels it overlaps. */
 async function sayOnTop(page: Page, text: string) {
@@ -35,11 +35,7 @@ async function openReactionPicker(page: Page, line: Locator): Promise<Locator> {
 }
 
 async function becomeGameMaster(page: Page) {
-  await page
-    .locator('ui-panel')
-    .filter({ has: page.locator('peer-menu') })
-    .getByRole('button', { name: /^\s*GM\s*$/ })
-    .click();
+  await takeSeat(page, 'GM');
   await expect(page.locator('gm-toolbar [title^="暗闇"]')).toBeVisible({ timeout: 10000 });
 }
 

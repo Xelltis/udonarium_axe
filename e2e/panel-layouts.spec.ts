@@ -52,11 +52,6 @@ async function dragBy(page: Page, frame: Locator, by: { x: number; y: number }):
 test.describe('keeping an arrangement of the panels and bringing it back', () => {
   test.beforeEach(async ({ page }) => {
     await waitAppReady(page);
-    // The connection panel opens over the left of the screen, where the bars of the others are.
-    await page
-      .locator('ui-panel', { has: page.locator('peer-menu') })
-      .getByTestId('panel-close')
-      .dispatchEvent('click');
     await closeFabMenu(page);
   });
 

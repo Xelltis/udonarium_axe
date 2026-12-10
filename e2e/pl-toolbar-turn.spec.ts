@@ -1,17 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-import { openPanel, panelAtRest, waitAppReady } from './helpers';
+import { openPanel, panelAtRest, takeSeat, waitAppReady } from './helpers';
 
 test.describe('the turn on the player tools', () => {
   test('a player looks to the piece whose turn it is, and hands on their own character’s turn from the bar', async ({
     page,
   }) => {
     await waitAppReady(page);
-    await page
-      .locator('ui-panel')
-      .filter({ has: page.locator('peer-menu') })
-      .getByRole('button', { name: /^\s*PL\s*$/ })
-      .click();
+    await takeSeat(page, 'PL');
     const bar = page.locator('pl-toolbar');
     const owned = bar.locator('[title="所有キャラクター一覧"]');
     await expect(owned).toBeVisible({ timeout: 10000 });

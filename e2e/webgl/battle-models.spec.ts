@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { drawSampleModels, holdClock, openPanel, stepClockUntil, takeClock, waitAppReady } from '../helpers';
+import { drawSampleModels, holdClock, openPanel, stepClockUntil, takeClock, takeSeat, waitAppReady } from '../helpers';
 
 /**
  * The battle stage with fighters whose pieces are drawn as 3D models: each stands as its model, read
@@ -12,11 +12,7 @@ import { drawSampleModels, holdClock, openPanel, stepClockUntil, takeClock, wait
  */
 test.describe('the battle cut-in with pieces drawn as models', () => {
   async function becomeGameMaster(page: Page) {
-    await page
-      .locator('ui-panel')
-      .filter({ has: page.locator('peer-menu') })
-      .getByRole('button', { name: /^\s*GM\s*$/ })
-      .click();
+    await takeSeat(page, 'GM');
     await expect(page.locator('gm-toolbar [title^="暗闇"]')).toBeVisible({ timeout: 10000 });
   }
 

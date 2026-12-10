@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 
 import { Browser, BrowserContext, expect, Locator, Page, test as base } from '@playwright/test';
 
-import { chatInput } from '../helpers';
+import { chatInput, connectionPanel } from '../helpers';
 
 /**
  * The room server project runs the backend's Cloudflare Worker under `wrangler dev`, next to a
@@ -282,7 +282,7 @@ export async function openSeat(
   url = server.appUrl
 ): Promise<Seat> {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'ja-JP' });
-  // A seat that has never had the guide to the features up is shown it over the panels pressed here.
+  // A seat that has never had the guide to the features up is welcomed over the panels pressed here.
   await context.addInitScript(() => {
     localStorage.setItem('ui-feature-guide-seen', 'seen');
     localStorage.setItem('ui-toolbar-scene', JSON.stringify({ scene: 'all', follows: false }));
@@ -314,12 +314,14 @@ export function uniqueName(prefix: string): string {
 }
 
 /**
- * Opens the lobby from the peer menu, unless it is open already. The peer menu comes in a while after
- * the chat input on a page just opened, longer while other seats open beside it.
+ * Opens the lobby from the peer menu, unless it is open already, opening the peer menu first from the
+ * menu where it is not up. The peer menu comes in a while after it is asked for on a page just opened,
+ * longer while other seats open beside it.
  */
 export async function openLobby(page: Page): Promise<void> {
   const lobby = page.locator('lobby');
   if (!(await lobby.isVisible())) {
+    await connectionPanel(page);
     const opener = page.getByRole('button', { name: /ロビー/ }).first();
     await expect(opener).toBeVisible({ timeout: 30_000 });
     await opener.click();
@@ -357,10 +359,12 @@ export async function joinRoom(page: Page, name: string): Promise<void> {
 }
 
 /**
- * Waits until the peer menu shows the page in the room and online. A room's first seat wakes its
- * Durable Object, which takes the Worker a while under load.
+ * Waits until the peer menu shows the page in the room and online, opening the peer menu from the menu
+ * where it is not up, as after a join by a link. A room's first seat wakes its Durable Object, which
+ * takes the Worker a while under load.
  */
 export async function expectInRoom(page: Page, name: string): Promise<void> {
+  await connectionPanel(page);
   await expect(page.locator('peer-menu')).toContainText(name, { timeout: 40_000 });
   await expect(roleShown(page)).toBeVisible({ timeout: 20_000 });
 }

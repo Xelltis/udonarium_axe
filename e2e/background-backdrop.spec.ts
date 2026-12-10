@@ -1,6 +1,6 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { openPanel, waitAppReady } from './helpers';
+import { openPanel, takeSeat, waitAppReady } from './helpers';
 import { solidPng } from './png-helpers';
 
 const PICTURES = [
@@ -9,8 +9,7 @@ const PICTURES = [
 ];
 
 async function becomeGameMaster(page: Page) {
-  const connection = page.locator('ui-panel').filter({ has: page.locator('peer-menu') });
-  await connection.getByRole('button', { name: /^\s*GM\s*$/ }).click();
+  await takeSeat(page, 'GM');
   await expect(page.locator('gm-toolbar [title^="暗闇"]')).toBeVisible({ timeout: 10000 });
 }
 

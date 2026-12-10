@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { openPanel, openPanelFrom, openSeatDisplay, waitAppReady } from './helpers';
+import { openPanel, openPanelFrom, openSeatDisplay, takeSeat, waitAppReady } from './helpers';
 
 async function openSoundSettings(page: Page) {
   const display = await openSeatDisplay(page);
@@ -34,8 +34,7 @@ test.describe('sound settings', () => {
     page,
   }) => {
     await waitAppReady(page);
-    const connection = page.locator('ui-panel').filter({ has: page.locator('peer-menu') });
-    await connection.getByRole('button', { name: /^\s*GM\s*$/ }).click();
+    await takeSeat(page, 'GM');
     await openPanel(page, 'ジュークボックス');
     const jukebox = page.locator('jukebox');
     await expect(jukebox).toBeVisible({ timeout: 10000 });

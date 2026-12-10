@@ -1,15 +1,11 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { openPanel, rightClickPiece, waitAppReady } from './helpers';
+import { openPanel, rightClickPiece, takeSeat, waitAppReady } from './helpers';
 
 /** The game master picks, in the room settings, which values and resources the remote controllers show. */
 test.describe('the values and resources the remote controller shows', () => {
   async function becomeGameMaster(page: Page) {
-    await page
-      .locator('ui-panel')
-      .filter({ has: page.locator('peer-menu') })
-      .getByRole('button', { name: /^\s*GM\s*$/ })
-      .click();
+    await takeSeat(page, 'GM');
     await expect(page.locator('gm-toolbar [title^="暗闇"]')).toBeVisible({ timeout: 10000 });
   }
 

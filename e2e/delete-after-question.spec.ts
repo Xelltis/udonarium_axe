@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { openChatSettingsMenuItem, openPanel, waitAppReady } from './helpers';
+import { openChatSettingsMenuItem, openPanel, takeSeat, waitAppReady } from './helpers';
 
 /**
  * What is deleted once the question has been answered goes from the list it was picked in, rather
@@ -8,11 +8,7 @@ import { openChatSettingsMenuItem, openPanel, waitAppReady } from './helpers';
  */
 test.describe('deleting after the question', () => {
   async function becomeGm(page: Page) {
-    await page
-      .locator('ui-panel')
-      .filter({ has: page.locator('peer-menu') })
-      .getByRole('button', { name: /^\s*GM\s*$/ })
-      .click();
+    await takeSeat(page, 'GM');
   }
 
   async function answerDelete(page: Page) {

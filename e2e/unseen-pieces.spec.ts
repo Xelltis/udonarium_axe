@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { openPanel, waitAppReady } from './helpers';
+import { openPanel, takeSeat, waitAppReady } from './helpers';
 
 /**
  * A player's lists name only what the table draws for them. With the dark down, the pieces it
@@ -8,9 +8,7 @@ import { openPanel, waitAppReady } from './helpers';
  */
 test.describe('keeping unseen pieces out of the lists', () => {
   async function setRole(page: Page, role: 'GM' | 'PL') {
-    const connection = page.locator('ui-panel').filter({ has: page.locator('peer-menu') });
-    await connection.getByTestId('panel-titlebar').click({ position: { x: 40, y: 12 } });
-    await connection.getByRole('button', { name: new RegExp(`^\\s*${role}\\s*$`) }).click();
+    await takeSeat(page, role);
   }
 
   /** How many pieces are on the table, and how many of them the table draws. */

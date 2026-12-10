@@ -9,6 +9,7 @@ import {
   rightClickPiece,
   spotOnPiece,
   tableMenuSpot,
+  takeSeat,
   waitAppReady,
 } from './helpers';
 import { piece, settle } from './see-through-helpers';
@@ -27,11 +28,7 @@ test.describe('terrain', () => {
   });
 
   test('lets the GM grab terrain made see-through by its top and move it', async ({ page }) => {
-    await page
-      .locator('ui-panel')
-      .filter({ has: page.locator('peer-menu') })
-      .getByRole('button', { name: /^\s*GM\s*$/ })
-      .click();
+    await takeSeat(page, 'GM');
     const terrain = page.locator('terrain').first();
     await rightClickPiece(terrain);
     await page.locator('context-menu').getByText('テクスチャを外して透明にする').click();

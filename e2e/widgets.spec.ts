@@ -1,6 +1,6 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { openSeatDisplay, openSeatWidgets, waitAppReady } from './helpers';
+import { connectionPanel, openSeatDisplay, openSeatWidgets, waitAppReady } from './helpers';
 
 /**
  * The small always-on pieces are toggled from the FAB: the widgets from their own menu, the
@@ -44,7 +44,7 @@ test.describe('widgets and switching the language', () => {
 
   test('changes the words on the screen when the language is switched', async ({ page }) => {
     // Tab names are room data and are not translated, so a translated string is checked instead.
-    const panel = page.locator('peer-menu');
+    const panel = (await connectionPanel(page)).locator('peer-menu');
     await expect(panel).toContainText('ニックネーム');
 
     const display = await openSeatDisplay(page);

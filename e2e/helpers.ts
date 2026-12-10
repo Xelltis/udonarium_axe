@@ -455,13 +455,38 @@ export async function whenScrollStops(page: Page): Promise<void> {
   );
 }
 
-/** Takes the GM seat from the connection panel the app opens with. */
-export async function becomeGm(page: Page): Promise<void> {
-  await page
+/**
+ * The connection panel, opened from the menu where it is not open already: the app opens with it only
+ * to welcome a browser opening it for the first time, which no page here is but where it asks to be.
+ */
+export async function connectionPanel(page: Page): Promise<Locator> {
+  const panel = page.locator('ui-panel').filter({ has: page.locator('peer-menu') });
+  if (!(await panel.isVisible())) {
+    await openPanel(page, '接続');
+    await closeFabMenu(page);
+  }
+  return panel;
+}
+
+/**
+ * Takes a seat from the connection panel, as the game master, a player or a guest, and puts the panel
+ * away again where it was opened for it, so the screen is left as it was.
+ */
+export async function takeSeat(page: Page, role: 'GM' | 'PL' | '見学'): Promise<void> {
+  const open = await page
     .locator('ui-panel')
     .filter({ has: page.locator('peer-menu') })
-    .getByRole('button', { name: /^\s*GM\s*$/ })
-    .click();
+    .isVisible();
+  const panel = await connectionPanel(page);
+  await panel.getByRole('button', { name: new RegExp(`^\\s*${role}\\s*$`) }).click();
+  if (open) return;
+  await panel.getByTestId('panel-close').dispatchEvent('click');
+  await expect(panel).toHaveCount(0);
+}
+
+/** Takes the GM seat from the connection panel. */
+export async function becomeGm(page: Page): Promise<void> {
+  await takeSeat(page, 'GM');
   await expect(page.locator('gm-toolbar button').first()).toBeVisible({ timeout: 10000 });
 }
 
