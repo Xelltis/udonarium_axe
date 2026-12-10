@@ -293,22 +293,27 @@ export class PeerMenuComponent {
 
   /**
    * Follows the first steps of the guide to the features from the welcome: brings the steps back
-   * unfolded, opens the guide at them, and puts the welcome away.
+   * unfolded, and puts the welcome away for what follows it, the guide open at them.
    */
   protected followFirstSteps(): void {
     this.firstSteps.show();
-    this.roomPanels.show('featureGuide');
-    this.closeWelcome();
+    this.closeWelcome(true);
   }
 
-  /** Starts at once from the welcome, putting it away. */
+  /** Starts at once from the welcome, putting it away for what follows it. */
   protected startNow(): void {
-    this.closeWelcome();
+    this.closeWelcome(false);
   }
 
-  private closeWelcome(): void {
+  /**
+   * Puts the welcome away, and opens what follows it in its place (see `RoomPanelService.afterWelcome`):
+   * the connection panel and the guide to the features where the room opens with them, or on a
+   * phone's screen the guide alone, where its first steps are asked for.
+   */
+  private closeWelcome(firstSteps: boolean): void {
     this.welcome.end();
     this.panelService.close();
+    this.roomPanels.afterWelcome(firstSteps);
   }
   private readonly panelService = inject(PanelService);
   private readonly welcome = inject(WelcomeService);

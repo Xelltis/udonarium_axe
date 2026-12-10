@@ -68,6 +68,18 @@ async function hoverBareOf(page: Page, face: Locator) {
   await page.mouse.move(at!.x, at!.y, { steps: 3 });
 }
 
+/**
+ * Has the page open with the mini player hidden, as a seat may hide it: it stands at the top right of
+ * the table, over the corner of the white board's frame the board is turned by, and is the subject of
+ * nothing here. Call before the page is opened.
+ */
+async function hideMiniPlayer(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const widgets = JSON.parse(localStorage.getItem('ui-widgets') ?? '{}') as object;
+    localStorage.setItem('ui-widgets', JSON.stringify({ ...widgets, miniPlayer: false }));
+  });
+}
+
 /** Sets the white board's angle from its menu, by the whole name of an angle it is not at already. */
 async function pitchBoard(page: Page, label: string) {
   await hoverBareOf(page, page.locator('white-board [data-surface]'));
@@ -80,6 +92,7 @@ async function pitchBoard(page: Page, label: string) {
 
 test.describe('the faces things are put on', () => {
   test.beforeEach(async ({ page }) => {
+    await hideMiniPlayer(page);
     await waitAppReady(page);
     await putAwayTutorial(page);
     await becomeGm(page);

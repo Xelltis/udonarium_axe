@@ -12,10 +12,10 @@ describe('MenuStateService', () => {
     vi.restoreAllMocks();
   });
 
-  it('starts with the menu put away, to come out as the sheet, in a browser that has kept nothing', () => {
-    expect(service().open()).toBe(false);
+  it('starts with the menu out as the sheet, left out as entries are pressed, in a browser that has kept nothing', () => {
+    expect(service().open()).toBe(true);
     expect(service().narrow()).toBe(false);
-    expect(service().pinned()).toBe(false);
+    expect(service().pinned()).toBe(true);
   });
 
   it('starts the way it was left', () => {
@@ -34,19 +34,28 @@ describe('MenuStateService', () => {
   it.each([
     ['nothing JSON can read', 'broken'],
     ['something that is not an object', '7'],
-    ['switches that are not true', JSON.stringify({ open: 'true', narrow: 1 })],
-  ])('starts put away when it finds %s', (_what, stored) => {
+  ])('starts as a browser that has kept nothing does when it finds %s', (_what, stored) => {
     localStorage.setItem(KEY, stored);
+
+    expect(service().open()).toBe(true);
+    expect(service().narrow()).toBe(false);
+    expect(service().pinned()).toBe(true);
+  });
+
+  it('takes a switch kept as anything but true as off', () => {
+    localStorage.setItem(KEY, JSON.stringify({ open: 'true', narrow: 1 }));
 
     expect(service().open()).toBe(false);
     expect(service().narrow()).toBe(false);
+    expect(service().pinned()).toBe(false);
   });
 
   it('writes nothing for a setting that is already so', () => {
     const write = vi.spyOn(Storage.prototype, 'setItem');
 
-    service().setOpen(false);
+    service().setOpen(true);
     service().setNarrow(false);
+    service().setPinned(true);
 
     expect(write).not.toHaveBeenCalled();
   });
@@ -57,7 +66,7 @@ describe('MenuStateService', () => {
       throw new Error('refused');
     });
 
-    expect(() => state.setOpen(true)).not.toThrow();
-    expect(state.open()).toBe(true);
+    expect(() => state.setOpen(false)).not.toThrow();
+    expect(state.open()).toBe(false);
   });
 });

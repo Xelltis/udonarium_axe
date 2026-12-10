@@ -6,7 +6,6 @@ import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { type DockMemory, readDockMemory } from '@axe/domain/ui/dock-memory';
 import type { DockColumns, DockPlace, DockSide, PanelDocking } from '@axe/domain/ui/panel-dock';
-import { readToolsSettled } from '@axe/domain/ui/tool-homes';
 import { PanelDockMemoryEventHandlerService } from '@axe/features/panels/panel-dock-memory-event-handler.service';
 import { PanelLayoutStateService } from '@axe/features/panels/panel-layout-state.service';
 
@@ -151,7 +150,6 @@ describe('PanelDockMemoryEventHandlerService', () => {
 
   afterEach(() => {
     localStorage.removeItem(STORAGE_KEYS.dockMemory);
-    localStorage.removeItem(STORAGE_KEYS.toolsSettled);
     localStorage.removeItem(STORAGE_KEYS.widgetLayout);
     TestBed.resetTestingModule();
   });
@@ -256,28 +254,6 @@ describe('PanelDockMemoryEventHandlerService', () => {
     TestBed.tick();
 
     expect(chat.frame.dockAt).toHaveBeenCalledTimes(1);
-  });
-
-  it('docks the chat down the right after the tools there for the first look, as it opens', () => {
-    start();
-    TestBed.inject(PanelDockMemoryEventHandlerService).lookFirstTime();
-    const chat = new FakePanel('chatWindow');
-
-    stand(chat);
-
-    expect(chat.frame.dockAt).toHaveBeenCalledWith({ side: 'right', place: 0 });
-    expect(driver.setColumn).toHaveBeenCalledWith('right', 380, []);
-  });
-
-  it('leaves the chat where it is remembered for the first look', () => {
-    remembering({ panels: { chatWindow: { ...CHAT, side: 'left' } }, tools: {} });
-    start();
-    TestBed.inject(PanelDockMemoryEventHandlerService).lookFirstTime();
-    const chat = new FakePanel('chatWindow');
-
-    stand(chat);
-
-    expect(chat.frame.dockAt).toHaveBeenCalledWith({ side: 'left', place: 0 });
   });
 
   it('remembers a panel whose column is put away as put away, and as not once it is brought out', () => {
@@ -578,11 +554,8 @@ describe('PanelDockMemoryEventHandlerService', () => {
 
     expect(remembered().tools.compass).toEqual({ side: 'right', slot: 0 });
   });
-  describe('a tool this browser has given no place yet', () => {
-    function settled(): string[] {
-      return [...readToolsSettled(localStorage.getItem(STORAGE_KEYS.toolsSettled))].sort();
-    }
 
+  describe('a tool this browser remembers at no edge', () => {
     function come(...names: string[]): FakeTool[] {
       const made = names.map((name) => new FakeTool(name));
       tools.update((now) => [...now, ...made]);
@@ -590,60 +563,26 @@ describe('PanelDockMemoryEventHandlerService', () => {
       return made;
     }
 
-    it('is docked at its home edge as it first comes, among the others there in the order of their homes, whatever order they come in', async () => {
+    it('floats as it comes in a browser that has docked nothing, the menu, the toolbars and the clocks alike', async () => {
       start();
 
-      const [compass] = come('compass');
-      const [clock] = come('clock');
-      const [gameClock, toolbar] = come('gameClock', 'plToolbar');
+      come('fab', 'plToolbar', 'gmToolbar', 'gameClock', 'miniPlayer', 'placeDock', 'hotbar', 'handRail');
       await Promise.resolve();
       TestBed.tick();
 
-      expect([0, 1, 2].map((place) => driver.frameAt({ side: 'right', place }))).toEqual([gameClock, clock, compass]);
-      expect(driver.frameAt({ side: 'top', place: 0 })).toBe(toolbar);
-      expect(settled()).toEqual(['clock', 'compass', 'gameClock', 'plToolbar']);
-      expect(remembered().tools).toEqual({
-        gameClock: { side: 'right', slot: 0 },
-        clock: { side: 'right', slot: 1 },
-        compass: { side: 'right', slot: 2 },
-        plToolbar: { side: 'top', slot: 0 },
-      });
+      expect(driver.dock).not.toHaveBeenCalled();
+      expect(remembered().tools).toEqual({});
     });
 
-    it('stays afloat once it was given its first place, as one taken off its edge afterwards', () => {
-      localStorage.setItem(STORAGE_KEYS.toolsSettled, JSON.stringify(['compass']));
+    it('floats still once docking may be again on a screen nothing could be docked on', () => {
+      allowed.set(false);
       start();
-
       come('compass');
 
-      expect(driver.dock).not.toHaveBeenCalled();
-    });
-
-    it('stays afloat where a hand has moved it before, and is known as given its first place', () => {
-      localStorage.setItem(STORAGE_KEYS.widgetLayout, JSON.stringify({ compass: { left: 10, top: 20 } }));
-      start();
-
-      come('compass');
-
-      expect(driver.dock).not.toHaveBeenCalled();
-      expect(settled()).toEqual(['compass']);
-    });
-
-    it('goes home folded away for room where a panel is docked at its home edge, and open where none is', async () => {
-      holding.set(['top', 'right']);
-      start();
-
-      const [toolbar, compass, hotbar] = come('plToolbar', 'compass', 'hotbar');
-      await Promise.resolve();
+      allowed.set(true);
       TestBed.tick();
 
-      expect(driver.dock).toHaveBeenCalledWith(toolbar, expect.objectContaining({ side: 'top' }), BOX);
-      expect(driver.dock).toHaveBeenCalledWith(compass, expect.objectContaining({ side: 'right' }), BOX);
-      expect(driver.dock).toHaveBeenCalledWith(hotbar, expect.objectContaining({ side: 'bottom' }), BOX);
-      expect(toolbar.foldedForRoom()).toBe(true);
-      expect(compass.foldedForRoom()).toBe(true);
-      expect(hotbar.foldedForRoom()).toBe(false);
-      expect(settled()).toEqual(['compass', 'hotbar', 'plToolbar']);
+      expect(driver.dock).not.toHaveBeenCalled();
     });
 
     it('comes back open where it is remembered beside a panel, its room left to the docking code', async () => {
@@ -658,82 +597,6 @@ describe('PanelDockMemoryEventHandlerService', () => {
       expect(driver.dock).toHaveBeenCalledWith(compass, { side: 'right', place: 0 }, BOX);
       expect(compass.foldedForRoom()).toBe(false);
       expect(compass.folded()).toBe(false);
-    });
-
-    it('folds the mini player to its head for the first look, as a hand does, and leaves the others open beside a panel, whatever order they come in', async () => {
-      holding.set(['right']);
-      start();
-      TestBed.inject(PanelDockMemoryEventHandlerService).lookFirstTime();
-
-      const [placeDock, miniPlayer, gameClock] = come('placeDock', 'miniPlayer', 'gameClock');
-      await Promise.resolve();
-      TestBed.tick();
-
-      expect(miniPlayer.folded()).toBe(true);
-      expect(miniPlayer.foldedForRoom()).toBe(false);
-      expect([gameClock, placeDock].map((tool) => [tool.folded(), tool.foldedForRoom()])).toEqual([
-        [false, false],
-        [false, false],
-      ]);
-      expect(remembered().tools['miniPlayer']).toMatchObject({ side: 'right', folded: true });
-    });
-
-    it('shows the tools docked already as the first look has them at once, opening one folded for room', async () => {
-      holding.set(['right']);
-      start();
-      const [miniPlayer, placeDock] = come('miniPlayer', 'placeDock');
-      await Promise.resolve();
-      TestBed.tick();
-
-      TestBed.inject(PanelDockMemoryEventHandlerService).lookFirstTime();
-
-      expect(miniPlayer.folded()).toBe(true);
-      expect([placeDock.folded(), placeDock.foldedForRoom()]).toEqual([false, false]);
-    });
-
-    it('folds a tool the first look does not have away for room beside a panel, as ever', async () => {
-      holding.set(['right']);
-      start();
-      TestBed.inject(PanelDockMemoryEventHandlerService).lookFirstTime();
-
-      const [compass] = come('compass');
-      await Promise.resolve();
-      TestBed.tick();
-
-      expect(compass.foldedForRoom()).toBe(true);
-    });
-
-    it('floats as it comes where it has no home edge, and is known as given its first place', () => {
-      start();
-
-      come('renderStats');
-
-      expect(driver.dock).not.toHaveBeenCalled();
-      expect(settled()).toEqual(['renderStats']);
-    });
-
-    it('is given no place on a screen nothing may be docked on, and is docked home once something may', () => {
-      allowed.set(false);
-      start();
-      const [compass] = come('compass');
-
-      expect(settled()).toEqual([]);
-
-      allowed.set(true);
-      TestBed.tick();
-
-      expect(driver.dock).toHaveBeenCalledWith(compass, { side: 'right', place: 0 }, BOX);
-      expect(settled()).toEqual(['compass']);
-    });
-
-    it('is left where an arrangement of the windows brought back puts it, and known as given its first place', () => {
-      applying.set('arranged');
-      start();
-
-      come('compass');
-
-      expect(driver.dock).not.toHaveBeenCalled();
-      expect(settled()).toEqual(['compass']);
     });
   });
 });

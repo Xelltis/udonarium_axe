@@ -27,6 +27,7 @@ import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { TOOL_LIST_ATTRIBUTE } from '@axe/ui/directives/hang-to-room.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
+import { TABLE_ANCHOR_ATTRIBUTE } from '@axe/ui/tool-spread-marks';
 import type { MockInstance } from 'vitest';
 
 describe('FabDrawerComponent', () => {
@@ -739,17 +740,18 @@ describe('FabDrawerComponent', () => {
 
     afterEach(() => vi.restoreAllMocks());
 
-    it('is put away in a browser that has kept nothing, and comes out as the sheet from the button', async () => {
+    it('stands out as the sheet pinned beside the button in a browser that has kept nothing, and is put away from the button', async () => {
       await drawn(null);
-      expect(toggle().getAttribute('aria-expanded')).toBe('false');
-      expect(sheet()).toBeNull();
+      expect(toggle().getAttribute('aria-expanded')).toBe('true');
+      expect(sheet()).not.toBeNull();
+      expect(root.querySelector('nav')!.classList).toContain('invisible');
+      expect(sheet()!.closest('menu-sheet')!.hasAttribute(TABLE_ANCHOR_ATTRIBUTE)).toBe(true);
 
       toggle().click();
       await settle();
 
-      expect(sheet()).not.toBeNull();
-      expect(root.querySelector('nav')!.classList).toContain('invisible');
-      expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.menuState)!)).toMatchObject({ open: true, narrow: false });
+      expect(sheet()).toBeNull();
+      expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.menuState)!)).toMatchObject({ open: false });
     });
 
     it('starts out the way it was left', async () => {

@@ -35,6 +35,7 @@ import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
 import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
+import { MenuStateService } from '@axe/application/ui/menu-state.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { MotionService } from '@axe/application/ui/motion.service';
 import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
@@ -287,7 +288,7 @@ export class AppComponent {
   protected readonly isTableSplit = computed(() => this.mobile.isActive() && !this.visualNovel.active());
   private readonly roomPanels = inject(RoomPanelService);
   private readonly welcome = inject(WelcomeService);
-  private readonly dockMemory: PanelDockMemoryEventHandlerService;
+  private readonly menuState = inject(MenuStateService);
   private readonly fileArchiver = inject(FileArchiver);
   private readonly objectStore = inject(ObjectStore);
   private readonly objectChange = inject(ObjectChangeService);
@@ -318,7 +319,7 @@ export class AppComponent {
     inject(FeatureGuideEventHandlerService);
     inject(SurfaceSpotlightEventHandlerService);
     inject(ToolbarSceneEventHandlerService);
-    this.dockMemory = inject(PanelDockMemoryEventHandlerService);
+    inject(PanelDockMemoryEventHandlerService);
     inject(PlaceSheetEventHandlerService);
     inject(TabletopShortcutEventHandlerService);
     inject(DiceChatEventHandlerService);
@@ -374,12 +375,10 @@ export class AppComponent {
       this.overlays.main = this.modalLayerViewContainerRef();
       const welcoming = !this.overlayMode.active() && this.featureGuide.takeFirstShowing();
       const compact = this.viewport.isCompact();
-      if (welcoming) {
-        this.welcome.begin();
-        if (!compact) this.dockMemory.lookFirstTime();
-      }
+      if (welcoming) this.welcome.begin();
       const view = { width: window.innerWidth, height: window.innerHeight };
-      this.roomPanels.openInTurn(startPanels(view, compact, welcoming));
+      const sheetOut = this.menuState.open() && !this.menuState.narrow();
+      this.roomPanels.openInTurn(startPanels(view, compact, welcoming, sheetOut));
     });
   }
 }

@@ -142,9 +142,9 @@ describe('PeerMenuComponent', () => {
       expect(panel.title).toBe('接続');
     });
 
-    it('opens the guide to the features at its first steps, unfolded, and puts the welcome away', async () => {
+    it('brings the first steps back unfolded, and puts the welcome away for what follows it, the guide at them', async () => {
       const shown = vi.spyOn(TestBed.inject(FirstStepsService), 'show');
-      const opened = vi.spyOn(TestBed.inject(RoomPanelService), 'show').mockImplementation(() => undefined);
+      const following = vi.spyOn(TestBed.inject(RoomPanelService), 'afterWelcome').mockImplementation(() => undefined);
       const closed = vi.spyOn(TestBed.inject(PanelService), 'close').mockImplementation(() => undefined);
       welcome.begin();
       const root = await drawn();
@@ -152,20 +152,22 @@ describe('PeerMenuComponent', () => {
       root.querySelector<HTMLButtonElement>('[data-testid="welcome-first-steps"]')!.click();
 
       expect(shown).toHaveBeenCalledOnce();
-      expect(opened).toHaveBeenCalledWith('featureGuide');
+      expect(following).toHaveBeenCalledWith(true);
       expect(closed).toHaveBeenCalledOnce();
       expect(welcome.welcoming()).toBe(false);
     });
 
-    it('only puts the welcome away to start at once', async () => {
-      const opened = vi.spyOn(TestBed.inject(RoomPanelService), 'show').mockImplementation(() => undefined);
+    it('puts the welcome away for what follows it to start at once, the first steps left as they are', async () => {
+      const shown = vi.spyOn(TestBed.inject(FirstStepsService), 'show');
+      const following = vi.spyOn(TestBed.inject(RoomPanelService), 'afterWelcome').mockImplementation(() => undefined);
       const closed = vi.spyOn(TestBed.inject(PanelService), 'close').mockImplementation(() => undefined);
       welcome.begin();
       const root = await drawn();
 
       root.querySelector<HTMLButtonElement>('[data-testid="welcome-start"]')!.click();
 
-      expect(opened).not.toHaveBeenCalled();
+      expect(shown).not.toHaveBeenCalled();
+      expect(following).toHaveBeenCalledWith(false);
       expect(closed).toHaveBeenCalledOnce();
       expect(welcome.welcoming()).toBe(false);
     });

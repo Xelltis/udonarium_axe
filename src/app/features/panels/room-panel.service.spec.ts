@@ -1,8 +1,9 @@
-import { ViewContainerRef } from '@angular/core';
+import { signal, ViewContainerRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
+import { ViewportService } from '@axe/application/ui/viewport.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { DOCK_ISLAND_GAP_PX } from '@axe/domain/ui/panel-dock';
 import { RoomPanelName } from '@axe/domain/ui/room-panel';
@@ -12,9 +13,19 @@ import { DungeonGeneratorComponent } from '@axe/features/dungeon-generator/dunge
 import { MapEditorPanelComponent } from '@axe/features/map-editor/editor/map-editor-panel.component';
 import { PanelWindowRequest, PanelWindowService } from '@axe/features/panels/panel-window.service';
 import {
+  FEATURE_GUIDE_SIZE,
+  featureGuideStartPlace,
+  FIRST_PANEL_TOP,
+  PEER_MENU_HEIGHT,
+  PEER_MENU_WIDTH,
+  peerMenuStartPlace,
   RoomPanelService,
+  START_CHAT_LEAST_WIDTH,
   START_CHAT_SIZE,
+  START_PANEL_BESIDE_MENU,
   START_PANEL_LEFT,
+  START_PEER_MENU_LEAST_HEIGHT,
+  startChatPlace,
   startPanels,
   WELCOME_SIZE,
   welcomePlace,
@@ -695,9 +706,13 @@ describe('the panels the room opens with', () => {
     top: 900 - START_CHAT_SIZE.height - 20,
     returnsToDock: true,
   };
+  const peers = { left: START_PANEL_LEFT, top: FIRST_PANEL_TOP, width: PEER_MENU_WIDTH, height: PEER_MENU_HEIGHT };
 
-  it('are the chat window alone on a wide screen, for a browser welcomed before', () => {
-    expect(startPanels(view, false, false)).toEqual([['chatWindow', chat]]);
+  it('are the connection panel and the chat window over it below on a wide screen, for a browser welcomed before', () => {
+    expect(startPanels(view, false, false)).toEqual([
+      ['peerMenu', { ...peers, returnsToDock: true }],
+      ['chatWindow', chat],
+    ]);
   });
 
   it('are the chat window and the welcome over it in the middle of a wide screen, for a browser opening the app for the first time', () => {
@@ -707,8 +722,108 @@ describe('the panels the room opens with', () => {
     ]);
   });
 
+  it("stand clear of the menu's sheet where it is out, as far as the screen leaves room", () => {
+    expect(startPanels(view, false, false, true)).toEqual([
+      ['peerMenu', { ...peers, left: START_PANEL_BESIDE_MENU, returnsToDock: true }],
+      ['chatWindow', { ...chat, left: START_PANEL_BESIDE_MENU }],
+    ]);
+    expect(startChatPlace({ width: 900, height: 700 }, true).left).toBe(900 - START_CHAT_LEAST_WIDTH - 16);
+    expect(startChatPlace({ width: 700, height: 700 }, true).left).toBe(700 - START_CHAT_LEAST_WIDTH - 16);
+  });
+
+  it('narrow the chat window to keep clear of the widgets down the right, no narrower than its least', () => {
+    expect(startChatPlace({ width: 1280, height: 720 }, true)).toEqual({
+      left: START_PANEL_BESIDE_MENU,
+      top: 720 - START_CHAT_SIZE.height - 20,
+      width: 1280 - START_PANEL_BESIDE_MENU - 256,
+      height: START_CHAT_SIZE.height,
+    });
+    expect(startChatPlace({ width: 1000, height: 720 }, true).width).toBe(START_CHAT_LEAST_WIDTH);
+    expect(startChatPlace({ width: 1920, height: 1080 }, true).width).toBe(START_CHAT_SIZE.width);
+  });
+
+  it('make the connection panel as high as the room above the chat window leaves, no lower than its least', () => {
+    expect(peerMenuStartPlace({ width: 1280, height: 720 }, true).height).toBe(240 - 8 - FIRST_PANEL_TOP);
+    expect(peerMenuStartPlace({ width: 1280, height: 600 }, true).height).toBe(START_PEER_MENU_LEAST_HEIGHT);
+  });
+
   it('are the welcome alone on a phone, rising from the bottom of its screen, and none for a phone welcomed before', () => {
     expect(startPanels({ width: 390, height: 844 }, true, true)).toEqual([['peerMenu', { risesOnPhone: true }]]);
     expect(startPanels({ width: 390, height: 844 }, true, false)).toEqual([]);
+  });
+});
+
+describe('where the guide to the features opens after the welcome', () => {
+  it('is to the right of the chat window, as wide as the room before the widgets down the right leaves', () => {
+    expect(featureGuideStartPlace({ width: 1920, height: 1080 }, true, 1583)).toEqual({
+      left: 384 + 660 + 8,
+      top: FIRST_PANEL_TOP,
+      width: 1583 - 8 - (384 + 660 + 8),
+      height: FEATURE_GUIDE_SIZE.height,
+    });
+  });
+
+  it('stands over the chat window, the connection panel above it left in sight, where the room beside the chat is too narrow', () => {
+    expect(featureGuideStartPlace({ width: 1440, height: 900 }, true, 1103)).toEqual({
+      left: START_PANEL_BESIDE_MENU,
+      top: 900 - START_CHAT_SIZE.height - 20,
+      width: FEATURE_GUIDE_SIZE.width,
+      height: START_CHAT_SIZE.height,
+    });
+    expect(featureGuideStartPlace({ width: 1280, height: 720 }, true, 943).width).toBe(
+      943 - 8 - START_PANEL_BESIDE_MENU
+    );
+  });
+});
+
+describe('what follows the welcome', () => {
+  const compact = signal(false);
+  const widgets: HTMLElement[] = [];
+
+  beforeEach(() => {
+    compact.set(false);
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1920);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(1080);
+    TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
+    TestBed.overrideProvider(ViewportService, { useValue: { isCompact: compact } });
+  });
+
+  afterEach(() => {
+    widgets.splice(0).forEach((widget) => widget.remove());
+    localStorage.removeItem(STORAGE_KEYS.menuState);
+    TestBed.resetTestingModule();
+    vi.restoreAllMocks();
+  });
+
+  it('is the connection panel where the room opens with it and the guide to its right, before the widgets down the right', () => {
+    const player = document.createElement('div');
+    player.setAttribute(SCREEN_EDGE_ATTRIBUTE, '');
+    vi.spyOn(player, 'getBoundingClientRect').mockReturnValue(new DOMRect(1583, 40, 300, 99));
+    document.body.append(player);
+    widgets.push(player);
+    const service = TestBed.inject(RoomPanelService);
+    const opened = vi.spyOn(service, 'openInTurn').mockImplementation(() => undefined);
+
+    service.afterWelcome(false);
+
+    const view = { width: 1920, height: 1080 };
+    expect(opened).toHaveBeenCalledWith([
+      ['peerMenu', { ...peerMenuStartPlace(view, true), returnsToDock: true }],
+      ['featureGuide', featureGuideStartPlace(view, true, 1583)],
+    ]);
+  });
+
+  it('is the guide alone on a phone, and only where its first steps are asked for', () => {
+    compact.set(true);
+    const service = TestBed.inject(RoomPanelService);
+    const shown = vi.spyOn(service, 'show').mockImplementation(() => undefined);
+    const opened = vi.spyOn(service, 'openInTurn').mockImplementation(() => undefined);
+
+    service.afterWelcome(false);
+    expect(shown).not.toHaveBeenCalled();
+
+    service.afterWelcome(true);
+    expect(shown).toHaveBeenCalledWith('featureGuide');
+    expect(opened).not.toHaveBeenCalled();
   });
 });

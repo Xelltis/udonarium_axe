@@ -88,6 +88,7 @@ export const STORAGE_KEYS = {
   topDownLook: 'axe.topDown.look',
   toolbars: 'ui-toolbars',
   toolbarScene: 'ui-toolbar-scene',
+  /** Read by nothing now: kept so that no other setting is written under what browsers may still keep there. */
   toolsSettled: 'ui-tools-settled',
   viewGather: 'ui-view-gather',
   viewMode: 'ui-view-mode',

@@ -513,30 +513,36 @@ export async function whenScrollStops(page: Page): Promise<void> {
 }
 
 /**
- * The connection panel, opened from the menu where it is not open already: the app opens with it only
- * to welcome a browser opening it for the first time, which no page here is but where it asks to be.
+ * The connection panel, opened from the menu where it is not open already: the app opens with it
+ * beside the chat on a screen wide enough, but a spec may have put it away since.
  */
 export async function connectionPanel(page: Page): Promise<Locator> {
-  const panel = page.locator('ui-panel').filter({ has: page.locator('peer-menu') });
+  const panel = page.getByTestId('ui-panel').filter({ has: page.locator('peer-menu') });
   if (!(await panel.isVisible())) {
     await openPanel(page, '接続');
     await closeFabMenu(page);
   }
+  await panelAtRest(panel);
   return panel;
 }
 
 /**
  * Takes a seat from the connection panel, as the game master, a player or a guest, and puts the panel
- * away again where it was opened for it, so the screen is left as it was.
+ * away again, so it covers nothing of the table the spec goes on to work.
  */
 export async function takeSeat(page: Page, role: 'GM' | 'PL' | '見学'): Promise<void> {
-  const open = await page
-    .locator('ui-panel')
-    .filter({ has: page.locator('peer-menu') })
-    .isVisible();
   const panel = await connectionPanel(page);
   await panel.getByRole('button', { name: new RegExp(`^\\s*${role}\\s*$`) }).click();
-  if (open) return;
+  await putConnectionPanelAway(page);
+}
+
+/**
+ * Puts away the connection panel the app opens with on a wide screen, where it stands, for a spec
+ * that works the table or lays out the panels from the chat alone.
+ */
+export async function putConnectionPanelAway(page: Page): Promise<void> {
+  const panel = page.getByTestId('ui-panel').filter({ has: page.locator('peer-menu') });
+  if (!(await panel.isVisible())) return;
   await panel.getByTestId('panel-close').dispatchEvent('click');
   await expect(panel).toHaveCount(0);
 }

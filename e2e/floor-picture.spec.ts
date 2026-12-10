@@ -20,13 +20,21 @@ import { solidPng } from './png-helpers';
 
 type Point = { x: number; y: number };
 
-/** Points of the sample room's table, in cells, on the open ground east and west of the pieces. */
+/**
+ * Points of the sample room's table, in cells, on the level open ground east of and below the stage the
+ * pieces stand on.
+ */
 const OPEN_CELLS: readonly Point[] = [
-  { x: 20.5, y: 3.5 },
-  { x: 21, y: 7 },
-  { x: 2.5, y: 4 },
-  { x: 2.5, y: 9 },
+  { x: 24.5, y: 8 },
+  { x: 16, y: 17 },
+  { x: 10, y: 16.5 },
 ];
+
+/**
+ * The points about its middle, in table pixels, that a picture laid there covers and is dragged over:
+ * its corners and the middles of its sides, as it lies and two cells east.
+ */
+const PICTURE_SPAN: readonly Point[] = [-100, 0, 100, 200].flatMap((x) => [-50, 0, 50].map((y) => ({ x, y })));
 
 /** How wide a cell of the sample room's table is, in table pixels; a picture let go lies on its lines. */
 const CELL_PX = 50;
@@ -54,13 +62,26 @@ function isBare(page: Page, at: Point): Promise<boolean> {
   }, at);
 }
 
-/** A cell of the open ground with nothing on it, picking or the page, as a point of the board in table pixels. */
+/**
+ * A point of the board, in table pixels, a picture may be laid with its middle on: the ground under all
+ * it covers and is dragged over is level, and bare to picking and to the page.
+ */
 async function openGround(page: Page): Promise<Point> {
   for (const cell of OPEN_CELLS) {
-    if (await isBare(page, await onPage(page, cell.x * CELL_PX, cell.y * CELL_PX)))
-      return { x: cell.x * CELL_PX, y: cell.y * CELL_PX };
+    const middle = { x: cell.x * CELL_PX, y: cell.y * CELL_PX };
+    if (await isOpenAround(page, middle)) return middle;
   }
   throw new Error('no open ground on the table');
+}
+
+/** Whether the ground is level and bare under every point a picture laid with its middle at a point covers and is dragged over. */
+async function isOpenAround(page: Page, middle: Point): Promise<boolean> {
+  for (const step of PICTURE_SPAN) {
+    const at = { x: middle.x + step.x, y: middle.y + step.y };
+    if ((await page.evaluate(({ x, y }) => window.__axeTable.groundAt(x, y), at)) !== 0) return false;
+    if (!(await isBare(page, await onPage(page, at.x, at.y)))) return false;
+  }
+  return true;
 }
 
 /** The element a picture laid on the floor is moved by, where it says where it lies. */
@@ -75,13 +96,32 @@ async function cornerOf(page: Page): Promise<Point> {
 }
 
 /**
- * Checks a point of the board against the one looked for, a table pixel either way: the page is
- * pressed at a whole pixel of the screen, and the point of the board under it is read back short of
- * the one projected there by the part of a pixel it was moved.
+ * How many table pixels a pixel of the screen spans about a point of the board, the more of across
+ * and down and never less than one: the camera looks down at a slant, so the further a point lies
+ * from it, the more of the board a pixel of the screen covers.
  */
-function expectWithinAPixel(point: Point, wanted: Point): void {
-  expect(Math.abs(point.x - wanted.x)).toBeLessThanOrEqual(1);
-  expect(Math.abs(point.y - wanted.y)).toBeLessThanOrEqual(1);
+async function pixelAbout(page: Page, at: Point): Promise<number> {
+  const here = await onPage(page, at.x, at.y);
+  const spans: number[] = [];
+  for (const step of [
+    { x: CELL_PX, y: 0 },
+    { x: 0, y: CELL_PX },
+  ]) {
+    const there = await onPage(page, at.x + step.x, at.y + step.y);
+    spans.push(CELL_PX / Math.hypot(there.x - here.x, there.y - here.y));
+  }
+  return Math.max(1, ...spans);
+}
+
+/**
+ * Checks a point of the board against the one looked for, within what a pixel of the screen spans
+ * there either way (see `pixelAbout`): the page is pressed at a whole pixel of the screen, and the
+ * point of the board under it is read back short of the one projected there by the part of a pixel
+ * it was moved.
+ */
+function expectWithinAPixel(point: Point, wanted: Point, pixel = 1): void {
+  expect(Math.abs(point.x - wanted.x)).toBeLessThanOrEqual(Math.ceil(pixel));
+  expect(Math.abs(point.y - wanted.y)).toBeLessThanOrEqual(Math.ceil(pixel));
 }
 
 /** Lays a picture four cells by two on the floor with its middle at a point of the board, from the table's menu. */
@@ -116,7 +156,7 @@ test.describe('a picture laid on the floor, on a table drawn nowhere', () => {
     const middle = await openGround(page);
     const id = await layPicture(page, middle);
     const laid = await cornerOf(page);
-    expectWithinAPixel(laid, { x: middle.x - 100, y: middle.y - 50 });
+    expectWithinAPixel(laid, { x: middle.x - 100, y: middle.y - 50 }, await pixelAbout(page, middle));
 
     const from = await onPage(page, middle.x, middle.y);
     expect(await page.evaluate(({ x, y }) => window.__axeTable.pressedAt(x, y), from)).toBe(id);

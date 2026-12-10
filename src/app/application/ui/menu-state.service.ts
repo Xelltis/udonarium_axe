@@ -11,14 +11,15 @@ interface MenuStanding {
   readonly pinned: boolean;
 }
 
-const AS_IT_COMES: MenuStanding = { open: false, narrow: false, pinned: false };
+const AS_IT_COMES: MenuStanding = { open: true, narrow: false, pinned: true };
 
 /**
  * How this seat has the menu stand: out or put away, as the sheet that names its entries or as the
  * narrow column of marks, and whether the sheet stays out after an entry is pressed.
  *
  * The menu starts the way it was left, kept in this browser. A browser that has kept nothing starts
- * with it put away, to be brought out as the sheet; what cannot be read back is taken the same way.
+ * with it out as the sheet, left out as entries are pressed; what cannot be read back is taken the
+ * same way.
  */
 @Injectable({ providedIn: 'root' })
 export class MenuStateService {
