@@ -1,6 +1,7 @@
 import { NgClass } from '@angular/common';
 import {
   afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -68,6 +69,7 @@ import {
   fabSheetRoom,
   FabSubmenuAnchor,
   fabSubmenuAnchor,
+  fabSubmenuFit,
 } from '@axe/ui/fab-drawer';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -267,6 +269,12 @@ export class FabDrawerComponent {
 
   /** Where the open menu is pinned, level with the item it was opened from. */
   protected readonly fabSubmenuPlace = signal<FabSubmenuAnchor>({ top: null, bottom: 0 });
+  /** The rows the open menu is laid out in, where it is too tall for the window; null for one column. */
+  protected readonly fabSubmenuRows = linkedSignal<string | null, number | null>({
+    source: this.fabSubmenu,
+    computation: () => null,
+  });
+  private readonly fabSubmenuBox = viewChild<ElementRef<HTMLElement>>('fabSubmenuBox');
   /** How far across a band the item a small menu is opened from stands, for the menu to hang level with it. */
   protected readonly fabBandSubmenuLeft = signal(0);
 
@@ -308,6 +316,8 @@ export class FabDrawerComponent {
 
     // The menu is found the next time the way it was left.
     effect(() => this.menuState.setOpen(this.fabOpen()));
+
+    afterRenderEffect({ mixedReadWrite: () => this.fitFabSubmenu() });
 
     // Asked where one of its entries is, the drawer opens, and opens the small menu the entry is in.
     effect(() => {
@@ -481,6 +491,38 @@ export class FabDrawerComponent {
 
   protected closeFabSubmenu(): void {
     this.fabSubmenu.set(null);
+  }
+
+  /**
+   * Keeps the small menu open beside the column within the window, read as it was drawn: laid out
+   * in columns first where it is taller than the window, then moved in as far as it runs off it.
+   */
+  private fitFabSubmenu(): void {
+    const box = this.fabSubmenuBox()?.nativeElement;
+    const group = this.openGroup();
+    const rows = this.fabSubmenuRows();
+    const place = this.fabSubmenuPlace();
+    if (!box || !group || this.dockedBand()) return;
+    const buttons = box.querySelectorAll<HTMLElement>('ui-fab-submenu-button > button');
+    const drawn = box.getBoundingClientRect();
+    if (drawn.height <= 0) return;
+    const fit = fabSubmenuFit(
+      {
+        top: drawn.top,
+        height: drawn.height,
+        items: buttons.length,
+        pitch: buttons.length > 1 ? buttons[1].getBoundingClientRect().top - buttons[0].getBoundingClientRect().top : 0,
+        rows,
+      },
+      window.innerHeight
+    );
+    if (fit.rows !== rows) {
+      this.fabSubmenuRows.set(fit.rows);
+      return;
+    }
+    const top = box.offsetTop + (fit.top - drawn.top);
+    if (Math.abs(fit.top - drawn.top) < 0.5 || (place.top !== null && Math.abs(place.top - top) < 0.5)) return;
+    this.fabSubmenuPlace.set({ top, bottom: null });
   }
 
   /**

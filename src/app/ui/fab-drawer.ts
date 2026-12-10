@@ -175,6 +175,49 @@ export function fabSubmenuAnchor(opener: FabSubmenuOpenerBox): FabSubmenuAnchor 
   return { top: opener.offsetTop, bottom: null };
 }
 
+/** How far a menu opened beside the drawer is kept from the top and the bottom of the window, in px. */
+export const FAB_SUBMENU_MARGIN = 8;
+
+/** A menu opened beside the drawer as it was drawn, measured on the window. */
+export interface FabSubmenuDrawn {
+  readonly top: number;
+  readonly height: number;
+  /** How many buttons it holds. */
+  readonly items: number;
+  /** From the top of one button to the top of the next. */
+  readonly pitch: number;
+  /** The rows it was drawn in, where it was laid out in columns; null for one column. */
+  readonly rows: number | null;
+}
+
+/** Where a menu opened beside the drawer stands on the window, and the rows it is laid out in. */
+export interface FabSubmenuFit {
+  readonly top: number;
+  readonly rows: number | null;
+}
+
+/**
+ * Keeps a menu opened beside the drawer within the window.
+ *
+ * It stays level with the item it was opened from where it fits (see `fabSubmenuAnchor`), and is
+ * moved in only as far as it would run off the window. One taller than the window is laid out in
+ * as few columns, of as even a length, as let it stand within it: the name of each button is
+ * written beside it, and a menu scrolled within itself would cut the names off.
+ */
+export function fabSubmenuFit(menu: FabSubmenuDrawn, windowHeight: number): FabSubmenuFit {
+  const room = windowHeight - 2 * FAB_SUBMENU_MARGIN;
+  let rows = menu.rows;
+  let height = menu.height;
+  if (rows === null && height > room && menu.items > 1 && menu.pitch > 0) {
+    const frame = height - menu.items * menu.pitch;
+    const columns = Math.ceil(menu.items / Math.max(1, Math.floor((room - frame) / menu.pitch)));
+    rows = Math.ceil(menu.items / columns);
+    height = frame + rows * menu.pitch;
+  }
+  const lowest = windowHeight - FAB_SUBMENU_MARGIN - height;
+  return { top: Math.max(FAB_SUBMENU_MARGIN, Math.min(menu.top, lowest)), rows };
+}
+
 /**
  * Where something opened from an item of a drawer docked in a band at the top or the bottom of the
  * screen is hung: under the band at the top and over the one at the bottom, onto the table, as far

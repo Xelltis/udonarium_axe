@@ -214,6 +214,28 @@ test.describe('docking a tool at an edge of the screen', () => {
     await expect.poll(async () => (await menu.boundingBox())?.x).toBeGreaterThan(100);
   });
 
+  test('opens a small menu of the menu docked down a column whole within a window too low for the column, its last button pressed', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 560 });
+    await settleIn(page);
+    await closeChat(page);
+    const menu = page.getByTestId('fab-menu');
+
+    await carryTo(page, page.getByTestId('fab-toggle'), { x: 4, y: 300 });
+    await expect.poll(async () => (await menu.boundingBox())?.x).toBe(ISLAND_GAP);
+
+    await pressWhereDrawn(page, page.getByTestId('fab-entry-screenSettings'));
+    const small = page.getByTestId('fab-submenu-screenSettings');
+    await expect(small).toHaveAttribute('data-rows', /^\d+$/);
+    const opened = (await small.boundingBox())!;
+    expect(opened.y).toBeGreaterThanOrEqual(0);
+    expect(opened.y + opened.height).toBeLessThanOrEqual(560);
+
+    await pressWhereDrawn(page, small.getByTestId('fab-panel-layouts'));
+    await expect(page.getByTestId('panel-layout-panel')).toBeVisible({ timeout: 10000 });
+  });
+
   test('docks the menu button across a band at the bottom from its right click, and opens a small menu of it over the band', async ({
     page,
   }) => {

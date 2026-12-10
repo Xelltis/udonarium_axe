@@ -117,6 +117,7 @@
     />
     @if (navOut() && openGroup(); as group) {
       <div
+        #fabSubmenuBox
         data-tool-list
         class="absolute z-20"
         [ngClass]="fabSubmenuHang()"
@@ -128,6 +129,7 @@
           class="block"
           [label]="group.label ?? (group.labelKey | transloco)"
           [testId]="group.menuTestId"
+          [rows]="dockedBand() ? null : fabSubmenuRows()"
           (closed)="closeFabSubmenu()"
         >
           @for (entry of group.entries; track entry.id) {

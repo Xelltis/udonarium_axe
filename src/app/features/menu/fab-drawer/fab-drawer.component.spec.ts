@@ -252,6 +252,24 @@ describe('FabDrawerComponent', () => {
       }
     });
 
+    it('lays a small menu too tall for the window out in columns, and moves it in as far as it runs off the window', async () => {
+      const drawnTop = -100;
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        const wrapper = display()?.closest(`[${TOOL_LIST_ATTRIBUTE}]`);
+        if (this === wrapper) return { top: drawnTop, height: window.innerHeight + 100, left: 0, width: 50 } as DOMRect;
+        const buttons = [...(wrapper?.querySelectorAll('ui-fab-submenu-button > button') ?? [])];
+        return { top: drawnTop + buttons.indexOf(this) * 34, height: 32, left: 0, width: 32 } as DOMRect;
+      });
+
+      press('fab-entry-screenSettings');
+      await fixture.whenStable();
+
+      const rows = Number(display().getAttribute('data-rows'));
+      expect(rows).toBeGreaterThan(0);
+      expect(rows).toBeLessThan(display().querySelectorAll('[data-label]').length);
+      expect(display().closest(`[${TOOL_LIST_ATTRIBUTE}]`).style.top).toBe(`${8 - drawnTop}px`);
+    });
+
     it('closes behind a panel opened from it', () => {
       const open = vi.spyOn(TestBed.inject(RoomPanelService), 'open').mockImplementation(() => {});
       press('fab-entry-screenSettings');

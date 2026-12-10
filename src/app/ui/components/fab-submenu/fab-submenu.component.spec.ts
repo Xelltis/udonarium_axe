@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { UiFabSubmenuComponent } from '@axe/ui/components/fab-submenu/fab-submenu.component';
 
@@ -11,6 +11,17 @@ import { UiFabSubmenuComponent } from '@axe/ui/components/fab-submenu/fab-submen
 })
 class HostComponent {
   closes = 0;
+}
+
+@Component({
+  imports: [UiFabSubmenuComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<ui-fab-submenu label="Widgets" testId="menu" [rows]="rows()">
+    <button type="button">one</button>
+  </ui-fab-submenu>`,
+})
+class RowsHostComponent {
+  readonly rows = signal<number | null>(null);
 }
 
 describe('UiFabSubmenuComponent', () => {
@@ -54,5 +65,21 @@ describe('UiFabSubmenuComponent', () => {
 
     expect(fixture.componentInstance.closes).toBe(0);
     opener.remove();
+  });
+
+  it('stands its buttons in one column, or in as many columns as the rows it is given cut them into', () => {
+    const rowsFixture = TestBed.createComponent(RowsHostComponent);
+    rowsFixture.detectChanges();
+    const menu = () => (rowsFixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="menu"]')!;
+    expect(menu().classList).toContain('flex-col');
+    expect(menu().style.gridTemplateRows).toBe('');
+
+    rowsFixture.componentInstance.rows.set(7);
+    rowsFixture.detectChanges();
+
+    expect(menu().classList).toContain('grid-flow-col');
+    expect(menu().classList).not.toContain('flex-col');
+    expect(menu().style.gridTemplateRows).toBe('repeat(7, auto)');
+    rowsFixture.destroy();
   });
 });

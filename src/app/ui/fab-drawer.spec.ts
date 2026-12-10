@@ -7,6 +7,7 @@ import {
   fabPopoverSideClasses,
   fabSheetRoom,
   fabSubmenuAnchor,
+  fabSubmenuFit,
 } from '@axe/ui/fab-drawer';
 
 const VIEW = { width: 1000, height: 800 };
@@ -133,5 +134,25 @@ describe('fabSubmenuAnchor()', () => {
 
   it('raises a menu from the bottom of an item in the lower half, so it stays on the screen', () => {
     expect(fabSubmenuAnchor({ ...opener, centerInWindow: 600 })).toEqual({ top: null, bottom: 96 });
+  });
+});
+
+describe('fabSubmenuFit()', () => {
+  const menu = { items: 10, pitch: 34, rows: null };
+
+  it('leaves a menu that stands within the window where it stands', () => {
+    expect(fabSubmenuFit({ ...menu, top: 200, height: 352 }, 800)).toEqual({ top: 200, rows: null });
+  });
+
+  it('moves a menu that rises past the top of the window down, and one that hangs past its bottom up', () => {
+    expect(fabSubmenuFit({ ...menu, top: -146, height: 352 }, 800)).toEqual({ top: 8, rows: null });
+    expect(fabSubmenuFit({ ...menu, top: 600, height: 352 }, 800)).toEqual({ top: 440, rows: null });
+  });
+
+  it('lays a menu taller than the window out in even columns that stand within it, rather than cutting it off', () => {
+    const tall = { items: 19, pitch: 34, rows: null, top: -146, height: 658 };
+
+    expect(fabSubmenuFit(tall, 600)).toEqual({ top: 8, rows: 10 });
+    expect(fabSubmenuFit({ ...tall, rows: 10, height: 352 }, 600)).toEqual({ top: 8, rows: 10 });
   });
 });

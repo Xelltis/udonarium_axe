@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, ElementRef, inject, input, output }
 import { isDomNode, isElementNode } from '@axe/core/util/dom-node';
 
 /**
- * A small menu opened beside the drawer from one of its items, holding a column of buttons.
+ * A small menu opened beside the drawer from one of its items, holding a column of buttons, or as
+ * many columns as `rows` cuts them into.
  *
  * A press anywhere outside it, or Escape, asks for it to be closed. A press on an item of the
  * drawer that opens a menu of its own is left to that item, which marks itself with
@@ -24,6 +25,8 @@ export class UiFabSubmenuComponent {
   /** What the menu is, for assistive technology. */
   readonly label = input.required<string>();
   readonly testId = input<string | null>(null);
+  /** The rows its buttons are laid out in, column after column; null for one column. */
+  readonly rows = input<number | null>(null);
 
   /** Asks whoever opened it to close it. */
   readonly closed = output<void>();
